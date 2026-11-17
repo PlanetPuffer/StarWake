@@ -1,0 +1,393 @@
+// The sandbox simulation: player, enemies, bolts, asteroids and big bodies.
+// Pure logic — no DOM, WebGL or audio. The view reads state and drains events.
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { createRng } from '../core/rng.js';
+import { planSandbox } from '../gen/scene.js';
+import { planShip } from '../gen/shipplan.js';
+import { pickPalette } from '../gen/palettes.js';
+import { createFlightState, stepFlight, forwardOf } from './flight.js';
+import { createDamageable, applyDamage, stepDamageable } from './damage.js';
+import { createProjectiles } from './projectiles.js';
+import { createSpatialGrid, segmentSphereHit } from './collision.js';
+import { aiControls, createAiState, ROLE_STATS } from './ai.js';
+import { TUNING_DEFAULTS } from './tuning.js';
+
+export const EVENT_TYPES = [
+  'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
+  'playerHit', 'shieldDown', 'playerDestroyed', 'playerRespawn', 'boundary',
+];
+export const BOUNDARY_RADIUS = 1600;
+export const MAX_ENEMIES = 8;
+
+const MAX_PROJECTILES = 400;
+const EXTRA_ASTEROIDS = 200; // room for fragments of shattered rocks
+const BOLT_RADIUS = 0.6;
+const ENEMY_BOLT_LIFE = 2;
+const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
+const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
+const RESTITUTION = 0.4;
+const RAMMER_TRIGGER = 6;
+const RAMMER_BLAST_RADIUS = 14;
+const RAMMER_BLAST_DAMAGE = 40;
+const BODY_CONTACT_DPS = 30;
+const STAR_HEAT_DPS = 8;
+const STAR_HEAT_RANGE = 1.6;
+const BOUNDARY_TURN_RATE = 2.5;
+const RESPAWN_DELAY = 2;
+const SPAWN_MIN = 400, SPAWN_MAX = 600;
+const ROLE_WEIGHTS = [['dart', 0.5], ['strafer', 0.3], ['rammer', 0.2]];
+
+const UP = new Vector3(0, 1, 0);
+const _m = new Matrix4();
+const _q = new Quaternion();
+const _v = new Vector3();
+const _w = new Vector3();
+const _n = new Vector3();
+const _near = [];
+
+const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+function randomUnit(rng, out) {
+  const z = rng.range(-1, 1), a = rng.range(0, Math.PI * 2), s = Math.sqrt(1 - z * z);
+  return out.set(s * Math.cos(a), s * Math.sin(a), z);
+}
+
+const AXIS_X = new Vector3(1, 0, 0);
+const _u = new Vector3();
+const _t = new Vector3();
+
+/** A unit direction drawn uniformly from the cone of `degrees` half-angle around `dir`. `out` may be `dir`. */
+export function spreadDirection(dir, degrees, rng, out) {
+  const cosT = 1 - rng.next() * (1 - Math.cos((degrees * Math.PI) / 180));
+  const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
+  const phi = rng.next() * Math.PI * 2;
+  _u.crossVectors(dir, Math.abs(dir.y) < 0.99 ? UP : AXIS_X).normalize();
+  _t.crossVectors(dir, _u);
+  return out.copy(dir).multiplyScalar(cosT)
+    .addScaledVector(_u, sinT * Math.cos(phi))
+    .addScaledVector(_t, sinT * Math.sin(phi))
+    .normalize();
+}
+
+export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
+  const plan = planSandbox(seed);
+  const rng = createRng(seed).fork('sim');
+  let events = [];
+  let nextId = 0;
+  const emit = (ev) => events.push(ev);
+
+  const asteroids = plan.asteroids.map((a, index) => ({
+    index, pos: new Vector3(...a.pos), radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant,
+    destructible: a.destructible, hp: a.destructible ? a.radius * 4 : Infinity, alive: true,
+  }));
+  const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
+  const asteroidGrid = createSpatialGrid(90);
+  const rebuildAsteroidGrid = () => {
+    asteroidGrid.clear();
+    for (const a of asteroids) if (a.alive) asteroidGrid.insert(a, a.pos, a.radius);
+  };
+  rebuildAsteroidGrid();
+
+  const bodies = [
+    { kind: 'planet', pos: new Vector3(...plan.planet.pos), radius: plan.planet.radius },
+    { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius },
+  ];
+  const star = bodies[1];
+
+  function makeShip(role, faction, flightParams, hull, shield, position, quaternion) {
+    const shipPlan = planShip(rng, role);
+    return {
+      id: nextId++, role, plan: shipPlan, palette: pickPalette(rng, faction), radius: shipPlan.radius,
+      flight: createFlightState({ position, quaternion, params: flightParams }),
+      dmg: createDamageable({ hull, shield }),
+      ai: role === 'player' ? null : createAiState(role, rng),
+      fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
+    };
+  }
+
+  const respawnPoint = new Vector3();
+  const sim = {
+    seed, plan, tuning, rng, time: 0, kills: 0, invincible: false,
+    asteroids, asteroidGrid, bodies, respawnPoint, zero: new Vector3(),
+    projectiles: createProjectiles(MAX_PROJECTILES),
+    enemies: [],
+    player: makeShip('player', 'player', tuning, tuning.playerHull, tuning.playerShield, respawnPoint, new Quaternion()),
+    respawnTimer: 0,
+    spawnTimer: 2,
+    drainEvents() {
+      const out = events;
+      events = [];
+      return out;
+    },
+    spawnEnemy(role, position) {
+      if (sim.enemies.length >= MAX_ENEMIES) return null;
+      const pos = position ?? findSpawnPoint();
+      if (!pos) return null;
+      const stats = ROLE_STATS[role];
+      const aim = sim.player.alive ? sim.player.flight.position : respawnPoint;
+      const ship = makeShip(role, 'raider', stats.flight, stats.hull, stats.shield, pos, lookRotation(pos, aim, new Quaternion()));
+      sim.enemies.push(ship);
+      emit({ type: 'spawn', ship });
+      return ship;
+    },
+    killAllEnemies() {
+      for (const e of sim.enemies) if (e.alive) destroy(e, false);
+      compactEnemies();
+    },
+    step,
+  };
+  const player = sim.player;
+
+  function findSpawnPoint() {
+    const center = player.alive ? player.flight.position : respawnPoint;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const p = randomUnit(rng, new Vector3()).multiplyScalar(rng.range(SPAWN_MIN, SPAWN_MAX)).add(center);
+      if (p.length() > BOUNDARY_RADIUS - 100) continue;
+      _near.length = 0;
+      asteroidGrid.query(p, 20, _near);
+      if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + 20)) continue;
+      if (bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50)) continue;
+      return p;
+    }
+    return null;
+  }
+
+  function compactEnemies() {
+    let j = 0;
+    for (const e of sim.enemies) if (e.alive) sim.enemies[j++] = e;
+    sim.enemies.length = j;
+  }
+
+  function destroy(ship, byPlayer) {
+    if (!ship.alive) return;
+    ship.alive = false;
+    emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role });
+    if (ship === player) {
+      emit({ type: 'playerDestroyed' });
+      sim.respawnTimer = RESPAWN_DELAY;
+      return;
+    }
+    if (byPlayer) sim.kills++;
+    emit({ type: 'despawn', id: ship.id });
+  }
+
+  /** Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). */
+  function hurt(ship, amount, hitPos, fromDir, byPlayer) {
+    if (!ship.alive) return;
+    if (ship === player && sim.invincible) return;
+    const r = applyDamage(ship.dmg, amount);
+    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: r.shieldDamage > 0 });
+    if (ship === player) {
+      emit({ type: 'playerHit', fromDir: fromDir.clone() });
+      if (r.shieldBroken) emit({ type: 'shieldDown' });
+    }
+    if (r.destroyed) destroy(ship, byPlayer);
+  }
+
+  function fire(ship, speed, damage, life, owner) {
+    const guns = ship.plan.guns;
+    const g = guns[ship.gunIndex++ % guns.length];
+    const f = ship.flight;
+    _v.set(g[0], g[1], g[2]).applyQuaternion(f.quaternion).add(f.position);
+    forwardOf(f.quaternion, _n);
+    if (owner === 'enemy') spreadDirection(_n, tuning.enemySpread, rng, _n);
+    _w.copy(_n).multiplyScalar(speed).add(f.velocity);
+    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage, owner, life, radius: BOLT_RADIUS })) {
+      emit({ type: 'shot', owner, id: ship.id, pos: _v.clone(), dir: _n.clone() });
+    }
+  }
+
+  function keepInside(ship, dt) {
+    const f = ship.flight;
+    const outside = f.position.length() > BOUNDARY_RADIUS;
+    if (outside) f.quaternion.rotateTowards(lookRotation(f.position, respawnPoint, _q), BOUNDARY_TURN_RATE * dt);
+    if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
+    ship.outside = outside;
+  }
+
+  /** Push a ship out of a sphere; returns the closing speed it hit at (0 if it wasn't closing). */
+  function pushOut(ship, center, radius) {
+    const f = ship.flight;
+    _n.copy(f.position).sub(center);
+    const d = _n.length();
+    const minD = radius + ship.radius * COLLIDE_SCALE;
+    if (d >= minD) return -1;
+    if (d < 1e-6) forwardOf(f.quaternion, _n).negate();
+    else _n.divideScalar(d);
+    f.position.copy(center).addScaledVector(_n, minD);
+    const vn = f.velocity.dot(_n);
+    if (vn >= 0) return 0;
+    f.velocity.addScaledVector(_n, -(1 + RESTITUTION) * vn);
+    return -vn;
+  }
+
+  function collideTerrain(ship, dt) {
+    _near.length = 0;
+    asteroidGrid.query(ship.flight.position, ship.radius, _near);
+    for (const a of _near) {
+      if (!a.alive) continue;
+      const impact = pushOut(ship, a.pos, a.radius);
+      if (impact > 2) hurt(ship, clamp(impact * 0.6, 5, 60), null, _w.copy(_n).negate(), false);
+    }
+    for (const b of bodies) {
+      const impact = pushOut(ship, b.pos, b.radius);
+      if (impact < 0) continue;
+      const dmg = (impact > 2 ? clamp(impact * 0.6, 5, 60) : 0) + BODY_CONTACT_DPS * dt;
+      hurt(ship, dmg, null, _w.copy(_n).negate(), false);
+    }
+    if (ship.alive && ship.flight.position.distanceTo(star.pos) < star.radius * STAR_HEAT_RANGE) {
+      hurt(ship, STAR_HEAT_DPS * dt, null, _w.copy(star.pos).sub(ship.flight.position).normalize(), false);
+    }
+  }
+
+  function shatter(a) {
+    a.alive = false;
+    emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius });
+    if (a.radius > 5) {
+      const pieces = rng.int(2, 3);
+      for (let i = 0; i < pieces && asteroids.length < maxAsteroids; i++) {
+        const r = a.radius * 0.5;
+        const body = {
+          index: asteroids.length,
+          pos: randomUnit(rng, new Vector3()).multiplyScalar(a.radius * 0.5).add(a.pos),
+          radius: r, axis: randomUnit(rng, new Vector3()).toArray(), spin: rng.range(0.3, 1.2),
+          variant: rng.int(0, 5), destructible: true, hp: r * 4, alive: true,
+        };
+        asteroids.push(body);
+        emit({ type: 'asteroidSpawn', body });
+      }
+    }
+    rebuildAsteroidGrid();
+  }
+
+  function collideBolts() {
+    sim.projectiles.forEachActive((b) => {
+      const targets = b.owner === 'player' ? sim.enemies : (player.alive ? [player] : []);
+      for (const ship of targets) {
+        if (!ship.alive) continue;
+        const t = segmentSphereHit(b.prev, b.pos, ship.flight.position, ship.radius * HIT_SCALE);
+        if (t === null) continue;
+        _v.copy(b.prev).lerp(b.pos, t);
+        _w.copy(b.prev).sub(ship.flight.position).normalize();
+        sim.projectiles.kill(b);
+        hurt(ship, b.damage, _v, _w, b.owner === 'player');
+        return;
+      }
+      _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
+      _near.length = 0;
+      asteroidGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
+      for (const a of _near) {
+        if (!a.alive) continue;
+        const t = segmentSphereHit(b.prev, b.pos, a.pos, a.radius);
+        if (t === null) continue;
+        sim.projectiles.kill(b);
+        emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, t), shield: false });
+        if (a.destructible) {
+          a.hp -= b.damage;
+          if (a.hp <= 0) shatter(a);
+        }
+        return;
+      }
+      for (const body of bodies) {
+        if (b.pos.distanceToSquared(body.pos) < body.radius * body.radius) {
+          sim.projectiles.kill(b);
+          return;
+        }
+      }
+    });
+  }
+
+  function detonateRammers() {
+    if (!player.alive) return;
+    for (const r of sim.enemies) {
+      if (r.role !== 'rammer' || !r.alive) continue;
+      if (r.flight.position.distanceTo(player.flight.position) >= RAMMER_TRIGGER) continue;
+      const center = r.flight.position.clone();
+      destroy(r, false);
+      for (const ship of [player, ...sim.enemies]) {
+        if (!ship.alive) continue;
+        const d = ship.flight.position.distanceTo(center);
+        if (d < RAMMER_BLAST_RADIUS) hurt(ship, RAMMER_BLAST_DAMAGE, null, _w.copy(center).sub(ship.flight.position).normalize(), false);
+      }
+    }
+  }
+
+  function spawner(dt) {
+    sim.spawnTimer -= dt;
+    if (sim.spawnTimer > 0 || sim.enemies.length >= Math.min(tuning.sandboxEnemies, MAX_ENEMIES)) return;
+    sim.spawnTimer = rng.range(1, 2);
+    let roll = rng.next(), role = 'dart';
+    for (const [r, w] of ROLE_WEIGHTS) {
+      if (roll < w) { role = r; break; }
+      roll -= w;
+    }
+    const lead = sim.spawnEnemy(role);
+    if (!lead || role !== 'dart') return;
+    for (let i = 0; i < 2; i++) {
+      const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
+      const mate = sim.spawnEnemy('dart', wing);
+      if (mate) mate.palette = { ...lead.palette };
+    }
+  }
+
+  function respawnPlayer() {
+    const f = player.flight;
+    const fresh = createFlightState({ position: respawnPoint, params: tuning });
+    Object.assign(f, { throttle: fresh.throttle, boost: fresh.boost, boosting: false, boostLatch: false, refillTimer: 0 });
+    f.position.copy(fresh.position);
+    f.quaternion.copy(fresh.quaternion);
+    f.velocity.copy(fresh.velocity);
+    player.dmg = createDamageable({ hull: tuning.playerHull, shield: tuning.playerShield });
+    player.alive = true;
+    player.outside = false;
+    player.fireCooldown = 0;
+    emit({ type: 'playerRespawn' });
+  }
+
+  function step(dt, controls) {
+    sim.time += dt;
+
+    const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
+
+    if (player.alive) {
+      stepFlight(player.flight, controls, tuning, dt);
+      keepInside(player, dt);
+    }
+    sim.enemies.forEach((e, i) => {
+      stepFlight(e.flight, enemyControls[i], ROLE_STATS[e.role].flight, dt);
+      keepInside(e, dt);
+    });
+
+    player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+    if (player.alive && controls.fire && player.fireCooldown <= 0) {
+      fire(player, tuning.boltSpeed, tuning.boltDamage, tuning.boltLife, 'player');
+      player.fireCooldown += 1 / tuning.fireRate;
+    }
+    sim.enemies.forEach((e, i) => {
+      e.fireCooldown = Math.max(0, e.fireCooldown - dt);
+      if (enemyControls[i].fire && e.fireCooldown <= 0 && e.plan.guns.length > 0) {
+        fire(e, tuning.enemyBoltSpeed, tuning.enemyBoltDamage, ENEMY_BOLT_LIFE, 'enemy');
+        e.fireCooldown += ROLE_STATS[e.role].fireInterval;
+      }
+    });
+
+    sim.projectiles.step(dt);
+    collideBolts();
+    detonateRammers();
+    if (player.alive) collideTerrain(player, dt);
+    for (const e of sim.enemies) if (e.alive) collideTerrain(e, dt);
+    compactEnemies();
+
+    if (player.alive) stepDamageable(player.dmg, dt);
+    for (const e of sim.enemies) stepDamageable(e.dmg, dt);
+
+    if (!player.alive) {
+      sim.respawnTimer -= dt;
+      if (sim.respawnTimer <= 0) respawnPlayer();
+    }
+    spawner(dt);
+  }
+
+  return sim;
+}
