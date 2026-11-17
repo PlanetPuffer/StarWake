@@ -21,9 +21,78 @@
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void); color: var(--ink); font-family: var(--font-display); }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
+[hidden] { display: none !important; }
+
+/* HUD vector overlay */
+.hud-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hud-svg .crosshair { fill: none; stroke: var(--hud-dim); stroke-width: 1.5; }
+.hud-svg .reticle { fill: none; stroke: var(--hud); stroke-width: 1.5; }
+.hud-svg .aim-line { stroke: var(--hud-dim); stroke-width: 1; stroke-dasharray: 3 5; }
+.hud-svg .bracket { fill: none; stroke: var(--danger); stroke-width: 1.5; opacity: 0.85; }
+.hud-svg .lead { fill: none; stroke: var(--hud); stroke-width: 1.5; }
+.hud-svg .arrow { fill: var(--hull); opacity: 0.85; }
+.hud-svg .arrow-rammer { fill: var(--danger); }
+.hud-svg.dead .reticle, .hud-svg.dead .aim-line, .hud-svg.dead .crosshair { display: none; }
+
+/* Directional hit flash: a red glow on the edge the shot came from. */
+.flash { position: absolute; opacity: 0; }
+.flash-left, .flash-right { top: 0; bottom: 0; width: 22vw; }
+.flash-top, .flash-bottom { left: 0; right: 0; height: 22vh; }
+.flash-left { left: 0; background: linear-gradient(to right, rgba(255, 85, 71, 0.45), transparent); }
+.flash-right { right: 0; background: linear-gradient(to left, rgba(255, 85, 71, 0.45), transparent); }
+.flash-top { top: 0; background: linear-gradient(to bottom, rgba(255, 85, 71, 0.45), transparent); }
+.flash-bottom { bottom: 0; background: linear-gradient(to top, rgba(255, 85, 71, 0.45), transparent); }
+
+/* Gauges, bottom left */
+.gauges { position: absolute; left: 28px; bottom: 28px; display: grid; gap: 8px; width: min(300px, 40vw); }
+.gauge { display: grid; grid-template-columns: 64px 1fr 36px; align-items: center; gap: 10px; }
+.gauge-label { font-size: 11px; font-weight: 600; letter-spacing: 0.18em; color: var(--hud-dim); }
+.gauge-track { height: 6px; background: rgba(159, 226, 255, 0.1); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.gauge-fill { height: 100%; transform-origin: left; transition: transform 0.12s linear; }
+.gauge-value { font-family: var(--font-mono); font-size: 12px; text-align: right; color: var(--ink); }
+.g-shield .gauge-fill { background: var(--shield); box-shadow: 0 0 10px var(--shield); }
+.g-hull .gauge-fill { background: var(--hull); box-shadow: 0 0 10px var(--hull); }
+.g-boost .gauge-fill { background: var(--boost); box-shadow: 0 0 10px var(--boost); }
+.gauge.low .gauge-label, .gauge.low .gauge-value { color: var(--danger); }
+
+/* Status, top left; FPS, top right */
+.status { position: absolute; left: 28px; top: 24px; display: grid; gap: 4px; }
+.status-sector { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--hud-dim); }
+.status-kills { font-size: 20px; font-weight: 600; letter-spacing: 0.14em; color: var(--hud); }
+.fps { position: absolute; right: 28px; top: 24px; font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
+
+/* Centre message */
+.message { position: absolute; left: 0; right: 0; top: 24vh; text-align: center; font-size: 18px; font-weight: 600; letter-spacing: 0.32em; color: var(--hud); text-shadow: 0 0 14px rgba(159, 226, 255, 0.6); opacity: 0; transition: opacity 0.2s; }
+.message.show { opacity: 1; }
+
+/* Launch / pause screen */
+#screen { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(4, 6, 12, 0.35), rgba(4, 6, 12, 0.85)); cursor: pointer; user-select: none; }
+.screen-inner { display: grid; justify-items: center; gap: 28px; text-align: center; padding: 24px; }
+#screen-title { margin: 0; font-size: clamp(40px, 8vw, 96px); font-weight: 700; letter-spacing: 0.3em; margin-right: -0.3em; color: var(--ink); text-shadow: 0 0 30px rgba(159, 226, 255, 0.35); }
+.screen-sub { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.2em; color: var(--hud-dim); text-transform: uppercase; }
+.keys { display: grid; grid-template-columns: auto auto; gap: 6px 18px; font-size: 13px; text-align: left; }
+.keys dt { font-family: var(--font-mono); color: var(--hud); text-align: right; }
+.keys dd { margin: 0; color: var(--ink); opacity: 0.8; }
+#screen-action { font-size: 15px; font-weight: 600; letter-spacing: 0.3em; color: var(--hud); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.45; } }
 </style>
 <canvas id="game"></canvas>
 <div id="hud"></div>
+<div id="screen">
+  <div class="screen-inner">
+    <h1 id="screen-title">STARWAKE</h1>
+    <div class="screen-sub">Checkpoint 1 · flight sandbox</div>
+    <dl class="keys">
+      <dt>Mouse</dt><dd>Steer — the reticle is the stick</dd>
+      <dt>Left click</dt><dd>Fire</dd>
+      <dt>W / S</dt><dd>Throttle up / down</dd>
+      <dt>A / D</dt><dd>Roll</dd>
+      <dt>Shift</dt><dd>Boost</dd>
+      <dt>Esc</dt><dd>Pause</dd>
+    </dl>
+    <div id="screen-action">CLICK TO LAUNCH</div>
+  </div>
+</div>
 <script type="importmap">
 {
   "imports": {

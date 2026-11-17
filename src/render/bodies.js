@@ -1,0 +1,193 @@
+// Planets and stars, drawn with noise shaders. Planets are lit from the star,
+// carry an atmosphere halo, and gas giants often have rings.
+import * as THREE from 'three';
+import { NOISE_GLSL } from './glsl.js';
+import { glowTexture } from './textures.js';
+
+const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2 };
+const ATMOSPHERE = { rocky: 0x9fc4ff, ice: 0xbfe9ff, gas: 0xffd9a8 };
+
+const planetVertex = /* glsl */ `
+varying vec3 vLocal;
+varying vec3 vNormalW;
+varying vec3 vWorld;
+void main() {
+  vLocal = normalize(position);
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+const planetFragment = /* glsl */ `
+uniform vec3 uC0;
+uniform vec3 uC1;
+uniform vec3 uC2;
+uniform vec3 uAtmo;
+uniform vec3 uLightDir;
+uniform int uType;
+uniform float uSeed;
+varying vec3 vLocal;
+varying vec3 vNormalW;
+varying vec3 vWorld;
+${NOISE_GLSL}
+void main() {
+  vec3 p = vLocal + uSeed;
+  vec3 col;
+  if (uType == 2) {
+    float turb = fbm(p * vec3(1.5, 6.0, 1.5), 5);
+    float bands = sin(vLocal.y * 22.0 + turb * 4.0) * 0.5 + 0.5;
+    float fine = sin(vLocal.y * 70.0 + turb * 9.0) * 0.5 + 0.5;
+    col = mix(uC0, uC1, bands);
+    col = mix(col, uC2, smoothstep(0.55, 0.95, fine * 0.6 + fbm(p * 5.0, 4) * 0.5));
+    float storm = smoothstep(0.82, 0.95, 1.0 - length((vLocal - normalize(vec3(0.6, -0.25, 0.75))) * vec3(1.0, 2.2, 1.0)));
+    col = mix(col, uC1 * 1.25, storm);
+  } else {
+    float h = fbm(p * 2.2, 7);
+    float detail = fbm(p * 14.0, 4);
+    if (uType == 0) {
+      col = mix(uC2, uC0, smoothstep(-0.35, 0.15, h));
+      col = mix(col, uC1, smoothstep(0.2, 0.55, h + detail * 0.1));
+      float crater = smoothstep(0.55, 0.7, fbm(p * 7.0 + 4.0, 3));
+      col *= 1.0 - crater * 0.35;
+    } else {
+      col = mix(uC1, uC0, smoothstep(-0.2, 0.4, h));
+      float cracks = 1.0 - smoothstep(0.0, 0.025, abs(fbm(p * 5.0 + 2.0, 4)));
+      col = mix(col, uC2, cracks * 0.7);
+    }
+    col *= 0.9 + detail * 0.15;
+  }
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorld);
+  float ndl = dot(N, uLightDir);
+  float light = smoothstep(-0.15, 0.6, ndl);
+  vec3 lit = col * (0.025 + light * 1.15);
+  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  lit += uAtmo * fres * smoothstep(-0.3, 0.5, ndl) * 0.9;
+  gl_FragColor = vec4(lit, 1.0);
+}`;
+
+const haloFragment = /* glsl */ `
+uniform vec3 uAtmo;
+uniform vec3 uLightDir;
+varying vec3 vNormalW;
+varying vec3 vWorld;
+void main() {
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorld);
+  float rim = pow(clamp(-dot(N, V), 0.0, 1.0), 1.4);
+  float lit = smoothstep(-0.4, 0.6, dot(N, uLightDir));
+  gl_FragColor = vec4(uAtmo * rim * lit * 2.2, 1.0);
+}`;
+
+const ringVertex = /* glsl */ `
+varying vec3 vLocal;
+void main() {
+  vLocal = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+const ringFragment = /* glsl */ `
+uniform float uInner;
+uniform float uOuter;
+uniform vec3 uC0;
+uniform vec3 uC1;
+uniform float uLight;
+varying vec3 vLocal;
+float hash1(float n) { return fract(sin(n) * 43758.5453); }
+void main() {
+  float t = (length(vLocal.xy) - uInner) / (uOuter - uInner);
+  float i = floor(t * 90.0);
+  float f = fract(t * 90.0);
+  float band = mix(hash1(i), hash1(i + 1.0), smoothstep(0.0, 1.0, f));
+  float gaps = smoothstep(0.08, 0.14, abs(t - 0.62)) * smoothstep(0.02, 0.05, abs(t - 0.31));
+  float alpha = band * gaps * smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.9, t) * 0.75;
+  vec3 col = mix(uC0, uC1, hash1(i * 1.7)) * (0.2 + uLight);
+  gl_FragColor = vec4(col, alpha);
+}`;
+
+export function createPlanet(planet, starPos) {
+  const group = new THREE.Group();
+  group.position.fromArray(planet.pos);
+  const lightDir = new THREE.Vector3().fromArray(starPos).sub(group.position).normalize();
+  const atmo = new THREE.Color(ATMOSPHERE[planet.type]);
+  const [c0, c1, c2] = planet.colors.map((c) => new THREE.Color(c));
+
+  const surface = new THREE.Mesh(
+    new THREE.SphereGeometry(planet.radius, 128, 96),
+    new THREE.ShaderMaterial({
+      vertexShader: planetVertex, fragmentShader: planetFragment,
+      uniforms: {
+        uC0: { value: c0 }, uC1: { value: c1 }, uC2: { value: c2 }, uAtmo: { value: atmo },
+        uLightDir: { value: lightDir }, uType: { value: PLANET_TYPES[planet.type] }, uSeed: { value: (planet.radius % 17) * 0.37 },
+      },
+    }),
+  );
+  surface.rotation.set(0.3, 0, 0.2);
+  group.add(surface);
+
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(planet.radius * 1.12, 96, 64),
+    new THREE.ShaderMaterial({
+      vertexShader: planetVertex, fragmentShader: haloFragment, side: THREE.BackSide,
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+      uniforms: { uAtmo: { value: atmo }, uLightDir: { value: lightDir } },
+    }),
+  );
+  group.add(halo);
+
+  if (planet.rings) {
+    const inner = planet.radius * 1.35, outer = planet.radius * 2.3;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(inner, outer, 192, 1),
+      new THREE.ShaderMaterial({
+        vertexShader: ringVertex, fragmentShader: ringFragment, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+        uniforms: { uInner: { value: inner }, uOuter: { value: outer }, uC0: { value: c2 }, uC1: { value: c0 }, uLight: { value: 0.9 } },
+      }),
+    );
+    ring.rotation.set(Math.PI / 2 - 0.35, 0.15, 0);
+    group.add(ring);
+  }
+  return group;
+}
+
+const starFragment = /* glsl */ `
+uniform vec3 uColor;
+uniform float uTime;
+varying vec3 vLocal;
+varying vec3 vNormalW;
+varying vec3 vWorld;
+${NOISE_GLSL}
+void main() {
+  vec3 p = vLocal * 3.0;
+  float n = fbm(p + vec3(uTime * 0.03, uTime * 0.02, 0.0), 5);
+  float cells = fbm(p * 4.0 - uTime * 0.05, 3);
+  vec3 N = normalize(vNormalW);
+  vec3 V = normalize(cameraPosition - vWorld);
+  float limb = pow(max(dot(N, V), 0.0), 0.45);
+  vec3 col = uColor * (2.2 + n * 1.1 + cells * 0.5) * (0.55 + 0.45 * limb);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+export function createStar(star) {
+  const group = new THREE.Group();
+  group.position.fromArray(star.pos);
+  const color = new THREE.Color(star.color);
+  const material = new THREE.ShaderMaterial({
+    vertexShader: planetVertex, fragmentShader: starFragment,
+    uniforms: { uColor: { value: color }, uTime: { value: 0 } },
+  });
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(star.radius, 96, 64), material));
+  for (const [scale, opacity] of [[4.5, 0.9], [11, 0.35]]) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture(), color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity,
+    }));
+    sprite.scale.setScalar(star.radius * scale);
+    group.add(sprite);
+  }
+  return {
+    object: group,
+    color,
+    update(time) { material.uniforms.uTime.value = time; },
+  };
+}
