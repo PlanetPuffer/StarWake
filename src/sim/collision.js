@@ -1,0 +1,58 @@
+// Broad phase: a hashed uniform grid of spheres. Narrow phase: sphere tests,
+// plus a swept segment test so fast bolts can't tunnel through small ships.
+
+export function createSpatialGrid(cellSize) {
+  const cells = new Map();
+  const used = [];
+  const seen = new Set();
+  const inv = 1 / cellSize;
+  const key = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) | 0;
+
+  return {
+    clear() {
+      for (const arr of used) arr.length = 0;
+      used.length = 0;
+    },
+    insert(item, pos, radius) {
+      const x0 = Math.floor((pos.x - radius) * inv), x1 = Math.floor((pos.x + radius) * inv);
+      const y0 = Math.floor((pos.y - radius) * inv), y1 = Math.floor((pos.y + radius) * inv);
+      const z0 = Math.floor((pos.z - radius) * inv), z1 = Math.floor((pos.z + radius) * inv);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+        const k = key(x, y, z);
+        let arr = cells.get(k);
+        if (!arr) { arr = []; cells.set(k, arr); }
+        if (arr.length === 0) used.push(arr);
+        arr.push(item);
+      }
+    },
+    query(pos, radius, out = []) {
+      seen.clear();
+      const x0 = Math.floor((pos.x - radius) * inv), x1 = Math.floor((pos.x + radius) * inv);
+      const y0 = Math.floor((pos.y - radius) * inv), y1 = Math.floor((pos.y + radius) * inv);
+      const z0 = Math.floor((pos.z - radius) * inv), z1 = Math.floor((pos.z + radius) * inv);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+        const arr = cells.get(key(x, y, z));
+        if (!arr) continue;
+        for (const item of arr) {
+          if (!seen.has(item)) { seen.add(item); out.push(item); }
+        }
+      }
+      return out;
+    },
+  };
+}
+
+/** First contact parameter t in [0,1] of segment p0→p1 with the sphere, or null. */
+export function segmentSphereHit(p0, p1, center, r) {
+  const fx = p0.x - center.x, fy = p0.y - center.y, fz = p0.z - center.z;
+  const c = fx * fx + fy * fy + fz * fz - r * r;
+  if (c <= 0) return 0;
+  const dx = p1.x - p0.x, dy = p1.y - p0.y, dz = p1.z - p0.z;
+  const a = dx * dx + dy * dy + dz * dz;
+  if (a < 1e-12) return null;
+  const b = 2 * (fx * dx + fy * dy + fz * dz);
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return null;
+  const t = (-b - Math.sqrt(disc)) / (2 * a);
+  return t >= 0 && t <= 1 ? t : null;
+}

@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { createSpatialGrid, segmentSphereHit } from '../src/sim/collision.js';
+
+const v = (x, y, z) => new Vector3(x, y, z);
+
+test('grid query returns nearby items once and skips far ones', () => {
+  const g = createSpatialGrid(10);
+  const a = { id: 'a' }, b = { id: 'b' }, c = { id: 'c' }, big = { id: 'big' };
+  g.insert(a, v(0, 0, 0), 1);
+  g.insert(b, v(5, 0, 0), 1);
+  g.insert(c, v(500, 0, 0), 1);
+  g.insert(big, v(0, 0, 0), 35); // spans many cells
+  const found = g.query(v(0, 0, 0), 10);
+  assert.ok(found.includes(a) && found.includes(b) && found.includes(big));
+  assert.ok(!found.includes(c));
+  assert.equal(new Set(found).size, found.length);
+});
+
+test('grid clear empties it', () => {
+  const g = createSpatialGrid(10);
+  g.insert({}, v(0, 0, 0), 1);
+  g.clear();
+  assert.equal(g.query(v(0, 0, 0), 50).length, 0);
+});
+
+test('segmentSphereHit: a segment through the sphere hits at t in [0,1]', () => {
+  const t = segmentSphereHit(v(0, 0, 10), v(0, 0, -10), v(0, 0, 0), 2);
+  assert.ok(Math.abs(t - 0.4) < 1e-9);
+});
+
+test('segmentSphereHit: a miss returns null', () => {
+  assert.equal(segmentSphereHit(v(5, 0, 10), v(5, 0, -10), v(0, 0, 0), 2), null);
+  assert.equal(segmentSphereHit(v(0, 0, 10), v(0, 0, 5), v(0, 0, 0), 2), null);
+});
+
+test('segmentSphereHit: starting inside returns 0', () => {
+  assert.equal(segmentSphereHit(v(0, 0, 1), v(0, 0, -10), v(0, 0, 0), 2), 0);
+});
+
+test('segmentSphereHit: a zero-length segment outside returns null', () => {
+  assert.equal(segmentSphereHit(v(0, 0, 5), v(0, 0, 5), v(0, 0, 0), 2), null);
+});

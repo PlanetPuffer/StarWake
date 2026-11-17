@@ -1,0 +1,52 @@
+// Preallocated projectile pool. Slots are reused; nothing is allocated per shot.
+// Iteration walks every slot, so killing any projectile mid-iteration is safe.
+import { Vector3 } from 'three';
+
+export function createProjectiles(max = 400) {
+  const slots = Array.from({ length: max }, (_, index) => ({
+    index, active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
+    damage: 0, owner: 'player', life: 0, radius: 0,
+  }));
+  const free = slots.slice().reverse();
+
+  const api = {
+    max,
+    activeCount: 0,
+    spawn({ pos, vel, damage, owner, life, radius }) {
+      const s = free.pop();
+      if (!s) return false;
+      s.active = true;
+      s.pos.copy(pos);
+      s.prev.copy(pos);
+      s.vel.copy(vel);
+      s.damage = damage;
+      s.owner = owner;
+      s.life = life;
+      s.radius = radius;
+      api.activeCount++;
+      return true;
+    },
+    kill(s) {
+      if (!s.active) return;
+      s.active = false;
+      free.push(s);
+      api.activeCount--;
+    },
+    step(dt) {
+      for (const s of slots) {
+        if (!s.active) continue;
+        s.life -= dt;
+        if (s.life <= 0) {
+          api.kill(s);
+          continue;
+        }
+        s.prev.copy(s.pos);
+        s.pos.addScaledVector(s.vel, dt);
+      }
+    },
+    forEachActive(fn) {
+      for (const s of slots) if (s.active) fn(s);
+    },
+  };
+  return api;
+}
