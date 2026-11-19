@@ -108,7 +108,7 @@ Each sector picks one primary environment, with varied features inside it:
 
 | Environment | Features | Gameplay effect |
 |---|---|---|
-| Asteroid belt | Dense fields of rocks in many sizes, some of which can be destroyed | Cover, collision danger, home of the mimic rocks |
+| Asteroid belt | Dense fields of rocks in many sizes. Every rock breaks under enough fire (bigger rocks take more), darkening as it takes damage | Cover, collision danger, home of the mimic rocks |
 | Star corona | A large star with an animated surface and flares | Heat damage too close to the star; flares light up the scene |
 | Ringed planet | A gas giant with ice and rock rings | Ring debris as obstacles; the planet is a huge solid body |
 | Nebula | Coloured gas clouds that limit visibility | Ambushes; mostly creatures |
@@ -124,11 +124,16 @@ push you away and keep you out.
   the ship's own design and boost effects on screen.
 - **Mouse:** point-to-fly. Moving the mouse turns the aim, shown as a circle
   at the screen centre; the camera follows the aim, and the ship's autopilot
-  turns the nose after it. The aim may lead the nose by up to 70°. Pointer
-  lock is used when the page allows it. Without it (an Artifact page's frame
-  may refuse), holding the cursor near a window edge keeps turning the aim
-  toward that edge. (Changed after the first playtest: the virtual joystick
+  turns the nose after it. The aim may lead the nose by up to 70°. The game
+  holds the mouse (pointer lock) until Esc, and a click in flight takes it
+  back after alt-tab. (Changed after the first playtest: the virtual joystick
   overshot, and it was hard to hold a shot on a target.)
+- **Without pointer lock** (the Claude app's browser pane refuses it), the
+  cursor can't be held, so turning by mouse movement would walk it off the
+  game. Instead the cursor's offset from the centre steers: past a small dead
+  zone the aim turns toward it, faster the further out (1.8 rad/s at full
+  deflection, tunable). The HUD draws the cursor as a steer marker and says
+  why the mouse isn't held.
 - **Aim help:** the target is the enemy nearest the aim within 20°. The guns
   converge at its lead range, and inside a small assist cone (2.5° by default,
   0 turns it off) bolts fly to the lead point. The sight lights up while a
@@ -334,6 +339,12 @@ errors, frame rate and simulated fights, before handing it over.
   assist (2.5°, tunable). This replaced virtual-joystick steering after the
   first playtest.
 - Planet sectors end with the boss fight back in space.
+- Without pointer lock, the cursor's offset from the centre steers (after the
+  user's mouse kept leaving the game in the Claude app's browser pane).
+- Every asteroid can be broken; hit points grow with radius^1.5, so the
+  smallest rock takes one shot and the largest about fifty.
+- Every star colour is drawn equally bright, with a small glow, so no star
+  washes out the view.
 - Controls as listed: mouse aims, W/S throttle, A/D roll, Space boost (moved
   from Shift at the user's request).
 - Enemy speed is set relative to the player: darts fly 40 units/s faster

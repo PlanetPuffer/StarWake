@@ -13,8 +13,12 @@ All notable changes to Starwake are recorded here. The format follows
   - Arcade flight with throttle, roll and boost (Space).
   - Point-to-fly mouse controls: the mouse turns an aim circle at the screen
     centre, the camera follows it, and the ship flies toward it. The game
-    captures the mouse (pointer lock) where the page allows it. Without
-    pointer lock, hold the cursor near a window edge to keep turning.
+    holds the mouse (pointer lock) until Esc where the browser allows it,
+    and a click in flight takes it back.
+  - Where the mouse can't be held (such as the Claude app's browser pane),
+    the cursor's offset from the centre steers instead, so it never has to
+    leave the game. The HUD shows the cursor as a steer marker and a line
+    explaining why. The steer rate is on the tuning panel.
   - Aim help:
     - the target is the enemy nearest the aim within 20°, and it stays
       selected until it leaves the cone or a rival sits much nearer the aim;
@@ -22,9 +26,12 @@ All notable changes to Starwake are recorded here. The format follows
     - inside a small assist cone, shots fly to the target's lead point;
     - the gun sight lights up while a shot would hit.
   - A procedurally generated sector from a seed: an asteroid belt, a planet
-    (some with rings), a star and a nebula backdrop.
-  - Asteroids break apart when shot. Crashing into rocks or the planet
-    damages you, and the star's heat burns.
+    (some with rings), a star and a nebula backdrop. Every star colour shines
+    equally, with a glow small enough not to wash out the view.
+  - Every asteroid breaks apart under enough fire: the smallest in one shot,
+    the largest in about fifty. Rocks darken as they take damage, and big
+    ones split into pieces. Crashing into rocks or the planet damages you,
+    and the star's heat burns.
   - Three enemy types, each with its own generated ship design:
     - Darts fly in packs of three. They make firing passes and break off
       across your nose, then come back round.
