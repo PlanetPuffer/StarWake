@@ -11,6 +11,7 @@ import { createSim, MAX_ENEMIES } from './sim/world.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
+import { createAimFrame } from './input/aimframe.js';
 import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
@@ -37,7 +38,8 @@ const tuning = mergeTuning(storage.get('tuning', null));
 const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
 const audio = createAudio();
 audio.setMuted(storage.get('muted', false) === true);
-const input = createInput(canvas);
+const aim = createAimFrame(); // where the player tells the ship to fly; the camera follows it
+const input = createInput(canvas, { tuning, aim });
 const hud = createHud(document.getElementById('hud'));
 
 let sim = null;
@@ -52,6 +54,7 @@ let fps = 60;
 function setMode(m) {
   mode = m;
   document.body.dataset.mode = m;
+  input.active = m === 'playing'; // the mouse only turns the aim while flying
 }
 
 const randomSeed = () => (Math.random() * 2 ** 32) >>> 0;
@@ -60,6 +63,7 @@ const randomSeed = () => (Math.random() * 2 ** 32) >>> 0;
 function build(seed) {
   if (view) view.dispose();
   sim = createSim({ seed, tuning });
+  aim.reset(sim.player.flight.quaternion);
   view = createView(sim, gfx);
   wasBoosting = false;
 }
@@ -92,7 +96,7 @@ function route(ev) {
 
 function frame(dt, alpha) {
   if (dt > 0) fps += (1 / dt - fps) * 0.08;
-  for (const ev of view.frame(dt, alpha)) route(ev);
+  for (const ev of view.frame(dt, alpha, aim.quaternion)) route(ev);
   const p = sim.player;
   const boosting = p.alive && p.flight.boosting;
   if (boosting !== wasBoosting) audio.boost(boosting);
@@ -104,7 +108,10 @@ function frame(dt, alpha) {
 const loop = createLoop({
   step(dt) {
     view.beforeStep();
-    sim.step(dt, controlsFromInput(input, sim.tuning));
+    const wasAlive = sim.player.alive;
+    sim.step(dt, controlsFromInput(input, aim, sim.player, sim.tuning, dt));
+    // A relaunch starts the aim on the fresh ship, not wherever it pointed at death.
+    if (!wasAlive && sim.player.alive) aim.reset(sim.player.flight.quaternion);
   },
   frame,
 });
@@ -128,7 +135,6 @@ function play() {
   screens.hide();
   audio.resume();
   input.requestLock();
-  input.recentre();
   loop.setPaused(false);
   loop.start();
 }
@@ -245,6 +251,6 @@ frame(0, 1);
 window.starwake = {
   get sim() { return sim; },
   get view() { return view; },
-  tuning, gfx, input, audio, loop,
+  tuning, gfx, input, aim, audio, loop,
   get mode() { return mode; },
 };

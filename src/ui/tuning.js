@@ -5,6 +5,7 @@ import { MAX_ENEMIES } from '../sim/world.js';
 
 /** Panel sections, in order. A test checks they list every numeric tuning key exactly once. */
 export const TUNING_GROUPS = [
+  ['Aim', ['mouseSensitivity', 'aimAssist']],
   ['Flight', ['maxSpeed', 'minSpeed', 'accel', 'pitchRate', 'yawRate', 'rollRate', 'alignRate']],
   ['Boost', ['boostSpeed', 'boostMax', 'boostDrain', 'boostRefill', 'boostRefillDelay', 'boostMinStart', 'boostFov']],
   ['Weapons', ['fireRate', 'boltSpeed', 'boltDamage', 'boltLife']],

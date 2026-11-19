@@ -19,11 +19,15 @@ export function createAimFrame() {
     quaternion,
     forward: (out) => out.set(0, 0, -1).applyQuaternion(quaternion),
     up: (out) => out.set(0, 1, 0).applyQuaternion(quaternion),
+    /** Yaw right and pitch up by these angles, about the frame's own axes. */
+    rotate(yaw, pitch) {
+      quaternion.multiply(_q.setFromAxisAngle(AXIS_Y, -yaw));
+      quaternion.multiply(_q.setFromAxisAngle(AXIS_X, pitch));
+      quaternion.normalize();
+    },
     /** Mouse movement in pixels: right yaws right, down pitches down (up with invertY). */
     turn(dx, dy, degPerPx, invertY) {
-      quaternion.multiply(_q.setFromAxisAngle(AXIS_Y, -dx * degPerPx * DEG));
-      quaternion.multiply(_q.setFromAxisAngle(AXIS_X, (invertY ? dy : -dy) * degPerPx * DEG));
-      quaternion.normalize();
+      this.rotate(dx * degPerPx * DEG, (invertY ? dy : -dy) * degPerPx * DEG);
     },
     /** Roll about the aim direction; positive rolls right. */
     roll(radians) {

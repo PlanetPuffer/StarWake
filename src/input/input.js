@@ -1,39 +1,52 @@
-// Mouse and keyboard. The mouse works like a virtual joystick: the further the
-// reticle is from the screen centre, the harder the ship turns. Pointer lock is
-// used when the page allows it; otherwise the plain cursor position steers.
+// Mouse and keyboard, point-to-fly: mouse movement turns the aim frame (the
+// camera follows it), and each step the ship's autopilot is told to fly along
+// it. Pointer lock is used when the page allows it; without it, holding the
+// cursor near a window edge keeps the aim turning toward that edge.
+import { Vector3 } from 'three';
+import { forwardOf } from '../sim/flight.js';
 
-const JOYSTICK_RADIUS = 0.4; // fraction of the shorter screen side
+export const EDGE_ZONE = 0.08;                  // fraction of each window side
+export const EDGE_RATE = 1.6;                   // rad/s with the cursor at the very edge
+export const AIM_LEASH = (70 * Math.PI) / 180;  // how far the aim may lead the nose
 
-/** Aim in [-1,1]² (y up), clamped to the unit circle, with a rescaled deadzone. */
-export function aimFromPointer(x, y, width, height, deadzone = 0.04) {
-  const r = Math.min(width, height) * JOYSTICK_RADIUS;
-  let ax = (x - width / 2) / r;
-  let ay = -(y - height / 2) / r;
-  let len = Math.hypot(ax, ay);
-  if (len < deadzone) return { x: 0, y: 0 };
-  if (len > 1) { ax /= len; ay /= len; len = 1; }
-  const k = (len - deadzone) / (1 - deadzone) / len;
-  return { x: ax * k, y: ay * k };
+const _nose = new Vector3();
+
+/** How hard the cursor pushes toward each edge, in [-1, 1] (x right, y up); zero outside the edge zones. */
+export function edgePush(x, y, width, height) {
+  const zx = width * EDGE_ZONE, zy = height * EDGE_ZONE;
+  const depth = (d, z) => Math.min(1, Math.max(0, 1 - d / z));
+  return {
+    x: x < zx ? -depth(x, zx) : x > width - zx ? depth(width - x, zx) : 0,
+    y: y < zy ? depth(y, zy) : y > height - zy ? -depth(height - y, zy) : 0,
+  };
 }
 
-export function controlsFromInput(input, tuning) {
+/** One step's controls: edge push (unlocked only), roll, then the leash, read out as the aim to fly along. */
+export function controlsFromInput(input, aim, player, tuning, dt) {
   const k = (code) => (input.isDown(code) ? 1 : 0);
+  if (!input.locked) {
+    const e = edgePush(input.cursor.x, input.cursor.y, input.viewport.width, input.viewport.height);
+    if (e.x || e.y) aim.rotate(e.x * EDGE_RATE * dt, (tuning.invertY ? -e.y : e.y) * EDGE_RATE * dt);
+  }
+  const roll = k('KeyD') - k('KeyA');
+  if (roll) aim.roll(roll * tuning.rollRate * dt);
+  if (player.alive) aim.leash(forwardOf(player.flight.quaternion, _nose), AIM_LEASH);
   return {
-    pitch: input.aim.y * (tuning.invertY ? -1 : 1),
-    yaw: input.aim.x,
-    roll: k('KeyD') - k('KeyA'),
+    aimDir: aim.forward(new Vector3()),
+    aimUp: aim.up(new Vector3()),
     throttle: k('KeyW') - k('KeyS'),
     boost: input.isDown('Space'),
     fire: input.fire,
   };
 }
 
-export function createInput(element) {
+/** `aim` is turned by the mouse only while `input.active` (set by the game while flying). */
+export function createInput(element, { tuning, aim }) {
   const down = new Set();
-  const cursor = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
   const input = {
-    aim: { x: 0, y: 0 },
-    cursor,
+    active: false,
+    cursor: { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+    viewport: { width: window.innerWidth, height: window.innerHeight },
     fire: false,
     locked: false,
     isDown: (code) => down.has(code),
@@ -42,31 +55,10 @@ export function createInput(element) {
         const p = element.requestPointerLock?.();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       } catch {
-        // Pointer lock refused (e.g. inside a sandboxed frame): the cursor steers instead.
+        // Pointer lock refused (e.g. inside a sandboxed frame): edge push turns the aim instead.
       }
     },
-    recentre() {
-      cursor.x = window.innerWidth / 2;
-      cursor.y = window.innerHeight / 2;
-      updateAim();
-    },
   };
-
-  function updateAim() {
-    const a = aimFromPointer(cursor.x, cursor.y, window.innerWidth, window.innerHeight);
-    input.aim.x = a.x;
-    input.aim.y = a.y;
-  }
-
-  function clampCursor() {
-    const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
-    const r = Math.min(window.innerWidth, window.innerHeight) * JOYSTICK_RADIUS;
-    const dx = cursor.x - cx, dy = cursor.y - cy, len = Math.hypot(dx, dy);
-    if (len > r) {
-      cursor.x = cx + (dx / len) * r;
-      cursor.y = cy + (dy / len) * r;
-    }
-  }
 
   window.addEventListener('keydown', (e) => {
     down.add(e.code);
@@ -80,15 +72,9 @@ export function createInput(element) {
     input.fire = false;
   });
   window.addEventListener('mousemove', (e) => {
-    if (input.locked) {
-      cursor.x += e.movementX;
-      cursor.y += e.movementY;
-      clampCursor();
-    } else {
-      cursor.x = e.clientX;
-      cursor.y = e.clientY;
-    }
-    updateAim();
+    if (input.active) aim.turn(e.movementX, e.movementY, tuning.mouseSensitivity, tuning.invertY);
+    input.cursor.x = e.clientX;
+    input.cursor.y = e.clientY;
   });
   element.addEventListener('mousedown', (e) => {
     if (e.button === 0) input.fire = true;
@@ -97,16 +83,11 @@ export function createInput(element) {
     if (e.button === 0) input.fire = false;
   });
   element.addEventListener('contextmenu', (e) => e.preventDefault());
-  document.addEventListener('pointerlockchange', () => {
-    input.locked = document.pointerLockElement === element;
-    // A fresh lock starts the virtual stick centred, whatever the cursor did while the lock was pending.
-    if (input.locked) input.recentre();
-    else updateAim();
-  });
+  document.addEventListener('pointerlockchange', () => { input.locked = document.pointerLockElement === element; });
   document.addEventListener('pointerlockerror', () => { input.locked = false; });
   window.addEventListener('resize', () => {
-    if (input.locked) clampCursor();
-    updateAim();
+    input.viewport.width = window.innerWidth;
+    input.viewport.height = window.innerHeight;
   });
   return input;
 }

@@ -43,6 +43,14 @@ test('sliders cannot reach zero where zero would break the game', () => {
     assert.ok(sliderSpec(key, TUNING_DEFAULTS[key]).min > 0, key);
   }
   assert.equal(sliderSpec('enemySpread', 4).min, 0);
+  assert.equal(sliderSpec('aimAssist', TUNING_DEFAULTS.aimAssist).min, 0, 'aim assist can be turned off');
+  assert.ok(sliderSpec('mouseSensitivity', TUNING_DEFAULTS.mouseSensitivity).min > 0);
+});
+
+test('aim settings default to 0.1°/px and a 2.5° assist cone', () => {
+  assert.equal(TUNING_DEFAULTS.mouseSensitivity, 0.1);
+  assert.equal(TUNING_DEFAULTS.aimAssist, 2.5);
+  assert.equal(mergeTuning({ aimAssist: 0 }).aimAssist, 0);
 });
 
 test('the enemy count slider stops at the enemy cap in whole ships', () => {
