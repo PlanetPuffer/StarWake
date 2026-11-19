@@ -9,7 +9,7 @@ import { createFlightState, stepFlight, steerTo, forwardOf, upOf } from './fligh
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { aiControls, createAiState, ROLE_STATS } from './ai.js';
+import { aiControls, createAiState, leadTarget, ROLE_STATS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 
 export const EVENT_TYPES = [
@@ -36,6 +36,12 @@ const BOUNDARY_TURN_RATE = 2.5;
 const RESPAWN_DELAY = 2;
 const SPAWN_MIN = 400, SPAWN_MAX = 600;
 const ROLE_WEIGHTS = [['dart', 0.5], ['strafer', 0.3], ['rammer', 0.2]];
+const DEG = Math.PI / 180;
+const TARGET_CONE = 20 * DEG;  // the player's target is the enemy nearest the aim inside this cone
+const TARGET_RANGE = 800;
+const TARGET_KEEP = 1.5;       // a current target is kept until it leaves 1.5× the cone…
+const TARGET_SWITCH = 0.5;     // …or a rival sits at less than half its angle from the aim
+const CONVERGE_RANGE = 250;    // where the player's guns meet with nothing targeted
 
 const UP = new Vector3(0, 1, 0);
 const _m = new Matrix4();
@@ -46,6 +52,8 @@ const _n = new Vector3();
 const _near = [];
 const _home = new Vector3();
 const _homeUp = new Vector3();
+const _rel = new Vector3();
+const _gunLead = new Vector3();
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -159,6 +167,11 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
     step,
   };
   const player = sim.player;
+  player.target = null;         // the enemy the HUD brackets and the guns converge on
+  player.lead = new Vector3();  // where to aim so a bolt meets the target (valid while hasLead)
+  player.hasLead = false;
+  player.leadAngle = Infinity;  // nose to lead point, radians
+  player.onTarget = false;      // a shot fired now would be helped onto (or already meet) the target
 
   function findSpawnPoint() {
     const center = player.alive ? player.flight.position : respawnPoint;
@@ -228,10 +241,68 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
     _v.set(g[0], g[1], g[2]).applyQuaternion(f.quaternion).add(f.position);
     forwardOf(f.quaternion, _n);
     if (owner === 'enemy') spreadDirection(_n, tuning.enemySpread, rng, _n);
+    else aimPlayerBolt(_v, _n);
     _w.copy(_n).multiplyScalar(speed).add(f.velocity);
     if (sim.projectiles.spawn({ pos: _v, vel: _w, damage, owner, life, radius: BOLT_RADIUS })) {
       emit({ type: 'shot', owner, id: ship.id, pos: _v.clone(), dir: _n.clone() });
     }
+  }
+
+  /**
+   * Choose the player's target (nearest the aim, inside the cone and range, sticky against near-ties)
+   * and work out its lead point and whether a shot fired now would be on target.
+   */
+  function aimAtTarget(aimDir) {
+    player.onTarget = false;
+    player.hasLead = false;
+    player.leadAngle = Infinity;
+    if (!player.alive) {
+      player.target = null;
+      return;
+    }
+    const pos = player.flight.position;
+    const angleOf = (e) => {
+      _v.copy(e.flight.position).sub(pos);
+      const d = _v.length();
+      return d > TARGET_RANGE || d < 1e-6 ? Infinity : aimDir.angleTo(_v);
+    };
+    let current = player.target?.alive ? player.target : null;
+    let currentAngle = current ? angleOf(current) : Infinity;
+    if (currentAngle > TARGET_CONE * TARGET_KEEP) { current = null; currentAngle = Infinity; }
+    let best = null, bestAngle = TARGET_CONE;
+    for (const e of sim.enemies) {
+      if (!e.alive || e === current) continue;
+      const a = angleOf(e);
+      if (a < bestAngle) { best = e; bestAngle = a; }
+    }
+    if (best && (!current || bestAngle < currentAngle * TARGET_SWITCH)) current = best;
+    player.target = current;
+    if (!current) return;
+    _rel.copy(current.flight.velocity).sub(player.flight.velocity);
+    if (!leadTarget(pos, current.flight.position, _rel, tuning.boltSpeed, player.lead)) return;
+    player.hasLead = true;
+    _v.copy(player.lead).sub(pos);
+    player.leadAngle = forwardOf(player.flight.quaternion, _n).angleTo(_v);
+    const hitAngle = Math.atan2(current.radius * HIT_SCALE + BOLT_RADIUS, _v.length());
+    player.onTarget = player.leadAngle <= Math.max(tuning.aimAssist * DEG, hitAngle);
+  }
+
+  /**
+   * The direction for a player bolt leaving `gun`: straight onto the target's lead point when the nose is
+   * inside the aim-assist cone, otherwise along a line that meets the boresight at the target's range
+   * (or CONVERGE_RANGE), so the two wing guns converge where the player is aiming.
+   */
+  function aimPlayerBolt(gun, out) {
+    const f = player.flight;
+    if (player.hasLead && tuning.aimAssist > 0 && player.leadAngle <= tuning.aimAssist * DEG) {
+      _rel.copy(player.target.flight.velocity).sub(f.velocity);
+      if (leadTarget(gun, player.target.flight.position, _rel, tuning.boltSpeed, _gunLead)) {
+        out.copy(_gunLead).sub(gun).normalize();
+        return;
+      }
+    }
+    const range = player.hasLead ? player.lead.distanceTo(f.position) : CONVERGE_RANGE;
+    forwardOf(f.quaternion, out).multiplyScalar(range).add(f.position).sub(gun).normalize();
   }
 
   function keepInside(ship, dt) {
@@ -303,7 +374,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       const targets = b.owner === 'player' ? sim.enemies : (player.alive ? [player] : []);
       for (const ship of targets) {
         if (!ship.alive) continue;
-        const t = segmentSphereHit(b.prev, b.pos, ship.flight.position, ship.radius * HIT_SCALE);
+        const t = segmentSphereHit(b.prev, b.pos, ship.flight.position, ship.radius * HIT_SCALE + b.radius);
         if (t === null) continue;
         _v.copy(b.prev).lerp(b.pos, t);
         _w.copy(b.prev).sub(ship.flight.position).normalize();
@@ -316,7 +387,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       asteroidGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
       for (const a of _near) {
         if (!a.alive) continue;
-        const t = segmentSphereHit(b.prev, b.pos, a.pos, a.radius);
+        const t = segmentSphereHit(b.prev, b.pos, a.pos, a.radius + b.radius);
         if (t === null) continue;
         sim.projectiles.kill(b);
         emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, t), shield: false });
@@ -395,6 +466,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       keepInside(e, dt);
     });
 
+    aimAtTarget(controls.aimDir);
     if (trigger(player, player.alive && controls.fire, 1 / tuning.fireRate, dt)) {
       fire(player, tuning.boltSpeed, tuning.boltDamage, tuning.boltLife, 'player');
     }

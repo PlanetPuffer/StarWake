@@ -366,3 +366,95 @@ test('a dart that closes inside 25 units breaks off and opens the range', () => 
   assert.ok(closest < 25, `closest approach ${closest}`);
   assert.ok(after > 40, `range only opened to ${after}`);
 });
+
+const DEG = Math.PI / 180;
+/** Point the player's nose (and aim) along `dir` and give it a steady velocity. */
+function setPlayer(sim, dir, speed = 60) {
+  const p = sim.player.flight;
+  p.position.set(0, 0, 0);
+  p.quaternion.copy(facing(new Vector3(), dir.clone()));
+  p.velocity.copy(dir).setLength(speed);
+}
+/** A dart `dist` ahead on -Z, flying across at `cross` units/s. */
+function crossingDart(sim, dist, cross = 75) {
+  const d = sim.spawnEnemy('dart', new Vector3(0, 0, -dist));
+  d.flight.velocity.set(cross, 0, 0);
+  d.flight.quaternion.copy(facing(d.flight.position, d.flight.position.clone().add(new Vector3(1, 0, 0))));
+  return d;
+}
+/** The one live player bolt, wound back to the moment it left the gun (it has flown one step). */
+function launchedBolt(sim) {
+  let bolt = null;
+  sim.projectiles.forEachActive((b) => { if (b.owner === 'player') bolt = { pos: b.pos.clone().addScaledVector(b.vel, -DT), vel: b.vel.clone() }; });
+  return bolt;
+}
+function closestApproach(p1, v1, p2, v2) {
+  const dp = p2.clone().sub(p1), dv = v2.clone().sub(v1);
+  const t = Math.max(0, -dp.dot(dv) / Math.max(dv.lengthSq(), 1e-12));
+  return dp.addScaledVector(dv, t).length();
+}
+
+test('the target is the enemy nearest the aim inside the cone, and keeps it against a slightly nearer rival', () => {
+  const sim = createSim({ seed: 1, tuning: quiet });
+  const at = (deg, dist) => new Vector3(Math.sin(deg * DEG), 0, -Math.cos(deg * DEG)).multiplyScalar(dist);
+  const a = sim.spawnEnemy('strafer', at(3, 300));
+  const b = sim.spawnEnemy('strafer', at(10, 150));
+  sim.spawnEnemy('strafer', at(40, 100)); // outside the cone
+  sim.step(DT, hold(sim));
+  assert.equal(sim.player.target, a);
+  b.flight.position.copy(at(2.5, 150));
+  sim.step(DT, hold(sim));
+  assert.equal(sim.player.target, a, 'switched to a rival only slightly nearer the aim');
+  b.flight.position.copy(at(0.5, 150));
+  sim.step(DT, hold(sim));
+  assert.equal(sim.player.target, b, 'kept a target while a rival sat right on the aim');
+});
+
+test('an assisted bolt hits a crossing dart at 100, 250 and 400 units with the nose 2° off the lead point', () => {
+  for (const dist of [100, 250, 400]) {
+    const sim = createSim({ seed: 1, tuning: quiet });
+    const dart = crossingDart(sim, dist);
+    const rel = dart.flight.velocity.clone().sub(new Vector3(0, 0, -60));
+    const lead = leadTarget(new Vector3(), dart.flight.position, rel, sim.tuning.boltSpeed, new Vector3());
+    const nose = lead.clone().normalize().applyAxisAngle(new Vector3(0, 1, 0), 2 * DEG);
+    setPlayer(sim, nose);
+    sim.step(DT, hold(sim, { fire: true }));
+    assert.equal(sim.player.target, dart, `no target at ${dist}`);
+    const bolt = launchedBolt(sim);
+    const miss = closestApproach(bolt.pos, bolt.vel, dart.flight.position, dart.flight.velocity);
+    assert.ok(miss < 0.5, `missed by ${miss.toFixed(2)} at ${dist}`);
+  }
+});
+
+test('with aimAssist 0 a bolt leaves along the converged line exactly', () => {
+  const sim = createSim({ seed: 1, tuning: { ...quiet, aimAssist: 0 } });
+  setPlayer(sim, new Vector3(0.3, 0.1, -1).normalize());
+  sim.step(DT, hold(sim, { fire: true }));
+  const bolt = launchedBolt(sim);
+  const p = sim.player.flight;
+  const dir = bolt.vel.clone().sub(p.velocity).normalize();
+  const want = forwardOf(p.quaternion, new Vector3()).multiplyScalar(250).add(p.position).sub(bolt.pos).normalize();
+  assert.ok(dir.distanceTo(want) < 1e-6, `off by ${dir.angleTo(want) / DEG}°`);
+});
+
+test('onTarget is false 6° off the lead point and true on it', () => {
+  for (const [off, want] of [[6, false], [0, true]]) {
+    const sim = createSim({ seed: 1, tuning: quiet });
+    const dart = crossingDart(sim, 200);
+    const rel = dart.flight.velocity.clone().sub(new Vector3(0, 0, -60));
+    const lead = leadTarget(new Vector3(), dart.flight.position, rel, sim.tuning.boltSpeed, new Vector3());
+    setPlayer(sim, lead.normalize().applyAxisAngle(new Vector3(0, 1, 0), off * DEG));
+    sim.step(DT, hold(sim));
+    assert.equal(sim.player.onTarget, want, `${off}° off`);
+  }
+});
+
+test('a bolt grazing a ship within its hit radius plus the bolt radius hits', () => {
+  const sim = createSim({ seed: 1, tuning: quiet });
+  sim.player.flight.position.set(0, 0, 200); // well away from the action
+  const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -60));
+  const offset = dart.radius * 0.9 + 0.4; // outside the hull radius, inside it plus the bolt's own 0.6
+  sim.projectiles.spawn({ pos: new Vector3(offset, 0, -55), vel: new Vector3(0, 0, -420), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+  sim.step(DT, hold(sim));
+  assert.ok(sim.drainEvents().some((e) => e.type === 'hit' && e.targetId === dart.id), 'the graze missed');
+});
