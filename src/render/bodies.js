@@ -5,6 +5,17 @@ import { NOISE_GLSL } from './glsl.js';
 import { glowTexture } from './textures.js';
 
 const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2 };
+const STAR_REFERENCE = 0xffa552; // every star is drawn as bright as an orange one
+// Glow sprites around a star: [size in star radii, opacity]. Kept small so the star doesn't wash out the view.
+const STAR_GLOWS = [[2.4, 0.55], [5.5, 0.14]];
+
+const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+
+/** A star colour scaled to the reference's linear luminance, hue kept, so a white star glares no more than a red one. */
+export function starLight(hex) {
+  const c = new THREE.Color(hex);
+  return c.multiplyScalar(luminance(new THREE.Color(STAR_REFERENCE)) / luminance(c));
+}
 const ATMOSPHERE = { rocky: 0x9fc4ff, ice: 0xbfe9ff, gas: 0xffd9a8 };
 
 const planetVertex = /* glsl */ `
@@ -165,22 +176,26 @@ void main() {
   vec3 N = normalize(vNormalW);
   vec3 V = normalize(cameraPosition - vWorld);
   float limb = pow(max(dot(N, V), 0.0), 0.45);
-  vec3 col = uColor * (2.2 + n * 1.1 + cells * 0.5) * (0.55 + 0.45 * limb);
+  // Only the hottest granules cross the bloom threshold. Bloom passes every pixel above it at full value, and
+  // the disc is large on screen, so a brighter surface turns the whole view to haze.
+  vec3 col = uColor * (1.43 + n * 0.715 + cells * 0.325) * (0.55 + 0.45 * limb);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+/** The star's sphere and glow are drawn with `starLight`; `color` (its raw colour) is what it lights the scene with. */
 export function createStar(star) {
   const group = new THREE.Group();
   group.position.fromArray(star.pos);
   const color = new THREE.Color(star.color);
+  const light = starLight(star.color);
   const material = new THREE.ShaderMaterial({
     vertexShader: planetVertex, fragmentShader: starFragment,
-    uniforms: { uColor: { value: color }, uTime: { value: 0 } },
+    uniforms: { uColor: { value: light }, uTime: { value: 0 } },
   });
   group.add(new THREE.Mesh(new THREE.SphereGeometry(star.radius, 96, 64), material));
-  for (const [scale, opacity] of [[4.5, 0.9], [11, 0.35]]) {
+  for (const [scale, opacity] of STAR_GLOWS) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity,
+      map: glowTexture(), color: light, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity,
     }));
     sprite.scale.setScalar(star.radius * scale);
     group.add(sprite);
