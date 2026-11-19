@@ -47,9 +47,12 @@ test('sliders cannot reach zero where zero would break the game', () => {
   assert.ok(sliderSpec('mouseSensitivity', TUNING_DEFAULTS.mouseSensitivity).min > 0);
 });
 
-test('aim settings default to 0.1°/px and a 2.5° assist cone', () => {
+test('aim settings default to 0.1°/px, a 2.5° assist cone and a 1.8 rad/s unlocked steer rate', () => {
   assert.equal(TUNING_DEFAULTS.mouseSensitivity, 0.1);
   assert.equal(TUNING_DEFAULTS.aimAssist, 2.5);
+  assert.equal(TUNING_DEFAULTS.cursorSteerRate, 1.8);
+  assert.equal(mergeTuning({ cursorSteerRate: 3 }).cursorSteerRate, 3);
+  assert.equal(mergeTuning({ cursorSteerRate: 0 }).cursorSteerRate, 1.8, 'a zero steer rate would freeze unlocked steering');
   assert.equal(mergeTuning({ aimAssist: 0 }).aimAssist, 0);
 });
 
