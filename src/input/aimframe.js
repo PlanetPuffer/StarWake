@@ -1,0 +1,45 @@
+// The aim frame: the direction the player tells the ship to fly toward, plus an
+// "up" for the view. The mouse turns it about its own axes (so loops work and
+// there is no world up to get stuck on); the camera looks along it, and the
+// sim's autopilot turns the ship's nose after it. Axes as in flight.js:
+// forward = -Z, up = +Y, right = +X.
+import { Quaternion, Vector3 } from 'three';
+
+const DEG = Math.PI / 180;
+const AXIS_X = new Vector3(1, 0, 0);
+const AXIS_Y = new Vector3(0, 1, 0);
+const AXIS_Z = new Vector3(0, 0, 1);
+const _q = new Quaternion();
+const _f = new Vector3();
+const _axis = new Vector3();
+
+export function createAimFrame() {
+  const quaternion = new Quaternion();
+  return {
+    quaternion,
+    forward: (out) => out.set(0, 0, -1).applyQuaternion(quaternion),
+    up: (out) => out.set(0, 1, 0).applyQuaternion(quaternion),
+    /** Mouse movement in pixels: right yaws right, down pitches down (up with invertY). */
+    turn(dx, dy, degPerPx, invertY) {
+      quaternion.multiply(_q.setFromAxisAngle(AXIS_Y, -dx * degPerPx * DEG));
+      quaternion.multiply(_q.setFromAxisAngle(AXIS_X, (invertY ? dy : -dy) * degPerPx * DEG));
+      quaternion.normalize();
+    },
+    /** Roll about the aim direction; positive rolls right. */
+    roll(radians) {
+      quaternion.multiply(_q.setFromAxisAngle(AXIS_Z, -radians)).normalize();
+    },
+    /** Keep the aim within `maxRad` of the ship's nose, rotating the whole frame back toward it. */
+    leash(noseDir, maxRad) {
+      _f.set(0, 0, -1).applyQuaternion(quaternion);
+      const angle = _f.angleTo(noseDir);
+      if (angle <= maxRad) return;
+      _axis.crossVectors(_f, noseDir);
+      if (_axis.lengthSq() < 1e-12) _axis.set(0, 1, 0).applyQuaternion(quaternion); // pointing straight away: any perpendicular will do
+      quaternion.premultiply(_q.setFromAxisAngle(_axis.normalize(), angle - maxRad)).normalize();
+    },
+    reset(q) {
+      quaternion.copy(q).normalize();
+    },
+  };
+}
