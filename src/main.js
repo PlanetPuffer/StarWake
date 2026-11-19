@@ -102,7 +102,7 @@ function frame(dt, alpha) {
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
   audio.setEngine(p.alive ? p.flight.throttle : 0, boosting);
-  hud.update(sim, view, gfx.camera, input, fps, dt);
+  hud.update(sim, view, gfx.camera, fps, dt);
 }
 
 const loop = createLoop({
