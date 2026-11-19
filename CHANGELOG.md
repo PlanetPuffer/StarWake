@@ -43,3 +43,32 @@ All notable changes to Starwake are recorded here. The format follows
     all, `N` new sector, `M` mute.
   - Settings (tuning, quality, mute) are remembered in the browser when
     storage is available.
+
+### Changed
+
+- Point-to-fly controls replace the virtual-joystick steering. The mouse
+  turns an aim circle at the screen centre, the camera follows it, and the
+  ship flies toward it. Without pointer lock, hold the cursor near a window
+  edge to keep turning.
+- Aim help:
+  - the guns converge on the targeted enemy's lead point;
+  - inside a small assist cone, shots fly to the lead point;
+  - the gun sight lights up while a shot would hit;
+  - the target is the enemy nearest the aim within 20°, and it stays
+    selected until it leaves the cone or a rival sits much nearer the aim.
+- New tuning settings: `mouseSensitivity` (0.1°/pixel) and `aimAssist`
+  (2.5°, 0 turns it off).
+- Boost moved from Shift to Space.
+- Darts no longer joust and boost away. They top out at 70, break off across
+  your nose and come back. Strafers circle a point ahead of you.
+- A fight's first enemy group arrives from ahead, flying across your path.
+- The HUD's steering reticle is gone; the aim circle and gun sight replace
+  it.
+
+### Fixed
+
+- Shots that grazed a ship counted the bolt's own size, so near-misses that
+  visibly touch now hit.
+- A window opened at zero size no longer breaks the HUD.
+- Pressing Space after resuming no longer presses the pause screen's focused
+  button.
