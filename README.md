@@ -29,7 +29,7 @@ Then open <http://localhost:5173> and click to launch.
 | Left click | Fire |
 | W / S | Throttle up / down |
 | A / D | Roll |
-| Shift | Boost |
+| Space | Boost |
 | Esc | Pause |
 | M | Sound on / off |
 | `` ` `` | Tuning panel |

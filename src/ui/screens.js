@@ -26,6 +26,8 @@ export function createScreens(root, { onLaunch, onResume, onQuality, onMute }) {
     },
     hide() {
       root.hidden = true;
+      // A button left focused would take Space (boost) as a press.
+      if (root.contains(document.activeElement)) document.activeElement.blur();
     },
     setQuality(q) {
       quality.textContent = `Quality: ${q === 'low' ? 'Low' : 'High'}`;

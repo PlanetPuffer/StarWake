@@ -34,12 +34,16 @@ test('aiming right yaws right', () => {
 });
 
 test('keys map to roll, throttle and boost', () => {
-  const c = controlsFromInput(fakeInput({ x: 0, y: 0 }, ['KeyD', 'KeyW', 'ShiftLeft']), TUNING_DEFAULTS);
+  const c = controlsFromInput(fakeInput({ x: 0, y: 0 }, ['KeyD', 'KeyW', 'Space']), TUNING_DEFAULTS);
   assert.equal(c.roll, 1);
   assert.equal(c.throttle, 1);
   assert.equal(c.boost, true);
-  const c2 = controlsFromInput(fakeInput({ x: 0, y: 0 }, ['KeyA', 'KeyS', 'ShiftRight']), TUNING_DEFAULTS);
+  const c2 = controlsFromInput(fakeInput({ x: 0, y: 0 }, ['KeyA', 'KeyS']), TUNING_DEFAULTS);
   assert.equal(c2.roll, -1);
   assert.equal(c2.throttle, -1);
-  assert.equal(c2.boost, true);
+  assert.equal(c2.boost, false);
+});
+
+test('boost is on Space, not Shift', () => {
+  assert.equal(controlsFromInput(fakeInput({ x: 0, y: 0 }, ['ShiftLeft']), TUNING_DEFAULTS).boost, false);
 });

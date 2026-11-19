@@ -10,7 +10,7 @@ All notable changes to Starwake are recorded here. The format follows
 
 - Checkpoint 1, the flight and combat sandbox, built as one HTML page
   (`dist/starwake.html`):
-  - Arcade flight with throttle, roll and boost.
+  - Arcade flight with throttle, roll and boost (Space).
   - Mouse steering works like a virtual joystick. It uses pointer lock where
     the page allows it, and the plain cursor otherwise.
   - A procedurally generated sector from a seed: an asteroid belt, a planet

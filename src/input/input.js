@@ -23,7 +23,7 @@ export function controlsFromInput(input, tuning) {
     yaw: input.aim.x,
     roll: k('KeyD') - k('KeyA'),
     throttle: k('KeyW') - k('KeyS'),
-    boost: input.isDown('ShiftLeft') || input.isDown('ShiftRight'),
+    boost: input.isDown('Space'),
     fire: input.fire,
   };
 }
