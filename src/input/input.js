@@ -24,7 +24,7 @@ export function edgePush(x, y, width, height) {
 /** One step's controls: edge push (unlocked only), roll, then the leash, read out as the aim to fly along. */
 export function controlsFromInput(input, aim, player, tuning, dt) {
   const k = (code) => (input.isDown(code) ? 1 : 0);
-  if (!input.locked) {
+  if (!input.locked && input.cursor) {
     const e = edgePush(input.cursor.x, input.cursor.y, input.viewport.width, input.viewport.height);
     if (e.x || e.y) aim.rotate(e.x * EDGE_RATE * dt, (tuning.invertY ? -e.y : e.y) * EDGE_RATE * dt);
   }
@@ -40,12 +40,16 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
   };
 }
 
-/** `aim` is turned by the mouse only while `input.active` (set by the game while flying). */
+/**
+ * `aim` is turned by the mouse only while `input.active` (set by the game while flying). `cursor` is null until
+ * the mouse moves, and again after a resize, so a stale position can't hold the aim turning toward an edge.
+ */
 export function createInput(element, { tuning, aim }) {
   const down = new Set();
+  const lastCursor = { x: 0, y: 0 };
   const input = {
     active: false,
-    cursor: { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+    cursor: null,
     viewport: { width: window.innerWidth, height: window.innerHeight },
     fire: false,
     locked: false,
@@ -73,8 +77,9 @@ export function createInput(element, { tuning, aim }) {
   });
   window.addEventListener('mousemove', (e) => {
     if (input.active) aim.turn(e.movementX, e.movementY, tuning.mouseSensitivity, tuning.invertY);
-    input.cursor.x = e.clientX;
-    input.cursor.y = e.clientY;
+    lastCursor.x = e.clientX;
+    lastCursor.y = e.clientY;
+    input.cursor = lastCursor;
   });
   element.addEventListener('mousedown', (e) => {
     if (e.button === 0) input.fire = true;
@@ -88,6 +93,7 @@ export function createInput(element, { tuning, aim }) {
   window.addEventListener('resize', () => {
     input.viewport.width = window.innerWidth;
     input.viewport.height = window.innerHeight;
+    input.cursor = null;
   });
   return input;
 }

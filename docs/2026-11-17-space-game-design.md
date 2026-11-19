@@ -154,7 +154,8 @@ adds one or two types, until everything is in play. Environment biases the mix
 1. **Dart:** fast, fragile; swarms in packs. It makes firing passes and
    breaks off across the player's nose, so it stays in view rather than
    streaking past.
-2. **Strafer:** circles the player and fires bursts.
+2. **Strafer:** circles a ring ahead of the player, matching its pace, and
+   turns in for strafing runs that fire bursts.
 3. **Rammer:** glows brighter as it charges at you, then explodes on contact.
 4. **Sniper:** hangs back and charges a long laser, with a visible aim line
    you can dodge.
@@ -335,9 +336,10 @@ errors, frame rate and simulated fights, before handing it over.
 - Planet sectors end with the boss fight back in space.
 - Controls as listed: mouse aims, W/S throttle, A/D roll, Space boost (moved
   from Shift at the user's request).
-- Darts top out at 70 units/s (the player flies at 60, boosts to 150) and
-  break off 150 units out. A fight's first group arrives from ahead, flying
-  across the player's path.
+- Enemy speed is set relative to the player: darts fly 40 units/s faster
+  than you (at least 70, at most 105), break off 150 units out and turn back
+  once they are 320 ahead of you. Strafers circle a ring 250 ahead. A
+  fight's first group arrives from ahead, flying across the player's path.
 - Shields recharge and hull does not.
 - Five upgrade levels per track; one secondary weapon equipped at a time.
 - Planet sectors about one in three, from sector 3, with mandatory surface

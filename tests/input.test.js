@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { controlsFromInput, edgePush, AIM_LEASH } from '../src/input/input.js';
+import { controlsFromInput, createInput, edgePush, AIM_LEASH } from '../src/input/input.js';
 import { createAimFrame } from '../src/input/aimframe.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
@@ -70,4 +70,52 @@ test('keys map to throttle and boost', () => {
 test('boost is on Space, not Shift', () => {
   const c = controlsFromInput(fakeInput({ held: ['ShiftLeft'] }), createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT);
   assert.equal(c.boost, false);
+});
+
+test('edge push waits until the cursor position is known', () => {
+  const aim = createAimFrame();
+  const c = controlsFromInput(fakeInput({ locked: false, cursor: null }), aim, shipFacing(), TUNING_DEFAULTS, DT);
+  assert.ok(c.aimDir.distanceTo(new Vector3(0, 0, -1)) < 1e-12);
+});
+
+test('unlocked, a cursor at the top edge pitches the aim up, and down with invert Y', () => {
+  for (const [invertY, wantUp] of [[false, true], [true, false]]) {
+    const aim = createAimFrame();
+    const c = controlsFromInput(fakeInput({ locked: false, cursor: { x: 400, y: 1 } }), aim, shipFacing(), { ...TUNING_DEFAULTS, invertY }, DT);
+    assert.equal(c.aimDir.y > 0, wantUp, `invertY ${invertY}`);
+  }
+});
+
+/** A minimal browser for createInput: window and document as event targets, and a canvas that can't lock. */
+function fakeBrowser() {
+  const win = Object.assign(new EventTarget(), { innerWidth: 800, innerHeight: 600 });
+  const doc = Object.assign(new EventTarget(), { pointerLockElement: null });
+  const canvas = Object.assign(new EventTarget(), { requestPointerLock: () => Promise.reject(new Error('refused')) });
+  globalThis.window = win;
+  globalThis.document = doc;
+  const mouse = (dx, dy, x = 400, y = 300) => win.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: dx, movementY: dy, clientX: x, clientY: y }));
+  return { win, canvas, mouse };
+}
+
+test('the mouse turns the aim only while input is active (flying), not on the title, pause or tuning screens', () => {
+  const { canvas, mouse } = fakeBrowser();
+  const aim = createAimFrame();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim });
+  mouse(300, 120);
+  assert.ok(aim.forward(new Vector3()).distanceTo(new Vector3(0, 0, -1)) < 1e-12, 'turned while inactive');
+  input.active = true;
+  mouse(100, 0);
+  assert.ok(aim.forward(new Vector3()).x > 0, 'did not turn while active');
+});
+
+test('a resize forgets the cursor position until the mouse moves again', () => {
+  const { win, canvas, mouse } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  assert.equal(input.cursor, null, 'known before any mouse movement');
+  mouse(0, 0, 1000, 300);
+  assert.deepEqual({ ...input.cursor }, { x: 1000, y: 300 });
+  win.innerWidth = 700;
+  win.dispatchEvent(new Event('resize'));
+  assert.equal(input.cursor, null);
+  assert.equal(input.viewport.width, 700);
 });

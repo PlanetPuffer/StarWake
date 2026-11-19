@@ -5,12 +5,11 @@
 // messages, kill count and FPS.
 import * as THREE from 'three';
 import { leadTarget } from '../sim/ai.js';
-import { MAX_ENEMIES } from '../sim/world.js';
+import { MAX_ENEMIES, CONVERGE_RANGE } from '../sim/world.js';
 import { boresight, projectToScreen } from './aim.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
-const SIGHT_RANGE = 250; // sight distance when nothing is targeted (where the guns converge)
 const FLASH_FADE = 1.6; // per second
 
 const el = (tag, cls, parent, text) => {
@@ -128,7 +127,7 @@ export function createHud(root) {
       const targetAt = target ? view.poseOf(target).position : null;
       if (p.alive) {
         // Drawn where the guns converge: the lead point's range with a target, as the sim aims them.
-        const range = target && p.hasLead ? p.lead.distanceTo(p.flight.position) : SIGHT_RANGE;
+        const range = target && p.hasLead ? p.lead.distanceTo(p.flight.position) : CONVERGE_RANGE;
         const s = projectToScreen(boresight(me.position, me.quaternion, range, aimPoint), camera, width, height);
         sight.setAttribute('transform', `translate(${s.x},${s.y})`);
         sight.classList.toggle('hot', p.onTarget);

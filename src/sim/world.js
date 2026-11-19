@@ -43,7 +43,7 @@ const TARGET_CONE = 20 * DEG;  // the player's target is the enemy nearest the a
 const TARGET_RANGE = 800;
 const TARGET_KEEP = 1.5;       // a current target is kept until it leaves 1.5× the cone…
 const TARGET_SWITCH = 0.5;     // …or a rival sits at less than half its angle from the aim
-const CONVERGE_RANGE = 250;    // where the player's guns meet with nothing targeted
+export const CONVERGE_RANGE = 250; // where the player's guns meet with nothing targeted
 
 const UP = new Vector3(0, 1, 0);
 const _m = new Matrix4();
