@@ -4,30 +4,34 @@ import { Quaternion, Vector3, Matrix4 } from 'three';
 import { createSim, spreadDirection, EVENT_TYPES, BOUNDARY_RADIUS, MAX_ENEMIES } from '../src/sim/world.js';
 import { createRng } from '../src/core/rng.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { leadTarget, steerToward } from '../src/sim/ai.js';
-import { forwardOf } from '../src/sim/flight.js';
+import { leadTarget } from '../src/sim/ai.js';
+import { forwardOf, upOf } from '../src/sim/flight.js';
 
 const DT = 1 / 60;
-const idle = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false };
+/** Player controls that keep the current heading, plus any overrides. */
+const hold = (sim, extra = {}) => ({
+  aimDir: forwardOf(sim.player.flight.quaternion, new Vector3()),
+  aimUp: upOf(sim.player.flight.quaternion, new Vector3()),
+  throttle: 0, boost: false, fire: false, ...extra,
+});
 const quiet = { ...TUNING_DEFAULTS, sandboxEnemies: 0 };
 
 /** A simple autopilot: chase the nearest enemy with lead and fire when lined up. */
 function bot(sim) {
   const me = sim.player;
-  if (!me.alive) return idle;
+  if (!me.alive) return hold(sim);
   let best = null, bestD = Infinity;
   for (const e of sim.enemies) {
     const d = e.flight.position.distanceTo(me.flight.position);
     if (e.alive && d < bestD) { best = e; bestD = d; }
   }
-  if (!best) return { ...idle, throttle: 1 };
+  if (!best) return hold(sim, { throttle: 1 });
   const rel = best.flight.velocity.clone().sub(me.flight.velocity);
   const aim = leadTarget(me.flight.position, best.flight.position, rel, sim.tuning.boltSpeed, new Vector3())
     ?? best.flight.position.clone();
   const dir = aim.sub(me.flight.position).normalize();
-  const c = steerToward(me.flight, dir);
   const angle = forwardOf(me.flight.quaternion, new Vector3()).angleTo(dir);
-  return { ...c, throttle: bestD > 150 ? 1 : -1, boost: false, fire: angle < (5 * Math.PI) / 180 && bestD < 500 };
+  return { aimDir: dir, aimUp: upOf(me.flight.quaternion, new Vector3()), throttle: bestD > 150 ? 1 : -1, boost: false, fire: angle < (5 * Math.PI) / 180 && bestD < 500 };
 }
 
 const finite = (v3) => Number.isFinite(v3.x) && Number.isFinite(v3.y) && Number.isFinite(v3.z);
@@ -73,7 +77,7 @@ test('the player kills a dart spawned dead ahead', () => {
   const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -60));
   let died = false;
   for (let i = 0; i < 1.5 / DT && !died; i++) {
-    sim.step(DT, { ...idle, fire: true });
+    sim.step(DT, hold(sim, { fire: true }));
     died = sim.drainEvents().some((e) => e.type === 'explode' && e.id === dart.id);
   }
   assert.ok(died, 'dart survived');
@@ -89,7 +93,7 @@ test('crashing into an asteroid hurts and pushes the ship out', () => {
   p.flight.quaternion.copy(facing(p.flight.position, rock.pos));
   p.flight.velocity.copy(rock.pos).sub(p.flight.position).setLength(60);
   const before = p.dmg.hull + p.dmg.shield;
-  for (let i = 0; i < 0.3 / DT; i++) sim.step(DT, { ...idle, throttle: 1 });
+  for (let i = 0; i < 0.3 / DT; i++) sim.step(DT, hold(sim, { throttle: 1 }));
   assert.ok(p.dmg.hull + p.dmg.shield < before, 'no crash damage');
   assert.ok(p.flight.position.distanceTo(rock.pos) >= rock.radius, 'ship ended inside the rock');
   assert.ok(sim.drainEvents().some((e) => e.type === 'playerHit'));
@@ -101,7 +105,7 @@ test('a rammer explodes on the player', () => {
   const before = sim.player.dmg.hull + sim.player.dmg.shield;
   const events = [];
   for (let i = 0; i < 4 / DT && rammer.alive; i++) {
-    sim.step(DT, idle);
+    sim.step(DT, hold(sim));
     events.push(...sim.drainEvents());
   }
   assert.equal(rammer.alive, false);
@@ -120,7 +124,7 @@ test('the boundary turns the player back', () => {
   const start = p.flight.position.length();
   const events = [];
   for (let i = 0; i < 12 / DT; i++) {
-    sim.step(DT, idle);
+    sim.step(DT, hold(sim));
     events.push(...sim.drainEvents());
   }
   assert.ok(events.some((e) => e.type === 'boundary' && e.inside === false));
@@ -132,7 +136,7 @@ test('invincible blocks all player damage', () => {
   const sim = createSim({ seed: 1, tuning: quiet });
   sim.invincible = true;
   const rammer = sim.spawnEnemy('rammer', new Vector3(0, 0, -50));
-  for (let i = 0; i < 4 / DT && rammer.alive; i++) sim.step(DT, idle);
+  for (let i = 0; i < 4 / DT && rammer.alive; i++) sim.step(DT, hold(sim));
   assert.equal(rammer.alive, false);
   assert.equal(sim.player.dmg.hull, TUNING_DEFAULTS.playerHull);
   assert.equal(sim.player.dmg.shield, TUNING_DEFAULTS.playerShield);
@@ -145,7 +149,7 @@ test('the player respawns at full strength two seconds after dying', () => {
   sim.spawnEnemy('rammer', new Vector3(0, 0, -50));
   const events = [];
   for (let i = 0; i < 7 / DT; i++) {
-    sim.step(DT, idle);
+    sim.step(DT, hold(sim));
     events.push(...sim.drainEvents());
   }
   const died = events.findIndex((e) => e.type === 'playerDestroyed');
@@ -167,7 +171,7 @@ test('a dart boosting at a big asteroid steers clear with room to spare', () => 
   dart.ai.breakDir.copy(rock.pos).sub(start).normalize();
   let closest = Infinity;
   for (let i = 0; i < 3 / DT && dart.alive; i++) {
-    sim.step(DT, idle);
+    sim.step(DT, hold(sim));
     closest = Math.min(closest, dart.flight.position.distanceTo(rock.pos) - rock.radius);
   }
   assert.ok(dart.alive, 'dart crashed');
@@ -196,7 +200,7 @@ function enemyShotAngles(enemySpread, seconds) {
   sim.spawnEnemy('dart', new Vector3(-10, 0, -170));
   const angles = [];
   for (let i = 0; i < seconds / DT; i++) {
-    sim.step(DT, idle);
+    sim.step(DT, hold(sim));
     for (const ev of sim.drainEvents()) {
       if (ev.type !== 'shot' || ev.owner !== 'enemy') continue;
       const shooter = sim.enemies.find((e) => e.id === ev.id);
@@ -250,7 +254,7 @@ function playerFireRate(fireRate, seconds) {
   const sim = createSim({ seed: 1, tuning: { ...quiet, fireRate, boltLife: 0.2 } });
   let shots = 0;
   for (let i = 0; i < seconds / DT; i++) {
-    sim.step(DT, { ...idle, fire: true });
+    sim.step(DT, hold(sim, { fire: true }));
     shots += sim.drainEvents().filter((e) => e.type === 'shot' && e.owner === 'player').length;
   }
   return shots / seconds;
@@ -269,7 +273,7 @@ test('the spawner never fields more enemies than the sandbox count', () => {
     sim.invincible = true;
     let most = 0;
     for (let i = 0; i < 60 / DT; i++) {
-      sim.step(DT, idle);
+      sim.step(DT, hold(sim));
       most = Math.max(most, sim.enemies.length);
     }
     assert.equal(most, 1, `seed ${seed} fielded ${most}`);
@@ -284,7 +288,7 @@ test("the star's heat burns a ship flying near it", () => {
   p.flight.quaternion.copy(facing(p.flight.position, p.flight.position.clone().add(new Vector3(1, 0, 0))));
   p.flight.velocity.set(8, 0, 0);
   const before = p.dmg.shield + p.dmg.hull;
-  for (let i = 0; i < 2 / DT; i++) sim.step(DT, idle);
+  for (let i = 0; i < 2 / DT; i++) sim.step(DT, hold(sim));
   const burned = before - (p.dmg.shield + p.dmg.hull);
   assert.ok(Math.abs(burned - 16) < 2, `burned ${burned}, expected about 8/s for 2 s`);
 });
@@ -297,7 +301,7 @@ test('flying into the planet hurts and leaves the ship outside it', () => {
   p.flight.quaternion.copy(facing(p.flight.position, planet.pos));
   p.flight.velocity.set(0, 0, -40);
   const before = p.dmg.shield + p.dmg.hull;
-  for (let i = 0; i < 1 / DT; i++) sim.step(DT, { ...idle, throttle: 1 });
+  for (let i = 0; i < 1 / DT; i++) sim.step(DT, hold(sim, { throttle: 1 }));
   assert.ok(p.dmg.shield + p.dmg.hull < before - 10, 'no damage from the planet');
   assert.ok(p.flight.position.distanceTo(planet.pos) >= planet.radius, 'ship ended up inside the planet');
 });
@@ -312,7 +316,7 @@ test('shooting a big rock splits it into half-size pieces', () => {
   p.flight.velocity.set(0, 0, 0);
   const events = [];
   for (let i = 0; i < 4 / DT && rock.alive; i++) {
-    sim.step(DT, { ...idle, throttle: -1, fire: true });
+    sim.step(DT, hold(sim, { throttle: -1, fire: true }));
     events.push(...sim.drainEvents());
   }
   assert.equal(rock.alive, false, 'rock survived 4 s of fire');
@@ -331,7 +335,7 @@ test('a strafer fires in bursts of at most four shots', () => {
   const strafer = sim.spawnEnemy('strafer', new Vector3(0, 30, -150));
   const times = [];
   for (let i = 0; i < 25 / DT; i++) {
-    sim.step(DT, idle);
+    sim.step(DT, hold(sim));
     for (const ev of sim.drainEvents()) if (ev.type === 'shot' && ev.id === strafer.id) times.push(sim.time);
   }
   const bursts = [];
@@ -351,7 +355,7 @@ test('a dart that closes inside 25 units breaks off and opens the range', () => 
   const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -90));
   let brokeAt = -1, closest = Infinity, after = 0;
   for (let i = 0; i < 12 / DT; i++) {
-    sim.step(DT, idle);
+    sim.step(DT, hold(sim));
     const d = dart.flight.position.distanceTo(sim.player.flight.position);
     if (brokeAt < 0) {
       closest = Math.min(closest, d);

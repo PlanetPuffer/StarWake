@@ -66,6 +66,29 @@ function stepBoost(s, pressed, p, dt) {
   }
 }
 
+const AUTOPILOT_GAIN = 6;  // full turn rate until within ~10° of the aim, then easing in
+const BANK = 25 * Math.PI / 180; // lean into turns at full yaw
+const _inv = new Quaternion();
+const _local = new Vector3();
+const clamp1 = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
+
+/**
+ * Autopilot: pitch/yaw/roll commands (each in [-1, 1]) that turn the nose onto
+ * `aimDir` and the ship's up onto `aimUp`, banking a little into turns. The
+ * commands shrink with the remaining angle, so the nose eases in and stops on
+ * the aim instead of overshooting it.
+ */
+export function steerTo(s, aimDir, aimUp, gain = AUTOPILOT_GAIN) {
+  _inv.copy(s.quaternion).invert();
+  _local.copy(aimDir).applyQuaternion(_inv);
+  const ahead = -_local.z;
+  const yaw = clamp1(Math.atan2(_local.x, ahead) * gain);
+  const pitch = clamp1(Math.atan2(_local.y, Math.hypot(_local.x, ahead)) * gain);
+  _local.copy(aimUp).applyQuaternion(_inv); // the wanted up, in the ship's frame
+  const roll = Math.hypot(_local.x, _local.y) < 1e-6 ? 0 : clamp1((Math.atan2(_local.x, _local.y) + yaw * BANK) * gain);
+  return { pitch, yaw, roll };
+}
+
 export function stepFlight(s, c, p, dt) {
   if (!(dt > 0)) return;
 

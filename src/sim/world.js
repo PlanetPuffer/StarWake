@@ -5,7 +5,7 @@ import { createRng } from '../core/rng.js';
 import { planSandbox } from '../gen/scene.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
-import { createFlightState, stepFlight, forwardOf } from './flight.js';
+import { createFlightState, stepFlight, steerTo, forwardOf, upOf } from './flight.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
@@ -44,6 +44,8 @@ const _v = new Vector3();
 const _w = new Vector3();
 const _n = new Vector3();
 const _near = [];
+const _home = new Vector3();
+const _homeUp = new Vector3();
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -235,7 +237,8 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
   function keepInside(ship, dt) {
     const f = ship.flight;
     const outside = f.position.length() > BOUNDARY_RADIUS;
-    if (outside) f.quaternion.rotateTowards(lookRotation(f.position, respawnPoint, _q), BOUNDARY_TURN_RATE * dt);
+    // The player's autopilot is steered home instead (see step), so its own flight model does the turning.
+    if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, respawnPoint, _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
   }
@@ -380,7 +383,11 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
 
     if (player.alive) {
-      stepFlight(player.flight, controls, tuning, dt);
+      // The player steers by aim direction; past the boundary the autopilot is pointed home.
+      const f = player.flight;
+      const aimDir = player.outside ? _home.copy(respawnPoint).sub(f.position).normalize() : controls.aimDir;
+      const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
+      stepFlight(f, { ...steerTo(f, aimDir, aimUp), throttle: controls.throttle, boost: controls.boost }, tuning, dt);
       keepInside(player, dt);
     }
     sim.enemies.forEach((e, i) => {
