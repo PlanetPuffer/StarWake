@@ -1,41 +1,104 @@
-// Boot: wires the sim, the view, input, HUD and the fixed-step loop together,
-// with a launch screen and pause (Esc, losing pointer lock, or leaving the tab).
+// Boot: wires the sim, the view, input, sound, HUD, screens and the tuning
+// panel to the fixed-step loop. The game is in one of four modes:
+//   title   → the launch screen over a still of the sector
+//   playing → the loop runs
+//   paused  → Esc, losing pointer lock, or leaving the window/tab
+//   tuning  → the tuning panel is open (sim frozen, cursor free)
+import { Vector3 } from 'three';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
-import { createSim } from './sim/world.js';
+import { createSim, MAX_ENEMIES } from './sim/world.js';
+import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
+import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createLoop } from './core/loop.js';
+import { createStorage } from './core/storage.js';
+import { createAudio } from './audio/audio.js';
 import { createHud } from './ui/hud.js';
+import { createScreens } from './ui/screens.js';
+import { createTuningPanel } from './ui/tuning.js';
+
+const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
+const SPAWN_AHEAD = 150;
+const DEBUG_KEYS = [
+  ['I', 'Invincible on / off'],
+  ['1', 'Spawn a dart pack ahead'],
+  ['2', 'Spawn a strafer ahead'],
+  ['3', 'Spawn a rammer ahead'],
+  ['K', 'Destroy all enemies'],
+  ['N', 'New sector (random seed)'],
+  ['M', 'Sound on / off'],
+  ['`', 'Open / close this panel'],
+];
 
 const canvas = document.getElementById('game');
-const hudRoot = document.getElementById('hud');
-const screen = document.getElementById('screen');
-const screenTitle = document.getElementById('screen-title');
-const screenAction = document.getElementById('screen-action');
-
-const seed = (Math.random() * 2 ** 32) >>> 0;
-const gfx = createRenderer(canvas);
-const sim = createSim({ seed });
-const view = createView(sim, gfx);
+const storage = createStorage('starwake');
+const tuning = mergeTuning(storage.get('tuning', null));
+const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
+const audio = createAudio();
+audio.setMuted(storage.get('muted', false) === true);
 const input = createInput(canvas);
-const hud = createHud(hudRoot);
+const hud = createHud(document.getElementById('hud'));
 
-let fps = 60;
+let sim = null;
+let view = null;
+let mode;
+setMode('title');
 let started = false;
 let hadLock = false;
+let wasBoosting = false;
+let fps = 60;
+
+/** The page mirrors the mode so CSS can hide the flight-only HUD on the title, pause and tuning screens. */
+function setMode(m) {
+  mode = m;
+  document.body.dataset.mode = m;
+}
+
+const randomSeed = () => (Math.random() * 2 ** 32) >>> 0;
+
+/** (Re)build the sector. The tuning object is shared, so panel changes carry over. */
+function build(seed) {
+  if (view) view.dispose();
+  sim = createSim({ seed, tuning });
+  view = createView(sim, gfx);
+  wasBoosting = false;
+}
+
+function falloff(pos) {
+  const t = 1 - pos.distanceTo(gfx.camera.position) / HEARING_RANGE;
+  return t > 0 ? t * t : 0;
+}
+
+function route(ev) {
+  switch (ev.type) {
+    case 'shot':
+      if (ev.owner === 'player') audio.blaster();
+      else audio.enemyBlaster(falloff(ev.pos));
+      break;
+    case 'hit': audio.hit(ev.shield, falloff(ev.pos)); break;
+    case 'explode': audio.explosion(ev.size, falloff(ev.pos)); break;
+    case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
+    case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
+    case 'shieldDown':
+      hud.message('SHIELDS DOWN', 1.5);
+      audio.shieldDown();
+      break;
+    case 'playerDestroyed': hud.message('SHIP DESTROYED', 2); break;
+    case 'playerRespawn': hud.message('RELAUNCHED', 1.2); break;
+    case 'boundary': hud.message(ev.inside ? 'BACK IN THE SECTOR' : 'LEAVING THE SECTOR — TURNING BACK', 2.5); break;
+    default: break;
+  }
+}
 
 function frame(dt, alpha) {
   if (dt > 0) fps += (1 / dt - fps) * 0.08;
-  for (const ev of view.frame(dt, alpha)) {
-    switch (ev.type) {
-      case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
-      case 'shieldDown': hud.message('SHIELDS DOWN', 1.5); break;
-      case 'playerDestroyed': hud.message('SHIP DESTROYED', 2); break;
-      case 'playerRespawn': hud.message('RELAUNCHED', 1.2); break;
-      case 'boundary': hud.message(ev.inside ? 'BACK IN THE SECTOR' : 'LEAVING THE SECTOR — TURNING BACK', 2.5); break;
-      default: break;
-    }
-  }
+  for (const ev of view.frame(dt, alpha)) route(ev);
+  const p = sim.player;
+  const boosting = p.alive && p.flight.boosting;
+  if (boosting !== wasBoosting) audio.boost(boosting);
+  wasBoosting = boosting;
+  audio.setEngine(p.alive ? p.flight.throttle : 0, boosting);
   hud.update(sim, gfx.camera, input, fps, dt);
 }
 
@@ -47,35 +110,126 @@ const loop = createLoop({
   frame,
 });
 
-function showScreen(title, action) {
-  screenTitle.textContent = title;
-  screenAction.textContent = action;
-  screen.hidden = false;
+function stopPlaying() {
+  loop.setPaused(true);
+  input.fire = false;
+  audio.suspend();
 }
 
 function pause() {
-  if (!started || loop.paused) return;
-  loop.setPaused(true);
-  input.fire = false;
-  showScreen('PAUSED', 'Click to resume');
+  if (mode !== 'playing') return;
+  setMode('paused');
+  stopPlaying();
+  screens.showPause();
 }
 
-function resume() {
-  screen.hidden = true;
+function play() {
+  setMode('playing');
+  panel.close();
+  screens.hide();
+  audio.resume();
   input.requestLock();
   input.recentre();
+  loop.setPaused(false);
   if (!started) {
     started = true;
-    loop.setPaused(false);
     loop.start();
-  } else {
-    loop.setPaused(false);
   }
 }
 
-screen.addEventListener('click', resume);
+function openTuning() {
+  if (mode === 'title' || mode === 'tuning') return;
+  setMode('tuning');
+  stopPlaying();
+  screens.hide();
+  panel.open();
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+/** Show the frozen frame again after something cleared the canvas (resize, quality change). */
+function redrawIfStill() {
+  if (mode !== 'playing') gfx.render();
+}
+
+function setMuted(m) {
+  audio.setMuted(m);
+  storage.set('muted', audio.muted);
+  screens.setMuted(audio.muted);
+}
+
+function spawnAhead(role) {
+  const p = sim.player;
+  if (!p.alive) return;
+  const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(SPAWN_AHEAD).add(p.flight.position);
+  if (sim.spawnGroup(role, at).length === 0) hud.message(`ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
+}
+
+function debugKey(code) {
+  switch (code) {
+    case 'KeyI':
+      sim.invincible = !sim.invincible;
+      hud.message(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF', 1.2);
+      break;
+    case 'Digit1': spawnAhead('dart'); break;
+    case 'Digit2': spawnAhead('strafer'); break;
+    case 'Digit3': spawnAhead('rammer'); break;
+    case 'KeyK': sim.killAllEnemies(); break;
+    case 'KeyN':
+      build(randomSeed());
+      hud.message(`NEW SECTOR · SEED ${sim.seed}`, 2);
+      break;
+    default: break;
+  }
+}
+
+const screens = createScreens(document.getElementById('screen'), {
+  onLaunch: play,
+  onResume: play,
+  onQuality() {
+    gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');
+    storage.set('quality', gfx.quality);
+    screens.setQuality(gfx.quality);
+    redrawIfStill();
+  },
+  onMute: () => setMuted(!audio.muted),
+});
+screens.setQuality(gfx.quality);
+screens.setMuted(audio.muted);
+
+const panel = createTuningPanel(document.getElementById('tuning'), {
+  tuning,
+  defaults: TUNING_DEFAULTS,
+  getSeed: () => sim.seed,
+  onSeed(seed) {
+    build(seed);
+    frame(0, 1);
+    panel.refresh();
+  },
+  onChange: () => storage.set('tuning', tuning),
+  onClose: play,
+  debugKeys: DEBUG_KEYS,
+});
+
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') pause();
+  if (e.repeat) return;
+  const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && e.target.type !== 'range';
+  if (e.code === 'Escape') {
+    if (mode === 'tuning') {
+      panel.close();
+      setMode('paused');
+      screens.showPause();
+    } else pause();
+    return;
+  }
+  if (typing) return;
+  if (e.code === 'Backquote') {
+    if (mode === 'tuning') play();
+    else openTuning();
+  } else if (e.code === 'KeyM') {
+    setMuted(!audio.muted);
+  } else if (mode === 'playing') {
+    debugKey(e.code);
+  }
 });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
@@ -86,11 +240,15 @@ window.addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
 });
-// The canvas clears on resize; redraw the frozen frame so the pause screen keeps its backdrop.
-window.addEventListener('resize', () => {
-  if (loop.paused || !started) gfx.render();
-});
+window.addEventListener('resize', redrawIfStill);
 
+build(randomSeed());
 // One frame places the chase camera so the title screen sits over the sector.
 frame(0, 1);
-window.starwake = { sim, view, gfx, input, loop };
+
+window.starwake = {
+  get sim() { return sim; },
+  get view() { return view; },
+  tuning, gfx, input, audio, loop,
+  get mode() { return mode; },
+};

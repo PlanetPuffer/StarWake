@@ -43,6 +43,8 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       camera.updateProjectionMatrix();
     },
     render() {
+      // A page can boot before its window has a size; there is nothing to draw into until it does.
+      if (canvas.width === 0 || canvas.height === 0) return;
       if (gfx.quality === 'high') composer.render();
       else renderer.render(scene, camera);
     },

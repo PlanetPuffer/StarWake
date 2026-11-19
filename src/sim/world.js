@@ -131,6 +131,21 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       emit({ type: 'spawn', ship });
       return ship;
     },
+    /** Spawn a role's usual group: darts fly in packs of three sharing a livery, others alone. Returns what spawned. */
+    spawnGroup(role, position) {
+      const lead = sim.spawnEnemy(role, position);
+      if (!lead) return [];
+      const group = [lead];
+      if (role !== 'dart') return group;
+      for (let i = 0; i < 2; i++) {
+        const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
+        const mate = sim.spawnEnemy('dart', wing);
+        if (!mate) break;
+        mate.palette = { ...lead.palette };
+        group.push(mate);
+      }
+      return group;
+    },
     killAllEnemies() {
       for (const e of sim.enemies) if (e.alive) destroy(e, false);
       compactEnemies();
@@ -322,13 +337,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       if (roll < w) { role = r; break; }
       roll -= w;
     }
-    const lead = sim.spawnEnemy(role);
-    if (!lead || role !== 'dart') return;
-    for (let i = 0; i < 2; i++) {
-      const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
-      const mate = sim.spawnEnemy('dart', wing);
-      if (mate) mate.palette = { ...lead.palette };
-    }
+    sim.spawnGroup(role);
   }
 
   function respawnPlayer() {

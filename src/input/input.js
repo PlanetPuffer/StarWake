@@ -30,7 +30,6 @@ export function controlsFromInput(input, tuning) {
 
 export function createInput(element) {
   const down = new Set();
-  const pressedOnce = new Set();
   const cursor = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
   const input = {
     aim: { x: 0, y: 0 },
@@ -39,11 +38,6 @@ export function createInput(element) {
     altFire: false,
     locked: false,
     isDown: (code) => down.has(code),
-    pressed(code) {
-      const hit = pressedOnce.has(code);
-      pressedOnce.delete(code);
-      return hit;
-    },
     requestLock() {
       try {
         const p = element.requestPointerLock?.();
@@ -76,7 +70,6 @@ export function createInput(element) {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (!e.repeat) pressedOnce.add(e.code);
     down.add(e.code);
     if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Backquote') e.preventDefault();
   });

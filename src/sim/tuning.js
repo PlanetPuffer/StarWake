@@ -9,3 +9,19 @@ export const TUNING_DEFAULTS = Object.freeze({
   sandboxEnemies: 6,
   invertY: false,
 });
+
+/** Keys where zero is a real setting. Every other number must stay positive (a zero fire rate or hull breaks the game). */
+export const TUNING_ZERO_OK = Object.freeze(new Set(['minSpeed', 'boostRefillDelay', 'boostMinStart', 'boostFov', 'enemySpread', 'sandboxEnemies']));
+
+/** Saved settings laid over the defaults. Unknown keys, wrong types and unusable numbers fall back to the default. */
+export function mergeTuning(saved) {
+  const out = { ...TUNING_DEFAULTS };
+  if (!saved || typeof saved !== 'object') return out;
+  for (const key of Object.keys(TUNING_DEFAULTS)) {
+    const v = saved[key];
+    if (typeof v !== typeof TUNING_DEFAULTS[key]) continue;
+    if (typeof v === 'number' && (!Number.isFinite(v) || v < 0 || (v === 0 && !TUNING_ZERO_OK.has(key)))) continue;
+    out[key] = v;
+  }
+  return out;
+}

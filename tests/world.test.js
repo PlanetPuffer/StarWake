@@ -187,6 +187,28 @@ test('enemy fire uses the tuned spread', () => {
   assert.equal(TUNING_DEFAULTS.enemySpread, 4);
 });
 
+test('spawnGroup puts a dart pack of three, in one livery, near the given point', () => {
+  const sim = createSim({ seed: 3, tuning: quiet });
+  const at = new Vector3(0, 100, -300);
+  const pack = sim.spawnGroup('dart', at);
+  assert.equal(pack.length, 3);
+  assert.equal(sim.enemies.length, 3);
+  for (const d of pack) {
+    assert.equal(d.role, 'dart');
+    assert.ok(d.flight.position.distanceTo(at) < 25);
+    assert.deepEqual(d.palette, pack[0].palette);
+  }
+});
+
+test('spawnGroup spawns larger roles alone, and nothing at the cap', () => {
+  const sim = createSim({ seed: 3, tuning: quiet });
+  const one = sim.spawnGroup('strafer', new Vector3(0, 100, -300));
+  assert.equal(one.length, 1);
+  assert.equal(one[0].role, 'strafer');
+  for (let i = sim.enemies.length; i < MAX_ENEMIES; i++) sim.spawnEnemy('rammer', new Vector3(i * 30, 200, -300));
+  assert.deepEqual(sim.spawnGroup('dart', new Vector3(0, 300, -300)), []);
+});
+
 test('spawnEnemy refuses past the enemy cap', () => {
   const sim = createSim({ seed: 1, tuning: quiet });
   for (let i = 0; i < MAX_ENEMIES; i++) assert.ok(sim.spawnEnemy('strafer', new Vector3(i * 30, 200, -300)));
