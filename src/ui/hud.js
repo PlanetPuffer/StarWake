@@ -2,15 +2,18 @@
 // centre (where the player is telling the ship to fly), the gun sight where the
 // nose points (warm when a shot would land), a bracket and lead marker on the
 // sim's target, edge arrows for off-screen enemies, hit flashes, centre
-// messages, kill count and FPS.
+// messages, kill count and FPS. Without pointer lock it also draws the cursor
+// as a steer marker with the dead zone, and says why the mouse isn't held.
 import * as THREE from 'three';
 import { leadTarget } from '../sim/ai.js';
 import { MAX_ENEMIES, CONVERGE_RANGE } from '../sim/world.js';
+import { STEER_DEAD_ZONE } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
 const FLASH_FADE = 1.6; // per second
+export const LOCK_NOTICE = 'MOUSE LOCK UNAVAILABLE HERE · HOLD THE CURSOR OFF-CENTRE TO TURN · CHROME OR EDGE CAN LOCK IT';
 
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
@@ -43,6 +46,9 @@ function gauge(parent, label, cls) {
 export function createHud(root) {
   root.replaceChildren();
   const overlay = svg('svg', { class: 'hud-svg' }, root);
+  const deadZone = svg('circle', { class: 'dead-zone' }, overlay);
+  const steerLine = svg('line', { class: 'steer-line' }, overlay);
+  const steer = svg('circle', { class: 'steer', r: 6 }, overlay);
   const aimCircle = svg('circle', { class: 'aim', r: 10 }, overlay);
   const sight = svg('path', { class: 'sight', d: 'M-14 0h8M6 0h8M0 -14v8M0 6v8' }, overlay);
   const lead = svg('rect', { class: 'lead', width: 12, height: 12, transform: 'rotate(45)' }, overlay);
@@ -65,6 +71,7 @@ export function createHud(root) {
   const kills = el('div', 'status-kills', status, 'KILLS 0');
   const fpsEl = el('div', 'fps', root, '-- FPS');
   const msg = el('div', 'message', root);
+  const lockNotice = el('div', 'lock-notice', root, LOCK_NOTICE);
   let msgTimer = 0;
 
   const w = new THREE.Vector3();
@@ -86,8 +93,11 @@ export function createHud(root) {
       flashLevel.top = Math.min(1, flashLevel.top + Math.max(0, w.y) + behind);
       flashLevel.bottom = Math.min(1, flashLevel.bottom + Math.max(0, -w.y) + behind);
     },
-    /** Markers are placed on ships as drawn (`view.poseOf`), so they stay glued to the interpolated meshes. */
-    update(sim, view, camera, fps, dt) {
+    /**
+     * Markers are placed on ships as drawn (`view.poseOf`), so they stay glued to the interpolated meshes.
+     * `input` gives the lock state and cursor for the unlocked steer marker and the lock notice.
+     */
+    update(sim, view, camera, fps, dt, input) {
       const width = window.innerWidth, height = window.innerHeight;
       overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
@@ -101,6 +111,22 @@ export function createHud(root) {
       const cx = width / 2, cy = height / 2;
       aimCircle.setAttribute('cx', cx); aimCircle.setAttribute('cy', cy);
       overlay.classList.toggle('dead', !p.alive);
+
+      // Unlocked: the cursor is the steering input, so draw it, the dead zone it must leave, and why.
+      const unlocked = !input.locked;
+      document.body.toggleAttribute('data-unlocked', unlocked);
+      lockNotice.classList.toggle('show', unlocked && input.lockFailed);
+      const dz = STEER_DEAD_ZONE * Math.min(width, height) / 2;
+      deadZone.setAttribute('cx', cx); deadZone.setAttribute('cy', cy); deadZone.setAttribute('r', dz);
+      deadZone.style.display = unlocked ? '' : 'none';
+      const c = unlocked ? input.cursor : null;
+      steer.style.display = c ? '' : 'none';
+      steerLine.style.display = c && Math.hypot(c.x - cx, c.y - cy) > dz ? '' : 'none';
+      if (c) {
+        steer.setAttribute('cx', c.x); steer.setAttribute('cy', c.y);
+        steerLine.setAttribute('x1', cx); steerLine.setAttribute('y1', cy);
+        steerLine.setAttribute('x2', c.x); steerLine.setAttribute('y2', c.y);
+      }
 
       const me = view.poseOf(p);
       sim.enemies.forEach((e, i) => {

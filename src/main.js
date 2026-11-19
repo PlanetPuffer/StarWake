@@ -102,19 +102,18 @@ function frame(dt, alpha) {
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
   audio.setEngine(p.alive ? p.flight.throttle : 0, boosting);
-  hud.update(sim, view, gfx.camera, fps, dt);
+  hud.update(sim, view, gfx.camera, fps, dt, input);
 }
 
-const loop = createLoop({
-  step(dt) {
-    view.beforeStep();
-    const wasAlive = sim.player.alive;
-    sim.step(dt, controlsFromInput(input, aim, sim.player, sim.tuning, dt));
-    // A relaunch starts the aim on the fresh ship, not wherever it pointed at death.
-    if (!wasAlive && sim.player.alive) aim.reset(sim.player.flight.quaternion);
-  },
-  frame,
-});
+function step(dt) {
+  view.beforeStep();
+  const wasAlive = sim.player.alive;
+  sim.step(dt, controlsFromInput(input, aim, sim.player, sim.tuning, dt));
+  // A relaunch starts the aim on the fresh ship, not wherever it pointed at death.
+  if (!wasAlive && sim.player.alive) aim.reset(sim.player.flight.quaternion);
+}
+
+const loop = createLoop({ step, frame });
 
 function stopPlaying() {
   loop.setPaused(true);
@@ -253,4 +252,10 @@ window.starwake = {
   get view() { return view; },
   tuning, gfx, input, aim, audio, loop,
   get mode() { return mode; },
+  /** Debug: run `seconds` of fixed steps and draw one frame, for checks in a tab that gets no animation frames. */
+  advance(seconds) {
+    const dt = 1 / 60;
+    for (let i = 0; i < Math.round(seconds / dt); i++) step(dt);
+    frame(dt, 1);
+  },
 };

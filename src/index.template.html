@@ -32,9 +32,14 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .lead { fill: none; stroke: var(--hud); stroke-width: 1.5; }
 .hud-svg .arrow { fill: var(--hull); opacity: 0.85; }
 .hud-svg .arrow-rammer { fill: var(--danger); }
-.hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
+.hud-svg .steer { fill: none; stroke: var(--hud); stroke-width: 1.5; opacity: 0.9; }
+.hud-svg .steer-line { stroke: var(--hud); stroke-width: 1; opacity: 0.3; }
+.hud-svg .dead-zone { fill: none; stroke: var(--hud-dim); stroke-width: 1; stroke-dasharray: 3 5; }
+.hud-svg.dead .aim, .hud-svg.dead .sight, .hud-svg.dead .steer, .hud-svg.dead .steer-line, .hud-svg.dead .dead-zone { display: none; }
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js). */
-body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .message { visibility: hidden; }
+body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .message, body:not([data-mode="playing"]) .lock-notice { visibility: hidden; }
+/* Without pointer lock the HUD draws the cursor as a steer marker, so the system cursor is hidden in flight. */
+body[data-mode="playing"][data-unlocked] { cursor: none; }
 
 /* Directional hit flash: a red glow on the edge the shot came from. */
 .flash { position: absolute; opacity: 0; }
@@ -62,6 +67,10 @@ body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .messa
 .status-sector { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--hud-dim); }
 .status-kills { font-size: 20px; font-weight: 600; letter-spacing: 0.14em; color: var(--hud); }
 .fps { position: absolute; right: 28px; top: 24px; font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
+
+/* Shown in flight when the page refused pointer lock */
+.lock-notice { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); width: min(560px, 50vw); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--hud-dim); display: none; }
+.lock-notice.show { display: block; }
 
 /* Centre message */
 .message { position: absolute; left: 0; right: 0; top: 24vh; text-align: center; font-size: 18px; font-weight: 600; letter-spacing: 0.32em; color: var(--hud); text-shadow: 0 0 14px rgba(159, 226, 255, 0.6); opacity: 0; transition: opacity 0.2s; }
