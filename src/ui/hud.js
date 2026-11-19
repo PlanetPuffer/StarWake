@@ -1,14 +1,17 @@
-// Heads-up display: shield/hull/boost gauges, steering reticle, a lead marker
-// on the targeted enemy, edge arrows for off-screen enemies, hit flashes,
-// centre messages, kill count and FPS.
+// Heads-up display: shield/hull/boost gauges, the steering stick (centre ring,
+// reticle and the line between them), the gun sight where the nose points, a
+// bracket and lead marker on the targeted enemy, edge arrows for off-screen
+// enemies, hit flashes, centre messages, kill count and FPS.
 import * as THREE from 'three';
 import { leadTarget } from '../sim/ai.js';
-import { forwardOf } from '../sim/flight.js';
 import { MAX_ENEMIES } from '../sim/world.js';
+import { forwardOf } from '../sim/flight.js';
+import { boresight, projectToScreen } from './aim.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const TARGET_CONE = (15 * Math.PI) / 180;
 const ARROW_RANGE = 800;
+const SIGHT_RANGE = 250; // sight distance when nothing is targeted
 const FLASH_FADE = 1.6; // per second
 
 const el = (tag, cls, parent, text) => {
@@ -45,6 +48,7 @@ export function createHud(root) {
   const line = svg('line', { class: 'aim-line' }, overlay);
   const cross = svg('circle', { class: 'crosshair', r: 7 }, overlay);
   const reticle = svg('circle', { class: 'reticle', r: 11 }, overlay);
+  const sight = svg('path', { class: 'sight', d: 'M-14 0h8M6 0h8M0 -14v8M0 6v8' }, overlay);
   const lead = svg('rect', { class: 'lead', width: 12, height: 12, transform: 'rotate(45)' }, overlay);
   const bracket = svg('rect', { class: 'bracket' }, overlay);
   const arrows = Array.from({ length: MAX_ENEMIES }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
@@ -67,16 +71,11 @@ export function createHud(root) {
   const msg = el('div', 'message', root);
   let msgTimer = 0;
 
-  const v = new THREE.Vector3();
   const w = new THREE.Vector3();
   const fwd = new THREE.Vector3();
   const rel = new THREE.Vector3();
+  const aimPoint = new THREE.Vector3();
   const inv = new THREE.Quaternion();
-
-  function toScreen(world, camera, width, height) {
-    v.copy(world).project(camera);
-    return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height };
-  }
 
   return {
     message(text, seconds = 2) {
@@ -92,7 +91,8 @@ export function createHud(root) {
       flashLevel.top = Math.min(1, flashLevel.top + Math.max(0, w.y) + behind);
       flashLevel.bottom = Math.min(1, flashLevel.bottom + Math.max(0, -w.y) + behind);
     },
-    update(sim, camera, input, fps, dt) {
+    /** Markers are placed on ships as drawn (`view.poseOf`), so they stay glued to the interpolated meshes. */
+    update(sim, view, camera, input, fps, dt) {
       const width = window.innerWidth, height = window.innerHeight;
       overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
@@ -110,18 +110,17 @@ export function createHud(root) {
       line.setAttribute('x2', input.cursor.x); line.setAttribute('y2', input.cursor.y);
       overlay.classList.toggle('dead', !p.alive);
 
+      const me = view.poseOf(p);
+      forwardOf(me.quaternion, fwd);
       let target = null, best = TARGET_CONE;
-      forwardOf(p.flight.quaternion, fwd);
       sim.enemies.forEach((e, i) => {
         const arrow = arrows[i];
-        w.copy(e.flight.position).sub(camera.position);
-        const s = toScreen(e.flight.position, camera, width, height);
-        const inFront = w.dot(camera.getWorldDirection(v)) > 0;
-        const onScreen = inFront && s.x >= 0 && s.x <= width && s.y >= 0 && s.y <= height;
-        const dist = e.flight.position.distanceTo(p.flight.position);
-        if (!onScreen && dist < ARROW_RANGE && p.alive) {
+        const at = view.poseOf(e).position;
+        const s = projectToScreen(at, camera, width, height);
+        const onScreen = s.inFront && s.x >= 0 && s.x <= width && s.y >= 0 && s.y <= height;
+        if (!onScreen && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
           let dx = s.x - cx, dy = s.y - cy;
-          if (!inFront) { dx = -dx; dy = -dy; }
+          if (!s.inFront) { dx = -dx; dy = -dy; }
           const ang = Math.atan2(dy, dx);
           const rx = width / 2 - 40, ry = height / 2 - 40;
           const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-6), ry / Math.abs(Math.sin(ang) || 1e-6));
@@ -131,21 +130,28 @@ export function createHud(root) {
         } else {
           arrow.style.display = 'none';
         }
-        const angle = fwd.angleTo(w.copy(e.flight.position).sub(p.flight.position));
+        const angle = fwd.angleTo(w.copy(at).sub(me.position));
         if (onScreen && angle < best) { best = angle; target = e; }
       });
       for (let i = sim.enemies.length; i < arrows.length; i++) arrows[i].style.display = 'none';
 
-      if (target && p.alive) {
+      const targetAt = target && p.alive ? view.poseOf(target).position : null;
+      if (p.alive) {
+        const range = targetAt ? targetAt.distanceTo(me.position) : SIGHT_RANGE;
+        const s = projectToScreen(boresight(me.position, me.quaternion, range, aimPoint), camera, width, height);
+        sight.setAttribute('transform', `translate(${s.x},${s.y})`);
+      }
+
+      if (targetAt) {
         rel.copy(target.flight.velocity).sub(p.flight.velocity);
-        const s = toScreen(target.flight.position, camera, width, height);
-        const size = Math.max(18, Math.min(70, 2600 / Math.max(1, target.flight.position.distanceTo(camera.position))));
+        const s = projectToScreen(targetAt, camera, width, height);
+        const size = Math.max(18, Math.min(70, 2600 / Math.max(1, targetAt.distanceTo(camera.position))));
         bracket.setAttribute('x', s.x - size / 2); bracket.setAttribute('y', s.y - size / 2);
         bracket.setAttribute('width', size); bracket.setAttribute('height', size);
         bracket.style.display = '';
-        const aim = leadTarget(p.flight.position, target.flight.position, rel, sim.tuning.boltSpeed, w);
+        const aim = leadTarget(me.position, targetAt, rel, sim.tuning.boltSpeed, w);
         if (aim) {
-          const l = toScreen(aim, camera, width, height);
+          const l = projectToScreen(aim, camera, width, height);
           lead.setAttribute('transform', `translate(${l.x},${l.y - 8.5}) rotate(45)`);
           lead.style.display = '';
         } else lead.style.display = 'none';

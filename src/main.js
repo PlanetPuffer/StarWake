@@ -11,8 +11,8 @@ import { createSim, MAX_ENEMIES } from './sim/world.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
-import { createLoop } from './core/loop.js';
-import { createStorage } from './core/storage.js';
+import { createLoop } from './platform/loop.js';
+import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
@@ -44,7 +44,6 @@ let sim = null;
 let view = null;
 let mode;
 setMode('title');
-let started = false;
 let hadLock = false;
 let wasBoosting = false;
 let fps = 60;
@@ -99,7 +98,7 @@ function frame(dt, alpha) {
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
   audio.setEngine(p.alive ? p.flight.throttle : 0, boosting);
-  hud.update(sim, gfx.camera, input, fps, dt);
+  hud.update(sim, view, gfx.camera, input, fps, dt);
 }
 
 const loop = createLoop({
@@ -131,10 +130,7 @@ function play() {
   input.requestLock();
   input.recentre();
   loop.setPaused(false);
-  if (!started) {
-    started = true;
-    loop.start();
-  }
+  loop.start();
 }
 
 function openTuning() {

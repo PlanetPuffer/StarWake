@@ -107,7 +107,6 @@ export function buildShipMesh(plan, palette) {
 
   const engineSize = plan.radius * 0.38;
   group.userData = {
-    materials,
     /** throttle 0..1, boost 0..1 */
     setEngines(throttle, boost) {
       const heat = 0.35 + throttle * 0.65 + boost * 0.8;

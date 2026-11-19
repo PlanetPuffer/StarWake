@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createStorage } from '../src/core/storage.js';
+import { createStorage } from '../src/platform/storage.js';
 
 test('a backing store that throws falls back to defaults without throwing', () => {
   const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
@@ -10,7 +10,7 @@ test('a backing store that throws falls back to defaults without throwing', () =
 });
 
 test('no backing store at all behaves the same', () => {
-  const s = createStorage('sw', undefined);
+  const s = createStorage('sw', null); // null, not undefined: undefined would fall through to the default (global) backing
   assert.deepEqual(s.get('tuning', { a: 1 }), { a: 1 });
   assert.doesNotThrow(() => s.set('tuning', { a: 2 }));
 });

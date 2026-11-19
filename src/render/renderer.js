@@ -20,7 +20,8 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   scene.background = new THREE.Color(0x000000);
   const camera = new THREE.PerspectiveCamera(70, 1, 0.5, 20000);
 
-  const composer = new EffectComposer(renderer);
+  // The canvas's own antialiasing does not reach the composer's offscreen buffers, so they multisample themselves.
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.72);
   composer.addPass(bloom);

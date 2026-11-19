@@ -73,7 +73,7 @@ export function createAudio(Ctx = globalThis.AudioContext) {
     f.frequency.setValueAtTime(f0, t);
     f.frequency.exponentialRampToValueAtTime(f1, t + dur);
     src.connect(f).connect(envelope(t, peak, 0.006, dur));
-    src.start(t, Math.random() * 1.5);
+    src.start(t, Math.random() * Math.max(0, white.duration - dur - 0.05)); // leave room for the whole sound
     src.stop(t + dur + 0.05);
   }
 

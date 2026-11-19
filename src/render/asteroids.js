@@ -9,28 +9,35 @@ const VARIANTS = 6;
 const HEADROOM = 200;
 const TINTS = [0x8d8378, 0x6f655c, 0x9a8a76, 0x7b6f69, 0x5f5a55, 0xa38f7a];
 
-function rockGeometry(seed) {
+/**
+ * A rock shape scaled so the sim's collision sphere (radius 1 before instance
+ * scaling) sits on its outer surface: proportions stay close to round, and the
+ * sphere passes through the 90th-percentile vertex, so only a few bumps poke
+ * past it and no flank sits far inside it (which would be an invisible wall).
+ */
+export function rockGeometry(seed) {
   const rng = createRng(seed);
   const noise = createNoise3D(rng);
-  const stretch = new THREE.Vector3(rng.range(0.75, 1.25), rng.range(0.7, 1.1), rng.range(0.8, 1.3));
+  const stretch = new THREE.Vector3(rng.range(0.9, 1.1), rng.range(0.85, 1.0), rng.range(0.92, 1.12));
   const geo = mergeVertices(new THREE.IcosahedronGeometry(1, 3));
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
+  const lengths = new Float32Array(pos.count);
   const v = new THREE.Vector3();
-  let maxLen = 0;
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
     const big = fbm3(noise, v.x * 1.2, v.y * 1.2, v.z * 1.2, { octaves: 3 });
     const fine = fbm3(noise, v.x * 4 + 9, v.y * 4, v.z * 4, { octaves: 4 });
     const crater = Math.max(0, fbm3(noise, v.x * 2.5 + 3, v.y * 2.5, v.z * 2.5, { octaves: 2 }) - 0.35);
-    const r = 1 + big * 0.32 + fine * 0.08 - crater * 0.45;
+    const r = 1 + big * 0.2 + fine * 0.06 - crater * 0.35;
     v.multiplyScalar(r).multiply(stretch);
     pos.setXYZ(i, v.x, v.y, v.z);
-    maxLen = Math.max(maxLen, v.length());
+    lengths[i] = v.length();
     const shade = 0.75 + fine * 0.35 - crater * 0.5;
     colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = shade;
   }
-  geo.scale(1 / maxLen, 1 / maxLen, 1 / maxLen); // unit bounding radius, so instance scale = sim radius
+  const outer = lengths.slice().sort()[Math.floor(pos.count * 0.9)];
+  geo.scale(1 / outer, 1 / outer, 1 / outer);
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   return geo;
@@ -90,7 +97,10 @@ export function createAsteroids(sim) {
       for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
     },
     dispose() {
-      for (const mesh of meshes) mesh.geometry.dispose();
+      for (const mesh of meshes) {
+        mesh.geometry.dispose();
+        mesh.dispose(); // frees the instance buffers on the GPU
+      }
       material.dispose();
     },
   };

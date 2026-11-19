@@ -151,6 +151,7 @@ export function createEffects(scene) {
     dispose() {
       scene.remove(points, bolts);
       geo.dispose(); material.dispose(); boltGeo.dispose(); boltMat.dispose();
+      bolts.dispose(); // frees the instance buffers on the GPU
     },
   };
 }

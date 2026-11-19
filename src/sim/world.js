@@ -131,13 +131,17 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       emit({ type: 'spawn', ship });
       return ship;
     },
-    /** Spawn a role's usual group: darts fly in packs of three sharing a livery, others alone. Returns what spawned. */
-    spawnGroup(role, position) {
+    /**
+     * Spawn a role's usual group: darts fly in packs of three sharing a livery, others alone.
+     * `limit` caps the group size (the spawner passes what is left of the sandbox count). Returns what spawned.
+     */
+    spawnGroup(role, position, limit = Infinity) {
+      if (limit < 1) return [];
       const lead = sim.spawnEnemy(role, position);
       if (!lead) return [];
       const group = [lead];
       if (role !== 'dart') return group;
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < 2 && group.length < limit; i++) {
         const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
         const mate = sim.spawnEnemy('dart', wing);
         if (!mate) break;
@@ -198,6 +202,21 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       if (r.shieldBroken) emit({ type: 'shieldDown' });
     }
     if (r.destroyed) destroy(ship, byPlayer);
+  }
+
+  /**
+   * Gun cooldown. While the trigger is held, the time left over past each shot
+   * carries into the next, so the average rate is exactly 1/period rather than
+   * rounded down to whole steps. Released, no credit builds up.
+   */
+  function trigger(ship, held, period, dt) {
+    ship.fireCooldown -= dt;
+    if (held && ship.fireCooldown <= 0) {
+      ship.fireCooldown += period;
+      return true;
+    }
+    if (ship.fireCooldown < 0) ship.fireCooldown = 0;
+    return false;
   }
 
   function fire(ship, speed, damage, life, owner) {
@@ -330,14 +349,15 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
 
   function spawner(dt) {
     sim.spawnTimer -= dt;
-    if (sim.spawnTimer > 0 || sim.enemies.length >= Math.min(tuning.sandboxEnemies, MAX_ENEMIES)) return;
+    const room = Math.min(tuning.sandboxEnemies, MAX_ENEMIES) - sim.enemies.length;
+    if (sim.spawnTimer > 0 || room < 1) return;
     sim.spawnTimer = rng.range(1, 2);
     let roll = rng.next(), role = 'dart';
     for (const [r, w] of ROLE_WEIGHTS) {
       if (roll < w) { role = r; break; }
       roll -= w;
     }
-    sim.spawnGroup(role);
+    sim.spawnGroup(role, undefined, room);
   }
 
   function respawnPlayer() {
@@ -368,16 +388,12 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       keepInside(e, dt);
     });
 
-    player.fireCooldown = Math.max(0, player.fireCooldown - dt);
-    if (player.alive && controls.fire && player.fireCooldown <= 0) {
+    if (trigger(player, player.alive && controls.fire, 1 / tuning.fireRate, dt)) {
       fire(player, tuning.boltSpeed, tuning.boltDamage, tuning.boltLife, 'player');
-      player.fireCooldown += 1 / tuning.fireRate;
     }
     sim.enemies.forEach((e, i) => {
-      e.fireCooldown = Math.max(0, e.fireCooldown - dt);
-      if (enemyControls[i].fire && e.fireCooldown <= 0 && e.plan.guns.length > 0) {
+      if (trigger(e, enemyControls[i].fire && e.plan.guns.length > 0, ROLE_STATS[e.role].fireInterval, dt)) {
         fire(e, tuning.enemyBoltSpeed, tuning.enemyBoltDamage, ENEMY_BOLT_LIFE, 'enemy');
-        e.fireCooldown += ROLE_STATS[e.role].fireInterval;
       }
     });
 

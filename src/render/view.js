@@ -62,9 +62,20 @@ export function createView(sim, gfx) {
   let boostT = 0;
   let time = 0;
 
+  /** A teleport, not motion: drop the interpolation history and let the camera snap behind the ship. */
+  function snap(ship) {
+    const entry = ships.get(ship.id);
+    if (entry) {
+      entry.prevPos.copy(ship.flight.position);
+      entry.prevQuat.copy(ship.flight.quaternion);
+    }
+    rig.ready = false;
+  }
+
   function handle(ev) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
+      case 'playerRespawn': snap(sim.player); break;
       case 'despawn': removeShip(ev.id); break;
       case 'explode': effects.explosion(ev.pos, Math.max(1, ev.size * 0.6)); break;
       case 'hit': effects.sparks(ev.pos, ev.shield); break;
@@ -75,6 +86,10 @@ export function createView(sim, gfx) {
 
   return {
     effects,
+    /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
+    poseOf(ship) {
+      return ships.get(ship.id)?.mesh ?? ship.flight;
+    },
     beforeStep() {
       for (const entry of ships.values()) {
         entry.prevPos.copy(entry.ship.flight.position);

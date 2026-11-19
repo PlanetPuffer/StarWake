@@ -39,6 +39,7 @@ const _fwd = new Vector3();
 const _a = new Vector3();
 const _b = new Vector3();
 const _desired = new Vector3();
+const _steer = new Vector3(); // steer()'s own scratch, so callers may pass _desired as the seek direction
 const _avoid = new Vector3();
 const _aim = new Vector3();
 const _rel = new Vector3();
@@ -125,9 +126,9 @@ function target(sim) {
 }
 
 function steer(ship, sim, seekDir, avoidWeight) {
-  _desired.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid), avoidWeight);
-  if (_desired.lengthSq() < 1e-12) _desired.copy(seekDir);
-  return steerToward(ship.flight, _desired.normalize());
+  _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid), avoidWeight);
+  if (_steer.lengthSq() < 1e-12) _steer.copy(seekDir); // avoidance cancelled the seek exactly: just seek
+  return steerToward(ship.flight, _steer.normalize());
 }
 
 function dart(ship, sim, dt) {

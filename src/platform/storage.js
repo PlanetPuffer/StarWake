@@ -1,4 +1,4 @@
-// Browser storage that never throws: private windows and sandboxed frames can
+// Browser storage (localStorage) that never throws: private windows and sandboxed frames can
 // refuse it, and the game must still run (it just won't remember settings).
 
 function defaultBacking() {

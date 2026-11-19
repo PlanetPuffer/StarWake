@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceAccumulator } from '../src/core/loop.js';
+import { advanceAccumulator } from '../src/platform/loop.js';
 
 const DT = 1 / 60;
 

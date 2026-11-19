@@ -35,7 +35,6 @@ export function createInput(element) {
     aim: { x: 0, y: 0 },
     cursor,
     fire: false,
-    altFire: false,
     locked: false,
     isDown: (code) => down.has(code),
     requestLock() {
@@ -71,13 +70,14 @@ export function createInput(element) {
 
   window.addEventListener('keydown', (e) => {
     down.add(e.code);
+    // Keep these keys from scrolling or typing in flight, but leave form fields (the tuning panel) alone.
+    if (e.target.closest?.('input, textarea, select, button')) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Backquote') e.preventDefault();
   });
   window.addEventListener('keyup', (e) => down.delete(e.code));
   window.addEventListener('blur', () => {
     down.clear();
     input.fire = false;
-    input.altFire = false;
   });
   window.addEventListener('mousemove', (e) => {
     if (input.locked) {
@@ -92,17 +92,16 @@ export function createInput(element) {
   });
   element.addEventListener('mousedown', (e) => {
     if (e.button === 0) input.fire = true;
-    if (e.button === 2) input.altFire = true;
   });
   window.addEventListener('mouseup', (e) => {
     if (e.button === 0) input.fire = false;
-    if (e.button === 2) input.altFire = false;
   });
   element.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('pointerlockchange', () => {
     input.locked = document.pointerLockElement === element;
-    if (input.locked) clampCursor();
-    updateAim();
+    // A fresh lock starts the virtual stick centred, whatever the cursor did while the lock was pending.
+    if (input.locked) input.recentre();
+    else updateAim();
   });
   document.addEventListener('pointerlockerror', () => { input.locked = false; });
   window.addEventListener('resize', () => {
