@@ -5,6 +5,8 @@ import { createSpatialGrid } from '../sim/collision.js';
 
 export const FIELD_RADIUS = 900;
 export const CLEAR_RADIUS = 60;
+/** A drawn rock may bump out this far past its collision radius; rocks are spaced so their drawn shapes never touch. */
+export const ROCK_EXTENT = 1.15;
 const TARGET_ASTEROIDS = 260;
 const MIN_R = 3, MAX_R = 45;
 const PLACE_ATTEMPTS = 40;
@@ -47,8 +49,8 @@ function planAsteroids(r) {
       const l = len(pos);
       if (l > FIELD_RADIUS || l - radius < CLEAR_RADIUS) continue;
       near.length = 0;
-      grid.query(toV(pos), radius + MAX_R, near);
-      if (near.some((o) => Math.hypot(o.pos[0] - pos[0], o.pos[1] - pos[1], o.pos[2] - pos[2]) < o.radius + radius)) continue;
+      grid.query(toV(pos), (radius + MAX_R) * ROCK_EXTENT, near);
+      if (near.some((o) => Math.hypot(o.pos[0] - pos[0], o.pos[1] - pos[1], o.pos[2] - pos[2]) < (o.radius + radius) * ROCK_EXTENT)) continue;
       const rock = {
         pos, radius,
         axis: unitVector(r),

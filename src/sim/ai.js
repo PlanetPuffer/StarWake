@@ -1,0 +1,207 @@
+// Enemy behaviour. Each role turns a picture of the fight into flight controls:
+// Darts swarm and dive, Strafers circle and burst, Rammers charge.
+import { Quaternion, Vector3 } from 'three';
+import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
+
+export const ROLE_STATS = {
+  dart: {
+    hull: 20, shield: 0, fireInterval: 0.25,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 25, accel: 50, pitchRate: 2.1, yawRate: 1.9, rollRate: 3.2, alignRate: 3.0 },
+  },
+  strafer: {
+    hull: 40, shield: 20, fireInterval: 0.12,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 20, pitchRate: 1.5, yawRate: 1.4, rollRate: 2.4, alignRate: 2.5 },
+  },
+  rammer: {
+    hull: 25, shield: 0, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 15, boostSpeed: 125, boostMax: 1000, boostMinStart: 1, pitchRate: 1.6, yawRate: 1.5, alignRate: 3.5 },
+  },
+};
+
+const STEER_GAIN = 2.5;
+const BANK = 0.7;
+const DART_FIRE_CONE = (8 * Math.PI) / 180;
+const DART_FIRE_RANGE = 250;
+const DART_BREAK_DIST = 25;
+const STRAFER_FIRE_CONE = (10 * Math.PI) / 180;
+const STRAFER_BURST_TIME = 0.48; // four shots at the strafer fire interval
+const RAMMER_BOOST_CONE = (20 * Math.PI) / 180;
+const LOOKAHEAD = 2;
+const AVOID_MARGIN = 14;
+const AVOID_STRENGTH = 4;
+const BOOST_CLEAR = 0.3; // darts only boost when the path ahead is this clear
+
+const clamp1 = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
+const _inv = new Quaternion();
+const _local = new Vector3();
+const _right = new Vector3();
+const _fwd = new Vector3();
+const _a = new Vector3();
+const _b = new Vector3();
+const _desired = new Vector3();
+const _steer = new Vector3(); // steer()'s own scratch, so callers may pass _desired as the seek direction
+const _avoid = new Vector3();
+const _aim = new Vector3();
+const _rel = new Vector3();
+const _near = [];
+
+/** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
+export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
+  const dx = targetPos.x - shooterPos.x, dy = targetPos.y - shooterPos.y, dz = targetPos.z - shooterPos.z;
+  const a = targetVel.lengthSq() - speed * speed;
+  const b = 2 * (dx * targetVel.x + dy * targetVel.y + dz * targetVel.z);
+  const c = dx * dx + dy * dy + dz * dz;
+  let t;
+  if (Math.abs(a) < 1e-9) {
+    if (Math.abs(b) < 1e-12) return null;
+    t = -c / b;
+  } else {
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) return null;
+    const sq = Math.sqrt(disc);
+    const t1 = (-b - sq) / (2 * a), t2 = (-b + sq) / (2 * a);
+    t = t1 > 0 && t2 > 0 ? Math.min(t1, t2) : Math.max(t1, t2);
+  }
+  if (!(t > 0)) return null;
+  return out.copy(targetVel).multiplyScalar(t).add(targetPos);
+}
+
+/** Pitch/yaw toward a world direction in the ship's own frame, banking into the turn. */
+export function steerToward(flight, worldDir) {
+  _inv.copy(flight.quaternion).invert();
+  _local.copy(worldDir).applyQuaternion(_inv);
+  const ahead = -_local.z;
+  const yaw = clamp1(Math.atan2(_local.x, ahead) * STEER_GAIN);
+  const pitch = clamp1(Math.atan2(_local.y, Math.hypot(_local.x, ahead)) * STEER_GAIN);
+  const rightY = rightOf(flight.quaternion, _right).y;
+  const roll = clamp1((rightY + Math.sin(yaw * BANK)) * 3);
+  return { pitch, yaw, roll };
+}
+
+/** Sum of pushes away from asteroids and big bodies on the ship's path over the next LOOKAHEAD seconds. */
+function avoidance(ship, sim, out) {
+  out.set(0, 0, 0);
+  const pos = ship.flight.position, vel = ship.flight.velocity;
+  const travel = vel.length() * LOOKAHEAD;
+  if (travel < 1e-6) return out;
+  _a.copy(vel).multiplyScalar(LOOKAHEAD * 0.5).add(pos);
+  _near.length = 0;
+  sim.asteroidGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
+  const obstacles = _near.concat(sim.bodies);
+  for (const o of obstacles) {
+    if (o.alive === false) continue;
+    _b.copy(o.pos).sub(pos);
+    const t = Math.max(0, Math.min(1, _b.dot(vel) / (vel.lengthSq() * LOOKAHEAD)));
+    _a.copy(vel).multiplyScalar(t * LOOKAHEAD).add(pos); // closest point on the path
+    _b.copy(_a).sub(o.pos);
+    const clearance = o.radius + ship.radius + AVOID_MARGIN;
+    const d = _b.length();
+    if (d >= clearance) continue;
+    if (d < 1e-6) upOf(ship.flight.quaternion, _b);
+    else _b.divideScalar(d);
+    out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
+  }
+  return out;
+}
+
+function separation(ship, sim, out) {
+  for (const other of sim.enemies) {
+    if (other === ship || !other.alive || other.role !== ship.role) continue;
+    _b.copy(ship.flight.position).sub(other.flight.position);
+    const d = _b.length();
+    if (d > 1e-6 && d < 25) out.addScaledVector(_b, (25 - d) / (25 * d));
+  }
+  return out;
+}
+
+function randomUnit(rng, out) {
+  const z = rng.range(-1, 1), a = rng.range(0, Math.PI * 2), s = Math.sqrt(1 - z * z);
+  return out.set(s * Math.cos(a), s * Math.sin(a), z);
+}
+
+/** Target the player while alive; otherwise loiter around the respawn point. */
+function target(sim) {
+  const p = sim.player;
+  return p.alive ? p.flight : { position: sim.respawnPoint, velocity: sim.zero };
+}
+
+function steer(ship, sim, seekDir, avoidWeight) {
+  _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid), avoidWeight);
+  if (_steer.lengthSq() < 1e-12) _steer.copy(seekDir); // avoidance cancelled the seek exactly: just seek
+  return steerToward(ship.flight, _steer.normalize());
+}
+
+function dart(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const dist = t.position.distanceTo(f.position);
+  if (ai.mode === 'attack' && dist < DART_BREAK_DIST) {
+    ai.mode = 'breakoff';
+    ai.timer = sim.rng.range(1.5, 2.5);
+    ai.breakDir.copy(f.position).sub(t.position).normalize().addScaledVector(randomUnit(sim.rng, _b), 0.8).normalize();
+  }
+  if (ai.mode === 'breakoff') {
+    ai.timer -= dt;
+    if (ai.timer <= 0) ai.mode = 'attack';
+    const c = steer(ship, sim, ai.breakDir, 1.5);
+    return { ...c, throttle: 1, boost: _avoid.length() < BOOST_CLEAR, fire: false };
+  }
+  _rel.copy(t.velocity).sub(f.velocity);
+  if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
+  const dir = _aim.sub(f.position).normalize();
+  const angle = forwardOf(f.quaternion, _fwd).angleTo(dir);
+  _desired.copy(dir);
+  separation(ship, sim, _desired);
+  const c = steer(ship, sim, _desired.normalize(), 1.5);
+  return { ...c, throttle: 1, boost: false, fire: sim.player.alive && angle < DART_FIRE_CONE && dist < DART_FIRE_RANGE };
+}
+
+function strafer(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, t = target(sim);
+  _b.copy(t.position).sub(f.position);
+  const dist = _b.length();
+  if (ai.mode === 'orbit') {
+    ai.timer -= dt;
+    if (ai.timer <= 0) { ai.mode = 'run'; ai.timer = 2.5; ai.burst = 0; }
+    const radial = _b.divideScalar(Math.max(dist, 1e-6));
+    _desired.crossVectors(ai.axis, radial);
+    if (_desired.lengthSq() < 1e-6) _desired.crossVectors(_a.set(0, 1, 0), radial);
+    _desired.normalize().addScaledVector(radial, clamp1((dist - ai.orbitR) / 40));
+    return { ...steer(ship, sim, _desired.normalize(), 2), throttle: 1, boost: false, fire: false };
+  }
+  ai.timer -= dt;
+  _rel.copy(t.velocity).sub(f.velocity);
+  if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
+  const dir = _aim.sub(f.position).normalize();
+  const aligned = forwardOf(f.quaternion, _fwd).angleTo(dir) < STRAFER_FIRE_CONE && dist < 300;
+  if (aligned || ai.burst > 0) ai.burst += dt;
+  if (ai.burst >= STRAFER_BURST_TIME || ai.timer <= 0) {
+    ai.mode = 'orbit';
+    ai.timer = sim.rng.range(3, 5);
+  }
+  const firing = sim.player.alive && ai.burst > 0 && ai.burst < STRAFER_BURST_TIME;
+  return { ...steer(ship, sim, dir, 1.5), throttle: 1, boost: false, fire: firing };
+}
+
+function rammer(ship, sim) {
+  const f = ship.flight, t = target(sim);
+  const dist = t.position.distanceTo(f.position);
+  const lead = (dist / Math.max(f.velocity.length(), 30)) * 0.5;
+  _aim.copy(t.velocity).multiplyScalar(lead).add(t.position);
+  const dir = _aim.sub(f.position).normalize();
+  const angle = forwardOf(f.quaternion, _fwd).angleTo(dir);
+  ship.ai.charge = sim.player.alive ? Math.max(0, Math.min(1, 1 - dist / 250)) : 0;
+  return { ...steer(ship, sim, dir, 0.8), throttle: 1, boost: sim.player.alive && angle < RAMMER_BOOST_CONE && dist < 300, fire: false };
+}
+
+/** Fresh per-ship AI state for a role. */
+export function createAiState(role, rng) {
+  if (role === 'dart') return { mode: 'attack', timer: 0, breakDir: new Vector3() };
+  if (role === 'strafer') return { mode: 'orbit', timer: rng.range(3, 5), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
+  return { charge: 0 };
+}
+
+const BEHAVIOURS = { dart, strafer, rammer };
+
+export function aiControls(ship, sim, dt) {
+  return BEHAVIOURS[ship.role](ship, sim, dt);
+}

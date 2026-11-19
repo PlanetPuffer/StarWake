@@ -1,0 +1,102 @@
+// Chase camera, plus the two things that make speed readable in empty space:
+// drifting dust around the camera and speed streaks while boosting.
+import * as THREE from 'three';
+import { forwardOf, upOf } from '../sim/flight.js';
+
+const OFFSET = new THREE.Vector3(0, 3.2, 11);
+const LOOK_AHEAD = 40;
+const BASE_FOV = 70;
+const FOLLOW_RATE = 7;
+
+const _v = new THREE.Vector3();
+const _t = new THREE.Vector3();
+
+export function createChaseRig() {
+  return { quaternion: new THREE.Quaternion(), ready: false };
+}
+
+/** Position the camera behind the ship. The rig's orientation lags the ship's, so turns swing the view. */
+export function updateChaseCamera(camera, rig, position, quaternion, dt, boostT, boostFov) {
+  if (!rig.ready) {
+    rig.quaternion.copy(quaternion);
+    rig.ready = true;
+  } else {
+    rig.quaternion.slerp(quaternion, 1 - Math.exp(-FOLLOW_RATE * dt));
+  }
+  camera.position.copy(OFFSET).applyQuaternion(rig.quaternion).add(position);
+  camera.up.copy(upOf(rig.quaternion, _v));
+  _t.copy(position).addScaledVector(forwardOf(rig.quaternion, _v), LOOK_AHEAD);
+  camera.lookAt(_t);
+  const fov = BASE_FOV + boostFov * boostT;
+  if (Math.abs(camera.fov - fov) > 0.01) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+}
+
+const DUST_COUNT = 900;
+const DUST_BOX = 220;
+
+export function createSpaceDust() {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(DUST_COUNT * 3);
+  for (let i = 0; i < pos.length; i++) pos[i] = (Math.random() - 0.5) * DUST_BOX;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uCam: { value: new THREE.Vector3() }, uBox: { value: DUST_BOX } },
+    vertexShader: /* glsl */ `
+      uniform vec3 uCam;
+      uniform float uBox;
+      varying float vFade;
+      void main() {
+        vec3 p = mod(position - uCam + uBox * 0.5, uBox) - uBox * 0.5 + uCam;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        float d = length(p - uCam);
+        vFade = smoothstep(uBox * 0.5, uBox * 0.15, d) * smoothstep(2.0, 8.0, d);
+        gl_PointSize = 2.0;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying float vFade;
+      void main() { gl_FragColor = vec4(vec3(0.7, 0.8, 0.95) * vFade * 0.8, 1.0); }`,
+  });
+  const points = new THREE.Points(geo, material);
+  points.frustumCulled = false;
+  return {
+    object: points,
+    update(camera) { material.uniforms.uCam.value.copy(camera.position); },
+    dispose() { geo.dispose(); material.dispose(); },
+  };
+}
+
+const STREAKS = 140;
+
+export function createSpeedStreaks() {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(STREAKS * 6);
+  const seeds = Array.from({ length: STREAKS }, () => ({
+    a: Math.random() * Math.PI * 2, r: 4 + Math.random() * 14, z: -Math.random() * 120, len: 6 + Math.random() * 10,
+  }));
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  const material = new THREE.LineBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const lines = new THREE.LineSegments(geo, material);
+  lines.frustumCulled = false;
+  return {
+    object: lines, // parent this to the camera
+    update(dt, boostT, speed) {
+      material.opacity = boostT * 0.55;
+      lines.visible = boostT > 0.01;
+      if (!lines.visible) return;
+      for (let i = 0; i < STREAKS; i++) {
+        const s = seeds[i];
+        s.z += speed * 1.6 * dt;
+        if (s.z > 5) s.z -= 125;
+        const x = Math.cos(s.a) * s.r, y = Math.sin(s.a) * s.r;
+        pos.set([x, y, s.z, x, y, s.z - s.len * (0.4 + boostT)], i * 6);
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+    dispose() { geo.dispose(); material.dispose(); },
+  };
+}

@@ -1,0 +1,107 @@
+// Asteroids: six noise-displaced rock shapes, each drawn as one InstancedMesh.
+// Instances follow the sim's asteroid list, including fragments added later.
+import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createRng } from '../core/rng.js';
+import { createNoise3D, fbm3 } from '../core/noise.js';
+
+const VARIANTS = 6;
+const HEADROOM = 200;
+const TINTS = [0x8d8378, 0x6f655c, 0x9a8a76, 0x7b6f69, 0x5f5a55, 0xa38f7a];
+
+/**
+ * A rock shape scaled so the sim's collision sphere (radius 1 before instance
+ * scaling) sits on its outer surface: proportions stay close to round, and the
+ * sphere passes through the 90th-percentile vertex, so only a few bumps poke
+ * past it and no flank sits far inside it (which would be an invisible wall).
+ */
+export function rockGeometry(seed) {
+  const rng = createRng(seed);
+  const noise = createNoise3D(rng);
+  const stretch = new THREE.Vector3(rng.range(0.9, 1.1), rng.range(0.85, 1.0), rng.range(0.92, 1.12));
+  const geo = mergeVertices(new THREE.IcosahedronGeometry(1, 3));
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const lengths = new Float32Array(pos.count);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const big = fbm3(noise, v.x * 1.2, v.y * 1.2, v.z * 1.2, { octaves: 3 });
+    const fine = fbm3(noise, v.x * 4 + 9, v.y * 4, v.z * 4, { octaves: 4 });
+    const crater = Math.max(0, fbm3(noise, v.x * 2.5 + 3, v.y * 2.5, v.z * 2.5, { octaves: 2 }) - 0.35);
+    const r = 1 + big * 0.2 + fine * 0.06 - crater * 0.35;
+    v.multiplyScalar(r).multiply(stretch);
+    pos.setXYZ(i, v.x, v.y, v.z);
+    lengths[i] = v.length();
+    const shade = 0.75 + fine * 0.35 - crater * 0.5;
+    colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = shade;
+  }
+  const outer = lengths.slice().sort()[Math.floor(pos.count * 0.9)];
+  geo.scale(1 / outer, 1 / outer, 1 / outer);
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+export function createAsteroids(sim) {
+  const group = new THREE.Group();
+  const counts = new Array(VARIANTS).fill(0);
+  for (const a of sim.asteroids) counts[a.variant]++;
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.05 });
+  const meshes = counts.map((n, variant) => {
+    const mesh = new THREE.InstancedMesh(rockGeometry(sim.seed * 31 + variant), material, n + HEADROOM);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return mesh;
+  });
+  const slots = []; // asteroid index → { mesh, slot }
+  const tint = new THREE.Color();
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const s = new THREE.Vector3();
+  const axis = new THREE.Vector3();
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+
+  function claimSlots() {
+    for (let i = slots.length; i < sim.asteroids.length; i++) {
+      const a = sim.asteroids[i];
+      const mesh = meshes[a.variant];
+      if (mesh.count >= mesh.instanceMatrix.count) { slots.push(null); continue; }
+      const slot = mesh.count++;
+      tint.setHex(TINTS[(i * 7 + a.variant) % TINTS.length]);
+      mesh.setColorAt(slot, tint);
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      slots.push({ mesh, slot });
+    }
+  }
+
+  return {
+    object: group,
+    update(time) {
+      claimSlots();
+      for (let i = 0; i < sim.asteroids.length; i++) {
+        const entry = slots[i];
+        if (!entry) continue;
+        const a = sim.asteroids[i];
+        if (!a.alive) {
+          entry.mesh.setMatrixAt(entry.slot, hidden);
+          continue;
+        }
+        axis.fromArray(a.axis);
+        q.setFromAxisAngle(axis, a.spin * time + i);
+        s.setScalar(a.radius);
+        m.compose(a.pos, q, s);
+        entry.mesh.setMatrixAt(entry.slot, m);
+      }
+      for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+    },
+    dispose() {
+      for (const mesh of meshes) {
+        mesh.geometry.dispose();
+        mesh.dispose(); // frees the instance buffers on the GPU
+      }
+      material.dispose();
+    },
+  };
+}

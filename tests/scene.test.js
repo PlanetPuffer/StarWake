@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planSandbox, FIELD_RADIUS, CLEAR_RADIUS } from '../src/gen/scene.js';
+import { planSandbox, FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT } from '../src/gen/scene.js';
 
 const len = (p) => Math.hypot(p[0], p[1], p[2]);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -29,7 +29,7 @@ for (const seed of [1, 2, 3]) {
     }
     for (let i = 0; i < asteroids.length; i++) for (let j = i + 1; j < asteroids.length; j++) {
       const a = asteroids[i], b = asteroids[j];
-      assert.ok(dist(a.pos, b.pos) >= a.radius + b.radius, `asteroids ${i} and ${j} overlap`);
+      assert.ok(dist(a.pos, b.pos) >= (a.radius + b.radius) * ROCK_EXTENT, `asteroids ${i} and ${j} overlap as drawn`);
     }
     const small = asteroids.filter((a) => a.radius < 12).length;
     assert.ok(small > asteroids.length - small, 'field should be mostly small rocks');

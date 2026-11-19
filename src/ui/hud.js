@@ -1,0 +1,173 @@
+// Heads-up display: shield/hull/boost gauges, the steering stick (centre ring,
+// reticle and the line between them), the gun sight where the nose points, a
+// bracket and lead marker on the targeted enemy, edge arrows for off-screen
+// enemies, hit flashes, centre messages, kill count and FPS.
+import * as THREE from 'three';
+import { leadTarget } from '../sim/ai.js';
+import { MAX_ENEMIES } from '../sim/world.js';
+import { forwardOf } from '../sim/flight.js';
+import { boresight, projectToScreen } from './aim.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const TARGET_CONE = (15 * Math.PI) / 180;
+const ARROW_RANGE = 800;
+const SIGHT_RANGE = 250; // sight distance when nothing is targeted
+const FLASH_FADE = 1.6; // per second
+
+const el = (tag, cls, parent, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+const svg = (tag, attrs, parent) => {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+};
+
+function gauge(parent, label, cls) {
+  const row = el('div', `gauge ${cls}`, parent);
+  el('span', 'gauge-label', row, label);
+  const track = el('div', 'gauge-track', row);
+  const fill = el('div', 'gauge-fill', track);
+  const value = el('span', 'gauge-value', row, '100');
+  return (v, max) => {
+    const t = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
+    fill.style.transform = `scaleX(${t})`;
+    value.textContent = String(Math.ceil(v));
+    row.classList.toggle('low', t < 0.25);
+  };
+}
+
+export function createHud(root) {
+  root.replaceChildren();
+  const overlay = svg('svg', { class: 'hud-svg' }, root);
+  const line = svg('line', { class: 'aim-line' }, overlay);
+  const cross = svg('circle', { class: 'crosshair', r: 7 }, overlay);
+  const reticle = svg('circle', { class: 'reticle', r: 11 }, overlay);
+  const sight = svg('path', { class: 'sight', d: 'M-14 0h8M6 0h8M0 -14v8M0 6v8' }, overlay);
+  const lead = svg('rect', { class: 'lead', width: 12, height: 12, transform: 'rotate(45)' }, overlay);
+  const bracket = svg('rect', { class: 'bracket' }, overlay);
+  const arrows = Array.from({ length: MAX_ENEMIES }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
+
+  const flash = {
+    left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
+    top: el('div', 'flash flash-top', root), bottom: el('div', 'flash flash-bottom', root),
+  };
+  const flashLevel = { left: 0, right: 0, top: 0, bottom: 0 };
+
+  const gauges = el('div', 'gauges', root);
+  const shield = gauge(gauges, 'SHIELD', 'g-shield');
+  const hull = gauge(gauges, 'HULL', 'g-hull');
+  const boost = gauge(gauges, 'BOOST', 'g-boost');
+
+  const status = el('div', 'status', root);
+  const sector = el('div', 'status-sector', status, 'SANDBOX');
+  const kills = el('div', 'status-kills', status, 'KILLS 0');
+  const fpsEl = el('div', 'fps', root, '-- FPS');
+  const msg = el('div', 'message', root);
+  let msgTimer = 0;
+
+  const w = new THREE.Vector3();
+  const fwd = new THREE.Vector3();
+  const rel = new THREE.Vector3();
+  const aimPoint = new THREE.Vector3();
+  const inv = new THREE.Quaternion();
+
+  return {
+    message(text, seconds = 2) {
+      msg.textContent = text;
+      msg.classList.add('show');
+      msgTimer = seconds;
+    },
+    hitFlash(fromDir, camera) {
+      w.copy(fromDir).applyQuaternion(inv.copy(camera.quaternion).invert());
+      const behind = w.z > 0.3 ? 0.35 : 0;
+      flashLevel.right = Math.min(1, flashLevel.right + Math.max(0, w.x) + behind);
+      flashLevel.left = Math.min(1, flashLevel.left + Math.max(0, -w.x) + behind);
+      flashLevel.top = Math.min(1, flashLevel.top + Math.max(0, w.y) + behind);
+      flashLevel.bottom = Math.min(1, flashLevel.bottom + Math.max(0, -w.y) + behind);
+    },
+    /** Markers are placed on ships as drawn (`view.poseOf`), so they stay glued to the interpolated meshes. */
+    update(sim, view, camera, input, fps, dt) {
+      const width = window.innerWidth, height = window.innerHeight;
+      overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      const p = sim.player;
+      shield(p.dmg.shield, p.dmg.shieldMax);
+      hull(p.dmg.hull, p.dmg.hullMax);
+      boost(p.flight.boost, sim.tuning.boostMax);
+      kills.textContent = `KILLS ${sim.kills}`;
+      sector.textContent = `SANDBOX · SEED ${sim.seed}`;
+      fpsEl.textContent = `${Math.round(fps)} FPS`;
+
+      const cx = width / 2, cy = height / 2;
+      cross.setAttribute('cx', cx); cross.setAttribute('cy', cy);
+      reticle.setAttribute('cx', input.cursor.x); reticle.setAttribute('cy', input.cursor.y);
+      line.setAttribute('x1', cx); line.setAttribute('y1', cy);
+      line.setAttribute('x2', input.cursor.x); line.setAttribute('y2', input.cursor.y);
+      overlay.classList.toggle('dead', !p.alive);
+
+      const me = view.poseOf(p);
+      forwardOf(me.quaternion, fwd);
+      let target = null, best = TARGET_CONE;
+      sim.enemies.forEach((e, i) => {
+        const arrow = arrows[i];
+        const at = view.poseOf(e).position;
+        const s = projectToScreen(at, camera, width, height);
+        const onScreen = s.inFront && s.x >= 0 && s.x <= width && s.y >= 0 && s.y <= height;
+        if (!onScreen && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
+          let dx = s.x - cx, dy = s.y - cy;
+          if (!s.inFront) { dx = -dx; dy = -dy; }
+          const ang = Math.atan2(dy, dx);
+          const rx = width / 2 - 40, ry = height / 2 - 40;
+          const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-6), ry / Math.abs(Math.sin(ang) || 1e-6));
+          arrow.setAttribute('transform', `translate(${cx + Math.cos(ang) * k},${cy + Math.sin(ang) * k}) rotate(${(ang * 180) / Math.PI + 90})`);
+          arrow.style.display = '';
+          arrow.classList.toggle('arrow-rammer', e.role === 'rammer');
+        } else {
+          arrow.style.display = 'none';
+        }
+        const angle = fwd.angleTo(w.copy(at).sub(me.position));
+        if (onScreen && angle < best) { best = angle; target = e; }
+      });
+      for (let i = sim.enemies.length; i < arrows.length; i++) arrows[i].style.display = 'none';
+
+      const targetAt = target && p.alive ? view.poseOf(target).position : null;
+      if (p.alive) {
+        const range = targetAt ? targetAt.distanceTo(me.position) : SIGHT_RANGE;
+        const s = projectToScreen(boresight(me.position, me.quaternion, range, aimPoint), camera, width, height);
+        sight.setAttribute('transform', `translate(${s.x},${s.y})`);
+      }
+
+      if (targetAt) {
+        rel.copy(target.flight.velocity).sub(p.flight.velocity);
+        const s = projectToScreen(targetAt, camera, width, height);
+        const size = Math.max(18, Math.min(70, 2600 / Math.max(1, targetAt.distanceTo(camera.position))));
+        bracket.setAttribute('x', s.x - size / 2); bracket.setAttribute('y', s.y - size / 2);
+        bracket.setAttribute('width', size); bracket.setAttribute('height', size);
+        bracket.style.display = '';
+        const aim = leadTarget(me.position, targetAt, rel, sim.tuning.boltSpeed, w);
+        if (aim) {
+          const l = projectToScreen(aim, camera, width, height);
+          lead.setAttribute('transform', `translate(${l.x},${l.y - 8.5}) rotate(45)`);
+          lead.style.display = '';
+        } else lead.style.display = 'none';
+      } else {
+        bracket.style.display = 'none';
+        lead.style.display = 'none';
+      }
+
+      for (const side of Object.keys(flashLevel)) {
+        flashLevel[side] = Math.max(0, flashLevel[side] - FLASH_FADE * dt);
+        flash[side].style.opacity = flashLevel[side].toFixed(3);
+      }
+      if (msgTimer > 0) {
+        msgTimer -= dt;
+        if (msgTimer <= 0) msg.classList.remove('show');
+      }
+    },
+  };
+}
