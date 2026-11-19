@@ -18,9 +18,13 @@ export const EVENT_TYPES = [
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
+/** Rock hit points per radius^1.5: the smallest rock breaks in one pulse shot, the largest in about fifty. */
+export const ROCK_TOUGHNESS = 1.6;
+
+export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 
 const MAX_PROJECTILES = 400;
-const EXTRA_ASTEROIDS = 200; // room for fragments of shattered rocks
+const EXTRA_ASTEROIDS = 200; // the rock list holds at most this many more than the field starts with
 const BOLT_RADIUS = 0.6;
 const ENEMY_BOLT_LIFE = 2;
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
@@ -91,9 +95,10 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
 
   const asteroids = plan.asteroids.map((a, index) => ({
     index, pos: new Vector3(...a.pos), radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant,
-    destructible: a.destructible, hp: a.destructible ? a.radius * 4 : Infinity, alive: true,
+    hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true,
   }));
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
+  const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   const asteroidGrid = createSpatialGrid(90);
   const rebuildAsteroidGrid = () => {
     asteroidGrid.clear();
@@ -373,22 +378,26 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
     }
   }
 
+  /** A rock over radius 5 splits into 2–3 half-size pieces; smaller ones crumble. Pieces fill broken rocks' slots first. */
   function shatter(a) {
     a.alive = false;
     emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius });
-    if (a.radius > 5) {
-      const pieces = rng.int(2, 3);
-      for (let i = 0; i < pieces && asteroids.length < maxAsteroids; i++) {
-        const r = a.radius * 0.5;
-        const body = {
-          index: asteroids.length,
-          pos: randomUnit(rng, new Vector3()).multiplyScalar(a.radius * 0.5).add(a.pos),
-          radius: r, axis: randomUnit(rng, new Vector3()).toArray(), spin: rng.range(0.3, 1.2),
-          variant: rng.int(0, 5), destructible: true, hp: r * 4, alive: true,
-        };
-        asteroids.push(body);
-        emit({ type: 'asteroidSpawn', body });
-      }
+    const center = a.pos.clone();
+    const r = a.radius * 0.5;
+    const pieces = a.radius > 5 ? rng.int(2, 3) : 0;
+    deadRocks.push(a.index);
+    for (let i = 0; i < pieces; i++) {
+      const reuse = deadRocks.length > 0;
+      if (!reuse && asteroids.length >= maxAsteroids) break;
+      const index = reuse ? deadRocks.shift() : asteroids.length;
+      const body = {
+        index,
+        pos: randomUnit(rng, new Vector3()).multiplyScalar(r).add(center),
+        radius: r, axis: randomUnit(rng, new Vector3()).toArray(), spin: rng.range(0.3, 1.2),
+        variant: reuse ? asteroids[index].variant : rng.int(0, 5), hp: rockHp(r), hpMax: rockHp(r), alive: true,
+      };
+      asteroids[index] = body;
+      emit({ type: 'asteroidSpawn', body });
     }
     rebuildAsteroidGrid();
   }
@@ -415,10 +424,8 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
         if (t === null) continue;
         sim.projectiles.kill(b);
         emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, t), shield: false });
-        if (a.destructible) {
-          a.hp -= b.damage;
-          if (a.hp <= 0) shatter(a);
-        }
+        a.hp -= b.damage;
+        if (a.hp <= 0) shatter(a);
         return;
       }
       for (const body of bodies) {

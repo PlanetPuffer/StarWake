@@ -56,7 +56,6 @@ function planAsteroids(r) {
         axis: unitVector(r),
         spin: r.range(0.05, 0.5) * (12 / Math.max(radius, 12)),
         variant: r.int(0, 5),
-        destructible: radius < 12,
       };
       grid.insert(rock, toV(pos), radius);
       placed.push(rock);

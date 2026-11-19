@@ -23,7 +23,6 @@ for (const seed of [1, 2, 3]) {
       assert.ok(len(a.pos) - a.radius >= CLEAR_RADIUS, 'asteroid inside the spawn clearing');
       assert.ok(len(a.pos) <= FIELD_RADIUS, 'asteroid outside the field');
       assert.ok(a.radius >= 3 && a.radius <= 45, `radius ${a.radius}`);
-      assert.equal(a.destructible, a.radius < 12);
       assert.ok(Number.isInteger(a.variant) && a.variant >= 0 && a.variant <= 5);
       assert.ok(Math.abs(len(a.axis) - 1) < 1e-9, 'axis not unit length');
     }
