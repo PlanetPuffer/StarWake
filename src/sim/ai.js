@@ -6,11 +6,11 @@ import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
 export const ROLE_STATS = {
   dart: {
     hull: 20, shield: 0, fireInterval: 0.25,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 25, accel: 50, pitchRate: 2.1, yawRate: 1.9, rollRate: 3.2, alignRate: 3.0 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 105, minSpeed: 25, accel: 50, pitchRate: 2.1, yawRate: 1.9, rollRate: 3.2, alignRate: 3.0 },
   },
   strafer: {
     hull: 40, shield: 20, fireInterval: 0.12,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 20, pitchRate: 1.5, yawRate: 1.4, rollRate: 2.4, alignRate: 2.5 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 95, minSpeed: 20, pitchRate: 1.9, yawRate: 1.8, rollRate: 2.4, alignRate: 2.5 },
   },
   rammer: {
     hull: 25, shield: 0, fireInterval: Infinity,
@@ -22,14 +22,27 @@ const STEER_GAIN = 2.5;
 const BANK = 0.7;
 const DART_FIRE_CONE = (8 * Math.PI) / 180;
 const DART_FIRE_RANGE = 250;
-const DART_BREAK_DIST = 25;
+const DART_CRUISE = 70;        // a dart's speed against a slow player…
+const DART_SPEED_MARGIN = 40;  // …otherwise this much faster than the player, up to its top speed
+const DART_BREAK_DIST = 150; // breaking off this far out leaves room to turn across the player's nose
+const BREAK_POINT = 400;     // a breaking-off dart flies for a point this far ahead of the player…
+const BREAK_SIDE = 40;       // …and this far to one side,
+const BREAK_EXTEND = 320;    // until it is this far out ahead of them (past its firing range),
+const BREAK_TIME = 8;        // or for at most this long;
+const REARM_TIME = 2;        // then it attacks for at least this long before it may break off again
+const ORBIT_AHEAD = 250;     // strafers circle a ring this far ahead of the player, across their path…
+const ORBIT_SPEED = 35;      // …at this speed around it (on top of keeping pace with the player),
+const CATCH_UP = 60;         // closing on the ring's plane at up to this speed when off it
+const RUN_TIME = 3.5;        // an attack run lasts at most this long…
+const RUN_BREAK = 90;        // …and ends early this close to the player (or when its burst is done)
+const STRAFER_CRUISE = 55;   // a strafer's speed against a slow player…
+const STRAFER_MARGIN = 30;   // …otherwise this much faster than the player on an attack run
 const STRAFER_FIRE_CONE = (10 * Math.PI) / 180;
 const STRAFER_BURST_TIME = 0.48; // four shots at the strafer fire interval
 const RAMMER_BOOST_CONE = (20 * Math.PI) / 180;
 const LOOKAHEAD = 2;
 const AVOID_MARGIN = 14;
 const AVOID_STRENGTH = 4;
-const BOOST_CLEAR = 0.3; // darts only boost when the path ahead is this clear
 
 const clamp1 = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
 const _inv = new Quaternion();
@@ -43,6 +56,7 @@ const _steer = new Vector3(); // steer()'s own scratch, so callers may pass _des
 const _avoid = new Vector3();
 const _aim = new Vector3();
 const _rel = new Vector3();
+const _way = new Vector3();
 const _near = [];
 
 /** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
@@ -131,19 +145,41 @@ function steer(ship, sim, seekDir, avoidWeight) {
   return steerToward(ship.flight, _steer.normalize());
 }
 
+/** Where a breaking-off dart heads: well ahead of the player and off to one side, so its pass crosses their view. */
+function breakWaypoint(t, side, out) {
+  if (t.velocity.lengthSq() < 1) return out.copy(t.position);
+  _fwd.copy(t.velocity).normalize();
+  _right.crossVectors(_fwd, _a.set(0, 1, 0));
+  if (_right.lengthSq() < 1e-6) _right.set(1, 0, 0);
+  return out.copy(t.position).addScaledVector(_fwd, BREAK_POINT).addScaledVector(_right.normalize(), BREAK_SIDE * side);
+}
+
+/** A throttle input (a rate, like the player's W/S) that brings the ship to `speed`. */
+function throttleFor(f, params, speed) {
+  const want = (speed - params.minSpeed) / (params.maxSpeed - params.minSpeed);
+  return clamp1((want - f.throttle) * 5);
+}
+
 function dart(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, t = target(sim);
   const dist = t.position.distanceTo(f.position);
-  if (ai.mode === 'attack' && dist < DART_BREAK_DIST) {
+  // Darts hold a set margin over the player's speed, so they can always get back in front of a player at full
+  // throttle for another pass; a boosting player still leaves them behind.
+  const throttle = throttleFor(f, ROLE_STATS.dart.flight, Math.max(DART_CRUISE, t.velocity.length() + DART_SPEED_MARGIN));
+  if (ai.mode === 'attack') ai.rearm -= dt;
+  if (ai.mode === 'attack' && dist < DART_BREAK_DIST && ai.rearm <= 0) {
     ai.mode = 'breakoff';
-    ai.timer = sim.rng.range(1.5, 2.5);
-    ai.breakDir.copy(f.position).sub(t.position).normalize().addScaledVector(randomUnit(sim.rng, _b), 0.8).normalize();
+    ai.timer = BREAK_TIME;
+    ai.side = sim.rng.next() < 0.5 ? -1 : 1;
   }
   if (ai.mode === 'breakoff') {
+    // No boosting away: the dart swings out in front of the player, opens the range past its firing distance,
+    // then turns back for a full firing pass.
+    const to = breakWaypoint(t, ai.side, _way).sub(f.position);
     ai.timer -= dt;
-    if (ai.timer <= 0) ai.mode = 'attack';
-    const c = steer(ship, sim, ai.breakDir, 1.5);
-    return { ...c, throttle: 1, boost: _avoid.length() < BOOST_CLEAR, fire: false };
+    const ahead = t.velocity.lengthSq() < 1 || _b.copy(f.position).sub(t.position).dot(t.velocity) > 0;
+    if (ai.timer <= 0 || (dist > BREAK_EXTEND && ahead)) { ai.mode = 'attack'; ai.rearm = REARM_TIME; }
+    return { ...steer(ship, sim, to.normalize(), 1.5), throttle, boost: false, fire: false };
   }
   _rel.copy(t.velocity).sub(f.velocity);
   if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
@@ -152,21 +188,33 @@ function dart(ship, sim, dt) {
   _desired.copy(dir);
   separation(ship, sim, _desired);
   const c = steer(ship, sim, _desired.normalize(), 1.5);
-  return { ...c, throttle: 1, boost: false, fire: sim.player.alive && angle < DART_FIRE_CONE && dist < DART_FIRE_RANGE };
+  return { ...c, throttle, boost: false, fire: sim.player.alive && angle < DART_FIRE_CONE && dist < DART_FIRE_RANGE };
 }
 
 function strafer(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, t = target(sim);
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
+  const params = ROLE_STATS.strafer.flight;
+  const playerSpeed = t.velocity.length();
   if (ai.mode === 'orbit') {
     ai.timer -= dt;
-    if (ai.timer <= 0) { ai.mode = 'run'; ai.timer = 2.5; ai.burst = 0; }
-    const radial = _b.divideScalar(Math.max(dist, 1e-6));
-    _desired.crossVectors(ai.axis, radial);
-    if (_desired.lengthSq() < 1e-6) _desired.crossVectors(_a.set(0, 1, 0), radial);
-    _desired.normalize().addScaledVector(radial, clamp1((dist - ai.orbitR) / 40));
-    return { ...steer(ship, sim, _desired.normalize(), 2), throttle: 1, boost: false, fire: false };
+    if (ai.timer <= 0) { ai.mode = 'run'; ai.timer = RUN_TIME; ai.burst = 0; }
+    // Circle a ring ahead of the player, square to their path, keeping pace with them: the strafer stays in
+    // view and its attack runs start from in front and to the side.
+    const axis = playerSpeed > 1 ? _fwd.copy(t.velocity).divideScalar(playerSpeed) : _fwd.copy(ai.axis);
+    _b.copy(f.position).sub(t.position).addScaledVector(axis, -ORBIT_AHEAD); // from the ring's centre
+    const along = _b.dot(axis);
+    const radial = _b.addScaledVector(axis, -along);
+    const r = radial.length();
+    if (r < 1e-6) radial.copy(ai.axis).cross(axis);
+    radial.normalize();
+    _desired.crossVectors(axis, radial).multiplyScalar(ORBIT_SPEED)
+      .addScaledVector(radial, clamp1((ai.orbitR - r) / 40) * ORBIT_SPEED)
+      .addScaledVector(axis, -clamp1(along / 40) * CATCH_UP)
+      .add(t.velocity);
+    const speed = _desired.length();
+    return { ...steer(ship, sim, _desired.normalize(), 2), throttle: throttleFor(f, params, Math.max(STRAFER_CRUISE, speed)), boost: false, fire: false };
   }
   ai.timer -= dt;
   _rel.copy(t.velocity).sub(f.velocity);
@@ -174,12 +222,13 @@ function strafer(ship, sim, dt) {
   const dir = _aim.sub(f.position).normalize();
   const aligned = forwardOf(f.quaternion, _fwd).angleTo(dir) < STRAFER_FIRE_CONE && dist < 300;
   if (aligned || ai.burst > 0) ai.burst += dt;
-  if (ai.burst >= STRAFER_BURST_TIME || ai.timer <= 0) {
+  if (ai.burst >= STRAFER_BURST_TIME || ai.timer <= 0 || dist < RUN_BREAK) {
     ai.mode = 'orbit';
     ai.timer = sim.rng.range(3, 5);
   }
   const firing = sim.player.alive && ai.burst > 0 && ai.burst < STRAFER_BURST_TIME;
-  return { ...steer(ship, sim, dir, 1.5), throttle: 1, boost: false, fire: firing };
+  const throttle = throttleFor(f, params, Math.max(STRAFER_CRUISE, playerSpeed + STRAFER_MARGIN));
+  return { ...steer(ship, sim, dir, 1.5), throttle, boost: false, fire: firing };
 }
 
 function rammer(ship, sim) {
@@ -195,7 +244,7 @@ function rammer(ship, sim) {
 
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
-  if (role === 'dart') return { mode: 'attack', timer: 0, breakDir: new Vector3() };
+  if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(3, 5), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   return { charge: 0 };
 }

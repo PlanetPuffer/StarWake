@@ -27,6 +27,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
+  let sized = false; // set once a resize has applied a real window size
   const gfx = {
     renderer, scene, camera, quality,
     setQuality(q) {
@@ -35,6 +36,9 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     },
     resize() {
       const w = window.innerWidth, h = window.innerHeight;
+      // A window without a size yet (a page booted in the background) would make the aspect NaN, and
+      // everything projected through the camera with it; keep the last real size until a resize brings one.
+      if (w === 0 || h === 0) return;
       const ratio = computePixelRatio(window.devicePixelRatio || 1, gfx.quality);
       renderer.setPixelRatio(ratio);
       renderer.setSize(w, h, false);
@@ -42,10 +46,11 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       composer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      sized = true;
     },
     render() {
       // A page can boot before its window has a size; there is nothing to draw into until it does.
-      if (canvas.width === 0 || canvas.height === 0) return;
+      if (!sized) return;
       if (gfx.quality === 'high') composer.render();
       else renderer.render(scene, camera);
     },

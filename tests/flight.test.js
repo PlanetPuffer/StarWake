@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { FLIGHT_DEFAULTS as P, createFlightState, stepFlight, forwardOf, rightOf } from '../src/sim/flight.js';
+import { FLIGHT_DEFAULTS as P, createFlightState, stepFlight, steerTo, forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 
 const DT = 1 / 60;
 const idle = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false };
@@ -103,5 +103,47 @@ test('no NaN with dt=0 or a zero starting velocity', () => {
   run(s, { pitch: 1, yaw: -1, roll: 1 }, 0.5);
   for (const v of [s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.quaternion.w]) {
     assert.ok(Number.isFinite(v), 'non-finite state');
+  }
+});
+
+const DEG = Math.PI / 180;
+/** Fly with the autopilot toward a fixed aim; returns the per-step signed yaw error (degrees) of the aim seen from the ship. */
+function autopilot(s, aimDir, aimUp, seconds) {
+  const yawErr = [];
+  const inv = new Quaternion(), local = new Vector3();
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    stepFlight(s, { ...steerTo(s, aimDir, aimUp), throttle: 0, boost: false }, P, DT);
+    local.copy(aimDir).applyQuaternion(inv.copy(s.quaternion).invert());
+    yawErr.push(Math.atan2(local.x, -local.z) / DEG);
+  }
+  return yawErr;
+}
+
+test('steerTo settles the nose within 0.1° of a fixed aim 40° away and never overshoots it by more than 0.5°', () => {
+  const s = createFlightState();
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -40 * DEG); // 40° to the right
+  const aimDir = new Vector3(0, 0, -1).applyQuaternion(turn), aimUp = new Vector3(0, 1, 0).applyQuaternion(turn);
+  const yawErr = autopilot(s, aimDir, aimUp, 3);
+  assert.ok(yawErr[0] > 30, 'aim did not start to the right');
+  assert.ok(Math.min(...yawErr) > -0.5, `overshot by ${-Math.min(...yawErr)}°`);
+  assert.ok(forwardOf(s.quaternion, new Vector3()).angleTo(aimDir) < 0.1 * DEG, 'did not settle');
+});
+
+test("steerTo rolls the ship's up onto aimUp when the nose is already on target", () => {
+  const s = createFlightState();
+  const aimDir = new Vector3(0, 0, -1);
+  const aimUp = new Vector3(0, 1, 0).applyAxisAngle(aimDir, 60 * DEG);
+  autopilot(s, aimDir, aimUp, 2);
+  assert.ok(upOf(s.quaternion, new Vector3()).angleTo(aimUp) < 1 * DEG);
+  assert.ok(forwardOf(s.quaternion, new Vector3()).angleTo(aimDir) < 0.1 * DEG);
+});
+
+test('steerTo works with the aim straight up or straight down', () => {
+  for (const [aimDir, aimUp] of [[new Vector3(0, 1, 0), new Vector3(0, 0, 1)], [new Vector3(0, -1, 0), new Vector3(0, 0, -1)]]) {
+    const s = createFlightState();
+    autopilot(s, aimDir, aimUp, 3);
+    const f = forwardOf(s.quaternion, new Vector3());
+    assert.ok([f.x, f.y, f.z].every(Number.isFinite), 'non-finite nose');
+    assert.ok(f.angleTo(aimDir) < 0.1 * DEG, `nose ${f.angleTo(aimDir) / DEG}° off`);
   }
 });

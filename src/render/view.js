@@ -57,8 +57,6 @@ export function createView(sim, gfx) {
   for (const e of sim.enemies) addShip(e);
 
   const rig = createChaseRig();
-  const pos = new THREE.Vector3();
-  const quat = new THREE.Quaternion();
   let boostT = 0;
   let time = 0;
 
@@ -96,7 +94,8 @@ export function createView(sim, gfx) {
         entry.prevQuat.copy(entry.ship.flight.quaternion);
       }
     },
-    frame(dt, alpha) {
+    /** `aimQuaternion` is the player's aim frame: the camera looks along it. */
+    frame(dt, alpha, aimQuaternion) {
       time += dt;
       const events = sim.drainEvents();
       for (const ev of events) handle(ev);
@@ -115,9 +114,7 @@ export function createView(sim, gfx) {
       const p = ships.get(player.id);
       boostT += ((player.alive && player.flight.boosting ? 1 : 0) - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
       if (player.alive && p) {
-        pos.copy(p.mesh.position);
-        quat.copy(p.mesh.quaternion);
-        updateChaseCamera(camera, rig, pos, quat, dt, boostT, sim.tuning.boostFov);
+        updateChaseCamera(camera, rig, p.mesh.position, aimQuaternion, dt, boostT, sim.tuning.boostFov);
       }
 
       backdrop.position.copy(camera.position);

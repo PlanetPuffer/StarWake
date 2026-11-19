@@ -8,26 +8,36 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
-- Checkpoint 1, the flight and combat sandbox, built as one HTML page
+- The flight and combat sandbox, built as one HTML page
   (`dist/starwake.html`):
-  - Arcade flight with throttle, roll and boost.
-  - Mouse steering works like a virtual joystick. It uses pointer lock where
-    the page allows it, and the plain cursor otherwise.
+  - Arcade flight with throttle, roll and boost (Space).
+  - Point-to-fly mouse controls: the mouse turns an aim circle at the screen
+    centre, the camera follows it, and the ship flies toward it. The game
+    captures the mouse (pointer lock) where the page allows it. Without
+    pointer lock, hold the cursor near a window edge to keep turning.
+  - Aim help:
+    - the target is the enemy nearest the aim within 20°, and it stays
+      selected until it leaves the cone or a rival sits much nearer the aim;
+    - the guns converge on the nose line at the target's range;
+    - inside a small assist cone, shots fly to the target's lead point;
+    - the gun sight lights up while a shot would hit.
   - A procedurally generated sector from a seed: an asteroid belt, a planet
     (some with rings), a star and a nebula backdrop.
   - Asteroids break apart when shot. Crashing into rocks or the planet
     damages you, and the star's heat burns.
   - Three enemy types, each with its own generated ship design:
-    - Darts fly in packs of three.
-    - Strafers circle and fire in bursts.
+    - Darts fly in packs of three. They make firing passes and break off
+      across your nose, then come back round.
+    - Strafers circle ahead of you and make firing runs in from the side.
     - Rammers charge and explode.
+    - The first group of a fight arrives from ahead, flying across your
+      path.
   - Shields recharge. You respawn after two seconds, and the sector edge
     turns you back.
   - The HUD shows:
     - shield, hull and boost gauges;
-    - the steering reticle;
-    - a gun sight on the line your shots travel, which leads the screen
-      centre while the chase camera lags a turn;
+    - the aim circle;
+    - a gun sight where your shots go;
     - a target bracket with a lead marker;
     - arrows to off-screen enemies;
     - directional hit flashes;
@@ -36,9 +46,10 @@ All notable changes to Starwake are recorded here. The format follows
     explosions, boost and a shield-down alarm.
   - Title and pause screens. The pause screen has Resume, Quality (High/Low)
     and Sound options.
-  - Tuning panel (`` ` `` key): a slider for every flight, weapon and enemy
-    number, plus invert mouse Y and the sector seed. It can copy settings
-    as JSON and reset to defaults.
+  - Tuning panel (`` ` `` key): a slider for every flight, aim, weapon and
+    enemy number (including mouse sensitivity and the aim-assist cone, which
+    0 turns off), plus invert mouse Y and the sector seed. It can copy
+    settings as JSON and reset to defaults.
   - Debug keys: `I` invincible, `1`/`2`/`3` spawn enemies ahead, `K` destroy
     all, `N` new sector, `M` mute.
   - Settings (tuning, quality, mute) are remembered in the browser when

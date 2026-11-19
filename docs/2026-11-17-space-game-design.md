@@ -122,13 +122,19 @@ push you away and keep you out.
 
 - **Camera:** third-person chase camera behind the ship (my call). It keeps
   the ship's own design and boost effects on screen.
-- **Mouse:** steers the nose like a virtual joystick. The further the aim
-  reticle is from the screen centre, the harder you turn. This works with
-  or without pointer lock; pointer lock is used when the page allows it, so
-  the cursor can't leave the window (my call: an Artifact page's frame may
-  block pointer lock, and the game must still steer well there).
+- **Mouse:** point-to-fly. Moving the mouse turns the aim, shown as a circle
+  at the screen centre; the camera follows the aim, and the ship's autopilot
+  turns the nose after it. The aim may lead the nose by up to 70°. Pointer
+  lock is used when the page allows it. Without it (an Artifact page's frame
+  may refuse), holding the cursor near a window edge keeps turning the aim
+  toward that edge. (Changed after the first playtest: the virtual joystick
+  overshot, and it was hard to hold a shot on a target.)
+- **Aim help:** the target is the enemy nearest the aim within 20°. The guns
+  converge at its lead range, and inside a small assist cone (2.5° by default,
+  0 turns it off) bolts fly to the lead point. The sight lights up while a
+  shot would hit.
 - **W / S:** throttle up and down. **A / D:** roll.
-- **Shift:** boost. It drains an energy bar that refills when you're not
+- **Space:** boost. It drains an energy bar that refills when you're not
   boosting. While boosting, the view widens and speed streaks show.
 - **Left mouse:** blasters. **Right mouse:** secondary weapon, once unlocked.
 - **Esc:** pause. **M:** mute.
@@ -145,8 +151,11 @@ adds one or two types, until everything is in play. Environment biases the mix
 
 **Raider ships** (assembled from mismatched parts, in faction colours)
 
-1. **Dart:** fast, fragile; swarms in packs.
-2. **Strafer:** circles the player and fires bursts.
+1. **Dart:** fast, fragile; swarms in packs. It makes firing passes and
+   breaks off across the player's nose, so it stays in view rather than
+   streaking past.
+2. **Strafer:** circles a ring ahead of the player, matching its pace, and
+   turns in for strafing runs that fire bursts.
 3. **Rammer:** glows brighter as it charges at you, then explodes on contact.
 4. **Sniper:** hangs back and charges a long laser, with a visible aim line
    you can dodge.
@@ -213,8 +222,9 @@ damage).
 
 - Dark space, bright additive light: glowing lasers, engine trails, bloom,
   particle explosions, and a coloured nebula backdrop per sector.
-- HUD: shield and hull bars, boost bar, score and combo, sector number,
-  crosshair with a lead indicator on the targeted enemy, edge-of-screen arrows
+- HUD: shield and hull bars, boost bar, score and combo, sector number, an
+  aim circle and a gun sight that lights up on target, a bracket and lead
+  ring on the targeted enemy, edge-of-screen arrows
   for off-screen enemies, a boss health bar, and a hit-direction flash when
   you take damage (for readable combat).
 - Screens: title, hangar, pause, run summary.
@@ -320,9 +330,16 @@ errors, frame rate and simulated fights, before handing it over.
 - **Arcade flight model in space (not strict physics).** This is the one
   call that is expensive to reverse later: enemy AI, missiles, boost and
   combat tuning are all built on it.
-- Third-person chase camera; virtual-joystick mouse steering.
+- Third-person chase camera; point-to-fly mouse steering with light aim
+  assist (2.5°, tunable). This replaced virtual-joystick steering after the
+  first playtest.
 - Planet sectors end with the boss fight back in space.
-- Controls as listed: mouse steers, W/S throttle, A/D roll, Shift boost.
+- Controls as listed: mouse aims, W/S throttle, A/D roll, Space boost (moved
+  from Shift at the user's request).
+- Enemy speed is set relative to the player: darts fly 40 units/s faster
+  than you (at least 70, at most 105), break off 150 units out and turn back
+  once they are 320 ahead of you. Strafers circle a ring 250 ahead. A
+  fight's first group arrives from ahead, flying across the player's path.
 - Shields recharge and hull does not.
 - Five upgrade levels per track; one secondary weapon equipped at a time.
 - Planet sectors about one in three, from sector 3, with mandatory surface

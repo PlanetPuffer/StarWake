@@ -25,15 +25,14 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 
 /* HUD vector overlay */
 .hud-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.hud-svg .crosshair { fill: none; stroke: var(--hud-dim); stroke-width: 1.5; }
-.hud-svg .reticle { fill: none; stroke: var(--hud); stroke-width: 1.5; }
+.hud-svg .aim { fill: none; stroke: var(--hud); stroke-width: 1.5; opacity: 0.75; }
 .hud-svg .sight { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: square; filter: drop-shadow(0 0 3px rgba(159, 226, 255, 0.8)); }
-.hud-svg .aim-line { stroke: var(--hud-dim); stroke-width: 1; stroke-dasharray: 3 5; }
+.hud-svg .sight.hot { stroke: var(--hull); filter: drop-shadow(0 0 4px var(--hull)); }
 .hud-svg .bracket { fill: none; stroke: var(--danger); stroke-width: 1.5; opacity: 0.85; }
 .hud-svg .lead { fill: none; stroke: var(--hud); stroke-width: 1.5; }
 .hud-svg .arrow { fill: var(--hull); opacity: 0.85; }
 .hud-svg .arrow-rammer { fill: var(--danger); }
-.hud-svg.dead .reticle, .hud-svg.dead .aim-line, .hud-svg.dead .crosshair, .hud-svg.dead .sight { display: none; }
+.hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js). */
 body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .message { visibility: hidden; }
 
@@ -118,11 +117,11 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
     <h1 id="screen-title">STARWAKE</h1>
     <div class="screen-sub">Checkpoint 1 · flight sandbox</div>
     <dl class="keys">
-      <dt>Mouse</dt><dd>Steer — the reticle is the stick</dd>
+      <dt>Mouse</dt><dd>Aim — the ship flies where the circle points</dd>
       <dt>Left click</dt><dd>Fire</dd>
       <dt>W / S</dt><dd>Throttle up / down</dd>
       <dt>A / D</dt><dd>Roll</dd>
-      <dt>Shift</dt><dd>Boost</dd>
+      <dt>Space</dt><dd>Boost</dd>
       <dt>Esc</dt><dd>Pause</dd>
       <dt>M</dt><dd>Sound on / off</dd>
       <dt>`</dt><dd>Tuning panel</dd>

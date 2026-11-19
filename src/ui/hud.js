@@ -1,17 +1,15 @@
-// Heads-up display: shield/hull/boost gauges, the steering stick (centre ring,
-// reticle and the line between them), the gun sight where the nose points, a
-// bracket and lead marker on the targeted enemy, edge arrows for off-screen
-// enemies, hit flashes, centre messages, kill count and FPS.
+// Heads-up display: shield/hull/boost gauges, the aim circle at the screen
+// centre (where the player is telling the ship to fly), the gun sight where the
+// nose points (warm when a shot would land), a bracket and lead marker on the
+// sim's target, edge arrows for off-screen enemies, hit flashes, centre
+// messages, kill count and FPS.
 import * as THREE from 'three';
 import { leadTarget } from '../sim/ai.js';
-import { MAX_ENEMIES } from '../sim/world.js';
-import { forwardOf } from '../sim/flight.js';
+import { MAX_ENEMIES, CONVERGE_RANGE } from '../sim/world.js';
 import { boresight, projectToScreen } from './aim.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const TARGET_CONE = (15 * Math.PI) / 180;
 const ARROW_RANGE = 800;
-const SIGHT_RANGE = 250; // sight distance when nothing is targeted
 const FLASH_FADE = 1.6; // per second
 
 const el = (tag, cls, parent, text) => {
@@ -45,9 +43,7 @@ function gauge(parent, label, cls) {
 export function createHud(root) {
   root.replaceChildren();
   const overlay = svg('svg', { class: 'hud-svg' }, root);
-  const line = svg('line', { class: 'aim-line' }, overlay);
-  const cross = svg('circle', { class: 'crosshair', r: 7 }, overlay);
-  const reticle = svg('circle', { class: 'reticle', r: 11 }, overlay);
+  const aimCircle = svg('circle', { class: 'aim', r: 10 }, overlay);
   const sight = svg('path', { class: 'sight', d: 'M-14 0h8M6 0h8M0 -14v8M0 6v8' }, overlay);
   const lead = svg('rect', { class: 'lead', width: 12, height: 12, transform: 'rotate(45)' }, overlay);
   const bracket = svg('rect', { class: 'bracket' }, overlay);
@@ -72,7 +68,6 @@ export function createHud(root) {
   let msgTimer = 0;
 
   const w = new THREE.Vector3();
-  const fwd = new THREE.Vector3();
   const rel = new THREE.Vector3();
   const aimPoint = new THREE.Vector3();
   const inv = new THREE.Quaternion();
@@ -92,7 +87,7 @@ export function createHud(root) {
       flashLevel.bottom = Math.min(1, flashLevel.bottom + Math.max(0, -w.y) + behind);
     },
     /** Markers are placed on ships as drawn (`view.poseOf`), so they stay glued to the interpolated meshes. */
-    update(sim, view, camera, input, fps, dt) {
+    update(sim, view, camera, fps, dt) {
       const width = window.innerWidth, height = window.innerHeight;
       overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
@@ -104,15 +99,10 @@ export function createHud(root) {
       fpsEl.textContent = `${Math.round(fps)} FPS`;
 
       const cx = width / 2, cy = height / 2;
-      cross.setAttribute('cx', cx); cross.setAttribute('cy', cy);
-      reticle.setAttribute('cx', input.cursor.x); reticle.setAttribute('cy', input.cursor.y);
-      line.setAttribute('x1', cx); line.setAttribute('y1', cy);
-      line.setAttribute('x2', input.cursor.x); line.setAttribute('y2', input.cursor.y);
+      aimCircle.setAttribute('cx', cx); aimCircle.setAttribute('cy', cy);
       overlay.classList.toggle('dead', !p.alive);
 
       const me = view.poseOf(p);
-      forwardOf(me.quaternion, fwd);
-      let target = null, best = TARGET_CONE;
       sim.enemies.forEach((e, i) => {
         const arrow = arrows[i];
         const at = view.poseOf(e).position;
@@ -130,16 +120,17 @@ export function createHud(root) {
         } else {
           arrow.style.display = 'none';
         }
-        const angle = fwd.angleTo(w.copy(at).sub(me.position));
-        if (onScreen && angle < best) { best = angle; target = e; }
       });
       for (let i = sim.enemies.length; i < arrows.length; i++) arrows[i].style.display = 'none';
 
-      const targetAt = target && p.alive ? view.poseOf(target).position : null;
+      const target = p.alive && p.target?.alive ? p.target : null;
+      const targetAt = target ? view.poseOf(target).position : null;
       if (p.alive) {
-        const range = targetAt ? targetAt.distanceTo(me.position) : SIGHT_RANGE;
+        // Drawn where the guns converge: the lead point's range with a target, as the sim aims them.
+        const range = target && p.hasLead ? p.lead.distanceTo(p.flight.position) : CONVERGE_RANGE;
         const s = projectToScreen(boresight(me.position, me.quaternion, range, aimPoint), camera, width, height);
         sight.setAttribute('transform', `translate(${s.x},${s.y})`);
+        sight.classList.toggle('hot', p.onTarget);
       }
 
       if (targetAt) {

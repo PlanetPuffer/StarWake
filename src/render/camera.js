@@ -6,7 +6,7 @@ import { forwardOf, upOf } from '../sim/flight.js';
 const OFFSET = new THREE.Vector3(0, 3.2, 11);
 const LOOK_AHEAD = 40;
 const BASE_FOV = 70;
-const FOLLOW_RATE = 7;
+const FOLLOW_RATE = 14; // light smoothing on the aim, so mouse turns feel immediate but not jittery
 
 const _v = new THREE.Vector3();
 const _t = new THREE.Vector3();
@@ -15,13 +15,16 @@ export function createChaseRig() {
   return { quaternion: new THREE.Quaternion(), ready: false };
 }
 
-/** Position the camera behind the ship. The rig's orientation lags the ship's, so turns swing the view. */
-export function updateChaseCamera(camera, rig, position, quaternion, dt, boostT, boostFov) {
+/**
+ * Place the camera behind the ship, looking along the player's aim. The ship lags the aim, so it is drawn
+ * swinging toward the screen centre while it turns.
+ */
+export function updateChaseCamera(camera, rig, position, aimQuaternion, dt, boostT, boostFov) {
   if (!rig.ready) {
-    rig.quaternion.copy(quaternion);
+    rig.quaternion.copy(aimQuaternion);
     rig.ready = true;
   } else {
-    rig.quaternion.slerp(quaternion, 1 - Math.exp(-FOLLOW_RATE * dt));
+    rig.quaternion.slerp(aimQuaternion, 1 - Math.exp(-FOLLOW_RATE * dt));
   }
   camera.position.copy(OFFSET).applyQuaternion(rig.quaternion).add(position);
   camera.up.copy(upOf(rig.quaternion, _v));

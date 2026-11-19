@@ -1,6 +1,7 @@
 // Where the guns point, on screen. Plain math on Three.js objects (no DOM), so
-// Node can test it. The chase camera rides above the ship and its view lags
-// turns, so the screen centre is not where shots go; the sight is drawn here.
+// Node can test it. The chase camera follows the aim, which leads the ship's
+// nose through a turn, so the screen centre is not where shots go; the sight
+// is drawn here.
 import { Vector3 } from 'three';
 import { forwardOf } from '../sim/flight.js';
 

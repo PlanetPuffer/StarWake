@@ -25,11 +25,11 @@ Then open <http://localhost:5173> and click to launch.
 
 | Input | Action |
 |---|---|
-| Mouse | Steer (the reticle works like a joystick) |
+| Mouse | Aim: the ship flies where the circle points (without pointer lock, hold the cursor near an edge to keep turning) |
 | Left click | Fire |
 | W / S | Throttle up / down |
 | A / D | Roll |
-| Shift | Boost |
+| Space | Boost |
 | Esc | Pause |
 | M | Sound on / off |
 | `` ` `` | Tuning panel |
