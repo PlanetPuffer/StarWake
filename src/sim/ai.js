@@ -6,7 +6,7 @@ import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
 export const ROLE_STATS = {
   dart: {
     hull: 20, shield: 0, fireInterval: 0.25,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 25, accel: 50, pitchRate: 2.1, yawRate: 1.9, rollRate: 3.2, alignRate: 3.0 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 25, accel: 50, pitchRate: 2.1, yawRate: 1.9, rollRate: 3.2, alignRate: 3.0 },
   },
   strafer: {
     hull: 40, shield: 20, fireInterval: 0.12,
@@ -22,14 +22,18 @@ const STEER_GAIN = 2.5;
 const BANK = 0.7;
 const DART_FIRE_CONE = (8 * Math.PI) / 180;
 const DART_FIRE_RANGE = 250;
-const DART_BREAK_DIST = 25;
+const DART_BREAK_DIST = 150; // breaking off this far out leaves room to turn across the player's nose
+const BREAK_AHEAD = 250;     // a break-off swings out to a point this far ahead of the player…
+const BREAK_SIDE = 40;       // …and this far to one side,
+const BREAK_TIME = 3;        // for at most this long,
+const BREAK_REACHED = 30;    // or until it is this close to that point
+const ORBIT_AHEAD = 80;    // strafers circle a point this far ahead of the player
 const STRAFER_FIRE_CONE = (10 * Math.PI) / 180;
 const STRAFER_BURST_TIME = 0.48; // four shots at the strafer fire interval
 const RAMMER_BOOST_CONE = (20 * Math.PI) / 180;
 const LOOKAHEAD = 2;
 const AVOID_MARGIN = 14;
 const AVOID_STRENGTH = 4;
-const BOOST_CLEAR = 0.3; // darts only boost when the path ahead is this clear
 
 const clamp1 = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
 const _inv = new Quaternion();
@@ -43,6 +47,7 @@ const _steer = new Vector3(); // steer()'s own scratch, so callers may pass _des
 const _avoid = new Vector3();
 const _aim = new Vector3();
 const _rel = new Vector3();
+const _way = new Vector3();
 const _near = [];
 
 /** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
@@ -131,19 +136,29 @@ function steer(ship, sim, seekDir, avoidWeight) {
   return steerToward(ship.flight, _steer.normalize());
 }
 
+/** Where a breaking-off dart heads: ahead of the player and off to one side, so its pass crosses their view. */
+function breakWaypoint(t, side, out) {
+  if (t.velocity.lengthSq() < 1) return out.copy(t.position);
+  _fwd.copy(t.velocity).normalize();
+  _right.crossVectors(_fwd, _a.set(0, 1, 0));
+  if (_right.lengthSq() < 1e-6) _right.set(1, 0, 0);
+  return out.copy(t.position).addScaledVector(_fwd, BREAK_AHEAD).addScaledVector(_right.normalize(), BREAK_SIDE * side);
+}
+
 function dart(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, t = target(sim);
   const dist = t.position.distanceTo(f.position);
   if (ai.mode === 'attack' && dist < DART_BREAK_DIST) {
     ai.mode = 'breakoff';
-    ai.timer = sim.rng.range(1.5, 2.5);
-    ai.breakDir.copy(f.position).sub(t.position).normalize().addScaledVector(randomUnit(sim.rng, _b), 0.8).normalize();
+    ai.timer = BREAK_TIME;
+    ai.side = sim.rng.next() < 0.5 ? -1 : 1;
   }
   if (ai.mode === 'breakoff') {
+    // No boosting away: the dart swings out in front of the player and comes back round.
+    const to = breakWaypoint(t, ai.side, _way).sub(f.position);
     ai.timer -= dt;
-    if (ai.timer <= 0) ai.mode = 'attack';
-    const c = steer(ship, sim, ai.breakDir, 1.5);
-    return { ...c, throttle: 1, boost: _avoid.length() < BOOST_CLEAR, fire: false };
+    if (ai.timer <= 0 || to.length() < BREAK_REACHED) ai.mode = 'attack';
+    return { ...steer(ship, sim, to.normalize(), 1.5), throttle: 1, boost: false, fire: false };
   }
   _rel.copy(t.velocity).sub(f.velocity);
   if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
@@ -162,10 +177,13 @@ function strafer(ship, sim, dt) {
   if (ai.mode === 'orbit') {
     ai.timer -= dt;
     if (ai.timer <= 0) { ai.mode = 'run'; ai.timer = 2.5; ai.burst = 0; }
-    const radial = _b.divideScalar(Math.max(dist, 1e-6));
+    // Circle a point ahead of the player rather than the player, so the orbit keeps crossing their view.
+    if (t.velocity.lengthSq() > 1) _b.addScaledVector(_fwd.copy(t.velocity).normalize(), ORBIT_AHEAD);
+    const centreDist = _b.length();
+    const radial = _b.divideScalar(Math.max(centreDist, 1e-6));
     _desired.crossVectors(ai.axis, radial);
     if (_desired.lengthSq() < 1e-6) _desired.crossVectors(_a.set(0, 1, 0), radial);
-    _desired.normalize().addScaledVector(radial, clamp1((dist - ai.orbitR) / 40));
+    _desired.normalize().addScaledVector(radial, clamp1((centreDist - ai.orbitR) / 40));
     return { ...steer(ship, sim, _desired.normalize(), 2), throttle: 1, boost: false, fire: false };
   }
   ai.timer -= dt;
@@ -195,7 +213,7 @@ function rammer(ship, sim) {
 
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
-  if (role === 'dart') return { mode: 'attack', timer: 0, breakDir: new Vector3() };
+  if (role === 'dart') return { mode: 'attack', timer: 0, side: 1 };
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(3, 5), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   return { charge: 0 };
 }

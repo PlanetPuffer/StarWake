@@ -4,7 +4,7 @@ import { Quaternion, Vector3, Matrix4 } from 'three';
 import { createSim, spreadDirection, EVENT_TYPES, BOUNDARY_RADIUS, MAX_ENEMIES } from '../src/sim/world.js';
 import { createRng } from '../src/core/rng.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { leadTarget } from '../src/sim/ai.js';
+import { leadTarget, ROLE_STATS } from '../src/sim/ai.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
 
 const DT = 1 / 60;
@@ -159,18 +159,22 @@ test('the player respawns at full strength two seconds after dying', () => {
   assert.equal(sim.player.dmg.hull, TUNING_DEFAULTS.playerHull);
 });
 
-test('a dart boosting at a big asteroid steers clear with room to spare', () => {
+test('a dart flying flat out at a big asteroid steers clear with room to spare', () => {
   const sim = createSim({ seed: 1, tuning: quiet });
   sim.invincible = true;
   const rock = sim.asteroids.find((a) => a.radius > 30);
-  const start = rock.pos.clone().addScaledVector(new Vector3(1, 0.2, 0.3).normalize(), 300);
+  const away = new Vector3(1, 0.2, 0.3).normalize();
+  const start = rock.pos.clone().addScaledVector(away, 300);
+  // The player sits beyond the rock, flying straight away, so the dart's attack line runs through it.
+  const p = sim.player.flight;
+  p.position.copy(rock.pos).addScaledVector(away, -(rock.radius + 200));
+  p.quaternion.copy(facing(p.position, p.position.clone().addScaledVector(away, -1)));
+  p.velocity.copy(away).multiplyScalar(-34);
   const dart = sim.spawnEnemy('dart', start);
   dart.flight.quaternion.copy(facing(start, rock.pos));
-  dart.flight.velocity.copy(rock.pos).sub(start).setLength(150);
-  Object.assign(dart.ai, { mode: 'breakoff', timer: 5 });
-  dart.ai.breakDir.copy(rock.pos).sub(start).normalize();
+  dart.flight.velocity.copy(rock.pos).sub(start).setLength(ROLE_STATS.dart.flight.maxSpeed);
   let closest = Infinity;
-  for (let i = 0; i < 3 / DT && dart.alive; i++) {
+  for (let i = 0; i < 6 / DT && dart.alive; i++) {
     sim.step(DT, hold(sim));
     closest = Math.min(closest, dart.flight.position.distanceTo(rock.pos) - rock.radius);
   }
@@ -196,8 +200,9 @@ test('spreadDirection stays inside the cone and actually spreads', () => {
 function enemyShotAngles(enemySpread, seconds) {
   const sim = createSim({ seed: 5, tuning: { ...quiet, enemySpread } });
   sim.invincible = true;
-  sim.spawnEnemy('dart', new Vector3(10, 0, -160));
-  sim.spawnEnemy('dart', new Vector3(-10, 0, -170));
+  // Inside firing range but outside the break-off distance, so both make a firing pass.
+  sim.spawnEnemy('dart', new Vector3(10, 0, -240));
+  sim.spawnEnemy('dart', new Vector3(-10, 0, -245));
   const angles = [];
   for (let i = 0; i < seconds / DT; i++) {
     sim.step(DT, hold(sim));
@@ -349,22 +354,24 @@ test('a strafer fires in bursts of at most four shots', () => {
   assert.ok(sizes.filter((n) => n === 4).length >= 2, `burst sizes ${sizes}`);
 });
 
-test('a dart that closes inside 25 units breaks off and opens the range', () => {
+test('a dart that closes inside 150 units breaks off without passing close, and attacks again within 3 s', () => {
   const sim = createSim({ seed: 3, tuning: quiet });
   sim.invincible = true;
-  const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -90));
-  let brokeAt = -1, closest = Infinity, after = 0;
-  for (let i = 0; i < 12 / DT; i++) {
+  const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -300));
+  let brokeAt = -1, distAtBreak = 0, closest = Infinity, back = -1;
+  for (let i = 0; i < 8 / DT; i++) {
     sim.step(DT, hold(sim));
     const d = dart.flight.position.distanceTo(sim.player.flight.position);
-    if (brokeAt < 0) {
+    if (brokeAt < 0 && dart.ai.mode === 'breakoff') { brokeAt = sim.time; distAtBreak = d; }
+    if (brokeAt >= 0 && back < 0) {
       closest = Math.min(closest, d);
-      if (dart.ai.mode === 'breakoff') brokeAt = sim.time;
-    } else if (sim.time - brokeAt < 1.5) after = Math.max(after, d);
+      if (dart.ai.mode === 'attack') back = sim.time;
+    }
   }
   assert.ok(brokeAt >= 0, 'dart never broke off');
-  assert.ok(closest < 25, `closest approach ${closest}`);
-  assert.ok(after > 40, `range only opened to ${after}`);
+  assert.ok(distAtBreak > 130 && distAtBreak <= 150, `broke off at ${distAtBreak.toFixed(0)}`);
+  assert.ok(closest > 25, `jousted to within ${closest.toFixed(0)}`);
+  assert.ok(back > brokeAt && back - brokeAt <= 3 + DT, 'never went back to attacking');
 });
 
 const DEG = Math.PI / 180;
@@ -457,4 +464,106 @@ test('a bolt grazing a ship within its hit radius plus the bolt radius hits', ()
   sim.projectiles.spawn({ pos: new Vector3(offset, 0, -55), vel: new Vector3(0, 0, -420), damage: 1, owner: 'player', life: 1, radius: 0.6 });
   sim.step(DT, hold(sim));
   assert.ok(sim.drainEvents().some((e) => e.type === 'hit' && e.targetId === dart.id), 'the graze missed');
+});
+
+test("a dart's break-off crosses the player's forward 30° cone without boosting", () => {
+  const sim = createSim({ seed: 4, tuning: quiet });
+  sim.invincible = true;
+  const dart = sim.spawnEnemy('dart', new Vector3(20, 0, 0)); // abeam, close: it breaks off at once
+  const fwd = new Vector3();
+  let crossed = false, boosted = false, brokeOff = false;
+  for (let i = 0; i < 3 / DT; i++) {
+    sim.step(DT, hold(sim));
+    if (dart.ai.mode !== 'breakoff') continue;
+    brokeOff = true;
+    boosted ||= dart.flight.boosting;
+    const p = sim.player.flight;
+    const rel = dart.flight.position.clone().sub(p.position);
+    if (rel.length() > 50 && forwardOf(p.quaternion, fwd).angleTo(rel) < 30 * DEG) crossed = true;
+  }
+  assert.ok(brokeOff, 'never broke off');
+  assert.ok(!boosted, 'boosted away');
+  assert.ok(crossed, "never passed through the player's view");
+});
+
+test("a dart attacking head-on stays within 45° of the player's nose for most of a fight, at half and full throttle", () => {
+  for (const throttle of [0, 1]) {
+    let inView = 0, steps = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const sim = createSim({ seed, tuning: quiet });
+      sim.invincible = true;
+      const dart = sim.spawnEnemy('dart', new Vector3(10 * ((seed % 3) - 1), 5 * (seed % 2), -300));
+      const fwd = new Vector3();
+      for (let i = 0; i < 15 / DT; i++) {
+        sim.step(DT, hold(sim, { throttle }));
+        if (sim.time < 3.5) continue; // judge from the first pass on
+        const p = sim.player.flight;
+        steps++;
+        if (forwardOf(p.quaternion, fwd).angleTo(dart.flight.position.clone().sub(p.position)) < 45 * DEG) inView++;
+      }
+    }
+    assert.ok(inView / steps >= 0.7, `in view ${((100 * inView) / steps).toFixed(0)}% of the time at throttle input ${throttle}`);
+  }
+});
+
+test('the first group of a fight spawns within 30° of the player\'s nose and flies across it', () => {
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const sim = createSim({ seed });
+    let first = null;
+    for (let i = 0; i < 4 / DT && !first; i++) {
+      sim.step(DT, hold(sim));
+      first = sim.enemies[0] ?? null;
+    }
+    assert.ok(first, `nothing spawned (seed ${seed})`);
+    const p = sim.player.flight;
+    const toShip = first.flight.position.clone().sub(p.position);
+    assert.ok(forwardOf(p.quaternion, new Vector3()).angleTo(toShip) < 30 * DEG, `spawned off the nose (seed ${seed})`);
+    const heading = forwardOf(first.flight.quaternion, new Vector3());
+    const across = heading.angleTo(toShip.clone().negate());
+    assert.ok(across > 60 * DEG && across < 120 * DEG, `heads ${(across / DEG).toFixed(0)}° from the player (seed ${seed})`);
+  }
+});
+
+/**
+ * Plays like a person: looks at the target's lead ring (or the nearest enemy) but only updates where it is
+ * looking every 0.2 s, with about 0.7° of error, and pulls the trigger only while the sight shows on-target.
+ */
+function humanBot(sim, rng) {
+  const me = sim.player;
+  const state = { timer: 0, dir: null };
+  return () => {
+    if (!me.alive) return hold(sim);
+    state.timer -= DT;
+    if (state.timer <= 0 || !state.dir) {
+      state.timer = 0.2;
+      let at = null;
+      if (me.target?.alive) at = me.hasLead ? me.lead : me.target.flight.position;
+      else {
+        let bestD = Infinity;
+        for (const e of sim.enemies) {
+          const d = e.flight.position.distanceTo(me.flight.position);
+          if (e.alive && d < bestD) { bestD = d; at = e.flight.position; }
+        }
+      }
+      state.dir = at ? spreadDirection(at.clone().sub(me.flight.position).normalize(), 0.7, rng, new Vector3()) : null;
+    }
+    if (!state.dir) return hold(sim, { throttle: 1 });
+    return { aimDir: state.dir, aimUp: upOf(me.flight.quaternion, new Vector3()), throttle: 0, boost: false, fire: me.onTarget };
+  };
+}
+
+test('a human-like bot gets its first kill within 45 s on at least 7 of 8 seeds', () => {
+  const times = [];
+  for (let seed = 1; seed <= 8; seed++) {
+    const sim = createSim({ seed });
+    const play = humanBot(sim, createRng(seed * 977));
+    let t = null;
+    for (let i = 0; i < 45 / DT && t === null; i++) {
+      sim.step(DT, play());
+      if (sim.kills > 0) t = sim.time;
+    }
+    times.push(t);
+  }
+  const hits = times.filter((t) => t !== null).length;
+  assert.ok(hits >= 7, `first kills: ${times.map((t) => (t === null ? '—' : t.toFixed(1))).join(', ')}`);
 });

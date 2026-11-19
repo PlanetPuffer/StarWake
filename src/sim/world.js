@@ -5,7 +5,7 @@ import { createRng } from '../core/rng.js';
 import { planSandbox } from '../gen/scene.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
-import { createFlightState, stepFlight, steerTo, forwardOf, upOf } from './flight.js';
+import { createFlightState, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
@@ -35,6 +35,8 @@ const STAR_HEAT_RANGE = 1.6;
 const BOUNDARY_TURN_RATE = 2.5;
 const RESPAWN_DELAY = 2;
 const SPAWN_MIN = 400, SPAWN_MAX = 600;
+const FIRST_CONTACT_RANGE = 350; // a fight's first group spawns this far ahead of the player…
+const FIRST_CONTACT_SIDE = 120;  // …and this far off to one side, flying across their path
 const ROLE_WEIGHTS = [['dart', 0.5], ['strafer', 0.3], ['rammer', 0.2]];
 const DEG = Math.PI / 180;
 const TARGET_CONE = 20 * DEG;  // the player's target is the enemy nearest the aim inside this cone
@@ -125,35 +127,39 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
     player: makeShip('player', 'player', tuning, tuning.playerHull, tuning.playerShield, respawnPoint, new Quaternion()),
     respawnTimer: 0,
     spawnTimer: 2,
+    firstContact: true, // the next group the spawner sends comes from ahead, crossing
     drainEvents() {
       const out = events;
       events = [];
       return out;
     },
-    spawnEnemy(role, position) {
+    /** Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player). */
+    spawnEnemy(role, position, quaternion) {
       if (sim.enemies.length >= MAX_ENEMIES) return null;
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
       const stats = ROLE_STATS[role];
       const aim = sim.player.alive ? sim.player.flight.position : respawnPoint;
-      const ship = makeShip(role, 'raider', stats.flight, stats.hull, stats.shield, pos, lookRotation(pos, aim, new Quaternion()));
+      const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
+      const ship = makeShip(role, 'raider', stats.flight, stats.hull, stats.shield, pos, heading);
       sim.enemies.push(ship);
       emit({ type: 'spawn', ship });
       return ship;
     },
     /**
      * Spawn a role's usual group: darts fly in packs of three sharing a livery, others alone.
-     * `limit` caps the group size (the spawner passes what is left of the sandbox count). Returns what spawned.
+     * `limit` caps the group size (the spawner passes what is left of the sandbox count); `quaternion` is the
+     * lead's heading, which the wingmen share. Returns what spawned.
      */
-    spawnGroup(role, position, limit = Infinity) {
+    spawnGroup(role, position, limit = Infinity, quaternion) {
       if (limit < 1) return [];
-      const lead = sim.spawnEnemy(role, position);
+      const lead = sim.spawnEnemy(role, position, quaternion);
       if (!lead) return [];
       const group = [lead];
       if (role !== 'dart') return group;
       for (let i = 0; i < 2 && group.length < limit; i++) {
         const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
-        const mate = sim.spawnEnemy('dart', wing);
+        const mate = sim.spawnEnemy('dart', wing, lead.flight.quaternion);
         if (!mate) break;
         mate.palette = { ...lead.palette };
         group.push(mate);
@@ -173,16 +179,34 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
   player.leadAngle = Infinity;  // nose to lead point, radians
   player.onTarget = false;      // a shot fired now would be helped onto (or already meet) the target
 
+  /** Inside the arena, clear of rocks, and away from the planet and the star's heat. */
+  function isClearSpawn(p) {
+    if (p.length() > BOUNDARY_RADIUS - 100) return false;
+    _near.length = 0;
+    asteroidGrid.query(p, 20, _near);
+    if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + 20)) return false;
+    return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50);
+  }
+
   function findSpawnPoint() {
     const center = player.alive ? player.flight.position : respawnPoint;
     for (let attempt = 0; attempt < 12; attempt++) {
       const p = randomUnit(rng, new Vector3()).multiplyScalar(rng.range(SPAWN_MIN, SPAWN_MAX)).add(center);
-      if (p.length() > BOUNDARY_RADIUS - 100) continue;
-      _near.length = 0;
-      asteroidGrid.query(p, 20, _near);
-      if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + 20)) continue;
-      if (bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50)) continue;
-      return p;
+      if (isClearSpawn(p)) return p;
+    }
+    return null;
+  }
+
+  /** First contact: a clear point ahead of the player and off to one side, heading across their path. */
+  function findSpawnAhead() {
+    const f = player.flight;
+    const fwd = forwardOf(f.quaternion, new Vector3()), right = rightOf(f.quaternion, new Vector3());
+    const side = rng.next() < 0.5 ? -1 : 1;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const s = attempt % 2 ? -side : side;
+      const position = f.position.clone().addScaledVector(fwd, FIRST_CONTACT_RANGE + attempt * 20).addScaledVector(right, FIRST_CONTACT_SIDE * s);
+      if (!isClearSpawn(position)) continue;
+      return { position, quaternion: lookRotation(position, _v.copy(position).addScaledVector(right, -s), new Quaternion()) };
     }
     return null;
   }
@@ -431,7 +455,9 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       if (roll < w) { role = r; break; }
       roll -= w;
     }
-    sim.spawnGroup(role, undefined, room);
+    const ahead = sim.firstContact && player.alive ? findSpawnAhead() : null;
+    sim.firstContact = false;
+    sim.spawnGroup(role, ahead?.position, room, ahead?.quaternion);
   }
 
   function respawnPlayer() {
