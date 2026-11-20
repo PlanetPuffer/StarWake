@@ -1,7 +1,8 @@
 // The arsenal catalogue: every equippable item (primary, secondary, shield or
 // module), how a secondary's trigger is used, and its numbers at upgrade levels 1 and 5. Levels in between interpolate
 // linearly; counts round to whole numbers. Pure data — the runtime lives in
-// weapons.js and the world.
+// guns.js (primaries), weapons.js (secondaries), modules.js (shields and modules)
+// and the world.
 
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 5;

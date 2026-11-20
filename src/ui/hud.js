@@ -354,7 +354,7 @@ export function createHud(root) {
         bracket.setAttribute('x', s.x - size / 2); bracket.setAttribute('y', s.y - size / 2);
         bracket.setAttribute('width', size); bracket.setAttribute('height', size);
         bracket.style.display = '';
-        const aim = leadTarget(me.position, targetAt, rel, sim.tuning.boltSpeed, w);
+        const aim = leadTarget(me.position, targetAt, rel, p.primary.shot.speed, w); // as the sim aims the guns
         if (aim) {
           const l = projectToScreen(aim, camera, width, height);
           lead.setAttribute('transform', `translate(${l.x},${l.y - 8.5}) rotate(45)`);

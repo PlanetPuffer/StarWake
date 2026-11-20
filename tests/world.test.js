@@ -46,6 +46,22 @@ function breakRock(sim, rock) {
   return sim.drainEvents();
 }
 
+/**
+ * Shoot `rock` from above until it breaks and return the pieces it split into. Pieces overlap, so a smaller rock
+ * in front may take a shot first; that rock breaks instead and the next shot goes on to `rock`.
+ */
+function shootUntilBroken(sim, rock) {
+  for (let shot = 0; shot < 40; shot++) {
+    const events = breakRock(sim, rock);
+    const at = events.findIndex((e) => e.type === 'asteroidBreak' && e.index === rock.index);
+    if (at < 0) continue;
+    const pieces = [];
+    for (let i = at + 1; events[i]?.type === 'asteroidSpawn'; i++) pieces.push(events[i].body);
+    return pieces;
+  }
+  assert.fail(`rock ${rock.index} never broke`);
+}
+
 test('smoke: 120 s of bot-flown combat stays sane', () => {
   const sim = createSim({ seed: 1 });
   let enemyKills = 0;
@@ -723,11 +739,11 @@ test('rocks keep splitting long after 200 pieces have been made, and the list st
   for (let broken = 0; broken < 120; broken++) {
     const rock = sim.asteroids.find((a) => a.alive && a.radius > 5);
     assert.ok(rock, `ran out of big rocks after ${broken}`);
-    const pieces = breakRock(sim, rock).filter((e) => e.type === 'asteroidSpawn').map((e) => e.body);
+    const pieces = shootUntilBroken(sim, rock);
     assert.ok(pieces.length >= 2 && pieces.length <= 3, `break ${broken + 1} made ${pieces.length} pieces`);
     made += pieces.length;
     // Crumble the small pieces, as a player clearing up would, so the live count stays under the cap.
-    for (const piece of pieces) if (piece.radius <= 5) breakRock(sim, piece);
+    for (const piece of pieces) if (piece.alive && piece.radius <= 5) shootUntilBroken(sim, piece);
   }
   assert.ok(made > 200, `only ${made} pieces made`);
   assert.ok(sim.asteroids.length <= initial + 200, `${sim.asteroids.length} rocks in the list`);

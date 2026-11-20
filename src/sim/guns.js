@@ -7,29 +7,39 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the golden angle: sunflower spac
 const DEG = Math.PI / 180;
 
 /**
- * The primary `{ id, level }`'s shot this step: seconds between trigger pulls, damage per projectile, speed, life,
- * projectiles per pull, cone half-angle (degrees), ships each one may hit, and its look. The pulse blasters' level-1
- * numbers are the tuning panel's guns and their levels scale from them; the scatter gun and rail driver run on
- * their own numbers. `boost` (overdrive) multiplies fire rate and damage.
+ * The primary `id` at `level`, armed: its catalogue numbers and the shot primaryShot refills every step. Projectiles
+ * per pull, cone half-angle (degrees), ships each one may hit and its look never change, so they are set here.
+ */
+export function createPrimary(id, level) {
+  const st = statsFor(id, level);
+  return {
+    id, level, stats: st,
+    shot: { period: 0, damage: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id] },
+  };
+}
+
+/**
+ * The primary's shot this step — seconds between trigger pulls, damage per projectile, speed and life — written
+ * into `primary.shot` (nothing is allocated) and returned. The pulse blasters' level-1 numbers are the tuning
+ * panel's guns and their levels scale from them, read live so the sliders apply mid-flight; the scatter gun and
+ * rail driver run on their own numbers. `boost` (overdrive) multiplies fire rate and damage.
  */
 export function primaryShot(primary, tuning, boost = null) {
-  const st = statsFor(primary.id, primary.level);
+  const st = primary.stats, shot = primary.shot;
   const rateMul = boost?.rateMul ?? 1, damageMul = boost?.damageMul ?? 1;
   if (primary.id === 'pulse') {
     const l1 = ITEMS.pulse.l1;
-    return {
-      period: 1 / (st.rate * (tuning.fireRate / l1.rate) * rateMul),
-      damage: st.damage * (tuning.boltDamage / l1.damage) * damageMul,
-      speed: tuning.boltSpeed, life: tuning.boltLife,
-      pellets: 1, cone: 0, pierce: 1, kind: KIND.pulse,
-    };
+    shot.period = 1 / (st.rate * (tuning.fireRate / l1.rate) * rateMul);
+    shot.damage = st.damage * (tuning.boltDamage / l1.damage) * damageMul;
+    shot.speed = tuning.boltSpeed;
+    shot.life = tuning.boltLife;
+  } else {
+    shot.period = 1 / (st.rate * rateMul);
+    shot.damage = st.damage * damageMul;
+    shot.speed = st.speed;
+    shot.life = st.range / st.speed;
   }
-  return {
-    period: 1 / (st.rate * rateMul),
-    damage: st.damage * damageMul,
-    speed: st.speed, life: st.range / st.speed,
-    pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[primary.id],
-  };
+  return shot;
 }
 
 /**

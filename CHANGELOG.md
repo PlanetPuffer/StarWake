@@ -71,8 +71,8 @@ All notable changes to Starwake are recorded here. The format follows
     - Pulse blasters: the all-round guns. Their level-1 numbers are the
       tuning panel's fire rate and bolt damage.
     - Scatter gun: eight pellets in a tight cone, with a short reach.
-    - Rail driver: a slow, very fast slug that goes through up to four
-      ships. Rocks stop it.
+    - Rail driver: a slow-firing, very fast slug that goes through up to
+      four ships. Rocks stop it.
   - Four shields, each with five levels: standard, rapid (small, recharges
     soon and fast), bulwark (big, recharges late and slowly) and nova (lets
     out a shockwave that hurts nearby enemies when it breaks, ready again

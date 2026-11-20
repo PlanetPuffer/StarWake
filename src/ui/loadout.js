@@ -6,7 +6,7 @@
 // and arms it.
 import { ITEMS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, statsFor } from '../sim/arsenal.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS, mergeLoadout } from '../sim/loadout.js';
-import { primaryShot } from '../sim/guns.js';
+import { createPrimary, primaryShot } from '../sim/guns.js';
 import { shieldFor } from '../sim/modules.js';
 import { MODULE_KEYS } from '../input/input.js';
 
@@ -42,7 +42,7 @@ const SHOWN = {
 /** An item's numbers as the ship gets them: a primary's shot and a shield at `tuning`, anything else as catalogued. */
 function numbersOf(group, item, tuning) {
   if (group === 'primary') {
-    const shot = primaryShot(item, tuning);
+    const shot = primaryShot(createPrimary(item.id, item.level), tuning);
     return { ...shot, rate: 1 / shot.period, range: shot.speed * shot.life };
   }
   if (group === 'shield') return shieldFor(item, tuning);

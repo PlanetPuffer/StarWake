@@ -39,6 +39,7 @@ test('bolt shapes by kind: bolts as before, short pellets, long violet slugs', a
   const slug = boltShape('slug', 'player');
   assert.deepEqual(slug.scale, [1.6, 1.6, 22]);
   assert.ok(slug.color.b > slug.color.g && slug.color.r > slug.color.g, 'violet-white');
+  assert.equal(boltShape('pellet', 'player'), boltShape('pellet', 'player'), 'one shared record per look: nothing is built per bolt each frame');
 });
 
 test('the cloak shimmer stays faint', async () => {

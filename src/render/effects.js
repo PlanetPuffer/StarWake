@@ -12,9 +12,16 @@ const SHAPES = {
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
 };
 
-/** How a projectile of `kind` (bolt, pellet or slug) fired by `owner` is drawn: its scale and colour. */
+const look = (scale, color) => Object.freeze({ scale, color });
+const LOOKS = {
+  bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT) },
+  pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT) },
+  slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG) },
+};
+
+/** How a projectile of `kind` (bolt, pellet or slug) fired by `owner` is drawn: its scale and colour, shared, never built per bolt. */
 export function boltShape(kind, owner) {
-  return { scale: SHAPES[kind] ?? SHAPES.bolt, color: kind === 'slug' ? SLUG : owner === 'player' ? PLAYER_BOLT : ENEMY_BOLT };
+  return (LOOKS[kind] ?? LOOKS.bolt)[owner === 'player' ? 'player' : 'enemy'];
 }
 const FIRE = [new THREE.Color(1.0, 0.95, 0.8), new THREE.Color(1.0, 0.6, 0.2), new THREE.Color(0.9, 0.25, 0.08)];
 const PULSE = new THREE.Color(0.4, 0.85, 1.8);

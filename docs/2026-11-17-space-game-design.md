@@ -150,7 +150,7 @@ push you away and keep you out.
   moved to Shift+1–3. **E / F** start the module in slot 1 / 2.
 - **Esc:** pause. **M:** mute.
 
-### Secondary weapons
+### Weapons, shields and modules
 
 The full catalogue, with each item's numbers at levels 1 and 5, is in
 `docs/superpowers/specs/2026-11-19-arsenal-design.md`. In short:
@@ -175,12 +175,13 @@ The full catalogue, with each item's numbers at levels 1 and 5, is in
   and a charge ring around the aim circle.
 - The **loadout screen** (title and pause) sets the primary, the secondary
   and module slot counts, the item in each slot, the shield, and every
-  item's level, showing each item's numbers as the ship gets them. Changes apply at launch, or at the next respawn or
-  new sector once you are flying; there are no swaps mid-flight.
+  item's level, showing each item's numbers as the ship gets them. Changes
+  apply at launch, or at the next respawn or new sector once you are flying;
+  there are no swaps mid-flight.
 - **Primary weapons** (left mouse, five levels each): the pulse blasters
   (all-round; level 1 is the tuning panel's guns), the scatter gun (eight
-  pellets in a tight cone, short reach) and the rail driver (a slow, very
-  fast slug through up to four ships; rocks stop it).
+  pellets in a tight cone, short reach) and the rail driver (a slow-firing,
+  very fast slug through up to four ships; rocks stop it).
 - **Shields** (five levels each): standard, rapid, bulwark and nova, which
   lets out a shockwave when it breaks. All scale from the tuning panel's
   shield and shield-regen sliders.
@@ -258,7 +259,8 @@ damage).
   recharge), Blasters (damage and fire rate), Engines (top speed and turning),
   Boost (capacity and refill).
 - **Unlocks** (one-time, expensive):
-  - Primaries, secondaries, shields and modules (see Secondary weapons),
+  - Primaries, secondaries, shields and modules (see Weapons, shields and
+    modules),
     and the extra secondary and module slots themselves. The sandbox opens all of them on the
     loadout screen until the hangar exists.
   - Ships: **Interceptor** (fast, fragile) and **Gunship** (slow, tough),
@@ -405,7 +407,7 @@ errors, frame rate and simulated fights, before handing it over.
   key does nothing rather than the later weapons closing up. Debug spawns
   moved to Shift+1–3 to free the number keys.
 - Two module slots on E and F. A module's cooldown starts when its effect
-  ends, and the ship starts with the cloak on E and F empty.
+  ends. The ship starts with one module slot open and the cloak in it.
 - Loadout changes apply at launch, or at the next respawn or new sector once
   you are flying: never mid-flight, so the pause screen can't swap or refill
   weapons. Respawn keeps the selected slot.
