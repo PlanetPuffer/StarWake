@@ -2,7 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
+import { Vector3 } from 'three';
 import { PAD_RADIUS, STRUCTURES, planSites, structureSpheres } from '../src/gen/sites.js';
+import { COMBO_WINDOW, createSim } from '../src/sim/world.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { DT, controls } from './simkit.js';
 
 const raw = (biome, seed) => createTerrain(planSurface(seed, biome));
 const ROLES = {
@@ -128,4 +132,211 @@ test('ground with room for one site holds only the targets one site can: three, 
   assert.equal(one.length, 1);
   assert.equal(one[0].targets.length, 3);
   assert.deepEqual(planSites(sea(() => -120), 1, { roles: ROLES[6], sector: 6, start: { x: 0, z: 0 } }), []);
+});
+
+// ---- Structures in the sim ----
+
+const inRun = (biome, n, seed = 1, { environment = 'belt', loadout } = {}) => createSim({
+  seed, environment, surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 }, ...(loadout ? { loadout: mergeLoadout(loadout) } : {}),
+});
+const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const topOf = (s) => new Vector3(s.x, s.y + STRUCTURES[s.kind].height, s.z);
+
+/** Step the sim `steps` times with the player held still at `hold` (if given); every event. */
+function settle(sim, steps, hold = null) {
+  const events = [];
+  for (let i = 0; i < steps; i++) {
+    if (hold) { sim.player.flight.position.copy(hold); sim.player.flight.velocity.set(0, 0, 0); }
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  return events;
+}
+
+/** A bolt from `from` straight at `to` (and a little past it), then the steps it takes to get there; the events. */
+function shoot(sim, from, to, { damage = 1, owner = 'player', hold = null } = {}) {
+  const speed = 600, life = from.distanceTo(to) / speed + 0.1;
+  sim.projectiles.spawn({ pos: from, vel: to.clone().sub(from).normalize().multiplyScalar(speed), damage, owner, life, radius: 0.6 });
+  return settle(sim, Math.ceil(life / DT) + 1, hold);
+}
+const high = (sim) => sim.startPoint.clone().add(new Vector3(0, 300, 0)); // where a held player is out of everything's way
+
+test('in a run, every required target stands at its site and counts, and the optional flak around them do not', () => {
+  for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 4], ['desert', 5]]) {
+    const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;
+    const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective);
+    assert.equal(sim.sites.length, 3, where);
+    assert.equal(required.length, 6, where);
+    assert.deepEqual(sim.objective, { total: 6, left: 6, done: false }, where);
+    for (const t of sim.sites.flatMap((s) => s.targets)) {
+      assert.ok(required.some((e) => e.role === t.role && flatDist(e.flight.position, t) < 1e-6), `${where}: no ${t.role} at its spot`);
+    }
+    assert.equal(optional.length, 6, `${where}: two optional flak a site from sector 9`);
+    assert.ok(optional.every((e) => e.role === 'flak'), where);
+  }
+});
+
+test("each site's ground is its pad, its structures stand on it, and their spheres are in the obstacle grid", () => {
+  const sim = inRun('rocky', 6, 2);
+  assert.ok(sim.structures.length > 20);
+  for (const site of sim.sites) {
+    for (let k = 0; k < 16; k++) {
+      const x = site.x + Math.cos((k / 16) * Math.PI * 2) * PAD_RADIUS, z = site.z + Math.sin((k / 16) * Math.PI * 2) * PAD_RADIUS;
+      assert.ok(Math.abs(sim.terrain.heightAt(x, z) - site.pad.level) < 1e-9, 'the sim stands on unlevelled ground');
+    }
+  }
+  for (const s of sim.structures) {
+    const k = STRUCTURES[s.kind];
+    assert.ok(Math.abs(s.y - sim.terrain.surfaceAt(s.x, s.z)) < 1e-9, `a ${s.kind} off the ground`);
+    assert.deepEqual([s.hp, s.hpMax, s.points, s.alive], [k.hp, k.hp, k.points, true]);
+    const near = [];
+    sim.obstacleGrid.query(new Vector3(s.x, s.y + k.height / 2, s.z), k.height + k.radius, near);
+    assert.ok(near.some((e) => e.structure === s), `a ${s.kind} that nothing meets`);
+  }
+});
+
+test('a player bolt wears a silo down; it pays its points times the combo and keeps the combo running, never raising it', () => {
+  const sim = inRun('rocky', 6, 1);
+  sim.invincible = true;
+  const silo = sim.structures.find((s) => s.kind === 'silo');
+  const above = topOf(silo).add(new Vector3(0, 60, 0)), hold = high(sim), kills = sim.kills;
+  shoot(sim, above, topOf(silo), { damage: 120, hold });
+  shoot(sim, above, topOf(silo), { damage: 120, hold });
+  assert.equal(silo.hp, 60);
+  assert.ok(silo.alive);
+  sim.combo = 3;
+  sim.comboTimer = 1;
+  const score = sim.score;
+  const events = shoot(sim, above, topOf(silo), { damage: 120, hold });
+  const down = events.filter((e) => e.type === 'structureDown');
+  assert.equal(down.length, 1);
+  assert.deepEqual([down[0].id, down[0].kind, down[0].points], [silo.id, 'silo', 750]);
+  assert.ok(events.some((e) => e.type === 'explode' && e.pos.distanceTo(down[0].pos) < 1e-9), 'no explosion');
+  assert.equal(silo.alive, false);
+  assert.equal(sim.score - score, 750, 'a structure pays its points times the combo');
+  assert.equal(sim.combo, 3, 'a structure never raises the combo');
+  assert.ok(sim.comboTimer > COMBO_WINDOW - 0.2, 'a structure keeps the combo running');
+  assert.equal(sim.kills, kills, 'a structure is not a kill');
+  const after = shoot(sim, above, new Vector3(silo.x, silo.y + 1, silo.z), { hold });
+  assert.ok(!after.some((e) => e.type === 'hit' && e.targetId === null && e.pos.y > silo.y + 5), 'a fallen silo still stops bolts');
+});
+
+test('with the combo run out, a structure pays its points once and leaves the combo at one', () => {
+  const sim = inRun('rocky', 6, 1);
+  sim.invincible = true;
+  const mast = sim.structures.find((s) => s.kind === 'mast');
+  sim.combo = 1;
+  sim.comboTimer = 0;
+  const score = sim.score;
+  shoot(sim, topOf(mast).add(new Vector3(0, 40, 0)), new Vector3(mast.x, mast.y + 20, mast.z), { damage: 500, hold: high(sim) });
+  assert.equal(mast.alive, false);
+  assert.equal(sim.score - score, 100);
+  assert.deepEqual([sim.combo, sim.comboTimer], [1, 0]);
+});
+
+test('an enemy bolt stops on a tank and leaves it whole', () => {
+  const sim = inRun('rocky', 6, 1);
+  sim.invincible = true;
+  const tank = sim.structures.find((s) => s.kind === 'tank');
+  const events = shoot(sim, topOf(tank).add(new Vector3(0, 50, 0)), new Vector3(tank.x, tank.y, tank.z), { damage: 1000, owner: 'enemy', hold: high(sim) });
+  assert.equal(tank.hp, tank.hpMax);
+  assert.ok(tank.alive);
+  assert.ok(events.some((e) => e.type === 'hit' && e.targetId === null && e.pos.distanceTo(topOf(tank)) < 4), 'the bolt went through the tank');
+});
+
+test('a tank shot down sets off the rest of its row, and its blast hurts the player and a target in range, which counts', () => {
+  const sim = inRun('rocky', 6, 1);
+  const tanks = sim.structures.filter((s) => s.kind === 'tank');
+  const row = tanks.filter((t) => Math.abs(t.yaw - tanks[0].yaw) < 1e-9 && flatDist(t, tanks[0]) < 50);
+  assert.ok(row.length >= 3);
+  const end = row.reduce((a, t) => (flatDist(t, row[0]) > flatDist(a, row[0]) ? t : a), row[0]);
+  // The player hovers over the far end of the row; a target stands beside the near end.
+  const hold = topOf(end).add(new Vector3(0, 12, 0));
+  const target = sim.spawnGround('generator', row[0].x + 12, row[0].z, 3);
+  target.dmg.shield = 0;
+  target.dmg.hull = 1;
+  const left = sim.objective.left, player = sim.player.dmg, before = player.hull + player.shield;
+  const events = shoot(sim, topOf(row[0]).add(new Vector3(0, 40, 0)), topOf(row[0]), { damage: 100, hold });
+  const down = events.filter((e) => e.type === 'structureDown').map((e) => e.id);
+  for (const t of row) assert.ok(down.includes(t.id), 'a tank in the row stood through the chain');
+  assert.equal(new Set(down).size, down.length, 'a structure went down twice');
+  assert.ok(player.hull + player.shield < before, 'the blast spared the player');
+  assert.equal(target.alive, false);
+  assert.ok(events.some((e) => e.type === 'targetDown' && e.left === left - 1), 'the target the blast destroyed did not count');
+});
+
+test('cover never breaks, and stops the bolts that meet it', () => {
+  for (const [biome, kind, environment] of [['rocky', 'wall', 'belt'], ['rocky', 'bunker', 'belt'], ['ice', 'spire', 'nebula']]) {
+    const sim = inRun(biome, 6, 1, { environment });
+    sim.invincible = true;
+    const cover = sim.structures.find((s) => s.kind === kind);
+    assert.ok(cover, `no ${kind}`);
+    const events = shoot(sim, topOf(cover).add(new Vector3(0, 40, 0)), new Vector3(cover.x, cover.y, cover.z), { damage: 1e6, hold: high(sim) });
+    assert.ok(cover.alive && cover.hp === Infinity, kind);
+    assert.ok(!events.some((e) => e.type === 'structureDown'));
+    const stop = events.find((e) => e.type === 'hit' && e.targetId === null);
+    assert.ok(stop && stop.pos.y > cover.y + STRUCTURES[kind].height - 3, `a bolt went through a ${kind}`);
+  }
+});
+
+test("the player's flak, missiles and lance damage structures; the enemies' flak does not", () => {
+  const sim = inRun('rocky', 6, 1, { loadout: { secondaries: [{ id: 'lance', level: 1 }, null, null] } });
+  sim.invincible = true;
+  const [mastA, mastB] = sim.structures.filter((s) => s.kind === 'mast');
+  const shell = (owner, at) => sim.ordnance.spawn({ kind: 'flak', pos: at, vel: new Vector3(0, -1, 0), damage: 30, blast: 15, fuse: 1, life: DT / 2, owner });
+  shell('enemy', new Vector3(mastA.x + 4, mastA.y + 30, mastA.z));
+  settle(sim, 2, high(sim));
+  assert.equal(mastA.hp, mastA.hpMax, "an enemy's flak burst hurt a mast");
+  shell('player', new Vector3(mastB.x + 4, mastB.y + 30, mastB.z));
+  settle(sim, 2, high(sim));
+  assert.ok(mastB.hp < mastB.hpMax, "the player's flak burst missed a mast");
+  const silo = sim.structures.find((s) => s.kind === 'silo');
+  sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player' });
+  settle(sim, 20, high(sim));
+  assert.equal(silo.hp, silo.hpMax - 40, "the player's missile left a silo whole");
+  // The lance, straight down through the silo's column of spheres: hurt once, not once a sphere.
+  const f = sim.player.flight, over = topOf(silo).add(new Vector3(0, 80, 0));
+  f.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+  const aim = { aimDir: new Vector3(0, -1, 0), aimUp: new Vector3(0, 0, -1) };
+  for (let i = 0; i < Math.round(1.3 / DT); i++) {
+    f.position.copy(over);
+    f.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim, { ...aim, secondary: true }));
+  }
+  f.position.copy(over);
+  f.velocity.set(0, 0, 0);
+  sim.step(DT, controls(sim, aim));
+  assert.ok(sim.drainEvents().some((e) => e.type === 'beam'), 'no beam');
+  assert.equal(silo.hp, silo.hpMax - 40 - 120, 'the lance hurt the silo other than once');
+});
+
+test('every required target can be hit from straight above it and along its open approach', () => {
+  for (const biome of BIOMES) for (const seed of [1, 2]) {
+    const sim = inRun(biome, 10, seed);
+    sim.invincible = true;
+    for (const site of sim.sites) {
+      for (const t of site.targets) {
+        const e = sim.enemies.find((x) => x.objective && flatDist(x.flight.position, t) < 1e-6), p = e.flight.position;
+        const where = `${biome} seed ${seed} ${site.kind}: a ${t.role}`;
+        e.dmg.hull = e.dmg.hullMax = 1e9;
+        const fromAbove = shoot(sim, p.clone().add(new Vector3(0, 250, 0)), p, { hold: high(sim) });
+        assert.ok(fromAbove.some((ev) => ev.type === 'hit' && ev.targetId === e.id), `${where} out of reach from above`);
+        const out = new Vector3(Math.cos(site.approach), 0, Math.sin(site.approach));
+        const start = new Vector3(t.x, 0, t.z).addScaledVector(out, 130);
+        start.y = Math.max(site.pad.level, sim.terrain.surfaceAt(start.x, start.z)) + 25;
+        const along = shoot(sim, start, p, { hold: high(sim) });
+        assert.ok(along.some((ev) => ev.type === 'hit' && ev.targetId === e.id), `${where} out of reach along the approach`);
+      }
+    }
+  }
+});
+
+test('mimics lie away from the sites, and props keep off the pads', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const sim = inRun('desert', 4, seed);
+    for (const m of sim.enemies.filter((e) => e.role === 'mimic')) {
+      for (const s of sim.sites) assert.ok(flatDist(m.flight.position, s) >= 350, `seed ${seed}: a mimic in a site`);
+    }
+    for (const p of sim.props) for (const s of sim.sites) assert.ok(flatDist(p, s) >= PAD_RADIUS + 45, `seed ${seed}: a ${p.kind} on a pad`);
+  }
 });

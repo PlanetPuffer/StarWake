@@ -10,6 +10,7 @@ import { pickPalette } from '../gen/palettes.js';
 import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
+import { PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
@@ -35,7 +36,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
-  'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere',
+  'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown',
 ];
 export { BOUNDARY_RADIUS };
 export const MAX_ENEMIES = 8;
@@ -271,7 +272,13 @@ export function createSim({
 }) {
   const plan = planSector(seed, environment, { descent: sector?.planet === true });
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
-  const terrain = surface ? createTerrain(planSurface(seed, surface.biome, surface.ground ?? null)) : null;
+  // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
+  // ground as it is (round the start at the centre); then the ground with their pads levelled.
+  const groundRng = surface && sector ? createRng(seed).fork('ground') : null;
+  const ground = groundRng ? groundRoles(groundRng) : null;
+  const surfacePlan = surface ? planSurface(seed, surface.biome, surface.ground ?? null) : null;
+  const sites = ground ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: sector.number, start: { x: 0, z: 0 } }) : [];
+  const terrain = surface ? createTerrain(surfacePlan, sites.map((s) => s.pad)) : null;
   const rng = createRng(seed).fork('sim');
   let events = [];
   let nextId = 0;
@@ -287,11 +294,13 @@ export function createSim({
   const hulks = terrain ? [] : hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
   // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps).
   const propSpheres = [];
+  // A structure's spheres carry it (`structure`) and its hp; only the player's weapons wear it (see hitObstacle).
+  const siteSpheres = [];
   const obstacleGrid = createSpatialGrid(90);
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
-    for (const h of [...hulks, ...propSpheres]) obstacleGrid.insert(h, h.pos, h.radius);
+    for (const h of [...hulks, ...propSpheres, ...siteSpheres]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
   };
   rebuildObstacleGrid();
 
@@ -358,6 +367,8 @@ export function createSim({
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     clearings: terrain ? [{ x: 0, z: 0, r: START_CLEAR }] : [], // on a surface: where props keep out, [{ x, z, r }]
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
+    sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
+    structures: [],     // the sites' pieces: { id, kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
@@ -493,7 +504,7 @@ export function createSim({
     f.throttle = START_THROTTLE;
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
-  if (terrain && sector) placeGround(createRng(seed).fork('ground'));
+  if (ground) placeGround(groundRng);
   if (terrain) placeProps();
   if (stage === 'orbit') enterOrbit();
   if (sector?.carry) takeCarry(sector.carry);
@@ -550,21 +561,31 @@ export function createSim({
   }
 
   /**
-   * A surface in a run: its ground targets, clamp(3 + ⌈sector / 3⌉, 4, MAX_TARGETS) of them (generators and flak
-   * guns in turn, and hives where the sector's mix has creatures), and one or two dormant mimics where it has mimics,
-   * each on its own spot (see groundSpots; the targets first, if spots run short). The targets are the objective;
-   * with no spot for any, there is none.
+   * The ground of a surface in a run, from `r`: the roles of its required targets, clamp(3 + ⌈sector / 3⌉, 4,
+   * MAX_TARGETS) of them (generators and flak guns in turn, and hives where the sector's mix has creatures), and how
+   * many mimics lie dormant on it (one or two where the mix has mimics).
    */
-  function placeGround(r) {
+  function groundRoles(r) {
     const mix = roleMix(sector.number, plan.environment).map(([role]) => role);
     const kinds = mix.some(isCreature) ? ['generator', 'flak', 'hive'] : ['generator', 'flak'];
     const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(sector.number / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
-    const mimics = mix.includes('mimic') ? r.int(1, 2) : 0;
-    const spots = groundSpots(r, count + mimics);
+    return { roles, mimics: mix.includes('mimic') ? r.int(1, 2) : 0 };
+  }
+
+  /**
+   * A surface in a run: its required targets where its sites stand them, the sites' optional flak and structures,
+   * and its dormant mimics, each on its own spot away from the sites (see groundSpots). The required targets are the
+   * objective; with no site for any, there is none.
+   */
+  function placeGround(r) {
+    for (const site of sites) sim.clearings.push({ x: site.x, z: site.z, r: PAD_RADIUS + PAD_RIM });
+    const targets = sites.flatMap((site) => site.targets.map((t) => sim.spawnGround(t.role, t.x, t.z, r.int(0, 0xffffffff))));
+    for (const site of sites) for (const g of site.flak) sim.spawnGround('flak', g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+    placeStructures();
+    const spots = groundSpots(r, ground.mimics);
     for (const [x, z] of spots) sim.clearings.push({ x, z, r: SPOT_CLEAR });
-    const targets = spots.slice(0, count).map(([x, z], i) => sim.spawnGround(roles[i], x, z, r.int(0, 0xffffffff)));
-    for (const [x, z] of spots.slice(count)) {
+    for (const [x, z] of spots) {
       const heading = new Quaternion().setFromAxisAngle(UP, r.range(0, Math.PI * 2));
       const m = addEnemy('mimic', new Vector3(x, terrain.surfaceAt(x, z), z), heading, r.int(0, 0xffffffff));
       m.flight.position.y += m.radius * MIMIC_BURIED;
@@ -575,6 +596,19 @@ export function createSim({
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;
+  }
+
+  /** The sites' pieces as structures, each on its pad, its spheres solid in the obstacle grid (built by placeProps). */
+  function placeStructures() {
+    for (const piece of sites.flatMap((site) => site.pieces)) {
+      const k = STRUCTURES[piece.kind], y = terrain.surfaceAt(piece.x, piece.z);
+      const s = { id: sim.structures.length, kind: piece.kind, x: piece.x, y, z: piece.z, yaw: piece.yaw, hp: k.hp, hpMax: k.hp, points: k.points, alive: true, spheres: [] };
+      for (const sphere of structureSpheres(piece, y)) {
+        s.spheres.push({ pos: new Vector3(...sphere.pos), radius: sphere.radius, hp: k.hp, hpMax: k.hp, alive: true, structure: s });
+      }
+      siteSpheres.push(...s.spheres);
+      sim.structures.push(s);
+    }
   }
 
   /**
@@ -592,7 +626,7 @@ export function createSim({
 
   /**
    * Up to `n` spots [x, z] for things on the ground: dry and level (TARGET_LEVEL and a level footprint), within
-   * TARGET_FIELD of the centre, TARGET_CLEAR from the start and TARGET_SPREAD from each other.
+   * TARGET_FIELD of the centre, TARGET_CLEAR from the start and TARGET_SPREAD from each other and from every site.
    */
   function groundSpots(r, n) {
     const cells = [];
@@ -604,7 +638,8 @@ export function createSim({
       if (spots.length >= n) break;
       if (Math.hypot(x, z) > TARGET_FIELD || Math.hypot(x - startPoint.x, z - startPoint.z) < TARGET_CLEAR) continue;
       if (terrain.liquidAt(x, z) || terrain.normalAt(x, z, normal).y < TARGET_LEVEL) continue;
-      if (spots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < TARGET_SPREAD) || !levelFootprint(x, z)) continue;
+      if (spots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < TARGET_SPREAD)) continue;
+      if (sites.some((s) => Math.hypot(x - s.x, z - s.z) < TARGET_SPREAD) || !levelFootprint(x, z)) continue;
       spots.push([x, z]);
     }
     return spots;
@@ -1594,11 +1629,69 @@ export function createSim({
     return null;
   }
 
-  /** The rocks a boss's hull (or its sphere) touches break (no score); hulks stand. */
+  /** The rocks a boss's hull (or its sphere) touches break (no score); hulks, props and structures stand. */
   function grind(ship) {
     _near.length = 0;
     obstacleGrid.query(ship.flight.position, ship.hull?.reach ?? ship.radius, _near);
-    for (const a of _near) if (a.alive && a.hp !== Infinity && shipGap(ship, a.pos, 1) < a.radius) shatter(a);
+    for (const a of _near) if (a.alive && a.hp !== Infinity && !a.structure && shipGap(ship, a.pos, 1) < a.radius) shatter(a);
+  }
+
+  /**
+   * `amount` of damage to what a shot met in the obstacle grid: a rock loses it and breaks at none left; a structure
+   * takes the player's damage only (an enemy's shot stops on it, harmless); a hulk or prop never breaks.
+   */
+  function hitObstacle(o, amount, byPlayer) {
+    if (o.structure) {
+      if (byPlayer) hurtStructure(o.structure, amount);
+      return;
+    }
+    o.hp -= amount;
+    if (o.hp <= 0) shatter(o);
+  }
+
+  /** A structure loses `amount` (cover never does), and goes down at none left. */
+  function hurtStructure(s, amount) {
+    if (!s.alive || s.hp === Infinity) return;
+    s.hp = Math.max(0, s.hp - amount);
+    for (const e of s.spheres) e.hp = s.hp;
+    if (s.hp === 0) structureDown(s);
+  }
+
+  /**
+   * A structure is down. Only the player brings one down, by a shot or by a blast it set off, so it pays: its points
+   * times the combo, keeping a running combo running without raising it (it is not a kill). A tank or pod goes up.
+   */
+  function structureDown(s) {
+    s.alive = false;
+    for (const e of s.spheres) e.alive = false;
+    rebuildObstacleGrid();
+    const k = STRUCTURES[s.kind], points = s.points * sim.combo, pos = new Vector3(s.x, s.y + k.height / 2, s.z);
+    sim.score += points;
+    if (sim.comboTimer > 0) sim.comboTimer = COMBO_WINDOW;
+    emit({ type: 'structureDown', id: s.id, kind: s.kind, points, pos });
+    emit({ type: 'explode', pos: pos.clone(), size: Math.max(k.radius, k.height / 4), id: -1, role: s.kind });
+    if (k.blast) fuelBlast(pos, k.blast);
+  }
+
+  /**
+   * A fuel tank or spore pod goes up at `center`: its blast hurts every ship in range, the player too, and every
+   * structure, so the next tank in a row goes up with it. What it destroys is the player's, who set it off.
+   */
+  function fuelBlast(center, { radius, damage }) {
+    emit({ type: 'burst', kind: 'fuel', pos: center.clone(), radius });
+    blastShips([player, ...sim.enemies], center, radius, damage, true);
+    blastStructures(center, radius, damage);
+  }
+
+  /** A blast's damage to the structures in its radius, falling off as it does for a ship (to a structure's nearest sphere). */
+  function blastStructures(center, radius, damage) {
+    const c = center.clone(); // a tank going up inside the loop uses the shared scratch vectors
+    for (const s of sim.structures) {
+      if (!s.alive || s.hp === Infinity) continue;
+      let d = Infinity;
+      for (const e of s.spheres) d = Math.min(d, Math.max(0, e.pos.distanceTo(c) - e.radius));
+      if (d < radius) hurtStructure(s, damage * (1 - (0.5 * d) / radius));
+    }
   }
 
   /** A rock over radius 5 splits into 2–3 half-size pieces; smaller ones crumble. Pieces fill broken rocks' slots first. */
@@ -1628,8 +1721,8 @@ export function createSim({
     _hostile.length = 0;
     sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak') _hostile.push(o); });
     sim.projectiles.forEachActive((b) => {
-      // What stops the bolt this step, if anything: the nearest rock, hulk, prop or body its segment reaches, or for a
-      // player bolt an enemy missile or mine it shoots.
+      // What stops the bolt this step, if anything: the nearest rock, hulk, prop, structure or body its segment
+      // reaches, or for a player bolt an enemy missile or mine it shoots.
       let stopT = Infinity, rock = null, shot = null, ground = false;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
       _near.length = 0;
@@ -1695,8 +1788,7 @@ export function createSim({
       if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false }); // a puff of dust
       if (!rock) return;
       emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false });
-      rock.hp -= b.damage;
-      if (rock.hp <= 0) shatter(rock);
+      hitObstacle(rock, b.damage, b.owner === 'player');
     });
   }
 
@@ -1968,7 +2060,8 @@ export function createSim({
 
   /**
    * The lance: an instant beam from the nose (straight at the target when it sits inside the aim-assist cone)
-   * that runs its full range or to a hulk, prop, planet or star, hurting every ship and rock it crosses.
+   * that runs its full range or to a hulk, prop, cover, planet or star, hurting every ship, rock and structure it
+   * crosses (each once).
    */
   function fireLance(st) {
     const f = player.flight;
@@ -1990,7 +2083,7 @@ export function createSim({
     _near.length = 0;
     obstacleGrid.query(_mid, st.range * 0.5, _near);
     for (const s of _near) {
-      if (s.hp !== Infinity) continue; // it burns through rocks (below), and stops at what never breaks: hulks and props
+      if (s.hp !== Infinity) continue; // it burns through rocks and structures (below), and stops at what never breaks: hulks, props and cover
       const h = segmentSphereHit(_from, _to, s.pos, s.radius);
       if (h !== null) reach = Math.min(reach, h);
     }
@@ -2011,7 +2104,10 @@ export function createSim({
       a.hp -= st.damage;
       if (a.hp <= 0) shatter(a);
     }
-    emit({ type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'player' });
+    const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(_from, _to, e.pos, e.radius + st.beamRadius) !== null));
+    const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'player' }; // before a tank going up reuses the scratch vectors
+    for (const s of burnt) hurtStructure(s, st.damage);
+    emit(beam);
   }
 
   function launchFlak(st) {
@@ -2066,16 +2162,25 @@ export function createSim({
     emit({ type: 'emp', pos: c.clone(), radius: st.radius });
   }
 
-  /** Blast damage to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
+  /**
+   * Blast damage to `owner`'s foes, falling off linearly from full at the centre to half at the edge; the player's
+   * blasts reach the structures too.
+   */
   function blast(center, radius, damage, owner) {
+    blastShips(foesOf(owner), center, radius, damage, owner === 'player');
+    if (owner === 'player') blastStructures(center, radius, damage);
+  }
+
+  /** A blast's damage to `ships` in its radius, falling off linearly from full at the centre to half at the edge. */
+  function blastShips(ships, center, radius, damage, byPlayer) {
     const hits = [];
-    for (const e of foesOf(owner)) {
+    for (const e of ships) {
       if (!e.alive) continue;
       const d = Math.max(0, shipGap(e, center, HIT_SCALE));
       if (d >= radius) continue;
       hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at: e.flight.position.clone(), from: center.clone().sub(e.flight.position).normalize() });
     }
-    strike(hits, owner === 'player');
+    strike(hits, byPlayer);
   }
 
   /** The ship a hit on `e` lands on: a leviathan's segment is its head's body. */
@@ -2108,28 +2213,31 @@ export function createSim({
     if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
   };
 
-  /** The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop or a big body, written to `out`; false if none. */
+  /**
+   * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body or the
+   * ground, written to `out`: what it met in the obstacle grid, or true for a body or the ground; false if none.
+   */
   function hitsTerrain(p0, p1, out) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
     obstacleGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
-    let first = Infinity;
+    let first = Infinity, met = true;
     for (const a of _near) {
       if (!a.alive) continue;
       const t = segmentSphereHit(p0, p1, a.pos, a.radius);
-      if (t !== null && t < first) first = t;
+      if (t !== null && t < first) { first = t; met = a; }
     }
     for (const b of bodies) {
       const t = segmentSphereHit(p0, p1, b.pos, b.radius);
-      if (t !== null && t < first) first = t;
+      if (t !== null && t < first) { first = t; met = true; }
     }
     if (terrain) {
       const t = groundHit(p0, p1);
-      if (t !== null && t < first) first = t;
+      if (t !== null && t < first) { first = t; met = true; }
     }
     if (first === Infinity) return false;
     out.copy(p0).lerp(p1, first);
-    return true;
+    return met;
   }
 
   function fuseMine(o) {
@@ -2146,8 +2254,8 @@ export function createSim({
   /**
    * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
-   * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props and big bodies stop
-   * missiles and shells without being hurt by them.
+   * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props, structures and big
+   * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
@@ -2169,11 +2277,13 @@ export function createSim({
         hurt(e, o.damage, _v, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player');
         return;
       }
-      if (!hitsTerrain(o.prev, o.pos, _v)) return;
+      const met = hitsTerrain(o.prev, o.pos, _v);
+      if (!met) return;
       if (o.kind === 'flak') burst(o, _v, 'flak');
       else {
         emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
         sim.ordnance.kill(o);
+        if (met.structure && o.owner === 'player') hurtStructure(met.structure, o.damage);
       }
     });
   }

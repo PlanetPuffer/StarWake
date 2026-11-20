@@ -7,10 +7,10 @@ import { DT, controls, run } from './simkit.js';
 
 const surfaceRun = (biome, n, seed = 1, environment = 'belt') =>
   createSim({ seed, environment, surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 } });
-const targetsOf = (sim) => sim.enemies.filter((e) => e.alive && e.grounded);
+const targetsOf = (sim) => sim.enemies.filter((e) => e.alive && e.objective); // the required ones
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-test('a surface in a run has 4 to 6 ground targets by sector, spread over dry, level ground away from the start', () => {
+test('a surface in a run has 4 to 6 ground targets by sector, on dry, level ground away from the start', () => {
   const n = new Vector3();
   for (const biome of BIOMES) for (const seed of [1, 2, 3]) for (const [sector, count] of [[1, 4], [3, 4], [4, 5], [6, 5], [7, 6], [12, 6]]) {
     const sim = surfaceRun(biome, sector, seed);
@@ -31,7 +31,7 @@ test('a surface in a run has 4 to 6 ground targets by sector, spread over dry, l
       assert.ok(sunk >= 0 && sunk <= 0.5, `${where}: its foot ${sunk.toFixed(2)} into the ground`);
       assert.ok(Math.hypot(p.x, p.z) <= 1500, `${where}: too far out`);
       assert.ok(flat(p, sim.startPoint) >= 500, `${where}: too near the start`);
-      for (const u of targets.slice(i + 1)) assert.ok(flat(p, u.flight.position) >= 350, `${where}: two targets ${flat(p, u.flight.position).toFixed(0)} apart`);
+      for (const u of targets.slice(i + 1)) assert.ok(flat(p, u.flight.position) >= 25 - 1e-9, `${where}: two targets ${flat(p, u.flight.position).toFixed(0)} apart`);
     }
   }
 });

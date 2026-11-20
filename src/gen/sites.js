@@ -100,13 +100,16 @@ function findSpots(terrain, r, count, start) {
     const j = r.int(0, i);
     [cells[i], cells[j]] = [cells[j], cells[i]];
   }
+  const open = cells.filter(([x, z]) => Math.hypot(x, z) <= FIELD && Math.hypot(x - start.x, z - start.z) >= START_CLEAR);
+  const under = new Map(); // each cell's ground, sampled once for every tier
   const spots = [], liquid = terrain.plan.liquid;
   for (const { relief, spread, shallows = false } of TIERS) {
-    for (const [x, z] of cells) {
+    for (const cell of open) {
       if (spots.length >= count) return spots;
-      if (Math.hypot(x, z) > FIELD || Math.hypot(x - start.x, z - start.z) < START_CLEAR) continue;
+      const [x, z] = cell;
       if (spots.some((s) => Math.hypot(x - s.x, z - s.z) < spread)) continue;
-      const level = padLevel(terrain, x, z, relief, shallows);
+      if (!under.has(cell)) under.set(cell, groundUnder(terrain, x, z));
+      const level = padLevel(under.get(cell), liquid, relief, shallows);
       if (level === null) continue;
       spots.push({ x, z, level });
     }
@@ -114,26 +117,31 @@ function findSpots(terrain, r, count, start) {
   return spots;
 }
 
-/**
- * The level a pad at (x, z) would take, or null if it cannot: the mean ground under it, which must be dry, vary at
- * most `relief` and stand DRY over any liquid; or, `shallows`, over ground partly under the liquid (but dry at some
- * point), at least DRY over the liquid.
- */
-function padLevel(terrain, x, z, relief, shallows) {
-  const liquid = terrain.plan.liquid;
+/** The raw ground under a pad at (x, z), sampled on its centre and two rings: { lo, hi, mean, wet }. */
+function groundUnder(terrain, x, z) {
+  const liquid = terrain.plan.liquid; // wet where it lies over the ground, as terrain.liquidAt has it
   let lo = Infinity, hi = -Infinity, sum = 0, n = 0, wet = false;
   for (const ring of [0, 0.5, 1]) {
     for (let k = 0; k < (ring ? 16 : 1); k++) {
       const px = x + Math.cos((k / 16) * Math.PI * 2) * PAD_RADIUS * ring, pz = z + Math.sin((k / 16) * Math.PI * 2) * PAD_RADIUS * ring;
-      if (terrain.liquidAt(px, pz)) wet = true;
       const h = terrain.heightAt(px, pz);
+      if (liquid && liquid.level > h) wet = true;
       lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h; n++;
     }
   }
+  return { lo, hi, mean: sum / n, wet };
+}
+
+/**
+ * The level a pad would take on `ground` (see groundUnder), or null if it cannot: the mean of that ground, which
+ * must be dry, vary at most `relief` and stand DRY over any liquid; or, `shallows`, over ground partly under the
+ * liquid (but DRY over it somewhere), at least DRY over the liquid.
+ */
+function padLevel({ lo, hi, mean, wet }, liquid, relief, shallows) {
   if (hi - lo > relief) return null;
-  if (!liquid) return sum / n;
-  if (shallows) return hi >= liquid.level + DRY ? Math.max(sum / n, liquid.level + DRY) : null;
-  return !wet && sum / n >= liquid.level + DRY ? sum / n : null;
+  if (!liquid) return mean;
+  if (shallows) return hi >= liquid.level + DRY ? Math.max(mean, liquid.level + DRY) : null;
+  return !wet && mean >= liquid.level + DRY ? mean : null;
 }
 
 /** The way out from (x, z) where the surface is lowest APPROACH_PROBE out: the site's open, low approach. */
