@@ -145,6 +145,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
     },
   };
   let plan = null;
+  const playing = { seed: null, environment: null }; // what `plan` was made from
   function setLayers(at) {
     const gains = layerGains(intensity);
     for (const name of Object.keys(layer)) layer[name].gain.setTargetAtTime(gains[name], at, LAYER_FADE);
@@ -454,8 +455,10 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
       tone('triangle', f, f * 1.5, t, 0.08, 0.07);
       tone('triangle', f * 1.5, f * 2, t + 0.07, 0.08, 0.05);
     },
-    /** This sector's music, from its seed and environment; it starts again from its first bar. */
+    /** This sector's music, from its seed and environment, from its first bar; the music already playing plays on. */
     setMusic(seed, environment) {
+      if (seed === playing.seed && environment === playing.environment) return;
+      Object.assign(playing, { seed, environment });
       plan = planMusic(seed, environment);
       scheduler.start();
       if (ticking) return;

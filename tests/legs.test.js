@@ -115,12 +115,14 @@ test('the orbit leg starts beside the planet, heading away, inside the arena, wi
 });
 
 test('what crosses a leg is set on the ship and the sim', () => {
-  const sim = leg('orbit', { carry: { shield: 10, boost: 5, combo: 4, comboTimer: 1.5, flawless: false } });
+  const carry = { shield: 10, boost: 5, combo: 4, comboTimer: 1.5, flawless: false, novaArmed: false, secondaries: [], modules: [] };
+  const sim = leg('orbit', { carry });
   assert.equal(sim.player.dmg.shield, 10);
   assert.equal(sim.player.flight.boost, 5);
   assert.equal(sim.combo, 4);
   assert.equal(sim.comboTimer, 1.5);
   assert.equal(sim.flawless, false);
+  assert.equal(sim.player.novaArmed, false);
 });
 
 test('a ship on its way down through the atmosphere does not crash into the planet before the swap', () => {
@@ -140,4 +142,35 @@ test('a ship on its way down through the atmosphere does not crash into the plan
   assert.ok(closest < 10, `the dive never reached the planet (${closest.toFixed(0)} above it)`);
   assert.equal(sim.player.dmg.hull, hull);
   assert.equal(sim.player.dmg.shield, shield);
+});
+
+test("a leg goes on with the sector's armed loadout as it was left: its charges, recharge, modules and nova", async () => {
+  const { foldLeg, sectorOptions, createRun } = await import('../src/sim/run.js');
+  const { mergeLoadout } = await import('../src/sim/loadout.js');
+  const armed = mergeLoadout({ secondaries: [{ id: 'seeker', level: 2 }, null, null], modules: [{ id: 'cloak', level: 1 }, null] });
+  const run = { ...createRun(7), sector: 3, planet: true };
+  const space = createSim({ ...sectorOptions(run), loadout: armed });
+  const [sec] = space.player.secondaries, [mod] = space.player.modules;
+  sec.charges = 1;
+  sec.rechargeT = 2.5;
+  mod.active = 1.5;
+  space.player.novaArmed = false;
+  const swapped = mergeLoadout({ secondaries: [{ id: 'flak', level: 5 }, null, null], modules: [{ id: 'repair', level: 5 }, null] }); // chosen at the pause screen
+  const surface = createSim({ ...sectorOptions(foldLeg(run, space, 'surface')), loadout: swapped });
+  assert.equal(surface.loadout, armed, 'the loadout changed mid-sector');
+  const [s, m] = [surface.player.secondaries[0], surface.player.modules[0]];
+  assert.deepEqual([s.id, s.level, s.charges, s.rechargeT, s.phase], ['seeker', 2, 1, 2.5, 'idle']);
+  assert.deepEqual([m.id, m.active, m.cooldown], ['cloak', 1.5, 0]);
+  assert.equal(surface.player.novaArmed, false);
+});
+
+test('the orbit leg starts clear of rocks and hulks', async () => {
+  const { CLEAR_RADIUS } = await import('../src/gen/scene.js');
+  for (const seed of [12853, 1, 2, 3, 11, 20, 33]) {
+    const sim = createSim({ seed, sector: { number: 4, hull: null, score: 0, slot: 0, planet: true, stage: 'orbit' } });
+    const p = sim.player.flight.position;
+    for (const o of [...sim.asteroids, ...sim.hulks]) {
+      assert.ok(p.distanceTo(o.pos) - o.radius >= CLEAR_RADIUS, `seed ${seed}: ${(p.distanceTo(o.pos) - o.radius).toFixed(1)} from a rock`);
+    }
+  }
 });

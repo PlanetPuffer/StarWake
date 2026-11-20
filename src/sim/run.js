@@ -134,6 +134,7 @@ export function createRun(seed) {
     planet: false, // this sector centres on a planet
     leg: 'space',  // the part of a planet sector being flown: space (to the descent), surface, orbit (the boss)
     carry: null,   // what crosses from one leg to the next (see foldLeg)
+    sectorSeed: sectorSeed(seed, 1, null), // the seed every leg of this sector is built from
   };
 }
 
@@ -149,6 +150,7 @@ export function advanceRun(run, sim) {
     leg: 'space',
     carry: null,
     sector: run.sector + 1,
+    sectorSeed: sectorSeed(run.seed, run.sector + 1, sim.plan.environment),
     environment: sim.plan.environment,
     score: sim.score,
     kills: run.kills + sim.kills,
@@ -161,11 +163,12 @@ export function advanceRun(run, sim) {
 
 /**
  * The run after a leg of a planet sector (`sim`), going on to `leg`: the score, the hull (unrepaired) and the
- * selected secondary carried as across a warp, the leg's kills and chips banked, and the shield, boost, combo and
- * flawless state in `carry` for the next leg's sim.
+ * selected secondary carried as across a warp, the leg's kills and chips banked, and in `carry` for the next leg's
+ * sim the shield, boost, combo and flawless state, and the sector's loadout as it was armed and left (each
+ * secondary's charges and recharge, each module running or cooling down, the nova).
  */
 export function foldLeg(run, sim, leg) {
-  const { dmg, flight } = sim.player;
+  const { dmg, flight, secondaries, modules, novaArmed } = sim.player;
   return {
     ...run,
     leg,
@@ -174,16 +177,21 @@ export function foldLeg(run, sim, leg) {
     chips: run.chips + sim.chips,
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
-    carry: { shield: dmg.shield, boost: flight.boost, combo: sim.combo, comboTimer: sim.comboTimer, flawless: sim.flawless },
+    carry: {
+      shield: dmg.shield, boost: flight.boost, combo: sim.combo, comboTimer: sim.comboTimer, flawless: sim.flawless,
+      loadout: sim.loadout, novaArmed,
+      secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
+      modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
+    },
   };
 }
 
 /**
- * What `createSim` needs to build the run's sector as it stands (its leg, in a planet sector): the seed (the
- * sector's own, or `seed` to replace it, debug), the sector, and on the surface leg the descent planet's biome and
- * palette (or `biome` in its place, debug).
+ * What `createSim` needs to build the run's sector as it stands (its leg, in a planet sector): the sector's seed,
+ * the sector, and on the surface leg the descent planet's biome and palette (or `biome` in its place, debug).
  */
-export function sectorOptions(run, { seed = sectorSeed(run.seed, run.sector, run.environment), biome = null } = {}) {
+export function sectorOptions(run, { biome = null } = {}) {
+  const seed = run.sectorSeed;
   let surface = null;
   if (run.planet && run.leg === 'surface') {
     const plan = planSector(seed, null, { descent: true });

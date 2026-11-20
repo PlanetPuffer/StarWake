@@ -293,9 +293,10 @@ All notable changes to Starwake are recorded here. The format follows
     gate opens when it dies, as in any sector. Leaving with targets standing
     is allowed: near the ceiling the phase line warns `OBJECTIVE UNFINISHED ·
     CLIMB TO LEAVE ANYWAY`, and you only lose the surface bonus.
-  - The score, combo, hull (unrepaired), shield, boost, flawless state and the
-    selected secondary carry from one part of the sector to the next; enemies
-    left in space stay behind.
+  - The score, combo, hull (unrepaired), shield, boost, flawless state, the
+    selected secondary, secondary charges, module cooldowns and the nova carry
+    from one part of the sector to the next, and the loadout stays as the
+    sector began; enemies left in space stay behind. The music plays on.
   - Planets in space can now be desert, lava (dark crust with glowing cracks
     that stay lit on the night side) or ocean worlds, and rocky and ice
     planets wear the colours of their surfaces.

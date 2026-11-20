@@ -147,10 +147,22 @@ merge, server and artifact.
   planet, as in any sector.
 - A ship on its way down meets no descent planet between the trigger and the swap: at boost the 0.6 s before the swap
   covers more than the shell's margin (15% of a radius of 380–520), and the ship crashed for 60 hull under the clouds.
-- Module cooldowns and secondary ammunition are not carried across legs; each leg's sim arms afresh, as a warp does.
-- The wash rises by 0.45 s and holds to 0.8 s, so the swap at 0.6 s (timed in sim time, the wash in frame time) is
-  hidden even a few frames off. The passage spans the swap; the title and hangar backdrop and a death clear it.
-- `L` forces a planet sector and builds from the sim's own seed; after `Shift+N` the orbit leg then builds from the
-  sector's seed rather than the rebuilt one (debug only).
+- A leg goes on with the sector's loadout as it was armed and left: each secondary's charges and recharge, each
+  module running or cooling down, and the nova cross with the shield and boost, and the loadout itself crosses, so a
+  change at the pause screen still waits for the next sector (each leg re-armed and refilled from the live loadout
+  before review).
+- The wash rises by 0.45 s and holds to 0.8 s round the swap at 0.6 s. The passage counts sim steps, as the swap's
+  timer does (it counted frame time before review, and drifted from the swap below about 8 fps). A new sector ends a
+  passage; only the swap carries one on over the new leg, so a debug jump mid-passage drops the wash.
+- The run records the sector's seed (`run.sectorSeed`); every leg is built from it, so after a debug rebuild the
+  later legs fly the rebuilt sector. `L` forces a planet sector on it.
+- Moons are never descent planets (their atmosphere's margin, 10–22, is too thin to hide the way down), and the
+  orbit leg starts at the first spot clear of rocks and hulks by CLEAR_RADIUS: straight out from the planet, else
+  tilted off it by up to 30°.
+- A planet sector's legs keep the sector's music playing: asking for the music already playing changes nothing.
+- The spec's heat glow on the ship's nose is a full-screen wash instead, its edges heat-orange round a cloud-white
+  middle: it is what covers the swap, and one effect reads as both.
+- Not fixed, minor: `scenicPlanet` names the new types as `BIOMES.slice(2)`; the descent planet's body is found by
+  its index among the bodies, which list the planets first; a surface leg plans waves it never flies.
 - The sim records its leg as `sim.stage`, so the HUD can tell a run's surface leg (left by its ceiling) from the
   sandbox surface (turned back by it).

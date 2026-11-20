@@ -186,13 +186,17 @@ test("seedFor finds a seed whose own sector is the environment asked for, so the
   assert.throws(() => seedFor('swamp', 1), /unknown environment/);
 });
 
-test('a planet sector has a descendable planet whose atmosphere is well inside the arena, clear of the other bodies', () => {
+test('a planet sector has a descendable planet, never a moon, whose atmosphere is well inside the arena, clear of the other bodies', () => {
   assert.equal(BOUNDARY_RADIUS, 1600);
+  const belt48 = planSector(48, 'belt', { descent: true }); // a small ice moon by a gas giant qualified here
+  assert.ok(belt48.planets.some((o) => o.moon), 'seed 48 no longer has a moon to pass over');
+  assert.equal(belt48.planets[belt48.descent].moon, false);
   for (const env of ENVIRONMENTS) for (let seed = 1; seed <= 100; seed++) {
     const plan = planSector(seed, env, { descent: true });
     const where = `${env} seed ${seed}`;
     const p = plan.planets[plan.descent];
     assert.ok(p && BIOMES.includes(p.type), `${where}: no descendable planet`);
+    assert.equal(p.moon, false, `${where}: it is a moon`);
     assert.ok(len(p.pos) - p.radius * ATMOSPHERE_SHELL <= BOUNDARY_RADIUS - 200, `${where}: its atmosphere starts ${(len(p.pos) - p.radius * ATMOSPHERE_SHELL).toFixed(0)} out`);
     assert.ok(len(p.pos) - p.radius >= FIELD_RADIUS, `${where}: it reaches into the field`);
     for (const o of plan.planets) if (o !== p) assert.ok(dist(o.pos, p.pos) > o.radius + p.radius, `${where}: it overlaps a planet`);

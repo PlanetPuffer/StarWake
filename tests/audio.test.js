@@ -201,3 +201,17 @@ test("the enemy's blaster is never built from the same waveforms as yours", () =
   const theirs = waves(() => audio.enemyBlaster(1));
   for (const w of theirs) assert.ok(!mine.has(w), `both use ${w}`);
 });
+
+test("the same sector's music asked for again plays on instead of starting over (a planet sector's legs)", () => {
+  const fake = fakeContext();
+  const timer = fakeTimer();
+  const audio = createAudio(fake.Ctx, { every: timer.every });
+  audio.setMusic(3, 'belt');
+  playFor(fake, timer, 2);
+  const queued = Math.max(...fake.starts.map((s) => s.t));
+  fake.starts.length = 0;
+  audio.setMusic(3, 'belt');
+  playFor(fake, timer, 0.5);
+  assert.ok(fake.starts.length > 0);
+  assert.ok(Math.min(...fake.starts.map((s) => s.t)) > queued - 1e-9, 'notes queued again over the ones already playing: it started over');
+});

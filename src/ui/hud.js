@@ -31,7 +31,7 @@ export const CEILING_WARN = 150;
 export const ENTRY_TIME = 2.5;
 export const ENTRY_SWAP = 0.6;
 const ENTRY_RISE = 0.45; // the wash covers the screen by here…
-const ENTRY_HOLD = 0.8;  // …and holds until here, so the swap is hidden even a few frames off
+const ENTRY_HOLD = 0.8;  // …and holds until here, round the swap
 
 const smooth = (k) => k * k * (3 - 2 * k);
 

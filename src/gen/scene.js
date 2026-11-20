@@ -99,12 +99,15 @@ function bodyDirection(r, avoid = null) {
 /** The smallest gap between `body` and any of `others` (negative when they overlap). */
 const clearance = (body, others) => Math.min(Infinity, ...others.map((o) => dist(o.pos, body.pos) - o.radius - body.radius));
 
-/** A planet of `type`: a gas giant in one of its palettes, a world with a surface in its biome's palette `ground`. */
+/**
+ * A planet of `type`: a gas giant in one of its palettes, a world with a surface in its biome's palette `ground`.
+ * `moon` marks the small ones beside a planet (see moon).
+ */
 function planet(r, type, rings, axis) {
   const radius = type === 'gas' ? r.range(500, 650) : r.range(380, 520);
-  if (type === 'gas') return { type, radius, pos: null, colors: r.pick(GAS_COLORS).slice(), ground: null, rings, axis };
+  if (type === 'gas') return { type, radius, pos: null, colors: r.pick(GAS_COLORS).slice(), ground: null, rings, axis, moon: false };
   const palettes = groundPalettes(type), ground = r.int(0, palettes.length - 1);
-  return { type, radius, pos: null, colors: palettes[ground].slice(), ground, rings, axis };
+  return { type, radius, pos: null, colors: palettes[ground].slice(), ground, rings, axis, moon: false };
 }
 
 /** A planet of any type just beyond the field, away from `avoid` if it can be. */
@@ -135,6 +138,7 @@ function ringedGiant(r, n) {
 function moon(r, host) {
   const m = planet(r, r.pick(['rocky', 'ice']), false, leaningUp(r, 0.2, 0.6));
   m.radius = r.range(70, 150);
+  m.moon = true;
   for (let i = 0; i < TRIES; i++) {
     const d = host.radius * (host.rings ? RING_OUTER + 0.3 : 1.5) + m.radius + r.range(60, 260);
     const pos = add(host.pos, scale(unitVector(r), d));
@@ -214,8 +218,8 @@ function bodyGap(p, planets, star) {
   return gap;
 }
 
-/** A planet with a surface whose atmosphere starts inside DESCENT_REACH, clear of the other bodies. */
-const descendable = (p, planets, star) => BIOMES.includes(p.type) && len(p.pos) - p.radius * ATMOSPHERE_SHELL <= DESCENT_REACH
+/** A planet (not a moon: its sky is too thin to hide the way down) with a surface whose atmosphere starts inside DESCENT_REACH, clear of the other bodies. */
+const descendable = (p, planets, star) => !p.moon && BIOMES.includes(p.type) && len(p.pos) - p.radius * ATMOSPHERE_SHELL <= DESCENT_REACH
   && bodyGap(p, planets, star) > 0;
 
 /**

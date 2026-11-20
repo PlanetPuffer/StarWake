@@ -3,7 +3,7 @@
 // drains events.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
-import { planSector, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
+import { planSector, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
@@ -156,7 +156,8 @@ const JAWS_DAMAGE = 30;        // …for this (times the sector's damage scale)�
 const JAWS_SHOVE = 45;         // …shoving them this fast
 const START_HEIGHT = 250;      // on a surface the player starts this high over the centre…
 const START_THROTTLE = 0.7;    // …at this throttle, level
-const ORBIT_GAP = 60;          // a planet sector's orbit leg starts this far outside the planet's atmosphere
+const ORBIT_GAP = 60;          // a planet sector's orbit leg starts this far outside the planet's atmosphere…
+const ORBIT_TILTS = [0, 0.17, 0.35, 0.52]; // …straight towards the arena's centre, or tilted off it this far (rad, 8 ways), to start clear of rocks
 export const GROUND_CRASH = 30; // closing speed (u/s) at which hitting the ground (or water) destroys a ship
 const GROUND_HIT = 2;          // below that, a hit hurts this per unit of closing speed (at least 10, at most 60)…
 const SCRAPE_DPS = 40;         // …and touching it scrapes this off per second
@@ -336,7 +337,7 @@ export function createSim({
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
-    loadout,
+    loadout: sector?.carry?.loadout ?? loadout, // a later leg of a planet sector goes on with the sector's (see takeCarry)
     enemies: [],
     rings: [],          // the jellies' shock rings: { center, r, hit }
     player: makeShip('player', planShip(look, ship.id), pickPalette(look, 'player'), playerParams, null, startPoint, new Quaternion()),
@@ -486,24 +487,55 @@ export function createSim({
   if (stage === 'orbit') enterOrbit();
   if (sector?.carry) takeCarry(sector.carry);
 
-  /** The orbit leg: the player just outside the planet's atmosphere on the arena's side, climbing away; the boss warned. */
+  /** How far `p` is from the nearest rock or hulk surface, up to CLEAR_RADIUS. */
+  function roomAt(p) {
+    _near.length = 0;
+    obstacleGrid.query(p, CLEAR_RADIUS, _near);
+    return Math.min(CLEAR_RADIUS, ..._near.filter((o) => o.alive).map((o) => o.pos.distanceTo(p) - o.radius));
+  }
+
+  /**
+   * The orbit leg: the player just outside the planet's atmosphere on the arena's side, climbing away; the boss
+   * warned. The start is the first spot of ORBIT_TILTS clear of rocks and hulks by CLEAR_RADIUS and inside the arena
+   * (straight out always is), else the clearest of them.
+   */
   function enterOrbit() {
     const planet = plan.planets[plan.descent], center = new Vector3(...planet.pos);
     const out = center.clone().negate().normalize();
+    const side = new Vector3().crossVectors(out, Math.abs(out.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)).normalize();
+    const reach = planet.radius * ATMOSPHERE_SHELL + ORBIT_GAP;
+    let best = null, bestRoom = -Infinity;
+    search: for (const tilt of ORBIT_TILTS) {
+      for (let k = 0; k < (tilt === 0 ? 1 : 8); k++) {
+        const dir = out.clone().applyAxisAngle(side.clone().applyAxisAngle(out, (k / 8) * Math.PI * 2), tilt);
+        const p = center.clone().addScaledVector(dir, reach);
+        if (p.length() > BOUNDARY_RADIUS - 100) continue;
+        const room = roomAt(p);
+        if (room > bestRoom) [best, bestRoom] = [{ p, dir }, room];
+        if (room >= CLEAR_RADIUS) break search;
+      }
+    }
     const f = player.flight;
-    f.position.copy(center).addScaledVector(out, planet.radius * ATMOSPHERE_SHELL + ORBIT_GAP);
+    f.position.copy(best.p);
+    out.copy(best.dir);
     lookRotation(f.position, _v.copy(f.position).add(out), f.quaternion);
     f.velocity.copy(out).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * f.throttle);
     emit({ type: 'bossWarning', role: bossOf(sector.number) });
   }
 
-  /** What the last leg of a planet sector left: the shield, boost, combo and whether the hull is untouched. */
-  function takeCarry({ shield, boost, combo, comboTimer, flawless }) {
+  /**
+   * What the last leg of a planet sector left (see foldLeg): the shield, boost, combo, whether the hull is untouched,
+   * the nova, and each secondary's charges and recharge and each module's run or cooldown, by slot.
+   */
+  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules }) {
     player.dmg.shield = Math.min(shield, player.dmg.shieldMax);
     player.flight.boost = Math.min(boost, playerParams.boostMax);
     sim.combo = combo;
     sim.comboTimer = comboTimer;
     sim.flawless = flawless;
+    player.novaArmed = novaArmed;
+    for (const { slot, charges, rechargeT } of secondaries) Object.assign(player.secondaries.find((s) => s.slot === slot), { charges, rechargeT });
+    for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
   }
 
   /**

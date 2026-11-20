@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3, Matrix4 } from 'three';
 import { createSim, BOSS_DELAY, SURFACE_BONUS } from '../src/sim/world.js';
 import { ATMOSPHERE_SHELL } from '../src/gen/scene.js';
-import { advanceRun, createRun, foldLeg, isPlanetSector, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, foldLeg, isPlanetSector, sectorOptions, sectorSeed } from '../src/sim/run.js';
 import { DT, controls } from './simkit.js';
 
 const SECTOR = 3;
@@ -90,7 +90,7 @@ function orbitLeg(run, hull) {
   assert.equal(sim.player.dmg.hull, hull, 'the hull was repaired between legs');
   assert.equal(sim.score, run.score);
   const events = fly(sim, { seconds: BOSS_DELAY + 2, fight: false, done: () => sim.boss !== null });
-  assert.ok(events.some((e) => e.type === 'bossWarning') || sim.boss, 'no boss warning');
+  assert.equal(events.filter((e) => e.type === 'bossWarning').length, 1, 'no boss warning');
   assert.ok(sim.boss, 'the boss never came');
   sim.skipWave(); // the boss falls (the dogfight is the boss tests' business)
   fly(sim, { seconds: 2, fight: false, done: has('gateOpen') });
@@ -101,8 +101,11 @@ function orbitLeg(run, hull) {
   return { sim, next: advanceRun(run, sim) };
 }
 
+/** The run arriving in sector 3, a planet sector. */
+const arriving = () => ({ ...createRun(SEED), sector: SECTOR, planet: true, sectorSeed: sectorSeed(SEED, SECTOR, null) });
+
 test('a planet sector flown leg by leg: every leg scores into the run, the hull crosses each leg unrepaired, and the sector counts as cleared', () => {
-  let run = { ...createRun(SEED), sector: SECTOR, planet: true };
+  let run = arriving();
   const space = spaceLeg(run);
   run = space.run;
   const spaceKills = space.sim.kills;
@@ -135,7 +138,7 @@ test('a planet sector flown leg by leg: every leg scores into the run, the hull 
 });
 
 test('leaving the surface with its targets standing still brings the boss, keeps what was earned and pays no surface bonus', () => {
-  let run = { ...createRun(SEED), sector: SECTOR, planet: true };
+  let run = arriving();
   run = spaceLeg(run).run;
   const surface = build(run);
   const standing = surface.objective.left;

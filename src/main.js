@@ -87,7 +87,7 @@ let wasBoosting = false;
 let fps = 60;
 let probe = null; // the frame probe's state while it is on (debug key P)
 let timers = []; // [{ at, fn }]: calls due at a sim time of the current sector
-let passage = null; // seconds into a passage through a planet's atmosphere (see ENTRY_TIME), or null; it spans the leg swap
+let passage = null; // sim seconds into a passage through a planet's atmosphere (see ENTRY_TIME), or null
 
 /** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
 function setMode(m) {
@@ -107,6 +107,7 @@ function show(next) {
   if (view) view.dispose();
   sim = next;
   timers = [];
+  passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
   aim.reset(sim.player.flight.quaternion);
   view = createView(sim, gfx);
   wasBoosting = false;
@@ -115,18 +116,17 @@ function show(next) {
 
 /** A still sector behind the title and the hangar, with your ship in it. */
 function showBackdrop() {
-  passage = null;
   show(createSim({ seed: randomSeed(), tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress) }));
   frame(0, 1); // places the chase camera so the screen sits over the sector
 }
 
 /**
  * Build the run's current sector (its leg, in a planet sector), armed from what you own, carrying what the run
- * carries (see sectorOptions); `seed` and `biome` replace the sector's own (debug). The orbit leg arrives
+ * carries (see sectorOptions); `biome` replaces the descent planet's (debug). The orbit leg arrives
  * unannounced: its boss warning speaks for it.
  */
-function buildSector({ seed, biome } = {}) {
-  show(createSim({ tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress), ...sectorOptions(run, { seed, biome }) }));
+function buildSector({ biome } = {}) {
+  show(createSim({ tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress), ...sectorOptions(run, { biome }) }));
   if (sim.terrain) hud.message(`SECTOR ${run.sector} · ${sim.terrain.plan.biome.toUpperCase()} SURFACE`, ARRIVE_TIME);
   else if (run.leg !== 'orbit') hud.message(`SECTOR ${run.sector} · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()}`, ARRIVE_TIME);
 }
@@ -209,9 +209,10 @@ function route(ev) {
       // Heat, shake and cloud, and under full cover the next leg: the surface going down, the orbit coming up.
       passage = 0;
       audio.heatRoar();
-      after(ENTRY_SWAP, () => {
+      after(ENTRY_SWAP, () => { // on the same clock as the passage, so it is under full cover
         run = foldLeg(run, sim, ev.entering ? 'surface' : 'orbit');
         buildSector();
+        passage = ENTRY_SWAP; // the clouds clear over the new leg
       });
       break;
     case 'gateOpen':
@@ -263,7 +264,6 @@ function route(ev) {
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0) fps += (1 / dt - fps) * 0.08;
-  if (passage !== null && (passage += dt) >= ENTRY_TIME) passage = null;
   const wash = passage === null ? 0 : entryLevel(passage);
   // A warp swaps the sim and view mid-list; the old sector's remaining events (none follow the warp) go with it.
   const events = view.frame(dt, alpha, aim.quaternion, wash);
@@ -317,6 +317,7 @@ function step(dt) {
   const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
   if (controls.emptySlot !== null && sim.player.alive) hud.message(slotHint(controls.emptySlot, sim.loadout), 1.8);
   sim.step(dt, controls);
+  if (passage !== null && (passage += dt) >= ENTRY_TIME) passage = null;
   if (probe) probe.simMs += performance.now() - t0;
 }
 
@@ -429,7 +430,7 @@ function debugSurface() {
   run.assisted = true;
   const biome = sim.terrain ? BIOMES[(BIOMES.indexOf(sim.terrain.plan.biome) + 1) % BIOMES.length] : null;
   run = foldLeg({ ...run, planet: true }, sim, 'surface');
-  buildSector({ seed: sim.seed, biome });
+  buildSector({ biome });
 }
 
 /**
@@ -444,8 +445,8 @@ function debugRebuild(seed) {
     run = advanceRun(run, sim);
     buildSector();
   } else {
-    run = { ...run, leg: 'space', carry: null };
-    buildSector({ seed });
+    run = { ...run, sectorSeed: seed, leg: 'space', carry: null };
+    buildSector();
   }
   return true;
 }
