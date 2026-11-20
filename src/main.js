@@ -157,7 +157,7 @@ function route(ev) {
       else if (ev.weapon === 'rail') audio.rail();
       else audio.blaster();
       break;
-    case 'hit': audio.hit(ev.shield, falloff(ev.pos)); break;
+    case 'hit': audio.hit(ev.shield, falloff(ev.pos), ev.effect); break;
     case 'explode': audio.explosion(ev.size, falloff(ev.pos)); break;
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;

@@ -8,6 +8,7 @@ import { ITEMS, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
 import { mergeLoadout } from '../sim/loadout.js';
 import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
+import { kindOf, matchupLine } from '../sim/matchups.js';
 import { shieldFor } from '../sim/modules.js';
 import { MODULE_KEYS } from '../input/input.js';
 
@@ -57,9 +58,12 @@ function numbersOf(group, item, tuning, ship) {
 }
 
 function row(group, slot, item, tuning, ship) {
-  if (!item) return { group, slot, id: null, level: null, name: 'Empty', stats: [] };
+  if (!item) return { group, slot, id: null, level: null, name: 'Empty', stats: [], matchup: null };
   const n = numbersOf(group, item, tuning, ship);
-  return { group, slot, id: item.id, level: item.level, name: ITEMS[item.id].name, stats: SHOWN[item.id].map(([key, label, fmt]) => [label, fmt(n[key])]) };
+  return {
+    group, slot, id: item.id, level: item.level, name: ITEMS[item.id].name,
+    stats: SHOWN[item.id].map(([key, label, fmt]) => [label, fmt(n[key])]), matchup: matchupLine(kindOf(item.id)),
+  };
 }
 
 /**
@@ -160,6 +164,8 @@ export function createLoadoutPanel(root, { onClose, tuning }) {
       el('span', 'card-name', card, ITEMS[id].name);
       el('span', 'card-level', card, `Level ${progress.items[id]}`);
       el('span', 'card-blurb', card, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
+      const line = matchupLine(kindOf(id));
+      if (line) el('span', 'card-matchup', card, line);
     }
     if (list && slot >= g.emptyFrom) {
       const empty = button(cards, 'card card-empty', '', { act: 'pick', group, slot, id: '' }, { pressed: row.id === null });

@@ -31,3 +31,14 @@ export const classOf = (role) => ROLE_STATS[role].class;
 
 /** The class of a structure of `kind`, or null for one that never breaks. */
 export const structureClass = (kind) => STRUCTURES[kind].class ?? null;
+
+const LAYER_NAMES = { shield: 'shields', light: 'light ships', armoured: 'armour', creature: 'creatures', structure: 'structures' };
+
+/** What damage of `kind` is strong and weak against, in one line ("Strong vs … · Weak vs …"); null for none. */
+export function matchupLine(kind) {
+  if (!kind) return null;
+  const layers = Object.keys(LAYER_NAMES);
+  const named = (keep) => layers.filter((l) => keep(TABLE[kind][l])).map((l) => LAYER_NAMES[l]).join(', ');
+  const strong = named((m) => m > 1), weak = named((m) => m < 1);
+  return [strong && `Strong vs ${strong}`, weak && `Weak vs ${weak}`].filter(Boolean).join(' · ');
+}

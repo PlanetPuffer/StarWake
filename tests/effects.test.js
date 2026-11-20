@@ -64,6 +64,18 @@ test('a storm of effects never overflows either pool, and everything burns out',
   assert.equal(fx.liveSmoke, 0);
 });
 
+test('a strong hit throws more and bigger sparks than a plain one, and a weak hit fewer', () => {
+  const count = (hit) => {
+    const fx = createEffects(new Group());
+    hit(fx, new Vector3());
+    return fx.liveParticles + fx.liveSmoke;
+  };
+  for (const [name, hit] of [['hull', (fx, p, e) => fx.hullHit(p, e)], ['shield', (fx, p, e) => fx.sparks(p, true, e)], ['structure', (fx, p, e) => fx.rockHit(p, e)]]) {
+    const strong = count((fx, p) => hit(fx, p, 'strong')), plain = count((fx, p) => hit(fx, p, null)), weak = count((fx, p) => hit(fx, p, 'weak'));
+    assert.ok(strong > plain && plain > weak, `${name}: strong ${strong}, plain ${plain}, weak ${weak}`);
+  }
+});
+
 test('one explosion stays in budget; a bigger one is bigger and smokes', () => {
   const sizes = {};
   for (const size of [1, 5]) {

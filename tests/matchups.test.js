@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES, KINDS, classOf, effectOf, kindOf, multiplier, structureClass } from '../src/sim/matchups.js';
+import { CLASSES, KINDS, classOf, effectOf, kindOf, matchupLine, multiplier, structureClass } from '../src/sim/matchups.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { STRUCTURES } from '../src/gen/sites.js';
@@ -50,6 +50,13 @@ test('the table', () => {
   assert.equal(effectOf(1.5), 'strong');
   assert.equal(effectOf(0.75), 'weak');
   assert.equal(effectOf(1), null);
+});
+
+test("each kind's line says what it is strong and weak against", () => {
+  assert.equal(matchupLine('energy'), 'Strong vs shields, light ships');
+  assert.equal(matchupLine('kinetic'), 'Strong vs armour, creatures · Weak vs shields');
+  assert.equal(matchupLine('explosive'), 'Strong vs armour, structures · Weak vs light ships');
+  assert.equal(matchupLine(null), null);
 });
 
 test('the starting loadout meets nothing below ×1 on a required target, a boss or its parts', () => {

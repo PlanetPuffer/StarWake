@@ -260,10 +260,22 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
         o.stop(t + 0.21);
       }
     },
-    /** Shields ring like glass (high inharmonic sines and a sparkle); the hull crunches. */
-    hit(shield, gain = 1) {
+    /**
+     * Shields ring like glass (high inharmonic sines and a sparkle); the hull crunches. `effect` is the hit's matchup
+     * (see sim/matchups.js): a strong hit rings out with a sharp bright crack on top; a weak one is a dull muffled tap.
+     */
+    hit(shield, gain = 1, effect = null) {
       if (gain < 0.02) return;
       const t = ctx.currentTime;
+      if (effect === 'weak') {
+        if (shield) { // glass, muffled
+          tone('sine', 2200, 2050, t, 0.08, 0.025 * gain);
+          tone('triangle', 1500, 1400, t, 0.06, 0.02 * gain);
+        }
+        else tone('triangle', 70, 40, t, 0.08, 0.05 * gain); // a dull thud
+        burst(t, 0.06, 0.06 * gain, 'lowpass', 600, 200);
+        return;
+      }
       if (shield) {
         tone('sine', 3100, 2950, t, 0.18, 0.05 * gain);
         tone('sine', 4650, 4400, t, 0.12, 0.03 * gain);
@@ -272,6 +284,10 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
         burst(t, 0.12, 0.14 * gain, 'lowpass', 1100, 250);
         burst(t, 0.09, 0.08 * gain, 'bandpass', 2200, 700);
         tone('square', 95, 45, t, 0.12, 0.05 * gain);
+      }
+      if (effect === 'strong') {
+        tone('sawtooth', 1900, 900, t, 0.07, 0.04 * gain);
+        burst(t, 0.04, 0.07 * gain, 'highpass', 4500, 3000);
       }
     },
     /** A boom over a sub drop, with a crackle of debris in its tail. */
