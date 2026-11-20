@@ -32,6 +32,8 @@ export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 const MAX_PROJECTILES = 400;
 const EXTRA_ASTEROIDS = 200; // the rock list holds at most this many more than the field starts with
 const BOLT_RADIUS = 0.6;
+const DRONE_STATION = [7, 3, 6]; // the wingman drone keeps 7 right, 3 up and 6 back of the player (the nose is -z)
+const DRONE_FOLLOW = 6;          // per second: how fast it eases back onto that station
 const ENEMY_BOLT_LIFE = 2;
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
@@ -152,6 +154,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     seed, plan, tuning, rng, time: 0, kills: 0, invincible: false,
     asteroids, asteroidGrid, bodies, respawnPoint, zero: new Vector3(),
     lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is cloaked)
+    drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     loadout,
@@ -291,6 +294,42 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   function endModules() {
     for (const m of player.modules) if (endModule(m)) announce(m, false);
     player.cloaked = false;
+  }
+
+  /**
+   * The wingman drone, while its module runs: it keeps station beside the player (moving with them and easing
+   * onto the station point) and fires player bolts at the player's target, led, when it is in range. It holds
+   * fire while the player is cloaked. Nothing hits it and it hits nothing but with its bolts.
+   */
+  function stepDrone(dt) {
+    const d = sim.drone;
+    const m = player.alive ? player.modules.find((x) => x.id === 'drone' && x.active > 0) : null;
+    if (!m) {
+      d.active = false;
+      return;
+    }
+    const f = player.flight;
+    _v.set(DRONE_STATION[0], DRONE_STATION[1], DRONE_STATION[2]).applyQuaternion(f.quaternion).add(f.position);
+    if (!d.active) {
+      d.active = true;
+      d.pos.copy(_v);
+      d.prev.copy(_v);
+      d.fireCooldown = 0;
+    } else {
+      d.prev.copy(d.pos);
+      d.pos.addScaledVector(f.velocity, dt).lerp(_v, 1 - Math.exp(-DRONE_FOLLOW * dt));
+    }
+    d.vel.copy(d.pos).sub(d.prev).divideScalar(dt);
+    const st = m.stats, t = player.target;
+    const canFire = t?.alive === true && !player.cloaked && d.pos.distanceTo(t.flight.position) <= st.range;
+    if (!trigger(d, canFire, 1 / st.fireRate, dt)) return;
+    _rel.copy(t.flight.velocity).sub(d.vel);
+    if (leadTarget(d.pos, t.flight.position, _rel, tuning.boltSpeed, _gunLead)) _n.copy(_gunLead).sub(d.pos).normalize();
+    else _n.copy(t.flight.position).sub(d.pos).normalize();
+    _w.copy(_n).multiplyScalar(tuning.boltSpeed).add(d.vel);
+    if (sim.projectiles.spawn({ pos: d.pos, vel: _w, damage: st.damage, owner: 'player', life: tuning.boltLife, radius: BOLT_RADIUS })) {
+      emit({ type: 'shot', owner: 'player', id: -1, drone: true, pos: d.pos.clone(), dir: _n.clone() });
+    }
   }
 
   /** Inside the arena, clear of rocks, and away from the planet and the star's heat. */
@@ -909,6 +948,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     stepSecondaries(controls, dt);
     if (player.alive && !player.cloaked) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
     stepModules(controls, dt);
+    stepDrone(dt);
 
     sim.projectiles.step(dt);
     collideBolts();

@@ -36,12 +36,21 @@ export function run(sim, seconds, make) {
   return events;
 }
 
-/** A dart `ahead` units in front of the player (and `side` to its right), held still, with no shield and a deep hull. */
+/** Put ship `e` `ahead` units in front of the player (and `side` to its right), at rest. Call it every step to keep it there. */
+export function placeAhead(sim, e, ahead, side = 0) {
+  const p = sim.player.flight;
+  e.flight.position.copy(forwardOf(p.quaternion, new Vector3()).multiplyScalar(ahead).add(p.position))
+    .addScaledVector(rightOf(p.quaternion, new Vector3()), side);
+  e.flight.velocity.set(0, 0, 0);
+  return e;
+}
+
+/** A dart `ahead` units in front of the player (and `side` to its right), stunned, with no shield and a deep hull. */
 export function dartAhead(sim, ahead, side = 0) {
   const p = sim.player.flight;
   const pos = forwardOf(p.quaternion, new Vector3()).multiplyScalar(ahead).add(p.position)
     .addScaledVector(rightOf(p.quaternion, new Vector3()), side);
-  const e = sim.spawnEnemy('dart', pos);
+  const e = placeAhead(sim, sim.spawnEnemy('dart', pos), ahead, side);
   e.dmg.shield = e.dmg.shieldMax = 0;
   e.dmg.hull = e.dmg.hullMax = 1000;
   e.stun = 100;
