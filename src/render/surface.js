@@ -1,8 +1,10 @@
-// A planet's surface in the scene: the terrain in chunks streamed around the camera, coloured by height and slope,
-// the liquid over its lows, a sky dome with the sun in it, fog in the horizon's colour, and drifting clouds.
+// A planet's surface in the scene: the terrain in chunks streamed around the camera, coloured by height and slope
+// and detailed per pixel (see grounddetail.js), the liquid over its lows, a sky dome with the sun in it, fog in the
+// horizon's colour, and drifting clouds.
 import * as THREE from 'three';
 import { SURFACE, smooth } from '../gen/terrain.js';
 import { cloudTexture } from './textures.js';
+import { groundDetail } from './grounddetail.js';
 
 const CHUNK = 320;       // a chunk's side, in units…
 const CELLS = 32;        // …in this many cells a side
@@ -68,8 +70,7 @@ function buildChunk(terrain, i, j, colors) {
       c.copy(colors.low).lerp(colors.high, smooth(lo, hi, y - terrain.mean));
       c.lerp(colors.steep, smooth(0.2, 0.5, 1 - ny));
       if (lava !== null) c.lerp(colors.glow, smooth(lava + 8, lava, y)); // the ground glows where the lava meets it
-      const grain = 0.94 + 0.12 * (Math.sin(pos[k] * 12.9898 + pos[k + 2] * 78.233) * 0.5 + 0.5);
-      col[k] = c.r * grain; col[k + 1] = c.g * grain; col[k + 2] = c.b * grain;
+      col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
     }
   }
   const index = new Uint16Array(CELLS * CELLS * 6);
@@ -144,7 +145,8 @@ export function createSurfaceWorld(sim, root, scene) {
   root.add(new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75));
   root.add(new THREE.AmbientLight(0xffffff, 0.1));
 
-  const ground = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain);
+  const ground = detail.material;
   const chunks = new Map(); // key → mesh
   let wanted = [];
   let cell = null;
@@ -217,7 +219,8 @@ export function createSurfaceWorld(sim, root, scene) {
   build(Infinity); // the ground in view is there from the first frame
 
   return {
-    update(time, camera) {
+    update(time, camera, quality) {
+      detail.setQuality(quality);
       const p = camera.position;
       want(p.x, p.z);
       build(BUILDS);

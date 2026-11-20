@@ -11,24 +11,24 @@ import * as THREE from 'three';
  */
 export const GROUND_DETAIL = Object.freeze({
   rocky: {
-    grain: 0.08, patch: { scale: 150, shade: [0.85, 0.8, 0.75], strength: 0.5 },
-    strata: { spacing: 9, contrast: 0.18 }, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, crust: null,
+    grain: 0.3, patch: { scale: 150, shade: [0.75, 0.68, 0.6], strength: 0.8 },
+    strata: { spacing: 16, contrast: 0.25 }, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, crust: null,
   },
   ice: {
-    grain: 0.06, patch: { scale: 180, shade: [0.9, 0.95, 1.08], strength: 0.4 },
+    grain: 0.25, patch: { scale: 180, shade: [0.9, 0.95, 1.08], strength: 0.8 },
     strata: null, ripples: null, snow: { above: 20, strength: 0.6 }, shore: null, crust: null,
   },
   desert: {
-    grain: 0.07, patch: { scale: 160, shade: [1.06, 0.9, 0.8], strength: 0.5 },
-    strata: { spacing: 6, contrast: 0.15 }, ripples: { spacing: 3.5, strength: 0.12 }, snow: null, shore: null, crust: null,
+    grain: 0.25, patch: { scale: 160, shade: [1.06, 0.9, 0.8], strength: 0.8 },
+    strata: { spacing: 6, contrast: 0.3 }, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, crust: null,
   },
   lava: {
-    grain: 0.1, patch: { scale: 120, shade: [0.8, 0.75, 0.75], strength: 0.5 },
-    strata: null, ripples: null, snow: null, shore: null, crust: { scale: 18, width: 0.06, glow: 1.4 },
+    grain: 0.3, patch: { scale: 120, shade: [0.8, 0.75, 0.75], strength: 0.8 },
+    strata: null, ripples: null, snow: null, shore: null, crust: { scale: 18, width: 0.06, glow: 1.1 },
   },
   ocean: {
-    grain: 0.07, patch: { scale: 150, shade: [0.85, 0.95, 0.8], strength: 0.4 },
-    strata: null, ripples: null, snow: null, shore: { band: 4, darken: 0.35 }, crust: null,
+    grain: 0.25, patch: { scale: 150, shade: [0.85, 0.95, 0.8], strength: 0.8 },
+    strata: null, ripples: null, snow: null, shore: { band: 6, darken: 0.35 }, crust: null,
   },
 });
 
@@ -48,5 +48,107 @@ export function detailUniforms(terrain) {
     uSnow: { value: new THREE.Vector2(terrain.mean + (snow?.above ?? 0), snow?.strength ?? 0) },
     uShore: { value: new THREE.Vector3(plan.liquid?.level ?? 0, shore ? shore.band : 1, shore ? shore.darken : 0) },
     uCrust: { value: new THREE.Vector3(crust?.scale ?? 1, crust?.width ?? 0, crust?.glow ?? 0) },
+  };
+}
+
+const DETAIL_VERTEX_PARS = /* glsl */ `
+varying vec3 vDetailPos;
+varying vec3 vDetailNormal;
+`;
+const DETAIL_VERTEX = /* glsl */ `
+vDetailPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vDetailNormal = mat3(modelMatrix) * objectNormal;
+`;
+
+const DETAIL_FRAGMENT_PARS = /* glsl */ `
+varying vec3 vDetailPos;
+varying vec3 vDetailNormal;
+uniform float uFine;
+uniform float uGrain;
+uniform vec3 uPatch;
+uniform vec3 uPatchShade;
+uniform vec2 uStrata;
+uniform vec4 uRipple;
+uniform vec2 uSnow;
+uniform vec3 uShore;
+uniform vec3 uCrust;
+
+// Cheap 3D value noise in [0, 1]: eight hashed corners, smoothly blended.
+float dhash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float dnoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(dhash(i), dhash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(dhash(i + vec3(0.0, 1.0, 0.0)), dhash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+    mix(mix(dhash(i + vec3(0.0, 0.0, 1.0)), dhash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(dhash(i + vec3(0.0, 1.0, 1.0)), dhash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+    f.z);
+}
+
+vec3 crackGlow = vec3(0.0); // set by groundDetail, added to the emissive light
+
+// The ground's colour base at world point p with normal n, with its detail.
+vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
+  float dist = length(p - cameraPosition);
+  float near = 1.0 - smoothstep(150.0, 400.0, dist); // the fine parts fade out before they shimmer
+  bool fine = uFine > 0.5 && near > 0.0;
+  vec3 col = mix(base, base * uPatchShade, uPatch.y * smoothstep(0.35, 0.65, dnoise(p / uPatch.x)));
+  float steep = smoothstep(0.3, 0.5, 1.0 - n.y);
+  if (uStrata.y > 0.0 && steep > 0.0) {
+    float band = sin(p.y * 6.2832 / uStrata.x + dnoise(p * 0.02) * 6.0);
+    col *= 1.0 + uStrata.y * band * steep;
+  }
+  if (uRipple.w > 0.0 && fine) {
+    float ripple = sin(dot(p.xz, uRipple.xy) * 6.2832 / uRipple.z + dnoise(p * 0.15) * 3.0);
+    col *= 1.0 + uRipple.w * ripple * smoothstep(0.88, 0.96, n.y) * smoothstep(0.3, 0.7, dnoise(p * 0.04)) * near;
+  }
+  if (uSnow.y > 0.0) {
+    float line = uSnow.x + (dnoise(p * 0.03) - 0.5) * 30.0;
+    col = mix(col, vec3(0.94, 0.96, 1.0), uSnow.y * smoothstep(line, line + 8.0, p.y) * smoothstep(0.7, 0.85, n.y));
+  }
+  if (uShore.z > 0.0) col *= 1.0 - uShore.z * (1.0 - smoothstep(uShore.x, uShore.x + uShore.y, p.y));
+  if (uCrust.z > 0.0) {
+    float crack = 1.0 - smoothstep(0.0, uCrust.y, abs(dnoise(p / uCrust.x) - 0.5));
+    col = mix(col, col * 0.4, crack);
+    crackGlow = vec3(1.0, 0.42, 0.12) * uCrust.z * crack * (1.0 - smoothstep(uShore.x, uShore.x + 40.0, p.y));
+  }
+  float grain = dnoise(p / 12.0) - 0.5;
+  if (fine) grain += (dnoise(p / 2.0) - 0.5) * near;
+  return col * (1.0 + uGrain * grain);
+}
+`;
+
+/** `source` with `anchor` replaced by `text`; throws when the anchor is missing, so a three upgrade fails loudly. */
+function patch(source, anchor, text) {
+  if (!source.includes(anchor)) throw new Error(`missing shader anchor ${anchor}`);
+  return source.replace(anchor, text);
+}
+
+/**
+ * `material` (a MeshLambertMaterial) with the ground's detail for `terrain`, after any patch it already has (the
+ * radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples) off at 'low' by uniform, with no
+ * recompile.
+ */
+export function groundDetail(material, terrain) {
+  const uniforms = detailUniforms(terrain);
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before?.call(material, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    let v = patch(shader.vertexShader, 'void main() {', `${DETAIL_VERTEX_PARS}\nvoid main() {`);
+    v = patch(v, '#include <project_vertex>', `#include <project_vertex>\n${DETAIL_VERTEX}`);
+    shader.vertexShader = v;
+    let f = patch(shader.fragmentShader, 'void main() {', `${DETAIL_FRAGMENT_PARS}\nvoid main() {`);
+    f = patch(f, '#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = groundDetail(diffuseColor.rgb, vDetailPos, normalize(vDetailNormal));');
+    f = patch(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += crackGlow;');
+    shader.fragmentShader = f;
+  };
+  return {
+    material,
+    setQuality(quality) { uniforms.uFine.value = quality === 'low' ? 0 : 1; },
   };
 }
