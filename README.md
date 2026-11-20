@@ -13,7 +13,7 @@ Work is delivered in playtest checkpoints:
    weapons), five more raiders (sniper, minelayer, missile frigate, shield
    drone and gunboat), the space creatures (leech, spore jelly, mimic rock)
    and three bosses, the carrier mothership, the dreadnought and the leviathan,
-   are in. Stage 2 is done.
+   are in. This checkpoint is done; next: **planet descent**.
 3. Planet descent and space monsters.
 
 ## Play locally
