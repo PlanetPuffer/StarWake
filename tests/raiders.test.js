@@ -192,6 +192,27 @@ test('a rock between them stops the sniper\'s beam', () => {
   assert.ok(rock.alive && rock.hp === rock.hpMax, 'and it does not cut the rock');
 });
 
+test('a sniper\'s beam stops at the nearest rock on it, whichever order the rocks are listed in', () => {
+  for (const d of [300, -300]) for (const swap of [false, true]) {
+    for (const flip of [false, true]) {
+      const sim = arena();
+      const s = sniperReady(sim, d);
+      const [a, b] = swap ? [sim.asteroids[1], sim.asteroids[0]] : [sim.asteroids[0], sim.asteroids[1]];
+      const near = flip ? 0.7 : 0.3, far = flip ? 0.3 : 0.7; // as a share of the way from the player to the sniper
+      for (const [rock, at] of [[a, near], [b, far]]) {
+        rock.pos.copy(sim.player.flight.position).lerp(s.flight.position, at);
+        rock.radius = 10;
+        sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+      }
+      const nearest = flip ? a : b;
+      const ev = run(sim, 1.8, undefined, () => s.flight.position.copy(ahead(sim, d)));
+      const beam = ev.find((e) => e.type === 'beam');
+      assert.ok(beam);
+      assert.ok(Math.abs(beam.to.distanceTo(nearest.pos) - nearest.radius) < 1, `d ${d}, swap ${swap}, flip ${flip}: the beam ends ${beam.to.distanceTo(nearest.pos).toFixed(1)} from the nearest rock`);
+    }
+  }
+});
+
 test('a stun cancels a sniper\'s charge: it aims afresh afterwards', () => {
   const sim = arena();
   const s = sniperReady(sim);

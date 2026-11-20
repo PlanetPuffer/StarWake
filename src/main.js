@@ -24,7 +24,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { createHud, scoreText, slotHint } from './ui/hud.js';
+import { BOSS_NAMES, createHud, scoreText, slotHint } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createLoadoutPanel } from './ui/loadout.js';
@@ -34,7 +34,11 @@ import { createFrameStats, probeText } from './ui/perf.js';
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
 const SPAWN_AHEAD = 150;
 const BOSS_AHEAD_DEBUG = 350;
-const BOSS_PHASE_NOTES = { 2: 'CARRIER · LAUNCH BAYS SURGING', 3: 'CARRIER · ALL GUNS' };
+const BOSS_PHASE_NOTES = {
+  carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
+  dreadnought: { 2: 'BEAM OVERCHARGED', 3: 'ALL GUNS' },
+};
+const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const CHEAT_CREDITS = 1000;
@@ -44,7 +48,7 @@ const DEBUG_KEYS = [
   ['Shift+2', 'Spawn a strafer ahead'],
   ['Shift+3', 'Spawn a rammer ahead'],
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
-  ['Shift+9', 'Bring in a carrier (no gate when it dies)'],
+  ['Shift+9 / Shift+0', 'Bring in a carrier / a dreadnought (no gate when it dies)'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector (no clear bonus)'],
@@ -162,12 +166,16 @@ function route(ev) {
       hud.message(`WAVE ${ev.index + 1}/${ev.total}`, 2);
       audio.waveHorn();
       break;
-    case 'sectorClear': hud.message(`CARRIER DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
+    case 'sectorClear': hud.message(`${BOSS_NAMES[ev.role]} DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
     case 'bossWarning':
-      hud.message('WARNING · CARRIER INBOUND', BOSS_DELAY);
+      hud.message(`WARNING · ${BOSS_NAMES[ev.role]} INBOUND`, BOSS_DELAY);
       audio.bossAlarm();
       break;
-    case 'bossPhase': hud.message(BOSS_PHASE_NOTES[ev.phase], 2.5); break;
+    case 'bossPhase': hud.message(`${BOSS_NAMES[ev.role]} · ${BOSS_PHASE_NOTES[ev.role][ev.phase]}`, 2.5); break;
+    case 'beamCharge':
+      hud.message('DREADNOUGHT · BEAM CHARGING', 1.8);
+      audio.lockTone();
+      break;
     case 'scramble': audio.droneLaunch(); break;
     case 'gateOpen':
       audio.gateChime();
@@ -361,12 +369,12 @@ const SPAWN_KEYS = {
   Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer', Digit4: 'sniper', Digit5: 'minelayer', Digit6: 'frigate', Digit7: 'shielder', Digit8: 'gunboat',
 };
 
-/** Debug: a carrier ahead, unless one already flies. */
-function spawnBossAhead() {
+/** Debug: a boss of `role` ahead, unless a boss already flies. */
+function spawnBossAhead(role) {
   const p = sim.player;
   if (!p.alive) return;
   const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(BOSS_AHEAD_DEBUG).add(p.flight.position);
-  if (!sim.spawnBoss(at)) hud.message(sim.boss ? 'A CARRIER ALREADY FLIES' : `ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
+  if (!sim.spawnBoss(at, role)) hud.message(sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
 }
 
 /**
@@ -404,9 +412,9 @@ function debugKey(e) {
     spawnAhead(SPAWN_KEYS[e.code]);
     return;
   }
-  if (e.shiftKey && e.code === 'Digit9') {
+  if (e.shiftKey && BOSS_KEYS[e.code]) {
     run.assisted = true;
-    spawnBossAhead();
+    spawnBossAhead(BOSS_KEYS[e.code]);
     return;
   }
   switch (e.code) {
