@@ -14,7 +14,7 @@ const START_CLEAR = 500;
 // last, SHALLOWS, a pad built out from a shore over the shallows, raised to DRY over the liquid…
 const TIERS = [
   { relief: 35, spread: 450 }, { relief: 60, spread: 450 }, { relief: 90, spread: 450 }, { relief: 90, spread: 250 },
-  { relief: 60, spread: 250, shallows: true },
+  { relief: 75, spread: 250, shallows: true },
 ];
 const DRY = 3;                 // …with the pad at least this over any liquid
 const GRID = 50;               // candidate sites are drawn from a grid this fine, each moved within its cell
@@ -29,6 +29,8 @@ const APPROACH_PROBE = 150;    // the approach is the way the ground is lowest t
 const FLAK_RADIUS = 8;         // an optional flak gun's footprint
 const SPACING = 4;             // pieces keep at least this between their footprints
 const TRIES = 40;              // tries to stand each piece before going without it
+const COARSE = [2, 16];        // a candidate's ground is sampled on this many rings of this many points…
+const FINE = [8, 48];          // …and, if those pass, on these: about 13 apart at the pad's edge
 
 /**
  * The kinds of structure: hp (Infinity for cover, which soaks shots), points, footprint radius (a wall's half
@@ -101,15 +103,21 @@ function findSpots(terrain, r, count, start) {
     [cells[i], cells[j]] = [cells[j], cells[i]];
   }
   const open = cells.filter(([x, z]) => Math.hypot(x, z) <= FIELD && Math.hypot(x - start.x, z - start.z) >= START_CLEAR);
-  const under = new Map(); // each cell's ground, sampled once for every tier
+  // Each cell's ground, sampled once for every tier: coarsely, and finely where the coarse samples pass. The coarse
+  // ones are among the fine, so a cell they turn down the fine would too.
+  const coarse = new Map(), fine = new Map();
+  const sample = (cache, cell, rings, around) => {
+    if (!cache.has(cell)) cache.set(cell, groundUnder(terrain, cell[0], cell[1], rings, around));
+    return cache.get(cell);
+  };
   const spots = [], liquid = terrain.plan.liquid;
   for (const { relief, spread, shallows = false } of TIERS) {
     for (const cell of open) {
       if (spots.length >= count) return spots;
       const [x, z] = cell;
       if (spots.some((s) => Math.hypot(x - s.x, z - s.z) < spread)) continue;
-      if (!under.has(cell)) under.set(cell, groundUnder(terrain, x, z));
-      const level = padLevel(under.get(cell), liquid, relief, shallows);
+      if (padLevel(sample(coarse, cell, COARSE[0], COARSE[1]), liquid, relief, shallows) === null) continue;
+      const level = padLevel(sample(fine, cell, FINE[0], FINE[1]), liquid, relief, shallows);
       if (level === null) continue;
       spots.push({ x, z, level });
     }
@@ -117,19 +125,24 @@ function findSpots(terrain, r, count, start) {
   return spots;
 }
 
-/** The raw ground under a pad at (x, z), sampled on its centre and two rings: { lo, hi, mean, wet }. */
-function groundUnder(terrain, x, z) {
+/**
+ * The raw ground under a pad at (x, z), sampled at its centre and on `rings` rings out to its edge, `around`
+ * points each: { lo, hi, mean, wet }, the mean weighted by the area each sample stands for.
+ */
+function groundUnder(terrain, x, z, rings, around) {
   const liquid = terrain.plan.liquid; // wet where it lies over the ground, as terrain.liquidAt has it
-  let lo = Infinity, hi = -Infinity, sum = 0, n = 0, wet = false;
-  for (const ring of [0, 0.5, 1]) {
-    for (let k = 0; k < (ring ? 16 : 1); k++) {
-      const px = x + Math.cos((k / 16) * Math.PI * 2) * PAD_RADIUS * ring, pz = z + Math.sin((k / 16) * Math.PI * 2) * PAD_RADIUS * ring;
-      const h = terrain.heightAt(px, pz);
-      if (liquid && liquid.level > h) wet = true;
-      lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h; n++;
-    }
+  let lo = Infinity, hi = -Infinity, sum = 0, weight = 0, wet = false;
+  const add = (px, pz, w) => {
+    const h = terrain.heightAt(px, pz);
+    if (liquid && liquid.level > h) wet = true;
+    lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h * w; weight += w;
+  };
+  add(x, z, 1 / (8 * around)); // the centre's disc, an eighth of the first ring's share
+  for (let i = 1; i <= rings; i++) {
+    const r = (PAD_RADIUS * i) / rings;
+    for (let k = 0; k < around; k++) add(x + Math.cos((k / around) * Math.PI * 2) * r, z + Math.sin((k / around) * Math.PI * 2) * r, i / rings / around);
   }
-  return { lo, hi, mean: sum / n, wet };
+  return { lo, hi, mean: sum / weight, wet };
 }
 
 /**
@@ -205,26 +218,38 @@ function layOut(site, r, sector) {
   }
 }
 
+/** `count` values from `from` to `to`, evenly spaced (just `from` for one). */
+const spaced = (from, to, count) => Array.from({ length: count }, (_, i) => (count === 1 ? from : from + ((to - from) * i) / (count - 1)));
+
 /**
  * The spheres a structure (`{ kind, x, z, yaw }`, standing at height `y`) is solid with, as [{ pos: [x, y, z],
- * radius }]: a column of them up a mast, silo or spire, a line along a wall, a cluster for a bunker, one for a tank
- * or pod.
+ * radius }], fitted to the shape render/sites.js draws for it (its length along its yaw): a column of them up a
+ * tank, silo, mast or spire, two rows along a wall or a bunker, one for a pod.
  */
 export function structureSpheres({ kind, x, z, yaw }, y) {
-  const k = STRUCTURES[kind], c = Math.cos(yaw), s = Math.sin(yaw);
+  const c = Math.cos(yaw), s = Math.sin(yaw);
   const at = (along, up, side, radius) => ({ pos: [x + c * along - s * side, y + up, z + s * along + c * side], radius });
-  const column = (radius, top, taper = 1) => {
+  // Up a column drawn `radius(h)` round from its foot to `top` (leaning `lean(h)` along): spheres a radius apart, each
+  // reaching √(1 + 1/4) of it out, so the circles halfway between them are the column's own.
+  const column = (radius, top, lean = () => 0) => {
     const out = [];
-    for (let h = radius; h < top + radius; h += radius * 1.2) out.push(at(0, Math.min(h, top - radius * taper * 0.5), 0, radius * (1 - (1 - taper) * Math.min(1, h / top))));
-    return out;
+    for (let h = radius(0) / 2; ; h += radius(h)) {
+      const last = h + radius(h) / 2 >= top;
+      const at_ = last ? top - radius(top) / 2 : h;
+      out.push(at(lean(at_), at_, 0, radius(at_) * Math.sqrt(1.25)));
+      if (last) return out;
+    }
   };
+  // Rows along its length, each [up, side, radius, count, half length].
+  const rows = (layers) => layers.flatMap(([up, side, radius, count, half]) => spaced(-half, half, count).map((along) => at(along, up, side, radius)));
   switch (kind) {
-    case 'tank': case 'pod': return [at(0, k.height / 2, 0, Math.max(k.radius, k.height / 2))];
-    case 'mast': return column(2.5, k.height);
-    case 'silo': return column(k.radius, k.height - k.radius * 0.2);
-    case 'spire': return column(k.radius, k.height, 0.5);
-    case 'wall': return Array.from({ length: 7 }, (_, i) => at(-k.radius + 4 + i * ((k.radius * 2 - 8) / 6), 4.5, 0, 4.5));
-    case 'bunker': return [-5, 0, 5].map((along) => at(along, 2.5, 0, 5));
+    case 'tank': return column(() => 4.8, 6);
+    case 'pod': return [at(0, 3.5, 0, 4)];
+    case 'mast': return spaced(1.2, 44.8, 20).map((h) => at(0, h, 0, 1.6)); // round a pole under 1 thick, its arms and beacon
+    case 'silo': return column(() => 10, 24);
+    case 'spire': return column((h) => 4 - (2.8 * h) / 40, 40, (h) => 1.5 * (h / 40) ** 2);
+    case 'wall': return rows([[2.5, 0, 3.5, 10, 13], [7, 0, 3, 11, 13]]);
+    case 'bunker': return rows([[1.5, -1.8, 3.4, 4, 6], [1.5, 1.8, 3.4, 4, 6], [4, 0, 2.4, 4, 5]]);
     default: throw new Error(`unknown structure '${kind}'`);
   }
 }

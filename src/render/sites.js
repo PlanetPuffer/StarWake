@@ -35,12 +35,12 @@ const PARTS = {
   tank: () => [[cylinder(4.8, 4.8, 6, 10), 0], [dome(4.8, 2, 10).translate(0, 6, 0), 0], [cylinder(4.9, 4.9, 1, 10).translate(0, 3.5, 0), 1]],
   pod: () => [[new THREE.IcosahedronGeometry(1, 1).scale(4, 3.5, 4).translate(0, 3.5, 0), 0], [new THREE.IcosahedronGeometry(0.9, 0).translate(0, 7, 0), 1]],
   mast: () => [
-    [cylinder(0.6, 1, 45, 6), 0], [new THREE.BoxGeometry(3, 1, 3).translate(0, 0.5, 0), 0],
-    [new THREE.BoxGeometry(7, 0.5, 0.5).translate(0, 38, 0), 0], [new THREE.BoxGeometry(5, 0.5, 0.5).translate(0, 32, 0), 0],
+    [cylinder(0.6, 1, 45, 6), 0], [new THREE.BoxGeometry(2, 0.8, 2).translate(0, 0.4, 0), 0],
+    [new THREE.BoxGeometry(4, 0.5, 0.5).translate(0, 38, 0), 0], [new THREE.BoxGeometry(3, 0.5, 0.5).translate(0, 32, 0), 0],
     [new THREE.BoxGeometry(1.4, 1.4, 1.4).translate(0, 45.3, 0), 1],
   ],
   silo: () => [[cylinder(10, 10, 24, 14), 0], [dome(10, 5, 14).translate(0, 24, 0), 0], [cylinder(10.15, 10.15, 1.5, 14).translate(0, 18, 0), 1]],
-  wall: () => [[tapered(30, 9, 8, [1, 0.5]), 0], [new THREE.BoxGeometry(30, 0.6, 4.2).translate(0, 9.3, 0), 1]],
+  wall: () => [[tapered(30, 9, 6, [1, 0.67]), 0], [new THREE.BoxGeometry(30, 0.6, 4.4).translate(0, 9.3, 0), 1]],
   bunker: () => [[tapered(18, 5.5, 9, [0.7, 0.6]), 0], [new THREE.BoxGeometry(10, 0.8, 7.2).translate(0, 3.6, 0), 1]],
   spire: () => {
     const shaft = new THREE.CylinderGeometry(1.2, 4, 40, 7, 4).translate(0, 20, 0), pos = shaft.attributes.position;

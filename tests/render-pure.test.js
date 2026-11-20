@@ -306,25 +306,35 @@ test('small props draw under 8 units tall, coloured, and a chunk with no props d
   }
 });
 
-test('a drawn structure covers its spheres, and each site draws as one mesh that loses what goes down', async () => {
+test('a drawn structure is what the sim meets: nothing drawn past its spheres, no sphere far past what is drawn', async () => {
   const THREE = await import('three');
   const { createSites, sitesGeometry } = await import('../src/render/sites.js');
   const { STRUCTURES, structureSpheres } = await import('../src/gen/sites.js');
   const { createSim } = await import('../src/sim/world.js');
+  const POKE = 1, COLLAR = 1.5; // how far a drawn point may stand outside every sphere, and the spheres outside what is drawn
+  const near = new THREE.Vector3();
   for (const kind of Object.keys(STRUCTURES)) for (const yaw of [0, 0.7, 2.2]) {
     const s = { kind, x: 10, y: 5, z: -20, yaw };
-    const geo = sitesGeometry(s);
-    for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, geo.attributes.position.count, `${kind}: ${name}`);
-    geo.computeBoundingBox();
-    const box = geo.boundingBox, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-    for (const sphere of structureSpheres(s, s.y)) {
-      for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], sphere.pos[a] - sphere.radius); hi[a] = Math.max(hi[a], sphere.pos[a] + sphere.radius); }
-      const [x, y, z] = sphere.pos, e = 0.01;
-      assert.ok(x >= box.min.x - e && x <= box.max.x + e && y >= box.min.y - e && y <= box.max.y + e && z >= box.min.z - e && z <= box.max.z + e, `a ${kind}'s sphere is outside what is drawn`);
+    const geo = sitesGeometry(s), pos = geo.attributes.position;
+    for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${kind}: ${name}`);
+    const spheres = structureSpheres(s, s.y).map((q) => ({ c: new THREE.Vector3(...q.pos), r: q.radius }));
+    const tris = [];
+    for (let i = 0; i < pos.count; i += 3) {
+      tris.push(new THREE.Triangle(...[0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, i + k))));
     }
-    const drawn = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z];
-    for (let a = 0; a < 3; a++) assert.ok(drawn[a] <= 1.6 * (hi[a] - lo[a]), `a ${kind} at yaw ${yaw} is drawn ${(drawn[a] / (hi[a] - lo[a])).toFixed(2)}× its spheres along axis ${a}`);
-    assert.ok(box.min.y >= s.y - 0.01, `a ${kind} drawn into the ground`);
+    for (const t of tris) for (const p of [t.a, t.b, t.c, t.getMidpoint(new THREE.Vector3())]) {
+      const out = Math.min(...spheres.map((q) => p.distanceTo(q.c) - q.r));
+      assert.ok(out <= POKE, `a ${kind} at yaw ${yaw} is drawn ${out.toFixed(2)} outside its spheres at ${p.toArray().map(Math.round)}`);
+      assert.ok(p.y >= s.y - 0.01, `a ${kind} drawn into the ground`);
+    }
+    // Points spread over each sphere, those on the outside of them all and over the ground: each near what is drawn.
+    for (const q of spheres) for (let k = 0; k < 120; k++) {
+      const h = 1 - (2 * (k + 0.5)) / 120, ring = Math.sqrt(1 - h * h), a = k * 2.399963;
+      const p = new THREE.Vector3(Math.cos(a) * ring, h, Math.sin(a) * ring).multiplyScalar(q.r).add(q.c);
+      if (p.y < s.y || spheres.some((o) => o !== q && p.distanceTo(o.c) < o.r - 1e-6)) continue;
+      const gap = Math.min(...tris.map((t) => t.closestPointToPoint(p, near).distanceTo(p)));
+      assert.ok(gap <= COLLAR, `a ${kind} at yaw ${yaw} meets shots ${gap.toFixed(2)} out from what is drawn at ${p.toArray().map(Math.round)}`);
+    }
   }
   const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 6, hull: null, score: 0, slot: 0 } });
   const root = new THREE.Group(), sites = createSites(sim, root);

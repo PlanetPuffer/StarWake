@@ -340,8 +340,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Walls, bunkers and bone spires never break: they are cover for both sides.
   - From sector 4, each site has an optional flak gun (two from sector 9). It
     pays like any flak gun but does not count towards the objective.
-  - Every target stays open: nothing stands within 40 units of it, and each
-    site keeps one low approach clear of cover.
+  - Every target stays open: no other piece stands within 40 units of it, and
+    each site keeps one low approach clear of cover.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

@@ -35,7 +35,8 @@ test('two sites hold up to four targets and three hold more, every role once, on
 });
 
 test('sites stand apart, clear of the start, inside the field, on ground that a pad levels dry', () => {
-  for (const biome of BIOMES) for (const seed of [1, 2, 3, 4, 18, 28]) {
+  const SLACK = 15; // the ground may rise this much over a pad's limit between the points it is judged on
+  for (const biome of BIOMES) for (const seed of [1, 2, 3, 4, 18, 28, 58]) {
     const t = raw(biome, seed), liquid = t.plan.liquid;
     const sites = planSites(t, seed, { roles: ROLES[6], sector: 6, start: { x: 0, z: 0 } });
     const padded = createTerrain(t.plan, sites.map((s) => s.pad));
@@ -43,17 +44,18 @@ test('sites stand apart, clear of the start, inside the field, on ground that a 
     for (const [i, s] of sites.entries()) {
       const where = `${biome} seed ${seed} site ${i}`;
       assert.ok(Math.hypot(s.x, s.z) <= 1400 && Math.hypot(s.x, s.z) >= 500, where);
-      for (const o of sites.slice(i + 1)) assert.ok(Math.hypot(s.x - o.x, s.z - o.z) >= 450, `${where}: too near another`);
+      for (const o of sites.slice(i + 1)) assert.ok(Math.hypot(s.x - o.x, s.z - o.z) >= 250, `${where}: too near another`);
       assert.deepEqual([s.pad.x, s.pad.z, s.pad.radius], [s.x, s.z, PAD_RADIUS]);
       if (liquid) assert.ok(s.pad.level >= liquid.level + 3, `${where}: the pad is at the water`);
+      // Judged on points of its own, between any the planner might use: 11 rings of 60, half a step round.
       let lo = Infinity, hi = -Infinity;
-      for (const r of [0, 0.5, 1]) for (let k = 0; k < 16; k++) {
-        const x = s.x + Math.cos((k / 16) * Math.PI * 2) * PAD_RADIUS * r, z = s.z + Math.sin((k / 16) * Math.PI * 2) * PAD_RADIUS * r;
+      for (let i = 0; i <= 11; i++) for (let k = 0; k < (i ? 60 : 1); k++) {
+        const a = ((k + 0.5) / 60) * Math.PI * 2, r = (PAD_RADIUS * i) / 11, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
         assert.equal(padded.liquidAt(x, z), null, `${where}: liquid on the pad`);
         assert.ok(Math.abs(padded.heightAt(x, z) - s.pad.level) < 1e-9, `${where}: the pad is not level`);
         lo = Math.min(lo, t.heightAt(x, z)); hi = Math.max(hi, t.heightAt(x, z));
       }
-      assert.ok(hi - lo <= 90, `${where}: the ground under the pad varies ${(hi - lo).toFixed(0)}`);
+      assert.ok(hi - lo <= 90 + SLACK, `${where}: the ground under the pad varies ${(hi - lo).toFixed(0)}`);
       if (liquid) assert.ok(hi >= liquid.level + 3, `${where}: the pad stands on no shore`);
     }
   }
@@ -339,4 +341,15 @@ test('mimics lie away from the sites, and props keep off the pads', () => {
     }
     for (const p of sim.props) for (const s of sim.sites) assert.ok(flatDist(p, s) >= PAD_RADIUS + 45, `seed ${seed}: a ${p.kind} on a pad`);
   }
+});
+
+test('an enemy breaking a nova shield never sets off a tank beside the player', () => {
+  const sim = inRun('rocky', 6, 1, { loadout: { shield: { id: 'nova', level: 1 } } });
+  const tank = sim.structures.find((s) => s.kind === 'tank');
+  const hold = topOf(tank).add(new Vector3(0, 10, 0));
+  sim.player.dmg.shield = 1;
+  assert.ok(sim.player.novaArmed, 'the nova is not armed');
+  const events = shoot(sim, hold.clone().add(new Vector3(0, 30, 0)), hold, { damage: 20, owner: 'enemy', hold });
+  assert.ok(events.some((e) => e.type === 'burst' && e.kind === 'nova'), 'the nova did not go off');
+  assert.equal(tank.hp, tank.hpMax, 'the nova hurt a tank');
 });

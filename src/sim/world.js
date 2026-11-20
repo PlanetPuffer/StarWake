@@ -2162,13 +2162,9 @@ export function createSim({
     emit({ type: 'emp', pos: c.clone(), radius: st.radius });
   }
 
-  /**
-   * Blast damage to `owner`'s foes, falling off linearly from full at the centre to half at the edge; the player's
-   * blasts reach the structures too.
-   */
+  /** Blast damage to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
   function blast(center, radius, damage, owner) {
     blastShips(foesOf(owner), center, radius, damage, owner === 'player');
-    if (owner === 'player') blastStructures(center, radius, damage);
   }
 
   /** A blast's damage to `ships` in its radius, falling off linearly from full at the centre to half at the edge. */
@@ -2200,13 +2196,16 @@ export function createSim({
     for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, byPlayer);
   }
 
-  /** A flak shell or mine goes off at `at`. */
+  /**
+   * A flak shell or mine goes off at `at`. The player's reach the structures too, being fired by the player, where
+   * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
+   */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner;
-    _c.copy(at);
+    const radius = o.blast, damage = o.damage, owner = o.owner, center = at.clone();
     sim.ordnance.kill(o);
-    emit({ type: 'burst', kind, pos: _c.clone(), radius });
-    blast(_c, radius, damage, owner);
+    emit({ type: 'burst', kind, pos: center.clone(), radius });
+    blast(center, radius, damage, owner);
+    if (owner === 'player') blastStructures(center, radius, damage);
   }
 
   const expireOrdnance = (o) => {

@@ -169,9 +169,13 @@ remove(id), dispose() }`. The view adds it on a surface and removes a structure'
 ## Built
 
 - Sites are searched in relief tiers: dry ground varying at most 35 under the pad, then 60, then 90 (all 450 apart),
-  then 90 at 250 apart, and last a pad built out from a shore over the shallows (relief 60, raised to 3 over the
+  then 90 at 250 apart, and last a pad built out from a shore over the shallows (relief 75, raised to 3 over the
   water). Ocean islands are hilly and sparse within 1400: several seeds had no spot at 35, one had none at 90. With
   the tiers, every biome gets three sites on each of 200 seeds tried.
+- A candidate is judged on 33 points of ground (its centre and two rings of 16), and if those pass, on 385 (eight
+  rings of 48, about 13 apart at the pad's edge): the 33 alone passed a rocky pad over 168 of relief. Judged on
+  points of the test's own between those, no pad on 120 seeds of any biome exceeds its limit by more than 10. The
+  shallows tier was 60 when only the 33 judged it; at 60 on the 385, five ocean seeds in 200 came short of three.
 - A site holds at most three targets. With fewer sites than planned, the roles that do not fit are dropped, as the
   old ground spots dropped targets when they ran short; no seed tried comes short.
 - Pieces stand 65–88 from a site's centre (plan: 70–88): 65 keeps 40 clear of three targets 25 apart, and 88 keeps
@@ -181,8 +185,13 @@ remove(id), dispose() }`. The view adds it on a surface and removes a structure'
 - What a tank's blast destroys is the player's (only the player sets one off): a structure pays, a ship is a kill.
 - The ground's rng draws the roles first (they decide the sites, which the terrain's pads need), then target looks,
   the optional flak and the mimics' spots. Mimics lie at least 350 from every site.
-- The site search samples each candidate cell once for every tier. An ocean surface's search costs 25–34 ms once,
-  as the leg starts (others about 1 ms); a surface sim builds in 14–50 ms.
+- The site search samples each candidate cell once for every tier, coarse and fine. It costs once, as the leg starts:
+  ice 52 ms median (86 at worst, its crevassed ground failing many cells on the fine points), ocean 27 (31), rocky 3
+  (20), sand and lava about 1.
+- Structures are solid with spheres fitted to the shapes drawn (a column up a tank, silo, mast or spire; rows along a
+  wall or bunker): no drawn point stands more than 1 outside them, and no point of them more than 1.5 from what is
+  drawn, so a shot stops where it is seen to hit.
+- An enemy breaking a nova shield never sets off a structure: only the player's own flak and mines blast them.
 - Each site draws as one merged mesh (its paving and standing structures), rebuilt without a structure when it goes
   down: three draws, not about a hundred.
 - GPU time, the sites drawn against hidden, from 260 out at the same view, 240 frames each at High: no difference
