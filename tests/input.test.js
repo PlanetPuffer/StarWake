@@ -296,7 +296,7 @@ test('a resize forgets the cursor position until the mouse moves again', () => {
   assert.equal(input.viewport.width, 700);
 });
 
-const armed = (n, selected = 0) => ({ alive: true, flight: { quaternion: new Quaternion() }, secondaries: Array.from({ length: n }, () => ({})), selected });
+const armed = (n, selected = 0) => ({ alive: true, flight: { quaternion: new Quaternion() }, secondaries: Array.from({ length: n }, (_, slot) => ({ slot })), selected });
 const key = (win, code, extra = {}) => win.dispatchEvent(Object.assign(new Event('keydown'), { code, shiftKey: false, repeat: false, ...extra }));
 const wheel = (win, deltaY) => win.dispatchEvent(Object.assign(new Event('wheel'), { deltaY }));
 
@@ -327,6 +327,18 @@ test('1, 2 and 3 select slots 0–2, handed over once', () => {
     assert.equal(controlsFromInput(input, aim, armed(3), TUNING_DEFAULTS, DT).select, slot, code);
     assert.equal(controlsFromInput(input, aim, armed(3), TUNING_DEFAULTS, DT).select, null, `${code} handed over twice`);
   }
+});
+
+test('a number key picks the secondary in that loadout slot, and an empty slot picks nothing', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  const aim = createAimFrame();
+  const gap = { ...armed(0), secondaries: [{ slot: 0 }, { slot: 2 }] }; // the second slot is open but empty
+  key(win, 'Digit3');
+  assert.equal(controlsFromInput(input, aim, gap, TUNING_DEFAULTS, DT).select, 1, 'key 3 is the second weapon, in slot 3');
+  key(win, 'Digit2');
+  assert.equal(controlsFromInput(input, aim, gap, TUNING_DEFAULTS, DT).select, null, 'key 2 has nothing in it');
 });
 
 test('the wheel cycles forward and back through the equipped secondaries', () => {

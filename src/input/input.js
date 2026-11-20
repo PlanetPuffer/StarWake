@@ -61,12 +61,18 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
   };
 }
 
-/** The slot a number key or the wheel asked for since last step, handed over once (null if none or no change). */
+/**
+ * The secondary a number key or the wheel asked for since last step, as an index into `player.secondaries`,
+ * handed over once (null if none, no change, or the key's loadout slot is empty).
+ */
 function takeSelection(input, player) {
   const { selectSlot, selectStep } = input;
   input.selectSlot = null;
   input.selectStep = 0;
-  if (selectSlot !== null) return selectSlot;
+  if (selectSlot !== null) {
+    const index = player.secondaries.findIndex((s) => s.slot === selectSlot);
+    return index < 0 ? null : index; // an empty slot's key does nothing
+  }
   if (selectStep === 0) return null;
   const n = player.secondaries.length;
   return n < 2 ? null : (((player.selected + selectStep) % n) + n) % n;

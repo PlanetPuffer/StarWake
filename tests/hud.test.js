@@ -21,14 +21,14 @@ test('until the cursor has been to the centre, the notice says to bring it there
   assert.equal(lockNotice(state({ steerArmed: false })), `${LOCK_NOTICE}\n${CENTRE_HINT}`);
 });
 
-test('secondaryRows lists each equipped secondary with its key, charges and recharge progress', () => {
+test('secondaryRows lists each equipped secondary with the key of its slot, charges and recharge progress', () => {
   const seeker = createSecondary('seeker', 1); // 2 charges, 5 s each
-  const emp = createSecondary('emp', 5);
+  const emp = createSecondary('emp', 5, 2); // in the third slot, the second left empty
   spendCharge(seeker);
   seeker.rechargeT = 1.25;
   const rows = secondaryRows({ secondaries: [seeker, emp], selected: 1 });
   assert.deepEqual(rows, [
     { key: '1', name: 'SEEKER MISSILE', level: 1, charges: 1, max: 2, recharge: 0.25, selected: false },
-    { key: '2', name: 'EMP BURST', level: 5, charges: 1, max: 1, recharge: 1, selected: true },
+    { key: '3', name: 'EMP BURST', level: 5, charges: 1, max: 1, recharge: 1, selected: true },
   ]);
 });

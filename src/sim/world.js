@@ -215,7 +215,8 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
 
   function armSecondaries() {
     const { secondarySlots, secondaries } = sim.loadout;
-    player.secondaries = secondaries.slice(0, secondarySlots).filter(Boolean).map((s) => createSecondary(s.id, s.level));
+    // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
+    player.secondaries = secondaries.slice(0, secondarySlots).flatMap((s, slot) => (s ? [createSecondary(s.id, s.level, slot)] : []));
     player.selected = 0;
   }
 

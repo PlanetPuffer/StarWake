@@ -302,6 +302,11 @@ test('setLoadout re-arms with full charges', () => {
   assert.deepEqual(sim.player.secondaries.map((s) => s.id), ['seeker'], 'slots past the open count are not armed');
 });
 
+test('each armed secondary keeps its loadout slot, so the number keys match the loadout screen', () => {
+  const sim = createSim({ seed: 2, tuning: quiet, loadout: { secondarySlots: 3, secondaries: [{ id: 'seeker', level: 1 }, null, { id: 'emp', level: 4 }] } });
+  assert.deepEqual(sim.player.secondaries.map((s) => [s.id, s.slot]), [['seeker', 0], ['emp', 2]]);
+});
+
 test('smoke: 60 s of combat cycling every secondary stays sane', () => {
   const sim = createSim({ seed: 2, loadout: loadout('seeker', 'swarm', 'lance') });
   const other = loadout('flak', 'mines', 'emp');

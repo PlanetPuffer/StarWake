@@ -39,7 +39,7 @@ export function lockNotice({ locked, lockPending, lockFailed, lockWorked, steerA
 /** One row per equipped secondary for the HUD panel: its key, name, charges and recharge progress (1 when full). */
 export function secondaryRows(player) {
   return player.secondaries.map((s, i) => ({
-    key: String(i + 1),
+    key: String(s.slot + 1),
     name: ITEMS[s.id].name.toUpperCase(),
     level: s.level,
     charges: s.charges,
