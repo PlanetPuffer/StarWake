@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim, MAX_ENEMIES } from '../src/sim/world.js';
-import { BREACH, CARRIER_ARMOR, CARRIER_FIGHTERS, CARRIER_PHASES, carrierPhase, shipGap } from '../src/sim/carrier.js';
+import { BREACH, CARRIER_ARMOR, CARRIER_FIGHTERS, CARRIER_PHASES, carrierPhase, hullPoint, shipGap, shipHit } from '../src/sim/carrier.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { DT, arena, controls, killPlayer, run } from './simkit.js';
 
@@ -28,13 +28,50 @@ test('a carrier plan mounts four turrets and two hangar bays, and comes as a bul
   assert.deepEqual([...designs].sort(), ['bulwark', 'spindle']);
 });
 
-test("a carrier's hit spheres run its length and stay inside its radius", () => {
+/** The parts that make a carrier's shape: its hulls and what stands out of them (not windows, greebles, masts or engines). */
+const STRUCTURE = new Set(['hull', 'spike', 'keel', 'tower', 'deck', 'sponson', 'outrigger', 'boom']);
+/** A drawn part's half-width and half-height at z: a tapered part narrows toward its front (-Z) by its taper. */
+function halfAt(p, z) {
+  const t = Math.min(1, Math.max(0, (z - p.pos[2]) / p.size[2] + 0.5));
+  const [fx, fy] = p.taper ?? [1, 1];
+  return [(p.size[0] / 2) * (fx + (1 - fx) * t), (p.size[1] / 2) * (fy + (1 - fy) * t)];
+}
+/** Each structural part of a plan as drawn, on both sides when mirrored. */
+const structure = (plan) => plan.parts.filter((p) => STRUCTURE.has(p.kind))
+  .flatMap((p) => (p.mirror ? [p, { ...p, pos: [-p.pos[0], p.pos[1], p.pos[2]] }] : [p]));
+/** Points over a drawn part, corners and faces included (n per side). */
+function samples(p, n = 5) {
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const z = p.pos[2] + p.size[2] * (k / (n - 1) - 0.5), [hx, hy] = halfAt(p, z);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      out.push([p.pos[0] + hx * (2 * i / (n - 1) - 1), p.pos[1] + hy * (2 * j / (n - 1) - 1), z]);
+    }
+  }
+  return out;
+}
+const boxGap = ([cx, cy, cz, hx, hy, hz], [x, y, z]) => {
+  const q = [Math.abs(x - cx) - hx, Math.abs(y - cy) - hy, Math.abs(z - cz) - hz];
+  return Math.hypot(...q.map((v) => Math.max(v, 0))) + Math.min(Math.max(...q), 0);
+};
+
+test("a carrier's hit boxes hold every structural part it draws, without much to spare", () => {
   for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), 'carrier');
-    assert.ok(p.spheres.length >= 5);
-    const zs = p.spheres.map((s) => s[2]);
-    assert.ok(Math.max(...zs) - Math.min(...zs) > p.radius, 'the row spans more than half the length');
-    for (const [x, y, z, r] of p.spheres) assert.ok(Math.hypot(x, y, z) + r <= p.radius * 1.05, `sphere reaches past the radius (${p.design})`);
+    for (const s of structure(p)) {
+      for (const pt of samples(s)) {
+        const gap = Math.min(...p.boxes.map((b) => boxGap(b, pt)));
+        assert.ok(gap <= 1e-6, `seed ${seed} (${p.design}): a point of its ${s.kind} at ${pt.map(Math.round)} is outside its boxes by ${gap.toFixed(2)}`);
+      }
+    }
+    // The boxes hold little more than what is drawn: their volume against the parts' own (tapers integrated).
+    const drawn = structure(p).reduce((sum, s) => {
+      let v = 0;
+      for (let k = 0; k < 200; k++) { const [hx, hy] = halfAt(s, s.pos[2] + s.size[2] * ((k + 0.5) / 200 - 0.5)); v += 4 * hx * hy * (s.size[2] / 200); }
+      return sum + v;
+    }, 0);
+    const boxed = p.boxes.reduce((sum, b) => sum + 8 * b[3] * b[4] * b[5], 0);
+    assert.ok(boxed <= drawn * 1.12, `seed ${seed} (${p.design}): boxes hold ${(boxed / drawn).toFixed(2)}× what is drawn`);
     for (const m of p.mounts) assert.ok(Math.hypot(...m.pos) <= p.radius, 'mounts sit on the ship');
   }
 });
@@ -79,8 +116,8 @@ function shoot(sim, from, dir, damage = 100) {
 
 /** A bolt dropped onto the carrier's bow from 60 above. */
 function intoBow(sim, boss, damage) {
-  const bow = boss.hull[0], up = upOfBoss(boss);
-  shoot(sim, bow.pos.clone().addScaledVector(up, 60), up.clone().negate(), damage);
+  const up = upOfBoss(boss);
+  shoot(sim, topOf(boss, 0).addScaledVector(up, 60), up.clone().negate(), damage);
 }
 
 /** A bolt into a part from 40 out along its mount's normal. */
@@ -90,8 +127,10 @@ function intoPart(sim, part, damage) {
 }
 
 const upOfBoss = (boss) => upOf(boss.flight.quaternion, new Vector3());
-/** The point on the carrier's top, above hull piece `i`. */
-const topOf = (boss, i) => boss.hull[i].pos.clone().addScaledVector(upOfBoss(boss), boss.hull[i].radius);
+/** The world centre of the carrier's hit box `i` (box 0 is the front of its main hull). */
+const boxAt = (boss, i) => hullPoint(boss, boss.hull.boxes[i].center, new Vector3());
+/** The point on the carrier's top, above hit box `i`. */
+const topOf = (boss, i) => boxAt(boss, i).addScaledVector(upOfBoss(boss), boss.hull.boxes[i].half.y);
 const rightOfBoss = (boss) => rightOf(boss.flight.quaternion, new Vector3());
 
 test('spawnBoss brings a carrier with four turrets and two bays pinned on in its livery; a second one is refused', () => {
@@ -128,8 +167,8 @@ test('a bolt beside the long hull misses it (inside its bounding sphere); one in
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const { sim, boss } = bossArena({ seed });
     designs.add(boss.plan.design);
-    const bow = boss.hull[0], up = upOfBoss(boss), right = rightOfBoss(boss);
-    const beside = bow.pos.clone().addScaledVector(right, bow.radius + 5);
+    const up = upOfBoss(boss), right = rightOfBoss(boss);
+    const beside = boxAt(boss, 0).addScaledVector(right, boss.hull.boxes[0].half.x + 5);
     assert.ok(beside.distanceTo(boss.flight.position) < boss.radius * 0.9, 'inside the old single sphere');
     const before = total(boss.dmg);
     shoot(sim, beside.clone().addScaledVector(up, 60), up.clone().negate());
@@ -140,6 +179,27 @@ test('a bolt beside the long hull misses it (inside its bounding sphere); one in
     assert.ok(total(boss.dmg) < before, `seed ${seed}: the shot into the bow`);
   }
   assert.deepEqual([...designs].sort(), ['bulwark', 'spindle']);
+});
+
+test('a bolt dropped onto any structural part of the carrier hits it, and one 2 units past its outer edge misses', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const { boss } = bossArena({ seed });
+    const up = upOfBoss(boss);
+    const plan = boss.plan;
+    const at = (local) => hullPoint(boss, new Vector3(...local), new Vector3());
+    for (const s of structure(plan)) {
+      for (const [x, y, z] of samples(s, 3)) {
+        const top = at([x, s.pos[1] + halfAt(s, z)[1], z]);
+        assert.notEqual(shipHit(boss, top.clone().addScaledVector(up, 30), top.clone().addScaledVector(up, -0.5), 0.6, 1), null,
+          `seed ${seed} (${plan.design}): a drop onto its ${s.kind} at ${[x, y, z].map(Math.round)} missed`);
+      }
+    }
+    const edge = Math.max(...structure(plan).map((s) => Math.abs(s.pos[0]) + s.size[0] / 2));
+    for (let k = -4; k <= 4; k++) {
+      const past = at([edge + 2.6, 0, (k / 9) * boss.radius * 2]);
+      assert.equal(shipHit(boss, past.clone().addScaledVector(up, 30), past.clone().addScaledVector(up, -30), 0.6, 1), null, `seed ${seed}: a drop past the flank hit`);
+    }
+  }
 });
 
 test('while a bay stands the hull takes 40% of the damage; a bay destroyed breaches 12% of the hull past the shield', () => {
@@ -259,20 +319,21 @@ test("a carrier's parts do not count toward the enemy cap", () => {
 test('flying into the hull pushes the ship out and hurts it', () => {
   const { sim, boss } = bossArena();
   sim.invincible = false;
-  const s = boss.hull[0], up = upOfBoss(boss);
+  const up = upOfBoss(boss);
   const p = sim.player;
-  p.flight.position.copy(s.pos).addScaledVector(up, s.radius);
+  p.flight.position.copy(topOf(boss, 0));
   p.flight.velocity.copy(up).multiplyScalar(-40);
   const before = total(p.dmg);
   run(sim, DT, hold(sim));
-  assert.ok(p.flight.position.distanceTo(s.pos) >= s.radius + p.radius * 0.8 - 1e-6, 'pushed out');
+  assert.ok(shipGap(boss, p.flight.position, 0) >= p.radius * 0.8 - 1e-6, 'pushed out');
+  assert.ok(p.flight.position.clone().sub(boxAt(boss, 0)).dot(up) > 0, 'out through the top it hit');
   assert.ok(total(p.dmg) < before, 'a crash');
 });
 
 test('the carrier breaks the rocks it touches, unscored', () => {
   const { sim, boss } = bossArena();
   const rock = sim.asteroids[0];
-  rock.pos.copy(boss.hull[1].pos);
+  rock.pos.copy(boxAt(boss, 1));
   sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
   const ev = run(sim, DT, hold(sim));
   assert.equal(rock.alive, false);
@@ -284,9 +345,8 @@ test("the EMP reaches the carrier's hull, not just its centre: it strips the shi
   const { sim, boss } = bossArena({ loadout: { secondarySlots: 1, secondaries: [{ id: 'emp', level: 1 }] }, at: new Vector3(0, 0, -180), yaw: 0 });
   boss.stun = 0;
   const me = sim.player.flight.position;
-  const near = boss.hull.reduce((a, b) => (a.pos.distanceTo(me) < b.pos.distanceTo(me) ? a : b));
   assert.ok(boss.flight.position.distanceTo(me) > 150, 'the centre is out of reach');
-  assert.ok(near.pos.distanceTo(me) - near.radius < 150, 'the nose is in reach');
+  assert.ok(shipGap(boss, me, 0) < 150, 'the nose is in reach');
   run(sim, DT, () => controls(sim, { secondary: true }));
   assert.equal(boss.dmg.shield, 0);
   assert.equal(boss.stun, 0);
@@ -312,7 +372,7 @@ test('a mine that kills the carrier still hits the dart beside it', () => {
     const sim = stageSim();
     run(sim, BOSS_DELAY + 0.1, hold(sim));
     const boss = sim.boss, up = upOfBoss(boss);
-    const at = topOf(boss, boss.hull.length - 1).addScaledVector(up, 4);
+    const at = topOf(boss, boss.hull.boxes.length - 1).addScaledVector(up, 4);
     const dart = sim.spawnEnemy('dart', at.clone().addScaledVector(up, 6));
     for (const e of sim.enemies) { e.stun = 1000; e.flight.velocity.set(0, 0, 0); }
     boss.flight.velocity.set(0, 0, 0);

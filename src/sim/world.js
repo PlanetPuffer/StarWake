@@ -22,7 +22,7 @@ import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { BASE_SHIP } from './progress.js';
 import { difficulty, planWaves } from './run.js';
 import {
-  BREACH, CARRIER_ARMOR, CARRIER_FIGHTERS, CARRIER_PHASES, carrierPhase, createMount, hullOf, pin, placeHull, shipGap, shipHit,
+  BREACH, CARRIER_ARMOR, CARRIER_FIGHTERS, CARRIER_PHASES, boxContact, carrierPhase, createMount, hullGap, hullOf, hullPoint, pin, shipGap, shipHit,
 } from './carrier.js';
 
 export const EVENT_TYPES = [
@@ -243,7 +243,7 @@ export function createSim({
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       stun: 0, // seconds an EMP leaves the ship drifting
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
-      hull: hullOf(shipPlan), // its hit spheres, if it is not hit as one (a carrier)
+      hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a carrier)
       mount: null, // a carrier's part: where it is pinned (see carrier.js)
     };
   }
@@ -304,7 +304,6 @@ export function createSim({
       const enemy = makeShip(role, planShip(looks, role), pickPalette(looks, 'raider'), stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
       enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
       enemy.look = look;
-      if (enemy.hull) placeHull(enemy);
       sim.enemies.push(enemy);
       emit({ type: 'spawn', ship: enemy });
       return enemy;
@@ -613,8 +612,10 @@ export function createSim({
   /** The boss is down: its parts go with it (unscored) and its hull breaks up. (The director clears the sector.) */
   function bossDown(boss) {
     for (const part of boss.parts) destroy(part, false);
-    const h = boss.hull;
-    for (const s of [h[0], h[h.length >> 1], h[h.length - 1]]) emit({ type: 'explode', pos: s.pos.clone(), size: s.radius, id: -1, role: boss.role });
+    for (const z of [-0.6, 0, 0.6]) { // bow, middle and stern
+      const at = new Vector3(0, 0, z * boss.radius);
+      emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
+    }
     sim.boss = null;
   }
 
@@ -930,11 +931,7 @@ export function createSim({
     ship.outside = outside;
   }
 
-  /**
-   * Push a ship out of a sphere; returns the closing speed it hit at (0 if it wasn't closing, -1 if it wasn't
-   * touching). Most of the closing speed is lost, the speed along the surface scrapes away with the impact's
-   * severity, and a crash knocks the ship off line.
-   */
+  /** Push a ship out of a sphere; returns what shove does (-1 if it wasn't touching). */
   function pushOut(ship, center, radius) {
     const f = ship.flight;
     _n.copy(f.position).sub(center);
@@ -943,7 +940,27 @@ export function createSim({
     if (d >= minD) return -1;
     if (d < 1e-6) forwardOf(f.quaternion, _n).negate();
     else _n.divideScalar(d);
-    f.position.copy(center).addScaledVector(_n, minD);
+    return shove(ship, minD - d);
+  }
+
+  /** Push a ship out of each box of the boss's hull it touches, each a crash by its closing speed. */
+  function pushOutOfHull(ship, boss) {
+    const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
+    if (pos.distanceTo(boss.flight.position) >= boss.hull.reach + minD) return;
+    for (const box of boss.hull.boxes) {
+      const gap = boxContact(boss, box, pos, _n);
+      if (gap < minD) crash(ship, shove(ship, minD - gap));
+    }
+  }
+
+  /**
+   * Move a ship `depth` along the surface normal `_n`; returns the closing speed it hit at (0 if it wasn't closing).
+   * Most of the closing speed is lost, the speed along the surface scrapes away with the impact's severity, and a
+   * crash knocks the ship off line.
+   */
+  function shove(ship, depth) {
+    const f = ship.flight;
+    f.position.addScaledVector(_n, depth);
     const vn = f.velocity.dot(_n);
     if (vn >= 0) return 0;
     const impact = -vn;
@@ -965,7 +982,7 @@ export function createSim({
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
-      if (sim.boss) for (const s of sim.boss.hull) crash(ship, pushOut(ship, s.pos, s.radius));
+      if (sim.boss) pushOutOfHull(ship, sim.boss);
     }
     for (const b of bodies) {
       const impact = pushOut(ship, b.pos, b.radius);
@@ -978,13 +995,11 @@ export function createSim({
     }
   }
 
-  /** The rocks a hull's spheres touch break (no score); hulks stand. */
+  /** The rocks a hull touches break (no score); hulks stand. */
   function grind(ship) {
-    for (const s of ship.hull) {
-      _near.length = 0;
-      obstacleGrid.query(s.pos, s.radius, _near);
-      for (const a of _near) if (a.alive && a.hp !== Infinity && a.pos.distanceTo(s.pos) < a.radius + s.radius) shatter(a);
-    }
+    _near.length = 0;
+    obstacleGrid.query(ship.flight.position, ship.hull.reach, _near);
+    for (const a of _near) if (a.alive && a.hp !== Infinity && hullGap(ship, a.pos) < a.radius) shatter(a);
   }
 
   /** A rock over radius 5 splits into 2–3 half-size pieces; smaller ones crumble. Pieces fill broken rocks' slots first. */
@@ -1506,7 +1521,6 @@ export function createSim({
       stepFlight(e.flight, enemyControls[i], ROLE_STATS[e.role].flight, dt);
       pull(e.flight, dt);
       keepInside(e, dt);
-      if (e.hull) placeHull(e);
     });
     for (const e of sim.enemies) if (e.mount) pin(e);
 

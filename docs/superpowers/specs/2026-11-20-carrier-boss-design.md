@@ -40,9 +40,9 @@ Every call below is mine, made for the user to check.
    - Targeting, locks, every weapon, hit flashes, kills, points and the renderer all work unchanged.
    - What is new:
      - a ship can be **mounted**: it skips flight, and its pose is set from its host;
-     - a ship's **hit shape** can be several spheres, so a long hull is hit where it is.
+     - a ship's **hit shape** can be several boxes, so a long hull is hit where it is (first drafted as a row of spheres, which could not fit a broad, flat hull: tight ones left gaps a third of its top-down outline wide, loose ones invisible walls).
 3. **Hull sections as mounted invisible ships** that forward damage to the carrier.
-   - It needs no sphere shapes.
+   - It needs no new hit shapes.
    - But one blast hitting three sections would deal triple damage, and the sections would be lockable
      targets. Rejected.
 
@@ -73,12 +73,12 @@ Every call below is mine, made for the user to check.
 - **Mounts.** Each design gives:
   - 4 turret mounts: 2 on top, fore and aft, and 2 on the belly;
   - 2 hangar mounts, one on each flank, facing out;
-  - its hit spheres along the hull.
+  - its hit boxes, holding the hulls and what stands out of them as drawn (a tapered part cut in 6 along its length).
 - **Hull.** 1200 hull, 150 shield (first drafted at 1400 and 200; cut after a bot playtest showed fights running long), scaled by the sector's difficulty like every enemy.
 - **Armour.** While any hangar bay stands, the hull takes **40%** of the damage it is dealt (`CARRIER_ARMOR`).
 - **Movement.** It cruises slowly, keeping broadside to the player at a range (420, then 300 in phase 3) and
   circling. It grinds through any asteroid it touches, breaking it (no score). It is not stunned by the EMP.
-- **Collisions.** The player and the fighters are pushed out of its hull spheres and take crash damage like
+- **Collisions.** The player and the fighters are pushed out of each hull box they touch and take crash damage like
   hitting a rock.
 
 ### Parts
@@ -123,7 +123,7 @@ The phase is set by the carrier's hull fraction, and each change is announced.
 
 ### Shapes
 
-- A ship may carry hit spheres (`plan.spheres`, local `[x, y, z, r]`). Most ships keep their single sphere.
+- A ship may carry hit boxes (`plan.boxes`, `[x, y, z, hx, hy, hz]` in its own frame). Most ships keep their single sphere.
 - Every weapon test against a foe goes through two helpers:
   - `shipHit` for a segment against the ship;
   - `shipGap` for a point's distance to its surface.

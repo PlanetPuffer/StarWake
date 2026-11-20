@@ -147,8 +147,9 @@ All notable changes to Starwake are recorded here. The format follows
     shield line above it, marks at the phase points, and `ARMORED` while a
     bay stands. The phase line reads `BOSS`, and the carrier's edge arrow is
     red with a white rim.
-  - **Its hull is hit where it is.** It is a row of spheres along the hull,
-    not one big sphere, so shots beside it miss. Mines, missiles, flak, the
+  - **Its hull is hit where it is.** Its hit shape is boxes fitted to the
+    hulls and what stands out of them, not one big sphere, so shots beside it
+    miss and shots into any of it hit. Mines, missiles, flak, the
     lance, blasts and the EMP all use the same shape. The EMP strips its
     shield but cannot stun it.
   - **It is a hazard.** Flying into it crashes like hitting a rock, and it
