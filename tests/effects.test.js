@@ -241,3 +241,36 @@ test('disposing the effects and ordnance views leaves the scene as it was', () =
   fx.dispose();
   assert.equal(scene.children.length, 0);
 });
+
+test('armed enemy mines glow red, the player\'s teal, so you can tell which will hurt you', () => {
+  const scene = new Group();
+  const view = createOrdnanceView(scene, createEffects(new Group()), 4);
+  const ord = createOrdnance(4);
+  ord.spawn({ kind: 'mine', pos: new Vector3(), vel: new Vector3(), life: 5, arm: 0, owner: 'enemy' });
+  ord.spawn({ kind: 'mine', pos: new Vector3(10, 0, 0), vel: new Vector3(), life: 5, arm: 0, owner: 'player' });
+  view.sync(ord, 0);
+  const [mines] = named(scene, 'mine');
+  const colorOf = (owner) => {
+    let i = 0, at = -1;
+    ord.forEachActive((o) => { if (o.owner === owner) at = i; i++; });
+    const c = new Color();
+    mines.getColorAt(at, c);
+    return c;
+  };
+  const enemy = colorOf('enemy'), mine = colorOf('player');
+  assert.ok(enemy.r > enemy.g * 3 && enemy.r > enemy.b * 3, 'enemy: red');
+  assert.ok(mine.g > mine.r * 2 && mine.b > mine.r * 2, 'yours: teal');
+});
+
+test('a sniper\'s beam is red where the lance is blue', () => {
+  const scene = new Group();
+  const view = createOrdnanceView(scene, createEffects(new Group()), 4);
+  const coreColor = () => named(scene, 'beam').find((g) => g.visible).children[0].material.color.clone();
+  view.beam(new Vector3(), new Vector3(0, 0, -100), 'enemy');
+  const red = coreColor();
+  assert.ok(red.r > red.b, 'enemy beam: red');
+  view.update(1, camera); // fade it out
+  view.beam(new Vector3(), new Vector3(0, 0, -100), 'player');
+  const blue = coreColor();
+  assert.ok(blue.b > blue.r, 'lance: blue');
+});

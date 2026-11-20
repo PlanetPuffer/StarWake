@@ -102,9 +102,10 @@ export function createOrdnance(max = 160) {
     forEachActive(fn) {
       for (const s of slots) if (s.active) fn(s);
     },
-    countKind(kind) {
+    /** Live slots of `kind` (and of `owner`, when given). */
+    countKind(kind, owner) {
       let n = 0;
-      for (const s of slots) if (s.active && s.kind === kind) n++;
+      for (const s of slots) if (s.active && s.kind === kind && (owner === undefined || s.owner === owner)) n++;
       return n;
     },
   };

@@ -1,5 +1,9 @@
 // Enemy behaviour. Each role turns a picture of the fight into flight controls:
-// Darts swarm and dive, Strafers circle and burst, Rammers charge.
+// Darts swarm and dive, Strafers circle and burst, Rammers charge; Snipers hang back and aim a beam, Minelayers
+// sow mines across your path, Missile frigates keep their distance and launch missiles, Shield drones shelter
+// their allies, Gunboats sit beside you and fire their turrets.
+// Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
+// role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`).
 import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
 
@@ -16,7 +20,48 @@ export const ROLE_STATS = {
     hull: 25, shield: 0, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 15, boostSpeed: 125, boostMax: 1000, boostMinStart: 1, pitchRate: 1.6, yawRate: 1.5, alignRate: 3.5 },
   },
+  sniper: {
+    hull: 25, shield: 10, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 15, pitchRate: 1.6, yawRate: 1.5, rollRate: 2.0, alignRate: 2.5 },
+  },
+  minelayer: {
+    hull: 45, shield: 15, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 90, minSpeed: 20, pitchRate: 1.5, yawRate: 1.4, rollRate: 2.0, alignRate: 2.5 },
+  },
+  frigate: {
+    hull: 60, shield: 30, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 15, pitchRate: 1.2, yawRate: 1.1, rollRate: 1.6, alignRate: 2.0 },
+  },
+  shielder: {
+    hull: 30, shield: 0, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 100, minSpeed: 10, accel: 50, pitchRate: 2.2, yawRate: 2.0, rollRate: 3.0, alignRate: 3.0 },
+  },
+  gunboat: {
+    hull: 140, shield: 60, fireInterval: 0.35,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 50, minSpeed: 10, pitchRate: 0.9, yawRate: 0.8, rollRate: 1.2, alignRate: 1.5 },
+  },
 };
+
+const AIM_TIME = 1.6;          // a sniper aims this long before it fires…
+const LOCK_TIME = 0.35;        // …the last of it locked: the aim stops following the player
+export const SNIPE_RANGE = 700;
+const AIM_TRACK = 8;           // per second: an unlocked aim keeps up with the player, so only the lock can be dodged
+const SNIPER_AHEAD = 300;      // a sniper's station: this far ahead of the player…
+const SNIPER_SIDE = 200;       // …and this far to one side
+const SNIPER_REACH = 600;      // it starts a charge only this close
+const LAY_AHEAD = 200;         // a minelayer crosses the player's path this far ahead of them…
+const LAY_SIDE = 130;          // …from this far out on one side to as far out on the other
+const LAY_TIME = 4;            // it lays for this long, a mine every MINE_GAP
+const MINE_GAP = 0.9;
+const RUN_UP = 8;              // at most this long flying to the start of a pass
+const FRIGATE_RELOAD = [5, 7]; // seconds between a frigate's launches
+const FRIGATE_NEAR = 300, FRIGATE_FAR = 450, FRIGATE_REACH = 600;
+export const WARD_RADIUS = 70; // a shield drone wards the other enemies this close
+const WARD_GAP = 40;           // it sits this far beyond the ally it shelters, away from the player
+const DRONE_ALONE = 300;       // with no allies it keeps this far from the player
+const ALLY_RANGE = 600;
+const GUNBOAT_SIDE = 220;      // a gunboat holds this far off the player's side…
+const GUNBOAT_RANGE = 450;     // …and its turrets fire inside this range
 
 const STEER_GAIN = 2.5;
 const BANK = 0.7;
@@ -249,19 +294,178 @@ function rammer(ship, sim) {
   return { ...steer(ship, sim, dir, 0.8), throttle: 1, boost: visible(sim) && angle < RAMMER_BOOST_CONE && dist < 300, fire: false };
 }
 
+/** The player's forward and right, from their velocity (or `fallback` when they sit still), into _fwd and _right. */
+function playerFrame(t, fallback) {
+  const speed = t.velocity.length();
+  if (speed > 1) _fwd.copy(t.velocity).divideScalar(speed);
+  else _fwd.copy(fallback);
+  _right.crossVectors(_fwd, _a.set(0, 1, 0));
+  if (_right.lengthSq() < 1e-6) _right.set(1, 0, 0);
+  return _right.normalize();
+}
+
+/** Fly for `point`, at the player's speed plus a closing speed that grows with the distance to it. */
+function flyTo(ship, sim, point, params, avoidWeight = 1.5) {
+  const f = ship.flight, t = target(sim);
+  _desired.copy(point).sub(f.position);
+  const d = _desired.length();
+  if (d < 1e-6) _desired.copy(forwardOf(f.quaternion, _desired));
+  const speed = t.velocity.length() + Math.min(d * 0.8, params.maxSpeed);
+  return { ...steer(ship, sim, _desired.normalize(), avoidWeight), throttle: throttleFor(f, params, speed), boost: false, fire: false };
+}
+
+/**
+ * A sniper holds a station well ahead of the player and off to one side, then aims: its aim swings after the
+ * player with a lag, locks for the last LOCK_TIME, and the beam fires along it (`act`: `cue` when a charge
+ * starts, `snipe` when it fires). The world traces where the aim line stops (`ai.reach`).
+ */
+function sniper(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const params = ROLE_STATS.sniper.flight;
+  _b.copy(t.position).sub(f.position);
+  const dist = _b.length();
+  if (ai.mode === 'aim') {
+    if (!visible(sim)) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; ai.timer = 1; }
+    else {
+      ai.charge = Math.min(1, ai.charge + dt / AIM_TIME);
+      ai.locked = ai.charge > 1 - LOCK_TIME / AIM_TIME;
+      if (!ai.locked && dist > 1e-6) ai.aim.lerp(_b.divideScalar(dist), 1 - Math.exp(-AIM_TRACK * dt)).normalize();
+      const c = { ...steer(ship, sim, ai.aim, 0.5), throttle: throttleFor(f, params, params.minSpeed), boost: false, fire: false };
+      if (ai.charge < 1) return c;
+      ai.mode = 'move';
+      ai.charge = 0;
+      ai.locked = false;
+      ai.timer = sim.rng.range(3, 5);
+      ai.side = -ai.side;
+      return { ...c, act: 'snipe' };
+    }
+  }
+  ai.timer -= dt;
+  if (ai.timer <= 0 && visible(sim) && dist < SNIPER_REACH) {
+    ai.mode = 'aim';
+    ai.charge = 0;
+    ai.aim.copy(_b).divideScalar(Math.max(dist, 1e-6));
+    return { ...steer(ship, sim, ai.aim, 0.5), throttle: throttleFor(f, params, params.minSpeed), boost: false, fire: false, act: 'cue' };
+  }
+  playerFrame(t, ai.axis);
+  _way.copy(t.position).addScaledVector(_fwd, SNIPER_AHEAD).addScaledVector(_right, SNIPER_SIDE * ai.side);
+  return flyTo(ship, sim, _way, params);
+}
+
+/**
+ * A minelayer runs up to one side of the player's path a little ahead of them, then crosses it to the other
+ * side, laying a mine every MINE_GAP (`act`: `mine`), and runs up again from there.
+ */
+function minelayer(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const params = ROLE_STATS.minelayer.flight;
+  playerFrame(t, ai.axis);
+  ai.timer -= dt;
+  const side = ai.mode === 'lay' ? -ai.side : ai.side; // laying, it heads for the far side
+  _way.copy(t.position).addScaledVector(_fwd, LAY_AHEAD).addScaledVector(_right, LAY_SIDE * side);
+  const c = flyTo(ship, sim, _way, params);
+  if (ai.mode === 'run') {
+    if (ai.timer <= 0 || f.position.distanceTo(_way) < 40) { ai.mode = 'lay'; ai.timer = LAY_TIME; ai.gap = 0; }
+    return c;
+  }
+  if (ai.timer <= 0) {
+    ai.mode = 'run';
+    ai.timer = RUN_UP;
+    ai.side = -ai.side; // it ends on the far side, so the next run-up starts from there
+    return c;
+  }
+  ai.gap -= dt;
+  if (ai.gap > 0) return c;
+  ai.gap += MINE_GAP;
+  return { ...c, act: 'mine' };
+}
+
+/** A frigate keeps between FRIGATE_NEAR and FRIGATE_FAR of the player, circling, and launches missiles on a reload (`act`: `launch`). */
+function frigate(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const params = ROLE_STATS.frigate.flight;
+  _b.copy(f.position).sub(t.position);
+  const dist = Math.max(_b.length(), 1e-6);
+  _b.divideScalar(dist); // from the player toward the frigate
+  const inOut = dist > FRIGATE_FAR ? -1 : dist < FRIGATE_NEAR ? 1 : 0;
+  _desired.crossVectors(ai.axis, _b);
+  if (_desired.lengthSq() < 1e-6) _desired.crossVectors(_a.set(0, 1, 0), _b);
+  _desired.normalize().addScaledVector(_b, inOut * 1.5);
+  _way.copy(f.position).addScaledVector(_desired.normalize(), 200);
+  const c = flyTo(ship, sim, _way, params, 2);
+  ai.timer -= dt;
+  if (ai.timer > 0 || !visible(sim) || dist > FRIGATE_REACH) return c;
+  ai.timer = sim.rng.range(...FRIGATE_RELOAD);
+  return { ...c, act: 'launch' };
+}
+
+const shelters = (e, ship) => e !== ship && e.alive && e.role !== 'shielder';
+
+/**
+ * A shield drone shelters the ally with the most others within WARD_RADIUS of it (the nearest, among equals),
+ * sitting just beyond it on the far side from the player; alone, it keeps its distance.
+ */
+function shielder(ship, sim) {
+  const f = ship.flight, t = target(sim);
+  let best = null, most = -1, nearest = Infinity;
+  for (const e of sim.enemies) {
+    if (!shelters(e, ship)) continue;
+    const d = e.flight.position.distanceTo(f.position);
+    if (d > ALLY_RANGE) continue;
+    let n = 0;
+    for (const o of sim.enemies) if (o !== e && shelters(o, ship) && o.flight.position.distanceTo(e.flight.position) <= WARD_RADIUS) n++;
+    if (n > most || (n === most && d < nearest)) { best = e; most = n; nearest = d; }
+  }
+  if (best) {
+    _b.copy(best.flight.position).sub(t.position);
+    _way.copy(best.flight.position).addScaledVector(_b.normalize(), WARD_GAP);
+  } else {
+    _b.copy(f.position).sub(t.position);
+    if (_b.lengthSq() < 1e-6) _b.set(0, 0, 1);
+    _way.copy(t.position).addScaledVector(_b.normalize(), DRONE_ALONE);
+  }
+  return flyTo(ship, sim, _way, ROLE_STATS.shielder.flight);
+}
+
+/** A gunboat holds station off the player's side; its turrets fire at the player's lead point wherever its nose points. */
+function gunboat(ship, sim) {
+  const ai = ship.ai, f = ship.flight, t = target(sim);
+  playerFrame(t, ai.axis);
+  _way.copy(t.position).addScaledVector(_right, GUNBOAT_SIDE * ai.side);
+  const c = flyTo(ship, sim, _way, ROLE_STATS.gunboat.flight, 2);
+  const dist = t.position.distanceTo(f.position);
+  if (!visible(sim) || dist > GUNBOAT_RANGE) return c;
+  _rel.copy(t.velocity).sub(f.velocity);
+  if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
+  return { ...c, fire: true, aim: ai.turret.copy(_aim).sub(f.position).normalize() }; // its own vector: controls outlive this call
+}
+
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
   if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(3, 5), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
+  if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
+  if (role === 'minelayer') return { mode: 'run', timer: RUN_UP, gap: 0, side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
+  if (role === 'frigate') return { timer: rng.range(2, 4), axis: randomUnit(rng, new Vector3()) };
+  if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()), turret: new Vector3() };
+  if (role === 'shielder') return {};
   return { charge: 0 };
 }
 
-const BEHAVIOURS = { dart, strafer, rammer };
+const BEHAVIOURS = { dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat };
+
+/** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh. */
+const INTERRUPTS = {
+  sniper(ai) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; },
+};
 
 /** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire. */
 const STUNNED = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 
 export function aiControls(ship, sim, dt) {
-  if (ship.stun > 0) return STUNNED;
+  if (ship.stun > 0) {
+    INTERRUPTS[ship.role]?.(ship.ai);
+    return STUNNED;
+  }
   return BEHAVIOURS[ship.role](ship, sim, dt);
 }

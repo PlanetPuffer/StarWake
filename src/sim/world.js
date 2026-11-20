@@ -11,7 +11,7 @@ import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { aiControls, createAiState, leadTarget, ROLE_STATS } from './ai.js';
+import { aiControls, createAiState, leadTarget, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { createOrdnance } from './ordnance.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
@@ -26,6 +26,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
+  'snipe',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -39,7 +40,7 @@ export const GATE_AHEAD = 400;
 export const GATE_RADIUS = 30;
 export const GATE_CLEAR = 60;
 /** Scoring: points per kill times the combo, which rises by one per kill inside the window, up to ×8. */
-export const POINTS = Object.freeze({ dart: 100, strafer: 150, rammer: 120 });
+export const POINTS = Object.freeze({ dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300 });
 export const COMBO_WINDOW = 3;
 export const COMBO_MAX = 8;
 /** A cleared sector pays this × its number, and again this × its number when the hull took no damage. */
@@ -88,6 +89,14 @@ const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus thi
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
 const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
+const SHOOT_MISSILE = 1.5;     // a player bolt passing this close to an enemy missile destroys it…
+const SHOOT_MINE = 2;          // …and this close to an enemy mine sets it off
+const SNIPE_DAMAGE = 30;       // a sniper's beam (times the sector's damage scale)…
+const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
+const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
+const ENEMY_MINES = 6;         // live enemy mines at most: the oldest goes
+const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
+const WARD_FACTOR = 0.25;      // an enemy a shield drone wards takes this share of the damage
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -129,6 +138,7 @@ const _dir = new Vector3();
 const _pattern = [];
 const _prevPos = new Vector3();
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
+const _hostile = []; // the enemy missiles and mines live this step, which the player's bolts can shoot
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -216,6 +226,7 @@ export function createSim({
       ai: role === 'player' ? null : createAiState(role, rng),
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       stun: 0, // seconds an EMP leaves the ship drifting
+      wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
     };
   }
 
@@ -312,6 +323,9 @@ export function createSim({
     step,
   };
   const player = sim.player;
+  const playerOnly = [player];
+  /** The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. */
+  const foesOf = (owner) => (owner === 'player' ? sim.enemies : player.alive ? playerOnly : NONE);
   player.target = null;         // the enemy the HUD brackets and the guns converge on
   player.lead = new Vector3();  // where to aim so a bolt meets the target (valid while hasLead)
   player.hasLead = false;
@@ -494,8 +508,9 @@ export function createSim({
   function hurt(ship, amount, hitPos, fromDir, byPlayer) {
     if (!ship.alive) return;
     if (ship === player && sim.invincible) return;
-    const r = applyDamage(ship.dmg, amount);
-    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: r.shieldDamage > 0 });
+    const warded = ship.wardedBy !== null;
+    const r = applyDamage(ship.dmg, warded ? amount * WARD_FACTOR : amount);
+    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0 });
     if (ship === player) {
       if (r.hullDamage > 0) sim.flawless = false;
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
@@ -563,7 +578,7 @@ export function createSim({
     const { novaRadius, novaDamage } = player.shield;
     player.novaArmed = false;
     emit({ type: 'burst', kind: 'nova', pos: player.flight.position.clone(), radius: novaRadius });
-    blast(player.flight.position, novaRadius, novaDamage);
+    blast(player.flight.position, novaRadius, novaDamage, 'player');
   }
 
   /**
@@ -581,20 +596,93 @@ export function createSim({
     return false;
   }
 
-  /** The ship's next gun, in world space, written to `out` (the guns take turns). */
-  function nextMuzzle(ship, out) {
-    const guns = ship.plan.guns;
-    const g = guns[ship.gunIndex++ % guns.length];
+  /** The ship's gun `k`, in world space, written to `out`. */
+  function muzzle(ship, k, out) {
+    const g = ship.plan.guns[k];
     return out.set(g[0], g[1], g[2]).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
   }
 
-  function fireEnemy(ship) {
+  /** The ship's next gun, in world space, written to `out` (the guns take turns). */
+  const nextMuzzle = (ship, out) => muzzle(ship, ship.gunIndex++ % ship.plan.guns.length, out);
+
+  /** An enemy bolt from its next gun, along `aim` (a turret's) or else its nose, spread a little. */
+  function fireEnemy(ship, aim) {
     const f = ship.flight;
     nextMuzzle(ship, _v);
-    spreadDirection(forwardOf(f.quaternion, _n), tuning.enemySpread, rng, _n);
+    spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), tuning.enemySpread, rng, _n);
     _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
     if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
       emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
+    }
+  }
+
+  /** Where an aiming sniper's line runs to: SNIPE_RANGE along its aim, or the first rock, hulk or body on it. */
+  function traceAim(ship) {
+    muzzle(ship, 0, _from);
+    _to.copy(ship.ai.aim).multiplyScalar(SNIPE_RANGE).add(_from);
+    ship.ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : SNIPE_RANGE;
+  }
+
+  /** A sniper's beam along its locked aim, stopped by rocks, hulks and bodies (which it does not cut), hurting the player on it. */
+  function fireSnipe(ship) {
+    traceAim(ship);
+    _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
+    if (player.alive) {
+      const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + SNIPE_BEAM);
+      if (t !== null) hurt(player, SNIPE_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ship.ai.aim).negate(), false);
+    }
+    emit({ type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'enemy' });
+  }
+
+  /** A minelayer's mine, dropped behind it; past ENEMY_MINES live, the oldest enemy mine goes. */
+  function layEnemyMine(ship) {
+    if (sim.ordnance.countKind('mine', 'enemy') >= ENEMY_MINES) {
+      let oldest = null;
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'enemy' && (!oldest || o.life < oldest.life)) oldest = o; });
+      sim.ordnance.kill(oldest);
+    }
+    const f = ship.flight;
+    _from.copy(forwardOf(f.quaternion, _fwd)).multiplyScalar(-ship.radius * LAUNCH_AHEAD).add(f.position);
+    _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
+    const m = ENEMY_MINE;
+    if (sim.ordnance.spawn({ kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: m.arm, life: m.life, owner: 'enemy' })) {
+      emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
+    }
+  }
+
+  /** A frigate's pair of homing missiles, one from each launcher, fanned out toward the player. */
+  function launchEnemyMissiles(ship) {
+    const guns = ship.plan.guns.length;
+    if (!player.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
+    const m = ENEMY_MISSILE;
+    for (let k = 0; k < guns; k++) {
+      muzzle(ship, k, _from);
+      _dir.copy(player.flight.position).sub(_from).normalize();
+      spreadDirection(_dir, m.spread, rng, _dir);
+      sim.ordnance.spawn({
+        kind: 'missile', pos: _from, vel: _dir.multiplyScalar(m.speed), damage: m.damage * sim.difficulty.damage, life: m.life,
+        turnRate: m.turnRate, speed: m.speed, target: player, targetId: player.id, owner: 'enemy',
+      });
+    }
+    emit({ type: 'missile', pos: ship.flight.position.clone(), count: guns, homing: true, owner: 'enemy' });
+  }
+
+  /** The one-off actions an enemy's controls can ask for (`act`). */
+  const ACTS = {
+    cue: (ship) => emit({ type: 'snipe', id: ship.id, pos: ship.flight.position.clone() }),
+    snipe: fireSnipe,
+    mine: layEnemyMine,
+    launch: launchEnemyMissiles,
+  };
+
+  /** Each enemy is warded by the first live, unstunned shield drone within WARD_RADIUS of it, if any. */
+  function ward() {
+    for (const e of sim.enemies) e.wardedBy = null;
+    for (const d of sim.enemies) {
+      if (d.role !== 'shielder' || !d.alive || d.stun > 0) continue;
+      for (const e of sim.enemies) {
+        if (e !== d && e.alive && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) e.wardedBy = d.id;
+      }
     }
   }
 
@@ -764,9 +852,12 @@ export function createSim({
   }
 
   function collideBolts() {
+    _hostile.length = 0;
+    sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak') _hostile.push(o); });
     sim.projectiles.forEachActive((b) => {
-      // What stops the bolt this step, if anything: the nearest rock, hulk or body its segment reaches.
-      let stopT = Infinity, rock = null;
+      // What stops the bolt this step, if anything: the nearest rock, hulk or body its segment reaches, or for a
+      // player bolt an enemy missile or mine it shoots.
+      let stopT = Infinity, rock = null, shot = null;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
       _near.length = 0;
       obstacleGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
@@ -779,10 +870,17 @@ export function createSim({
         const t = segmentSphereHit(b.prev, b.pos, body.pos, body.radius);
         if (t !== null && t < stopT) { stopT = t; rock = null; }
       }
+      if (b.owner === 'player') {
+        for (const o of _hostile) {
+          if (!o.active) continue;
+          const t = segmentSphereHit(b.prev, b.pos, o.pos, (o.kind === 'mine' ? SHOOT_MINE : SHOOT_MISSILE) + b.radius);
+          if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
+        }
+      }
 
       // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
       // several; each is hurt once). Kept sorted as found: a step crosses few ships.
-      const targets = b.owner === 'player' ? sim.enemies : (player.alive ? [player] : []);
+      const targets = foesOf(b.owner);
       let n = 0;
       for (const ship of targets) {
         if (!ship.alive || b.hits.includes(ship.id)) continue;
@@ -808,6 +906,14 @@ export function createSim({
       if (stopT === Infinity) return;
 
       sim.projectiles.kill(b);
+      if (shot) {
+        if (shot.kind === 'mine') burst(shot, shot.pos, 'mine');
+        else {
+          emit({ type: 'ordnanceHit', targetId: null, pos: shot.pos.clone() });
+          sim.ordnance.kill(shot);
+        }
+        return;
+      }
       if (!rock) return;
       emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false });
       rock.hp -= b.damage;
@@ -1064,7 +1170,7 @@ export function createSim({
       a.hp -= st.damage;
       if (a.hp <= 0) shatter(a);
     }
-    emit({ type: 'beam', from: _from.clone(), to: _to.clone() });
+    emit({ type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'player' });
   }
 
   function launchFlak(st) {
@@ -1080,9 +1186,9 @@ export function createSim({
 
   /** Drop a mine behind the ship. At the live limit the oldest one fizzles out to make room. */
   function dropMine(st) {
-    if (sim.ordnance.countKind('mine') >= st.maxLive) {
+    if (sim.ordnance.countKind('mine', 'player') >= st.maxLive) {
       let oldest = null;
-      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && (!oldest || o.life < oldest.life)) oldest = o; });
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'player' && (!oldest || o.life < oldest.life)) oldest = o; });
       sim.ordnance.kill(oldest);
     }
     const f = player.flight;
@@ -1109,26 +1215,29 @@ export function createSim({
     sim.projectiles.forEachActive((b) => {
       if (b.owner === 'enemy' && b.pos.distanceTo(c) <= st.radius) sim.projectiles.kill(b);
     });
+    sim.ordnance.forEachActive((o) => {
+      if (o.owner === 'enemy' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o);
+    });
     emit({ type: 'emp', pos: c.clone(), radius: st.radius });
   }
 
-  /** Blast damage to enemies, falling off linearly from full at the centre to half at the edge. */
-  function blast(center, radius, damage) {
-    for (const e of sim.enemies) {
+  /** Blast damage to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
+  function blast(center, radius, damage, owner) {
+    for (const e of foesOf(owner)) {
       if (!e.alive) continue;
       const d = Math.max(0, e.flight.position.distanceTo(center) - e.radius * HIT_SCALE);
       if (d >= radius) continue;
-      hurt(e, damage * (1 - (0.5 * d) / radius), e.flight.position, _w.copy(center).sub(e.flight.position).normalize(), true);
+      hurt(e, damage * (1 - (0.5 * d) / radius), e.flight.position, _w.copy(center).sub(e.flight.position).normalize(), owner === 'player');
     }
   }
 
   /** A flak shell or mine goes off at `at`. */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage;
+    const radius = o.blast, damage = o.damage, owner = o.owner;
     _c.copy(at);
     sim.ordnance.kill(o);
     emit({ type: 'burst', kind, pos: _c.clone(), radius });
-    blast(_c, radius, damage);
+    blast(_c, radius, damage, owner);
   }
 
   const expireOrdnance = (o) => {
@@ -1155,7 +1264,7 @@ export function createSim({
   function fuseMine(o) {
     if (o.justArmed) emit({ type: 'mineArm', pos: o.pos.clone() });
     if (o.arm > 0) return;
-    for (const e of sim.enemies) {
+    for (const e of foesOf(o.owner)) {
       if (e.alive && e.flight.position.distanceTo(o.pos) < o.fuse + e.radius * HIT_SCALE) {
         burst(o, o.pos, 'mine');
         return;
@@ -1164,9 +1273,10 @@ export function createSim({
   }
 
   /**
-   * Missiles hit the first enemy they pass within its radius plus MISSILE_FUSE; flak shells burst beside the
-   * first enemy they pass within their fuse; armed mines blow for an enemy within their fuse. Rocks, hulks and
-   * big bodies stop missiles and shells without being hurt by them.
+   * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
+   * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
+   * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks and big bodies stop
+   * missiles and shells without being hurt by them.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
@@ -1174,7 +1284,7 @@ export function createSim({
         fuseMine(o);
         return;
       }
-      for (const e of sim.enemies) {
+      for (const e of foesOf(o.owner)) {
         if (!e.alive) continue;
         const reach = o.kind === 'missile' ? e.radius + MISSILE_FUSE : e.radius * HIT_SCALE + o.fuse;
         const t = segmentSphereHit(o.prev, o.pos, e.flight.position, reach);
@@ -1186,7 +1296,7 @@ export function createSim({
         }
         emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
         sim.ordnance.kill(o);
-        hurt(e, o.damage, _v, _w.copy(o.prev).sub(e.flight.position).normalize(), true);
+        hurt(e, o.damage, _v, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player');
         return;
       }
       if (!hitsTerrain(o.prev, o.pos, _v)) return;
@@ -1208,6 +1318,7 @@ export function createSim({
     }
 
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
+    ward();
 
     if (player.alive) {
       // The player steers by aim direction; past the boundary the autopilot is pointed home.
@@ -1229,7 +1340,10 @@ export function createSim({
     aimAtTarget(controls.aimDir, shot.speed);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
-      if (trigger(e, enemyControls[i].fire && e.plan.guns.length > 0, ROLE_STATS[e.role].fireInterval, dt)) fireEnemy(e);
+      const c = enemyControls[i];
+      if (trigger(e, c.fire && e.plan.guns.length > 0, ROLE_STATS[e.role].fireInterval, dt)) fireEnemy(e, c.aim);
+      if (c.act && e.alive) ACTS[c.act](e);
+      if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
     });
     stepSecondaries(controls, dt);
     if (player.alive && !player.cloaked) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step

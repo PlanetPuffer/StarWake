@@ -61,7 +61,8 @@ differently.
   exact version.
 - Browser storage can be missing (private windows). The game must still work
   without it; it just won't remember progress.
-- Expected size: 100–200 KB after stage 1, a bit more after stage 2.
+- Expected size: about 200–250 KB after stage 1 (the guideline rose to 250 KB with the raider roster), a bit
+  more after stage 2.
 
 ## Approaches
 

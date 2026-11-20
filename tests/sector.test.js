@@ -4,7 +4,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import {
   createSim, EVENT_TYPES, MAX_ENEMIES, BOUNDARY_RADIUS, ARRIVE_TIME, BREATHER, GATE_RADIUS, GATE_CLEAR,
 } from '../src/sim/world.js';
-import { waveSize } from '../src/sim/run.js';
+import { waveSize, WAVE_WEIGHT } from '../src/sim/run.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
@@ -69,14 +69,15 @@ test('at most 8 enemies fly at once; the rest of the wave arrives as room frees'
   assert.equal(sim.enemies.length, MAX_ENEMIES, 'the wave fills the field to the cap');
   const wave0 = new Set(ofType(ev, 'spawn').filter((e) => e.ship.wave === 0).map((e) => e.ship.id));
   const gone = ofType(ev, 'despawn').filter((e) => wave0.has(e.id)).length; // a ship can crash before it is shot
-  let spawned = wave0.size;
-  assert.equal(spawned - gone, MAX_ENEMIES, 'only losses make room for more');
+  assert.equal(wave0.size - gone, MAX_ENEMIES, 'only losses make room for more');
+  const weight = (spawns) => spawns.filter((e) => e.ship.wave === 0).reduce((n, e) => n + (WAVE_WEIGHT[e.ship.role] ?? 1), 0);
+  let spawned = weight(ofType(ev, 'spawn')); // a wave's size counts a gunboat as two
   let cleared = false;
   for (let i = 0; i < 60 && !cleared; i++) {
     sim.killAllEnemies();
     const more = run(sim, 1, hold(sim));
     assert.ok(sim.enemies.length <= MAX_ENEMIES);
-    spawned += ofType(more, 'spawn').filter((e) => e.ship.wave === 0).length;
+    spawned += weight(ofType(more, 'spawn'));
     cleared = ofType(more, 'waveClear').some((e) => e.index === 0);
   }
   assert.ok(cleared, 'the wave never cleared');

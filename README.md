@@ -9,9 +9,11 @@ Work is delivered in playtest checkpoints:
 
 1. **Flight and combat sandbox.** Done.
 2. **The sector run, more enemy types, motherships and the upgrade hangar.** The
-   sector run, the hangar, the sound refresh and the look refresh (ships and
-   weapons) are in. Next:
-   - **More enemy types, motherships and bosses**, built in the refreshed look.
+   sector run, the hangar, the sound refresh, the look refresh (ships and
+   weapons) and five more raiders (sniper, minelayer, missile frigate, shield
+   drone and gunboat) are in. Next:
+   - **The carrier mothership**, the first boss, with a boss health bar.
+   - **The other bosses and the space creatures.**
 3. Planet descent and space monsters.
 
 ## Play locally
@@ -72,7 +74,8 @@ at the top left names the sector's number, its environment and its seed, with th
 wave or `GATE OPEN` beneath; the score and combo sit at the top right.
 
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
-pack / strafer / rammer ahead, `K` destroy all enemies, `J` skip the wave,
+pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
+missile frigate / shield drone / gunboat, `K` destroy all enemies, `J` skip the wave,
 `N` jump to the next sector, `Shift+N` rebuild this sector as the next
 environment type, `Shift+C` +1,000 credits (also in the hangar). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
