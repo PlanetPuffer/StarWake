@@ -48,3 +48,16 @@ test('slot counts outside 1–3 fall back to 1', () => {
   }
   for (const n of [1, 2, 3]) assert.equal(mergeLoadout({ secondarySlots: n }).secondarySlots, n);
 });
+
+test('loadoutRows lists each open slot with readable stats at its level', async () => {
+  const { loadoutRows } = await import('../src/ui/loadout.js');
+  const rows = loadoutRows({ secondarySlots: 2, secondaries: [{ id: 'seeker', level: 1 }, { id: 'emp', level: 5 }, { id: 'flak', level: 1 }] });
+  assert.deepEqual(rows, [
+    { slot: 0, id: 'seeker', level: 1, name: 'Seeker missile', stats: [['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '2'], ['Recharge', '5 s']] },
+    { slot: 1, id: 'emp', level: 5, name: 'EMP burst', stats: [['Radius', '250'], ['Stun', '4 s'], ['Charges', '1'], ['Recharge', '11 s']] },
+  ]);
+  const swarm = loadoutRows({ secondarySlots: 3, secondaries: [{ id: 'swarm', level: 3 }, null, { id: 'lance', level: 2 }] });
+  assert.deepEqual(swarm[0].stats, [['Damage per missile', '16'], ['Targets', '5'], ['Missiles per target', '2'], ['Charges', '2'], ['Recharge', '7.5 s']]);
+  assert.deepEqual(swarm[1], { slot: 1, id: null, level: null, name: 'Empty', stats: [] });
+  assert.deepEqual(swarm[2].stats, [['Damage', '145'], ['Charge time', '1.08 s'], ['Range', '1200'], ['Charges', '1'], ['Recharge', '9 s']]);
+});

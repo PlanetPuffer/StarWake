@@ -9,6 +9,7 @@ import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
 import { createSim, MAX_ENEMIES } from './sim/world.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
+import { mergeLoadout } from './sim/loadout.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
@@ -18,6 +19,7 @@ import { createAudio } from './audio/audio.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
+import { createLoadoutPanel } from './ui/loadout.js';
 
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
 const SPAWN_AHEAD = 150;
@@ -35,6 +37,7 @@ const DEBUG_KEYS = [
 const canvas = document.getElementById('game');
 const storage = createStorage('starwake');
 const tuning = mergeTuning(storage.get('tuning', null));
+let loadout = mergeLoadout(storage.get('loadout', null));
 const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
 const audio = createAudio();
 audio.setMuted(storage.get('muted', false) === true);
@@ -62,7 +65,7 @@ const randomSeed = () => (Math.random() * 2 ** 32) >>> 0;
 /** (Re)build the sector. The tuning object is shared, so panel changes carry over. */
 function build(seed) {
   if (view) view.dispose();
-  sim = createSim({ seed, tuning });
+  sim = createSim({ seed, tuning, loadout });
   aim.reset(sim.player.flight.quaternion);
   view = createView(sim, gfx);
   wasBoosting = false;
@@ -211,7 +214,27 @@ const screens = createScreens(document.getElementById('screen'), {
     redrawIfStill();
   },
   onMute: () => setMuted(!audio.muted),
+  onLoadout: openLoadout,
 });
+
+/** The loadout panel opens over the title or pause screen; closing it saves the choice and arms it if it changed. */
+const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
+  onClose(draft) {
+    const next = mergeLoadout(draft);
+    storage.set('loadout', next);
+    if (JSON.stringify(next) !== JSON.stringify(loadout)) {
+      loadout = next;
+      sim.setLoadout(next);
+    }
+    screens.show();
+  },
+});
+
+function openLoadout() {
+  if (mode !== 'title' && mode !== 'paused') return;
+  screens.hide();
+  loadoutPanel.open(loadout);
+}
 screens.setQuality(gfx.quality);
 screens.setMuted(audio.muted);
 
@@ -232,6 +255,10 @@ const panel = createTuningPanel(document.getElementById('tuning'), {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && e.target.type !== 'range';
+  if (loadoutPanel.isOpen) {
+    if (e.code === 'Escape') loadoutPanel.close();
+    return; // the panel is its own little screen: no flight, tuning or debug keys behind it
+  }
   if (e.code === 'Escape') {
     if (mode === 'tuning') {
       panel.close();
