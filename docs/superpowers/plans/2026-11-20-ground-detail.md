@@ -257,3 +257,19 @@ git commit -m "Ground detail: the shader on the surface's ground"
 git add CHANGELOG.md docs/superpowers/plans/2026-11-20-ground-detail.md
 git commit -m "Ground detail: changelog and the plan's Built section"
 ```
+
+## Built
+
+- The detail table's values were tuned up at the bench from the plan's starting values: at those, the detail could
+  not be seen (the value noise sits near its middle, so ± grain reads as about ± 0.4 × grain). Now: grain 0.25–0.3,
+  patches at strength 0.8, rocky strata 16 units apart at 0.25, desert strata 6 apart at 0.3, ripples at 0.25, lava
+  cracks glowing at 1.1, ocean shore band 6.
+- A strata spacing is the bands' period (`sin(y · 2π / spacing)`); read as a radius, the bands were 56 units wide.
+- Performance was measured as GPU time per frame (the frame probe's timer, rendering frames directly), not frame
+  rate: the bench pane was hidden, which throttles its frames. An A/B in one session, main's build beside the
+  branch's at 1024 × 768 over 240 frames per biome: main 0.28–0.51 ms at High and 0.21–0.35 at Low, the branch
+  0.30–0.58 and 0.27–0.31. The difference is inside run-to-run noise (about ±0.15 ms), well inside the budget of
+  +0.5 ms. A first baseline taken alone read 0.7–1.0 ms, from a cold GPU, and was superseded by the A/B.
+- The per-vertex sin-hash grain in `buildChunk` is gone: the shader's grain replaces it.
+- Checked by eye on every biome at High and Low; Low drops the ripples and fine grain and keeps the rest. No console
+  errors.

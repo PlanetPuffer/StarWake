@@ -302,6 +302,15 @@ All notable changes to Starwake are recorded here. The format follows
     planets wear the colours of their surfaces.
   - Debug `L` now drops to this sector's surface as a planet sector (again:
     the next biome); climbing out goes on to its boss.
+- **Ground detail** (the first layer of surface detail): planet surfaces are
+  no longer flat colour up close.
+  - Every surface has grain you can read speed against when flying low, and
+    broad patches of a second shade, so a plain is not one colour.
+  - Rocky mountains and desert mesas show layered rock on their steep faces;
+    dunes carry sand ripples across the wind; high level ground on rocky and
+    ice worlds is under snow; ocean shores are darker where they are wet; lava
+    plains crack, and the cracks glow near the lava.
+  - Low quality drops the finest grain and the ripples.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.
