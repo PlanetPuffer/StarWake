@@ -1,5 +1,6 @@
 // Asteroids: six noise-displaced rock shapes, each drawn as one InstancedMesh.
-// Instances follow the sim's asteroid list, including fragments added later.
+// Instances follow the sim's asteroid list, including fragments added later or
+// reusing a broken rock's slot. A rock darkens toward charcoal as it loses hp.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
@@ -8,6 +9,8 @@ import { createNoise3D, fbm3 } from '../core/noise.js';
 const VARIANTS = 6;
 const HEADROOM = 200;
 const TINTS = [0x8d8378, 0x6f655c, 0x9a8a76, 0x7b6f69, 0x5f5a55, 0xa38f7a];
+const CHAR = new THREE.Color(0x2a1d17);
+const CHAR_AT_ZERO = 0.65; // how far a rock's colour moves toward charcoal at zero hp
 
 /**
  * A rock shape scaled so the sim's collision sphere (radius 1 before instance
@@ -55,8 +58,8 @@ export function createAsteroids(sim) {
     group.add(mesh);
     return mesh;
   });
-  const slots = []; // asteroid index → { mesh, slot }
-  const tint = new THREE.Color();
+  const slots = []; // asteroid index → { mesh, slot, tint }
+  const shade = new THREE.Color();
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
@@ -69,10 +72,7 @@ export function createAsteroids(sim) {
       const mesh = meshes[a.variant];
       if (mesh.count >= mesh.instanceMatrix.count) { slots.push(null); continue; }
       const slot = mesh.count++;
-      tint.setHex(TINTS[(i * 7 + a.variant) % TINTS.length]);
-      mesh.setColorAt(slot, tint);
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      slots.push({ mesh, slot });
+      slots.push({ mesh, slot, tint: new THREE.Color(TINTS[(i * 7 + a.variant) % TINTS.length]) });
     }
   }
 
@@ -93,8 +93,13 @@ export function createAsteroids(sim) {
         s.setScalar(a.radius);
         m.compose(a.pos, q, s);
         entry.mesh.setMatrixAt(entry.slot, m);
+        const worn = 1 - Math.max(0, Math.min(1, a.hp / a.hpMax));
+        entry.mesh.setColorAt(entry.slot, shade.copy(entry.tint).lerp(CHAR, CHAR_AT_ZERO * worn));
       }
-      for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+      for (const mesh of meshes) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
     },
     dispose() {
       for (const mesh of meshes) {

@@ -1,15 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { controlsFromInput, createInput, edgePush, AIM_LEASH } from '../src/input/input.js';
+import { controlsFromInput, createInput, cursorSteer, AIM_LEASH, STEER_DEAD_ZONE, STEER_FULL, STEER_POWER } from '../src/input/input.js';
 import { createAimFrame } from '../src/input/aimframe.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
 const DT = 1 / 60;
-const fakeInput = ({ held = [], locked = true, cursor = { x: 400, y: 300 } } = {}) => ({
-  fire: false, locked, cursor, viewport: { width: 800, height: 600 }, isDown: (code) => held.includes(code),
+const fakeInput = ({ held = [], locked = true, cursor = { x: 400, y: 300 }, steerArmed = true, lockPending = false } = {}) => ({
+  fire: false, locked, lockPending, steerArmed, cursor, viewport: { width: 800, height: 600 }, isDown: (code) => held.includes(code),
 });
-const shipFacing = (q = new Quaternion()) => ({ alive: true, flight: { quaternion: q } });
+const shipFacing = (q = new Quaternion(), alive = true) => ({ alive, flight: { quaternion: q } });
+const yawOf = (dir) => Math.atan2(dir.x, -dir.z);
 
 test("controls aim along the aim frame's forward and up", () => {
   const aim = createAimFrame();
@@ -19,20 +20,41 @@ test("controls aim along the aim frame's forward and up", () => {
   assert.ok(c.aimUp.distanceTo(aim.up(new Vector3())) < 1e-12);
 });
 
-test('edge push is zero away from the edges and points toward the nearer edge inside the zone', () => {
-  assert.deepEqual(edgePush(400, 300, 800, 600), { x: 0, y: 0 });
-  const right = edgePush(799, 300, 800, 600);
-  assert.ok(right.x > 0.9 && right.y === 0);
-  const topLeft = edgePush(5, 5, 800, 600);
-  assert.ok(topLeft.x < 0 && topLeft.y > 0, 'top-left should push left and up');
-  const shallow = edgePush(800 - 0.04 * 800, 300, 800, 600); // halfway into the 8% zone
-  assert.ok(Math.abs(shallow.x - 0.5) < 1e-9);
+test('cursor steering: still at the centre and inside the dead zone, full short of the edge, capped at 1', () => {
+  assert.equal(STEER_DEAD_ZONE, 0.06);
+  assert.equal(STEER_FULL, 0.85);
+  assert.equal(STEER_POWER, 1.5);
+  const zero = (v) => v.x === 0 && v.y === 0;
+  assert.ok(zero(cursorSteer(400, 300, 800, 600)));
+  assert.ok(zero(cursorSteer(400 + 0.059 * 300, 300, 800, 600)), 'moved inside the dead zone');
+  const full = cursorSteer(400 + 0.85 * 300, 300, 800, 600); // 85% of half the shorter side, short of the edge
+  assert.ok(Math.abs(full.x - 1) < 1e-12 && full.y === 0, `full ${full.x}`);
+  const edge = cursorSteer(700, 300, 800, 600);
+  assert.ok(Math.abs(edge.x - 1) < 1e-12, `edge ${edge.x}`);
+  assert.ok(cursorSteer(400 + 0.8 * 300, 300, 800, 600).x < 1, 'full deflection came too early');
+  const corner = cursorSteer(800, 0, 800, 600);
+  assert.ok(Math.abs(Math.hypot(corner.x, corner.y) - 1) < 1e-12, 'not capped at 1');
+  assert.ok(corner.x > 0 && corner.y > 0, 'up should be +y');
 });
 
-test('unlocked, a cursor in the right edge zone turns the aim right over a step', () => {
+test('cursor steering rises along a ray on the 1.5-power curve past the dead zone', () => {
+  let last = 0;
+  for (let d = 0; d <= 300; d += 15) {
+    const m = cursorSteer(400 + d, 300, 800, 600).x;
+    assert.ok(m >= last, `not monotonic at ${d}`);
+    last = m;
+  }
+  const half = cursorSteer(400 + 300 * (STEER_DEAD_ZONE + (STEER_FULL - STEER_DEAD_ZONE) / 2), 300, 800, 600).x;
+  assert.ok(Math.abs(half - 0.5 ** 1.5) < 1e-12, `half-way ${half}`);
+});
+
+test('unlocked, the cursor at the right edge yaws the aim right at the steer rate', () => {
   const aim = createAimFrame();
-  const c = controlsFromInput(fakeInput({ locked: false, cursor: { x: 799, y: 300 } }), aim, shipFacing(), TUNING_DEFAULTS, DT);
-  assert.ok(c.aimDir.x > 0);
+  const tuning = { ...TUNING_DEFAULTS, cursorSteerRate: 1.8 };
+  const c = controlsFromInput(fakeInput({ locked: false, cursor: { x: 700, y: 300 } }), aim, shipFacing(), tuning, DT);
+  const yaw = Math.atan2(c.aimDir.x, -c.aimDir.z);
+  assert.ok(Math.abs(yaw - 1.8 * DT) < 1e-9, `yawed ${yaw}`);
+  assert.ok(Math.abs(c.aimDir.y) < 1e-12);
 });
 
 test('locked, the cursor position is ignored', () => {
@@ -72,13 +94,41 @@ test('boost is on Space, not Shift', () => {
   assert.equal(c.boost, false);
 });
 
-test('edge push waits until the cursor position is known', () => {
+test('unlocked steering stays off until the cursor has been in the dead zone, then follows it', () => {
+  const aim = createAimFrame();
+  const input = fakeInput({ locked: false, steerArmed: false, cursor: { x: 700, y: 300 } });
+  controlsFromInput(input, aim, shipFacing(), TUNING_DEFAULTS, DT);
+  assert.ok(Math.abs(yawOf(aim.forward(new Vector3()))) < 1e-12, 'steered toward a cursor left off-centre');
+  assert.equal(input.steerArmed, false);
+  input.cursor = { x: 405, y: 300 };
+  controlsFromInput(input, aim, shipFacing(), TUNING_DEFAULTS, DT);
+  assert.equal(input.steerArmed, true, 'the dead zone did not arm steering');
+  input.cursor = { x: 700, y: 300 };
+  controlsFromInput(input, aim, shipFacing(), TUNING_DEFAULTS, DT);
+  assert.ok(yawOf(aim.forward(new Vector3())) > 0, 'armed steering did not turn');
+});
+
+test('a death disarms cursor steering, so a respawn waits for the cursor to come back to the centre', () => {
+  const aim = createAimFrame();
+  const input = fakeInput({ locked: false, cursor: { x: 700, y: 300 } });
+  controlsFromInput(input, aim, shipFacing(new Quaternion(), false), TUNING_DEFAULTS, DT);
+  assert.equal(input.steerArmed, false);
+  assert.ok(Math.abs(yawOf(aim.forward(new Vector3()))) < 1e-12, 'steered while dead');
+});
+
+test('no cursor steering while a lock request is still pending', () => {
+  const aim = createAimFrame();
+  controlsFromInput(fakeInput({ locked: false, lockPending: true, cursor: { x: 700, y: 300 } }), aim, shipFacing(), TUNING_DEFAULTS, DT);
+  assert.ok(Math.abs(yawOf(aim.forward(new Vector3()))) < 1e-12);
+});
+
+test('unlocked steering waits until the cursor position is known', () => {
   const aim = createAimFrame();
   const c = controlsFromInput(fakeInput({ locked: false, cursor: null }), aim, shipFacing(), TUNING_DEFAULTS, DT);
   assert.ok(c.aimDir.distanceTo(new Vector3(0, 0, -1)) < 1e-12);
 });
 
-test('unlocked, a cursor at the top edge pitches the aim up, and down with invert Y', () => {
+test('unlocked, a cursor above the centre pitches the aim up, and down with invert Y', () => {
   for (const [invertY, wantUp] of [[false, true], [true, false]]) {
     const aim = createAimFrame();
     const c = controlsFromInput(fakeInput({ locked: false, cursor: { x: 400, y: 1 } }), aim, shipFacing(), { ...TUNING_DEFAULTS, invertY }, DT);
@@ -86,26 +136,151 @@ test('unlocked, a cursor at the top edge pitches the aim up, and down with inver
   }
 });
 
-/** A minimal browser for createInput: window and document as event targets, and a canvas that can't lock. */
-function fakeBrowser() {
+/**
+ * A minimal browser for createInput: window and document as event targets, and a canvas whose lock requests
+ * are counted and refused, unless `allowLock` (true: the lock lands at once, as a browser's pointerlockchange;
+ * 'pending': nothing happens until the test calls `lock()`).
+ */
+function fakeBrowser({ allowLock = false } = {}) {
   const win = Object.assign(new EventTarget(), { innerWidth: 800, innerHeight: 600 });
   const doc = Object.assign(new EventTarget(), { pointerLockElement: null });
-  const canvas = Object.assign(new EventTarget(), { requestPointerLock: () => Promise.reject(new Error('refused')) });
+  const lock = () => { doc.pointerLockElement = canvas; doc.dispatchEvent(new Event('pointerlockchange')); };
+  const canvas = Object.assign(new EventTarget(), {
+    lockRequests: 0,
+    requestPointerLock() {
+      canvas.lockRequests++;
+      if (allowLock === 'pending') return new Promise(() => {});
+      if (!allowLock) {
+        doc.dispatchEvent(new Event('pointerlockerror'));
+        return Promise.reject(new Error('refused'));
+      }
+      lock();
+      return Promise.resolve();
+    },
+  });
   globalThis.window = win;
   globalThis.document = doc;
   const mouse = (dx, dy, x = 400, y = 300) => win.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: dx, movementY: dy, clientX: x, clientY: y }));
-  return { win, canvas, mouse };
+  const press = (button = 0) => canvas.dispatchEvent(Object.assign(new Event('mousedown'), { button }));
+  return { win, doc, canvas, mouse, lock, press };
 }
+const straight = (aim) => aim.forward(new Vector3()).distanceTo(new Vector3(0, 0, -1)) < 1e-12;
 
 test('the mouse turns the aim only while input is active (flying), not on the title, pause or tuning screens', () => {
-  const { canvas, mouse } = fakeBrowser();
+  const { canvas, mouse, lock } = fakeBrowser();
   const aim = createAimFrame();
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim });
+  lock();
+  mouse(0, 0); // the first movement after a lock is dropped
   mouse(300, 120);
-  assert.ok(aim.forward(new Vector3()).distanceTo(new Vector3(0, 0, -1)) < 1e-12, 'turned while inactive');
+  assert.ok(straight(aim), 'turned while inactive');
   input.active = true;
   mouse(100, 0);
   assert.ok(aim.forward(new Vector3()).x > 0, 'did not turn while active');
+});
+
+test('unlocked, mouse movement does not turn the aim (the cursor position steers instead)', () => {
+  const { canvas, mouse } = fakeBrowser();
+  const aim = createAimFrame();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim });
+  input.active = true;
+  mouse(300, 120, 700, 180);
+  assert.ok(straight(aim), 'movement turned the aim while unlocked');
+  assert.deepEqual({ ...input.cursor }, { x: 700, y: 180 });
+});
+
+test('the first mouse movement after the lock lands is ignored, later ones turn the aim', () => {
+  const { canvas, mouse, lock } = fakeBrowser();
+  const aim = createAimFrame();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim });
+  input.active = true;
+  lock();
+  mouse(900, 0);
+  assert.ok(straight(aim), 'the post-lock jump turned the aim');
+  mouse(10, 0);
+  assert.ok(aim.forward(new Vector3()).x > 0, 'the next movement did not turn the aim');
+});
+
+test('a click on the game while flying unlocked asks for the lock again; on other screens it does not', () => {
+  const { canvas, press } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  press();
+  assert.equal(canvas.lockRequests, 0, 'asked for the lock while not flying');
+  input.active = true;
+  press();
+  assert.equal(canvas.lockRequests, 1);
+  assert.equal(input.fire, true, 'the click should still fire');
+});
+
+test('a refused lock sets lockFailed, and a lock that lands clears it and is remembered', () => {
+  const browser = fakeBrowser();
+  const input = createInput(browser.canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  assert.equal(input.lockFailed, false);
+  input.requestLock();
+  assert.equal(input.lockFailed, true);
+  assert.equal(input.lockPending, false);
+  assert.equal(input.lockWorked, false);
+  browser.lock();
+  assert.equal(input.locked, true);
+  assert.equal(input.lockFailed, false);
+  assert.equal(input.lockWorked, true);
+  assert.equal(browser.canvas.lockRequests, 1);
+});
+
+test('a lock request is pending until it lands, and a click meanwhile does not ask again', () => {
+  const browser = fakeBrowser({ allowLock: 'pending' });
+  const input = createInput(browser.canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  input.requestLock();
+  assert.equal(input.lockPending, true);
+  browser.press();
+  assert.equal(browser.canvas.lockRequests, 1);
+  browser.lock();
+  assert.equal(input.lockPending, false);
+  assert.equal(input.locked, true);
+});
+
+test('a page without pointer lock at all counts as refused', () => {
+  const browser = fakeBrowser();
+  delete browser.canvas.requestPointerLock;
+  const input = createInput(browser.canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.requestLock();
+  assert.equal(input.lockFailed, true);
+  assert.equal(input.lockPending, false);
+});
+
+test('starting flight disarms cursor steering; staying in flight does not', () => {
+  const { canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.steerArmed = true;
+  input.active = true;
+  assert.equal(input.steerArmed, false, 'launch or resume left steering armed');
+  input.steerArmed = true;
+  input.active = true;
+  assert.equal(input.steerArmed, true, 'setting active again mid-flight disarmed steering');
+  input.active = false;
+  input.active = true;
+  assert.equal(input.steerArmed, false);
+});
+
+test('while locked, a click does not ask for the lock again', () => {
+  const { canvas, press } = fakeBrowser({ allowLock: true });
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  press();
+  press();
+  assert.equal(canvas.lockRequests, 1);
+  assert.equal(input.locked, true);
+});
+
+test('the cursor leaving the page forgets its position, so steering stops; moving between elements does not', () => {
+  const { win, canvas, mouse } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  mouse(0, 0, 790, 300);
+  win.dispatchEvent(Object.assign(new Event('mouseout'), { relatedTarget: {} }));
+  assert.ok(input.cursor, 'forgot the cursor moving between elements');
+  win.dispatchEvent(Object.assign(new Event('mouseout'), { relatedTarget: null }));
+  assert.equal(input.cursor, null);
 });
 
 test('a resize forgets the cursor position until the mouse moves again', () => {

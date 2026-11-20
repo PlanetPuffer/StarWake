@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3, Matrix4 } from 'three';
-import { createSim, spreadDirection, EVENT_TYPES, BOUNDARY_RADIUS, MAX_ENEMIES } from '../src/sim/world.js';
+import { createSim, spreadDirection, rockHp, ROCK_TOUGHNESS, EVENT_TYPES, BOUNDARY_RADIUS, MAX_ENEMIES } from '../src/sim/world.js';
 import { createRng } from '../src/core/rng.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { leadTarget, ROLE_STATS } from '../src/sim/ai.js';
@@ -36,6 +36,15 @@ function bot(sim) {
 
 const finite = (v3) => Number.isFinite(v3.x) && Number.isFinite(v3.y) && Number.isFinite(v3.z);
 const facing = (from, to) => new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, new Vector3(0, 1, 0)));
+const largestRock = (sim) => sim.asteroids.reduce((a, b) => (b.radius > a.radius ? b : a));
+
+/** Breaks `rock` at once with a huge player bolt fired into it from just outside; returns that step's events. */
+function breakRock(sim, rock) {
+  const from = rock.pos.clone().add(new Vector3(0, rock.radius + 5, 0));
+  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  sim.step(DT, hold(sim));
+  return sim.drainEvents();
+}
 
 test('smoke: 120 s of bot-flown combat stays sane', () => {
   const sim = createSim({ seed: 1 });
@@ -86,7 +95,7 @@ test('the player kills a dart spawned dead ahead', () => {
 
 test('crashing into an asteroid hurts and pushes the ship out', () => {
   const sim = createSim({ seed: 2, tuning: quiet });
-  const rock = sim.asteroids.find((a) => !a.destructible);
+  const rock = largestRock(sim);
   const p = sim.player;
   const out = rock.pos.clone().normalize();
   p.flight.position.copy(rock.pos).addScaledVector(out, rock.radius + p.plan.radius + 1);
@@ -315,8 +324,7 @@ test('flying into the planet hurts and leaves the ship outside it', () => {
 
 test('shooting a big rock splits it into half-size pieces', () => {
   const sim = createSim({ seed: 1, tuning: quiet });
-  const rock = sim.asteroids.find((a) => a.destructible && a.radius > 5);
-  assert.ok(rock, 'no big destructible rock in seed 1');
+  const rock = sim.asteroids.find((a) => a.radius > 5 && a.radius < 12);
   const p = sim.player;
   p.flight.position.copy(rock.pos).add(new Vector3(0, 0, rock.radius + 60));
   p.flight.quaternion.copy(facing(p.flight.position, rock.pos));
@@ -472,7 +480,7 @@ test('a bolt grazing a ship within its hit radius plus the bolt radius hits', ()
 
 test('a bolt grazing an asteroid within its radius plus the bolt radius hits it', () => {
   const sim = createSim({ seed: 2, tuning: quiet });
-  const rock = sim.asteroids.find((a) => !a.destructible);
+  const rock = largestRock(sim);
   sim.player.flight.position.copy(rock.pos).add(new Vector3(0, rock.radius + 200, 0)); // well clear
   const across = new Vector3(1, 0, 0), side = new Vector3(0, 0, 1);
   const from = rock.pos.clone().addScaledVector(side, rock.radius + 0.4).addScaledVector(across, -20);
@@ -678,4 +686,49 @@ test('a human-like bot gets its first kill within 45 s on at least 15 of 16 seed
   }
   const hits = times.filter((t) => t !== null).length;
   assert.ok(hits >= 15, `first kills: ${times.map((t) => (t === null ? '—' : t.toFixed(1))).join(', ')}`);
+});
+
+test("every rock's hit points follow 1.6 × radius^1.5", () => {
+  assert.equal(ROCK_TOUGHNESS, 1.6);
+  for (const r of [3, 12, 45]) assert.equal(rockHp(r), 1.6 * r ** 1.5);
+  const sim = createSim({ seed: 1, tuning: quiet });
+  for (const a of sim.asteroids) {
+    assert.equal(a.hp, rockHp(a.radius));
+    assert.equal(a.hpMax, a.hp);
+  }
+});
+
+test('the largest rock breaks under steady fire in 4 to 9 seconds', () => {
+  const sim = createSim({ seed: 1, tuning: quiet });
+  const rock = largestRock(sim);
+  assert.ok(rock.radius > 35, `largest rock is only ${rock.radius}`);
+  const p = sim.player;
+  p.flight.position.copy(rock.pos).add(new Vector3(0, 0, rock.radius + 60));
+  p.flight.quaternion.copy(facing(p.flight.position, rock.pos));
+  p.flight.velocity.set(0, 0, 0);
+  let t = 0;
+  for (; t < 9 && rock.alive; t += DT) {
+    sim.step(DT, hold(sim, { throttle: -1, fire: true }));
+    sim.drainEvents();
+    if (t < 4) assert.ok(rock.alive, `broke after only ${t.toFixed(2)} s`);
+  }
+  assert.equal(rock.alive, false, 'rock survived 9 s of fire');
+});
+
+test('rocks keep splitting long after 200 pieces have been made, and the list stays capped', () => {
+  const sim = createSim({ seed: 1, tuning: quiet });
+  const initial = sim.asteroids.length;
+  sim.player.flight.position.set(0, 1500, 0); // well away from the field
+  let made = 0;
+  for (let broken = 0; broken < 120; broken++) {
+    const rock = sim.asteroids.find((a) => a.alive && a.radius > 5);
+    assert.ok(rock, `ran out of big rocks after ${broken}`);
+    const pieces = breakRock(sim, rock).filter((e) => e.type === 'asteroidSpawn').map((e) => e.body);
+    assert.ok(pieces.length >= 2 && pieces.length <= 3, `break ${broken + 1} made ${pieces.length} pieces`);
+    made += pieces.length;
+    // Crumble the small pieces, as a player clearing up would, so the live count stays under the cap.
+    for (const piece of pieces) if (piece.radius <= 5) breakRock(sim, piece);
+  }
+  assert.ok(made > 200, `only ${made} pieces made`);
+  assert.ok(sim.asteroids.length <= initial + 200, `${sim.asteroids.length} rocks in the list`);
 });

@@ -8,6 +8,7 @@ export const TUNING_DEFAULTS = Object.freeze({
   playerHull: 100, playerShield: 100,
   sandboxEnemies: 6,
   mouseSensitivity: 0.1, aimAssist: 2.5,
+  cursorSteerRate: 1.8, // rad/s with the cursor at full deflection, when the mouse can't be locked
   invertY: false,
 });
 

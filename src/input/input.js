@@ -1,32 +1,51 @@
-// Mouse and keyboard, point-to-fly: mouse movement turns the aim frame (the
-// camera follows it), and each step the ship's autopilot is told to fly along
-// it. Pointer lock is used when the page allows it; without it, holding the
-// cursor near a window edge keeps the aim turning toward that edge.
+// Mouse and keyboard, point-to-fly. With pointer lock, mouse movement turns the
+// aim frame (the camera follows it). Some pages refuse the lock, and then the
+// cursor can't be held: however far the aim turns, the cursor would travel too
+// and walk off the game. So without the lock the cursor's offset from the
+// screen centre steers instead: hold it off-centre and the aim turns toward it,
+// faster the further out. Each step the ship's autopilot flies along the aim.
+// That steering waits until the cursor has been to the centre since flight
+// started, because launch, resume and respawn leave it wherever the last click
+// was, and turning toward that would yank the aim.
 import { Vector3 } from 'three';
 import { forwardOf } from '../sim/flight.js';
 
-export const EDGE_ZONE = 0.08;                  // fraction of each window side
-export const EDGE_RATE = 1.6;                   // rad/s with the cursor at the very edge
+export const STEER_DEAD_ZONE = 0.06;            // of half the shorter window side: a resting hand doesn't drift the aim
+export const STEER_FULL = 0.85;                 // full turn rate this far out, short of the edge, so a hard turn stays on the page
+export const STEER_POWER = 1.5;                 // response past the dead zone: fine control near the centre
 export const AIM_LEASH = (70 * Math.PI) / 180;  // how far the aim may lead the nose
 
 const _nose = new Vector3();
 
-/** How hard the cursor pushes toward each edge, in [-1, 1] (x right, y up); zero outside the edge zones. */
-export function edgePush(x, y, width, height) {
-  const zx = width * EDGE_ZONE, zy = height * EDGE_ZONE;
-  const depth = (d, z) => Math.min(1, Math.max(0, 1 - d / z));
-  return {
-    x: x < zx ? -depth(x, zx) : x > width - zx ? depth(width - x, zx) : 0,
-    y: y < zy ? depth(y, zy) : y > height - zy ? -depth(height - y, zy) : 0,
-  };
+/**
+ * Unlocked steering from the cursor's offset from the window centre, measured against half the shorter side so
+ * it reads the same in every direction: x right and y up, magnitude 0 inside the dead zone, rising on the curve
+ * to 1 at STEER_FULL and capped there.
+ */
+export function cursorSteer(x, y, width, height) {
+  const half = Math.min(width, height) / 2;
+  const dx = (x - width / 2) / half, dy = (height / 2 - y) / half;
+  const r = Math.hypot(dx, dy);
+  if (r <= STEER_DEAD_ZONE) return { x: 0, y: 0 };
+  const m = ((Math.min(STEER_FULL, r) - STEER_DEAD_ZONE) / (STEER_FULL - STEER_DEAD_ZONE)) ** STEER_POWER;
+  return { x: (dx / r) * m, y: (dy / r) * m };
 }
 
-/** One step's controls: edge push (unlocked only), roll, then the leash, read out as the aim to fly along. */
+/** The cursor is the steering input: no lock, none on its way, and the cursor's position known. */
+export const cursorSteering = (input) => !input.locked && !input.lockPending && input.cursor !== null;
+
+/**
+ * One step's controls: cursor steering (unlocked only), roll, then the leash, read out as the aim to fly along.
+ * It also keeps `input.steerArmed`: a death disarms it, and the cursor resting in the dead zone arms it.
+ */
 export function controlsFromInput(input, aim, player, tuning, dt) {
   const k = (code) => (input.isDown(code) ? 1 : 0);
-  if (!input.locked && input.cursor) {
-    const e = edgePush(input.cursor.x, input.cursor.y, input.viewport.width, input.viewport.height);
-    if (e.x || e.y) aim.rotate(e.x * EDGE_RATE * dt, (tuning.invertY ? -e.y : e.y) * EDGE_RATE * dt);
+  if (!player.alive) input.steerArmed = false;
+  if (cursorSteering(input)) {
+    const s = cursorSteer(input.cursor.x, input.cursor.y, input.viewport.width, input.viewport.height);
+    const rate = tuning.cursorSteerRate * dt;
+    if (!s.x && !s.y) input.steerArmed = true;
+    else if (input.steerArmed) aim.rotate(s.x * rate, (tuning.invertY ? -s.y : s.y) * rate);
   }
   const roll = k('KeyD') - k('KeyA');
   if (roll) aim.roll(roll * tuning.rollRate * dt);
@@ -41,25 +60,49 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
 }
 
 /**
- * `aim` is turned by the mouse only while `input.active` (set by the game while flying). `cursor` is null until
- * the mouse moves, and again after a resize, so a stale position can't hold the aim turning toward an edge.
+ * `aim` is turned by mouse movement only while locked and `active` (set by the game while flying; each start of
+ * flight disarms cursor steering). `cursor` is null until the mouse moves, after a resize, and once it leaves
+ * the page, so a stale position can't hold the aim turning. Lock state:
+ *   lockPending  a request is on its way (until the lock lands or is refused)
+ *   lockFailed   the last request was refused; cleared when a lock lands
+ *   lockWorked   a lock has landed on this page before, so a refusal is passing (Chrome refuses for about a
+ *                second after Esc), not the page being unable to lock
  */
 export function createInput(element, { tuning, aim }) {
   const down = new Set();
   const lastCursor = { x: 0, y: 0 };
+  let skipMove = false; // some Chrome builds send one large jump on the first movement after locking
+  let active = false;
+  const refused = () => {
+    input.lockPending = false;
+    if (!input.locked) input.lockFailed = true;
+  };
   const input = {
-    active: false,
+    get active() { return active; },
+    set active(v) {
+      if (v && !active) input.steerArmed = false; // launch, resume or closing the panel leaves the cursor anywhere
+      active = v;
+    },
     cursor: null,
+    steerArmed: false,
     viewport: { width: window.innerWidth, height: window.innerHeight },
     fire: false,
     locked: false,
+    lockPending: false,
+    lockFailed: false,
+    lockWorked: false,
     isDown: (code) => down.has(code),
     requestLock() {
+      if (typeof element.requestPointerLock !== 'function') {
+        input.lockFailed = true; // no pointer lock at all: the cursor's offset steers instead
+        return;
+      }
+      input.lockPending = true;
       try {
-        const p = element.requestPointerLock?.();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
+        const p = element.requestPointerLock();
+        if (p && typeof p.catch === 'function') p.catch(refused);
       } catch {
-        // Pointer lock refused (e.g. inside a sandboxed frame): edge push turns the aim instead.
+        refused(); // refused outright (e.g. a sandboxed frame)
       }
     },
   };
@@ -76,20 +119,37 @@ export function createInput(element, { tuning, aim }) {
     input.fire = false;
   });
   window.addEventListener('mousemove', (e) => {
-    if (input.active) aim.turn(e.movementX, e.movementY, tuning.mouseSensitivity, tuning.invertY);
     lastCursor.x = e.clientX;
     lastCursor.y = e.clientY;
     input.cursor = lastCursor;
+    if (skipMove) skipMove = false;
+    else if (input.active && input.locked) aim.turn(e.movementX, e.movementY, tuning.mouseSensitivity, tuning.invertY);
+  });
+  window.addEventListener('mouseout', (e) => {
+    if (!e.relatedTarget) input.cursor = null; // left the page
   });
   element.addEventListener('mousedown', (e) => {
     if (e.button === 0) input.fire = true;
+    // After a refused request (Chrome's cooldown after Esc), a click is the gesture a new request needs.
+    if (input.active && !input.locked && !input.lockPending) input.requestLock();
   });
   window.addEventListener('mouseup', (e) => {
     if (e.button === 0) input.fire = false;
   });
   element.addEventListener('contextmenu', (e) => e.preventDefault());
-  document.addEventListener('pointerlockchange', () => { input.locked = document.pointerLockElement === element; });
-  document.addEventListener('pointerlockerror', () => { input.locked = false; });
+  document.addEventListener('pointerlockchange', () => {
+    input.locked = document.pointerLockElement === element;
+    input.lockPending = false;
+    if (input.locked) {
+      input.lockFailed = false;
+      input.lockWorked = true;
+      skipMove = true;
+    }
+  });
+  document.addEventListener('pointerlockerror', () => {
+    input.locked = document.pointerLockElement === element;
+    refused();
+  });
   window.addEventListener('resize', () => {
     input.viewport.width = window.innerWidth;
     input.viewport.height = window.innerHeight;
