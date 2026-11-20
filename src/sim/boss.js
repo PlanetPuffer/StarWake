@@ -1,20 +1,37 @@
-// The carrier mothership's geometry and phases, and ship shapes. A ship is hit as one sphere (its bounding radius,
-// scaled) unless it has a hull: the boxes of its plan's `boxes`, in its own frame (a point or segment is taken
-// into that frame to test it). A mounted ship (a carrier's turret or hangar bay) does not fly: each step it is
-// pinned to its mount on the host.
+// The bosses' numbers and phases, and ship shapes. A boss (the carrier mothership or the dreadnought) is a hull
+// with parts: separate ships mounted on it. A ship is hit as one sphere (its bounding radius, scaled) unless it has
+// a hull: the boxes of its plan's `boxes`, in its own frame (a point or segment is taken into that frame to test
+// it). A mounted ship (a turret, a hangar bay or a vent) does not fly: each step it is pinned to its mount.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
 
-export const CARRIER_ARMOR = 0.4;  // the hull takes this share of the damage while a hangar bay stands
-export const BREACH = 0.12;        // a bay destroyed deals this share of the carrier's maximum hull to it
+export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
+export const BREACH = 0.12;        // a guard destroyed deals this share of its boss's maximum hull to it
 export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many of its fighters fly
-/** Each phase from the carrier's hull fraction `at` down: seconds between a bay's launches, the turrets' fire-interval scale, and the range the carrier keeps. */
-export const CARRIER_PHASES = Object.freeze([
-  Object.freeze({ at: 1, launch: 9, fire: 1, range: 420 }),
-  Object.freeze({ at: 0.6, launch: 6, fire: 0.7, range: 420 }),
-  Object.freeze({ at: 0.3, launch: 4, fire: 0.5, range: 300 }),
-]);
-const SEAT = { turret: 0.35, hangar: 0.3 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const BEAM_CHARGE = 2;      // a dreadnought charges its beam this long, its line showing…
+export const BEAM_SWEEP = 3;       // …then the beam swings across its arc in this long…
+export const BEAM_ARC = (80 * Math.PI) / 180; // …this wide, centred on where the player was when the charge began
+export const BEAM_RANGE = 1100;    // the beam reaches this far (it charges only at a player inside it)
+export const BEAM_DAMAGE = 45;     // a pass that touches the player hurts this much once (times the sector's damage scale)
+export const BEAM_WIDTH = 4;       // inside this of the beam's line
+/**
+ * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it
+ * keeps from the player. The carrier's: seconds between a bay's launches. The dreadnought's: seconds between
+ * sweeps and passes per sweep.
+ */
+export const BOSS_PHASES = Object.freeze({
+  carrier: Object.freeze([
+    Object.freeze({ at: 1, launch: 9, fire: 1, range: 420 }),
+    Object.freeze({ at: 0.6, launch: 6, fire: 0.7, range: 420 }),
+    Object.freeze({ at: 0.3, launch: 4, fire: 0.5, range: 300 }),
+  ]),
+  dreadnought: Object.freeze([
+    Object.freeze({ at: 1, cooldown: 6, passes: 1, fire: 1, range: 480 }),
+    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, fire: 0.7, range: 480 }),
+    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, fire: 0.5, range: 360 }),
+  ]),
+});
+const SEAT = { turret: 0.35, hangar: 0.3, vent: 0.3 }; // a part sits this many of its radii out from its mount, along the mount's normal
 
 const Y = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1);
@@ -25,12 +42,15 @@ const _v = new Vector3();
 const _a = new Vector3();
 const _b = new Vector3();
 
-/** The phase (1–3) a carrier is in at hull fraction `fraction`. */
-export function carrierPhase(fraction) {
+/** The phase (1–3) a boss of `role` is in at hull fraction `fraction`. */
+export function bossPhase(role, fraction) {
   let phase = 1;
-  CARRIER_PHASES.forEach((p, i) => { if (fraction <= p.at) phase = i + 1; });
+  BOSS_PHASES[role].forEach((p, i) => { if (fraction <= p.at) phase = i + 1; });
   return phase;
 }
+
+/** The phase entry a boss is in now. */
+export const phaseOf = (boss) => BOSS_PHASES[boss.role][boss.phase - 1];
 
 /**
  * A ship's hull from its plan: its boxes (a centre and half-sizes in its own frame) and `reach`, how far from its
@@ -46,6 +66,9 @@ export function hullOf(plan) {
 export function hullPoint(ship, local, out) {
   return out.copy(local).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 }
+
+/** A dreadnought's beam emitter (its plan's `emitter`) in the world (into `out`). */
+export const emitterOf = (ship, out) => hullPoint(ship, out.fromArray(ship.plan.emitter), out);
 
 /** A world point in the ship's own frame (into `out`). */
 function toLocal(ship, p, out) {
@@ -106,7 +129,7 @@ export function boxContact(ship, box, p, normal) {
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's top (+Y),
- * or a hangar bay's mouth (-Z), to face along the normal.
+ * or a hangar bay's or a vent's face (-Z), to face along the normal.
  */
 export function createMount(host, { kind, pos, normal }) {
   const n = new Vector3(...normal);

@@ -9,10 +9,10 @@
 // for the lance. Modules (E/F) get a row above it: an icon per module with its
 // cooldown sweep and the seconds left; the screen edge goes cool blue while cloaked.
 import * as THREE from 'three';
-import { leadTarget } from '../sim/ai.js';
+import { ROLE_STATS, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { MAX_ENEMIES, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
-import { CARRIER_PHASES } from '../sim/carrier.js';
+import { BOSS_PHASES } from '../sim/boss.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
@@ -149,11 +149,11 @@ export function phaseLabel(sim) {
   }
 }
 
-const BOSS_NAMES = { carrier: 'CARRIER' };
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT' };
 
 /**
  * The boss health bar while a boss lives (else null): its name, its hull and shield as shares of their maximums,
- * whether a hangar bay still armours it, and the hull shares where its phases change.
+ * whether a guard (a hangar bay or a vent) still armours it, and the hull shares where its phases change.
  */
 export function bossBar(sim) {
   const b = sim.boss;
@@ -163,8 +163,8 @@ export function bossBar(sim) {
     name: BOSS_NAMES[b.role],
     hull: d.hull / d.hullMax,
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
-    armored: b.parts.some((p) => p.alive && p.role === 'hangar'),
-    marks: CARRIER_PHASES.slice(1).map((p) => p.at),
+    armored: b.parts.some((p) => p.alive && ROLE_STATS[p.role].guard),
+    marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
   };
 }
 
@@ -439,7 +439,7 @@ export function createHud(root) {
         if (!onScreen(s, width, height) && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
-          arrow.classList.toggle('arrow-danger', e.role === 'rammer' || (e.role === 'sniper' && e.ai.mode === 'aim'));
+          arrow.classList.toggle('arrow-danger', e.role === 'rammer' || (e.role === 'sniper' && e.ai.mode === 'aim') || (e.role === 'dreadnought' && e.ai.mode !== 'idle'));
           arrow.classList.toggle('arrow-boss', e === sim.boss);
         } else {
           arrow.style.display = 'none';

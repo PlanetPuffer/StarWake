@@ -1,14 +1,15 @@
 // Enemy behaviour. Each role turns a picture of the fight into flight controls:
 // Darts swarm and dive, Strafers circle and burst, Rammers charge; Snipers hang back and aim a beam, Minelayers
 // sow mines across your path, Missile frigates keep their distance and launch missiles, Shield drones shelter
-// their allies, Gunboats sit beside you and fire their turrets. A carrier circles you broadside while its parts
-// fight: its turrets fire at you from their side of the hull and its hangar bays launch fighters.
+// their allies, Gunboats sit beside you and fire their turrets. The bosses circle you while their parts fight
+// (turrets fire at you from their side of the hull): a carrier's hangar bays launch fighters, and a dreadnought
+// sweeps a beam across you.
 // Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
-// hangar bay's `scramble`).
+// hangar bay's `scramble`, a dreadnought's `charge`).
 import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
-import { CARRIER_FIGHTERS, CARRIER_PHASES } from './carrier.js';
+import { BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
 
 export const ROLE_STATS = {
   dart: {
@@ -47,9 +48,14 @@ export const ROLE_STATS = {
     hull: 1200, shield: 150, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 4, accel: 8, pitchRate: 0.25, yawRate: 0.22, rollRate: 0.3, alignRate: 0.6 },
   },
-  // A carrier's parts never fly (the world pins them to their mounts).
+  dreadnought: {
+    hull: 1400, shield: 150, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 14, minSpeed: 4, accel: 7, pitchRate: 0.22, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
+  },
+  // A boss's parts never fly (the world pins them to their mounts). A guard armours its boss while it stands.
   turret: { hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
-  hangar: { hull: 160, shield: 40, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  hangar: { hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  vent: { hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
 };
 
 const AIM_TIME = 1.6;          // a sniper aims this long before it fires…
@@ -72,7 +78,7 @@ const DRONE_ALONE = 300;       // with no allies it keeps this far from the play
 const ALLY_RANGE = 600;
 const GUNBOAT_SIDE = 220;      // a gunboat holds this far off the player's side…
 const GUNBOAT_RANGE = 450;     // …and its turrets fire inside this range
-const CARRIER_CIRCLE = 150;    // a carrier aims this far along its circle round the player, so it keeps moving
+const BOSS_CIRCLE = 150;       // a boss aims this far along its circle round the player, so it keeps moving
 const TURRET_RANGE = 500;
 const SCRAMBLE_RETRY = 1;      // a bay with its carrier's fighters all out tries again this soon
 
@@ -457,17 +463,68 @@ function gunboat(ship, sim) {
 const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
 
-/** A carrier keeps its phase's range from the player, aiming along a circle round them so it sweeps past broadside. */
-function carrier(ship, sim) {
+/** A boss keeps its phase's range from the player, aiming along a circle round them so it sweeps past broadside. */
+function circle(ship, sim) {
   const ai = ship.ai, f = ship.flight, t = target(sim);
   _b.copy(f.position).sub(t.position);
   if (_b.lengthSq() < 1e-6) _b.copy(ai.axis);
   _b.normalize();
   _a.crossVectors(_b, ai.axis);
   if (_a.lengthSq() < 1e-6) _a.crossVectors(_b, upOf(f.quaternion, _a));
-  _way.copy(t.position).addScaledVector(_b, CARRIER_PHASES[ship.phase - 1].range).addScaledVector(_a.normalize(), CARRIER_CIRCLE);
-  return flyTo(ship, sim, _way, ROLE_STATS.carrier.flight, 0.5);
+  _way.copy(t.position).addScaledVector(_b, phaseOf(ship).range).addScaledVector(_a.normalize(), BOSS_CIRCLE);
+  return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
 }
+
+/**
+ * A dreadnought circles like a carrier and sweeps its beam. Idle for its phase's cooldown, it charges at a visible
+ * player inside BEAM_RANGE of its emitter (`act: 'charge'` as it starts): an arc BEAM_ARC wide is set round a
+ * random axis at right angles to the line to the player, centred on them, and its aim holds at the arc's start
+ * for BEAM_CHARGE. Then the beam sweeps across the arc in BEAM_SWEEP, and back again for each further pass of its
+ * phase. The world traces and fires the beam along `ai.aim` (`ai.burned`: this pass has hurt the player).
+ */
+function dreadnought(ship, sim, dt) {
+  const ai = ship.ai, c = circle(ship, sim);
+  if (ai.mode === 'idle') {
+    ai.timer -= dt;
+    if (ai.timer > 0 || !visible(sim)) return c;
+    _rel.copy(sim.player.flight.position).sub(emitterOf(ship, _aim));
+    const d = _rel.length();
+    if (d > BEAM_RANGE || d < 1e-6) return c;
+    ai.center.copy(_rel).divideScalar(d);
+    do ai.arcAxis.crossVectors(ai.center, randomUnit(sim.rng, _aim)); while (ai.arcAxis.lengthSq() < 1e-6);
+    ai.arcAxis.normalize();
+    ai.mode = 'charge';
+    ai.charge = 0;
+    ai.pass = 1;
+    ai.sweep = 0;
+    aimAcross(ai, -0.5);
+    return { ...c, act: 'charge' };
+  }
+  if (ai.mode === 'charge') {
+    ai.charge = Math.min(1, ai.charge + dt / BEAM_CHARGE);
+    if (ai.charge >= 1) {
+      ai.mode = 'sweep';
+      ai.burned = false;
+    }
+    return c;
+  }
+  if (ai.sweep >= 1) {
+    if (ai.pass >= phaseOf(ship).passes) {
+      ai.mode = 'idle';
+      ai.timer = phaseOf(ship).cooldown;
+      return c;
+    }
+    ai.pass++;
+    ai.sweep = 0;
+    ai.burned = false;
+  }
+  ai.sweep = Math.min(1, ai.sweep + dt / BEAM_SWEEP);
+  aimAcross(ai, ai.pass % 2 === 1 ? ai.sweep - 0.5 : 0.5 - ai.sweep);
+  return c;
+}
+
+/** Aim a dreadnought's beam `u` (-0.5 to 0.5) of the way across its arc. */
+const aimAcross = (ai, u) => ai.aim.copy(ai.center).applyAxisAngle(ai.arcAxis, u * BEAM_ARC);
 
 /** A turret fires at the player's lead point inside its range, while they are on its side of the hull (above its mount). */
 function turret(ship, sim) {
@@ -489,7 +546,7 @@ function hangar(ship, sim, dt) {
     ai.timer = SCRAMBLE_RETRY;
     return HOLD;
   }
-  ai.timer = CARRIER_PHASES[host.phase - 1].launch;
+  ai.timer = phaseOf(host).launch;
   return SCRAMBLE;
 }
 
@@ -503,12 +560,18 @@ export function createAiState(role, rng) {
   if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()), turret: new Vector3() };
   if (role === 'shielder') return {};
   if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()) };
+  if (role === 'dreadnought') {
+    return {
+      axis: randomUnit(rng, new Vector3()), mode: 'idle', timer: rng.range(3, 5), charge: 0, sweep: 0, pass: 0, burned: false, reach: 0,
+      center: new Vector3(0, 0, -1), arcAxis: new Vector3(0, 1, 0), aim: new Vector3(0, 0, -1),
+    };
+  }
   if (role === 'turret') return { aim: new Vector3() };
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   return { charge: 0 };
 }
 
-const BEHAVIOURS = { dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier, turret, hangar };
+const BEHAVIOURS = { dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: circle, dreadnought, turret, hangar, vent: () => HOLD };
 
 /** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh. */
 const INTERRUPTS = {

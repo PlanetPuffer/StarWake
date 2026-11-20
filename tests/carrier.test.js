@@ -4,9 +4,10 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim, MAX_ENEMIES } from '../src/sim/world.js';
-import { BREACH, CARRIER_ARMOR, CARRIER_FIGHTERS, CARRIER_PHASES, carrierPhase, hullPoint, shipGap, shipHit } from '../src/sim/carrier.js';
-import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
+import { BREACH, BOSS_ARMOR, CARRIER_FIGHTERS, BOSS_PHASES, bossPhase, hullPoint, shipGap, shipHit } from '../src/sim/boss.js';
+import { rightOf, upOf } from '../src/sim/flight.js';
 import { DT, arena, controls, killPlayer, run } from './simkit.js';
+import { checkBoxes, halfAt, pilot, structure, samples } from './bosskit.js';
 
 // ---------- the plans ----------
 
@@ -28,50 +29,10 @@ test('a carrier plan mounts four turrets and two hangar bays, and comes as a bul
   assert.deepEqual([...designs].sort(), ['bulwark', 'spindle']);
 });
 
-/** The parts that make a carrier's shape: its hulls and what stands out of them (not windows, greebles, masts or engines). */
-const STRUCTURE = new Set(['hull', 'spike', 'keel', 'tower', 'deck', 'sponson', 'outrigger', 'boom']);
-/** A drawn part's half-width and half-height at z: a tapered part narrows toward its front (-Z) by its taper. */
-function halfAt(p, z) {
-  const t = Math.min(1, Math.max(0, (z - p.pos[2]) / p.size[2] + 0.5));
-  const [fx, fy] = p.taper ?? [1, 1];
-  return [(p.size[0] / 2) * (fx + (1 - fx) * t), (p.size[1] / 2) * (fy + (1 - fy) * t)];
-}
-/** Each structural part of a plan as drawn, on both sides when mirrored. */
-const structure = (plan) => plan.parts.filter((p) => STRUCTURE.has(p.kind))
-  .flatMap((p) => (p.mirror ? [p, { ...p, pos: [-p.pos[0], p.pos[1], p.pos[2]] }] : [p]));
-/** Points over a drawn part, corners and faces included (n per side). */
-function samples(p, n = 5) {
-  const out = [];
-  for (let k = 0; k < n; k++) {
-    const z = p.pos[2] + p.size[2] * (k / (n - 1) - 0.5), [hx, hy] = halfAt(p, z);
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      out.push([p.pos[0] + hx * (2 * i / (n - 1) - 1), p.pos[1] + hy * (2 * j / (n - 1) - 1), z]);
-    }
-  }
-  return out;
-}
-const boxGap = ([cx, cy, cz, hx, hy, hz], [x, y, z]) => {
-  const q = [Math.abs(x - cx) - hx, Math.abs(y - cy) - hy, Math.abs(z - cz) - hz];
-  return Math.hypot(...q.map((v) => Math.max(v, 0))) + Math.min(Math.max(...q), 0);
-};
-
 test("a carrier's hit boxes hold every structural part it draws, without much to spare", () => {
   for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), 'carrier');
-    for (const s of structure(p)) {
-      for (const pt of samples(s)) {
-        const gap = Math.min(...p.boxes.map((b) => boxGap(b, pt)));
-        assert.ok(gap <= 1e-6, `seed ${seed} (${p.design}): a point of its ${s.kind} at ${pt.map(Math.round)} is outside its boxes by ${gap.toFixed(2)}`);
-      }
-    }
-    // The boxes hold little more than what is drawn: their volume against the parts' own (tapers integrated).
-    const drawn = structure(p).reduce((sum, s) => {
-      let v = 0;
-      for (let k = 0; k < 200; k++) { const [hx, hy] = halfAt(s, s.pos[2] + s.size[2] * ((k + 0.5) / 200 - 0.5)); v += 4 * hx * hy * (s.size[2] / 200); }
-      return sum + v;
-    }, 0);
-    const boxed = p.boxes.reduce((sum, b) => sum + 8 * b[3] * b[4] * b[5], 0);
-    assert.ok(boxed <= drawn * 1.12, `seed ${seed} (${p.design}): boxes hold ${(boxed / drawn).toFixed(2)}× what is drawn`);
+    checkBoxes(assert, p, `seed ${seed}`);
     for (const m of p.mounts) assert.ok(Math.hypot(...m.pos) <= p.radius, 'mounts sit on the ship');
   }
 });
@@ -207,7 +168,7 @@ test('while a bay stands the hull takes 40% of the damage; a bay destroyed breac
   let before = total(boss.dmg);
   intoBow(sim, boss, 100);
   run(sim, 0.3, hold(sim));
-  assert.ok(Math.abs(before - total(boss.dmg) - 100 * CARRIER_ARMOR) < 1e-9, `took ${before - total(boss.dmg)}`);
+  assert.ok(Math.abs(before - total(boss.dmg) - 100 * BOSS_ARMOR) < 1e-9, `took ${before - total(boss.dmg)}`);
 
   const [bay, other] = parts.filter((p) => p.role === 'hangar');
   bay.dmg.shield = 0;
@@ -290,8 +251,8 @@ test('at 60% and 30% of its hull the carrier enters a new phase, and its turrets
   assert.equal(boss.phase, 3);
   const fast = shots();
   assert.ok(fast / slow > 1.7 && fast / slow < 2.3, `${slow} shots, then ${fast}`);
-  assert.deepEqual([carrierPhase(0.61), carrierPhase(0.6), carrierPhase(0.31), carrierPhase(0.3)], [1, 2, 2, 3]);
-  assert.deepEqual(CARRIER_PHASES.map((p) => p.launch), [9, 6, 4]);
+  assert.deepEqual([bossPhase('carrier', 0.61), bossPhase('carrier', 0.6), bossPhase('carrier', 0.31), bossPhase('carrier', 0.3)], [1, 2, 2, 3]);
+  assert.deepEqual(BOSS_PHASES.carrier.map((p) => p.launch), [9, 6, 4]);
 });
 
 test('the carrier going down scores 2000 and takes its parts with it unscored; outside a run no gate opens', () => {
@@ -419,20 +380,6 @@ test("a debug carrier that flies when the boss stage begins opens no gate; the s
   assert.equal(ofType(ev, 'sectorClear').length, 1);
   assert.equal(ofType(ev, 'gateOpen').length, 1);
 });
-
-/** An aim-and-fire pilot: at the nearest enemy, or in the boss stage at the carrier's first standing bay, then its hull. */
-function pilot(sim) {
-  const p = sim.player.flight;
-  const fwd = forwardOf(p.quaternion, new Vector3());
-  const bay = sim.boss?.parts.find((x) => x.alive && x.role === 'hangar');
-  const target = sim.boss ? (bay ?? sim.boss) : sim.enemies.filter((e) => e.alive)
-    .reduce((a, e) => (a && a.flight.position.distanceTo(p.position) <= e.flight.position.distanceTo(p.position) ? a : e), null);
-  const range = target ? target.flight.position.distanceTo(p.position) : Infinity;
-  const aimDir = target ? target.flight.position.clone().sub(p.position).normalize()
-    : p.position.length() > 600 ? p.position.clone().negate().normalize() : fwd;
-  const fire = aimDir.dot(fwd) > 0.97 && range < 450;
-  return { ...controls(sim), aimDir, throttle: range < 120 ? 0 : 1, fire, secondary: fire };
-}
 
 test('the boss fight ends: a pilot that shoots the bays, then the hull, brings a sector-1 carrier down and the gate opens', () => {
   for (const seed of [1, 2, 3]) {
