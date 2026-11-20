@@ -101,7 +101,7 @@ test('the ships look different: the Interceptor long and narrow with one engine,
 });
 
 const ENEMIES = ['dart', 'strafer', 'rammer'];
-const SHAPES = new Set(['box', 'wedge', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc']);
+const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc']);
 const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow']);
 
 test('every enemy role comes in several designs', () => {
@@ -157,4 +157,20 @@ test('player palettes are worn paint with a dim engine glare; raider palettes ar
     assert.ok(Number.isInteger(mine.patch));
     assert.ok(mine.glare < theirs.glare, 'your own engines glare less');
   }
+});
+
+test('every plate outline is a simple polygon: no edge crosses another', async () => {
+  const { isSimplePolygon } = await import('./shipkit.js');
+  for (const role of ROLES) for (let seed = 0; seed < 40; seed++) {
+    const p = planShip(createRng(seed), role);
+    for (const x of p.parts) if (x.shape === 'plate') assert.ok(isSimplePolygon(x.outline), `${role}/${p.design} ${x.kind}: its outline crosses itself`);
+  }
+});
+
+test('isSimplePolygon tells a crossed outline from a clean one', async () => {
+  const { isSimplePolygon } = await import('./shipkit.js');
+  assert.equal(isSimplePolygon([[0, 0], [1, 0], [1, 1], [0, 1]]), true);
+  assert.equal(isSimplePolygon([[0, 0], [1, 1], [1, 0], [0, 1]]), false, 'a bow tie');
+  assert.equal(isSimplePolygon([[0, 0], [2, 0], [2, 1], [1, 0], [0, 1]]), false, 'a point touching an edge');
+  assert.equal(isSimplePolygon([[0, 0], [1, 0], [2, 0], [2, 1], [0, 1]]), true, 'collinear neighbours are fine');
 });

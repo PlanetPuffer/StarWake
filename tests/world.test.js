@@ -248,7 +248,7 @@ test('enemy shots scatter inside the tuned spread cone', () => {
   assert.ok(Math.max(...wide) > 3, 'spread 10 should visibly scatter');
 });
 
-test('spawnGroup puts a dart pack of three, in one livery, near the given point', () => {
+test('spawnGroup puts a dart pack of three, one design in one livery, near the given point', () => {
   const sim = createSim({ seed: 3 });
   const at = new Vector3(0, 100, -300);
   const pack = sim.spawnGroup('dart', at);
@@ -258,6 +258,7 @@ test('spawnGroup puts a dart pack of three, in one livery, near the given point'
     assert.equal(d.role, 'dart');
     assert.ok(d.flight.position.distanceTo(at) < 25);
     assert.deepEqual(d.palette, pack[0].palette);
+    assert.deepEqual(d.plan, pack[0].plan, 'a pack flies one ship design');
   }
 });
 

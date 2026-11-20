@@ -256,8 +256,12 @@ export function createSim({
       events = [];
       return out;
     },
-    /** Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player). */
-    spawnEnemy(role, position, quaternion) {
+    /**
+     * Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player).
+     * `look` seeds its design and livery: one number from the sim's stream unless given, so a design never
+     * shifts the sim's later draws.
+     */
+    spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff)) {
       if (sim.enemies.length >= MAX_ENEMIES) return null;
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
@@ -265,29 +269,29 @@ export function createSim({
       const aim = sim.player.alive ? sim.player.flight.position : startPoint;
       const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
       const tough = sim.difficulty.hull;
-      const look = createRng(rng.int(0, 0xffffffff)); // its looks draw from a stream of their own, so a design never shifts the sim's
-      const enemy = makeShip(role, planShip(look, role), pickPalette(look, 'raider'), stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
+      const looks = createRng(look);
+      const enemy = makeShip(role, planShip(looks, role), pickPalette(looks, 'raider'), stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
       enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
       sim.enemies.push(enemy);
       emit({ type: 'spawn', ship: enemy });
       return enemy;
     },
     /**
-     * Spawn a role's usual group: darts fly in packs of three sharing a livery, others alone.
+     * Spawn a role's usual group: darts fly in packs of three of one design and livery, others alone.
      * `limit` caps the group size (the director passes what is left of the group); `quaternion` is the
      * lead's heading, which the wingmen share. Returns what spawned.
      */
     spawnGroup(role, position, limit = Infinity, quaternion) {
       if (limit < 1) return [];
-      const lead = sim.spawnEnemy(role, position, quaternion);
+      const look = rng.int(0, 0xffffffff);
+      const lead = sim.spawnEnemy(role, position, quaternion, look);
       if (!lead) return [];
       const group = [lead];
       if (role !== 'dart') return group;
       for (let i = 0; i < 2 && group.length < limit; i++) {
         const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
-        const mate = sim.spawnEnemy('dart', wing, lead.flight.quaternion);
+        const mate = sim.spawnEnemy('dart', wing, lead.flight.quaternion, look);
         if (!mate) break;
-        mate.palette = { ...lead.palette };
         group.push(mate);
       }
       return group;

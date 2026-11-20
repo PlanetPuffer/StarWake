@@ -42,25 +42,12 @@ function shapeGeometry(part) {
   switch (part.shape) {
     case 'box': return new THREE.BoxGeometry(w, h, d);
     case 'chamfer': return new RoundedBoxGeometry(w, h, d, 1, Math.min(0.12, Math.min(w, h, d) * 0.2));
-    case 'wedge': {
-      const g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 2);
-      const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const z = p.getZ(i); // nose at -Z tapers to 30%
-        const k = z < 0 ? 0.3 : z > 0 ? 1 : 0.8;
-        p.setX(i, p.getX(i) * k);
-        p.setY(i, p.getY(i) * (z < 0 ? 0.45 : 1));
-      }
-      g.scale(w, h, d);
-      g.computeVertexNormals();
-      return g;
-    }
     case 'cone': return new THREE.ConeGeometry(0.5, 1, 14).rotateX(-Math.PI / 2).scale(w, h, d);
     case 'cylinder': return new THREE.CylinderGeometry(0.5, 0.5, 1, 14).rotateX(Math.PI / 2).scale(w, h, d);
     case 'sphere': return new THREE.SphereGeometry(0.5, 18, 12).scale(w, h, d);
     case 'ring': {
-      const tube = d / 2;
-      return new THREE.TorusGeometry(Math.max(tube, w / 2 - tube), tube, 8, 24).scale(1, h / w, 1);
+      const tube = d / 2, big = w > 1.5; // gun and engine bands are small on screen: fewer segments
+      return new THREE.TorusGeometry(Math.max(tube, w / 2 - tube), tube, big ? 8 : 6, big ? 24 : 16).scale(1, h / w, 1);
     }
     case 'disc': return new THREE.CircleGeometry(0.5, 20).scale(w, h, 1);
     case 'plate': {
@@ -73,15 +60,25 @@ function shapeGeometry(part) {
   }
 }
 
-/** Narrow `g` toward -Z: x and y scale from 1 at the back (+d/2) to `taper` at the nose (-d/2). */
+/**
+ * Narrow `g` toward -Z: x and y scale from 1 at the back (+d/2) to `taper` at the nose (-d/2). Normals go
+ * through the inverse transpose of the taper's Jacobian, so a smooth surface stays smooth (recomputing them
+ * would crease every edge where faces meet).
+ */
 function taperGeometry(g, d, [fx, fy]) {
-  const p = g.attributes.position;
+  const p = g.attributes.position, n = g.attributes.normal;
+  const dsx = (1 - fx) / d, dsy = (1 - fy) / d; // how fast each scale grows along z
   for (let i = 0; i < p.count; i++) {
-    const t = Math.min(1, Math.max(0, (p.getZ(i) + d / 2) / d));
-    p.setX(i, p.getX(i) * (fx + (1 - fx) * t));
-    p.setY(i, p.getY(i) * (fy + (1 - fy) * t));
+    const x = p.getX(i), y = p.getY(i), t = (p.getZ(i) + d / 2) / d;
+    const inside = t > 0 && t < 1;
+    const sx = fx + (1 - fx) * Math.min(1, Math.max(0, t)), sy = fy + (1 - fy) * Math.min(1, Math.max(0, t));
+    p.setX(i, x * sx);
+    p.setY(i, y * sy);
+    const nx = n.getX(i) / sx, ny = n.getY(i) / sy;
+    const nz = n.getZ(i) - (inside ? x * dsx * nx + y * dsy * ny : 0);
+    const len = Math.hypot(nx, ny, nz);
+    n.setXYZ(i, nx / len, ny / len, nz / len);
   }
-  g.computeVertexNormals();
 }
 
 /** Reflect a non-indexed geometry across x = 0, rewinding its triangles so they still face outward. */
@@ -98,15 +95,26 @@ function reflectX(g) {
   return g;
 }
 
-/** Box-projected UVs from ship-space positions, so panels keep one size on every part. */
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+
+/**
+ * Box-projected UVs from ship-space positions, so panels keep one size on every part. Each triangle is
+ * projected from the side its face looks toward, all three corners alike, so no triangle smears.
+ */
 function boxUV(g) {
-  const p = g.attributes.position, n = g.attributes.normal;
+  const p = g.attributes.position;
   const uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) {
-    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
-    const [u, v] = ax >= ay && ax >= az ? [p.getZ(i), p.getY(i)] : ay >= az ? [p.getX(i), p.getZ(i)] : [p.getX(i), p.getY(i)];
-    uv[i * 2] = u * PANEL_SCALE;
-    uv[i * 2 + 1] = v * PANEL_SCALE;
+  for (let t = 0; t < p.count; t += 3) {
+    _a.fromBufferAttribute(p, t);
+    _b.fromBufferAttribute(p, t + 1).sub(_a);
+    _c.fromBufferAttribute(p, t + 2).sub(_a);
+    _b.cross(_c);
+    const ax = Math.abs(_b.x), ay = Math.abs(_b.y), az = Math.abs(_b.z);
+    const [ui, vi] = ax >= ay && ax >= az ? ['getZ', 'getY'] : ay >= az ? ['getX', 'getZ'] : ['getX', 'getY'];
+    for (let i = t; i < t + 3; i++) {
+      uv[i * 2] = p[ui](i) * PANEL_SCALE;
+      uv[i * 2 + 1] = p[vi](i) * PANEL_SCALE;
+    }
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }

@@ -55,7 +55,7 @@ Planner (`src/gen/shipplan.js`):
   parts put them, and guns stay ahead of engines.
 - **Looks no longer touch the sim's random stream** (root fix): `spawnEnemy` draws one look seed from the
   sim rng and plans the ship and palette from a stream of its own, so future look changes cannot reshuffle
-  spawns. This shifts today's spawns once.
+  spawns. This shifts today's spawns once. A dart pack shares one look seed, so the three fly one design in one livery.
 
 Renderer (`src/render/ships.js`, `src/render/textures.js`):
 
@@ -66,7 +66,11 @@ Renderer (`src/render/ships.js`, `src/render/textures.js`):
   streaks, scorch blotches, chipped paint, stencil marks) and **clean** (crisp panels, a few lit seams).
   Each is both the colour map (tinted by the palette colour) and the bump map. Shared, never disposed
   with a ship.
-- Smooth shading (the bevels carry the edges), a glossy dark physical material for the glass.
+- Smooth shading (the bevels carry the edges), a glossy dark standard material for the glass. A tapered
+  part's normals go through the taper's inverse-transpose Jacobian instead of being recomputed, so tapering
+  never creases a smooth hull; each triangle takes its panel projection from the side its face looks toward.
+- Bolted-on parts (greebles, antennas, fins, panels, gun shrouds, collars) are placed against the tapered
+  surface they sit on and sink a little into it, so nothing floats; fins are outline plates stood on their root.
 
 Palettes (`src/gen/palettes.js`): player palettes become worn paints (warm grey with rust, gunmetal with
 faded blue, olive with sand) with an ice-blue or teal glow; raider palettes keep their accent and glow
@@ -88,3 +92,5 @@ breaking apart, new enemy types (the roster step after this).
 - Planning an enemy draws exactly one number from the sim's random stream.
 - The renderer builds every role over many seeds into geometry with no NaNs whose bounds stay inside the
   ship's radius, and a mirrored plate is a true reflection.
+- Every part of every design touches the rest of the ship; every plate outline is a simple polygon; a tapered
+  hull has no normal jump over 30° where its faces meet; every triangle's uvs come from one projection.

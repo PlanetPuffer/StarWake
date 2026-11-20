@@ -92,7 +92,8 @@ All notable changes to Starwake are recorded here. The format follows
   - The enemies' ships are clean, dark and mirrored, with glowing sensor eyes,
     and each type comes in several designs: darts as split arrowheads,
     needles or crescents; strafers as blade wings, twin booms or ring wings;
-    rammers as spiked balls or wedge rams.
+    rammers as spiked balls or wedge rams. A dart pack flies three of one
+    design. Glowing parts are a little dimmer than before, enemy eyes too.
   - A ship's looks no longer draw from the sector's random stream, so future
     look changes cannot reshuffle where enemies spawn. (This shifts today's
     spawns once.)
