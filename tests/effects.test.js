@@ -5,6 +5,10 @@ import { createEffects, heatColor, emitAlong } from '../src/render/effects.js';
 import { createOrdnanceView } from '../src/render/ordnance.js';
 import { createProjectiles } from '../src/sim/projectiles.js';
 import { createOrdnance } from '../src/sim/ordnance.js';
+import { createFlares } from '../src/sim/flares.js';
+import { createFlaresView } from '../src/render/flares.js';
+import { createBreachMarks, markOpacity } from '../src/render/breachmarks.js';
+import { applyBreach, createBreach } from '../src/sim/breach.js';
 
 const camera = new PerspectiveCamera();
 const named = (scene, name) => {
@@ -285,4 +289,70 @@ test('a sniper\'s beam is red where the lance is blue', () => {
   view.beam(new Vector3(), new Vector3(0, 0, -100), 'player');
   const blue = coreColor();
   assert.ok(blue.b > blue.r, 'lance: blue');
+});
+
+// ---- flares and breaches ----
+
+test('a breaching hit throws more sparks than a strong hit', () => {
+  const count = (hit) => {
+    const fx = createEffects(new Group());
+    hit(fx, new Vector3());
+    return fx.liveParticles;
+  };
+  const crack = count((fx, p) => fx.breachHit(p)), strong = count((fx, p) => fx.hullHit(p, 'strong'));
+  assert.ok(crack > strong, `breach ${crack}, strong ${strong}`);
+});
+
+test('each burning flare glows, and its smoke is laid by time: 30 or 240 frames a second smoke the same', () => {
+  const smokeAt = (fps) => {
+    const scene = new Group(), fx = createEffects(scene), pool = createFlares(8);
+    const view = createFlaresView(scene, fx, pool.max);
+    for (let i = 0; i < 3; i++) pool.spawn({ pos: new Vector3(i * 10, 0, 0), vel: new Vector3(), life: 10, lure: 0 });
+    for (let k = 0; k < fps; k++) view.sync(pool, 1 / fps, k / fps);
+    return { smoke: fx.liveSmoke, glowing: view.glowing };
+  };
+  const slow = smokeAt(30), fast = smokeAt(240);
+  assert.equal(slow.glowing, 3);
+  assert.ok(slow.smoke > 10, `${slow.smoke} puffs in a second`);
+  assert.ok(Math.abs(slow.smoke - fast.smoke) <= 3, `30 fps ${slow.smoke}, 240 fps ${fast.smoke}`);
+});
+
+test('a burnt-out flare stops glowing', () => {
+  const scene = new Group(), pool = createFlares(4);
+  const view = createFlaresView(scene, createEffects(scene), pool.max);
+  const f = pool.spawn({ pos: new Vector3(), vel: new Vector3(), life: 10, lure: 0 });
+  view.sync(pool, 1 / 60, 0);
+  assert.equal(view.glowing, 1);
+  pool.kill(f);
+  view.sync(pool, 1 / 60, 0);
+  assert.equal(view.glowing, 0);
+});
+
+test('a breach mark shows on each breached target, as many as the pool holds', () => {
+  const scene = new Group(), marks = createBreachMarks(scene, 4);
+  const marked = () => {
+    const b = createBreach();
+    applyBreach(b, 1.4, 10, false);
+    return { pos: new Vector3(), radius: 3, breach: b };
+  };
+  marks.sync([marked(), marked(), marked()], 0, camera);
+  assert.equal(marks.shown, 3);
+  marks.sync(Array.from({ length: 9 }, marked), 0, camera);
+  assert.equal(marks.shown, 4);
+  marks.sync([], 0, camera);
+  assert.equal(marks.shown, 0);
+  marks.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test('a breach mark is full while it holds and fades over its last second', () => {
+  const b = createBreach();
+  assert.equal(markOpacity(b), 0);
+  applyBreach(b, 1.4, 10, false);
+  assert.equal(markOpacity(b), 1, 'for good');
+  const t = createBreach();
+  applyBreach(t, 1.4, 5, true);
+  assert.equal(markOpacity(t), 1);
+  t.left = 0.4;
+  assert.equal(markOpacity(t), 0.4);
 });

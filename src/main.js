@@ -237,6 +237,9 @@ function route(ev) {
       break;
     case 'snipe': audio.lockTone(); break;
     case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
+    case 'breach': audio.breach(falloff(ev.pos)); break;
+    case 'flares': audio.flares(); break;
+    case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
     case 'flakFire': audio.flak(); break;
     case 'burst':

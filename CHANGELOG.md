@@ -381,6 +381,29 @@ All notable changes to Starwake are recorded here. The format follows
   - Each weapon's card in the hangar and the loadout says what it is strong
     and weak against, for example "Strong vs armour, creatures · Weak vs
     shields".
+- **Flares**, a new module (450 credits in the hangar): press E or F to throw
+  a fan of flares out behind you and to the sides.
+  - Enemy homing missiles within a flare's lure radius turn to chase the
+    nearest flare. A lured missile ignores you, so one coming from ahead
+    flies past, and it goes when its flare does.
+  - An enemy bolt, missile or mine that touches a flare goes off on it, and
+    the flare burns out. One flare stops one shot.
+  - Flares never stop beams, a rammer's blast, creatures' attacks or ramming.
+  - Level 1 to 5: 6 to 12 flares a press, an 18 s to 10 s cooldown, a 4 s to
+    6 s burn, a 250 to 350 lure radius.
+- **The penetration missile**, a new secondary (550 credits): hold on a target
+  until the lock lands, then release, as with the seeker.
+  - Its own hit is light kinetic damage (20 to 35).
+  - It breaches what it hits. Every hit you then deal that target is
+    multiplied by the breach (×1.4 to ×1.6): every weapon, the drone, the
+    nova, and a fuel tank's blast you set off.
+  - On a small target the breach lasts until it dies. A big one (a boss and
+    its parts, a required ground target, a silo) is breached for 10 to 14 s,
+    then shrugs off a new breach for as long. Breaches never stack.
+  - A breached target wears a pulsing jagged ring in the hull colour. A
+    timed ring fades over its last second. The breaching hit has its own
+    crack and metallic punch.
+  - A guard's death still tears the same 12% off its boss, breach or not.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

@@ -25,7 +25,7 @@ function silent() {
     lockTick: NOOP, lockTone: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
     flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
     scatter: NOOP, rail: NOOP, cloak: NOOP, repair: NOOP, overdrive: NOOP, droneLaunch: NOOP,
-    waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, heatRoar: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP, setWind: NOOP,
+    flares: NOOP, breach: NOOP, waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, heatRoar: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP, setWind: NOOP,
     setMuted(m) { a.muted = !!m; },
   };
   return a;
@@ -416,6 +416,24 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
       const t = ctx.currentTime;
       tone('sawtooth', 110, 990, t, 0.45, 0.06);
       burst(t, 0.45, 0.08, 'bandpass', 400, 4200);
+    },
+    /** Flares thrown: a hiss under three quick pops. */
+    flares() {
+      const t = ctx.currentTime;
+      burst(t, 0.5, 0.09, 'highpass', 5000, 2500);
+      for (let k = 0; k < 3; k++) {
+        tone('square', 700 - k * 90, 250, t + k * 0.07, 0.04, 0.05);
+        burst(t + k * 0.07, 0.03, 0.08, 'bandpass', 1800, 900);
+      }
+    },
+    /** A breaching hit: a metallic punch, a falling square ping over a low thud. */
+    breach(gain = 1) {
+      if (gain < 0.02) return;
+      const t = ctx.currentTime;
+      tone('square', 900, 300, t, 0.16, 0.06 * gain);
+      tone('triangle', 1350, 1200, t, 0.22, 0.03 * gain);
+      tone('sine', 80, 40, t, 0.2, 0.2 * gain);
+      burst(t, 0.05, 0.08 * gain, 'highpass', 3500, 2000);
     },
     droneLaunch() {
       const t = ctx.currentTime;
