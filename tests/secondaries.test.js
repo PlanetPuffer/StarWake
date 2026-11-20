@@ -5,10 +5,12 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createSim, EVENT_TYPES } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 
 const DT = 1 / 60;
 const quiet = { ...TUNING_DEFAULTS, sandboxEnemies: 0 };
-const loadout = (...ids) => ({ secondarySlots: ids.length, secondaries: [0, 1, 2].map((i) => (ids[i] ? { id: ids[i], level: 1 } : null)) });
+// createSim and setLoadout take a valid loadout, as mergeLoadout makes one.
+const loadout = (...ids) => mergeLoadout({ secondarySlots: ids.length, secondaries: [0, 1, 2].map((i) => (ids[i] ? { id: ids[i], level: 1 } : null)) });
 const facing = (from, to) => new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, new Vector3(0, 1, 0)));
 const finite = (v) => Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 
@@ -308,13 +310,13 @@ test('setLoadout waits for the next respawn (no swaps mid-flight); rearm arms at
   sim.invincible = false;
   run(sim, DT, () => controls(sim, { secondary: true }));
   assert.equal(sim.player.secondaries[0].charges, 3);
-  const next = { secondarySlots: 2, secondaries: [{ id: 'emp', level: 3 }, { id: 'flak', level: 5 }, null] };
+  const next = mergeLoadout({ secondarySlots: 2, secondaries: [{ id: 'emp', level: 3 }, { id: 'flak', level: 5 }, null] });
   sim.setLoadout(next);
   assert.equal(sim.loadout, next);
   assert.deepEqual(sim.player.secondaries.map((s) => [s.id, s.charges]), [['flak', 3]], 'nothing swapped or refilled mid-flight');
   respawn(sim);
   assert.deepEqual(sim.player.secondaries.map((s) => [s.id, s.level, s.charges]), [['emp', 3, 1], ['flak', 5, 6]], 'armed at respawn');
-  sim.setLoadout({ secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, { id: 'flak', level: 5 }, null] });
+  sim.setLoadout(mergeLoadout({ secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, { id: 'flak', level: 5 }, null] }));
   sim.rearm();
   assert.deepEqual(sim.player.secondaries.map((s) => s.id), ['seeker'], 'rearm arms now; slots past the open count are not armed');
 });
@@ -345,7 +347,7 @@ test('respawn keeps the selected slot, or falls back to the first weapon if that
 });
 
 test('each armed secondary keeps its loadout slot, so the number keys match the loadout screen', () => {
-  const sim = createSim({ seed: 2, tuning: quiet, loadout: { secondarySlots: 3, secondaries: [{ id: 'seeker', level: 1 }, null, { id: 'emp', level: 4 }] } });
+  const sim = createSim({ seed: 2, tuning: quiet, loadout: mergeLoadout({ secondarySlots: 3, secondaries: [{ id: 'seeker', level: 1 }, null, { id: 'emp', level: 4 }] }) });
   assert.deepEqual(sim.player.secondaries.map((s) => [s.id, s.slot]), [['seeker', 0], ['emp', 2]]);
 });
 
