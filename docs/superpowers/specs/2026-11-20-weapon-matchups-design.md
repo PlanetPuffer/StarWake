@@ -1,6 +1,6 @@
 # Weapon matchups: damage kinds against target classes
 
-Status: **draft** for the user's review. Calls the user did not make are marked as mine. A fresh builder read it first;
+Status: **approved** by the user (2026-11-20). Calls the user did not make are marked as mine. A fresh builder read it first;
 its three questions (does the seeker count, do bosses count, how big is the balance pass) are settled here as my
 calls.
 
