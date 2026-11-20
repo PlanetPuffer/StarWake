@@ -77,9 +77,11 @@ test('the detail patch lands on the real lambert shader, after the radial fog, w
   assert.ok(shader.fragmentShader.includes('groundDetail('), 'the colour is not detailed');
   assert.ok(shader.fragmentShader.includes('crackGlow'), 'the lava cracks do not glow');
   assert.ok(!/crackGlow[^;]*uShore/.test(shader.fragmentShader), "the cracks' glow reads the shore's slot");
+  // Each declared as the type its value is (no GL here to compile it, so a mismatch would only show in the browser).
+  const glsl = (v) => (typeof v === 'number' ? 'float' : v.isColor ? 'vec3' : `vec${v.toArray().length}`);
   for (const name of ['uFine', 'uGrain', 'uPatch', 'uPatchShade', 'uStrata', 'uRipple', 'uSnow', 'uShore', 'uCrust']) {
     assert.ok(shader.uniforms[name], `no ${name}`);
-    assert.match(shader.fragmentShader, new RegExp(`uniform \\w+ ${name};`), `${name} not declared`);
+    assert.match(shader.fragmentShader, new RegExp(`uniform ${glsl(shader.uniforms[name].value)} ${name};`), `${name} not declared as its value's type`);
   }
 });
 

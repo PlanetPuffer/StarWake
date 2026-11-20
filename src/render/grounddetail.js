@@ -144,8 +144,8 @@ function patch(source, anchor, text) {
 export function groundDetail(material, terrain) {
   const uniforms = detailUniforms(terrain);
   const before = material.onBeforeCompile;
-  // three keys a program on onBeforeCompile's source, which is this wrapper's whatever it wraps: key on the wrapped
-  // patch's own key too, so two materials wrapping different patches never share a program.
+  // three keys a program on onBeforeCompile's source, and this wrapper's source is the same whatever it wraps: key on
+  // the wrapped patch's own key too, so two materials wrapping different patches never share a program.
   const beforeKey = material.customProgramCacheKey();
   material.customProgramCacheKey = () => `${beforeKey}
 groundDetail`;
