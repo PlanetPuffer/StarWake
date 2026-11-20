@@ -21,7 +21,7 @@ import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { BASE_SHIP } from './progress.js';
-import { bossOf, difficulty, planWaves } from './run.js';
+import { bossOf, difficulty, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BREACH, CARRIER_FIGHTERS, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
@@ -34,6 +34,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
+  'targetDown', 'objectiveDone',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -56,6 +57,8 @@ export const POINTS = Object.freeze({
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
 export const BOSS_BONUS = 1000;
+/** On a surface in a run, destroying every ground target pays this × the sector. */
+export const SURFACE_BONUS = 400;
 export const COMBO_WINDOW = 3;
 export const COMBO_MAX = 8;
 /** A cleared sector pays this × its number, and again this × its number when the hull took no damage. */
@@ -154,6 +157,12 @@ const SPAWN_HEIGHT = 60;       // a surface spawn point is at least this high ov
 const GROUND_STEP = 8;         // a segment is tested against the ground at points at most this far apart
 const GROUND_SINK = 0.4;       // a ground target's base sits this far into the ground, so a slope shows no gap under it
 const SKY = new Vector3(0, 1, 0);
+const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre…
+const TARGET_CLEAR = 500;      // …at least this far from the start…
+const TARGET_SPREAD = 350;     // …and from each other…
+const TARGET_LEVEL = 0.85;     // …on dry ground whose normal is at least this near straight up
+const SPOT_TRIES = 600;
+const MIMIC_BURIED = 0.4;      // a dormant mimic on the ground sits this share of its radius over it
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -318,6 +327,7 @@ export function createSim({
     waveIndex: 0,
     waveTotal: waves.length,
     gate: null,         // { pos, normal, radius } once the boss is down
+    objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     boss: null,         // the live boss, while one flies
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
@@ -448,6 +458,49 @@ export function createSim({
     const f = player.flight;
     f.throttle = START_THROTTLE;
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
+  }
+  if (terrain && sector) placeGround(createRng(seed).fork('ground'));
+
+  /**
+   * A surface in a run: its ground targets, clamp(3 + ⌈sector / 3⌉, 4, 6) of them (generators and flak guns in
+   * turn, and hives where the sector's mix has creatures), and one or two dormant mimics where it has mimics, each on
+   * its own spot (see groundSpots; the targets first, if spots run short). The targets are the objective.
+   */
+  function placeGround(r) {
+    const mix = roleMix(sector.number, plan.environment).map(([role]) => role);
+    const kinds = mix.some((role) => CREATURES.has(role)) ? ['generator', 'flak', 'hive'] : ['generator', 'flak'];
+    const count = Math.min(6, Math.max(4, 3 + Math.ceil(sector.number / 3)));
+    const roles = Array.from({ length: count }, (_, i) => kinds[i % kinds.length]);
+    for (let i = roles.length - 1; i > 0; i--) {
+      const j = r.int(0, i);
+      [roles[i], roles[j]] = [roles[j], roles[i]];
+    }
+    const mimics = mix.includes('mimic') ? r.int(1, 2) : 0;
+    const spots = groundSpots(r, count + mimics);
+    const targets = spots.slice(0, count).map(([x, z], i) => sim.spawnGround(roles[i], x, z, r.int(0, 0xffffffff)));
+    for (const [x, z] of spots.slice(count)) {
+      const heading = new Quaternion().setFromAxisAngle(SKY, r.range(0, Math.PI * 2));
+      const m = addEnemy('mimic', new Vector3(x, terrain.surfaceAt(x, z), z), heading, r.int(0, 0xffffffff));
+      m.flight.position.y += m.radius * MIMIC_BURIED;
+    }
+    sim.objective = { total: targets.length, left: targets.length, done: false };
+  }
+
+  /**
+   * Up to `n` spots [x, z] for things on the ground: dry and level (TARGET_LEVEL), within TARGET_FIELD of the
+   * centre, TARGET_CLEAR from the start and TARGET_SPREAD from each other.
+   */
+  function groundSpots(r, n) {
+    const spots = [], normal = new Vector3();
+    for (let i = 0; i < SPOT_TRIES && spots.length < n; i++) {
+      const a = r.range(0, Math.PI * 2), d = TARGET_FIELD * Math.sqrt(r.next());
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (Math.hypot(x - startPoint.x, z - startPoint.z) < TARGET_CLEAR) continue;
+      if (terrain.liquidAt(x, z) || terrain.normalAt(x, z, normal).y < TARGET_LEVEL) continue;
+      if (spots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < TARGET_SPREAD)) continue;
+      spots.push([x, z]);
+    }
+    return spots;
   }
 
   /**
@@ -717,10 +770,26 @@ export function createSim({
       dropFrom(ship);
     }
     emit({ type: 'despawn', id: ship.id });
+    if (ship.grounded && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
     if (ROLE_STATS[ship.role].guard && host?.alive) breach(host, byPlayer, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
+  }
+
+  /**
+   * A ground target is down, by whatever destroyed it: one fewer left, and with the last the objective is done and
+   * pays SURFACE_BONUS × the sector.
+   */
+  function targetDown(ship) {
+    const o = sim.objective;
+    o.left--;
+    emit({ type: 'targetDown', role: ship.role, left: o.left, total: o.total, pos: ship.flight.position.clone() });
+    if (o.left > 0) return;
+    o.done = true;
+    const bonus = SURFACE_BONUS * sim.sector;
+    sim.score += bonus;
+    emit({ type: 'objectiveDone', bonus });
   }
 
   /** A guard blew: its boss's hull takes BREACH of its maximum, past the shield and the armour. */
