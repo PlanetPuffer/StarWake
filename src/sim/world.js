@@ -252,6 +252,7 @@ export function createSim({
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
+  let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
   const startPoint = new Vector3();
   const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
   const sim = {
@@ -609,15 +610,12 @@ export function createSim({
     emit({ type: 'bossPhase', role: boss.role, phase });
   }
 
-  /** The boss is down: its parts go with it (unscored), its hull breaks up, and in the boss stage the sector is cleared. */
+  /** The boss is down: its parts go with it (unscored) and its hull breaks up. (The director clears the sector.) */
   function bossDown(boss) {
     for (const part of boss.parts) destroy(part, false);
     const h = boss.hull;
     for (const s of [h[0], h[h.length >> 1], h[h.length - 1]]) emit({ type: 'explode', pos: s.pos.clone(), size: s.radius, id: -1, role: boss.role });
     sim.boss = null;
-    if (sim.phase !== 'boss') return;
-    payClear(BOSS_BONUS * sim.sector);
-    openGate();
   }
 
   /** Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). */
@@ -1127,8 +1125,8 @@ export function createSim({
   /**
    * The wave director: a quiet arrival, then each wave's groups in order every 1–2 s while the field has room
    * (at most MAX_ENEMIES fly at once), a breather between waves, and after the last the boss, warned of
-   * BOSS_DELAY ahead (the gate opens when it dies). A wave is cleared once all of it has spawned and died. It
-   * stops with the ship.
+   * BOSS_DELAY ahead (the sector is cleared and the gate opens when it dies; a debug boss flying then holds it
+   * back and clears nothing). A wave is cleared once all of it has spawned and died. It stops with the ship.
    */
   function direct(dt) {
     if (!player.alive) return;
@@ -1139,7 +1137,11 @@ export function createSim({
     }
     if (sim.phase === 'boss') {
       sim.phaseTimer -= dt;
-      if (sim.phaseTimer <= 0 && !sim.boss) sim.spawnBoss(); // no room this step: it tries again next step
+      if (stageBoss) {
+        if (stageBoss.alive) return;
+        payClear(BOSS_BONUS * sim.sector);
+        openGate();
+      } else if (sim.phaseTimer <= 0) stageBoss = sim.spawnBoss(); // null while another boss flies or there is no room: it tries again next step
       return;
     }
     if (sim.phase !== 'wave') return;

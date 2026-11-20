@@ -140,9 +140,9 @@ All notable changes to Starwake are recorded here. The format follows
     - Two hangar bays, one on each flank, launch pairs of fighters (at most
       six out at once). While a bay stands, the hull takes only 40% of the
       damage. Destroying a bay tears 12% off the hull, past its shield.
-  - **Phases.** At 60% of its hull its bays launch faster
-    (`CARRIER · LAUNCH BAYS SURGING`). At 30% its turrets fire twice as fast
-    and it closes in (`CARRIER · ALL GUNS`).
+  - **Phases.** At 60% of its hull its bays launch faster and its turrets fire
+    a little faster (`CARRIER · LAUNCH BAYS SURGING`). At 30% its turrets fire
+    twice as fast and it closes in (`CARRIER · ALL GUNS`).
   - **The boss health bar**, at the top centre, shows its hull, a thin
     shield line above it, marks at the phase points, and `ARMORED` while a
     bay stands. The phase line reads `BOSS`, and the carrier's edge arrow is
@@ -159,8 +159,9 @@ All notable changes to Starwake are recorded here. The format follows
     - Two carrier designs (a broad bulwark with a deck and sponsons, a slim
       spindle with outrigger hulls), two turret designs and two bay designs.
     - A carrier's turrets match, as do its bays, and they wear its livery.
-  - Debug: Shift+9 brings in a carrier, and `J` destroys the boss during the
-    boss stage.
+  - Debug: Shift+9 brings in a carrier (its death clears nothing, and the boss
+    stage waits while it flies). In the boss stage `J` destroys the boss, or
+    during the warning brings it in at once.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

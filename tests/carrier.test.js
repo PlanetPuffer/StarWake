@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { createSim, MAX_ENEMIES } from '../src/sim/world.js';
+import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim, MAX_ENEMIES } from '../src/sim/world.js';
 import { BREACH, CARRIER_ARMOR, CARRIER_FIGHTERS, CARRIER_PHASES, carrierPhase, shipGap } from '../src/sim/carrier.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
-import { DT, arena, controls, run } from './simkit.js';
+import { DT, arena, controls, killPlayer, run } from './simkit.js';
 
 // ---------- the plans ----------
 
@@ -90,6 +90,8 @@ function intoPart(sim, part, damage) {
 }
 
 const upOfBoss = (boss) => upOf(boss.flight.quaternion, new Vector3());
+/** The point on the carrier's top, above hull piece `i`. */
+const topOf = (boss, i) => boss.hull[i].pos.clone().addScaledVector(upOfBoss(boss), boss.hull[i].radius);
 const rightOfBoss = (boss) => rightOf(boss.flight.quaternion, new Vector3());
 
 test('spawnBoss brings a carrier with four turrets and two bays pinned on in its livery; a second one is refused', () => {
@@ -288,6 +290,74 @@ test("the EMP reaches the carrier's hull, not just its centre: it strips the shi
   run(sim, DT, () => controls(sim, { secondary: true }));
   assert.equal(boss.dmg.shield, 0);
   assert.equal(boss.stun, 0);
+});
+
+// ---------- the boss stage of a sector ----------
+
+/** A sector-1 run, its waves skipped, up to the carrier's arrival (invincible, so nothing in the waves ends it). */
+function stageSim(seed = 3) {
+  const sim = createSim({ seed, environment: 'belt', sector: { number: 1 } });
+  sim.invincible = true;
+  for (let w = 0; w < sim.waveTotal; w++) {
+    run(sim, (w === 0 ? ARRIVE_TIME : BREATHER) + 0.1, hold(sim));
+    sim.skipWave();
+    run(sim, DT, hold(sim));
+  }
+  assert.equal(sim.phase, 'boss');
+  return sim;
+}
+
+test('a mine that kills the carrier still hits the dart beside it', () => {
+  for (const lethal of [false, true]) {
+    const sim = stageSim();
+    run(sim, BOSS_DELAY + 0.1, hold(sim));
+    const boss = sim.boss, up = upOfBoss(boss);
+    const at = topOf(boss, boss.hull.length - 1).addScaledVector(up, 4);
+    const dart = sim.spawnEnemy('dart', at.clone().addScaledVector(up, 6));
+    for (const e of sim.enemies) { e.stun = 1000; e.flight.velocity.set(0, 0, 0); }
+    boss.flight.velocity.set(0, 0, 0);
+    boss.dmg.shield = 0;
+    boss.dmg.hull = lethal ? 1 : 1e6;
+    const before = total(dart.dmg);
+    sim.ordnance.spawn({ kind: 'mine', pos: at, vel: new Vector3(), damage: 60, blast: 25, fuse: 18, arm: 0, life: 30, owner: 'player' });
+    run(sim, DT * 2, hold(sim));
+    assert.equal(boss.alive, !lethal);
+    assert.ok(total(dart.dmg) < before, `the dart took no damage when the carrier ${lethal ? 'died' : 'lived'}`);
+  }
+});
+
+test('a carrier killed after the player died clears nothing: no bonus, no gate', () => {
+  const sim = stageSim();
+  run(sim, BOSS_DELAY + 0.1, hold(sim));
+  assert.ok(sim.boss);
+  const score = sim.score;
+  killPlayer(sim);
+  sim.skipWave();
+  const ev = run(sim, 0.5, hold(sim));
+  assert.equal(sim.boss, null);
+  assert.equal(ofType(ev, 'sectorClear').length, 0);
+  assert.equal(ofType(ev, 'gateOpen').length, 0);
+  assert.equal(sim.cleared, false);
+  assert.equal(sim.score, score);
+});
+
+test("a debug carrier that flies when the boss stage begins opens no gate; the stage's own carrier comes after it", () => {
+  const sim = stageSim();
+  const debug = sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)));
+  sim.drainEvents(); // its own arrival
+  let ev = run(sim, BOSS_DELAY + 0.5, hold(sim));
+  assert.equal(sim.boss, debug, 'the stage waits while it flies');
+  assert.equal(ofType(ev, 'bossArrive').length, 0);
+  sim.skipWave();
+  ev = run(sim, DT * 3, hold(sim));
+  assert.equal(debug.alive, false);
+  assert.equal(ofType(ev, 'gateOpen').length, 0, 'no gate for the debug carrier');
+  assert.equal(ofType(ev, 'sectorClear').length, 0);
+  assert.equal(ofType(ev, 'bossArrive').length, 1, "then the stage's own arrives");
+  sim.skipWave();
+  ev = run(sim, DT * 3, hold(sim));
+  assert.equal(ofType(ev, 'sectorClear').length, 1);
+  assert.equal(ofType(ev, 'gateOpen').length, 1);
 });
 
 /** An aim-and-fire pilot: at the nearest enemy, or in the boss stage at the carrier's first standing bay, then its hull. */
