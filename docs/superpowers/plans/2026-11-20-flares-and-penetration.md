@@ -334,3 +334,33 @@ Expected: PASS; the suite passes (the build test builds with the new files).
 git add src/render/ src/audio/audio.js src/main.js CHANGELOG.md tests/
 git commit -m "Flares and breaches: how they look and sound"
 ```
+
+## Built
+
+- `stepModule` runs a zero-duration module (flares) as a press: it returns 'start', then the cooldown starts at
+  once.
+- **The flare pool** (sim/flares.js, 32 slots):
+  - gives each flare a new `id`, so a missile lured to one never follows the next flare in its slot;
+  - shapes a flare like a ship (`alive`, `id`, `flight`), so ordnance homing takes it as a target unchanged.
+- **Every way a flare dies goes through `flareOut`:** burning out, soaking a bolt, soaking a missile, soaking a mine.
+  It pops the missiles lured to that flare, so none chases a reused slot.
+- **A lured missile** has no foes in `collideOrdnance`, so one flying through the player passes.
+- **Flares over a surface** are floored after the pool's step, in the same step they are thrown, so a flare thrown
+  into the ground is lifted before anything soaks on it or is lured to it.
+- **One flares module per loadout:** a loadout cannot hold an item twice. Review Focus 2 is tested against a pool
+  with room for 5 and with none.
+- **The breach's multiplier** is read only for a hit the player deals (`hurt`'s `byPlayer`), and for every hit on a
+  structure, since only the player's fire reaches one. A test pins that a crash or scrape on a breached enemy is
+  not multiplied.
+- **`breachTarget`:**
+  - reads the target's size only for a breaching hit, so an enemy missile on the player never asks the player's
+    role;
+  - is called after the hit lands, and does nothing on a target that is dead or that is cover.
+- **The guard's tear** was renamed `GUARD_TEAR` (from `BREACH`) and `tearHull()`. Its 12% does not go through `hurt`.
+- **How flares and breach marks look:**
+  - Flares are drawn as instanced additive spheres (a core and a halo), not sprites, so the view is testable under
+    node. Smoke is laid by time burnt.
+  - Breach marks are camera-facing jagged line loops. Their rings grow on demand, so no breached target goes
+    unmarked.
+- **The hangar, loadout and HUD** list the two items through the generic id lists. The flares module gained its HUD
+  icon after the bench found an SVG path of undefined.
