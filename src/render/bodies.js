@@ -6,7 +6,7 @@ import { NOISE_GLSL } from './glsl.js';
 import { glowTexture } from './textures.js';
 import { RING_INNER, RING_OUTER } from '../gen/scene.js';
 
-const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2 };
+const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2, desert: 3, lava: 4, ocean: 5 };
 const STAR_REFERENCE = 0xffa552; // every star is drawn as bright as an orange one
 // Glow sprites around a star: [size in star radii, opacity]. Kept small so the star doesn't wash out the view.
 const STAR_GLOWS = [[2.4, 0.55], [5.5, 0.14]];
@@ -18,7 +18,7 @@ export function starLight(hex) {
   const c = new THREE.Color(hex);
   return c.multiplyScalar(luminance(new THREE.Color(STAR_REFERENCE)) / luminance(c));
 }
-const ATMOSPHERE = { rocky: 0x9fc4ff, ice: 0xbfe9ff, gas: 0xffd9a8 };
+const ATMOSPHERE = { rocky: 0x9fc4ff, ice: 0xbfe9ff, gas: 0xffd9a8, desert: 0xffd6a0, lava: 0xff8a50, ocean: 0x8cc8ff };
 
 const planetVertex = /* glsl */ `
 varying vec3 vLocal;
@@ -47,6 +47,7 @@ ${NOISE_GLSL}
 void main() {
   vec3 p = vLocal + uSeed;
   vec3 col;
+  vec3 glow = vec3(0.0); // lit from within: a lava world's flows show on its night side too
   if (uType == 2) {
     float turb = fbm(p * vec3(1.5, 6.0, 1.5), 5);
     float bands = sin(vLocal.y * 22.0 + turb * 4.0) * 0.5 + 0.5;
@@ -63,10 +64,26 @@ void main() {
       col = mix(col, uC1, smoothstep(0.2, 0.55, h + detail * 0.1));
       float crater = smoothstep(0.55, 0.7, fbm(p * 7.0 + 4.0, 3));
       col *= 1.0 - crater * 0.35;
-    } else {
-      col = mix(uC1, uC0, smoothstep(-0.2, 0.4, h));
+    } else if (uType == 1) { // ice: blue basins in the steep colour, rising through the low to the high snow
+      col = mix(uC2, uC0, smoothstep(-0.45, -0.05, h));
+      col = mix(col, uC1, smoothstep(0.15, 0.5, h + detail * 0.1));
       float cracks = 1.0 - smoothstep(0.0, 0.025, abs(fbm(p * 5.0 + 2.0, 4)));
       col = mix(col, uC2, cracks * 0.7);
+    } else if (uType == 3) { // desert: sand in long dune bands, darker mesas on the heights
+      float dunes = sin(dot(p, vec3(9.0, 3.0, 5.0)) + fbm(p * 3.0, 4) * 3.0) * 0.5 + 0.5;
+      col = mix(uC0, uC1, smoothstep(-0.25, 0.45, h) * 0.7 + dunes * 0.3);
+      col = mix(col, uC2, smoothstep(0.32, 0.48, h) * 0.65);
+    } else if (uType == 4) { // lava: a dark crust split by glowing flows
+      col = mix(uC2, uC1, smoothstep(-0.3, 0.4, h));
+      float flow = 1.0 - smoothstep(0.0, 0.05, abs(fbm(p * 4.0 + 1.0, 4)));
+      float pools = smoothstep(-0.3, -0.45, h);
+      glow = vec3(1.0, 0.36, 0.08) * max(flow, pools) * 1.4;
+      col *= 1.0 - max(flow, pools) * 0.6;
+    } else { // ocean: water over the lows, beaches and green land above
+      float land = smoothstep(0.12, 0.18, h);
+      vec3 water = mix(vec3(0.03, 0.12, 0.28), vec3(0.08, 0.3, 0.48), smoothstep(-0.4, 0.12, h));
+      col = mix(water, mix(uC0, uC1, smoothstep(0.18, 0.4, h)), land);
+      col = mix(col, uC2, smoothstep(0.5, 0.65, h) * land);
     }
     col *= 0.9 + detail * 0.15;
   }
@@ -77,7 +94,7 @@ void main() {
   vec3 lit = col * (0.025 + light * 1.15);
   float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
   lit += uAtmo * fres * smoothstep(-0.3, 0.5, ndl) * 0.9;
-  gl_FragColor = vec4(lit, 1.0);
+  gl_FragColor = vec4(lit + glow, 1.0);
 }`;
 
 const haloFragment = /* glsl */ `

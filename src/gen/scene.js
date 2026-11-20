@@ -5,6 +5,7 @@ import { createRng } from '../core/rng.js';
 import { planField, FIELD_RADIUS } from './field.js';
 import { planHulks, hulkSpheres } from './hulks.js';
 import { len, dot, dist, add, scale, normalize, unitVector, basis } from './geom.js';
+import { BIOMES, groundPalettes } from './terrain.js';
 
 export { FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R } from './field.js';
 
@@ -35,13 +36,15 @@ export const STAR_HEAT_RANGE = 1.6;
 /** Planet rings span these multiples of the planet's radius. */
 export const RING_INNER = 1.35;
 export const RING_OUTER = 2.3;
+/** A sector's arena: ships are turned back past this distance from its centre. */
+export const BOUNDARY_RADIUS = 1600;
+/** A planet's atmosphere reaches this many of its radii from its centre; diving into it descends to the surface. */
+export const ATMOSPHERE_SHELL = 1.15;
+const DESCENT_REACH = BOUNDARY_RADIUS - 200; // a descent planet's atmosphere starts within this of the centre
 const TRIES = 20;
 
-const PLANET_COLORS = {
-  rocky: [[0x8a6a4f, 0xb89a72, 0x4e3b2c], [0x9c5a3c, 0xd29b6b, 0x5b2e1f], [0x6f7468, 0xa3a38f, 0x3c3f38], [0x5e6b4a, 0x9aa57a, 0x2f3524]],
-  ice: [[0xcfe8f5, 0x8fb8d6, 0x5a7fa8], [0xe6f0f2, 0xa9c9c4, 0x6a8f99], [0xd8e8ff, 0x9fb0e0, 0x5b6aa0]],
-  gas: [[0xd9a066, 0xa8623a, 0xf2d6a2], [0x6fa3c9, 0x2f5c8a, 0xbfe0f0], [0xb58fd1, 0x5e3f8a, 0xe7d3f2], [0xc97f6a, 0x7a3b33, 0xf0c2a8]],
-};
+// A gas giant's palettes; a planet with a surface wears one of its biome's ground palettes (see groundPalettes).
+const GAS_COLORS = [[0xd9a066, 0xa8623a, 0xf2d6a2], [0x6fa3c9, 0x2f5c8a, 0xbfe0f0], [0xb58fd1, 0x5e3f8a, 0xe7d3f2], [0xc97f6a, 0x7a3b33, 0xf0c2a8]];
 export const STAR_COLORS = [0xfff1d6, 0xffd27a, 0xffa552, 0xff7a4a, 0xcfe0ff];
 export const NEBULA_COLORS = [
   [0x3a1c71, 0xd76d77], [0x0f3b5f, 0x2fb7a8], [0x5b1a3a, 0xff8a3d], [0x1b2a6b, 0x9a5cff], [0x123a2e, 0x7fd36b],
@@ -96,14 +99,20 @@ function bodyDirection(r, avoid = null) {
 /** The smallest gap between `body` and any of `others` (negative when they overlap). */
 const clearance = (body, others) => Math.min(Infinity, ...others.map((o) => dist(o.pos, body.pos) - o.radius - body.radius));
 
+/**
+ * A planet of `type`: a gas giant in one of its palettes, a world with a surface in its biome's palette `ground`.
+ * `moon` marks the small ones beside a planet (see moon).
+ */
 function planet(r, type, rings, axis) {
   const radius = type === 'gas' ? r.range(500, 650) : r.range(380, 520);
-  return { type, radius, pos: null, colors: r.pick(PLANET_COLORS[type]).slice(), rings, axis };
+  if (type === 'gas') return { type, radius, pos: null, colors: r.pick(GAS_COLORS).slice(), ground: null, rings, axis, moon: false };
+  const palettes = groundPalettes(type), ground = r.int(0, palettes.length - 1);
+  return { type, radius, pos: null, colors: palettes[ground].slice(), ground, rings, axis, moon: false };
 }
 
 /** A planet of any type just beyond the field, away from `avoid` if it can be. */
 function scenicPlanet(r, avoid = null) {
-  const type = r.pick(['rocky', 'ice', 'gas']);
+  const type = r.pick(['rocky', 'ice', 'gas', ...BIOMES.slice(2)]);
   const p = planet(r, type, r.chance(type === 'gas' ? 0.7 : 0.15), leaningUp(r, 0.2, 0.6));
   p.pos = scale(bodyDirection(r, avoid), FIELD_RADIUS + p.radius + r.range(100, 500));
   return p;
@@ -129,6 +138,7 @@ function ringedGiant(r, n) {
 function moon(r, host) {
   const m = planet(r, r.pick(['rocky', 'ice']), false, leaningUp(r, 0.2, 0.6));
   m.radius = r.range(70, 150);
+  m.moon = true;
   for (let i = 0; i < TRIES; i++) {
     const d = host.radius * (host.rings ? RING_OUTER + 0.3 : 1.5) + m.radius + r.range(60, 260);
     const pos = add(host.pos, scale(unitVector(r), d));
@@ -201,12 +211,47 @@ function planClouds(r) {
   });
 }
 
-/** The sector for `seed`; `environment` (one of ENVIRONMENTS) overrides the seed's pick. */
-export function planSector(seed, environment = null) {
+/** How far planet `p` stays clear of the other `planets` (their rings included) and of the star's heat. */
+function bodyGap(p, planets, star) {
+  let gap = dist(p.pos, star.pos) - p.radius - star.radius * STAR_HEAT_RANGE;
+  for (const o of planets) if (o !== p) gap = Math.min(gap, dist(p.pos, o.pos) - p.radius - o.radius * (o.rings ? RING_OUTER : 1));
+  return gap;
+}
+
+/** A planet (not a moon: its sky is too thin to hide the way down) with a surface whose atmosphere starts inside DESCENT_REACH, clear of the other bodies. */
+const descendable = (p, planets, star) => !p.moon && BIOMES.includes(p.type) && len(p.pos) - p.radius * ATMOSPHERE_SHELL <= DESCENT_REACH
+  && bodyGap(p, planets, star) > 0;
+
+/**
+ * The planet a planet sector descends to: the first of `planets` that is descendable, else a new one from `r`,
+ * away from the star, the clearest of up to TRIES placements, added to `planets`. Its index.
+ */
+function descentPlanet(r, planets, star) {
+  const found = planets.findIndex((p) => descendable(p, planets, star));
+  if (found >= 0) return found;
+  let best = null, bestGap = -Infinity;
+  for (let i = 0; i < TRIES; i++) {
+    const p = planet(r, r.pick(BIOMES), r.chance(0.15), leaningUp(r, 0.2, 0.6));
+    p.pos = scale(bodyDirection(r, normalize(star.pos)), FIELD_RADIUS + p.radius + r.range(100, 400));
+    const gap = bodyGap(p, planets, star);
+    if (gap > bestGap) { best = p; bestGap = gap; }
+    if (gap > 0) break;
+  }
+  planets.push(best);
+  return planets.length - 1;
+}
+
+/**
+ * The sector for `seed`; `environment` (one of ENVIRONMENTS) overrides the seed's pick. With `descent` (a planet
+ * sector), `descent` is the index of the planet it descends to (see descentPlanet), drawn apart from the rest so the
+ * sector is otherwise the same; without, null.
+ */
+export function planSector(seed, environment = null, { descent = false } = {}) {
   if (environment !== null) checkEnvironment(environment);
   const root = createRng(seed);
   const env = environment ?? environmentOf(seed);
   const { planets, star, normal } = planBodies(root.fork('bodies'), env);
+  const descentIndex = descent ? descentPlanet(root.fork('descent'), planets, star) : null;
   const wr = root.fork('wrecks');
   const wrecks = env === 'wrecks' ? planHulks(wr, wr.int(3, 6)) : [];
 
@@ -225,5 +270,5 @@ export function planSector(seed, environment = null) {
   const fog = env === 'nebula' ? { color: mixHex(nebula.colors[0], nebula.colors[1], 0.35, 0.45), density: gr.range(0.0026, 0.0034) } : null;
   const clouds = env === 'nebula' ? planClouds(gr) : [];
 
-  return { seed, environment: env, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds };
+  return { seed, environment: env, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds, descent: descentIndex };
 }

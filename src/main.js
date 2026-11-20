@@ -17,7 +17,7 @@ import { BIOMES } from './gen/terrain.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
 import { armedLoadout, buy, chooseShip, mergeProgress, shipStats, startingProgress } from './sim/progress.js';
-import { advanceRun, createRun, endRun, mergeSummary, sectorSeed } from './sim/run.js';
+import { advanceRun, createRun, endRun, foldLeg, mergeSummary, sectorOptions } from './sim/run.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
@@ -25,7 +25,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, createHud, objectiveText, scoreText, slotHint, targetDownText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, createHud, entryLevel, objectiveText, scoreText, slotHint, targetDownText } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createLoadoutPanel } from './ui/loadout.js';
@@ -57,7 +57,7 @@ const DEBUG_KEYS = [
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
-  ['L', "Drop to this sector's planet surface and its ground targets (again: the next biome); N or Shift+N go back to space"],
+  ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['P', 'Frame probe on / off: the worst recent frame, split by part'],
   ['M', 'Sound on / off'],
@@ -87,6 +87,7 @@ let wasBoosting = false;
 let fps = 60;
 let probe = null; // the frame probe's state while it is on (debug key P)
 let timers = []; // [{ at, fn }]: calls due at a sim time of the current sector
+let passage = null; // sim seconds into a passage through a planet's atmosphere (see ENTRY_TIME), or null
 
 /** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
 function setMode(m) {
@@ -106,6 +107,7 @@ function show(next) {
   if (view) view.dispose();
   sim = next;
   timers = [];
+  passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
   aim.reset(sim.player.flight.quaternion);
   view = createView(sim, gfx);
   wasBoosting = false;
@@ -119,15 +121,14 @@ function showBackdrop() {
 }
 
 /**
- * Build the run's current sector, armed from what you own, carrying the run's score, hull and selected slot; with
- * a `biome`, on a planet's surface of that biome.
+ * Build the run's current sector (its leg, in a planet sector), armed from what you own, carrying what the run
+ * carries (see sectorOptions); `biome` replaces the descent planet's (debug). The orbit leg arrives
+ * unannounced: its boss warning speaks for it.
  */
-function buildSector(seed = sectorSeed(run.seed, run.sector, run.environment), biome = null) {
-  show(createSim({
-    seed, tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress),
-    sector: { number: run.sector, hull: run.hull, score: run.score, slot: run.slot }, surface: biome ? { biome } : null,
-  }));
-  hud.message(biome ? `SECTOR ${run.sector} · ${biome.toUpperCase()} SURFACE` : `SECTOR ${run.sector} · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()}`, ARRIVE_TIME);
+function buildSector({ biome } = {}) {
+  show(createSim({ tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress), ...sectorOptions(run, { biome }) }));
+  if (sim.terrain) hud.message(`SECTOR ${run.sector} · ${sim.terrain.plan.biome.toUpperCase()} SURFACE`, ARRIVE_TIME);
+  else if (run.leg !== 'orbit') hud.message(`SECTOR ${run.sector} · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()}`, ARRIVE_TIME);
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */
@@ -165,7 +166,8 @@ function route(ev) {
       audio.shieldDown();
       break;
     case 'playerDestroyed':
-      timers = []; // nothing still waiting (the gate's message) talks over the death
+      timers = []; // nothing still waiting (the gate's message, a leg's swap) talks over the death
+      passage = null;
       hud.message('SHIP DESTROYED', SUMMARY_DELAY);
       after(SUMMARY_DELAY, finishRun);
       break;
@@ -201,6 +203,17 @@ function route(ev) {
     case 'objectiveDone':
       hud.message(objectiveText(ev.bonus), 3);
       audio.gateChime();
+      break;
+    case 'descent': hud.message('DESCEND · DESTROY THE GROUND TARGETS', 3); break;
+    case 'atmosphere':
+      // Heat, shake and cloud, and under full cover the next leg: the surface going down, the orbit coming up.
+      passage = 0;
+      audio.heatRoar();
+      after(ENTRY_SWAP, () => { // on the same clock as the passage, so it is under full cover
+        run = foldLeg(run, sim, ev.entering ? 'surface' : 'orbit');
+        buildSector();
+        passage = ENTRY_SWAP; // the clouds clear over the new leg
+      });
       break;
     case 'gateOpen':
       audio.gateChime();
@@ -251,8 +264,9 @@ function route(ev) {
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0) fps += (1 / dt - fps) * 0.08;
+  const wash = passage === null ? 0 : entryLevel(passage);
   // A warp swaps the sim and view mid-list; the old sector's remaining events (none follow the warp) go with it.
-  const events = view.frame(dt, alpha, aim.quaternion);
+  const events = view.frame(dt, alpha, aim.quaternion, wash);
   for (const ev of events) route(ev);
   runTimers();
   const p = sim.player;
@@ -266,6 +280,7 @@ function frame(dt, alpha, interval = null) {
   audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   hud.update(sim, view, gfx.camera, fps, dt, input);
+  hud.setEntry(wash);
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
 
@@ -302,6 +317,7 @@ function step(dt) {
   const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
   if (controls.emptySlot !== null && sim.player.alive) hud.message(slotHint(controls.emptySlot, sim.loadout), 1.8);
   sim.step(dt, controls);
+  if (passage !== null && (passage += dt) >= ENTRY_TIME) passage = null;
   if (probe) probe.simMs += performance.now() - t0;
 }
 
@@ -406,16 +422,15 @@ function spawnBossAhead(role) {
 }
 
 /**
- * Debug: this sector again on a planet's surface: the biome of its first planet with one (a rocky or icy world),
- * else rocky; on a surface already, the next biome. Marks the run assisted.
+ * Debug: down to this sector's surface leg, making it a planet sector, on its descent planet's biome; on a surface
+ * already, the next biome. Marks the run assisted.
  */
 function debugSurface() {
   if (!sim.player.alive) return;
   run.assisted = true;
-  const biome = sim.terrain
-    ? BIOMES[(BIOMES.indexOf(sim.terrain.plan.biome) + 1) % BIOMES.length]
-    : sim.plan.planets.find((planet) => BIOMES.includes(planet.type))?.type ?? 'rocky';
-  buildSector(sim.seed, biome);
+  const biome = sim.terrain ? BIOMES[(BIOMES.indexOf(sim.terrain.plan.biome) + 1) % BIOMES.length] : null;
+  run = foldLeg({ ...run, planet: true }, sim, 'surface');
+  buildSector({ biome });
 }
 
 /**
@@ -429,7 +444,10 @@ function debugRebuild(seed) {
   if (seed === undefined) {
     run = advanceRun(run, sim);
     buildSector();
-  } else buildSector(seed);
+  } else {
+    run = { ...run, sectorSeed: seed, leg: 'space', carry: null };
+    buildSector();
+  }
   return true;
 }
 

@@ -15,7 +15,7 @@ import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/w
 import { BOSS_PHASES } from '../sim/boss.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
-import { ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
@@ -25,6 +25,23 @@ const MAX_PAINTS = 6;   // the swarm's most targets, at level 5
 const LOCK_OPEN = 2.6;  // the lock diamond starts this many bracket sizes wide and closes to 0.9
 const CHARGE_RING = 18; // px: the lance's charge ring around the aim circle
 const DIAMOND = '0,-1 1,0 0,1 -1,0';
+/** On a surface leg, this close under the ceiling with targets standing, the phase line warns that climbing leaves. */
+export const CEILING_WARN = 150;
+/** Seconds of the passage through a planet's atmosphere, and how far into it the next leg is built, under full cover. */
+export const ENTRY_TIME = 2.5;
+export const ENTRY_SWAP = 0.6;
+const ENTRY_RISE = 0.45; // the wash covers the screen by here…
+const ENTRY_HOLD = 0.8;  // …and holds until here, round the swap
+
+const smooth = (k) => k * k * (3 - 2 * k);
+
+/** How much of the screen the atmosphere wash covers `t` seconds into the passage: up, held over the swap, then away. */
+export function entryLevel(t) {
+  if (t <= 0 || t >= ENTRY_TIME) return 0;
+  if (t < ENTRY_RISE) return smooth(t / ENTRY_RISE);
+  if (t <= ENTRY_HOLD) return 1;
+  return smooth((ENTRY_TIME - t) / (ENTRY_TIME - ENTRY_HOLD));
+}
 export const LOCK_NOTICE = 'MOUSE LOCK UNAVAILABLE HERE · HOLD THE CURSOR OFF-CENTRE TO TURN · CHROME OR EDGE CAN LOCK IT';
 export const RELOCK_NOTICE = 'CLICK TO LOCK THE MOUSE · UNTIL THEN, HOLD THE CURSOR OFF-CENTRE TO TURN';
 export const CENTRE_HINT = 'BRING THE CURSOR INTO THE RING TO START STEERING';
@@ -141,7 +158,8 @@ export function runLabel(sim) {
 
 /**
  * The line beneath it: where the sector stands. A wave keeps its number through the breather after it; on a surface
- * it is the height over the ground (or water) below.
+ * it is the height over the ground (or water) below. On a planet sector's surface leg it says to climb once the
+ * targets are down, and warns near the ceiling while they stand that climbing leaves anyway.
  */
 export function phaseLabel(sim) {
   switch (sim.phase) {
@@ -149,10 +167,15 @@ export function phaseLabel(sim) {
     case 'wave': case 'breather': return `WAVE ${sim.waveIndex + 1}/${sim.waveTotal}`;
     case 'boss': return 'BOSS';
     case 'gate': return 'GATE OPEN';
+    case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
     case 'surface': {
-      const p = sim.player, o = sim.objective;
+      const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
-      const alt = `ALT ${Math.round(p.flight.position.y - sim.terrain.surfaceAt(p.flight.position.x, p.flight.position.z))}`;
+      const alt = `ALT ${Math.round(y - sim.terrain.surfaceAt(x, z))}`;
+      if (sim.stage === 'surface') {
+        if (!o || o.done) return `CLIMB TO ORBIT · ${alt}`;
+        if (sim.terrain.ceiling - y < CEILING_WARN) return 'OBJECTIVE UNFINISHED · CLIMB TO LEAVE ANYWAY';
+      }
       return o ? `TARGETS ${o.total - o.left}/${o.total} · ${alt}` : alt;
     }
     default: return '';
@@ -193,6 +216,8 @@ export const targetText = (distance) => `${Math.round(distance)}`;
 /** The messages as the ground targets fall: one down with `left` standing, and the last with the bonus it paid. */
 export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
 export const objectiveText = (bonus) => `GROUND TARGETS DESTROYED · +${scoreText(bonus)}`;
+/** The descent planet marker's label: the distance to its atmosphere in whole units. */
+export const planetText = (distance) => `PLANET ${Math.round(distance)}`;
 
 /** Point `arrow` from the screen centre at screen point `s` (mirrored when behind), pinned inside the edge. */
 function edgeArrow(arrow, s, cx, cy) {
@@ -224,6 +249,11 @@ export function createHud(root) {
   svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
   const gateLabel = svg('text', { y: 26 }, gateMark);
   const gateArrow = svg('polygon', { class: 'arrow arrow-gate', points: '0,-11 8,8 0,4 -8,8' }, overlay);
+  const planetMark = svg('g', { class: 'planet-mark' }, overlay);
+  svg('circle', { r: 12 }, planetMark);
+  const planetLabel = svg('text', { y: 28 }, planetMark);
+  const planetArrow = svg('polygon', { class: 'arrow arrow-target', points: '0,-11 8,8 0,4 -8,8' }, overlay);
+  const planetAt = new THREE.Vector3();
   const targetMarks = Array.from({ length: MAX_TARGETS }, () => {
     const mark = svg('g', { class: 'target-mark' }, overlay);
     svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, mark);
@@ -237,6 +267,7 @@ export function createHud(root) {
   const flashLevel = { left: 0, right: 0, top: 0, bottom: 0 };
   const warp = el('div', 'warp-flash', root);
   let warpLevel = 0;
+  const entry = el('div', 'entry-wash', root);
 
   const gauges = el('div', 'gauges', root);
   const shield = gauge(gauges, 'SHIELD', 'g-shield');
@@ -383,6 +414,10 @@ export function createHud(root) {
       probeEl.hidden = text === null;
       if (text !== null) probeEl.textContent = text;
     },
+    /** The atmosphere wash over the screen: heat at the edges, cloud in the middle, `level` 0 (none) to 1 (covered). */
+    setEntry(level) {
+      entry.style.opacity = level.toFixed(3);
+    },
     /** The jump to the next sector: the screen flashes cyan-white and fades back over WARP_FADE. */
     warpFlash() {
       warpLevel = 1;
@@ -483,6 +518,17 @@ export function createHud(root) {
         gateMark.setAttribute('transform', `translate(${gs.x},${gs.y})`);
         gateLabel.textContent = gateText(sim.gate.pos.distanceTo(me.position));
       } else if (gateOn) edgeArrow(gateArrow, gs, cx, cy);
+
+      // The descent planet while the descent is open: its distance to the atmosphere in view, an edge arrow out of it.
+      const descent = sim.phase === 'descend' && p.alive ? sim.plan.planets[sim.plan.descent] : null;
+      const ps = descent ? projectToScreen(planetAt.set(...descent.pos), camera, width, height) : null;
+      const planetSeen = descent && onScreen(ps, width, height);
+      planetMark.style.display = planetSeen ? '' : 'none';
+      planetArrow.style.display = descent && !planetSeen ? '' : 'none';
+      if (planetSeen) {
+        planetMark.setAttribute('transform', `translate(${ps.x},${ps.y})`);
+        planetLabel.textContent = planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL));
+      } else if (descent) edgeArrow(planetArrow, ps, cx, cy);
 
       // Each standing ground target: a marker with its distance while it is in view, an edge arrow while it is not.
       let marked = 0;

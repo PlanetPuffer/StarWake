@@ -14,7 +14,9 @@ Work is delivered in playtest checkpoints:
    drone and gunboat), the space creatures (leech, spore jelly, mimic rock)
    and three bosses, the carrier mothership, the dreadnought and the leviathan,
    are in. This checkpoint is done; next: **planet descent**.
-3. Planet descent and space monsters.
+3. **Planet descent and space monsters.** The space creatures came with step 2.
+   Planet descent is in: surfaces in five biomes, the fight on them, and planet
+   sectors in the run.
 
 ## Play locally
 
@@ -84,13 +86,19 @@ at the top left names the sector's number, its environment and its seed, with th
 wave, `BOSS` or `GATE OPEN` beneath; the score and combo sit at the top right,
 and the boss's health bar at the top centre.
 
+From sector 3, about one sector in three centres on a planet: after one wave,
+dive into the marked planet's atmosphere to fight on its surface, then climb past
+the ceiling to meet the boss back in space. The ground targets are optional;
+climbing out early only costs their bonus.
+
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
 pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
 missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` / `Shift+Minus` a
 carrier / a dreadnought / a leviathan, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector, `Shift+N` rebuild this sector as the next
-environment type, `L` drop to the sector's planet surface and its ground targets (again: the next biome),
+environment type, `L` drop to this sector's planet surface and its ground targets, as a planet sector
+(again: the next biome; climbing out goes on to the boss),
 `Shift+C` +1,000 credits (also in the hangar). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), marks the run assisted: it can't set a

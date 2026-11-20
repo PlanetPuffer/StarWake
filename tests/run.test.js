@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sectorSeed, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary, WAVE_WEIGHT,
+  isPlanetSector, foldLeg, sectorOptions,
 } from '../src/sim/run.js';
-import { environmentOf } from '../src/gen/scene.js';
+import { environmentOf, planSector } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
 import { startingProgress } from '../src/sim/progress.js';
 
@@ -143,10 +144,13 @@ test('advanceRun carries score, kills and hull with the 20% repair, and counts o
   const run = createRun(42);
   assert.deepEqual(run, {
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
-    assisted: false, over: false,
+    assisted: false, over: false, planet: false, leg: 'space', carry: null, sectorSeed: sectorSeed(42, 1, null),
   });
   const next = advanceRun(run, sectorSim());
-  assert.deepEqual(next, { ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 50, slot: 1 });
+  assert.deepEqual(next, {
+    ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 50, slot: 1,
+    sectorSeed: sectorSeed(42, 2, 'belt'),
+  });
   assert.equal(run.sector, 1, 'the run passed in is unchanged');
   assert.equal(advanceRun(run, sectorSim({ cleared: false })).sectorsCleared, 0);
   assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0 } })).hull, 100);
@@ -203,4 +207,89 @@ test('a saved run summary is repaired field by field, or dropped when it is not 
     score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
     fromScore: 0, fromSectors: 0, fromChips: 0, assisted: false,
   });
+});
+
+test('about one sector in three from sector 3 is a planet sector, never two in a row, the same for a run seed every time', () => {
+  let eligible = 0, planets = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    let prev = false;
+    for (let k = 1; k <= 12; k++) {
+      const planet = isPlanetSector(seed, k, prev);
+      assert.equal(isPlanetSector(seed, k, prev), planet);
+      if (k < 3) assert.equal(planet, false, `seed ${seed}: sector ${k}`);
+      if (prev) assert.equal(planet, false, `seed ${seed}: two in a row at ${k}`);
+      if (k >= 3 && !prev) { eligible++; if (planet) planets++; }
+      prev = planet;
+    }
+  }
+  assert.ok(planets / eligible > 0.25 && planets / eligible < 0.42, `${planets} of ${eligible}`);
+});
+
+test('a planet sector plans one space wave', () => {
+  for (const s of [3, 6, 11]) {
+    assert.equal(waveCount(s, { planet: true }), 1);
+    assert.equal(planWaves(createRng(s), s, 'belt', { planet: true }).length, 1);
+  }
+});
+
+test('the run carries whether the next sector is a planet sector, starting it in space', () => {
+  let run = createRun(7);
+  for (let k = 2; k <= 10; k++) {
+    const next = advanceRun({ ...run, leg: 'orbit', carry: { combo: 3 } }, sectorSim());
+    assert.equal(next.planet, isPlanetSector(7, k, run.planet));
+    assert.equal(next.leg, 'space');
+    assert.equal(next.carry, null);
+    run = next;
+  }
+});
+
+/** A leg's sim, as foldLeg reads it. */
+const LEG_LOADOUT = { primary: { id: 'pulse', level: 1 } };
+const legSim = (over = {}) => sectorSim({
+  combo: 3, comboTimer: 1.2, flawless: false, cleared: false, loadout: LEG_LOADOUT,
+  player: {
+    dmg: { hull: 42, hullMax: 100, shield: 17 }, flight: { boost: 6 }, selected: 1, novaArmed: false,
+    secondaries: [{ slot: 0, charges: 2, rechargeT: 0.5, phase: 'locking' }, { slot: 2, charges: 0, rechargeT: 3 }],
+    modules: [{ slot: 1, active: 0, cooldown: 7, wasHeld: false }],
+  },
+  ...over,
+});
+
+test('a leg hands the next one its score, hull (unrepaired), shield, boost, combo, flawless and armed state, and banks its kills and chips', () => {
+  const run = { ...createRun(5), sector: 4, planet: true, kills: 10, chips: 50, score: 900 };
+  const next = foldLeg(run, legSim(), 'surface');
+  assert.equal(next.leg, 'surface');
+  assert.equal(next.score, 1200);
+  assert.equal(next.hull, 42);
+  assert.equal(next.slot, 2);
+  assert.equal(next.kills, 15);
+  assert.equal(next.chips, 75);
+  assert.deepEqual(next.carry, {
+    shield: 17, boost: 6, combo: 3, comboTimer: 1.2, flawless: false, loadout: LEG_LOADOUT, novaArmed: false,
+    secondaries: [{ slot: 0, charges: 2, rechargeT: 0.5 }, { slot: 2, charges: 0, rechargeT: 3 }],
+    modules: [{ slot: 1, active: 0, cooldown: 7 }],
+  });
+  assert.equal(next.sector, 4);
+  assert.equal(next.sectorsCleared, run.sectorsCleared);
+  const last = sectorSim({ kills: 2, chips: 0, score: 3000 });
+  assert.equal(advanceRun(next, last).kills, 17, 'kills counted once across the legs');
+  assert.equal(endRun(next, last, startingProgress(1)).summary.kills, 17);
+});
+
+test("sectorOptions builds a sector's legs from the run, on the sector's seed: a planet sector's surface on its descent planet", () => {
+  const carry = { shield: 1, boost: 2, combo: 1, comboTimer: 0, flawless: true };
+  const run = { ...createRun(5), sector: 4, environment: 'belt', planet: true, leg: 'surface', carry, sectorSeed: 777 }; // rebuilt (debug)
+  const o = sectorOptions(run);
+  assert.equal(o.seed, 777);
+  assert.equal(sectorOptions(foldLeg(run, legSim(), 'orbit')).seed, 777, 'a later leg left the rebuilt seed');
+  const planet = planSector(o.seed, null, { descent: true });
+  const p = planet.planets[planet.descent];
+  assert.deepEqual(o.surface, { biome: p.type, ground: p.ground });
+  assert.deepEqual(o.sector, { number: 4, hull: null, score: 0, slot: 0, planet: true, stage: 'surface', carry: run.carry });
+  assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });
+  assert.equal(sectorOptions({ ...run, leg: 'orbit' }).surface, null);
+  const plain = sectorOptions({ ...run, planet: false, leg: 'space', carry: null });
+  assert.equal(plain.seed, 777);
+  assert.equal(plain.surface, null);
+  assert.equal(plain.sector.stage, null);
 });

@@ -52,15 +52,22 @@ export const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-/** The surface for `seed` and `biome`: its sky, ground colours, liquid and sun. */
-export function planSurface(seed, biome) {
+/** The ground palettes ([low, high, steep]) `biome` picks from; a planet of that type wears one of them too. */
+export const groundPalettes = (biome) => BIOME[biome].ground;
+
+/**
+ * The surface for `seed` and `biome`: its sky, ground colours (palette `ground` of the biome's, matching the planet
+ * seen from space, or the seed's pick), liquid and sun.
+ */
+export function planSurface(seed, biome, ground = null) {
   const kind = BIOME[biome];
   if (!kind) throw new Error(`unknown biome '${biome}'`);
   const r = createRng(seed).fork('surface');
   const [zenith, horizon] = r.pick(kind.skies);
-  const ground = r.pick(kind.ground).slice();
+  const picked = r.pick(kind.ground); // drawn either way, so the sun and wind are the same for every palette
+  const colors = (ground === null ? picked : kind.ground[ground]).slice();
   return {
-    seed, biome, sky: { zenith, horizon }, ground,
+    seed, biome, sky: { zenith, horizon }, ground: colors,
     liquid: kind.liquid ? { ...kind.liquid } : null,
     sunElevation: r.range(25, 60) * DEG, sunAzimuth: r.range(0, 360) * DEG, wind: r.range(0, 360) * DEG,
   };

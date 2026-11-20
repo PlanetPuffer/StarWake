@@ -1,13 +1,16 @@
 // A run: a chain of sectors that get harder until you die. Each sector is its own sim, built from a seed derived
 // from the run seed, so a run replays from its seed. The run record carries what crosses a warp (score, kills,
 // hull, the selected secondary) and banks the run into saved progress once, when it ends.
-import { hashSeed } from '../core/rng.js';
-import { environmentOf, seedFor } from '../gen/scene.js';
+import { createRng, hashSeed } from '../core/rng.js';
+import { environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { cleanAmount, isRecord } from './progress.js';
 
 const SEED_SEARCH = 1000; // each seed repeats the last environment with odds of at most 0.3
 const MAX_WAVE = 18;
-const PACK = 3; // darts fly in packs of three
+/** Darts fly in packs of this many. */
+export const DART_PACK = 3;
+const PLANET_FROM = 3;      // planet sectors start at this sector…
+const PLANET_ODDS = 1 / 3;  // …each one with these odds, never two in a row
 const HULL_STEP = 0.12;
 const HULL_CAP = 2.5;
 const DAMAGE_STEP = 0.06;
@@ -30,13 +33,23 @@ export function sectorSeed(runSeed, k, prevEnvironment) {
   throw new Error(`no sector seed within ${SEED_SEARCH} of ${start} that is not ${prevEnvironment}`);
 }
 
+/**
+ * Whether sector `k` of the run from `runSeed` centres on a planet (its objective on the surface): from
+ * PLANET_FROM, with PLANET_ODDS drawn from the run seed, never after one that did (`prevPlanet`). A fixed cadence
+ * would always meet the same boss, since the bosses rotate in threes.
+ */
+export function isPlanetSector(runSeed, k, prevPlanet) {
+  if (k < PLANET_FROM || prevPlanet) return false;
+  return createRng(hashSeed(runSeed, 'planet', k)).next() < PLANET_ODDS;
+}
+
 const ROTATION = ['dreadnought', 'carrier', 'leviathan'];
 
 /** The boss that ends sector `s`: the carrier in sectors 1–2, then the dreadnought, the carrier and the leviathan in turn (the leviathan first in sector 5). */
 export const bossOf = (s) => (s < 3 ? 'carrier' : ROTATION[(s - 3) % 3]);
 
-/** 2 waves in sector 1, 3 in sectors 2–3, 4 from sector 4. */
-export const waveCount = (s) => (s === 1 ? 2 : s <= 3 ? 3 : 4);
+/** 2 waves in sector 1, 3 in sectors 2–3, 4 from sector 4; one before the descent in a planet sector. */
+export const waveCount = (s, { planet = false } = {}) => (planet ? 1 : s === 1 ? 2 : s <= 3 ? 3 : 4);
 
 /** Enemies in wave `w` (0-based) of sector `s`. */
 export const waveSize = (s, w) => Math.min(MAX_WAVE, Math.round(4 + 1.2 * (s - 1) + 1.5 * w));
@@ -90,20 +103,21 @@ export function pickRole(rng, mix) {
 }
 
 /**
- * Every wave of sector `s` (in `environment`) as its groups in spawn order: a dart pack of up to three, or one of
- * any other role. A role past its WAVE_CAP, or heavier than what is left of the wave, becomes a dart pack.
+ * Every wave of sector `s` (in `environment`, a `planet` sector or not) as its groups in spawn order: a dart pack
+ * of up to three, or one of any other role. A role past its WAVE_CAP, or heavier than what is left of the wave,
+ * becomes a dart pack.
  */
-export function planWaves(rng, s, environment = null) {
+export function planWaves(rng, s, environment = null, { planet = false } = {}) {
   const mix = roleMix(s, environment);
   const waves = [];
-  for (let w = 0; w < waveCount(s); w++) {
+  for (let w = 0; w < waveCount(s, { planet }); w++) {
     const groups = [];
     const flown = {};
     for (let left = waveSize(s, w); left > 0;) {
       let role = pickRole(rng, mix);
       const weight = WAVE_WEIGHT[role] ?? 1;
       if ((flown[role] ?? 0) >= (WAVE_CAP[role] ?? Infinity) || weight > left) role = 'dart';
-      const count = role === 'dart' ? Math.min(PACK, left) : 1;
+      const count = role === 'dart' ? Math.min(DART_PACK, left) : 1;
       flown[role] = (flown[role] ?? 0) + count;
       groups.push({ role, count });
       left -= count * (WAVE_WEIGHT[role] ?? 1);
@@ -117,15 +131,26 @@ export function createRun(seed) {
   return {
     seed, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false,
+    planet: false, // this sector centres on a planet
+    leg: 'space',  // the part of a planet sector being flown: space (to the descent), surface, orbit (the boss)
+    carry: null,   // what crosses from one leg to the next (see foldLeg)
+    sectorSeed: sectorSeed(seed, 1, null), // the seed every leg of this sector is built from
   };
 }
 
-/** The run after warping out of `sim`'s sector: the next sector, with the score, kills and hull carried on. */
+/**
+ * The run after warping out of `sim`'s sector: the next sector (a planet sector or not, from its space leg), with
+ * the score, kills and hull carried on.
+ */
 export function advanceRun(run, sim) {
   const { hull, hullMax } = sim.player.dmg;
   return {
     ...run,
+    planet: isPlanetSector(run.seed, run.sector + 1, run.planet),
+    leg: 'space',
+    carry: null,
     sector: run.sector + 1,
+    sectorSeed: sectorSeed(run.seed, run.sector + 1, sim.plan.environment),
     environment: sim.plan.environment,
     score: sim.score,
     kills: run.kills + sim.kills,
@@ -133,6 +158,53 @@ export function advanceRun(run, sim) {
     chips: run.chips + sim.chips,
     hull: Math.min(hullMax, hull + WARP_REPAIR * hullMax),
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
+  };
+}
+
+/**
+ * The run after a leg of a planet sector (`sim`), going on to `leg`: the score, the hull (unrepaired) and the
+ * selected secondary carried as across a warp, the leg's kills and chips banked, and in `carry` for the next leg's
+ * sim the shield, boost, combo and flawless state, and the sector's loadout as it was armed and left (each
+ * secondary's charges and recharge, each module running or cooling down, the nova).
+ */
+export function foldLeg(run, sim, leg) {
+  const { dmg, flight, secondaries, modules, novaArmed } = sim.player;
+  return {
+    ...run,
+    leg,
+    score: sim.score,
+    kills: run.kills + sim.kills,
+    chips: run.chips + sim.chips,
+    hull: dmg.hull,
+    slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
+    carry: {
+      shield: dmg.shield, boost: flight.boost, combo: sim.combo, comboTimer: sim.comboTimer, flawless: sim.flawless,
+      loadout: sim.loadout, novaArmed,
+      secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
+      modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
+    },
+  };
+}
+
+/**
+ * What `createSim` needs to build the run's sector as it stands (its leg, in a planet sector): the sector's seed,
+ * the sector, and on the surface leg the descent planet's biome and palette (or `biome` in its place, debug).
+ */
+export function sectorOptions(run, { biome = null } = {}) {
+  const seed = run.sectorSeed;
+  let surface = null;
+  if (run.planet && run.leg === 'surface') {
+    const plan = planSector(seed, null, { descent: true });
+    const planet = plan.planets[plan.descent];
+    surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
+  }
+  return {
+    seed,
+    sector: {
+      number: run.sector, hull: run.hull, score: run.score, slot: run.slot,
+      planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry,
+    },
+    surface,
   };
 }
 

@@ -3,7 +3,7 @@
 // drains events.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
-import { planSector, STAR_HEAT_RANGE } from '../gen/scene.js';
+import { planSector, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
@@ -21,7 +21,7 @@ import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { BASE_SHIP } from './progress.js';
-import { bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
+import { DART_PACK, bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BREACH, CARRIER_FIGHTERS, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
@@ -34,9 +34,9 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
-  'targetDown', 'objectiveDone', 'lowFlight',
+  'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere',
 ];
-export const BOUNDARY_RADIUS = 1600;
+export { BOUNDARY_RADIUS };
 export const MAX_ENEMIES = 8;
 /** Rock hit points per radius^1.5: the smallest rock breaks in one pulse shot, the largest in about fifty. */
 export const ROCK_TOUGHNESS = 1.6;
@@ -61,8 +61,6 @@ export const BOSS_BONUS = 1000;
 export const SURFACE_BONUS = 400;
 /** The most ground targets a surface has. */
 export const MAX_TARGETS = 6;
-/** Darts come in packs of this many. */
-export const DART_PACK = 3;
 /** On a surface, each full second flown under LOW_HEIGHT over it at over LOW_SPEED of top speed pays this × the combo. */
 export const LOW_POINTS = 20;
 const LOW_HEIGHT = 40;
@@ -158,6 +156,8 @@ const JAWS_DAMAGE = 30;        // …for this (times the sector's damage scale)�
 const JAWS_SHOVE = 45;         // …shoving them this fast
 const START_HEIGHT = 250;      // on a surface the player starts this high over the centre…
 const START_THROTTLE = 0.7;    // …at this throttle, level
+const ORBIT_GAP = 60;          // a planet sector's orbit leg starts this far outside the planet's atmosphere…
+const ORBIT_TILTS = [0, 0.17, 0.35, 0.52]; // …straight towards the arena's centre, or tilted off it this far (rad, 8 ways), to start clear of rocks
 export const GROUND_CRASH = 30; // closing speed (u/s) at which hitting the ground (or water) destroys a ship
 const GROUND_HIT = 2;          // below that, a hit hurts this per unit of closing speed (at least 10, at most 60)…
 const SCRAPE_DPS = 40;         // …and touching it scrapes this off per second
@@ -254,15 +254,21 @@ const SHIP_FLIGHT = Object.entries({
  * progress.js shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight
  * numbers, hull and shield without touching the tuning itself. `sector` (`{ number, hull, score, slot }`, see
  * run.js) makes this a sector of a run: its waves come from the number, and the hull and selected secondary
- * carry over from the last sector. Without one nothing spawns on its own. `surface` (`{ biome }`, one of the
- * terrain's BIOMES) puts the sim on a planet's surface instead of in space: a heightfield (`sim.terrain`) in
+ * carry over from the last sector. Without one nothing spawns on its own. `surface` (`{ biome, ground }`, one of the
+ * terrain's BIOMES and optionally its palette) puts the sim on a planet's surface instead of in space: a heightfield (`sim.terrain`) in
  * place of the rocks, hulks and bodies, a square arena under a ceiling, and atmospheric flight.
+ *
+ * A planet sector (`sector.planet`) is flown in legs, one sim each (`sector.stage`): `space` (one wave, then the
+ * descent: diving into the planet's atmosphere ends the leg), `surface` (climbing past the ceiling ends it) and
+ * `orbit` (beside the planet, the boss, then the gate). A leg's end is an `atmosphere` event; the next leg is the
+ * caller's to build. `sector.carry` (`{ shield, boost, combo, comboTimer, flawless }`) is what the last leg left.
  */
 export function createSim({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null,
 }) {
-  const plan = planSector(seed, environment);
-  const terrain = surface ? createTerrain(planSurface(seed, surface.biome)) : null;
+  const plan = planSector(seed, environment, { descent: sector?.planet === true });
+  const stage = sector?.stage ?? null; // the leg of a planet sector, or null
+  const terrain = surface ? createTerrain(planSurface(seed, surface.biome, surface.ground ?? null)) : null;
   const rng = createRng(seed).fork('sim');
   let events = [];
   let nextId = 0;
@@ -314,7 +320,7 @@ export function createSim({
     };
   }
 
-  const waves = sector ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment) : [];
+  const waves = sector && stage !== 'orbit' ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, { planet: sector.planet === true }) : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
@@ -331,13 +337,15 @@ export function createSim({
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
-    loadout,
+    loadout: sector?.carry?.loadout ?? loadout, // a later leg of a planet sector goes on with the sector's (see takeCarry)
     enemies: [],
     rings: [],          // the jellies' shock rings: { center, r, hit }
     player: makeShip('player', planShip(look, ship.id), pickPalette(look, 'player'), playerParams, null, startPoint, new Quaternion()),
     sector: sector ? sector.number : null,
-    phase: terrain ? 'surface' : sector ? 'arrive' : 'free', // free (no run), surface, arrive, wave, breather, boss, gate, warped
-    phaseTimer: ARRIVE_TIME,
+    stage, // the leg of a planet sector (space, surface, orbit), or null
+    // free (no run), surface, arrive, wave, breather, descend, boss, gate, warped; leaving once a leg has ended
+    phase: terrain ? 'surface' : stage === 'orbit' ? 'boss' : sector ? 'arrive' : 'free',
+    phaseTimer: stage === 'orbit' ? BOSS_DELAY : ARRIVE_TIME,
     waveIndex: 0,
     waveTotal: waves.length,
     gate: null,         // { pos, normal, radius } once the boss is down
@@ -476,6 +484,59 @@ export function createSim({
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
   if (terrain && sector) placeGround(createRng(seed).fork('ground'));
+  if (stage === 'orbit') enterOrbit();
+  if (sector?.carry) takeCarry(sector.carry);
+
+  /** How far `p` is from the nearest rock or hulk surface, up to CLEAR_RADIUS. */
+  function roomAt(p) {
+    _near.length = 0;
+    obstacleGrid.query(p, CLEAR_RADIUS, _near);
+    return Math.min(CLEAR_RADIUS, ..._near.filter((o) => o.alive).map((o) => o.pos.distanceTo(p) - o.radius));
+  }
+
+  /**
+   * The orbit leg: the player just outside the planet's atmosphere on the arena's side, climbing away; the boss
+   * warned. The start is the first spot of ORBIT_TILTS clear of rocks and hulks by CLEAR_RADIUS and inside the arena
+   * (straight out always is), else the clearest of them.
+   */
+  function enterOrbit() {
+    const planet = plan.planets[plan.descent], center = new Vector3(...planet.pos);
+    const out = center.clone().negate().normalize();
+    const side = new Vector3().crossVectors(out, Math.abs(out.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)).normalize();
+    const reach = planet.radius * ATMOSPHERE_SHELL + ORBIT_GAP;
+    let best = null, bestRoom = -Infinity;
+    search: for (const tilt of ORBIT_TILTS) {
+      for (let k = 0; k < (tilt === 0 ? 1 : 8); k++) {
+        const dir = out.clone().applyAxisAngle(side.clone().applyAxisAngle(out, (k / 8) * Math.PI * 2), tilt);
+        const p = center.clone().addScaledVector(dir, reach);
+        if (p.length() > BOUNDARY_RADIUS - 100) continue;
+        const room = roomAt(p);
+        if (room > bestRoom) [best, bestRoom] = [{ p, dir }, room];
+        if (room >= CLEAR_RADIUS) break search;
+      }
+    }
+    const f = player.flight;
+    f.position.copy(best.p);
+    out.copy(best.dir);
+    lookRotation(f.position, _v.copy(f.position).add(out), f.quaternion);
+    f.velocity.copy(out).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * f.throttle);
+    emit({ type: 'bossWarning', role: bossOf(sector.number) });
+  }
+
+  /**
+   * What the last leg of a planet sector left (see foldLeg): the shield, boost, combo, whether the hull is untouched,
+   * the nova, and each secondary's charges and recharge and each module's run or cooldown, by slot.
+   */
+  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules }) {
+    player.dmg.shield = Math.min(shield, player.dmg.shieldMax);
+    player.flight.boost = Math.min(boost, playerParams.boostMax);
+    sim.combo = combo;
+    sim.comboTimer = comboTimer;
+    sim.flawless = flawless;
+    player.novaArmed = novaArmed;
+    for (const { slot, charges, rechargeT } of secondaries) Object.assign(player.secondaries.find((s) => s.slot === slot), { charges, rechargeT });
+    for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
+  }
 
   /**
    * A surface in a run: its ground targets, clamp(3 + ⌈sector / 3⌉, 4, MAX_TARGETS) of them (generators and flak
@@ -1371,15 +1432,15 @@ export function createSim({
     flight.velocity.addScaledVector(gravityAt(bodies, flight.position, _g), dt);
   }
 
-  /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and its ceiling on a surface. */
-  function outsideArena(p, margin = 0) {
+  /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and (with `ceiling`) its ceiling on a surface. */
+  function outsideArena(p, margin = 0, ceiling = true) {
     if (!terrain) return p.length() > BOUNDARY_RADIUS - margin;
-    return Math.abs(p.x) > SURFACE.half - margin || Math.abs(p.z) > SURFACE.half - margin || p.y > terrain.ceiling - margin;
+    return Math.abs(p.x) > SURFACE.half - margin || Math.abs(p.z) > SURFACE.half - margin || (ceiling && p.y > terrain.ceiling - margin);
   }
 
   function keepInside(ship, dt) {
     const f = ship.flight;
-    const outside = outsideArena(f.position);
+    const outside = outsideArena(f.position, 0, ship !== player || stage !== 'surface'); // a surface leg is left by its ceiling
     // The player's autopilot is steered home instead (see step), so its own flight model does the turning.
     if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, startPoint, _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
@@ -1450,7 +1511,8 @@ export function createSim({
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
       if (sim.boss?.hull) pushOutOfHull(ship, sim.boss);
     }
-    for (const b of bodies) {
+    for (const [i, b] of bodies.entries()) {
+      if (ship === player && sim.phase === 'leaving' && i === plan.descent) continue; // on its way down, under the clouds
       const impact = pushOut(ship, b.pos, b.radius);
       if (impact < 0) continue;
       const dmg = (impact > CRASH_SPEED ? clamp(impact * 0.6, 5, 60) : 0) + BODY_CONTACT_DPS * dt;
@@ -1639,6 +1701,11 @@ export function createSim({
 
   function clearWave() {
     emit({ type: 'waveClear', index: sim.waveIndex, total: sim.waveTotal });
+    if (sim.waveIndex + 1 === sim.waveTotal && sector.planet) {
+      sim.phase = 'descend';
+      emit({ type: 'descent' });
+      return;
+    }
     sim.phase = sim.waveIndex + 1 < sim.waveTotal ? 'breather' : 'boss';
     sim.phaseTimer = sim.phase === 'boss' ? BOSS_DELAY : BREATHER;
     if (sim.phase === 'boss') emit({ type: 'bossWarning', role: bossOf(sim.sector) });
@@ -1665,7 +1732,12 @@ export function createSim({
   function direct(dt) {
     if (!player.alive) return;
     if (sim.phase === 'surface') {
-      directSurface(dt);
+      if (stage === 'surface' && player.flight.position.y > terrain.ceiling) leaveLeg(false);
+      else directSurface(dt);
+      return;
+    }
+    if (sim.phase === 'descend') {
+      if (divingIn()) leaveLeg(true);
       return;
     }
     if (sim.phase === 'arrive' || sim.phase === 'breather') {
@@ -1695,6 +1767,19 @@ export function createSim({
       if (next.count <= 0) queue.shift();
     }
     if (queue.length === 0 && !sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex)) clearWave();
+  }
+
+  /** The player is inside the descent planet's atmosphere, closing on the planet. */
+  function divingIn() {
+    const planet = plan.planets[plan.descent], f = player.flight;
+    _v.set(...planet.pos).sub(f.position); // to the planet's centre
+    return _v.length() < planet.radius * ATMOSPHERE_SHELL && f.velocity.dot(_v) > 0;
+  }
+
+  /** This leg of a planet sector is over: down into the atmosphere (`entering`) or up out of it. */
+  function leaveLeg(entering) {
+    sim.phase = 'leaving';
+    emit({ type: 'atmosphere', entering });
   }
 
   /**
