@@ -5,6 +5,10 @@ import { ITEMS } from '../src/sim/arsenal.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { STRUCTURES } from '../src/gen/sites.js';
 import { applyDamage, createDamageable } from '../src/sim/damage.js';
+import { statsFor } from '../src/sim/arsenal.js';
+import { BOSS_ARMOR } from '../src/sim/boss.js';
+import { Vector3 } from 'three';
+import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf } from './simkit.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
@@ -88,4 +92,204 @@ test('without multipliers applyDamage deals what it did', () => {
   const e = createDamageable({ hull: 20 });
   assert.equal(applyDamage(e, 30, { shield: 1, hull: 1.5 }).hullDamage, 20, 'capped at the hull left');
   assert.equal(e.dead, true);
+});
+
+// ---------- every path carries its kind ----------
+
+/** A `role` parked `ahead` of the player in `sim`, stunned, its shield set to `shield` and its hull deep. */
+function parked(sim, role, ahead = 150, { shield = 0 } = {}) {
+  const e = placeAhead(sim, sim.spawnEnemy(role, new Vector3(0, 0, -ahead)), ahead);
+  e.dmg.shield = e.dmg.shieldMax = shield;
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  e.stun = 1e3;
+  return e;
+}
+const lost = (e) => e.dmg.shieldMax - e.dmg.shield + e.dmg.hullMax - e.dmg.hull;
+const hitsOn = (events, e) => events.filter((v) => v.type === 'hit' && v.targetId === e.id);
+/** Keep `e` parked `ahead` (and `side`), still and stunned. */
+const keep = (sim, e, ahead, side = 0) => { placeAhead(sim, e, ahead, side); e.stun = 1e3; };
+const aimAt = (sim, e) => e.flight.position.clone().sub(sim.player.flight.position).normalize();
+
+/** Run `scenario()` (it returns the target) as is, then with `role`'s class swapped to `base`: lost over lost at base. */
+function against(role, base, scenario) {
+  const typed = lost(scenario());
+  const was = ROLE_STATS[role].class;
+  ROLE_STATS[role].class = base;
+  try {
+    return typed / lost(scenario());
+  } finally {
+    ROLE_STATS[role].class = was;
+  }
+}
+
+test("each primary's bolts deal its kind's entry against the class they hit, and say so", () => {
+  const cases = [['rail', 'gunboat', 1.25, 'strong', 120], ['pulse', 'dart', 1.25, 'strong', 120], ['scatter', 'leech', 1.5, 'strong', 40], ['pulse', 'gunboat', 1, null, 120]];
+  for (const [id, role, m, effect, ahead] of cases) { // a leech is small: the scatter gun's cone straddles it from further
+    const sim = arena({ primary: { id, level: 1 } });
+    const e = parked(sim, role, ahead);
+    const ev = run(sim, 1.5, () => (keep(sim, e, ahead), controls(sim, { fire: true })));
+    const hits = hitsOn(ev, e);
+    assert.ok(hits.length > 0, `${id}: no hits on the ${role}`);
+    close(lost(e), hits.length * sim.player.primary.shot.damage * m, 1e-6);
+    for (const h of hits) assert.equal(h.effect, effect, `${id} on a ${role}`);
+  }
+});
+
+test("the drone's bolts are energy", () => {
+  const sim = arena({ modules: [{ id: 'drone', level: 1 }] });
+  const e = parked(sim, 'dart', 200);
+  run(sim, DT, () => controls(sim));
+  run(sim, DT, () => controls(sim, { modules: [true, false] }));
+  const ev = run(sim, 3, () => (keep(sim, e, 200), controls(sim)));
+  const hits = hitsOn(ev, e);
+  assert.ok(hits.length >= 5, `${hits.length} drone hits`);
+  close(lost(e), hits.length * ITEMS.drone.base.damage * 1.25, 1e-6);
+  assert.ok(hits.every((h) => h.effect === 'strong'));
+});
+
+/** A seeker locked on and fired at a parked `role`: the target once the missile has landed, and the events. */
+function seekerOn(role) {
+  const sim = arena({ secondaries: [{ id: 'seeker', level: 1 }, null, null] });
+  const e = parked(sim, role, 250);
+  run(sim, 0.9, () => (keep(sim, e, 250), controls(sim, { secondary: true, aimDir: aimAt(sim, e) })));
+  const ev = run(sim, 4, () => (keep(sim, e, 250), controls(sim, { aimDir: aimAt(sim, e) })));
+  return { e, ev };
+}
+
+test('a seeker missile is explosive: strong on armour, weak on a light ship', () => {
+  for (const [role, m, effect] of [['gunboat', 1.5, 'strong'], ['dart', 0.75, 'weak']]) {
+    const { e, ev } = seekerOn(role);
+    assert.ok(ev.some((v) => v.type === 'ordnanceHit' && v.targetId === e.id), `the missile missed the ${role}`);
+    close(lost(e), statsFor('seeker', 1).damage * m, 1e-6);
+    assert.equal(hitsOn(ev, e)[0].effect, effect);
+  }
+});
+
+test('a flak burst and a mine are explosive', () => {
+  const flak = () => {
+    const sim = arena({ secondaries: [{ id: 'flak', level: 1 }, null, null] });
+    const e = parked(sim, 'gunboat', 120);
+    run(sim, DT, () => (keep(sim, e, 120), controls(sim, { secondary: true })));
+    run(sim, 2, () => (keep(sim, e, 120), controls(sim)));
+    assert.ok(lost(e) > 0, 'the flak missed');
+    return e;
+  };
+  close(against('gunboat', 'creature', flak), 1.5, 1e-9);
+  const mine = () => {
+    const sim = arena({ secondaries: [{ id: 'mines', level: 1 }, null, null] });
+    const e = parked(sim, 'dart', -25);
+    run(sim, DT, () => (keep(sim, e, -25), controls(sim, { secondary: true })));
+    run(sim, 2, () => (keep(sim, e, -25), controls(sim)));
+    assert.ok(lost(e) > 0, 'the mine never blew');
+    return e;
+  };
+  close(against('dart', 'creature', mine), 0.75, 1e-9);
+});
+
+test("the lance is energy, and its first layer is the target's shield", () => {
+  const sim = arena({ secondaries: [{ id: 'lance', level: 1 }, null, null] });
+  const e = parked(sim, 'strafer', 200, { shield: 20 });
+  run(sim, 1.3, () => (keep(sim, e, 200), controls(sim, { secondary: true, aimDir: aimAt(sim, e) })));
+  const ev = run(sim, DT, () => (keep(sim, e, 200), controls(sim, { aimDir: aimAt(sim, e) })));
+  assert.ok(ev.some((v) => v.type === 'beam'), 'no beam');
+  const st = statsFor('lance', 1);
+  assert.equal(e.dmg.shield, 0);
+  close(e.dmg.hullMax - e.dmg.hull, (st.damage - 20 / 1.5) * 1.25, 1e-6);
+  assert.equal(hitsOn(ev, e)[0].effect, 'strong', 'by the shield entry');
+});
+
+test("the nova's shockwave is energy", () => {
+  const nova = () => {
+    const sim = arena({ shield: { id: 'nova', level: 1 } });
+    sim.invincible = false;
+    sim.player.dmg.hull = sim.player.dmg.hullMax = 1e4;
+    sim.player.dmg.shield = 1;
+    const e = parked(sim, 'dart', 25);
+    sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 0, -3)), vel: new Vector3(0, 0, 300), damage: 5, owner: 'enemy', life: 1, radius: 0.6 });
+    const ev = run(sim, DT * 3, () => (keep(sim, e, 25), controls(sim)));
+    assert.ok(ev.some((v) => v.type === 'burst' && v.kind === 'nova'), 'no nova');
+    return e;
+  };
+  close(against('dart', 'armoured', nova), 1.25, 1e-9);
+});
+
+test('enemy fire on the player is untyped and unchanged', () => {
+  const sim = arena();
+  sim.invincible = false;
+  sim.player.dmg.shield = 0;
+  sim.player.dmg.hull = sim.player.dmg.hullMax = 1000;
+  sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 0, -3)), vel: new Vector3(0, 0, 300), damage: 50, owner: 'enemy', life: 1, radius: 0.6 });
+  const ev = run(sim, DT * 3, () => controls(sim));
+  assert.equal(sim.player.dmg.hull, 950);
+  const hits = ev.filter((v) => v.type === 'hit' && v.targetId === sim.player.id);
+  assert.ok(hits.length === 1 && hits[0].effect === null);
+});
+
+test('a warded light ship takes the light entry times the ward, and reads strong', () => {
+  const sim = arena();
+  const e = parked(sim, 'dart', 120);
+  const d = sim.spawnEnemy('shielder', new Vector3(0, 0, -120));
+  const hold = () => { keep(sim, e, 120); placeAhead(sim, d, 120, 30); };
+  run(sim, DT, () => (hold(), controls(sim)));
+  assert.equal(e.wardedBy, d.id, 'not warded');
+  const ev = run(sim, 1, () => (hold(), controls(sim, { fire: true })));
+  const hits = hitsOn(ev, e);
+  assert.ok(hits.length > 0);
+  close(lost(e), hits.length * sim.player.primary.shot.damage * 1.25 * 0.25, 1e-6);
+  assert.ok(hits.every((h) => h.effect === 'strong'));
+});
+
+test("a kinetic bolt on a leviathan's segment hurts the head as a creature", () => {
+  const sim = arena();
+  const boss = sim.spawnBoss(new Vector3(0, 0, -300), 'leviathan');
+  boss.ai.timer = Infinity;
+  const coils = boss.parts.filter((p) => p.role === 'coil');
+  const tail = coils[11].flight.position, dir = tail.clone().sub(coils[10].flight.position).normalize();
+  const before = boss.dmg.hull + boss.dmg.shield;
+  sim.projectiles.spawn({ pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-800), damage: 100, owner: 'player', life: 1, radius: 0.6, kind: 'slug', pierce: 4, damageKind: 'kinetic' });
+  for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  close(before - boss.dmg.hull - boss.dmg.shield, 100 * 0.5 * BOSS_ARMOR * 1.5, 1e-6);
+});
+
+test('a structure takes its class entry from a missile, a bolt and a blast', () => {
+  const sim = inRun('rocky', 6, 1);
+  sim.invincible = true;
+  const hold = high(sim);
+  const silo = sim.structures.find((s) => s.kind === 'silo');
+  sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player', damageKind: 'explosive' });
+  settle(sim, 20, hold);
+  close(silo.hpMax - silo.hp, 40 * 1.5);
+
+  const mast = sim.structures.find((s) => s.kind === 'mast');
+  const burst = (damageKind) => {
+    const before = mast.hp;
+    sim.ordnance.spawn({ kind: 'flak', pos: new Vector3(mast.x + 4, mast.y + 30, mast.z), vel: new Vector3(0, -1, 0), damage: 30, blast: 15, fuse: 1, life: DT / 2, owner: 'player', damageKind });
+    settle(sim, 2, hold);
+    const took = before - mast.hp;
+    mast.hp = before;
+    return took;
+  };
+  const typed = burst('explosive');
+  assert.ok(typed > 0, 'the burst missed the mast');
+  close(typed / burst(null), 1.5, 1e-9);
+
+  const nest = inRun('ice', 6, 1, { environment: 'nebula' });
+  nest.invincible = true;
+  const pod = nest.structures.find((x) => x.kind === 'pod');
+  assert.ok(pod, 'no pod');
+  const ev = shoot(nest, topOf(pod).add(new Vector3(0, 40, 0)), topOf(pod).add(new Vector3(0, -2, 0)), { damage: 10, damageKind: 'kinetic', hold: high(nest) });
+  close(pod.hpMax - pod.hp, 15);
+  assert.ok(ev.some((v) => v.type === 'hit' && v.targetId === null && v.effect === 'strong'), 'the bolt on the pod read other than strong');
+});
+
+test("a rock takes a bolt's raw damage whatever its kind", () => {
+  const sim = arena();
+  const rock = sim.asteroids.find((a) => a.alive && a.radius > 6);
+  rock.pos.copy(sim.player.flight.position).add(new Vector3(0, 0, -100));
+  rock.hp = 1000;
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+  sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 0, -20)), vel: new Vector3(0, 0, -600), damage: 10, owner: 'player', life: 1, radius: 0.6, damageKind: 'kinetic' });
+  const ev = run(sim, 0.5, () => controls(sim));
+  assert.ok(ev.some((v) => v.type === 'hit' && v.targetId === null && v.effect === null), 'no hit on the rock');
+  assert.equal(1000 - rock.hp, 10);
 });

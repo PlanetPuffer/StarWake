@@ -9,6 +9,7 @@ export function createProjectiles(max = 400) {
     damage: 0, owner: 'player', life: 0, radius: 0,
     kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun) or slug (rail driver)
     pierce: 1,    // ships it may still hit before it stops
+    damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     hits: [],     // ids of the ships it has hit, so a piercing slug hurts each one once
   }));
   const free = slots.slice().reverse();
@@ -16,7 +17,7 @@ export function createProjectiles(max = 400) {
   const api = {
     max,
     activeCount: 0,
-    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1 }) {
+    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -30,6 +31,7 @@ export function createProjectiles(max = 400) {
       s.radius = radius;
       s.kind = kind;
       s.pierce = pierce;
+      s.damageKind = damageKind;
       s.hits.length = 0;
       api.activeCount++;
       return true;

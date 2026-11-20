@@ -14,7 +14,7 @@ export function createPrimary(id, level) {
   const st = statsFor(id, level);
   return {
     id, level, stats: st,
-    shot: { period: 0, damage: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id] },
+    shot: { period: 0, damage: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: ITEMS[id].damageKind },
   };
 }
 

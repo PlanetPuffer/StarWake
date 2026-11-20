@@ -141,8 +141,9 @@ test('a flak shell bursts beside a dart it passes within 12 units, or at the end
   const burst = ev.find((e) => e.type === 'burst');
   assert.ok(burst, 'it burst');
   assert.equal(burst.kind, 'flak');
-  assert.ok(burst.pos.distanceTo(dart.flight.position) < 12 + dart.radius + 1);
-  assert.equal(dart.alive, false, '30 damage near the centre of a 30-unit burst kills a dart');
+  const hit = ev.find((e) => e.type === 'hit' && e.targetId === dart.id); // where the burst found the dart
+  assert.ok(hit, 'the burst hurt the dart'); // and left it standing: explosive is weak on a light ship (matchups.js)
+  assert.ok(burst.pos.distanceTo(hit.pos) < 12 + dart.radius + 1);
 
   const open = arena(['flak']);
   const from = open.player.flight.position.clone();
