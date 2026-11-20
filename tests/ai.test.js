@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { leadTarget, steerToward } from '../src/sim/ai.js';
+import { aiControls, leadTarget, steerToward } from '../src/sim/ai.js';
 import { createFlightState } from '../src/sim/flight.js';
 
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -51,4 +51,11 @@ test('steerToward works in the ship frame, not the world frame', () => {
   const s = createFlightState({ quaternion: new Quaternion().setFromAxisAngle(v(0, 1, 0), Math.PI / 2) });
   // Ship now faces world -X; world -Z is to its right.
   assert.ok(steerToward(s, v(0, 0, -1)).yaw > 0);
+});
+
+test('a stunned ship gets no turn, no throttle change and no fire, whatever its role', () => {
+  for (const role of ['dart', 'strafer', 'rammer']) {
+    const c = aiControls({ role, stun: 0.5 }, null, 1 / 60);
+    assert.deepEqual({ ...c }, { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false }, role);
+  }
 });

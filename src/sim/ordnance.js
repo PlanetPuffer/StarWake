@@ -14,7 +14,7 @@ const _axis = new Vector3();
 export function createOrdnance(max = 160) {
   const slots = Array.from({ length: max }, (_, index) => ({
     index, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
-    damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
+    damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
   }));
   const free = slots.slice().reverse();
 
@@ -62,6 +62,7 @@ export function createOrdnance(max = 160) {
       s.fuse = spec.fuse ?? 0;
       s.life = spec.life ?? 0;
       s.arm = spec.arm ?? 0;
+      s.justArmed = false;
       s.turnRate = spec.turnRate ?? 0;
       s.speed = spec.speed ?? spec.vel.length();
       s.target = spec.target ?? null;
@@ -89,7 +90,9 @@ export function createOrdnance(max = 160) {
         }
         if (s.kind === 'missile') home(s, dt);
         else if (s.kind === 'mine') s.vel.multiplyScalar(MINE_DRAG ** dt);
+        const arming = s.arm > 0;
         s.arm = Math.max(0, s.arm - dt);
+        s.justArmed = arming && s.arm === 0; // true for the one step it arms on
         s.prev.copy(s.pos);
         s.pos.addScaledVector(s.vel, dt);
       }

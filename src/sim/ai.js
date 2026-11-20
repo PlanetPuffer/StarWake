@@ -251,6 +251,10 @@ export function createAiState(role, rng) {
 
 const BEHAVIOURS = { dart, strafer, rammer };
 
+/** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire. */
+const STUNNED = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
+
 export function aiControls(ship, sim, dt) {
+  if (ship.stun > 0) return STUNNED;
   return BEHAVIOURS[ship.role](ship, sim, dt);
 }

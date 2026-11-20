@@ -65,9 +65,14 @@ test('life runs out and frees the slot', () => {
 test('mines slow to a stop and count down to armed', () => {
   const o = createOrdnance(2);
   const mine = o.spawn({ kind: 'mine', pos: new Vector3(), vel: new Vector3(0, 0, 40), damage: 60, blast: 25, fuse: 18, arm: 0.5, life: 30, owner: 'player' });
-  for (let i = 0; i < 60; i++) o.step(DT);
+  let armedSteps = 0;
+  for (let i = 0; i < 60; i++) {
+    o.step(DT);
+    if (mine.justArmed) armedSteps++;
+  }
   assert.ok(Math.abs(mine.vel.z - 20) < 0.01, `half speed after a second: ${mine.vel.z}`);
   assert.equal(mine.arm, 0);
+  assert.equal(armedSteps, 1, 'justArmed marks the one step it arms on');
   for (let i = 0; i < 600; i++) o.step(DT);
   assert.ok(mine.vel.length() < 0.1);
 });
