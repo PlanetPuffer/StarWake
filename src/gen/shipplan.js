@@ -668,7 +668,7 @@ function hangarDesign(r) {
  * A dreadnought: a long hull whose prow carries a beam emitter (`emitter`, the glowing muzzle's centre), with a
  * keel, a row of lit windows down each flank, a bank of engines, and mounts for its parts: four turrets (two on
  * the top, two on the belly) and a heat vent on each flank aft, facing out. A monitor is a slab with a raised
- * spine, a long barrel down the prow and radiator fins aft; a trident's prow splits into three prongs, the
+ * spine, a long barrel down the prow, radiator fins and a small tower aft; a trident's prow splits into three prongs, the
  * emitter in the middle one, with a command tower aft.
  */
 function dreadnoughtDesign(r) {
@@ -684,14 +684,14 @@ function dreadnoughtDesign(r) {
     const z = front + hullL * (0.12 + i * 0.1);
     parts.push(part('eye', 'box', [0.05, 0.1, 0.32], [halfAt(hull, z)[0] + 0.01, top - 0.22, z], { mirror: true, material: 'glow' }));
   }
-  let tip, towerZ;
+  let tip;
   if (monitor) {
     parts.push(part('spine', 'chamfer', [W * 0.35, 0.8, L * 0.7], [0, top + 0.35, L * 0.1], { material: 'accent', taper: [0.5, 0.8] }));
     parts.push(part('barrel', 'chamfer', [0.7, 0.7, 4], [0, 0, front - 2], { material: 'dark' }));
     for (const z of [L * 0.28, L * 0.38]) parts.push(part('fin', 'chamfer', [0.12, 1.6, 2.2], [W * 0.3, top + 0.6, z], { mirror: true, material: 'dark' }));
     greebles(r, parts, 6, hull, (q) => [q.range(W * 0.2, W * 0.4), q.range(-L * 0.4, L * 0.1)], { mirror: true });
+    parts.push(part('tower', 'chamfer', [1.0, 1.0, 1.6], [0, top + 0.5, L * 0.36], { taper: [0.8, 0.9] }));
     tip = front - 4;
-    towerZ = L * 0.36;
   } else {
     const prong = L * 0.35;
     parts.push(part('prong', 'chamfer', [W * 0.3, H * 0.55, prong], [0, 0, front - prong / 2], { taper: [0.6, 0.8] }));
@@ -700,10 +700,9 @@ function dreadnoughtDesign(r) {
     parts.push(eye(0.3, [0.36, top + 1.5, L * 0.32 - 1.31], { mirror: true }), eye(0.3, [0, top + 1.5, L * 0.32 - 1.31]));
     greebles(r, parts, 6, hull, (q) => [q.range(W * 0.15, W * 0.38), q.range(-L * 0.25, L * 0.2)], { mirror: true });
     tip = front - prong;
-    towerZ = null;
   }
   parts.push(part('muzzle', 'disc', [0.55, 0.55, 0.01], [0, 0, tip - 0.01], { rot: [0, Math.PI, 0], material: 'glow' }));
-  if (towerZ !== null) parts.push(part('tower', 'chamfer', [1.0, 1.0, 1.6], [0, top + 0.5, towerZ], { taper: [0.8, 0.9] }));
+
   const back = hullZ + hullL / 2;
   const centre = nacelle(parts, [0, 0, back + 0.6], 0.75, 1.6, { material: 'dark' });
   const side = nacelle(parts, [W * 0.3, 0, back + 0.5], 0.55, 1.3, { material: 'dark' });

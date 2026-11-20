@@ -78,7 +78,7 @@ sector.
 - **Hull** 1400, **shield** 150 (the carrier's is 1200 and 150; it has no fighters to chase, so the fight is
   mostly the hull).
 - **Armour:** while a vent stands, the hull takes 40% of the damage. A vent destroyed breaches 12% of the
-  maximum hull, past the shield (`CARRIER_ARMOR` and `BREACH`, the carrier's rule).
+  maximum hull, past the shield (`BOSS_ARMOR` and `BREACH`, the carrier's rule).
   - A **guard** is a part that armours its host and breaches it when destroyed. Hangar bays and vents are
     guards (a stat on the role).
 - **Vent:** hull 140, shield 40, no guns.

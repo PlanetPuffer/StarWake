@@ -244,8 +244,8 @@ export function createSim({
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       stun: 0, // seconds an EMP leaves the ship drifting
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
-      hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a carrier)
-      mount: null, // a carrier's part: where it is pinned (see carrier.js)
+      hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss)
+      mount: null, // a boss's part: where it is pinned (see boss.js)
     };
   }
 
@@ -540,7 +540,7 @@ export function createSim({
     return null;
   }
 
-  /** Enemies that fly on their own: a carrier's parts don't count toward MAX_ENEMIES. */
+  /** Enemies that fly on their own: a boss's parts don't count toward MAX_ENEMIES. */
   function freeEnemies() {
     let n = 0;
     for (const e of sim.enemies) if (!e.mount) n++;
@@ -724,7 +724,7 @@ export function createSim({
   /** The ship's next gun, in world space, written to `out` (the guns take turns). */
   const nextMuzzle = (ship, out) => muzzle(ship, ship.gunIndex++ % ship.plan.guns.length, out);
 
-  /** Seconds between an enemy's shots: its role's, quickened by its carrier's phase for a carrier's turret. */
+  /** Seconds between an enemy's shots: its role's, quickened by its boss's phase for a boss's part. */
   const fireInterval = (e) => ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1);
 
   /** A hangar bay launches up to two fighters out of its mouth, while its carrier has fewer than CARRIER_FIGHTERS out. */
@@ -996,7 +996,7 @@ export function createSim({
     if (impact > CRASH_SPEED) hurt(ship, clamp(impact * 0.6, 5, 60), null, _w.copy(_n).negate(), false);
   };
 
-  /** A ship with a hull (a carrier) breaks every rock it touches; any other is pushed out of the rocks, hulks and boss hull it meets. */
+  /** A ship with a hull (a boss) breaks every rock it touches; any other is pushed out of the rocks, hulks and boss hull it meets. */
   function collideTerrain(ship, dt) {
     if (ship.hull) grind(ship);
     else {
@@ -1408,8 +1408,8 @@ export function createSim({
   }
 
   /**
-   * EMP: enemies in the radius (any part of a carrier's hull) lose their shields (back a regen delay after the
-   * stun) and drift, except a carrier, which is too big to; their bolts vanish.
+   * EMP: enemies in the radius (any part of a boss's hull) lose their shields (back a regen delay after the
+   * stun) and drift, except the boss, which is too big to; their bolts vanish.
    */
   function pulse(st) {
     const c = player.flight.position;
@@ -1417,7 +1417,7 @@ export function createSim({
       if (!e.alive || shipGap(e, c, 0) > st.radius) continue;
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
-      if (e.role !== 'carrier') e.stun = Math.max(e.stun, st.stun);
+      if (e !== sim.boss) e.stun = Math.max(e.stun, st.stun);
     }
     sim.projectiles.forEachActive((b) => {
       if (b.owner === 'enemy' && b.pos.distanceTo(c) <= st.radius) sim.projectiles.kill(b);

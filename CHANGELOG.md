@@ -170,7 +170,8 @@ All notable changes to Starwake are recorded here. The format follows
   - **The beam.** Every few seconds it charges for 2 s
     (`DREADNOUGHT · BEAM CHARGING`, a lock tone, a red line that brightens),
     then sweeps a wide red-orange beam across an 80° arc centred on you over
-    3 s. A pass that crosses you hits once for 45. Rocks, hulks and planets
+    3 s. A pass that crosses you hits once, for 45 scaled up with the sector
+    like all enemy damage. Rocks, hulks and planets
     stop the beam without breaking, so cover works; so does getting out of
     the arc's plane.
   - **Its parts.** Four turrets, two on top and two on the belly, and two heat

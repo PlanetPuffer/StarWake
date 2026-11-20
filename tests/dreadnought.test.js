@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.js';
-import { BEAM_ARC, BEAM_CHARGE, BEAM_DAMAGE, BEAM_SWEEP, BOSS_ARMOR, BREACH, emitterOf } from '../src/sim/boss.js';
+import { BEAM_ARC, BEAM_CHARGE, BEAM_DAMAGE, BEAM_SWEEP, BOSS_ARMOR, BREACH, emitterOf, shipGap } from '../src/sim/boss.js';
 import { bossOf } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls } from './simkit.js';
@@ -44,9 +44,8 @@ test('the carrier ends sectors 1 and 2, then the dreadnought and the carrier tak
  * A quiet arena with a dreadnought 400 ahead of the player, its turrets stunned; `hold` keeps both still (call
  * it before each step). The player is mortal, with a deep hull.
  */
-function beamArena({ seed = 5 } = {}) {
-  const sim = arena({}, {}, seed);
-  const at = new Vector3(0, 0, -400);
+function beamArena({ seed = 5, loadout = {}, at = new Vector3(0, 0, -400) } = {}) {
+  const sim = arena(loadout, {}, seed);
   const boss = sim.spawnBoss(at, 'dreadnought');
   const pose = new Quaternion().copy(boss.flight.quaternion);
   for (const p of boss.parts) p.stun = 1000;
@@ -131,6 +130,23 @@ test('in phase 3 the beam sweeps back across the arc, and each pass can hurt', (
   const ev = fly(sim, hold, BEAM_CHARGE + 2 * BEAM_SWEEP + 0.3);
   assert.equal(ofType(ev, 'playerHit').length, 2);
   assert.equal(boss.ai.mode, 'idle');
+});
+
+test('an EMP strips the dreadnought\'s shield but does not stun it: a sweep it catches keeps moving', () => {
+  const { sim, boss, hold } = beamArena({ loadout: { secondarySlots: 1, secondaries: [{ id: 'emp', level: 1 }] }, at: new Vector3(0, 0, -100) });
+  assert.ok(shipGap(boss, sim.player.flight.position, 0) < 150, 'its hull is in the pulse (150 at level 1)');
+  fly(sim, hold, BEAM_CHARGE + 0.5);
+  assert.equal(boss.ai.mode, 'sweep');
+  const sweep = boss.ai.sweep;
+  for (let i = 0; i < 3; i++) {
+    hold();
+    sim.step(DT, controls(sim, { secondary: true }));
+    sim.drainEvents();
+  }
+  assert.equal(boss.dmg.shield, 0, 'the pulse reached it');
+  assert.equal(boss.stun, 0);
+  fly(sim, hold, 0.5);
+  assert.ok(boss.ai.sweep > sweep + 0.1, `the sweep moved on (${sweep.toFixed(3)} → ${boss.ai.sweep.toFixed(3)})`);
 });
 
 // ---------- the guards ----------

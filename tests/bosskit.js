@@ -32,7 +32,7 @@ export function samples(p, n = 5) {
 }
 
 /** How far point [x, y, z] is outside the box [cx, cy, cz, hx, hy, hz] (negative inside). */
-export const boxGap = ([cx, cy, cz, hx, hy, hz], [x, y, z]) => {
+const boxGap = ([cx, cy, cz, hx, hy, hz], [x, y, z]) => {
   const q = [Math.abs(x - cx) - hx, Math.abs(y - cy) - hy, Math.abs(z - cz) - hz];
   return Math.hypot(...q.map((v) => Math.max(v, 0))) + Math.min(Math.max(...q), 0);
 };
