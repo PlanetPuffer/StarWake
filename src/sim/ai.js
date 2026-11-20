@@ -4,12 +4,13 @@
 // their allies, Gunboats sit beside you and fire their turrets. The bosses circle you while their parts fight
 // (turrets fire at you from their side of the hull): a carrier's hangar bays launch fighters, and a dreadnought
 // sweeps a beam across you. The creatures: Leeches fly at you to latch on, Spore jellies drift near and pulse,
-// Spores home in, and Mimic rocks sit still until they wake, then circle and lunge.
+// Spores home in, and Mimic rocks sit still until they wake, then circle and lunge. On a planet's surface the ground
+// targets stand still: a flak gun fires up at you, a hive sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
-// hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`).
+// hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`, a hive's `brood`).
 import { Quaternion, Vector3 } from 'three';
-import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
+import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
 
 export const ROLE_STATS = {
@@ -60,28 +61,33 @@ export const ROLE_STATS = {
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die) and glowing nodes riding them (its guards).
   leviathan: {
-    hull: 1600, shield: 0, fireInterval: Infinity,
+    hull: 1600, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 10, accel: 30, boostSpeed: 120, boostMax: 1000, boostMinStart: 1, pitchRate: 0.9, yawRate: 0.85, rollRate: 1.2, alignRate: 1.5 },
   },
   coil: { hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, flight: FLIGHT_DEFAULTS },
   node: { hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
-  // The creatures. A jelly's brood bursts from it when it dies; a disguised creature starts hidden (see the world).
+  // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
+  // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
-    hull: 18, shield: 0, fireInterval: Infinity,
+    hull: 18, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 115, minSpeed: 10, accel: 70, pitchRate: 2.4, yawRate: 2.2, rollRate: 3.0, alignRate: 3.5 },
   },
   jelly: {
-    hull: 70, shield: 0, fireInterval: Infinity, brood: 'spore',
+    hull: 70, shield: 0, fireInterval: Infinity, brood: 'spore', creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 22, minSpeed: 0, accel: 10, pitchRate: 0.8, yawRate: 0.8, rollRate: 1.0, alignRate: 1.0 },
   },
   spore: {
-    hull: 6, shield: 0, fireInterval: Infinity,
+    hull: 6, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 5, accel: 30, pitchRate: 1.6, yawRate: 1.6, rollRate: 2.0, alignRate: 2.0 },
   },
   mimic: {
-    hull: 110, shield: 0, fireInterval: Infinity, disguised: true,
+    hull: 110, shield: 0, fireInterval: Infinity, disguised: true, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
   },
+  // Ground targets never fly (the world sets them on the ground).
+  generator: { hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  flak: { hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS },
+  hive: { hull: 220, shield: 0, fireInterval: Infinity, creature: true, flight: FLIGHT_DEFAULTS },
 };
 
 const AIM_TIME = 1.6;          // a sniper aims this long before it fires…
@@ -111,6 +117,19 @@ const STRIKE_REACH = 400;      // it charges at a player this close…
 const STRIKE_CONE = (30 * Math.PI) / 180; // …boosting while its nose is this near them…
 const STRIKE_TIME = 4;         // …for at most this long
 const TURRET_RANGE = 500;
+const FLAK_RANGE = 650;        // a flak gun fires at a player this close…
+const FLAK_CONE = Math.cos((70 * Math.PI) / 180); // …and within 70° of straight up from it
+const HIVE_GAP = 5;            // a hive sends a spore this often…
+const HIVE_REACH = 800;        // …at a player this close…
+export const HIVE_SPORES = 4;  // …while fewer than this many of its spores are alive
+const CLEARANCE = 35;          // on a surface a flier keeps its path this far over the ground (past its radius), or as
+const LOW_CLEARANCE = 6;       // high as a player flying lower is (but never under this)…
+const LOOK_AHEAD = 2;          // …for the next this many seconds, checked at points at most this far apart (a sharp
+const LOOK_SPACING = 8;        // ridge between two is missed);
+const CLIMB = 2;               // it climbs along its heading tipped up by this much of the sky's up (and out from the
+                               // slope ahead) at the closest,
+const STALL_MARGIN = 1.3;      // and its throttle keeps it above this many times its stall speed
+const SKY_UP = new Vector3(0, 1, 0);
 const SCRAMBLE_RETRY = 1;      // a bay with its carrier's fighters all out tries again this soon
 export const LEECH_MAX = 3;    // at most this many leeches latch at once…
 const LEECH_WAIT = 20;         // …the rest wait this far off
@@ -602,12 +621,22 @@ function dreadnought(ship, sim, dt) {
 /** Aim a dreadnought's beam `u` (-0.5 to 0.5) of the way across its arc. */
 const aimAcross = (ai, u) => ai.aim.copy(ai.center).applyAxisAngle(ai.arcAxis, u * BEAM_ARC);
 
-/** A turret fires at the player's lead point inside its range, while they are on its side of the hull (above its mount). */
-function turret(ship, sim) {
+/** A turret fires at the player while they are on its side of the hull (above its mount). */
+const turret = (ship, sim) => gun(ship, sim, ship.mount.up, TURRET_RANGE, 0);
+
+/** A flak gun fires at the player above it. */
+const flak = (ship, sim) => gun(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE);
+
+/**
+ * A fixed gun fires at the player's lead point while they are within `range` and their direction from it is more
+ * than `minDot` along `up` (the cosine of the widest angle from up it fires at).
+ */
+function gun(ship, sim, up, range, minDot) {
   const f = ship.flight, t = target(sim);
   if (!visible(sim)) return HOLD;
   _rel.copy(t.position).sub(f.position);
-  if (_rel.length() > TURRET_RANGE || _rel.dot(ship.mount.up) <= 0) return HOLD;
+  const d = _rel.length();
+  if (d > range || _rel.dot(up) <= minDot * d) return HOLD;
   _rel.copy(t.velocity).sub(f.velocity);
   if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
   return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(f.position).normalize() };
@@ -624,6 +653,22 @@ function hangar(ship, sim, dt) {
   }
   ai.timer = phaseOf(host).launch;
   return SCRAMBLE;
+}
+
+/**
+ * A hive sends a spore every HIVE_GAP at a player within HIVE_REACH, while fewer than HIVE_SPORES of its own fly; its
+ * timer runs only while it could send one, so it is never left about to (the view swells it as the timer ends).
+ */
+function hive(ship, sim, dt) {
+  const ai = ship.ai;
+  if (!visible(sim) || target(sim).position.distanceTo(ship.flight.position) > HIVE_REACH) return HOLD;
+  let mine = 0;
+  for (const e of sim.enemies) if (e.alive && e.parent === ship.id) mine++;
+  if (mine >= HIVE_SPORES) return HOLD;
+  ai.timer -= dt;
+  if (ai.timer > 0) return HOLD;
+  ai.timer = HIVE_GAP;
+  return { ...HOLD, act: 'brood' };
 }
 
 /** Straight at the player, flat out. */
@@ -720,7 +765,8 @@ export function createAiState(role, rng) {
     };
   }
   if (role === 'leviathan') return { axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD) };
-  if (role === 'turret') return { aim: new Vector3() };
+  if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
+  if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3() };
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
@@ -733,6 +779,7 @@ const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   leech, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic,
+  generator: () => HOLD, flak, hive,
 };
 
 /** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge ends. */
@@ -749,5 +796,47 @@ export function aiControls(ship, sim, dt) {
     INTERRUPTS[ship.role]?.(ship.ai);
     return STUNNED;
   }
-  return BEHAVIOURS[ship.role](ship, sim, dt);
+  const c = BEHAVIOURS[ship.role](ship, sim, dt);
+  return sim.terrain && !ship.mount && !ship.grounded && !ship.hidden ? pullUp(ship, sim, c) : c;
+}
+
+/**
+ * The controls `c` of a ship flying free on a surface, with a pull-up: when its path over the next LOOK_AHEAD comes
+ * within its radius plus `clear` of the surface, it steers to climb, along its heading tipped up toward the sky and
+ * out from the slope by how close (a wall too tall to climb is turned from), levelling its wings to the sky as it
+ * goes (a ship rolled over gets no lift); and the throttle of one
+ * that can stall (not a creature, which floats) never lets it slow below STALL_MARGIN × its stall speed. So that a
+ * ship can still reach a player flying low, `clear` is CLEARANCE or the player's own height over the ground,
+ * whichever is lower, and a path that meets the player ends there.
+ */
+function pullUp(ship, sim, c) {
+  const f = ship.flight, terrain = sim.terrain, params = ROLE_STATS[ship.role].flight, p = sim.player;
+  const ahead = Math.min(LOOK_AHEAD, timeToMeet(ship, p));
+  const pp = p.flight.position, under = pp.y - terrain.surfaceAt(pp.x, pp.z) - ship.radius; // its level by the player
+  const clear = p.alive ? Math.max(LOW_CLEARANCE, Math.min(CLEARANCE, under)) : CLEARANCE;
+  const steps = Math.max(1, Math.ceil((f.velocity.length() * ahead) / LOOK_SPACING));
+  let low = Infinity;
+  for (let k = 0; k <= steps; k++) {
+    _a.copy(f.velocity).multiplyScalar((k / steps) * ahead).add(f.position);
+    const gap = _a.y - terrain.surfaceAt(_a.x, _a.z) - ship.radius;
+    if (gap < low) { low = gap; _c.copy(_a); }
+  }
+  const floor = params.maxSpeed * ATMOSPHERE.stall * STALL_MARGIN;
+  const throttle = ROLE_STATS[ship.role].creature ? c.throttle
+    : Math.max(c.throttle, f.velocity.length() < floor ? 1 : throttleFor(f, params, floor));
+  const close = Math.min(1, 1 - low / clear);
+  if (close <= 0) return throttle === c.throttle ? c : { ...c, throttle };
+  terrain.normalAt(_c.x, _c.z, _c).setY(0).add(SKY_UP); // up, and out from the slope it would hit
+  forwardOf(f.quaternion, _b).addScaledVector(_c, CLIMB * close).normalize();
+  return { ...c, ...steerTo(f, _b, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle };
+}
+
+/** How soon `ship`, held to its course, meets the living `player` (their hulls touch); Infinity if it misses them. */
+function timeToMeet(ship, player) {
+  const pos = ship.flight.position, vel = ship.flight.velocity, speed2 = vel.lengthSq();
+  if (!player.alive || speed2 < 1e-6) return Infinity;
+  const t = _b.copy(player.flight.position).sub(pos).dot(vel) / speed2;
+  if (t < 0) return Infinity;
+  const miss = _b.copy(vel).multiplyScalar(t).add(pos).distanceTo(player.flight.position);
+  return miss < ship.radius + player.radius ? t : Infinity;
 }

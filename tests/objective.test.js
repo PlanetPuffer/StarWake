@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { BIOMES } from '../src/gen/terrain.js';
+import { createSim, EVENT_TYPES, SURFACE_BONUS } from '../src/sim/world.js';
+import { DT, controls, run } from './simkit.js';
+
+const surfaceRun = (biome, n, seed = 1, environment = 'belt') =>
+  createSim({ seed, environment, surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 } });
+const targetsOf = (sim) => sim.enemies.filter((e) => e.alive && e.grounded);
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+test('a surface in a run has 4 to 6 ground targets by sector, spread over dry, level ground away from the start', () => {
+  const n = new Vector3();
+  for (const biome of BIOMES) for (const seed of [1, 2, 3]) for (const [sector, count] of [[1, 4], [3, 4], [4, 5], [6, 5], [7, 6], [12, 6]]) {
+    const sim = surfaceRun(biome, sector, seed);
+    const targets = targetsOf(sim), where = `${biome} seed ${seed} sector ${sector}`;
+    assert.equal(targets.length, count, where);
+    assert.deepEqual(sim.objective, { total: count, left: count, done: false }, where);
+    for (const [i, t] of targets.entries()) {
+      const p = t.flight.position, ground = sim.terrain.surfaceAt(p.x, p.z);
+      assert.equal(sim.terrain.liquidAt(p.x, p.z), null, `${where}: a target in the liquid`);
+      assert.ok(sim.terrain.normalAt(p.x, p.z, n).y >= 0.85, `${where}: a target on a slope`);
+      for (let r = 4; r <= 16; r += 4) for (let k = 0; k < 16; k++) { // its footprint: dry, and no drop or wall under it
+        const x = p.x + Math.cos((k / 16) * Math.PI * 2) * r, z = p.z + Math.sin((k / 16) * Math.PI * 2) * r;
+        assert.equal(sim.terrain.liquidAt(x, z), null, `${where}: liquid under a target's edge`);
+        assert.ok(Math.abs(sim.terrain.surfaceAt(x, z) - ground) <= 10, `${where}: the ground ${(sim.terrain.surfaceAt(x, z) - ground).toFixed(1)} off under a target's edge`);
+      }
+      const foot = p.clone().addScaledVector(t.up, -t.plan.foot); // its foot, back down along its up
+      const sunk = sim.terrain.surfaceAt(foot.x, foot.z) - foot.y;
+      assert.ok(sunk >= 0 && sunk <= 0.5, `${where}: its foot ${sunk.toFixed(2)} into the ground`);
+      assert.ok(Math.hypot(p.x, p.z) <= 1500, `${where}: too far out`);
+      assert.ok(flat(p, sim.startPoint) >= 500, `${where}: too near the start`);
+      for (const u of targets.slice(i + 1)) assert.ok(flat(p, u.flight.position) >= 350, `${where}: two targets ${flat(p, u.flight.position).toFixed(0)} apart`);
+    }
+  }
+});
+
+test('the targets mix generators and flak guns, with a hive only where the sector has creatures', () => {
+  const roles = (sim) => new Set(targetsOf(sim).map((t) => t.role));
+  assert.deepEqual(roles(surfaceRun('rocky', 1, 1, 'nebula')), new Set(['generator', 'flak']), 'no creatures in sector 1');
+  assert.deepEqual(roles(surfaceRun('rocky', 4, 1, 'nebula')), new Set(['generator', 'flak', 'hive']));
+  const fields = ['belt', 'nebula', 'wrecks', 'ringed', 'corona'];
+  for (const environment of fields) assert.ok(roles(surfaceRun('ice', 4, 2, environment)).has('hive'), environment);
+});
+
+test('where the mix has mimics, one or two lie dormant on the ground', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const sim = surfaceRun('desert', 4, seed, 'belt');
+    const mimics = sim.enemies.filter((e) => e.role === 'mimic');
+    assert.ok(mimics.length >= 1 && mimics.length <= 2, `seed ${seed}: ${mimics.length} mimics`);
+    for (const m of mimics) {
+      const p = m.flight.position, ground = sim.terrain.surfaceAt(p.x, p.z);
+      assert.ok(m.hidden, 'a mimic shows itself');
+      assert.equal(sim.terrain.liquidAt(p.x, p.z), null);
+      assert.ok(p.y > ground && p.y < ground + m.radius, `${(p.y - ground).toFixed(1)} over the ground`);
+      assert.ok(flat(p, sim.startPoint) >= 500);
+    }
+  }
+  assert.equal(surfaceRun('desert', 4, 1, 'nebula').enemies.filter((e) => e.role === 'mimic').length, 0);
+});
+
+test('each target down is counted; the last pays the surface bonus once, even when two go at once', () => {
+  assert.equal(SURFACE_BONUS, 400);
+  assert.ok(EVENT_TYPES.includes('targetDown') && EVENT_TYPES.includes('objectiveDone'));
+  const sim = surfaceRun('ice', 4, 1, 'nebula');
+  sim.invincible = true;
+  const targets = targetsOf(sim), total = targets.length;
+  const events = [];
+  for (const t of targets.slice(0, total - 2)) {
+    t.dmg.shield = 0;
+    t.dmg.hull = 1;
+    const above = t.flight.position.clone().add(new Vector3(0, 40, 0));
+    sim.player.flight.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+    for (let i = 0; i < 60 && t.alive; i++) {
+      sim.player.flight.position.copy(above);
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim, { aimDir: new Vector3(0, -1, 0), fire: true }));
+      events.push(...sim.drainEvents());
+    }
+    assert.equal(t.alive, false);
+  }
+  const downs = events.filter((e) => e.type === 'targetDown');
+  assert.deepEqual(downs.map((e) => [e.left, e.total, e.role]), targets.slice(0, total - 2).map((t, i) => [total - 1 - i, total, t.role]));
+  assert.equal(sim.objective.left, 2);
+  const before = sim.score;
+  sim.killAllEnemies(); // the last two in one blast
+  const last = [...sim.drainEvents(), ...run(sim, 1, () => controls(sim))];
+  assert.equal(last.filter((e) => e.type === 'targetDown').length, 2);
+  const done = last.filter((e) => e.type === 'objectiveDone');
+  assert.equal(done.length, 1);
+  assert.equal(done[0].bonus, SURFACE_BONUS * 4);
+  assert.equal(sim.score, before + SURFACE_BONUS * 4);
+  assert.deepEqual(sim.objective, { total, left: 0, done: true });
+});
+
+test('a surface outside a run has no targets, and space has no objective', () => {
+  const sandbox = createSim({ seed: 1, surface: { biome: 'rocky' } });
+  assert.equal(sandbox.objective, null);
+  assert.equal(targetsOf(sandbox).length, 0);
+  const space = createSim({ seed: 1, sector: { number: 4, hull: null, score: 0, slot: 0 } });
+  assert.equal(space.objective, null);
+});

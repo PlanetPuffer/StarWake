@@ -21,7 +21,7 @@ import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { BASE_SHIP } from './progress.js';
-import { bossOf, difficulty, planWaves } from './run.js';
+import { bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BREACH, CARRIER_FIGHTERS, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
@@ -34,6 +34,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
+  'targetDown', 'objectiveDone', 'lowFlight',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -51,10 +52,21 @@ export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300,
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250,
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
+  generator: 300, flak: 250, hive: 350,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
 export const BOSS_BONUS = 1000;
+/** On a surface in a run, destroying every ground target pays this × the sector. */
+export const SURFACE_BONUS = 400;
+/** The most ground targets a surface has. */
+export const MAX_TARGETS = 6;
+/** Darts come in packs of this many. */
+export const DART_PACK = 3;
+/** On a surface, each full second flown under LOW_HEIGHT over it at over LOW_SPEED of top speed pays this × the combo. */
+export const LOW_POINTS = 20;
+const LOW_HEIGHT = 40;
+const LOW_SPEED = 0.7;
 export const COMBO_WINDOW = 3;
 export const COMBO_MAX = 8;
 /** A cleared sector pays this × its number, and again this × its number when the hull took no damage. */
@@ -117,7 +129,7 @@ const BOSS_BODY = 120;         // …and this far beyond a body's heat
 const BOSS_TRIES = 24;         // random directions tried when straight ahead is not clear
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
-const CREATURES = new Set(['leech', 'jelly', 'spore', 'mimic', 'leviathan']); // these wear a creature palette, not a raider's
+const isCreature = (role) => ROLE_STATS[role].creature === true; // a creature palette, not a raider's; floats on a surface
 const LATCH_GAP = 1;           // a leech this close to the hull latches on
 const LEECH_DRAIN = 10;        // per second, a latched leech's drain on the shield…
 const LEECH_BITE = 3;          // …and on the hull once the shield is gone (times the sector's damage scale)
@@ -132,6 +144,7 @@ const RING_BAND = 3;
 const RING_SHOVE = 35;         // …and shoving it outward this fast
 const BROOD = 3;               // a jelly bursts into this many spores…
 const BROOD_SPEED = 25;        // …thrown out this fast
+const BROOD_RISE = 1.5;        // a ground target's brood is thrown up, within asin(1 / 1.5) (about 42°) of the sky's up
 const SPORE_POP = 2;           // a spore this close to the hull pops…
 const SPORE_DAMAGE = 8;        // …for this (times the damage scale)
 const MIMIC_WAKE = 130;        // a dormant mimic wakes when the player comes this close
@@ -151,6 +164,17 @@ const SCRAPE_DPS = 40;         // …and touching it scrapes this off per second
 const LAVA_DPS = 60;           // touching lava burns this per second on top
 const SPAWN_HEIGHT = 60;       // a surface spawn point is at least this high over the ground
 const GROUND_STEP = 8;         // a segment is tested against the ground at points at most this far apart
+const GROUND_SINK = 0.4;       // a ground target's base sits this far into the ground, so a slope shows no gap under it
+const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre…
+const TARGET_CLEAR = 500;      // …at least this far from the start…
+const TARGET_SPREAD = 350;     // …and from each other…
+const TARGET_LEVEL = 0.85;     // …on dry ground whose normal is at least this near straight up, with a footprint this
+const TARGET_FOOTPRINT = 16;   // far round that is dry and within FOOT_RISE of its height (no crevasse, cliff or shore
+const FOOT_RISE = 6;           // under its edge), checked on FOOT_RINGS rings of FOOT_POINTS points
+const FOOT_RINGS = 4, FOOT_POINTS = 16;
+const SPOT_GRID = 40;          // ground spots are drawn from a grid this fine over the field, each moved within its cell
+const MIMIC_BURIED = 0.4;      // a dormant mimic on the ground sits this share of its radius over it
+const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this often (seconds) while the objective stands
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -286,6 +310,7 @@ export function createSim({
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss)
       mount: null, // a boss's part: where it is pinned (see boss.js)
+      grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
     };
   }
 
@@ -294,7 +319,9 @@ export function createSim({
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
-  const broods = [];    // spores to hatch at the end of the step: { ship, role, count } (see hatch)
+  const broods = [];    // spores to hatch at the end of the step: { ship, role, count, sent } (see hatch)
+  let fliers = [];      // on a surface in a run: the sector's mix that arrives by air (its mimics lie on the ground)
+  let nextFlier = null; // the role of the surface director's next group, waiting for room
   const startPoint = terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
   const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
   const sim = {
@@ -314,6 +341,8 @@ export function createSim({
     waveIndex: 0,
     waveTotal: waves.length,
     gate: null,         // { pos, normal, radius } once the boss is down
+    objective: null,    // on a surface in a run: its ground targets, { total, left, done }
+    low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
@@ -377,13 +406,30 @@ export function createSim({
       if (!lead) return [];
       const group = [lead];
       if (role !== 'dart') return group;
-      for (let i = 0; i < 2 && group.length < limit; i++) {
+      for (let i = 0; i < DART_PACK - 1 && group.length < limit; i++) {
         const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
         const mate = sim.spawnEnemy('dart', wing, lead.flight.quaternion, look);
         if (!mate) break;
         group.push(mate);
       }
       return group;
+    },
+    /**
+     * A ground target of `role` standing on the surface at (x, z), its up along the ground's normal and its heading
+     * from its look, held there. Ground targets do not count toward MAX_ENEMIES. Null off a surface.
+     */
+    spawnGround(role, x, z, look = rng.int(0, 0xffffffff)) {
+      if (!terrain) return null;
+      const up = terrain.normalAt(x, z, new Vector3());
+      const heading = new Quaternion().setFromAxisAngle(up, (look / 0x100000000) * Math.PI * 2)
+        .multiply(new Quaternion().setFromUnitVectors(UP, up));
+      const e = addEnemy(role, new Vector3(x, terrain.surfaceAt(x, z), z), heading, look);
+      e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
+      e.flight.velocity.set(0, 0, 0);
+      e.flight.throttle = 0;
+      e.grounded = true;
+      e.up = up;
+      return e;
     },
     killAllEnemies() {
       raze(() => true);
@@ -428,6 +474,76 @@ export function createSim({
     const f = player.flight;
     f.throttle = START_THROTTLE;
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
+  }
+  if (terrain && sector) placeGround(createRng(seed).fork('ground'));
+
+  /**
+   * A surface in a run: its ground targets, clamp(3 + ⌈sector / 3⌉, 4, MAX_TARGETS) of them (generators and flak
+   * guns in turn, and hives where the sector's mix has creatures), and one or two dormant mimics where it has mimics,
+   * each on its own spot (see groundSpots; the targets first, if spots run short). The targets are the objective;
+   * with no spot for any, there is none.
+   */
+  function placeGround(r) {
+    const mix = roleMix(sector.number, plan.environment).map(([role]) => role);
+    const kinds = mix.some(isCreature) ? ['generator', 'flak', 'hive'] : ['generator', 'flak'];
+    const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(sector.number / 3)));
+    const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
+    const mimics = mix.includes('mimic') ? r.int(1, 2) : 0;
+    const spots = groundSpots(r, count + mimics);
+    const targets = spots.slice(0, count).map(([x, z], i) => sim.spawnGround(roles[i], x, z, r.int(0, 0xffffffff)));
+    for (const [x, z] of spots.slice(count)) {
+      const heading = new Quaternion().setFromAxisAngle(UP, r.range(0, Math.PI * 2));
+      const m = addEnemy('mimic', new Vector3(x, terrain.surfaceAt(x, z), z), heading, r.int(0, 0xffffffff));
+      m.flight.position.y += m.radius * MIMIC_BURIED;
+      m.flight.velocity.set(0, 0, 0);
+    }
+    sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false } : null;
+    const air = roleMix(sector.number, plan.environment).filter(([role]) => role !== 'mimic');
+    const sum = air.reduce((n, [, p]) => n + p, 0);
+    fliers = air.map(([role, p]) => [role, p / sum]);
+    sim.spawnTimer = ARRIVE_TIME;
+  }
+
+  /**
+   * Up to `n` spots [x, z] for things on the ground: dry and level (TARGET_LEVEL and a level footprint), within
+   * TARGET_FIELD of the centre, TARGET_CLEAR from the start and TARGET_SPREAD from each other.
+   */
+  function groundSpots(r, n) {
+    const cells = [];
+    for (let x = -TARGET_FIELD; x <= TARGET_FIELD; x += SPOT_GRID) {
+      for (let z = -TARGET_FIELD; z <= TARGET_FIELD; z += SPOT_GRID) cells.push([x + r.range(-0.5, 0.5) * SPOT_GRID, z + r.range(-0.5, 0.5) * SPOT_GRID]);
+    }
+    const spots = [], normal = new Vector3();
+    for (const [x, z] of shuffle(r, cells)) {
+      if (spots.length >= n) break;
+      if (Math.hypot(x, z) > TARGET_FIELD || Math.hypot(x - startPoint.x, z - startPoint.z) < TARGET_CLEAR) continue;
+      if (terrain.liquidAt(x, z) || terrain.normalAt(x, z, normal).y < TARGET_LEVEL) continue;
+      if (spots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < TARGET_SPREAD) || !levelFootprint(x, z)) continue;
+      spots.push([x, z]);
+    }
+    return spots;
+  }
+
+  /** `list`, shuffled in place by `r`; returns it. */
+  function shuffle(r, list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = r.int(0, i);
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+
+  /** Whether the ground round (x, z) out to TARGET_FOOTPRINT is dry and within FOOT_RISE of its height there. */
+  function levelFootprint(x, z) {
+    const h = terrain.surfaceAt(x, z);
+    for (let ring = 1; ring <= FOOT_RINGS; ring++) {
+      const r = (ring / FOOT_RINGS) * TARGET_FOOTPRINT;
+      for (let k = 0; k < FOOT_POINTS; k++) {
+        const a = (k / FOOT_POINTS) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        if (terrain.liquidAt(px, pz) || Math.abs(terrain.surfaceAt(px, pz) - h) > FOOT_RISE) return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -588,7 +704,7 @@ export function createSim({
     const tough = sim.difficulty.hull;
     const looks = createRng(look);
     const shipPlan = planShip(looks, role);
-    const palette = pickPalette(looks, CREATURES.has(role) ? 'creature' : 'raider');
+    const palette = pickPalette(looks, isCreature(role) ? 'creature' : 'raider');
     if (stats.disguised) palette.rock = plan.material;
     const enemy = makeShip(role, shipPlan, palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
@@ -651,10 +767,10 @@ export function createSim({
     return null;
   }
 
-  /** Enemies that fly on their own: a boss's parts don't count toward MAX_ENEMIES. */
+  /** Enemies that fly on their own: a boss's parts and ground targets don't count toward MAX_ENEMIES. */
   function freeEnemies() {
     let n = 0;
-    for (const e of sim.enemies) if (!e.mount) n++;
+    for (const e of sim.enemies) if (!e.mount && !e.grounded) n++;
     return n;
   }
 
@@ -697,10 +813,48 @@ export function createSim({
       dropFrom(ship);
     }
     emit({ type: 'despawn', id: ship.id });
+    if (ship.grounded && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
     if (ROLE_STATS[ship.role].guard && host?.alive) breach(host, byPlayer, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
+  }
+
+  /**
+   * A ground target is down, by whatever destroyed it: one fewer left, and with the last the objective is done and
+   * pays SURFACE_BONUS × the sector.
+   */
+  function targetDown(ship) {
+    const o = sim.objective;
+    o.left--;
+    emit({ type: 'targetDown', role: ship.role, left: o.left, total: o.total, pos: ship.flight.position.clone() });
+    if (o.left > 0) return;
+    o.done = true;
+    const bonus = SURFACE_BONUS * sim.sector;
+    sim.score += bonus;
+    emit({ type: 'objectiveDone', bonus });
+  }
+
+  /**
+   * Low flight: under LOW_HEIGHT over the surface (the liquid's, over a sea or lava) at over LOW_SPEED of top speed.
+   * Each full second of it pays LOW_POINTS × the combo and keeps a running combo from running out; it is announced
+   * when it starts and stops, and a part second is lost when it stops.
+   */
+  function stepLowFlight(dt) {
+    const low = sim.low, f = player.flight;
+    const on = player.alive && f.position.y - terrain.surfaceAt(f.position.x, f.position.z) < LOW_HEIGHT
+      && f.velocity.length() > LOW_SPEED * playerParams.maxSpeed;
+    if (on !== low.on) {
+      low.on = on;
+      low.time = 0;
+      emit({ type: 'lowFlight', on });
+    }
+    if (!on) return;
+    low.time += dt;
+    if (low.time < 1) return;
+    low.time -= 1;
+    sim.score += LOW_POINTS * sim.combo;
+    if (sim.comboTimer > 0) sim.comboTimer = COMBO_WINDOW;
   }
 
   /** A guard blew: its boss's hull takes BREACH of its maximum, past the shield and the armour. */
@@ -975,14 +1129,17 @@ export function createSim({
       const spores = phaseOf(ship).spores;
       if (spores > 0) broods.push({ ship: ship.parts.findLast((p) => p.role === 'coil'), role: 'spore', count: spores }); // shed from its tail at the next hatch
     },
+    brood: (ship) => {
+      if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: 'spore', count: 1, sent: true });
+    },
     pulse: (ship) => {
       sim.rings.push({ center: ship.flight.position.clone(), r: 0, hit: false });
       emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: RING_MAX, speed: RING_SPEED });
     },
   };
 
-  /** An enemy the world holds in place rather than flies: a boss's part, a latched leech, a dormant mimic. */
-  const anchored = (e) => e.mount !== null || e.hidden || (e.role === 'leech' && e.ai.mode === 'latched');
+  /** An enemy the world holds in place rather than flies: a boss's part, a ground target, a latched leech, a dormant mimic. */
+  const anchored = (e) => e.mount !== null || e.grounded || e.hidden || (e.role === 'leech' && e.ai.mode === 'latched');
 
   /**
    * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
@@ -1088,18 +1245,25 @@ export function createSim({
   }
 
   /**
-   * Each brood since the last hatch bursts out of its ship, thrown outward, part of its wave (not held back by
-   * MAX_ENEMIES): a jelly's where it died, a charging leviathan's from its tail. Hatched after the step's damage, so
+   * Each brood since the last hatch bursts out of its ship, thrown outward (up out of its top and nose first, from a
+   * hive), part
+   * of its wave (not held back by MAX_ENEMIES) and marked as its ship's (`parent`): a jelly's where it died, a
+   * charging leviathan's from its tail, a hive's spore. Hatched after the step's damage, so
    * the blast that killed a jelly never meets the spores it frees, and no loop over the enemies sees the list grow
-   * under it.
+   * under it; a spore a ship `sent` hatches only if the ship lived through the step.
    */
   function hatch() {
-    for (const { ship, role, count } of broods) {
+    for (const { ship, role, count, sent } of broods) {
+      if (sent && !ship.alive) continue;
       for (let i = 0; i < count; i++) {
         const out = randomUnit(rng, new Vector3());
-        const spore = addEnemy(role, out.clone().multiplyScalar(ship.radius).add(ship.flight.position), undefined, rng.int(0, 0xffffffff));
+        if (ship.grounded) out.addScaledVector(UP, BROOD_RISE).normalize();
+        const at = out.clone().multiplyScalar(ship.radius).add(ship.flight.position);
+        const heading = ship.grounded ? lookRotation(at, _v.copy(at).add(out), new Quaternion()) : undefined; // nose first out of a hive
+        const spore = addEnemy(role, at, heading, rng.int(0, 0xffffffff));
         spore.flight.velocity.copy(ship.flight.velocity).addScaledVector(out, BROOD_SPEED);
         spore.wave = ship.wave;
+        spore.parent = ship.id;
       }
     }
     broods.length = 0;
@@ -1500,6 +1664,10 @@ export function createSim({
    */
   function direct(dt) {
     if (!player.alive) return;
+    if (sim.phase === 'surface') {
+      directSurface(dt);
+      return;
+    }
     if (sim.phase === 'arrive' || sim.phase === 'breather') {
       sim.phaseTimer -= dt;
       if (sim.phaseTimer <= 0) startWave(sim.phase === 'arrive' ? 0 : sim.waveIndex + 1);
@@ -1527,6 +1695,21 @@ export function createSim({
       if (next.count <= 0) queue.shift();
     }
     if (queue.length === 0 && !sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex)) clearWave();
+  }
+
+  /**
+   * The surface director: while the objective stands, a group from the sector's mix every SURFACE_GAP, once it fits
+   * under MAX_ENEMIES, at a clear spot round the player (see findSpawnPoint). Without an objective, nothing.
+   */
+  function directSurface(dt) {
+    if (!sim.objective || sim.objective.done) return;
+    sim.spawnTimer -= dt;
+    if (sim.spawnTimer > 0) return;
+    nextFlier ??= pickRole(rng, fliers);
+    if (MAX_ENEMIES - freeEnemies() < (nextFlier === 'dart' ? DART_PACK : 1)) return;
+    if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
+    nextFlier = null;
+    sim.spawnTimer = rng.range(...SURFACE_GAP);
   }
 
   /**
@@ -1906,7 +2089,7 @@ export function createSim({
     }
     sim.enemies.forEach((e, i) => {
       if (anchored(e)) return;
-      const fly = terrain && !CREATURES.has(e.role) ? stepAtmosphere : stepFlight; // creatures float
+      const fly = terrain && !isCreature(e.role) ? stepAtmosphere : stepFlight; // creatures float
       fly(e.flight, enemyControls[i], ROLE_STATS[e.role].flight, dt);
       pull(e.flight, dt);
       keepInside(e, dt);
@@ -1938,6 +2121,7 @@ export function createSim({
     collideOrdnance();
     detonateRammers();
     if (player.alive) collideTerrain(player, dt);
+    if (terrain) stepLowFlight(dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
     for (const e of sim.enemies) if (e.alive && e.role === 'coil') grind(e); // a leviathan's body breaks the rocks it passes through
     hatch();

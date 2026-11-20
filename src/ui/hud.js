@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { ROLE_STATS, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
-import { MAX_ENEMIES, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
+import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
@@ -150,8 +150,10 @@ export function phaseLabel(sim) {
     case 'boss': return 'BOSS';
     case 'gate': return 'GATE OPEN';
     case 'surface': {
-      const p = sim.player;
-      return p.alive ? `ALT ${Math.round(p.flight.position.y - sim.terrain.surfaceAt(p.flight.position.x, p.flight.position.z))}` : '';
+      const p = sim.player, o = sim.objective;
+      if (!p.alive) return '';
+      const alt = `ALT ${Math.round(p.flight.position.y - sim.terrain.surfaceAt(p.flight.position.x, p.flight.position.z))}`;
+      return o ? `TARGETS ${o.total - o.left}/${o.total} · ${alt}` : alt;
     }
     default: return '';
   }
@@ -185,6 +187,13 @@ export const comboText = (sim) => (sim.combo > 1 ? `×${sim.combo}` : '');
 /** The gate marker's label: its distance in whole units. */
 export const gateText = (distance) => `GATE ${Math.round(distance)}`;
 
+/** A ground target marker's label: its distance in whole units. */
+export const targetText = (distance) => `${Math.round(distance)}`;
+
+/** The messages as the ground targets fall: one down with `left` standing, and the last with the bonus it paid. */
+export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
+export const objectiveText = (bonus) => `GROUND TARGETS DESTROYED · +${scoreText(bonus)}`;
+
 /** Point `arrow` from the screen centre at screen point `s` (mirrored when behind), pinned inside the edge. */
 function edgeArrow(arrow, s, cx, cy) {
   let dx = s.x - cx, dy = s.y - cy;
@@ -215,6 +224,11 @@ export function createHud(root) {
   svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
   const gateLabel = svg('text', { y: 26 }, gateMark);
   const gateArrow = svg('polygon', { class: 'arrow arrow-gate', points: '0,-11 8,8 0,4 -8,8' }, overlay);
+  const targetMarks = Array.from({ length: MAX_TARGETS }, () => {
+    const mark = svg('g', { class: 'target-mark' }, overlay);
+    svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, mark);
+    return { mark, label: svg('text', { y: 22 }, mark), arrow: svg('polygon', { class: 'arrow arrow-target', points: '0,-9 7,7 0,3 -7,7' }, overlay) };
+  });
 
   const flash = {
     left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
@@ -249,6 +263,7 @@ export function createHud(root) {
   const comboRow = el('div', 'combo', board);
   const comboEl = el('span', 'combo-text', comboRow);
   const comboFill = el('span', 'combo-fill', el('span', 'combo-bar', comboRow));
+  const lowEl = el('div', 'low-flight', board, 'LOW FLIGHT');
   const fpsEl = el('div', 'fps', board, '-- FPS');
   const probeEl = el('div', 'probe', board);
   probeEl.hidden = true;
@@ -397,6 +412,7 @@ export function createHud(root) {
       comboEl.textContent = comboText(sim);
       comboRow.classList.toggle('on', sim.comboTimer > 0);
       comboFill.style.transform = `scaleX(${(sim.comboTimer / COMBO_WINDOW).toFixed(3)})`;
+      lowEl.classList.toggle('on', sim.low?.on === true);
       fpsEl.textContent = `${Math.round(fps)} FPS`;
       const bar = bossBar(sim);
       bossEl.hidden = bar === null;
@@ -436,12 +452,13 @@ export function createHud(root) {
         steerLine.setAttribute('x2', c.x); steerLine.setAttribute('y2', c.y);
       }
 
-      // One arrow per enemy that flies on its own (a boss's parts ride on it) and has shown itself (a dormant mimic
-      // has not), as many as the pool holds (a jelly's brood can take the field past MAX_ENEMIES).
+      // One arrow per enemy that flies on its own (a boss's parts ride on it; ground targets have their own markers)
+      // and has shown itself (a dormant mimic has not), as many as the pool holds (a jelly's brood can take the
+      // field past MAX_ENEMIES).
       const me = view.poseOf(p);
       let shown = 0;
       for (const e of sim.enemies) {
-        if (e.mount || e.hidden || shown >= arrows.length) continue;
+        if (e.mount || e.grounded || e.hidden || shown >= arrows.length) continue;
         const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
@@ -466,6 +483,23 @@ export function createHud(root) {
         gateMark.setAttribute('transform', `translate(${gs.x},${gs.y})`);
         gateLabel.textContent = gateText(sim.gate.pos.distanceTo(me.position));
       } else if (gateOn) edgeArrow(gateArrow, gs, cx, cy);
+
+      // Each standing ground target: a marker with its distance while it is in view, an edge arrow while it is not.
+      let marked = 0;
+      for (const e of sim.enemies) {
+        if (!e.grounded || !e.alive || !p.alive || marked >= targetMarks.length) continue;
+        const { mark, label, arrow } = targetMarks[marked++];
+        const at = view.poseOf(e).position;
+        const s = projectToScreen(at, camera, width, height);
+        const seen = onScreen(s, width, height);
+        mark.style.display = seen ? '' : 'none';
+        arrow.style.display = seen ? 'none' : '';
+        if (seen) {
+          mark.setAttribute('transform', `translate(${s.x},${s.y})`);
+          label.textContent = targetText(at.distanceTo(me.position));
+        } else edgeArrow(arrow, s, cx, cy);
+      }
+      for (let i = marked; i < targetMarks.length; i++) targetMarks[i].mark.style.display = targetMarks[i].arrow.style.display = 'none';
 
       const target = p.alive && p.target?.alive ? p.target : null;
       const targetAt = target ? view.poseOf(target).position : null;
