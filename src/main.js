@@ -17,7 +17,7 @@ import { BIOMES } from './gen/terrain.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
 import { armedLoadout, buy, chooseShip, mergeProgress, shipStats, startingProgress } from './sim/progress.js';
-import { advanceRun, createRun, endRun, mergeSummary, sectorSeed } from './sim/run.js';
+import { advanceRun, createRun, endRun, foldLeg, mergeSummary, sectorOptions } from './sim/run.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
@@ -119,15 +119,14 @@ function showBackdrop() {
 }
 
 /**
- * Build the run's current sector, armed from what you own, carrying the run's score, hull and selected slot; with
- * a `biome`, on a planet's surface of that biome.
+ * Build the run's current sector (its leg, in a planet sector), armed from what you own, carrying what the run
+ * carries (see sectorOptions); `seed` and `biome` replace the sector's own (debug). The orbit leg arrives
+ * unannounced: its boss warning speaks for it.
  */
-function buildSector(seed = sectorSeed(run.seed, run.sector, run.environment), biome = null) {
-  show(createSim({
-    seed, tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress),
-    sector: { number: run.sector, hull: run.hull, score: run.score, slot: run.slot }, surface: biome ? { biome } : null,
-  }));
-  hud.message(biome ? `SECTOR ${run.sector} · ${biome.toUpperCase()} SURFACE` : `SECTOR ${run.sector} · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()}`, ARRIVE_TIME);
+function buildSector({ seed, biome } = {}) {
+  show(createSim({ tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress), ...sectorOptions(run, { seed, biome }) }));
+  if (sim.terrain) hud.message(`SECTOR ${run.sector} · ${sim.terrain.plan.biome.toUpperCase()} SURFACE`, ARRIVE_TIME);
+  else if (run.leg !== 'orbit') hud.message(`SECTOR ${run.sector} · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()}`, ARRIVE_TIME);
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */
@@ -406,16 +405,15 @@ function spawnBossAhead(role) {
 }
 
 /**
- * Debug: this sector again on a planet's surface: the biome of its first planet with one (a rocky or icy world),
- * else rocky; on a surface already, the next biome. Marks the run assisted.
+ * Debug: down to this sector's surface leg, making it a planet sector, on its descent planet's biome; on a surface
+ * already, the next biome. Marks the run assisted.
  */
 function debugSurface() {
   if (!sim.player.alive) return;
   run.assisted = true;
-  const biome = sim.terrain
-    ? BIOMES[(BIOMES.indexOf(sim.terrain.plan.biome) + 1) % BIOMES.length]
-    : sim.plan.planets.find((planet) => BIOMES.includes(planet.type))?.type ?? 'rocky';
-  buildSector(sim.seed, biome);
+  const biome = sim.terrain ? BIOMES[(BIOMES.indexOf(sim.terrain.plan.biome) + 1) % BIOMES.length] : null;
+  run = foldLeg({ ...run, planet: true }, sim, 'surface');
+  buildSector({ seed: sim.seed, biome });
 }
 
 /**
@@ -429,7 +427,10 @@ function debugRebuild(seed) {
   if (seed === undefined) {
     run = advanceRun(run, sim);
     buildSector();
-  } else buildSector(seed);
+  } else {
+    run = { ...run, leg: 'space', carry: null };
+    buildSector({ seed });
+  }
   return true;
 }
 

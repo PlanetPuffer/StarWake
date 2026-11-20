@@ -2,7 +2,7 @@
 // from the run seed, so a run replays from its seed. The run record carries what crosses a warp (score, kills,
 // hull, the selected secondary) and banks the run into saved progress once, when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
-import { environmentOf, seedFor } from '../gen/scene.js';
+import { environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { cleanAmount, isRecord } from './progress.js';
 
 const SEED_SEARCH = 1000; // each seed repeats the last environment with odds of at most 0.3
@@ -156,6 +156,47 @@ export function advanceRun(run, sim) {
     chips: run.chips + sim.chips,
     hull: Math.min(hullMax, hull + WARP_REPAIR * hullMax),
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
+  };
+}
+
+/**
+ * The run after a leg of a planet sector (`sim`), going on to `leg`: the score, the hull (unrepaired) and the
+ * selected secondary carried as across a warp, the leg's kills and chips banked, and the shield, boost, combo and
+ * flawless state in `carry` for the next leg's sim.
+ */
+export function foldLeg(run, sim, leg) {
+  const { dmg, flight } = sim.player;
+  return {
+    ...run,
+    leg,
+    score: sim.score,
+    kills: run.kills + sim.kills,
+    chips: run.chips + sim.chips,
+    hull: dmg.hull,
+    slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
+    carry: { shield: dmg.shield, boost: flight.boost, combo: sim.combo, comboTimer: sim.comboTimer, flawless: sim.flawless },
+  };
+}
+
+/**
+ * What `createSim` needs to build the run's sector as it stands (its leg, in a planet sector): the seed (the
+ * sector's own, or `seed` to replace it, debug), the sector, and on the surface leg the descent planet's biome and
+ * palette (or `biome` in its place, debug).
+ */
+export function sectorOptions(run, { seed = sectorSeed(run.seed, run.sector, run.environment), biome = null } = {}) {
+  let surface = null;
+  if (run.planet && run.leg === 'surface') {
+    const plan = planSector(seed, null, { descent: true });
+    const planet = plan.planets[plan.descent];
+    surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
+  }
+  return {
+    seed,
+    sector: {
+      number: run.sector, hull: run.hull, score: run.score, slot: run.slot,
+      planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry,
+    },
+    surface,
   };
 }
 

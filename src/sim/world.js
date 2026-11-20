@@ -253,8 +253,8 @@ const SHIP_FLIGHT = Object.entries({
  * progress.js shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight
  * numbers, hull and shield without touching the tuning itself. `sector` (`{ number, hull, score, slot }`, see
  * run.js) makes this a sector of a run: its waves come from the number, and the hull and selected secondary
- * carry over from the last sector. Without one nothing spawns on its own. `surface` (`{ biome }`, one of the
- * terrain's BIOMES) puts the sim on a planet's surface instead of in space: a heightfield (`sim.terrain`) in
+ * carry over from the last sector. Without one nothing spawns on its own. `surface` (`{ biome, ground }`, one of the
+ * terrain's BIOMES and optionally its palette) puts the sim on a planet's surface instead of in space: a heightfield (`sim.terrain`) in
  * place of the rocks, hulks and bodies, a square arena under a ceiling, and atmospheric flight.
  *
  * A planet sector (`sector.planet`) is flown in legs, one sim each (`sector.stage`): `space` (one wave, then the
@@ -267,7 +267,7 @@ export function createSim({
 }) {
   const plan = planSector(seed, environment, { descent: sector?.planet === true });
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
-  const terrain = surface ? createTerrain(planSurface(seed, surface.biome)) : null;
+  const terrain = surface ? createTerrain(planSurface(seed, surface.biome, surface.ground ?? null)) : null;
   const rng = createRng(seed).fork('sim');
   let events = [];
   let nextId = 0;

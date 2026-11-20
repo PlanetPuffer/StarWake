@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sectorSeed, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary, WAVE_WEIGHT,
-  isPlanetSector,
+  isPlanetSector, foldLeg, sectorOptions,
 } from '../src/sim/run.js';
-import { environmentOf } from '../src/gen/scene.js';
+import { environmentOf, planSector } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
 import { startingProgress } from '../src/sim/progress.js';
 
@@ -238,4 +238,44 @@ test('the run carries whether the next sector is a planet sector, starting it in
     assert.equal(next.carry, null);
     run = next;
   }
+});
+
+/** A leg's sim, as foldLeg reads it. */
+const legSim = (over = {}) => sectorSim({
+  combo: 3, comboTimer: 1.2, flawless: false, cleared: false,
+  player: { dmg: { hull: 42, hullMax: 100, shield: 17 }, flight: { boost: 6 }, secondaries: [{ slot: 0 }, { slot: 2 }], selected: 1 },
+  ...over,
+});
+
+test('a leg hands the next one its score, hull (unrepaired), shield, boost, combo and flawless, and banks its kills and chips', () => {
+  const run = { ...createRun(5), sector: 4, planet: true, kills: 10, chips: 50, score: 900 };
+  const next = foldLeg(run, legSim(), 'surface');
+  assert.equal(next.leg, 'surface');
+  assert.equal(next.score, 1200);
+  assert.equal(next.hull, 42);
+  assert.equal(next.slot, 2);
+  assert.equal(next.kills, 15);
+  assert.equal(next.chips, 75);
+  assert.deepEqual(next.carry, { shield: 17, boost: 6, combo: 3, comboTimer: 1.2, flawless: false });
+  assert.equal(next.sector, 4);
+  assert.equal(next.sectorsCleared, run.sectorsCleared);
+  const last = sectorSim({ kills: 2, chips: 0, score: 3000 });
+  assert.equal(advanceRun(next, last).kills, 17, 'kills counted once across the legs');
+  assert.equal(endRun(next, last, startingProgress(1)).summary.kills, 17);
+});
+
+test("sectorOptions builds a sector's legs from the run: a planet sector's surface on its descent planet", () => {
+  const run = { ...createRun(5), sector: 4, environment: 'belt', planet: true, leg: 'surface', carry: { shield: 1, boost: 2, combo: 1, comboTimer: 0, flawless: true } };
+  const o = sectorOptions(run);
+  assert.equal(o.seed, sectorSeed(5, 4, 'belt'));
+  const planet = planSector(o.seed, null, { descent: true });
+  const p = planet.planets[planet.descent];
+  assert.deepEqual(o.surface, { biome: p.type, ground: p.ground });
+  assert.deepEqual(o.sector, { number: 4, hull: null, score: 0, slot: 0, planet: true, stage: 'surface', carry: run.carry });
+  assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });
+  assert.equal(sectorOptions({ ...run, leg: 'orbit' }).surface, null);
+  const plain = sectorOptions({ ...run, planet: false, leg: 'space', carry: null }, { seed: 99 });
+  assert.equal(plain.seed, 99);
+  assert.equal(plain.surface, null);
+  assert.equal(plain.sector.stage, null);
 });
