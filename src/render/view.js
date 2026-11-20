@@ -119,7 +119,7 @@ export function createView(sim, gfx) {
       case 'missile': case 'flakFire': effects.sparks(ev.pos, false); break;
       case 'beam': ordnance.beam(ev.from, ev.to, ev.owner); break;
       case 'burst': ordnance.burst(ev.pos, ev.radius); break;
-      case 'mineArm': effects.sparks(ev.pos, false); break;
+      case 'mineArm': case 'scramble': effects.sparks(ev.pos, false); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'gateOpen': gate.show(sim.gate); break;
       case 'pickup': {

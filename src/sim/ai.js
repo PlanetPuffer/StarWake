@@ -1,11 +1,14 @@
 // Enemy behaviour. Each role turns a picture of the fight into flight controls:
 // Darts swarm and dive, Strafers circle and burst, Rammers charge; Snipers hang back and aim a beam, Minelayers
 // sow mines across your path, Missile frigates keep their distance and launch missiles, Shield drones shelter
-// their allies, Gunboats sit beside you and fire their turrets.
+// their allies, Gunboats sit beside you and fire their turrets. A carrier circles you broadside while its parts
+// fight: its turrets fire at you from their side of the hull and its hangar bays launch fighters.
 // Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
-// role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`).
+// role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
+// hangar bay's `scramble`).
 import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
+import { CARRIER_FIGHTERS, CARRIER_PHASES } from './carrier.js';
 
 export const ROLE_STATS = {
   dart: {
@@ -40,6 +43,13 @@ export const ROLE_STATS = {
     hull: 140, shield: 60, fireInterval: 0.35,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 50, minSpeed: 10, pitchRate: 0.9, yawRate: 0.8, rollRate: 1.2, alignRate: 1.5 },
   },
+  carrier: {
+    hull: 1200, shield: 150, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 4, accel: 8, pitchRate: 0.25, yawRate: 0.22, rollRate: 0.3, alignRate: 0.6 },
+  },
+  // A carrier's parts never fly (the world pins them to their mounts).
+  turret: { hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
+  hangar: { hull: 160, shield: 40, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
 };
 
 const AIM_TIME = 1.6;          // a sniper aims this long before it fires…
@@ -62,6 +72,9 @@ const DRONE_ALONE = 300;       // with no allies it keeps this far from the play
 const ALLY_RANGE = 600;
 const GUNBOAT_SIDE = 220;      // a gunboat holds this far off the player's side…
 const GUNBOAT_RANGE = 450;     // …and its turrets fire inside this range
+const CARRIER_CIRCLE = 150;    // a carrier aims this far along its circle round the player, so it keeps moving
+const TURRET_RANGE = 500;
+const SCRAMBLE_RETRY = 1;      // a bay with its carrier's fighters all out tries again this soon
 
 const STEER_GAIN = 2.5;
 const BANK = 0.7;
@@ -440,6 +453,46 @@ function gunboat(ship, sim) {
   return { ...c, fire: true, aim: ai.turret.copy(_aim).sub(f.position).normalize() }; // its own vector: controls outlive this call
 }
 
+/** A pinned part's controls when it does nothing: it never flies, so only `fire`, `aim` and `act` matter. */
+const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
+const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
+
+/** A carrier keeps its phase's range from the player, aiming along a circle round them so it sweeps past broadside. */
+function carrier(ship, sim) {
+  const ai = ship.ai, f = ship.flight, t = target(sim);
+  _b.copy(f.position).sub(t.position);
+  if (_b.lengthSq() < 1e-6) _b.copy(ai.axis);
+  _b.normalize();
+  _a.crossVectors(_b, ai.axis);
+  if (_a.lengthSq() < 1e-6) _a.crossVectors(_b, upOf(f.quaternion, _a));
+  _way.copy(t.position).addScaledVector(_b, CARRIER_PHASES[ship.phase - 1].range).addScaledVector(_a.normalize(), CARRIER_CIRCLE);
+  return flyTo(ship, sim, _way, ROLE_STATS.carrier.flight, 0.5);
+}
+
+/** A turret fires at the player's lead point inside its range, while they are on its side of the hull (above its mount). */
+function turret(ship, sim) {
+  const f = ship.flight, t = target(sim);
+  if (!visible(sim)) return HOLD;
+  _rel.copy(t.position).sub(f.position);
+  if (_rel.length() > TURRET_RANGE || _rel.dot(ship.mount.up) <= 0) return HOLD;
+  _rel.copy(t.velocity).sub(f.velocity);
+  if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
+  return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(f.position).normalize() };
+}
+
+/** A hangar bay launches fighters every launch gap of its carrier's phase, while fewer than CARRIER_FIGHTERS of them fly. */
+function hangar(ship, sim, dt) {
+  const ai = ship.ai, host = ship.mount.host;
+  ai.timer -= dt;
+  if (ai.timer > 0 || !sim.player.alive) return HOLD;
+  if (host.fighters >= CARRIER_FIGHTERS) {
+    ai.timer = SCRAMBLE_RETRY;
+    return HOLD;
+  }
+  ai.timer = CARRIER_PHASES[host.phase - 1].launch;
+  return SCRAMBLE;
+}
+
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
   if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
@@ -449,10 +502,13 @@ export function createAiState(role, rng) {
   if (role === 'frigate') return { timer: rng.range(2, 4), axis: randomUnit(rng, new Vector3()) };
   if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()), turret: new Vector3() };
   if (role === 'shielder') return {};
+  if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()) };
+  if (role === 'turret') return { aim: new Vector3() };
+  if (role === 'hangar') return { timer: rng.range(2, 4) };
   return { charge: 0 };
 }
 
-const BEHAVIOURS = { dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat };
+const BEHAVIOURS = { dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier, turret, hangar };
 
 /** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh. */
 const INTERRUPTS = {

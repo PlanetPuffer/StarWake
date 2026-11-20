@@ -109,7 +109,10 @@ Target length: about 3–4 minutes per sector at a reasonable skill level.
 Built (calls in `docs/superpowers/specs/2026-11-19-sector-run-design.md`): 2
 waves in sector 1, 3 in sectors 2–3 and 4 after that, then the gate opens after
 the last wave. Sector 1 is always a belt and no environment repeats back to
-back. Bosses arrive with the enemy roster.
+back. After the last wave the carrier arrives (calls in
+`docs/superpowers/specs/2026-11-20-carrier-boss-design.md`), and the gate
+opens when it dies. The dreadnought and the leviathan are still to come, so
+every sector ends with the carrier for now.
 
 ### Environments (stage 1)
 
@@ -269,8 +272,9 @@ damage).
 
 Built (calls in `docs/superpowers/specs/2026-11-19-sector-run-design.md`): darts
 100, strafers 150, rammers 120; combo up to ×8 with a 3 s window; sector clear
-500 × the sector number and flawless 300 × the sector number. The boss bonus
-comes with the bosses.
+500 × the sector number and flawless 300 × the sector number. The carrier scores
+2000, its turrets 100 and its bays 250, and the boss bonus is 1000 × the sector
+number.
 
 ### Progression (hangar)
 

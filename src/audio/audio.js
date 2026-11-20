@@ -25,7 +25,7 @@ function silent() {
     lockTick: NOOP, lockTone: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
     flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
     scatter: NOOP, rail: NOOP, cloak: NOOP, repair: NOOP, overdrive: NOOP, droneLaunch: NOOP,
-    waveHorn: NOOP, gateChime: NOOP, warp: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP,
+    waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP,
     setMuted(m) { a.muted = !!m; },
   };
   return a;
@@ -400,6 +400,14 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
         o.connect(f);
         o.start(t);
         o.stop(t + 1.45);
+      }
+    },
+    /** A boss is inbound: three falling two-tone blasts of a square-wave klaxon. */
+    bossAlarm() {
+      const t = ctx.currentTime;
+      for (let i = 0; i < 3; i++) {
+        tone('square', 620, 440, t + i * 0.42, 0.18, 0.05);
+        tone('square', 465, 330, t + i * 0.42 + 0.2, 0.18, 0.05);
       }
     },
     /** The gate opens: four rising sines. */

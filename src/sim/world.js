@@ -1,5 +1,6 @@
 // One sector's simulation: player, enemies, bolts, asteroids, wreck hulks and big bodies, and in a run the
-// sector's waves and warp gate. Pure logic — no DOM, WebGL or audio. The view reads state and drains events.
+// sector's waves, its boss and its warp gate. Pure logic — no DOM, WebGL or audio. The view reads state and
+// drains events.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, STAR_HEAT_RANGE } from '../gen/scene.js';
@@ -20,13 +21,16 @@ import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { BASE_SHIP } from './progress.js';
 import { difficulty, planWaves } from './run.js';
+import {
+  BREACH, CARRIER_ARMOR, CARRIER_FIGHTERS, CARRIER_PHASES, boxContact, carrierPhase, createMount, hullGap, hullOf, hullPoint, pin, shipGap, shipHit,
+} from './carrier.js';
 
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
-  'snipe',
+  'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -40,7 +44,13 @@ export const GATE_AHEAD = 400;
 export const GATE_RADIUS = 30;
 export const GATE_CLEAR = 60;
 /** Scoring: points per kill times the combo, which rises by one per kill inside the window, up to ×8. */
-export const POINTS = Object.freeze({ dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300 });
+export const POINTS = Object.freeze({
+  dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300,
+  carrier: 2000, turret: 100, hangar: 250,
+});
+/** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
+export const BOSS_DELAY = 4;
+export const BOSS_BONUS = 1000;
 export const COMBO_WINDOW = 3;
 export const COMBO_MAX = 8;
 /** A cleared sector pays this × its number, and again this × its number when the hull took no damage. */
@@ -97,6 +107,12 @@ const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life
 const ENEMY_MINES = 6;         // live enemy mines at most: the oldest goes
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
 const WARD_FACTOR = 0.25;      // an enemy a shield drone wards takes this share of the damage
+const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
+const BOSS_EDGE = 300;         // …at least this far inside the boundary…
+const BOSS_BODY = 120;         // …and this far beyond a body's heat
+const BOSS_TRIES = 24;         // random directions tried when straight ahead is not clear
+const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
+const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -227,6 +243,8 @@ export function createSim({
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       stun: 0, // seconds an EMP leaves the ship drifting
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
+      hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a carrier)
+      mount: null, // a carrier's part: where it is pinned (see carrier.js)
     };
   }
 
@@ -234,6 +252,7 @@ export function createSim({
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
+  let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
   const startPoint = new Vector3();
   const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
   const sim = {
@@ -247,11 +266,12 @@ export function createSim({
     enemies: [],
     player: makeShip('player', planShip(look, ship.id), pickPalette(look, 'player'), playerParams, null, startPoint, new Quaternion()),
     sector: sector ? sector.number : null,
-    phase: sector ? 'arrive' : 'free', // free (no run), arrive, wave, breather, gate, warped
+    phase: sector ? 'arrive' : 'free', // free (no run), arrive, wave, breather, boss, gate, warped
     phaseTimer: ARRIVE_TIME,
     waveIndex: 0,
     waveTotal: waves.length,
-    gate: null,         // { pos, normal, radius } once the last wave is cleared
+    gate: null,         // { pos, normal, radius } once the boss is down
+    boss: null,         // the live boss, while one flies
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
     combo: 1,
@@ -273,7 +293,7 @@ export function createSim({
      * shifts the sim's later draws.
      */
     spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff)) {
-      if (sim.enemies.length >= MAX_ENEMIES) return null;
+      if (freeEnemies() >= MAX_ENEMIES) return null;
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
       const stats = ROLE_STATS[role];
@@ -283,9 +303,41 @@ export function createSim({
       const looks = createRng(look);
       const enemy = makeShip(role, planShip(looks, role), pickPalette(looks, 'raider'), stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
       enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
+      enemy.look = look;
       sim.enemies.push(enemy);
       emit({ type: 'spawn', ship: enemy });
       return enemy;
+    },
+    /**
+     * The carrier arrives at `position` (or BOSS_AHEAD from the player, inside the arena and clear of the big
+     * bodies) with its turrets and hangar bays pinned on, in its livery. Null if a boss already flies or there
+     * is no room.
+     */
+    spawnBoss(position) {
+      if (sim.boss) return null;
+      const pos = position ?? findBossSpot();
+      const host = sim.spawnEnemy('carrier', pos);
+      if (!host) return null;
+      host.phase = 1;
+      host.fighters = 0;
+      host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
+      host.parts = [];
+      const looks = createRng(host.look).fork('parts');
+      const kindLook = { turret: looks.int(0, 0xffffffff), hangar: looks.int(0, 0xffffffff) }; // its turrets match, as do its bays
+      const tough = sim.difficulty.hull;
+      for (const m of host.plan.mounts) {
+        const stats = ROLE_STATS[m.kind];
+        const part = makeShip(m.kind, planShip(createRng(kindLook[m.kind]), m.kind), host.palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), new Vector3(), new Quaternion());
+        part.wave = null;
+        part.mount = createMount(host, m);
+        pin(part);
+        host.parts.push(part);
+        sim.enemies.push(part);
+        emit({ type: 'spawn', ship: part });
+      }
+      sim.boss = host;
+      emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
+      return host;
     },
     /**
      * Spawn a role's usual group: darts fly in packs of three of one design and livery, others alone.
@@ -311,8 +363,14 @@ export function createSim({
       for (const e of sim.enemies) if (e.alive) destroy(e, false);
       compactEnemies();
     },
-    /** Debug: this wave's ships blow up (no score) and the rest of it never comes. */
+    /** Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or arrives now). */
     skipWave() {
+      if (sim.phase === 'boss') {
+        if (sim.boss) destroy(sim.boss, false);
+        else sim.phaseTimer = 0;
+        compactEnemies();
+        return;
+      }
       if (sim.phase !== 'wave') return;
       queue.length = 0;
       for (const e of sim.enemies) if (e.alive && e.wave === sim.waveIndex) destroy(e, false);
@@ -480,6 +538,30 @@ export function createSim({
     return null;
   }
 
+  /** Enemies that fly on their own: a carrier's parts don't count toward MAX_ENEMIES. */
+  function freeEnemies() {
+    let n = 0;
+    for (const e of sim.enemies) if (!e.mount) n++;
+    return n;
+  }
+
+  /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY. */
+  const bossRoom = (p) => p.length() < BOUNDARY_RADIUS - BOSS_EDGE && !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + BOSS_BODY);
+
+  /** BOSS_AHEAD ahead of the player if there is room, else in a random direction that has it, else toward the centre. */
+  function findBossSpot() {
+    const f = player.flight;
+    const p = forwardOf(f.quaternion, new Vector3()).multiplyScalar(BOSS_AHEAD).add(f.position);
+    if (bossRoom(p)) return p;
+    for (let i = 0; i < BOSS_TRIES; i++) {
+      randomUnit(rng, p).multiplyScalar(BOSS_AHEAD).add(f.position);
+      if (bossRoom(p)) return p;
+    }
+    _v.copy(f.position).negate();
+    if (_v.lengthSq() < 1e-6) _v.set(0, 0, -1);
+    return p.copy(f.position).addScaledVector(_v.normalize(), BOSS_AHEAD);
+  }
+
   function compactEnemies() {
     let j = 0;
     for (const e of sim.enemies) if (e.alive) sim.enemies[j++] = e;
@@ -502,6 +584,39 @@ export function createSim({
       dropFrom(ship);
     }
     emit({ type: 'despawn', id: ship.id });
+    const host = ship.mount?.host;
+    if (ship.role === 'hangar' && host?.alive) breach(host, byPlayer, ship.flight.position);
+    if (ship === sim.boss) bossDown(ship);
+  }
+
+  /** A hangar bay blew: its carrier's hull takes BREACH of its maximum, past the shield and the armour. */
+  function breach(host, byPlayer, at) {
+    const d = host.dmg;
+    d.hull = Math.max(0, d.hull - BREACH * d.hullMax);
+    emit({ type: 'hit', targetId: host.id, pos: at.clone(), shield: false });
+    if (d.hull > 0) updatePhase(host);
+    else {
+      d.dead = true;
+      destroy(host, byPlayer);
+    }
+  }
+
+  /** The boss's phase follows its hull; each new one is announced. */
+  function updatePhase(boss) {
+    const phase = carrierPhase(boss.dmg.hull / boss.dmg.hullMax);
+    if (phase <= boss.phase) return;
+    boss.phase = phase;
+    emit({ type: 'bossPhase', role: boss.role, phase });
+  }
+
+  /** The boss is down: its parts go with it (unscored) and its hull breaks up. (The director clears the sector.) */
+  function bossDown(boss) {
+    for (const part of boss.parts) destroy(part, false);
+    for (const z of [-0.6, 0, 0.6]) { // bow, middle and stern
+      const at = new Vector3(0, 0, z * boss.radius);
+      emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
+    }
+    sim.boss = null;
   }
 
   /** Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). */
@@ -509,7 +624,9 @@ export function createSim({
     if (!ship.alive) return;
     if (ship === player && sim.invincible) return;
     const warded = ship.wardedBy !== null;
-    const r = applyDamage(ship.dmg, warded ? amount * WARD_FACTOR : amount);
+    const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && p.role === 'hangar');
+    const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? CARRIER_ARMOR : 1));
+    if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0 });
     if (ship === player) {
       if (r.hullDamage > 0) sim.flawless = false;
@@ -605,6 +722,33 @@ export function createSim({
   /** The ship's next gun, in world space, written to `out` (the guns take turns). */
   const nextMuzzle = (ship, out) => muzzle(ship, ship.gunIndex++ % ship.plan.guns.length, out);
 
+  /** Seconds between an enemy's shots: its role's, quickened by its carrier's phase for a carrier's turret. */
+  const fireInterval = (e) => ROLE_STATS[e.role].fireInterval * (e.mount ? CARRIER_PHASES[e.mount.host.phase - 1].fire : 1);
+
+  /** A hangar bay launches up to two fighters out of its mouth, while its carrier has fewer than CARRIER_FIGHTERS out. */
+  function scramble(bay) {
+    const host = bay.mount.host, f = bay.flight;
+    const out = forwardOf(f.quaternion, _fwd), up = upOf(f.quaternion, _up);
+    let launched = 0;
+    for (let i = 0; i < 2 && host.fighters < CARRIER_FIGHTERS; i++) {
+      const pos = f.position.clone().addScaledVector(out, bay.radius + LAUNCH_OUT).addScaledVector(up, i ? -4 : 4);
+      const dart = sim.spawnEnemy('dart', pos, f.quaternion.clone(), host.fighterLook);
+      if (!dart) break;
+      dart.carrier = host.id;
+      dart.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(f.velocity);
+      host.fighters++;
+      launched++;
+    }
+    if (launched > 0) emit({ type: 'scramble', id: bay.id, pos: f.position.clone() });
+  }
+
+  /** How many of the boss's fighters still fly. */
+  function countFighters(boss) {
+    let n = 0;
+    for (const e of sim.enemies) if (e.alive && e.carrier === boss.id) n++;
+    boss.fighters = n;
+  }
+
   /** An enemy bolt from its next gun, along `aim` (a turret's) or else its nose, spread a little. */
   function fireEnemy(ship, aim) {
     const f = ship.flight;
@@ -673,6 +817,7 @@ export function createSim({
     snipe: fireSnipe,
     mine: layEnemyMine,
     launch: launchEnemyMissiles,
+    scramble,
   };
 
   /** Each enemy is warded by the first live, unstunned shield drone within WARD_RADIUS of it, if any. */
@@ -786,11 +931,7 @@ export function createSim({
     ship.outside = outside;
   }
 
-  /**
-   * Push a ship out of a sphere; returns the closing speed it hit at (0 if it wasn't closing, -1 if it wasn't
-   * touching). Most of the closing speed is lost, the speed along the surface scrapes away with the impact's
-   * severity, and a crash knocks the ship off line.
-   */
+  /** Push a ship out of a sphere; returns what shove does (-1 if it wasn't touching). */
   function pushOut(ship, center, radius) {
     const f = ship.flight;
     _n.copy(f.position).sub(center);
@@ -799,7 +940,27 @@ export function createSim({
     if (d >= minD) return -1;
     if (d < 1e-6) forwardOf(f.quaternion, _n).negate();
     else _n.divideScalar(d);
-    f.position.copy(center).addScaledVector(_n, minD);
+    return shove(ship, minD - d);
+  }
+
+  /** Push a ship out of each box of the boss's hull it touches, each a crash by its closing speed. */
+  function pushOutOfHull(ship, boss) {
+    const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
+    if (pos.distanceTo(boss.flight.position) >= boss.hull.reach + minD) return;
+    for (const box of boss.hull.boxes) {
+      const gap = boxContact(boss, box, pos, _n);
+      if (gap < minD) crash(ship, shove(ship, minD - gap));
+    }
+  }
+
+  /**
+   * Move a ship `depth` along the surface normal `_n`; returns the closing speed it hit at (0 if it wasn't closing).
+   * Most of the closing speed is lost, the speed along the surface scrapes away with the impact's severity, and a
+   * crash knocks the ship off line.
+   */
+  function shove(ship, depth) {
+    const f = ship.flight;
+    f.position.addScaledVector(_n, depth);
     const vn = f.velocity.dot(_n);
     if (vn >= 0) return 0;
     const impact = -vn;
@@ -809,13 +970,19 @@ export function createSim({
     return impact;
   }
 
+  /** A crash into rock or hull hurts by the closing speed. */
+  const crash = (ship, impact) => {
+    if (impact > CRASH_SPEED) hurt(ship, clamp(impact * 0.6, 5, 60), null, _w.copy(_n).negate(), false);
+  };
+
+  /** A ship with a hull (a carrier) breaks every rock it touches; any other is pushed out of the rocks, hulks and boss hull it meets. */
   function collideTerrain(ship, dt) {
-    _near.length = 0;
-    obstacleGrid.query(ship.flight.position, ship.radius, _near);
-    for (const a of _near) {
-      if (!a.alive) continue;
-      const impact = pushOut(ship, a.pos, a.radius);
-      if (impact > CRASH_SPEED) hurt(ship, clamp(impact * 0.6, 5, 60), null, _w.copy(_n).negate(), false);
+    if (ship.hull) grind(ship);
+    else {
+      _near.length = 0;
+      obstacleGrid.query(ship.flight.position, ship.radius, _near);
+      for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
+      if (sim.boss) pushOutOfHull(ship, sim.boss);
     }
     for (const b of bodies) {
       const impact = pushOut(ship, b.pos, b.radius);
@@ -826,6 +993,13 @@ export function createSim({
     if (ship.alive && ship.flight.position.distanceTo(star.pos) < star.radius * STAR_HEAT_RANGE) {
       hurt(ship, STAR_HEAT_DPS * dt, null, _w.copy(star.pos).sub(ship.flight.position).normalize(), false);
     }
+  }
+
+  /** The rocks a hull touches break (no score); hulks stand. */
+  function grind(ship) {
+    _near.length = 0;
+    obstacleGrid.query(ship.flight.position, ship.hull.reach, _near);
+    for (const a of _near) if (a.alive && a.hp !== Infinity && hullGap(ship, a.pos) < a.radius) shatter(a);
   }
 
   /** A rock over radius 5 splits into 2–3 half-size pieces; smaller ones crumble. Pieces fill broken rocks' slots first. */
@@ -884,7 +1058,7 @@ export function createSim({
       let n = 0;
       for (const ship of targets) {
         if (!ship.alive || b.hits.includes(ship.id)) continue;
-        const t = segmentSphereHit(b.prev, b.pos, ship.flight.position, ship.radius * HIT_SCALE + b.radius);
+        const t = shipHit(ship, b.prev, b.pos, b.radius, HIT_SCALE);
         if (t === null || t >= stopT) continue;
         let i = n++;
         for (; i > 0 && _hitTs[i - 1] > t; i--) { _hitTs[i] = _hitTs[i - 1]; _hitShips[i] = _hitShips[i - 1]; }
@@ -946,28 +1120,28 @@ export function createSim({
 
   function clearWave() {
     emit({ type: 'waveClear', index: sim.waveIndex, total: sim.waveTotal });
-    if (sim.waveIndex + 1 < sim.waveTotal) {
-      sim.phase = 'breather';
-      sim.phaseTimer = BREATHER;
-    } else {
-      payClear();
-      openGate();
-    }
+    sim.phase = sim.waveIndex + 1 < sim.waveTotal ? 'breather' : 'boss';
+    sim.phaseTimer = sim.phase === 'boss' ? BOSS_DELAY : BREATHER;
+    if (sim.phase === 'boss') emit({ type: 'bossWarning', role: 'carrier' });
   }
 
-  /** The last wave is down: the sector-clear bonus, and the flawless bonus when the hull took no damage. */
-  function payClear() {
+  /**
+   * The boss is down: the sector-clear bonus, the flawless bonus when the hull took no damage, and `boss` (the
+   * boss bonus).
+   */
+  function payClear(boss) {
     const n = sim.sector;
     const bonus = CLEAR_BONUS * n + (sim.flawless ? FLAWLESS_BONUS * n : 0);
-    sim.score += bonus;
+    sim.score += bonus + boss;
     sim.cleared = true;
-    emit({ type: 'sectorClear', bonus, flawless: sim.flawless });
+    emit({ type: 'sectorClear', bonus, flawless: sim.flawless, boss });
   }
 
   /**
    * The wave director: a quiet arrival, then each wave's groups in order every 1–2 s while the field has room
-   * (at most MAX_ENEMIES fly at once), a breather between waves, and the gate after the last. A wave is cleared
-   * once all of it has spawned and died. It stops with the ship.
+   * (at most MAX_ENEMIES fly at once), a breather between waves, and after the last the boss, warned of
+   * BOSS_DELAY ahead (the sector is cleared and the gate opens when it dies; a debug boss flying then holds it
+   * back and clears nothing). A wave is cleared once all of it has spawned and died. It stops with the ship.
    */
   function direct(dt) {
     if (!player.alive) return;
@@ -976,10 +1150,19 @@ export function createSim({
       if (sim.phaseTimer <= 0) startWave(sim.phase === 'arrive' ? 0 : sim.waveIndex + 1);
       return;
     }
+    if (sim.phase === 'boss') {
+      sim.phaseTimer -= dt;
+      if (stageBoss) {
+        if (stageBoss.alive) return;
+        payClear(BOSS_BONUS * sim.sector);
+        openGate();
+      } else if (sim.phaseTimer <= 0) stageBoss = sim.spawnBoss(); // null while another boss flies or there is no room: it tries again next step
+      return;
+    }
     if (sim.phase !== 'wave') return;
     sim.spawnTimer -= dt;
     const next = queue[0];
-    if (next && sim.spawnTimer <= 0 && MAX_ENEMIES - sim.enemies.length >= next.count) {
+    if (next && sim.spawnTimer <= 0 && MAX_ENEMIES - freeEnemies() >= next.count) {
       sim.spawnTimer = rng.range(1, 2);
       const ahead = sim.firstContact ? findSpawnAhead() : null;
       sim.firstContact = false;
@@ -1162,7 +1345,7 @@ export function createSim({
     _w.copy(_fwd).negate();
     for (const e of sim.enemies) {
       if (!e.alive) continue;
-      const h = segmentSphereHit(_from, _to, e.flight.position, e.radius * HIT_SCALE + st.beamRadius);
+      const h = shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
       if (h !== null) hurt(e, st.damage, _v.copy(_from).lerp(_to, h), _w, true);
     }
     const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
@@ -1203,14 +1386,17 @@ export function createSim({
     return true;
   }
 
-  /** EMP: enemies in the radius lose their shields (back a regen delay after the stun) and drift; their bolts vanish. */
+  /**
+   * EMP: enemies in the radius (any part of a carrier's hull) lose their shields (back a regen delay after the
+   * stun) and drift, except a carrier, which is too big to; their bolts vanish.
+   */
   function pulse(st) {
     const c = player.flight.position;
     for (const e of sim.enemies) {
-      if (!e.alive || e.flight.position.distanceTo(c) > st.radius) continue;
+      if (!e.alive || shipGap(e, c, 0) > st.radius) continue;
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
-      e.stun = Math.max(e.stun, st.stun);
+      if (e.role !== 'carrier') e.stun = Math.max(e.stun, st.stun);
     }
     sim.projectiles.forEachActive((b) => {
       if (b.owner === 'enemy' && b.pos.distanceTo(c) <= st.radius) sim.projectiles.kill(b);
@@ -1225,7 +1411,7 @@ export function createSim({
   function blast(center, radius, damage, owner) {
     for (const e of foesOf(owner)) {
       if (!e.alive) continue;
-      const d = Math.max(0, e.flight.position.distanceTo(center) - e.radius * HIT_SCALE);
+      const d = Math.max(0, shipGap(e, center, HIT_SCALE));
       if (d >= radius) continue;
       hurt(e, damage * (1 - (0.5 * d) / radius), e.flight.position, _w.copy(center).sub(e.flight.position).normalize(), owner === 'player');
     }
@@ -1265,7 +1451,7 @@ export function createSim({
     if (o.justArmed) emit({ type: 'mineArm', pos: o.pos.clone() });
     if (o.arm > 0) return;
     for (const e of foesOf(o.owner)) {
-      if (e.alive && e.flight.position.distanceTo(o.pos) < o.fuse + e.radius * HIT_SCALE) {
+      if (e.alive && shipGap(e, o.pos, HIT_SCALE) < o.fuse) {
         burst(o, o.pos, 'mine');
         return;
       }
@@ -1286,8 +1472,7 @@ export function createSim({
       }
       for (const e of foesOf(o.owner)) {
         if (!e.alive) continue;
-        const reach = o.kind === 'missile' ? e.radius + MISSILE_FUSE : e.radius * HIT_SCALE + o.fuse;
-        const t = segmentSphereHit(o.prev, o.pos, e.flight.position, reach);
+        const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
         if (t === null) continue;
         _v.copy(o.prev).lerp(o.pos, t);
         if (o.kind === 'flak') {
@@ -1317,6 +1502,7 @@ export function createSim({
       if (sim.comboTimer === 0) sim.combo = 1;
     }
 
+    if (sim.boss) countFighters(sim.boss);
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
     ward();
 
@@ -1331,17 +1517,19 @@ export function createSim({
       keepInside(player, dt);
     }
     sim.enemies.forEach((e, i) => {
+      if (e.mount) return;
       stepFlight(e.flight, enemyControls[i], ROLE_STATS[e.role].flight, dt);
       pull(e.flight, dt);
       keepInside(e, dt);
     });
+    for (const e of sim.enemies) if (e.mount) pin(e);
 
     const shot = primaryShot(player.primary, tuning, overdriveBoost());
     aimAtTarget(controls.aimDir, shot.speed);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
       const c = enemyControls[i];
-      if (trigger(e, c.fire && e.plan.guns.length > 0, ROLE_STATS[e.role].fireInterval, dt)) fireEnemy(e, c.aim);
+      if (trigger(e, c.fire && e.plan.guns.length > 0, fireInterval(e), dt)) fireEnemy(e, c.aim);
       if (c.act && e.alive) ACTS[c.act](e);
       if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
     });
@@ -1356,7 +1544,7 @@ export function createSim({
     collideOrdnance();
     detonateRammers();
     if (player.alive) collideTerrain(player, dt);
-    for (const e of sim.enemies) if (e.alive) collideTerrain(e, dt);
+    for (const e of sim.enemies) if (e.alive && !e.mount) collideTerrain(e, dt);
     compactEnemies();
 
     if (player.alive) {

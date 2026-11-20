@@ -13,8 +13,9 @@ All notable changes to Starwake are recorded here. The format follows
   - A run is a chain of sectors from one seed. Sector 1 is always an asteroid
     belt, and no environment comes twice in a row. Each sector names itself
     on arrival, then sends 2–4 waves that grow and toughen with the sector
-    number (rammers join from sector 2). When the last wave is down, a warp
-    gate opens somewhere clear, marked on the HUD with its distance (an edge
+    number (rammers join from sector 2). When the last wave is down, the boss
+    arrives; when it dies, a warp gate opens somewhere clear, marked on the
+    HUD with its distance (an edge
     arrow when it is off screen). Flying through it jumps to the next sector
     with a flash, carrying your score and hull (20% repaired).
   - Death ends the run; there is no respawn. **End run** on the pause screen
@@ -128,6 +129,40 @@ All notable changes to Starwake are recorded here. The format follows
       tell which will hurt you.
   - Debug: Shift+4 to Shift+8 spawn a sniper, minelayer, frigate, shield drone
     or gunboat ahead.
+- **The carrier mothership, the first boss.** Every sector now ends with it:
+  after the last wave, `WARNING · CARRIER INBOUND` sounds a klaxon, and four
+  seconds later a capital ship about 80 units long arrives ahead of you. The
+  warp gate opens only when it dies.
+  - **Its parts fight on their own and can be destroyed separately.**
+    - Four turrets, two on top and two on the belly, fire at you. A turret
+      only covers its own side of the hull, so flying level with the hull's
+      edge is the gap.
+    - Two hangar bays, one on each flank, launch pairs of fighters (at most
+      six out at once). While a bay stands, the hull takes only 40% of the
+      damage. Destroying a bay tears 12% off the hull, past its shield.
+  - **Phases.** At 60% of its hull its bays launch faster and its turrets fire
+    a little faster (`CARRIER · LAUNCH BAYS SURGING`). At 30% its turrets fire
+    twice as fast and it closes in (`CARRIER · ALL GUNS`).
+  - **The boss health bar**, at the top centre, shows its hull, a thin
+    shield line above it, marks at the phase points, and `ARMORED` while a
+    bay stands. The phase line reads `BOSS`, and the carrier's edge arrow is
+    red with a white rim.
+  - **Its hull is hit where it is.** Its hit shape is boxes fitted to the
+    hulls and what stands out of them, not one big sphere, so shots beside it
+    miss and shots into any of it hit. Mines, missiles, flak, the
+    lance, blasts and the EMP all use the same shape. The EMP strips its
+    shield but cannot stun it.
+  - **It is a hazard.** Flying into it crashes like hitting a rock, and it
+    breaks any asteroid in its path.
+  - **Points and designs.**
+    - Points: the carrier 2000, a turret 100, a bay 250, and a boss bonus of
+      1000 × the sector number on top of the clear bonus.
+    - Two carrier designs (a broad bulwark with a deck and sponsons, a slim
+      spindle with outrigger hulls), two turret designs and two bay designs.
+    - A carrier's turrets match, as do its bays, and they wear its livery.
+  - Debug: Shift+9 brings in a carrier (its death clears nothing, and the boss
+    stage waits while it flies). In the boss stage `J` destroys the boss, or
+    during the warning brings it in at once.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.
