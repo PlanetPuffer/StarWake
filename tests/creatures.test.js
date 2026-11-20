@@ -221,3 +221,70 @@ test('a mimic sent in with no spot of its own lurks ahead of you: 250 to 400 out
     assert.ok(to.angleTo(forwardOf(p.quaternion, new Vector3())) <= (40 * Math.PI) / 180 + 1e-6, `seed ${seed}: off the heading`);
   }
 });
+
+// ---------- found in review ----------
+
+test('a jelly out of reach keeps its pulse waiting, not overdue: its timer never runs below zero', () => {
+  const sim = quiet();
+  const jelly = sim.spawnEnemy('jelly', ahead(sim, 900));
+  run(sim, 20, (s) => controls(s), () => jelly.flight.position.copy(ahead(sim, 900)));
+  assert.ok(jelly.ai.timer >= 0, `timer ${jelly.ai.timer.toFixed(2)}`);
+});
+
+test('a jelly killed by a blast still bursts: its spores come out after the blast, not into it', () => {
+  const sim = arena({ secondarySlots: 1, secondaries: [{ id: 'flak', level: 1 }] });
+  const jelly = sim.spawnEnemy('jelly', ahead(sim, 60));
+  jelly.dmg.hull = 1;
+  const ev = run(sim, 1.5, (s) => controls(s, { secondary: true }), () => jelly.alive && jelly.flight.position.copy(ahead(sim, 60)));
+  assert.equal(jelly.alive, false, 'the flak killed it');
+  assert.equal(ofType(ev, 'kill').filter((k) => k.role === 'spore').length, 0, 'no spore died in the blast that freed it');
+  assert.equal(sim.enemies.filter((e) => e.role === 'spore' && e.alive).length, 3);
+});
+
+test('the debug kill and wave skip take a jelly\'s spores too', () => {
+  const sim = quiet();
+  sim.spawnEnemy('jelly', ahead(sim, 80));
+  sim.killAllEnemies();
+  assert.equal(sim.enemies.filter((e) => e.alive).length, 0);
+});
+
+test('a shock ring that breaks a nova shield still shoves you straight away from the jelly', () => {
+  const sim = arena({ shield: { id: 'nova', level: 1 } });
+  sim.invincible = false;
+  const jelly = sim.spawnEnemy('jelly', ahead(sim, 60));
+  const dart = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(20, 0, 0))); // held in the nova's reach
+  const home = sim.player.flight.position.clone();
+  const jellyAt = ahead(sim, 60);
+  let shove = null;
+  for (let i = 0; i < Math.round(6 / DT) && !shove; i++) {
+    sim.player.flight.position.copy(home);
+    sim.player.flight.velocity.set(0, 0, 0);
+    jelly.flight.position.copy(jellyAt);
+    jelly.flight.velocity.set(0, 0, 0);
+    dart.flight.position.copy(home).add(new Vector3(20, 0, 0));
+    dart.dmg.hull = dart.dmg.hullMax = 1e6;
+    sim.player.dmg.shield = 1;
+    sim.player.novaArmed = true;
+    sim.step(DT, controls(sim));
+    if (ofType(sim.drainEvents(), 'playerHit').length) shove = sim.player.flight.velocity.clone();
+  }
+  assert.ok(shove, 'the ring hit');
+  const away = home.clone().sub(jellyAt).normalize();
+  assert.ok(shove.normalize().dot(away) > 0.95, `shoved along ${shove.toArray().map((v) => v.toFixed(2))}`);
+});
+
+test('a shield drone does not escort a dormant mimic', () => {
+  const sim = quiet();
+  const mimic = sim.spawnEnemy('mimic', ahead(sim, 300));
+  const drone = sim.spawnEnemy('shielder', ahead(sim, -300));
+  run(sim, 8, (s) => controls(s, { throttle: -1 }), () => mimic.flight.position.copy(ahead(sim, 300)));
+  assert.equal(mimic.hidden, true);
+  assert.ok(drone.flight.position.distanceTo(mimic.flight.position) > 120, `the drone sits ${drone.flight.position.distanceTo(mimic.flight.position).toFixed(0)} from it`);
+});
+
+test('an EMP that reaches a dormant mimic wakes it', () => {
+  const sim = arena({ secondarySlots: 1, secondaries: [{ id: 'emp', level: 1 }] });
+  const mimic = sim.spawnEnemy('mimic', ahead(sim, 140));
+  const ev = run(sim, DT, (s) => controls(s, { secondary: true }));
+  assert.equal(ofType(ev, 'mimicWake').length, 1);
+});

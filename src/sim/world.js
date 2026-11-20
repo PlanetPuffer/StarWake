@@ -279,6 +279,7 @@ export function createSim({
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
+  const broods = [];    // jellies that died this step, to hatch their spores
   const startPoint = new Vector3();
   const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
   const sim = {
@@ -379,7 +380,7 @@ export function createSim({
       return group;
     },
     killAllEnemies() {
-      for (const e of sim.enemies) if (e.alive) destroy(e, false);
+      raze(() => true);
       compactEnemies();
     },
     /** Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or arrives now). */
@@ -392,7 +393,7 @@ export function createSim({
       }
       if (sim.phase !== 'wave') return;
       queue.length = 0;
-      for (const e of sim.enemies) if (e.alive && e.wave === sim.waveIndex) destroy(e, false);
+      raze((e) => e.wave === sim.waveIndex);
       compactEnemies();
     },
     /** Drop every lock, paint and charge in progress (the game pauses); the trigger must be let go before it counts again. */
@@ -525,7 +526,14 @@ export function createSim({
     }
   }
 
-  /** Inside the arena, clear of rocks and hulks, and away from the planets and the star's heat. */
+  /** Debug: blow up (unscored) every enemy that `match`es, the broods they burst into as well. */
+  function raze(match) {
+    do {
+      for (const e of sim.enemies) if (e.alive && match(e)) destroy(e, false);
+      hatch();
+    } while (sim.enemies.some((e) => e.alive && match(e)));
+  }
+
   /**
    * An enemy of `role` at `pos`, facing `quaternion` (or the player), in its look (see spawnEnemy). A creature wears
    * a creature palette; a disguised one (a mimic) also carries the field's rock kind, starts at rest and is hidden.
@@ -564,6 +572,7 @@ export function createSim({
     return null;
   }
 
+  /** Inside the arena, clear of rocks and hulks, and away from the planets and the star's heat. */
   function isClearSpawn(p) {
     if (p.length() > BOUNDARY_RADIUS - 100) return false;
     _near.length = 0;
@@ -641,7 +650,7 @@ export function createSim({
       dropFrom(ship);
     }
     emit({ type: 'despawn', id: ship.id });
-    if (ROLE_STATS[ship.role].brood) burstBrood(ship);
+    if (ROLE_STATS[ship.role].brood) broods.push(ship); // it bursts at the next hatch
     const host = ship.mount?.host;
     if (ROLE_STATS[ship.role].guard && host?.alive) breach(host, byPlayer, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
@@ -960,8 +969,8 @@ export function createSim({
           e.ai.mode = 'circle';
           e.ai.timer = MIMIC_GAP;
           const away = _w.copy(p.position).sub(e.flight.position).normalize();
+          p.velocity.addScaledVector(away, BITE_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
           hurt(player, BITE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), false);
-          p.velocity.addScaledVector(away, BITE_SHOVE);
         }
       }
     }
@@ -1008,20 +1017,27 @@ export function createSim({
       if (Math.abs(d - ring.r) > player.radius + RING_BAND) continue;
       ring.hit = true;
       const out = _w.copy(p.position).sub(ring.center).normalize();
+      p.velocity.addScaledVector(out, RING_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
       hurt(player, RING_DAMAGE * sim.difficulty.damage, null, out.clone().negate(), false);
-      p.velocity.addScaledVector(out, RING_SHOVE);
     }
     sim.rings = sim.rings.filter((ring) => ring.r < RING_MAX);
   }
 
-  /** A jelly's brood bursts from where it died, thrown outward, part of its wave. Not held back by MAX_ENEMIES. */
-  function burstBrood(ship) {
-    for (let i = 0; i < BROOD; i++) {
-      const out = randomUnit(rng, new Vector3());
-      const spore = addEnemy(ROLE_STATS[ship.role].brood, out.clone().multiplyScalar(ship.radius).add(ship.flight.position), undefined, rng.int(0, 0xffffffff));
-      spore.flight.velocity.copy(ship.flight.velocity).addScaledVector(out, BROOD_SPEED);
-      spore.wave = ship.wave;
+  /**
+   * Each jelly that died since the last hatch bursts into its brood where it died, thrown outward, part of its wave
+   * (not held back by MAX_ENEMIES). Hatched after the step's damage, so the blast that killed a jelly never meets
+   * the spores it frees, and no loop over the enemies sees the list grow under it.
+   */
+  function hatch() {
+    for (const ship of broods) {
+      for (let i = 0; i < BROOD; i++) {
+        const out = randomUnit(rng, new Vector3());
+        const spore = addEnemy(ROLE_STATS[ship.role].brood, out.clone().multiplyScalar(ship.radius).add(ship.flight.position), undefined, rng.int(0, 0xffffffff));
+        spore.flight.velocity.copy(ship.flight.velocity).addScaledVector(out, BROOD_SPEED);
+        spore.wave = ship.wave;
+      }
     }
+    broods.length = 0;
   }
 
   /** Each enemy is warded by the first live, unstunned shield drone within WARD_RADIUS of it, if any. */
@@ -1598,6 +1614,7 @@ export function createSim({
     const c = player.flight.position;
     for (const e of sim.enemies) {
       if (!e.alive || shipGap(e, c, 0) > st.radius) continue;
+      if (e.hidden) wake(e);
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
       if (e !== sim.boss) e.stun = Math.max(e.stun, st.stun);
@@ -1756,6 +1773,7 @@ export function createSim({
     detonateRammers();
     if (player.alive) collideTerrain(player, dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
+    hatch();
     compactEnemies();
 
     if (player.alive) {

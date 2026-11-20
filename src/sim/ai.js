@@ -103,9 +103,9 @@ export const LEECH_MAX = 3;    // at most this many leeches latch at once…
 const LEECH_WAIT = 20;         // …the rest wait this far off
 const JELLY_STAND = 120;       // a jelly drifts toward a point this far from the player…
 const JELLY_REACH = 220;       // …and pulses only this close,
-export const JELLY_PULSE = 4;  // every this many seconds
-export const SPORE_LIFE = 12;  // a spore withers after this long
-export const MIMIC_SLEEP = 30; // a dormant mimic wakes after this long at most
+const JELLY_PULSE = 4;        // every this many seconds
+const SPORE_LIFE = 12;        // a spore withers after this long
+const MIMIC_SLEEP = 30;       // a dormant mimic wakes after this long at most
 export const MIMIC_GAP = 3;    // an awake mimic lunges this often…
 const LUNGE_TIME = 2.5;        // …for at most this long: it coils (slows below COIL_SPEED, turning to face them),
 const COIL_SPEED = 12;         // …then springs, boosting while its nose stays within LUNGE_CONE of them,
@@ -449,7 +449,7 @@ function frigate(ship, sim, dt) {
   return { ...c, act: 'launch' };
 }
 
-const shelters = (e, ship) => e !== ship && e.alive && e.role !== 'shielder';
+const shelters = (e, ship) => e !== ship && e.alive && !e.hidden && e.role !== 'shielder';
 
 /**
  * A shield drone shelters the ally with the most others within WARD_RADIUS of it (the nearest, among equals),
@@ -582,10 +582,10 @@ function hangar(ship, sim, dt) {
 }
 
 /** Straight at the player, flat out. */
-function seek(ship, sim, avoidWeight, boost = false) {
+function seek(ship, sim, avoidWeight) {
   _desired.copy(target(sim).position).sub(ship.flight.position);
   if (_desired.lengthSq() < 1e-12) forwardOf(ship.flight.quaternion, _desired);
-  return { ...steer(ship, sim, _desired.normalize(), avoidWeight), throttle: 1, boost, fire: false };
+  return { ...steer(ship, sim, _desired.normalize(), avoidWeight), throttle: 1, boost: false, fire: false };
 }
 
 /**
@@ -602,10 +602,13 @@ function leech(ship, sim) {
   return flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a.normalize(), LEECH_WAIT), ROLE_STATS.leech.flight);
 }
 
-/** A jelly drifts toward a point JELLY_STAND from the player and, within JELLY_REACH, pulses every JELLY_PULSE. */
+/**
+ * A jelly drifts toward a point JELLY_STAND from the player and, within JELLY_REACH, pulses every JELLY_PULSE. Out of
+ * reach its next pulse waits ready (the timer stops at zero).
+ */
 function jelly(ship, sim, dt) {
   const ai = ship.ai, t = target(sim);
-  ai.timer -= dt;
+  ai.timer = Math.max(0, ai.timer - dt);
   _a.copy(ship.flight.position).sub(t.position);
   const d = _a.length();
   if (d < 1e-6) _a.set(0, 0, 1);
