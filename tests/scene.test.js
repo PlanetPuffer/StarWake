@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   planSector, nextEnvironment, seedFor, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
-  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R,
+  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, BOUNDARY_RADIUS,
 } from '../src/gen/scene.js';
+import { BIOMES, groundPalettes, planSurface } from '../src/gen/terrain.js';
 import { HULK_SPACING } from '../src/gen/hulks.js';
 
 const len = (p) => Math.hypot(p[0], p[1], p[2]);
@@ -73,7 +74,7 @@ for (const env of ENVIRONMENTS) {
         assert.ok(dist(bodies[i].pos, bodies[j].pos) > bodies[i].radius + bodies[j].radius, `bodies ${i} and ${j} overlap`);
       }
       for (const p of planets) {
-        assert.ok(['rocky', 'ice', 'gas'].includes(p.type));
+        assert.ok(['gas', ...BIOMES].includes(p.type));
         assert.equal(p.colors.length, 3);
         assert.equal(typeof p.rings, 'boolean');
         assert.ok(unit(p.axis), 'planet axis not unit length');
@@ -183,4 +184,45 @@ test("seedFor finds a seed whose own sector is the environment asked for, so the
   }
   assert.equal(seedFor('nebula', 777), seedFor('nebula', 777));
   assert.throws(() => seedFor('swamp', 1), /unknown environment/);
+});
+
+test('a planet sector has a descendable planet whose atmosphere is well inside the arena, clear of the other bodies', () => {
+  assert.equal(BOUNDARY_RADIUS, 1600);
+  for (const env of ENVIRONMENTS) for (let seed = 1; seed <= 100; seed++) {
+    const plan = planSector(seed, env, { descent: true });
+    const where = `${env} seed ${seed}`;
+    const p = plan.planets[plan.descent];
+    assert.ok(p && BIOMES.includes(p.type), `${where}: no descendable planet`);
+    assert.ok(len(p.pos) - p.radius * ATMOSPHERE_SHELL <= BOUNDARY_RADIUS - 200, `${where}: its atmosphere starts ${(len(p.pos) - p.radius * ATMOSPHERE_SHELL).toFixed(0)} out`);
+    assert.ok(len(p.pos) - p.radius >= FIELD_RADIUS, `${where}: it reaches into the field`);
+    for (const o of plan.planets) if (o !== p) assert.ok(dist(o.pos, p.pos) > o.radius + p.radius, `${where}: it overlaps a planet`);
+    assert.ok(dist(plan.star.pos, p.pos) > plan.star.radius * STAR_HEAT_RANGE + p.radius, `${where}: it sits in the star's heat`);
+  }
+});
+
+test('the descent planet changes nothing else in the sector, and a sector without one has none', () => {
+  for (const env of ENVIRONMENTS) for (let seed = 1; seed <= 20; seed++) {
+    const plain = planSector(seed, env), planet = planSector(seed, env, { descent: true });
+    assert.equal(plain.descent, null);
+    for (const k of ['asteroids', 'wrecks', 'star', 'nebula', 'fog', 'clouds']) assert.deepEqual(planet[k], plain[k], `${env} ${seed}: ${k}`);
+    assert.deepEqual(planet.planets.slice(0, plain.planets.length), plain.planets);
+  }
+});
+
+test('planets in space come in six types, the five surfaces and gas giants', () => {
+  const types = new Set();
+  for (let seed = 1; seed <= 200; seed++) for (const p of planSector(seed, 'belt').planets) types.add(p.type);
+  assert.deepEqual([...types].sort(), ['desert', 'gas', 'ice', 'lava', 'ocean', 'rocky']);
+});
+
+test("a descendable planet wears one of its biome's ground palettes, and its surface uses the same one", () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const plan = planSector(seed, 'belt', { descent: true });
+    for (const p of plan.planets) {
+      if (p.type === 'gas') continue;
+      assert.deepEqual(p.colors, groundPalettes(p.type)[p.ground], `seed ${seed}: a ${p.type} planet's colours`);
+    }
+    const p = plan.planets[plan.descent];
+    assert.deepEqual(planSurface(seed, p.type, p.ground).ground, p.colors);
+  }
 });

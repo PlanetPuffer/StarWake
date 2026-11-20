@@ -3,7 +3,7 @@
 // drains events.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
-import { planSector, STAR_HEAT_RANGE } from '../gen/scene.js';
+import { planSector, BOUNDARY_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
@@ -36,7 +36,7 @@ export const EVENT_TYPES = [
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'targetDown', 'objectiveDone', 'lowFlight',
 ];
-export const BOUNDARY_RADIUS = 1600;
+export { BOUNDARY_RADIUS };
 export const MAX_ENEMIES = 8;
 /** Rock hit points per radius^1.5: the smallest rock breaks in one pulse shot, the largest in about fifty. */
 export const ROCK_TOUGHNESS = 1.6;
