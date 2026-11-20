@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, secondaryRows, panelLayout, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { createModule } from '../src/sim/modules.js';
 import { createSecondary, spendCharge } from '../src/sim/weapons.js';
 
 const state = (over = {}) => ({ locked: false, lockPending: false, lockFailed: true, lockWorked: false, steerArmed: true, ...over });
@@ -42,4 +43,34 @@ test('the secondary panel is rebuilt when a weapon moves to another slot, not wh
   assert.equal(panelLayout(secondaryRows({ secondaries: [seeker, flak], selected: 1 })), before, 'charges and selection are drawn every frame');
   const moved = panelLayout(secondaryRows({ secondaries: [seeker, createSecondary('flak', 1, 1)], selected: 0 }));
   assert.notEqual(moved, before, 'the same item in another slot shows another key');
+});
+
+test("moduleRows reports each module's key, state, time left and cooldown sweep", () => {
+  const cloak = createModule('cloak', 1, 0);
+  const repair = createModule('repair', 1, 1); // 30 s cooldown
+  repair.active = 1.5;
+  assert.deepEqual(moduleRows({ modules: [cloak, repair] }), [
+    { key: 'E', id: 'cloak', name: 'CLOAK', state: 'ready', left: 0, sweep: 0 },
+    { key: 'F', id: 'repair', name: 'REPAIR', state: 'active', left: 1.5, sweep: 0 },
+  ]);
+  repair.active = 0;
+  repair.cooldown = 15;
+  assert.deepEqual(moduleRows({ modules: [repair] }), [{ key: 'F', id: 'repair', name: 'REPAIR', state: 'cooling', left: 15, sweep: 0.5 }]);
+});
+
+test('the module row is rebuilt only when the equipped modules change', () => {
+  const cloak = createModule('cloak', 1, 0);
+  const before = moduleLayout(moduleRows({ modules: [cloak] }));
+  cloak.active = 3;
+  assert.equal(moduleLayout(moduleRows({ modules: [cloak] })), before, 'a running module is not a new layout');
+  assert.notEqual(moduleLayout(moduleRows({ modules: [createModule('cloak', 1, 1)] })), before, 'moved to F');
+  assert.notEqual(moduleLayout(moduleRows({ modules: [createModule('drone', 1, 0)] })), before, 'another module');
+  assert.equal(moduleLayout(moduleRows({ modules: [] })), '');
+});
+
+test('module time reads one decimal under 10 s and whole seconds above', () => {
+  assert.equal(moduleTime(3.25), '3.3');
+  assert.equal(moduleTime(0.04), '0.1', 'never 0.0 while something is still running');
+  assert.equal(moduleTime(9.96), '10');
+  assert.equal(moduleTime(14.2), '15');
 });

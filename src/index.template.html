@@ -50,6 +50,10 @@ body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .messa
 /* Without pointer lock the HUD draws the cursor as a steer marker, so the system cursor is hidden in flight. */
 body[data-mode="playing"][data-unlocked] { cursor: none; }
 
+/* While cloaked the screen edge glows cool blue. */
+.cloak-tint { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 140px 24px rgba(120, 200, 255, 0.26); opacity: 0; transition: opacity 0.3s; }
+.cloak-tint.on { opacity: 1; }
+
 /* Directional hit flash: a red glow on the edge the shot came from. */
 .flash { position: absolute; opacity: 0; }
 .flash-left, .flash-right { top: 0; bottom: 0; width: 22vw; }
@@ -71,8 +75,25 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .g-boost .gauge-fill { background: var(--boost); box-shadow: 0 0 10px var(--boost); }
 .gauge.low .gauge-label, .gauge.low .gauge-value { color: var(--danger); }
 
-/* Secondaries, bottom right: key, name, charge pips and a recharge bar per slot; the selected one is lit. */
-.secondaries { position: absolute; right: 28px; bottom: 28px; display: grid; gap: 10px; width: min(250px, 40vw); }
+/* Bottom right: the module row above the secondaries, so it rises with however many secondary slots there are. */
+.bay { position: absolute; right: 28px; bottom: 28px; display: grid; gap: 14px; width: min(250px, 40vw); }
+/* Modules: key, an icon dial that a dark sweep empties as the cooldown runs out, and the seconds left. */
+.modules { display: flex; justify-content: flex-end; gap: 14px; }
+.modules:empty { display: none; }
+.mod { display: flex; align-items: center; gap: 6px; opacity: 0.55; }
+.mod[data-state="ready"], .mod[data-state="active"] { opacity: 1; }
+.mod-key { font-family: var(--font-mono); font-size: 11px; color: var(--hud); }
+.mod-dial { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--hud-dim); border-radius: 50%; }
+.mod-dial::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(4, 6, 12, 0.78) calc(var(--sweep, 0) * 360deg), transparent 0); }
+.mod-icon { width: 16px; height: 16px; fill: var(--hud); fill-rule: evenodd; }
+.mod[data-state="ready"] .mod-dial { border-color: var(--hud); }
+.mod[data-state="active"] .mod-dial { border-color: var(--ink); box-shadow: 0 0 10px var(--hud); }
+.mod[data-state="active"] .mod-icon { fill: var(--ink); }
+.mod-time { min-width: 26px; font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
+.mod[data-state="active"] .mod-time { color: var(--ink); }
+
+/* Secondaries: key, name, charge pips and a recharge bar per slot; the selected one is lit. */
+.secondaries { display: grid; gap: 10px; }
 .sec-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; opacity: 0.5; }
 .sec-row.selected { opacity: 1; }
 .sec-key { font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
