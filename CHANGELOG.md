@@ -57,6 +57,17 @@ All notable changes to Starwake are recorded here. The format follows
   idle time until the next vsync, so a smooth frame still shows some. Frames
   over 50 ms are kept in `starwake.probe.spikes`. It does not mark the run
   assisted.
+- Weightier physics:
+  - A crash no longer bounces you off like a ball. You lose most of your
+    speed into the surface, scrape along it, and are knocked off line: the
+    ship tumbles briefly, nose away from the surface, and drifts on the line
+    the impact gave it before it answers the stick fully again. The harder
+    the hit, the bigger the knock. A glancing touch just slides.
+  - Planets, moons and the star pull on ships near them, harder the bigger
+    they are (about 10 u/s² at a large planet's surface, a quarter of a
+    ship's thrust), fading out by three radii. Flying slowly near one, you
+    feel it bend your course; at speed it is a slight drift. Enemies feel it
+    too; shots and missiles do not.
 - The flight and combat sandbox, built as one HTML page
   (`dist/starwake.html`):
   - Arcade flight with throttle, roll and boost (Space).

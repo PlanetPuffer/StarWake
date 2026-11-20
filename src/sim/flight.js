@@ -1,5 +1,7 @@
-// Arcade flight model. The ship turns on its local axes; velocity chases the
-// nose (drift), speed chases the throttle or boost target.
+// Arcade flight model. The ship turns on its local axes; velocity turns after the
+// nose (drift), and speed chases the throttle or boost target, gained only along
+// the nose. A hard contact knocks the ship: it tumbles for a moment, the pilot's
+// controls and the velocity's turn are weak until it passes.
 // Axes: forward = -Z, up = +Y, right = +X.
 import { Quaternion, Vector3 } from 'three';
 
@@ -12,12 +14,19 @@ export const FLIGHT_DEFAULTS = Object.freeze({
 const THROTTLE_RATE = 0.8; // throttle units per second while W/S is held
 const BOOST_ACCEL_FACTOR = 3;
 
+/**
+ * A knock lasts `base + perSeverity × severity` s. The pilot's controls and the velocity's turn onto the nose start
+ * at `grip` of normal and ease back over it; the tumble starts at up to `spin` rad/s and decays at `spinDecay`/s.
+ */
+export const KNOCK = Object.freeze({ base: 0.25, perSeverity: 0.6, grip: 0.15, spin: 2.5, spinDecay: 4 });
+
 const AXIS_X = new Vector3(1, 0, 0);
 const AXIS_Y = new Vector3(0, 1, 0);
 const AXIS_Z = new Vector3(0, 0, 1);
 const _q = new Quaternion();
 const _fwd = new Vector3();
 const _dir = new Vector3();
+const _axis = new Vector3();
 
 export const forwardOf = (q, out) => out.set(0, 0, -1).applyQuaternion(q);
 export const rightOf = (q, out) => out.set(1, 0, 0).applyQuaternion(q);
@@ -36,6 +45,9 @@ export function createFlightState({ position, quaternion, params = FLIGHT_DEFAUL
     boosting: false,
     boostLatch: false, // set when a boost press fails or runs dry; cleared on release
     refillTimer: 0,
+    knock: 0,          // seconds of knock left
+    knockMax: 0,       // the knock's full length
+    spin: new Vector3(), // the tumble: angular velocity in world space, rad/s
   };
   forwardOf(state.quaternion, state.velocity).multiplyScalar(lerp(params.minSpeed, params.maxSpeed, state.throttle));
   return state;
@@ -89,13 +101,41 @@ export function steerTo(s, aimDir, aimUp, gain = AUTOPILOT_GAIN) {
   return { pitch, yaw, roll };
 }
 
+/**
+ * A hard contact: `normal` is the surface's outward normal, `severity` 0–1. The nose is kicked away from the
+ * surface (pitched up when it hit head-on). A knock in progress is only ever lengthened, and the tumble takes the
+ * harder of the two kicks, so grinding along a surface does not wind it up.
+ */
+export function knockFlight(s, normal, severity) {
+  const length = KNOCK.base + KNOCK.perSeverity * severity;
+  if (length > s.knock) s.knock = s.knockMax = length;
+  forwardOf(s.quaternion, _fwd);
+  _axis.crossVectors(_fwd, normal); // turning about forward × normal swings the nose toward the normal
+  if (_axis.lengthSq() < 1e-8) rightOf(s.quaternion, _axis);
+  _axis.normalize().multiplyScalar(KNOCK.spin * severity);
+  if (_axis.lengthSq() > s.spin.lengthSq()) s.spin.copy(_axis);
+}
+
 export function stepFlight(s, c, p, dt) {
   if (!(dt > 0)) return;
 
+  // The tumble from a knock, in world space, decaying; the pilot's turns below work against it with what grip is left.
+  const w = s.spin.length();
+  if (w > 1e-4) {
+    s.quaternion.premultiply(_q.setFromAxisAngle(_axis.copy(s.spin).divideScalar(w), w * dt));
+    s.spin.multiplyScalar(Math.exp(-KNOCK.spinDecay * dt));
+  } else s.spin.set(0, 0, 0);
+
+  let grip = 1;
+  if (s.knock > 0) {
+    grip = lerp(1, KNOCK.grip, s.knock / s.knockMax);
+    s.knock = Math.max(0, s.knock - dt);
+  }
+
   // Rotate on local axes: pitch about +X, yaw right = negative about +Y, roll right = negative about +Z.
-  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_X, c.pitch * p.pitchRate * dt));
-  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_Y, -c.yaw * p.yawRate * dt));
-  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_Z, -c.roll * p.rollRate * dt));
+  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_X, c.pitch * grip * p.pitchRate * dt));
+  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_Y, -c.yaw * grip * p.yawRate * dt));
+  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_Z, -c.roll * grip * p.rollRate * dt));
   s.quaternion.normalize();
 
   s.throttle = clamp01(s.throttle + c.throttle * THROTTLE_RATE * dt);
@@ -104,14 +144,23 @@ export function stepFlight(s, c, p, dt) {
   const target = s.boosting ? p.boostSpeed : lerp(p.minSpeed, p.maxSpeed, s.throttle);
   const accel = s.boosting ? p.accel * BOOST_ACCEL_FACTOR : p.accel;
   let speed = s.velocity.length();
-  speed = speed < target ? Math.min(target, speed + accel * dt) : Math.max(target, speed - accel * dt);
 
+  // The velocity turns toward the nose by a share of the angle between them; turning by angle, not by a lerp of
+  // the two directions, also brings round a velocity pointing straight back (a head-on bounce).
   forwardOf(s.quaternion, _fwd);
-  if (s.velocity.lengthSq() < 1e-12) _dir.copy(_fwd);
-  else _dir.copy(s.velocity).normalize();
-  _dir.lerp(_fwd, 1 - Math.exp(-p.alignRate * dt));
-  if (_dir.lengthSq() < 1e-12) _dir.copy(_fwd);
-  else _dir.normalize();
+  if (speed < 1e-6) _dir.copy(_fwd);
+  else _dir.copy(s.velocity).divideScalar(speed);
+  const off = _dir.angleTo(_fwd);
+  if (off > 1e-6) {
+    _axis.crossVectors(_dir, _fwd);
+    if (_axis.lengthSq() < 1e-12) upOf(s.quaternion, _axis); // straight back: come round over the top
+    _dir.applyAxisAngle(_axis.normalize(), off * (1 - Math.exp(-p.alignRate * grip * dt)));
+  }
+
+  // The engines push along the nose, so speed is gained only as far as the velocity points that way; a ship
+  // knocked backwards does not speed up tail-first.
+  const ahead = Math.max(0, _dir.dot(_fwd));
+  speed = speed < target ? Math.min(target, speed + accel * ahead * dt) : Math.max(target, speed - accel * dt);
 
   s.velocity.copy(_dir).multiplyScalar(speed);
   s.position.addScaledVector(s.velocity, dt);
