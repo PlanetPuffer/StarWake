@@ -134,6 +134,9 @@ into a planet's atmosphere and fly low over real terrain, with plane-like handli
 1. **The surface sandbox:** atmospheric flight, the terrain and its streaming, the sky, fog and clouds, ground
    collision, and the surface arena. A debug key drops you onto a surface of the current planet's type. Nothing
    in the run changes.
+   *Built (debug key L):* the fog runs from 450 to 1600; the sky and fog are drawn at 60% of their colours so
+   a bright haze stays under the bloom; the star's colour is paled halfway to white in the air; lava lies at 12
+   over a plain whose ground is 20 on average.
 2. **The surface fight:** ground targets, the turrets' and hives' behaviour, the fliers in atmosphere, the
    objective, and the low-flying bonus. Still reached by the debug key.
 3. **Planet sectors in the run:** the descend and climb phases, the transitions, the boss after the climb-out, and
