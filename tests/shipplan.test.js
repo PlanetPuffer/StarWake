@@ -5,7 +5,8 @@ import { planShip, ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
-const ROLES = [...SHIPS, 'dart', 'strafer', 'rammer'];
+const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat'];
+const ROLES = [...SHIPS, ...ENEMIES];
 
 test('planShip is deterministic per seed', () => {
   for (const role of ROLES) assert.deepEqual(planShip(createRng(5), role), planShip(createRng(5), role));
@@ -14,6 +15,7 @@ test('planShip is deterministic per seed', () => {
 test('radius stays inside the role range', () => {
   assert.deepEqual(ROLE_RADIUS, {
     wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+    sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   });
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), role);
@@ -100,7 +102,6 @@ test('the ships look different: the Interceptor long and narrow with one engine,
   }
 });
 
-const ENEMIES = ['dart', 'strafer', 'rammer'];
 const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc']);
 const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow']);
 
@@ -173,4 +174,19 @@ test('isSimplePolygon tells a crossed outline from a clean one', async () => {
   assert.equal(isSimplePolygon([[0, 0], [1, 1], [1, 0], [0, 1]]), false, 'a bow tie');
   assert.equal(isSimplePolygon([[0, 0], [2, 0], [2, 1], [1, 0], [0, 1]]), false, 'a point touching an edge');
   assert.equal(isSimplePolygon([[0, 0], [1, 0], [2, 0], [2, 1], [0, 1]]), true, 'collinear neighbours are fine');
+});
+
+test('raiders read apart: one barrel for a sniper, launch points for a frigate, turrets for a gunboat, no guns for the rest', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const plan = (role) => planShip(createRng(seed), role);
+    const sniper = plan('sniper');
+    assert.equal(sniper.guns.length, 1);
+    assert.equal(sniper.guns[0][0], 0, 'the barrel is on the centre line');
+    assert.ok(sniper.guns[0][2] < -sniper.radius * 0.8, 'at the far end of a long nose');
+    assert.equal(plan('frigate').guns.length, 2);
+    const gunboat = plan('gunboat');
+    assert.equal(gunboat.guns.length, 2);
+    assert.ok(gunboat.parts.filter((x) => x.kind === 'turret' && x.shape === 'sphere').length >= 1);
+    for (const role of ['minelayer', 'shielder']) assert.equal(plan(role).guns.length, 0, role);
+  }
 });

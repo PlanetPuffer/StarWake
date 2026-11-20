@@ -8,6 +8,7 @@
 
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+  sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
 };
 
 /**
@@ -395,11 +396,155 @@ function wedgeRammer(r) {
   return { design: 'wedge', parts, engines: pair(...engine), guns: [] };
 }
 
+/**
+ * A sniper: a narrow hull behind one long barrel on the centre line, an eye over the barrel's root. Swept wings
+ * (a longbow) or a ring stabiliser on struts round its tail (a spindle).
+ */
+function sniperDesign(r) {
+  const L = r.range(3.2, 3.8), B = r.range(2.4, 3.0);
+  const hull = part('hull', 'chamfer', [0.7, 0.55, L], [0, 0, 0], { taper: [0.5, 0.6] });
+  const front = -L / 2, tip = front - B + 0.3;
+  const parts = [
+    hull,
+    part('gun', 'cylinder', [0.16, 0.16, B], [0, -0.05, front - B / 2 + 0.3], { material: 'dark' }),
+    part('gun', 'cylinder', [0.27, 0.27, 0.32], [0, -0.05, tip + 0.16], { material: 'dark' }),
+    part('gun', 'ring', [0.25, 0.25, 0.06], [0, -0.05, front - B * 0.3], { material: 'accent' }),
+    part('gun', 'ring', [0.25, 0.25, 0.06], [0, -0.05, front - B * 0.55], { material: 'accent' }),
+    eye(0.2, [0, 0.12, front - 0.01]),
+    fin('fin', [[0, 0], [0.4, 0.3], [0.4, 0.6], [0, 0.8]], 0.05, [0, topAt(hull, 0, L * 0.2) - SINK, L * 0.2], 0, { material: 'accent' }),
+  ];
+  const longbow = r.chance(0.5);
+  if (longbow) {
+    const S = r.range(1.2, 1.6);
+    parts.push(plate('wing', [[0.2, 0], [S, L * 0.25], [S, L * 0.36], [0.2, L * 0.42]], 0.06, 0, { mirror: true, material: 'accent' }));
+  } else {
+    const R = 0.8, z = L * 0.38;
+    parts.push(part('wing', 'ring', [R * 2, R * 2, 0.08], [0, 0, z], { material: 'accent' }));
+    parts.push(part('strut', 'chamfer', [R - 0.05, 0.06, 0.25], [R / 2, 0, z], { mirror: true, material: 'dark' }));
+    parts.push(part('strut', 'chamfer', [0.06, R - 0.05, 0.25], [0, R / 2, z], { material: 'dark' }));
+    parts.push(part('strut', 'chamfer', [0.06, R - 0.05, 0.25], [0, -R / 2, z], { material: 'dark' }));
+  }
+  const engine = nacelle(parts, [0, 0, L / 2 + 0.15], 0.25, 0.5, { material: 'dark' });
+  return { design: longbow ? 'longbow' : 'spindle', parts, engines: [engine], guns: [[0, -0.05, tip - 0.1]] };
+}
+
+/**
+ * A minelayer: a wide flat hull with a dispenser bay glowing at its tail. Mine pods along its flanks (a sower) or
+ * twin outrigger booms (a trawler).
+ */
+function minelayerDesign(r) {
+  const W = r.range(2.6, 3.2), L = r.range(2.4, 3.0);
+  const hull = part('hull', 'chamfer', [W, 0.7, L], [0, 0, 0], { taper: [0.6, 0.8] });
+  const parts = [
+    hull,
+    part('bay', 'chamfer', [W * 0.5, 0.5, 0.6], [0, -0.05, L / 2 + 0.2], { material: 'dark' }),
+    part('core', 'box', [W * 0.36, 0.08, 0.04], [0, -0.05, L / 2 + 0.51], { material: 'glow' }),
+    part('canopy', 'chamfer', [0.9, 0.35, 1.0], [0, 0.45, -0.2], { material: 'accent' }),
+    eye(0.2, [0.4, 0.1, -L / 2 - 0.01], { mirror: true }),
+  ];
+  const sower = r.chance(0.5);
+  if (sower) {
+    for (const z of [-L * 0.2, L * 0.05, L * 0.3]) {
+      parts.push(part('mine', 'sphere', [0.45, 0.45, 0.45], [halfAt(hull, z)[0] + 0.1, -0.05, z], { mirror: true, material: 'accent' }));
+    }
+  } else {
+    const bx = W / 2 + 0.15;
+    parts.push(part('boom', 'chamfer', [0.5, 0.5, L * 0.9], [bx, 0, L * 0.1], { mirror: true, taper: [0.7, 0.7] }));
+    parts.push(part('mine', 'sphere', [0.4, 0.4, 0.4], [bx, 0, L * 0.55 + 0.15], { mirror: true, material: 'accent' }));
+  }
+  const engine = nacelle(parts, [W * 0.38, 0, L / 2 + 0.2], 0.3, 0.5, { material: 'dark' });
+  return { design: sower ? 'sower' : 'trawler', parts, engines: pair(...engine), guns: [] };
+}
+
+/**
+ * A missile frigate: a long hull with a bridge, an eye in its prow and missile pods with launch tubes: on its
+ * flanks (broadside) or slung under stub wings (outrigger). Its guns are the pods' launch points.
+ */
+function frigateDesign(r) {
+  const L = r.range(5, 6);
+  const hull = part('hull', 'chamfer', [1.1, 0.9, L], [0, 0, 0], { taper: [0.45, 0.55] });
+  const parts = [
+    hull,
+    part('bridge', 'chamfer', [0.7, 0.5, 1.4], [0, 0.6, L * 0.15], { material: 'dark' }),
+    eye(0.3, [0, 0.05, -L / 2 - 0.01]),
+    fin('fin', [[0, 0], [0.7, 0.4], [0.7, 0.8], [0, 1.1]], 0.06, [0, topAt(hull, 0, L * 0.35) - SINK, L * 0.35], 0, { material: 'accent' }),
+  ];
+  const broadside = r.chance(0.5);
+  let px, py, pz, pl;
+  if (broadside) {
+    pl = L * 0.45; pz = L * 0.1; py = 0;
+    px = halfAt(hull, pz - pl / 2)[0] + 0.2;
+    parts.push(part('pod', 'chamfer', [0.6, 0.6, pl], [px, py, pz], { mirror: true, material: 'accent' }));
+  } else {
+    pl = 2.0; pz = L * 0.15 + 0.3; py = -0.1;
+    px = r.range(1.4, 1.7);
+    parts.push(plate('wing', [[0.3, -0.3], [px, 0.1], [px, 0.7], [0.3, 0.9]], 0.08, py, { mirror: true }));
+    parts.push(part('pod', 'cylinder', [0.45, 0.45, pl], [px, py, pz], { mirror: true, material: 'accent' }));
+  }
+  const mouth = pz - pl / 2;
+  for (const dy of [-0.13, 0.13]) parts.push(part('tube', 'cylinder', [0.15, 0.15, 0.12], [px, py + dy, mouth], { mirror: true, material: 'dark' }));
+  const engine = nacelle(parts, [0.35, 0, L / 2 + 0.25], 0.32, 0.6, { material: 'dark' });
+  return { design: broadside ? 'broadside' : 'outrigger', parts, engines: pair(...engine), guns: pair(px, py, mouth - 0.3) };
+}
+
+/** A shield drone: a small core with a glowing emitter on top, inside a ring standing up (a halo) or lying flat (a gyro). */
+function shielderDesign(r) {
+  const R = r.range(1.1, 1.3);
+  const parts = [
+    part('hull', 'sphere', [1, 1, 1], [0, 0, 0]),
+    part('core', 'sphere', [0.5, 0.5, 0.5], [0, 0.45, 0], { material: 'glow' }),
+    eye(0.24, [0, 0, -0.48]),
+  ];
+  const halo = r.chance(0.5);
+  if (halo) {
+    parts.push(part('wing', 'ring', [R * 2, R * 2, 0.14], [0, 0, 0.1], { material: 'accent' }));
+    parts.push(part('strut', 'chamfer', [R - 0.35, 0.1, 0.2], [(R + 0.35) / 2, 0, 0.1], { mirror: true, material: 'dark' }));
+    parts.push(part('strut', 'chamfer', [0.1, R - 0.35, 0.2], [0, -(R + 0.35) / 2, 0.1], { material: 'dark' }));
+  } else {
+    parts.push(part('wing', 'ring', [R * 2, R * 2, 0.14], [0, -0.1, 0], { rot: [Math.PI / 2, 0, 0], material: 'accent' }));
+    parts.push(part('strut', 'chamfer', [R - 0.35, 0.1, 0.2], [(R + 0.35) / 2, -0.1, 0], { mirror: true, material: 'dark' }));
+    parts.push(part('strut', 'chamfer', [0.2, 0.1, R - 0.35], [0, -0.1, (R + 0.35) / 2], { material: 'dark' }));
+  }
+  const engine = nacelle(parts, [0, 0, 0.6], 0.2, 0.35, { material: 'dark' });
+  return { design: halo ? 'halo' : 'gyro', parts, engines: [engine], guns: [] };
+}
+
+/**
+ * A gunboat: a heavy armoured slab with a prow, a bridge with a visor of eyes, and two turret domes with glowing
+ * slits, fore and aft on the centre line (a monitor) or side by side on sponsons (a bastion). Its guns are the
+ * turrets, which aim on their own.
+ */
+function gunboatDesign(r) {
+  const W = r.range(2.6, 3.0), H = 1.3, L = r.range(5, 5.8);
+  const hull = part('hull', 'chamfer', [W, H, L], [0, 0, 0], { taper: [0.7, 0.75] });
+  const parts = [
+    hull,
+    part('spike', 'chamfer', [W * 0.6, H * 0.5, 0.6], [0, -0.1, -L / 2 - 0.2], { material: 'accent', taper: [0.6, 0.6] }),
+    part('armour', 'chamfer', [0.2, H * 0.7, L * 0.6], [halfAt(hull, 0)[0], 0, 0.2], { mirror: true, material: 'accent' }),
+    part('bridge', 'chamfer', [1.0, 0.7, 1.2], [0, H / 2 + 0.3, L * 0.25], { material: 'dark' }),
+    eye(0.2, [0.25, H / 2 + 0.38, L * 0.25 - 0.61], { mirror: true }),
+    eye(0.2, [0, H / 2 + 0.38, L * 0.25 - 0.61]),
+  ];
+  const monitor = r.chance(0.5);
+  const spots = monitor ? [[0, -L * 0.28], [0, -L * 0.04]] : [[W * 0.3, -L * 0.12]];
+  const guns = [];
+  for (const [x, z] of spots) {
+    const y = topAt(hull, x, z), mirror = x > 0;
+    parts.push(part('turret', 'ring', [1.0, 1.0, 0.12], [x, y + 0.02, z], { rot: [Math.PI / 2, 0, 0], mirror, material: 'dark' }));
+    parts.push(part('turret', 'sphere', [0.9, 0.9, 0.9], [x, y + 0.1, z], { mirror }));
+    parts.push(part('eye', 'box', [0.36, 0.07, 0.04], [x, y + 0.3, z - 0.42], { mirror, material: 'glow' }));
+    guns.push(...(mirror ? pair(x, y + 0.55, z) : [[x, y + 0.55, z]]));
+  }
+  const engine = nacelle(parts, [W * 0.3, 0, L / 2 + 0.3], 0.45, 0.8, { material: 'dark' });
+  return { design: monitor ? 'monitor' : 'bastion', parts, engines: pair(...engine), guns };
+}
+
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   dart: [arrowheadDart, needleDart, crescentDart],
   strafer: [bladeStrafer, twinBoomStrafer, ringWingStrafer],
   rammer: [spikeBallRammer, wedgeRammer],
+  sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
