@@ -10,7 +10,7 @@ export const TUNING_GROUPS = [
   ['Boost', ['boostSpeed', 'boostMax', 'boostDrain', 'boostRefill', 'boostRefillDelay', 'boostMinStart', 'boostFov']],
   ['Weapons', ['fireRate', 'boltSpeed', 'boltDamage', 'boltLife']],
   ['Enemies', ['enemyBoltSpeed', 'enemyBoltDamage', 'enemySpread', 'sandboxEnemies']],
-  ['Player · applies on respawn', ['playerHull', 'playerShield']],
+  ['Player · applies on respawn', ['playerHull', 'playerShield', 'shieldRegen']],
 ];
 
 /** Slider range for a tuning key: up to three times its default, never zero unless zero is a real setting. */

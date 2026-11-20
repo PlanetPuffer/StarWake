@@ -6,6 +6,7 @@ export const TUNING_DEFAULTS = Object.freeze({
   fireRate: 8, boltSpeed: 420, boltDamage: 10, boltLife: 1.1,
   enemyBoltSpeed: 260, enemyBoltDamage: 6, enemySpread: 4,
   playerHull: 100, playerShield: 100,
+  shieldRegen: 25, // the standard shield's level-1 regen rate; every shield scales from it (see modules.js)
   sandboxEnemies: 6,
   mouseSensitivity: 0.1, aimAssist: 2.5,
   cursorSteerRate: 1.8, // rad/s with the cursor at full deflection, when the mouse can't be locked

@@ -3,12 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { primaryShot, scatterPattern } from '../src/sim/guns.js';
-import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { mergeLoadout } from '../src/sim/loadout.js';
-import { forwardOf, upOf } from '../src/sim/flight.js';
+import { forwardOf } from '../src/sim/flight.js';
+import { DT, arena, controls, dartAhead, run } from './simkit.js';
 
-const DT = 1 / 60;
 const DEG = Math.PI / 180;
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
 
@@ -60,39 +58,6 @@ test('the scatter pattern stays inside the cone, has no repeats and turns with t
 });
 
 // --- In the sim ------------------------------------------------------------
-
-function arena(loadout, tuning = {}) {
-  const sim = createSim({ seed: 5, tuning: { ...TUNING_DEFAULTS, sandboxEnemies: 0, ...tuning }, loadout: mergeLoadout(loadout) });
-  sim.invincible = true;
-  for (const a of sim.asteroids) a.pos.multiplyScalar(50);
-  sim.asteroidGrid.clear();
-  return sim;
-}
-
-function controls(sim, extra = {}) {
-  const p = sim.player.flight;
-  return { aimDir: forwardOf(p.quaternion, new Vector3()), aimUp: upOf(p.quaternion, new Vector3()), throttle: 0, boost: false, fire: false, secondary: false, select: null, ...extra };
-}
-
-function run(sim, seconds, make) {
-  const events = [];
-  for (let i = 0; i < Math.round(seconds / DT); i++) {
-    sim.step(DT, make(i));
-    events.push(...sim.drainEvents());
-  }
-  return events;
-}
-
-/** A dart `ahead` units in front of the player, held still, with no shield and a deep hull to measure damage on. */
-function dartAhead(sim, ahead) {
-  const p = sim.player.flight;
-  const pos = forwardOf(p.quaternion, new Vector3()).multiplyScalar(ahead).add(p.position);
-  const e = sim.spawnEnemy('dart', pos);
-  e.dmg.shield = e.dmg.shieldMax = 0;
-  e.dmg.hull = e.dmg.hullMax = 1000;
-  e.stun = 100;
-  return e;
-}
 
 const playerShots = (events) => events.filter((e) => e.type === 'shot' && e.owner === 'player');
 

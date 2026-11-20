@@ -15,6 +15,7 @@ import { createOrdnance } from './ordnance.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, primaryShot, scatterPattern } from './guns.js';
+import { shieldFor } from './modules.js';
 
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
@@ -223,12 +224,16 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   armLoadout();
 
   /**
-   * Arm `sim.loadout`: the primary, and the secondaries with full charges, keeping the selected slot if it is
-   * still filled (else the first weapon).
+   * Arm `sim.loadout`: the primary; a full hull and the shield; and the secondaries with full charges, keeping
+   * the selected slot if it is still filled (else the first weapon).
    */
   function armLoadout() {
-    const { primary, secondarySlots, secondaries } = sim.loadout;
+    const { primary, secondarySlots, secondaries, shield } = sim.loadout;
     player.primary = { ...primary };
+    player.shield = shieldFor(shield, tuning);
+    const s = player.shield;
+    player.dmg = createDamageable({ hull: tuning.playerHull, shield: s.capacity, regenDelay: s.regenDelay, regenRate: s.regenRate });
+    player.novaArmed = true; // a nova shield's shockwave is ready; it re-arms once the shield is full again
     const selectedSlot = player.secondaries[player.selected]?.slot;
     // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
     player.secondaries = secondaries.slice(0, secondarySlots).flatMap((s, slot) => (s ? [createSecondary(s.id, s.level, slot)] : []));
@@ -299,9 +304,20 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: r.shieldDamage > 0 });
     if (ship === player) {
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
-      if (r.shieldBroken) emit({ type: 'shieldDown' });
+      if (r.shieldBroken) {
+        emit({ type: 'shieldDown' });
+        if (player.shield.novaDamage > 0 && player.novaArmed) novaBlast();
+      }
     }
     if (r.destroyed) destroy(ship, byPlayer);
+  }
+
+  /** The nova shield broke: a shockwave around the player hurts every enemy close by. */
+  function novaBlast() {
+    const { novaRadius, novaDamage } = player.shield;
+    player.novaArmed = false;
+    emit({ type: 'burst', kind: 'nova', pos: player.flight.position.clone(), radius: novaRadius });
+    blast(player.flight.position, novaRadius, novaDamage);
   }
 
   /**
@@ -568,7 +584,6 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     f.position.copy(fresh.position);
     f.quaternion.copy(fresh.quaternion);
     f.velocity.copy(fresh.velocity);
-    player.dmg = createDamageable({ hull: tuning.playerHull, shield: tuning.playerShield });
     player.alive = true;
     player.outside = false;
     player.fireCooldown = 0;
@@ -847,7 +862,10 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     for (const e of sim.enemies) if (e.alive) collideTerrain(e, dt);
     compactEnemies();
 
-    if (player.alive) stepDamageable(player.dmg, dt);
+    if (player.alive) {
+      stepDamageable(player.dmg, dt);
+      if (player.dmg.shield >= player.dmg.shieldMax) player.novaArmed = true;
+    }
     for (const e of sim.enemies) {
       stepDamageable(e.dmg, dt);
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
