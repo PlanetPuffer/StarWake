@@ -530,10 +530,10 @@ export function createHud(root) {
         planetLabel.textContent = planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL));
       } else if (descent) edgeArrow(planetArrow, ps, cx, cy);
 
-      // Each standing ground target: a marker with its distance while it is in view, an edge arrow while it is not.
+      // Each standing objective target: a marker with its distance while it is in view, an edge arrow while it is not.
       let marked = 0;
       for (const e of sim.enemies) {
-        if (!e.grounded || !e.alive || !p.alive || marked >= targetMarks.length) continue;
+        if (!e.objective || !e.alive || !p.alive || marked >= targetMarks.length) continue;
         const { mark, label, arrow } = targetMarks[marked++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);

@@ -101,3 +101,38 @@ test('a surface outside a run has no targets, and space has no objective', () =>
   const space = createSim({ seed: 1, sector: { number: 4, hull: null, score: 0, slot: 0 } });
   assert.equal(space.objective, null);
 });
+
+/** Shoot `t` down from straight above it, its shield gone and one hull point left; the events of the attack. */
+function shootDown(sim, t) {
+  t.dmg.shield = 0;
+  t.dmg.hull = 1;
+  const events = [], above = t.flight.position.clone().add(new Vector3(0, 40, 0));
+  sim.player.flight.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+  for (let i = 0; i < 60 && t.alive; i++) {
+    sim.player.flight.position.copy(above);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim, { aimDir: new Vector3(0, -1, 0), fire: true }));
+    events.push(...sim.drainEvents());
+  }
+  return events;
+}
+
+test('a grounded enemy that is not an objective target leaves the objective alone', () => {
+  const sim = surfaceRun('desert', 5, 2);
+  sim.invincible = true;
+  const required = sim.enemies.filter((e) => e.objective);
+  assert.ok(required.length >= 4 && required.every((e) => e.grounded));
+  const t = required[0], spot = t.flight.position.clone().add(new Vector3(60, 0, 0));
+  const flak = sim.spawnGround('flak', spot.x, spot.z, 7, { objective: false });
+  assert.equal(flak.objective, false);
+  assert.equal(flak.grounded, true);
+  const left = sim.objective.left, score = sim.score;
+  const events = shootDown(sim, flak);
+  assert.equal(flak.alive, false);
+  assert.equal(sim.objective.left, left, 'an optional flak counted for the objective');
+  assert.ok(events.some((e) => e.type === 'kill' && e.role === 'flak') && sim.score > score, 'the optional flak did not pay');
+  const flak2 = sim.spawnGround('flak', spot.x, spot.z + 60, 8, { objective: false });
+  for (const e of required) if (e.alive) shootDown(sim, e);
+  assert.ok(flak2.alive);
+  assert.equal(sim.objective.done, true, 'the objective waits on an optional flak');
+});

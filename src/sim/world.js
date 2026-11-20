@@ -322,6 +322,7 @@ export function createSim({
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss)
       mount: null, // a boss's part: where it is pinned (see boss.js)
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
+      objective: false, // one the surface's objective counts (a required target, not an optional gun)
     };
   }
 
@@ -431,9 +432,10 @@ export function createSim({
     },
     /**
      * A ground target of `role` standing on the surface at (x, z), its up along the ground's normal and its heading
-     * from its look, held there. Ground targets do not count toward MAX_ENEMIES. Null off a surface.
+     * from its look, held there; with `objective` (the default) the surface's objective counts it. Ground targets do
+     * not count toward MAX_ENEMIES. Null off a surface.
      */
-    spawnGround(role, x, z, look = rng.int(0, 0xffffffff)) {
+    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true } = {}) {
       if (!terrain) return null;
       const up = terrain.normalAt(x, z, new Vector3());
       const heading = new Quaternion().setFromAxisAngle(up, (look / 0x100000000) * Math.PI * 2)
@@ -443,6 +445,7 @@ export function createSim({
       e.flight.velocity.set(0, 0, 0);
       e.flight.throttle = 0;
       e.grounded = true;
+      e.objective = objective;
       e.up = up;
       return e;
     },
@@ -896,7 +899,7 @@ export function createSim({
       dropFrom(ship);
     }
     emit({ type: 'despawn', id: ship.id });
-    if (ship.grounded && sim.objective) targetDown(ship);
+    if (ship.objective && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
     if (ROLE_STATS[ship.role].guard && host?.alive) breach(host, byPlayer, ship.flight.position);
