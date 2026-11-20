@@ -21,6 +21,11 @@ test('a surface in a run has 4 to 6 ground targets by sector, spread over dry, l
       const p = t.flight.position, ground = sim.terrain.surfaceAt(p.x, p.z);
       assert.equal(sim.terrain.liquidAt(p.x, p.z), null, `${where}: a target in the liquid`);
       assert.ok(sim.terrain.normalAt(p.x, p.z, n).y >= 0.85, `${where}: a target on a slope`);
+      for (let r = 4; r <= 16; r += 4) for (let k = 0; k < 16; k++) { // its footprint: dry, and no drop or wall under it
+        const x = p.x + Math.cos((k / 16) * Math.PI * 2) * r, z = p.z + Math.sin((k / 16) * Math.PI * 2) * r;
+        assert.equal(sim.terrain.liquidAt(x, z), null, `${where}: liquid under a target's edge`);
+        assert.ok(Math.abs(sim.terrain.surfaceAt(x, z) - ground) <= 10, `${where}: the ground ${(sim.terrain.surfaceAt(x, z) - ground).toFixed(1)} off under a target's edge`);
+      }
       assert.ok(p.y > ground && p.y < ground + t.radius, `${where}: ${(p.y - ground).toFixed(1)} over the ground`);
       assert.ok(Math.hypot(p.x, p.z) <= 1500, `${where}: too far out`);
       assert.ok(flat(p, sim.startPoint) >= 500, `${where}: too near the start`);

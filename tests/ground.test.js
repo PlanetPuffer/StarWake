@@ -100,6 +100,29 @@ test('a hive sends spores at a near player, one at a time, at most four alive, a
   assert.equal(far.enemies.filter((e) => e.role === 'spore').length, 0, 'spores sent at a far player');
 });
 
+test("a hive's spores are thrown up into the air, even from a hive on a slope", () => {
+  const sim = field('rocky');
+  const n = new Vector3();
+  let spot = null;
+  for (let x = -1500; x < 1500 && !spot; x += 10) for (let z = -1500; z < 1500 && !spot; z += 50) {
+    const y = sim.terrain.normalAt(x, z, n).y;
+    if (!sim.terrain.liquidAt(x, z) && y > 0.8 && y < 0.86) spot = [x, z];
+  }
+  const hive = sim.spawnGround('hive', ...spot);
+  const near = hive.flight.position.clone().add(new Vector3(0, 300, 200));
+  const steep = [];
+  for (let i = 0; i < Math.round(60 / DT); i++) {
+    holdPlayer(sim, near);
+    for (const s of sim.enemies) if (s.role === 'spore') s.alive = false; // each spore is looked at once, then cleared for the next
+    sim.step(DT, controls(sim));
+    for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.ship.role === 'spore') {
+      const v = e.ship.flight.velocity;
+      if (v.y / v.length() < Math.sin(Math.PI / 4)) steep.push((Math.asin(v.y / v.length()) * 180 / Math.PI).toFixed(0));
+    }
+  }
+  assert.deepEqual(steep, [], 'spores thrown under 45° up');
+});
+
 test('destroying a ground target scores its points', () => {
   const sim = field();
   const t = sim.spawnGround('generator', dryX(sim), 0);

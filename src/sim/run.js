@@ -80,7 +80,7 @@ const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2, mimic: 2, jel
 /** What a role counts for toward a wave's size (1 unless listed). */
 export const WAVE_WEIGHT = Object.freeze({ gunboat: 2 });
 
-function pickRole(rng, mix) {
+export function pickRole(rng, mix) {
   let x = rng.next();
   for (const [role, p] of mix) {
     x -= p;

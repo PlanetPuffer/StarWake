@@ -10,7 +10,7 @@
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
 // hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`, a hive's `brood`).
 import { Quaternion, Vector3 } from 'three';
-import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
+import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
 import { BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
 
 export const ROLE_STATS = {
@@ -61,32 +61,33 @@ export const ROLE_STATS = {
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die) and glowing nodes riding them (its guards).
   leviathan: {
-    hull: 1600, shield: 0, fireInterval: Infinity,
+    hull: 1600, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 10, accel: 30, boostSpeed: 120, boostMax: 1000, boostMinStart: 1, pitchRate: 0.9, yawRate: 0.85, rollRate: 1.2, alignRate: 1.5 },
   },
   coil: { hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, flight: FLIGHT_DEFAULTS },
   node: { hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
-  // The creatures. A jelly's brood bursts from it when it dies; a disguised creature starts hidden (see the world).
+  // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
+  // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
-    hull: 18, shield: 0, fireInterval: Infinity,
+    hull: 18, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 115, minSpeed: 10, accel: 70, pitchRate: 2.4, yawRate: 2.2, rollRate: 3.0, alignRate: 3.5 },
   },
   jelly: {
-    hull: 70, shield: 0, fireInterval: Infinity, brood: 'spore',
+    hull: 70, shield: 0, fireInterval: Infinity, brood: 'spore', creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 22, minSpeed: 0, accel: 10, pitchRate: 0.8, yawRate: 0.8, rollRate: 1.0, alignRate: 1.0 },
   },
   spore: {
-    hull: 6, shield: 0, fireInterval: Infinity,
+    hull: 6, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 5, accel: 30, pitchRate: 1.6, yawRate: 1.6, rollRate: 2.0, alignRate: 2.0 },
   },
   mimic: {
-    hull: 110, shield: 0, fireInterval: Infinity, disguised: true,
+    hull: 110, shield: 0, fireInterval: Infinity, disguised: true, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
   },
   // Ground targets never fly (the world sets them on the ground).
   generator: { hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   flak: { hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS },
-  hive: { hull: 220, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  hive: { hull: 220, shield: 0, fireInterval: Infinity, creature: true, flight: FLIGHT_DEFAULTS },
 };
 
 const AIM_TIME = 1.6;          // a sniper aims this long before it fires…
@@ -121,6 +122,12 @@ const FLAK_CONE = Math.cos((70 * Math.PI) / 180); // …and within 70° of strai
 const HIVE_GAP = 5;            // a hive sends a spore this often…
 const HIVE_REACH = 800;        // …at a player this close…
 export const HIVE_SPORES = 4;  // …while fewer than this many of its spores are alive
+const CLEARANCE = 35;          // on a surface a flier keeps its path this far over the ground (past its radius)…
+const LOOK_AHEAD = 2;          // …for the next this many seconds, checked at points at most this far apart (a sharp
+const LOOK_SPACING = 8;        // ridge between two is missed);
+const CLIMB = 2;               // it climbs along its heading tipped up by this much of the sky's up at the closest,
+export const STALL_MARGIN = 1.3; // and its throttle keeps it above this many times its stall speed
+const SKY_UP = new Vector3(0, 1, 0);
 const SCRAMBLE_RETRY = 1;      // a bay with its carrier's fighters all out tries again this soon
 export const LEECH_MAX = 3;    // at most this many leeches latch at once…
 const LEECH_WAIT = 20;         // …the rest wait this far off
@@ -783,5 +790,29 @@ export function aiControls(ship, sim, dt) {
     INTERRUPTS[ship.role]?.(ship.ai);
     return STUNNED;
   }
-  return BEHAVIOURS[ship.role](ship, sim, dt);
+  const c = BEHAVIOURS[ship.role](ship, sim, dt);
+  return sim.terrain && !ship.mount && !ship.grounded && !ship.hidden ? pullUp(ship, sim, c) : c;
+}
+
+/**
+ * The controls `c` of a ship flying free on a surface, with a pull-up: when its path over the next LOOK_AHEAD comes
+ * within its radius plus CLEARANCE of the surface, it steers to climb, along its heading tipped up toward the sky
+ * by how close; and the throttle of one that can stall (not a creature, which floats) never lets it slow below
+ * STALL_MARGIN × its stall speed.
+ */
+function pullUp(ship, sim, c) {
+  const f = ship.flight, terrain = sim.terrain, params = ROLE_STATS[ship.role].flight;
+  let low = Infinity;
+  const steps = Math.max(1, Math.ceil((f.velocity.length() * LOOK_AHEAD) / LOOK_SPACING));
+  for (let k = 0; k <= steps; k++) {
+    _a.copy(f.velocity).multiplyScalar((k / steps) * LOOK_AHEAD).add(f.position);
+    low = Math.min(low, _a.y - terrain.surfaceAt(_a.x, _a.z) - ship.radius);
+  }
+  const floor = params.maxSpeed * ATMOSPHERE.stall * STALL_MARGIN;
+  const throttle = ROLE_STATS[ship.role].creature ? c.throttle
+    : Math.max(c.throttle, f.velocity.length() < floor ? 1 : throttleFor(f, params, floor));
+  const close = Math.min(1, 1 - low / CLEARANCE);
+  if (close <= 0) return throttle === c.throttle ? c : { ...c, throttle };
+  forwardOf(f.quaternion, _b).addScaledVector(SKY_UP, CLIMB * close).normalize();
+  return { ...c, ...steerToward(f, _b), throttle };
 }
