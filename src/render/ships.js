@@ -14,7 +14,7 @@ const SURFACE = {        // per finish: the painted materials' roughness, metaln
   worn: { roughness: 0.72, metalness: 0.22, bumpScale: 0.035 },
   clean: { roughness: 0.5, metalness: 0.55, bumpScale: 0.045 },
 };
-const FLESH = { roughness: 0.42, metalness: 0 }; // a creature's skin: smooth and wet, no panels
+const FLESH = { roughness: 0.42, metalness: 0, emissiveIntensity: 0.45 }; // a creature's skin: smooth and wet, no panels, faintly lit from within
 
 /** A cloaked ship's opacity at `time`: a faint, uneven flicker between 0.08 and 0.2. */
 export function cloakOpacity(time) {
@@ -167,7 +167,7 @@ function materialsFor(palette) {
   const flesh = palette.finish === 'flesh';
   const tex = flesh ? null : hullTexture(palette.finish);
   const painted = flesh
-    ? (color) => new THREE.MeshStandardMaterial({ color, ...FLESH })
+    ? (color) => new THREE.MeshStandardMaterial({ color, emissive: color, ...FLESH })
     : (color) => new THREE.MeshStandardMaterial({ color, map: tex, bumpMap: tex, ...SURFACE[palette.finish] });
   const rock = ROCK_LOOKS[palette.rock ?? 'rock'];
   return {
@@ -216,8 +216,9 @@ export function buildShipMesh(plan, palette) {
         flame.scale.set(engineSize * 0.65, engineSize * 0.65, engineSize * (0.5 + throttle * 1.6 + boost * 3.5));
       }
     },
-    setGlow(level) {
-      materials.glow.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.6 + level * 2.4));
+    /** The glow parts at `level` over a `base` brightness (0.6 as built; 0 and 0 is dark). */
+    setGlow(level, base = 0.6) {
+      materials.glow.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (base + level * 2.4));
     },
     /** Draw the hull at `opacity` (1: solid, as built). Below 1 it is see-through and the engines are dark. */
     setCloak(opacity) {

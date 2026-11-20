@@ -428,18 +428,19 @@ export function createHud(root) {
         steerLine.setAttribute('x2', c.x); steerLine.setAttribute('y2', c.y);
       }
 
-      // One arrow per enemy that flies on its own (a carrier's parts ride on it): at most MAX_ENEMIES.
+      // One arrow per enemy that flies on its own (a boss's parts ride on it) and has shown itself (a dormant mimic
+      // has not), as many as the pool holds (a jelly's brood can take the field past MAX_ENEMIES).
       const me = view.poseOf(p);
       let shown = 0;
       for (const e of sim.enemies) {
-        if (e.mount) continue;
+        if (e.mount || e.hidden || shown >= arrows.length) continue;
         const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
         if (!onScreen(s, width, height) && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
-          arrow.classList.toggle('arrow-danger', e.role === 'rammer' || (e.role === 'sniper' && e.ai.mode === 'aim') || (e.role === 'dreadnought' && e.ai.mode !== 'idle'));
+          arrow.classList.toggle('arrow-danger', e.role === 'rammer' || (e.role === 'sniper' && e.ai.mode === 'aim') || (e.role === 'dreadnought' && e.ai.mode !== 'idle') || (e.role === 'mimic' && e.ai.mode === 'lunge'));
           arrow.classList.toggle('arrow-boss', e === sim.boss);
         } else {
           arrow.style.display = 'none';

@@ -18,6 +18,26 @@ import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks 
 
 const BOOST_SMOOTH = 6;
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
+const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
+
+/** How each creature moves and glows, per frame: `t` is the time, offset per creature so they do not beat together. */
+const CREATURE_LOOKS = {
+  jelly(ship, mesh, t) {
+    const beat = Math.sin(t * 2.6);
+    mesh.scale.set(1 + 0.07 * beat, 1 + 0.07 * beat, 1 - 0.09 * beat);
+    mesh.userData.setGlow(Math.max(0, 1 - ship.ai.timer / JELLY_TELL) + 0.15 * (1 + beat));
+  },
+  leech(ship, mesh, t) {
+    mesh.userData.setGlow(ship.ai.mode === 'latched' ? 0.5 + 0.5 * Math.sin(t * 14) : 0.2 + 0.1 * Math.sin(t * 4));
+  },
+  spore(ship, mesh, t) {
+    mesh.userData.setGlow(0.3 + 0.3 * Math.sin(t * 9));
+  },
+  mimic(ship, mesh, t) {
+    if (ship.hidden) mesh.userData.setGlow(0, 0); // dark seams: a rock like any other
+    else mesh.userData.setGlow(ship.ai.mode === 'lunge' ? 0.25 + 0.1 * Math.sin(t * 20) : 0.04 + 0.03 * Math.sin(t * 3), 0.12); // its core is big: a dim glow through the seams
+  },
+};
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
 const MAX_LINES = 16;  // aim lines and tethers: more than eight enemies can draw
 
@@ -121,6 +141,7 @@ export function createView(sim, gfx) {
       case 'burst': ordnance.burst(ev.pos, ev.radius); break;
       case 'mineArm': case 'scramble': effects.sparks(ev.pos, false); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
+      case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
       case 'gateOpen': gate.show(sim.gate); break;
       case 'pickup': {
         const p = ships.get(sim.player.id);
@@ -162,6 +183,7 @@ export function createView(sim, gfx) {
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
         mesh.userData.setEngines(ship.flight.throttle, ship.flight.boosting ? 1 : 0);
         if (ship.role === 'rammer') mesh.userData.setGlow(ship.ai.charge * (0.6 + 0.4 * Math.sin(time * (8 + ship.ai.charge * 20))));
+        else if (CREATURE_LOOKS[ship.role]) CREATURE_LOOKS[ship.role](ship, mesh, time + ship.id);
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
       }
 

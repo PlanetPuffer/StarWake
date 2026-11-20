@@ -27,6 +27,7 @@ const BEAM = {
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
 const SHOCK_RING = new THREE.Color(1.6, 1.2, 0.8);
+const JELLY_RING = new THREE.Color(0.7, 1.5, 1.3);
 const Z = new THREE.Vector3(0, 0, 1);
 
 function instanced(geometry, material, scene, max, name) {
@@ -91,16 +92,18 @@ export function createOrdnanceView(scene, effects, max) {
     mesh.name = 'ring';
     mesh.visible = false;
     scene.add(mesh);
-    return { mesh, life: 0, maxLife: 1, radius: 1 };
+    return { mesh, life: 0, maxLife: 1, radius: 1, steady: false };
   });
 
-  function ring(pos, radius, color, life) {
+  /** A ring facing the camera that grows to `radius` over `life` and fades: fast then slow, or `steady` (at a constant speed). */
+  function ring(pos, radius, color, life, steady = false) {
     const r = rings.reduce((a, b) => (b.life < a.life ? b : a)); // a free one, else the one nearest its end
     r.mesh.position.copy(pos);
     r.mesh.material.color.copy(color);
     r.radius = radius;
     r.life = life;
     r.maxLife = life;
+    r.steady = steady;
     r.mesh.visible = true;
   }
 
@@ -136,6 +139,10 @@ export function createOrdnanceView(scene, effects, max) {
       ring(pos, radius, EMP_RING, 0.6);
       ring(pos, radius * 0.6, EMP_RING, 0.45);
       effects.pulse(pos, radius);
+    },
+    /** A jelly's shock ring: the outline of a shell growing to `radius` at `speed`, as the sim's ring does. */
+    jellyRing(pos, radius, speed) {
+      ring(pos, radius, JELLY_RING, radius / speed, true);
     },
     /** A shockwave ring out to `radius` where a ship blew up. */
     shockwave(pos, radius) {
@@ -199,8 +206,8 @@ export function createOrdnanceView(scene, effects, max) {
         r.life -= dt;
         r.mesh.visible = r.life > 0;
         const t = 1 - Math.max(0, r.life / r.maxLife);
-        r.mesh.scale.setScalar(r.radius * (0.15 + 0.85 * Math.sqrt(t)));
-        r.mesh.material.opacity = 1 - t;
+        r.mesh.scale.setScalar(r.radius * (r.steady ? Math.max(t, 0.01) : 0.15 + 0.85 * Math.sqrt(t)));
+        r.mesh.material.opacity = r.steady ? 1 - t * t : 1 - t;
         r.mesh.quaternion.copy(camera.quaternion);
       }
     },
