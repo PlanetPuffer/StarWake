@@ -6,6 +6,7 @@ const MAX_PARTICLES = 3000;
 const PLAYER_BOLT = new THREE.Color(0x7fe6ff).multiplyScalar(3);
 const ENEMY_BOLT = new THREE.Color(0xff6a3a).multiplyScalar(3);
 const FIRE = [new THREE.Color(1.0, 0.95, 0.8), new THREE.Color(1.0, 0.6, 0.2), new THREE.Color(0.9, 0.25, 0.08)];
+const PULSE = new THREE.Color(0.4, 0.85, 1.8);
 
 const particleVertex = /* glsl */ `
 attribute float aSize;
@@ -108,6 +109,18 @@ export function createEffects(scene) {
     sparks(p, shield) {
       const c = shield ? [new THREE.Color(0.5, 0.8, 1.6)] : [FIRE[0], FIRE[1]];
       burst(p, 10, 30, c, 0.8, 0.35, 2.5);
+    },
+    /** One short-lived puff where a missile or shell is now. */
+    trail(p, c, sz) {
+      spawn(p, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, c, sz, 0.35, 2);
+    },
+    /** An EMP: a shell of sparks racing out to `radius`. */
+    pulse(p, radius) {
+      const speed = radius / 0.55;
+      for (let k = 0; k < 160; k++) {
+        const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+        spawn(p, r * Math.cos(a) * speed, r * Math.sin(a) * speed, z * speed, PULSE, 2.4, 0.55, 0);
+      }
     },
     syncBolts(projectiles) {
       let n = 0;
