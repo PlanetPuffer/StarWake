@@ -52,15 +52,38 @@ All notable changes to Starwake are recorded here. The format follows
     - arrows to off-screen enemies;
     - directional hit flashes;
     - a kill counter and FPS.
+  - Six secondary weapons on the right mouse button, each with five levels
+    and charges that refill one at a time:
+    - Seeker missile: hold on the target until the lock lands, then release
+      to fire a homing missile.
+    - Swarm pod: hold to paint enemies in a cone, then release to send two
+      micro-missiles at each.
+    - Lance: hold to charge, then release a beam that hurts every enemy and
+      rock on its line.
+    - Flak cannon: a shell that bursts beside the first enemy it passes.
+    - Mine dropper: mines dropped behind you arm after half a second and blow
+      when an enemy comes close.
+    - EMP burst: strips enemy shields, stuns enemies (they drift and hold
+      fire) and wipes out their shots nearby.
+  - Up to three secondary slots. `1` / `2` / `3` pick a slot and the mouse
+    wheel cycles through them.
+  - A Loadout screen, opened from the title and pause screens: how many
+    secondary slots are open, the item in each and its level, with the
+    item's numbers at that level. Every item and level is open in the
+    sandbox. Changes apply when the screen closes.
+  - The HUD shows a secondary panel (charge pips and a recharge bar per slot)
+    and, while a trigger is held, a lock diamond closing on the target, marks
+    on painted enemies, or a charge ring around the aim circle.
   - Synthesized sound: an ambient drone, engine hum, blasters, hits,
-    explosions, boost and a shield-down alarm.
+    explosions, boost and a shield-down alarm, plus lock ticks and tone,
+    missile and flak launches, the lance beam, mines and the EMP.
   - Title and pause screens. The pause screen has Resume, Quality (High/Low)
     and Sound options.
   - Tuning panel (`` ` `` key): a slider for every flight, aim, weapon and
     enemy number (including mouse sensitivity and the aim-assist cone, which
     0 turns off), plus invert mouse Y and the sector seed. It can copy
     settings as JSON and reset to defaults.
-  - Debug keys: `I` invincible, `1`/`2`/`3` spawn enemies ahead, `K` destroy
-    all, `N` new sector, `M` mute.
-  - Settings (tuning, quality, mute) are remembered in the browser when
-    storage is available.
+  - Debug keys: `I` invincible, `Shift+1`/`Shift+2`/`Shift+3` spawn enemies
+    ahead, `K` destroy all, `N` new sector, `M` mute.
+  - Settings (tuning, quality, mute, loadout) are remembered in the browser
+    when storage is available.
