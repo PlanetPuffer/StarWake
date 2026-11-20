@@ -1,5 +1,6 @@
 // Tuning panel (Backquote): a slider for every number the sim reads, the
-// invert-Y switch, the sector seed, copy/reset, and the debug key list.
+// invert-Y switch, the sector seed (rebuild it, or roll a new one), copy/reset, and the debug key list.
+import { randomSeed } from '../core/rng.js';
 import { TUNING_ZERO_OK } from '../sim/tuning.js';
 
 /** Panel sections, in order. A test checks they list every numeric tuning key exactly once. */
@@ -36,7 +37,7 @@ function el(tag, attrs, parent, text) {
  * @param tuning   the live tuning object the sim reads; sliders write into it
  * @param defaults the values Reset restores
  * @param getSeed  current sector seed
- * @param onSeed(seed)  rebuild the sector with this seed
+ * @param onSeed(seed)  rebuild the sector with this seed (the one typed in, or a new random one)
  * @param onChange()    a value changed (persist it)
  * @param onClose()     the close button was pressed
  * @param debugKeys     [[key, description], ...] for the reference list
@@ -54,6 +55,8 @@ export function createTuningPanel(root, { tuning, defaults, getSeed, onSeed, onC
   el('label', { for: 'tuning-seed' }, seedRow, 'Sector seed');
   const seedInput = el('input', { id: 'tuning-seed', inputmode: 'numeric', autocomplete: 'off', spellcheck: 'false' }, seedRow);
   el('button', { type: 'submit' }, seedRow, 'Rebuild');
+  const newSeed = el('button', { type: 'button' }, seedRow, 'New seed');
+  newSeed.addEventListener('click', () => onSeed(randomSeed()));
   seedRow.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = seedInput.value.trim();

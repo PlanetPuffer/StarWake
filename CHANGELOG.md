@@ -45,6 +45,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Debug keys `J` (skip the wave), `N` (jump to the next sector) and
     `Shift+C` (+1,000 credits, also in the hangar). Any debug key or the seed
     field marks the run assisted, so it sets no best score.
+  - A **New seed** button beside the tuning panel's **Rebuild**: it rebuilds
+    the sector from a random seed, where Rebuild replays the seed in the box.
 - The flight and combat sandbox, built as one HTML page
   (`dist/starwake.html`):
   - Arcade flight with throttle, roll and boost (Space).

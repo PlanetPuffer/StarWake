@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRng, hashSeed } from '../src/core/rng.js';
+import { createRng, hashSeed, randomSeed } from '../src/core/rng.js';
 
 const take = (rng, n) => Array.from({ length: n }, () => rng.next());
 
@@ -44,4 +44,10 @@ test('hashSeed is a stable uint32 that depends on every part', () => {
   assert.equal(h, hashSeed('sector', 3));
   assert.notEqual(h, hashSeed('sector', 4));
   assert.ok(Number.isInteger(h) && h >= 0 && h <= 0xffffffff);
+});
+
+test('randomSeed is a fresh uint32 from Math.random', (t) => {
+  const draws = [0, 0.5, 1 - 2 ** -40];
+  t.mock.method(Math, 'random', () => draws.shift());
+  assert.deepEqual([randomSeed(), randomSeed(), randomSeed()], [0, 2 ** 31, 2 ** 32 - 1]);
 });

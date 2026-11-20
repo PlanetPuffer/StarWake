@@ -221,8 +221,9 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .tuning-body { overflow-y: auto; padding: 8px 20px 24px; }
 .tuning-body section { margin-top: 18px; }
 .tuning-body h3 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--hud-dim); }
-.tuning-seed { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; margin-top: 14px; }
-.tuning-seed label { grid-column: 1 / -1; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--hud-dim); }
+.tuning-seed { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin-top: 14px; }
+.tuning-seed label, .tuning-seed input { grid-column: 1 / -1; }
+.tuning-seed label { font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--hud-dim); }
 .tuning-seed input, .tuning-json { min-width: 0; font: 13px var(--font-mono); color: var(--ink); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--hud-dim); padding: 8px 10px; }
 .tuning-seed input.invalid { border-color: var(--danger); }
 .tuning-row { display: grid; grid-template-columns: 9.5em 1fr 3.4em; align-items: center; gap: 10px; padding: 3px 0; }

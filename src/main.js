@@ -8,6 +8,7 @@
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
 //   summary → the run is over and banked; Continue goes to the hangar
 import { Vector3 } from 'three';
+import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
 import { createSim, ARRIVE_TIME, CHIP_CREDITS, MAX_ENEMIES } from './sim/world.js';
@@ -75,10 +76,6 @@ function setMode(m) {
   mode = m;
   document.body.dataset.mode = m;
   input.active = m === 'playing'; // the mouse only turns the aim while flying
-}
-
-function randomSeed() {
-  return (Math.random() * 2 ** 32) >>> 0;
 }
 
 const liveRun = () => run !== null && !run.over;

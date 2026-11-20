@@ -17,6 +17,11 @@ export function hashSeed(...parts) {
   return h >>> 0;
 }
 
+/** A fresh seed for a new world: any uint32, unseeded. */
+export function randomSeed() {
+  return (Math.random() * 2 ** 32) >>> 0;
+}
+
 /** mulberry32 generator. `fork(label)` derives an independent stream from the seed and label. */
 export function createRng(seed) {
   const origin = seed >>> 0;
