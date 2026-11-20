@@ -9,6 +9,7 @@ import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
+import { createProps, fieldChunks } from '../gen/props.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
@@ -173,6 +174,8 @@ const TARGET_FOOTPRINT = 16;   // far round that is dry and within FOOT_RISE of 
 const FOOT_RISE = 6;           // under its edge), checked on FOOT_RINGS rings of FOOT_POINTS points
 const FOOT_RINGS = 4, FOOT_POINTS = 16;
 const SPOT_GRID = 40;          // ground spots are drawn from a grid this fine over the field, each moved within its cell
+const START_CLEAR = 150;       // props keep this far from the surface's start…
+const SPOT_CLEAR = TARGET_FOOTPRINT + 30; // …and from each ground spot
 const MIMIC_BURIED = 0.4;      // a dormant mimic on the ground sits this share of its radius over it
 const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this often (seconds) while the objective stands
 const NONE = Object.freeze([]);
@@ -282,11 +285,13 @@ export function createSim({
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
   const hulks = terrain ? [] : hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
+  // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps).
+  const propSpheres = [];
   const obstacleGrid = createSpatialGrid(90);
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
-    for (const h of hulks) obstacleGrid.insert(h, h.pos, h.radius);
+    for (const h of [...hulks, ...propSpheres]) obstacleGrid.insert(h, h.pos, h.radius);
   };
   rebuildObstacleGrid();
 
@@ -350,6 +355,8 @@ export function createSim({
     waveTotal: waves.length,
     gate: null,         // { pos, normal, radius } once the boss is down
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
+    clearings: terrain ? [{ x: 0, z: 0, r: START_CLEAR }] : [], // on a surface: where props keep out, [{ x, z, r }]
+    props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
@@ -484,10 +491,11 @@ export function createSim({
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
   if (terrain && sector) placeGround(createRng(seed).fork('ground'));
+  if (terrain) placeProps();
   if (stage === 'orbit') enterOrbit();
   if (sector?.carry) takeCarry(sector.carry);
 
-  /** How far `p` is from the nearest rock or hulk surface, up to CLEAR_RADIUS. */
+  /** How far `p` is from the nearest rock, hulk or prop surface, up to CLEAR_RADIUS. */
   function roomAt(p) {
     _near.length = 0;
     obstacleGrid.query(p, CLEAR_RADIUS, _near);
@@ -551,6 +559,7 @@ export function createSim({
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     const mimics = mix.includes('mimic') ? r.int(1, 2) : 0;
     const spots = groundSpots(r, count + mimics);
+    for (const [x, z] of spots) sim.clearings.push({ x, z, r: SPOT_CLEAR });
     const targets = spots.slice(0, count).map(([x, z], i) => sim.spawnGround(roles[i], x, z, r.int(0, 0xffffffff)));
     for (const [x, z] of spots.slice(count)) {
       const heading = new Quaternion().setFromAxisAngle(UP, r.range(0, Math.PI * 2));
@@ -563,6 +572,19 @@ export function createSim({
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;
+  }
+
+  /**
+   * A surface's big props, from the seed and kept out of its clearings (so placed after the ground spots), each
+   * sphere an unbreakable rock in the obstacle grid: bolts, beams, ships and fliers meet them as they meet a hulk.
+   */
+  function placeProps() {
+    const scatter = createProps(terrain, seed, sim.clearings);
+    for (const [i, j] of fieldChunks(SURFACE.half)) sim.props.push(...scatter.big(i, j));
+    for (const p of sim.props) {
+      for (const s of p.spheres) propSpheres.push({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true });
+    }
+    rebuildObstacleGrid();
   }
 
   /**
@@ -793,15 +815,15 @@ export function createSim({
   }
 
   /**
-   * Inside the arena, clear of rocks and hulks, and away from the planets and the star's heat; on a surface, inside
-   * the square, under the ceiling and SPAWN_HEIGHT over the ground.
+   * Clear of rocks, hulks and props; then on a surface, inside the square, under the ceiling and SPAWN_HEIGHT over
+   * the ground; in space, inside the arena and away from the planets and the star's heat.
    */
   function isClearSpawn(p) {
-    if (terrain) return !outsideArena(p, 100) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT;
-    if (p.length() > BOUNDARY_RADIUS - 100) return false;
     _near.length = 0;
     obstacleGrid.query(p, 20, _near);
     if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + 20)) return false;
+    if (terrain) return !outsideArena(p, 100) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT;
+    if (p.length() > BOUNDARY_RADIUS - 100) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50);
   }
 
@@ -1108,14 +1130,14 @@ export function createSim({
     }
   }
 
-  /** Where an aiming sniper's line runs to: SNIPE_RANGE along its aim, or the first rock, hulk or body on it. */
+  /** Where an aiming sniper's line runs to: SNIPE_RANGE along its aim, or the first rock, hulk, prop or body on it. */
   function traceAim(ship) {
     muzzle(ship, 0, _from);
     _to.copy(ship.ai.aim).multiplyScalar(SNIPE_RANGE).add(_from);
     ship.ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : SNIPE_RANGE;
   }
 
-  /** A sniper's beam along its locked aim, stopped by rocks, hulks and bodies (which it does not cut), hurting the player on it. */
+  /** A sniper's beam along its locked aim, stopped by rocks, hulks, props and bodies (which it does not cut), hurting the player on it. */
   function fireSnipe(ship) {
     traceAim(ship);
     _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
@@ -1128,7 +1150,7 @@ export function createSim({
 
   /**
    * A dreadnought's beam while it charges or sweeps: from its emitter along its aim, BEAM_RANGE long or up to the
-   * first rock, hulk or body on it (`ai.reach`, which it does not cut). Sweeping, it hurts a player on it once a
+   * first rock, hulk, prop or body on it (`ai.reach`, which it does not cut). Sweeping, it hurts a player on it once a
    * pass.
    */
   function traceBeam(ship) {
@@ -1493,13 +1515,10 @@ export function createSim({
 
   /**
    * A boss breaks every rock it touches; any other ship is nudged aside by a leviathan's head and body (no crash:
-   * its bite is its attack), then pushed out of the rocks, hulks and boss hull it meets, which have the last word.
+   * its bite is its attack), then pushed out of the rocks, hulks, props and boss hull it meets. On a surface the
+   * ground then has the last word; in space the bodies and the star's heat do.
    */
   function collideTerrain(ship, dt) {
-    if (terrain) {
-      touchGround(ship, dt);
-      return;
-    }
     if (ship.hull || ship === sim.boss) grind(ship);
     else {
       if (sim.boss && !sim.boss.hull) {
@@ -1510,6 +1529,10 @@ export function createSim({
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
       if (sim.boss?.hull) pushOutOfHull(ship, sim.boss);
+    }
+    if (terrain) {
+      touchGround(ship, dt);
+      return;
     }
     for (const [i, b] of bodies.entries()) {
       if (ship === player && sim.phase === 'leaving' && i === plan.descent) continue; // on its way down, under the clouds
@@ -1602,7 +1625,7 @@ export function createSim({
     _hostile.length = 0;
     sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak') _hostile.push(o); });
     sim.projectiles.forEachActive((b) => {
-      // What stops the bolt this step, if anything: the nearest rock, hulk or body its segment reaches, or for a
+      // What stops the bolt this step, if anything: the nearest rock, hulk, prop or body its segment reaches, or for a
       // player bolt an enemy missile or mine it shoots.
       let stopT = Infinity, rock = null, shot = null, ground = false;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
@@ -1942,7 +1965,7 @@ export function createSim({
 
   /**
    * The lance: an instant beam from the nose (straight at the target when it sits inside the aim-assist cone)
-   * that runs its full range or to a hulk, planet or star, hurting every ship and rock it crosses.
+   * that runs its full range or to a hulk, prop, planet or star, hurting every ship and rock it crosses.
    */
   function fireLance(st) {
     const f = player.flight;
@@ -1960,7 +1983,11 @@ export function createSim({
       const h = segmentSphereHit(_from, _to, b.pos, b.radius);
       if (h !== null) reach = Math.min(reach, h);
     }
-    for (const s of hulks) {
+    _mid.copy(_from).add(_to).multiplyScalar(0.5);
+    _near.length = 0;
+    obstacleGrid.query(_mid, st.range * 0.5, _near);
+    for (const s of _near) {
+      if (s.hp !== Infinity) continue; // it burns through rocks (below), and stops at what never breaks: hulks and props
       const h = segmentSphereHit(_from, _to, s.pos, s.radius);
       if (h !== null) reach = Math.min(reach, h);
     }
@@ -2078,7 +2105,7 @@ export function createSim({
     if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
   };
 
-  /** The segment's first contact (the nearest to p0) with a live rock, a hulk or a big body, written to `out`; false if none. */
+  /** The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop or a big body, written to `out`; false if none. */
   function hitsTerrain(p0, p1, out) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
@@ -2116,7 +2143,7 @@ export function createSim({
   /**
    * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
-   * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks and big bodies stop
+   * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props and big bodies stop
    * missiles and shells without being hurt by them.
    */
   function collideOrdnance() {

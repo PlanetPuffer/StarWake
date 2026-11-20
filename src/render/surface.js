@@ -1,12 +1,14 @@
 // A planet's surface in the scene: the terrain in chunks streamed around the camera, coloured by height and slope
-// and detailed per pixel (see grounddetail.js), the liquid over its lows, a sky dome with the sun in it, fog in the
-// horizon's colour, and drifting clouds.
+// and detailed per pixel (see grounddetail.js), the props standing on it (see props.js) drawn with each chunk, the
+// liquid over its lows, a sky dome with the sun in it, fog in the horizon's colour, and drifting clouds.
 import * as THREE from 'three';
 import { SURFACE, smooth } from '../gen/terrain.js';
 import { cloudTexture } from './textures.js';
 import { groundDetail } from './grounddetail.js';
+import { PROP_CHUNK, createProps } from '../gen/props.js';
+import { propsGeometry } from './props.js';
 
-const CHUNK = 320;       // a chunk's side, in units…
+const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
 const CELLS = 32;        // …in this many cells a side
 const VIEW = 1900;       // chunks are kept within this of the camera (the ground reaches past the fog's end)…
 const DROP = VIEW + CHUNK; // …and dropped beyond this
@@ -148,7 +150,8 @@ export function createSurfaceWorld(sim, root, scene) {
 
   const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain);
   const ground = detail.material;
-  const chunks = new Map(); // key → mesh
+  const props = createProps(terrain, sim.seed, sim.clearings);
+  const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
   let cell = null;
 
@@ -157,11 +160,13 @@ export function createSurfaceWorld(sim, root, scene) {
     if (at === cell) return;
     cell = at;
     wanted = chunksAround(x, z, VIEW, CHUNK);
-    for (const [key, mesh] of chunks) {
+    for (const [key, meshes] of chunks) {
       const [i, j] = key.split(',').map(Number);
       if (Math.hypot((i + 0.5) * CHUNK - x, (j + 0.5) * CHUNK - z) > DROP) {
-        root.remove(mesh);
-        mesh.geometry.dispose();
+        for (const mesh of meshes) {
+          root.remove(mesh);
+          mesh.geometry.dispose();
+        }
         chunks.delete(key);
       }
     }
@@ -173,9 +178,11 @@ export function createSurfaceWorld(sim, root, scene) {
       if (built >= limit) return;
       const key = chunkKey(i, j);
       if (chunks.has(key)) continue;
-      const mesh = new THREE.Mesh(buildChunk(terrain, i, j, colors), ground);
-      root.add(mesh);
-      chunks.set(key, mesh);
+      const meshes = [new THREE.Mesh(buildChunk(terrain, i, j, colors), ground)];
+      const drawn = propsGeometry(props.chunk(i, j), colors);
+      if (drawn) meshes.push(new THREE.Mesh(drawn, ground));
+      root.add(...meshes);
+      chunks.set(key, meshes);
       built++;
     }
   }
@@ -236,7 +243,7 @@ export function createSurfaceWorld(sim, root, scene) {
       }
     },
     dispose() {
-      for (const mesh of chunks.values()) mesh.geometry.dispose();
+      for (const meshes of chunks.values()) for (const mesh of meshes) mesh.geometry.dispose();
       chunks.clear();
       ground.dispose();
       scene.fog = null;
