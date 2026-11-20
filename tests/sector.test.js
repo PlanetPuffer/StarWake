@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import {
-  createSim, EVENT_TYPES, MAX_ENEMIES, BOUNDARY_RADIUS, ARRIVE_TIME, BREATHER, GATE_RADIUS, GATE_CLEAR,
+  createSim, EVENT_TYPES, MAX_ENEMIES, BOUNDARY_RADIUS, ARRIVE_TIME, BREATHER, GATE_RADIUS, GATE_CLEAR, BOSS_DELAY,
 } from '../src/sim/world.js';
 import { waveSize, WAVE_WEIGHT } from '../src/sim/run.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -34,17 +34,21 @@ function runUntil(sim, type, seconds = 30) {
   assert.fail(`no ${type} within ${seconds} s`);
 }
 
-/** Skip every wave of a sector; `beforeLast(sim)` runs just before the last wave is skipped. Returns the gateOpen step's events. */
-function clearSector(sim, beforeLast = () => {}) {
+/**
+ * Skip every wave of a sector, then its boss; `beforeGate(sim)` runs just before the boss goes down. Returns the
+ * events from the boss going down through the next step (the gate opens then).
+ */
+function clearSector(sim, beforeGate = () => {}) {
   for (let w = 0; w < sim.waveTotal; w++) {
     runUntil(sim, 'waveStart', ARRIVE_TIME + BREATHER + 1);
-    if (w === sim.waveTotal - 1) beforeLast(sim);
     sim.skipWave();
     const ev = run(sim, DT, hold(sim));
     assert.ok(ofType(ev, 'waveClear').length === 1, `wave ${w} did not clear`);
-    if (w === sim.waveTotal - 1) return ev;
   }
-  return [];
+  runUntil(sim, 'bossArrive', BOSS_DELAY + 1);
+  beforeGate(sim);
+  sim.skipWave();
+  return run(sim, DT, hold(sim));
 }
 
 test('a sector arrives quietly, then sends wave 1 of 2', () => {
@@ -111,7 +115,7 @@ test('debug spawns do not hold a wave open', () => {
   assert.equal(extra.alive, true, 'the debug dart is still flying');
 });
 
-test('waves run in order with a breather, then the gate opens', () => {
+test('waves run in order with a breather, then the boss is warned of and arrives, and the gate opens when it dies', () => {
   const sim = sectorSim(1);
   runUntil(sim, 'waveStart', ARRIVE_TIME + 1);
   sim.skipWave();
@@ -125,6 +129,20 @@ test('waves run in order with a breather, then the gate opens', () => {
   sim.skipWave();
   ev = run(sim, DT, hold(sim));
   assert.deepEqual(ofType(ev, 'waveClear').map((e) => e.index), [1]);
+  assert.equal(ofType(ev, 'bossWarning').length, 1);
+  assert.equal(ofType(ev, 'gateOpen').length, 0, 'the gate waits for the boss');
+  assert.equal(sim.phase, 'boss');
+  ev = run(sim, BOSS_DELAY - 0.2, hold(sim));
+  assert.equal(ofType(ev, 'bossArrive').length, 0, 'the warning comes first');
+  ev = run(sim, 0.4, hold(sim));
+  assert.equal(ofType(ev, 'bossArrive').length, 1);
+  assert.equal(sim.boss.role, 'carrier');
+  assert.equal(sim.enemies.filter((e) => e.mount?.host === sim.boss).length, 6, 'four turrets and two bays');
+  ev = run(sim, 2, hold(sim));
+  assert.equal(ofType(ev, 'gateOpen').length, 0);
+  sim.skipWave();
+  ev = run(sim, DT, hold(sim));
+  assert.equal(sim.boss, null);
   const open = ofType(ev, 'gateOpen');
   assert.equal(open.length, 1);
   assert.equal(sim.phase, 'gate');
@@ -294,7 +312,7 @@ test('a sim without a sector spawns nothing on its own', () => {
   assert.equal(sim.gate, null);
 });
 
-test('sector 1 can be survived: an aim-and-fire bot clears it without invincibility', () => {
+test("sector 1's waves can be survived: an aim-and-fire bot clears them without invincibility", () => {
   let hits = 0;
   for (const seed of [1, 2, 3]) {
     const sim = createSim({ seed, environment: 'belt', sector: { number: 1 } });
@@ -313,7 +331,7 @@ test('sector 1 can be survived: an aim-and-fire bot clears it without invincibil
       const ev = sim.drainEvents();
       hits += ofType(ev, 'playerHit').length;
       if (ofType(ev, 'playerDestroyed').length) outcome = 'destroyed';
-      else if (ofType(ev, 'sectorClear').length) outcome = 'cleared';
+      else if (ofType(ev, 'bossWarning').length) outcome = 'cleared'; // the boss fight's own check is in carrier.test.js
     }
     assert.equal(outcome, 'cleared', `seed ${seed}`);
     assert.ok(sim.player.alive, `seed ${seed}: the ship survives`);

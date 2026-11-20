@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import {
-  createSim, EVENT_TYPES, POINTS, COMBO_WINDOW, COMBO_MAX, DROP_LIFE, MAX_PICKUPS, MAGNET, ARRIVE_TIME, BREATHER,
+  createSim, EVENT_TYPES, POINTS, COMBO_WINDOW, COMBO_MAX, DROP_LIFE, MAX_PICKUPS, MAGNET, ARRIVE_TIME, BREATHER, BOSS_DELAY,
 } from '../src/sim/world.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { DT, arena, controls, run } from './simkit.js';
@@ -37,7 +37,7 @@ function inject(sim, kind, pos) {
 
 test('the scoring events are known', () => {
   for (const type of ['kill', 'sectorClear', 'drop', 'pickup']) assert.ok(EVENT_TYPES.includes(type), type);
-  assert.deepEqual(POINTS, { dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300 });
+  assert.deepEqual(POINTS, { dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, carrier: 2000, turret: 100, hangar: 250 });
   assert.equal(COMBO_WINDOW, 3);
   assert.equal(COMBO_MAX, 8);
 });
@@ -83,25 +83,27 @@ test("only the player's kills score", () => {
   assert.equal(sim.score, 0);
 });
 
-/** Skip every wave of a sector sim; returns the events of the step that cleared the last one. */
+/** Skip every wave of a sector sim, then its boss; returns the events from the boss going down through the next step. */
 function clearSector(sim) {
-  let last = [];
   for (let w = 0; w < sim.waveTotal; w++) {
     run(sim, (w === 0 ? ARRIVE_TIME : BREATHER) + 0.1, hold(sim));
     sim.skipWave();
-    last = run(sim, DT, hold(sim));
+    run(sim, DT, hold(sim));
   }
-  return last;
+  run(sim, BOSS_DELAY + 0.1, hold(sim));
+  assert.ok(sim.boss, 'the boss arrived');
+  sim.skipWave();
+  return run(sim, DT, hold(sim));
 }
 
-test('clearing a sector pays 500 × sector, plus 300 × sector when the hull took no damage', () => {
+test('clearing a sector pays 500 × sector, plus 300 × sector when the hull took no damage, plus 1000 × sector for the boss', () => {
   const flawless = createSim({ seed: 3, environment: 'belt', sector: { number: 3 } });
   flawless.invincible = true;
   const ev = clearSector(flawless);
   const types = ev.map((e) => e.type);
   assert.ok(types.indexOf('sectorClear') >= 0 && types.indexOf('sectorClear') < types.indexOf('gateOpen'), 'the bonus comes before the gate');
-  assert.deepEqual(ofType(ev, 'sectorClear').map(({ bonus, flawless: f }) => [bonus, f]), [[2400, true]]);
-  assert.equal(flawless.score, 2400);
+  assert.deepEqual(ofType(ev, 'sectorClear').map(({ bonus, flawless: f, boss }) => [bonus, f, boss]), [[2400, true, 3000]]);
+  assert.equal(flawless.score, 5400, 'a debug kill of the boss scores no kill points');
   assert.equal(flawless.cleared, true);
 
   const hurt = createSim({ seed: 3, environment: 'belt', sector: { number: 3 } });
@@ -111,7 +113,7 @@ test('clearing a sector pays 500 × sector, plus 300 × sector when the hull too
   run(hurt, DT * 2, hold(hurt));
   assert.equal(hurt.flawless, false);
   hurt.invincible = true;
-  assert.deepEqual(ofType(clearSector(hurt), 'sectorClear').map((e) => e.bonus), [1500]);
+  assert.deepEqual(ofType(clearSector(hurt), 'sectorClear').map((e) => [e.bonus, e.boss]), [[1500, 3000]]);
   assert.equal(createSim({ seed: 3 }).cleared, false);
 });
 
