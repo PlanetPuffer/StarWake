@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sectorSeed, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary, WAVE_WEIGHT,
+  isPlanetSector,
 } from '../src/sim/run.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
@@ -143,7 +144,7 @@ test('advanceRun carries score, kills and hull with the 20% repair, and counts o
   const run = createRun(42);
   assert.deepEqual(run, {
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
-    assisted: false, over: false,
+    assisted: false, over: false, planet: false, leg: 'space', carry: null,
   });
   const next = advanceRun(run, sectorSim());
   assert.deepEqual(next, { ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 50, slot: 1 });
@@ -203,4 +204,38 @@ test('a saved run summary is repaired field by field, or dropped when it is not 
     score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
     fromScore: 0, fromSectors: 0, fromChips: 0, assisted: false,
   });
+});
+
+test('about one sector in three from sector 3 is a planet sector, never two in a row, the same for a run seed every time', () => {
+  let eligible = 0, planets = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    let prev = false;
+    for (let k = 1; k <= 12; k++) {
+      const planet = isPlanetSector(seed, k, prev);
+      assert.equal(isPlanetSector(seed, k, prev), planet);
+      if (k < 3) assert.equal(planet, false, `seed ${seed}: sector ${k}`);
+      if (prev) assert.equal(planet, false, `seed ${seed}: two in a row at ${k}`);
+      if (k >= 3 && !prev) { eligible++; if (planet) planets++; }
+      prev = planet;
+    }
+  }
+  assert.ok(planets / eligible > 0.25 && planets / eligible < 0.42, `${planets} of ${eligible}`);
+});
+
+test('a planet sector plans one space wave', () => {
+  for (const s of [3, 6, 11]) {
+    assert.equal(waveCount(s, { planet: true }), 1);
+    assert.equal(planWaves(createRng(s), s, 'belt', { planet: true }).length, 1);
+  }
+});
+
+test('the run carries whether the next sector is a planet sector, starting it in space', () => {
+  let run = createRun(7);
+  for (let k = 2; k <= 10; k++) {
+    const next = advanceRun({ ...run, leg: 'orbit', carry: { combo: 3 } }, sectorSim());
+    assert.equal(next.planet, isPlanetSector(7, k, run.planet));
+    assert.equal(next.leg, 'space');
+    assert.equal(next.carry, null);
+    run = next;
+  }
 });

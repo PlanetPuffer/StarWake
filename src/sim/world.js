@@ -21,7 +21,7 @@ import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { BASE_SHIP } from './progress.js';
-import { bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
+import { DART_PACK, bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BREACH, CARRIER_FIGHTERS, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
@@ -61,8 +61,6 @@ export const BOSS_BONUS = 1000;
 export const SURFACE_BONUS = 400;
 /** The most ground targets a surface has. */
 export const MAX_TARGETS = 6;
-/** Darts come in packs of this many. */
-export const DART_PACK = 3;
 /** On a surface, each full second flown under LOW_HEIGHT over it at over LOW_SPEED of top speed pays this × the combo. */
 export const LOW_POINTS = 20;
 const LOW_HEIGHT = 40;
