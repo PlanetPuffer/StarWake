@@ -82,7 +82,10 @@ pack / strafer / rammer ahead, `K` destroy all enemies, `J` skip the wave,
 environment type, `Shift+C` +1,000 credits (also in the hangar). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), marks the run assisted: it can't set a
-best score, and the summary says so.
+best score, and the summary says so. `P` toggles a frame probe under the FPS
+(the worst recent frame split into sim, scene, draw, GPU and browser time,
+which includes idle time until the next vsync); it
+changes nothing in the fight, so it leaves the run unassisted.
 
 ## Develop
 

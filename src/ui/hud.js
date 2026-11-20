@@ -210,6 +210,8 @@ export function createHud(root) {
   const comboEl = el('span', 'combo-text', comboRow);
   const comboFill = el('span', 'combo-fill', el('span', 'combo-bar', comboRow));
   const fpsEl = el('div', 'fps', board, '-- FPS');
+  const probeEl = el('div', 'probe', board);
+  probeEl.hidden = true;
   const msg = el('div', 'message', root);
   const noticeEl = el('div', 'lock-notice', root);
   const cloakTint = el('div', 'cloak-tint', root);
@@ -320,6 +322,11 @@ export function createHud(root) {
       msg.textContent = text;
       msg.classList.add('show');
       msgTimer = seconds;
+    },
+    /** The frame probe's line under the FPS, or null to hide it. */
+    setProbe(text) {
+      probeEl.hidden = text === null;
+      if (text !== null) probeEl.textContent = text;
     },
     /** The jump to the next sector: the screen flashes cyan-white and fades back over WARP_FADE. */
     warpFlash() {

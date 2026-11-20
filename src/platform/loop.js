@@ -33,7 +33,7 @@ export function createLoop({ step, frame }) {
     const r = advanceAccumulator(acc, elapsed, FIXED_DT);
     acc = r.acc;
     for (let i = 0; i < r.steps; i++) step(FIXED_DT);
-    frame(Math.min(elapsed, MAX_ELAPSED), acc / FIXED_DT);
+    frame(Math.min(elapsed, MAX_ELAPSED), acc / FIXED_DT, elapsed); // the last: the uncapped interval, for the frame probe
   }
 
   return {
