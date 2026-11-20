@@ -2,16 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Color, Matrix4, Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
-import { forwardOf, upOf } from '../src/sim/flight.js';
 import { createAsteroids, ROCK_LOOKS } from '../src/render/asteroids.js';
 import { ROCK_MATERIALS } from '../src/gen/scene.js';
-
-const DT = 1 / 60;
-const hold = (sim) => ({
-  aimDir: forwardOf(sim.player.flight.quaternion, new Vector3()),
-  aimUp: upOf(sim.player.flight.quaternion, new Vector3()),
-  throttle: 0, boost: false, fire: false,
-});
+import { breakRock } from './simkit.js';
 
 /** The instance drawn at `pos` with scale `radius` (instance matrices are 32-bit, hence the 1e-3), found by reading every matrix. */
 function instanceAt(view, pos, radius) {
@@ -27,13 +20,6 @@ function instanceAt(view, pos, radius) {
 }
 
 const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-
-function breakRock(sim, rock) {
-  const from = rock.pos.clone().add(new Vector3(0, rock.radius + 5, 0));
-  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
-  sim.step(DT, hold(sim));
-  return sim.drainEvents();
-}
 
 test("a reused slot is drawn at the fragment's position and size", () => {
   const sim = createSim({ seed: 1 });

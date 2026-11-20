@@ -9,7 +9,7 @@ import { forwardOf, upOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
-import { run, controls } from './simkit.js';
+import { breakRock, run, controls } from './simkit.js';
 
 const DT = 1 / 60;
 /** Player controls that keep the current heading, plus any overrides. */
@@ -40,14 +40,6 @@ function bot(sim) {
 const finite = (v3) => Number.isFinite(v3.x) && Number.isFinite(v3.y) && Number.isFinite(v3.z);
 const facing = (from, to) => new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, new Vector3(0, 1, 0)));
 const largestRock = (sim) => sim.asteroids.reduce((a, b) => (b.radius > a.radius ? b : a));
-
-/** Breaks `rock` at once with a huge player bolt fired into it from just outside; returns that step's events. */
-function breakRock(sim, rock) {
-  const from = rock.pos.clone().add(new Vector3(0, rock.radius + 5, 0));
-  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
-  sim.step(DT, hold(sim));
-  return sim.drainEvents();
-}
 
 /**
  * Shoot `rock` from above until it breaks and return the pieces it split into. Pieces overlap, so a smaller rock

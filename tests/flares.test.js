@@ -190,7 +190,7 @@ test('an enemy mine that touches a flare blows there, and the flare goes', () =>
   const ev = run(sim, DT, () => controls(sim));
   const burst = ev.find((e) => e.type === 'burst');
   assert.equal(burst?.kind, 'mine');
-  assert.ok(burst.pos.distanceTo(at) < 1e-9, 'the mine blew where it lay, not on the flare');
+  assert.ok(burst.pos.distanceTo(at) < 1e-9, 'the mine did not burst on the flare');
   assert.ok(!fl.alive);
   assert.equal(sim.ordnance.activeCount, 0);
 });

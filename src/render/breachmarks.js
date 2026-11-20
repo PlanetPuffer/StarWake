@@ -9,7 +9,7 @@ const INNER = 0.82;      // …the inner ones at this share of the radius
 const SPREAD = 1.6;      // the ring's radius, in target radii
 const PULSE_HZ = 3;
 
-/** How strongly a breach's mark shows: none unbreached, full while it holds (for good, or past its last second), fading over that second. */
+/** How strongly a breach's mark shows: none unbreached, full while it holds (for good, or until its last second), fading over that second. */
 export function markOpacity(b) {
   if (b.left <= 0) return 0;
   return Math.min(1, b.left);

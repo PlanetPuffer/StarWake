@@ -123,10 +123,12 @@ test('after any end of the cloak enemies track the real player again', () => {
   }
 });
 
-test('a cloak ends at death', () => {
+test('a cloak ends at death, unannounced: a wreck is not revealed', () => {
   const sim = arena({ modules: [{ id: 'cloak', level: 1 }] });
   pressE(sim);
   const ev = killPlayer(sim);
-  assert.ok(ev.some((e) => e.type === 'cloak' && !e.on));
+  assert.ok(ev.some((e) => e.type === 'module' && e.id === 'cloak' && !e.on));
+  assert.ok(!ev.some((e) => e.type === 'cloak'), 'the uncloak cue plays under the explosion');
   assert.equal(sim.player.cloaked, false);
+  assert.equal(sim.player.modules[0].active, 0);
 });

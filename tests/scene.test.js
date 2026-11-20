@@ -4,6 +4,7 @@ import {
   planSector, nextEnvironment, seedFor, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
   FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, BOUNDARY_RADIUS,
 } from '../src/gen/scene.js';
+import { SLAB_HALF } from '../src/gen/field.js';
 import { BIOMES, groundPalettes, planSurface } from '../src/gen/terrain.js';
 import { HULK_SPACING } from '../src/gen/hulks.js';
 
@@ -97,7 +98,7 @@ test('the ringed giant lines its rings up with a thin debris disc, seen at a sla
     assert.ok(slant >= 8 && slant <= 16, `rings seen ${slant.toFixed(1)}° from edge-on`);
     const inPlane = Math.sqrt(len(giant.pos) ** 2 - dot(giant.pos, n) ** 2);
     assert.ok(inPlane - giant.radius * RING_OUTER > FIELD_RADIUS, 'rings reach over the field');
-    for (const a of asteroids) assert.ok(Math.abs(dot(a.pos, n)) <= 50, `rock ${dot(a.pos, n)} off the plane`);
+    for (const a of asteroids) assert.ok(Math.abs(dot(a.pos, n)) <= SLAB_HALF + 1e-9, `rock ${dot(a.pos, n)} off the plane`);
   }
 });
 
