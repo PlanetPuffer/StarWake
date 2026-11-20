@@ -324,6 +324,24 @@ All notable changes to Starwake are recorded here. The format follows
     into one hurts, and enemies steer round them, so they make cover.
   - Ground targets and the start point keep clear ground round them, and no
     enemy arrives inside a prop.
+- **Surface sites** (the third layer of surface detail): a planet's ground
+  targets now stand in two or three built sites on levelled pads, instead of
+  alone on open ground.
+  - An outpost is walled, with bunkers, masts, a silo and a row of fuel tanks.
+    A mining camp (generators on rock, sand or lava) has silos, masts and
+    tanks. A nest round a hive has bone spires and clusters of spore pods. On
+    an ocean, a pad may be built out from a shore over the shallows.
+  - Optional structures pay points when shot down, times your combo: fuel
+    tanks and spore pods 50, masts 100, silos 250. They keep a running combo
+    going but do not raise it, and they are not kills. Only your weapons hurt
+    them; enemy fire stops on them.
+  - A fuel tank or spore pod blows up, setting off its neighbours and hurting
+    every ship in the blast, yours too. A target caught in a chain counts.
+  - Walls, bunkers and bone spires never break: they are cover for both sides.
+  - From sector 4, each site has an optional flak gun (two from sector 9). It
+    pays like any flak gun but does not count towards the objective.
+  - Every target stays open: no other piece stands within 40 units of it, and
+    each site keeps one low approach clear of cover.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

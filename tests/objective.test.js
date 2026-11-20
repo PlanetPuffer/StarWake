@@ -7,10 +7,10 @@ import { DT, controls, run } from './simkit.js';
 
 const surfaceRun = (biome, n, seed = 1, environment = 'belt') =>
   createSim({ seed, environment, surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 } });
-const targetsOf = (sim) => sim.enemies.filter((e) => e.alive && e.grounded);
+const targetsOf = (sim) => sim.enemies.filter((e) => e.alive && e.objective); // the required ones
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-test('a surface in a run has 4 to 6 ground targets by sector, spread over dry, level ground away from the start', () => {
+test('a surface in a run has 4 to 6 ground targets by sector, on dry, level ground away from the start', () => {
   const n = new Vector3();
   for (const biome of BIOMES) for (const seed of [1, 2, 3]) for (const [sector, count] of [[1, 4], [3, 4], [4, 5], [6, 5], [7, 6], [12, 6]]) {
     const sim = surfaceRun(biome, sector, seed);
@@ -31,7 +31,7 @@ test('a surface in a run has 4 to 6 ground targets by sector, spread over dry, l
       assert.ok(sunk >= 0 && sunk <= 0.5, `${where}: its foot ${sunk.toFixed(2)} into the ground`);
       assert.ok(Math.hypot(p.x, p.z) <= 1500, `${where}: too far out`);
       assert.ok(flat(p, sim.startPoint) >= 500, `${where}: too near the start`);
-      for (const u of targets.slice(i + 1)) assert.ok(flat(p, u.flight.position) >= 350, `${where}: two targets ${flat(p, u.flight.position).toFixed(0)} apart`);
+      for (const u of targets.slice(i + 1)) assert.ok(flat(p, u.flight.position) >= 25 - 1e-9, `${where}: two targets ${flat(p, u.flight.position).toFixed(0)} apart`);
     }
   }
 });
@@ -100,4 +100,39 @@ test('a surface outside a run has no targets, and space has no objective', () =>
   assert.equal(targetsOf(sandbox).length, 0);
   const space = createSim({ seed: 1, sector: { number: 4, hull: null, score: 0, slot: 0 } });
   assert.equal(space.objective, null);
+});
+
+/** Shoot `t` down from straight above it, its shield gone and one hull point left; the events of the attack. */
+function shootDown(sim, t) {
+  t.dmg.shield = 0;
+  t.dmg.hull = 1;
+  const events = [], above = t.flight.position.clone().add(new Vector3(0, 40, 0));
+  sim.player.flight.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+  for (let i = 0; i < 60 && t.alive; i++) {
+    sim.player.flight.position.copy(above);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim, { aimDir: new Vector3(0, -1, 0), fire: true }));
+    events.push(...sim.drainEvents());
+  }
+  return events;
+}
+
+test('a grounded enemy that is not an objective target leaves the objective alone', () => {
+  const sim = surfaceRun('desert', 5, 2);
+  sim.invincible = true;
+  const required = sim.enemies.filter((e) => e.objective);
+  assert.ok(required.length >= 4 && required.every((e) => e.grounded));
+  const t = required[0], spot = t.flight.position.clone().add(new Vector3(60, 0, 0));
+  const flak = sim.spawnGround('flak', spot.x, spot.z, 7, { objective: false });
+  assert.equal(flak.objective, false);
+  assert.equal(flak.grounded, true);
+  const left = sim.objective.left, score = sim.score;
+  const events = shootDown(sim, flak);
+  assert.equal(flak.alive, false);
+  assert.equal(sim.objective.left, left, 'an optional flak counted for the objective');
+  assert.ok(events.some((e) => e.type === 'kill' && e.role === 'flak') && sim.score > score, 'the optional flak did not pay');
+  const flak2 = sim.spawnGround('flak', spot.x, spot.z + 60, 8, { objective: false });
+  for (const e of required) if (e.alive) shootDown(sim, e);
+  assert.ok(flak2.alive);
+  assert.equal(sim.objective.done, true, 'the objective waits on an optional flak');
 });

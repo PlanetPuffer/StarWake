@@ -90,3 +90,23 @@ test('the ceiling is 900 above the mean ground, and a plan names a sky and groun
 test('a planet type the surface does not know is refused', () => {
   assert.throws(() => planSurface(1, 'gas'), /unknown biome/);
 });
+
+test('a pad is flat across its radius, blends over its rim, and leaves the ground past the rim untouched', () => {
+  for (const biome of BIOMES) {
+    const plan = planSurface(4, biome), raw = createTerrain(plan);
+    const pads = [{ x: 300, z: -200, radius: 100, rim: 45, level: raw.heightAt(300, -200) + 7 }, { x: -600, z: 500, radius: 80, rim: 30, level: raw.heightAt(-600, 500) - 5 }];
+    const t = createTerrain(plan, pads);
+    for (const p of pads) {
+      for (let k = 0; k < 64; k++) {
+        const a = (k / 64) * Math.PI * 2;
+        for (const r of [0, 0.3, 0.7, 1]) assert.equal(t.heightAt(p.x + Math.cos(a) * p.radius * r, p.z + Math.sin(a) * p.radius * r), p.level, `${biome}: the pad is not flat`);
+        const x = p.x + Math.cos(a) * (p.radius + p.rim / 2), z = p.z + Math.sin(a) * (p.radius + p.rim / 2), h = t.heightAt(x, z);
+        assert.ok(h >= Math.min(p.level, raw.heightAt(x, z)) - 1e-9 && h <= Math.max(p.level, raw.heightAt(x, z)) + 1e-9, `${biome}: the rim leaves the band between the pad and the ground`);
+        const fx = p.x + Math.cos(a) * (p.radius + p.rim + 0.5), fz = p.z + Math.sin(a) * (p.radius + p.rim + 0.5);
+        assert.equal(t.heightAt(fx, fz), raw.heightAt(fx, fz), `${biome}: the ground past the rim moved`);
+      }
+    }
+    assert.equal(createTerrain(plan, pads).heightAt(310, -190), t.heightAt(310, -190));
+    assert.equal(createTerrain(plan, []).heightAt(50, 60), raw.heightAt(50, 60));
+  }
+});
