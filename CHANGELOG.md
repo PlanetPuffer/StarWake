@@ -97,6 +97,34 @@ All notable changes to Starwake are recorded here. The format follows
   - A ship's looks no longer draw from the sector's random stream, so future
     look changes cannot reshuffle where enemies spawn. (This shifts today's
     spawns once.)
+- Five new raiders, joining the waves from sector 2 on. Each has a cue you can
+  read before it hurts you:
+  - **Sniper:** hangs back and aims a red line at you. For its last moment the
+    line locks and blinks; get off it before the beam fires. Rocks block the
+    beam. A warning tone sounds when it starts aiming, and its edge arrow turns
+    red while it aims from off screen.
+  - **Minelayer:** crosses your path ahead of you, sowing mines.
+  - **Missile frigate:** keeps its distance and launches pairs of homing
+    missiles. `INCOMING MISSILE` shows at each launch. Shoot the missiles
+    down, turn hard, or boost away; they are faster than you cruise but slower
+    than your boost.
+  - **Shield drone:** shelters every enemy near it, shown by a blue tether. A
+    sheltered ship takes a quarter of the damage, so kill the drone first.
+  - **Gunboat:** slow and heavily armoured. It holds beside you, and its two
+    turrets fire at you wherever its hull points.
+  - Each raider comes in two designs. Minelayers join in sector 2, snipers
+    and frigates in sector 3, shield drones and gunboats in sector 4. A wave
+    holds at most one gunboat, one shield drone, two snipers and two frigates,
+    and a gunboat counts as two toward the wave's size. Sector 1 is unchanged.
+  - Points: sniper 175, minelayer 150, frigate 200, shield drone 200,
+    gunboat 300.
+  - Enemy missiles and mines can hurt you:
+    - your shots destroy enemy missiles and set off enemy mines;
+    - your EMP clears both from its radius;
+    - enemy mines glow red, and **your own mines are now teal**, so you can
+      tell which will hurt you.
+  - Debug: Shift+4 to Shift+8 spawn a sniper, minelayer, frigate, shield drone
+    or gunboat ahead.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

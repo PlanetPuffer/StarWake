@@ -107,8 +107,8 @@ today.
 
 ## Looks
 
-Each raider gets one design from the existing kit (clean, dark, mirrored, with sensor eyes), sized so its
-silhouette reads apart from the others:
+Each raider gets one design function from the existing kit (clean, dark, mirrored, with sensor eyes), with two
+variants, sized so its silhouette reads apart from the others:
 
 | Raider | Design | Radius |
 |---|---|---|
@@ -118,8 +118,11 @@ silhouette reads apart from the others:
 | Shield drone | A small core inside a ring, with a glowing emitter | 1.8–2.4 |
 | Gunboat | A heavy armoured slab, two turret domes, twin engines | 5–6 |
 
-**My call:** one design per raider in this step (the older types have two or three), to keep the step to
-size. More designs can come later without touching the sim.
+**My call:** one design function per raider with two variants (a sniper with swept wings or a ring
+stabiliser; a minelayer with mine pods or outrigger booms; a frigate with flank pods or pods on stub wings;
+a shield drone with its ring standing or lying flat; a gunboat with turrets fore and aft or side by side).
+The kit's tests require at least two designs per enemy role. The older types have two or three separate
+designs; more can come later without touching the sim.
 
 New render pieces:
 
