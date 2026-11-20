@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { MAX_ENEMIES, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
+import { CARRIER_PHASES } from '../sim/carrier.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
@@ -142,9 +143,29 @@ export function phaseLabel(sim) {
   switch (sim.phase) {
     case 'arrive': return 'ARRIVING';
     case 'wave': case 'breather': return `WAVE ${sim.waveIndex + 1}/${sim.waveTotal}`;
+    case 'boss': return 'BOSS';
     case 'gate': return 'GATE OPEN';
     default: return '';
   }
+}
+
+const BOSS_NAMES = { carrier: 'CARRIER' };
+
+/**
+ * The boss health bar while a boss lives (else null): its name, its hull and shield as shares of their maximums,
+ * whether a hangar bay still armours it, and the hull shares where its phases change.
+ */
+export function bossBar(sim) {
+  const b = sim.boss;
+  if (!b?.alive) return null;
+  const d = b.dmg;
+  return {
+    name: BOSS_NAMES[b.role],
+    hull: d.hull / d.hullMax,
+    shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
+    armored: b.parts.some((p) => p.alive && p.role === 'hangar'),
+    marks: CARRIER_PHASES.slice(1).map((p) => p.at),
+  };
 }
 
 /** A score as the HUD and the screens print it, grouped in thousands. */
@@ -199,6 +220,17 @@ export function createHud(root) {
   const shield = gauge(gauges, 'SHIELD', 'g-shield');
   const hull = gauge(gauges, 'HULL', 'g-hull');
   const boost = gauge(gauges, 'BOOST', 'g-boost');
+
+  // Top centre while a boss lives: its name, an ARMORED tag, the hull bar with a shield line and the phase marks.
+  const bossEl = el('div', 'boss', root);
+  const bossHead = el('div', 'boss-head', bossEl);
+  const bossName = el('span', 'boss-name', bossHead);
+  const bossTag = el('span', 'boss-tag', bossHead, 'ARMORED');
+  const bossTrack = el('div', 'boss-track', bossEl);
+  const bossShield = el('div', 'boss-shield', bossTrack);
+  const bossHull = el('div', 'boss-hull', bossTrack);
+  let bossMarks = null;
+  bossEl.hidden = true;
 
   const status = el('div', 'status', root);
   const sector = el('div', 'status-sector', status);
@@ -358,6 +390,15 @@ export function createHud(root) {
       comboRow.classList.toggle('on', sim.comboTimer > 0);
       comboFill.style.transform = `scaleX(${(sim.comboTimer / COMBO_WINDOW).toFixed(3)})`;
       fpsEl.textContent = `${Math.round(fps)} FPS`;
+      const bar = bossBar(sim);
+      bossEl.hidden = bar === null;
+      if (bar) {
+        if (!bossMarks) bossMarks = bar.marks.map((m) => { const k = el('i', 'boss-mark', bossTrack); k.style.left = `${m * 100}%`; return k; });
+        bossName.textContent = bar.name;
+        bossTag.hidden = !bar.armored;
+        bossHull.style.transform = `scaleX(${bar.hull.toFixed(4)})`;
+        bossShield.style.transform = `scaleX(${bar.shield.toFixed(4)})`;
+      }
 
       const cx = width / 2, cy = height / 2;
       aimCircle.setAttribute('cx', cx); aimCircle.setAttribute('cy', cy);
@@ -387,20 +428,24 @@ export function createHud(root) {
         steerLine.setAttribute('x2', c.x); steerLine.setAttribute('y2', c.y);
       }
 
+      // One arrow per enemy that flies on its own (a carrier's parts ride on it): at most MAX_ENEMIES.
       const me = view.poseOf(p);
-      sim.enemies.forEach((e, i) => {
-        const arrow = arrows[i];
+      let shown = 0;
+      for (const e of sim.enemies) {
+        if (e.mount) continue;
+        const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
         if (!onScreen(s, width, height) && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
           arrow.classList.toggle('arrow-danger', e.role === 'rammer' || (e.role === 'sniper' && e.ai.mode === 'aim'));
+          arrow.classList.toggle('arrow-boss', e === sim.boss);
         } else {
           arrow.style.display = 'none';
         }
-      });
-      for (let i = sim.enemies.length; i < arrows.length; i++) arrows[i].style.display = 'none';
+      }
+      for (let i = shown; i < arrows.length; i++) arrows[i].style.display = 'none';
 
       // The open gate: a marker with its distance while it is in view, an edge arrow while it is not.
       const gateOn = sim.phase === 'gate' && p.alive;

@@ -60,6 +60,7 @@ test('the arpeggio stays below about 2.7 kHz, even lifted', () => {
 test('a wave is a fight, the open gate a lift, anything else calm', () => {
   assert.equal(intensityFor('wave'), 'fight');
   assert.equal(intensityFor('gate'), 'lift');
+  assert.equal(intensityFor('boss'), 'fight', 'the boss fight is a fight');
   for (const phase of ['arrive', 'breather', undefined]) assert.equal(intensityFor(phase), 'calm');
 });
 

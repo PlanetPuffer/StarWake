@@ -323,10 +323,11 @@ export function createSim({
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.parts = [];
       const looks = createRng(host.look).fork('parts');
+      const kindLook = { turret: looks.int(0, 0xffffffff), hangar: looks.int(0, 0xffffffff) }; // its turrets match, as do its bays
       const tough = sim.difficulty.hull;
       for (const m of host.plan.mounts) {
         const stats = ROLE_STATS[m.kind];
-        const part = makeShip(m.kind, planShip(looks, m.kind), host.palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), new Vector3(), new Quaternion());
+        const part = makeShip(m.kind, planShip(createRng(kindLook[m.kind]), m.kind), host.palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), new Vector3(), new Quaternion());
         part.wave = null;
         part.mount = createMount(host, m);
         pin(part);

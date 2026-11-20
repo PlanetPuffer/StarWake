@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, scoreText, comboText, gateText, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
 import { createSecondary, spendCharge } from '../src/sim/weapons.js';
@@ -87,6 +87,7 @@ test('the phase line says where the sector stands', () => {
   assert.equal(at('wave', 0), 'WAVE 1/3');
   assert.equal(at('wave', 2), 'WAVE 3/3');
   assert.equal(at('breather', 1), 'WAVE 2/3');
+  assert.equal(at('boss', 2), 'BOSS');
   assert.equal(at('gate', 2), 'GATE OPEN');
   assert.equal(at('warped', 2), '');
   assert.equal(at('free'), '');
@@ -108,4 +109,15 @@ test('an empty slot key says whether the slot is still to buy or just has nothin
   assert.equal(slotHint(1, loadout), 'SLOT 2 LOCKED · BUY IT IN THE HANGAR');
   assert.equal(slotHint(2, loadout), 'SLOT 3 LOCKED · BUY IT IN THE HANGAR');
   assert.equal(slotHint(1, { ...loadout, secondarySlots: 2 }), 'SLOT 2 EMPTY · PICK A WEAPON IN LOADOUT');
+});
+
+test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED while a bay stands, and the phase marks', () => {
+  assert.equal(bossBar({ boss: null }), null);
+  const bay = { alive: true, role: 'hangar' }, turret = { alive: true, role: 'turret' };
+  const boss = { alive: true, role: 'carrier', dmg: { hull: 600, hullMax: 1200, shield: 30, shieldMax: 150 }, parts: [turret, bay] };
+  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, marks: [0.6, 0.3] });
+  bay.alive = false;
+  assert.equal(bossBar({ boss }).armored, false, 'turrets alone do not armour it');
+  boss.alive = false;
+  assert.equal(bossBar({ boss }), null);
 });

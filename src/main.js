@@ -11,7 +11,7 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
-import { createSim, ARRIVE_TIME, CHIP_CREDITS, MAX_ENEMIES } from './sim/world.js';
+import { createSim, ARRIVE_TIME, BOSS_DELAY, CHIP_CREDITS, MAX_ENEMIES } from './sim/world.js';
 import { ENVIRONMENT_NAMES, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
@@ -33,6 +33,8 @@ import { createFrameStats, probeText } from './ui/perf.js';
 
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
 const SPAWN_AHEAD = 150;
+const BOSS_AHEAD_DEBUG = 350;
+const BOSS_PHASE_NOTES = { 2: 'CARRIER · LAUNCH BAYS SURGING', 3: 'CARRIER · ALL GUNS' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const CHEAT_CREDITS = 1000;
@@ -42,6 +44,7 @@ const DEBUG_KEYS = [
   ['Shift+2', 'Spawn a strafer ahead'],
   ['Shift+3', 'Spawn a rammer ahead'],
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
+  ['Shift+9', 'Bring in a carrier (no gate when it dies)'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave'],
   ['N', 'Jump to the next sector (no clear bonus)'],
@@ -159,7 +162,13 @@ function route(ev) {
       hud.message(`WAVE ${ev.index + 1}/${ev.total}`, 2);
       audio.waveHorn();
       break;
-    case 'sectorClear': hud.message(`SECTOR CLEAR · +${scoreText(ev.bonus)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
+    case 'sectorClear': hud.message(`CARRIER DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
+    case 'bossWarning':
+      hud.message('WARNING · CARRIER INBOUND', BOSS_DELAY);
+      audio.bossAlarm();
+      break;
+    case 'bossPhase': hud.message(BOSS_PHASE_NOTES[ev.phase], 2.5); break;
+    case 'scramble': audio.droneLaunch(); break;
     case 'gateOpen':
       audio.gateChime();
       after(GATE_NOTE_DELAY, () => hud.message('WARP GATE OPEN · FLY THROUGH IT', 3));
@@ -352,6 +361,14 @@ const SPAWN_KEYS = {
   Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer', Digit4: 'sniper', Digit5: 'minelayer', Digit6: 'frigate', Digit7: 'shielder', Digit8: 'gunboat',
 };
 
+/** Debug: a carrier ahead, unless one already flies. */
+function spawnBossAhead() {
+  const p = sim.player;
+  if (!p.alive) return;
+  const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(BOSS_AHEAD_DEBUG).add(p.flight.position);
+  if (!sim.spawnBoss(at)) hud.message(sim.boss ? 'A CARRIER ALREADY FLIES' : `ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
+}
+
 /**
  * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to
  * this one again from `seed`, with what the run carried into it. It marks the run assisted. Once the ship is
@@ -385,6 +402,11 @@ function debugKey(e) {
   if (e.shiftKey && SPAWN_KEYS[e.code]) {
     run.assisted = true;
     spawnAhead(SPAWN_KEYS[e.code]);
+    return;
+  }
+  if (e.shiftKey && e.code === 'Digit9') {
+    run.assisted = true;
+    spawnBossAhead();
     return;
   }
   switch (e.code) {

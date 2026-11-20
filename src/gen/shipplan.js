@@ -569,6 +569,11 @@ function carrierDesign(r) {
     eye(0.3, [0, top + 1.2, L * 0.22 - 1.11]),
     part('mast', 'cylinder', [0.12, 0.12, 1.4], [0, top + 2.2, L * 0.22 + 0.4], { rot: [Math.PI / 2, 0, 0], material: 'dark' }),
   ];
+  // A row of lit windows down each flank, so the hull reads even on its shadowed side.
+  for (let i = 0; i < 7; i++) {
+    const z = -L * 0.36 + i * L * 0.11;
+    parts.push(part('eye', 'box', [0.05, 0.1, 0.32], [halfAt(hull, z)[0] + 0.01, top - 0.22, z], { mirror: true, material: 'glow' }));
+  }
   let deckTop = top, spheres, hangarX, hangarZ, engines;
   if (bulwark) {
     const deck = part('deck', 'chamfer', [W * 0.82, 0.25, L * 0.62], [0, top + 0.1, -L * 0.12], { material: 'accent' });
