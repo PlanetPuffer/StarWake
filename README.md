@@ -9,11 +9,10 @@ Work is delivered in playtest checkpoints:
 
 1. **Flight and combat sandbox.** Done.
 2. **The sector run, more enemy types, motherships and the upgrade hangar.** The
-   sector run, the hangar and the sound refresh are in. Next, in this order:
-   - **Look refresh:** more detailed ships and weapons with the worn, lived-in
-     feel of film spaceships (panel lines, surface detail, weathered paint,
-     chunkier engines), more ship variety, and a softer glow on your own ship.
-     The designs stay original.
+   sector run, the hangar, the sound refresh and the ships of the look refresh
+   are in. Next, in this order:
+   - **Look refresh, the weapons:** bolts, beams, missiles and explosions to
+     match the new ships.
    - **More enemy types, motherships and bosses**, built in the refreshed look.
 3. Planet descent and space monsters.
 

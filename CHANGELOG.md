@@ -80,6 +80,22 @@ All notable changes to Starwake are recorded here. The format follows
     ignition pop and whoosh for missiles, a thunk for mines and a deep wub
     for the EMP. Enemy fire is a buzzy, wobbling saw that never sounds like
     yours. Shield hits ring like glass; hull hits crunch; explosions crackle.
+- Look refresh, the ships:
+  - Every ship is rebuilt from a new kit of parts: bevelled hulls, intakes,
+    framed glass canopies, gun barrels with shrouds and cooling rings, engine
+    nacelles with glowing nozzles, outline wings and fins.
+  - Your ships wear their miles: worn paint (warm grey and rust, gunmetal and
+    faded blue, or olive and sand) with grime, scorch, chipped paint and
+    stencils; a radiator on one side and an antenna on the other; patch
+    panels in another paint; bolted-on boxes along the spine. The canopy is
+    dark glass, and your engines glare less.
+  - The enemies' ships are clean, dark and mirrored, with glowing sensor eyes,
+    and each type comes in several designs: darts as split arrowheads,
+    needles or crescents; strafers as blade wings, twin booms or ring wings;
+    rammers as spiked balls or wedge rams.
+  - A ship's looks no longer draw from the sector's random stream, so future
+    look changes cannot reshuffle where enemies spawn. (This shifts today's
+    spawns once.)
 - The flight and combat sandbox, built as one HTML page
   (`dist/starwake.html`):
   - Arcade flight with throttle, roll and boost (Space).
