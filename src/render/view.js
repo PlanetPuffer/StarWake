@@ -21,8 +21,13 @@ const BOOST_SMOOTH = 6;
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
 
-/** How each creature moves and glows, per frame: `t` is the time, offset per creature so they do not beat together. */
-const CREATURE_LOOKS = {
+const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
+
+/**
+ * How each creature and lit ground target moves and glows, per frame: `t` is the time, offset per ship so they do
+ * not beat together.
+ */
+const LOOKS = {
   jelly(ship, mesh, t) {
     const beat = Math.sin(t * 2.6);
     mesh.scale.set(1 + 0.07 * beat, 1 + 0.07 * beat, 1 - 0.09 * beat);
@@ -46,6 +51,12 @@ const CREATURE_LOOKS = {
   mimic(ship, mesh, t) {
     if (ship.hidden) mesh.userData.setGlow(0, 0); // dark seams: a rock like any other
     else mesh.userData.setGlow(ship.ai.mode === 'lunge' ? 0.25 + 0.1 * Math.sin(t * 20) : 0.04 + 0.03 * Math.sin(t * 3), 0.12); // its core is big: a dim glow through the seams
+  },
+  generator(ship, mesh, t) {
+    mesh.userData.setGlow(0.15 + 0.15 * Math.sin(t * 2.2)); // the core's slow pulse
+  },
+  hive(ship, mesh, t) {
+    mesh.userData.setGlow(0.08 + 0.06 * Math.sin(t * 1.4) + 0.5 * Math.max(0, 1 - ship.ai.timer / HIVE_TELL)); // breathing, swelling before a spore
   },
 };
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
@@ -217,7 +228,7 @@ export function createView(sim, gfx) {
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
         mesh.userData.setEngines(ship.flight.throttle, ship.flight.boosting ? 1 : 0);
         if (ship.role === 'rammer') mesh.userData.setGlow(ship.ai.charge * (0.6 + 0.4 * Math.sin(time * (8 + ship.ai.charge * 20))));
-        else if (CREATURE_LOOKS[ship.role]) CREATURE_LOOKS[ship.role](ship, mesh, time + ship.id);
+        else if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
       }
 

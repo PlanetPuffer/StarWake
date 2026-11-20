@@ -25,7 +25,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, createHud, scoreText, slotHint } from './ui/hud.js';
+import { BOSS_NAMES, createHud, objectiveText, scoreText, slotHint, targetDownText } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createLoadoutPanel } from './ui/loadout.js';
@@ -197,6 +197,11 @@ function route(ev) {
       audio.lockTone();
       break;
     case 'leviathanBite': audio.explosion(0.35, falloff(ev.pos)); break;
+    case 'targetDown': if (ev.left > 0) hud.message(targetDownText(ev.left), 2); break;
+    case 'objectiveDone':
+      hud.message(objectiveText(ev.bonus), 3);
+      audio.gateChime();
+      break;
     case 'gateOpen':
       audio.gateChime();
       after(GATE_NOTE_DELAY, () => hud.message('WARP GATE OPEN · FLY THROUGH IT', 3));

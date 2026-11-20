@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
 import { createSecondary, spendCharge } from '../src/sim/weapons.js';
@@ -127,6 +127,20 @@ test('on a surface the phase line is the height over the ground below', () => {
   const sim = { phase: 'surface', terrain, player: { alive: true, flight: { position: { x: 0, y: 163.6, z: 0 } } } };
   assert.equal(phaseLabel(sim), 'ALT 124');
   assert.equal(phaseLabel({ ...sim, player: { alive: false, flight: sim.player.flight } }), '');
+});
+
+test('in a run on a surface the phase line counts the ground targets destroyed, then the height', () => {
+  const terrain = { surfaceAt: () => 40 };
+  const player = { alive: true, flight: { position: { x: 0, y: 163.6, z: 0 } } };
+  assert.equal(phaseLabel({ phase: 'surface', terrain, player, objective: { total: 5, left: 3, done: false } }), 'TARGETS 2/5 · ALT 124');
+  assert.equal(phaseLabel({ phase: 'surface', terrain, player, objective: { total: 4, left: 0, done: true } }), 'TARGETS 4/4 · ALT 124');
+});
+
+test('ground target markers show their distance; the messages count down and pay out', () => {
+  assert.equal(targetText(819.6), '820');
+  assert.equal(targetDownText(3), 'TARGET DESTROYED · 3 LEFT');
+  assert.equal(targetDownText(1), 'TARGET DESTROYED · 1 LEFT');
+  assert.equal(objectiveText(1200), 'GROUND TARGETS DESTROYED · +1,200');
 });
 
 test('on a surface the run label names the biome, not the space environment', () => {
