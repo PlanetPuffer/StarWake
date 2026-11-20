@@ -135,11 +135,11 @@ function randomUnit(rng, out) {
 
 /**
  * What the enemies fly at: the player while they can see them; where they last saw them while the player is
- * cloaked; otherwise (the player is dead) the respawn point, to loiter there.
+ * cloaked; otherwise (the player is dead) the start point, to loiter there.
  */
 export function target(sim) {
   const p = sim.player;
-  if (!p.alive) return { position: sim.respawnPoint, velocity: sim.zero };
+  if (!p.alive) return { position: sim.startPoint, velocity: sim.zero };
   return p.cloaked ? { position: sim.lastSeen, velocity: sim.zero } : p.flight;
 }
 

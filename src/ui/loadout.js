@@ -192,7 +192,7 @@ export function createLoadoutPanel(root, { onClose, tuning }) {
     const scroll = body.scrollTop;
     const focused = body.contains(document.activeElement) ? actionKey(document.activeElement) : null;
     body.replaceChildren();
-    el('p', 'loadout-note', body, 'Sandbox: every item and level is open. Changes apply at launch, or at your next respawn once you are flying.');
+    el('p', 'loadout-note', body, 'Sandbox: every item and level is open. Changes apply at launch, or at the next sector once you are flying.');
     let shownGroup = null;
     for (const row of loadoutRows(draft, tuning)) {
       // A slotted group opens with its slot-count row.

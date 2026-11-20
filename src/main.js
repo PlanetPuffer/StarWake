@@ -67,7 +67,7 @@ const randomSeed = () => (Math.random() * 2 ** 32) >>> 0;
 /** (Re)build the sector. The tuning object is shared, so panel changes carry over. */
 function build(seed) {
   if (view) view.dispose();
-  sim = createSim({ seed, tuning, loadout });
+  sim = createSim({ seed, tuning, loadout, sector: { number: 1 } });
   aim.reset(sim.player.flight.quaternion);
   view = createView(sim, gfx);
   wasBoosting = false;
@@ -96,7 +96,6 @@ function route(ev) {
       audio.shieldDown();
       break;
     case 'playerDestroyed': hud.message('SHIP DESTROYED', 2); break;
-    case 'playerRespawn': hud.message('RELAUNCHED', 1.2); break;
     case 'boundary': hud.message(ev.inside ? 'BACK IN THE SECTOR' : 'LEAVING THE SECTOR — TURNING BACK', 2.5); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
@@ -141,10 +140,7 @@ function frame(dt, alpha) {
 
 function step(dt) {
   view.beforeStep();
-  const wasAlive = sim.player.alive;
   sim.step(dt, controlsFromInput(input, aim, sim.player, sim.playerParams, dt));
-  // A relaunch starts the aim on the fresh ship, not wherever it pointed at death.
-  if (!wasAlive && sim.player.alive) aim.reset(sim.player.flight.quaternion);
 }
 
 const loop = createLoop({ step, frame });
@@ -237,7 +233,7 @@ const screens = createScreens(document.getElementById('screen'), {
 
 /**
  * The loadout panel opens over the title or pause screen. Closing it saves the choice. On the title the ship
- * hasn't launched, so it arms at once; mid-flight it waits for the next respawn (or a new sector), so a trip to
+ * hasn't launched, so the sector is rebuilt to arm it; mid-flight it waits for the next sector, so a trip to
  * the pause screen never swaps or refills weapons.
  */
 const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
@@ -245,8 +241,7 @@ const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
   onClose(next) {
     loadout = next;
     storage.set('loadout', loadout);
-    sim.setLoadout(loadout);
-    if (mode === 'title') sim.rearm();
+    if (mode === 'title') build(sim.seed);
     screens.show();
   },
 });

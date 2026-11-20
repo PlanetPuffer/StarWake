@@ -45,7 +45,6 @@ export const STARTING_ITEMS = Object.freeze({ pulse: 1, seeker: 1, standard: 1, 
 export const BASE_SHIP = Object.freeze({ id: 'wayfarer', seed: 0, speed: 1, turn: 1, boost: 1, hull: 1, shield: 1 });
 
 const IDS_BY_KIND = { primary: PRIMARY_IDS, secondary: SECONDARY_IDS, shield: SHIELD_IDS, module: MODULE_IDS };
-const MAX_SLOTS = { secondary: MAX_SECONDARY_SLOTS, module: MAX_MODULE_SLOTS };
 const SLOT_FIELD = { secondary: 'secondarySlots', module: 'moduleSlots' };
 
 export function startingProgress(shipSeed) {

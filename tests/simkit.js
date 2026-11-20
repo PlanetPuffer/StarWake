@@ -8,9 +8,9 @@ import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 
 export const DT = 1 / 60;
 
-/** A quiet, invincible belt sim (no spawner, rocks moved far away) armed with `loadout` (merged, so partial is fine). */
+/** A quiet, invincible belt sim (no sector, so nothing spawns; rocks moved far away) armed with `loadout` (merged, so partial is fine). */
 export function arena(loadout = {}, tuning = {}, seed = 5) {
-  const sim = createSim({ seed, environment: 'belt', tuning: { ...TUNING_DEFAULTS, sandboxEnemies: 0, ...tuning }, loadout: mergeLoadout(loadout) });
+  const sim = createSim({ seed, environment: 'belt', tuning: { ...TUNING_DEFAULTS, ...tuning }, loadout: mergeLoadout(loadout) });
   sim.invincible = true;
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();
@@ -70,9 +70,3 @@ export function killPlayer(sim, extra = {}) {
   return ev;
 }
 
-/** Kill the player and wait out the respawn, holding `extra` controls throughout; returns the events. */
-export function respawn(sim, extra = {}) {
-  const ev = [...killPlayer(sim, extra), ...run(sim, 2.5, () => controls(sim, extra))];
-  assert.ok(ev.some((e) => e.type === 'playerRespawn'));
-  return ev;
-}

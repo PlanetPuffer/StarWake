@@ -117,7 +117,7 @@ test('unlocked steering stays off until the cursor has been in the dead zone, th
   assert.ok(yawOf(aim.forward(new Vector3())) > 0, 'armed steering did not turn');
 });
 
-test('a death disarms cursor steering, so a respawn waits for the cursor to come back to the centre', () => {
+test('a death disarms cursor steering', () => {
   const aim = createAimFrame();
   const input = fakeInput({ locked: false, cursor: { x: 700, y: 300 } });
   controlsFromInput(input, aim, shipFacing(new Quaternion(), false), TUNING_DEFAULTS, DT);

@@ -1,7 +1,6 @@
 // Tuning panel (Backquote): a slider for every number the sim reads, the
 // invert-Y switch, the sector seed, copy/reset, and the debug key list.
 import { TUNING_ZERO_OK } from '../sim/tuning.js';
-import { MAX_ENEMIES } from '../sim/world.js';
 
 /** Panel sections, in order. A test checks they list every numeric tuning key exactly once. */
 export const TUNING_GROUPS = [
@@ -9,13 +8,12 @@ export const TUNING_GROUPS = [
   ['Flight', ['maxSpeed', 'minSpeed', 'accel', 'pitchRate', 'yawRate', 'rollRate', 'alignRate']],
   ['Boost', ['boostSpeed', 'boostMax', 'boostDrain', 'boostRefill', 'boostRefillDelay', 'boostMinStart', 'boostFov']],
   ['Pulse blasters', ['fireRate', 'boltSpeed', 'boltDamage', 'boltLife']], // the drone's bolts share their speed and life
-  ['Enemies', ['enemyBoltSpeed', 'enemyBoltDamage', 'enemySpread', 'sandboxEnemies']],
-  ['Player · applies on respawn', ['playerHull', 'playerShield', 'shieldRegen']],
+  ['Enemies', ['enemyBoltSpeed', 'enemyBoltDamage', 'enemySpread']],
+  ['Player · applies at the next sector', ['playerHull', 'playerShield', 'shieldRegen']],
 ];
 
 /** Slider range for a tuning key: up to three times its default, never zero unless zero is a real setting. */
 export function sliderSpec(key, def) {
-  if (key === 'sandboxEnemies') return { min: 0, max: MAX_ENEMIES, step: 1 };
   const step = def >= 20 ? 1 : def >= 2 ? 0.1 : 0.01;
   return { min: TUNING_ZERO_OK.has(key) ? 0 : step, max: def > 0 ? def * 3 : 1, step };
 }

@@ -86,7 +86,6 @@ export function createView(sim, gfx) {
   function handle(ev) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
-      case 'playerRespawn': snap(sim.player); break;
       case 'despawn': removeShip(ev.id); break;
       case 'explode': effects.explosion(ev.pos, Math.max(1, ev.size * 0.6)); break;
       case 'hit': effects.sparks(ev.pos, ev.shield); break;

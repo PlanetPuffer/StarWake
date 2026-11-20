@@ -18,7 +18,6 @@ const hold = (sim, extra = {}) => ({
   aimUp: upOf(sim.player.flight.quaternion, new Vector3()),
   throttle: 0, boost: false, fire: false, ...extra,
 });
-const quiet = { ...TUNING_DEFAULTS, sandboxEnemies: 0 };
 
 /** A simple autopilot: chase the nearest enemy with lead and fire when lined up. */
 function bot(sim) {
@@ -67,7 +66,8 @@ function shootUntilBroken(sim, rock) {
 }
 
 test('smoke: 120 s of bot-flown combat stays sane', () => {
-  const sim = createSim({ seed: 1 });
+  const sim = createSim({ seed: 1, sector: { number: 2 } });
+  sim.invincible = true; // a liveness check of the fight, not of survival
   let enemyKills = 0;
   for (let i = 0; i < 120 / DT; i++) {
     sim.step(DT, bot(sim));
@@ -85,15 +85,14 @@ test('smoke: 120 s of bot-flown combat stays sane', () => {
       }
     }
   }
-  // A liveness check (fights happen and kills are credited), not a balance check:
-  // across seeds 1-8 the bot averages about 9 enemy explosions in 120 s; seed 1 is a quiet one.
+  // A liveness check (fights happen and kills are credited), not a balance check.
   assert.ok(enemyKills >= 3, `only ${enemyKills} enemy explosions`);
   assert.ok(sim.kills >= 2, `only ${sim.kills} kills credited`);
 });
 
 test('the same seed and inputs give bitwise-identical runs', () => {
-  const a = createSim({ seed: 7 });
-  const b = createSim({ seed: 7 });
+  const a = createSim({ seed: 7, sector: { number: 2 } });
+  const b = createSim({ seed: 7, sector: { number: 2 } });
   for (let i = 0; i < 30 / DT; i++) {
     a.step(DT, bot(a));
     b.step(DT, bot(b));
@@ -102,7 +101,7 @@ test('the same seed and inputs give bitwise-identical runs', () => {
 });
 
 test('the player kills a dart spawned dead ahead', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -60));
   let died = false;
   for (let i = 0; i < 1.5 / DT && !died; i++) {
@@ -114,7 +113,7 @@ test('the player kills a dart spawned dead ahead', () => {
 });
 
 test('crashing into an asteroid hurts and pushes the ship out', () => {
-  const sim = createSim({ seed: 2, tuning: quiet });
+  const sim = createSim({ seed: 2 });
   const rock = largestRock(sim);
   const p = sim.player;
   const out = rock.pos.clone().normalize();
@@ -129,7 +128,7 @@ test('crashing into an asteroid hurts and pushes the ship out', () => {
 });
 
 test('a rammer explodes on the player', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   const rammer = sim.spawnEnemy('rammer', new Vector3(0, 0, -50));
   const before = sim.player.dmg.hull + sim.player.dmg.shield;
   const events = [];
@@ -154,7 +153,7 @@ function openDirection(sim) {
 }
 
 test('the boundary turns the player back', () => {
-  const sim = createSim({ seed: 1, tuning: quiet, environment: 'belt' });
+  const sim = createSim({ seed: 1, environment: 'belt' });
   const p = sim.player;
   const out = openDirection(sim);
   p.flight.position.copy(out).multiplyScalar(BOUNDARY_RADIUS + 100);
@@ -172,7 +171,7 @@ test('the boundary turns the player back', () => {
 });
 
 test('invincible blocks all player damage', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   sim.invincible = true;
   const rammer = sim.spawnEnemy('rammer', new Vector3(0, 0, -50));
   for (let i = 0; i < 4 / DT && rammer.alive; i++) sim.step(DT, hold(sim));
@@ -181,25 +180,8 @@ test('invincible blocks all player damage', () => {
   assert.equal(sim.player.dmg.shield, TUNING_DEFAULTS.playerShield);
 });
 
-test('the player respawns at full strength two seconds after dying', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
-  sim.player.dmg.hull = 1;
-  sim.player.dmg.shield = 0;
-  sim.spawnEnemy('rammer', new Vector3(0, 0, -50));
-  const events = [];
-  for (let i = 0; i < 7 / DT; i++) {
-    sim.step(DT, hold(sim));
-    events.push(...sim.drainEvents());
-  }
-  const died = events.findIndex((e) => e.type === 'playerDestroyed');
-  const back = events.findIndex((e) => e.type === 'playerRespawn');
-  assert.ok(died >= 0 && back > died, 'no death/respawn sequence');
-  assert.equal(sim.player.alive, true);
-  assert.equal(sim.player.dmg.hull, TUNING_DEFAULTS.playerHull);
-});
-
 test('a dart chasing a full-throttle player through a big asteroid steers clear with room to spare', () => {
-  const sim = createSim({ seed: 1, tuning: quiet, environment: 'belt' });
+  const sim = createSim({ seed: 1, environment: 'belt' });
   sim.invincible = true;
   const rock = sim.asteroids.find((a) => a.radius > 30);
   const away = new Vector3(1, 0.2, 0.3).normalize();
@@ -239,7 +221,7 @@ test('spreadDirection stays inside the cone and actually spreads', () => {
 
 /** Angles (degrees) between each enemy shot and the shooter's nose, over `seconds` of two darts attacking. */
 function enemyShotAngles(enemySpread, seconds) {
-  const sim = createSim({ seed: 5, tuning: { ...quiet, enemySpread } });
+  const sim = createSim({ seed: 5, tuning: { ...TUNING_DEFAULTS, enemySpread } });
   sim.invincible = true;
   // Inside firing range but outside the break-off distance, so both make a firing pass.
   sim.spawnEnemy('dart', new Vector3(10, 0, -240));
@@ -267,7 +249,7 @@ test('enemy shots scatter inside the tuned spread cone', () => {
 });
 
 test('spawnGroup puts a dart pack of three, in one livery, near the given point', () => {
-  const sim = createSim({ seed: 3, tuning: quiet });
+  const sim = createSim({ seed: 3 });
   const at = new Vector3(0, 100, -300);
   const pack = sim.spawnGroup('dart', at);
   assert.equal(pack.length, 3);
@@ -280,7 +262,7 @@ test('spawnGroup puts a dart pack of three, in one livery, near the given point'
 });
 
 test('spawnGroup spawns larger roles alone, and nothing at the cap', () => {
-  const sim = createSim({ seed: 3, tuning: quiet });
+  const sim = createSim({ seed: 3 });
   const one = sim.spawnGroup('strafer', new Vector3(0, 100, -300));
   assert.equal(one.length, 1);
   assert.equal(one[0].role, 'strafer');
@@ -289,7 +271,7 @@ test('spawnGroup spawns larger roles alone, and nothing at the cap', () => {
 });
 
 test('spawnEnemy refuses past the enemy cap', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   for (let i = 0; i < MAX_ENEMIES; i++) assert.ok(sim.spawnEnemy('strafer', new Vector3(i * 30, 200, -300)));
   assert.equal(sim.spawnEnemy('strafer', new Vector3(0, 300, -300)), null);
   assert.equal(MAX_ENEMIES, 8);
@@ -297,7 +279,7 @@ test('spawnEnemy refuses past the enemy cap', () => {
 
 /** Player shots per second while holding fire for `seconds`. */
 function playerFireRate(fireRate, seconds) {
-  const sim = createSim({ seed: 1, tuning: { ...quiet, fireRate, boltLife: 0.2 } });
+  const sim = createSim({ seed: 1, tuning: { ...TUNING_DEFAULTS, fireRate, boltLife: 0.2 } });
   let shots = 0;
   for (let i = 0; i < seconds / DT; i++) {
     sim.step(DT, hold(sim, { fire: true }));
@@ -313,21 +295,8 @@ test('the player fires at the tuned rate, not a step-rounded one', () => {
   }
 });
 
-test('the spawner never fields more enemies than the sandbox count', () => {
-  for (const seed of [1, 2, 3, 4, 5]) {
-    const sim = createSim({ seed, tuning: { ...TUNING_DEFAULTS, sandboxEnemies: 1 } });
-    sim.invincible = true;
-    let most = 0;
-    for (let i = 0; i < 60 / DT; i++) {
-      sim.step(DT, hold(sim));
-      most = Math.max(most, sim.enemies.length);
-    }
-    assert.equal(most, 1, `seed ${seed} fielded ${most}`);
-  }
-});
-
 test("the star's heat burns a ship flying near it", () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   const star = sim.bodies.find((b) => b.kind === 'star');
   const p = sim.player;
   p.flight.position.copy(star.pos).add(new Vector3(0, star.radius * 1.3, 0));
@@ -340,7 +309,7 @@ test("the star's heat burns a ship flying near it", () => {
 });
 
 test('flying into the planet hurts and leaves the ship outside it', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   const planet = sim.bodies.find((b) => b.kind === 'planet');
   const p = sim.player;
   p.flight.position.copy(planet.pos).add(new Vector3(0, 0, planet.radius + 15));
@@ -353,7 +322,7 @@ test('flying into the planet hurts and leaves the ship outside it', () => {
 });
 
 test('shooting a big rock splits it into half-size pieces', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   const rock = sim.asteroids.find((a) => a.radius > 5 && a.radius < 12);
   const p = sim.player;
   p.flight.position.copy(rock.pos).add(new Vector3(0, 0, rock.radius + 60));
@@ -375,7 +344,7 @@ test('shooting a big rock splits it into half-size pieces', () => {
 });
 
 test('a strafer fires in bursts of at most four shots', () => {
-  const sim = createSim({ seed: 2, tuning: quiet });
+  const sim = createSim({ seed: 2 });
   sim.invincible = true;
   const strafer = sim.spawnEnemy('strafer', new Vector3(0, 30, -150));
   const times = [];
@@ -395,7 +364,7 @@ test('a strafer fires in bursts of at most four shots', () => {
 });
 
 test('a dart that closes inside 150 units breaks off without passing close, and turns back once it is 320 ahead', () => {
-  const sim = createSim({ seed: 3, tuning: quiet });
+  const sim = createSim({ seed: 3 });
   sim.invincible = true;
   const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -300));
   let brokeAt = -1, distAtBreak = 0, closest = Infinity, back = -1, backDist = 0, backAhead = false;
@@ -444,7 +413,7 @@ function closestApproach(p1, v1, p2, v2) {
 }
 
 test('the target is the enemy nearest the aim inside the cone, and keeps it against a slightly nearer rival', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   const at = (deg, dist) => new Vector3(Math.sin(deg * DEG), 0, -Math.cos(deg * DEG)).multiplyScalar(dist);
   const a = sim.spawnEnemy('strafer', at(3, 300));
   const b = sim.spawnEnemy('strafer', at(10, 150));
@@ -461,7 +430,7 @@ test('the target is the enemy nearest the aim inside the cone, and keeps it agai
 
 test('an assisted bolt hits a crossing dart at 100, 250 and 400 units with the nose 2° off the lead point', () => {
   for (const dist of [100, 250, 400]) {
-    const sim = createSim({ seed: 1, tuning: quiet });
+    const sim = createSim({ seed: 1 });
     const dart = crossingDart(sim, dist);
     const rel = dart.flight.velocity.clone().sub(new Vector3(0, 0, -60));
     const lead = leadTarget(new Vector3(), dart.flight.position, rel, sim.tuning.boltSpeed, new Vector3());
@@ -476,7 +445,7 @@ test('an assisted bolt hits a crossing dart at 100, 250 and 400 units with the n
 });
 
 test('with aimAssist 0 a bolt leaves along the converged line exactly', () => {
-  const sim = createSim({ seed: 1, tuning: { ...quiet, aimAssist: 0 } });
+  const sim = createSim({ seed: 1, tuning: { ...TUNING_DEFAULTS, aimAssist: 0 } });
   setPlayer(sim, new Vector3(0.3, 0.1, -1).normalize());
   sim.step(DT, hold(sim, { fire: true }));
   const bolt = launchedBolt(sim);
@@ -488,7 +457,7 @@ test('with aimAssist 0 a bolt leaves along the converged line exactly', () => {
 
 test('onTarget is false 6° off the lead point and true on it', () => {
   for (const [off, want] of [[6, false], [0, true]]) {
-    const sim = createSim({ seed: 1, tuning: quiet });
+    const sim = createSim({ seed: 1 });
     const dart = crossingDart(sim, 200);
     const rel = dart.flight.velocity.clone().sub(new Vector3(0, 0, -60));
     const lead = leadTarget(new Vector3(), dart.flight.position, rel, sim.tuning.boltSpeed, new Vector3());
@@ -499,7 +468,7 @@ test('onTarget is false 6° off the lead point and true on it', () => {
 });
 
 test('a bolt grazing a ship within its hit radius plus the bolt radius hits', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   sim.player.flight.position.set(0, 0, 200); // well away from the action
   const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -60));
   const offset = dart.radius * 0.9 + 0.4; // outside the hull radius, inside it plus the bolt's own 0.6
@@ -509,7 +478,7 @@ test('a bolt grazing a ship within its hit radius plus the bolt radius hits', ()
 });
 
 test('a bolt grazing an asteroid within its radius plus the bolt radius hits it', () => {
-  const sim = createSim({ seed: 2, tuning: quiet });
+  const sim = createSim({ seed: 2 });
   const rock = largestRock(sim);
   sim.player.flight.position.copy(rock.pos).add(new Vector3(0, rock.radius + 200, 0)); // well clear
   const across = new Vector3(1, 0, 0), side = new Vector3(0, 0, 1);
@@ -524,7 +493,7 @@ test('a bolt grazing an asteroid within its radius plus the bolt radius hits it'
 });
 
 test("outside the boundary only the player's own autopilot turns the ship home", () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   const p = sim.player.flight;
   const out = new Vector3(1, 0, 0);
   p.position.copy(out).multiplyScalar(BOUNDARY_RADIUS + 20);
@@ -539,7 +508,7 @@ test("outside the boundary only the player's own autopilot turns the ship home",
 });
 
 test("spawnGroup's wingmen share the lead's heading, given or not", () => {
-  const sim = createSim({ seed: 3, tuning: quiet });
+  const sim = createSim({ seed: 3 });
   const given = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 1.2);
   for (const q of [given, undefined]) {
     sim.killAllEnemies();
@@ -551,7 +520,7 @@ test("spawnGroup's wingmen share the lead's heading, given or not", () => {
 });
 
 test('with aim assist off, a close target inside its own angular size is still on target', () => {
-  const sim = createSim({ seed: 1, tuning: { ...quiet, aimAssist: 0 } });
+  const sim = createSim({ seed: 1, tuning: { ...TUNING_DEFAULTS, aimAssist: 0 } });
   const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -40));
   dart.flight.velocity.set(0, 0, -60); // keeping pace with the player: the lead is the dart itself
   setPlayer(sim, new Vector3(0, 0, -1).applyAxisAngle(new Vector3(0, 1, 0), 1.5 * DEG));
@@ -563,7 +532,7 @@ test('with aim assist off, a close target inside its own angular size is still o
 });
 
 test('the target is chosen by where the player aims, not where the nose points', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   const right = new Vector3(Math.sin(15 * DEG), 0, -Math.cos(15 * DEG));
   const onAim = sim.spawnEnemy('strafer', right.clone().multiplyScalar(300));
   sim.spawnEnemy('strafer', new Vector3(0, 0, -300)); // dead ahead of the nose
@@ -572,7 +541,7 @@ test('the target is chosen by where the player aims, not where the nose points',
 });
 
 test("a dart's break-off crosses the player's forward 30° cone without boosting", () => {
-  const sim = createSim({ seed: 4, tuning: quiet });
+  const sim = createSim({ seed: 4 });
   sim.invincible = true;
   const dart = sim.spawnEnemy('dart', new Vector3(20, 0, 0)); // abeam, close: it breaks off at once
   const fwd = new Vector3();
@@ -595,7 +564,7 @@ test("a dart attacking head-on stays within 45° of the player's nose for most o
   for (const throttle of [0, 1]) {
     let inView = 0, steps = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const sim = createSim({ seed, tuning: quiet });
+      const sim = createSim({ seed });
       sim.invincible = true;
       const dart = sim.spawnEnemy('dart', new Vector3(10 * ((seed % 3) - 1), 5 * (seed % 2), -300));
       const fwd = new Vector3();
@@ -611,11 +580,11 @@ test("a dart attacking head-on stays within 45° of the player's nose for most o
   }
 });
 
-test('the first group of a fight spawns within 30° of the player\'s nose and flies across it', () => {
+test('the first group of a sector spawns within 30° of the player\'s nose and flies across it', () => {
   for (const seed of [1, 2, 3, 4, 5]) {
-    const sim = createSim({ seed });
+    const sim = createSim({ seed, sector: { number: 1 } });
     let first = null;
-    for (let i = 0; i < 4 / DT && !first; i++) {
+    for (let i = 0; i < 5 / DT && !first; i++) {
       sim.step(DT, hold(sim));
       first = sim.enemies[0] ?? null;
     }
@@ -631,7 +600,7 @@ test('the first group of a fight spawns within 30° of the player\'s nose and fl
 
 /** One enemy of `role` starting 300 ahead; per seed, the angles off the player's nose of its shots after its first pass. */
 function shotsAfterFirstPass(role, throttle, seed, seconds = 26) {
-  const sim = createSim({ seed, tuning: quiet });
+  const sim = createSim({ seed });
   sim.invincible = true;
   const e = sim.spawnEnemy(role, new Vector3(10 * ((seed % 3) - 1), 5 * (seed % 2), -300));
   const angles = [];
@@ -705,7 +674,8 @@ function humanBot(sim, rng) {
 test('a human-like bot gets its first kill within 45 s on at least 15 of 16 seeds', () => {
   const times = [];
   for (let seed = 1; seed <= 16; seed++) {
-    const sim = createSim({ seed });
+    const sim = createSim({ seed, sector: { number: 1 } });
+    sim.invincible = true; // the first kill is the point, not surviving to it
     const play = humanBot(sim, createRng(seed * 977));
     let t = null;
     for (let i = 0; i < 45 / DT && t === null; i++) {
@@ -721,7 +691,7 @@ test('a human-like bot gets its first kill within 45 s on at least 15 of 16 seed
 test("every rock's hit points follow 1.6 × radius^1.5", () => {
   assert.equal(ROCK_TOUGHNESS, 1.6);
   for (const r of [3, 12, 45]) assert.equal(rockHp(r), 1.6 * r ** 1.5);
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   for (const a of sim.asteroids) {
     assert.equal(a.hp, rockHp(a.radius));
     assert.equal(a.hpMax, a.hp);
@@ -729,7 +699,7 @@ test("every rock's hit points follow 1.6 × radius^1.5", () => {
 });
 
 test('the largest rock breaks under steady fire in 4 to 9 seconds', () => {
-  const sim = createSim({ seed: 1, tuning: quiet, environment: 'belt' });
+  const sim = createSim({ seed: 1, environment: 'belt' });
   const rock = largestRock(sim);
   assert.ok(rock.radius > 35, `largest rock is only ${rock.radius}`);
   const p = sim.player;
@@ -746,7 +716,7 @@ test('the largest rock breaks under steady fire in 4 to 9 seconds', () => {
 });
 
 test('rocks keep splitting long after 200 pieces have been made, and the list stays capped', () => {
-  const sim = createSim({ seed: 1, tuning: quiet, environment: 'belt' });
+  const sim = createSim({ seed: 1, environment: 'belt' });
   const initial = sim.asteroids.length;
   sim.player.flight.position.set(0, 1500, 0); // well away from the field
   let made = 0;
@@ -768,7 +738,7 @@ test('rocks keep splitting long after 200 pieces have been made, and the list st
  * it. Returns the sim, that sphere (from sim.hulks) and the unit direction from the sphere out to the player.
  */
 function besideHulk(gap, extra = {}) {
-  const sim = createSim({ seed: 2, environment: 'wrecks', tuning: quiet, ...extra });
+  const sim = createSim({ seed: 2, environment: 'wrecks', ...extra });
   sim.invincible = true;
   for (const a of sim.asteroids) a.alive = false;
   const wreck = sim.plan.wrecks[0];
