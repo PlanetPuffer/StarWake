@@ -11,6 +11,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight,
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
 import { PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
+import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
@@ -279,6 +280,8 @@ export function createSim({
   const surfacePlan = surface ? planSurface(seed, surface.biome, surface.ground ?? null) : null;
   const sites = ground ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: sector.number, start: { x: 0, z: 0 } }) : [];
   const terrain = surface ? createTerrain(surfacePlan, sites.map((s) => s.pad)) : null;
+  // Every surface's landmark, in a run or not, clear of its sites and the start (see gen/landmarks.js).
+  const landmark = terrain ? planLandmark(terrain, seed, { start: { x: 0, z: 0 }, sites }) : null;
   const rng = createRng(seed).fork('sim');
   let events = [];
   let nextId = 0;
@@ -292,8 +295,8 @@ export function createSim({
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
   const hulks = terrain ? [] : hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
-  // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps).
-  const propSpheres = [];
+  // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps), and so are the landmark's.
+  const propSpheres = landmark ? landmark.spheres.map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true })) : [];
   // A structure's spheres carry it (`structure`) and its hp; only the player's weapons wear it (see hitObstacle).
   const siteSpheres = [];
   const obstacleGrid = createSpatialGrid(90);
@@ -365,7 +368,9 @@ export function createSim({
     waveTotal: waves.length,
     gate: null,         // { pos, normal, radius } once the boss is down
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
-    clearings: terrain ? [{ x: 0, z: 0, r: START_CLEAR }] : [], // on a surface: where props keep out, [{ x, z, r }]
+    // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's and the landmark's here.
+    clearings: terrain ? [{ x: 0, z: 0, r: START_CLEAR }, { x: landmark.x, z: landmark.z, r: landmark.reach }] : [],
+    landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
@@ -626,7 +631,8 @@ export function createSim({
 
   /**
    * Up to `n` spots [x, z] for things on the ground: dry and level (TARGET_LEVEL and a level footprint), within
-   * TARGET_FIELD of the centre, TARGET_CLEAR from the start and TARGET_SPREAD from each other and from every site.
+   * TARGET_FIELD of the centre, TARGET_CLEAR from the start and TARGET_SPREAD from each other and from every site,
+   * and SPOT_CLEAR out of every clearing (the landmark's among them).
    */
   function groundSpots(r, n) {
     const cells = [];
@@ -640,6 +646,7 @@ export function createSim({
       if (terrain.liquidAt(x, z) || terrain.normalAt(x, z, normal).y < TARGET_LEVEL) continue;
       if (spots.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < TARGET_SPREAD)) continue;
       if (sites.some((s) => Math.hypot(x - s.x, z - s.z) < TARGET_SPREAD) || !levelFootprint(x, z)) continue;
+      if (sim.clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + SPOT_CLEAR)) continue;
       spots.push([x, z]);
     }
     return spots;
