@@ -30,3 +30,20 @@ export function basis(n) {
   const u = normalize(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
   return [u, cross(n, u)];
 }
+
+/** A chain's spheres reach this share of its local radius out: √(1 + 1/4), so the circles halfway between two are the chain's own. */
+export const CHAIN_COVER = Math.sqrt(1.25);
+
+/**
+ * Where along a chain `length` long, `radius(t)` round at `t`, its spheres sit (each to reach CHAIN_COVER of its
+ * radius out): each its local radius on from the last, the first and last half a radius in from the ends, so its
+ * end faces are theirs too.
+ */
+export function chainSteps(length, radius) {
+  const out = [];
+  for (let t = radius(0) / 2; ; t += radius(t)) {
+    const last = t + radius(t) / 2 >= length;
+    out.push(last ? length - radius(length) / 2 : t);
+    if (last) return out;
+  }
+}

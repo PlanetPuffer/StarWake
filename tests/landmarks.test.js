@@ -5,7 +5,7 @@ import { BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.
 import { PAD_RADIUS, PAD_RIM, planSites } from '../src/gen/sites.js';
 import { Vector3 } from 'three';
 import { LANDMARKS, planLandmark } from '../src/gen/landmarks.js';
-import { createSim } from '../src/sim/world.js';
+import { SPOT_CLEAR, createSim } from '../src/sim/world.js';
 import { controls, run } from './simkit.js';
 
 const ROLES = ['generator', 'generator', 'flak', 'hive', 'generator', 'flak'];
@@ -158,7 +158,7 @@ test("no mimic lies in the landmark: the ground spots keep out of every clearing
     assert.ok(mimics.length > 0, `${biome} seed ${seed}: no mimics`);
     for (const m of mimics) {
       const d = Math.hypot(m.flight.position.x - l.x, m.flight.position.z - l.z);
-      assert.ok(d >= l.reach, `${biome} seed ${seed}: a mimic ${d.toFixed(0)} from the landmark's centre, inside its ${l.reach.toFixed(0)}`);
+      assert.ok(d >= l.reach + SPOT_CLEAR, `${biome} seed ${seed}: a mimic ${d.toFixed(0)} from the landmark's centre, inside its ${l.reach.toFixed(0)} and SPOT_CLEAR`);
     }
   }
 });

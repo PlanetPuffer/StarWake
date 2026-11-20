@@ -4,6 +4,7 @@
 // structures that pay points when shot down (fuel tanks, spore pods, masts, silos) and the cover that soaks shots
 // (walls, bunkers, bone spires), and from sector 4 a few optional flak guns.
 import { createRng } from '../core/rng.js';
+import { CHAIN_COVER, chainSteps } from './geom.js';
 
 export const PAD_RADIUS = 100; // a site's pad is level out to here…
 export const PAD_RIM = 45;     // …and blends back to the ground over this past it
@@ -230,17 +231,8 @@ const spaced = (from, to, count) => Array.from({ length: count }, (_, i) => (cou
 export function structureSpheres({ kind, x, z, yaw }, y) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const at = (along, up, side, radius) => ({ pos: [x + c * along - s * side, y + up, z + s * along + c * side], radius });
-  // Up a column drawn `radius(h)` round from its foot to `top` (leaning `lean(h)` along): spheres a radius apart, each
-  // reaching √(1 + 1/4) of it out, so the circles halfway between them are the column's own.
-  const column = (radius, top, lean = () => 0) => {
-    const out = [];
-    for (let h = radius(0) / 2; ; h += radius(h)) {
-      const last = h + radius(h) / 2 >= top;
-      const at_ = last ? top - radius(top) / 2 : h;
-      out.push(at(lean(at_), at_, 0, radius(at_) * Math.sqrt(1.25)));
-      if (last) return out;
-    }
-  };
+  // Up a column drawn `radius(h)` round from its foot to `top`, leaning `lean(h)` along.
+  const column = (radius, top, lean = () => 0) => chainSteps(top, radius).map((h) => at(lean(h), h, 0, radius(h) * CHAIN_COVER));
   // Rows along its length, each [up, side, radius, count, half length].
   const rows = (layers) => layers.flatMap(([up, side, radius, count, half]) => spaced(-half, half, count).map((along) => at(along, up, side, radius)));
   switch (kind) {

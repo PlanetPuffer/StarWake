@@ -235,6 +235,7 @@ export function createView(sim, gfx) {
       time += dt;
       const events = sim.drainEvents();
       for (const ev of events) handle(ev);
+      sites?.sync();
 
       for (const entry of ships.values()) {
         const { ship, mesh } = entry;
