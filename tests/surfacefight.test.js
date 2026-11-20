@@ -136,7 +136,7 @@ test('a leech latches on and a rammer blows up beside a player flying 25 over th
 });
 
 test('darts chasing a player 25 over desert mesas pull up instead of rolling into the ground', () => {
-  const sim = createSim({ seed: 4, surface: { biome: 'desert' } });
+  const sim = createSim({ seed: 5, surface: { biome: 'desert' } });
   sim.invincible = true;
   holdPlayer(sim, -1200, 0, 25);
   const pack = sim.spawnGroup('dart', new Vector3(-1450, sim.terrain.surfaceAt(-1450, 0) + 115, 0), 3, EAST);

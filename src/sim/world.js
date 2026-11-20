@@ -9,6 +9,7 @@ import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
+import { createProps, fieldChunks } from '../gen/props.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
@@ -173,6 +174,8 @@ const TARGET_FOOTPRINT = 16;   // far round that is dry and within FOOT_RISE of 
 const FOOT_RISE = 6;           // under its edge), checked on FOOT_RINGS rings of FOOT_POINTS points
 const FOOT_RINGS = 4, FOOT_POINTS = 16;
 const SPOT_GRID = 40;          // ground spots are drawn from a grid this fine over the field, each moved within its cell
+const START_CLEAR = 150;       // props keep this far from the surface's start…
+const SPOT_CLEAR = TARGET_FOOTPRINT + 30; // …and from each ground spot
 const MIMIC_BURIED = 0.4;      // a dormant mimic on the ground sits this share of its radius over it
 const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this often (seconds) while the objective stands
 const NONE = Object.freeze([]);
@@ -282,11 +285,13 @@ export function createSim({
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
   const hulks = terrain ? [] : hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
+  // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps).
+  const propSpheres = [];
   const obstacleGrid = createSpatialGrid(90);
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
-    for (const h of hulks) obstacleGrid.insert(h, h.pos, h.radius);
+    for (const h of [...hulks, ...propSpheres]) obstacleGrid.insert(h, h.pos, h.radius);
   };
   rebuildObstacleGrid();
 
@@ -350,6 +355,8 @@ export function createSim({
     waveTotal: waves.length,
     gate: null,         // { pos, normal, radius } once the boss is down
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
+    clearings: terrain ? [{ x: 0, z: 0, r: START_CLEAR }] : [], // on a surface: where props keep out, [{ x, z, r }]
+    props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
@@ -484,6 +491,7 @@ export function createSim({
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
   if (terrain && sector) placeGround(createRng(seed).fork('ground'));
+  if (terrain) placeProps();
   if (stage === 'orbit') enterOrbit();
   if (sector?.carry) takeCarry(sector.carry);
 
@@ -551,6 +559,7 @@ export function createSim({
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     const mimics = mix.includes('mimic') ? r.int(1, 2) : 0;
     const spots = groundSpots(r, count + mimics);
+    for (const [x, z] of spots) sim.clearings.push({ x, z, r: SPOT_CLEAR });
     const targets = spots.slice(0, count).map(([x, z], i) => sim.spawnGround(roles[i], x, z, r.int(0, 0xffffffff)));
     for (const [x, z] of spots.slice(count)) {
       const heading = new Quaternion().setFromAxisAngle(UP, r.range(0, Math.PI * 2));
@@ -563,6 +572,19 @@ export function createSim({
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;
+  }
+
+  /**
+   * A surface's big props, from the seed and kept out of its clearings (so placed after the ground spots), each
+   * sphere an unbreakable rock in the obstacle grid: bolts, beams, ships and fliers meet them as they meet a hulk.
+   */
+  function placeProps() {
+    const scatter = createProps(terrain, seed, sim.clearings);
+    for (const [i, j] of fieldChunks(SURFACE.half)) for (const p of scatter.chunk(i, j)) if (p.big) sim.props.push(p);
+    for (const p of sim.props) {
+      for (const s of p.spheres) propSpheres.push({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true });
+    }
+    rebuildObstacleGrid();
   }
 
   /**
@@ -793,15 +815,15 @@ export function createSim({
   }
 
   /**
-   * Inside the arena, clear of rocks and hulks, and away from the planets and the star's heat; on a surface, inside
-   * the square, under the ceiling and SPAWN_HEIGHT over the ground.
+   * Clear of rocks, hulks and props; then on a surface, inside the square, under the ceiling and SPAWN_HEIGHT over
+   * the ground; in space, inside the arena and away from the planets and the star's heat.
    */
   function isClearSpawn(p) {
-    if (terrain) return !outsideArena(p, 100) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT;
-    if (p.length() > BOUNDARY_RADIUS - 100) return false;
     _near.length = 0;
     obstacleGrid.query(p, 20, _near);
     if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + 20)) return false;
+    if (terrain) return !outsideArena(p, 100) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT;
+    if (p.length() > BOUNDARY_RADIUS - 100) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50);
   }
 
@@ -1493,13 +1515,10 @@ export function createSim({
 
   /**
    * A boss breaks every rock it touches; any other ship is nudged aside by a leviathan's head and body (no crash:
-   * its bite is its attack), then pushed out of the rocks, hulks and boss hull it meets, which have the last word.
+   * its bite is its attack), then pushed out of the rocks, hulks, props and boss hull it meets. On a surface the
+   * ground then has the last word; in space the bodies and the star's heat do.
    */
   function collideTerrain(ship, dt) {
-    if (terrain) {
-      touchGround(ship, dt);
-      return;
-    }
     if (ship.hull || ship === sim.boss) grind(ship);
     else {
       if (sim.boss && !sim.boss.hull) {
@@ -1510,6 +1529,10 @@ export function createSim({
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
       if (sim.boss?.hull) pushOutOfHull(ship, sim.boss);
+    }
+    if (terrain) {
+      touchGround(ship, dt);
+      return;
     }
     for (const [i, b] of bodies.entries()) {
       if (ship === player && sim.phase === 'leaving' && i === plan.descent) continue; // on its way down, under the clouds
@@ -1942,7 +1965,7 @@ export function createSim({
 
   /**
    * The lance: an instant beam from the nose (straight at the target when it sits inside the aim-assist cone)
-   * that runs its full range or to a hulk, planet or star, hurting every ship and rock it crosses.
+   * that runs its full range or to a hulk, prop, planet or star, hurting every ship and rock it crosses.
    */
   function fireLance(st) {
     const f = player.flight;
@@ -1960,7 +1983,11 @@ export function createSim({
       const h = segmentSphereHit(_from, _to, b.pos, b.radius);
       if (h !== null) reach = Math.min(reach, h);
     }
-    for (const s of hulks) {
+    _mid.copy(_from).add(_to).multiplyScalar(0.5);
+    _near.length = 0;
+    obstacleGrid.query(_mid, st.range * 0.5, _near);
+    for (const s of _near) {
+      if (s.hp !== Infinity) continue; // it burns through rocks (below), and stops at what never breaks: hulks and props
       const h = segmentSphereHit(_from, _to, s.pos, s.radius);
       if (h !== null) reach = Math.min(reach, h);
     }
