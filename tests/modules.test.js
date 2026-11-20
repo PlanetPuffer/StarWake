@@ -183,3 +183,12 @@ test('a module key held through a pause does not fire on resume', () => {
   ev = pressE(sim);
   assert.ok(ev.some((e) => e.type === 'module' && e.on), 'a new press starts it');
 });
+
+test('a module with no duration cools down from the press', () => {
+  const m = createModule('flares', 1);
+  stepModule(m, false, DT);
+  assert.equal(stepModule(m, true, DT), 'start');
+  assert.equal(m.active, 0);
+  assert.equal(m.cooldown, 18);
+  assert.equal(stepModule(m, false, DT), null, 'no end: it never ran');
+});

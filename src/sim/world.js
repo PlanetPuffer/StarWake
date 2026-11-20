@@ -20,6 +20,7 @@ import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { createOrdnance } from './ordnance.js';
+import { createFlares } from './flares.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
@@ -35,7 +36,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
-  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
+  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown',
@@ -124,6 +125,10 @@ const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of 
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live enemy mines at most: the oldest goes
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
+const FLARE_THROW = 40;        // a flare leaves the ship's tail at this speed (the ship's own is not added: they fall behind)…
+const FLARE_ARC = 140;         // …spread evenly over this many degrees centred on straight back, in the wing plane…
+const FLARE_TILT = 10;         // …each this many degrees up from it
+const FLARE_LIFT = 1;          // over a surface a flare is held at least this high above the ground
 const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
 const WARD_FACTOR = 0.25;      // an enemy a shield drone wards takes this share of the damage
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
@@ -357,6 +362,7 @@ export function createSim({
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
+    flares: createFlares(), // the flares module's burning flares
     loadout: sector?.carry?.loadout ?? loadout, // a later leg of a planet sector goes on with the sector's (see takeCarry)
     enemies: [],
     rings: [],          // the jellies' shock rings: { center, r, hit }
@@ -720,12 +726,54 @@ export function createSim({
       const held = player.alive && controls.modules?.[m.slot] === true;
       const r = stepModule(m, held, dt);
       if (r) announce(m, r === 'start');
+      if (r === 'start' && m.id === 'flares') throwFlares(m.stats);
       if (m.id === 'repair' && m.active > 0 && player.alive) {
         const d = player.dmg;
         d.hull = Math.min(d.hullMax, d.hull + (m.stats.amount / m.stats.duration) * dt);
       }
     }
     player.cloaked = player.alive && player.modules.some((m) => m.id === 'cloak' && m.active > 0);
+  }
+
+  /**
+   * The flares module's press: `st.count` flares from the ship's tail, fanned over FLARE_ARC degrees centred on
+   * straight back in the wing plane and tilted FLARE_TILT up, as many as the pool has room for. Throwing flares is
+   * no weapon fire: a running cloak holds.
+   */
+  function throwFlares(st) {
+    const f = player.flight;
+    forwardOf(f.quaternion, _fwd);
+    rightOf(f.quaternion, _right);
+    upOf(f.quaternion, _up);
+    _from.copy(_fwd).multiplyScalar(-player.radius).add(f.position);
+    const tilt = FLARE_TILT * DEG;
+    let thrown = 0;
+    for (let i = 0; i < st.count; i++) {
+      const a = st.count > 1 ? (i / (st.count - 1) - 0.5) * FLARE_ARC * DEG : 0;
+      _dir.copy(_fwd).multiplyScalar(-Math.cos(a)).addScaledVector(_right, Math.sin(a)).multiplyScalar(Math.cos(tilt))
+        .addScaledVector(_up, Math.sin(tilt)).multiplyScalar(FLARE_THROW);
+      if (!sim.flares.spawn({ pos: _from, vel: _dir, life: st.burn, lure: st.lure })) break;
+      thrown++;
+    }
+    if (thrown > 0) emit({ type: 'flares', pos: _from.clone(), count: thrown });
+  }
+
+  /** A flare is gone: `soaked` when a shot went off on it, else it burnt out. */
+  function flareOut(fl, soaked) {
+    emit({ type: 'flareOut', pos: fl.flight.position.clone(), soaked });
+    sim.flares.kill(fl);
+  }
+
+  /** The flares drift and burn; over a surface none sinks below FLARE_LIFT above the ground. */
+  function stepFlares(dt) {
+    sim.flares.step(dt, (fl) => flareOut(fl, false));
+    if (!terrain) return;
+    sim.flares.forEachAlive((fl) => {
+      const p = fl.flight.position, floor = terrain.surfaceAt(p.x, p.z) + FLARE_LIFT;
+      if (p.y >= floor) return;
+      p.y = floor;
+      if (fl.flight.velocity.y < 0) fl.flight.velocity.y = 0;
+    });
   }
 
   /** The player fired a weapon: a running cloak breaks (its cooldown starts). */
@@ -2374,6 +2422,7 @@ export function createSim({
     if (player.alive && !player.cloaked) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
     stepModules(controls, dt);
     stepDrone(dt);
+    stepFlares(dt);
 
     sim.projectiles.step(dt);
     collideBolts();
