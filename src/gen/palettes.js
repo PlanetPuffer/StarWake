@@ -1,6 +1,7 @@
 // Faction colour sets for generated ships: body, accent trim, glow (engine nozzles and sensor eyes), a dark
-// material for barrels, intakes and nozzles, the surface `finish` (worn paint for yours, clean for theirs),
-// `glare` (how bright the engine sprite burns) and, on worn ships, a `patch` paint for repair panels.
+// material for barrels, intakes and nozzles, the surface `finish` (worn paint for yours, clean for theirs, flesh
+// for the creatures), `glare` (how bright the engine sprite burns) and, on worn ships, a `patch` paint for repair
+// panels.
 
 const PALETTES = {
   player: [
@@ -15,11 +16,18 @@ const PALETTES = {
     { body: 0x302a33, accent: 0xb894c8, glow: 0xff4fd8, dark: 0x140f16 },
     { body: 0x283236, accent: 0x8fc05a, glow: 0xffb000, dark: 0x0e1214 },
   ],
+  creature: [
+    { body: 0x3b2350, accent: 0x6e4a8c, glow: 0x5ff2ff, dark: 0x1a0f24 },  // violet, cyan lights
+    { body: 0x1d3d33, accent: 0x3f7a5c, glow: 0xa6ff5a, dark: 0x0c1a15 },  // deep green, lime
+    { body: 0x47222a, accent: 0x8a4250, glow: 0xffb54a, dark: 0x1e0d10 },  // blood red, amber
+    { body: 0x23324a, accent: 0x4a6a9a, glow: 0xff6ad5, dark: 0x0d1420 },  // night blue, pink
+  ],
 };
 
 const FINISH = {
   player: { finish: 'worn', glare: 0.3 },
   raider: { finish: 'clean', glare: 0.55 },
+  creature: { finish: 'flesh', glare: 0.4 },
 };
 
 export function pickPalette(rng, faction) {

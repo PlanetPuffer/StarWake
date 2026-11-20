@@ -99,6 +99,37 @@ test('sector 1\'s waves are exactly as before the raiders came', () => {
   ]);
 });
 
+test('from sector 2 the environment adds its creatures, shrinking the raiders to make room; sector 1 has none', () => {
+  const odds = (s, env) => Object.fromEntries(roleMix(s, env));
+  assert.deepEqual(roleMix(1, 'nebula'), roleMix(1), 'sector 1: darts and strafers, whatever the field');
+  const nebula = odds(3, 'nebula');
+  assert.equal(nebula.jelly, 0.25);
+  assert.equal(nebula.leech, 0.15);
+  assert.ok(Math.abs(nebula.dart - 0.35 * 0.6) < 1e-9, 'the raiders take the other 60%');
+  assert.equal(odds(2, 'belt').mimic, 0.1);
+  assert.deepEqual([odds(4, 'wrecks').leech, odds(4, 'wrecks').mimic], [0.2, 0.1]);
+  assert.equal(odds(2, 'ringed').leech, 0.08);
+  assert.equal(odds(2, 'corona').jelly, 0.08);
+  for (const env of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) for (let s = 1; s <= 5; s++) {
+    assert.ok(Math.abs(roleMix(s, env).reduce((n, [, p]) => n + p, 0) - 1) < 1e-9, `${env} sector ${s} odds sum to 1`);
+  }
+  assert.deepEqual(roleMix(3), roleMix(3, null), 'no field: raiders only');
+});
+
+test('a wave holds at most 2 mimics, 2 jellies and 3 leeches, and nebula waves meet creatures', () => {
+  const caps = { mimic: 2, jelly: 2, leech: 3 };
+  const seen = {};
+  for (const env of ['nebula', 'wrecks', 'belt']) for (let s = 2; s <= 6; s++) for (let seed = 1; seed <= 30; seed++) {
+    for (const groups of planWaves(createRng(seed), s, env)) {
+      const n = {};
+      for (const g of groups) n[g.role] = (n[g.role] ?? 0) + g.count;
+      for (const [role, cap] of Object.entries(caps)) assert.ok((n[role] ?? 0) <= cap, `${env} sector ${s}: ${n[role]} ${role}s in a wave`);
+      for (const role of Object.keys(n)) seen[role] = true;
+    }
+  }
+  for (const role of Object.keys(caps)) assert.ok(seen[role], `${role} never comes`);
+});
+
 test('difficulty grows linearly and caps', () => {
   assert.deepEqual(difficulty(1), { hull: 1, damage: 1 });
   const d2 = difficulty(2);

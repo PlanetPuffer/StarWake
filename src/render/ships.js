@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { glowTexture, hullTexture } from './textures.js';
+import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 
 const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
 const PANEL_SCALE = 0.42; // texture repeats per ship unit
@@ -13,6 +14,7 @@ const SURFACE = {        // per finish: the painted materials' roughness, metaln
   worn: { roughness: 0.72, metalness: 0.22, bumpScale: 0.035 },
   clean: { roughness: 0.5, metalness: 0.55, bumpScale: 0.045 },
 };
+const FLESH = { roughness: 0.42, metalness: 0 }; // a creature's skin: smooth and wet, no panels
 
 /** A cloaked ship's opacity at `time`: a faint, uneven flicker between 0.08 and 0.2. */
 export function cloakOpacity(time) {
@@ -50,6 +52,7 @@ function shapeGeometry(part) {
       return new THREE.TorusGeometry(Math.max(tube, w / 2 - tube), tube, big ? 8 : 6, big ? 24 : 16).scale(1, h / w, 1);
     }
     case 'disc': return new THREE.CircleGeometry(0.5, 20).scale(w, h, 1);
+    case 'rock': return rockGeometry(part.seed).scale(w / 2, h / 2, d / 2);
     case 'plate': {
       const shape = new THREE.Shape(part.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
       const bevel = Math.min(0.03, h * 0.3);
@@ -156,11 +159,19 @@ export function shipGeometries(plan) {
   return out;
 }
 
+/**
+ * A palette's materials. A flesh palette's skin is smooth (no hull panels); a palette with a `rock` kind (a mimic)
+ * draws its rock parts like the field's rocks of that kind.
+ */
 function materialsFor(palette) {
-  const tex = hullTexture(palette.finish);
-  const surface = SURFACE[palette.finish];
-  const painted = (color) => new THREE.MeshStandardMaterial({ color, map: tex, bumpMap: tex, ...surface });
+  const flesh = palette.finish === 'flesh';
+  const tex = flesh ? null : hullTexture(palette.finish);
+  const painted = flesh
+    ? (color) => new THREE.MeshStandardMaterial({ color, ...FLESH })
+    : (color) => new THREE.MeshStandardMaterial({ color, map: tex, bumpMap: tex, ...SURFACE[palette.finish] });
+  const rock = ROCK_LOOKS[palette.rock ?? 'rock'];
   return {
+    rock: new THREE.MeshStandardMaterial({ color: rock.tints[0], roughness: rock.roughness, metalness: rock.metalness }),
     body: painted(palette.body),
     accent: painted(palette.accent),
     patch: painted(palette.patch ?? palette.body),
