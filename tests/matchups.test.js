@@ -67,6 +67,21 @@ test('the starting loadout meets nothing below ×1 on a required target, a boss 
   }
 });
 
+test('the report: raw damage to kill each role, today and by kind, and the starter never needs more', (t) => {
+  const required = new Set(['generator', 'flak', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node']);
+  const toKill = (role, kind) => {
+    const { shield, hull } = ROLE_STATS[role];
+    return shield / multiplier(kind, 'shield') + hull / multiplier(kind, classOf(role));
+  };
+  const lines = [`role        today  ${KINDS.map((k) => k.padStart(11)).join('')}`];
+  for (const role of Object.keys(ROLE_STATS)) {
+    const today = toKill(role, null);
+    lines.push(`${role.padEnd(11)} ${String(Math.round(today)).padStart(5)}  ${KINDS.map((k) => `${Math.round((100 * toKill(role, k)) / today)}%`.padStart(11)).join('')}`);
+    if (required.has(role)) for (const id of ['pulse', 'seeker']) assert.ok(toKill(role, kindOf(id)) <= today + 1e-9, `${id} on a ${role}`);
+  }
+  t.diagnostic(`raw damage to kill (shield + hull), and each kind's share of it:\n${lines.join('\n')}`);
+});
+
 test('a hit that breaks a shield carries its raw remainder into the hull at the hull\'s multiplier', () => {
   const d = createDamageable({ hull: 100, shield: 10 });
   const r = applyDamage(d, 40, { shield: 0.75, hull: 1.25 });

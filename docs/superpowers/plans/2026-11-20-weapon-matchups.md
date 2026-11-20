@@ -121,3 +121,23 @@ cards with a `matchup` string or null.
 - [ ] By eye at the bench: strong and weak hits read apart; the loadout line shows; no console errors.
 - [ ] CHANGELOG `[Unreleased]` "Weapon matchups"; this plan's Built section; any deferred finding in
   `docs/backlog.md`. Commit.
+
+## Built
+
+- Weapons name their kind as `damageKind` (an item-level `damage` beside the level stats' numeric `damage` read as a
+  number); shots and ordnance carry the same field, apart from `kind`, which is how a shot is drawn.
+- `applyDamage(d, amount, { shield, hull })` splits a hit across the layers; a hit the shield soaks whole leaves the
+  hull exactly as it was (a remainder computed as `amount − shieldDamage / m` left float crumbs of ±1e-17, and a
+  negative one would have healed).
+- The kind is read where the shot is made: a primary's from its item (guns.js), the drone's and the nova's from
+  theirs, a secondary's from the secondary that fired, a tank's or pod's blast from `STRUCTURES[kind].blast`. Rocks
+  take the raw amount; the player has no class, so `hurt` strips the kind for the player.
+- A hit's `effect` is read by the layer it lands on first; a ward is not a layer, so a warded light ship reads strong
+  under energy. A structure hit reads by its class, cover by none.
+- Flak on a dart no longer kills it in one burst (×0.75): `secondaries.test.js` now checks the burst hurt the dart.
+- The report test prints the raw damage to kill every role, today's and each kind's share: the pulse blasters take
+  91% on a generator, kinetic 109%, explosive 76%.
+- A strong hull hit: a flash twice as big and 24 white-hot sparks (12 orange today); a strong shield hit 20 blue
+  sparks; a strong structure hit a flash and a white-hot spray over its dust; any weak hit 3 grey sparks and a grey
+  wisp. A strong hit's sound adds a falling sawtooth crack and a highpass snap; a weak one is a short muffled tap
+  (a triangle thud for the hull, soft sines for a shield) over lowpassed noise.

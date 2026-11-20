@@ -353,6 +353,33 @@ All notable changes to Starwake are recorded here. The format follows
     on stilts out in the sea.
   - It stands 800 to 1500 units from the start, clear of the sites, and no
     dormant mimic lies inside it.
+- **Weapon matchups:** each of your weapons is better against some targets
+  and worse against others.
+  - Every weapon deals one kind of damage:
+    - energy: the pulse blasters, the lance, the wingman drone and the nova
+      shield's shockwave;
+    - kinetic: the scatter gun and the rail driver;
+    - explosive: the seeker, the swarm pod, flak, mines, and a fuel tank's or
+      spore pod's blast.
+  - Every enemy and breakable structure is light, armoured, a creature or a
+    structure. A target's shield counts as a layer of its own.
+  - Energy is strongest against shields (×1.5) and light ships (×1.25), and
+    weak to nothing. Kinetic tears creatures (×1.5) and breaks armour (×1.25)
+    but glances off shields (×0.75). Explosive cracks armour and structures
+    (×1.5) but is wasted on light ships (×0.75). Nothing is above ×1.5 or
+    below ×0.75.
+  - A hit that breaks a shield carries the rest into the hull at the hull's
+    rate.
+  - Enemy fire on you is unchanged, and so is a tank's blast when it catches
+    you.
+  - No weapon or enemy numbers changed otherwise. The starting pulse blasters
+    and seeker never do worse than before against a required target or a
+    boss.
+  - Strong hits throw a bigger, white-hot spray of sparks with a sharp crack;
+    weak hits give a small grey puff and a dull tap.
+  - Each weapon's card in the hangar and the loadout says what it is strong
+    and weak against, for example "Strong vs armour, creatures · Weak vs
+    shields".
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.
