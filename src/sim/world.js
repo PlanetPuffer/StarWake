@@ -15,7 +15,7 @@ import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
-import { breachFactor, createBreach, stepBreach } from './breach.js';
+import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
@@ -38,7 +38,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
-  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut',
+  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown',
@@ -2177,7 +2177,7 @@ export function createSim({
   function fireSecondary(st, shot) {
     const kind = kindOf(shot.fire);
     switch (shot.fire) {
-      case 'seeker': return launchMissiles(st, [shot.target], 1, 0, kind);
+      case 'seeker': case 'penetrator': return launchMissiles(st, [shot.target], 1, 0, kind);
       case 'swarm': return launchMissiles(st, shot.targets, st.perTarget, SWARM_SPREAD, kind);
       case 'lance': fireLance(st, kind); return true;
       case 'flak': return launchFlak(st, kind);
@@ -2187,7 +2187,10 @@ export function createSim({
     }
   }
 
-  /** `per` missiles at each of `targets` (null: fly straight), from the nose, fanned out by `spread` degrees, dealing `kind`. */
+  /**
+   * `per` missiles at each of `targets` (null: fly straight), from the nose, fanned out by `spread` degrees, dealing
+   * `kind`; a penetration missile's (`st.breachFactor`) breach what they hit.
+   */
   function launchMissiles(st, targets, per, spread, kind) {
     const n = targets.length * per;
     if (sim.ordnance.max - sim.ordnance.activeCount < n) return false;
@@ -2200,6 +2203,7 @@ export function createSim({
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
           turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner: 'player', damageKind: kind,
+          breachFactor: st.breachFactor ?? 0, breachTime: st.breachTime ?? 0,
         });
       }
     }
@@ -2388,6 +2392,11 @@ export function createSim({
     return met;
   }
 
+  /** A penetration missile's hit breaches `t` (a ship's body, or a breakable structure) if it is alive and takes one. */
+  function breachTarget(t, factor, time, big, at, targetId) {
+    if (factor > 0 && t.alive && applyBreach(t.breach, factor, time, big)) emit({ type: 'breach', targetId, pos: at, big });
+  }
+
   function fuseMine(o) {
     if (o.justArmed) emit({ type: 'mineArm', pos: o.pos.clone() });
     if (o.arm > 0) return;
@@ -2423,7 +2432,10 @@ export function createSim({
         }
         emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
         sim.ordnance.kill(o);
-        hurt(e, o.damage, _v, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player', o.damageKind);
+        const at = _v.clone(), factor = o.breachFactor, time = o.breachTime; // its own hit lands first, unboosted by its breach
+        hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player', o.damageKind);
+        const body = bodyOf(e); // a segment's hit breaches its head
+        breachTarget(body, factor, time, isBig(body.role), at, body.id);
         return;
       }
       const met = hitsTerrain(o.prev, o.pos, _v);
@@ -2433,8 +2445,9 @@ export function createSim({
         emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
         sim.ordnance.kill(o);
         if (met.structure && o.owner === 'player') {
-          const at = _v.clone(); // before a tank going up reuses the scratch vectors
-          markStructure(met.structure, hurtStructure(met.structure, o.damage, o.damageKind), at);
+          const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
+          markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
+          if (s.hp !== Infinity) breachTarget(s, o.breachFactor, o.breachTime, structureBig(s.kind), at, null); // cover never is
         }
       }
     });
