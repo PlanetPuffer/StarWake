@@ -23,6 +23,7 @@ import { difficulty, planWaves } from './run.js';
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
+  'kill', 'sectorClear', 'drop', 'pickup',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
 ];
 export const BOUNDARY_RADIUS = 1600;
@@ -36,6 +37,21 @@ export const BREATHER = 4;
 export const GATE_AHEAD = 400;
 export const GATE_RADIUS = 30;
 export const GATE_CLEAR = 60;
+/** Scoring: points per kill times the combo, which rises by one per kill inside the window, up to ×8. */
+export const POINTS = Object.freeze({ dart: 100, strafer: 150, rammer: 120 });
+export const COMBO_WINDOW = 3;
+export const COMBO_MAX = 8;
+/** A cleared sector pays this × its number, and again this × its number when the hull took no damage. */
+export const CLEAR_BONUS = 500;
+export const FLAWLESS_BONUS = 300;
+/** Drops: a player kill leaves a hull patch or a credit chip this often; they fade after DROP_LIFE seconds. */
+export const DROP_HULL = 0.10;
+export const DROP_CHIP = 0.12;
+export const HULL_PATCH = 0.15; // of the maximum hull
+export const CHIP_CREDITS = 25;
+export const DROP_LIFE = 20;
+export const MAGNET = 50;       // a drop this close is pulled to the ship
+export const MAX_PICKUPS = 12;
 
 export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 
@@ -70,6 +86,11 @@ const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose,
 const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
+const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
+const PICKUP_DRAG = 0.8;     // …and slows by this rate (per second) unless pulled
+const PICKUP_PULL = 120;     // inside the magnet it closes on the ship at this speed…
+const PICKUP_STEER = 6;      // …turning onto that course at this rate
+const PICKUP_REACH = 4;      // collected within the ship's radius plus this
 const GATE_EDGE = 200;       // the gate stays this far inside the boundary…
 const GATE_BODY = 100;       // …and this far beyond a body's heat
 const GATE_DISTANCES = [GATE_AHEAD, 250, 550];
@@ -191,6 +212,8 @@ export function createSim({
   }
 
   const waves = sector ? planWaves(createRng(seed).fork('waves'), sector.number) : [];
+  const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
+  let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
   const startPoint = new Vector3();
   const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
@@ -211,6 +234,13 @@ export function createSim({
     waveTotal: waves.length,
     gate: null,         // { pos, normal, radius } once the last wave is cleared
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
+    score: sector?.score ?? 0, // the run's score, carried in from the last sector
+    combo: 1,
+    comboTimer: 0,      // seconds left for the next kill to raise the combo
+    cleared: false,     // every wave of this sector was cleared
+    flawless: true,     // the hull has taken no damage in this sector
+    chips: 0,           // credits from chips collected in this sector
+    pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', pos: new Vector3(), vel: new Vector3(), life: 0, alive: false })),
     spawnTimer: 0,
     firstContact: true, // the sector's first group comes from ahead, crossing
     drainEvents() {
@@ -439,7 +469,11 @@ export function createSim({
       emit({ type: 'playerDestroyed' });
       return;
     }
-    if (byPlayer) sim.kills++;
+    if (byPlayer) {
+      sim.kills++;
+      scoreKill(ship);
+      dropFrom(ship);
+    }
     emit({ type: 'despawn', id: ship.id });
   }
 
@@ -450,6 +484,7 @@ export function createSim({
     const r = applyDamage(ship.dmg, amount);
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: r.shieldDamage > 0 });
     if (ship === player) {
+      if (r.hullDamage > 0) sim.flawless = false;
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       if (r.shieldBroken) {
         emit({ type: 'shieldDown' });
@@ -457,6 +492,57 @@ export function createSim({
       }
     }
     if (r.destroyed) destroy(ship, byPlayer);
+  }
+
+  /** A player kill scores its points times the combo; a kill inside the window first raises the combo. */
+  function scoreKill(ship) {
+    sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
+    sim.comboTimer = COMBO_WINDOW;
+    const points = POINTS[ship.role] * sim.combo;
+    sim.score += points;
+    emit({ type: 'kill', role: ship.role, points, combo: sim.combo, pos: ship.flight.position.clone() });
+  }
+
+  /** A player kill may leave a hull patch or a credit chip where it died, if the pool has room. */
+  function dropFrom(ship) {
+    const roll = dropRng.next();
+    const kind = roll < DROP_HULL ? 'hull' : roll < DROP_HULL + DROP_CHIP ? 'credits' : null;
+    if (!kind) return;
+    const p = sim.pickups.find((x) => !x.alive);
+    if (!p) return;
+    Object.assign(p, { id: nextPickupId++, kind, life: DROP_LIFE, alive: true });
+    p.pos.copy(ship.flight.position);
+    p.vel.copy(ship.flight.velocity).multiplyScalar(DROP_CARRY);
+    emit({ type: 'drop', kind, pos: p.pos.clone() });
+  }
+
+  /** Drops drift and slow, are pulled to a ship within MAGNET, are collected on touch, and fade at the end of their life. */
+  function stepPickups(dt) {
+    const f = player.flight;
+    for (const p of sim.pickups) {
+      if (!p.alive) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.alive = false;
+        continue;
+      }
+      const d = player.alive ? _v.copy(f.position).sub(p.pos).length() : Infinity;
+      if (d <= player.radius + PICKUP_REACH) {
+        collect(p);
+        continue;
+      }
+      if (d < MAGNET) p.vel.lerp(_w.copy(_v).multiplyScalar(PICKUP_PULL / d).add(f.velocity), 1 - Math.exp(-PICKUP_STEER * dt));
+      else p.vel.multiplyScalar(Math.exp(-PICKUP_DRAG * dt));
+      p.pos.addScaledVector(p.vel, dt);
+    }
+  }
+
+  function collect(p) {
+    p.alive = false;
+    const d = player.dmg;
+    if (p.kind === 'hull') d.hull = Math.min(d.hullMax, d.hull + HULL_PATCH * d.hullMax);
+    else sim.chips += CHIP_CREDITS;
+    emit({ type: 'pickup', kind: p.kind });
   }
 
   /** The nova shield broke: a shockwave around the player hurts every enemy close by. */
@@ -732,7 +818,19 @@ export function createSim({
     if (sim.waveIndex + 1 < sim.waveTotal) {
       sim.phase = 'breather';
       sim.phaseTimer = BREATHER;
-    } else openGate();
+    } else {
+      payClear();
+      openGate();
+    }
+  }
+
+  /** The last wave is down: the sector-clear bonus, and the flawless bonus when the hull took no damage. */
+  function payClear() {
+    const n = sim.sector;
+    const bonus = CLEAR_BONUS * n + (sim.flawless ? FLAWLESS_BONUS * n : 0);
+    sim.score += bonus;
+    sim.cleared = true;
+    emit({ type: 'sectorClear', bonus, flawless: sim.flawless });
   }
 
   /**
@@ -1056,6 +1154,10 @@ export function createSim({
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
     refreshPlayerParams();
+    if (sim.comboTimer > 0) {
+      sim.comboTimer = Math.max(0, sim.comboTimer - dt);
+      if (sim.comboTimer === 0) sim.combo = 1;
+    }
 
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
 
@@ -1102,6 +1204,7 @@ export function createSim({
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
     }
 
+    stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
     if (sim.phase === 'gate' && player.alive && crossesGate(_prevPos, player.flight.position)) {
       sim.phase = 'warped';
