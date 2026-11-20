@@ -1,6 +1,7 @@
-// Asteroids: six noise-displaced rock shapes, each drawn as one InstancedMesh.
-// Instances follow the sim's asteroid list, including fragments added later or
-// reusing a broken rock's slot. A rock darkens toward charcoal as it loses hp.
+// Asteroids: six noise-displaced rock shapes, each drawn as one InstancedMesh
+// in the field's material. Instances follow the sim's asteroid list, including
+// fragments added later or reusing a broken rock's slot. A rock darkens toward
+// charcoal as it loses hp.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
@@ -8,7 +9,13 @@ import { createNoise3D, fbm3 } from '../core/noise.js';
 
 const VARIANTS = 6;
 const HEADROOM = 200;
-const TINTS = [0x8d8378, 0x6f655c, 0x9a8a76, 0x7b6f69, 0x5f5a55, 0xa38f7a];
+/** How each rock material is drawn: six tints spread over the rocks, and the surface. */
+export const ROCK_LOOKS = {
+  rock: { tints: [0x8d8378, 0x6f655c, 0x9a8a76, 0x7b6f69, 0x5f5a55, 0xa38f7a], roughness: 0.95, metalness: 0.05 },
+  ice: { tints: [0xcfe3ee, 0xb6d2e2, 0xe4eef4, 0x9fbfd4, 0xd8e6ec, 0xaac8d8], roughness: 0.4, metalness: 0.05 },
+  metal: { tints: [0x8a8f96, 0x6d7279, 0x9c9a92, 0x7a7f86, 0x5d6168, 0xa39f94], roughness: 0.5, metalness: 0.6 },
+  carbon: { tints: [0x3b3632, 0x2e2a27, 0x45403a, 0x332e2b, 0x29251f, 0x4a433c], roughness: 0.9, metalness: 0.1 },
+};
 const CHAR = new THREE.Color(0x2a1d17);
 const CHAR_AT_ZERO = 0.65; // how far a rock's colour moves toward charcoal at zero hp
 
@@ -50,7 +57,8 @@ export function createAsteroids(sim) {
   const group = new THREE.Group();
   const counts = new Array(VARIANTS).fill(0);
   for (const a of sim.asteroids) counts[a.variant]++;
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.05 });
+  const look = ROCK_LOOKS[sim.plan.material];
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: look.roughness, metalness: look.metalness });
   const meshes = counts.map((n, variant) => {
     const mesh = new THREE.InstancedMesh(rockGeometry(sim.seed * 31 + variant), material, n + HEADROOM);
     mesh.count = 0;
@@ -72,7 +80,7 @@ export function createAsteroids(sim) {
       const mesh = meshes[a.variant];
       if (mesh.count >= mesh.instanceMatrix.count) { slots.push(null); continue; }
       const slot = mesh.count++;
-      slots.push({ mesh, slot, tint: new THREE.Color(TINTS[(i * 7 + a.variant) % TINTS.length]) });
+      slots.push({ mesh, slot, tint: new THREE.Color(look.tints[(i * 7 + a.variant) % look.tints.length]) });
     }
   }
 

@@ -1,8 +1,10 @@
 // Planets and stars, drawn with noise shaders. Planets are lit from the star,
-// carry an atmosphere halo, and gas giants often have rings.
+// carry an atmosphere halo, and gas giants often have rings, which lie in the
+// plane square to the planet's axis (its bands run the same way).
 import * as THREE from 'three';
 import { NOISE_GLSL } from './glsl.js';
 import { glowTexture } from './textures.js';
+import { RING_INNER, RING_OUTER } from '../gen/scene.js';
 
 const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2 };
 const STAR_REFERENCE = 0xffa552; // every star is drawn as bright as an orange one
@@ -123,6 +125,7 @@ export function createPlanet(planet, starPos) {
   const lightDir = new THREE.Vector3().fromArray(starPos).sub(group.position).normalize();
   const atmo = new THREE.Color(ATMOSPHERE[planet.type]);
   const [c0, c1, c2] = planet.colors.map((c) => new THREE.Color(c));
+  const axis = new THREE.Vector3().fromArray(planet.axis);
 
   const surface = new THREE.Mesh(
     new THREE.SphereGeometry(planet.radius, 128, 96),
@@ -134,7 +137,7 @@ export function createPlanet(planet, starPos) {
       },
     }),
   );
-  surface.rotation.set(0.3, 0, 0.2);
+  surface.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis); // bands run around the local y axis
   group.add(surface);
 
   const halo = new THREE.Mesh(
@@ -148,7 +151,7 @@ export function createPlanet(planet, starPos) {
   group.add(halo);
 
   if (planet.rings) {
-    const inner = planet.radius * 1.35, outer = planet.radius * 2.3;
+    const inner = planet.radius * RING_INNER, outer = planet.radius * RING_OUTER;
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(inner, outer, 192, 1),
       new THREE.ShaderMaterial({
@@ -156,7 +159,7 @@ export function createPlanet(planet, starPos) {
         uniforms: { uInner: { value: inner }, uOuter: { value: outer }, uC0: { value: c2 }, uC1: { value: c0 }, uLight: { value: 0.9 } },
       }),
     );
-    ring.rotation.set(Math.PI / 2 - 0.35, 0.15, 0);
+    ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis); // a RingGeometry faces +z
     group.add(ring);
   }
   return group;

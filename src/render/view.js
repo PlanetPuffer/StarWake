@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
 import { createAsteroids } from './asteroids.js';
+import { createWrecks } from './wrecks.js';
 import { buildShipMesh, cloakOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createEffects } from './effects.js';
@@ -34,6 +35,8 @@ export function createView(sim, gfx) {
 
   const asteroids = createAsteroids(sim);
   root.add(asteroids.object);
+  const wrecks = createWrecks(sim.plan.wrecks);
+  root.add(wrecks.object);
   const effects = createEffects(root);
   const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const drone = createDroneView(root);
@@ -146,6 +149,7 @@ export function createView(sim, gfx) {
     dispose() {
       for (const id of [...ships.keys()]) removeShip(id);
       asteroids.dispose();
+      wrecks.dispose();
       ordnance.dispose();
       drone.dispose();
       effects.dispose();

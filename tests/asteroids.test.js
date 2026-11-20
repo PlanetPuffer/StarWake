@@ -4,7 +4,8 @@ import { Color, Matrix4, Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
-import { createAsteroids } from '../src/render/asteroids.js';
+import { createAsteroids, ROCK_LOOKS } from '../src/render/asteroids.js';
+import { ROCK_MATERIALS } from '../src/gen/scene.js';
 
 const DT = 1 / 60;
 const quiet = { ...TUNING_DEFAULTS, sandboxEnemies: 0 };
@@ -72,4 +73,21 @@ test('a damaged rock is drawn darker than a whole one, and leans to charcoal at 
   const char = new Color(0x2a1d17);
   const expect = whole.clone().lerp(char, 0.65);
   for (const k of ['r', 'g', 'b']) assert.ok(Math.abs(spent[k] - expect[k]) < 1e-6, `${k}: ${spent[k]} vs ${expect[k]}`);
+});
+
+test('every rock material has a look', () => {
+  for (const m of ROCK_MATERIALS) {
+    assert.equal(ROCK_LOOKS[m].tints.length, 6, m);
+    assert.ok(ROCK_LOOKS[m].roughness > 0 && ROCK_LOOKS[m].roughness <= 1, m);
+    assert.ok(ROCK_LOOKS[m].metalness >= 0 && ROCK_LOOKS[m].metalness <= 1, m);
+  }
+});
+
+test("a sector's rocks are drawn in its material", () => {
+  const sim = createSim({ seed: 3, environment: 'ringed', tuning: quiet });
+  const view = createAsteroids(sim);
+  const material = view.object.children[0].material;
+  assert.equal(material.roughness, ROCK_LOOKS[sim.plan.material].roughness);
+  assert.equal(material.metalness, ROCK_LOOKS[sim.plan.material].metalness);
+  view.dispose();
 });
