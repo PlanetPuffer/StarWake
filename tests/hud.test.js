@@ -128,3 +128,9 @@ test('on a surface the phase line is the height over the ground below', () => {
   assert.equal(phaseLabel(sim), 'ALT 124');
   assert.equal(phaseLabel({ ...sim, player: { alive: false, flight: sim.player.flight } }), '');
 });
+
+test('on a surface the run label names the biome, not the space environment', () => {
+  const sim = { sector: 2, seed: 77, plan: { environment: 'belt' }, terrain: { plan: { biome: 'lava' } } };
+  assert.equal(runLabel(sim), 'SECTOR 2 · LAVA SURFACE · SEED 77');
+  assert.equal(runLabel({ ...sim, terrain: null }), 'SECTOR 2 · ASTEROID BELT · SEED 77');
+});

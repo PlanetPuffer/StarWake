@@ -1,12 +1,12 @@
 // A planet's surface in the scene: the terrain in chunks streamed around the camera, coloured by height and slope,
 // the liquid over its lows, a sky dome with the sun in it, fog in the horizon's colour, and drifting clouds.
 import * as THREE from 'three';
-import { SURFACE } from '../gen/terrain.js';
+import { SURFACE, smooth } from '../gen/terrain.js';
 import { cloudTexture } from './textures.js';
 
 const CHUNK = 320;       // a chunk's side, in units…
 const CELLS = 32;        // …in this many cells a side
-const VIEW = 1700;       // chunks are kept within this of the camera (past the fog's end)…
+const VIEW = 1900;       // chunks are kept within this of the camera (the ground reaches past the fog's end)…
 const DROP = VIEW + CHUNK; // …and dropped beyond this
 const BUILDS = 2;        // chunks built per frame at most, nearest first
 const SKY_RADIUS = 6000;
@@ -35,10 +35,16 @@ export function chunksAround(x, z, radius, size) {
   return out.sort((a, b) => a[2] - b[2]).map(([i, j]) => [i, j]);
 }
 
-const smooth = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
+/**
+ * `material`, fogged by distance from the camera rather than by depth along the view, so the ground's far edge is
+ * as deep in the fog at the sides of the screen as straight ahead. Returns it.
+ */
+export function radialFog(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', '#ifdef USE_FOG\n\tvFogDepth = length( mvPosition.xyz );\n#endif');
+  };
+  return material;
+}
 
 /** One chunk's geometry: heights on a grid with a cell of border, so normals match across chunk edges. */
 function buildChunk(terrain, i, j, colors) {
@@ -138,7 +144,7 @@ export function createSurfaceWorld(sim, root, scene) {
   root.add(new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75));
   root.add(new THREE.AmbientLight(0xffffff, 0.1));
 
-  const ground = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const ground = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const chunks = new Map(); // key → mesh
   let wanted = [];
   let cell = null;
@@ -176,7 +182,7 @@ export function createSurfaceWorld(sim, root, scene) {
     const material = plan.liquid.kind === 'water'
       ? new THREE.MeshPhongMaterial({ color: LIQUID.water, specular: 0x88aacc, shininess: 80, transparent: true, opacity: 0.88 })
       : new THREE.MeshBasicMaterial({ color: LIQUID.lava });
-    liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), material);
+    liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), radialFog(material));
     liquid.rotation.x = -Math.PI / 2;
     liquid.position.y = plan.liquid.level;
     root.add(liquid);

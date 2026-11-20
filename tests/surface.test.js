@@ -5,6 +5,7 @@ import { createSim } from '../src/sim/world.js';
 import { SURFACE } from '../src/gen/terrain.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { DT, controls, run } from './simkit.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 
 const surface = (biome = 'ice', seed = 3) => createSim({ seed, surface: { biome } });
 const DOWN = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2); // the nose straight down
@@ -134,4 +135,75 @@ test('fliers fall without lift and creatures float', () => {
   run(sim, 1, () => controls(sim));
   assert.ok(dart.flight.position.y < y0 - 5, 'the dart did not fall');
   assert.ok(Math.abs(jelly.flight.position.y - j0) < 2, 'the jelly fell');
+});
+
+/** A firing line over the rocky ground: from `from`, along `dir`, a hill rises above it and the ground falls away again, so its far end is in open air. */
+function lineThroughHill(sim) {
+  const t = sim.terrain;
+  for (let z = -1200; z <= 1200; z += 40) {
+    for (let x = -1200; x <= 400; x += 40) {
+      const y = t.surfaceAt(x, z) + 30;
+      let hill = null;
+      for (let d = 150; d <= 500; d += 5) if (t.surfaceAt(x + d, z) > y + 10) { hill = d; break; }
+      if (hill === null) continue;
+      let clear = true;
+      for (let d = hill + 150; d <= 1100; d += 5) if (t.surfaceAt(x + d, z) > y - 5) { clear = false; break; }
+      if (clear) return { from: new Vector3(x, y, z), hill };
+    }
+  }
+  throw new Error('no hill to shoot through');
+}
+
+test('the lance stops at a hill, and the ship behind it is unhurt', () => {
+  const lance = { secondarySlots: 1, secondaries: [{ id: 'lance', level: 1 }, null, null] };
+  const sim = createSim({ seed: 3, surface: { biome: 'rocky' }, loadout: mergeLoadout(lance) });
+  sim.invincible = true;
+  const { from, hill } = lineThroughHill(sim);
+  const east = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2); // the nose along +x
+  const behind = from.clone().add(new Vector3(hill + 120, 0, 0));
+  const dart = sim.spawnEnemy('dart', behind.clone());
+  const hold = () => {
+    sim.player.flight.position.copy(from);
+    sim.player.flight.quaternion.copy(east);
+    sim.player.flight.velocity.set(1, 0, 0);
+    dart.flight.position.copy(behind);
+    dart.flight.velocity.set(0, 0, 0);
+    dart.stun = 10;
+  };
+  const events = [];
+  for (let i = 0; i < 1.3 / DT; i++) { hold(); sim.step(DT, controls(sim, { aimDir: new Vector3(1, 0, 0), secondary: true })); events.push(...sim.drainEvents()); }
+  hold(); sim.step(DT, controls(sim, { aimDir: new Vector3(1, 0, 0) })); events.push(...sim.drainEvents());
+  const beam = events.find((e) => e.type === 'beam');
+  assert.ok(beam, 'the lance fired');
+  assert.ok(beam.to.x - from.x <= hill + 1, `the beam ran ${beam.to.x - from.x} past a hill at ${hill}`);
+  assert.equal(dart.dmg.hull, dart.dmg.hullMax, 'the dart behind the hill was hurt');
+});
+
+test("a sniper's line stops at a hill between it and the player", () => {
+  const sim = createSim({ seed: 3, surface: { biome: 'rocky' } });
+  sim.invincible = true;
+  const { from, hill } = lineThroughHill(sim);
+  const east = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2);
+  const sniper = sim.spawnEnemy('sniper', from.clone(), east);
+  const target = from.clone().add(new Vector3(hill + 200, 0, 0));
+  for (let i = 0; i < 3; i++) {
+    sim.player.flight.position.copy(target);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sniper.flight.position.copy(from);
+    sniper.flight.quaternion.copy(east);
+    sniper.flight.velocity.set(0, 0, 0);
+    sniper.ai.mode = 'aim';
+    sniper.ai.aim.set(1, 0, 0);
+    sim.step(DT, controls(sim));
+  }
+  assert.ok(sniper.ai.reach <= hill + 10, `the line reached ${sniper.ai.reach} past a hill at ${hill}`);
+});
+
+test('inside the square but past the space boundary sphere, the ship is still inside', () => {
+  const sim = surface();
+  const f = sim.player.flight;
+  f.position.set(1500, sim.terrain.surfaceAt(1500, 1500) + 300, 1500); // 2121 from the centre, inside the 2000 square
+  const events = run(sim, DT * 3, () => controls(sim));
+  assert.ok(!events.some((e) => e.type === 'boundary'), 'turned back inside the square');
+  assert.equal(sim.player.outside, false);
 });

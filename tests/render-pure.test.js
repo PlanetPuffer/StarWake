@@ -233,3 +233,12 @@ test('chunksAround covers the radius once each, nearest first', async () => {
   }
   assert.deepEqual(chunks[0], [Math.floor(x / size), Math.floor(z / size)]);
 });
+
+test('radial fog fogs by distance from the camera, not by depth', async () => {
+  const { radialFog } = await import('../src/render/surface.js');
+  const material = radialFog({});
+  const shader = { vertexShader: 'void main() {\n#include <fog_vertex>\n}' };
+  material.onBeforeCompile(shader);
+  assert.ok(shader.vertexShader.includes('vFogDepth = length( mvPosition.xyz );'));
+  assert.ok(!shader.vertexShader.includes('#include <fog_vertex>'));
+});

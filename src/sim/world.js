@@ -150,6 +150,7 @@ const GROUND_HIT = 2;          // below that, a hit hurts this per unit of closi
 const SCRAPE_DPS = 40;         // …and touching it scrapes this off per second
 const LAVA_DPS = 60;           // touching lava burns this per second on top
 const SPAWN_HEIGHT = 60;       // a surface spawn point is at least this high over the ground
+const GROUND_STEP = 8;         // a segment is tested against the ground at points at most this far apart
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -1316,18 +1317,29 @@ export function createSim({
     hurt(ship, (impact > CRASH_SPEED ? clamp(impact * GROUND_HIT, 10, 60) : 0) + (SCRAPE_DPS + (lava ? LAVA_DPS : 0)) * dt, null, _w, false);
   }
 
-  /** Where (0–1) the segment from `p0` to `p1` first goes under the surface, or null if it stays above it. */
+  /**
+   * Where (0–1) the segment from `p0` to `p1` first goes under the surface, or null if it stays above it: walked in
+   * steps of at most GROUND_STEP, so a long beam meets the first hill on its way even when it ends in open air, and
+   * the crossing found inside the first step that goes under.
+   */
   function groundHit(p0, p1) {
-    const under = (p) => p.y < terrain.surfaceAt(p.x, p.z);
-    if (!under(p1)) return null;
-    if (under(p0)) return 0;
-    let lo = 0, hi = 1;
-    for (let i = 0; i < 10; i++) {
-      const t = (lo + hi) / 2;
-      if (under(_c.copy(p0).lerp(p1, t))) hi = t;
-      else lo = t;
+    const under = (t) => {
+      _c.copy(p0).lerp(p1, t);
+      return _c.y < terrain.surfaceAt(_c.x, _c.z);
+    };
+    if (under(0)) return 0;
+    const steps = Math.max(1, Math.ceil(p0.distanceTo(p1) / GROUND_STEP));
+    for (let k = 1; k <= steps; k++) {
+      if (!under(k / steps)) continue;
+      let lo = (k - 1) / steps, hi = k / steps;
+      for (let i = 0; i < 10; i++) {
+        const t = (lo + hi) / 2;
+        if (under(t)) hi = t;
+        else lo = t;
+      }
+      return hi;
     }
-    return hi;
+    return null;
   }
 
   /** The rocks a boss's hull (or its sphere) touches break (no score); hulks stand. */
@@ -1682,6 +1694,10 @@ export function createSim({
     }
     for (const s of hulks) {
       const h = segmentSphereHit(_from, _to, s.pos, s.radius);
+      if (h !== null) reach = Math.min(reach, h);
+    }
+    if (terrain) {
+      const h = groundHit(_from, _to);
       if (h !== null) reach = Math.min(reach, h);
     }
     _to.lerp(_from, 1 - reach);

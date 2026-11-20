@@ -31,7 +31,7 @@ const BIOME = {
     liquid: null,
   },
   lava: {
-    mean: 20,
+    mean: 30,
     ground: [[0x2e2420, 0x5a463c, 0x161010], [0x262224, 0x4a4248, 0x121014]],
     skies: [[0x2a1410, 0x8a3a1c], [0x24100c, 0x9a4a24]],
     liquid: { kind: 'lava', level: 12 },
@@ -46,22 +46,19 @@ const BIOME = {
 
 const DEG = Math.PI / 180;
 const EPS = 2; // the normal's finite difference
-const smooth = (a, b, x) => {
+/** Smoothstep: 0 below `a`, 1 above `b`, easing between. */
+export const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 
-/**
- * The surface for `seed` and `biome`: its sky, ground colours, liquid and sun. `colors` (a planet's three, as the
- * sector plan gives them) colour a rocky or icy ground to match the planet seen from space.
- */
-export function planSurface(seed, biome, colors = null) {
+/** The surface for `seed` and `biome`: its sky, ground colours, liquid and sun. */
+export function planSurface(seed, biome) {
   const kind = BIOME[biome];
   if (!kind) throw new Error(`unknown biome '${biome}'`);
   const r = createRng(seed).fork('surface');
   const [zenith, horizon] = r.pick(kind.skies);
-  const palette = r.pick(kind.ground);
-  const ground = colors && (biome === 'rocky' || biome === 'ice') ? [colors[0], colors[1], colors[2]] : palette.slice();
+  const ground = r.pick(kind.ground).slice();
   return {
     seed, biome, sky: { zenith, horizon }, ground,
     liquid: kind.liquid ? { ...kind.liquid } : null,
