@@ -37,6 +37,12 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .steer.idle { opacity: 0.4; }
 .hud-svg .dead-zone { fill: none; stroke: var(--hud-dim); stroke-width: 1; stroke-dasharray: 3 5; }
 .hud-svg .dead-zone.call { stroke: var(--hud); stroke-width: 1.5; animation: pulse 1.6s ease-in-out infinite; }
+/* Secondary cues: the lock diamond closes onto the target and goes solid, paint marks, the lance's charge ring. */
+.hud-svg .lock { fill: none; stroke: var(--hull); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.hud-svg .lock.locked { stroke: var(--danger); stroke-width: 2.5; fill: rgba(255, 85, 71, 0.12); filter: drop-shadow(0 0 4px var(--danger)); }
+.hud-svg .paint { fill: var(--hull); opacity: 0.9; filter: drop-shadow(0 0 3px var(--hull)); }
+.hud-svg .charge { fill: none; stroke: var(--hud); stroke-width: 2; opacity: 0.85; }
+.hud-svg .charge.full { stroke: var(--ink); stroke-width: 3; filter: drop-shadow(0 0 6px var(--hud)); }
 /* While dead the aim and sight go, but the steer marker stays: the system cursor is hidden in unlocked flight. */
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js). */
@@ -64,6 +70,20 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .g-hull .gauge-fill { background: var(--hull); box-shadow: 0 0 10px var(--hull); }
 .g-boost .gauge-fill { background: var(--boost); box-shadow: 0 0 10px var(--boost); }
 .gauge.low .gauge-label, .gauge.low .gauge-value { color: var(--danger); }
+
+/* Secondaries, bottom right: key, name, charge pips and a recharge bar per slot; the selected one is lit. */
+.secondaries { position: absolute; right: 28px; bottom: 28px; display: grid; gap: 10px; width: min(250px, 40vw); }
+.sec-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; opacity: 0.5; }
+.sec-row.selected { opacity: 1; }
+.sec-key { font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
+.sec-row.selected .sec-key { color: var(--hud); }
+.sec-name { font-size: 11px; font-weight: 600; letter-spacing: 0.16em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sec-pips { display: flex; gap: 3px; }
+.sec-pip { width: 7px; height: 7px; border: 1px solid var(--hud-dim); transform: rotate(45deg); }
+.sec-pip.on { background: var(--hud); border-color: var(--hud); box-shadow: 0 0 6px var(--hud); }
+.sec-bar { grid-column: 2 / -1; height: 3px; background: rgba(159, 226, 255, 0.1); }
+.sec-fill { display: block; height: 100%; background: var(--hud); transform-origin: left; }
+.sec-row.empty .sec-name { color: var(--danger); }
 
 /* Status, top left; FPS, top right */
 .status { position: absolute; left: 28px; top: 24px; display: grid; gap: 4px; }
@@ -132,6 +152,8 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
     <dl class="keys">
       <dt>Mouse</dt><dd>Aim — the ship flies where the circle points</dd>
       <dt>Left click</dt><dd>Fire</dd>
+      <dt>Right click</dt><dd>Secondary weapon (hold to lock, paint or charge)</dd>
+      <dt>1 / 2 / 3 · wheel</dt><dd>Pick a secondary</dd>
       <dt>W / S</dt><dd>Throttle up / down</dd>
       <dt>A / D</dt><dd>Roll</dd>
       <dt>Space</dt><dd>Boost</dd>

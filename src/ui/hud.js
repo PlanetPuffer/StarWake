@@ -4,8 +4,12 @@
 // sim's target, edge arrows for off-screen enemies, hit flashes, centre
 // messages, kill count and FPS. Without pointer lock it also draws the cursor
 // as a steer marker with the dead zone, and says why the mouse isn't held.
+// Secondaries get a panel (charges and recharge per slot), a lock diamond that
+// closes onto the seeker's target, paint marks for the swarm and a charge ring
+// for the lance.
 import * as THREE from 'three';
 import { leadTarget } from '../sim/ai.js';
+import { ITEMS } from '../sim/arsenal.js';
 import { MAX_ENEMIES, CONVERGE_RANGE } from '../sim/world.js';
 import { STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
@@ -13,6 +17,10 @@ import { boresight, projectToScreen } from './aim.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
 const FLASH_FADE = 1.6; // per second
+const MAX_PAINTS = 6;   // the swarm's most targets, at level 5
+const LOCK_OPEN = 2.6;  // the lock diamond starts this many bracket sizes wide and closes to 0.9
+const CHARGE_RING = 18; // px: the lance's charge ring around the aim circle
+const DIAMOND = '0,-1 1,0 0,1 -1,0';
 export const LOCK_NOTICE = 'MOUSE LOCK UNAVAILABLE HERE · HOLD THE CURSOR OFF-CENTRE TO TURN · CHROME OR EDGE CAN LOCK IT';
 export const RELOCK_NOTICE = 'CLICK TO LOCK THE MOUSE · UNTIL THEN, HOLD THE CURSOR OFF-CENTRE TO TURN';
 export const CENTRE_HINT = 'BRING THE CURSOR INTO THE RING TO START STEERING';
@@ -27,6 +35,22 @@ export function lockNotice({ locked, lockPending, lockFailed, lockWorked, steerA
   const reason = lockWorked ? RELOCK_NOTICE : LOCK_NOTICE;
   return steerArmed ? reason : `${reason}\n${CENTRE_HINT}`;
 }
+
+/** One row per equipped secondary for the HUD panel: its key, name, charges and recharge progress (1 when full). */
+export function secondaryRows(player) {
+  return player.secondaries.map((s, i) => ({
+    key: String(i + 1),
+    name: ITEMS[s.id].name.toUpperCase(),
+    level: s.level,
+    charges: s.charges,
+    max: s.stats.charges,
+    recharge: s.charges >= s.stats.charges ? 1 : s.rechargeT / s.stats.recharge,
+    selected: i === player.selected,
+  }));
+}
+
+/** Screen size of a target's bracket at this distance from the camera. */
+const bracketSize = (distance) => Math.max(18, Math.min(70, 2600 / Math.max(1, distance)));
 
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
@@ -66,6 +90,9 @@ export function createHud(root) {
   const sight = svg('path', { class: 'sight', d: 'M-14 0h8M6 0h8M0 -14v8M0 6v8' }, overlay);
   const lead = svg('rect', { class: 'lead', width: 12, height: 12, transform: 'rotate(45)' }, overlay);
   const bracket = svg('rect', { class: 'bracket' }, overlay);
+  const lockMark = svg('polygon', { class: 'lock', points: DIAMOND }, overlay);
+  const paintMarks = Array.from({ length: MAX_PAINTS }, () => svg('polygon', { class: 'paint', points: DIAMOND }, overlay));
+  const chargeRing = svg('circle', { class: 'charge', r: CHARGE_RING }, overlay);
   const arrows = Array.from({ length: MAX_ENEMIES }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
 
   const flash = {
@@ -87,6 +114,72 @@ export function createHud(root) {
   const noticeEl = el('div', 'lock-notice', root);
   let noticeShown = '';
   let msgTimer = 0;
+
+  // Secondary panel, bottom right. Rows are rebuilt only when the equipped set changes.
+  const panel = el('div', 'secondaries', root);
+  let panelKey = '';
+  let panelRows = [];
+  function updatePanel(player) {
+    const rows = secondaryRows(player);
+    const key = rows.map((r) => `${r.name}${r.level}/${r.max}`).join('|');
+    if (key !== panelKey) {
+      panelKey = key;
+      panel.replaceChildren();
+      panelRows = rows.map((r) => {
+        const row = el('div', 'sec-row', panel);
+        el('span', 'sec-key', row, r.key);
+        el('span', 'sec-name', row, r.name);
+        const pips = el('span', 'sec-pips', row);
+        const pipEls = Array.from({ length: r.max }, () => el('span', 'sec-pip', pips));
+        const bar = el('span', 'sec-bar', row);
+        return { row, pipEls, fill: el('span', 'sec-fill', bar) };
+      });
+    }
+    rows.forEach((r, i) => {
+      const ui = panelRows[i];
+      ui.row.classList.toggle('selected', r.selected);
+      ui.pipEls.forEach((pip, k) => pip.classList.toggle('on', k < r.charges));
+      ui.fill.style.transform = `scaleX(${r.recharge.toFixed(3)})`;
+      ui.row.classList.toggle('empty', r.charges === 0);
+    });
+  }
+
+  /** The selected secondary's cues: the seeker's lock diamond, the swarm's paints, the lance's charge ring. */
+  function updateCues(p, view, camera, width, height, cx, cy) {
+    const s = p.alive ? p.secondaries[p.selected] : null;
+    const lockOn = s?.lockTarget?.alive && (s.phase === 'locking' || s.phase === 'locked');
+    lockMark.style.display = lockOn ? '' : 'none';
+    if (lockOn) {
+      const at = view.poseOf(s.lockTarget).position;
+      const sp = projectToScreen(at, camera, width, height);
+      const t = s.lockT / s.stats.lockTime;
+      const size = (bracketSize(at.distanceTo(camera.position)) / 2) * (LOCK_OPEN + (0.9 - LOCK_OPEN) * t);
+      lockMark.setAttribute('transform', `translate(${sp.x},${sp.y}) scale(${size})`);
+      lockMark.classList.toggle('locked', s.phase === 'locked');
+      lockMark.style.display = sp.inFront ? '' : 'none';
+    }
+    const painted = s?.phase === 'painting' ? s.painted : [];
+    paintMarks.forEach((mark, i) => {
+      const e = painted[i];
+      if (!e?.alive) {
+        mark.style.display = 'none';
+        return;
+      }
+      const sp = projectToScreen(view.poseOf(e).position, camera, width, height);
+      mark.setAttribute('transform', `translate(${sp.x},${sp.y - 22}) scale(5)`);
+      mark.style.display = sp.inFront ? '' : 'none';
+    });
+    const charging = s?.phase === 'charging';
+    chargeRing.style.display = charging ? '' : 'none';
+    if (charging) {
+      const t = s.chargeT / s.stats.chargeTime;
+      const len = 2 * Math.PI * CHARGE_RING;
+      chargeRing.setAttribute('cx', cx); chargeRing.setAttribute('cy', cy);
+      chargeRing.setAttribute('transform', `rotate(-90 ${cx} ${cy})`);
+      chargeRing.setAttribute('stroke-dasharray', `${(len * t).toFixed(1)} ${len.toFixed(1)}`);
+      chargeRing.classList.toggle('full', t >= 1);
+    }
+  }
 
   const w = new THREE.Vector3();
   const rel = new THREE.Vector3();
@@ -184,7 +277,7 @@ export function createHud(root) {
       if (targetAt) {
         rel.copy(target.flight.velocity).sub(p.flight.velocity);
         const s = projectToScreen(targetAt, camera, width, height);
-        const size = Math.max(18, Math.min(70, 2600 / Math.max(1, targetAt.distanceTo(camera.position))));
+        const size = bracketSize(targetAt.distanceTo(camera.position));
         bracket.setAttribute('x', s.x - size / 2); bracket.setAttribute('y', s.y - size / 2);
         bracket.setAttribute('width', size); bracket.setAttribute('height', size);
         bracket.style.display = '';
@@ -198,6 +291,9 @@ export function createHud(root) {
         bracket.style.display = 'none';
         lead.style.display = 'none';
       }
+
+      updatePanel(p);
+      updateCues(p, view, camera, width, height, cx, cy);
 
       for (const side of Object.keys(flashLevel)) {
         flashLevel[side] = Math.max(0, flashLevel[side] - FLASH_FADE * dt);

@@ -90,6 +90,16 @@ function route(ev) {
     case 'playerDestroyed': hud.message('SHIP DESTROYED', 2); break;
     case 'playerRespawn': hud.message('RELAUNCHED', 1.2); break;
     case 'boundary': hud.message(ev.inside ? 'BACK IN THE SECTOR' : 'LEAVING THE SECTOR — TURNING BACK', 2.5); break;
+    case 'lock': audio.lockTone(); break;
+    case 'paint': audio.paint(); break;
+    case 'missile': audio.missile(ev.count); break;
+    case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
+    case 'beam': audio.beam(); break;
+    case 'flakFire': audio.flak(); break;
+    case 'burst': audio.explosion(ev.radius / 15, falloff(ev.pos)); break;
+    case 'mineDrop': audio.mineDrop(); break;
+    case 'mineArm': audio.mineArm(falloff(ev.pos)); break;
+    case 'emp': audio.emp(); break;
     default: break;
   }
 }
@@ -102,6 +112,9 @@ function frame(dt, alpha) {
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
   audio.setEngine(p.alive ? p.flight.throttle : 0, boosting);
+  const sec = p.alive ? p.secondaries[p.selected] : null;
+  audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);
+  if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   hud.update(sim, view, gfx.camera, fps, dt, input);
 }
 

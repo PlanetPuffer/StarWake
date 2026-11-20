@@ -1,10 +1,13 @@
 // Every sound is synthesized with Web Audio: an ambient drone pad, the engine
-// hum, blasters, hits, explosions, boost and the shield-down alarm. Without an
+// hum, blasters, hits, explosions, boost, the shield-down alarm, and the
+// secondaries (lock ticks and tone, missiles, the lance's charge and beam, flak,
+// mines and the EMP). Without an
 // AudioContext (or if it refuses to start) a silent stand-in with the same
 // interface is returned, so the game never has to check.
 
 const MASTER = 0.7;
 const ENEMY_SHOT_GAP = 0.045; // s; many enemies firing at once would otherwise drown everything
+const LOCK_TICK_GAP = [0.12, 0.05]; // s between lock ticks as a lock starts and as it lands
 const NOOP = () => {};
 
 function silent() {
@@ -12,6 +15,8 @@ function silent() {
     muted: false,
     resume: NOOP, suspend: NOOP, blaster: NOOP, enemyBlaster: NOOP, hit: NOOP,
     explosion: NOOP, boost: NOOP, shieldDown: NOOP, setEngine: NOOP,
+    lockTick: NOOP, lockTone: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
+    flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
     setMuted(m) { a.muted = !!m; },
   };
   return a;
@@ -119,7 +124,21 @@ export function createAudio(Ctx = globalThis.AudioContext) {
   engTone.connect(engToneGain).connect(engFilter);
   engTone.start();
 
+  // The lance's charge: a rising whine that only sounds while the trigger charges it.
+  const chargeOsc = ctx.createOscillator();
+  chargeOsc.type = 'sawtooth';
+  chargeOsc.frequency.value = 180;
+  const chargeFilter = ctx.createBiquadFilter();
+  chargeFilter.type = 'bandpass';
+  chargeFilter.frequency.value = 900;
+  chargeFilter.Q.value = 2;
+  const chargeGain = ctx.createGain();
+  chargeGain.gain.value = 0;
+  chargeOsc.connect(chargeFilter).connect(chargeGain).connect(master);
+  chargeOsc.start();
+
   let lastEnemyShot = -1;
+  let lastLockTick = -1;
   const audio = {
     muted: false,
     resume() {
@@ -169,6 +188,60 @@ export function createAudio(Ctx = globalThis.AudioContext) {
       engGain.gain.setTargetAtTime(0.05 + throttle * 0.08 + b * 0.08, t, 0.15);
       engFilter.frequency.setTargetAtTime(220 + throttle * 500 + b * 900, t, 0.2);
       engTone.frequency.setTargetAtTime(42 + throttle * 20 + b * 25, t, 0.2);
+    },
+    /** Called every frame a seeker lock builds; ticks faster and higher as `progress` (0–1) rises. */
+    lockTick(progress) {
+      const t = ctx.currentTime;
+      if (t - lastLockTick < LOCK_TICK_GAP[0] + (LOCK_TICK_GAP[1] - LOCK_TICK_GAP[0]) * progress) return;
+      lastLockTick = t;
+      const f = 700 + 900 * progress;
+      tone('square', f, f, t, 0.03, 0.035);
+    },
+    lockTone() {
+      const t = ctx.currentTime;
+      tone('sine', 1760, 1760, t, 0.28, 0.08);
+      tone('sine', 2637, 2637, t, 0.28, 0.035);
+    },
+    paint() {
+      tone('triangle', 1300, 1700, ctx.currentTime, 0.06, 0.05);
+    },
+    missile(count = 1) {
+      const t = ctx.currentTime, loud = Math.min(1.6, 0.8 + count * 0.08);
+      burst(t, 0.55, 0.12 * loud, 'bandpass', 500, 3200);
+      tone('sawtooth', 160, 640, t, 0.3, 0.04 * loud);
+    },
+    /** The lance's charge, 0 (silent) to 1 (full). */
+    setCharge(level) {
+      const t = ctx.currentTime;
+      chargeGain.gain.setTargetAtTime(level > 0 ? 0.02 + 0.05 * level : 0, t, 0.04);
+      chargeOsc.frequency.setTargetAtTime(180 + 620 * level, t, 0.04);
+      chargeFilter.frequency.setTargetAtTime(700 + 1800 * level, t, 0.04);
+    },
+    beam() {
+      const t = ctx.currentTime;
+      burst(t, 0.6, 0.2, 'highpass', 5000, 700);
+      tone('sawtooth', 1400, 90, t, 0.5, 0.11);
+      tone('sine', 85, 38, t, 0.7, 0.3);
+    },
+    flak() {
+      const t = ctx.currentTime;
+      tone('square', 320, 110, t, 0.09, 0.08);
+      burst(t, 0.08, 0.1, 'lowpass', 2400, 700);
+    },
+    mineDrop() {
+      tone('sine', 240, 130, ctx.currentTime, 0.14, 0.09);
+    },
+    mineArm(gain = 1) {
+      if (gain < 0.02) return;
+      const t = ctx.currentTime;
+      tone('square', 1500, 1500, t, 0.035, 0.04 * gain);
+      tone('square', 1500, 1500, t + 0.09, 0.035, 0.04 * gain);
+    },
+    emp() {
+      const t = ctx.currentTime;
+      tone('sine', 130, 28, t, 0.9, 0.4);
+      burst(t, 0.9, 0.18, 'bandpass', 3500, 180);
+      tone('square', 62, 41, t, 0.5, 0.06);
     },
     setMuted(m) {
       audio.muted = !!m;
