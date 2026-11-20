@@ -1,11 +1,17 @@
-// Thin glowing lines drawn fresh each frame: a sniper's aim line (red, brightening as it charges, blinking once
-// it locks) and a shield drone's tether to each ship it wards (blue). One instanced open tube, scaled per line.
+// Glowing lines drawn fresh each frame: a sniper's aim line (red, brightening as it charges, blinking once it
+// locks), a shield drone's tether to each ship it wards (blue), and a dreadnought's beam (its red charge line,
+// then a wide red-orange glow round a hot core while it sweeps). One instanced open tube, scaled per line.
 import * as THREE from 'three';
 
 const AIM = new THREE.Color(1.6, 0.18, 0.12);
 const TETHER = new THREE.Color(0.25, 0.6, 1.4);
+const BEAM_GLOW = new THREE.Color(1.8, 0.45, 0.1);
+const BEAM_CORE = new THREE.Color(2.4, 1.7, 1.2);
 const AIM_WIDTH = 0.12;
 const TETHER_WIDTH = 0.07;
+const CHARGE_WIDTH = 0.25;
+const BEAM_GLOW_WIDTH = 3;
+const BEAM_CORE_WIDTH = 0.8;
 const Z = new THREE.Vector3(0, 0, 1);
 
 /** A pool of up to `max` lines: begin(), add() each line, end(). */
@@ -53,8 +59,9 @@ const _color = new THREE.Color();
 
 /**
  * The raiders' lines for this frame into `lines` (anything with add()): each aiming sniper's line from its barrel
- * along its aim to where its beam would stop, and a tether from each shield drone to every ship it wards.
- * `poseOf(ship)` is where a ship is drawn.
+ * along its aim to where its beam would stop, a tether from each shield drone to every ship it wards, and a
+ * dreadnought's beam from its emitter along its aim to where the beam stops. `poseOf(ship)` is where a ship is
+ * drawn.
  */
 export function raiderLines(lines, sim, poseOf, time) {
   for (const e of sim.enemies) {
@@ -65,6 +72,16 @@ export function raiderLines(lines, sim, poseOf, time) {
       _to.copy(e.ai.aim).multiplyScalar(e.ai.reach).add(_from);
       const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
+    }
+    if (e.role === 'dreadnought' && e.ai.mode !== 'idle') {
+      const pose = poseOf(e);
+      _from.fromArray(e.plan.emitter).applyQuaternion(pose.quaternion).add(pose.position);
+      _to.copy(e.ai.aim).multiplyScalar(e.ai.reach).add(_from);
+      if (e.ai.mode === 'charge') lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.25 + 0.75 * e.ai.charge), CHARGE_WIDTH);
+      else {
+        lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), BEAM_GLOW_WIDTH);
+        lines.add(_from, _to, BEAM_CORE, BEAM_CORE_WIDTH);
+      }
     }
     const drone = e.wardedBy === null ? null : liveShip(sim, e.wardedBy);
     if (drone) lines.add(poseOf(drone).position, poseOf(e).position, TETHER, TETHER_WIDTH);

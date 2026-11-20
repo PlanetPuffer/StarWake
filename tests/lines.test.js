@@ -44,3 +44,28 @@ test('an aiming sniper draws its line to where its beam would stop, and a shield
   const tether = drawn.find((l) => l.color.b > l.color.r);
   assert.ok(tether.from.distanceTo(drone.flight.position) < 1e-6 && tether.to.distanceTo(dart.flight.position) < 1e-6);
 });
+
+test("a dreadnought draws a thin charge line, then a wide beam round a core while it sweeps, from its emitter to the beam's reach", () => {
+  const sim = createSim({ seed: 5 });
+  const boss = sim.spawnBoss(new Vector3(0, 0, -400), 'dreadnought');
+  const drawn = [];
+  const sink = { add: (from, to, color, width) => drawn.push({ from: from.clone(), to: to.clone(), color: color.clone(), width }) };
+  const poseOf = (ship) => ship.flight;
+  const emitter = new Vector3().fromArray(boss.plan.emitter).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+
+  raiderLines(sink, sim, poseOf, 0);
+  assert.equal(drawn.length, 0, 'nothing while idle');
+  boss.ai.mode = 'charge';
+  boss.ai.charge = 0.5;
+  boss.ai.aim.set(0, 0, 1);
+  boss.ai.reach = 300;
+  raiderLines(sink, sim, poseOf, 0);
+  assert.equal(drawn.length, 1);
+  assert.ok(drawn[0].from.distanceTo(emitter) < 1e-6, 'from the emitter');
+  assert.ok(Math.abs(drawn[0].from.distanceTo(drawn[0].to) - 300) < 1e-6, 'to its reach');
+  drawn.length = 0;
+  boss.ai.mode = 'sweep';
+  raiderLines(sink, sim, poseOf, 0);
+  assert.equal(drawn.length, 2, 'a glow and a core');
+  assert.ok(Math.min(...drawn.map((l) => l.width)) > 0.25 * 2, 'both wider than the charge line');
+});
