@@ -174,8 +174,8 @@ The full catalogue, with each item's numbers at levels 1 and 5, is in
   selected one lit), a lock diamond that closes on the target, paint marks,
   and a charge ring around the aim circle.
 - The **loadout screen** (title and pause) sets the slot count, the item in
-  each slot and its level. Changes apply when it closes; there are no swaps
-  mid-flight.
+  each slot and its level. Changes apply at launch, or at the next respawn or
+  new sector once you are flying; there are no swaps mid-flight.
 - Protection: **shields** recharge after a short time without taking damage,
   and **hull** does not. The run ends when the hull reaches zero.
 - Flight model in space: arcade. Velocity follows your nose with some drift,
@@ -390,8 +390,9 @@ errors, frame rate and simulated fights, before handing it over.
 - Up to three secondary slots, each on its own number key: an empty slot's
   key does nothing rather than the later weapons closing up. Debug spawns
   moved to Shift+1–3 to free the number keys.
-- Loadout changes apply when the loadout screen closes, never mid-flight.
-  Closing it without a change leaves charges as they were.
+- Loadout changes apply at launch, or at the next respawn or new sector once
+  you are flying: never mid-flight, so the pause screen can't swap or refill
+  weapons. Respawn keeps the selected slot.
 - Planet sectors about one in three, from sector 3, with mandatory surface
   objectives.
 - Three.js from a CDN, so the game needs an internet connection.

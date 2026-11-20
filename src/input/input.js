@@ -14,6 +14,9 @@ export const STEER_DEAD_ZONE = 0.06;            // of half the shorter window si
 export const STEER_FULL = 0.85;                 // full turn rate this far out, short of the edge, so a hard turn stays on the page
 export const STEER_POWER = 1.5;                 // response past the dead zone: fine control near the centre
 export const AIM_LEASH = (70 * Math.PI) / 180;  // how far the aim may lead the nose
+const WHEEL_STEP = 50;                           // pixels of wheel travel for one selection step (a mouse notch is ~100)
+const WHEEL_QUIET_MS = 120;                      // a gap this long ends a wheel gesture
+const WHEEL_MODE_SCALE = [1, 40, 800];           // deltaMode pixels, lines, pages → pixels
 
 const _nose = new Vector3();
 
@@ -143,8 +146,23 @@ export function createInput(element, { tuning, aim }) {
     input.fire = false;
     input.secondary = false;
   });
+  // One step per wheel gesture: a trackpad swipe (and its glide) or a fast spin is a stream of events, and each
+  // one stepping would spin the selection past where the player meant. The deltas add up to a notch, then the
+  // rest of the gesture is ignored until the wheel goes quiet.
+  let wheelTotal = 0, wheelLast = -Infinity, wheelSpent = false;
   window.addEventListener('wheel', (e) => {
-    if (input.active && e.deltaY !== 0) input.selectStep = Math.sign(e.deltaY);
+    if (!input.active) return;
+    if (e.timeStamp - wheelLast > WHEEL_QUIET_MS) {
+      wheelTotal = 0;
+      wheelSpent = false;
+    }
+    wheelLast = e.timeStamp;
+    if (wheelSpent) return;
+    wheelTotal += e.deltaY * (WHEEL_MODE_SCALE[e.deltaMode] ?? 1);
+    if (Math.abs(wheelTotal) >= WHEEL_STEP) {
+      input.selectStep = Math.sign(wheelTotal);
+      wheelSpent = true;
+    }
   }, { passive: true });
   window.addEventListener('mousemove', (e) => {
     lastCursor.x = e.clientX;

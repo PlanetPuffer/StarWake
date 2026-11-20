@@ -161,7 +161,7 @@ and a repair hum, all synthesized like the rest.
 - `src/sim/modules.js`: the module runtime and the shield variants.
 - `world.js` gains the integration: `createSim({ seed, tuning, loadout })`,
   area damage, enemy stun and shield strip, cloak awareness in `target()`, and
-  new events (`missile`, `lockStart`, `lock`, `beam`, `burst`, `mine`, `emp`,
+  new events (`missile`, `lock`, `beam`, `burst`, `mine`, `emp`,
   `cloak`, `module`).
 - The view gains meshes and effects for ordnance, beams, bursts, mines, the
   EMP ring and the cloak shimmer. The HUD gains the panels above. `main.js`

@@ -106,7 +106,6 @@ export function stepSecondary(s, { held, target, candidates }, dt) {
 /** The world fired the shot: use up one charge. */
 export function spendCharge(s) {
   if (s.charges <= 0) return;
-  if (s.charges >= s.stats.charges) s.rechargeT = 0;
   s.charges--;
 }
 

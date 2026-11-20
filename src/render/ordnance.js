@@ -3,7 +3,6 @@
 // rings that grow out of bursts and EMP pulses.
 import * as THREE from 'three';
 
-const MAX_ORDNANCE = 160;
 const MAX_BEAMS = 4;
 const MAX_RINGS = 8;
 const BEAM_LIFE = 0.35;
@@ -18,8 +17,8 @@ const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
 const Z = new THREE.Vector3(0, 0, 1);
 
-function instanced(geometry, scene) {
-  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ toneMapped: false }), MAX_ORDNANCE);
+function instanced(geometry, scene, max) {
+  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ toneMapped: false }), max);
   mesh.frustumCulled = false;
   mesh.count = 0;
   scene.add(mesh);
@@ -30,10 +29,11 @@ function additive(color, opacity) {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 }
 
-export function createOrdnanceView(scene, effects) {
-  const missiles = instanced(new THREE.ConeGeometry(0.45, 2.4, 6).rotateX(Math.PI / 2), scene);
-  const shells = instanced(new THREE.IcosahedronGeometry(0.7, 0), scene);
-  const mines = instanced(new THREE.OctahedronGeometry(1.4, 0), scene);
+/** `max` is the sim's ordnance pool size, so every live missile, shell or mine has an instance. */
+export function createOrdnanceView(scene, effects, max) {
+  const missiles = instanced(new THREE.ConeGeometry(0.45, 2.4, 6).rotateX(Math.PI / 2), scene, max);
+  const shells = instanced(new THREE.IcosahedronGeometry(0.7, 0), scene, max);
+  const mines = instanced(new THREE.OctahedronGeometry(1.4, 0), scene, max);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();

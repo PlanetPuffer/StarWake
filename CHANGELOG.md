@@ -70,7 +70,8 @@ All notable changes to Starwake are recorded here. The format follows
   - A Loadout screen, opened from the title and pause screens: how many
     secondary slots are open, the item in each and its level, with the
     item's numbers at that level. Every item and level is open in the
-    sandbox. Changes apply when the screen closes.
+    sandbox. Changes apply at launch, or at your next respawn once you are
+    flying, so weapons are never swapped or refilled mid-fight.
   - The HUD shows a secondary panel (charge pips and a recharge bar per slot)
     and, while a trigger is held, a lock diamond closing on the target, marks
     on painted enemies, or a charge ring around the aim circle.

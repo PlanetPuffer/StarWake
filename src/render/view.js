@@ -34,7 +34,7 @@ export function createView(sim, gfx) {
   const asteroids = createAsteroids(sim);
   root.add(asteroids.object);
   const effects = createEffects(root);
-  const ordnance = createOrdnanceView(root, effects);
+  const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const dust = createSpaceDust();
   root.add(dust.object);
   const streaks = createSpeedStreaks();

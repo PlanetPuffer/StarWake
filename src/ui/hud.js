@@ -49,6 +49,11 @@ export function secondaryRows(player) {
   }));
 }
 
+/** What the secondary panel's rows are built from; they are rebuilt only when this changes (charges, recharge and selection are drawn every frame). */
+export function panelLayout(rows) {
+  return rows.map((r) => `${r.key}:${r.name}:${r.level}/${r.max}`).join('|');
+}
+
 /** Screen size of a target's bracket at this distance from the camera. */
 const bracketSize = (distance) => Math.max(18, Math.min(70, 2600 / Math.max(1, distance)));
 
@@ -117,13 +122,13 @@ export function createHud(root) {
 
   // Secondary panel, bottom right. Rows are rebuilt only when the equipped set changes.
   const panel = el('div', 'secondaries', root);
-  let panelKey = '';
+  let shownLayout = '';
   let panelRows = [];
   function updatePanel(player) {
     const rows = secondaryRows(player);
-    const key = rows.map((r) => `${r.name}${r.level}/${r.max}`).join('|');
-    if (key !== panelKey) {
-      panelKey = key;
+    const layout = panelLayout(rows);
+    if (layout !== shownLayout) {
+      shownLayout = layout;
       panel.replaceChildren();
       panelRows = rows.map((r) => {
         const row = el('div', 'sec-row', panel);

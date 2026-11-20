@@ -1,9 +1,9 @@
 // The loadout screen: how many secondary slots are open, what sits in each, and
 // at what level, with each item's numbers at that level. Sandbox rules: every
-// item and level is open. The panel edits a draft and hands it back on close;
-// main.js validates, saves and applies it.
+// item and level is open. The panel edits a draft, kept valid after every edit,
+// and hands it back on close; main.js saves and arms it.
 import { ITEMS, SECONDARY_IDS, MAX_LEVEL, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
-import { MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
+import { MAX_SECONDARY_SLOTS, mergeLoadout } from '../sim/loadout.js';
 
 const round2 = (v) => String(Math.round(v * 100) / 100);
 const seconds = (v) => `${round2(v)} s`;
@@ -31,6 +31,18 @@ export function loadoutRows(loadout) {
   });
 }
 
+/**
+ * One panel edit — `slots` (count `n`), `pick` (item `id` in `slot`, '' for empty) or `level` (`lv` for `slot`) —
+ * as closing the panel would save it, so the panel never shows a choice that saving would throw away. The
+ * loadout passed in is not changed.
+ */
+export function editLoadout(loadout, { act, slot, id, n, lv }) {
+  const secondaries = loadout.secondaries.slice();
+  if (act === 'pick') secondaries[slot] = id ? { id, level: secondaries[slot]?.level ?? MIN_LEVEL } : null;
+  else if (act === 'level') secondaries[slot] = { ...secondaries[slot], level: lv };
+  return mergeLoadout({ secondarySlots: act === 'slots' ? n : loadout.secondarySlots, secondaries });
+}
+
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -51,7 +63,7 @@ function button(parent, cls, text, data, { pressed = false, disabled = false } =
 /** What a button does, as one string, so the same button can be found again after a re-render. */
 const actionKey = (b) => JSON.stringify(b.dataset);
 
-/** `onClose(draft)` gets the edited loadout (unvalidated) when the panel closes. */
+/** `onClose(loadout)` gets the edited (valid) loadout when the panel closes. */
 export function createLoadoutPanel(root, { onClose }) {
   let draft = null;
 
@@ -71,7 +83,7 @@ export function createLoadoutPanel(root, { onClose }) {
     const scroll = body.scrollTop;
     const focused = body.contains(document.activeElement) ? actionKey(document.activeElement) : null;
     body.replaceChildren();
-    el('p', 'loadout-note', body, 'Sandbox: every item and level is open. Changes apply when you close this panel.');
+    el('p', 'loadout-note', body, 'Sandbox: every item and level is open. Changes apply at launch, or at your next respawn once you are flying.');
     const count = el('div', 'loadout-count', body);
     el('span', 'loadout-label', count, 'Secondary slots');
     for (let n = 1; n <= MAX_SECONDARY_SLOTS; n++) {
@@ -117,12 +129,8 @@ export function createLoadoutPanel(root, { onClose }) {
       api.close();
       return;
     }
-    if (act === 'slots') draft.secondarySlots = Number(b.dataset.n);
-    else if (act === 'pick') {
-      const slot = Number(b.dataset.slot);
-      const keep = draft.secondaries[slot];
-      draft.secondaries[slot] = b.dataset.id ? { id: b.dataset.id, level: keep?.level ?? MIN_LEVEL } : null;
-    } else if (act === 'level') draft.secondaries[Number(b.dataset.slot)].level = Number(b.dataset.lv);
+    const { slot, id, n, lv } = b.dataset;
+    draft = editLoadout(draft, { act, slot: Number(slot), id, n: Number(n), lv: Number(lv) });
     render();
   });
 
@@ -130,7 +138,7 @@ export function createLoadoutPanel(root, { onClose }) {
     get isOpen() { return !root.hidden; },
     /** Show the panel editing a copy of `loadout`. */
     open(loadout) {
-      draft = { secondarySlots: loadout.secondarySlots, secondaries: loadout.secondaries.map((s) => (s ? { ...s } : null)) };
+      draft = mergeLoadout(loadout);
       render();
       root.hidden = false;
       done.focus();

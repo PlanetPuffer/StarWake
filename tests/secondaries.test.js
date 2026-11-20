@@ -45,6 +45,23 @@ function run(sim, seconds, make, each) {
   return events;
 }
 
+/** Shoot the (not invincible) player dead with an enemy bolt, holding `extra` controls; returns the events. */
+function killPlayer(sim, extra = {}) {
+  sim.player.dmg.shield = 0;
+  sim.player.dmg.hull = 1;
+  sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 0, -3)), vel: new Vector3(0, 0, 300), damage: 50, owner: 'enemy', life: 1, radius: 0.6 });
+  const ev = run(sim, DT * 3, () => controls(sim, extra));
+  assert.ok(ev.some((e) => e.type === 'playerDestroyed'));
+  return ev;
+}
+
+/** Kill the player and wait out the respawn, holding `extra` controls throughout; returns the events. */
+function respawn(sim, extra = {}) {
+  const ev = [...killPlayer(sim, extra), ...run(sim, 2.5, () => controls(sim, extra))];
+  assert.ok(ev.some((e) => e.type === 'playerRespawn'));
+  return ev;
+}
+
 test('a locked seeker hits a crossing dart at 300 units', () => {
   const sim = arena(['seeker']);
   const p = sim.player.flight;
@@ -53,7 +70,6 @@ test('a locked seeker hits a crossing dart at 300 units', () => {
   const ev = run(sim, 0.9, () => controls(sim, { secondary: true }, dart.flight.position));
   assert.equal(sim.player.target, dart);
   assert.equal(sim.player.secondaries[0].phase, 'locked');
-  assert.ok(ev.some((e) => e.type === 'lockStart' && e.targetId === dart.id));
   assert.ok(ev.some((e) => e.type === 'lock' && e.targetId === dart.id));
   const launch = run(sim, DT, () => controls(sim, {}, dart.flight.position));
   assert.ok(launch.some((e) => e.type === 'missile' && e.homing));
@@ -251,12 +267,8 @@ test('a lock does not survive death and respawn', () => {
   const dart = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -250)));
   run(sim, 1, () => controls(sim, { secondary: true }, dart.flight.position), () => park(sim, dart, new Vector3(0, 0, -250)));
   assert.equal(sim.player.secondaries[0].phase, 'locked');
-  sim.player.dmg.shield = 0;
-  sim.player.dmg.hull = 1;
-  sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 0, -3)), vel: new Vector3(0, 0, 300), damage: 50, owner: 'enemy', life: 1, radius: 0.6 });
-  let ev = run(sim, DT * 3, () => controls(sim, { secondary: true }));
-  assert.ok(ev.some((e) => e.type === 'playerDestroyed'));
-  ev = run(sim, 2.5, () => controls(sim));
+  killPlayer(sim, { secondary: true });
+  const ev = run(sim, 2.5, () => controls(sim));
   assert.ok(ev.some((e) => e.type === 'playerRespawn'));
   assert.ok(!ev.some((e) => e.type === 'missile'), 'the release while dead fired nothing');
   const s = sim.player.secondaries[0];
@@ -291,15 +303,45 @@ test('cancelHolds drops every hold (a pause), so the release after it fires noth
   assert.equal(sim.player.secondaries[0].charges, 1);
 });
 
-test('setLoadout re-arms with full charges', () => {
+test('setLoadout waits for the next respawn (no swaps mid-flight); rearm arms at once with full charges', () => {
   const sim = arena(['flak']);
+  sim.invincible = false;
   run(sim, DT, () => controls(sim, { secondary: true }));
   assert.equal(sim.player.secondaries[0].charges, 3);
-  sim.setLoadout({ secondarySlots: 2, secondaries: [{ id: 'emp', level: 3 }, { id: 'flak', level: 5 }, null] });
-  assert.deepEqual(sim.player.secondaries.map((s) => [s.id, s.level, s.charges]), [['emp', 3, 1], ['flak', 5, 6]]);
-  assert.equal(sim.player.selected, 0);
+  const next = { secondarySlots: 2, secondaries: [{ id: 'emp', level: 3 }, { id: 'flak', level: 5 }, null] };
+  sim.setLoadout(next);
+  assert.equal(sim.loadout, next);
+  assert.deepEqual(sim.player.secondaries.map((s) => [s.id, s.charges]), [['flak', 3]], 'nothing swapped or refilled mid-flight');
+  respawn(sim);
+  assert.deepEqual(sim.player.secondaries.map((s) => [s.id, s.level, s.charges]), [['emp', 3, 1], ['flak', 5, 6]], 'armed at respawn');
   sim.setLoadout({ secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, { id: 'flak', level: 5 }, null] });
-  assert.deepEqual(sim.player.secondaries.map((s) => s.id), ['seeker'], 'slots past the open count are not armed');
+  sim.rearm();
+  assert.deepEqual(sim.player.secondaries.map((s) => s.id), ['seeker'], 'rearm arms now; slots past the open count are not armed');
+});
+
+test('a trigger held through death and respawn must be let go before a click weapon fires again', () => {
+  const sim = arena(['emp']);
+  sim.invincible = false;
+  let ev = run(sim, DT, () => controls(sim, { secondary: true }));
+  assert.ok(ev.some((e) => e.type === 'emp'));
+  ev = respawn(sim, { secondary: true });
+  assert.ok(!ev.some((e) => e.type === 'emp'), 'the trigger held all along did not fire the fresh EMP');
+  assert.equal(sim.player.secondaries[0].charges, 1);
+  run(sim, DT, () => controls(sim));
+  ev = run(sim, DT, () => controls(sim, { secondary: true }));
+  assert.ok(ev.some((e) => e.type === 'emp'), 'a new press fires');
+});
+
+test('respawn keeps the selected slot, or falls back to the first weapon if that slot is gone', () => {
+  const sim = arena(['seeker', 'flak', 'emp']);
+  sim.invincible = false;
+  run(sim, DT, () => controls(sim, { select: 2 }));
+  assert.equal(sim.player.selected, 2);
+  respawn(sim);
+  assert.equal(sim.player.selected, 2);
+  sim.setLoadout(loadout('lance'));
+  respawn(sim);
+  assert.equal(sim.player.selected, 0);
 });
 
 test('each armed secondary keeps its loadout slot, so the number keys match the loadout screen', () => {
@@ -311,7 +353,10 @@ test('smoke: 60 s of combat cycling every secondary stays sane', () => {
   const sim = createSim({ seed: 2, loadout: loadout('seeker', 'swarm', 'lance') });
   const other = loadout('flak', 'mines', 'emp');
   for (let i = 0; i < 60 / DT; i++) {
-    if (i === 30 / DT) sim.setLoadout(other);
+    if (i === 30 / DT) {
+      sim.setLoadout(other);
+      sim.rearm();
+    }
     const e = sim.enemies[0];
     const c = controls(sim, { fire: true, secondary: i % 90 < 60, select: i % 300 === 0 ? (i / 300) % 3 : null, throttle: 1 }, e?.flight.position);
     sim.step(DT, c);

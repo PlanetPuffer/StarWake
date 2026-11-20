@@ -11,7 +11,7 @@ export function applyDamage(d, amount) {
   d.shield -= shieldDamage;
   const hullDamage = Math.min(d.hull, amount - shieldDamage);
   d.hull -= hullDamage;
-  d.regenTimer = d.regenDelay;
+  d.regenTimer = Math.max(d.regenTimer, d.regenDelay); // a hit restarts the wait, but never cuts short a longer hold (an EMP)
   const destroyed = d.hull <= 0;
   if (destroyed) d.dead = true;
   return { shieldDamage, hullDamage, destroyed, shieldBroken: hadShield && d.shield <= 0 };

@@ -217,15 +217,17 @@ const screens = createScreens(document.getElementById('screen'), {
   onLoadout: openLoadout,
 });
 
-/** The loadout panel opens over the title or pause screen; closing it saves the choice and arms it if it changed. */
+/**
+ * The loadout panel opens over the title or pause screen. Closing it saves the choice. On the title the ship
+ * hasn't launched, so it arms at once; mid-flight it waits for the next respawn (or a new sector), so a trip to
+ * the pause screen never swaps or refills weapons.
+ */
 const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
-  onClose(draft) {
-    const next = mergeLoadout(draft);
-    storage.set('loadout', next);
-    if (JSON.stringify(next) !== JSON.stringify(loadout)) {
-      loadout = next;
-      sim.setLoadout(next);
-    }
+  onClose(next) {
+    loadout = next;
+    storage.set('loadout', loadout);
+    sim.setLoadout(loadout);
+    if (mode === 'title') sim.rearm();
     screens.show();
   },
 });

@@ -38,7 +38,8 @@ Then open <http://localhost:5173> and click to launch.
 
 The **Loadout** button on the title and pause screens sets how many secondary
 slots are open (1–3), what sits in each, and at what level (1–5). In the
-sandbox every item and level is open. The loadout is saved in the browser.
+sandbox every item and level is open. The loadout is saved in the browser and
+applies at launch, or at your next respawn once you are flying.
 
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
 pack / strafer / rammer ahead, `K` destroy all enemies, `N` new sector.

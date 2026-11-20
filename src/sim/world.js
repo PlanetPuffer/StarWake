@@ -18,7 +18,7 @@ import { DEFAULT_LOADOUT } from './loadout.js';
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'playerRespawn', 'boundary',
-  'lockStart', 'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp',
+  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -194,11 +194,12 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       for (const e of sim.enemies) if (e.alive) destroy(e, false);
       compactEnemies();
     },
-    /** Equip a new (valid) loadout: its secondaries are armed with full charges and the first is selected. */
+    /** The (valid) loadout the ship arms with at its next respawn. Nothing is swapped or refilled mid-flight. */
     setLoadout(next) {
       sim.loadout = next;
-      armSecondaries();
     },
+    /** Arm `sim.loadout` now, with full charges: for the title screen, before the ship has launched. */
+    rearm: armSecondaries,
     /** Drop every lock, paint and charge in progress (the game pauses); the trigger must be let go before it counts again. */
     cancelHolds,
     step,
@@ -213,11 +214,13 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   player.selected = 0;          // the one the right mouse fires
   armSecondaries();
 
+  /** Arm `sim.loadout` with full charges, keeping the selected slot if it is still filled (else the first weapon). */
   function armSecondaries() {
     const { secondarySlots, secondaries } = sim.loadout;
+    const selectedSlot = player.secondaries[player.selected]?.slot;
     // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
     player.secondaries = secondaries.slice(0, secondarySlots).flatMap((s, slot) => (s ? [createSecondary(s.id, s.level, slot)] : []));
-    player.selected = 0;
+    player.selected = Math.max(0, player.secondaries.findIndex((s) => s.slot === selectedSlot));
   }
 
   function cancelHolds() {
@@ -519,6 +522,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     player.outside = false;
     player.fireCooldown = 0;
     armSecondaries();
+    cancelHolds(); // a trigger held through death must be let go before it counts, as after a pause or a switch
     emit({ type: 'playerRespawn' });
   }
 
@@ -549,10 +553,9 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
       const held = player.alive && i === player.selected && controls.secondary === true;
-      const lockBefore = s.lockTarget, lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length;
+      const lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length;
       const candidates = held && s.use === 'paint' ? swarmCandidates(controls.aimDir, s.stats.cone) : NONE;
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
-      if (s.lockTarget && s.lockTarget !== lockBefore) emit({ type: 'lockStart', targetId: s.lockTarget.id });
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (s.painted.length > paintedBefore) emit({ type: 'paint', targetId: s.painted[s.painted.length - 1].id });
       if (shot && fireSecondary(s.stats, shot)) spendCharge(s);

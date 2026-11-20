@@ -61,3 +61,16 @@ test('loadoutRows lists each open slot with readable stats at its level', async 
   assert.deepEqual(swarm[1], { slot: 1, id: null, level: null, name: 'Empty', stats: [] });
   assert.deepEqual(swarm[2].stats, [['Damage', '145'], ['Charge time', '1.08 s'], ['Range', '1200'], ['Charges', '1'], ['Recharge', '9 s']]);
 });
+
+test('editLoadout applies one panel edit as closing the panel would save it', async () => {
+  const { editLoadout } = await import('../src/ui/loadout.js');
+  const start = { secondarySlots: 3, secondaries: [{ id: 'seeker', level: 1 }, { id: 'flak', level: 2 }, { id: 'emp', level: 1 }] };
+  let l = editLoadout(start, { act: 'slots', n: 1 });
+  l = editLoadout(l, { act: 'pick', slot: 0, id: 'flak' });
+  assert.deepEqual(l.secondaries[0], { id: 'flak', level: 1 }, 'a pick keeps the level already set for that slot');
+  l = editLoadout(l, { act: 'slots', n: 3 });
+  assert.deepEqual(l.secondaries, [{ id: 'flak', level: 1 }, null, { id: 'emp', level: 1 }], 'the hidden duplicate is gone, as it would be on close');
+  assert.deepEqual(editLoadout(l, { act: 'level', slot: 2, lv: 4 }).secondaries[2], { id: 'emp', level: 4 });
+  assert.equal(editLoadout(l, { act: 'pick', slot: 1, id: '' }).secondaries[1], null, 'the Empty card');
+  assert.deepEqual(start.secondaries[1], { id: 'flak', level: 2 }, 'the loadout passed in is not changed');
+});

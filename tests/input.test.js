@@ -298,7 +298,12 @@ test('a resize forgets the cursor position until the mouse moves again', () => {
 
 const armed = (n, selected = 0) => ({ alive: true, flight: { quaternion: new Quaternion() }, secondaries: Array.from({ length: n }, (_, slot) => ({ slot })), selected });
 const key = (win, code, extra = {}) => win.dispatchEvent(Object.assign(new Event('keydown'), { code, shiftKey: false, repeat: false, ...extra }));
-const wheel = (win, deltaY) => win.dispatchEvent(Object.assign(new Event('wheel'), { deltaY }));
+/** A wheel event at time `t` ms (events closer together than a pause belong to one gesture). `deltaMode` 1 is lines. */
+const wheel = (win, deltaY, t, deltaMode = 0) => {
+  const e = Object.assign(new Event('wheel'), { deltaY, deltaMode });
+  Object.defineProperty(e, 'timeStamp', { value: t });
+  return win.dispatchEvent(e);
+};
 
 test('right mouse held is the secondary trigger, and a right click unlocked asks for the lock', () => {
   const { win, canvas, press } = fakeBrowser();
@@ -346,14 +351,29 @@ test('the wheel cycles forward and back through the equipped secondaries', () =>
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
   input.active = true;
   const aim = createAimFrame();
-  wheel(win, 120);
+  wheel(win, 120, 1000);
   assert.equal(controlsFromInput(input, aim, armed(3, 0), TUNING_DEFAULTS, DT).select, 1);
-  wheel(win, 120);
+  wheel(win, 120, 2000);
   assert.equal(controlsFromInput(input, aim, armed(3, 2), TUNING_DEFAULTS, DT).select, 0, 'forward wraps to the first');
-  wheel(win, -120);
+  wheel(win, -120, 3000);
   assert.equal(controlsFromInput(input, aim, armed(3, 0), TUNING_DEFAULTS, DT).select, 2, 'back wraps to the last');
-  wheel(win, -120);
+  wheel(win, -120, 4000);
   assert.equal(controlsFromInput(input, aim, armed(1, 0), TUNING_DEFAULTS, DT).select, null, 'one secondary: nothing to cycle to');
+});
+
+test('one wheel gesture is one step: a swipe of many small deltas moves the selection once', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  const aim = createAimFrame();
+  const select = () => controlsFromInput(input, aim, armed(3, 0), TUNING_DEFAULTS, DT).select;
+  for (let i = 0; i < 40; i++) wheel(win, 8, 1000 + i * 16); // a trackpad swipe with its glide
+  assert.equal(select(), 1);
+  assert.equal(select(), null, 'the rest of the swipe was the same gesture');
+  wheel(win, 10, 5000);
+  assert.equal(select(), null, 'a nudge smaller than a notch does not step');
+  wheel(win, 3, 5016, 1);
+  assert.equal(select(), 1, 'three lines (a Firefox notch) completes the step');
 });
 
 test('Shift+1 is not a slot selection, and keys and the wheel do nothing off the flight screen', () => {
@@ -365,7 +385,7 @@ test('Shift+1 is not a slot selection, and keys and the wheel do nothing off the
   assert.equal(controlsFromInput(input, aim, armed(3, 2), TUNING_DEFAULTS, DT).select, null);
   input.active = false;
   key(win, 'Digit2');
-  wheel(win, 120);
+  wheel(win, 120, 1000);
   input.active = true;
   assert.equal(controlsFromInput(input, aim, armed(3, 0), TUNING_DEFAULTS, DT).select, null);
 });
