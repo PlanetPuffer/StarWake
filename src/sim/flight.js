@@ -80,6 +80,16 @@ function stepBoost(s, pressed, p, dt) {
 
 const AUTOPILOT_GAIN = 6;  // full turn rate until within ~10° of the aim, then easing in
 const BANK = 25 * Math.PI / 180; // lean into turns at full yaw
+
+/**
+ * Flight in a planet's atmosphere (see stepAtmosphere): `gravity` u/s² down; lift is full from `stall` of the top
+ * speed up; yaw turns at `yaw` of its space rate; below the stall speed the controls keep `authority` at least and
+ * the nose turns toward the falling velocity at up to `weathervane` rad/s; the autopilot banks up to `bank`.
+ */
+export const ATMOSPHERE = Object.freeze({ gravity: 30, stall: 0.4, yaw: 0.5, authority: 0.3, weathervane: 1.5, bank: 60 * Math.PI / 180 });
+
+/** The share of full lift at `speed`: it grows with the square of the speed up to the stall speed. */
+export const liftOf = (speed, p) => Math.min(1, (speed / (p.maxSpeed * ATMOSPHERE.stall)) ** 2);
 const _inv = new Quaternion();
 const _local = new Vector3();
 const clamp1 = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
@@ -88,16 +98,16 @@ const clamp1 = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
  * Autopilot: pitch/yaw/roll commands (each in [-1, 1]) that turn the nose onto
  * `aimDir` and the ship's up onto `aimUp`, banking a little into turns. The
  * commands shrink with the remaining angle, so the nose eases in and stops on
- * the aim instead of overshooting it.
+ * the aim instead of overshooting it. `bank` is the lean at full yaw.
  */
-export function steerTo(s, aimDir, aimUp, gain = AUTOPILOT_GAIN) {
+export function steerTo(s, aimDir, aimUp, gain = AUTOPILOT_GAIN, bank = BANK) {
   _inv.copy(s.quaternion).invert();
   _local.copy(aimDir).applyQuaternion(_inv);
   const ahead = -_local.z;
   const yaw = clamp1(Math.atan2(_local.x, ahead) * gain);
   const pitch = clamp1(Math.atan2(_local.y, Math.hypot(_local.x, ahead)) * gain);
   _local.copy(aimUp).applyQuaternion(_inv); // the wanted up, in the ship's frame
-  const roll = Math.hypot(_local.x, _local.y) < 1e-6 ? 0 : clamp1((Math.atan2(_local.x, _local.y) + yaw * BANK) * gain);
+  const roll = Math.hypot(_local.x, _local.y) < 1e-6 ? 0 : clamp1((Math.atan2(_local.x, _local.y) + yaw * bank) * gain);
   return { pitch, yaw, roll };
 }
 
@@ -118,6 +128,37 @@ export function knockFlight(s, normal, severity) {
 
 export function stepFlight(s, c, p, dt) {
   if (!(dt > 0)) return;
+  fly(s, c, p, dt, 1, 1, 1);
+}
+
+/**
+ * One step in a planet's atmosphere: the space step with yaw at ATMOSPHERE.yaw of its rate and, below the stall
+ * speed, weaker controls and a velocity that follows the nose less; then gravity, less the lift the wings carry
+ * (all of it level, none on their side or inverted); then, stalling, the nose turned toward the falling velocity.
+ */
+export function stepAtmosphere(s, c, p, dt) {
+  if (!(dt > 0)) return;
+  const lift = liftOf(s.velocity.length(), p);
+  fly(s, c, p, dt, ATMOSPHERE.yaw, ATMOSPHERE.authority + (1 - ATMOSPHERE.authority) * lift, lift);
+  upOf(s.quaternion, _dir);
+  s.velocity.y -= ATMOSPHERE.gravity * (1 - lift * Math.max(0, _dir.y)) * dt;
+  const speed = s.velocity.length();
+  if (lift < 1 && speed > 1e-6) {
+    forwardOf(s.quaternion, _fwd);
+    _dir.copy(s.velocity).divideScalar(speed);
+    const off = _fwd.angleTo(_dir);
+    _axis.crossVectors(_fwd, _dir);
+    if (off > 1e-6 && _axis.lengthSq() > 1e-12) {
+      s.quaternion.premultiply(_q.setFromAxisAngle(_axis.normalize(), Math.min(off, ATMOSPHERE.weathervane * (1 - lift) * dt))).normalize();
+    }
+  }
+}
+
+/**
+ * The flight step: yaw scaled by `yawScale`, the pilot's controls by `authority`, and the velocity's turn onto the
+ * nose by `align` (all 1 in space).
+ */
+function fly(s, c, p, dt, yawScale, authority, align) {
 
   // The tumble from a knock, in world space, decaying; the pilot's turns below work against it with what grip is left.
   const w = s.spin.length();
@@ -133,9 +174,10 @@ export function stepFlight(s, c, p, dt) {
   }
 
   // Rotate on local axes: pitch about +X, yaw right = negative about +Y, roll right = negative about +Z.
-  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_X, c.pitch * grip * p.pitchRate * dt));
-  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_Y, -c.yaw * grip * p.yawRate * dt));
-  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_Z, -c.roll * grip * p.rollRate * dt));
+  const control = grip * authority;
+  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_X, c.pitch * control * p.pitchRate * dt));
+  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_Y, -c.yaw * yawScale * control * p.yawRate * dt));
+  s.quaternion.multiply(_q.setFromAxisAngle(AXIS_Z, -c.roll * control * p.rollRate * dt));
   s.quaternion.normalize();
 
   s.throttle = clamp01(s.throttle + c.throttle * THROTTLE_RATE * dt);
@@ -154,7 +196,7 @@ export function stepFlight(s, c, p, dt) {
   if (off > 1e-6) {
     _axis.crossVectors(_dir, _fwd);
     if (_axis.lengthSq() < 1e-12) upOf(s.quaternion, _axis); // straight back: come round over the top
-    _dir.applyAxisAngle(_axis.normalize(), off * (1 - Math.exp(-p.alignRate * grip * dt)));
+    _dir.applyAxisAngle(_axis.normalize(), off * (1 - Math.exp(-p.alignRate * grip * align * dt)));
   }
 
   // The engines push along the nose, so speed is gained only as far as the velocity points that way; a ship
