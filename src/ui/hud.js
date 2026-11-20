@@ -6,12 +6,13 @@
 // as a steer marker with the dead zone, and says why the mouse isn't held.
 // Secondaries get a panel (charges and recharge per slot), a lock diamond that
 // closes onto the seeker's target, paint marks for the swarm and a charge ring
-// for the lance.
+// for the lance. Modules (E/F) get a row above it: an icon per module with its
+// cooldown sweep and the seconds left; the screen edge goes cool blue while cloaked.
 import * as THREE from 'three';
 import { leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { MAX_ENEMIES, CONVERGE_RANGE } from '../sim/world.js';
-import { STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
+import { MODULE_KEYS, STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -53,6 +54,44 @@ export function secondaryRows(player) {
 export function panelLayout(rows) {
   return rows.map((r) => `${r.key}:${r.name}:${r.level}/${r.max}`).join('|');
 }
+
+/**
+ * One row per equipped module for the HUD: its key, id, name, state, the seconds left of its effect (active)
+ * or its cooldown (cooling), and the share of the cooldown still to run (1 just after the end, 0 ready).
+ */
+export function moduleRows(player) {
+  return player.modules.map((m) => {
+    const state = m.active > 0 ? 'active' : m.cooldown > 0 ? 'cooling' : 'ready';
+    return {
+      key: MODULE_KEYS[m.slot].slice(3),
+      id: m.id,
+      name: ITEMS[m.id].name.toUpperCase(),
+      state,
+      left: state === 'active' ? m.active : state === 'cooling' ? m.cooldown : 0,
+      sweep: state === 'cooling' ? m.cooldown / m.stats.cooldown : 0,
+    };
+  });
+}
+
+/** What the module row is built from; it is rebuilt only when this changes (states and timers are drawn every frame). */
+export function moduleLayout(rows) {
+  return rows.map((r) => `${r.key}:${r.id}`).join('|');
+}
+
+/** Seconds left as the module row shows them: rounded up, to a tenth under 10 s. */
+export function moduleTime(left) {
+  const tenths = Math.ceil(left * 10 - 1e-9) / 10;
+  return tenths < 10 ? tenths.toFixed(1) : String(Math.ceil(left - 1e-9));
+}
+
+// 16-unit icons, one per module: an eye (cloak), a cross (repair), a lightning bolt (overdrive),
+// a small diamond wingman beside a ship's chevron (drone).
+const MODULE_ICONS = {
+  cloak: 'M1 8 Q8 1 15 8 Q8 15 1 8 Z M8 5.5 A2.5 2.5 0 1 0 8 10.5 A2.5 2.5 0 1 0 8 5.5 Z',
+  repair: 'M6.5 2h3v4.5H14v3H9.5V14h-3V9.5H2v-3h4.5Z',
+  overdrive: 'M9.5 1 L3.5 9 H7.5 L6.5 15 L12.5 7 H8.5 Z',
+  drone: 'M2 13 L6 3 L10 13 L6 10.5 Z M12.5 2 L15 4.5 L12.5 7 L10 4.5 Z',
+};
 
 /** Screen size of a target's bracket at this distance from the camera. */
 const bracketSize = (distance) => Math.max(18, Math.min(70, 2600 / Math.max(1, distance)));
@@ -117,11 +156,14 @@ export function createHud(root) {
   const fpsEl = el('div', 'fps', root, '-- FPS');
   const msg = el('div', 'message', root);
   const noticeEl = el('div', 'lock-notice', root);
+  const cloakTint = el('div', 'cloak-tint', root);
   let noticeShown = '';
   let msgTimer = 0;
 
-  // Secondary panel, bottom right. Rows are rebuilt only when the equipped set changes.
-  const panel = el('div', 'secondaries', root);
+  // Bottom right: the module row above the secondary panel. Rows are rebuilt only when the equipped set changes.
+  const bay = el('div', 'bay', root);
+  const moduleBar = el('div', 'modules', bay);
+  const panel = el('div', 'secondaries', bay);
   let shownLayout = '';
   let panelRows = [];
   function updatePanel(player) {
@@ -146,6 +188,32 @@ export function createHud(root) {
       ui.pipEls.forEach((pip, k) => pip.classList.toggle('on', k < r.charges));
       ui.fill.style.transform = `scaleX(${r.recharge.toFixed(3)})`;
       ui.row.classList.toggle('empty', r.charges === 0);
+    });
+  }
+
+  let shownModules = '';
+  let moduleUi = [];
+  function updateModules(player) {
+    const rows = moduleRows(player);
+    const layout = moduleLayout(rows);
+    if (layout !== shownModules) {
+      shownModules = layout;
+      moduleBar.replaceChildren();
+      moduleUi = rows.map((r) => {
+        const cell = el('div', 'mod', moduleBar);
+        cell.title = r.name;
+        el('span', 'mod-key', cell, r.key);
+        const dial = el('span', 'mod-dial', cell);
+        const icon = svg('svg', { class: 'mod-icon', viewBox: '0 0 16 16' }, dial);
+        svg('path', { d: MODULE_ICONS[r.id] }, icon);
+        return { cell, dial, time: el('span', 'mod-time', cell) };
+      });
+    }
+    rows.forEach((r, i) => {
+      const ui = moduleUi[i];
+      ui.cell.dataset.state = r.state;
+      ui.dial.style.setProperty('--sweep', r.sweep.toFixed(3));
+      ui.time.textContent = r.state === 'ready' ? '' : moduleTime(r.left);
     });
   }
 
@@ -286,7 +354,7 @@ export function createHud(root) {
         bracket.setAttribute('x', s.x - size / 2); bracket.setAttribute('y', s.y - size / 2);
         bracket.setAttribute('width', size); bracket.setAttribute('height', size);
         bracket.style.display = '';
-        const aim = leadTarget(me.position, targetAt, rel, sim.tuning.boltSpeed, w);
+        const aim = leadTarget(me.position, targetAt, rel, p.primary.shot.speed, w); // as the sim aims the guns
         if (aim) {
           const l = projectToScreen(aim, camera, width, height);
           lead.setAttribute('transform', `translate(${l.x},${l.y - 8.5}) rotate(45)`);
@@ -298,6 +366,8 @@ export function createHud(root) {
       }
 
       updatePanel(p);
+      updateModules(p);
+      cloakTint.classList.toggle('on', p.cloaked);
       updateCues(p, view, camera, width, height, cx, cy);
 
       for (const side of Object.keys(flashLevel)) {

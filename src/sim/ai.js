@@ -133,11 +133,18 @@ function randomUnit(rng, out) {
   return out.set(s * Math.cos(a), s * Math.sin(a), z);
 }
 
-/** Target the player while alive; otherwise loiter around the respawn point. */
-function target(sim) {
+/**
+ * What the enemies fly at: the player while they can see them; where they last saw them while the player is
+ * cloaked; otherwise (the player is dead) the respawn point, to loiter there.
+ */
+export function target(sim) {
   const p = sim.player;
-  return p.alive ? p.flight : { position: sim.respawnPoint, velocity: sim.zero };
+  if (!p.alive) return { position: sim.respawnPoint, velocity: sim.zero };
+  return p.cloaked ? { position: sim.lastSeen, velocity: sim.zero } : p.flight;
 }
+
+/** The enemies can see the player: alive and not cloaked. Only then do they fire, charge or boost at them. */
+const visible = (sim) => sim.player.alive && !sim.player.cloaked;
 
 function steer(ship, sim, seekDir, avoidWeight) {
   _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid), avoidWeight);
@@ -188,7 +195,7 @@ function dart(ship, sim, dt) {
   _desired.copy(dir);
   separation(ship, sim, _desired);
   const c = steer(ship, sim, _desired.normalize(), 1.5);
-  return { ...c, throttle, boost: false, fire: sim.player.alive && angle < DART_FIRE_CONE && dist < DART_FIRE_RANGE };
+  return { ...c, throttle, boost: false, fire: visible(sim) && angle < DART_FIRE_CONE && dist < DART_FIRE_RANGE };
 }
 
 function strafer(ship, sim, dt) {
@@ -226,7 +233,7 @@ function strafer(ship, sim, dt) {
     ai.mode = 'orbit';
     ai.timer = sim.rng.range(3, 5);
   }
-  const firing = sim.player.alive && ai.burst > 0 && ai.burst < STRAFER_BURST_TIME;
+  const firing = visible(sim) && ai.burst > 0 && ai.burst < STRAFER_BURST_TIME;
   const throttle = throttleFor(f, params, Math.max(STRAFER_CRUISE, playerSpeed + STRAFER_MARGIN));
   return { ...steer(ship, sim, dir, 1.5), throttle, boost: false, fire: firing };
 }
@@ -238,8 +245,8 @@ function rammer(ship, sim) {
   _aim.copy(t.velocity).multiplyScalar(lead).add(t.position);
   const dir = _aim.sub(f.position).normalize();
   const angle = forwardOf(f.quaternion, _fwd).angleTo(dir);
-  ship.ai.charge = sim.player.alive ? Math.max(0, Math.min(1, 1 - dist / 250)) : 0;
-  return { ...steer(ship, sim, dir, 0.8), throttle: 1, boost: sim.player.alive && angle < RAMMER_BOOST_CONE && dist < 300, fire: false };
+  ship.ai.charge = visible(sim) ? Math.max(0, Math.min(1, 1 - dist / 250)) : 0;
+  return { ...steer(ship, sim, dir, 0.8), throttle: 1, boost: visible(sim) && angle < RAMMER_BOOST_CONE && dist < 300, fire: false };
 }
 
 /** Fresh per-ship AI state for a role. */

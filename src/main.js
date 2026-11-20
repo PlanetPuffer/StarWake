@@ -79,8 +79,11 @@ function falloff(pos) {
 function route(ev) {
   switch (ev.type) {
     case 'shot':
-      if (ev.owner === 'player') audio.blaster();
-      else audio.enemyBlaster(falloff(ev.pos));
+      if (ev.owner !== 'player') audio.enemyBlaster(falloff(ev.pos));
+      else if (ev.drone) audio.blaster(0.4);
+      else if (ev.weapon === 'scatter') audio.scatter();
+      else if (ev.weapon === 'rail') audio.rail();
+      else audio.blaster();
       break;
     case 'hit': audio.hit(ev.shield, falloff(ev.pos)); break;
     case 'explode': audio.explosion(ev.size, falloff(ev.pos)); break;
@@ -99,10 +102,23 @@ function route(ev) {
     case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
     case 'flakFire': audio.flak(); break;
-    case 'burst': audio.explosion(ev.radius / 15, falloff(ev.pos)); break;
+    case 'burst':
+      audio.explosion(ev.radius / 15, falloff(ev.pos));
+      if (ev.kind === 'nova') hud.message('NOVA', 1);
+      break;
     case 'mineDrop': audio.mineDrop(); break;
     case 'mineArm': audio.mineArm(falloff(ev.pos)); break;
     case 'emp': audio.emp(); break;
+    case 'cloak':
+      audio.cloak(ev.on);
+      hud.message(ev.on ? 'CLOAKED' : 'VISIBLE', 1.2);
+      break;
+    case 'module':
+      if (!ev.on) break;
+      if (ev.id === 'repair') audio.repair();
+      else if (ev.id === 'overdrive') audio.overdrive();
+      else if (ev.id === 'drone') audio.droneLaunch();
+      break;
     default: break;
   }
 }
@@ -223,6 +239,7 @@ const screens = createScreens(document.getElementById('screen'), {
  * the pause screen never swaps or refills weapons.
  */
 const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
+  tuning,
   onClose(next) {
     loadout = next;
     storage.set('loadout', loadout);

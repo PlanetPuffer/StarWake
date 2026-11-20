@@ -32,6 +32,18 @@ test('spawn copies its vectors instead of keeping the caller objects', () => {
   p.forEachActive((b) => assert.equal(b.pos.x, 5));
 });
 
+test('a projectile has a look and a number of ships it may hit, and a reused slot forgets what it hit', () => {
+  const p = createProjectiles(1);
+  p.spawn(shot());
+  p.forEachActive((b) => {
+    assert.deepEqual([b.kind, b.pierce, b.hits], ['bolt', 1, []], 'defaults');
+    b.hits.push(7);
+    p.kill(b);
+  });
+  p.spawn(shot({ kind: 'slug', pierce: 3 }));
+  p.forEachActive((b) => assert.deepEqual([b.kind, b.pierce, b.hits], ['slug', 3, []]));
+});
+
 test('expired and killed projectiles free their slots', () => {
   const p = createProjectiles(2);
   p.spawn(shot({ life: 0.5 }));

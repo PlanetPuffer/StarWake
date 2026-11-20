@@ -1,7 +1,8 @@
-// The arsenal catalogue: every equippable item, its kind and how it is used,
-// and its numbers at upgrade levels 1 and 5. Levels in between interpolate
+// The arsenal catalogue: every equippable item (primary, secondary, shield or
+// module), how a secondary's trigger is used, and its numbers at upgrade levels 1 and 5. Levels in between interpolate
 // linearly; counts round to whole numbers. Pure data — the runtime lives in
-// weapons.js and the world.
+// guns.js (primaries), weapons.js (secondaries), modules.js (shields and modules)
+// and the world.
 
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 5;
@@ -12,6 +13,27 @@ export const MAX_LEVEL = 5;
 //   charge hold to charge, release fully charged to fire (early: nothing)
 //   click  fire on press
 export const ITEMS = {
+  pulse: {
+    kind: 'primary', name: 'Pulse blasters',
+    blurb: 'The all-round guns: a steady stream of bolts from both wings.',
+    base: {},
+    l1: { rate: 8, damage: 10 },
+    l5: { rate: 12, damage: 16 },
+  },
+  scatter: {
+    kind: 'primary', name: 'Scatter gun',
+    blurb: 'Eight pellets in a tight cone. Short reach, hits hard up close and into packs.',
+    base: { pellets: 8, cone: 5, speed: 420, range: 300 },
+    l1: { rate: 2.2, damage: 6 },
+    l5: { rate: 3, damage: 9 },
+  },
+  rail: {
+    kind: 'primary', name: 'Rail driver',
+    blurb: 'A slow-firing, very fast slug that punches through several ships in a line.',
+    base: { speed: 1400, range: 1400 },
+    l1: { rate: 1.4, damage: 55, pierce: 2 },
+    l5: { rate: 2, damage: 90, pierce: 4 },
+  },
   seeker: {
     kind: 'secondary', use: 'lock', name: 'Seeker missile',
     blurb: 'Hold on a target until the lock lands, then release: one homing missile.',
@@ -54,11 +76,71 @@ export const ITEMS = {
     l1: { radius: 150, stun: 2, charges: 1, recharge: 18 },
     l5: { radius: 250, stun: 4, charges: 1, recharge: 11 },
   },
+  standard: {
+    kind: 'shield', name: 'Standard shield',
+    blurb: 'A balanced shield: fair capacity, back up a few seconds after the last hit.',
+    base: { regenDelay: 3 },
+    l1: { capacity: 50, regenRate: 15 },
+    l5: { capacity: 80, regenRate: 22 },
+  },
+  rapid: {
+    kind: 'shield', name: 'Rapid shield',
+    blurb: 'Thin, but it starts recharging almost at once and refills fast.',
+    base: { regenDelay: 1.2 },
+    l1: { capacity: 35, regenRate: 25 },
+    l5: { capacity: 55, regenRate: 35 },
+  },
+  bulwark: {
+    kind: 'shield', name: 'Bulwark shield',
+    blurb: 'Takes a beating, but waits long and refills slowly once it is down.',
+    base: { regenDelay: 5 },
+    l1: { capacity: 90, regenRate: 10 },
+    l5: { capacity: 140, regenRate: 15 },
+  },
+  nova: {
+    kind: 'shield', name: 'Nova shield',
+    blurb: 'When it breaks it lets out a shockwave that hurts every enemy close by.',
+    base: { regenDelay: 3, novaRadius: 40 },
+    l1: { capacity: 45, regenRate: 15, novaDamage: 40 },
+    l5: { capacity: 70, regenRate: 22, novaDamage: 80 },
+  },
+  cloak: {
+    kind: 'module', name: 'Cloak',
+    blurb: 'Vanish: enemies stop firing and hunt where they last saw you. Firing breaks it.',
+    base: {},
+    l1: { duration: 4, cooldown: 20 },
+    l5: { duration: 7, cooldown: 12 },
+  },
+  repair: {
+    kind: 'module', name: 'Repair',
+    blurb: 'Patches the hull over three seconds.',
+    base: { duration: 3 },
+    l1: { amount: 25, cooldown: 30 },
+    l5: { amount: 50, cooldown: 20 },
+  },
+  overdrive: {
+    kind: 'module', name: 'Overdrive',
+    blurb: 'Your primary fires faster and hits harder for a few seconds.',
+    base: { rateMul: 1.6, damageMul: 1.25 },
+    l1: { duration: 5, cooldown: 25 },
+    l5: { duration: 8, cooldown: 15 },
+  },
+  drone: {
+    kind: 'module', name: 'Wingman drone',
+    blurb: 'A drone flies beside you for a while and shoots whatever you target.',
+    base: { fireRate: 3, damage: 8, range: 450 },
+    l1: { duration: 15, cooldown: 30 },
+    l5: { duration: 25, cooldown: 20 },
+  },
 };
 
-export const SECONDARY_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'secondary');
+const idsOf = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
+export const PRIMARY_IDS = idsOf('primary');
+export const SECONDARY_IDS = idsOf('secondary');
+export const SHIELD_IDS = idsOf('shield');
+export const MODULE_IDS = idsOf('module');
 
-const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive']);
+const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets']);
 
 /** An item's numbers at `level` (clamped to 1–5 and rounded down to a whole level). Throws on an unknown id. */
 export function statsFor(id, level) {

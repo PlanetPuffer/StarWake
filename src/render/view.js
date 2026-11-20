@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
 import { createAsteroids } from './asteroids.js';
-import { buildShipMesh } from './ships.js';
+import { buildShipMesh, cloakOpacity } from './ships.js';
+import { createDroneView } from './drone.js';
 import { createEffects } from './effects.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks } from './camera.js';
@@ -35,6 +36,7 @@ export function createView(sim, gfx) {
   root.add(asteroids.object);
   const effects = createEffects(root);
   const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
+  const drone = createDroneView(root);
   const dust = createSpaceDust();
   root.add(dust.object);
   const streaks = createSpeedStreaks();
@@ -123,6 +125,8 @@ export function createView(sim, gfx) {
       const player = sim.player;
       const p = ships.get(player.id);
       boostT += ((player.alive && player.flight.boosting ? 1 : 0) - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
+      if (p) p.mesh.userData.setCloak(player.cloaked ? cloakOpacity(time) : 1);
+      drone.update(sim.drone, alpha, time);
       if (player.alive && p) {
         updateChaseCamera(camera, rig, p.mesh.position, aimQuaternion, dt, boostT, sim.tuning.boostFov);
       }
@@ -143,6 +147,7 @@ export function createView(sim, gfx) {
       for (const id of [...ships.keys()]) removeShip(id);
       asteroids.dispose();
       ordnance.dispose();
+      drone.dispose();
       effects.dispose();
       dust.dispose();
       camera.remove(streaks.object);

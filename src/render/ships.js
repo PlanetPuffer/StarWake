@@ -1,10 +1,16 @@
 // Turns a ShipPlan into a mesh: one merged geometry per material, plus engine
-// glows and exhaust flames that the view scales with throttle and boost.
+// glows and exhaust flames that the view scales with throttle and boost, and the
+// faint shimmer a cloaked ship shows.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { glowTexture } from './textures.js';
 
 const GLOW_BOOST = 3.2; // HDR multiplier so glow parts catch the bloom
+
+/** A cloaked ship's opacity at `time`: a faint, uneven flicker between 0.08 and 0.2. */
+export function cloakOpacity(time) {
+  return 0.14 + 0.06 * Math.sin(time * 11.3) * Math.sin(time * 3.7);
+}
 
 /**
  * Open cone from the nozzle (z = 0) back to its tip (z = 1). Vertex colours fade
@@ -117,6 +123,19 @@ export function buildShipMesh(plan, palette) {
     },
     setGlow(level) {
       materials.glow.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.6 + level * 2.4));
+    },
+    /** Draw the hull at `opacity` (1: solid, as built). Below 1 it is see-through and the engines are dark. */
+    setCloak(opacity) {
+      const see = opacity < 1;
+      for (const mat of Object.values(materials)) {
+        if (mat.transparent !== see) {
+          mat.transparent = see;
+          mat.depthWrite = !see;
+          mat.needsUpdate = true;
+        }
+        mat.opacity = see ? opacity : 1;
+      }
+      for (const { sprite, flame } of engines) sprite.visible = flame.visible = !see;
     },
     dispose() {
       geometries.forEach((g) => g.dispose());

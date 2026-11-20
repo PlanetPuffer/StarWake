@@ -14,11 +14,13 @@ import { TUNING_DEFAULTS } from './tuning.js';
 import { createOrdnance } from './ordnance.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
+import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
+import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'playerRespawn', 'boundary',
-  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp',
+  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -30,6 +32,8 @@ export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 const MAX_PROJECTILES = 400;
 const EXTRA_ASTEROIDS = 200; // the rock list holds at most this many more than the field starts with
 const BOLT_RADIUS = 0.6;
+const DRONE_STATION = [7, 3, 6]; // the wingman drone keeps 7 right, 3 up and 6 back of the player (the nose is -z)
+const DRONE_FOLLOW = 6;          // per second: how fast it eases back onto that station
 const ENEMY_BOLT_LIFE = 2;
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
@@ -75,6 +79,11 @@ const _from = new Vector3();
 const _to = new Vector3();
 const _c = new Vector3();
 const _mid = new Vector3();
+const _right = new Vector3();
+const _up = new Vector3();
+const _dir = new Vector3();
+const _pattern = [];
+const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -101,7 +110,7 @@ export function spreadDirection(dir, degrees, rng, out) {
     .normalize();
 }
 
-/** `loadout` is a valid loadout (see mergeLoadout); the player's secondaries are armed from it. */
+/** `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. */
 export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT }) {
   const plan = planSandbox(seed);
   const rng = createRng(seed).fork('sim');
@@ -128,12 +137,13 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   ];
   const star = bodies[1];
 
-  function makeShip(role, faction, flightParams, hull, shield, position, quaternion) {
+  /** `dmg` is the ship's damage state; the player's is null until armLoadout gives it a hull and the shield. */
+  function makeShip(role, faction, flightParams, dmg, position, quaternion) {
     const shipPlan = planShip(rng, role);
     return {
       id: nextId++, role, plan: shipPlan, palette: pickPalette(rng, faction), radius: shipPlan.radius,
       flight: createFlightState({ position, quaternion, params: flightParams }),
-      dmg: createDamageable({ hull, shield }),
+      dmg,
       ai: role === 'player' ? null : createAiState(role, rng),
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       stun: 0, // seconds an EMP leaves the ship drifting
@@ -144,11 +154,13 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   const sim = {
     seed, plan, tuning, rng, time: 0, kills: 0, invincible: false,
     asteroids, asteroidGrid, bodies, respawnPoint, zero: new Vector3(),
+    lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is cloaked)
+    drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     loadout,
     enemies: [],
-    player: makeShip('player', 'player', tuning, tuning.playerHull, tuning.playerShield, respawnPoint, new Quaternion()),
+    player: makeShip('player', 'player', tuning, null, respawnPoint, new Quaternion()),
     respawnTimer: 0,
     spawnTimer: 2,
     firstContact: true, // the next group the spawner sends comes from ahead, crossing
@@ -165,7 +177,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       const stats = ROLE_STATS[role];
       const aim = sim.player.alive ? sim.player.flight.position : respawnPoint;
       const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
-      const ship = makeShip(role, 'raider', stats.flight, stats.hull, stats.shield, pos, heading);
+      const ship = makeShip(role, 'raider', stats.flight, createDamageable({ hull: stats.hull, shield: stats.shield }), pos, heading);
       sim.enemies.push(ship);
       emit({ type: 'spawn', ship });
       return ship;
@@ -199,7 +211,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       sim.loadout = next;
     },
     /** Arm `sim.loadout` now, with full charges: for the title screen, before the ship has launched. */
-    rearm: armSecondaries,
+    rearm: armLoadout,
     /** Drop every lock, paint and charge in progress (the game pauses); the trigger must be let go before it counts again. */
     cancelHolds,
     step,
@@ -210,21 +222,118 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   player.hasLead = false;
   player.leadAngle = Infinity;  // nose to lead point, radians
   player.onTarget = false;      // a shot fired now would be helped onto (or already meet) the target
+  player.primary = null;        // the equipped primary and this step's shot (see guns.js)
+  player.scatterTurn = 0;       // the scatter pattern's rotation, turned every shot so pellets don't repeat
   player.secondaries = [];      // one runtime state per filled, open secondary slot (see weapons.js)
   player.selected = 0;          // the one the right mouse fires
-  armSecondaries();
+  player.modules = [];          // one runtime state per filled, open module slot (see modules.js)
+  player.shield = null;         // the equipped shield's numbers on this ship (see modules.js shieldFor)
+  player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
+  player.cloaked = false;       // a cloak is running: the enemies fly to sim.lastSeen and hold fire
+  armLoadout();
 
-  /** Arm `sim.loadout` with full charges, keeping the selected slot if it is still filled (else the first weapon). */
-  function armSecondaries() {
-    const { secondarySlots, secondaries } = sim.loadout;
+  /**
+   * Arm `sim.loadout`: the primary; a full hull and the shield; and the secondaries with full charges, keeping
+   * the selected slot if it is still filled (else the first weapon).
+   */
+  function armLoadout() {
+    const { primary, secondarySlots, secondaries, shield } = sim.loadout;
+    player.primary = createPrimary(primary.id, primary.level);
+    player.shield = shieldFor(shield, tuning);
+    const s = player.shield;
+    player.dmg = createDamageable({ hull: tuning.playerHull, shield: s.capacity, regenDelay: s.regenDelay, regenRate: s.regenRate });
+    player.novaArmed = true;
     const selectedSlot = player.secondaries[player.selected]?.slot;
     // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
     player.secondaries = secondaries.slice(0, secondarySlots).flatMap((s, slot) => (s ? [createSecondary(s.id, s.level, slot)] : []));
     player.selected = Math.max(0, player.secondaries.findIndex((s) => s.slot === selectedSlot));
+    const { moduleSlots, modules } = sim.loadout;
+    player.modules = modules.slice(0, moduleSlots).flatMap((m, slot) => (m ? [createModule(m.id, m.level, slot)] : []));
+    player.cloaked = false;
   }
 
+  /** Drop holds and make every trigger and module key be let go before it counts again (a pause, death, respawn). */
   function cancelHolds() {
     for (const s of player.secondaries) resetSecondary(s);
+    for (const m of player.modules) m.wasHeld = true;
+  }
+
+  /** A module started or stopped; the cloak also says so on its own, for the cues that only care about it. */
+  function announce(m, on) {
+    emit({ type: 'module', id: m.id, slot: m.slot, on });
+    if (m.id === 'cloak') emit({ type: 'cloak', on });
+  }
+
+  /**
+   * Step every module (key E is slot 0, F slot 1), announce starts and ends, and apply their effects: repair
+   * heals, and the cloak hides the player while it runs.
+   */
+  function stepModules(controls, dt) {
+    for (const m of player.modules) {
+      const held = player.alive && controls.modules?.[m.slot] === true;
+      const r = stepModule(m, held, dt);
+      if (r) announce(m, r === 'start');
+      if (m.id === 'repair' && m.active > 0 && player.alive) {
+        const d = player.dmg;
+        d.hull = Math.min(d.hullMax, d.hull + (m.stats.amount / m.stats.duration) * dt);
+      }
+    }
+    player.cloaked = player.alive && player.modules.some((m) => m.id === 'cloak' && m.active > 0);
+  }
+
+  /** The player fired a weapon: a running cloak breaks (its cooldown starts). */
+  function breakCloak() {
+    if (!player.cloaked) return;
+    for (const m of player.modules) if (m.id === 'cloak' && endModule(m)) announce(m, false);
+    player.cloaked = false;
+  }
+
+  /** The running overdrive's multipliers for the primary, or null. */
+  function overdriveBoost() {
+    const m = player.modules.find((x) => x.id === 'overdrive' && x.active > 0);
+    return m ? m.stats : null;
+  }
+
+  /** The ship died: every running module stops. */
+  function endModules() {
+    for (const m of player.modules) if (endModule(m)) announce(m, false);
+    player.cloaked = false;
+  }
+
+  /**
+   * The wingman drone, while its module runs: it keeps station beside the player (moving with them and easing
+   * onto the station point) and fires player bolts at the player's target, led, when it is in range. It holds
+   * fire while the player is cloaked. Nothing hits it and it hits nothing but with its bolts.
+   */
+  function stepDrone(dt) {
+    const d = sim.drone;
+    const m = player.alive ? player.modules.find((x) => x.id === 'drone' && x.active > 0) : null;
+    if (!m) {
+      d.active = false;
+      return;
+    }
+    const f = player.flight;
+    _v.set(DRONE_STATION[0], DRONE_STATION[1], DRONE_STATION[2]).applyQuaternion(f.quaternion).add(f.position);
+    if (!d.active) {
+      d.active = true;
+      d.pos.copy(_v);
+      d.prev.copy(_v);
+      d.fireCooldown = 0;
+    } else {
+      d.prev.copy(d.pos);
+      d.pos.addScaledVector(f.velocity, dt).lerp(_v, 1 - Math.exp(-DRONE_FOLLOW * dt));
+    }
+    d.vel.copy(d.pos).sub(d.prev).divideScalar(dt);
+    const st = m.stats, t = player.target;
+    const canFire = t?.alive === true && !player.cloaked && d.pos.distanceTo(t.flight.position) <= st.range;
+    if (!trigger(d, canFire, 1 / st.fireRate, dt)) return;
+    _rel.copy(t.flight.velocity).sub(d.vel);
+    if (leadTarget(d.pos, t.flight.position, _rel, tuning.boltSpeed, _gunLead)) _n.copy(_gunLead).sub(d.pos).normalize();
+    else _n.copy(t.flight.position).sub(d.pos).normalize();
+    _w.copy(_n).multiplyScalar(tuning.boltSpeed).add(d.vel);
+    if (sim.projectiles.spawn({ pos: d.pos, vel: _w, damage: st.damage, owner: 'player', life: tuning.boltLife, radius: BOLT_RADIUS })) {
+      emit({ type: 'shot', owner: 'player', id: -1, drone: true, pos: d.pos.clone(), dir: _n.clone() });
+    }
   }
 
   /** Inside the arena, clear of rocks, and away from the planet and the star's heat. */
@@ -271,6 +380,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role });
     if (ship === player) {
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
+      endModules();
       emit({ type: 'playerDestroyed' });
       sim.respawnTimer = RESPAWN_DELAY;
       return;
@@ -287,9 +397,20 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: r.shieldDamage > 0 });
     if (ship === player) {
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
-      if (r.shieldBroken) emit({ type: 'shieldDown' });
+      if (r.shieldBroken) {
+        emit({ type: 'shieldDown' });
+        if (player.shield.novaDamage > 0 && player.novaArmed) novaBlast();
+      }
     }
     if (r.destroyed) destroy(ship, byPlayer);
+  }
+
+  /** The nova shield broke: a shockwave around the player hurts every enemy close by. */
+  function novaBlast() {
+    const { novaRadius, novaDamage } = player.shield;
+    player.novaArmed = false;
+    emit({ type: 'burst', kind: 'nova', pos: player.flight.position.clone(), radius: novaRadius });
+    blast(player.flight.position, novaRadius, novaDamage);
   }
 
   /**
@@ -307,25 +428,57 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     return false;
   }
 
-  function fire(ship, speed, damage, life, owner) {
+  /** The ship's next gun, in world space, written to `out` (the guns take turns). */
+  function nextMuzzle(ship, out) {
     const guns = ship.plan.guns;
     const g = guns[ship.gunIndex++ % guns.length];
+    return out.set(g[0], g[1], g[2]).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
+  }
+
+  function fireEnemy(ship) {
     const f = ship.flight;
-    _v.set(g[0], g[1], g[2]).applyQuaternion(f.quaternion).add(f.position);
-    forwardOf(f.quaternion, _n);
-    if (owner === 'enemy') spreadDirection(_n, tuning.enemySpread, rng, _n);
-    else aimPlayerBolt(_v, _n);
-    _w.copy(_n).multiplyScalar(speed).add(f.velocity);
-    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage, owner, life, radius: BOLT_RADIUS })) {
-      emit({ type: 'shot', owner, id: ship.id, pos: _v.clone(), dir: _n.clone() });
+    nextMuzzle(ship, _v);
+    spreadDirection(forwardOf(f.quaternion, _n), tuning.enemySpread, rng, _n);
+    _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
+    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
+      emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
     }
+  }
+
+  function spawnPlayerBolt(pos, dir, shot) {
+    _w.copy(dir).multiplyScalar(shot.speed).add(player.flight.velocity);
+    return sim.projectiles.spawn({
+      pos, vel: _w, damage: shot.damage, owner: 'player', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
+    });
+  }
+
+  /** One pull of the primary's trigger: a bolt or slug, or the scatter gun's pellets around the aimed line. */
+  function firePrimary(shot) {
+    const f = player.flight;
+    nextMuzzle(player, _v);
+    aimPlayerBolt(_v, _n, shot.speed);
+    let fired = false;
+    if (shot.pellets === 1) fired = spawnPlayerBolt(_v, _n, shot);
+    else {
+      rightOf(f.quaternion, _right);
+      upOf(f.quaternion, _up);
+      scatterPattern(shot.pellets, shot.cone, player.scatterTurn, _pattern);
+      player.scatterTurn = (player.scatterTurn + GOLDEN) % (Math.PI * 2);
+      for (const p of _pattern) {
+        _dir.copy(_n).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();
+        if (spawnPlayerBolt(_v, _dir, shot)) fired = true;
+      }
+    }
+    if (!fired) return;
+    emit({ type: 'shot', owner: 'player', id: player.id, weapon: player.primary.id, pos: _v.clone(), dir: _n.clone() });
+    breakCloak();
   }
 
   /**
    * Choose the player's target (nearest the aim, inside the cone and range, sticky against near-ties)
-   * and work out its lead point and whether a shot fired now would be on target.
+   * and work out its lead point (for a shot at `speed`) and whether a shot fired now would be on target.
    */
-  function aimAtTarget(aimDir) {
+  function aimAtTarget(aimDir, speed) {
     player.onTarget = false;
     player.hasLead = false;
     player.leadAngle = Infinity;
@@ -352,7 +505,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     player.target = current;
     if (!current) return;
     _rel.copy(current.flight.velocity).sub(player.flight.velocity);
-    if (!leadTarget(pos, current.flight.position, _rel, tuning.boltSpeed, player.lead)) return;
+    if (!leadTarget(pos, current.flight.position, _rel, speed, player.lead)) return;
     player.hasLead = true;
     _v.copy(player.lead).sub(pos);
     player.leadAngle = forwardOf(player.flight.quaternion, _n).angleTo(_v);
@@ -361,15 +514,15 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   }
 
   /**
-   * The direction for a player bolt leaving `gun`: straight onto the target's lead point when the nose is
-   * inside the aim-assist cone, otherwise along a line that meets the boresight at the target's range
+   * The direction for a player shot at `speed` leaving `gun`: straight onto the target's lead point when the
+   * nose is inside the aim-assist cone, otherwise along a line that meets the boresight at the target's range
    * (or CONVERGE_RANGE), so the two wing guns converge where the player is aiming.
    */
-  function aimPlayerBolt(gun, out) {
+  function aimPlayerBolt(gun, out, speed) {
     const f = player.flight;
     if (player.hasLead && tuning.aimAssist > 0 && player.leadAngle <= tuning.aimAssist * DEG) {
       _rel.copy(player.target.flight.velocity).sub(f.velocity);
-      if (leadTarget(gun, player.target.flight.position, _rel, tuning.boltSpeed, _gunLead)) {
+      if (leadTarget(gun, player.target.flight.position, _rel, speed, _gunLead)) {
         out.copy(_gunLead).sub(gun).normalize();
         return;
       }
@@ -447,36 +600,53 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
 
   function collideBolts() {
     sim.projectiles.forEachActive((b) => {
-      const targets = b.owner === 'player' ? sim.enemies : (player.alive ? [player] : []);
-      for (const ship of targets) {
-        if (!ship.alive) continue;
-        const t = segmentSphereHit(b.prev, b.pos, ship.flight.position, ship.radius * HIT_SCALE + b.radius);
-        if (t === null) continue;
-        _v.copy(b.prev).lerp(b.pos, t);
-        _w.copy(b.prev).sub(ship.flight.position).normalize();
-        sim.projectiles.kill(b);
-        hurt(ship, b.damage, _v, _w, b.owner === 'player');
-        return;
-      }
+      // What stops the bolt this step, if anything: the nearest rock or body its segment reaches.
+      let stopT = Infinity, rock = null;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
       _near.length = 0;
       asteroidGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
       for (const a of _near) {
         if (!a.alive) continue;
         const t = segmentSphereHit(b.prev, b.pos, a.pos, a.radius + b.radius);
-        if (t === null) continue;
-        sim.projectiles.kill(b);
-        emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, t), shield: false });
-        a.hp -= b.damage;
-        if (a.hp <= 0) shatter(a);
-        return;
+        if (t !== null && t < stopT) { stopT = t; rock = a; }
       }
       for (const body of bodies) {
-        if (b.pos.distanceToSquared(body.pos) < body.radius * body.radius) {
+        const t = segmentSphereHit(b.prev, b.pos, body.pos, body.radius);
+        if (t !== null && t < stopT) { stopT = t; rock = null; }
+      }
+
+      // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
+      // several; each is hurt once). Kept sorted as found: a step crosses few ships.
+      const targets = b.owner === 'player' ? sim.enemies : (player.alive ? [player] : []);
+      let n = 0;
+      for (const ship of targets) {
+        if (!ship.alive || b.hits.includes(ship.id)) continue;
+        const t = segmentSphereHit(b.prev, b.pos, ship.flight.position, ship.radius * HIT_SCALE + b.radius);
+        if (t === null || t >= stopT) continue;
+        let i = n++;
+        for (; i > 0 && _hitTs[i - 1] > t; i--) { _hitTs[i] = _hitTs[i - 1]; _hitShips[i] = _hitShips[i - 1]; }
+        _hitTs[i] = t; _hitShips[i] = ship;
+      }
+      for (let i = 0; i < n; i++) {
+        const ship = _hitShips[i];
+        _v.copy(b.prev).lerp(b.pos, _hitTs[i]);
+        _w.copy(b.prev).sub(ship.flight.position).normalize();
+        b.hits.push(ship.id);
+        hurt(ship, b.damage, _v, _w, b.owner === 'player');
+        if (--b.pierce <= 0) {
           sim.projectiles.kill(b);
+          _hitShips.fill(null, 0, n);
           return;
         }
       }
+      _hitShips.fill(null, 0, n);
+      if (stopT === Infinity) return;
+
+      sim.projectiles.kill(b);
+      if (!rock) return;
+      emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false });
+      rock.hp -= b.damage;
+      if (rock.hp <= 0) shatter(rock);
     });
   }
 
@@ -517,11 +687,10 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     f.position.copy(fresh.position);
     f.quaternion.copy(fresh.quaternion);
     f.velocity.copy(fresh.velocity);
-    player.dmg = createDamageable({ hull: tuning.playerHull, shield: tuning.playerShield });
     player.alive = true;
     player.outside = false;
     player.fireCooldown = 0;
-    armSecondaries();
+    armLoadout();
     cancelHolds(); // a trigger held through death must be let go before it counts, as after a pause or a switch
     emit({ type: 'playerRespawn' });
   }
@@ -558,7 +727,10 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (s.painted.length > paintedBefore) emit({ type: 'paint', targetId: s.painted[s.painted.length - 1].id });
-      if (shot && fireSecondary(s.stats, shot)) spendCharge(s);
+      if (shot && fireSecondary(s.stats, shot)) {
+        spendCharge(s);
+        breakCloak();
+      }
     }
   }
 
@@ -779,16 +951,16 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       keepInside(e, dt);
     });
 
-    aimAtTarget(controls.aimDir);
-    if (trigger(player, player.alive && controls.fire, 1 / tuning.fireRate, dt)) {
-      fire(player, tuning.boltSpeed, tuning.boltDamage, tuning.boltLife, 'player');
-    }
+    const shot = primaryShot(player.primary, tuning, overdriveBoost());
+    aimAtTarget(controls.aimDir, shot.speed);
+    if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
-      if (trigger(e, enemyControls[i].fire && e.plan.guns.length > 0, ROLE_STATS[e.role].fireInterval, dt)) {
-        fire(e, tuning.enemyBoltSpeed, tuning.enemyBoltDamage, ENEMY_BOLT_LIFE, 'enemy');
-      }
+      if (trigger(e, enemyControls[i].fire && e.plan.guns.length > 0, ROLE_STATS[e.role].fireInterval, dt)) fireEnemy(e);
     });
     stepSecondaries(controls, dt);
+    if (player.alive && !player.cloaked) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
+    stepModules(controls, dt);
+    stepDrone(dt);
 
     sim.projectiles.step(dt);
     collideBolts();
@@ -799,7 +971,10 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     for (const e of sim.enemies) if (e.alive) collideTerrain(e, dt);
     compactEnemies();
 
-    if (player.alive) stepDamageable(player.dmg, dt);
+    if (player.alive) {
+      stepDamageable(player.dmg, dt);
+      if (player.dmg.shield >= player.dmg.shieldMax) player.novaArmed = true;
+    }
     for (const e of sim.enemies) {
       stepDamageable(e.dmg, dt);
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);

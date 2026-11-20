@@ -67,17 +67,45 @@ All notable changes to Starwake are recorded here. The format follows
       fire) and wipes out their shots nearby.
   - Up to three secondary slots. `1` / `2` / `3` pick a slot and the mouse
     wheel cycles through them.
-  - A Loadout screen, opened from the title and pause screens: how many
-    secondary slots are open, the item in each and its level, with the
-    item's numbers at that level. Every item and level is open in the
+  - Three primary weapons on the left mouse button, each with five levels:
+    - Pulse blasters: the all-round guns. Their level-1 numbers are the
+      tuning panel's fire rate and bolt damage.
+    - Scatter gun: eight pellets in a tight cone, with a short reach.
+    - Rail driver: a slow-firing, very fast slug that goes through up to
+      four ships. Rocks stop it.
+  - Four shields, each with five levels: standard, rapid (small, recharges
+    soon and fast), bulwark (big, recharges late and slowly) and nova (lets
+    out a shockwave that hurts nearby enemies when it breaks, ready again
+    once the shield is full). The tuning panel gains a shield regen slider;
+    every shield scales from it and from the shield slider.
+  - Four modules on `E` and `F`, with up to two module slots. Each has five
+    levels and a cooldown that starts when its effect ends:
+    - Cloak: enemies lose you, stop firing and hunt where they last saw
+      you. Firing any weapon breaks it. A cloaked ship shows as a faint
+      shimmer.
+    - Repair: restores hull over three seconds.
+    - Overdrive: the primary fires faster and hits harder for a few seconds.
+    - Wingman drone: a drone flies beside you and shoots your target. It
+      can't be hit, and it holds fire while you are cloaked.
+  - A Loadout screen, opened from the title and pause screens: the primary,
+    how many secondary and module slots are open, the item in each, the
+    shield, and every item's level, with its numbers at that level as the
+    ship gets them. Every item and level is open in the
     sandbox. Changes apply at launch, or at your next respawn once you are
     flying, so weapons are never swapped or refilled mid-fight.
   - The HUD shows a secondary panel (charge pips and a recharge bar per slot)
     and, while a trigger is held, a lock diamond closing on the target, marks
     on painted enemies, or a charge ring around the aim circle.
+  - Above the secondary panel the HUD shows a module row (an icon per
+    module, its cooldown sweep and the seconds left), and the screen edge
+    glows cool blue while you are cloaked.
+  - Each primary's shots look their own: short pellets for the scatter gun,
+    a long violet streak for the rail driver.
   - Synthesized sound: an ambient drone, engine hum, blasters, hits,
     explosions, boost and a shield-down alarm, plus lock ticks and tone,
-    missile and flak launches, the lance beam, mines and the EMP.
+    missile and flak launches, the lance beam, mines and the EMP, plus the
+    scatter gun and rail driver, cloak on and off, the repair hum,
+    overdrive and the drone's launch.
   - Title and pause screens. The pause screen has Resume, Quality (High/Low)
     and Sound options.
   - Tuning panel (`` ` `` key): a slider for every flight, aim, weapon and

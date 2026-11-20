@@ -14,6 +14,7 @@ export const STEER_DEAD_ZONE = 0.06;            // of half the shorter window si
 export const STEER_FULL = 0.85;                 // full turn rate this far out, short of the edge, so a hard turn stays on the page
 export const STEER_POWER = 1.5;                 // response past the dead zone: fine control near the centre
 export const AIM_LEASH = (70 * Math.PI) / 180;  // how far the aim may lead the nose
+export const MODULE_KEYS = ['KeyE', 'KeyF']; // module slots 1 and 2; the HUD and loadout screen show them as E and F
 const WHEEL_STEP = 50;                           // pixels of wheel travel for one selection step (a mouse notch is ~100)
 const WHEEL_QUIET_MS = 120;                      // a gap this long ends a wheel gesture
 const WHEEL_MODE_SCALE = [1, 40, 800];           // deltaMode pixels, lines, pages → pixels
@@ -61,6 +62,7 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
     fire: input.fire,
     secondary: input.secondary,
     select: takeSelection(input, player),
+    modules: MODULE_KEYS.map((code) => input.isDown(code)),
   };
 }
 

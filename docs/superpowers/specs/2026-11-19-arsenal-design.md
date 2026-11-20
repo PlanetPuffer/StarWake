@@ -76,7 +76,15 @@ scatter gun centres its cone on the assisted direction.
 
 Call: the pulse blasters' level-1 numbers stay the tuning panel's `fireRate`
 and `boltDamage`, and levels scale from them, so the existing sliders keep
-working.
+working. The scatter gun and rail driver run on their own numbers.
+
+Calls made while building:
+
+- The scatter gun's 5° is the cone's half-angle. Its pellets sit in a
+  sunflower pattern that turns a little each shot, so the spread is even with
+  no randomness.
+- The rail driver's "pierces N ships" means one slug damages up to N ships.
+  Rocks stop it.
 
 ## Secondary weapons
 
@@ -109,7 +117,14 @@ and wingman drone (modules).
 | Nova | 45 → 70 capacity; when it breaks it lets out a 40-unit shockwave (40 → 80 damage) |
 
 Call: the standard shield's level-1 numbers stay the tuning panel's
-`playerShield` and its regen values.
+`playerShield` and its regen values. While building, this became: the
+tuning panel's `playerShield` (100) and a new `shieldRegen` slider (25) are
+the standard shield's level-1 capacity and regen rate, and every shield
+scales from them by the same factors (×2 capacity and ×5/3 regen at the
+defaults), so the table's proportions hold and the ship's original shield
+is unchanged. The nova recharges like the standard shield (after 3 s, 15 →
+22/s), and its shockwave is ready again only once the shield is full, so a
+shield that regrows a sliver and breaks again doesn't fire it twice.
 
 ## Modules
 
@@ -119,6 +134,14 @@ Call: the standard shield's level-1 numbers stay the tuning panel's
 | **Repair** | Restores 25 → 50 hull over 3 s | 30 → 20 s |
 | **Overdrive** | Primary fire rate ×1.6 and damage ×1.25 for 5 → 8 s | 25 → 15 s |
 | **Wingman drone** | A drone flies with you for 15 → 25 s and shoots your target | 30 → 20 s |
+
+Calls made while building:
+
+- A module's cooldown starts when its effect ends.
+- The ship starts with one module slot open and the cloak in it.
+- Cloaked, every enemy heads for one shared last-seen point.
+- The wingman drone can't be hit. It fires 3 bolts a second at 8 damage
+  each, out to 450 units, and holds fire while you are cloaked.
 
 ## HUD
 
@@ -139,6 +162,8 @@ Call: the standard shield's level-1 numbers stay the tuning panel's
 - The choice is saved in the browser with the other settings and applied at
   the next launch or respawn. Call: no mid-flight swaps, which keeps the sim
   simple and fits the later hangar.
+- Call: the stats shown are the ship's, at the current tuning, so a moved
+  slider shows up here too.
 
 ## Sound
 
