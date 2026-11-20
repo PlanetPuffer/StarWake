@@ -202,10 +202,10 @@ export function createHud(root) {
       moduleUi = rows.map((r) => {
         const cell = el('div', 'mod', moduleBar);
         cell.title = r.name;
+        el('span', 'mod-key', cell, r.key);
         const dial = el('span', 'mod-dial', cell);
         const icon = svg('svg', { class: 'mod-icon', viewBox: '0 0 16 16' }, dial);
         svg('path', { d: MODULE_ICONS[r.id] }, icon);
-        el('span', 'mod-key', cell, r.key);
         return { cell, dial, time: el('span', 'mod-time', cell) };
       });
     }

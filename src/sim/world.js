@@ -110,7 +110,7 @@ export function spreadDirection(dir, degrees, rng, out) {
     .normalize();
 }
 
-/** `loadout` is a valid loadout (see mergeLoadout); the player's secondaries are armed from it. */
+/** `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. */
 export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT }) {
   const plan = planSandbox(seed);
   const rng = createRng(seed).fork('sim');
