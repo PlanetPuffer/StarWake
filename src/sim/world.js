@@ -341,6 +341,7 @@ export function createSim({
     rings: [],          // the jellies' shock rings: { center, r, hit }
     player: makeShip('player', planShip(look, ship.id), pickPalette(look, 'player'), playerParams, null, startPoint, new Quaternion()),
     sector: sector ? sector.number : null,
+    stage, // the leg of a planet sector (space, surface, orbit), or null
     // free (no run), surface, arrive, wave, breather, descend, boss, gate, warped; leaving once a leg has ended
     phase: terrain ? 'surface' : stage === 'orbit' ? 'boss' : sector ? 'arrive' : 'free',
     phaseTimer: stage === 'orbit' ? BOSS_DELAY : ARRIVE_TIME,
@@ -1399,7 +1400,6 @@ export function createSim({
     flight.velocity.addScaledVector(gravityAt(bodies, flight.position, _g), dt);
   }
 
-  /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and its ceiling on a surface. */
   /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and (with `ceiling`) its ceiling on a surface. */
   function outsideArena(p, margin = 0, ceiling = true) {
     if (!terrain) return p.length() > BOUNDARY_RADIUS - margin;
@@ -1479,7 +1479,8 @@ export function createSim({
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
       if (sim.boss?.hull) pushOutOfHull(ship, sim.boss);
     }
-    for (const b of bodies) {
+    for (const [i, b] of bodies.entries()) {
+      if (ship === player && sim.phase === 'leaving' && i === plan.descent) continue; // on its way down, under the clouds
       const impact = pushOut(ship, b.pos, b.radius);
       if (impact < 0) continue;
       const dmg = (impact > CRASH_SPEED ? clamp(impact * 0.6, 5, 60) : 0) + BODY_CONTACT_DPS * dt;

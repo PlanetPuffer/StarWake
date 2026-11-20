@@ -242,3 +242,19 @@ test('radial fog fogs by distance from the camera, not by depth', async () => {
   assert.ok(shader.vertexShader.includes('vFogDepth = length( mvPosition.xyz );'));
   assert.ok(!shader.vertexShader.includes('#include <fog_vertex>'));
 });
+
+test('camera shake turns the camera a little, differently each moment, and not at all at rest', async () => {
+  const THREE = await import('three');
+  const { shakeCamera, SHAKE_ANGLE } = await import('../src/render/camera.js');
+  const camera = new THREE.PerspectiveCamera();
+  const rest = camera.quaternion.clone();
+  shakeCamera(camera, 0, 1.3);
+  assert.equal(camera.quaternion.angleTo(rest), 0);
+  const turns = [0.4, 1.1, 2.7].map((t) => {
+    camera.quaternion.copy(rest);
+    shakeCamera(camera, 1, t);
+    return camera.quaternion.clone();
+  });
+  for (const q of turns) assert.ok(q.angleTo(rest) > 0 && q.angleTo(rest) <= SHAKE_ANGLE * 1.8, `${q.angleTo(rest)}`);
+  assert.ok(turns[0].angleTo(turns[1]) > 1e-4 && turns[1].angleTo(turns[2]) > 1e-4);
+});

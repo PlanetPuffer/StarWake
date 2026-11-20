@@ -25,7 +25,7 @@ function silent() {
     lockTick: NOOP, lockTone: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
     flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
     scatter: NOOP, rail: NOOP, cloak: NOOP, repair: NOOP, overdrive: NOOP, droneLaunch: NOOP,
-    waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP, setWind: NOOP,
+    waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, heatRoar: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP, setWind: NOOP,
     setMuted(m) { a.muted = !!m; },
   };
   return a;
@@ -440,6 +440,12 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
       const t = ctx.currentTime;
       burst(t, 1.1, 0.22, 'bandpass', 300, 5200);
       tone('sine', 880, 55, t, 1.1, 0.16);
+    },
+    /** Through a planet's atmosphere: a low roar swelling and dying away under the hiss of the air. */
+    heatRoar() {
+      const t = ctx.currentTime;
+      burst(t, 2.2, 0.32, 'lowpass', 160, 700);
+      burst(t + 0.15, 1.6, 0.1, 'bandpass', 2600, 800);
     },
     /** A drop collected: a short bright blip, higher for a credit chip. */
     pickup(kind) {

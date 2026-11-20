@@ -14,7 +14,7 @@ import { createOrdnanceView } from './ordnance.js';
 import { createLines, raiderLines } from './lines.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
-import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks } from './camera.js';
+import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
 
 const BOOST_SMOOTH = 6;
@@ -214,8 +214,8 @@ export function createView(sim, gfx) {
         entry.prevQuat.copy(entry.ship.flight.quaternion);
       }
     },
-    /** `aimQuaternion` is the player's aim frame: the camera looks along it. */
-    frame(dt, alpha, aimQuaternion) {
+    /** `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). */
+    frame(dt, alpha, aimQuaternion, shake = 0) {
       time += dt;
       const events = sim.drainEvents();
       for (const ev of events) handle(ev);
@@ -239,6 +239,7 @@ export function createView(sim, gfx) {
       drone.update(sim.drone, alpha, time);
       if (player.alive && p) {
         updateChaseCamera(camera, rig, p.mesh.position, aimQuaternion, dt, boostT, sim.tuning.boostFov);
+        shakeCamera(camera, shake, time);
       }
 
       world.update(time, camera);

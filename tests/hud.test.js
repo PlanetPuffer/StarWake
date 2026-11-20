@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
 import { createSecondary, spendCharge } from '../src/sim/weapons.js';
@@ -147,4 +147,34 @@ test('on a surface the run label names the biome, not the space environment', ()
   const sim = { sector: 2, seed: 77, plan: { environment: 'belt' }, terrain: { plan: { biome: 'lava' } } };
   assert.equal(runLabel(sim), 'SECTOR 2 · LAVA SURFACE · SEED 77');
   assert.equal(runLabel({ ...sim, terrain: null }), 'SECTOR 2 · ASTEROID BELT · SEED 77');
+});
+
+test('on a surface leg the phase line says to climb once the targets are down, and warns near the ceiling while they stand', () => {
+  const terrain = { surfaceAt: () => 40, ceiling: 600 };
+  const at = (y) => ({ alive: true, flight: { position: { x: 0, y, z: 0 } } });
+  const standing = { total: 5, left: 3, done: false }, done = { total: 4, left: 0, done: true };
+  const leg = (player, objective) => phaseLabel({ phase: 'surface', stage: 'surface', terrain, player, objective });
+  assert.equal(leg(at(163.6), done), 'CLIMB TO ORBIT · ALT 124');
+  assert.equal(leg(at(600 - CEILING_WARN - 1), standing), 'TARGETS 2/5 · ALT 409');
+  assert.equal(leg(at(600 - CEILING_WARN + 1), standing), 'OBJECTIVE UNFINISHED · CLIMB TO LEAVE ANYWAY');
+  assert.equal(leg(at(590), done), 'CLIMB TO ORBIT · ALT 550');
+  const sandbox = { phase: 'surface', stage: null, terrain, player: at(590), objective: standing };
+  assert.equal(phaseLabel(sandbox), 'TARGETS 2/5 · ALT 550', 'a sandbox surface cannot be left by its ceiling');
+});
+
+test('the descent planet marker shows the distance to its atmosphere', () => {
+  assert.equal(planetText(212.4), 'PLANET 212');
+  assert.equal(planetText(0), 'PLANET 0');
+});
+
+test('the atmosphere wash covers the screen when the leg swaps, then clears by the end of the transition', () => {
+  assert.equal(entryLevel(0), 0);
+  assert.equal(entryLevel(ENTRY_SWAP), 1);
+  assert.equal(entryLevel(ENTRY_SWAP - 0.08), 1, 'a frame early still hides the swap');
+  assert.equal(entryLevel(ENTRY_SWAP + 0.08), 1, 'a frame late still hides the swap');
+  assert.equal(entryLevel(ENTRY_TIME), 0);
+  assert.equal(entryLevel(ENTRY_TIME + 3), 0);
+  let last = -1;
+  for (let t = 0; t <= ENTRY_SWAP; t += 0.05) { assert.ok(entryLevel(t) >= last); last = entryLevel(t); }
+  for (let t = ENTRY_SWAP; t <= ENTRY_TIME; t += 0.05) { assert.ok(entryLevel(t) <= last); last = entryLevel(t); }
 });

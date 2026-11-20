@@ -122,3 +122,22 @@ test('what crosses a leg is set on the ship and the sim', () => {
   assert.equal(sim.comboTimer, 1.5);
   assert.equal(sim.flawless, false);
 });
+
+test('a ship on its way down through the atmosphere does not crash into the planet before the swap', () => {
+  const sim = leg('space');
+  sim.invincible = true;
+  clearTheWave(sim);
+  sim.invincible = false;
+  const { hull, shield } = sim.player.dmg;
+  dive(sim, ATMOSPHERE_SHELL + 0.01);
+  const { center, radius } = descentOf(sim);
+  let closest = Infinity;
+  const events = play(sim, 2, () => {
+    sim.player.flight.velocity.setLength(220);
+    closest = Math.min(closest, sim.player.flight.position.distanceTo(center) - radius);
+  });
+  assert.deepEqual(events.filter((e) => e.type === 'atmosphere').map((e) => e.entering), [true]);
+  assert.ok(closest < 10, `the dive never reached the planet (${closest.toFixed(0)} above it)`);
+  assert.equal(sim.player.dmg.hull, hull);
+  assert.equal(sim.player.dmg.shield, shield);
+});

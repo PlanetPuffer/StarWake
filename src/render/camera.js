@@ -8,7 +8,12 @@ const LOOK_AHEAD = 40;
 const BASE_FOV = 70;
 const FOLLOW_RATE = 14; // light smoothing on the aim, so mouse turns feel immediate but not jittery
 
+/** rad: about the most a full shake turns the camera on each axis. */
+export const SHAKE_ANGLE = 0.012;
+
 const _v = new THREE.Vector3();
+const _e = new THREE.Euler();
+const _sq = new THREE.Quaternion();
 const _t = new THREE.Vector3();
 
 export function createChaseRig() {
@@ -35,6 +40,14 @@ export function updateChaseCamera(camera, rig, position, aimQuaternion, dt, boos
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
+}
+
+/** Shake the placed camera by `amount` (0 to 1) at `time`: a jitter of small turns about its own axes. */
+export function shakeCamera(camera, amount, time) {
+  if (amount <= 0) return;
+  const a = SHAKE_ANGLE * amount;
+  _e.set(a * Math.sin(time * 37.1) * Math.sin(time * 5.3 + 1), a * Math.sin(time * 41.7 + 2), 0.6 * a * Math.sin(time * 29.3 + 4));
+  camera.quaternion.multiply(_sq.setFromEuler(_e));
 }
 
 const DUST_COUNT = 900;

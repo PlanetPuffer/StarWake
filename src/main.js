@@ -25,7 +25,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, createHud, objectiveText, scoreText, slotHint, targetDownText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, createHud, entryLevel, objectiveText, scoreText, slotHint, targetDownText } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createLoadoutPanel } from './ui/loadout.js';
@@ -87,6 +87,7 @@ let wasBoosting = false;
 let fps = 60;
 let probe = null; // the frame probe's state while it is on (debug key P)
 let timers = []; // [{ at, fn }]: calls due at a sim time of the current sector
+let passage = null; // seconds into a passage through a planet's atmosphere (see ENTRY_TIME), or null; it spans the leg swap
 
 /** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
 function setMode(m) {
@@ -114,6 +115,7 @@ function show(next) {
 
 /** A still sector behind the title and the hangar, with your ship in it. */
 function showBackdrop() {
+  passage = null;
   show(createSim({ seed: randomSeed(), tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress) }));
   frame(0, 1); // places the chase camera so the screen sits over the sector
 }
@@ -164,7 +166,8 @@ function route(ev) {
       audio.shieldDown();
       break;
     case 'playerDestroyed':
-      timers = []; // nothing still waiting (the gate's message) talks over the death
+      timers = []; // nothing still waiting (the gate's message, a leg's swap) talks over the death
+      passage = null;
       hud.message('SHIP DESTROYED', SUMMARY_DELAY);
       after(SUMMARY_DELAY, finishRun);
       break;
@@ -200,6 +203,16 @@ function route(ev) {
     case 'objectiveDone':
       hud.message(objectiveText(ev.bonus), 3);
       audio.gateChime();
+      break;
+    case 'descent': hud.message('DESCEND · DESTROY THE GROUND TARGETS', 3); break;
+    case 'atmosphere':
+      // Heat, shake and cloud, and under full cover the next leg: the surface going down, the orbit coming up.
+      passage = 0;
+      audio.heatRoar();
+      after(ENTRY_SWAP, () => {
+        run = foldLeg(run, sim, ev.entering ? 'surface' : 'orbit');
+        buildSector();
+      });
       break;
     case 'gateOpen':
       audio.gateChime();
@@ -250,8 +263,10 @@ function route(ev) {
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0) fps += (1 / dt - fps) * 0.08;
+  if (passage !== null && (passage += dt) >= ENTRY_TIME) passage = null;
+  const wash = passage === null ? 0 : entryLevel(passage);
   // A warp swaps the sim and view mid-list; the old sector's remaining events (none follow the warp) go with it.
-  const events = view.frame(dt, alpha, aim.quaternion);
+  const events = view.frame(dt, alpha, aim.quaternion, wash);
   for (const ev of events) route(ev);
   runTimers();
   const p = sim.player;
@@ -265,6 +280,7 @@ function frame(dt, alpha, interval = null) {
   audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   hud.update(sim, view, gfx.camera, fps, dt, input);
+  hud.setEntry(wash);
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
 
