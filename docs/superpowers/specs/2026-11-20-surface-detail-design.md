@@ -1,8 +1,8 @@
 # Surface detail: ground, props, sites and landmarks
 
-Status: **draft, for the user's approval.** A fresh builder check has been read and its two questions settled as my
-calls (what may damage a structure, and how open a site keeps its targets). Calls the user did not make are marked
-as mine.
+Status: **approved** by the user on 2026-11-20. A fresh builder check was read first and its two questions
+settled as my calls (what may damage a structure, and how open a site keeps its targets). Calls the user did not
+make are marked as mine.
 
 ## Intent
 
