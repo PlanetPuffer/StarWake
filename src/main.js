@@ -46,7 +46,7 @@ const DEBUG_KEYS = [
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
   ['Shift+9', 'Bring in a carrier (no gate when it dies)'],
   ['K', 'Destroy all enemies'],
-  ['J', 'Skip this wave'],
+  ['J', 'Skip this wave (or destroy the boss)'],
   ['N', 'Jump to the next sector (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],

@@ -20,7 +20,7 @@ Every call below is mine, made for the user to check.
 ## Non-goals
 
 - The dreadnought, the leviathan and the boss rotation.
-- Boss music and a distinct boss sound; the warning reuses an existing tone.
+- Boss music. The warning does get its own short klaxon (`bossAlarm`), because no existing tone read as a warning.
 - Boarding, docking, or the carrier's own guns beyond its turrets.
 
 ## Anti-goals
@@ -51,7 +51,7 @@ Every call below is mine, made for the user to check.
 ### The boss stage
 
 - **After the last wave** clears, the sector enters a `boss` phase:
-  - `WARNING: CARRIER INBOUND` shows for `BOSS_DELAY` (4 s);
+  - `WARNING · CARRIER INBOUND` shows for `BOSS_DELAY` (4 s);
   - then the carrier arrives about 600 units ahead of the player, inside the arena and clear of the big
     bodies.
 - **When the carrier dies**, by any cause:
@@ -74,7 +74,7 @@ Every call below is mine, made for the user to check.
   - 4 turret mounts: 2 on top, fore and aft, and 2 on the belly;
   - 2 hangar mounts, one on each flank, facing out;
   - its hit spheres along the hull.
-- **Hull.** 1400 hull, 200 shield, scaled by the sector's difficulty like every enemy.
+- **Hull.** 1200 hull, 150 shield (first drafted at 1400 and 200; cut after a bot playtest showed fights running long), scaled by the sector's difficulty like every enemy.
 - **Armour.** While any hangar bay stands, the hull takes **40%** of the damage it is dealt (`CARRIER_ARMOR`).
 - **Movement.** It cruises slowly, keeping broadside to the player at a range (420, then 300 in phase 3) and
   circling. It grinds through any asteroid it touches, breaking it (no score). It is not stunned by the EMP.
@@ -85,7 +85,7 @@ Every call below is mine, made for the user to check.
 
 - **Turret.**
   - Hull 70, no shield.
-  - Fires bolts at the player's lead point inside 500 units, every 0.5 s.
+  - Fires bolts at the player's lead point inside 500 units, every 0.9 s (first drafted at 0.5 s; a bot that never dodged died within about 20 s).
   - A turret fires only at a player on its own side of the hull, ahead of its mount's surface: top turrets
     cover above the deck, belly turrets below it. Flying level with the hull's edge is the gap.
   - It turns to face its aim.
@@ -109,8 +109,8 @@ The phase is set by the carrier's hull fraction, and each change is announced.
 | Phase | Hull | Launch gap | Turret fire interval | Range | Message |
 |---|---|---|---|---|---|
 | 1 | above 60% | 9 s | × 1 | 420 | — |
-| 2 | 60% or less | 6 s | × 0.7 | 420 | `CARRIER: LAUNCH BAYS SURGING` |
-| 3 | 30% or less | 4 s | × 0.5 | 300 | `CARRIER: ALL GUNS` |
+| 2 | 60% or less | 6 s | × 0.7 | 420 | `CARRIER · LAUNCH BAYS SURGING` |
+| 3 | 30% or less | 4 s | × 0.5 | 300 | `CARRIER · ALL GUNS` |
 
 ### The boss health bar
 
