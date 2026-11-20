@@ -11,6 +11,8 @@ import { buildShipMesh, cloakOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createEffects } from './effects.js';
 import { createOrdnanceView } from './ordnance.js';
+import { createGate } from './gate.js';
+import { createPickups } from './pickups.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks } from './camera.js';
 
 const BOOST_SMOOTH = 6;
@@ -45,6 +47,10 @@ export function createView(sim, gfx) {
   const effects = createEffects(root);
   const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const drone = createDroneView(root);
+  const gate = createGate();
+  root.add(gate.object);
+  const pickups = createPickups(sim.pickups.length);
+  root.add(pickups.object);
   const dust = createSpaceDust();
   root.add(dust.object);
   const streaks = createSpeedStreaks();
@@ -96,6 +102,12 @@ export function createView(sim, gfx) {
       case 'burst': ordnance.burst(ev.pos, ev.radius); break;
       case 'mineArm': effects.sparks(ev.pos, false); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
+      case 'gateOpen': gate.show(sim.gate); break;
+      case 'pickup': {
+        const p = ships.get(sim.player.id);
+        if (p) effects.sparks(p.mesh.position, ev.kind === 'hull');
+        break;
+      }
       default: break;
     }
   }
@@ -144,6 +156,8 @@ export function createView(sim, gfx) {
       clouds.update(time);
       effects.syncBolts(sim.projectiles);
       ordnance.sync(sim.ordnance, time);
+      gate.update(time);
+      pickups.sync(sim.pickups, time);
       ordnance.update(dt, camera);
       effects.update(dt, gfx.renderer.domElement.height);
       dust.update(camera);
