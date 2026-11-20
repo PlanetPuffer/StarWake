@@ -242,7 +242,7 @@ export function createView(sim, gfx) {
         shakeCamera(camera, shake, time);
       }
 
-      world.update(time, camera);
+      world.update(time, camera, gfx.quality);
       lines.begin();
       raiderLines(lines, sim, poseOf, time);
       lines.end();

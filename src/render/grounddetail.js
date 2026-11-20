@@ -1,0 +1,162 @@
+// The ground's detail, drawn per pixel over its per-vertex biome colours: grain, colour patches, rock strata on
+// steep faces, sand ripples across the wind, snow on high level ground, a wet shore and glowing cracks near lava.
+// One shader for every biome: a biome's look is its uniforms, and a part with no strength draws nothing.
+import * as THREE from 'three';
+
+/**
+ * Per biome: grain (± brightness), colour patches (scale in units, the shade they turn toward as a multiplier of
+ * the ground's colour, how far), and the parts its ground has, each null where it has none: strata (band spacing,
+ * contrast) on steep faces, ripples (spacing, strength) on level ground, snow (its line above the mean ground,
+ * strength), shore (band over the liquid, darkening), crust (crack scale, width, glow).
+ */
+export const GROUND_DETAIL = Object.freeze({
+  rocky: {
+    grain: 0.3, patch: { scale: 150, shade: [0.75, 0.68, 0.6], strength: 0.8 },
+    strata: { spacing: 16, contrast: 0.25 }, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, crust: null,
+  },
+  ice: {
+    grain: 0.25, patch: { scale: 180, shade: [0.9, 0.95, 1.08], strength: 0.8 },
+    strata: null, ripples: null, snow: { above: 20, strength: 0.6 }, shore: null, crust: null,
+  },
+  desert: {
+    grain: 0.25, patch: { scale: 160, shade: [1.06, 0.9, 0.8], strength: 0.8 },
+    strata: { spacing: 6, contrast: 0.3 }, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, crust: null,
+  },
+  lava: {
+    grain: 0.3, patch: { scale: 120, shade: [0.8, 0.75, 0.75], strength: 0.8 },
+    strata: null, ripples: null, snow: null, shore: null, crust: { scale: 18, width: 0.06, glow: 1.1 },
+  },
+  ocean: {
+    grain: 0.25, patch: { scale: 150, shade: [0.85, 0.95, 0.8], strength: 0.8 },
+    strata: null, ripples: null, snow: null, shore: { band: 6, darken: 0.35 }, crust: null,
+  },
+});
+
+/** The detail shader's uniforms for `terrain`, three-style ({ value }); a part the biome lacks has no strength. */
+export function detailUniforms(terrain) {
+  const { plan } = terrain;
+  const d = GROUND_DETAIL[plan.biome];
+  const { strata, ripples, snow, crust } = d;
+  const shore = plan.liquid && d.shore;
+  return {
+    uFine: { value: 1 },
+    uGrain: { value: d.grain },
+    uPatch: { value: new THREE.Vector3(d.patch.scale, d.patch.strength, 0) },
+    uPatchShade: { value: new THREE.Color(...d.patch.shade) },
+    uStrata: { value: new THREE.Vector2(strata?.spacing ?? 1, strata?.contrast ?? 0) },
+    uRipple: { value: new THREE.Vector4(Math.cos(plan.wind), Math.sin(plan.wind), ripples?.spacing ?? 1, ripples?.strength ?? 0) },
+    uSnow: { value: new THREE.Vector2(terrain.mean + (snow?.above ?? 0), snow?.strength ?? 0) },
+    uShore: { value: new THREE.Vector3(plan.liquid?.level ?? 0, shore ? shore.band : 1, shore ? shore.darken : 0) },
+    uCrust: { value: new THREE.Vector3(crust?.scale ?? 1, crust?.width ?? 0, crust?.glow ?? 0) },
+  };
+}
+
+const DETAIL_VERTEX_PARS = /* glsl */ `
+varying vec3 vDetailPos;
+varying vec3 vDetailNormal;
+`;
+const DETAIL_VERTEX = /* glsl */ `
+vDetailPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vDetailNormal = mat3(modelMatrix) * objectNormal;
+`;
+
+const DETAIL_FRAGMENT_PARS = /* glsl */ `
+varying vec3 vDetailPos;
+varying vec3 vDetailNormal;
+uniform float uFine;
+uniform float uGrain;
+uniform vec3 uPatch;
+uniform vec3 uPatchShade;
+uniform vec2 uStrata;
+uniform vec4 uRipple;
+uniform vec2 uSnow;
+uniform vec3 uShore;
+uniform vec3 uCrust;
+
+// Cheap 3D value noise in [0, 1]: eight hashed corners, smoothly blended.
+float dhash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float dnoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(dhash(i), dhash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(dhash(i + vec3(0.0, 1.0, 0.0)), dhash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+    mix(mix(dhash(i + vec3(0.0, 0.0, 1.0)), dhash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(dhash(i + vec3(0.0, 1.0, 1.0)), dhash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+    f.z);
+}
+
+vec3 crackGlow = vec3(0.0); // set by groundDetail, added to the emissive light
+float footprint;           // the ground one pixel covers here, in units, set by groundDetail
+
+// 1 for a feature repeating every period units while a pixel covers well under half of it, falling to 0 by half:
+// finer than that, it would only crawl and sparkle as the view moves.
+float fade(float period) {
+  return 1.0 - smoothstep(0.25, 0.5, footprint / period);
+}
+
+// The ground's colour base at world point p with normal n, with its detail.
+vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
+  footprint = length(fwidth(p)); // taken before any branch: derivatives inside one are undefined
+  vec3 col = mix(base, base * uPatchShade, uPatch.y * smoothstep(0.35, 0.65, dnoise(p / uPatch.x)));
+  float steep = smoothstep(0.3, 0.5, 1.0 - n.y);
+  if (uStrata.y > 0.0 && steep > 0.0) {
+    float band = sin(p.y * 6.2832 / uStrata.x + dnoise(p * 0.02) * 6.0);
+    col *= 1.0 + uStrata.y * band * steep * fade(uStrata.x);
+  }
+  if (uRipple.w > 0.0 && uFine > 0.5) {
+    float ripple = sin(fract(dot(p.xz, uRipple.xy) / uRipple.z) * 6.2832 + dnoise(p * 0.15) * 3.0);
+    col *= 1.0 + uRipple.w * ripple * smoothstep(0.88, 0.96, n.y) * smoothstep(0.3, 0.7, dnoise(p * 0.04)) * fade(uRipple.z);
+  }
+  if (uSnow.y > 0.0) {
+    float line = uSnow.x + (dnoise(p * 0.03) - 0.5) * 30.0;
+    col = mix(col, vec3(0.94, 0.96, 1.0), uSnow.y * smoothstep(line, line + 8.0, p.y) * smoothstep(0.7, 0.85, n.y));
+  }
+  if (uShore.z > 0.0) col *= 1.0 - uShore.z * (1.0 - smoothstep(uShore.x, uShore.x + uShore.y, p.y));
+  if (uCrust.z > 0.0) {
+    // A crack is a thin band of the noise; where a pixel would cover more than the band, the band widens to the
+    // pixel and dims to match, so far cracks blur into a soft glow instead of flickering dots.
+    float width = max(uCrust.y, footprint / uCrust.x);
+    float crack = (1.0 - smoothstep(0.0, width, abs(dnoise(p / uCrust.x) - 0.5))) * uCrust.y / width;
+    col = mix(col, col * 0.4, crack);
+    crackGlow = vec3(1.0, 0.42, 0.12) * uCrust.z * crack * (1.0 - smoothstep(uShore.x, uShore.x + 40.0, p.y));
+  }
+  float grain = (dnoise(p / 12.0) - 0.5) * fade(12.0);
+  if (uFine > 0.5) grain += (dnoise(p / 2.0) - 0.5) * fade(2.0);
+  return col * (1.0 + uGrain * grain);
+}
+`;
+
+/** `source` with `anchor` replaced by `text`; throws when the anchor is missing, so a three upgrade fails loudly. */
+function patch(source, anchor, text) {
+  if (!source.includes(anchor)) throw new Error(`missing shader anchor ${anchor}`);
+  return source.replace(anchor, text);
+}
+
+/**
+ * `material` (a MeshLambertMaterial) with the ground's detail for `terrain`, after any patch it already has (the
+ * radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples) off at 'low' by uniform, with no
+ * recompile.
+ */
+export function groundDetail(material, terrain) {
+  const uniforms = detailUniforms(terrain);
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before?.call(material, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    let v = patch(shader.vertexShader, 'void main() {', `${DETAIL_VERTEX_PARS}\nvoid main() {`);
+    v = patch(v, '#include <project_vertex>', `#include <project_vertex>\n${DETAIL_VERTEX}`);
+    shader.vertexShader = v;
+    let f = patch(shader.fragmentShader, 'void main() {', `${DETAIL_FRAGMENT_PARS}\nvoid main() {`);
+    f = patch(f, '#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = groundDetail(diffuseColor.rgb, vDetailPos, normalize(vDetailNormal));');
+    f = patch(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += crackGlow;');
+    shader.fragmentShader = f;
+  };
+  return {
+    material,
+    setQuality(quality) { uniforms.uFine.value = quality === 'low' ? 0 : 1; },
+  };
+}

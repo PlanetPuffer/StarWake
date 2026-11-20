@@ -1,0 +1,89 @@
+// The ground's per-pixel detail: the per-biome table, the uniforms it makes for a terrain, and the shader patch.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
+import { GROUND_DETAIL, detailUniforms, groundDetail } from '../src/render/grounddetail.js';
+import { radialFog } from '../src/render/surface.js';
+
+test('every biome has a detail entry, and only the parts its ground has', () => {
+  assert.deepEqual(Object.keys(GROUND_DETAIL).sort(), [...BIOMES].sort());
+  const has = (b, part) => GROUND_DETAIL[b][part] !== null;
+  assert.ok(has('rocky', 'strata') && has('desert', 'strata'));
+  assert.ok(has('desert', 'ripples') && !has('rocky', 'ripples'));
+  assert.ok(has('rocky', 'snow') && has('ice', 'snow') && !has('desert', 'snow'));
+  assert.ok(has('ocean', 'shore') && !has('desert', 'shore'));
+  assert.ok(has('lava', 'crust') && !has('ocean', 'crust'));
+  for (const b of BIOMES) {
+    const d = GROUND_DETAIL[b];
+    assert.ok(d.grain > 0 && d.grain <= 0.4, b);
+    assert.ok(d.patch.scale >= 50 && d.patch.strength > 0 && d.patch.strength <= 1, b);
+    assert.ok(d.patch.shade.every((k) => k > 0.5 && k < 1.5), b);
+  }
+});
+
+test('the uniforms follow the terrain: ripples across the wind, snow over the mean, shore at the water, parts off where absent', () => {
+  const t = (biome) => createTerrain(planSurface(5, biome));
+  const desert = detailUniforms(t('desert')), w = t('desert').plan.wind;
+  assert.ok(Math.abs(desert.uRipple.value.x - Math.cos(w)) < 1e-9 && Math.abs(desert.uRipple.value.y - Math.sin(w)) < 1e-9);
+  assert.ok(desert.uRipple.value.w > 0);
+  const ice = t('ice');
+  assert.equal(detailUniforms(ice).uSnow.value.x, ice.mean + GROUND_DETAIL.ice.snow.above);
+  const ocean = t('ocean');
+  assert.equal(detailUniforms(ocean).uShore.value.x, ocean.plan.liquid.level);
+  const rocky = detailUniforms(t('rocky'));
+  assert.equal(rocky.uRipple.value.w, 0);
+  assert.equal(rocky.uShore.value.z, 0);
+  assert.equal(rocky.uCrust.value.z, 0);
+  assert.equal(detailUniforms(t('lava')).uSnow.value.y, 0);
+  assert.equal(rocky.uFine.value, 1);
+});
+
+const lambertShader = () => {
+  const lib = THREE.ShaderLib.lambert;
+  return { vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, uniforms: THREE.UniformsUtils.clone(lib.uniforms) };
+};
+
+test('the detail patch lands on the real lambert shader, after the radial fog, with its uniforms', () => {
+  const terrain = createTerrain(planSurface(5, 'lava'));
+  const { material } = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain);
+  const shader = lambertShader();
+  material.onBeforeCompile(shader);
+  assert.ok(shader.vertexShader.includes('vFogDepth = length( mvPosition.xyz );'), 'the radial fog was lost');
+  assert.ok(shader.vertexShader.includes('vDetailPos'), 'no world position for the detail');
+  assert.ok(shader.fragmentShader.includes('groundDetail('), 'the colour is not detailed');
+  assert.ok(shader.fragmentShader.includes('crackGlow'), 'the lava cracks do not glow');
+  for (const name of ['uFine', 'uGrain', 'uPatch', 'uPatchShade', 'uStrata', 'uRipple', 'uSnow', 'uShore', 'uCrust']) {
+    assert.ok(shader.uniforms[name], `no ${name}`);
+    assert.match(shader.fragmentShader, new RegExp(`uniform \\w+ ${name};`), `${name} not declared`);
+  }
+});
+
+test('every fine feature fades by the ground one pixel covers, not by distance, and the cracks spread rather than sparkle', () => {
+  const { material } = groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, 'lava')));
+  const shader = lambertShader();
+  material.onBeforeCompile(shader);
+  const body = shader.fragmentShader.slice(shader.fragmentShader.indexOf('vec3 groundDetail('));
+  const first = body.indexOf('fwidth(p)');
+  assert.ok(first > 0 && first < body.indexOf('if ('), 'the footprint is not taken before the first branch');
+  assert.ok(!body.includes('cameraPosition'), 'a fade still goes by distance');
+  for (const period of ['2.0', '12.0', 'uStrata.x', 'uRipple.z']) assert.ok(body.includes(`fade(${period})`), `nothing fades the ${period} feature`);
+  assert.match(body, /max\(uCrust\.y, /, 'the cracks do not widen with the footprint');
+});
+
+test('the patch fails loudly when an anchor it needs is missing', () => {
+  const { material } = groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, 'rocky')));
+  const shader = lambertShader();
+  shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '');
+  assert.throws(() => material.onBeforeCompile(shader), /color_fragment/);
+});
+
+test('Low quality turns the fine detail off and High back on, by uniform', () => {
+  const detail = groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, 'desert')));
+  const shader = lambertShader();
+  detail.material.onBeforeCompile(shader);
+  detail.setQuality('low');
+  assert.equal(shader.uniforms.uFine.value, 0);
+  detail.setQuality('high');
+  assert.equal(shader.uniforms.uFine.value, 1);
+});
