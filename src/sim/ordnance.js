@@ -13,7 +13,8 @@ const _axis = new Vector3();
 
 export function createOrdnance(max = 160) {
   const slots = Array.from({ length: max }, (_, index) => ({
-    index, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
+    // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
+    index, serial: 0, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
   }));
   const free = slots.slice().reverse();
@@ -52,6 +53,7 @@ export function createOrdnance(max = 160) {
     spawn(spec) {
       const s = free.pop();
       if (!s) return null;
+      s.serial++;
       s.active = true;
       s.kind = spec.kind;
       s.pos.copy(spec.pos);

@@ -131,7 +131,7 @@ test('bolts draw a hot core and a glow per live shot', () => {
   for (const kind of ['bolt', 'pellet', 'slug', 'bolt', 'slug']) {
     pool.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -300), damage: 1, owner: 'player', life: 1, radius: 1, kind });
   }
-  fx.syncBolts(pool, 1 / 60);
+  fx.syncBolts(pool);
   const [core] = named(scene, 'boltCore'), [glow] = named(scene, 'boltGlow');
   assert.equal(core.count, 5);
   assert.equal(glow.count, 5);
@@ -144,7 +144,7 @@ test('rail slugs leave a wake; pulse bolts do not', () => {
     pool.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -600), damage: 1, owner: 'player', life: 1, radius: 1, kind });
     for (let i = 0; i < 6; i++) {
       pool.step(1 / 60);
-      fx.syncBolts(pool, 1 / 60);
+      fx.syncBolts(pool);
     }
     return fx.liveParticles;
   };
@@ -163,7 +163,7 @@ test('no effect mesh switches shader on first use: instance colours exist from t
   shots.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -300), damage: 1, owner: 'enemy', life: 1, radius: 1, kind: 'bolt' });
   const ord = createOrdnance(8);
   for (const kind of ['missile', 'flak', 'mine']) ord.spawn({ kind, pos: new Vector3(), vel: new Vector3(0, 0, -100), life: 5 });
-  fx.syncBolts(shots, 1 / 60);
+  fx.syncBolts(shots);
   ordnanceView.sync(ord, 0);
   for (const [mesh, had] of instanced) assert.equal(mesh.instanceColor !== null, had, `${mesh.name} changed its colour buffer on first use`);
 });
@@ -183,6 +183,52 @@ test('missile smoke is laid by distance: the same flight at 30 or 240 frames a s
   const slow = smokeAt(30), fast = smokeAt(240);
   assert.ok(slow > 5, `smokes at all: ${slow}`);
   assert.ok(Math.abs(fast - slow) <= 1, `30 fps: ${slow} puffs, 240 fps: ${fast}`);
+});
+
+test('a missile that takes a dead one\'s slot between frames starts its own trail, not one from the dead one', () => {
+  const fx = createEffects(new Group());
+  const view = createOrdnanceView(new Group(), fx, 4);
+  const ord = createOrdnance(4);
+  const a = ord.spawn({ kind: 'missile', pos: new Vector3(), vel: new Vector3(0, 0, -120), life: 5 });
+  view.sync(ord, 0);
+  a.pos.set(0, 0, -20);
+  view.sync(ord, 0.1);
+  ord.kill(a); // it blows up, and in the same frame a new missile launches into its slot far away
+  const b = ord.spawn({ kind: 'missile', pos: new Vector3(500, 0, 0), vel: new Vector3(0, 0, -120), life: 5 });
+  assert.equal(b, a, 'the pool hands the slot straight back');
+  const before = fx.liveSmoke;
+  view.sync(ord, 0.2);
+  assert.ok(fx.liveSmoke - before <= 1, `a trail drawn across ${fx.liveSmoke - before} puffs`);
+});
+
+test('a slug that takes a dead one\'s slot between frames starts its own wake', () => {
+  const fx = createEffects(new Group());
+  const pool = createProjectiles(4);
+  pool.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -600), damage: 1, owner: 'player', life: 1, radius: 1, kind: 'slug' });
+  fx.syncBolts(pool);
+  let old = null;
+  pool.forEachActive((s) => { old = s; });
+  pool.kill(old);
+  pool.spawn({ pos: new Vector3(800, 0, 0), vel: new Vector3(0, 0, -600), damage: 1, owner: 'player', life: 1, radius: 1, kind: 'slug' });
+  const before = fx.liveParticles;
+  fx.syncBolts(pool);
+  assert.equal(fx.liveParticles - before, 0);
+});
+
+test('a missile first seen away from the origin lays no trail from the origin', () => {
+  const fx = createEffects(new Group());
+  const view = createOrdnanceView(new Group(), fx, 4);
+  const ord = createOrdnance(4);
+  ord.spawn({ kind: 'missile', pos: new Vector3(500, 0, 0), vel: new Vector3(0, 0, -120), life: 5 });
+  view.sync(ord, 0);
+  assert.ok(fx.liveSmoke <= 1, `${fx.liveSmoke} puffs on its first frame`);
+});
+
+test('smoke draws under the light particles, so a dark puff never dims a fireball', () => {
+  const scene = new Group();
+  createEffects(scene);
+  const [smoke] = named(scene, 'smoke'), [light] = named(scene, 'light');
+  assert.ok(smoke.renderOrder < light.renderOrder);
 });
 
 test('disposing the effects and ordnance views leaves the scene as it was', () => {

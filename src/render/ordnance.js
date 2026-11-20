@@ -62,11 +62,10 @@ export function createOrdnanceView(scene, effects, max) {
   const d = new THREE.Vector3();
   const mid = new THREE.Vector3();
   const tail = new THREE.Vector3();
-  // Per pool slot: where its trail was laid to, how far since its last puff, and the frame it was last seen.
+  // Per pool slot: where its trail was laid to, how far since its last puff, and which occupant that was.
   const last = Array.from({ length: max }, () => new THREE.Vector3());
   const carry = new Float32Array(max);
-  const seen = new Uint32Array(max);
-  let frame = 0;
+  const serials = new Uint32Array(max);
   let clock = 0;
 
   // Beams: a bright core inside a wide glow, both open cylinders along +z, scaled to the beam.
@@ -135,7 +134,6 @@ export function createOrdnanceView(scene, effects, max) {
     },
     /** Place every live missile, shell and mine; missiles and shells lay their trails along where they flew. */
     sync(ordnance, time) {
-      frame++;
       let nm = 0, ns = 0, nn = 0;
       ordnance.forEachActive((o) => {
         if (o.kind === 'mine') {
@@ -151,11 +149,11 @@ export function createOrdnanceView(scene, effects, max) {
         q.setFromUnitVectors(Z, d);
         m.compose(o.pos, q, s.setScalar(1));
         const i = o.index;
-        if (seen[i] !== frame - 1) { // new to this slot: its trail starts where its last step began
+        if (serials[i] !== o.serial) { // new to this slot: its trail starts where its last step began
+          serials[i] = o.serial;
           last[i].copy(o.prev);
           carry[i] = 0;
         }
-        seen[i] = frame;
         if (o.kind === 'missile') {
           missiles.setMatrixAt(nm, m);
           m.compose(tail.copy(o.pos).addScaledVector(d, -0.85), q, s.setScalar(1));

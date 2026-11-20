@@ -61,6 +61,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     setQuality(q) {
       gfx.quality = q;
       gfx.resize();
+      gfx.compile(); // the other quality draws into another target, which needs its own programs
     },
     resize() {
       const w = window.innerWidth, h = window.innerHeight;

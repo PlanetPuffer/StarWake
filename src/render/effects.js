@@ -65,6 +65,13 @@ const TRAIL_SMOKE = new THREE.Color(0.38, 0.38, 0.4);
 const DUST = new THREE.Color(0.36, 0.31, 0.26);
 const SHARD = new THREE.Color(0.06, 0.055, 0.05);
 const WAKE = new THREE.Color(0.9, 0.75, 1.8);
+// The colour sets bursts pick from, built once so no hit or blast allocates.
+const HOT = FIRE.slice(0, 2);
+const EMBERS = FIRE.slice(1);
+const SMOKES = [SMOKE];
+const SHARDS = [SHARD];
+const DUSTS = [DUST];
+const SHIELD_SPARKS = [SHIELD_SPARK];
 
 // White hot, yellow, orange, red, then nearly black: every channel only falls as the particle ages, so it
 // never brightens while it cools.
@@ -177,6 +184,7 @@ function createParticles(scene, max, { smoke, name }) {
   let dirty = false;
 
   return {
+    points,
     get live() { return live; },
     spawn(p, vx, vy, vz, c, s, l, d = 1.5, hot = 0, g = 0) {
       const i = free.pop();
@@ -287,6 +295,9 @@ void main() {
 export function createEffects(scene) {
   const light = createParticles(scene, MAX_PARTICLES, { smoke: false, name: 'light' });
   const smoke = createParticles(scene, MAX_SMOKE, { smoke: true, name: 'smoke' });
+  // Both pools sit at the origin, so depth sorting cannot order them: smoke draws first, under the light, so a
+  // dark puff never dims a fireball or a spark (light particles add, so they need no order among themselves).
+  smoke.points.renderOrder = -1;
 
   /** `count` particles flung out in every direction at up to `speed`, sizes and lives varied around `sz` and `l`. */
   function burst(pool, p, count, speed, colors, sz, l, d, hot = 0, g = 0) {
@@ -318,9 +329,9 @@ export function createEffects(scene) {
   const bs = new THREE.Vector3();
   const bd = new THREE.Vector3();
   const zAxis = new THREE.Vector3(0, 0, 1);
-  // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, the frame it was seen.
+  // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, which occupant that was.
   let wake = null;
-  let frame = 0;
+  const wakeSpark = (q) => light.spawn(q, 0, 0, 0, WAKE, 0.7, 0.25, 0);
 
   // Shield bubbles: one shared sphere; each bubble rides with the ship it is on.
   const sphere = new THREE.SphereGeometry(1, 24, 16);
@@ -345,7 +356,7 @@ export function createEffects(scene) {
     mesh.name = 'muzzle';
     mesh.visible = false;
     scene.add(mesh);
-    return { mesh, target: null, local: new THREE.Vector3(), life: 0, size: 1, roll: 0 };
+    return { mesh, target: null, local: new THREE.Vector3(), life: 0, roll: 0 };
   });
   const oldest = (list) => list.reduce((a, b) => (b.life < a.life ? b : a));
 
@@ -357,28 +368,28 @@ export function createEffects(scene) {
       const s = sizeScale, k = Math.min(s, BLAST_CAP), root = Math.sqrt(s);
       light.spawn(p, 0, 0, 0, FLASH, 16 * s, 0.18, 0);
       burst(light, p, Math.round(30 + 14 * k), 9 * s, FIRE, 2.6 * s, 1.1, 2.2, 1);
-      burst(light, p, Math.round(16 + 6 * k), 45 * root, FIRE.slice(0, 2), 0.6, 0.5, 1.0);
-      burst(smoke, p, Math.round(6 + 4 * k), 4 * s, [SMOKE], 3 * s, 2.0, 1.6, 0, 1.5);
-      burst(smoke, p, Math.round(4 + 2 * k), 25 * root, [SHARD], 0.5 * root, 1.0, 0.4);
+      burst(light, p, Math.round(16 + 6 * k), 45 * root, HOT, 0.6, 0.5, 1.0);
+      burst(smoke, p, Math.round(6 + 4 * k), 4 * s, SMOKES, 3 * s, 2.0, 1.6, 0, 1.5);
+      burst(smoke, p, Math.round(4 + 2 * k), 25 * root, SHARDS, 0.5 * root, 1.0, 0.4);
     },
     /** A rock breaking: dust and a few sparks. */
     debris(p, radius) {
-      burst(smoke, p, Math.min(30, Math.round(6 + radius * 0.6)), radius * 2.5, [DUST], 1.6 + radius * 0.2, 1.6, 1.0, 0, 1.6);
-      burst(light, p, Math.min(40, Math.round(10 + radius * 2)), radius * 3, FIRE.slice(1), 0.8, 0.6, 1.5);
+      burst(smoke, p, Math.min(30, Math.round(6 + radius * 0.6)), radius * 2.5, DUSTS, 1.6 + radius * 0.2, 1.6, 1.0, 0, 1.6);
+      burst(light, p, Math.min(40, Math.round(10 + radius * 2)), radius * 3, EMBERS, 0.8, 0.6, 1.5);
     },
     sparks(p, shield) {
-      burst(light, p, 10, 30, shield ? [SHIELD_SPARK] : FIRE.slice(0, 2), 0.8, 0.35, 2.5);
+      burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
     },
     /** A shot striking a hull: a white flash, orange sparks and a puff of dark smoke. */
     hullHit(p) {
       light.spawn(p, 0, 0, 0, FLASH, 3, 0.08, 0);
-      burst(light, p, 12, 32, FIRE.slice(0, 2), 0.8, 0.4, 2.5);
-      burst(smoke, p, 2, 3, [SMOKE], 1.2, 0.8, 1.5, 0, 1.2);
+      burst(light, p, 12, 32, HOT, 0.8, 0.4, 2.5);
+      burst(smoke, p, 2, 3, SMOKES, 1.2, 0.8, 1.5, 0, 1.2);
     },
     /** A shot stopped by a rock: a puff of dust and a few sparks. */
     rockHit(p) {
-      burst(light, p, 6, 25, FIRE.slice(0, 2), 0.6, 0.3, 2.5);
-      burst(smoke, p, 3, 4, [DUST], 1.4, 0.9, 1.5, 0, 1.5);
+      burst(light, p, 6, 25, HOT, 0.6, 0.3, 2.5);
+      burst(smoke, p, 3, 4, DUSTS, 1.4, 0.9, 1.5, 0, 1.5);
     },
     /** One puff of trail smoke that spreads as it lingers. */
     smoke(p, sz) {
@@ -411,20 +422,18 @@ export function createEffects(scene) {
       b.mesh.visible = true;
     },
     /** A muzzle flash at `local` in `target`'s frame (or at world point `local` when `target` is null). */
-    muzzle(target, local, color, size = 1) {
+    muzzle(target, local, color) {
       const f = oldest(flashes);
       f.target = target;
       f.local.copy(local);
       f.life = FLASH_LIFE;
-      f.size = size;
       f.roll = Math.random() * Math.PI;
       f.mesh.material.color.copy(color).multiplyScalar(2.5);
       f.mesh.visible = true;
     },
     syncBolts(projectiles) {
-      frame++;
-      if (!wake || wake.seen.length !== projectiles.max) {
-        wake = { last: Array.from({ length: projectiles.max }, () => new THREE.Vector3()), carry: new Float32Array(projectiles.max), seen: new Uint32Array(projectiles.max) };
+      if (!wake || wake.serials.length !== projectiles.max) {
+        wake = { last: Array.from({ length: projectiles.max }, () => new THREE.Vector3()), carry: new Float32Array(projectiles.max), serials: new Uint32Array(projectiles.max) };
       }
       let n = 0;
       projectiles.forEachActive((b) => {
@@ -440,12 +449,12 @@ export function createEffects(scene) {
         n++;
         if (b.kind !== 'slug') return;
         const i = b.index;
-        if (wake.seen[i] !== frame - 1) { // a slug new to this slot: its wake starts where its last step began
+        if (wake.serials[i] !== b.serial) { // a slug new to this slot: its wake starts where its last step began
+          wake.serials[i] = b.serial;
           wake.last[i].copy(b.prev);
           wake.carry[i] = 0;
         }
-        wake.seen[i] = frame;
-        wake.carry[i] = emitAlong(wake.last[i], b.pos, WAKE_SPACING, wake.carry[i], (q) => light.spawn(q, 0, 0, 0, WAKE, 0.7, 0.25, 0));
+        wake.carry[i] = emitAlong(wake.last[i], b.pos, WAKE_SPACING, wake.carry[i], wakeSpark);
         wake.last[i].copy(b.pos);
       });
       for (const mesh of boltLayers) {
@@ -483,7 +492,7 @@ export function createEffects(scene) {
         if (f.target) f.mesh.position.applyQuaternion(f.target.quaternion).add(f.target.position);
         f.mesh.quaternion.copy(camera.quaternion);
         f.mesh.rotateZ(f.roll);
-        f.mesh.scale.setScalar(f.size * (1.3 - 0.5 * t));
+        f.mesh.scale.setScalar(1.3 - 0.5 * t);
         f.mesh.material.opacity = t;
       }
     },
