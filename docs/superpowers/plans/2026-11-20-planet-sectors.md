@@ -134,3 +134,20 @@ pilot leaves the surface with targets standing (Review Focus 2).
 
 CHANGELOG, README (debug keys, planet sectors), the plan's built notes. Fresh-subagent review, fixes with tests, PR,
 merge, server and artifact.
+
+## Built
+
+- Every planet of a descendable type wears one of its biome's ground palettes, so rocky and ice planets in space
+  changed colour too, to match the surface under them.
+- The descent planet is drawn from its own fork, so the rest of a sector's plan is the same with or without it.
+- The space leg's atmosphere trigger needs the `descend` phase: diving at the planet during the wave just meets the
+  planet, as in any sector.
+- A ship on its way down meets no descent planet between the trigger and the swap: at boost the 0.6 s before the swap
+  covers more than the shell's margin (15% of a radius of 380–520), and the ship crashed for 60 hull under the clouds.
+- Module cooldowns and secondary ammunition are not carried across legs; each leg's sim arms afresh, as a warp does.
+- The wash rises by 0.45 s and holds to 0.8 s, so the swap at 0.6 s (timed in sim time, the wash in frame time) is
+  hidden even a few frames off. The passage spans the swap; the title and hangar backdrop and a death clear it.
+- `L` forces a planet sector and builds from the sim's own seed; after `Shift+N` the orbit leg then builds from the
+  sector's seed rather than the rebuilt one (debug only).
+- The sim records its leg as `sim.stage`, so the HUD can tell a run's surface leg (left by its ceiling) from the
+  sandbox surface (turned back by it).

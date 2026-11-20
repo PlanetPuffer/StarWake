@@ -276,6 +276,31 @@ All notable changes to Starwake are recorded here. The format follows
     on each standing target (an amber edge arrow when it is off screen), and
     `TARGET DESTROYED · 3 LEFT`, then `GROUND TARGETS DESTROYED · +1,200` with
     a chime for the last one.
+- **Planet sectors** (the third part of planet descent: the run now visits
+  surfaces):
+  - From sector 3, each sector centres on a planet with odds of one in three,
+    never two in a row. A planet sector keeps its environment and flies one
+    space wave; then the phase line reads `DESCEND · DESTROY THE GROUND
+    TARGETS` and the planet is marked with the distance to its atmosphere
+    (an edge arrow when it is off screen).
+  - Diving into the atmosphere (the planet's radius plus 15%) plays about
+    2.5 s of heat, shake, a roar and a cloud wash, and behind the clouds you
+    arrive on that planet's surface, in its biome and colours. The surface
+    fight follows; once the targets are down the phase line reads
+    `CLIMB TO ORBIT`.
+  - Climbing past the ceiling leaves the surface the same way, back into
+    space beside the planet, with the boss warned and arriving 4 s later; the
+    gate opens when it dies, as in any sector. Leaving with targets standing
+    is allowed: near the ceiling the phase line warns `OBJECTIVE UNFINISHED ·
+    CLIMB TO LEAVE ANYWAY`, and you only lose the surface bonus.
+  - The score, combo, hull (unrepaired), shield, boost, flawless state and the
+    selected secondary carry from one part of the sector to the next; enemies
+    left in space stay behind.
+  - Planets in space can now be desert, lava (dark crust with glowing cracks
+    that stay lit on the night side) or ocean worlds, and rocky and ice
+    planets wear the colours of their surfaces.
+  - Debug `L` now drops to this sector's surface as a planet sector (again:
+    the next biome); climbing out goes on to its boss.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

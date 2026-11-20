@@ -57,7 +57,7 @@ const DEBUG_KEYS = [
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
-  ['L', "Drop to this sector's planet surface and its ground targets (again: the next biome); N or Shift+N go back to space"],
+  ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['P', 'Frame probe on / off: the worst recent frame, split by part'],
   ['M', 'Sound on / off'],
