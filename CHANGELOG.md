@@ -68,6 +68,18 @@ All notable changes to Starwake are recorded here. The format follows
     ship's thrust), fading out by three radii. Flying slowly near one, you
     feel it bend your course; at speed it is a slight drift. Enemies feel it
     too; shots and missiles do not.
+- Sound refresh:
+  - Music in place of the ambient hum. Each environment has its own key
+    (belt D minor, ringed F lydian, corona A phrygian, nebula E dorian, wrecks
+    C minor), and each sector's seed picks its chords and patterns, so every
+    sector sounds its own. It follows the fight: pads and an arpeggio on
+    arrival and between waves, bass and drums in a wave, and a lift with the
+    arpeggio an octave up once the gate opens. Layers fade over about a bar.
+  - Every weapon sounds like itself: a bright pew for the pulse, a thump and
+    rattle for the scatter gun, a crack and a metallic ring for the rail, an
+    ignition pop and whoosh for missiles, a thunk for mines and a deep wub
+    for the EMP. Enemy fire is a buzzy, wobbling saw that never sounds like
+    yours. Shield hits ring like glass; hull hits crunch; explosions crackle.
 - The flight and combat sandbox, built as one HTML page
   (`dist/starwake.html`):
   - Arcade flight with throttle, roll and boost (Space).
