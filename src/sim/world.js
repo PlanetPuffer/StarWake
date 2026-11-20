@@ -34,7 +34,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
-  'targetDown', 'objectiveDone',
+  'targetDown', 'objectiveDone', 'lowFlight',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -59,6 +59,10 @@ export const BOSS_DELAY = 4;
 export const BOSS_BONUS = 1000;
 /** On a surface in a run, destroying every ground target pays this × the sector. */
 export const SURFACE_BONUS = 400;
+/** On a surface, each full second flown under LOW_HEIGHT over it at over LOW_SPEED of top speed pays this × the combo. */
+export const LOW_POINTS = 20;
+const LOW_HEIGHT = 40;
+const LOW_SPEED = 0.7;
 export const COMBO_WINDOW = 3;
 export const COMBO_MAX = 8;
 /** A cleared sector pays this × its number, and again this × its number when the hull took no damage. */
@@ -334,6 +338,7 @@ export function createSim({
     waveTotal: waves.length,
     gate: null,         // { pos, normal, radius } once the boss is down
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
+    low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
@@ -823,6 +828,28 @@ export function createSim({
     const bonus = SURFACE_BONUS * sim.sector;
     sim.score += bonus;
     emit({ type: 'objectiveDone', bonus });
+  }
+
+  /**
+   * Low flight: under LOW_HEIGHT over the surface (the liquid's, over a sea or lava) at over LOW_SPEED of top speed.
+   * Each full second of it pays LOW_POINTS × the combo and keeps a running combo from running out; it is announced
+   * when it starts and stops, and a part second is lost when it stops.
+   */
+  function stepLowFlight(dt) {
+    const low = sim.low, f = player.flight;
+    const on = player.alive && f.position.y - terrain.surfaceAt(f.position.x, f.position.z) < LOW_HEIGHT
+      && f.velocity.length() > LOW_SPEED * playerParams.maxSpeed;
+    if (on !== low.on) {
+      low.on = on;
+      low.time = 0;
+      emit({ type: 'lowFlight', on });
+    }
+    if (!on) return;
+    low.time += dt;
+    if (low.time < 1) return;
+    low.time -= 1;
+    sim.score += LOW_POINTS * sim.combo;
+    if (sim.comboTimer > 0) sim.comboTimer = COMBO_WINDOW;
   }
 
   /** A guard blew: its boss's hull takes BREACH of its maximum, past the shield and the armour. */
@@ -2088,6 +2115,7 @@ export function createSim({
     collideOrdnance();
     detonateRammers();
     if (player.alive) collideTerrain(player, dt);
+    if (terrain) stepLowFlight(dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
     for (const e of sim.enemies) if (e.alive && e.role === 'coil') grind(e); // a leviathan's body breaks the rocks it passes through
     hatch();
