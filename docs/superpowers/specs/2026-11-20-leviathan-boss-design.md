@@ -56,8 +56,9 @@ rotation.
   0.3 of the head's radius toward the tail (built: the head's jaws and horns make its radius larger than the
   skull you see, so thicker segments looked wider than the head). Each sits 1.5 of its own radius behind the one
   before. Segments cannot be destroyed; a hit on one passes 50% of its damage to the head (armour still applies;
-  my call). The head and the segments break the rocks they pass through; they nudge a ship aside but do not
-  crash it (built: the body follows the head's line, so after a bite it would run over the player; the bite is
+  my call). A blast, beam or rail slug that crosses several segments (they overlap) hurts the body once, by the
+  hit that lands hardest (built, from the review: otherwise a lance down the body did seven times its damage). The head and the segments break the rocks they pass through; they nudge a ship aside but do not
+  crash it (and rocks and hulks push it out after, so the body never presses it into one) (built: the body follows the head's line, so after a bite it would run over the player; the bite is
   the attack, my call).
 - **Weak spots (`node`):** 4 glowing nodes on segments 2, 5, 8 and 11, on the segment's back. Each has hull 120,
   is a guard (while any stands the head takes 40%; each destroyed breaches 12% of the head's hull), and rides
@@ -77,7 +78,8 @@ rotation.
 - The boss bar reads `LEVIATHAN`; `ARMORED` while a node stands; the phase marks at 60% and 30%.
 - Phase messages: `LEVIATHAN · ENRAGED` (2) and `LEVIATHAN · FRENZY` (3) (my calls).
 - One edge arrow for the head (red while it charges), none for its segments or nodes.
-- Look: a creature palette; a head with jaws and glowing eyes, round segments with dorsal fins, glowing nodes.
+- Look: a creature palette; a head with jaws and glowing eyes (a serpent with horns and a crest, or an eel with a
+  frill), round segments either ridged (fins out to the sides) or banded, their backs clear for the glowing nodes.
 - Debug: `Shift+Minus` brings in a leviathan (my call: the number row is full).
 
 ## Tests

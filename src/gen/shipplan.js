@@ -11,7 +11,7 @@ export const ROLE_RADIUS = {
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
-  leviathan: [9, 10], coil: [7, 9], node: [1.8, 2.2],
+  leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
 };
 
 /**

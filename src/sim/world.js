@@ -23,7 +23,7 @@ import { BASE_SHIP } from './progress.js';
 import { bossOf, difficulty, planWaves } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BREACH, CARRIER_FIGHTERS, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
-  createTrail, emitterOf, follow, hullGap, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
+  createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
 } from './boss.js';
 
 export const EVENT_TYPES = [
@@ -282,7 +282,7 @@ export function createSim({
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
-  const broods = [];    // jellies that died this step, to hatch their spores
+  const broods = [];    // spores to hatch at the end of the step: { ship, role, count } (see hatch)
   const startPoint = new Vector3();
   const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
   const sim = {
@@ -344,7 +344,7 @@ export function createSim({
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.parts = [];
       const looks = createRng(host.look).fork('parts');
-      const kindLook = {}; // its parts of a kind match (its turrets, its bays, its vents; its segments, its nodes)
+      const kindLook = {}; // its parts of a kind match (its turrets, its bays, its vents)
       for (const m of host.plan.mounts ?? []) kindLook[m.kind] ??= looks.int(0, 0xffffffff);
       for (const m of host.plan.mounts ?? []) addPart(host, planShip(createRng(kindLook[m.kind]), m.kind), m);
       if (host.plan.body) layBody(host, looks);
@@ -676,7 +676,7 @@ export function createSim({
       dropFrom(ship);
     }
     emit({ type: 'despawn', id: ship.id });
-    if (ROLE_STATS[ship.role].brood) broods.push(ship); // it bursts at the next hatch
+    if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
     if (ROLE_STATS[ship.role].guard && host?.alive) breach(host, byPlayer, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
@@ -951,12 +951,8 @@ export function createSim({
     charge: (ship) => emit({ type: 'beamCharge', id: ship.id, pos: ship.flight.position.clone() }),
     strike: (ship) => {
       emit({ type: 'leviathanCharge', id: ship.id, pos: ship.flight.position.clone() });
-      const tail = ship.parts.findLast((p) => p.role === 'coil');
-      for (let i = 0; i < phaseOf(ship).spores; i++) {
-        const out = randomUnit(rng, new Vector3());
-        const spore = addEnemy('spore', out.clone().multiplyScalar(tail.radius).add(tail.flight.position), undefined, rng.int(0, 0xffffffff));
-        spore.flight.velocity.copy(tail.flight.velocity).addScaledVector(out, BROOD_SPEED);
-      }
+      const spores = phaseOf(ship).spores;
+      if (spores > 0) broods.push({ ship: ship.parts.findLast((p) => p.role === 'coil'), role: 'spore', count: spores }); // shed from its tail at the next hatch
     },
     pulse: (ship) => {
       sim.rings.push({ center: ship.flight.position.clone(), r: 0, hit: false });
@@ -969,7 +965,7 @@ export function createSim({
 
   /**
    * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
-   * player or wither; dormant mimics wake, and lunging ones bite.
+   * player or wither; dormant mimics wake, and lunging ones bite; a charging leviathan's head bites.
    */
   function stepCreatures(dt) {
     const p = player.flight;
@@ -1071,15 +1067,16 @@ export function createSim({
   }
 
   /**
-   * Each jelly that died since the last hatch bursts into its brood where it died, thrown outward, part of its wave
-   * (not held back by MAX_ENEMIES). Hatched after the step's damage, so the blast that killed a jelly never meets
-   * the spores it frees, and no loop over the enemies sees the list grow under it.
+   * Each brood since the last hatch bursts out of its ship, thrown outward, part of its wave (not held back by
+   * MAX_ENEMIES): a jelly's where it died, a charging leviathan's from its tail. Hatched after the step's damage, so
+   * the blast that killed a jelly never meets the spores it frees, and no loop over the enemies sees the list grow
+   * under it.
    */
   function hatch() {
-    for (const ship of broods) {
-      for (let i = 0; i < BROOD; i++) {
+    for (const { ship, role, count } of broods) {
+      for (let i = 0; i < count; i++) {
         const out = randomUnit(rng, new Vector3());
-        const spore = addEnemy(ROLE_STATS[ship.role].brood, out.clone().multiplyScalar(ship.radius).add(ship.flight.position), undefined, rng.int(0, 0xffffffff));
+        const spore = addEnemy(role, out.clone().multiplyScalar(ship.radius).add(ship.flight.position), undefined, rng.int(0, 0xffffffff));
         spore.flight.velocity.copy(ship.flight.velocity).addScaledVector(out, BROOD_SPEED);
         spore.wave = ship.wave;
       }
@@ -1243,17 +1240,20 @@ export function createSim({
   };
 
   /**
-   * A boss breaks every rock it touches; any other ship is pushed out of the rocks, hulks and boss hull it meets,
-   * and nudged aside by a leviathan's head and body (no crash: its bite is its attack).
+   * A boss breaks every rock it touches; any other ship is nudged aside by a leviathan's head and body (no crash:
+   * its bite is its attack), then pushed out of the rocks, hulks and boss hull it meets, which have the last word.
    */
   function collideTerrain(ship, dt) {
     if (ship.hull || ship === sim.boss) grind(ship);
     else {
+      if (sim.boss && !sim.boss.hull) {
+        pushOut(ship, sim.boss.flight.position, sim.boss.radius);
+        for (const b of sim.boss.parts) if (b.alive && b.role === 'coil') pushOut(ship, b.flight.position, b.radius);
+      }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
       if (sim.boss?.hull) pushOutOfHull(ship, sim.boss);
-      else if (sim.boss) for (const b of [sim.boss, ...sim.boss.parts]) if (b.alive && b.role !== 'node') pushOut(ship, b.flight.position, b.radius);
     }
     for (const b of bodies) {
       const impact = pushOut(ship, b.pos, b.radius);
@@ -1328,7 +1328,7 @@ export function createSim({
       const targets = foesOf(b.owner);
       let n = 0;
       for (const ship of targets) {
-        if (!ship.alive || b.hits.includes(ship.id)) continue;
+        if (!ship.alive || b.hits.includes(bodyOf(ship).id)) continue;
         const t = shipHit(ship, b.prev, b.pos, b.radius, HIT_SCALE);
         if (t === null || t >= stopT) continue;
         let i = n++;
@@ -1339,7 +1339,8 @@ export function createSim({
         const ship = _hitShips[i];
         _v.copy(b.prev).lerp(b.pos, _hitTs[i]);
         _w.copy(b.prev).sub(ship.flight.position).normalize();
-        b.hits.push(ship.id);
+        if (b.hits.includes(bodyOf(ship).id)) continue; // a nearer segment of this body took the hit
+        b.hits.push(bodyOf(ship).id);
         hurt(ship, b.damage, _v, _w, b.owner === 'player');
         if (--b.pierce <= 0) {
           sim.projectiles.kill(b);
@@ -1373,11 +1374,13 @@ export function createSim({
       if (r.flight.position.distanceTo(player.flight.position) >= RAMMER_TRIGGER) continue;
       const center = r.flight.position.clone();
       destroy(r, false);
+      const hits = [];
       for (const ship of [player, ...sim.enemies]) {
         if (!ship.alive) continue;
         const d = ship.flight.position.distanceTo(center);
-        if (d < RAMMER_BLAST_RADIUS) hurt(ship, RAMMER_BLAST_DAMAGE, null, _w.copy(center).sub(ship.flight.position).normalize(), false);
+        if (d < RAMMER_BLAST_RADIUS) hits.push({ ship, amount: RAMMER_BLAST_DAMAGE, at: null, from: center.clone().sub(ship.flight.position).normalize() });
       }
+      strike(hits, false);
     }
   }
 
@@ -1613,12 +1616,13 @@ export function createSim({
       if (h !== null) reach = Math.min(reach, h);
     }
     _to.lerp(_from, 1 - reach);
-    _w.copy(_fwd).negate();
+    const hits = [];
     for (const e of sim.enemies) {
       if (!e.alive) continue;
       const h = shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
-      if (h !== null) hurt(e, st.damage, _v.copy(_from).lerp(_to, h), _w, true);
+      if (h !== null) hits.push({ ship: e, amount: st.damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
     }
+    strike(hits, true);
     const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
     for (const a of rocks) {
       a.hp -= st.damage;
@@ -1681,12 +1685,31 @@ export function createSim({
 
   /** Blast damage to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
   function blast(center, radius, damage, owner) {
+    const hits = [];
     for (const e of foesOf(owner)) {
       if (!e.alive) continue;
       const d = Math.max(0, shipGap(e, center, HIT_SCALE));
       if (d >= radius) continue;
-      hurt(e, damage * (1 - (0.5 * d) / radius), e.flight.position, _w.copy(center).sub(e.flight.position).normalize(), owner === 'player');
+      hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at: e.flight.position.clone(), from: center.clone().sub(e.flight.position).normalize() });
     }
+    strike(hits, owner === 'player');
+  }
+
+  /** The ship a hit on `e` lands on: a leviathan's segment is its head's body. */
+  const bodyOf = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : e);
+
+  /**
+   * Hurt the ships one sweep reached (a blast, a beam: `{ ship, amount, at, from }` each), each body once: a
+   * leviathan's head and segments are one body, hurt by the hit that lands hardest on it (a segment's passes only
+   * its relay share), so overlapping segments never stack.
+   */
+  function strike(hits, byPlayer) {
+    const best = new Map();
+    for (const h of hits) {
+      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1), body = bodyOf(h.ship);
+      if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
+    }
+    for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, byPlayer);
   }
 
   /** A flak shell or mine goes off at `at`. */

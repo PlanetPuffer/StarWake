@@ -228,7 +228,8 @@ All notable changes to Starwake are recorded here. The format follows
   - **Weak spots.** Four glowing nodes ride its back. While any stands, the
     head takes 40% of the damage; each node destroyed takes 12% of the
     head's hull. A hit on a segment passes half its damage to the head;
-    segments cannot be destroyed.
+    segments cannot be destroyed. A blast, beam or slug across several
+    segments counts once.
   - Phases: at 60% hull it charges every 5.5 s (`LEVIATHAN · ENRAGED`); at
     30% every 4.5 s and closer in, and each charge sheds three spores from
     its tail (`LEVIATHAN · FRENZY`).

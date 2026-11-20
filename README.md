@@ -86,8 +86,8 @@ and the boss's health bar at the top centre.
 
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
 pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` a carrier /
-a dreadnought, `K` destroy all
+missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` / `Shift+Minus` a
+carrier / a dreadnought / a leviathan, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector, `Shift+N` rebuild this sector as the next
 environment type, `Shift+C` +1,000 credits (also in the hangar). Using any of

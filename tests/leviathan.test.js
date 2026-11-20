@@ -99,23 +99,25 @@ test('a leviathan arrives with 12 segments laid behind its head, tapering, and a
   assert.equal(bossBar(sim).armored, true);
 });
 
-test('as the leviathan weaves, its body stays joined: each segment within the spacing of the one before', () => {
+test('as the leviathan weaves, its body stays joined: each segment its spacing behind the one before, no gaps and no bunching', () => {
   const { sim, boss } = lairArena();
   sim.invincible = true;
   const start = boss.flight.position.clone();
-  let worst = 0;
+  let lo = Infinity, hi = 0;
   for (let i = 0; i < 20 / DT; i++) {
     sim.step(DT, controls(sim));
     sim.drainEvents();
     const coils = boss.parts.filter((p) => p.role === 'coil');
     let prev = boss.flight.position;
     for (const c of coils) {
-      worst = Math.max(worst, c.flight.position.distanceTo(prev) / (SPACING * boss.radius));
+      const gap = c.flight.position.distanceTo(prev) / (SPACING * c.radius); // a chord of the trail: a little short on a bend
+      lo = Math.min(lo, gap);
+      hi = Math.max(hi, gap);
       prev = c.flight.position;
     }
   }
   assert.ok(boss.flight.position.distanceTo(start) > 100, 'it moved');
-  assert.ok(worst <= 1.001, `a gap of ${worst.toFixed(3)} spacings`);
+  assert.ok(hi <= 1.001 && lo >= 0.9, `gaps from ${lo.toFixed(3)} to ${hi.toFixed(3)} spacings`);
 });
 
 /** Fire a bolt of `damage` down onto `at` and let it land. */
@@ -134,6 +136,64 @@ test('a hit on a segment passes half to the head (armoured while a node stands) 
   assert.ok(Math.abs(before - total(boss.dmg) - 100 * 0.5 * BOSS_ARMOR) < 1e-6, `the head took ${before - total(boss.dmg)}`);
   assert.equal(total(coil.dmg), coilBefore);
   assert.equal(coil.alive, true);
+});
+
+test('a rail slug fired down the body hurts the head once, as the first segment it meets', () => {
+  const { sim, boss } = lairArena();
+  boss.ai.timer = Infinity;
+  const coils = boss.parts.filter((p) => p.role === 'coil');
+  const tail = coils[11].flight.position, dir = tail.clone().sub(coils[10].flight.position).normalize();
+  const before = total(boss.dmg);
+  sim.projectiles.spawn({ pos: tail.clone().addScaledVector(dir, 40), vel: dir.clone().multiplyScalar(-800), damage: 100, owner: 'player', life: 1, radius: 0.6, kind: 'slug', pierce: 4 });
+  for (let i = 0; i < 12; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.ok(Math.abs(before - total(boss.dmg) - 100 * 0.5 * BOSS_ARMOR) < 1e-6, `the head took ${before - total(boss.dmg)}`);
+});
+
+test('a blast on the body hurts the head once, by the segment it lands hardest on', () => {
+  const { sim, boss } = lairArena();
+  boss.ai.timer = Infinity;
+  const coil = boss.parts.filter((p) => p.role === 'coil')[5];
+  const before = total(boss.dmg);
+  sim.ordnance.spawn({ kind: 'flak', pos: coil.flight.position.clone(), vel: new Vector3(0, 0, -1), damage: 30, blast: 30, fuse: 0, life: 0.001, owner: 'player' });
+  for (let i = 0; i < 3; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.ok(Math.abs(before - total(boss.dmg) - 30 * 0.5 * BOSS_ARMOR) < 1e-6, `the head took ${before - total(boss.dmg)}`);
+});
+
+test('the body nudges the player aside without hurting them', () => {
+  const { sim, boss } = lairArena();
+  boss.ai.timer = Infinity;
+  const coil = boss.parts.filter((p) => p.role === 'coil')[3], p = sim.player;
+  const out = new Vector3(0, 1, 0), reach = p.radius * 0.8;
+  p.flight.position.copy(coil.flight.position).addScaledVector(out, coil.radius + reach - 1);
+  p.flight.velocity.copy(out).multiplyScalar(-30); // flying into the body
+  const hull = total(p.dmg);
+  sim.step(DT, controls(sim));
+  assert.equal(total(p.dmg), hull, 'no crash damage');
+  assert.ok(p.flight.position.distanceTo(coil.flight.position) > coil.radius + reach - 1, 'pushed out');
+});
+
+test('the body never pushes the player into a hulk: the hulk has the last word', () => {
+  const { sim, boss } = lairArena();
+  boss.ai.timer = Infinity;
+  const coil = boss.parts.filter((p) => p.role === 'coil')[3], p = sim.player;
+  const out = new Vector3(0, 1, 0), reach = p.radius * 0.8;
+  p.flight.position.copy(coil.flight.position).addScaledVector(out, coil.radius + reach - 1);
+  p.flight.velocity.set(0, 0, 0);
+  const hulk = { pos: p.flight.position.clone().addScaledVector(out, 10 + reach - 1), radius: 10, alive: true, hp: Infinity };
+  sim.obstacleGrid.insert(hulk, hulk.pos, hulk.radius);
+  sim.step(DT, controls(sim));
+  assert.ok(p.flight.position.distanceTo(hulk.pos) >= hulk.radius + reach - 1e-6, 'outside the hulk');
+});
+
+test('the head breaks the rocks it flies through', () => {
+  const { sim, boss } = lairArena();
+  boss.ai.timer = Infinity;
+  const rock = sim.asteroids.find((a) => a.alive && a.hp !== Infinity && a.radius < 6);
+  rock.pos.copy(boss.flight.position);
+  sim.obstacleGrid.clear();
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+  sim.step(DT, controls(sim));
+  assert.equal(rock.alive, false);
 });
 
 test('each node destroyed breaches 12% of the head; with all four gone the head takes full damage', () => {
@@ -176,9 +236,18 @@ test('the leviathan charges when its cooldown is up: announced, boosting, it bit
   assert.ok(boss.ai.timer > phaseOf(boss).cooldown - 6 && boss.ai.timer <= phaseOf(boss).cooldown, `cooldown ${boss.ai.timer}`);
 });
 
-test('the cooldown between charges shortens by phase: 7 s, 5.5 s, 4.5 s; the range it weaves at closes in', () => {
-  const { boss } = lairArena();
-  const seen = [1, 2, 3].map((phase) => { boss.phase = phase; return [phaseOf(boss).cooldown, phaseOf(boss).range]; });
+test('the cooldown after a charge shortens by phase: 7 s, 5.5 s, 4.5 s; the range it weaves at closes in', () => {
+  const { sim, boss } = lairArena();
+  sim.invincible = true;
+  const seen = [1, 2, 3].map((phase) => {
+    boss.phase = phase;
+    boss.ai.mode = 'charge';
+    boss.ai.timer = DT / 2; // the charge runs out this step
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    assert.equal(boss.ai.mode, 'weave');
+    return [Math.round((boss.ai.timer + DT) * 100) / 100, phaseOf(boss).range];
+  });
   assert.deepEqual(seen, [[7, 220], [5.5, 200], [4.5, 160]]);
 });
 

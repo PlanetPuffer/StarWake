@@ -19,7 +19,8 @@ export const BEAM_WIDTH = 4;       // inside this of the beam's line
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it
  * keeps from the player. The carrier's: seconds between a bay's launches. The dreadnought's: seconds between
- * sweeps and passes per sweep.
+ * sweeps and passes per sweep. The leviathan's: seconds between charges and the spores its tail sheds as one
+ * starts (it has no turrets; `fire` keeps its parts' fire interval a number).
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
@@ -32,7 +33,6 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, fire: 0.7, range: 480 }),
     Object.freeze({ at: 0.3, cooldown: 4, passes: 2, fire: 0.5, range: 360 }),
   ]),
-  // The leviathan's: seconds between charges, and the spores its tail sheds as one starts.
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, fire: 1, range: 220 }),
     Object.freeze({ at: 0.6, cooldown: 5.5, spores: 0, fire: 1, range: 200 }),

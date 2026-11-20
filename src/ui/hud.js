@@ -153,7 +153,7 @@ export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', levi
 
 /**
  * The boss health bar while a boss lives (else null): its name, its hull and shield as shares of their maximums,
- * whether a guard (a hangar bay or a vent) still armours it, and the hull shares where its phases change.
+ * whether a guard (a hangar bay, a vent or a node) still armours it, and the hull shares where its phases change.
  */
 export function bossBar(sim) {
   const b = sim.boss;
