@@ -47,8 +47,8 @@ All notable changes to Starwake are recorded here. The format follows
     enough not to wash out the view.
   - Every asteroid breaks apart under enough fire: the smallest in one shot,
     the largest in about fifty. Rocks darken as they take damage, and big
-    ones split into pieces. Crashing into rocks or the planet damages you,
-    and the star's heat burns.
+    ones split into pieces. Crashing into rocks, wreck hulks, planets or
+    moons damages you, and the star's heat burns.
   - Three enemy types, each with its own generated ship design:
     - Darts fly in packs of three. They make firing passes and break off
       across your nose, then come back round.

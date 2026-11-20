@@ -7,6 +7,7 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { leadTarget, ROLE_STATS } from '../src/sim/ai.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
+import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
 
 const DT = 1 / 60;
 /** Player controls that keep the current heading, plus any overrides. */
@@ -857,24 +858,42 @@ test('hulks survive a rock breaking', () => {
   assert.ok(sim.drainEvents().some((e) => e.type === 'hit' && e.targetId === null), 'the bolt went through the hulk');
 });
 
-test('enemies never spawn inside the corona heat or a hulk', () => {
-  for (const environment of ['corona', 'wrecks']) {
-    for (const seed of [1, 2, 3]) {
-      const sim = createSim({ seed, environment });
-      sim.invincible = true;
-      const star = sim.bodies[sim.bodies.length - 1];
-      let spawns = 0;
-      for (let i = 0; i < 40 / DT; i++) {
-        sim.step(DT, hold(sim));
-        for (const e of sim.drainEvents()) {
-          if (e.type !== 'spawn') continue;
-          spawns++;
-          const at = e.ship.flight.position;
-          assert.ok(at.distanceTo(star.pos) >= star.radius * 1.6, `${environment} ${seed}: spawned in the heat`);
-          assert.ok(sim.hulks.every((h) => at.distanceTo(h.pos) > h.radius), `${environment} ${seed}: spawned in a hulk`);
-        }
-      }
-      assert.ok(spawns > 0, `${environment} ${seed}: nothing spawned`);
+/** Where `count` enemies spawn around the player as it stands; each is cleared before the next, so the cap never bites. */
+function spawnPoints(sim, count) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const ship = sim.spawnEnemy('dart');
+    if (ship) out.push(ship.flight.position.clone());
+    sim.killAllEnemies();
+  }
+  sim.drainEvents();
+  return out;
+}
+
+// The spawner rings the player at 400–600, so each case parks the player where that ring crosses the hazard.
+test('enemies never spawn inside the corona heat', () => {
+  for (const seed of [1, 2, 3]) {
+    const sim = createSim({ seed, environment: 'corona' });
+    const star = sim.bodies[sim.bodies.length - 1];
+    sim.player.flight.position.copy(star.pos).normalize().multiplyScalar(300);
+    const points = spawnPoints(sim, 300);
+    assert.ok(points.length > 100, `seed ${seed}: only ${points.length} spawned`);
+    for (const at of points) assert.ok(at.distanceTo(star.pos) >= star.radius * STAR_HEAT_RANGE, `seed ${seed}: spawned in the heat`);
+  }
+});
+
+test('enemies never spawn inside a hulk', () => {
+  for (const seed of [1, 2, 3]) {
+    const sim = createSim({ seed, environment: 'wrecks' });
+    let spawns = 0;
+    for (const wreck of sim.plan.wrecks) {
+      const centers = wreck.pieces.flatMap((p) => p.centers.map((c) => new Vector3(...c)));
+      const middle = centers.reduce((m, c) => m.add(c), new Vector3()).divideScalar(centers.length);
+      sim.player.flight.position.copy(middle).addScaledVector(middle.clone().normalize(), -500);
+      const points = spawnPoints(sim, 150);
+      spawns += points.length;
+      for (const at of points) assert.ok(sim.hulks.every((h) => at.distanceTo(h.pos) > h.radius), `seed ${seed}: spawned in a hulk`);
     }
+    assert.ok(spawns > 300, `seed ${seed}: only ${spawns} spawned`);
   }
 });

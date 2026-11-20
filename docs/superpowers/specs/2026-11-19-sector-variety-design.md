@@ -126,7 +126,14 @@ Calls:
   coloured haze. You can still see engine glints through a nebula, which keeps
   a fight readable.
 - The sky inside a nebula is mixed 70% toward the fog colour, with its stars
-  dimmed, so distant things fade into the gas without a seam.
+  dimmed, so distant things fade into the gas without a seam. It takes the
+  scene's fog colour the way every fogged material does and mixes after tone
+  mapping and colour conversion, as three's own fog does; mixing before them
+  left fogged rocks standing out against the sky at Low quality, which draws
+  straight to the screen.
+- `Shift+N` looks for a seed whose own sector is the next environment, rather
+  than overriding the seed's pick, so the seed on the status line always
+  brings the sector back. The override stays for tests.
 - The wreck field has no moon, as in the table.
 
 ## Success measures (tested)

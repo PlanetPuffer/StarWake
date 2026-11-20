@@ -48,13 +48,31 @@ export const NEBULA_COLORS = [
   [0x2b0f3a, 0x46c3d6], [0x3d2a10, 0xe0b060], [0x0b1f3d, 0xd65a9c],
 ];
 
-function pickEnvironment(r) {
-  let x = r.next();
+function checkEnvironment(env) {
+  if (!ENVIRONMENTS.includes(env)) throw new Error(`unknown environment '${env}'`);
+}
+
+/** The environment `seed` picks for its own sector. */
+function environmentOf(seed) {
+  let x = createRng(seed).fork('environment').next();
   for (const env of ENVIRONMENTS) {
     x -= WEIGHTS[env];
     if (x < 0) return env;
   }
   return ENVIRONMENTS[ENVIRONMENTS.length - 1];
+}
+
+// Each seed misses a given environment with odds of at most 0.825, so this many misses in a row never happen.
+const SEED_SEARCH = 1000;
+
+/** The first seed from `start` on whose own sector is `environment`, so a sector reached by Shift+N comes back from its seed alone. */
+export function seedFor(environment, start) {
+  checkEnvironment(environment);
+  for (let i = 0; i < SEED_SEARCH; i++) {
+    const seed = (start + i) >>> 0;
+    if (environmentOf(seed) === environment) return seed;
+  }
+  throw new Error(`no ${environment} seed within ${SEED_SEARCH} of ${start}`);
 }
 
 /** Straight up, leaning `lo`–`hi` toward a random horizontal direction. */
@@ -185,9 +203,9 @@ function planClouds(r) {
 
 /** The sector for `seed`; `environment` (one of ENVIRONMENTS) overrides the seed's pick. */
 export function planSector(seed, environment = null) {
-  if (environment !== null && !ENVIRONMENTS.includes(environment)) throw new Error(`unknown environment '${environment}'`);
+  if (environment !== null) checkEnvironment(environment);
   const root = createRng(seed);
-  const env = environment ?? pickEnvironment(root.fork('environment'));
+  const env = environment ?? environmentOf(seed);
   const { planets, star, normal } = planBodies(root.fork('bodies'), env);
   const wr = root.fork('wrecks');
   const wrecks = env === 'wrecks' ? planHulks(wr, wr.int(3, 6)) : [];

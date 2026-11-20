@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
 import { createSim, MAX_ENEMIES } from './sim/world.js';
-import { ENVIRONMENT_NAMES, nextEnvironment } from './gen/scene.js';
+import { ENVIRONMENT_NAMES, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
 import { forwardOf } from './sim/flight.js';
@@ -64,10 +64,10 @@ function setMode(m) {
 
 const randomSeed = () => (Math.random() * 2 ** 32) >>> 0;
 
-/** (Re)build the sector; `environment` overrides the seed's pick. The tuning object is shared, so panel changes carry over. */
-function build(seed, environment = null) {
+/** (Re)build the sector. The tuning object is shared, so panel changes carry over. */
+function build(seed) {
   if (view) view.dispose();
-  sim = createSim({ seed, tuning, loadout, environment });
+  sim = createSim({ seed, tuning, loadout });
   aim.reset(sim.player.flight.quaternion);
   view = createView(sim, gfx);
   wasBoosting = false;
@@ -214,8 +214,8 @@ function debugKey(e) {
       hud.message(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF', 1.2);
       break;
     case 'KeyK': sim.killAllEnemies(); break;
-    case 'KeyN': // with Shift: the next environment type, so every type is easy to visit
-      build(randomSeed(), e.shiftKey ? nextEnvironment(sim.plan.environment) : null);
+    case 'KeyN': // with Shift: a seed of the next environment type, so every type is easy to visit and its seed brings it back
+      build(e.shiftKey ? seedFor(nextEnvironment(sim.plan.environment), randomSeed()) : randomSeed());
       hud.message(`NEW SECTOR · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()} · SEED ${sim.seed}`, 2);
       break;
     default: break;

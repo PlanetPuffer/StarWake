@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  planSector, nextEnvironment, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
+  planSector, nextEnvironment, seedFor, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
   FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R,
 } from '../src/gen/scene.js';
 import { HULK_SPACING } from '../src/gen/hulks.js';
@@ -171,4 +171,16 @@ test('a nebula is foggy with drifting clouds; other sectors are clear', () => {
 
 test('Shift+N steps through the environments in order', () => {
   assert.deepEqual(ENVIRONMENTS.map(nextEnvironment), ['ringed', 'corona', 'nebula', 'wrecks', 'belt']);
+});
+
+test("seedFor finds a seed whose own sector is the environment asked for, so the seed alone brings it back", () => {
+  for (const env of ENVIRONMENTS) {
+    for (const start of [0, 12345, 2 ** 32 - 3]) {
+      const seed = seedFor(env, start);
+      assert.ok(Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32, `seed ${seed}`);
+      assert.equal(planSector(seed).environment, env, `${env} from ${start}`);
+    }
+  }
+  assert.equal(seedFor('nebula', 777), seedFor('nebula', 777));
+  assert.throws(() => seedFor('swamp', 1), /unknown environment/);
 });

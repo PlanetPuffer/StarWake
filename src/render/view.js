@@ -22,7 +22,7 @@ export function createView(sim, gfx) {
   scene.add(root);
   scene.add(camera);
 
-  const backdrop = createBackdrop(sim.plan.nebula, sim.seed, sim.plan.fog);
+  const backdrop = createBackdrop(sim.plan.nebula, sim.seed);
   root.add(backdrop);
   const { fog } = sim.plan;
   scene.fog = fog ? new THREE.FogExp2(fog.color, fog.density) : null;
