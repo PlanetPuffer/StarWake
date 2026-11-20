@@ -22,8 +22,8 @@ import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { BASE_SHIP } from './progress.js';
 import { bossOf, difficulty, planWaves } from './run.js';
 import {
-  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BREACH, CARRIER_FIGHTERS, bossPhase, boxContact, createMount, emitterOf, hullGap, hullOf,
-  hullPoint, phaseOf, pin, shipGap, shipHit,
+  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BREACH, CARRIER_FIGHTERS, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
+  createTrail, emitterOf, follow, hullGap, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
 } from './boss.js';
 
 export const EVENT_TYPES = [
@@ -32,7 +32,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
-  'leechLatch', 'leechShed', 'shockRing', 'mimicWake',
+  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -49,7 +49,7 @@ export const GATE_CLEAR = 60;
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300,
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250,
-  leech: 90, jelly: 160, spore: 20, mimic: 200,
+  leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -116,7 +116,7 @@ const BOSS_BODY = 120;         // …and this far beyond a body's heat
 const BOSS_TRIES = 24;         // random directions tried when straight ahead is not clear
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
-const CREATURES = new Set(['leech', 'jelly', 'spore', 'mimic']); // these wear a creature palette, not a raider's
+const CREATURES = new Set(['leech', 'jelly', 'spore', 'mimic', 'leviathan']); // these wear a creature palette, not a raider's
 const LATCH_GAP = 1;           // a leech this close to the hull latches on
 const LEECH_DRAIN = 10;        // per second, a latched leech's drain on the shield…
 const LEECH_BITE = 3;          // …and on the hull once the shield is gone (times the sector's damage scale)
@@ -139,6 +139,9 @@ const LURK_CONE = 40 * Math.PI / 180;  // …within this of their heading
 const BITE_GAP = 2;            // a lunging mimic this close to the hull bites…
 const BITE_DAMAGE = 16;        // …for this (times the damage scale)…
 const BITE_SHOVE = 30;         // …shoving the player this fast
+const JAWS_GAP = 3;            // a charging leviathan's head bites a player this close (past both radii)…
+const JAWS_DAMAGE = 30;        // …for this (times the sector's damage scale)…
+const JAWS_SHOVE = 45;         // …shoving them this fast
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -341,19 +344,10 @@ export function createSim({
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.parts = [];
       const looks = createRng(host.look).fork('parts');
-      const kindLook = {}; // its parts of a kind match (its turrets, its bays, its vents)
-      const tough = sim.difficulty.hull;
-      for (const m of host.plan.mounts) kindLook[m.kind] ??= looks.int(0, 0xffffffff);
-      for (const m of host.plan.mounts) {
-        const stats = ROLE_STATS[m.kind];
-        const part = makeShip(m.kind, planShip(createRng(kindLook[m.kind]), m.kind), host.palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), new Vector3(), new Quaternion());
-        part.wave = null;
-        part.mount = createMount(host, m);
-        pin(part);
-        host.parts.push(part);
-        sim.enemies.push(part);
-        emit({ type: 'spawn', ship: part });
-      }
+      const kindLook = {}; // its parts of a kind match (its turrets, its bays, its vents; its segments, its nodes)
+      for (const m of host.plan.mounts ?? []) kindLook[m.kind] ??= looks.int(0, 0xffffffff);
+      for (const m of host.plan.mounts ?? []) addPart(host, planShip(createRng(kindLook[m.kind]), m.kind), m);
+      if (host.plan.body) layBody(host, looks);
       sim.boss = host;
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       return host;
@@ -526,6 +520,38 @@ export function createSim({
     }
   }
 
+  /** A part of `host` from its plan, pinned on at `mount` (see createMount), in its host's livery. */
+  function addPart(host, partPlan, mount) {
+    const stats = ROLE_STATS[partPlan.role], tough = sim.difficulty.hull;
+    const part = makeShip(partPlan.role, partPlan, host.palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), new Vector3(), new Quaternion());
+    part.wave = null;
+    part.mount = createMount(host, mount);
+    pin(part);
+    host.parts.push(part);
+    sim.enemies.push(part);
+    emit({ type: 'spawn', ship: part });
+    return part;
+  }
+
+  /**
+   * A leviathan's body: its segments one after another down its trail, each SPACING of its own share of the head's
+   * radius behind the one before, then a node on the back of each of its plan's `nodes`.
+   */
+  function layBody(host, looks) {
+    const coilLook = looks.int(0, 0xffffffff), nodeLook = looks.int(0, 0xffffffff);
+    let dist = 0;
+    const coils = host.plan.body.map(({ size }) => {
+      dist += SPACING * size * host.radius;
+      return { radius: size * host.radius, dist };
+    });
+    host.trail = createTrail(host.flight, dist + TRAIL_STEP);
+    const segments = coils.map(({ radius, dist: d }) => addPart(host, planShip(createRng(coilLook), 'coil', radius), { kind: 'coil', dist: d }));
+    for (const i of host.plan.nodes) {
+      const seg = segments[i];
+      addPart(host, planShip(createRng(nodeLook), 'node'), { kind: 'node', on: seg, pos: [0, seg.radius * 0.8, 0], normal: [0, 1, 0] });
+    }
+  }
+
   /** Debug: blow up (unscored) every enemy that `match`es, the broods they burst into as well. */
   function raze(match) {
     do {
@@ -690,6 +716,11 @@ export function createSim({
   function hurt(ship, amount, hitPos, fromDir, byPlayer) {
     if (!ship.alive) return;
     if (ship === player && sim.invincible) return;
+    const relay = ROLE_STATS[ship.role]?.relay;
+    if (relay) { // a leviathan's segment: its head takes a share; it never dies
+      hurt(ship.mount.host, amount * relay, hitPos, fromDir, byPlayer);
+      return;
+    }
     const warded = ship.wardedBy !== null;
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
     const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1));
@@ -918,6 +949,15 @@ export function createSim({
     launch: launchEnemyMissiles,
     scramble,
     charge: (ship) => emit({ type: 'beamCharge', id: ship.id, pos: ship.flight.position.clone() }),
+    strike: (ship) => {
+      emit({ type: 'leviathanCharge', id: ship.id, pos: ship.flight.position.clone() });
+      const tail = ship.parts.findLast((p) => p.role === 'coil');
+      for (let i = 0; i < phaseOf(ship).spores; i++) {
+        const out = randomUnit(rng, new Vector3());
+        const spore = addEnemy('spore', out.clone().multiplyScalar(tail.radius).add(tail.flight.position), undefined, rng.int(0, 0xffffffff));
+        spore.flight.velocity.copy(tail.flight.velocity).addScaledVector(out, BROOD_SPEED);
+      }
+    },
     pulse: (ship) => {
       sim.rings.push({ center: ship.flight.position.clone(), r: 0, hit: false });
       emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: RING_MAX, speed: RING_SPEED });
@@ -972,6 +1012,13 @@ export function createSim({
           p.velocity.addScaledVector(away, BITE_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
           hurt(player, BITE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), false);
         }
+      } else if (e.role === 'leviathan' && e.ai.mode === 'charge' && touching(JAWS_GAP)) {
+        e.ai.mode = 'weave';
+        e.ai.timer = phaseOf(e).cooldown;
+        const away = _w.copy(p.position).sub(e.flight.position).normalize();
+        p.velocity.addScaledVector(away, JAWS_SHOVE); // before the hurt (see the mimic's bite)
+        emit({ type: 'leviathanBite', id: e.id, pos: e.flight.position.clone() });
+        hurt(player, JAWS_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), false);
       }
     }
   }
@@ -1195,14 +1242,18 @@ export function createSim({
     if (impact > CRASH_SPEED) hurt(ship, clamp(impact * 0.6, 5, 60), null, _w.copy(_n).negate(), false);
   };
 
-  /** A ship with a hull (a boss) breaks every rock it touches; any other is pushed out of the rocks, hulks and boss hull it meets. */
+  /**
+   * A boss breaks every rock it touches; any other ship is pushed out of the rocks, hulks and boss hull it meets,
+   * and nudged aside by a leviathan's head and body (no crash: its bite is its attack).
+   */
   function collideTerrain(ship, dt) {
-    if (ship.hull) grind(ship);
+    if (ship.hull || ship === sim.boss) grind(ship);
     else {
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
-      if (sim.boss) pushOutOfHull(ship, sim.boss);
+      if (sim.boss?.hull) pushOutOfHull(ship, sim.boss);
+      else if (sim.boss) for (const b of [sim.boss, ...sim.boss.parts]) if (b.alive && b.role !== 'node') pushOut(ship, b.flight.position, b.radius);
     }
     for (const b of bodies) {
       const impact = pushOut(ship, b.pos, b.radius);
@@ -1215,11 +1266,11 @@ export function createSim({
     }
   }
 
-  /** The rocks a hull touches break (no score); hulks stand. */
+  /** The rocks a boss's hull (or its sphere) touches break (no score); hulks stand. */
   function grind(ship) {
     _near.length = 0;
-    obstacleGrid.query(ship.flight.position, ship.hull.reach, _near);
-    for (const a of _near) if (a.alive && a.hp !== Infinity && hullGap(ship, a.pos) < a.radius) shatter(a);
+    obstacleGrid.query(ship.flight.position, ship.hull?.reach ?? ship.radius, _near);
+    for (const a of _near) if (a.alive && a.hp !== Infinity && shipGap(ship, a.pos, 1) < a.radius) shatter(a);
   }
 
   /** A rock over radius 5 splits into 2–3 half-size pieces; smaller ones crumble. Pieces fill broken rocks' slots first. */
@@ -1746,6 +1797,7 @@ export function createSim({
       pull(e.flight, dt);
       keepInside(e, dt);
     });
+    if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     for (const e of sim.enemies) if (e.mount) pin(e);
     pinLeeches();
 
@@ -1773,6 +1825,7 @@ export function createSim({
     detonateRammers();
     if (player.alive) collideTerrain(player, dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
+    for (const e of sim.enemies) if (e.alive && e.role === 'coil') grind(e); // a leviathan's body breaks the rocks it passes through
     hatch();
     compactEnemies();
 

@@ -33,6 +33,15 @@ const CREATURE_LOOKS = {
   spore(ship, mesh, t) {
     mesh.userData.setGlow(0.3 + 0.3 * Math.sin(t * 9));
   },
+  leviathan(ship, mesh, t) {
+    mesh.userData.setGlow(ship.ai.mode === 'charge' ? 0.7 + 0.3 * Math.sin(t * 16) : 0.3 + 0.1 * Math.sin(t * 2));
+  },
+  coil(ship, mesh, t) {
+    mesh.userData.setGlow(0.08 + 0.06 * Math.sin(t * 2 - ship.mount.dist * 0.05)); // a slow wave of light down the body
+  },
+  node(ship, mesh, t) {
+    mesh.userData.setGlow(0.6 + 0.4 * Math.sin(t * 3));
+  },
   mimic(ship, mesh, t) {
     if (ship.hidden) mesh.userData.setGlow(0, 0); // dark seams: a rock like any other
     else mesh.userData.setGlow(ship.ai.mode === 'lunge' ? 0.25 + 0.1 * Math.sin(t * 20) : 0.04 + 0.03 * Math.sin(t * 3), 0.12); // its core is big: a dim glow through the seams

@@ -12,8 +12,8 @@ Work is delivered in playtest checkpoints:
    sector run, the hangar, the sound refresh, the look refresh (ships and
    weapons), five more raiders (sniper, minelayer, missile frigate, shield
    drone and gunboat), the space creatures (leech, spore jelly, mimic rock)
-   and two bosses, the carrier mothership and the dreadnought, are in. Next:
-   **the leviathan.**
+   and three bosses, the carrier mothership, the dreadnought and the leviathan,
+   are in. Stage 2 is done.
 3. Planet descent and space monsters.
 
 ## Play locally

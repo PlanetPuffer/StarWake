@@ -1,7 +1,9 @@
-// The bosses' numbers and phases, and ship shapes. A boss (the carrier mothership or the dreadnought) is a hull
-// with parts: separate ships mounted on it. A ship is hit as one sphere (its bounding radius, scaled) unless it has
-// a hull: the boxes of its plan's `boxes`, in its own frame (a point or segment is taken into that frame to test
-// it). A mounted ship (a turret, a hangar bay or a vent) does not fly: each step it is pinned to its mount.
+// The bosses' numbers and phases, and ship shapes. A boss (the carrier mothership, the dreadnought or the
+// leviathan) is a hull with parts: separate ships mounted on it. A ship is hit as one sphere (its bounding radius,
+// scaled) unless it has a hull: the boxes of its plan's `boxes`, in its own frame (a point or segment is taken into
+// that frame to test it). A mounted ship (a turret, a hangar bay, a vent, a body segment or a node) does not fly:
+// each step it is pinned to its mount. A leviathan's segments are laid along its trail (the path its head flew),
+// and its nodes ride on them.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
 
@@ -30,8 +32,16 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, fire: 0.7, range: 480 }),
     Object.freeze({ at: 0.3, cooldown: 4, passes: 2, fire: 0.5, range: 360 }),
   ]),
+  // The leviathan's: seconds between charges, and the spores its tail sheds as one starts.
+  leviathan: Object.freeze([
+    Object.freeze({ at: 1, cooldown: 7, spores: 0, fire: 1, range: 220 }),
+    Object.freeze({ at: 0.6, cooldown: 5.5, spores: 0, fire: 1, range: 200 }),
+    Object.freeze({ at: 0.3, cooldown: 4.5, spores: 3, fire: 1, range: 160 }),
+  ]),
 });
-const SEAT = { turret: 0.35, hangar: 0.3, vent: 0.3 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, hangar: 0.3, vent: 0.3, node: 0.2 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
+export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
 const Y = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1);
@@ -128,27 +138,76 @@ export function boxContact(ship, box, p, normal) {
 }
 
 /**
- * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's top (+Y),
- * or a hangar bay's or a vent's face (-Z), to face along the normal.
+ * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's or a
+ * node's top (+Y), or a hangar bay's or a vent's face (-Z), to face along the normal. A node rides `on` a body
+ * segment (its mount is in the segment's frame); a body segment (`coil`) lies `dist` back along the host's trail.
  */
-export function createMount(host, { kind, pos, normal }) {
+export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, dist = 0 }) {
   const n = new Vector3(...normal);
   return {
-    host, kind, offset: new Vector3(...pos), normal: n,
-    rest: new Quaternion().setFromUnitVectors(kind === 'turret' ? Y : NOSE, n),
+    host, kind, on, dist, offset: new Vector3(...pos), normal: n,
+    rest: new Quaternion().setFromUnitVectors(kind === 'turret' || kind === 'node' ? Y : NOSE, n),
     up: new Vector3(), // the normal in the world, set by pin
   };
 }
 
-/** Pin a mounted ship to its host: seated on its mount, moving with the host, and (a turret with an aim) facing it. */
+/**
+ * Pin a mounted ship to its host: seated on its mount, moving with the host, and (a turret with an aim) facing it.
+ * A body segment lies on its host's trail, facing up it; a node is seated on its segment (pinned before it).
+ */
 export function pin(part) {
-  const m = part.mount, h = m.host.flight, f = part.flight;
+  const m = part.mount, f = part.flight;
+  if (m.kind === 'coil') {
+    const h = m.host.flight;
+    along(m.host.trail, h.position, m.dist, f.position, _a);
+    f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, _b.copy(f.position).add(_a), m.up.copy(Y).applyQuaternion(h.quaternion)));
+    f.velocity.copy(h.velocity);
+    return;
+  }
+  const h = (m.on ?? m.host).flight;
   m.up.copy(m.normal).applyQuaternion(h.quaternion);
   f.position.copy(m.offset).applyQuaternion(h.quaternion).add(h.position).addScaledVector(m.up, part.radius * SEAT[m.kind]);
   f.velocity.copy(h.velocity);
   const aim = part.ai.aim;
   if (m.kind === 'turret' && aim && aim.lengthSq() > 0) f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, _v.copy(f.position).add(aim), m.up));
   else f.quaternion.copy(h.quaternion).multiply(m.rest);
+}
+
+/**
+ * A leviathan's trail: the points its head has passed, newest first, each TRAIL_STEP or more from the one before,
+ * enough of them to reach `length` back. It starts straight behind the head (along its +Z).
+ */
+export function createTrail(flight, length) {
+  const back = _v.set(0, 0, 1).applyQuaternion(flight.quaternion);
+  const points = [];
+  for (let i = 1; i <= Math.ceil(length / TRAIL_STEP) + 1; i++) points.push(flight.position.clone().addScaledVector(back, i * TRAIL_STEP));
+  return { points };
+}
+
+/** The head is at `head`: once it is TRAIL_STEP from the newest point it becomes one, and the oldest goes. */
+export function follow(trail, head) {
+  const pts = trail.points;
+  if (head.distanceTo(pts[0]) < TRAIL_STEP) return;
+  pts.unshift(pts.pop().copy(head));
+}
+
+/**
+ * The point `dist` back along the trail from the head at `head` (into `out`), and the way along it toward the
+ * head there (into `dir`). Past the trail's end, its last point.
+ */
+export function along(trail, head, dist, out, dir) {
+  const pts = trail.points;
+  let from = head, left = dist;
+  for (const to of pts) {
+    const len = from.distanceTo(to);
+    if (len > 1e-9) {
+      dir.copy(from).sub(to).divideScalar(len);
+      if (left <= len) return out.copy(from).addScaledVector(dir, -left);
+      left -= len;
+    }
+    from = to;
+  }
+  return out.copy(from);
 }
 
 /**

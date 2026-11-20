@@ -57,6 +57,14 @@ export const ROLE_STATS = {
   turret: { hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
   hangar: { hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   vent: { hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
+  // head; they never die) and glowing nodes riding them (its guards).
+  leviathan: {
+    hull: 1600, shield: 0, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 10, accel: 30, boostSpeed: 120, boostMax: 1000, boostMinStart: 1, pitchRate: 0.9, yawRate: 0.85, rollRate: 1.2, alignRate: 1.5 },
+  },
+  coil: { hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, flight: FLIGHT_DEFAULTS },
+  node: { hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The creatures. A jelly's brood bursts from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
     hull: 18, shield: 0, fireInterval: Infinity,
@@ -97,6 +105,11 @@ const ALLY_RANGE = 600;
 const GUNBOAT_SIDE = 220;      // a gunboat holds this far off the player's side…
 const GUNBOAT_RANGE = 450;     // …and its turrets fire inside this range
 const BOSS_CIRCLE = 150;       // a boss aims this far along its circle round the player, so it keeps moving
+const WEAVE_PERIOD = 6;        // a leviathan swings from side to side of its circle this often…
+const WEAVE_WIDTH = 60;        // …this far
+const STRIKE_REACH = 400;      // it charges at a player this close…
+const STRIKE_CONE = (30 * Math.PI) / 180; // …boosting while its nose is this near them…
+const STRIKE_TIME = 4;         // …for at most this long
 const TURRET_RANGE = 500;
 const SCRAMBLE_RETRY = 1;      // a bay with its carrier's fighters all out tries again this soon
 export const LEECH_MAX = 3;    // at most this many leeches latch at once…
@@ -494,16 +507,48 @@ function gunboat(ship, sim) {
 const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
 
-/** A boss keeps its phase's range from the player, aiming along a circle round them so it sweeps past broadside. */
-function circle(ship, sim) {
+/**
+ * A boss keeps its phase's range from the player, aiming along a circle round them so it sweeps past broadside,
+ * and `sway` off the circle's plane.
+ */
+function circle(ship, sim, sway = 0) {
   const ai = ship.ai, f = ship.flight, t = target(sim);
   _b.copy(f.position).sub(t.position);
   if (_b.lengthSq() < 1e-6) _b.copy(ai.axis);
   _b.normalize();
   _a.crossVectors(_b, ai.axis);
   if (_a.lengthSq() < 1e-6) _a.crossVectors(_b, upOf(f.quaternion, _a));
-  _way.copy(t.position).addScaledVector(_b, phaseOf(ship).range).addScaledVector(_a.normalize(), BOSS_CIRCLE);
+  _a.normalize();
+  _way.copy(t.position).addScaledVector(_b, phaseOf(ship).range).addScaledVector(_a, BOSS_CIRCLE);
+  if (sway !== 0) _way.addScaledVector(_c.crossVectors(_b, _a), sway);
   return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
+}
+
+/**
+ * A leviathan weaves round the player: it circles at its phase's range, swung WEAVE_WIDTH to either side of the
+ * circle every WEAVE_PERIOD, so its body snakes. When its cooldown is up and a visible player is inside
+ * STRIKE_REACH it charges (`act: 'strike'` as it starts): it turns on them, boosting while its nose is within
+ * STRIKE_CONE of them, for up to STRIKE_TIME. The world ends the charge with a bite when its head reaches them.
+ */
+function leviathan(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.clock += dt;
+  if (ai.mode === 'charge') {
+    ai.timer -= dt;
+    if (ai.timer > 0 && visible(sim)) {
+      const go = seek(ship, sim, 0);
+      go.boost = forwardOf(ship.flight.quaternion, _fwd).angleTo(_desired) < STRIKE_CONE;
+      return go;
+    }
+    ai.mode = 'weave';
+    ai.timer = phaseOf(ship).cooldown;
+  }
+  const c = circle(ship, sim, WEAVE_WIDTH * Math.sin((ai.clock * 2 * Math.PI) / WEAVE_PERIOD));
+  ai.timer -= dt;
+  if (ai.timer > 0 || !visible(sim) || ship.flight.position.distanceTo(sim.player.flight.position) > STRIKE_REACH) return c;
+  ai.mode = 'charge';
+  ai.timer = STRIKE_TIME;
+  return { ...c, act: 'strike' };
 }
 
 /**
@@ -674,6 +719,7 @@ export function createAiState(role, rng) {
       center: new Vector3(0, 0, -1), arcAxis: new Vector3(0, 1, 0), aim: new Vector3(0, 0, -1),
     };
   }
+  if (role === 'leviathan') return { axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD) };
   if (role === 'turret') return { aim: new Vector3() };
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3() };
@@ -684,7 +730,8 @@ export function createAiState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: circle, dreadnought, turret, hangar, vent: () => HOLD,
+  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD,
+  leviathan, coil: () => HOLD, node: () => HOLD,
   leech, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic,
 };
 
