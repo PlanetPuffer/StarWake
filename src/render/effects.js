@@ -1,10 +1,21 @@
-// Explosions, sparks and laser bolts. Particles live in one pooled Points
+// Explosions, sparks and laser bolts (pulse bolts, scatter pellets, rail slugs). Particles live in one pooled Points
 // buffer; bolts are one InstancedMesh synced from the sim's projectile pool.
 import * as THREE from 'three';
 
 const MAX_PARTICLES = 3000;
 const PLAYER_BOLT = new THREE.Color(0x7fe6ff).multiplyScalar(3);
 const ENEMY_BOLT = new THREE.Color(0xff6a3a).multiplyScalar(3);
+const SLUG = new THREE.Color(0xd8c8ff).multiplyScalar(3);
+const SHAPES = {
+  bolt: [1, 1, 7],
+  pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
+  slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
+};
+
+/** How a projectile of `kind` (bolt, pellet or slug) fired by `owner` is drawn: its scale and colour. */
+export function boltShape(kind, owner) {
+  return { scale: SHAPES[kind] ?? SHAPES.bolt, color: kind === 'slug' ? SLUG : owner === 'player' ? PLAYER_BOLT : ENEMY_BOLT };
+}
 const FIRE = [new THREE.Color(1.0, 0.95, 0.8), new THREE.Color(1.0, 0.6, 0.2), new THREE.Color(0.9, 0.25, 0.08)];
 const PULSE = new THREE.Color(0.4, 0.85, 1.8);
 
@@ -130,10 +141,11 @@ export function createEffects(scene) {
       projectiles.forEachActive((b) => {
         bd.copy(b.vel).normalize();
         bq.setFromUnitVectors(zAxis, bd);
-        bs.set(1, 1, 7);
+        const shape = boltShape(b.kind, b.owner);
+        bs.fromArray(shape.scale);
         bm.compose(b.pos, bq, bs);
         bolts.setMatrixAt(n, bm);
-        bolts.setColorAt(n, b.owner === 'player' ? PLAYER_BOLT : ENEMY_BOLT);
+        bolts.setColorAt(n, shape.color);
         n++;
       });
       bolts.count = n;

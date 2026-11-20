@@ -26,3 +26,29 @@ test('a drawn rock fills its collision sphere: no invisible walls, little poking
     assert.ok(r.at(-1) <= ROCK_EXTENT, `seed ${seed}: a bump reaches ${r.at(-1).toFixed(2)}, past the planner's ${ROCK_EXTENT}`);
   }
 });
+
+test('bolt shapes by kind: bolts as before, short pellets, long violet slugs', async () => {
+  const { boltShape } = await import('../src/render/effects.js');
+  const player = boltShape('bolt', 'player'), enemy = boltShape('bolt', 'enemy');
+  assert.deepEqual(player.scale, [1, 1, 7]);
+  assert.deepEqual(enemy.scale, [1, 1, 7]);
+  const { Color } = await import('three');
+  assert.deepEqual(player.color.toArray(), new Color(0x7fe6ff).multiplyScalar(3).toArray(), 'the player bolt colour is unchanged');
+  assert.deepEqual(enemy.color.toArray(), new Color(0xff6a3a).multiplyScalar(3).toArray(), 'the enemy bolt colour is unchanged');
+  assert.deepEqual(boltShape('pellet', 'player').scale, [0.8, 0.8, 4]);
+  const slug = boltShape('slug', 'player');
+  assert.deepEqual(slug.scale, [1.6, 1.6, 22]);
+  assert.ok(slug.color.b > slug.color.g && slug.color.r > slug.color.g, 'violet-white');
+});
+
+test('the cloak shimmer stays faint', async () => {
+  const { cloakOpacity } = await import('../src/render/ships.js');
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < 200; i++) {
+    const o = cloakOpacity(i * 0.037);
+    lo = Math.min(lo, o);
+    hi = Math.max(hi, o);
+  }
+  assert.ok(lo >= 0.08 && hi <= 0.2, `${lo}..${hi}`);
+  assert.ok(hi - lo > 0.05, 'it shimmers');
+});
