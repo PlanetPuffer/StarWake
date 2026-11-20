@@ -114,12 +114,15 @@ export function createEffects(scene) {
     trail(p, c, sz) {
       spawn(p, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, c, sz, 0.35, 2);
     },
-    /** An EMP: a shell of sparks racing out to `radius`. */
+    /**
+     * An EMP: a shell of sparks racing out to `radius`. It always starts at the player's ship, a few units in
+     * front of the chase camera, so the sparks stay small: big ones blow up past the lens and white out the view.
+     */
     pulse(p, radius) {
       const speed = radius / 0.55;
       for (let k = 0; k < 160; k++) {
         const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
-        spawn(p, r * Math.cos(a) * speed, r * Math.sin(a) * speed, z * speed, PULSE, 2.4, 0.55, 0);
+        spawn(p, r * Math.cos(a) * speed, r * Math.sin(a) * speed, z * speed, PULSE, 0.6, 0.55, 0);
       }
     },
     syncBolts(projectiles) {
