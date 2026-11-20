@@ -53,14 +53,14 @@ Test: `tests/objective.test.js`.
 **Interfaces:** Produces `ship.objective: boolean` on every enemy (false unless set); `sim.spawnGround(role, x, z,
 look, { objective = true } = {})`.
 
-- [ ] **Step 1: Failing test** `"a grounded enemy that is not an objective target leaves the objective alone"`: on a
+- [x] **Step 1: Failing test** `"a grounded enemy that is not an objective target leaves the objective alone"`: on a
   surface run, spawn a grounded flak with `{ objective: false }`, destroy it by the player: `objective.left`
   unchanged, the kill paid `POINTS.flak`; destroy every objective target: `objective.done` while the optional flak
   still stands.
-- [ ] **Step 2:** run, expect FAIL (option ignored, `left` drops).
-- [ ] **Step 3:** the record gets `objective: false`; `spawnGround` sets `e.objective` from the option; `destroy` calls
+- [x] **Step 2:** run, expect FAIL (option ignored, `left` drops).
+- [x] **Step 3:** the record gets `objective: false`; `spawnGround` sets `e.objective` from the option; `destroy` calls
   `targetDown` for `ship.objective`; the HUD marks `e.objective` (not `e.grounded`).
-- [ ] **Step 4:** run the suite, expect all pass. **Step 5:** commit "Surface sites: the objective flag".
+- [x] **Step 4:** run the suite, expect all pass. **Step 5:** commit "Surface sites: the objective flag".
 
 ### Task 2: Pads level the ground
 
@@ -69,10 +69,10 @@ look, { objective = true } = {})`.
 **Interfaces:** Produces `createTerrain(plan, pads)` where a pad is `{ x, z, radius, rim, level }`: inside `radius`
 the ground is `level`; over the `rim` past it, it blends back to the raw ground by `smooth`.
 
-- [ ] **Step 1: Failing tests** `"a pad is flat across its radius and the ground past its rim is untouched"` (every
+- [x] **Step 1: Failing tests** `"a pad is flat across its radius and the ground past its rim is untouched"` (every
   sample inside the radius equals the level within 1e-9; samples past radius + rim equal the padless terrain's) and
   `"the same plan and pads give the same ground"`.
-- [ ] **Step 2–4:** FAIL, implement (the raw shape wrapped only when pads are given), PASS. **Step 5:** commit.
+- [x] **Step 2–4:** FAIL, implement (the raw shape wrapped only when pads are given), PASS. **Step 5:** commit.
 
 ### Task 3: Site planning
 
@@ -110,7 +110,7 @@ the ground is `level`; over the `rim` past it, it blends back to the raw ground 
   | bunker | ∞ | 0 | 9 | 6 | — |
   | spire | ∞ | 0 | 4 | 40 | — |
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - deterministic;
   - 2 or 3 sites holding every role once;
   - sites apart, clear of the start, on dry pads;
@@ -118,7 +118,7 @@ the ground is `level`; over the `rim` past it, it blends back to the raw ground 
   - nothing in the approach sector;
   - flak count per sector rule;
   - the structure spheres cover each kind's footprint.
-- [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5:** commit.
+- [x] **Step 2–4:** FAIL, implement, PASS. **Step 5:** commit.
 
 ### Task 4: Structures in the sim
 
@@ -129,7 +129,7 @@ structure sphere goes in the obstacle grid as `{ pos, radius, hp, hpMax, alive, 
 { id, kind, points, pos }` (plus an `explode` for the effect). The terrain is built with the sites' pads; sites
 become clearings for props; mimics keep to open ground away from sites.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - every required target stands in a site and counts;
   - optional flak do not count;
   - a player bolt wears a silo down to a `structureDown` that pays its points × the combo without raising it (kills
@@ -141,13 +141,13 @@ become clearings for props; mimics keep to open ground away from sites.
   - a player missile's blast damages a structure;
   - from straight above each target, and along its approach, a player bolt hits the target;
   - the pilot still clears a planet sector.
-- [ ] **Step 2–4:** FAIL, implement, PASS:
+- [x] **Step 2–4:** FAIL, implement, PASS:
   - obstacle damage dispatches by kind: a rock shatters, a structure takes player damage only;
   - the lance damages destructible structures it burns through, once each;
   - the player's blasts reach structures;
   - a tank's blast hurts every ship in range and the other structures;
   - `grind` leaves structures alone.
-- [ ] **Step 5:** commit.
+- [x] **Step 5:** commit.
 
 ### Task 5: Sites on screen
 
@@ -156,12 +156,35 @@ become clearings for props; mimics keep to open ground away from sites.
 **Interfaces:** `sitesGeometry(structure) → BufferGeometry` (vertex-coloured, flat), `createSites(sim, root) → {
 remove(id), dispose() }`. The view adds it on a surface and removes a structure's mesh on `structureDown`.
 
-- [ ] **Step 1: Failing test:** every kind draws a shape whose box holds its spheres' centres and is at most 1.6× their
+- [x] **Step 1: Failing test:** every kind draws a shape whose box holds its spheres' centres and is at most 1.6× their
   extent.
-- [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5:** commit.
+- [x] **Step 2–4:** FAIL, implement, PASS. **Step 5:** commit.
 
 ### Task 6: Bench, budget, docs
 
-- [ ] By eye on every biome: sites read as places, pads flat, tanks chain, nothing floating; no console errors.
-- [ ] GPU A/B against main within +0.5 ms at High.
-- [ ] CHANGELOG `[Unreleased]` "Surface sites"; the plan's Built section. Commit.
+- [x] By eye on every biome: sites read as places, pads flat, tanks chain, nothing floating; no console errors.
+- [x] GPU A/B against main within +0.5 ms at High.
+- [x] CHANGELOG `[Unreleased]` "Surface sites"; the plan's Built section. Commit.
+
+## Built
+
+- Sites are searched in relief tiers: dry ground varying at most 35 under the pad, then 60, then 90 (all 450 apart),
+  then 90 at 250 apart, and last a pad built out from a shore over the shallows (relief 60, raised to 3 over the
+  water). Ocean islands are hilly and sparse within 1400: several seeds had no spot at 35, one had none at 90. With
+  the tiers, every biome gets three sites on each of 200 seeds tried.
+- A site holds at most three targets. With fewer sites than planned, the roles that do not fit are dropped, as the
+  old ground spots dropped targets when they ran short; no seed tried comes short.
+- Pieces stand 65–88 from a site's centre (plan: 70–88): 65 keeps 40 clear of three targets 25 apart, and 88 keeps
+  them inside the walls' spheres (95 − 4.5).
+- A missile has no blast, so a player missile that meets a structure hurts it by its damage; the player's flak and
+  mine blasts reach structures, and enemy blasts never do.
+- What a tank's blast destroys is the player's (only the player sets one off): a structure pays, a ship is a kill.
+- The ground's rng draws the roles first (they decide the sites, which the terrain's pads need), then target looks,
+  the optional flak and the mimics' spots. Mimics lie at least 350 from every site.
+- The site search samples each candidate cell once for every tier. An ocean surface's search costs 25–34 ms once,
+  as the leg starts (others about 1 ms); a surface sim builds in 14–50 ms.
+- Each site draws as one merged mesh (its paving and standing structures), rebuilt without a structure when it goes
+  down: three draws, not about a hundred.
+- GPU time, the sites drawn against hidden, from 260 out at the same view, 240 frames each at High: no difference
+  past noise (0.30–0.35 ms either way on every biome). Measured in place rather than against main, since the sites
+  are the only thing drawn that main lacks.
