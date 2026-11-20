@@ -5,8 +5,8 @@ import { planShip, ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
-const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node'];
-const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'carrier', 'turret', 'hangar', 'dreadnought', 'vent', ...CREATURES];
+const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
+const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'carrier', 'turret', 'hangar', 'dreadnought', 'vent', 'generator', 'flak', ...CREATURES];
 const ROLES = [...SHIPS, ...ENEMIES];
 
 test('planShip is deterministic per seed', () => {
@@ -20,6 +20,7 @@ test('radius stays inside the role range', () => {
     carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6],
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
     leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
+    generator: [7, 9], flak: [4.5, 5.5], hive: [8, 10],
   });
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), role);

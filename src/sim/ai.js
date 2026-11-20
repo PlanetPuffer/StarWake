@@ -4,10 +4,11 @@
 // their allies, Gunboats sit beside you and fire their turrets. The bosses circle you while their parts fight
 // (turrets fire at you from their side of the hull): a carrier's hangar bays launch fighters, and a dreadnought
 // sweeps a beam across you. The creatures: Leeches fly at you to latch on, Spore jellies drift near and pulse,
-// Spores home in, and Mimic rocks sit still until they wake, then circle and lunge.
+// Spores home in, and Mimic rocks sit still until they wake, then circle and lunge. On a planet's surface the ground
+// targets stand still: a flak gun fires up at you, a hive sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
-// hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`).
+// hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`, a hive's `brood`).
 import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
 import { BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
@@ -82,6 +83,10 @@ export const ROLE_STATS = {
     hull: 110, shield: 0, fireInterval: Infinity, disguised: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
   },
+  // Ground targets never fly (the world sets them on the ground).
+  generator: { hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  flak: { hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS },
+  hive: { hull: 220, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
 };
 
 const AIM_TIME = 1.6;          // a sniper aims this long before it fires…
@@ -111,6 +116,11 @@ const STRIKE_REACH = 400;      // it charges at a player this close…
 const STRIKE_CONE = (30 * Math.PI) / 180; // …boosting while its nose is this near them…
 const STRIKE_TIME = 4;         // …for at most this long
 const TURRET_RANGE = 500;
+const FLAK_RANGE = 650;        // a flak gun fires at a player this close…
+const FLAK_CONE = Math.cos((70 * Math.PI) / 180); // …and within 70° of straight up from it
+const HIVE_GAP = 5;            // a hive sends a spore this often…
+const HIVE_REACH = 800;        // …at a player this close…
+export const HIVE_SPORES = 4;  // …while fewer than this many of its spores are alive
 const SCRAMBLE_RETRY = 1;      // a bay with its carrier's fighters all out tries again this soon
 export const LEECH_MAX = 3;    // at most this many leeches latch at once…
 const LEECH_WAIT = 20;         // …the rest wait this far off
@@ -602,12 +612,22 @@ function dreadnought(ship, sim, dt) {
 /** Aim a dreadnought's beam `u` (-0.5 to 0.5) of the way across its arc. */
 const aimAcross = (ai, u) => ai.aim.copy(ai.center).applyAxisAngle(ai.arcAxis, u * BEAM_ARC);
 
-/** A turret fires at the player's lead point inside its range, while they are on its side of the hull (above its mount). */
-function turret(ship, sim) {
+/** A turret fires at the player while they are on its side of the hull (above its mount). */
+const turret = (ship, sim) => gun(ship, sim, ship.mount.up, TURRET_RANGE, 0);
+
+/** A flak gun fires at the player above it. */
+const flak = (ship, sim) => gun(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE);
+
+/**
+ * A fixed gun fires at the player's lead point while they are within `range` and their direction from it is more
+ * than `minDot` along `up` (the cosine of the widest angle from up it fires at).
+ */
+function gun(ship, sim, up, range, minDot) {
   const f = ship.flight, t = target(sim);
   if (!visible(sim)) return HOLD;
   _rel.copy(t.position).sub(f.position);
-  if (_rel.length() > TURRET_RANGE || _rel.dot(ship.mount.up) <= 0) return HOLD;
+  const d = _rel.length();
+  if (d > range || _rel.dot(up) <= minDot * d) return HOLD;
   _rel.copy(t.velocity).sub(f.velocity);
   if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
   return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(f.position).normalize() };
@@ -624,6 +644,18 @@ function hangar(ship, sim, dt) {
   }
   ai.timer = phaseOf(host).launch;
   return SCRAMBLE;
+}
+
+/** A hive sends a spore every HIVE_GAP at a player within HIVE_REACH, while fewer than HIVE_SPORES of its own fly. */
+function hive(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.timer = Math.max(0, ai.timer - dt);
+  if (ai.timer > 0 || !visible(sim) || target(sim).position.distanceTo(ship.flight.position) > HIVE_REACH) return HOLD;
+  let mine = 0;
+  for (const e of sim.enemies) if (e.alive && e.parent === ship.id) mine++;
+  if (mine >= HIVE_SPORES) return HOLD;
+  ai.timer = HIVE_GAP;
+  return { ...HOLD, act: 'brood' };
 }
 
 /** Straight at the player, flat out. */
@@ -720,7 +752,8 @@ export function createAiState(role, rng) {
     };
   }
   if (role === 'leviathan') return { axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD) };
-  if (role === 'turret') return { aim: new Vector3() };
+  if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
+  if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3() };
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
@@ -733,6 +766,7 @@ const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   leech, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic,
+  generator: () => HOLD, flak, hive,
 };
 
 /** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge ends. */

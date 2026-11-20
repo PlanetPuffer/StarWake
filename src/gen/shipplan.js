@@ -12,6 +12,7 @@ export const ROLE_RADIUS = {
   carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
   leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
+  generator: [7, 9], flak: [4.5, 5.5], hive: [8, 10],
 };
 
 /**
@@ -889,6 +890,97 @@ function nodeDesign(r) {
   return { design: bulb ? 'bulb' : 'cluster', parts, engines: [], guns: [] };
 }
 
+// ---------- ground targets: they stand on a planet's surface, up (+Y) along the ground's normal ----------
+
+/** Lowers a ground target's parts and guns by `foot` so its base sits that far under its centre; returns `foot`. */
+function sink(parts, guns, foot) {
+  for (const p of parts) p.pos = [p.pos[0], p.pos[1] - foot, p.pos[2]];
+  for (const g of guns) g[1] -= foot;
+  return foot;
+}
+
+/**
+ * A shield generator: a pylon (a tapering tower wound with coils under a glowing core, on a buttressed plinth) or a
+ * dish (a drum under a wide bowl, a core held over it on a mast in a ring).
+ */
+function generatorDesign(r) {
+  const pylon = r.chance(0.5);
+  const up = [Math.PI / 2, 0, 0]; // a cylinder, cone or ring stood upright
+  const parts = [];
+  if (pylon) {
+    const tall = r.range(4.2, 5);
+    parts.push(part('base', 'chamfer', [4, 0.8, 4], [0, 0.4, 0], { material: 'dark' }));
+    for (const z of [-1.5, 1.5]) parts.push(part('buttress', 'chamfer', [0.35, 1.4, 1.1], [0, 1.2, z]));
+    parts.push(part('buttress', 'chamfer', [1.1, 1.4, 0.35], [1.5, 1.2, 0], { mirror: true }));
+    parts.push(part('tower', 'cylinder', [1.5, 1.5, tall], [0, 0.8 + tall / 2, 0], { rot: up, taper: [0.55, 0.55] }));
+    for (let k = 0; k < 3; k++) parts.push(part('coil', 'ring', [1.9 - k * 0.3, 1.9 - k * 0.3, 0.22], [0, 1.6 + k * tall * 0.24, 0], { rot: up, material: 'accent' }));
+    parts.push(spot(1.3, [0, 1.3 + tall, 0]));
+    parts.push(part('halo', 'ring', [2.1, 2.1, 0.14], [0, 1.3 + tall, 0], { rot: up, material: 'dark' }));
+  } else {
+    parts.push(part('base', 'cylinder', [3.8, 3.8, 1.2], [0, 0.6, 0], { rot: up, material: 'dark' }));
+    parts.push(part('bowl', 'ring', [4.6, 4.6, 0.55], [0, 1.5, 0], { rot: up }));
+    parts.push(part('bowl', 'disc', [3.6, 3.6, 0.01], [0, 1.3, 0], { rot: [-Math.PI / 2, 0, 0], material: 'accent' }));
+    parts.push(part('mast', 'cylinder', [0.35, 0.35, 2.2], [0, 2.4, 0], { rot: up, material: 'dark' }));
+    parts.push(spot(1.4, [0, 3.9, 0]));
+    parts.push(part('halo', 'ring', [2.3, 2.3, 0.16], [0, 3.9, 0], { rot: up, material: 'accent' }));
+    parts.push(eye(0.5, [0, 1.0, -1.92]));
+  }
+  const foot = sink(parts, [], pylon ? 2.2 : 1.6);
+  return { design: pylon ? 'pylon' : 'dish', parts, engines: [], guns: [], foot };
+}
+
+/** A flak gun: a plinth on a ring under a turret with two barrels (a twin) or four (a quad), and a sensor eye. */
+function flakDesign(r) {
+  const twin = r.chance(0.5);
+  const parts = [
+    part('base', 'ring', [3.2, 3.2, 0.35], [0, 0.18, 0], { rot: [Math.PI / 2, 0, 0], material: 'dark' }),
+    part('plinth', 'chamfer', [2.4, 1.1, 2.4], [0, 0.55, 0], { taper: [0.85, 0.85] }),
+    part('turret', twin ? 'sphere' : 'chamfer', [1.9, 1.1, 1.9], [0, 1.55, 0.1], twin ? {} : { taper: [0.8, 0.8] }),
+    eye(0.36, [0, 1.95, -0.85]),
+  ];
+  const len = r.range(1.6, 2);
+  const guns = twin
+    ? [cannon(parts, [0.4, 1.7, -0.7], len, 0.12, { rings: 2 })]
+    : [cannon(parts, [0.35, 1.6, -0.7], len * 0.8, 0.1, { rings: 1 }), cannon(parts, [0.8, 1.6, -0.7], len * 0.8, 0.1, { rings: 1 })];
+  parts.push(part('box', 'chamfer', [0.5, 0.5, 0.7], [1.05, 0.9, 0.5], { mirror: true, material: 'dark' }));
+  const all = guns.flatMap((g) => pair(...g));
+  const foot = sink(parts, all, 0.9);
+  return { design: twin ? 'twin' : 'quad', parts, engines: [], guns: all, foot };
+}
+
+/**
+ * A creature hive: a mound (two lobes of flesh dotted with glowing pores round a lit mouth, ringed by spines) or a
+ * spire (a tall tapering stalk over a swollen root, lit along its length, a mouth at its tip).
+ */
+function hiveDesign(r) {
+  const mound = r.chance(0.5);
+  const up = [Math.PI / 2, 0, 0];
+  const parts = [];
+  if (mound) {
+    parts.push(part('hull', 'sphere', [5.4, 2.8, 5.4], [0, 0.9, 0]));
+    parts.push(part('hull', 'sphere', [3.2, 2.4, 3.2], [0, 2.2, 0.2]));
+    parts.push(part('mouth', 'ring', [1.5, 1.5, 0.3], [0, 3.35, 0.2], { rot: up, material: 'accent' }));
+    parts.push(spot(0.9, [0, 3.25, 0.2]));
+    const pores = r.int(3, 5);
+    for (let k = 0; k < pores; k++) {
+      const a = 0.4 + (k / pores) * Math.PI * 0.9;
+      parts.push(spot(0.45, [Math.sin(a) * 2.45, 1.0 + 0.3 * (k % 2), Math.cos(a) * 2.45], { mirror: true }));
+    }
+    for (const z of [-2.4, 2.4]) parts.push(part('spine', 'cone', [0.35, 0.35, 1.4], [0, 2.0, z], { rot: up, material: 'accent' }));
+    parts.push(part('spine', 'cone', [0.35, 0.35, 1.4], [2.4, 2.0, 0], { rot: up, mirror: true, material: 'accent' }));
+  } else {
+    const tall = r.range(5, 6);
+    parts.push(part('hull', 'sphere', [4.6, 2, 4.6], [0, 0.7, 0]));
+    parts.push(part('stalk', 'cylinder', [1.8, 1.8, tall], [0, 1.2 + tall / 2, 0], { rot: up, taper: [0.35, 0.35] }));
+    for (let k = 0; k < 3; k++) parts.push(spot(0.42, [0.62 - k * 0.12, 2.2 + k * tall * 0.25, 0], { mirror: true }));
+    parts.push(part('mouth', 'ring', [0.9, 0.9, 0.2], [0, 1.25 + tall, 0], { rot: up, material: 'accent' }));
+    parts.push(spot(0.6, [0, 1.3 + tall, 0]));
+    parts.push(part('root', 'cone', [0.5, 0.5, 1.6], [1.9, 0.7, 0], { rot: [0, Math.PI / 2, 0], mirror: true, material: 'accent' }));
+  }
+  const foot = sink(parts, [], mound ? 1.0 : 1.8);
+  return { design: mound ? 'mound' : 'spire', parts, engines: [], guns: [], foot };
+}
+
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   dart: [arrowheadDart, needleDart, crescentDart],
@@ -899,6 +991,7 @@ const DESIGNS = {
   dreadnought: [dreadnoughtDesign], vent: [ventDesign],
   leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
+  generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
@@ -906,11 +999,12 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
 /**
  * A role's ship, scaled to its radius. A boss's plan also has `boxes` (its hit shape, [x, y, z, hx, hy, hz]) and
  * `mounts` (`{ kind, pos, normal }`: where its parts sit, and which way each faces); a dreadnought's, `emitter`
- * (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign). `radius`, if given, is the
+ * (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
+ * far its base sits under its centre). `radius`, if given, is the
  * ship's radius in place of one from the role's range (a leviathan's segments taper).
  */
 export function planShip(rng, role, radius = null) {
-  const { design, parts, engines, guns, boxes, mounts, emitter, body, nodes } = rng.pick(DESIGNS[role])(rng);
+  const { design, parts, engines, guns, boxes, mounts, emitter, body, nodes, foot } = rng.pick(DESIGNS[role])(rng);
   const natural = Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
   const [lo, hi] = ROLE_RADIUS[role];
   radius ??= rng.range(lo, hi);
@@ -930,5 +1024,6 @@ export function planShip(rng, role, radius = null) {
     ...(mounts && { mounts: mounts.map((m) => ({ kind: m.kind, pos: scale3(m.pos, s), normal: m.normal })) }),
     ...(emitter && { emitter: scale3(emitter, s) }),
     ...(body && { body, nodes }),
+    ...(foot !== undefined && { foot: foot * s }),
   };
 }

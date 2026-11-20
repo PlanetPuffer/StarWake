@@ -51,6 +51,7 @@ export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300,
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250,
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
+  generator: 300, flak: 250, hive: 350,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -117,7 +118,7 @@ const BOSS_BODY = 120;         // …and this far beyond a body's heat
 const BOSS_TRIES = 24;         // random directions tried when straight ahead is not clear
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
-const CREATURES = new Set(['leech', 'jelly', 'spore', 'mimic', 'leviathan']); // these wear a creature palette, not a raider's
+const CREATURES = new Set(['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'hive']); // these wear a creature palette, not a raider's
 const LATCH_GAP = 1;           // a leech this close to the hull latches on
 const LEECH_DRAIN = 10;        // per second, a latched leech's drain on the shield…
 const LEECH_BITE = 3;          // …and on the hull once the shield is gone (times the sector's damage scale)
@@ -151,6 +152,8 @@ const SCRAPE_DPS = 40;         // …and touching it scrapes this off per second
 const LAVA_DPS = 60;           // touching lava burns this per second on top
 const SPAWN_HEIGHT = 60;       // a surface spawn point is at least this high over the ground
 const GROUND_STEP = 8;         // a segment is tested against the ground at points at most this far apart
+const GROUND_SINK = 0.4;       // a ground target's base sits this far into the ground, so a slope shows no gap under it
+const SKY = new Vector3(0, 1, 0);
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -286,6 +289,7 @@ export function createSim({
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss)
       mount: null, // a boss's part: where it is pinned (see boss.js)
+      grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
     };
   }
 
@@ -384,6 +388,22 @@ export function createSim({
         group.push(mate);
       }
       return group;
+    },
+    /**
+     * A ground target of `role` standing on the surface at (x, z), its up along the ground's normal and its heading
+     * from its look, held there. Ground targets do not count toward MAX_ENEMIES. Null off a surface.
+     */
+    spawnGround(role, x, z, look = rng.int(0, 0xffffffff)) {
+      if (!terrain) return null;
+      const up = terrain.normalAt(x, z, new Vector3());
+      const heading = new Quaternion().setFromAxisAngle(up, (look / 0x100000000) * Math.PI * 2)
+        .multiply(new Quaternion().setFromUnitVectors(SKY, up));
+      const e = addEnemy(role, new Vector3(x, terrain.surfaceAt(x, z), z), heading, look);
+      e.flight.position.y += e.plan.foot - GROUND_SINK;
+      e.flight.throttle = 0;
+      e.grounded = true;
+      e.up = up;
+      return e;
     },
     killAllEnemies() {
       raze(() => true);
@@ -651,10 +671,10 @@ export function createSim({
     return null;
   }
 
-  /** Enemies that fly on their own: a boss's parts don't count toward MAX_ENEMIES. */
+  /** Enemies that fly on their own: a boss's parts and ground targets don't count toward MAX_ENEMIES. */
   function freeEnemies() {
     let n = 0;
-    for (const e of sim.enemies) if (!e.mount) n++;
+    for (const e of sim.enemies) if (!e.mount && !e.grounded) n++;
     return n;
   }
 
@@ -975,14 +995,17 @@ export function createSim({
       const spores = phaseOf(ship).spores;
       if (spores > 0) broods.push({ ship: ship.parts.findLast((p) => p.role === 'coil'), role: 'spore', count: spores }); // shed from its tail at the next hatch
     },
+    brood: (ship) => {
+      if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: 'spore', count: 1 });
+    },
     pulse: (ship) => {
       sim.rings.push({ center: ship.flight.position.clone(), r: 0, hit: false });
       emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: RING_MAX, speed: RING_SPEED });
     },
   };
 
-  /** An enemy the world holds in place rather than flies: a boss's part, a latched leech, a dormant mimic. */
-  const anchored = (e) => e.mount !== null || e.hidden || (e.role === 'leech' && e.ai.mode === 'latched');
+  /** An enemy the world holds in place rather than flies: a boss's part, a ground target, a latched leech, a dormant mimic. */
+  const anchored = (e) => e.mount !== null || e.grounded || e.hidden || (e.role === 'leech' && e.ai.mode === 'latched');
 
   /**
    * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
@@ -1088,8 +1111,9 @@ export function createSim({
   }
 
   /**
-   * Each brood since the last hatch bursts out of its ship, thrown outward, part of its wave (not held back by
-   * MAX_ENEMIES): a jelly's where it died, a charging leviathan's from its tail. Hatched after the step's damage, so
+   * Each brood since the last hatch bursts out of its ship, thrown outward (up out of the ground, from a hive), part
+   * of its wave (not held back by MAX_ENEMIES) and marked as its ship's (`parent`): a jelly's where it died, a
+   * charging leviathan's from its tail, a hive's spore. Hatched after the step's damage, so
    * the blast that killed a jelly never meets the spores it frees, and no loop over the enemies sees the list grow
    * under it.
    */
@@ -1097,9 +1121,11 @@ export function createSim({
     for (const { ship, role, count } of broods) {
       for (let i = 0; i < count; i++) {
         const out = randomUnit(rng, new Vector3());
+        if (ship.grounded && out.dot(ship.up) < 0) out.reflect(ship.up);
         const spore = addEnemy(role, out.clone().multiplyScalar(ship.radius).add(ship.flight.position), undefined, rng.int(0, 0xffffffff));
         spore.flight.velocity.copy(ship.flight.velocity).addScaledVector(out, BROOD_SPEED);
         spore.wave = ship.wave;
+        spore.parent = ship.id;
       }
     }
     broods.length = 0;
