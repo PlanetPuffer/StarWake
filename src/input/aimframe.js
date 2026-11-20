@@ -11,7 +11,10 @@ const AXIS_Y = new Vector3(0, 1, 0);
 const AXIS_Z = new Vector3(0, 0, 1);
 const _q = new Quaternion();
 const _f = new Vector3();
+const _u = new Vector3();
+const _sky = new Vector3();
 const _axis = new Vector3();
+const LEVEL_SKIP = Math.sin(5 * DEG); // looking within 5° of straight up or down, there is no horizon to level to
 
 export function createAimFrame() {
   const quaternion = new Quaternion();
@@ -32,6 +35,20 @@ export function createAimFrame() {
     /** Roll about the aim direction; positive rolls right. */
     roll(radians) {
       quaternion.multiply(_q.setFromAxisAngle(AXIS_Z, -radians)).normalize();
+    },
+    /**
+     * Roll about the aim direction so the frame's up turns toward `up` (the sky's), at most `rate` rad/s: in a
+     * planet's atmosphere the view keeps its horizon level. Looking nearly straight up or down it does nothing.
+     */
+    level(up, rate, dt) {
+      _f.set(0, 0, -1).applyQuaternion(quaternion);
+      _sky.copy(up).addScaledVector(_f, -up.dot(_f));
+      if (_sky.length() < LEVEL_SKIP) return;
+      _sky.normalize();
+      _u.set(0, 1, 0).applyQuaternion(quaternion);
+      const angle = Math.atan2(_axis.crossVectors(_u, _sky).dot(_f), _u.dot(_sky));
+      const max = rate * dt;
+      this.roll(angle < -max ? -max : angle > max ? max : angle);
     },
     /** Keep the aim within `maxRad` of the ship's nose, rotating the whole frame back toward it. */
     leash(noseDir, maxRad) {

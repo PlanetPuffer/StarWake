@@ -7,7 +7,7 @@ import { createNoise3D, fbm3 } from '../core/noise.js';
 export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean'];
 
 /** The arena: a square `half` from the centre each way, a ceiling this far above the mean ground, the fog's range. */
-export const SURFACE = Object.freeze({ half: 2000, ceiling: 900, fog: [300, 1500] });
+export const SURFACE = Object.freeze({ half: 2000, ceiling: 900, fog: [450, 1600] });
 
 // Per biome: the ground's mean height (the ceiling's base), its colours (low, high, steep) to pick from, its skies
 // ([zenith, horizon]), and its liquid ({ kind, level } or null).

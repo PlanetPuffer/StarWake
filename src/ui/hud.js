@@ -138,13 +138,20 @@ export function runLabel(sim) {
   return `SECTOR ${sim.sector} · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()} · SEED ${sim.seed}`;
 }
 
-/** The line beneath it: where the sector stands. A wave keeps its number through the breather after it. */
+/**
+ * The line beneath it: where the sector stands. A wave keeps its number through the breather after it; on a surface
+ * it is the height over the ground (or water) below.
+ */
 export function phaseLabel(sim) {
   switch (sim.phase) {
     case 'arrive': return 'ARRIVING';
     case 'wave': case 'breather': return `WAVE ${sim.waveIndex + 1}/${sim.waveTotal}`;
     case 'boss': return 'BOSS';
     case 'gate': return 'GATE OPEN';
+    case 'surface': {
+      const p = sim.player;
+      return p.alive ? `ALT ${Math.round(p.flight.position.y - sim.terrain.surfaceAt(p.flight.position.x, p.flight.position.z))}` : '';
+    }
     default: return '';
   }
 }

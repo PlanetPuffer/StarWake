@@ -121,3 +121,10 @@ test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED
   boss.alive = false;
   assert.equal(bossBar({ boss }), null);
 });
+
+test('on a surface the phase line is the height over the ground below', () => {
+  const terrain = { surfaceAt: () => 40 };
+  const sim = { phase: 'surface', terrain, player: { alive: true, flight: { position: { x: 0, y: 163.6, z: 0 } } } };
+  assert.equal(phaseLabel(sim), 'ALT 124');
+  assert.equal(phaseLabel({ ...sim, player: { alive: false, flight: sim.player.flight } }), '');
+});

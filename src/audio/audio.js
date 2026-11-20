@@ -25,7 +25,7 @@ function silent() {
     lockTick: NOOP, lockTone: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
     flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
     scatter: NOOP, rail: NOOP, cloak: NOOP, repair: NOOP, overdrive: NOOP, droneLaunch: NOOP,
-    waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP,
+    waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP, setWind: NOOP,
     setMuted(m) { a.muted = !!m; },
   };
   return a;
@@ -179,6 +179,20 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
   engTone.connect(engToneGain).connect(engFilter);
   engTone.start();
 
+  // Wind, in a planet's atmosphere: white noise through a bandpass that rises and opens with speed.
+  const windFilter = ctx.createBiquadFilter();
+  windFilter.type = 'bandpass';
+  windFilter.frequency.value = 400;
+  windFilter.Q.value = 0.7;
+  const windGain = ctx.createGain();
+  windGain.gain.value = 0;
+  windFilter.connect(windGain).connect(master);
+  const windNoise = ctx.createBufferSource();
+  windNoise.buffer = white;
+  windNoise.loop = true;
+  windNoise.connect(windFilter);
+  windNoise.start();
+
   // The lance's charge: a rising whine that only sounds while the trigger charges it.
   const chargeOsc = ctx.createOscillator();
   chargeOsc.type = 'sawtooth';
@@ -282,6 +296,12 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
       engGain.gain.setTargetAtTime(0.05 + throttle * 0.08 + b * 0.08, t, 0.15);
       engFilter.frequency.setTargetAtTime(220 + throttle * 500 + b * 900, t, 0.2);
       engTone.frequency.setTargetAtTime(42 + throttle * 20 + b * 25, t, 0.2);
+    },
+    /** The wind's strength, 0 (none: space) to 1 (full boost in atmosphere). */
+    setWind(level) {
+      const t = ctx.currentTime;
+      windGain.gain.setTargetAtTime(level * 0.14, t, 0.25);
+      windFilter.frequency.setTargetAtTime(300 + level * 1400, t, 0.3);
     },
     /** Called every frame a seeker lock builds; ticks faster and higher as `progress` (0–1) rises. */
     lockTick(progress) {

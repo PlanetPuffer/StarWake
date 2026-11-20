@@ -218,3 +218,18 @@ test('panels project per triangle: each triangle takes its texture from the side
     }
   }
 });
+
+test('chunksAround covers the radius once each, nearest first', async () => {
+  const { chunksAround, chunkKey } = await import('../src/render/surface.js');
+  const size = 320, radius = 1700, x = 130, z = -2210;
+  const chunks = chunksAround(x, z, radius, size);
+  const dist = ([i, j]) => Math.hypot((i + 0.5) * size - x, (j + 0.5) * size - z);
+  assert.equal(new Set(chunks.map(([i, j]) => chunkKey(i, j))).size, chunks.length);
+  for (let k = 1; k < chunks.length; k++) assert.ok(dist(chunks[k]) >= dist(chunks[k - 1]));
+  assert.ok(chunks.every((c) => dist(c) <= radius));
+  // every chunk centre inside the radius is there
+  for (let i = -12; i < 12; i++) for (let j = -15; j < 9; j++) {
+    if (dist([i, j]) <= radius) assert.ok(chunks.some(([a, b]) => a === i && b === j), `${i},${j}`);
+  }
+  assert.deepEqual(chunks[0], [Math.floor(x / size), Math.floor(z / size)]);
+});

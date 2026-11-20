@@ -49,6 +49,8 @@ function exercise(audio) {
     audio.pickup('credits');
     audio.setMusic(3, 'nebula');
     audio.setIntensity('fight');
+    audio.setWind(0.6);
+    audio.setWind(0);
   });
 }
 

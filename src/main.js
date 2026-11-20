@@ -13,6 +13,7 @@ import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
 import { createSim, ARRIVE_TIME, BOSS_DELAY, CHIP_CREDITS, MAX_ENEMIES } from './sim/world.js';
 import { ENVIRONMENT_NAMES, nextEnvironment, seedFor } from './gen/scene.js';
+import { BIOMES } from './gen/terrain.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
 import { armedLoadout, buy, chooseShip, mergeProgress, shipStats, startingProgress } from './sim/progress.js';
@@ -43,6 +44,8 @@ const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan'
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const CHEAT_CREDITS = 1000;
+const SKY_UP = new Vector3(0, 1, 0);
+const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
 const DEBUG_KEYS = [
   ['I', 'Invincible on / off'],
   ['Shift+1', 'Spawn a dart pack ahead'],
@@ -54,6 +57,7 @@ const DEBUG_KEYS = [
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
+  ['L', "Drop to this sector's planet surface (again: the next biome); N or Shift+N go back to space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['P', 'Frame probe on / off: the worst recent frame, split by part'],
   ['M', 'Sound on / off'],
@@ -114,13 +118,16 @@ function showBackdrop() {
   frame(0, 1); // places the chase camera so the screen sits over the sector
 }
 
-/** Build the run's current sector, armed from what you own, carrying the run's score, hull and selected slot. */
-function buildSector(seed = sectorSeed(run.seed, run.sector, run.environment)) {
+/**
+ * Build the run's current sector, armed from what you own, carrying the run's score, hull and selected slot; with
+ * a `biome`, on a planet's surface of that biome.
+ */
+function buildSector(seed = sectorSeed(run.seed, run.sector, run.environment), biome = null) {
   show(createSim({
     seed, tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress),
-    sector: { number: run.sector, hull: run.hull, score: run.score, slot: run.slot },
+    sector: { number: run.sector, hull: run.hull, score: run.score, slot: run.slot }, surface: biome ? { biome } : null,
   }));
-  hud.message(`SECTOR ${run.sector} · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()}`, ARRIVE_TIME);
+  hud.message(biome ? `SECTOR ${run.sector} · ${biome.toUpperCase()} SURFACE` : `SECTOR ${run.sector} · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()}`, ARRIVE_TIME);
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */
@@ -248,6 +255,7 @@ function frame(dt, alpha, interval = null) {
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
   audio.setEngine(p.alive ? p.flight.throttle : 0, boosting);
+  audio.setWind(sim.terrain && p.alive ? Math.min(1, p.flight.velocity.length() / sim.playerParams.boostSpeed) : 0);
   audio.setIntensity(intensityFor(sim.phase));
   const sec = p.alive ? p.secondaries[p.selected] : null;
   audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);
@@ -285,6 +293,7 @@ function recordFrame(interval, frameMs, events) {
 function step(dt) {
   const t0 = probe ? performance.now() : 0;
   view.beforeStep();
+  if (sim.terrain) aim.level(SKY_UP, AIM_LEVEL_RATE, dt);
   const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
   if (controls.emptySlot !== null && sim.player.alive) hud.message(slotHint(controls.emptySlot, sim.loadout), 1.8);
   sim.step(dt, controls);
@@ -387,7 +396,21 @@ function spawnBossAhead(role) {
   const p = sim.player;
   if (!p.alive) return;
   const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(BOSS_AHEAD_DEBUG).add(p.flight.position);
-  if (!sim.spawnBoss(at, role)) hud.message(sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
+  if (sim.spawnBoss(at, role)) return;
+  hud.message(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
+}
+
+/**
+ * Debug: this sector again on a planet's surface: the biome of its first planet with one (a rocky or icy world),
+ * else rocky; on a surface already, the next biome. Marks the run assisted.
+ */
+function debugSurface() {
+  if (!sim.player.alive) return;
+  run.assisted = true;
+  const biome = sim.terrain
+    ? BIOMES[(BIOMES.indexOf(sim.terrain.plan.biome) + 1) % BIOMES.length]
+    : sim.plan.planets.find((planet) => BIOMES.includes(planet.type))?.type ?? 'rocky';
+  buildSector(sim.seed, biome);
 }
 
 /**
@@ -443,6 +466,9 @@ function debugKey(e) {
     case 'KeyJ':
       run.assisted = true;
       sim.skipWave();
+      break;
+    case 'KeyL':
+      debugSurface();
       break;
     case 'KeyN':
       // With Shift: this sector again as a seed of the next environment type, so every type is easy to visit.
