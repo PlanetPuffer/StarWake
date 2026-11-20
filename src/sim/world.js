@@ -2392,9 +2392,14 @@ export function createSim({
     return met;
   }
 
-  /** A penetration missile's hit breaches `t` (a ship's body, or a breakable structure) if it is alive and takes one. */
-  function breachTarget(t, factor, time, big, at, targetId) {
-    if (factor > 0 && t.alive && applyBreach(t.breach, factor, time, big)) emit({ type: 'breach', targetId, pos: at, big });
+  /**
+   * Ordnance that breaches (`factor` over 0: a penetration missile's) hit `t`, an enemy's body or a breakable
+   * structure: it is breached if it is still alive and takes one.
+   */
+  function breachTarget(t, factor, time, at) {
+    if (factor <= 0 || !t.alive) return;
+    const structure = t.spheres !== undefined, big = structure ? structureBig(t.kind) : isBig(t.role);
+    if (applyBreach(t.breach, factor, time, big)) emit({ type: 'breach', targetId: structure ? null : t.id, pos: at, big });
   }
 
   function fuseMine(o) {
@@ -2434,8 +2439,7 @@ export function createSim({
         sim.ordnance.kill(o);
         const at = _v.clone(), factor = o.breachFactor, time = o.breachTime; // its own hit lands first, unboosted by its breach
         hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player', o.damageKind);
-        const body = bodyOf(e); // a segment's hit breaches its head
-        breachTarget(body, factor, time, isBig(body.role), at, body.id);
+        breachTarget(bodyOf(e), factor, time, at); // a segment's hit breaches its head
         return;
       }
       const met = hitsTerrain(o.prev, o.pos, _v);
@@ -2447,7 +2451,7 @@ export function createSim({
         if (met.structure && o.owner === 'player') {
           const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
           markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
-          if (s.hp !== Infinity) breachTarget(s, o.breachFactor, o.breachTime, structureBig(s.kind), at, null); // cover never is
+          if (s.hp !== Infinity) breachTarget(s, o.breachFactor, o.breachTime, at); // cover never is
         }
       }
     });
