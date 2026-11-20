@@ -1,8 +1,21 @@
-// Explosions, sparks and laser bolts (pulse bolts, scatter pellets, rail slugs). Particles live in one pooled Points
-// buffer; bolts are one InstancedMesh synced from the sim's projectile pool.
+// Weapon and blast effects, built from a few pooled, shared parts: two particle buffers (additive light, and
+// alpha-blended smoke that can be dark), bolts drawn as a hot core inside a glow that tapers to the tail,
+// shield bubbles and muzzle flashes that ride with their ship. Every material exists from the start, so the
+// view compiles them all when it is built and nothing compiles mid-fight; nothing is allocated per event; when
+// a pool is full new particles are dropped, never grown.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MAX_PARTICLES = 3000;
+const MAX_SMOKE = 1500;
+const MAX_BOLTS = 400;
+const MAX_SHIELDS = 8;
+const MAX_FLASHES = 24;
+const SHIELD_LIFE = 0.35;
+const FLASH_LIFE = 0.07;
+const WAKE_SPACING = 1.6; // a rail slug's wake: one spark per this many units flown
+const BLAST_CAP = 5;      // explosions bigger than this grow in size, not in particle count
+
 const PLAYER_BOLT = new THREE.Color(0x7fe6ff).multiplyScalar(3);
 const ENEMY_BOLT = new THREE.Color(0xff6a3a).multiplyScalar(3);
 const SLUG = new THREE.Color(0xd8c8ff).multiplyScalar(3);
@@ -11,8 +24,17 @@ const SHAPES = {
   pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
 };
+const WHITE = new THREE.Color(1, 1, 1);
 
-const look = (scale, color) => Object.freeze({ scale, color });
+/**
+ * A shared look: its scale and hue, the glow drawn in that hue at a strength the bloom keeps coloured, and
+ * the hot core, the hue run toward white.
+ */
+const look = (scale, color) => Object.freeze({
+  scale, color,
+  glow: color.clone().multiplyScalar(0.4),
+  core: color.clone().multiplyScalar(0.33).lerp(WHITE.clone().multiplyScalar(1.8), 0.45),
+});
 const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT) },
@@ -23,8 +45,66 @@ const LOOKS = {
 export function boltShape(kind, owner) {
   return (LOOKS[kind] ?? LOOKS.bolt)[owner === 'player' ? 'player' : 'enemy'];
 }
+
+const MUZZLE = {
+  pulse: new THREE.Color(0x9ff0ff), scatter: new THREE.Color(0xffe2a0), rail: new THREE.Color(0xe0d0ff),
+  enemy: new THREE.Color(0xff8a5a),
+};
+/** The colour of a muzzle flash for a shot by `owner` from `weapon` (pulse, scatter or rail). */
+export function muzzleColor(owner, weapon) {
+  return owner === 'enemy' ? MUZZLE.enemy : MUZZLE[weapon] ?? MUZZLE.pulse;
+}
+
 const FIRE = [new THREE.Color(1.0, 0.95, 0.8), new THREE.Color(1.0, 0.6, 0.2), new THREE.Color(0.9, 0.25, 0.08)];
+const FLASH = new THREE.Color(2.2, 2.0, 1.7);
 const PULSE = new THREE.Color(0.4, 0.85, 1.8);
+const SHIELD_SPARK = new THREE.Color(0.5, 0.8, 1.6);
+const SHIELD_GLOW = new THREE.Color(0.35, 0.75, 1.6);
+const SMOKE = new THREE.Color(0.2, 0.18, 0.17);
+const TRAIL_SMOKE = new THREE.Color(0.38, 0.38, 0.4);
+const DUST = new THREE.Color(0.36, 0.31, 0.26);
+const SHARD = new THREE.Color(0.06, 0.055, 0.05);
+const WAKE = new THREE.Color(0.9, 0.75, 1.8);
+// The colour sets bursts pick from, built once so no hit or blast allocates.
+const HOT = FIRE.slice(0, 2);
+const EMBERS = FIRE.slice(1);
+const SMOKES = [SMOKE];
+const SHARDS = [SHARD];
+const DUSTS = [DUST];
+const SHIELD_SPARKS = [SHIELD_SPARK];
+
+// White hot, yellow, orange, red, then nearly black: every channel only falls as the particle ages, so it
+// never brightens while it cools.
+const HEAT = [
+  [0, new THREE.Color(0.05, 0.03, 0.02)],
+  [0.25, new THREE.Color(0.55, 0.14, 0.04)],
+  [0.5, new THREE.Color(1.1, 0.48, 0.12)],
+  [0.75, new THREE.Color(1.5, 1.0, 0.4)],
+  [1, new THREE.Color(1.7, 1.55, 1.3)],
+];
+
+/** A fireball particle's colour with `t` of its life left (1 fresh, 0 spent), written into `out`. */
+export function heatColor(t, out) {
+  const u = Math.min(1, Math.max(0, t));
+  let k = 1;
+  while (k < HEAT.length - 1 && HEAT[k][0] < u) k++;
+  const [t0, c0] = HEAT[k - 1], [t1, c1] = HEAT[k];
+  return out.copy(c0).lerp(c1, (u - t0) / (t1 - t0));
+}
+
+const _along = new THREE.Vector3();
+
+/**
+ * Lay puffs every `spacing` units along the segment from `from` to `to`, calling `emit(point)` for each (the
+ * point is shared: copy it to keep it). `carry` is how far the trail has come since its last puff; returns
+ * the new carry. Puffs land at the same places however the flight is cut into steps.
+ */
+export function emitAlong(from, to, spacing, carry, emit) {
+  const d = from.distanceTo(to);
+  let s = spacing - carry;
+  for (; s <= d; s += spacing) emit(_along.lerpVectors(from, to, d > 0 ? s / d : 1));
+  return d - (s - spacing);
+}
 
 const particleVertex = /* glsl */ `
 attribute float aSize;
@@ -41,7 +121,8 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 
-const particleFragment = /* glsl */ `
+// Light adds up: a soft disc of colour on black.
+const lightFragment = /* glsl */ `
 varying float vAlpha;
 varying vec3 vColor;
 void main() {
@@ -52,116 +133,74 @@ void main() {
   gl_FragColor = vec4(vColor * a * a * vAlpha, 1.0);
 }`;
 
-export function createEffects(scene) {
+// Smoke covers what is behind it, so it can be dark: a soft disc of colour, see-through at its edge.
+const smokeFragment = /* glsl */ `
+varying float vAlpha;
+varying vec3 vColor;
+void main() {
+  vec2 d = gl_PointCoord - 0.5;
+  float r = dot(d, d) * 4.0;
+  if (r > 1.0) discard;
+  float edge = 1.0 - r;
+  gl_FragColor = vec4(vColor, edge * edge * vAlpha * 0.7);
+}`;
+
+/**
+ * A pooled particle buffer of `max` points. Light particles shrink and fade as they age (a `heat` particle
+ * also cools along the fireball ramp); smoke particles (`smoke`) grow by `grow` times their size and fade in
+ * quickly, then out.
+ */
+function createParticles(scene, max, { smoke, name }) {
   const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array(MAX_PARTICLES * 3);
-  const color = new Float32Array(MAX_PARTICLES * 3);
-  const size = new Float32Array(MAX_PARTICLES);
-  const alpha = new Float32Array(MAX_PARTICLES);
-  const vel = new Float32Array(MAX_PARTICLES * 3);
-  const life = new Float32Array(MAX_PARTICLES);
-  const maxLife = new Float32Array(MAX_PARTICLES);
-  const baseSize = new Float32Array(MAX_PARTICLES);
-  const drag = new Float32Array(MAX_PARTICLES);
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-  geo.setAttribute('aColor', new THREE.BufferAttribute(color, 3).setUsage(THREE.DynamicDrawUsage));
-  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage));
-  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage));
+  const pos = new Float32Array(max * 3);
+  const color = new Float32Array(max * 3);
+  const size = new Float32Array(max);
+  const alpha = new Float32Array(max);
+  const vel = new Float32Array(max * 3);
+  const life = new Float32Array(max);
+  const maxLife = new Float32Array(max);
+  const baseSize = new Float32Array(max);
+  const drag = new Float32Array(max);
+  const heat = new Uint8Array(max);
+  const grow = new Float32Array(max);
+  const attrs = [['position', pos, 3], ['aColor', color, 3], ['aSize', size, 1], ['aAlpha', alpha, 1]].map(([key, array, n]) => {
+    const a = new THREE.BufferAttribute(array, n).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute(key, a);
+    return a;
+  });
   const material = new THREE.ShaderMaterial({
-    vertexShader: particleVertex, fragmentShader: particleFragment,
-    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
+    vertexShader: particleVertex, fragmentShader: smoke ? smokeFragment : lightFragment,
+    blending: smoke ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, transparent: true,
     uniforms: { uScale: { value: 600 } },
   });
   const points = new THREE.Points(geo, material);
+  points.name = name;
   points.frustumCulled = false;
   scene.add(points);
 
-  const free = Array.from({ length: MAX_PARTICLES }, (_, i) => MAX_PARTICLES - 1 - i);
-  let live = 0;
+  const free = Array.from({ length: max }, (_, i) => max - 1 - i);
   const tmp = new THREE.Color();
-
-  function spawn(p, vx, vy, vz, c, s, l, d = 1.5) {
-    const i = free.pop();
-    if (i === undefined) return;
-    live++;
-    pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
-    vel[i * 3] = vx; vel[i * 3 + 1] = vy; vel[i * 3 + 2] = vz;
-    color[i * 3] = c.r; color[i * 3 + 1] = c.g; color[i * 3 + 2] = c.b;
-    baseSize[i] = s; size[i] = s; alpha[i] = 1;
-    life[i] = l; maxLife[i] = l; drag[i] = d;
-  }
-
-  function burst(p, count, speed, colors, sz, l, d) {
-    for (let k = 0; k < count; k++) {
-      const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
-      const sp = speed * (0.3 + Math.random() * 0.7);
-      tmp.copy(colors[Math.floor(Math.random() * colors.length)]);
-      spawn(p, r * Math.cos(a) * sp, r * Math.sin(a) * sp, z * sp, tmp, sz * (0.6 + Math.random() * 0.8), l * (0.6 + Math.random() * 0.6), d);
-    }
-  }
-
-  // Bolts
-  const boltGeo = new THREE.CylinderGeometry(0.22, 0.22, 1, 6).rotateX(Math.PI / 2);
-  const boltMat = new THREE.MeshBasicMaterial({ toneMapped: false });
-  const bolts = new THREE.InstancedMesh(boltGeo, boltMat, 400);
-  bolts.frustumCulled = false;
-  bolts.count = 0;
-  scene.add(bolts);
-  const bm = new THREE.Matrix4();
-  const bq = new THREE.Quaternion();
-  const bs = new THREE.Vector3();
-  const bd = new THREE.Vector3();
-  const zAxis = new THREE.Vector3(0, 0, 1);
+  let live = 0;
+  let dirty = false;
 
   return {
-    get liveParticles() { return live; },
-    explosion(p, sizeScale) {
-      const n = Math.round(50 + sizeScale * 25);
-      burst(p, n, 16 * sizeScale, FIRE, 2.2 * sizeScale, 1.1, 1.2);
-      burst(p, Math.round(n * 0.5), 45 * sizeScale, [FIRE[0]], 0.7, 0.6, 0.6);
-      spawn(p, 0, 0, 0, FIRE[0], 14 * sizeScale, 0.25, 0);
-    },
-    debris(p, radius) {
-      burst(p, Math.round(20 + radius * 4), radius * 3, [new THREE.Color(0.6, 0.55, 0.5), FIRE[1]], 1.4 + radius * 0.15, 1.4, 0.8);
-    },
-    sparks(p, shield) {
-      const c = shield ? [new THREE.Color(0.5, 0.8, 1.6)] : [FIRE[0], FIRE[1]];
-      burst(p, 10, 30, c, 0.8, 0.35, 2.5);
-    },
-    /** One short-lived puff where a missile or shell is now. */
-    trail(p, c, sz) {
-      spawn(p, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, c, sz, 0.35, 2);
-    },
-    /**
-     * An EMP: a shell of sparks racing out to `radius`. It always starts at the player's ship, a few units in
-     * front of the chase camera, so the sparks stay small: big ones blow up past the lens and white out the view.
-     */
-    pulse(p, radius) {
-      const speed = radius / 0.55;
-      for (let k = 0; k < 160; k++) {
-        const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
-        spawn(p, r * Math.cos(a) * speed, r * Math.sin(a) * speed, z * speed, PULSE, 0.6, 0.55, 0);
-      }
-    },
-    syncBolts(projectiles) {
-      let n = 0;
-      projectiles.forEachActive((b) => {
-        bd.copy(b.vel).normalize();
-        bq.setFromUnitVectors(zAxis, bd);
-        const shape = boltShape(b.kind, b.owner);
-        bs.fromArray(shape.scale);
-        bm.compose(b.pos, bq, bs);
-        bolts.setMatrixAt(n, bm);
-        bolts.setColorAt(n, shape.color);
-        n++;
-      });
-      bolts.count = n;
-      bolts.instanceMatrix.needsUpdate = true;
-      if (bolts.instanceColor) bolts.instanceColor.needsUpdate = true;
+    points,
+    get live() { return live; },
+    spawn(p, vx, vy, vz, c, s, l, d = 1.5, hot = 0, g = 0) {
+      const i = free.pop();
+      if (i === undefined) return;
+      live++;
+      pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+      vel[i * 3] = vx; vel[i * 3 + 1] = vy; vel[i * 3 + 2] = vz;
+      color[i * 3] = c.r; color[i * 3 + 1] = c.g; color[i * 3 + 2] = c.b;
+      baseSize[i] = s; size[i] = s; alpha[i] = smoke ? 0 : 1;
+      life[i] = l; maxLife[i] = l; drag[i] = d; heat[i] = hot; grow[i] = g;
+      dirty = true;
     },
     update(dt, pixelHeight) {
       material.uniforms.uScale.value = pixelHeight * 0.9;
-      for (let i = 0; i < MAX_PARTICLES; i++) {
+      if (!dirty) return; // nothing alive and nothing just died: no upload
+      for (let i = 0; i < max; i++) {
         if (life[i] <= 0) continue;
         life[i] -= dt;
         if (life[i] <= 0) {
@@ -175,18 +214,302 @@ export function createEffects(scene) {
         vel[i * 3] *= k; vel[i * 3 + 1] *= k; vel[i * 3 + 2] *= k;
         pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
         const t = life[i] / maxLife[i];
-        alpha[i] = t;
-        size[i] = baseSize[i] * (0.4 + 0.6 * t);
+        if (smoke) {
+          alpha[i] = t * Math.min(1, (1 - t) * 8 + 0.25);
+          size[i] = baseSize[i] * (1 + grow[i] * (1 - t));
+        } else {
+          alpha[i] = t;
+          size[i] = baseSize[i] * (0.4 + 0.6 * t);
+          if (heat[i]) {
+            heatColor(t, tmp);
+            color[i * 3] = tmp.r; color[i * 3 + 1] = tmp.g; color[i * 3 + 2] = tmp.b;
+          }
+        }
       }
-      geo.attributes.position.needsUpdate = true;
-      geo.attributes.aSize.needsUpdate = true;
-      geo.attributes.aAlpha.needsUpdate = true;
-      geo.attributes.aColor.needsUpdate = true;
+      for (const a of attrs) a.needsUpdate = true;
+      dirty = live > 0;
     },
     dispose() {
-      scene.remove(points, bolts);
-      geo.dispose(); material.dispose(); boltGeo.dispose(); boltMat.dispose();
-      bolts.dispose(); // frees the instance buffers on the GPU
+      scene.remove(points);
+      geo.dispose();
+      material.dispose();
+    },
+  };
+}
+
+/** A spindle along +Z: head at +0.5, its vertex colours fading from full at the head to black at the tail. */
+function spindle(radius, segments, fadeFrom) {
+  const g = new THREE.SphereGeometry(0.5, segments, Math.max(4, segments - 2)).rotateX(Math.PI / 2).scale(radius * 2, radius * 2, 1);
+  const p = g.attributes.position;
+  const colors = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const u = Math.min(1, Math.max(0, (p.getZ(i) - fadeFrom) / (0.35 - fadeFrom)));
+    colors.fill(u * u * (3 - 2 * u), i * 3, i * 3 + 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return g;
+}
+
+/** A muzzle flash: a soft disc with a four-pointed star through it, in the XY plane, white at the middle, black at the rim. */
+function starGeometry() {
+  const fade = (g, reach) => {
+    const p = g.attributes.position;
+    const colors = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) colors.fill(Math.max(0, 1 - Math.hypot(p.getX(i), p.getY(i)) / reach) ** 1.5, i * 3, i * 3 + 3);
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return g;
+  };
+  return mergeGeometries([
+    fade(new THREE.CircleGeometry(0.5, 16), 0.5),
+    fade(new THREE.PlaneGeometry(1.8, 0.1, 6, 1), 0.9),
+    fade(new THREE.PlaneGeometry(1.8, 0.1, 6, 1).rotateZ(Math.PI / 2), 0.9),
+  ]);
+}
+
+const shieldVertex = /* glsl */ `
+varying vec3 vNormal;
+varying vec3 vLocalNormal;
+varying vec3 vView;
+void main() {
+  vLocalNormal = normal;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vView = -mv.xyz;
+  vNormal = normalize(normalMatrix * normal);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+// A faint rim all round, bright where the shot struck.
+const shieldFragment = /* glsl */ `
+uniform vec3 uColor;
+uniform vec3 uHit;
+uniform float uStrength;
+varying vec3 vNormal;
+varying vec3 vLocalNormal;
+varying vec3 vView;
+void main() {
+  float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 2.5);
+  float hit = pow(max(dot(normalize(vLocalNormal), uHit), 0.0), 6.0);
+  gl_FragColor = vec4(uColor * (0.35 * rim + 1.4 * hit) * uStrength, 1.0);
+}`;
+
+export function createEffects(scene) {
+  const light = createParticles(scene, MAX_PARTICLES, { smoke: false, name: 'light' });
+  const smoke = createParticles(scene, MAX_SMOKE, { smoke: true, name: 'smoke' });
+  // Both pools sit at the origin, so depth sorting cannot order them: smoke draws first, under the light, so a
+  // dark puff never dims a fireball or a spark (light particles add, so they need no order among themselves).
+  smoke.points.renderOrder = -1;
+
+  /** `count` particles flung out in every direction at up to `speed`, sizes and lives varied around `sz` and `l`. */
+  function burst(pool, p, count, speed, colors, sz, l, d, hot = 0, g = 0) {
+    for (let k = 0; k < count; k++) {
+      const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+      const sp = speed * (0.3 + Math.random() * 0.7);
+      const c = colors[Math.floor(Math.random() * colors.length)];
+      pool.spawn(p, r * Math.cos(a) * sp, r * Math.sin(a) * sp, z * sp, c, sz * (0.6 + Math.random() * 0.8), l * (0.6 + Math.random() * 0.6), d, hot, g);
+    }
+  }
+
+  // Bolts: a glow that fades toward the tail, around a small hot core nearer the head.
+  const glowGeo = spindle(0.36, 10, -0.5);
+  const coreGeo = spindle(0.16, 8, -0.9).scale(1, 1, 0.8).translate(0, 0, 0.08);
+  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  const coreMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
+  const boltLayers = [['boltGlow', glowGeo, glowMat], ['boltCore', coreGeo, coreMat]].map(([name, geo, mat]) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, MAX_BOLTS);
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    mesh.setColorAt(0, WHITE); // the colour buffer exists from the start, so the first bolt changes no shader
+    mesh.count = 0;
+    scene.add(mesh);
+    return mesh;
+  });
+  const [glows, cores] = boltLayers;
+  const bm = new THREE.Matrix4();
+  const bq = new THREE.Quaternion();
+  const bs = new THREE.Vector3();
+  const bd = new THREE.Vector3();
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, which occupant that was.
+  let wake = null;
+  const wakeSpark = (q) => light.spawn(q, 0, 0, 0, WAKE, 0.7, 0.25, 0);
+
+  // Shield bubbles: one shared sphere; each bubble rides with the ship it is on.
+  const sphere = new THREE.SphereGeometry(1, 24, 16);
+  const shields = Array.from({ length: MAX_SHIELDS }, () => {
+    const mesh = new THREE.Mesh(sphere, new THREE.ShaderMaterial({
+      vertexShader: shieldVertex, fragmentShader: shieldFragment,
+      uniforms: { uColor: { value: SHIELD_GLOW.clone() }, uHit: { value: new THREE.Vector3(0, 0, -1) }, uStrength: { value: 0 } },
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    }));
+    mesh.name = 'shield';
+    mesh.visible = false;
+    scene.add(mesh);
+    return { mesh, target: null, radius: 1, life: 0 };
+  });
+
+  // Muzzle flashes: a star facing the camera, riding with the gun (or fixed in space when it has no ship).
+  const star = starGeometry();
+  const flashes = Array.from({ length: MAX_FLASHES }, () => {
+    const mesh = new THREE.Mesh(star, new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide,
+    }));
+    mesh.name = 'muzzle';
+    mesh.visible = false;
+    scene.add(mesh);
+    return { mesh, target: null, local: new THREE.Vector3(), life: 0, roll: 0 };
+  });
+  const oldest = (list) => list.reduce((a, b) => (b.life < a.life ? b : a));
+
+  return {
+    get liveParticles() { return light.live; },
+    get liveSmoke() { return smoke.live; },
+    /** A ship or shell blowing up: a flash, a cooling fireball, sparks, smoke and dark shards. */
+    explosion(p, sizeScale) {
+      const s = sizeScale, k = Math.min(s, BLAST_CAP), root = Math.sqrt(s);
+      light.spawn(p, 0, 0, 0, FLASH, 16 * s, 0.18, 0);
+      burst(light, p, Math.round(30 + 14 * k), 9 * s, FIRE, 2.6 * s, 1.1, 2.2, 1);
+      burst(light, p, Math.round(16 + 6 * k), 45 * root, HOT, 0.6, 0.5, 1.0);
+      burst(smoke, p, Math.round(6 + 4 * k), 4 * s, SMOKES, 3 * s, 2.0, 1.6, 0, 1.5);
+      burst(smoke, p, Math.round(4 + 2 * k), 25 * root, SHARDS, 0.5 * root, 1.0, 0.4);
+    },
+    /** A rock breaking: dust and a few sparks. */
+    debris(p, radius) {
+      burst(smoke, p, Math.min(30, Math.round(6 + radius * 0.6)), radius * 2.5, DUSTS, 1.6 + radius * 0.2, 1.6, 1.0, 0, 1.6);
+      burst(light, p, Math.min(40, Math.round(10 + radius * 2)), radius * 3, EMBERS, 0.8, 0.6, 1.5);
+    },
+    sparks(p, shield) {
+      burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
+    },
+    /** A shot striking a hull: a white flash, orange sparks and a puff of dark smoke. */
+    hullHit(p) {
+      light.spawn(p, 0, 0, 0, FLASH, 3, 0.08, 0);
+      burst(light, p, 12, 32, HOT, 0.8, 0.4, 2.5);
+      burst(smoke, p, 2, 3, SMOKES, 1.2, 0.8, 1.5, 0, 1.2);
+    },
+    /** A shot stopped by a rock: a puff of dust and a few sparks. */
+    rockHit(p) {
+      burst(light, p, 6, 25, HOT, 0.6, 0.3, 2.5);
+      burst(smoke, p, 3, 4, DUSTS, 1.4, 0.9, 1.5, 0, 1.5);
+    },
+    /** One puff of trail smoke that spreads as it lingers. */
+    smoke(p, sz) {
+      smoke.spawn(p, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, TRAIL_SMOKE, sz * (0.7 + Math.random() * 0.6), 1.1, 1.2, 0, 1.6);
+    },
+    /** One short hot puff of light (a trail's flame, a beam's flare). */
+    flame(p, c, sz, l = 0.18) {
+      light.spawn(p, 0, 0, 0, c, sz, l, 0);
+    },
+    /**
+     * An EMP: a shell of sparks racing out to `radius`. It always starts at the player's ship, a few units in
+     * front of the chase camera, so the sparks stay small: big ones blow up past the lens and white out the view.
+     */
+    pulse(p, radius) {
+      const speed = radius / 0.55;
+      for (let k = 0; k < 160; k++) {
+        const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+        light.spawn(p, r * Math.cos(a) * speed, r * Math.sin(a) * speed, z * speed, PULSE, 0.6, 0.55, 0);
+      }
+    },
+    /** Light up `target`'s shield, brightest toward `localDir` (in the ship's own frame), for a third of a second. */
+    shieldFlash(target, radius, localDir) {
+      const b = shields.find((x) => x.target === target && x.life > 0) ?? oldest(shields);
+      b.target = target;
+      b.radius = radius;
+      b.life = SHIELD_LIFE;
+      const hit = b.mesh.material.uniforms.uHit.value.copy(localDir);
+      if (hit.lengthSq() < 1e-9) hit.set(0, 0, -1);
+      hit.normalize();
+      b.mesh.visible = true;
+    },
+    /** A muzzle flash at `local` in `target`'s frame (or at world point `local` when `target` is null). */
+    muzzle(target, local, color) {
+      const f = oldest(flashes);
+      f.target = target;
+      f.local.copy(local);
+      f.life = FLASH_LIFE;
+      f.roll = Math.random() * Math.PI;
+      f.mesh.material.color.copy(color).multiplyScalar(2.5);
+      f.mesh.visible = true;
+    },
+    syncBolts(projectiles) {
+      if (!wake || wake.serials.length !== projectiles.max) {
+        wake = { last: Array.from({ length: projectiles.max }, () => new THREE.Vector3()), carry: new Float32Array(projectiles.max), serials: new Uint32Array(projectiles.max) };
+      }
+      let n = 0;
+      projectiles.forEachActive((b) => {
+        if (n >= MAX_BOLTS) return;
+        bd.copy(b.vel).normalize();
+        bq.setFromUnitVectors(zAxis, bd);
+        const shape = boltShape(b.kind, b.owner);
+        bm.compose(b.pos, bq, bs.fromArray(shape.scale));
+        glows.setMatrixAt(n, bm);
+        glows.setColorAt(n, shape.glow);
+        cores.setMatrixAt(n, bm);
+        cores.setColorAt(n, shape.core);
+        n++;
+        if (b.kind !== 'slug') return;
+        const i = b.index;
+        if (wake.serials[i] !== b.serial) { // a slug new to this slot: its wake starts where its last step began
+          wake.serials[i] = b.serial;
+          wake.last[i].copy(b.prev);
+          wake.carry[i] = 0;
+        }
+        wake.carry[i] = emitAlong(wake.last[i], b.pos, WAKE_SPACING, wake.carry[i], wakeSpark);
+        wake.last[i].copy(b.pos);
+      });
+      for (const mesh of boltLayers) {
+        mesh.count = n;
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor.needsUpdate = true;
+      }
+    },
+    update(dt, pixelHeight, camera) {
+      light.update(dt, pixelHeight);
+      smoke.update(dt, pixelHeight);
+      for (const b of shields) {
+        if (b.life <= 0) continue;
+        b.life -= dt;
+        if (b.life <= 0) {
+          b.mesh.visible = false;
+          b.target = null;
+          continue;
+        }
+        b.mesh.position.copy(b.target.position);
+        b.mesh.quaternion.copy(b.target.quaternion);
+        b.mesh.scale.setScalar(b.radius * 1.2);
+        b.mesh.material.uniforms.uStrength.value = (b.life / SHIELD_LIFE) ** 1.5;
+      }
+      for (const f of flashes) {
+        if (f.life <= 0) continue;
+        f.life -= dt;
+        if (f.life <= 0) {
+          f.mesh.visible = false;
+          f.target = null;
+          continue;
+        }
+        const t = f.life / FLASH_LIFE;
+        f.mesh.position.copy(f.local);
+        if (f.target) f.mesh.position.applyQuaternion(f.target.quaternion).add(f.target.position);
+        f.mesh.quaternion.copy(camera.quaternion);
+        f.mesh.rotateZ(f.roll);
+        f.mesh.scale.setScalar(1.3 - 0.5 * t);
+        f.mesh.material.opacity = t;
+      }
+    },
+    dispose() {
+      light.dispose();
+      smoke.dispose();
+      for (const mesh of boltLayers) {
+        scene.remove(mesh);
+        mesh.dispose(); // frees the instance buffers on the GPU
+      }
+      glowGeo.dispose(); coreGeo.dispose(); glowMat.dispose(); coreMat.dispose();
+      for (const { mesh } of [...shields, ...flashes]) {
+        scene.remove(mesh);
+        mesh.material.dispose();
+      }
+      sphere.dispose();
+      star.dispose();
     },
   };
 }

@@ -47,9 +47,21 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     pollGpu() {
       return gpuTimer ? gpuTimer.poll() : [];
     },
+    /**
+     * Compile every material in the scene, hidden ones included, for the target `render` draws into (the
+     * bloom composer's buffer on high quality, the screen on low): a shader compiled for another target is a
+     * different program, and would compile again on first use.
+     */
+    compile() {
+      const target = renderer.getRenderTarget();
+      renderer.setRenderTarget(gfx.quality === 'high' ? composer.readBuffer : null);
+      renderer.compile(scene, camera);
+      renderer.setRenderTarget(target);
+    },
     setQuality(q) {
       gfx.quality = q;
       gfx.resize();
+      gfx.compile(); // the other quality draws into another target, which needs its own programs
     },
     resize() {
       const w = window.innerWidth, h = window.innerHeight;

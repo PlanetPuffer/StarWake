@@ -1,0 +1,243 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Group, Object3D, PerspectiveCamera, Vector3, Color, Quaternion } from 'three';
+import { createEffects, heatColor, emitAlong } from '../src/render/effects.js';
+import { createOrdnanceView } from '../src/render/ordnance.js';
+import { createProjectiles } from '../src/sim/projectiles.js';
+import { createOrdnance } from '../src/sim/ordnance.js';
+
+const camera = new PerspectiveCamera();
+const named = (scene, name) => {
+  const out = [];
+  scene.traverse((o) => { if (o.name === name) out.push(o); });
+  return out;
+};
+const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+
+test('the fireball cools: white hot when fresh, dark at the end, never brightening on the way', () => {
+  const c = new Color();
+  let last = Infinity;
+  for (let i = 20; i >= 0; i--) {
+    const l = luminance(heatColor(i / 20, c));
+    assert.ok(l <= last + 1e-9, `brightens at ${i / 20}`);
+    last = l;
+  }
+  assert.ok(luminance(heatColor(1, c)) > 1.2, 'white hot when fresh');
+  assert.ok(luminance(heatColor(0, c)) < 0.1, 'dark at the end');
+  assert.ok(heatColor(0.5, c).r > heatColor(0.5, c).b * 3, 'orange in the middle of its life');
+});
+
+test('trails are laid by distance: one long step or ten short ones lay the same puffs', () => {
+  const lay = (steps) => {
+    const at = [];
+    let carry = 0;
+    const from = new Vector3();
+    for (let k = 1; k <= steps; k++) {
+      const to = new Vector3((100 * k) / steps, 0, 0);
+      carry = emitAlong(from, to, 3, carry, (p) => at.push(p.x));
+      from.copy(to);
+    }
+    return { at, carry };
+  };
+  const one = lay(1), ten = lay(10);
+  assert.equal(one.at.length, 33);
+  assert.equal(ten.at.length, one.at.length);
+  one.at.forEach((x, k) => assert.ok(Math.abs(x - ten.at[k]) < 1e-9, `puff ${k} at ${x} vs ${ten.at[k]}`));
+  assert.ok(Math.abs(one.at[0] - 3) < 1e-9 && one.carry < 3);
+});
+
+test('a storm of effects never overflows either pool, and everything burns out', () => {
+  const scene = new Group();
+  const fx = createEffects(scene);
+  const p = new Vector3(1, 2, 3);
+  for (let i = 0; i < 300; i++) {
+    fx.explosion(p, 3);
+    fx.hullHit(p);
+    fx.rockHit(p);
+    fx.sparks(p, true);
+    fx.smoke(p, 2);
+  }
+  assert.ok(fx.liveParticles <= 3000 && fx.liveParticles > 2500, `additive ${fx.liveParticles}`);
+  assert.ok(fx.liveSmoke <= 1500 && fx.liveSmoke > 1000, `smoke ${fx.liveSmoke}`);
+  for (let i = 0; i < 20; i++) fx.update(0.5, 720, camera);
+  assert.equal(fx.liveParticles, 0);
+  assert.equal(fx.liveSmoke, 0);
+});
+
+test('one explosion stays in budget; a bigger one is bigger and smokes', () => {
+  const sizes = {};
+  for (const size of [1, 5]) {
+    const fx = createEffects(new Group());
+    fx.explosion(new Vector3(), size);
+    sizes[size] = { add: fx.liveParticles, smoke: fx.liveSmoke };
+  }
+  for (const s of Object.values(sizes)) assert.ok(s.add <= 160 && s.smoke <= 40, JSON.stringify(s));
+  assert.ok(sizes[5].add > sizes[1].add, 'more particles in a bigger blast');
+  assert.ok(sizes[1].smoke > 0, 'even a small blast leaves smoke');
+});
+
+test('a shield flash rides with its ship and is gone after its life', () => {
+  const scene = new Group();
+  const fx = createEffects(scene);
+  const ship = new Object3D();
+  ship.position.set(10, 0, 0);
+  fx.shieldFlash(ship, 3, new Vector3(0, 0, -1));
+  fx.update(0.016, 720, camera);
+  const [bubble] = named(scene, 'shield').filter((m) => m.visible);
+  assert.ok(bubble, 'a bubble shows');
+  assert.ok(bubble.position.distanceTo(ship.position) < 1e-9);
+  assert.ok(bubble.scale.x > 3, 'it wraps the ship');
+  ship.position.set(20, 5, 0);
+  ship.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), 1);
+  fx.update(0.016, 720, camera);
+  assert.ok(bubble.position.distanceTo(ship.position) < 1e-9, 'it follows the ship');
+  assert.ok(bubble.quaternion.angleTo(ship.quaternion) < 1e-6, 'and turns with it');
+  fx.update(1, 720, camera);
+  assert.equal(bubble.visible, false);
+});
+
+test('a second hit on the same ship reuses its bubble', () => {
+  const scene = new Group();
+  const fx = createEffects(scene);
+  const ship = new Object3D();
+  fx.shieldFlash(ship, 3, new Vector3(0, 0, -1));
+  fx.shieldFlash(ship, 3, new Vector3(1, 0, 0));
+  fx.update(0.016, 720, camera);
+  assert.equal(named(scene, 'shield').filter((m) => m.visible).length, 1);
+});
+
+test('a muzzle flash rides with the gun it came from, then goes out', () => {
+  const scene = new Group();
+  const fx = createEffects(scene);
+  const ship = new Object3D();
+  fx.muzzle(ship, new Vector3(1, 0, -2), new Color(0, 1, 1));
+  fx.update(0.01, 720, camera);
+  const [flash] = named(scene, 'muzzle').filter((m) => m.visible);
+  assert.ok(flash, 'a flash shows');
+  assert.ok(flash.position.distanceTo(new Vector3(1, 0, -2)) < 1e-9);
+  ship.position.set(0, 0, -50);
+  ship.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+  fx.update(0.01, 720, camera);
+  const want = new Vector3(1, 0, -2).applyQuaternion(ship.quaternion).add(ship.position);
+  assert.ok(flash.position.distanceTo(want) < 1e-6, 'it stays on the gun as the ship moves and turns');
+  fx.update(0.5, 720, camera);
+  assert.equal(flash.visible, false);
+});
+
+test('bolts draw a hot core and a glow per live shot', () => {
+  const scene = new Group();
+  const fx = createEffects(scene);
+  const pool = createProjectiles(20);
+  for (const kind of ['bolt', 'pellet', 'slug', 'bolt', 'slug']) {
+    pool.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -300), damage: 1, owner: 'player', life: 1, radius: 1, kind });
+  }
+  fx.syncBolts(pool);
+  const [core] = named(scene, 'boltCore'), [glow] = named(scene, 'boltGlow');
+  assert.equal(core.count, 5);
+  assert.equal(glow.count, 5);
+});
+
+test('rail slugs leave a wake; pulse bolts do not', () => {
+  const wake = (kind) => {
+    const fx = createEffects(new Group());
+    const pool = createProjectiles(4);
+    pool.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -600), damage: 1, owner: 'player', life: 1, radius: 1, kind });
+    for (let i = 0; i < 6; i++) {
+      pool.step(1 / 60);
+      fx.syncBolts(pool);
+    }
+    return fx.liveParticles;
+  };
+  assert.ok(wake('slug') > 5, 'a slug leaves a trail of light');
+  assert.equal(wake('bolt'), 0);
+});
+
+test('no effect mesh switches shader on first use: instance colours exist from the start', () => {
+  const scene = new Group();
+  const fx = createEffects(scene);
+  const ordnanceView = createOrdnanceView(scene, fx, 16);
+  const instanced = [];
+  scene.traverse((o) => { if (o.isInstancedMesh) instanced.push([o, o.instanceColor !== null]); });
+  assert.ok(instanced.length >= 5);
+  const shots = createProjectiles(8);
+  shots.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -300), damage: 1, owner: 'enemy', life: 1, radius: 1, kind: 'bolt' });
+  const ord = createOrdnance(8);
+  for (const kind of ['missile', 'flak', 'mine']) ord.spawn({ kind, pos: new Vector3(), vel: new Vector3(0, 0, -100), life: 5 });
+  fx.syncBolts(shots);
+  ordnanceView.sync(ord, 0);
+  for (const [mesh, had] of instanced) assert.equal(mesh.instanceColor !== null, had, `${mesh.name} changed its colour buffer on first use`);
+});
+
+test('missile smoke is laid by distance: the same flight at 30 or 240 frames a second smokes the same', () => {
+  const smokeAt = (fps) => {
+    const fx = createEffects(new Group());
+    const view = createOrdnanceView(new Group(), fx, 4);
+    const ord = createOrdnance(4);
+    ord.spawn({ kind: 'missile', pos: new Vector3(), vel: new Vector3(0, 0, -120), life: 5 });
+    for (let i = 0; i < fps / 2; i++) {
+      ord.forEachActive((o) => o.pos.addScaledVector(o.vel, 1 / fps)); // half a second of flight, 60 units
+      view.sync(ord, i / fps);
+    }
+    return fx.liveSmoke;
+  };
+  const slow = smokeAt(30), fast = smokeAt(240);
+  assert.ok(slow > 5, `smokes at all: ${slow}`);
+  assert.ok(Math.abs(fast - slow) <= 1, `30 fps: ${slow} puffs, 240 fps: ${fast}`);
+});
+
+test('a missile that takes a dead one\'s slot between frames starts its own trail, not one from the dead one', () => {
+  const fx = createEffects(new Group());
+  const view = createOrdnanceView(new Group(), fx, 4);
+  const ord = createOrdnance(4);
+  const a = ord.spawn({ kind: 'missile', pos: new Vector3(), vel: new Vector3(0, 0, -120), life: 5 });
+  view.sync(ord, 0);
+  a.pos.set(0, 0, -20);
+  view.sync(ord, 0.1);
+  ord.kill(a); // it blows up, and in the same frame a new missile launches into its slot far away
+  const b = ord.spawn({ kind: 'missile', pos: new Vector3(500, 0, 0), vel: new Vector3(0, 0, -120), life: 5 });
+  assert.equal(b, a, 'the pool hands the slot straight back');
+  const before = fx.liveSmoke;
+  view.sync(ord, 0.2);
+  assert.ok(fx.liveSmoke - before <= 1, `a trail drawn across ${fx.liveSmoke - before} puffs`);
+});
+
+test('a slug that takes a dead one\'s slot between frames starts its own wake', () => {
+  const fx = createEffects(new Group());
+  const pool = createProjectiles(4);
+  pool.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -600), damage: 1, owner: 'player', life: 1, radius: 1, kind: 'slug' });
+  fx.syncBolts(pool);
+  let old = null;
+  pool.forEachActive((s) => { old = s; });
+  pool.kill(old);
+  pool.spawn({ pos: new Vector3(800, 0, 0), vel: new Vector3(0, 0, -600), damage: 1, owner: 'player', life: 1, radius: 1, kind: 'slug' });
+  const before = fx.liveParticles;
+  fx.syncBolts(pool);
+  assert.equal(fx.liveParticles - before, 0);
+});
+
+test('a missile first seen away from the origin lays no trail from the origin', () => {
+  const fx = createEffects(new Group());
+  const view = createOrdnanceView(new Group(), fx, 4);
+  const ord = createOrdnance(4);
+  ord.spawn({ kind: 'missile', pos: new Vector3(500, 0, 0), vel: new Vector3(0, 0, -120), life: 5 });
+  view.sync(ord, 0);
+  assert.ok(fx.liveSmoke <= 1, `${fx.liveSmoke} puffs on its first frame`);
+});
+
+test('smoke draws under the light particles, so a dark puff never dims a fireball', () => {
+  const scene = new Group();
+  createEffects(scene);
+  const [smoke] = named(scene, 'smoke'), [light] = named(scene, 'light');
+  assert.ok(smoke.renderOrder < light.renderOrder);
+});
+
+test('disposing the effects and ordnance views leaves the scene as it was', () => {
+  const scene = new Group();
+  const fx = createEffects(scene);
+  const view = createOrdnanceView(scene, fx, 16);
+  fx.shieldFlash(new Object3D(), 2, new Vector3(0, 0, 1));
+  fx.muzzle(null, new Vector3(), new Color(1, 1, 1));
+  view.dispose();
+  fx.dispose();
+  assert.equal(scene.children.length, 0);
+});

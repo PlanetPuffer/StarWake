@@ -4,7 +4,8 @@ import { Vector3 } from 'three';
 
 export function createProjectiles(max = 400) {
   const slots = Array.from({ length: max }, (_, index) => ({
-    index, active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
+    // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
+    index, serial: 0, active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     damage: 0, owner: 'player', life: 0, radius: 0,
     kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun) or slug (rail driver)
     pierce: 1,    // ships it may still hit before it stops
@@ -18,6 +19,7 @@ export function createProjectiles(max = 400) {
     spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1 }) {
       const s = free.pop();
       if (!s) return false;
+      s.serial++;
       s.active = true;
       s.pos.copy(pos);
       s.prev.copy(pos);
