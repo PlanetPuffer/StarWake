@@ -90,7 +90,8 @@ missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` / `Shift+Minus` 
 carrier / a dreadnought / a leviathan, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector, `Shift+N` rebuild this sector as the next
-environment type, `Shift+C` +1,000 credits (also in the hangar). Using any of
+environment type, `L` drop to the sector's planet surface (again: the next biome),
+`Shift+C` +1,000 credits (also in the hangar). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), marks the run assisted: it can't set a
 best score, and the summary says so. `P` toggles a frame probe under the FPS

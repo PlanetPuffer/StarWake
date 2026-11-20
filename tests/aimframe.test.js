@@ -74,3 +74,29 @@ test("reset copies the ship's orientation", () => {
   aim.reset(ship);
   assert.ok(aim.quaternion.angleTo(ship) < 1e-12);
 });
+
+test("level rolls the frame about its forward until its up is the sky's, at most `rate` per second", () => {
+  const aim = createAimFrame();
+  aim.rotate(0.6, 0.2);
+  aim.roll(0.8);
+  const before = fwd(aim);
+  aim.level(new Vector3(0, 1, 0), 0.5, 0.1); // 0.05 rad this step
+  assert.ok(fwd(aim).angleTo(before) < 1e-9, 'levelling moved the aim');
+  for (let i = 0; i < 100; i++) aim.level(new Vector3(0, 1, 0), 0.5, 0.1);
+  const f = fwd(aim), u = up(aim);
+  const sky = new Vector3(0, 1, 0).addScaledVector(f, -f.y).normalize();
+  assert.ok(u.angleTo(sky) < 1e-6, `up is ${u.angleTo(sky)} off the sky's`);
+  const step = createAimFrame();
+  step.roll(1);
+  const u0 = up(step);
+  step.level(new Vector3(0, 1, 0), 0.5, 0.1);
+  assert.ok(Math.abs(up(step).angleTo(u0) - 0.05) < 1e-9, 'rolled more than rate × dt');
+});
+
+test('level leaves a frame looking straight up alone', () => {
+  const aim = createAimFrame();
+  aim.rotate(0, Math.PI / 2);
+  const q = aim.quaternion.clone();
+  aim.level(new Vector3(0, 1, 0), 0.5, 0.1);
+  assert.ok(aim.quaternion.angleTo(q) < 1e-9);
+});

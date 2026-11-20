@@ -147,3 +147,73 @@ test('steerTo works with the aim straight up or straight down', () => {
     assert.ok(f.angleTo(aimDir) < 0.1 * DEG, `nose ${f.angleTo(aimDir) / DEG}° off`);
   }
 });
+
+// Atmospheric flight (planet surfaces): gravity, lift with the square of speed, a gentle stall.
+import { ATMOSPHERE, liftOf, stepAtmosphere } from '../src/sim/flight.js';
+
+const fly = (s, controls, seconds) => {
+  const n = Math.round(seconds / DT);
+  for (let i = 0; i < n; i++) stepAtmosphere(s, { ...idle, ...controls }, P, DT);
+};
+const level = (throttle) => {
+  const s = createFlightState({ position: new Vector3(0, 500, 0) });
+  s.throttle = throttle;
+  s.velocity.set(0, 0, -(P.minSpeed + (P.maxSpeed - P.minSpeed) * throttle));
+  return s;
+};
+
+test('lift is full from the stall speed up and gone at rest', () => {
+  assert.equal(liftOf(P.maxSpeed, P), 1);
+  assert.equal(liftOf(P.maxSpeed * ATMOSPHERE.stall, P), 1);
+  assert.equal(liftOf(0, P), 0);
+  assert.ok(Math.abs(liftOf(P.maxSpeed * ATMOSPHERE.stall / 2, P) - 0.25) < 1e-9);
+});
+
+test('level flight at cruise holds its height', () => {
+  const s = level(0.8);
+  fly(s, {}, 5);
+  assert.ok(Math.abs(s.position.y - 500) < 5, `height ${s.position.y}`);
+});
+
+test('too slow, the ship stalls: it sinks and its nose drops', () => {
+  const s = level(0);
+  fly(s, {}, 4);
+  assert.ok(s.position.y < 470, `height ${s.position.y}`);
+  assert.ok(forwardOf(s.quaternion, new Vector3()).y < -0.2, 'nose still up');
+});
+
+test('banked on its side the ship sinks faster than level', () => {
+  const flat = level(0.8), banked = level(0.8);
+  banked.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
+  fly(flat, {}, 2);
+  fly(banked, {}, 2);
+  assert.ok(banked.position.y < flat.position.y - 10, `banked ${banked.position.y}, flat ${flat.position.y}`);
+});
+
+test('yaw turns at half its space rate in atmosphere', () => {
+  const space = level(0.8), air = level(0.8);
+  run(space, { yaw: 1, throttle: 0 }, 0.5);
+  fly(air, { yaw: 1, throttle: 0 }, 0.5);
+  const turned = (s) => new Vector3(0, 0, -1).angleTo(forwardOf(s.quaternion, new Vector3()).setY(0));
+  assert.ok(Math.abs(turned(air) - turned(space) * ATMOSPHERE.yaw) < 0.05, `air ${turned(air)}, space ${turned(space)}`);
+});
+
+test('climbing vertically, inverted or at rest stays finite', () => {
+  for (const q of [new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2), new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI)]) {
+    const s = createFlightState({ quaternion: q });
+    fly(s, { throttle: 1, pitch: 1 }, 3);
+    assert.ok(Number.isFinite(s.position.y) && Number.isFinite(s.quaternion.w));
+  }
+  const still = createFlightState();
+  still.velocity.set(0, 0, 0);
+  fly(still, {}, 1);
+  assert.ok(Number.isFinite(still.position.y) && still.velocity.y < 0);
+});
+
+test('steerTo banks by the angle it is given', () => {
+  const s = createFlightState();
+  const aim = new Vector3(1, 0, -1).normalize();
+  const gentle = steerTo(s, aim, new Vector3(0, 1, 0), 6, 0);
+  const steep = steerTo(s, aim, new Vector3(0, 1, 0), 6, ATMOSPHERE.bank);
+  assert.ok(Math.abs(steep.roll) > Math.abs(gentle.roll));
+});

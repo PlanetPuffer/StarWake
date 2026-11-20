@@ -1,0 +1,241 @@
+// A planet's surface in the scene: the terrain in chunks streamed around the camera, coloured by height and slope,
+// the liquid over its lows, a sky dome with the sun in it, fog in the horizon's colour, and drifting clouds.
+import * as THREE from 'three';
+import { SURFACE, smooth } from '../gen/terrain.js';
+import { cloudTexture } from './textures.js';
+
+const CHUNK = 320;       // a chunk's side, in units…
+const CELLS = 32;        // …in this many cells a side
+const VIEW = 1900;       // chunks are kept within this of the camera (the ground reaches past the fog's end)…
+const DROP = VIEW + CHUNK; // …and dropped beyond this
+const BUILDS = 2;        // chunks built per frame at most, nearest first
+const SKY_RADIUS = 6000;
+const CLOUDS = 120;
+const CLOUD_SPREAD = SURFACE.half * 1.2; // clouds fill a square this far out each way, wrapping as they drift
+const WIND_SPEED = 6;
+const SKY_LIGHT = 0.6; // the sky and fog are drawn at this share of their colours, so a bright haze stays under the bloom
+
+// Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
+const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40] };
+const LIQUID = { water: 0x1d5a8a, lava: 0xff5a1a };
+
+/** A chunk's key: chunk (i, j) covers [i, i + 1) × [j, j + 1) chunk sides. */
+export const chunkKey = (i, j) => `${i},${j}`;
+
+/** The chunks whose centres lie within `radius` of (x, z), nearest first: `[i, j]` each. */
+export function chunksAround(x, z, radius, size) {
+  const out = [];
+  const reach = Math.ceil(radius / size) + 1, ci = Math.floor(x / size), cj = Math.floor(z / size);
+  for (let i = ci - reach; i <= ci + reach; i++) {
+    for (let j = cj - reach; j <= cj + reach; j++) {
+      const d = Math.hypot((i + 0.5) * size - x, (j + 0.5) * size - z);
+      if (d <= radius) out.push([i, j, d]);
+    }
+  }
+  return out.sort((a, b) => a[2] - b[2]).map(([i, j]) => [i, j]);
+}
+
+/**
+ * `material`, fogged by distance from the camera rather than by depth along the view, so the ground's far edge is
+ * as deep in the fog at the sides of the screen as straight ahead. Returns it.
+ */
+export function radialFog(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', '#ifdef USE_FOG\n\tvFogDepth = length( mvPosition.xyz );\n#endif');
+  };
+  return material;
+}
+
+/** One chunk's geometry: heights on a grid with a cell of border, so normals match across chunk edges. */
+function buildChunk(terrain, i, j, colors) {
+  const n = CELLS + 1, step = CHUNK / CELLS, x0 = i * CHUNK, z0 = j * CHUNK;
+  const g = CELLS + 3;
+  const h = new Float32Array(g * g);
+  for (let b = 0; b < g; b++) for (let a = 0; a < g; a++) h[b * g + a] = terrain.heightAt(x0 + (a - 1) * step, z0 + (b - 1) * step);
+  const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3);
+  const [lo, hi] = BANDS[terrain.plan.biome];
+  const lava = terrain.plan.liquid?.kind === 'lava' ? terrain.plan.liquid.level : null;
+  const c = new THREE.Color();
+  for (let b = 0; b < n; b++) {
+    for (let a = 0; a < n; a++) {
+      const k = (b * n + a) * 3, at = (b + 1) * g + (a + 1);
+      const y = h[at];
+      pos[k] = x0 + a * step; pos[k + 1] = y; pos[k + 2] = z0 + b * step;
+      let nx = h[at - 1] - h[at + 1], ny = 2 * step, nz = h[at - g] - h[at + g];
+      const len = Math.hypot(nx, ny, nz);
+      nx /= len; ny /= len; nz /= len;
+      nor[k] = nx; nor[k + 1] = ny; nor[k + 2] = nz;
+      c.copy(colors.low).lerp(colors.high, smooth(lo, hi, y - terrain.mean));
+      c.lerp(colors.steep, smooth(0.2, 0.5, 1 - ny));
+      if (lava !== null) c.lerp(colors.glow, smooth(lava + 8, lava, y)); // the ground glows where the lava meets it
+      const grain = 0.94 + 0.12 * (Math.sin(pos[k] * 12.9898 + pos[k + 2] * 78.233) * 0.5 + 0.5);
+      col[k] = c.r * grain; col[k + 1] = c.g * grain; col[k + 2] = c.b * grain;
+    }
+  }
+  const index = new Uint16Array(CELLS * CELLS * 6);
+  let q = 0;
+  for (let b = 0; b < CELLS; b++) {
+    for (let a = 0; a < CELLS; a++) {
+      const v = b * n + a;
+      index[q++] = v; index[q++] = v + n; index[q++] = v + 1;
+      index[q++] = v + 1; index[q++] = v + n; index[q++] = v + n + 1;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+const SKY_VERTEX = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }`;
+const SKY_FRAGMENT = /* glsl */ `
+  uniform vec3 uZenith, uHorizon, uSun, uSunDir;
+  varying vec3 vDir;
+  void main() {
+    vec3 d = normalize(vDir);
+    vec3 c = mix(uHorizon, uZenith, pow(max(d.y, 0.0), 0.55));
+    float s = max(dot(d, uSunDir), 0.0);
+    c += uSun * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.12);
+    gl_FragColor = vec4(c, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+/**
+ * The surface world of `sim` (whose `terrain` is set) under `root`: `update(time, camera)` each frame streams the
+ * chunks and moves the sky, liquid and clouds with the camera; `dispose()` frees what it built.
+ */
+export function createSurfaceWorld(sim, root, scene) {
+  const { terrain } = sim;
+  const { plan } = terrain;
+  const colors = {
+    low: new THREE.Color(plan.ground[0]), high: new THREE.Color(plan.ground[1]), steep: new THREE.Color(plan.ground[2]),
+    glow: new THREE.Color(0xff6a20),
+  };
+  const horizon = new THREE.Color(plan.sky.horizon).multiplyScalar(SKY_LIGHT), zenith = new THREE.Color(plan.sky.zenith).multiplyScalar(SKY_LIGHT);
+  const sunColor = new THREE.Color(sim.plan.star.color).lerp(new THREE.Color(0xffffff), 0.5); // the air pales the star's colour
+  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - plan.sunElevation, plan.sunAzimuth);
+
+  scene.fog = new THREE.Fog(horizon, SURFACE.fog[0], SURFACE.fog[1]);
+
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(SKY_RADIUS, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { uZenith: { value: zenith }, uHorizon: { value: horizon }, uSun: { value: sunColor }, uSunDir: { value: sunDir } },
+      vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT,
+    }),
+  );
+  sky.renderOrder = -1;
+  sky.frustumCulled = false;
+  root.add(sky);
+
+  const sun = new THREE.DirectionalLight(sunColor, 1.7);
+  sun.position.copy(sunDir).multiplyScalar(1000);
+  root.add(sun, sun.target);
+  root.add(new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75));
+  root.add(new THREE.AmbientLight(0xffffff, 0.1));
+
+  const ground = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const chunks = new Map(); // key → mesh
+  let wanted = [];
+  let cell = null;
+
+  function want(x, z) {
+    const at = chunkKey(Math.floor(x / CHUNK), Math.floor(z / CHUNK));
+    if (at === cell) return;
+    cell = at;
+    wanted = chunksAround(x, z, VIEW, CHUNK);
+    for (const [key, mesh] of chunks) {
+      const [i, j] = key.split(',').map(Number);
+      if (Math.hypot((i + 0.5) * CHUNK - x, (j + 0.5) * CHUNK - z) > DROP) {
+        root.remove(mesh);
+        mesh.geometry.dispose();
+        chunks.delete(key);
+      }
+    }
+  }
+
+  function build(limit) {
+    let built = 0;
+    for (const [i, j] of wanted) {
+      if (built >= limit) return;
+      const key = chunkKey(i, j);
+      if (chunks.has(key)) continue;
+      const mesh = new THREE.Mesh(buildChunk(terrain, i, j, colors), ground);
+      root.add(mesh);
+      chunks.set(key, mesh);
+      built++;
+    }
+  }
+
+  let liquid = null;
+  if (plan.liquid) {
+    const material = plan.liquid.kind === 'water'
+      ? new THREE.MeshPhongMaterial({ color: LIQUID.water, specular: 0x88aacc, shininess: 80, transparent: true, opacity: 0.88 })
+      : new THREE.MeshBasicMaterial({ color: LIQUID.lava });
+    liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), radialFog(material));
+    liquid.rotation.x = -Math.PI / 2;
+    liquid.position.y = plan.liquid.level;
+    root.add(liquid);
+  }
+
+  const windX = Math.cos(plan.wind) * WIND_SPEED, windZ = Math.sin(plan.wind) * WIND_SPEED;
+  const tint = new THREE.Color(0xffffff).multiplyScalar(0.8).lerp(horizon, 0.3);
+  const clouds = [];
+  for (let k = 0; k < CLOUDS; k++) {
+    const r = (n) => {
+      const v = Math.sin((k + 1) * 127.1 + n * 311.7) * 43758.5453; // a fixed scatter: the same clouds every visit
+      return v - Math.floor(v);
+    };
+    const high = k % 3 !== 0;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: cloudTexture(), color: tint, transparent: true, opacity: high ? 0.55 + 0.3 * r(1) : 0.4 + 0.2 * r(1), depthWrite: false,
+    }));
+    sprite.scale.setScalar(high ? 260 + 260 * r(2) : 120 + 120 * r(2));
+    sprite.material.rotation = r(3) * Math.PI * 2;
+    const base = new THREE.Vector3(
+      (r(4) * 2 - 1) * CLOUD_SPREAD,
+      terrain.mean + (high ? 560 + 200 * r(5) : 260 + 120 * r(5)),
+      (r(6) * 2 - 1) * CLOUD_SPREAD,
+    );
+    root.add(sprite);
+    clouds.push({ sprite, base });
+  }
+  const wrap = (v) => ((((v + CLOUD_SPREAD) % (2 * CLOUD_SPREAD)) + 2 * CLOUD_SPREAD) % (2 * CLOUD_SPREAD)) - CLOUD_SPREAD;
+
+  const start = sim.player.flight.position;
+  want(start.x, start.z);
+  build(Infinity); // the ground in view is there from the first frame
+
+  return {
+    update(time, camera) {
+      const p = camera.position;
+      want(p.x, p.z);
+      build(BUILDS);
+      sky.position.copy(p);
+      if (liquid) {
+        liquid.position.x = Math.round(p.x / CHUNK) * CHUNK;
+        liquid.position.z = Math.round(p.z / CHUNK) * CHUNK;
+        if (plan.liquid.kind === 'lava') liquid.material.color.setHex(LIQUID.lava).multiplyScalar(0.85 + 0.15 * Math.sin(time * 1.3));
+      }
+      for (const { sprite, base } of clouds) {
+        sprite.position.set(wrap(base.x + windX * time), base.y, wrap(base.z + windZ * time));
+      }
+    },
+    dispose() {
+      for (const mesh of chunks.values()) mesh.geometry.dispose();
+      chunks.clear();
+      ground.dispose();
+      scene.fog = null;
+    },
+  };
+}

@@ -1,0 +1,92 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { BIOMES, SURFACE, planSurface, createTerrain } from '../src/gen/terrain.js';
+
+const BANDS = { rocky: [-150, 450], ice: [-80, 120], desert: [-40, 220], lava: [-80, 140], ocean: [-300, 200] };
+
+/** Points over the square and a little past its edge, on a coarse grid. */
+function* grid(step = 160, reach = SURFACE.half * 1.2) {
+  for (let x = -reach; x <= reach; x += step) for (let z = -reach; z <= reach; z += step) yield [x, z];
+}
+
+test('the same seed and biome give the same ground; another seed differs', () => {
+  for (const biome of BIOMES) {
+    const a = createTerrain(planSurface(7, biome)), b = createTerrain(planSurface(7, biome)), c = createTerrain(planSurface(8, biome));
+    let differs = false;
+    for (const [x, z] of grid(400)) {
+      assert.equal(a.heightAt(x, z), b.heightAt(x, z));
+      if (a.heightAt(x, z) !== c.heightAt(x, z)) differs = true;
+    }
+    assert.ok(differs, biome);
+  }
+});
+
+test("each biome's ground stays in its band, over the square and past its edge", () => {
+  for (const biome of BIOMES) {
+    for (const seed of [1, 2, 3]) {
+      const t = createTerrain(planSurface(seed, biome));
+      let lo = Infinity, hi = -Infinity;
+      for (const [x, z] of grid()) {
+        const h = t.heightAt(x, z);
+        assert.ok(Number.isFinite(h), `${biome} ${x},${z}`);
+        lo = Math.min(lo, h);
+        hi = Math.max(hi, h);
+      }
+      assert.ok(lo >= BANDS[biome][0] && hi <= BANDS[biome][1], `${biome} seed ${seed}: ${lo.toFixed(0)}..${hi.toFixed(0)}`);
+      assert.ok(hi - lo > 30, `${biome} seed ${seed} is flat: ${lo.toFixed(0)}..${hi.toFixed(0)}`);
+    }
+  }
+});
+
+test('an ocean has both water and land; lava fills the lows of a lava plain', () => {
+  for (const biome of ['ocean', 'lava']) {
+    for (const seed of [1, 2, 3]) {
+      const t = createTerrain(planSurface(seed, biome));
+      let wet = 0, dry = 0;
+      for (const [x, z] of grid(80, SURFACE.half)) (t.liquidAt(x, z) ? wet++ : dry++);
+      assert.ok(wet > 0 && dry > 0, `${biome} seed ${seed}: ${wet} wet, ${dry} dry`);
+      if (biome === 'ocean') assert.ok(wet > dry, `seed ${seed}: an ocean world is mostly sea`);
+    }
+  }
+  for (const biome of ['rocky', 'ice', 'desert']) assert.equal(planSurface(1, biome).liquid, null);
+});
+
+test('the surface is the ground or the liquid over it, whichever is higher', () => {
+  for (const biome of BIOMES) {
+    const t = createTerrain(planSurface(5, biome));
+    for (const [x, z] of grid(300)) {
+      const s = t.surfaceAt(x, z), h = t.heightAt(x, z);
+      assert.ok(s >= h);
+      if (t.plan.liquid) assert.ok(s >= t.plan.liquid.level);
+      assert.equal(s > h, t.liquidAt(x, z) !== null);
+    }
+  }
+});
+
+test('normals are unit length and point up; over liquid straight up', () => {
+  const n = new Vector3();
+  for (const biome of BIOMES) {
+    const t = createTerrain(planSurface(9, biome));
+    for (const [x, z] of grid(300)) {
+      t.normalAt(x, z, n);
+      assert.ok(Math.abs(n.length() - 1) < 1e-9 && n.y > 0, `${biome} ${x},${z}`);
+      if (t.liquidAt(x, z)) assert.equal(n.y, 1);
+    }
+  }
+});
+
+test('the ceiling is 900 above the mean ground, and a plan names a sky and ground colours', () => {
+  for (const biome of BIOMES) {
+    const plan = planSurface(4, biome);
+    const t = createTerrain(plan);
+    assert.equal(t.ceiling, t.mean + SURFACE.ceiling);
+    assert.ok(Number.isInteger(plan.sky.zenith) && Number.isInteger(plan.sky.horizon));
+    assert.equal(plan.ground.length, 3);
+    assert.ok(plan.sunElevation > 0 && plan.sunElevation < Math.PI / 2);
+  }
+});
+
+test('a planet type the surface does not know is refused', () => {
+  assert.throws(() => planSurface(1, 'gas'), /unknown biome/);
+});

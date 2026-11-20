@@ -15,6 +15,7 @@ import { createLines, raiderLines } from './lines.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks } from './camera.js';
+import { createSurfaceWorld } from './surface.js';
 
 const BOOST_SMOOTH = 6;
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
@@ -58,12 +59,11 @@ function toLocal(flight, p) {
   return _local.copy(p).sub(flight.position).applyQuaternion(_inverse.copy(flight.quaternion).invert());
 }
 
-export function createView(sim, gfx) {
-  const { scene, camera } = gfx;
-  const root = new THREE.Group();
-  scene.add(root);
-  scene.add(camera);
-
+/**
+ * Space round the sector under `root`: the starfield, the nebula's fog and clouds, the planets and star and their
+ * light, the rocks, the hulks and the dust. `update(time, camera)` each frame; `dispose()` frees them.
+ */
+function createSpaceWorld(sim, root, scene) {
   const backdrop = createBackdrop(sim.plan.nebula, sim.seed);
   root.add(backdrop);
   const { fog } = sim.plan;
@@ -84,6 +84,33 @@ export function createView(sim, gfx) {
   root.add(asteroids.object);
   const wrecks = createWrecks(sim.plan.wrecks);
   root.add(wrecks.object);
+  const dust = createSpaceDust();
+  root.add(dust.object);
+  return {
+    update(time, camera) {
+      backdrop.position.copy(camera.position);
+      star.update(time);
+      asteroids.update(time);
+      clouds.update(time);
+      dust.update(camera);
+    },
+    dispose() {
+      asteroids.dispose();
+      wrecks.dispose();
+      clouds.dispose();
+      dust.dispose();
+      scene.fog = null;
+    },
+  };
+}
+
+export function createView(sim, gfx) {
+  const { scene, camera } = gfx;
+  const root = new THREE.Group();
+  scene.add(root);
+  scene.add(camera);
+
+  const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : createSpaceWorld(sim, root, scene);
   const effects = createEffects(root);
   const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const drone = createDroneView(root);
@@ -91,8 +118,6 @@ export function createView(sim, gfx) {
   root.add(gate.object);
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
-  const dust = createSpaceDust();
-  root.add(dust.object);
   const streaks = createSpeedStreaks();
   camera.add(streaks.object);
 
@@ -205,10 +230,7 @@ export function createView(sim, gfx) {
         updateChaseCamera(camera, rig, p.mesh.position, aimQuaternion, dt, boostT, sim.tuning.boostFov);
       }
 
-      backdrop.position.copy(camera.position);
-      star.update(time);
-      asteroids.update(time);
-      clouds.update(time);
+      world.update(time, camera);
       lines.begin();
       raiderLines(lines, sim, poseOf, time);
       lines.end();
@@ -218,25 +240,20 @@ export function createView(sim, gfx) {
       pickups.sync(sim.pickups, time);
       ordnance.update(dt, camera);
       effects.update(dt, gfx.renderer.domElement.height, camera);
-      dust.update(camera);
       streaks.update(dt, boostT, player.flight.velocity.length());
       gfx.render();
       return events;
     },
     dispose() {
       for (const id of [...ships.keys()]) removeShip(id);
-      asteroids.dispose();
-      wrecks.dispose();
-      clouds.dispose();
+      world.dispose();
       ordnance.dispose();
       lines.dispose();
       drone.dispose();
       effects.dispose();
-      dust.dispose();
       camera.remove(streaks.object);
       streaks.dispose();
       scene.remove(root);
-      scene.fog = null;
       root.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) o.material.dispose();

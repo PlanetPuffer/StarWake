@@ -235,6 +235,22 @@ All notable changes to Starwake are recorded here. The format follows
     its tail (`LEVIATHAN · FRENZY`).
   - Hull 1600, no shield. Points: the leviathan 3000, a node 250.
   - Debug: Shift+Minus brings in a leviathan.
+- **Planet surfaces, a first look** (the first part of planet descent; the
+  run does not visit them yet). Debug key `L` drops you onto the sector's
+  planet surface; pressing it again cycles the biomes, and `N` goes back to
+  space.
+  - Five biomes: rocky mountains cut by canyons, ice fields with crevasses,
+    desert dunes and mesas, lava plains with glowing lava in the lows, and
+    oceans with islands. Each surface has its own sky, sun, fog and drifting
+    clouds, and is 4000 × 4000 under a ceiling 900 above the ground.
+  - Flight in atmosphere: gravity, and lift that grows with speed. Below 40%
+    of top speed the ship stalls: it sinks and its nose drops gently, and
+    speed brings control back. Turns bank (up to 60°), yaw is at half rate,
+    and the view keeps the horizon level.
+  - The ground is dangerous: hitting it (or the water) at 30 u/s or more
+    destroys the ship, a slower hit or a scrape does heavy damage, and lava
+    burns. Shots stop at the ground.
+  - The status line shows your altitude, and the wind rises with your speed.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

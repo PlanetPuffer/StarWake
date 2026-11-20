@@ -1,0 +1,129 @@
+// A planet's surface: a heightfield of layered noise shaped by the biome, the liquid over its lows (an ocean's
+// water, a lava plain's lava), and its sky. Heights are defined everywhere, not only inside the arena, so the
+// camera past the edge still has ground under it.
+import { createRng } from '../core/rng.js';
+import { createNoise3D, fbm3 } from '../core/noise.js';
+
+export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean'];
+
+/** The arena: a square `half` from the centre each way, a ceiling this far above the mean ground, the fog's range. */
+export const SURFACE = Object.freeze({ half: 2000, ceiling: 900, fog: [450, 1600] });
+
+// Per biome: the ground's mean height (the ceiling's base), its colours (low, high, steep) to pick from, its skies
+// ([zenith, horizon]), and its liquid ({ kind, level } or null).
+const BIOME = {
+  rocky: {
+    mean: 120,
+    ground: [[0x6b5a48, 0xa89478, 0x4a4038], [0x7a5238, 0xc49a6c, 0x553424], [0x5f6656, 0x9a9e88, 0x3c4038]],
+    skies: [[0x3d6fb0, 0xa9c3d9], [0x4a6a9a, 0xc4c8c8], [0x35609e, 0xb0c8d8]],
+    liquid: null,
+  },
+  ice: {
+    mean: 30,
+    ground: [[0xc8dcea, 0xf2f8fc, 0x6f8fae], [0xd6e4e8, 0xffffff, 0x7a98a0], [0xc0cff0, 0xeef2ff, 0x6070a8]],
+    skies: [[0x5d86b8, 0xd6e6f0], [0x6a7fa8, 0xe2e8f0]],
+    liquid: null,
+  },
+  desert: {
+    mean: 30,
+    ground: [[0xc8995a, 0xe8c890, 0x8a5a34], [0xd2a070, 0xf0d0a0, 0x9a5a3a], [0xb88a60, 0xe0c098, 0x7a5040]],
+    skies: [[0x4f7fb8, 0xe6d2b0], [0x6a80a8, 0xf0dcc0], [0x5878a8, 0xe8c8a0]],
+    liquid: null,
+  },
+  lava: {
+    mean: 30,
+    ground: [[0x2e2420, 0x5a463c, 0x161010], [0x262224, 0x4a4248, 0x121014]],
+    skies: [[0x2a1410, 0x8a3a1c], [0x24100c, 0x9a4a24]],
+    liquid: { kind: 'lava', level: 12 },
+  },
+  ocean: {
+    mean: 0,
+    ground: [[0xd8c89a, 0x5e7a3a, 0x6a6a60], [0xe0d0a8, 0x4e6e40, 0x707068]],
+    skies: [[0x2f6fc0, 0xb8d8f0], [0x3a78c0, 0xc8e0f0]],
+    liquid: { kind: 'water', level: 0 },
+  },
+};
+
+const DEG = Math.PI / 180;
+const EPS = 2; // the normal's finite difference
+/** Smoothstep: 0 below `a`, 1 above `b`, easing between. */
+export const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** The surface for `seed` and `biome`: its sky, ground colours, liquid and sun. */
+export function planSurface(seed, biome) {
+  const kind = BIOME[biome];
+  if (!kind) throw new Error(`unknown biome '${biome}'`);
+  const r = createRng(seed).fork('surface');
+  const [zenith, horizon] = r.pick(kind.skies);
+  const ground = r.pick(kind.ground).slice();
+  return {
+    seed, biome, sky: { zenith, horizon }, ground,
+    liquid: kind.liquid ? { ...kind.liquid } : null,
+    sunElevation: r.range(25, 60) * DEG, sunAzimuth: r.range(0, 360) * DEG, wind: r.range(0, 360) * DEG,
+  };
+}
+
+/** The heightfield for a plan (see planSurface): heights, the surface over them, normals, the liquid, the ceiling. */
+export function createTerrain(plan) {
+  const r = createRng(plan.seed).fork('terrain');
+  const n1 = createNoise3D(r.fork('a')), n2 = createNoise3D(r.fork('b'));
+  const f = (noise, x, z, scale, octaves) => fbm3(noise, x / scale, 0.37, z / scale, { octaves });
+  const windX = Math.cos(plan.wind), windZ = Math.sin(plan.wind);
+
+  const SHAPES = {
+    rocky(x, z) {
+      const base = f(n1, x, z, 900, 4);
+      const ridge = 1 - Math.abs(f(n2, x, z, 420, 5));
+      let h = 40 + 330 * ridge * ridge * smooth(-0.25, 0.45, base);
+      const canyon = Math.abs(f(n2, x + 5000, z, 700, 3));
+      if (canyon < 0.06) h -= 140 * (1 - canyon / 0.06) ** 2;
+      return h;
+    },
+    ice(x, z) {
+      let h = 30 + 45 * f(n1, x, z, 600, 4);
+      const crevasse = Math.abs(f(n2, x, z, 260, 3));
+      if (crevasse < 0.03) h -= 70 * (1 - crevasse / 0.03);
+      return h;
+    },
+    desert(x, z) {
+      const u = (x * windX + z * windZ) / 55 + 4 * f(n1, x, z, 500, 3);
+      let h = 10 + 28 * (1 - Math.abs(Math.sin(u))) * (0.6 + 0.4 * f(n1, x + 3000, z, 800, 2));
+      const mesa = f(n2, x, z, 700, 4);
+      h += 150 * smooth(0.3, 0.36, mesa) + 25 * smooth(0.5, 0.55, mesa); // a plateau with a step on top
+      return h;
+    },
+    lava(x, z) {
+      return 22 + 55 * f(n1, x, z, 650, 5) + 25 * (1 - Math.abs(f(n2, x, z, 300, 3))) - 12;
+    },
+    ocean(x, z) {
+      const island = f(n1, x, z, 800, 5);
+      return -60 + 230 * island + 40 * smooth(0.25, 0.5, island) * f(n2, x, z, 150, 3);
+    },
+  };
+
+  const heightAt = SHAPES[plan.biome];
+  const { liquid } = plan;
+  const liquidAt = (x, z) => (liquid && liquid.level > heightAt(x, z) ? liquid : null);
+  const mean = BIOME[plan.biome].mean;
+  return {
+    plan,
+    heightAt,
+    liquidAt,
+    /** The ground's height, or the liquid's where it lies over the ground. */
+    surfaceAt: (x, z) => {
+      const h = heightAt(x, z);
+      return liquid && liquid.level > h ? liquid.level : h;
+    },
+    /** The surface's outward normal at (x, z): the ground's slope, or straight up over liquid. */
+    normalAt(x, z, out) {
+      if (liquidAt(x, z)) return out.set(0, 1, 0);
+      const dx = heightAt(x + EPS, z) - heightAt(x - EPS, z), dz = heightAt(x, z + EPS) - heightAt(x, z - EPS);
+      return out.set(-dx, 2 * EPS, -dz).normalize();
+    },
+    mean,
+    ceiling: mean + SURFACE.ceiling,
+  };
+}

@@ -137,3 +137,13 @@ altitude on a surface and not in space. Commit.
 
 CHANGELOG `[Unreleased]`, README debug keys, the spec's "built:" notes. Fresh-subagent review, fixes with tests,
 PR, merge, refresh the server and the artifact.
+
+## Built
+
+- Chunks are 320 units of 32 cells (fewer draw calls than 160 of 20), two built a frame, kept within 1900 of the
+  camera; the ground and liquid are fogged by distance from the camera, not by depth, so the far edge stays in
+  the fog at the sides of the screen.
+- The fog runs from 450 to 1600 (the plan said about 1500); the sky is drawn at 60% of its colours.
+- `groundHit` walks a segment in steps of at most 8 units, so long beams (the lance, a sniper's line, the
+  dreadnought's beam) stop at the first hill on their way.
+- `planSurface` takes no planet colours yet: matching the planet seen from space comes with planet sectors.
