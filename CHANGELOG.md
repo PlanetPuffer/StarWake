@@ -129,7 +129,8 @@ All notable changes to Starwake are recorded here. The format follows
       tell which will hurt you.
   - Debug: Shift+4 to Shift+8 spawn a sniper, minelayer, frigate, shield drone
     or gunboat ahead.
-- **The carrier mothership, the first boss.** Every sector now ends with it:
+- **The carrier mothership, the first boss.** It ends sectors 1 and 2, then
+  takes turns with the dreadnought (sectors 4, 6, …):
   after the last wave, `WARNING · CARRIER INBOUND` sounds a klaxon, and four
   seconds later a capital ship about 80 units long arrives ahead of you. The
   warp gate opens only when it dies.
@@ -163,6 +164,27 @@ All notable changes to Starwake are recorded here. The format follows
   - Debug: Shift+9 brings in a carrier (its death clears nothing, and the boss
     stage waits while it flies). In the boss stage `J` destroys the boss, or
     during the warning brings it in at once.
+- **The dreadnought, the second boss.** It ends sector 3, then every other
+  sector (5, 7, …), announced by `WARNING · DREADNOUGHT INBOUND`. A gun
+  platform about 95 units long that fights with one weapon you can see coming.
+  - **The beam.** Every few seconds it charges for 2 s
+    (`DREADNOUGHT · BEAM CHARGING`, a lock tone, a red line that brightens),
+    then sweeps a wide red-orange beam across an 80° arc centred on you over
+    3 s. A pass that crosses you hits once for 45. Rocks, hulks and planets
+    stop the beam without breaking, so cover works; so does getting out of
+    the arc's plane.
+  - **Its parts.** Four turrets, two on top and two on the belly, and two heat
+    vents on its flanks. While a vent stands the hull takes only 40% of the
+    damage (`ARMORED` on the boss bar); destroying a vent tears 12% off the
+    hull.
+  - **Phases.** At 60% its beam recharges faster and its turrets fire faster
+    (`DREADNOUGHT · BEAM OVERCHARGED`). At 30% each charge sweeps twice, there
+    and back, and it closes in (`DREADNOUGHT · ALL GUNS`).
+  - Two designs (a long monitor with a heavy barrel, a trident with three
+    prongs), two vent designs; it is a hazard and is hit where it is, like
+    the carrier.
+  - Points: the dreadnought 2500, a vent 250.
+  - Debug: Shift+0 brings in a dreadnought.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

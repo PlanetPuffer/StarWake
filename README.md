@@ -11,8 +11,8 @@ Work is delivered in playtest checkpoints:
 2. **The sector run, more enemy types, motherships and the upgrade hangar.** The
    sector run, the hangar, the sound refresh, the look refresh (ships and
    weapons), five more raiders (sniper, minelayer, missile frigate, shield
-   drone and gunboat) and the first boss, the carrier mothership, are in.
-   Next: **the other bosses and the space creatures.**
+   drone and gunboat) and two bosses, the carrier mothership and the
+   dreadnought, are in. Next: **the leviathan and the space creatures.**
 3. Planet descent and space monsters.
 
 ## Play locally
@@ -47,9 +47,12 @@ The title leads to the **hangar**, and **Launch** starts a run: a chain of
 sectors that get harder until your ship is destroyed. There is no respawn.
 
 - Each sector opens with its name, then sends waves of enemies (2 in sector 1,
-  3 in sectors 2–3, 4 after that). When the last wave is down, the **carrier**
-  arrives: kill its two hangar bays to strip its armour and stop its fighters,
-  and mind its turrets. When it dies a **warp gate** opens, marked on the HUD;
+  3 in sectors 2–3, 4 after that). When the last wave is down, the boss
+  arrives. The **carrier** ends sectors 1 and 2: kill its two hangar bays to
+  strip its armour and stop its fighters, and mind its turrets. From sector 3
+  the **dreadnought** takes turns with it: it charges, then sweeps a beam
+  across you, so get behind a rock or out of the beam's plane, and kill its
+  two heat vents to strip its armour. When the boss dies a **warp gate** opens, marked on the HUD;
   fly through it to jump to the next sector. Your hull carries over, with 20%
   repaired by the jump.
 - Kills score by type, times a **combo** that rises with each kill inside
@@ -77,7 +80,8 @@ and the boss's health bar at the top centre.
 
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
 pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Shift+9` a carrier, `K` destroy all
+missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` a carrier /
+a dreadnought, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector, `Shift+N` rebuild this sector as the next
 environment type, `Shift+C` +1,000 credits (also in the hangar). Using any of

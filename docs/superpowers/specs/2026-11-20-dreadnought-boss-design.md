@@ -174,3 +174,12 @@ Turrets fire faster with the phase: × 1, × 0.7, × 0.5, as on the carrier.
 - The designs' exact shapes and greebles.
 - How the arc's axis is picked (any random axis at right angles to the line to the player).
 - Numbers can move in a playtest; record any change here.
+
+## Built
+
+- Numbers as above; none moved in the build.
+- `src/sim/carrier.js` became `src/sim/boss.js`: the hull boxes, guards and phases are shared by both bosses.
+- Found while building: a beam (the sniper's too) stopped at the first rock the obstacle grid listed, not the
+  nearest one on its line, so the drawn line could pass through a nearer rock. `hitsTerrain` now returns the
+  nearest contact; a test pins it.
+- No beam hum: the charge reuses the lock tone (my call; a sound of its own can come later).
