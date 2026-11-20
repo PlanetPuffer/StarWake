@@ -1,6 +1,7 @@
 # Flares and the penetration missile
 
-Status: **draft** for the user's review. Calls the user did not make are marked as mine. A fresh builder read it
+Status: **approved** by the user (2026-11-20), who set the flares at level 5 to 12 and the breach time at level 1
+to 10 s (level 5 at 14 s keeps the +4 the draft had: my call). Calls the user did not make are marked as mine. A fresh builder read it
 first; its four questions (a boss's breach never running out, the guard's tear, the calls marked mine, lured
 missiles that miss or pass the player) are settled here as my calls.
 
@@ -68,7 +69,7 @@ bolt passing within 1.5 of a missile or 2 of a mine destroys it) or flying clear
 
   | | Level 1 | Level 5 |
   |---|---|---|
-  | Flares per press | 6 | 10 |
+  | Flares per press | 6 | 12 |
   | Cooldown | 18 s | 10 s |
   | Burn time | 4 s | 6 s |
   | Lure radius | 250 | 350 |
@@ -112,7 +113,7 @@ bolt passing within 1.5 of a missile or 2 of a mine destroys it) or flying clear
   | Charges | 1 | 2 |
   | Recharge | 8 s | 5 s |
   | Breach factor | ×1.4 | ×1.6 |
-  | Breach time (big targets) | 6 s | 10 s |
+  | Breach time (big targets) | 10 s | 14 s |
 
   The breach factor and time are the missile's level when it hit: a level-5 missile's breach is ×1.6.
 - **Read in play:** a breached target wears a mark that is visible at range: a pulsing ring of jagged light around
