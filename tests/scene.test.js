@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  planSector, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
+  planSector, nextEnvironment, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
   FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R,
 } from '../src/gen/scene.js';
 import { HULK_SPACING } from '../src/gen/hulks.js';
@@ -84,15 +84,18 @@ for (const env of ENVIRONMENTS) {
   }
 }
 
-test('the ringed giant lines its rings up with a thin debris disc', () => {
+test('the ringed giant lines its rings up with a thin debris disc, seen at a slant', () => {
   for (let seed = 1; seed <= 5; seed++) {
     const { planets, asteroids } = planSector(seed, 'ringed');
     const giant = planets[0];
     assert.equal(giant.type, 'gas');
     assert.equal(giant.rings, true);
-    const n = giant.axis;
-    assert.ok(Math.abs(dot(giant.pos, n)) < 1e-6 * len(giant.pos), 'giant sits off the ring plane');
-    assert.ok(len(giant.pos) - giant.radius * RING_OUTER > FIELD_RADIUS, 'rings reach into the field');
+    const n = giant.axis; // the debris disc and the rings share this normal
+    // From the arena the rings are seen 8–16° from edge-on: flat enough to line up with the debris, open enough to see.
+    const slant = (Math.asin(Math.abs(dot(giant.pos, n)) / len(giant.pos)) * 180) / Math.PI;
+    assert.ok(slant >= 8 && slant <= 16, `rings seen ${slant.toFixed(1)}° from edge-on`);
+    const inPlane = Math.sqrt(len(giant.pos) ** 2 - dot(giant.pos, n) ** 2);
+    assert.ok(inPlane - giant.radius * RING_OUTER > FIELD_RADIUS, 'rings reach over the field');
     for (const a of asteroids) assert.ok(Math.abs(dot(a.pos, n)) <= 50, `rock ${dot(a.pos, n)} off the plane`);
   }
 });
@@ -164,4 +167,8 @@ test('a nebula is foggy with drifting clouds; other sectors are clear', () => {
     assert.equal(plan.fog, null, env);
     assert.equal(plan.clouds.length, 0, env);
   }
+});
+
+test('Shift+N steps through the environments in order', () => {
+  assert.deepEqual(ENVIRONMENTS.map(nextEnvironment), ['ringed', 'corona', 'nebula', 'wrecks', 'belt']);
 });

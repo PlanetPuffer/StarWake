@@ -15,6 +15,9 @@ export const ENVIRONMENT_NAMES = {
 };
 const WEIGHTS = { belt: 0.3, ringed: 0.175, corona: 0.175, nebula: 0.175, wrecks: 0.175 };
 
+/** The environment after `env` in Shift+N order, wrapping round. */
+export const nextEnvironment = (env) => ENVIRONMENTS[(ENVIRONMENTS.indexOf(env) + 1) % ENVIRONMENTS.length];
+
 export const ROCK_MATERIALS = ['rock', 'ice', 'metal', 'carbon'];
 /** Per environment: how many rocks to try for, the largest, the field shapes and materials it picks from (repeats weight a pick). */
 export const RECIPES = {
@@ -88,13 +91,19 @@ function scenicPlanet(r, avoid = null) {
   return p;
 }
 
-/** A ringed gas giant lying in the plane with normal `n`, far enough out that its rings never reach the field. */
+/**
+ * A ringed gas giant whose rings are parallel to the debris disc (normal `n`), far enough out that they never reach
+ * over the field. It sits 8–16° above or below the disc's plane: from inside a ring plane the rings are edge-on and
+ * vanish, so the slant is what lets the player see them.
+ */
 function ringedGiant(r, n) {
   const p = planet(r, 'gas', true, n);
   const [u, w] = basis(n);
   const a = r.range(0, Math.PI * 2);
   const dir = add(scale(u, Math.cos(a)), scale(w, Math.sin(a)));
-  p.pos = scale(dir, FIELD_RADIUS + p.radius * RING_OUTER + r.range(80, 300));
+  const across = FIELD_RADIUS + p.radius * RING_OUTER + r.range(80, 300);
+  const slant = (r.range(8, 16) * Math.PI) / 180;
+  p.pos = add(scale(dir, across), scale(n, across * Math.tan(slant) * (r.chance(0.5) ? 1 : -1)));
   return p;
 }
 

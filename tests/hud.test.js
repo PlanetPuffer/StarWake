@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, sectorLabel, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
 import { createModule } from '../src/sim/modules.js';
 import { createSecondary, spendCharge } from '../src/sim/weapons.js';
 
@@ -73,4 +73,9 @@ test('module time reads one decimal under 10 s and whole seconds above', () => {
   assert.equal(moduleTime(0.04), '0.1', 'never 0.0 while something is still running');
   assert.equal(moduleTime(9.96), '10');
   assert.equal(moduleTime(14.2), '15');
+});
+
+test('the status line names the environment', () => {
+  assert.equal(sectorLabel({ seed: 12345, plan: { environment: 'wrecks' } }), 'SANDBOX · WRECK FIELD · SEED 12345');
+  assert.equal(sectorLabel({ seed: 7, plan: { environment: 'belt' } }), 'SANDBOX · ASTEROID BELT · SEED 7');
 });

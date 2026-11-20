@@ -14,6 +14,7 @@ import { ITEMS } from '../sim/arsenal.js';
 import { MAX_ENEMIES, CONVERGE_RANGE } from '../sim/world.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
+import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
@@ -122,6 +123,11 @@ function gauge(parent, label, cls) {
     value.textContent = String(Math.ceil(v));
     row.classList.toggle('low', t < 0.25);
   };
+}
+
+/** The top-left status line: the mode, the sector's environment and its seed. */
+export function sectorLabel(sim) {
+  return `SANDBOX · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()} · SEED ${sim.seed}`;
 }
 
 export function createHud(root) {
@@ -285,7 +291,7 @@ export function createHud(root) {
       hull(p.dmg.hull, p.dmg.hullMax);
       boost(p.flight.boost, sim.tuning.boostMax);
       kills.textContent = `KILLS ${sim.kills}`;
-      sector.textContent = `SANDBOX · SEED ${sim.seed}`;
+      sector.textContent = sectorLabel(sim);
       fpsEl.textContent = `${Math.round(fps)} FPS`;
 
       const cx = width / 2, cy = height / 2;

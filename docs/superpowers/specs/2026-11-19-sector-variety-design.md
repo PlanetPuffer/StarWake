@@ -108,6 +108,27 @@ Calls:
   (fog and cloud sprites).
 - `createSim({ seed, tuning, loadout, environment })` passes the override on.
 
+## Calls made while building
+
+- A field's material is one value for the whole plan (`plan.material`), not
+  one per rock, since each field has one material.
+- The lance passes through rocks, so it gets one extra check that stops it at a
+  hulk. Everything else meets hulks through the shared obstacle grid.
+- Hulk spheres sit `0.8` radii apart along a piece. The hull is an
+  eight-sided prism of `0.9` radii with tapered ends, which stays inside the
+  spheres and keeps the gap to the collision surface under a fifth of a radius.
+- The ringed giant sits 8–16° above or below the debris plane, its rings
+  parallel to the debris. Found in the browser check: seen from inside the ring
+  plane, the rings are edge-on and vanish.
+- In a corona, a planet that would overlap the big star is left out.
+- Glows drawn with additive blending (engines, the drone, bursts, beams, the
+  star's halo, speed streaks) are never fogged. Fog would tint them into a
+  coloured haze. You can still see engine glints through a nebula, which keeps
+  a fight readable.
+- The sky inside a nebula is mixed 70% toward the fog colour, with its stars
+  dimmed, so distant things fade into the gas without a seam.
+- The wreck field has no moon, as in the table.
+
 ## Success measures (tested)
 
 - Every environment comes up for some seed, and the pick is deterministic.
