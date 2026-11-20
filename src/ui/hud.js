@@ -7,13 +7,26 @@
 import * as THREE from 'three';
 import { leadTarget } from '../sim/ai.js';
 import { MAX_ENEMIES, CONVERGE_RANGE } from '../sim/world.js';
-import { STEER_DEAD_ZONE } from '../input/input.js';
+import { STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
 const FLASH_FADE = 1.6; // per second
 export const LOCK_NOTICE = 'MOUSE LOCK UNAVAILABLE HERE · HOLD THE CURSOR OFF-CENTRE TO TURN · CHROME OR EDGE CAN LOCK IT';
+export const RELOCK_NOTICE = 'CLICK TO LOCK THE MOUSE · UNTIL THEN, HOLD THE CURSOR OFF-CENTRE TO TURN';
+export const CENTRE_HINT = 'BRING THE CURSOR INTO THE RING TO START STEERING';
+
+/**
+ * What the HUD says about the mouse, or '' for nothing: after a refused lock, either that this page can't lock
+ * (no lock has ever landed here) or that a click will lock it, plus a hint while cursor steering waits for the
+ * cursor to come to the centre.
+ */
+export function lockNotice({ locked, lockPending, lockFailed, lockWorked, steerArmed }) {
+  if (locked || lockPending || !lockFailed) return '';
+  const reason = lockWorked ? RELOCK_NOTICE : LOCK_NOTICE;
+  return steerArmed ? reason : `${reason}\n${CENTRE_HINT}`;
+}
 
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
@@ -71,7 +84,8 @@ export function createHud(root) {
   const kills = el('div', 'status-kills', status, 'KILLS 0');
   const fpsEl = el('div', 'fps', root, '-- FPS');
   const msg = el('div', 'message', root);
-  const lockNotice = el('div', 'lock-notice', root, LOCK_NOTICE);
+  const noticeEl = el('div', 'lock-notice', root);
+  let noticeShown = '';
   let msgTimer = 0;
 
   const w = new THREE.Vector3();
@@ -112,16 +126,24 @@ export function createHud(root) {
       aimCircle.setAttribute('cx', cx); aimCircle.setAttribute('cy', cy);
       overlay.classList.toggle('dead', !p.alive);
 
-      // Unlocked: the cursor is the steering input, so draw it, the dead zone it must leave, and why.
-      const unlocked = !input.locked;
+      // Unlocked (and no lock on its way): the cursor is the steering input, so draw it, the dead zone, and why.
+      // Until the cursor has been to the centre the marker is dim and the ring calls it in.
+      const unlocked = !input.locked && !input.lockPending;
       document.body.toggleAttribute('data-unlocked', unlocked);
-      lockNotice.classList.toggle('show', unlocked && input.lockFailed);
+      const notice = lockNotice(input);
+      if (notice !== noticeShown) {
+        noticeEl.textContent = notice;
+        noticeEl.classList.toggle('show', notice !== '');
+        noticeShown = notice;
+      }
       const dz = STEER_DEAD_ZONE * Math.min(width, height) / 2;
       deadZone.setAttribute('cx', cx); deadZone.setAttribute('cy', cy); deadZone.setAttribute('r', dz);
       deadZone.style.display = unlocked ? '' : 'none';
-      const c = unlocked ? input.cursor : null;
+      deadZone.classList.toggle('call', !input.steerArmed);
+      const c = cursorSteering(input) ? input.cursor : null;
       steer.style.display = c ? '' : 'none';
-      steerLine.style.display = c && Math.hypot(c.x - cx, c.y - cy) > dz ? '' : 'none';
+      steer.classList.toggle('idle', !input.steerArmed);
+      steerLine.style.display = c && input.steerArmed && p.alive && Math.hypot(c.x - cx, c.y - cy) > dz ? '' : 'none';
       if (c) {
         steer.setAttribute('cx', c.x); steer.setAttribute('cy', c.y);
         steerLine.setAttribute('x1', cx); steerLine.setAttribute('y1', cy);

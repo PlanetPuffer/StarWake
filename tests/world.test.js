@@ -715,19 +715,20 @@ test('the largest rock breaks under steady fire in 4 to 9 seconds', () => {
   assert.equal(rock.alive, false, 'rock survived 9 s of fire');
 });
 
-test('after 60 big rocks are broken, broken rocks still split and the list stays capped', () => {
+test('rocks keep splitting long after 200 pieces have been made, and the list stays capped', () => {
   const sim = createSim({ seed: 1, tuning: quiet });
   const initial = sim.asteroids.length;
   sim.player.flight.position.set(0, 1500, 0); // well away from the field
-  let broken = 0, lastPieces = 0;
-  while (broken < 60) {
+  let made = 0;
+  for (let broken = 0; broken < 120; broken++) {
     const rock = sim.asteroids.find((a) => a.alive && a.radius > 5);
     assert.ok(rock, `ran out of big rocks after ${broken}`);
-    const events = breakRock(sim, rock);
-    assert.ok(events.some((e) => e.type === 'asteroidBreak'), `break ${broken + 1} did not land`);
-    lastPieces = events.filter((e) => e.type === 'asteroidSpawn').length;
-    broken++;
+    const pieces = breakRock(sim, rock).filter((e) => e.type === 'asteroidSpawn').map((e) => e.body);
+    assert.ok(pieces.length >= 2 && pieces.length <= 3, `break ${broken + 1} made ${pieces.length} pieces`);
+    made += pieces.length;
+    // Crumble the small pieces, as a player clearing up would, so the live count stays under the cap.
+    for (const piece of pieces) if (piece.radius <= 5) breakRock(sim, piece);
   }
-  assert.ok(lastPieces >= 2 && lastPieces <= 3, `the 60th break made ${lastPieces} pieces`);
+  assert.ok(made > 200, `only ${made} pieces made`);
   assert.ok(sim.asteroids.length <= initial + 200, `${sim.asteroids.length} rocks in the list`);
 });

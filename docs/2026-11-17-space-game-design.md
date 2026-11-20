@@ -125,15 +125,18 @@ push you away and keep you out.
 - **Mouse:** point-to-fly. Moving the mouse turns the aim, shown as a circle
   at the screen centre; the camera follows the aim, and the ship's autopilot
   turns the nose after it. The aim may lead the nose by up to 70°. The game
-  holds the mouse (pointer lock) until Esc, and a click in flight takes it
-  back after alt-tab. (Changed after the first playtest: the virtual joystick
-  overshot, and it was hard to hold a shot on a target.)
+  holds the mouse (pointer lock) until Esc, and resuming takes it again. If
+  the browser refuses for a moment (Chrome does for about a second after
+  Esc), a click in flight tries again. (Changed after the first playtest: the
+  virtual joystick overshot, and it was hard to hold a shot on a target.)
 - **Without pointer lock** (the Claude app's browser pane refuses it), the
   cursor can't be held, so turning by mouse movement would walk it off the
   game. Instead the cursor's offset from the centre steers: past a small dead
   zone the aim turns toward it, faster the further out (1.8 rad/s at full
-  deflection, tunable). The HUD draws the cursor as a steer marker and says
-  why the mouse isn't held.
+  deflection, reached short of the window edge; tunable). Steering starts
+  only once the cursor has been in the centre ring since launch, resume or
+  respawn, so the last click's position never yanks the aim. The HUD draws
+  the cursor as a steer marker and says why the mouse isn't held.
 - **Aim help:** the target is the enemy nearest the aim within 20°. The guns
   converge at its lead range, and inside a small assist cone (2.5° by default,
   0 turns it off) bolts fly to the lead point. The sight lights up while a

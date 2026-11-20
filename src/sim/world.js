@@ -382,7 +382,6 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
   function shatter(a) {
     a.alive = false;
     emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius });
-    const center = a.pos.clone();
     const r = a.radius * 0.5;
     const pieces = a.radius > 5 ? rng.int(2, 3) : 0;
     deadRocks.push(a.index);
@@ -392,7 +391,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       const index = reuse ? deadRocks.shift() : asteroids.length;
       const body = {
         index,
-        pos: randomUnit(rng, new Vector3()).multiplyScalar(r).add(center),
+        pos: randomUnit(rng, new Vector3()).multiplyScalar(r).add(a.pos), // `a` stays the broken rock even when a piece takes its slot
         radius: r, axis: randomUnit(rng, new Vector3()).toArray(), spin: rng.range(0.3, 1.2),
         variant: reuse ? asteroids[index].variant : rng.int(0, 5), hp: rockHp(r), hpMax: rockHp(r), alive: true,
       };

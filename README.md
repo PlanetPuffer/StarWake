@@ -25,7 +25,7 @@ Then open <http://localhost:5173> and click to launch.
 
 | Input | Action |
 |---|---|
-| Mouse | Aim: the ship flies where the circle points. The game holds the mouse until Esc (Chrome and Edge allow this; click to take it back). Where the page can't hold it, hold the cursor off-centre to turn |
+| Mouse | Aim: the ship flies where the circle points. The game holds the mouse until Esc where the browser allows it (Chrome and Edge do). Where it can't, bring the cursor to the centre ring, then hold it off-centre to turn |
 | Left click | Fire |
 | W / S | Throttle up / down |
 | A / D | Roll |

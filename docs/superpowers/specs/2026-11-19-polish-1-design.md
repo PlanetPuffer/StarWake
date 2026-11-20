@@ -129,21 +129,41 @@ covers what it did.
     shorter side, so it reads the same in every direction, and capped at 1.
   - A dead zone of 6% means a resting hand doesn't drift the aim.
   - Past the dead zone the turn rate rises on a curve (power 1.5), which
-    gives fine control near the centre.
+    gives fine control near the centre. It reaches full rate at 85% of half
+    the shorter side, short of the edge, so a hard turn doesn't push the
+    cursor off the page. (Changed after review.)
+  - **Steering waits for the centre.** Launch, resume, closing the tuning
+    panel and respawn all leave the cursor wherever the last click was.
+    Steering starts only once the cursor has rested in the dead zone since
+    flight last started, or since a death. Until then the marker is dim, the
+    ring pulses, and the notice adds "BRING THE CURSOR INTO THE RING TO START
+    STEERING". (Added after review: without it every resume yanked the aim
+    toward the Resume button.)
+  - While a lock request is still on its way, the game is neither locked nor
+    in cursor steering. This avoids a flash of the unlocked HUD in browsers
+    that do lock.
   - The rate at full deflection is a new tuning value, `cursorSteerRate`,
-    default 1.8 rad/s (the ship's own turn rates are 1.6 to 1.9).
+    default 1.8 rad/s (the ship's own turn rates are 1.6 to 1.9). Its slider
+    uses the panel's usual range (0.01 to three times the default).
   - Mouse movement does not also turn the aim while unlocked.
   - If the cursor leaves the page, steering stops and the ship flies straight
     on. Steering resumes when the cursor comes back.
   - Invert Y applies.
 - **What you see when unlocked:**
-  - The system cursor is hidden over the game.
+  - The system cursor is hidden over the game, including while dead.
   - A small steer marker sits at the cursor, with a faint line from the aim
-    circle to it once it's outside the dead zone.
+    circle to it once it's outside the dead zone and steering.
   - A faint ring shows the dead zone.
-- **Notice:** after a lock request fails, a dim line near the bottom of the
-  screen reads "MOUSE LOCK UNAVAILABLE HERE · HOLD THE CURSOR OFF-CENTRE TO
-  TURN · CHROME OR EDGE CAN LOCK IT". It disappears when a lock succeeds.
+- **Notice:** after a lock request fails, a dim line under the top status
+  row explains it:
+  - If a lock has never landed on this page: "MOUSE LOCK UNAVAILABLE HERE ·
+    HOLD THE CURSOR OFF-CENTRE TO TURN · CHROME OR EDGE CAN LOCK IT".
+  - If one has, the refusal is passing (Chrome refuses for about a second
+    after Esc): "CLICK TO LOCK THE MOUSE · UNTIL THEN, HOLD THE CURSOR
+    OFF-CENTRE TO TURN".
+
+  The notice disappears when a lock lands. A page with no pointer lock at
+  all counts as refused.
 - **First event after locking:** some Chrome builds send one large jump on
   the first mouse event after locking. That event is dropped.
 - Esc, losing focus and hiding the tab still pause, as now.
@@ -173,7 +193,10 @@ covers what it did.
   its radius. Smaller rocks crumble to dust.
 - **Slot reuse.** A broken rock's slot is reused by later fragments, which
   take its look (variant). The list never grows past the starting rocks
-  plus 200, and fragments never run out.
+  plus 200, and fragments never run out. If 200 more rocks are alive than
+  the field started with, a big rock's break makes one piece (in its own
+  slot) until some are cleared. That takes well over a hundred big breaks
+  with no small rocks cleared.
 - **Damage shows.** A rock darkens toward charcoal as it loses hit points,
   up to 65% of the way at zero.
 - The `destructible` flag goes away.
