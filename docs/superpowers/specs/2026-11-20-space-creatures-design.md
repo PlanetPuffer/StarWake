@@ -84,8 +84,8 @@ leviathan (a creature boss) is the next step.
   hidden: no edge arrow, never the player's target, never a missile's.
 - It is placed **ahead of you**: 250–400 out, within 40° of your heading, clear of rocks (my call: so you tend
   to fly near it).
-- **Wakes** when you come within 130, when it is hurt, or 30 s after it arrives (my call, so it never stalls a
-  wave). Its seams and eye light up and it is an ordinary enemy from then on. Event `mimicWake`.
+- **Wakes** when you come within 130, when it is hurt or caught in an EMP, or 30 s after it arrives (my call, so it
+  never stalls a wave). Its seams and eye light up and it is an ordinary enemy from then on. Event `mimicWake`.
 - **Awake:** it circles about 80 from you and every 3 s lunges for up to 2.5 s: it **coils** (slows below 12 u/s
   while turning to face you), then springs, boosting while its nose stays within 20° of you. A lunge that touches
   you (both radii plus 2) bites for 16 (times the damage scale), shoves you 30 u/s, and ends. (Built: a lunge

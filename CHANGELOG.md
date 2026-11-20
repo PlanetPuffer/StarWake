@@ -206,7 +206,8 @@ All notable changes to Starwake are recorded here. The format follows
     after 12 s.
   - **Mimic rock:** sits among the rocks ahead of you, drawn as one of the
     field's rocks, with no edge arrow, and it is never your target. It wakes
-    when you come within 130, when it is hit, or after 30 s; its seams light
+    when you come within 130, when it is hit or caught in an EMP, or after
+    30 s; its seams light
     up and it circles you. Every 3 s it coils, slowing almost to a stop to
     face you, then lunges; a lunge that reaches you bites for 16 and knocks
     you back. Its edge arrow turns red while it lunges.
