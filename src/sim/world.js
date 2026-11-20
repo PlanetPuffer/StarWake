@@ -15,12 +15,12 @@ import { createOrdnance } from './ordnance.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, primaryShot, scatterPattern } from './guns.js';
-import { shieldFor } from './modules.js';
+import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'playerRespawn', 'boundary',
-  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp',
+  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -221,6 +221,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   player.scatterTurn = 0;       // the scatter pattern's rotation, turned every shot so pellets don't repeat
   player.secondaries = [];      // one runtime state per filled, open secondary slot (see weapons.js)
   player.selected = 0;          // the one the right mouse fires
+  player.modules = [];          // one runtime state per filled, open module slot (see modules.js)
   armLoadout();
 
   /**
@@ -238,10 +239,38 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
     player.secondaries = secondaries.slice(0, secondarySlots).flatMap((s, slot) => (s ? [createSecondary(s.id, s.level, slot)] : []));
     player.selected = Math.max(0, player.secondaries.findIndex((s) => s.slot === selectedSlot));
+    const { moduleSlots, modules } = sim.loadout;
+    player.modules = modules.slice(0, moduleSlots).flatMap((m, slot) => (m ? [createModule(m.id, m.level, slot)] : []));
   }
 
+  /** Drop holds and make every trigger and module key be let go before it counts again (a pause, death, respawn). */
   function cancelHolds() {
     for (const s of player.secondaries) resetSecondary(s);
+    for (const m of player.modules) m.wasHeld = true;
+  }
+
+  /** Step every module (key E is slot 0, F slot 1), announce starts and ends, and apply repair's healing. */
+  function stepModules(controls, dt) {
+    for (const m of player.modules) {
+      const held = player.alive && controls.modules?.[m.slot] === true;
+      const r = stepModule(m, held, dt);
+      if (r) emit({ type: 'module', id: m.id, slot: m.slot, on: r === 'start' });
+      if (m.id === 'repair' && m.active > 0 && player.alive) {
+        const d = player.dmg;
+        d.hull = Math.min(d.hullMax, d.hull + (m.stats.amount / m.stats.duration) * dt);
+      }
+    }
+  }
+
+  /** The running overdrive's multipliers for the primary, or null. */
+  function overdriveBoost() {
+    const m = player.modules.find((x) => x.id === 'overdrive' && x.active > 0);
+    return m ? m.stats : null;
+  }
+
+  /** The ship died: every running module stops. */
+  function endModules() {
+    for (const m of player.modules) if (endModule(m)) emit({ type: 'module', id: m.id, slot: m.slot, on: false });
   }
 
   /** Inside the arena, clear of rocks, and away from the planet and the star's heat. */
@@ -288,6 +317,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role });
     if (ship === player) {
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
+      endModules();
       emit({ type: 'playerDestroyed' });
       sim.respawnTimer = RESPAWN_DELAY;
       return;
@@ -845,13 +875,14 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       keepInside(e, dt);
     });
 
-    const shot = primaryShot(player.primary, tuning); // read live: the tuning sliders apply mid-flight
+    const shot = primaryShot(player.primary, tuning, overdriveBoost()); // read live: the tuning sliders apply mid-flight
     aimAtTarget(controls.aimDir, shot.speed);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
       if (trigger(e, enemyControls[i].fire && e.plan.guns.length > 0, ROLE_STATS[e.role].fireInterval, dt)) fireEnemy(e);
     });
     stepSecondaries(controls, dt);
+    stepModules(controls, dt);
 
     sim.projectiles.step(dt);
     collideBolts();
