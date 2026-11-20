@@ -27,6 +27,14 @@ export function controls(sim, extra = {}) {
   };
 }
 
+/** Break `rock` with one overwhelming player shot from straight above; returns the step's events. */
+export function breakRock(sim, rock) {
+  const from = rock.pos.clone().add(new Vector3(0, rock.radius + 5, 0));
+  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  sim.step(DT, controls(sim));
+  return sim.drainEvents();
+}
+
 /** Step `seconds`, with controls from `make(stepIndex)`; returns every event. */
 export function run(sim, seconds, make) {
   const events = [];

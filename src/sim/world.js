@@ -187,7 +187,7 @@ const TARGET_FOOTPRINT = 16;   // far round that is dry and within FOOT_RISE of 
 const FOOT_RISE = 6;           // under its edge), checked on FOOT_RINGS rings of FOOT_POINTS points
 const FOOT_RINGS = 4, FOOT_POINTS = 16;
 const SPOT_GRID = 40;          // ground spots are drawn from a grid this fine over the field, each moved within its cell
-const START_CLEAR = 150;       // props keep this far from the surface's start…
+const PROP_START_CLEAR = 150;  // props keep this far from the surface's start…
 const SPOT_CLEAR = TARGET_FOOTPRINT + 30; // …and from each ground spot
 const MIMIC_BURIED = 0.4;      // a dormant mimic on the ground sits this share of its radius over it
 const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this often (seconds) while the objective stands
@@ -382,7 +382,7 @@ export function createSim({
     gate: null,         // { pos, normal, radius } once the boss is down
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's and the landmark's here.
-    clearings: terrain ? [{ x: 0, z: 0, r: START_CLEAR }, { x: landmark.x, z: landmark.z, r: landmark.reach }] : [],
+    clearings: terrain ? [{ x: 0, z: 0, r: PROP_START_CLEAR }, { x: landmark.x, z: landmark.z, r: landmark.reach }] : [],
     landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
@@ -719,7 +719,7 @@ export function createSim({
   /** A module started or stopped; the cloak also says so on its own, for the cues that only care about it. */
   function announce(m, on) {
     emit({ type: 'module', id: m.id, slot: m.slot, on });
-    if (m.id === 'cloak') emit({ type: 'cloak', on });
+    if (m.id === 'cloak' && player.alive) emit({ type: 'cloak', on }); // the ship hides or shows itself; a wreck does neither
   }
 
   /**

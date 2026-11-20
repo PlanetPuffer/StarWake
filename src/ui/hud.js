@@ -151,10 +151,14 @@ function gauge(parent, label, cls) {
   };
 }
 
-/** The top-left status line: the sector's number, its environment (on a surface, its biome) and its own seed. */
+/** Where a sector is: its environment, or on a surface its biome. */
+export function placeLabel(sim) {
+  return (sim.terrain ? `${sim.terrain.plan.biome} surface` : ENVIRONMENT_NAMES[sim.plan.environment]).toUpperCase();
+}
+
+/** The top-left status line: the sector's number, its place and its own seed. */
 export function runLabel(sim) {
-  const place = sim.terrain ? `${sim.terrain.plan.biome} surface` : ENVIRONMENT_NAMES[sim.plan.environment];
-  return `SECTOR ${sim.sector} · ${place.toUpperCase()} · SEED ${sim.seed}`;
+  return `SECTOR ${sim.sector} · ${placeLabel(sim)} · SEED ${sim.seed}`;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS } from '../src/ui/hud.js';
+import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel } from '../src/ui/hud.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
@@ -80,6 +80,11 @@ test('module time reads one decimal under 10 s and whole seconds above', () => {
 test('the status line names the sector, its environment and its seed', () => {
   assert.equal(runLabel({ sector: 3, seed: 12345, plan: { environment: 'wrecks' } }), 'SECTOR 3 · WRECK FIELD · SEED 12345');
   assert.equal(runLabel({ sector: 1, seed: 7, plan: { environment: 'belt' } }), 'SECTOR 1 · ASTEROID BELT · SEED 7');
+});
+
+test("a sector's place reads as its environment, or on a surface as its biome", () => {
+  assert.equal(placeLabel({ plan: { environment: 'wrecks' } }), 'WRECK FIELD');
+  assert.equal(placeLabel({ terrain: { plan: { biome: 'rocky' } }, plan: { environment: 'belt' } }), 'ROCKY SURFACE');
 });
 
 test('the phase line says where the sector stands', () => {
