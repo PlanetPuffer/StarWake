@@ -127,3 +127,152 @@ test('EMP clears enemy missiles and mines inside its radius', () => {
   run(sim, DT, () => controls(sim, { secondary: true }));
   assert.equal(sim.ordnance.activeCount, 1, 'only the far mine is left');
 });
+
+// ---- the raiders ----
+
+import { ROLE_STATS } from '../src/sim/ai.js';
+import { POINTS } from '../src/sim/world.js';
+import { Quaternion, Matrix4 } from 'three';
+
+const facing = (from, to) => new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, new Vector3(0, 1, 0)));
+
+/** A raider `d` units ahead of the player (and `side` to its right), facing the player, shields and hull deep. */
+function raider(sim, role, d, side = 0) {
+  const pos = ahead(sim, d, side);
+  const e = sim.spawnEnemy(role, pos, facing(pos, sim.player.flight.position));
+  e.dmg.hull = e.dmg.hullMax = 1000;
+  return e;
+}
+
+/** A sniper about to start aiming. */
+function sniperReady(sim, d = 300) {
+  const s = raider(sim, 'sniper', d);
+  s.ai.mode = 'move';
+  s.ai.timer = 0;
+  return s;
+}
+
+test('every role scores', () => {
+  for (const role of Object.keys(ROLE_STATS)) assert.ok(POINTS[role] > 0, role);
+});
+
+test('a sniper warns, aims for its charge time, then its beam hurts a player who stayed on the line', () => {
+  const sim = arena();
+  sniperReady(sim);
+  let ev = run(sim, 1.4);
+  assert.ok(ev.some((e) => e.type === 'snipe'), 'the charge starts with a warning');
+  assert.ok(!ev.some((e) => e.type === 'beam'), 'not yet');
+  ev = run(sim, 0.4);
+  const beam = ev.find((e) => e.type === 'beam');
+  assert.ok(beam && beam.owner === 'enemy');
+  assert.equal(hurt(sim), 30);
+});
+
+test('a player who leaves the line while the sniper is locked is missed', () => {
+  const sim = arena();
+  sniperReady(sim);
+  run(sim, 1.42); // into the lock
+  const p = sim.player.flight;
+  p.position.addScaledVector(rightOf(p.quaternion, new Vector3()), 25);
+  const ev = run(sim, 0.4);
+  assert.ok(ev.some((e) => e.type === 'beam'), 'it fires anyway');
+  assert.equal(hurt(sim), 0);
+});
+
+test('a rock between them stops the sniper\'s beam', () => {
+  const sim = arena();
+  const s = sniperReady(sim, 300);
+  const rock = sim.asteroids[0];
+  rock.pos.copy(sim.player.flight.position).lerp(s.flight.position, 0.5);
+  rock.radius = 15;
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+  const ev = run(sim, 1.8, undefined, () => s.flight.position.copy(ahead(sim, 300)));
+  assert.ok(ev.some((e) => e.type === 'beam'));
+  assert.equal(hurt(sim), 0);
+  assert.ok(rock.alive && rock.hp === rock.hpMax, 'and it does not cut the rock');
+});
+
+test('a stun cancels a sniper\'s charge: it aims afresh afterwards', () => {
+  const sim = arena();
+  const s = sniperReady(sim);
+  run(sim, 1.0);
+  s.stun = 0.2;
+  const ev = run(sim, 1.2);
+  assert.ok(!ev.some((e) => e.type === 'beam'), 'no beam from the interrupted charge');
+  assert.equal(hurt(sim), 0);
+});
+
+test('a minelayer sows enemy mines, at most six live at once', () => {
+  const sim = arena();
+  raider(sim, 'minelayer', 250, 80);
+  let most = 0;
+  run(sim, 30, undefined, () => { most = Math.max(most, sim.ordnance.countKind('mine', 'enemy')); });
+  assert.ok(sim.ordnance.countKind('mine', 'enemy') > 0, 'it laid mines');
+  assert.ok(most <= 6, `${most} live at once`);
+  assert.equal(sim.ordnance.countKind('mine', 'player'), 0);
+});
+
+test('a missile frigate launches a pair of homing missiles at a player in range, slower than a boost', () => {
+  const sim = arena();
+  const f = raider(sim, 'frigate', 400);
+  f.ai.timer = 0;
+  const ev = run(sim, DT * 2);
+  const missiles = [];
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.owner === 'enemy') missiles.push(o); });
+  assert.equal(missiles.length, 2);
+  assert.ok(ev.some((e) => e.type === 'missile' && e.owner === 'enemy'));
+  for (const m of missiles) {
+    assert.equal(m.target, sim.player);
+    assert.ok(m.speed > sim.playerParams.maxSpeed && m.speed < sim.playerParams.boostSpeed, `speed ${m.speed}`);
+  }
+});
+
+test('a shield drone wards the enemies near it: a quarter of the damage, and none of its effect out of range', () => {
+  const sim = arena();
+  const drone = raider(sim, 'shielder', 400, 0);
+  const near = raider(sim, 'dart', 400, 40);
+  const far = raider(sim, 'dart', 400, 300);
+  const hold = () => {
+    for (const [e, side] of [[drone, 0], [near, 40], [far, 300]]) { e.flight.position.copy(ahead(sim, 400, side)); e.flight.velocity.set(0, 0, 0); }
+  };
+  hold();
+  run(sim, DT, undefined, hold);
+  for (const e of [near, far]) e.dmg.shield = e.dmg.shieldMax = 0;
+  const shoot = (e) => sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(0, -600, 0), damage: 20, owner: 'player', life: 1, radius: 0.6 });
+  shoot(near);
+  shoot(far);
+  const ev = run(sim, 0.2, undefined, hold);
+  assert.equal(near.dmg.hullMax - near.dmg.hull, 5);
+  assert.equal(far.dmg.hullMax - far.dmg.hull, 20);
+  assert.ok(ev.some((e) => e.type === 'hit' && e.targetId === near.id && e.shield), 'a warded hit shows on the shield');
+});
+
+test('a stunned or dead shield drone wards nothing', () => {
+  for (const how of ['stun', 'dead']) {
+    const sim = arena();
+    const drone = raider(sim, 'shielder', 400, 0);
+    const dart = raider(sim, 'dart', 400, 30);
+    dart.dmg.shield = dart.dmg.shieldMax = 0;
+    const hold = () => { dart.flight.position.copy(ahead(sim, 400, 30)); drone.flight.position.copy(ahead(sim, 400, 0)); };
+    if (how === 'stun') drone.stun = 10;
+    else drone.dmg.hull = 0.01, sim.projectiles.spawn({ pos: drone.flight.position.clone().add(new Vector3(0, 20, 0)), vel: new Vector3(0, -600, 0), damage: 5, owner: 'player', life: 1, radius: 0.6 });
+    run(sim, 0.1, undefined, hold);
+    if (how === 'dead') assert.equal(drone.alive, false);
+    sim.projectiles.spawn({ pos: dart.flight.position.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(0, -600, 0), damage: 20, owner: 'player', life: 1, radius: 0.6 });
+    run(sim, 0.2, undefined, hold);
+    assert.equal(dart.dmg.hullMax - dart.dmg.hull, 20, how);
+  }
+});
+
+test('a gunboat\'s turrets fire at the player wherever its nose points', () => {
+  const sim = arena();
+  const pos = ahead(sim, 0, 200);
+  const g = sim.spawnEnemy('gunboat', pos, facing(pos, pos.clone().add(new Vector3(0, 0, -1)).add(rightOf(sim.player.flight.quaternion, new Vector3()))));
+  const ev = run(sim, 1.5);
+  const shots = ev.filter((e) => e.type === 'shot' && e.id === g.id);
+  assert.ok(shots.length >= 2, `${shots.length} shots`);
+  for (const s of shots) {
+    const toPlayer = sim.player.flight.position.clone().sub(s.pos).normalize();
+    assert.ok(s.dir.dot(toPlayer) > 0.9, `a shot off target by ${Math.acos(s.dir.dot(toPlayer))} rad`);
+  }
+});
