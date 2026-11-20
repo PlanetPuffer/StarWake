@@ -11,6 +11,7 @@ export const ROLE_RADIUS = {
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
+  leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
 };
 
 /**
@@ -831,6 +832,63 @@ function mimicDesign(r) {
   return { design: boulder ? 'boulder' : 'split', parts, engines: [], guns: [] };
 }
 
+/**
+ * A leviathan's head: a serpent (a long skull with a crest, swept-back horns, jaws parted on a glowing maw, two
+ * eyes) or an eel (a rounder head with a frill at its neck, a dorsal spine, jaws and four eyes). Its body is
+ * `body` (12 segments, each a share of the head's radius, tapering to half as wide at the tail) and `nodes` (the
+ * segments a glowing node rides), which the world lays out behind it.
+ */
+function leviathanDesign(r) {
+  const parts = [];
+  const serpent = r.chance(0.5);
+  const up = [Math.PI / 2, 0, 0], back = [0, Math.PI, 0];
+  if (serpent) {
+    parts.push(part('hull', 'sphere', [1.8, 1.5, 2.6], [0, 0, 0]));
+    parts.push(part('jaw', 'cone', [1.1, 0.45, 1.4], [0, 0.25, -1.6], { material: 'accent' }));
+    parts.push(part('jaw', 'cone', [1.0, 0.4, 1.3], [0, -0.35, -1.5], { material: 'accent' }));
+    parts.push(spot(0.6, [0, -0.05, -1.25]));
+    parts.push(spot(0.3, [0.55, 0.45, -0.7], { mirror: true }));
+    parts.push(part('horn', 'cone', [0.25, 0.25, 1.2], [0.5, 0.55, 0.9], { rot: back, mirror: true, material: 'accent' }));
+    for (const z of [-0.3, 0.3]) parts.push(part('crest', 'cone', [0.3, 0.3, 0.7], [0, 0.85, z], { rot: up, material: 'accent' }));
+  } else {
+    parts.push(part('hull', 'sphere', [1.6, 1.6, 2.2], [0, 0, 0]));
+    parts.push(part('jaw', 'cone', [1.0, 0.4, 1.2], [0, 0.2, -1.4], { material: 'accent' }));
+    parts.push(part('jaw', 'cone', [0.9, 0.35, 1.1], [0, -0.3, -1.3], { material: 'accent' }));
+    parts.push(spot(0.5, [0, -0.05, -1.05]));
+    parts.push(spot(0.22, [0.5, 0.4, -0.6], { mirror: true }), spot(0.22, [0.62, 0.2, -0.3], { mirror: true }));
+    parts.push(part('frill', 'ring', [1.7, 1.7, 0.25], [0, 0, 0.4], { material: 'accent' }));
+    parts.push(part('spine', 'cone', [0.3, 0.3, 1.0], [0, 0.95, 0.2], { rot: up, material: 'accent' }));
+  }
+  const body = Array.from({ length: 12 }, (_, i) => ({ size: 0.6 - (0.3 * i) / 11 }));
+  return { design: serpent ? 'serpent' : 'eel', parts, engines: [], guns: [], body, nodes: [2, 5, 8, 11] };
+}
+
+/**
+ * One of a leviathan's body segments, its length along Z: ridged (fins out to each side, a row of lights along
+ * each flank) or banded (a ring of armour round it, lights along its belly). Its back is clear for a node.
+ */
+function coilDesign(r) {
+  const parts = [part('hull', 'sphere', [2, 1.8, 2], [0, 0, 0])];
+  const ridged = r.chance(0.5);
+  if (ridged) {
+    parts.push(part('fin', 'cone', [0.25, 0.25, 0.4], [0.95, 0, 0.2], { rot: [0, Math.PI / 2, 0], mirror: true, material: 'accent' }));
+    parts.push(spot(0.16, [0.85, -0.35, -0.3], { mirror: true }), spot(0.16, [0.85, -0.35, 0.3], { mirror: true }));
+  } else {
+    parts.push(part('band', 'ring', [2.05, 1.85, 0.3], [0, 0, 0], { material: 'accent' }));
+    parts.push(spot(0.2, [0, -0.85, -0.4]), spot(0.2, [0, -0.85, 0.4]));
+  }
+  return { design: ridged ? 'ridged' : 'banded', parts, engines: [], guns: [] };
+}
+
+/** A leviathan's weak spot: a glowing bulb in a ring of flesh, or a cluster of five small lights. */
+function nodeDesign(r) {
+  const bulb = r.chance(0.5);
+  const parts = bulb
+    ? [spot(1.0, [0, 0, 0]), part('lip', 'ring', [1.15, 1.15, 0.2], [0, -0.3, 0], { rot: [Math.PI / 2, 0, 0], material: 'accent' })]
+    : [spot(0.8, [0, 0, 0]), spot(0.45, [0.45, -0.1, 0], { mirror: true }), spot(0.45, [0, -0.1, 0.45]), spot(0.45, [0, -0.1, -0.45])];
+  return { design: bulb ? 'bulb' : 'cluster', parts, engines: [], guns: [] };
+}
+
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   dart: [arrowheadDart, needleDart, crescentDart],
@@ -840,6 +898,7 @@ const DESIGNS = {
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   dreadnought: [dreadnoughtDesign], vent: [ventDesign],
   leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign],
+  leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
@@ -847,13 +906,14 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
 /**
  * A role's ship, scaled to its radius. A boss's plan also has `boxes` (its hit shape, [x, y, z, hx, hy, hz]) and
  * `mounts` (`{ kind, pos, normal }`: where its parts sit, and which way each faces); a dreadnought's, `emitter`
- * (where its beam starts).
+ * (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign). `radius`, if given, is the
+ * ship's radius in place of one from the role's range (a leviathan's segments taper).
  */
-export function planShip(rng, role) {
-  const { design, parts, engines, guns, boxes, mounts, emitter } = rng.pick(DESIGNS[role])(rng);
+export function planShip(rng, role, radius = null) {
+  const { design, parts, engines, guns, boxes, mounts, emitter, body, nodes } = rng.pick(DESIGNS[role])(rng);
   const natural = Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
   const [lo, hi] = ROLE_RADIUS[role];
-  const radius = rng.range(lo, hi);
+  radius ??= rng.range(lo, hi);
   const s = radius / natural;
   return {
     role,
@@ -869,5 +929,6 @@ export function planShip(rng, role) {
     ...(boxes && { boxes: boxes.map((b) => b.map((v) => v * s)) }),
     ...(mounts && { mounts: mounts.map((m) => ({ kind: m.kind, pos: scale3(m.pos, s), normal: m.normal })) }),
     ...(emitter && { emitter: scale3(emitter, s) }),
+    ...(body && { body, nodes }),
   };
 }

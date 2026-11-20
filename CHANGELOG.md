@@ -130,7 +130,7 @@ All notable changes to Starwake are recorded here. The format follows
   - Debug: Shift+4 to Shift+8 spawn a sniper, minelayer, frigate, shield drone
     or gunboat ahead.
 - **The carrier mothership, the first boss.** It ends sectors 1 and 2, then
-  takes turns with the dreadnought (sectors 4, 6, …):
+  takes turns with the dreadnought and the leviathan (sectors 4, 7, …):
   after the last wave, `WARNING · CARRIER INBOUND` sounds a klaxon, and four
   seconds later a capital ship about 80 units long arrives ahead of you. The
   warp gate opens only when it dies.
@@ -164,8 +164,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Debug: Shift+9 brings in a carrier (its death clears nothing, and the boss
     stage waits while it flies). In the boss stage `J` destroys the boss, or
     during the warning brings it in at once.
-- **The dreadnought, the second boss.** It ends sector 3, then every other
-  sector (5, 7, …), announced by `WARNING · DREADNOUGHT INBOUND`. A gun
+- **The dreadnought, the second boss.** It ends sector 3, then every third
+  sector (6, 9, …), announced by `WARNING · DREADNOUGHT INBOUND`. A gun
   platform about 95 units long that fights with one weapon you can see coming.
   - **The beam.** Every few seconds it charges for 2 s
     (`DREADNOUGHT · BEAM CHARGING`, a lock tone, a red line that brightens),
@@ -213,6 +213,28 @@ All notable changes to Starwake are recorded here. The format follows
     you back. Its edge arrow turns red while it lunges.
   - Creature damage scales with the sector like the raiders'.
   - Points: leech 90, jelly 160, spore 20, mimic 200.
+- **The leviathan, the third boss.** A serpent creature that ends sector 5,
+  then every third sector (8, 11, …), announced by
+  `WARNING · LEVIATHAN INBOUND`. From sector 3 the bosses come in turn:
+  dreadnought, carrier, leviathan.
+  - A head about 19 units across leads a body of 12 segments that follows the
+    path the head flew, tapering to the tail, about 90 units long. It weaves
+    round you, swinging from side to side, and smashes through the rocks in
+    its way. Its body nudges you aside but does not hurt.
+  - **The charge.** Every 7 s, within 400 of you, it turns on you
+    (`LEVIATHAN · CHARGING`, the lock tone) and boosts at you for up to 4 s.
+    If its head reaches you it bites for 30 and knocks you back. Its edge
+    arrow turns red while it charges.
+  - **Weak spots.** Four glowing nodes ride its back. While any stands, the
+    head takes 40% of the damage; each node destroyed takes 12% of the
+    head's hull. A hit on a segment passes half its damage to the head;
+    segments cannot be destroyed. A blast, beam or slug across several
+    segments counts once.
+  - Phases: at 60% hull it charges every 5.5 s (`LEVIATHAN · ENRAGED`); at
+    30% every 4.5 s and closer in, and each charge sheds three spores from
+    its tail (`LEVIATHAN · FRENZY`).
+  - Hull 1600, no shield. Points: the leviathan 3000, a node 250.
+  - Debug: Shift+Minus brings in a leviathan.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

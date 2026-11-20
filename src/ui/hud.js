@@ -149,11 +149,11 @@ export function phaseLabel(sim) {
   }
 }
 
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT' };
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN' };
 
 /**
  * The boss health bar while a boss lives (else null): its name, its hull and shield as shares of their maximums,
- * whether a guard (a hangar bay or a vent) still armours it, and the hull shares where its phases change.
+ * whether a guard (a hangar bay, a vent or a node) still armours it, and the hull shares where its phases change.
  */
 export function bossBar(sim) {
   const b = sim.boss;
@@ -440,7 +440,7 @@ export function createHud(root) {
         if (!onScreen(s, width, height) && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
-          arrow.classList.toggle('arrow-danger', e.role === 'rammer' || (e.role === 'sniper' && e.ai.mode === 'aim') || (e.role === 'dreadnought' && e.ai.mode !== 'idle') || (e.role === 'mimic' && e.ai.mode === 'lunge'));
+          arrow.classList.toggle('arrow-danger', e.role === 'rammer' || (e.role === 'sniper' && e.ai.mode === 'aim') || (e.role === 'dreadnought' && e.ai.mode !== 'idle') || (e.role === 'mimic' && e.ai.mode === 'lunge') || (e.role === 'leviathan' && e.ai.mode === 'charge'));
           arrow.classList.toggle('arrow-boss', e === sim.boss);
         } else {
           arrow.style.display = 'none';

@@ -153,7 +153,7 @@ function sniperReady(sim, d = 300) {
 }
 
 test('every role scores', () => {
-  for (const role of Object.keys(ROLE_STATS)) assert.ok(POINTS[role] > 0, role);
+  for (const role of Object.keys(ROLE_STATS)) if (!ROLE_STATS[role].relay) assert.ok(POINTS[role] > 0, role); // a leviathan's segment never dies
 });
 
 test('a sniper warns, aims for its charge time, then its beam hurts a player who stayed on the line', () => {

@@ -37,8 +37,9 @@ const BOSS_AHEAD_DEBUG = 350;
 const BOSS_PHASE_NOTES = {
   carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
   dreadnought: { 2: 'BEAM OVERCHARGED', 3: 'ALL GUNS' },
+  leviathan: { 2: 'ENRAGED', 3: 'FRENZY' },
 };
-const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought' };
+const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const CHEAT_CREDITS = 1000;
@@ -48,7 +49,7 @@ const DEBUG_KEYS = [
   ['Shift+2', 'Spawn a strafer ahead'],
   ['Shift+3', 'Spawn a rammer ahead'],
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
-  ['Shift+9 / Shift+0', 'Bring in a carrier / a dreadnought (no gate when it dies)'],
+  ['Shift+9 / Shift+0 / Shift+−', 'Bring in a carrier / a dreadnought / a leviathan (no gate when it dies)'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector (no clear bonus)'],
@@ -184,6 +185,11 @@ function route(ev) {
     case 'leechShed': audio.hit(false, 0.6); break;
     case 'shockRing': audio.explosion(0.25, falloff(ev.pos) * 0.6); break;
     case 'mimicWake': audio.explosion(0.4, falloff(ev.pos)); break;
+    case 'leviathanCharge':
+      hud.message('LEVIATHAN · CHARGING', 1.5);
+      audio.lockTone();
+      break;
+    case 'leviathanBite': audio.explosion(0.35, falloff(ev.pos)); break;
     case 'gateOpen':
       audio.gateChime();
       after(GATE_NOTE_DELAY, () => hud.message('WARP GATE OPEN · FLY THROUGH IT', 3));

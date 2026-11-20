@@ -30,8 +30,10 @@ export function sectorSeed(runSeed, k, prevEnvironment) {
   throw new Error(`no sector seed within ${SEED_SEARCH} of ${start} that is not ${prevEnvironment}`);
 }
 
-/** The boss that ends sector `s`: the carrier in sectors 1–2, then the dreadnought in odd sectors and the carrier in even ones. */
-export const bossOf = (s) => (s >= 3 && s % 2 === 1 ? 'dreadnought' : 'carrier');
+const ROTATION = ['dreadnought', 'carrier', 'leviathan'];
+
+/** The boss that ends sector `s`: the carrier in sectors 1–2, then the dreadnought, the carrier and the leviathan in turn (the leviathan first in sector 5). */
+export const bossOf = (s) => (s < 3 ? 'carrier' : ROTATION[(s - 3) % 3]);
 
 /** 2 waves in sector 1, 3 in sectors 2–3, 4 from sector 4. */
 export const waveCount = (s) => (s === 1 ? 2 : s <= 3 ? 3 : 4);

@@ -110,10 +110,11 @@ Built (calls in `docs/superpowers/specs/2026-11-19-sector-run-design.md`): 2
 waves in sector 1, 3 in sectors 2–3 and 4 after that, then the gate opens after
 the last wave. Sector 1 is always a belt and no environment repeats back to
 back. After the last wave the boss arrives, and the gate opens when it dies:
-the carrier in sectors 1 and 2, then the dreadnought and the carrier take
-turns (calls in `docs/superpowers/specs/2026-11-20-carrier-boss-design.md` and
-`docs/superpowers/specs/2026-11-20-dreadnought-boss-design.md`). The leviathan
-is still to come.
+the carrier in sectors 1 and 2, then the dreadnought, the carrier and the
+leviathan in turn, so the leviathan first ends sector 5 (calls in
+`docs/superpowers/specs/2026-11-20-carrier-boss-design.md`,
+`docs/superpowers/specs/2026-11-20-dreadnought-boss-design.md` and
+`docs/superpowers/specs/2026-11-20-leviathan-boss-design.md`).
 
 ### Environments (stage 1)
 

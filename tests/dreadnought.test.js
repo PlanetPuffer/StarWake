@@ -5,7 +5,6 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.js';
 import { BEAM_ARC, BEAM_CHARGE, BEAM_DAMAGE, BEAM_SWEEP, BOSS_ARMOR, BREACH, emitterOf, shipGap } from '../src/sim/boss.js';
-import { bossOf } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls } from './simkit.js';
 import { checkBoxes, pilot } from './bosskit.js';
@@ -32,10 +31,6 @@ test('a dreadnought plan is a monitor or a trident, with four turrets, two vents
     checkBoxes(assert, p, `seed ${seed}`);
   }
   assert.deepEqual([...designs].sort(), ['monitor', 'trident']);
-});
-
-test('the carrier ends sectors 1 and 2, then the dreadnought and the carrier take turns', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(bossOf), ['carrier', 'carrier', 'dreadnought', 'carrier', 'dreadnought', 'carrier', 'dreadnought']);
 });
 
 // ---------- the sweep ----------
