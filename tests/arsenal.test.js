@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, statsFor } from '../src/sim/arsenal.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
+import { STRUCTURES } from '../src/gen/sites.js';
 
 // The spec's tables (docs/superpowers/specs/2026-11-19-arsenal-design.md), level 1 then level 5.
 const SPEC = {
@@ -10,6 +12,11 @@ const SPEC = {
   flak: [{ damage: 30, blast: 30, fuse: 12, charges: 4, recharge: 2.5, range: 400 }, { damage: 55, charges: 6, recharge: 1.5 }],
   mines: [{ damage: 60, blast: 25, fuse: 18, armTime: 0.5, mineLife: 30, maxLive: 6, charges: 3, recharge: 4 }, { damage: 110, charges: 5, recharge: 2.5 }],
   emp: [{ radius: 150, stun: 2, charges: 1, recharge: 18 }, { radius: 250, stun: 4, charges: 1, recharge: 11 }],
+  // docs/superpowers/specs/2026-11-20-flares-and-penetration-design.md
+  penetrator: [
+    { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 10 },
+    { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14 },
+  ],
 };
 
 test("every secondary's level 1 and level 5 stats match the spec", () => {
@@ -34,6 +41,7 @@ const SPEC_II = {
   repair: [{ amount: 25, duration: 3, cooldown: 30 }, { amount: 50, cooldown: 20 }],
   overdrive: [{ duration: 5, cooldown: 25, rateMul: 1.6, damageMul: 1.25 }, { duration: 8, cooldown: 15 }],
   drone: [{ duration: 15, cooldown: 30 }, { duration: 25, cooldown: 20 }],
+  flares: [{ count: 6, cooldown: 18, burn: 4, lure: 250, touch: 4, duration: 0 }, { count: 12, cooldown: 10, burn: 6, lure: 350 }],
 };
 
 test("every primary, shield and module's level 1 and level 5 stats match the spec", () => {
@@ -47,8 +55,8 @@ test("every primary, shield and module's level 1 and level 5 stats match the spe
 test('the id lists hold every item of their kind once, in catalogue order', () => {
   assert.deepEqual(PRIMARY_IDS, ['pulse', 'scatter', 'rail']);
   assert.deepEqual(SHIELD_IDS, ['standard', 'rapid', 'bulwark', 'nova']);
-  assert.deepEqual(MODULE_IDS, ['cloak', 'repair', 'overdrive', 'drone']);
-  assert.deepEqual(SECONDARY_IDS, ['seeker', 'swarm', 'lance', 'flak', 'mines', 'emp']);
+  assert.deepEqual(MODULE_IDS, ['cloak', 'repair', 'overdrive', 'drone', 'flares']);
+  assert.deepEqual(SECONDARY_IDS, ['seeker', 'penetrator', 'swarm', 'lance', 'flak', 'mines', 'emp']);
   for (const id of Object.keys(ITEMS)) assert.ok(typeof ITEMS[id].name === 'string' && typeof ITEMS[id].blurb === 'string', id);
 });
 
@@ -76,4 +84,16 @@ test('statsFor clamps the level and rejects an unknown id', () => {
   assert.deepEqual(statsFor('seeker', 0), statsFor('seeker', 1));
   assert.deepEqual(statsFor('seeker', 'x'), statsFor('seeker', 1));
   assert.throws(() => statsFor('railgun', 1), /unknown item/);
+});
+
+test('the penetration missile is a kinetic lock-on, and a flare count rounds to whole flares', () => {
+  assert.equal(ITEMS.penetrator.damageKind, 'kinetic');
+  assert.equal(ITEMS.penetrator.use, 'lock');
+  assert.equal(statsFor('flares', 2).count, 8);
+});
+
+test('the bosses, their parts, the required ground targets and the silo are big; nothing else is', () => {
+  const big = ['carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node', 'generator', 'flak', 'hive'];
+  for (const role of Object.keys(ROLE_STATS)) assert.equal(ROLE_STATS[role].big === true, big.includes(role), role);
+  for (const kind of Object.keys(STRUCTURES)) assert.equal(STRUCTURES[kind].big === true, kind === 'silo', kind);
 });

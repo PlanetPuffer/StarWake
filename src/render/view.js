@@ -9,6 +9,10 @@ import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
 import { buildShipMesh, cloakOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
+import { createFlaresView } from './flares.js';
+import { createBreachMarks } from './breachmarks.js';
+import { breachFactor } from '../sim/breach.js';
+import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createLines, raiderLines } from './lines.js';
@@ -129,6 +133,11 @@ export function createView(sim, gfx) {
   const effects = createEffects(root);
   const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const drone = createDroneView(root);
+  const flares = createFlaresView(root, effects, sim.flares.max);
+  const marks = createBreachMarks(root);
+  // The breached targets this frame, for the marks: entries kept and reused so a frame allocates nothing.
+  const marked = [];
+  const markOf = (i) => marked[i] ?? (marked[i] = { pos: new THREE.Vector3(), radius: 0, breach: null });
   const gate = createGate();
   root.add(gate.object);
   const pickups = createPickups(sim.pickups.length);
@@ -186,6 +195,8 @@ export function createView(sim, gfx) {
       }
       case 'asteroidBreak': effects.debris(ev.pos, ev.radius); break;
       case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
+      case 'breach': effects.breachHit(ev.pos); break;
+      case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'missile': case 'flakFire': effects.sparks(ev.pos, false); break;
       case 'beam': ordnance.beam(ev.from, ev.to, ev.owner); break;
       case 'burst': ordnance.burst(ev.pos, ev.radius); break;
@@ -242,6 +253,24 @@ export function createView(sim, gfx) {
       boostT += ((player.alive && player.flight.boosting ? 1 : 0) - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
       if (p) p.mesh.userData.setCloak(player.cloaked ? cloakOpacity(time) : 1);
       drone.update(sim.drone, alpha, time);
+      flares.sync(sim.flares, dt, time);
+      let n = 0;
+      for (const e of sim.enemies) {
+        if (!e.alive || breachFactor(e.breach) === 1) continue;
+        const m = markOf(n++);
+        m.pos.copy(poseOf(e).position);
+        m.radius = e.radius;
+        m.breach = e.breach;
+      }
+      for (const s of sim.structures ?? []) {
+        if (!s.alive || breachFactor(s.breach) === 1) continue;
+        const k = STRUCTURES[s.kind], m = markOf(n++);
+        m.pos.set(s.x, s.y + k.height / 2, s.z);
+        m.radius = Math.max(k.radius, k.height / 2);
+        m.breach = s.breach;
+      }
+      marked.length = n;
+      marks.sync(marked, time, camera);
       if (player.alive && p) {
         updateChaseCamera(camera, rig, p.mesh.position, aimQuaternion, dt, boostT, sim.tuning.boostFov);
         shakeCamera(camera, shake, time);
@@ -269,6 +298,8 @@ export function createView(sim, gfx) {
       ordnance.dispose();
       lines.dispose();
       drone.dispose();
+      flares.dispose();
+      marks.dispose();
       effects.dispose();
       camera.remove(streaks.object);
       streaks.dispose();

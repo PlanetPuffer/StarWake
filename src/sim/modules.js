@@ -31,7 +31,8 @@ export function createModule(id, level, slot = 0) {
 
 /**
  * One step of a module with its key `held`. A press starts a ready module ('start'); the effect runs its
- * duration, then the cooldown starts ('end'). A press while it runs or cools down does nothing.
+ * duration, then the cooldown starts ('end'). A module with no duration (the flares) cools down from the press and
+ * has no end. A press while it runs or cools down does nothing.
  */
 export function stepModule(m, held, dt) {
   const pressed = held && !m.wasHeld;
@@ -49,6 +50,10 @@ export function stepModule(m, held, dt) {
   }
   if (!pressed) return null;
   m.active = m.stats.duration;
+  if (m.active <= 0) {
+    m.active = 0;
+    m.cooldown = m.stats.cooldown;
+  }
   return 'start';
 }
 

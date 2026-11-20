@@ -15,19 +15,22 @@ import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
+import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { createOrdnance } from './ordnance.js';
+import { createFlares } from './flares.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
+import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { DART_PACK, bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
-  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BREACH, CARRIER_FIGHTERS, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
+  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
 } from './boss.js';
 
@@ -35,7 +38,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
-  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
+  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown',
@@ -124,6 +127,11 @@ const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of 
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live enemy mines at most: the oldest goes
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
+const FLARE_THROW = 40;        // a flare leaves the ship's tail at this speed (the ship's own is not added: they fall behind)…
+const FLARE_ARC = 140;         // …spread evenly over this many degrees centred on straight back, in the wing plane…
+const FLARE_TILT = 10;         // …each this many degrees up from it
+const FLARE_LIFT = 1;          // over a surface a flare is held at least this high above the ground
+const FLARE_TOUCH = ITEMS.flares.base.touch; // an enemy shot this close to a flare goes off on it
 const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
 const WARD_FACTOR = 0.25;      // an enemy a shield drone wards takes this share of the damage
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
@@ -337,6 +345,7 @@ export function createSim({
       mount: null, // a boss's part: where it is pinned (see boss.js)
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
+      breach: createBreach(), // a penetration missile's mark (see breach.js); the player's stays unbreached
     };
   }
 
@@ -357,6 +366,7 @@ export function createSim({
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
+    flares: createFlares(), // the flares module's burning flares
     loadout: sector?.carry?.loadout ?? loadout, // a later leg of a planet sector goes on with the sector's (see takeCarry)
     enemies: [],
     rings: [],          // the jellies' shock rings: { center, r, hit }
@@ -609,7 +619,7 @@ export function createSim({
   function placeStructures() {
     for (const [i, piece] of sites.flatMap((site, i) => site.pieces.map((piece) => [i, piece]))) {
       const k = STRUCTURES[piece.kind], y = terrain.surfaceAt(piece.x, piece.z);
-      const s = { id: sim.structures.length, site: i, kind: piece.kind, x: piece.x, y, z: piece.z, yaw: piece.yaw, hp: k.hp, hpMax: k.hp, points: k.points, alive: true, spheres: [] };
+      const s = { id: sim.structures.length, site: i, kind: piece.kind, x: piece.x, y, z: piece.z, yaw: piece.yaw, hp: k.hp, hpMax: k.hp, points: k.points, alive: true, spheres: [], breach: createBreach() };
       for (const sphere of structureSpheres(piece, y)) {
         s.spheres.push({ pos: new Vector3(...sphere.pos), radius: sphere.radius, hp: k.hp, hpMax: k.hp, alive: true, structure: s });
       }
@@ -720,12 +730,116 @@ export function createSim({
       const held = player.alive && controls.modules?.[m.slot] === true;
       const r = stepModule(m, held, dt);
       if (r) announce(m, r === 'start');
+      if (r === 'start' && m.id === 'flares') throwFlares(m.stats);
       if (m.id === 'repair' && m.active > 0 && player.alive) {
         const d = player.dmg;
         d.hull = Math.min(d.hullMax, d.hull + (m.stats.amount / m.stats.duration) * dt);
       }
     }
     player.cloaked = player.alive && player.modules.some((m) => m.id === 'cloak' && m.active > 0);
+  }
+
+  /**
+   * The flares module's press: `st.count` flares from the ship's tail, fanned over FLARE_ARC degrees centred on
+   * straight back in the wing plane and tilted FLARE_TILT up, as many as the pool has room for. Throwing flares is
+   * no weapon fire: a running cloak holds.
+   */
+  function throwFlares(st) {
+    const f = player.flight;
+    forwardOf(f.quaternion, _fwd);
+    rightOf(f.quaternion, _right);
+    upOf(f.quaternion, _up);
+    _from.copy(_fwd).multiplyScalar(-player.radius).add(f.position);
+    const tilt = FLARE_TILT * DEG;
+    let thrown = 0;
+    for (let i = 0; i < st.count; i++) {
+      const a = st.count > 1 ? (i / (st.count - 1) - 0.5) * FLARE_ARC * DEG : 0;
+      _dir.copy(_fwd).multiplyScalar(-Math.cos(a)).addScaledVector(_right, Math.sin(a)).multiplyScalar(Math.cos(tilt))
+        .addScaledVector(_up, Math.sin(tilt)).multiplyScalar(FLARE_THROW);
+      if (!sim.flares.spawn({ pos: _from, vel: _dir, life: st.burn, lure: st.lure })) break;
+      thrown++;
+    }
+    if (thrown > 0) emit({ type: 'flares', pos: _from.clone(), count: thrown });
+  }
+
+  /**
+   * A flare is gone: `soaked` when a shot went off on it, else it burnt out. The missiles it lured are spent with it:
+   * each pops harmlessly where it is, so none comes back for the player.
+   */
+  function flareOut(fl, soaked) {
+    emit({ type: 'flareOut', pos: fl.flight.position.clone(), soaked });
+    sim.flares.kill(fl);
+    sim.ordnance.forEachActive((o) => {
+      if (!o.lured || o.targetId !== fl.id) return;
+      emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
+      sim.ordnance.kill(o);
+    });
+  }
+
+  /** The first burning flare the segment p0→p1 passes within `reach` of, or null. */
+  function flareOn(p0, p1, reach) {
+    let hit = null;
+    sim.flares.forEachAlive((fl) => {
+      if (!hit && segmentSphereHit(p0, p1, fl.flight.position, reach) !== null) hit = fl;
+    });
+    return hit;
+  }
+
+  /** Every enemy homing missile not yet lured, inside a flare's lure radius, turns for the nearest such flare. */
+  function lureMissiles() {
+    if (sim.flares.activeCount === 0) return;
+    sim.ordnance.forEachActive((o) => {
+      if (o.owner !== 'enemy' || o.kind !== 'missile' || o.lured) return;
+      let best = null, bestD = Infinity;
+      sim.flares.forEachAlive((fl) => {
+        const d = fl.flight.position.distanceTo(o.pos);
+        if (d <= fl.lure && d < bestD) { best = fl; bestD = d; }
+      });
+      if (!best) return;
+      o.target = best;
+      o.targetId = best.id;
+      o.lured = true;
+    });
+  }
+
+  /** An enemy missile or mine that touches a flare goes off on it (a mine with its blast as usual), and the flare goes. */
+  function soakOrdnance() {
+    if (sim.flares.activeCount === 0) return;
+    sim.ordnance.forEachActive((o) => {
+      if (o.owner !== 'enemy' || o.kind === 'flak') return;
+      const fl = o.kind === 'mine' ? flareOn(o.pos, o.pos, FLARE_TOUCH) : flareOn(o.prev, o.pos, FLARE_TOUCH);
+      if (!fl) return;
+      if (o.kind === 'mine') burst(o, fl.flight.position, 'mine');
+      else {
+        emit({ type: 'ordnanceHit', targetId: null, pos: fl.flight.position.clone() });
+        sim.ordnance.kill(o);
+      }
+      flareOut(fl, true);
+    });
+  }
+
+  /** An enemy bolt that touches a flare stops on it, and the flare goes. */
+  function soakBolts() {
+    if (sim.flares.activeCount === 0) return;
+    sim.projectiles.forEachActive((b) => {
+      if (b.owner !== 'enemy') return;
+      const fl = flareOn(b.prev, b.pos, FLARE_TOUCH + b.radius);
+      if (!fl) return;
+      sim.projectiles.kill(b);
+      flareOut(fl, true);
+    });
+  }
+
+  /** The flares drift and burn; over a surface none sinks below FLARE_LIFT above the ground. */
+  function stepFlares(dt) {
+    sim.flares.step(dt, (fl) => flareOut(fl, false));
+    if (!terrain) return;
+    sim.flares.forEachAlive((fl) => {
+      const p = fl.flight.position, floor = terrain.surfaceAt(p.x, p.z) + FLARE_LIFT;
+      if (p.y >= floor) return;
+      p.y = floor;
+      if (fl.flight.velocity.y < 0) fl.flight.velocity.y = 0;
+    });
   }
 
   /** The player fired a weapon: a running cloak breaks (its cooldown starts). */
@@ -946,7 +1060,7 @@ export function createSim({
     if (ship.objective && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
-    if (ROLE_STATS[ship.role].guard && host?.alive) breach(host, byPlayer, ship.flight.position);
+    if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, byPlayer, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
   }
 
@@ -987,10 +1101,10 @@ export function createSim({
     if (sim.comboTimer > 0) sim.comboTimer = COMBO_WINDOW;
   }
 
-  /** A guard blew: its boss's hull takes BREACH of its maximum, past the shield and the armour. */
-  function breach(host, byPlayer, at) {
+  /** A guard blew: its boss's hull loses GUARD_TEAR of its maximum, past the shield, the armour and any breach. */
+  function tearHull(host, byPlayer, at) {
     const d = host.dmg;
-    d.hull = Math.max(0, d.hull - BREACH * d.hullMax);
+    d.hull = Math.max(0, d.hull - GUARD_TEAR * d.hullMax);
     emit({ type: 'hit', targetId: host.id, pos: at.clone(), shield: false, effect: null });
     if (d.hull > 0) updatePhase(host);
     else {
@@ -1020,7 +1134,7 @@ export function createSim({
   /**
    * Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). `kind` is the
    * player's weapon's kind of damage (see matchups.js), null for untyped damage; the player has no class, so any
-   * damage to the player is untyped.
+   * damage to the player is untyped. The player's damage to a breached enemy is multiplied by its breach.
    */
   function hurt(ship, amount, hitPos, fromDir, byPlayer, kind = null) {
     if (!ship.alive) return;
@@ -1034,7 +1148,8 @@ export function createSim({
     const effect = effectOf(ship.dmg.shield > 0 ? mult.shield : mult.hull); // by the layer the hit lands on first
     const warded = ship.wardedBy !== null;
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
-    const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1), mult);
+    const breached = byPlayer ? breachFactor(ship.breach) : 1; // the player is never breached
+    const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * breached, mult);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0, effect });
     if (ship === player) {
@@ -1669,13 +1784,14 @@ export function createSim({
   }
 
   /**
-   * A structure loses `amount` of damage of `kind` at its class's entry (cover never does), and goes down at none
-   * left. Returns how the hit reads (see matchups.js): null for cover, a fallen structure or a plain hit.
+   * A structure loses `amount` of damage of `kind` at its class's entry, times its breach (cover never loses any), and
+   * goes down at none left. Only the player hurts structures. Returns how the hit reads (see matchups.js): null for
+   * cover, a fallen structure or a plain hit.
    */
   function hurtStructure(s, amount, kind = null) {
     if (!s.alive || s.hp === Infinity) return null;
     const m = multiplier(kind, structureClass(s.kind));
-    s.hp = Math.max(0, s.hp - amount * m);
+    s.hp = Math.max(0, s.hp - amount * m * breachFactor(s.breach));
     for (const e of s.spheres) e.hp = s.hp;
     if (s.hp === 0) structureDown(s);
     return effectOf(m);
@@ -2061,7 +2177,7 @@ export function createSim({
   function fireSecondary(st, shot) {
     const kind = kindOf(shot.fire);
     switch (shot.fire) {
-      case 'seeker': return launchMissiles(st, [shot.target], 1, 0, kind);
+      case 'seeker': case 'penetrator': return launchMissiles(st, [shot.target], 1, 0, kind);
       case 'swarm': return launchMissiles(st, shot.targets, st.perTarget, SWARM_SPREAD, kind);
       case 'lance': fireLance(st, kind); return true;
       case 'flak': return launchFlak(st, kind);
@@ -2071,7 +2187,10 @@ export function createSim({
     }
   }
 
-  /** `per` missiles at each of `targets` (null: fly straight), from the nose, fanned out by `spread` degrees, dealing `kind`. */
+  /**
+   * `per` missiles at each of `targets` (null: fly straight), from the nose, fanned out by `spread` degrees, dealing
+   * `kind`; a penetration missile's (`st.breachFactor`) breach what they hit.
+   */
   function launchMissiles(st, targets, per, spread, kind) {
     const n = targets.length * per;
     if (sim.ordnance.max - sim.ordnance.activeCount < n) return false;
@@ -2084,6 +2203,7 @@ export function createSim({
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
           turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner: 'player', damageKind: kind,
+          breachFactor: st.breachFactor ?? 0, breachTime: st.breachTime ?? 0,
         });
       }
     }
@@ -2272,6 +2392,16 @@ export function createSim({
     return met;
   }
 
+  /**
+   * Ordnance that breaches (`factor` over 0: a penetration missile's) hit `t`, an enemy's body or a breakable
+   * structure: it is breached if it is still alive and takes one.
+   */
+  function breachTarget(t, factor, time, at) {
+    if (factor <= 0 || !t.alive) return;
+    const structure = t.spheres !== undefined, big = structure ? structureBig(t.kind) : isBig(t.role);
+    if (applyBreach(t.breach, factor, time, big)) emit({ type: 'breach', targetId: structure ? null : t.id, pos: at, big });
+  }
+
   function fuseMine(o) {
     if (o.justArmed) emit({ type: 'mineArm', pos: o.pos.clone() });
     if (o.arm > 0) return;
@@ -2287,7 +2417,8 @@ export function createSim({
    * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
    * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props, structures and big
-   * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure.
+   * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure. A
+   * missile a flare lured has no foe left: it goes off on its flare (see soakOrdnance) or with it.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
@@ -2295,7 +2426,7 @@ export function createSim({
         fuseMine(o);
         return;
       }
-      for (const e of foesOf(o.owner)) {
+      for (const e of o.lured ? NONE : foesOf(o.owner)) {
         if (!e.alive) continue;
         const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
         if (t === null) continue;
@@ -2306,7 +2437,9 @@ export function createSim({
         }
         emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
         sim.ordnance.kill(o);
-        hurt(e, o.damage, _v, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player', o.damageKind);
+        const at = _v.clone(), factor = o.breachFactor, time = o.breachTime; // its own hit lands first, unboosted by its breach
+        hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player', o.damageKind);
+        breachTarget(bodyOf(e), factor, time, at); // a segment's hit breaches its head
         return;
       }
       const met = hitsTerrain(o.prev, o.pos, _v);
@@ -2316,8 +2449,9 @@ export function createSim({
         emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
         sim.ordnance.kill(o);
         if (met.structure && o.owner === 'player') {
-          const at = _v.clone(); // before a tank going up reuses the scratch vectors
-          markStructure(met.structure, hurtStructure(met.structure, o.damage, o.damageKind), at);
+          const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
+          markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
+          if (s.hp !== Infinity) breachTarget(s, o.breachFactor, o.breachTime, at); // cover never is
         }
       }
     });
@@ -2374,10 +2508,14 @@ export function createSim({
     if (player.alive && !player.cloaked) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
     stepModules(controls, dt);
     stepDrone(dt);
+    stepFlares(dt);
 
     sim.projectiles.step(dt);
+    soakBolts();
     collideBolts();
     sim.ordnance.step(dt, expireOrdnance);
+    lureMissiles();
+    soakOrdnance();
     collideOrdnance();
     detonateRammers();
     if (player.alive) collideTerrain(player, dt);
@@ -2393,8 +2531,10 @@ export function createSim({
     }
     for (const e of sim.enemies) {
       stepDamageable(e.dmg, dt);
+      stepBreach(e.breach, dt);
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
     }
+    for (const s of sim.structures) if (s.alive) stepBreach(s.breach, dt);
 
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.

@@ -4,6 +4,19 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Flares and the penetration missile
+
+- The flares mine-soak test's assert message reads "the mine blew where it lay, not on the flare", the inverse of
+  what it checks (tests/flares.test.js).
+- `createFlaresView`'s `sync` and `dispose` build `[cores, halos]` each call; hoist it (render/flares.js).
+- The flare pool's size (32) is a bare default in `createFlares`, unlike the named and documented `MAX_ORDNANCE`
+  and `MAX_PROJECTILES` (sim/world.js).
+- The cover check (`s.hp !== Infinity`) sits at `breachTarget`'s call in `collideOrdnance`, not inside
+  `breachTarget`, whose doc says "a breakable structure".
+- `stepModule` sets `m.active` for a zero-duration module and then undoes it; branch on `duration > 0` instead
+  (sim/modules.js).
+- `markOpacity`'s doc says "past its last second" where it means "until its last second" (render/breachmarks.js).
+
 ## Weapon matchups
 
 - guns.js reads `ITEMS[id].damageKind` where every other path uses `kindOf` (sim/matchups.js).

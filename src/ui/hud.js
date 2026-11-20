@@ -111,12 +111,13 @@ export function moduleTime(left) {
 }
 
 // 16-unit icons, one per module: an eye (cloak), a cross (repair), a lightning bolt (overdrive),
-// a small diamond wingman beside a ship's chevron (drone).
-const MODULE_ICONS = {
+// a small diamond wingman beside a ship's chevron (drone), three flares fanning out below a chevron (flares).
+export const MODULE_ICONS = {
   cloak: 'M1 8 Q8 1 15 8 Q8 15 1 8 Z M8 5.5 A2.5 2.5 0 1 0 8 10.5 A2.5 2.5 0 1 0 8 5.5 Z',
   repair: 'M6.5 2h3v4.5H14v3H9.5V14h-3V9.5H2v-3h4.5Z',
   overdrive: 'M9.5 1 L3.5 9 H7.5 L6.5 15 L12.5 7 H8.5 Z',
   drone: 'M2 13 L6 3 L10 13 L6 10.5 Z M12.5 2 L15 4.5 L12.5 7 L10 4.5 Z',
+  flares: 'M4 1 L8 6 L12 1 L8 3.5 Z M1.2 11 A1.8 1.8 0 1 0 4.8 11 A1.8 1.8 0 1 0 1.2 11 Z M6.2 13.5 A1.8 1.8 0 1 0 9.8 13.5 A1.8 1.8 0 1 0 6.2 13.5 Z M11.2 11 A1.8 1.8 0 1 0 14.8 11 A1.8 1.8 0 1 0 11.2 11 Z',
 };
 
 /** Screen size of a target's bracket at this distance from the camera. */

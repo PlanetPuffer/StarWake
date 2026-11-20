@@ -60,7 +60,7 @@ test('prices follow the tables', () => {
   assert.equal(priceOf(p, { kind: 'unlock', id: 'pulse' }), null, 'owned');
   const unlocks = {
     scatter: 500, rail: 700, swarm: 400, flak: 400, mines: 400, emp: 500, lance: 600, rapid: 400, bulwark: 500,
-    nova: 700, repair: 400, overdrive: 500, drone: 600,
+    nova: 700, repair: 400, overdrive: 500, drone: 600, flares: 450, penetrator: 550,
   };
   for (const [id, price] of Object.entries(unlocks)) assert.equal(priceOf(p, { kind: 'unlock', id }), price, id);
   assert.equal(priceOf(p, { kind: 'slot', group: 'secondary' }), 600);
@@ -175,4 +175,12 @@ test('names off the object prototype are not things you can buy', () => {
     { kind: 'unlock', id: 'toString' }, { kind: 'level', id: 'constructor' }, { kind: 'slot', group: 'toString' },
     { kind: 'track', id: '__proto__' }, { kind: 'ship', id: 'hasOwnProperty' },
   ]) assert.deepEqual(buy(rich(5000), purchase), { ok: false, reason: 'unknown' }, JSON.stringify(purchase));
+});
+
+test('an older save without the new items loads, and both are offered for unlock', () => {
+  const old = mergeProgress({ ...startingProgress(1), items: { pulse: 1, seeker: 1, standard: 1, cloak: 1 } }, 1);
+  assert.equal(old.items.flares, undefined);
+  assert.equal(old.items.penetrator, undefined);
+  assert.equal(priceOf(old, { kind: 'unlock', id: 'flares' }), 450);
+  assert.equal(priceOf(old, { kind: 'unlock', id: 'penetrator' }), 550);
 });

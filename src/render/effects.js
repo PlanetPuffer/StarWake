@@ -402,6 +402,12 @@ export function createEffects(scene) {
       burst(light, p, strong ? 24 : 12, strong ? 44 : 32, strong ? STRONG : HOT, strong ? 1.1 : 0.8, 0.4, 2.5);
       burst(smoke, p, 2, 3, SMOKES, 1.2, 0.8, 1.5, 0, 1.2);
     },
+    /** A penetration missile breaching its target: a hard white flash and a wide crack of fast white-hot sparks. */
+    breachHit(p) {
+      light.spawn(p, 0, 0, 0, FLASH, 9, 0.14, 0);
+      burst(light, p, 36, 70, STRONG, 1.2, 0.3, 3);
+      burst(smoke, p, 3, 4, SMOKES, 1.4, 0.9, 1.5, 0, 1.4);
+    },
     /** A shot stopped by a rock or a structure: a puff of dust and a few sparks (a structure's strong or weak as `sparks`). */
     rockHit(p, effect = null) {
       if (effect === 'weak') return dud(p);
