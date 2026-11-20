@@ -8,6 +8,43 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- The sector run and the hangar, the game's core loop: title → hangar → a run
+  of sectors → run summary → hangar.
+  - A run is a chain of sectors from one seed. Sector 1 is always an asteroid
+    belt, and no environment comes twice in a row. Each sector names itself
+    on arrival, then sends 2–4 waves that grow and toughen with the sector
+    number (rammers join from sector 2). When the last wave is down, a warp
+    gate opens somewhere clear, marked on the HUD with its distance (an edge
+    arrow when it is off screen). Flying through it jumps to the next sector
+    with a flash, carrying your score and hull (20% repaired).
+  - Death ends the run; there is no respawn. **End run** on the pause screen
+    banks a run on purpose, and leaving the page mid-run banks it too.
+  - Scoring: darts 100, strafers 150, rammers 120, times a combo that rises
+    with each kill inside 3 s, up to ×8. A cleared sector pays 500 × its
+    number, and 300 × its number more when the hull took no damage.
+  - Drops: a kill sometimes leaves a hull patch (15% of the hull) or a credit
+    chip (+25). Drops drift to the ship within about 50 units and fade after
+    20 s, blinking at the end.
+  - The run summary: score (marked when it is a new best), best, sectors
+    cleared, kills, and credits earned with their breakdown (a tenth of the
+    score, 100 per sector cleared, and chips).
+  - The hangar: credits and best score; three ships (the Wayfarer you start
+    in, the fast, fragile Interceptor and the slow, tough Gunship, each with
+    its own silhouette); Hull, Engines and Boost upgrade tracks with five
+    levels each; every primary, secondary, shield and module to unlock and
+    level up; the second and third secondary slots and the second module slot;
+    Loadout; Reset progress (asks to confirm); Launch.
+  - The HUD shows the sector and its wave (or `GATE OPEN`), and the score with
+    the combo and a bar draining over its window.
+  - Messages for each wave, the sector clear and its bonus, the gate and each
+    pickup, and new sounds: a wave horn, a gate chime, the warp and a pickup
+    blip.
+  - Progress (credits, best score, ships, upgrades, owned items and slots) is
+    saved in the browser and repaired field by field on load. Your ship keeps
+    its look between runs.
+  - Debug keys `J` (skip the wave), `N` (jump to the next sector) and
+    `Shift+C` (+1,000 credits, also in the hangar). Any debug key or the seed
+    field marks the run assisted, so it sets no best score.
 - The flight and combat sandbox, built as one HTML page
   (`dist/starwake.html`):
   - Arcade flight with throttle, roll and boost (Space).
@@ -19,7 +56,7 @@ All notable changes to Starwake are recorded here. The format follows
   - Where the mouse can't be held (such as the Claude app's browser pane),
     the cursor's offset from the centre steers instead, so it never has to
     leave the game. Steering starts once you bring the cursor into the
-    centre ring after launch, resume or respawn. The HUD shows the cursor as
+    centre ring after launch or resume. The HUD shows the cursor as
     a steer marker and a line explaining why. The steer rate is on the
     tuning panel.
   - Aim help:
@@ -56,8 +93,7 @@ All notable changes to Starwake are recorded here. The format follows
     - Rammers charge and explode.
     - The first group of a fight arrives from ahead, flying across your
       path.
-  - Shields recharge. You respawn after two seconds, and the sector edge
-    turns you back.
+  - Shields recharge, and the sector edge turns you back.
   - The HUD shows:
     - shield, hull and boost gauges;
     - the aim circle;
@@ -65,7 +101,7 @@ All notable changes to Starwake are recorded here. The format follows
     - a target bracket with a lead marker;
     - arrows to off-screen enemies;
     - directional hit flashes;
-    - a kill counter and FPS.
+    - FPS.
   - Six secondary weapons on the right mouse button, each with five levels
     and charges that refill one at a time:
     - Seeker missile: hold on the target until the lock lands, then release
@@ -101,12 +137,11 @@ All notable changes to Starwake are recorded here. The format follows
     - Overdrive: the primary fires faster and hits harder for a few seconds.
     - Wingman drone: a drone flies beside you and shoots your target. It
       can't be hit, and it holds fire while you are cloaked.
-  - A Loadout screen, opened from the title and pause screens: the primary,
-    how many secondary and module slots are open, the item in each, the
-    shield, and every item's level, with its numbers at that level as the
-    ship gets them. Every item and level is open in the
-    sandbox. Changes apply at launch, or at your next respawn once you are
-    flying, so weapons are never swapped or refilled mid-fight.
+  - A Loadout screen, opened from the hangar and the pause screen: the
+    primary, the item in each open secondary and module slot, and the shield,
+    from what you own, each with its numbers at its level as the ship gets
+    them. Changes apply at launch, or at the next sector once you are flying,
+    so weapons are never swapped or refilled mid-fight.
   - The HUD shows a secondary panel (charge pips and a recharge bar per slot)
     and, while a trigger is held, a lock diamond closing on the target, marks
     on painted enemies, or a charge ring around the aim circle.
@@ -120,16 +155,17 @@ All notable changes to Starwake are recorded here. The format follows
     missile and flak launches, the lance beam, mines and the EMP, plus the
     scatter gun and rail driver, cloak on and off, the repair hum,
     overdrive and the drone's launch.
-  - Title and pause screens. The pause screen has Resume, Quality (High/Low)
-    and Sound options.
-  - The status line names the sector's environment, such as
-    `SANDBOX · WRECK FIELD · SEED 12345`.
+  - Title, pause and run summary screens. The title shows the best score;
+    the pause screen has Resume, Loadout, Quality (High/Low), Sound and End
+    run.
+  - The status line names the sector's number, environment and seed, such as
+    `SECTOR 3 · WRECK FIELD · SEED 12345`.
   - Tuning panel (`` ` `` key): a slider for every flight, aim, weapon and
     enemy number (including mouse sensitivity and the aim-assist cone, which
     0 turns off), plus invert mouse Y and the sector seed. It can copy
     settings as JSON and reset to defaults.
   - Debug keys: `I` invincible, `Shift+1`/`Shift+2`/`Shift+3` spawn enemies
-    ahead, `K` destroy all, `N` new sector, `Shift+N` new sector of the next
+    ahead, `K` destroy all, `Shift+N` rebuild the sector as the next
     environment type, `M` mute.
-  - Settings (tuning, quality, mute, loadout) are remembered in the browser
+  - Settings (tuning, quality, mute, loadout, progress) are remembered in the browser
     when storage is available.

@@ -7,8 +7,9 @@ file. Three.js loads from a CDN; there are no image, model or audio files.
 The full design is in [docs/2026-11-17-space-game-design.md](docs/2026-11-17-space-game-design.md).
 Work is delivered in playtest checkpoints:
 
-1. **Flight and combat sandbox.** This checkpoint, now in progress.
-2. The sector run, more enemy types, motherships and the upgrade hangar.
+1. **Flight and combat sandbox.** Done.
+2. **The sector run, more enemy types, motherships and the upgrade hangar.** The
+   sector run and the hangar are in; more enemy types and motherships are next.
 3. Planet descent and space monsters.
 
 ## Play locally
@@ -21,7 +22,7 @@ npm run build
 npm run serve
 ```
 
-Then open <http://localhost:5173> and click to launch.
+Then open <http://localhost:5173> and click to start.
 
 | Input | Action |
 |---|---|
@@ -33,23 +34,47 @@ Then open <http://localhost:5173> and click to launch.
 | W / S | Throttle up / down |
 | A / D | Roll |
 | Space | Boost |
-| Esc | Pause |
+| Esc | Pause: Resume, Loadout, Quality, Sound and End run |
 | M | Sound on / off |
 | `` ` `` | Tuning panel |
 
-The **Loadout** button on the title and pause screens sets the primary weapon,
-how many secondary slots are open (1–3) and what sits in each, the shield, and
-how many module slots are open (1–2) and what sits in each, every item at a
-level (1–5). In the sandbox every item and level is open. The loadout is saved in the browser and
-applies at launch, or at your next respawn once you are flying.
+### A run
+
+The title leads to the **hangar**, and **Launch** starts a run: a chain of
+sectors that get harder until your ship is destroyed. There is no respawn.
+
+- Each sector opens with its name, then sends waves of enemies (2 in sector 1,
+  3 in sectors 2–3, 4 after that). When the last wave is down, a **warp gate**
+  opens, marked on the HUD; fly through it to jump to the next sector. Your
+  hull carries over, with 20% repaired by the jump.
+- Kills score by type, times a **combo** that rises with each kill inside
+  3 seconds, up to ×8. Clearing a sector pays a bonus, and more when the hull
+  took no damage. Kills sometimes drop a hull patch or a credit chip, which
+  drift to you when you fly close.
+- When the run ends (destroyed, or **End run** on the pause screen), the
+  summary shows your score, your best, and the credits earned: a tenth of the
+  score, 100 per sector cleared, and the chips you picked up.
+
+In the hangar, credits buy the **Interceptor** (fast, thin hull) and the
+**Gunship** (slow, tough), three upgrade tracks (Hull, Engines, Boost, five
+levels each), every weapon, shield and module, their levels, and the second and
+third secondary slots and the second module slot. **Loadout** (in the hangar,
+or on the pause screen) picks what you fly with from what you own; changes
+apply at launch, or at the next sector once you are flying. **Reset progress**
+asks before it clears everything. Progress and the loadout are saved in the
+browser.
 
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line
-at the top left names it.
+at the top left names the sector's number, its environment and its seed, with the
+wave or `GATE OPEN` beneath; the score and combo sit at the top right.
 
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
-pack / strafer / rammer ahead, `K` destroy all enemies, `N` new sector,
-`Shift+N` new sector of the next environment type.
+pack / strafer / rammer ahead, `K` destroy all enemies, `J` skip the wave,
+`N` jump to the next sector, `Shift+N` rebuild this sector as the next
+environment type, `Shift+C` +1,000 credits (also in the hangar). Using any of
+them, or the tuning panel's seed field, marks the run assisted: it can't set a
+best score, and the summary says so.
 
 ## Develop
 

@@ -1,37 +1,48 @@
-// Boot: wires the sim, the view, input, sound, HUD, screens and the tuning
-// panel to the fixed-step loop. The game is in one of four modes:
-//   title   → the launch screen over a still of the sector
+// Boot: wires the sim, the view, input, sound, HUD, screens, the hangar and the
+// tuning panel to the fixed-step loop, and carries a run from sector to sector.
+// The game is in one of six modes:
+//   title   → the start screen over a still of a sector
+//   hangar  → between runs: buy, choose the ship and the loadout, launch
 //   playing → the loop runs
 //   paused  → Esc, losing pointer lock, or leaving the window/tab
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
+//   summary → the run is over and banked; Continue goes to the hangar
 import { Vector3 } from 'three';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
-import { createSim, MAX_ENEMIES } from './sim/world.js';
+import { createSim, ARRIVE_TIME, CHIP_CREDITS, MAX_ENEMIES } from './sim/world.js';
 import { ENVIRONMENT_NAMES, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
+import { armedLoadout, buy, chooseShip, mergeProgress, shipStats, startingProgress } from './sim/progress.js';
+import { advanceRun, createRun, endRun, sectorSeed } from './sim/run.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
-import { createHud } from './ui/hud.js';
+import { createHud, scoreText } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createLoadoutPanel } from './ui/loadout.js';
+import { createHangar } from './ui/hangar.js';
 
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
 const SPAWN_AHEAD = 150;
+const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
+const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
+const CHEAT_CREDITS = 1000;
 const DEBUG_KEYS = [
   ['I', 'Invincible on / off'],
   ['Shift+1', 'Spawn a dart pack ahead'],
   ['Shift+2', 'Spawn a strafer ahead'],
   ['Shift+3', 'Spawn a rammer ahead'],
   ['K', 'Destroy all enemies'],
-  ['N', 'New sector (random seed)'],
-  ['Shift+N', 'New sector of the next environment type'],
+  ['J', 'Skip this wave'],
+  ['N', 'Jump to the next sector (no clear bonus)'],
+  ['Shift+N', 'Rebuild this sector as the next environment type'],
+  ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['M', 'Sound on / off'],
   ['`', 'Open / close this panel'],
 ];
@@ -40,6 +51,8 @@ const canvas = document.getElementById('game');
 const storage = createStorage('starwake');
 const tuning = mergeTuning(storage.get('tuning', null));
 let loadout = mergeLoadout(storage.get('loadout', null));
+let progress = mergeProgress(storage.get('progress', null), randomSeed());
+storage.set('progress', progress); // at once, so a newly rolled ship seed sticks
 const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
 const audio = createAudio();
 audio.setMuted(storage.get('muted', false) === true);
@@ -49,28 +62,66 @@ const hud = createHud(document.getElementById('hud'));
 
 let sim = null;
 let view = null;
+let run = null; // the run being flown (or the last one, banked: `run.over`)
 let mode;
 setMode('title');
 let hadLock = false;
 let wasBoosting = false;
 let fps = 60;
+let timers = []; // [{ at, fn }]: calls due at a sim time of the current sector
 
-/** The page mirrors the mode so CSS can hide the flight-only HUD on the title, pause and tuning screens. */
+/** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
 function setMode(m) {
   mode = m;
   document.body.dataset.mode = m;
   input.active = m === 'playing'; // the mouse only turns the aim while flying
 }
 
-const randomSeed = () => (Math.random() * 2 ** 32) >>> 0;
+function randomSeed() {
+  return (Math.random() * 2 ** 32) >>> 0;
+}
 
-/** (Re)build the sector. The tuning object is shared, so panel changes carry over. */
-function build(seed) {
+const liveRun = () => run !== null && !run.over;
+
+function saveProgress() {
+  storage.set('progress', progress);
+}
+
+/** Put `next` on screen in place of the current sim. The tuning object is shared, so panel changes carry over. */
+function show(next) {
   if (view) view.dispose();
-  sim = createSim({ seed, tuning, loadout, sector: { number: 1 } });
+  sim = next;
+  timers = [];
   aim.reset(sim.player.flight.quaternion);
   view = createView(sim, gfx);
   wasBoosting = false;
+}
+
+/** A still sector behind the title and the hangar, with your ship in it. */
+function showBackdrop() {
+  show(createSim({ seed: randomSeed(), tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress) }));
+  frame(0, 1); // places the chase camera so the screen sits over the sector
+}
+
+/** Build the run's current sector, armed from what you own, carrying the run's score, hull and selected slot. */
+function buildSector(seed = sectorSeed(run.seed, run.sector, run.environment)) {
+  show(createSim({
+    seed, tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress),
+    sector: { number: run.sector, hull: run.hull, score: run.score, slot: run.slot },
+  }));
+  hud.message(`SECTOR ${run.sector} · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()}`, ARRIVE_TIME);
+}
+
+/** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */
+function after(seconds, fn) {
+  timers.push({ at: sim.time + seconds, fn });
+}
+
+function runTimers() {
+  const due = timers.filter((t) => sim.time >= t.at);
+  if (due.length === 0) return;
+  timers = timers.filter((t) => sim.time < t.at);
+  for (const t of due) t.fn();
 }
 
 function falloff(pos) {
@@ -95,8 +146,30 @@ function route(ev) {
       hud.message('SHIELDS DOWN', 1.5);
       audio.shieldDown();
       break;
-    case 'playerDestroyed': hud.message('SHIP DESTROYED', 2); break;
+    case 'playerDestroyed':
+      hud.message('SHIP DESTROYED', SUMMARY_DELAY);
+      after(SUMMARY_DELAY, finishRun);
+      break;
     case 'boundary': hud.message(ev.inside ? 'BACK IN THE SECTOR' : 'LEAVING THE SECTOR — TURNING BACK', 2.5); break;
+    case 'waveStart':
+      hud.message(`WAVE ${ev.index + 1}/${ev.total}`, 2);
+      audio.waveHorn();
+      break;
+    case 'sectorClear': hud.message(`SECTOR CLEAR · +${scoreText(ev.bonus)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
+    case 'gateOpen':
+      audio.gateChime();
+      after(GATE_NOTE_DELAY, () => hud.message('WARP GATE OPEN · FLY THROUGH IT', 3));
+      break;
+    case 'warp':
+      hud.warpFlash();
+      audio.warp();
+      run = advanceRun(run, sim);
+      buildSector();
+      break;
+    case 'pickup':
+      hud.message(ev.kind === 'hull' ? 'HULL PATCHED' : `+${CHIP_CREDITS} CREDITS`, 1.2);
+      audio.pickup(ev.kind);
+      break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'missile': audio.missile(ev.count); break;
@@ -126,7 +199,9 @@ function route(ev) {
 
 function frame(dt, alpha) {
   if (dt > 0) fps += (1 / dt - fps) * 0.08;
+  // A warp swaps the sim and view mid-list; the old sector's remaining events (none follow the warp) go with it.
   for (const ev of view.frame(dt, alpha, aim.quaternion)) route(ev);
+  runTimers();
   const p = sim.player;
   const boosting = p.alive && p.flight.boosting;
   if (boosting !== wasBoosting) audio.boost(boosting);
@@ -170,8 +245,36 @@ function play() {
   loop.start();
 }
 
+function openHangar() {
+  setMode('hangar');
+  screens.hide();
+  hangar.open(progress);
+}
+
+function launch() {
+  hangar.close();
+  run = createRun(randomSeed());
+  buildSector();
+  play();
+}
+
+/** Bank the run (once: a banked run gives no second result) and show its summary. */
+function finishRun() {
+  const r = liveRun() ? endRun(run, sim, progress) : null;
+  if (!r) return;
+  run = r.run;
+  progress = r.progress;
+  saveProgress();
+  if (mode === 'playing') stopPlaying();
+  panel.close(); // pagehide can come with either panel open
+  loadoutPanel.close();
+  setMode('summary');
+  screens.showSummary(r.summary);
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
 function openTuning() {
-  if (mode === 'title' || mode === 'tuning') return;
+  if (mode !== 'playing' && mode !== 'paused') return;
   setMode('tuning');
   stopPlaying();
   screens.hide();
@@ -199,27 +302,51 @@ function spawnAhead(role) {
 
 const SPAWN_KEYS = { Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer' }; // with Shift; plain 1–3 pick a secondary
 
+/** Debug keys. Any that changes the fight marks the run assisted, so it sets no best score. */
 function debugKey(e) {
+  if (e.shiftKey && e.code === 'KeyC') {
+    if (liveRun()) run.assisted = true;
+    progress = { ...progress, credits: progress.credits + CHEAT_CREDITS };
+    saveProgress();
+    if (mode === 'hangar') hangar.refresh(progress);
+    else hud.message(`+${scoreText(CHEAT_CREDITS)} CREDITS`, 1.2);
+    return;
+  }
+  if (mode !== 'playing') return;
   if (e.shiftKey && SPAWN_KEYS[e.code]) {
+    run.assisted = true;
     spawnAhead(SPAWN_KEYS[e.code]);
     return;
   }
   switch (e.code) {
     case 'KeyI':
+      run.assisted = true;
       sim.invincible = !sim.invincible;
       hud.message(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF', 1.2);
       break;
-    case 'KeyK': sim.killAllEnemies(); break;
-    case 'KeyN': // with Shift: a seed of the next environment type, so every type is easy to visit and its seed brings it back
-      build(e.shiftKey ? seedFor(nextEnvironment(sim.plan.environment), randomSeed()) : randomSeed());
-      hud.message(`NEW SECTOR · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()} · SEED ${sim.seed}`, 2);
+    case 'KeyK':
+      run.assisted = true;
+      sim.killAllEnemies();
+      break;
+    case 'KeyJ':
+      run.assisted = true;
+      sim.skipWave();
+      break;
+    case 'KeyN':
+      run.assisted = true;
+      // With Shift: this sector again as a seed of the next environment type, so every type is easy to visit.
+      if (e.shiftKey) buildSector(seedFor(nextEnvironment(sim.plan.environment), randomSeed()));
+      else {
+        run = advanceRun(run, sim); // the sector was not cleared, so it pays no clear credit
+        buildSector();
+      }
       break;
     default: break;
   }
 }
 
 const screens = createScreens(document.getElementById('screen'), {
-  onStart: play,
+  onStart: openHangar,
   onResume: play,
   onQuality() {
     gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');
@@ -229,27 +356,56 @@ const screens = createScreens(document.getElementById('screen'), {
   },
   onMute: () => setMuted(!audio.muted),
   onLoadout: openLoadout,
+  onEndRun: finishRun,
+  onContinue() {
+    showBackdrop();
+    openHangar();
+  },
+});
+
+const hangar = createHangar(document.getElementById('hangar'), {
+  onBuy(purchase) {
+    const r = buy(progress, purchase);
+    if (!r.ok) return;
+    progress = r.progress;
+    saveProgress();
+    hangar.refresh(progress);
+  },
+  onChooseShip(id) {
+    progress = chooseShip(progress, id);
+    saveProgress();
+    hangar.refresh(progress);
+    showBackdrop(); // the ship behind the hangar is the one you fly
+  },
+  onLoadout: openLoadout,
+  onReset() {
+    progress = startingProgress(randomSeed());
+    loadout = mergeLoadout(null);
+    saveProgress();
+    storage.set('loadout', loadout);
+    hangar.refresh(progress);
+    showBackdrop();
+  },
+  onLaunch: launch,
 });
 
 /**
- * The loadout panel opens over the title or pause screen. Closing it saves the choice. On the title the ship
- * hasn't launched, so the sector is rebuilt to arm it; mid-flight it waits for the next sector, so a trip to
- * the pause screen never swaps or refills weapons.
+ * The loadout panel opens over the hangar or the pause screen. Closing it saves the choice; mid-flight it waits
+ * for the next sector, so a trip to the pause screen never swaps or refills weapons.
  */
 const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
   tuning,
   onClose(next) {
     loadout = next;
     storage.set('loadout', loadout);
-    if (mode === 'title') build(sim.seed);
-    screens.show();
+    if (mode === 'paused') screens.show();
   },
 });
 
 function openLoadout() {
-  if (mode !== 'title' && mode !== 'paused') return;
-  screens.hide();
-  loadoutPanel.open(loadout);
+  if (mode !== 'hangar' && mode !== 'paused') return;
+  if (mode === 'paused') screens.hide();
+  loadoutPanel.open(loadout, progress);
 }
 screens.setQuality(gfx.quality);
 screens.setMuted(audio.muted);
@@ -259,7 +415,8 @@ const panel = createTuningPanel(document.getElementById('tuning'), {
   defaults: TUNING_DEFAULTS,
   getSeed: () => sim.seed,
   onSeed(seed) {
-    build(seed);
+    run.assisted = true;
+    buildSector(seed); // this sector again from that seed, with what the run carried into it
     frame(0, 1);
     panel.refresh();
   },
@@ -289,7 +446,7 @@ window.addEventListener('keydown', (e) => {
     else openTuning();
   } else if (e.code === 'KeyM') {
     setMuted(!audio.muted);
-  } else if (mode === 'playing') {
+  } else if (mode === 'playing' || mode === 'hangar') {
     debugKey(e);
   }
 });
@@ -302,15 +459,18 @@ window.addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
 });
+// Closing or leaving the page mid-run banks it, as End run does.
+window.addEventListener('pagehide', finishRun);
 window.addEventListener('resize', redrawIfStill);
 
-build(randomSeed());
-// One frame places the chase camera so the title screen sits over the sector.
-frame(0, 1);
+showBackdrop();
+screens.showTitle(progress.best);
 
 window.starwake = {
   get sim() { return sim; },
   get view() { return view; },
+  get run() { return run; },
+  get progress() { return progress; },
   tuning, gfx, input, aim, audio, loop,
   get mode() { return mode; },
   /** Debug: run `seconds` of fixed steps and draw one frame, for checks in a tab that gets no animation frames. */

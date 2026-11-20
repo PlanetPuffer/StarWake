@@ -52,6 +52,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js). */
 body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .message, body:not([data-mode="playing"]) .lock-notice { visibility: hidden; }
+/* The title, the hangar and the run summary have no flight HUD at all. */
+body[data-mode="title"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud { visibility: hidden; }
 /* Without pointer lock the HUD draws the cursor as a steer marker, so the system cursor is hidden in flight. */
 body[data-mode="playing"][data-unlocked] { cursor: none; }
 
@@ -184,10 +186,11 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .screen-extra { margin-top: -8px; }
 
 /* Hangar cards: name, level, blurb and a button that buys, picks the ship, or says what it already is. */
-.hcard { grid-template-rows: auto auto 1fr auto; border: 1px solid var(--hud-dim); background: rgba(159, 226, 255, 0.04); }
+/* A column whose button sits at the foot, whether or not the card has a level line. */
+.hcard { display: flex; flex-direction: column; border: 1px solid var(--hud-dim); background: rgba(159, 226, 255, 0.04); }
 .hcard:not(.owned) .card-name { color: var(--hud-dim); }
 .hcard.chosen { border-color: var(--hud); box-shadow: inset 0 0 0 1px var(--hud); }
-.hcard-buy { justify-self: start; margin-top: 4px; padding: 7px 12px; font-size: 12px; }
+.hcard-buy { align-self: flex-start; margin-top: auto; padding: 7px 12px; font-size: 12px; }
 .hcard-buy:disabled { opacity: 0.45; cursor: not-allowed; }
 .hcard.chosen .hcard-buy { opacity: 1; color: var(--void); background: var(--hud); border-color: var(--hud); }
 .hangar-wallet { display: flex; gap: 28px; }
@@ -200,12 +203,12 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .hangar-launch { padding: 14px 44px; font-size: 16px; letter-spacing: 0.3em; color: var(--void); background: var(--hud); border-color: var(--hud); }
 .hangar-launch:hover { background: var(--ink); }
 
-/* Run summary: label and value rows, the credits breakdown dimmer, then Continue. */
+/* Run summary: label and value rows, the credits breakdown (rows 6–8) dimmer, then Continue. */
 #summary { display: grid; justify-items: center; gap: 24px; }
 #summary dl { display: grid; grid-template-columns: auto auto; gap: 8px 28px; margin: 0; min-width: min(320px, 100%); text-align: left; }
 #summary dt { font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hud-dim); }
 #summary dd { margin: 0; font: 15px var(--font-mono); color: var(--ink); text-align: right; }
-#summary dt:nth-of-type(n+6), #summary dd:nth-of-type(n+6) { opacity: 0.65; font-size: 12px; }
+#summary dt:nth-of-type(n+6):nth-of-type(-n+8), #summary dd:nth-of-type(n+6):nth-of-type(-n+8) { opacity: 0.65; font-size: 12px; }
 #summary.best dd:first-of-type { color: var(--hull); }
 #btn-continue { color: var(--void); background: var(--hud); border-color: var(--hud); }
 #btn-continue:hover { background: var(--ink); }

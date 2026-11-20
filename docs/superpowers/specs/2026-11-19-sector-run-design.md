@@ -268,6 +268,44 @@ and paint come from a ship seed saved with progress, rolled once.
   → run → summary flow. New render pieces: the gate, the drops and the warp
   transition.
 
+## Calls made while building
+
+- Arming keeps slot positions. An unowned item in a slot leaves that slot empty
+  (secondary slot 1 falls back to the seeker), even when an owned one sits in a
+  later slot, so the number keys still match the loadout screen. A returning
+  sandbox player whose module slot 1 held something unowned flies without a
+  module until they pick one.
+- An item saved without a usable level counts as not owned; only the starting
+  items always are.
+- The player's look comes from the saved ship seed alone, not from the sector's
+  random stream.
+- The gate tries the ship's nose and turns of it at 400 units, then 250 and
+  550, then seeded spots 200–600 units away, and only then the start point.
+  Pointing at the start point was often blocked the same way the nose was.
+- A sector stops stepping the moment its ship warps, and the wave director
+  stops once the ship is destroyed (no wave or gate after death).
+- A sector's waves come from its own seed, so they replay with it. A group
+  with no clear spawn point waits for the next try, so every wave keeps its
+  planned size.
+- Scoring and drops run in every sim, not only in a run's sectors.
+- Inside the magnet a drop closes on the ship at 120 units/s on top of the
+  ship's own speed, so it can catch a moving ship; outside it, it slows down.
+- The gate has six slowly turning struts around its ring, so it reads as
+  turning from any angle. Drops are gems with a soft shell.
+- The warp flash is part of the HUD.
+- The summary is headed RUN OVER with the sector reached beneath it. The pause
+  screen's sub line says loadout changes apply at the next sector. The lock
+  notice moved down to clear the taller score readout.
+- The Slots section shows a card per slot you can buy: owned, the next on
+  sale, or a later one that waits for the slot before it.
+- The title and hangar sit over a still sector with your own ship in it,
+  rebuilt when you choose a ship or reset. The flight HUD is hidden on the
+  title, hangar and summary.
+- The gate's message follows the sector-clear message by 2.5 s, since both
+  land at once and one would hide the other. The summary appears 2.5 s of game
+  time after death, so pausing holds it.
+- `Shift+C` works in the hangar as well as in flight.
+
 ## Success measures (tested)
 
 - A run is reproducible from its seed; sector 1 is a belt; no environment
