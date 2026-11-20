@@ -83,3 +83,23 @@ glow. Audio: reuse the existing tones (gate chime for the objective). Tests: the
 ### Task 6: Docs, review, PR
 
 CHANGELOG, the spec's built notes. Fresh-subagent review, fixes with tests, PR, merge, server and artifact.
+
+## Built
+
+- Every target is at least 500 from the start, not just the first: a target next to the arrival point is
+  destroyed before the fight starts.
+- Placement walks a shuffled, jittered 40-unit grid over the field instead of random tries, and a spot also needs
+  a level footprint (dry, and within 6 of its height out to 16, checked on 4 rings of 16 points), so a target never
+  sits on a ledge by a crevasse wall. Every biome fits 6 targets.
+- The pull-up applies to every free flier, creatures included (woken mimics and leeches flew into hills without
+  it); the stall floor applies only to raiders, since creatures do not fly on wings. The path is sampled every 8
+  units or less, because samples 26 apart missed sharp ridges.
+- The chase test follows a flyable path 30 over the ground rather than teleporting the player up cliffs.
+- Hive spores leave nose first within about 42° of the sky's up (not the hive's tilted up), so they clear the slope
+  they hatch on.
+- Ground targets and dormant mimics start at rest: the spawn speed from `createFlightState` was carried into the
+  spores they hatched.
+- The objective counts any destruction of a target, including a rammer's blast and the debug `K`.
+- The status line counts targets destroyed (`TARGETS 1/4`), so it rises as you go.
+- `CREATURE_LOOKS` in the view became `LOOKS`, since the generator and the hive animate too.
+- Not fixed, outside this PR: dormant mimics in space keep their spawn speed, as before.
