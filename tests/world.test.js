@@ -41,7 +41,6 @@ const finite = (v3) => Number.isFinite(v3.x) && Number.isFinite(v3.y) && Number.
 const facing = (from, to) => new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, new Vector3(0, 1, 0)));
 const largestRock = (sim) => sim.asteroids.reduce((a, b) => (b.radius > a.radius ? b : a));
 
-/** Breaks `rock` at once with a huge player bolt fired into it from just outside; returns that step's events. */
 /**
  * Shoot `rock` from above until it breaks and return the pieces it split into. Pieces overlap, so a smaller rock
  * in front may take a shot first; that rock breaks instead and the next shot goes on to `rock`.

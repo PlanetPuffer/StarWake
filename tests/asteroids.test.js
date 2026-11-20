@@ -2,10 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Color, Matrix4, Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
-import { breakRock } from './simkit.js';
 import { createAsteroids, ROCK_LOOKS } from '../src/render/asteroids.js';
 import { ROCK_MATERIALS } from '../src/gen/scene.js';
-
+import { breakRock } from './simkit.js';
 
 /** The instance drawn at `pos` with scale `radius` (instance matrices are 32-bit, hence the 1e-3), found by reading every matrix. */
 function instanceAt(view, pos, radius) {
