@@ -6,7 +6,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Surfaces: sites and landmarks (PRs #26, #27)
 
-- A chain of tank blasts rebuilds a site's mesh once per structure that goes down; one rebuild per step would do.
 - Every site shares one `polygonOffset` material, so the paving and the structures share one depth bias.
 - `hitsTerrain` (sim/world.js) returns `false`, `true` or an obstacle entry: three types from one function.
 - Untested paths: grind skipping structures, structures on a surface with a boss.

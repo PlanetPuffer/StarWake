@@ -85,8 +85,9 @@ function siteGeometry(site, standing, ground) {
 }
 
 /**
- * The sites of `sim` (on a surface) under `root`, a mesh each: `remove(id)` redraws structure `id`'s site without
- * what has gone down; `dispose()` frees them.
+ * The sites of `sim` (on a surface) under `root`, a mesh each: `remove(id)` marks structure `id`'s site for a redraw
+ * without what has gone down, and `sync()` redraws each marked site once (a chain of blasts can fell several in a
+ * frame); `dispose()` frees them.
  */
 export function createSites(sim, root) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);
@@ -94,11 +95,18 @@ export function createSites(sim, root) {
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
   const meshes = sim.sites.map((site, i) => new THREE.Mesh(siteGeometry(site, standing(i), ground), material));
   if (meshes.length) root.add(...meshes);
+  const stale = new Set(); // sites with a structure down since the last sync
   return {
     remove(id) {
-      const i = sim.structures[id].site, mesh = meshes[i];
-      mesh.geometry.dispose();
-      mesh.geometry = siteGeometry(sim.sites[i], standing(i), ground);
+      stale.add(sim.structures[id].site);
+    },
+    sync() {
+      for (const i of stale) {
+        const mesh = meshes[i];
+        mesh.geometry.dispose();
+        mesh.geometry = siteGeometry(sim.sites[i], standing(i), ground);
+      }
+      stale.clear();
     },
     dispose() {
       for (const mesh of meshes) {

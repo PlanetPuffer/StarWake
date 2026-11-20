@@ -343,9 +343,20 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   const before = counts(), gone = sim.structures.find((s) => s.site === 1);
   gone.alive = false;
   sites.remove(gone.id);
+  sites.sync();
   const after = counts();
   assert.equal(before[1] - after[1], sitesGeometry(gone).attributes.position.count, 'the fallen structure is still drawn');
   assert.deepEqual([after[0], after[2]], [before[0], before[2]], 'another site changed');
+  // A chain of blasts in one frame: its site is rebuilt once, at sync, and not again while nothing else falls.
+  const [a, b] = sim.structures.filter((s) => s.site === 0 && s.alive), mesh = root.children[0], drawn = mesh.geometry;
+  for (const s of [a, b]) { s.alive = false; sites.remove(s.id); }
+  assert.equal(mesh.geometry, drawn, 'rebuilt before the frame drew it');
+  sites.sync();
+  const rebuilt = mesh.geometry;
+  assert.notEqual(rebuilt, drawn);
+  assert.equal(before[0] - rebuilt.attributes.position.count, sitesGeometry(a).attributes.position.count + sitesGeometry(b).attributes.position.count);
+  sites.sync();
+  assert.equal(mesh.geometry, rebuilt, 'rebuilt with nothing new down');
   sites.dispose();
   assert.equal(root.children.length, 0);
 });
