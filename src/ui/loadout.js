@@ -6,7 +6,7 @@
 // more than you own, and hands it back on close; main.js saves and arms it.
 import { ITEMS, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
 import { mergeLoadout } from '../sim/loadout.js';
-import { BASE_SHIP, armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
+import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
 import { shieldFor } from '../sim/modules.js';
 import { MODULE_KEYS } from '../input/input.js';
@@ -66,7 +66,7 @@ function row(group, slot, item, tuning, ship) {
  * The panel's rows in order — the primary, each open secondary slot, the shield, each open module slot — with what
  * is in each, at what level, and its numbers there at `tuning` on `ship` (see progress.js shipStats) as [label, text].
  */
-export function loadoutRows(loadout, tuning, ship = BASE_SHIP) {
+export function loadoutRows(loadout, tuning, ship) {
   return [
     row('primary', 0, loadout.primary, tuning, ship),
     ...loadout.secondaries.slice(0, loadout.secondarySlots).map((s, slot) => row('secondary', slot, s, tuning, ship)),

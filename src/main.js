@@ -306,6 +306,21 @@ function spawnAhead(role) {
 
 const SPAWN_KEYS = { Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer' }; // with Shift; plain 1–3 pick a secondary
 
+/**
+ * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to
+ * this one again from `seed`, with what the run carried into it. It marks the run assisted. Once the ship is
+ * destroyed it does nothing, since a new sector would revive the ship and drop the summary. True if it rebuilt.
+ */
+function debugRebuild(seed) {
+  if (!sim.player.alive) return false;
+  run.assisted = true;
+  if (seed === undefined) {
+    run = advanceRun(run, sim);
+    buildSector();
+  } else buildSector(seed);
+  return true;
+}
+
 /** Debug keys. Any that changes the fight marks the run assisted, so it sets no best score. */
 function debugKey(e) {
   if (e.shiftKey && e.code === 'KeyC') {
@@ -337,14 +352,9 @@ function debugKey(e) {
       sim.skipWave();
       break;
     case 'KeyN':
-      if (!sim.player.alive) break; // the run is ending: a new sector would revive the ship and drop its summary
-      run.assisted = true;
       // With Shift: this sector again as a seed of the next environment type, so every type is easy to visit.
-      if (e.shiftKey) buildSector(seedFor(nextEnvironment(sim.plan.environment), randomSeed()));
-      else {
-        run = advanceRun(run, sim); // the sector was not cleared, so it pays no clear credit
-        buildSector();
-      }
+      if (e.shiftKey) debugRebuild(seedFor(nextEnvironment(sim.plan.environment), randomSeed()));
+      else debugRebuild();
       break;
     default: break;
   }
@@ -424,9 +434,7 @@ const panel = createTuningPanel(document.getElementById('tuning'), {
   defaults: TUNING_DEFAULTS,
   getSeed: () => sim.seed,
   onSeed(seed) {
-    if (!sim.player.alive) return; // as N: no new sector once the ship is destroyed
-    run.assisted = true;
-    buildSector(seed); // this sector again from that seed, with what the run carried into it
+    if (!debugRebuild(seed)) return;
     frame(0, 1);
     panel.refresh();
   },

@@ -292,8 +292,10 @@ test('a sim without a sector spawns nothing on its own', () => {
 });
 
 test('sector 1 can be survived: an aim-and-fire bot clears it without invincibility', () => {
+  let hits = 0;
   for (const seed of [1, 2, 3]) {
     const sim = createSim({ seed, environment: 'belt', sector: { number: 1 } });
+    assert.equal(sim.invincible, false);
     let outcome = null;
     for (let i = 0; i < 180 / DT && outcome === null; i++) {
       const p = sim.player.flight;
@@ -306,10 +308,12 @@ test('sector 1 can be survived: an aim-and-fire bot clears it without invincibil
       const fire = aimDir.dot(fwd) > 0.97 && range < 450;
       sim.step(DT, { ...controls(sim), aimDir, throttle: range < 120 ? 0 : 1, fire, secondary: fire });
       const ev = sim.drainEvents();
+      hits += ofType(ev, 'playerHit').length;
       if (ofType(ev, 'playerDestroyed').length) outcome = 'destroyed';
       else if (ofType(ev, 'sectorClear').length) outcome = 'cleared';
     }
     assert.equal(outcome, 'cleared', `seed ${seed}`);
     assert.ok(sim.player.alive, `seed ${seed}: the ship survives`);
   }
+  assert.ok(hits > 0, 'the enemies landed hits, so surviving meant something');
 });

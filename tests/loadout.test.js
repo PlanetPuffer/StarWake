@@ -84,13 +84,13 @@ test('slot counts outside 1–3 fall back to 1', () => {
 
 test('loadoutRows lists primary, secondaries, shield and modules in panel order', async () => {
   const { loadoutRows } = await import('../src/ui/loadout.js');
-  assert.deepEqual(loadoutRows(mergeLoadout(null), TUNING_DEFAULTS), [
+  assert.deepEqual(loadoutRows(mergeLoadout(null), TUNING_DEFAULTS, BASE_SHIP), [
     { group: 'primary', slot: 0, id: 'pulse', level: 1, name: 'Pulse blasters', stats: [['Fire rate', '8 /s'], ['Damage', '10']] },
     { group: 'secondary', slot: 0, id: 'seeker', level: 1, name: 'Seeker missile', stats: [['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '2'], ['Recharge', '5 s']] },
     { group: 'shield', slot: 0, id: 'standard', level: 1, name: 'Standard shield', stats: [['Capacity', '100'], ['Recharge delay', '3 s'], ['Recharge rate', '25 /s']] },
     { group: 'module', slot: 0, id: 'cloak', level: 1, name: 'Cloak', stats: [['Duration', '4 s'], ['Cooldown', '20 s']] },
   ]);
-  const shown = (loadout, group, slot = 0) => loadoutRows(mergeLoadout(loadout), TUNING_DEFAULTS).find((r) => r.group === group && r.slot === slot);
+  const shown = (loadout, group, slot = 0) => loadoutRows(mergeLoadout(loadout), TUNING_DEFAULTS, BASE_SHIP).find((r) => r.group === group && r.slot === slot);
   assert.deepEqual(shown({ primary: { id: 'scatter', level: 1 } }, 'primary').stats,
     [['Fire rate', '2.2 /s'], ['Damage per pellet', '6'], ['Pellets', '8'], ['Range', '300']]);
   assert.deepEqual(shown({ primary: { id: 'rail', level: 5 } }, 'primary').stats, [['Fire rate', '2 /s'], ['Damage', '90'], ['Pierces', '4']]);
@@ -104,14 +104,14 @@ test('loadoutRows lists primary, secondaries, shield and modules in panel order'
 
   // The numbers are the ship's: the pulse and the shields follow the tuning panel.
   const tuned = { ...TUNING_DEFAULTS, fireRate: 10, playerShield: 150, shieldRegen: 30 };
-  const rows = loadoutRows(mergeLoadout(null), tuned);
+  const rows = loadoutRows(mergeLoadout(null), tuned, BASE_SHIP);
   assert.deepEqual(rows[0].stats[0], ['Fire rate', '10 /s']);
   assert.deepEqual(rows[2].stats, [['Capacity', '150'], ['Recharge delay', '3 s'], ['Recharge rate', '30 /s']]);
 });
 
 test('loadoutRows shows each open secondary slot with readable stats at its level', async () => {
   const { loadoutRows } = await import('../src/ui/loadout.js');
-  const secondaries = (loadout) => loadoutRows(mergeLoadout(loadout), TUNING_DEFAULTS).filter((r) => r.group === 'secondary');
+  const secondaries = (loadout) => loadoutRows(mergeLoadout(loadout), TUNING_DEFAULTS, BASE_SHIP).filter((r) => r.group === 'secondary');
   assert.deepEqual(secondaries({ secondarySlots: 2, secondaries: [{ id: 'seeker', level: 1 }, { id: 'emp', level: 5 }, { id: 'flak', level: 1 }] }), [
     { group: 'secondary', slot: 0, id: 'seeker', level: 1, name: 'Seeker missile', stats: [['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '2'], ['Recharge', '5 s']] },
     { group: 'secondary', slot: 1, id: 'emp', level: 5, name: 'EMP burst', stats: [['Radius', '250'], ['Stun', '4 s'], ['Charges', '1'], ['Recharge', '11 s']] },
