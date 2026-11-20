@@ -343,7 +343,7 @@ All notable changes to Starwake are recorded here. The format follows
   - Every target stays open: no other piece stands within 40 units of it, and
     each site keeps one low approach clear of cover.
 - **Surface landmarks** (the last of the surface detail): every planet surface,
-  in a run or not, has one landmark, a tall place you can see across the map
+  in a run or not, has one landmark, a tall place you can see from the start
   and fight round. It is cover: shots stop on it, ships that hit it are hurt,
   and it never breaks or pays.
   - Rocky worlds have a crashed capital ship rising from the ground, sometimes
@@ -351,8 +351,8 @@ All notable changes to Starwake are recorded here. The format follows
     ribcage. Deserts have a broken arch in a ring of obelisks. Lava worlds have
     a derelict mining rig on legs over the lava. Oceans have a ruined platform
     on stilts out in the sea.
-  - It stands 800 to 1500 units from the start, clear of the sites. Dormant
-    mimics no longer lie inside it.
+  - It stands 800 to 1500 units from the start, clear of the sites, and no
+    dormant mimic lies inside it.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

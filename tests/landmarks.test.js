@@ -162,3 +162,22 @@ test("no mimic lies in the landmark: the ground spots keep out of every clearing
     }
   }
 });
+
+test('a piece lying on the ground rests on it all along: never more than its own radius of air under it', () => {
+  // Surfaces where a wreck's stern once bridged a canyon (rocky) or a fallen piece a trough (desert).
+  const cases = [...[9, 74, 93, 201, 225].map((s) => ['rocky', s]), ...SEEDS.map((s) => ['desert', s])];
+  for (const [biome, seed] of cases) {
+    const { terrain } = surface(biome, seed, false);
+    const l = planLandmark(terrain, seed, { start: START, sites: [] });
+    const near = (p, r) => Math.abs(p[1] - terrain.heightAt(p[0], p[2])) <= r + 6 + 3;
+    // Lying: a wreck's pieces after its bow, and every bar with both ends at the ground.
+    const lying = [
+      ...(l.wreck ? l.wreck.pieces.slice(1).map((p) => ({ a: p.centers[0], b: p.centers[p.centers.length - 1], r: p.radius })) : []),
+      ...l.bars.filter((b) => near(b.a, b.r0) && near(b.b, b.r1)).map((b) => ({ a: b.a, b: b.b, r: Math.max(b.r0, b.r1) })),
+    ];
+    for (const { a, b, r } of lying) for (let k = 0; k <= 16; k++) {
+      const p = a.map((v, i) => v + ((b[i] - v) * k) / 16), air = p[1] - r - terrain.heightAt(p[0], p[2]);
+      assert.ok(air <= r, `${biome} seed ${seed}: ${air.toFixed(0)} of air under a lying piece of radius ${r.toFixed(0)}, ${Math.round((k / 16) * 100)}% along`);
+    }
+  }
+});

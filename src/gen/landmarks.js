@@ -72,6 +72,12 @@ function assemble(kind, terrain, x, z, yaw, r) {
     floor: (u, v) => { const [px, , pz] = P(u, 0, v); return terrain.heightAt(px, pz); },
     ground: terrain.surfaceAt(x, z),
     leg: (u, v) => { const [px, , pz] = P(u, 0, v); return { x: px, z: pz }; },
+    // Whether a piece lying from a to b, `radius` round, rests on the ground all along: never more than its radius of
+    // air under it (else it bridges a hollow, a canyon or a trough, as if it floated).
+    rests: (a, b, radius) => steps(0, 1, 16).every((t) => {
+      const p = add(a, scale(add(b, scale(a, -1)), t));
+      return p[1] - radius - terrain.heightAt(p[0], p[2]) <= radius;
+    }),
   };
   const built = BUILD[kind](r, frame);
   if (!built) return null;
@@ -116,7 +122,7 @@ const BUILD = {
    * A crashed capital ship: one hulk piece rising from its bow, buried in the ground, and sometimes its stern,
    * broken off, lying beside it.
    */
-  wreck(r, { P, floor, ground, leg }) {
+  wreck(r, { P, floor, ground, leg, rests }) {
     const radius = r.range(38, 52), n = r.int(8, 10), step = HULK_SPACING * radius, length = (n - 1) * step;
     const rise = r.range(180, 250); // its top over the ground at its centre
     // Its bow, buried a third of its radius, lands where its pitch puts it and sets how steep it must rise.
@@ -135,8 +141,10 @@ const BUILD = {
       const start = P(u0, floor(u0, v0) - 0.25 * radius, v0), end = P(u1, floor(u1, v1) - 0.25 * radius, v1);
       const m = Math.ceil(dist(start, end) / step) + 1, gap = dist(start, end) / (m - 1), dir = normalize(add(end, scale(start, -1)));
       const centers = Array.from({ length: m }, (_, i) => add(start, scale(dir, i * gap)));
-      pieces.push({ radius, axis: dir, centers });
-      for (const [cx, , cz] of [centers[0], centers[m - 1]]) legs.push({ x: cx, z: cz });
+      if (rests(start, end, radius)) {
+        pieces.push({ radius, axis: dir, centers });
+        for (const [cx, , cz] of [centers[0], centers[m - 1]]) legs.push({ x: cx, z: cz });
+      }
     }
     return { wreck: { seed: r.int(0, 0x7fffffff), pieces }, legs };
   },
@@ -166,7 +174,7 @@ const BUILD = {
   },
 
   /** A ring of ancient obelisks, some leaning and some fallen, round a broken arch on two pillars. */
-  obelisks(r, { P, floor, ground, leg }) {
+  obelisks(r, { P, floor, ground, leg, rests }) {
     const span = r.range(55, 75), pillar = r.range(130, 165), archY = ground + pillar;
     const bars = [], legs = [];
     for (const u of [-span, span]) { bars.push(bar(P(u, floor(u, 0) - SINK, 0), P(u, archY, 0), 11, 9)); legs.push(leg(u, 0)); }
@@ -176,16 +184,16 @@ const BUILD = {
     // A fallen piece of the arch on the ground by its broken side.
     const fu = span + 25, fv = r.range(20, 35) * (r.chance(0.5) ? 1 : -1), fa = r.range(0, Math.PI), fl = r.range(40, 60);
     const fu2 = fu + Math.cos(fa) * fl, fv2 = fv + Math.sin(fa) * fl;
-    bars.push(bar(P(fu, floor(fu, fv) + 2, fv), P(fu2, floor(fu2, fv2) + 2, fv2), 8));
-    legs.push(leg(fu, fv), leg(fu2, fv2));
+    const piece = [P(fu, floor(fu, fv) + 2, fv), P(fu2, floor(fu2, fv2) + 2, fv2)];
+    if (rests(...piece, 8)) { bars.push(bar(...piece, 8)); legs.push(leg(fu, fv), leg(fu2, fv2)); }
     const count = r.int(6, 9), ring = r.range(150, 185);
     for (let i = 0; i < count; i++) {
       const a = ((i + r.range(-0.2, 0.2)) / count) * Math.PI * 2, u = Math.cos(a) * ring, v = Math.sin(a) * ring;
       const tall = r.range(60, 110), base = P(u, floor(u, v) - SINK, v);
       legs.push(leg(u, v));
-      if (r.chance(0.2)) { // fallen, along the ring
-        const u2 = u - Math.sin(a) * tall, v2 = v + Math.cos(a) * tall;
-        bars.push(bar(P(u, floor(u, v) + 2, v), P(u2, floor(u2, v2) - 1, v2), 7, 2.5));
+      const u2 = u - Math.sin(a) * tall, v2 = v + Math.cos(a) * tall, fallen = [P(u, floor(u, v) + 2, v), P(u2, floor(u2, v2) - 1, v2)];
+      if (r.chance(0.2) && rests(...fallen, 7)) { // fallen along the ring, where it lies on the ground (else it stands)
+        bars.push(bar(...fallen, 7, 2.5));
         continue;
       }
       const tilt = r.range(0, 0.2), dir = r.range(0, Math.PI * 2);

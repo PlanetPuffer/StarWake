@@ -112,6 +112,9 @@ rocks); a clearing (`reach`) keeps props off it, and the mimics' ground spots ke
 - A wreck is one hulk piece rising from its bow, buried a third of its radius; half the time its stern lies beside
   it, both ends buried a quarter radius, its spheres fitted end to end at no more than a hulk's spacing (a chain of
   fixed length left one stern's far end in the air).
+- A piece that lies on the ground (a stern, a fallen obelisk, a fallen piece of the arch) is kept only where it
+  rests all along it, with never more than its own radius of air under it: one stern in eight bridged a canyon
+  with up to 81 of air under it. A stern that would is left off, and an obelisk that would stands instead.
 - The spot is the best of 48 tried 800–1500 from the start: the most level, or for a rig or platform the least dry,
   with every sphere 200 from every site's centre and 500 from the start. Lava always has some lava in that ring
   (7–20% of it), the sea most of it. Planning costs 0.5–11 ms, the ribcage the most (up to 1228 spheres).
