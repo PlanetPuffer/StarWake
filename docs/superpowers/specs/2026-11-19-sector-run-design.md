@@ -270,18 +270,20 @@ and paint come from a ship seed saved with progress, rolled once.
 
 ## Calls made while building
 
-- Arming keeps slot positions. An unowned item in a slot leaves that slot empty
-  (secondary slot 1 falls back to the seeker), even when an owned one sits in a
-  later slot, so the number keys still match the loadout screen. A returning
-  sandbox player whose module slot 1 held something unowned flies without a
-  module until they pick one.
+- Arming keeps slot positions. An unowned item becomes what the starting
+  loadout has in that place (the pulse blasters, the seeker in secondary slot
+  1, the standard shield, the cloak in module slot 1) and is otherwise empty,
+  even when an owned one sits in a later slot, so the number keys still match
+  the loadout screen. A slot left empty stays empty.
 - An item saved without a usable level counts as not owned; only the starting
   items always are.
 - The player's look comes from the saved ship seed alone, not from the sector's
   random stream.
 - The gate tries the ship's nose and turns of it at 400 units, then 250 and
-  550, then seeded spots 200–600 units away, and only then the start point.
-  Pointing at the start point was often blocked the same way the nose was.
+  550, then seeded spots 200–600 units away, then the nearest of seeded spots
+  anywhere it may stand (out past the edge against a star, nothing near is
+  clear), and only if none fits the roomiest spot it tried. The start point
+  is no fallback: rocks may sit closer to it than a gate allows.
 - A sector stops stepping the moment its ship warps, and the wave director
   stops once the ship is destroyed (no wave or gate after death).
 - A sector's waves come from its own seed, so they replay with it. A group
@@ -305,6 +307,12 @@ and paint come from a ship seed saved with progress, rolled once.
   land at once and one would hide the other. The summary appears 2.5 s of game
   time after death, so pausing holds it.
 - `Shift+C` works in the hangar as well as in flight.
+- The run summary stays saved until Continue, so a run banked by leaving the
+  page shows its summary on the next visit instead of the title.
+- Once the ship is destroyed, `N`, `Shift+N` and the tuning panel's seed do
+  nothing: a new sector would revive the ship and drop the summary.
+- A number key for a secondary slot you have not bought, or left empty, says
+  so: buy the slot in the hangar, or pick a weapon in Loadout.
 
 ## Success measures (tested)
 

@@ -3,7 +3,7 @@
 // from the two combined, so a stale or sandbox loadout can never arm more than you own. A saved record may come from
 // an older build or be garbage, so mergeProgress repairs it field by field, as mergeLoadout does.
 import { ITEMS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
-import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS, mergeLoadout } from './loadout.js';
+import { DEFAULT_LOADOUT, MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS, mergeLoadout } from './loadout.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship'];
 export const SHIPS = {
@@ -55,9 +55,9 @@ export function startingProgress(shipSeed) {
   };
 }
 
-const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+export const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isU32 = (n) => Number.isInteger(n) && n >= 0 && n < 2 ** 32;
-const cleanAmount = (n) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0);
+export const cleanAmount = (n) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0);
 const cleanLevel = (n) => Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.floor(n)));
 const isLevel = (n) => typeof n === 'number' && Number.isFinite(n);
 const cleanCount = (n, max) => (Number.isInteger(n) && n >= 1 && n <= max ? n : 1);
@@ -151,20 +151,21 @@ export function ownedIds(progress, kind) {
 }
 
 /**
- * A valid loadout using only what you own: owned levels, owned slot counts, and unowned items dropped (an unowned
- * primary or shield falls back to the pulse blasters or the standard shield; secondary slot 0 falls back to the
- * seeker, as mergeLoadout does).
+ * A valid loadout using only what you own: owned levels and owned slot counts. An unowned item becomes what the
+ * starting loadout has in its place (the pulse blasters, the seeker in secondary slot 1, the standard shield, the
+ * cloak in module slot 1; empty elsewhere), all of which are always owned. A slot left empty stays empty.
  */
 export function armedLoadout(progress, loadout) {
   const l = mergeLoadout(loadout);
-  const own = (entry) => (entry && progress.items[entry.id] !== undefined ? entry : null);
+  const own = (entry, start) => (entry && progress.items[entry.id] === undefined ? start : entry);
+  const d = DEFAULT_LOADOUT;
   const merged = mergeLoadout({
-    primary: own(l.primary),
+    primary: own(l.primary, d.primary),
     secondarySlots: progress.secondarySlots,
-    secondaries: l.secondaries.map(own),
-    shield: own(l.shield),
+    secondaries: l.secondaries.map((s, i) => own(s, d.secondaries[i])),
+    shield: own(l.shield, d.shield),
     moduleSlots: progress.moduleSlots,
-    modules: l.modules.map(own),
+    modules: l.modules.map((m, i) => own(m, d.modules[i])),
   });
   const level = (entry) => (entry ? { id: entry.id, level: progress.items[entry.id] } : null);
   return {

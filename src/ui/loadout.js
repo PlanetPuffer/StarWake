@@ -6,7 +6,7 @@
 // more than you own, and hands it back on close; main.js saves and arms it.
 import { ITEMS, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
 import { mergeLoadout } from '../sim/loadout.js';
-import { armedLoadout, ownedIds } from '../sim/progress.js';
+import { BASE_SHIP, armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
 import { shieldFor } from '../sim/modules.js';
 import { MODULE_KEYS } from '../input/input.js';
@@ -40,32 +40,38 @@ const SHOWN = {
   drone: [...TIMED, ['damage', 'Damage', round2], ['fireRate', 'Fire rate', perSecond]],
 };
 
-/** An item's numbers as the ship gets them: a primary's shot and a shield at `tuning`, anything else as catalogued. */
-function numbersOf(group, item, tuning) {
+/**
+ * An item's numbers as `ship` gets them: a primary's shot at `tuning`, a shield at `tuning` scaled by the ship's
+ * shield multiplier (as the sim arms it), anything else as catalogued.
+ */
+function numbersOf(group, item, tuning, ship) {
   if (group === 'primary') {
     const shot = primaryShot(createPrimary(item.id, item.level), tuning);
     return { ...shot, rate: 1 / shot.period, range: shot.speed * shot.life };
   }
-  if (group === 'shield') return shieldFor(item, tuning);
+  if (group === 'shield') {
+    const s = shieldFor(item, tuning);
+    return { ...s, capacity: s.capacity * ship.shield };
+  }
   return statsFor(item.id, item.level);
 }
 
-function row(group, slot, item, tuning) {
+function row(group, slot, item, tuning, ship) {
   if (!item) return { group, slot, id: null, level: null, name: 'Empty', stats: [] };
-  const n = numbersOf(group, item, tuning);
+  const n = numbersOf(group, item, tuning, ship);
   return { group, slot, id: item.id, level: item.level, name: ITEMS[item.id].name, stats: SHOWN[item.id].map(([key, label, fmt]) => [label, fmt(n[key])]) };
 }
 
 /**
  * The panel's rows in order — the primary, each open secondary slot, the shield, each open module slot — with what
- * is in each, at what level, and its numbers there at `tuning` as [label, text].
+ * is in each, at what level, and its numbers there at `tuning` on `ship` (see progress.js shipStats) as [label, text].
  */
-export function loadoutRows(loadout, tuning) {
+export function loadoutRows(loadout, tuning, ship = BASE_SHIP) {
   return [
-    row('primary', 0, loadout.primary, tuning),
-    ...loadout.secondaries.slice(0, loadout.secondarySlots).map((s, slot) => row('secondary', slot, s, tuning)),
-    row('shield', 0, loadout.shield, tuning),
-    ...loadout.modules.slice(0, loadout.moduleSlots).map((m, slot) => row('module', slot, m, tuning)),
+    row('primary', 0, loadout.primary, tuning, ship),
+    ...loadout.secondaries.slice(0, loadout.secondarySlots).map((s, slot) => row('secondary', slot, s, tuning, ship)),
+    row('shield', 0, loadout.shield, tuning, ship),
+    ...loadout.modules.slice(0, loadout.moduleSlots).map((m, slot) => row('module', slot, m, tuning, ship)),
   ];
 }
 
@@ -172,7 +178,7 @@ export function createLoadoutPanel(root, { onClose, tuning }) {
     const focused = body.contains(document.activeElement) ? actionKey(document.activeElement) : null;
     body.replaceChildren();
     el('p', 'loadout-note', body, 'Items you own. Unlock and level them up in the hangar. Changes apply at launch, or at the next sector once you are flying.');
-    for (const row of loadoutRows(draft, tuning)) section(row);
+    for (const row of loadoutRows(draft, tuning, shipStats(progress))) section(row);
     body.scrollTop = scroll;
     if (focused) [...body.querySelectorAll('button')].find((b) => actionKey(b) === focused && !b.disabled)?.focus({ preventScroll: true });
   }

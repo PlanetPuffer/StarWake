@@ -16,14 +16,14 @@ import { ENVIRONMENT_NAMES, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
 import { armedLoadout, buy, chooseShip, mergeProgress, shipStats, startingProgress } from './sim/progress.js';
-import { advanceRun, createRun, endRun, sectorSeed } from './sim/run.js';
+import { advanceRun, createRun, endRun, mergeSummary, sectorSeed } from './sim/run.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
-import { createHud, scoreText } from './ui/hud.js';
+import { createHud, scoreText, slotHint } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createLoadoutPanel } from './ui/loadout.js';
@@ -144,6 +144,7 @@ function route(ev) {
       audio.shieldDown();
       break;
     case 'playerDestroyed':
+      timers = []; // nothing still waiting (the gate's message) talks over the death
       hud.message('SHIP DESTROYED', SUMMARY_DELAY);
       after(SUMMARY_DELAY, finishRun);
       break;
@@ -212,7 +213,9 @@ function frame(dt, alpha) {
 
 function step(dt) {
   view.beforeStep();
-  sim.step(dt, controlsFromInput(input, aim, sim.player, sim.playerParams, dt));
+  const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
+  if (controls.emptySlot !== null && sim.player.alive) hud.message(slotHint(controls.emptySlot, sim.loadout), 1.8);
+  sim.step(dt, controls);
 }
 
 const loop = createLoop({ step, frame });
@@ -255,13 +258,17 @@ function launch() {
   play();
 }
 
-/** Bank the run (once: a banked run gives no second result) and show its summary. */
+/**
+ * Bank the run (once: a banked run gives no second result) and show its summary. The summary is saved until
+ * Continue, so a run banked by leaving the page shows it on the next visit.
+ */
 function finishRun() {
   const r = liveRun() ? endRun(run, sim, progress) : null;
   if (!r) return;
   run = r.run;
   progress = r.progress;
   saveProgress();
+  storage.set('lastRun', r.summary);
   if (mode === 'playing') stopPlaying();
   panel.close(); // pagehide can come with either panel open
   loadoutPanel.close();
@@ -330,6 +337,7 @@ function debugKey(e) {
       sim.skipWave();
       break;
     case 'KeyN':
+      if (!sim.player.alive) break; // the run is ending: a new sector would revive the ship and drop its summary
       run.assisted = true;
       // With Shift: this sector again as a seed of the next environment type, so every type is easy to visit.
       if (e.shiftKey) buildSector(seedFor(nextEnvironment(sim.plan.environment), randomSeed()));
@@ -355,12 +363,14 @@ const screens = createScreens(document.getElementById('screen'), {
   onLoadout: openLoadout,
   onEndRun: finishRun,
   onContinue() {
+    storage.set('lastRun', null);
     showBackdrop();
     openHangar();
   },
 });
 
-const hangar = createHangar(document.getElementById('hangar'), {
+const hangarRoot = document.getElementById('hangar');
+const hangar = createHangar(hangarRoot, {
   onBuy(purchase) {
     const r = buy(progress, purchase);
     if (!r.ok) return;
@@ -393,6 +403,7 @@ const hangar = createHangar(document.getElementById('hangar'), {
 const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
   tuning,
   onClose(next) {
+    hangarRoot.inert = false;
     loadout = next;
     storage.set('loadout', loadout);
     if (mode === 'paused') screens.show();
@@ -402,6 +413,7 @@ const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
 function openLoadout() {
   if (mode !== 'hangar' && mode !== 'paused') return;
   if (mode === 'paused') screens.hide();
+  else hangarRoot.inert = true; // the panel is the screen now: Tab never reaches the hangar behind it
   loadoutPanel.open(loadout, progress);
 }
 screens.setQuality(gfx.quality);
@@ -412,6 +424,7 @@ const panel = createTuningPanel(document.getElementById('tuning'), {
   defaults: TUNING_DEFAULTS,
   getSeed: () => sim.seed,
   onSeed(seed) {
+    if (!sim.player.alive) return; // as N: no new sector once the ship is destroyed
     run.assisted = true;
     buildSector(seed); // this sector again from that seed, with what the run carried into it
     frame(0, 1);
@@ -461,7 +474,11 @@ window.addEventListener('pagehide', finishRun);
 window.addEventListener('resize', redrawIfStill);
 
 showBackdrop();
-screens.showTitle(progress.best);
+const lastRun = mergeSummary(storage.get('lastRun', null));
+if (lastRun) {
+  setMode('summary');
+  screens.showSummary(lastRun);
+} else screens.showTitle(progress.best);
 
 window.starwake = {
   get sim() { return sim; },

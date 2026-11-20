@@ -124,8 +124,10 @@ test('armedLoadout never arms more than you own', () => {
   const armed = armedLoadout(startingProgress(1), sandbox);
   assert.deepEqual(armed, {
     primary: { id: 'pulse', level: 1 }, secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, null, null],
-    shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [null, { id: 'cloak', level: 1 }],
-  });
+    shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null],
+  }, 'an unowned item in the first slot falls back to the starting one: the seeker, and the cloak');
+  const emptyFirst = armedLoadout(startingProgress(1), { ...sandbox, modules: [null, { id: 'cloak', level: 2 }] });
+  assert.deepEqual(emptyFirst.modules, [null, { id: 'cloak', level: 1 }], 'a module slot left empty stays empty');
   // Owned items arm at the owned level, whatever the loadout says.
   const p = { ...startingProgress(1), items: { ...STARTING_ITEMS, rail: 3, lance: 2 }, secondarySlots: 2 };
   const a = armedLoadout(p, sandbox);

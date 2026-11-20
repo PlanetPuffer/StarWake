@@ -18,7 +18,8 @@ All notable changes to Starwake are recorded here. The format follows
     arrow when it is off screen). Flying through it jumps to the next sector
     with a flash, carrying your score and hull (20% repaired).
   - Death ends the run; there is no respawn. **End run** on the pause screen
-    banks a run on purpose, and leaving the page mid-run banks it too.
+    banks a run on purpose, and leaving the page mid-run banks it too; its
+    summary then shows on your next visit.
   - Scoring: darts 100, strafers 150, rammers 120, times a combo that rises
     with each kill inside 3 s, up to ×8. A cleared sector pays 500 × its
     number, and 300 × its number more when the hull took no damage.
@@ -36,6 +37,8 @@ All notable changes to Starwake are recorded here. The format follows
     Loadout; Reset progress (asks to confirm); Launch.
   - The HUD shows the sector and its wave (or `GATE OPEN`), and the score with
     the combo and a bar draining over its window.
+  - A number key for a secondary slot you have not bought, or left empty,
+    says so: buy the slot in the hangar, or pick a weapon in Loadout.
   - Messages for each wave, the sector clear and its bonus, the gate and each
     pickup, and new sounds: a wave horn, a gate chime, the warp and a pickup
     blip.

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sectorSeed, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun,
+  sectorSeed, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary,
 } from '../src/sim/run.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
@@ -131,4 +131,14 @@ test('an assisted run pays credits but sets no best', () => {
 test('a run banks once', () => {
   const r = endRun(createRun(1), sectorSim(), startingProgress(1));
   assert.equal(endRun(r.run, sectorSim(), r.progress), null);
+});
+
+test('a saved run summary is repaired field by field, or dropped when it is not a record', () => {
+  const r = endRun(createRun(7), sectorSim(), startingProgress(1));
+  assert.deepEqual(mergeSummary(JSON.parse(JSON.stringify(r.summary))), r.summary, 'a real summary comes back as it was');
+  for (const junk of [null, undefined, 'run', 42, []]) assert.equal(mergeSummary(junk), null);
+  assert.deepEqual(mergeSummary({ score: -5, best: 'lots', newBest: 'yes', sector: 0, kills: 3.7, credits: NaN, assisted: 1 }), {
+    score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
+    fromScore: 0, fromSectors: 0, fromChips: 0, assisted: false,
+  });
 });

@@ -119,8 +119,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .status-phase { min-height: 24px; font-size: 20px; font-weight: 600; letter-spacing: 0.14em; color: var(--hud); }
 .board { position: absolute; right: 28px; top: 20px; display: grid; justify-items: end; gap: 4px; }
 .score { font: 500 24px var(--font-mono); color: var(--ink); text-shadow: 0 0 12px rgba(159, 226, 255, 0.35); }
-.combo { display: flex; align-items: center; gap: 8px; height: 16px; visibility: hidden; }
-.combo.on { visibility: visible; }
+.combo { display: flex; align-items: center; gap: 8px; height: 16px; opacity: 0; }
+.combo.on { opacity: 1; }
 .combo-text { font-size: 14px; font-weight: 700; letter-spacing: 0.1em; color: var(--hull); }
 .combo-bar { width: 72px; height: 3px; background: rgba(159, 226, 255, 0.1); }
 .combo-fill { display: block; height: 100%; background: var(--hull); transform-origin: right; }

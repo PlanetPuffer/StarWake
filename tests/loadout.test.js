@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_LOADOUT, MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS, mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { armedLoadout, startingProgress } from '../src/sim/progress.js';
+import { BASE_SHIP, SHIPS, armedLoadout, startingProgress } from '../src/sim/progress.js';
 
 // Everything but the secondaries, as a loadout with nothing else saved gets it.
 const REST = { primary: { id: 'pulse', level: 1 }, shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null] };
@@ -160,4 +160,11 @@ test("the loadout panel's draft never holds more than you own", async () => {
   const owning = { ...progress, items: { ...progress.items, lance: 3 } };
   const lance = armedLoadout(owning, editLoadout(draft, { group: 'secondary', slot: 0, id: 'lance' }));
   assert.deepEqual(lance.secondaries[0], { id: 'lance', level: 3 }, 'an owned pick comes at its owned level');
+});
+
+test("the loadout panel's shield numbers are the ship's", async () => {
+  const { loadoutRows } = await import('../src/ui/loadout.js');
+  const capacity = (ship) => loadoutRows(mergeLoadout(null), TUNING_DEFAULTS, ship).find((r) => r.group === 'shield').stats[0];
+  assert.deepEqual(capacity(BASE_SHIP), ['Capacity', '100']);
+  assert.deepEqual(capacity({ ...BASE_SHIP, id: 'gunship', shield: SHIPS.gunship.shield }), ['Capacity', '120'], 'the Gunship carries 1.2× the shield');
 });

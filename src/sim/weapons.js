@@ -109,7 +109,7 @@ export function spendCharge(s) {
   s.charges--;
 }
 
-/** Drop any lock, paints or charge (death, respawn, a slot switch, a pause). The trigger must be let go before it counts again. */
+/** Drop any lock, paints or charge (death, a slot switch, a pause). The trigger must be let go before it counts again. */
 export function resetSecondary(s) {
   clearHold(s);
   s.wasHeld = true;

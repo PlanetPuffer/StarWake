@@ -94,7 +94,8 @@ const PICKUP_REACH = 4;      // collected within the ship's radius plus this
 const GATE_EDGE = 200;       // the gate stays this far inside the boundary…
 const GATE_BODY = 100;       // …and this far beyond a body's heat
 const GATE_DISTANCES = [GATE_AHEAD, 250, 550];
-const GATE_TRIES = 60;       // random spots tried when no turn of the nose finds a clear one
+const GATE_TRIES = 60;       // random spots tried near the ship when no turn of the nose finds a clear one, then anywhere
+const GATE_ZONE = BOUNDARY_RADIUS - GATE_EDGE; // the gate stands within this of the centre
 // Where the gate looks first: the nose, then the nose yawed and pitched (degrees).
 const GATE_TURNS = [
   ['yaw', 0], ['yaw', 30], ['yaw', -30], ['yaw', 60], ['yaw', -60], ['pitch', 30], ['pitch', -30],
@@ -150,7 +151,9 @@ export function spreadDirection(dir, degrees, rng, out) {
 }
 
 /** The tuning's flight keys each ship stat multiplies. */
-const SHIP_FLIGHT = { speed: ['maxSpeed', 'boostSpeed', 'accel'], turn: ['pitchRate', 'yawRate', 'rollRate'], boost: ['boostMax', 'boostRefill'] };
+const SHIP_FLIGHT = Object.entries({
+  speed: ['maxSpeed', 'boostSpeed', 'accel'], turn: ['pitchRate', 'yawRate', 'rollRate'], boost: ['boostMax', 'boostRefill'],
+});
 
 /**
  * `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. `environment` (one of the
@@ -195,7 +198,7 @@ export function createSim({
   const playerParams = { ...tuning };
   function refreshPlayerParams() {
     Object.assign(playerParams, tuning);
-    for (const [stat, keys] of Object.entries(SHIP_FLIGHT)) for (const k of keys) playerParams[k] = tuning[k] * ship[stat];
+    for (const [stat, keys] of SHIP_FLIGHT) for (const k of keys) playerParams[k] = tuning[k] * ship[stat];
   }
   refreshPlayerParams();
 
@@ -860,34 +863,57 @@ export function createSim({
     if (queue.length === 0 && !sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex)) clearWave();
   }
 
-  /** Inside the boundary with room to spare, clear of rocks and hulks by GATE_CLEAR, and away from the bodies' heat. */
-  function isClearGate(p) {
-    if (p.length() > BOUNDARY_RADIUS - GATE_EDGE) return false;
+  /**
+   * How much room a gate at `p` has: the smallest margin by which it stays inside the boundary with room to spare,
+   * clear of rocks and hulks by GATE_CLEAR, and away from the bodies' heat. It fits where this is 0 or more.
+   */
+  function gateRoom(p) {
+    let room = GATE_ZONE - p.length();
     const reach = GATE_RADIUS + GATE_CLEAR;
     _near.length = 0;
     obstacleGrid.query(p, reach, _near);
-    if (_near.some((a) => a.alive && a.pos.distanceTo(p) - a.radius < reach)) return false;
-    return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + GATE_BODY);
+    for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
+    for (const b of bodies) room = Math.min(room, b.pos.distanceTo(p) - (b.radius * STAR_HEAT_RANGE + GATE_BODY));
+    return room;
   }
 
-  /** A clear spot for the gate: ahead of the player if it can be, else the nose turned further and further away. */
+  /**
+   * A clear spot for the gate: ahead of the player if it can be, else the nose turned further and further away, then
+   * random spots nearby, then the nearest of random spots anywhere the gate may stand (out past the edge against a
+   * star, nothing near is clear). If none of those fits, the roomiest spot tried.
+   */
   function findGateSpot() {
     const f = player.flight;
+    let best = null;
+    let bestRoom = -Infinity;
+    const fits = (p) => {
+      const room = gateRoom(p);
+      if (room > bestRoom) {
+        bestRoom = room;
+        best = p.clone();
+      }
+      return room >= 0;
+    };
     forwardOf(f.quaternion, _fwd);
     upOf(f.quaternion, _up);
     rightOf(f.quaternion, _right);
     for (const d of GATE_DISTANCES) {
       for (const [turn, deg] of GATE_TURNS) {
         _dir.copy(_fwd).applyAxisAngle(turn === 'yaw' ? _up : _right, deg * DEG);
-        _c.copy(f.position).addScaledVector(_dir, d);
-        if (isClearGate(_c)) return _c.clone();
+        if (fits(_c.copy(f.position).addScaledVector(_dir, d))) return best;
       }
     }
     for (let i = 0; i < GATE_TRIES; i++) {
-      const p = randomUnit(rng, new Vector3()).multiplyScalar(rng.range(SPAWN_MIN / 2, SPAWN_MAX)).add(f.position);
-      if (isClearGate(p)) return p;
+      if (fits(randomUnit(rng, _c).multiplyScalar(rng.range(SPAWN_MIN / 2, SPAWN_MAX)).add(f.position))) return best;
     }
-    return startPoint.clone();
+    let nearest = null;
+    for (let i = 0; i < GATE_TRIES; i++) {
+      randomUnit(rng, _c).multiplyScalar(GATE_ZONE * Math.cbrt(rng.next())); // even over the zone's volume
+      if (fits(_c) && (nearest === null || _c.distanceToSquared(f.position) < nearest.distanceToSquared(f.position))) {
+        nearest = _c.clone();
+      }
+    }
+    return nearest ?? best;
   }
 
   /** The last wave is cleared: the warp gate opens, facing the player. */

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, scoreText, comboText, gateText, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, scoreText, comboText, gateText, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
 import { createSecondary, spendCharge } from '../src/sim/weapons.js';
 
@@ -100,4 +101,11 @@ test('the score is grouped in thousands, the combo shows from ×2, and the gate 
   assert.equal(comboText({ combo: 8 }), '×8');
   assert.equal(gateText(399.6), 'GATE 400');
   assert.equal(gateText(12.2), 'GATE 12');
+});
+
+test('an empty slot key says whether the slot is still to buy or just has nothing in it', () => {
+  const loadout = mergeLoadout(null); // one secondary slot open
+  assert.equal(slotHint(1, loadout), 'SLOT 2 LOCKED · BUY IT IN THE HANGAR');
+  assert.equal(slotHint(2, loadout), 'SLOT 3 LOCKED · BUY IT IN THE HANGAR');
+  assert.equal(slotHint(1, { ...loadout, secondarySlots: 2 }), 'SLOT 2 EMPTY · PICK A WEAPON IN LOADOUT');
 });

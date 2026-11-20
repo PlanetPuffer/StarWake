@@ -9,6 +9,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
 import { DT, controls, run, killPlayer } from './simkit.js';
+import { forwardOf } from '../src/sim/flight.js';
 
 /** An invincible sim flying sector `number` of a belt (or `environment`). */
 function sectorSim(number, { seed = 3, environment = 'belt', ...sector } = {}, options = {}) {
@@ -170,6 +171,26 @@ test('the gate opens clear of rocks, hulks, bodies and the edge', () => {
   }
 });
 
+test('a ship with no room near it still gets a clear gate', () => {
+  // Out past the edge against a corona's star, nothing within 600 is clear of the heat and inside the boundary, and
+  // in these sectors a rock sits within a gate's reach of the spawn point, so the spawn point won't do either.
+  for (const [seed, at] of [[1, [1632, -143, -608]], [4, [-1708, 39, -355]]]) {
+    const sim = sectorSim(1, { seed, environment: 'corona' });
+    clearSector(sim, (s) => {
+      const f = s.player.flight;
+      f.position.fromArray(at);
+      f.quaternion.copy(facing(f.position, new Vector3().copy(f.position).multiplyScalar(2)));
+    });
+    const label = `corona seed ${seed}`;
+    const g = sim.gate.pos;
+    for (const a of [...sim.asteroids.filter((x) => x.alive), ...sim.hulks]) {
+      assert.ok(a.pos.distanceTo(g) - a.radius >= GATE_RADIUS + GATE_CLEAR, `${label}: an obstacle at ${(a.pos.distanceTo(g) - a.radius).toFixed(0)}`);
+    }
+    for (const b of sim.bodies) assert.ok(b.pos.distanceTo(g) >= b.radius * STAR_HEAT_RANGE + 100, `${label}: too near a ${b.kind}`);
+    assert.ok(g.length() <= BOUNDARY_RADIUS - 200, `${label}: at ${g.length().toFixed(0)} from the centre`);
+  }
+});
+
 /** Put the player `ahead` units in front of the gate's player side (and `side` across it), flying through at 60. */
 function lineUp(sim, ahead, side = 0) {
   const { pos, normal } = sim.gate;
@@ -268,4 +289,27 @@ test('a sim without a sector spawns nothing on its own', () => {
   const ev = run(sim, 30, hold(sim));
   assert.equal(ofType(ev, 'spawn').length, 0);
   assert.equal(sim.gate, null);
+});
+
+test('sector 1 can be survived: an aim-and-fire bot clears it without invincibility', () => {
+  for (const seed of [1, 2, 3]) {
+    const sim = createSim({ seed, environment: 'belt', sector: { number: 1 } });
+    let outcome = null;
+    for (let i = 0; i < 180 / DT && outcome === null; i++) {
+      const p = sim.player.flight;
+      const fwd = forwardOf(p.quaternion, new Vector3());
+      const target = sim.enemies.filter((e) => e.alive)
+        .reduce((a, e) => (a && a.flight.position.distanceTo(p.position) <= e.flight.position.distanceTo(p.position) ? a : e), null);
+      const range = target ? target.flight.position.distanceTo(p.position) : Infinity;
+      const aimDir = target ? target.flight.position.clone().sub(p.position).normalize()
+        : p.position.length() > 600 ? p.position.clone().negate().normalize() : fwd;
+      const fire = aimDir.dot(fwd) > 0.97 && range < 450;
+      sim.step(DT, { ...controls(sim), aimDir, throttle: range < 120 ? 0 : 1, fire, secondary: fire });
+      const ev = sim.drainEvents();
+      if (ofType(ev, 'playerDestroyed').length) outcome = 'destroyed';
+      else if (ofType(ev, 'sectorClear').length) outcome = 'cleared';
+    }
+    assert.equal(outcome, 'cleared', `seed ${seed}`);
+    assert.ok(sim.player.alive, `seed ${seed}: the ship survives`);
+  }
 });

@@ -397,3 +397,20 @@ test('Shift+1 is not a slot selection, and keys and the wheel do nothing off the
   input.active = true;
   assert.equal(controlsFromInput(input, aim, armed(3, 0), TUNING_DEFAULTS, DT).select, null);
 });
+
+test('a number key for an empty slot reports that slot once, so the HUD can say why nothing changed', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  const aim = createAimFrame();
+  const gap = { ...armed(0), secondaries: [{ slot: 0 }, { slot: 2 }] };
+  const step = () => controlsFromInput(input, aim, gap, TUNING_DEFAULTS, DT);
+  assert.equal(step().emptySlot, null, 'no key, no news');
+  key(win, 'Digit2');
+  const c = step();
+  assert.equal(c.select, null);
+  assert.equal(c.emptySlot, 1, 'key 2 asked for slot 2, which holds nothing');
+  assert.equal(step().emptySlot, null, 'reported once');
+  key(win, 'Digit3');
+  assert.equal(step().emptySlot, null, 'a filled slot is no news');
+});

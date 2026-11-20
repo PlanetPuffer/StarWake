@@ -28,6 +28,12 @@ export const LOCK_NOTICE = 'MOUSE LOCK UNAVAILABLE HERE · HOLD THE CURSOR OFF-C
 export const RELOCK_NOTICE = 'CLICK TO LOCK THE MOUSE · UNTIL THEN, HOLD THE CURSOR OFF-CENTRE TO TURN';
 export const CENTRE_HINT = 'BRING THE CURSOR INTO THE RING TO START STEERING';
 
+/** Why a number key did nothing: secondary slot `slot` (0-based) is still to buy, or open with nothing in it. */
+export function slotHint(slot, loadout) {
+  const n = slot + 1;
+  return slot >= loadout.secondarySlots ? `SLOT ${n} LOCKED · BUY IT IN THE HANGAR` : `SLOT ${n} EMPTY · PICK A WEAPON IN LOADOUT`;
+}
+
 /**
  * What the HUD says about the mouse, or '' for nothing: after a refused lock, either that this page can't lock
  * (no lock has ever landed here) or that a click will lock it, plus a hint while cursor steering waits for the

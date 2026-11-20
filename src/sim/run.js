@@ -3,6 +3,7 @@
 // hull, the selected secondary) and banks the run into saved progress once, when it ends.
 import { hashSeed } from '../core/rng.js';
 import { environmentOf, seedFor } from '../gen/scene.js';
+import { cleanAmount, isRecord } from './progress.js';
 
 const SEED_SEARCH = 1000; // each seed repeats the last environment with odds of at most 0.3
 const MAX_WAVE = 18;
@@ -115,5 +116,19 @@ export function endRun(run, sim, progress) {
       score, best, newBest, sector: run.sector, sectorsCleared, kills: run.kills + sim.kills, credits,
       fromScore, fromSectors, fromChips, assisted: run.assisted,
     },
+  };
+}
+
+/**
+ * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, the sector at
+ * least 1, flags only when true. Null when it is not a record.
+ */
+export function mergeSummary(saved) {
+  if (!isRecord(saved)) return null;
+  const n = (k) => cleanAmount(saved[k]);
+  return {
+    score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
+    sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: n('credits'),
+    fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), assisted: saved.assisted === true,
   };
 }
