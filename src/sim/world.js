@@ -188,7 +188,7 @@ const FOOT_RISE = 6;           // under its edge), checked on FOOT_RINGS rings o
 const FOOT_RINGS = 4, FOOT_POINTS = 16;
 const SPOT_GRID = 40;          // ground spots are drawn from a grid this fine over the field, each moved within its cell
 const PROP_START_CLEAR = 150;  // props keep this far from the surface's start…
-const SPOT_CLEAR = TARGET_FOOTPRINT + 30; // …and from each ground spot
+export const SPOT_CLEAR = TARGET_FOOTPRINT + 30; // …and from each ground spot
 const MIMIC_BURIED = 0.4;      // a dormant mimic on the ground sits this share of its radius over it
 const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this often (seconds) while the objective stands
 const NONE = Object.freeze([]);
@@ -225,6 +225,7 @@ const _fwd = new Vector3();
 const _from = new Vector3();
 const _to = new Vector3();
 const _c = new Vector3();
+const _ground = new Vector3(); // groundHit's own: it is called with the other scratch vectors in hand
 const _mid = new Vector3();
 const _right = new Vector3();
 const _up = new Vector3();
@@ -1743,8 +1744,8 @@ export function createSim({
    */
   function groundHit(p0, p1) {
     const under = (t) => {
-      _c.copy(p0).lerp(p1, t);
-      return _c.y < terrain.surfaceAt(_c.x, _c.z);
+      _ground.copy(p0).lerp(p1, t);
+      return _ground.y < terrain.surfaceAt(_ground.x, _ground.z);
     };
     if (under(0)) return 0;
     const steps = Math.max(1, Math.ceil(p0.distanceTo(p1) / GROUND_STEP));

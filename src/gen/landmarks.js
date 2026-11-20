@@ -2,7 +2,7 @@
 // biome's. Planned on the levelled ground from the seed, as plain data the sim and the view share: what it is made
 // of (round bars and balls, or for a wreck a space hulk), the spheres it is solid with, and the legs it rests on.
 import { createRng } from '../core/rng.js';
-import { add, dist, normalize, scale } from './geom.js';
+import { CHAIN_COVER, add, chainSteps, dist, normalize, scale } from './geom.js';
 import { HULK_SPACING, hulkSpheres } from './hulks.js';
 import { PAD_RADIUS, PAD_RIM } from './sites.js';
 import { SURFACE } from './terrain.js';
@@ -18,24 +18,17 @@ const TALL = [150, 300];   // its top over the ground (or liquid) at its centre
 const CANDIDATES = 48;     // spots tried, the best kept…
 const MAX_TRIES = 1000;    // …or more, until one fits
 const SINK = 6;            // a leg reaches this far under the floor
-const COVER = Math.sqrt(1.25); // a bar's spheres reach this share of its radius out (see barSpheres)
 const LEVEL_POINTS = 12;   // the ground a spot is judged on: its centre and two rings of this many
 
 /**
- * The spheres a bar (`{ a, b, r0, r1 }`, radius r0 at a to r1 at b) is solid with: along it, each its local radius
- * from the last and reaching √1.25 of it out, so the circles halfway between them are the bar's own; the first and
- * last half a radius in from its ends, so its end faces are theirs too.
+ * The spheres a bar (`{ a, b, r0, r1 }`, radius r0 at a to r1 at b) is solid with: a chain along it (see chainSteps),
+ * or one sphere round a bar no longer than it is thick.
  */
 export function barSpheres({ a, b, r0, r1 }) {
   const length = dist(a, b), at = (t) => add(a, scale(add(b, scale(a, -1)), t / length));
   const r = (t) => r0 + ((r1 - r0) * t) / length;
   if (length <= Math.max(r0, r1)) return [{ pos: at(length / 2), radius: Math.hypot(length / 2, Math.max(r0, r1)) }];
-  const out = [];
-  for (let t = r(0) / 2; ; t += r(t)) {
-    const last = t + r(t) / 2 >= length, here = last ? length - r(length) / 2 : t;
-    out.push({ pos: at(here), radius: r(here) * COVER });
-    if (last) return out;
-  }
+  return chainSteps(length, r).map((t) => ({ pos: at(t), radius: r(t) * CHAIN_COVER }));
 }
 
 /**

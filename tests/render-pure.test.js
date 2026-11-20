@@ -350,6 +350,20 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   assert.equal(root.children.length, 0);
 });
 
+test("a landmark bar draws no end caps: its end domes close it", async () => {
+  const THREE = await import('three');
+  const { landmarkGeometry } = await import('../src/render/landmarks.js');
+  const geo = landmarkGeometry({ kind: 'rig', bars: [{ a: [0, 0, 0], b: [0, 30, 0], r0: 4, r1: 2, trim: 0 }], orbs: [], wreck: null });
+  const pos = geo.attributes.position, v = new THREE.Vector3();
+  let caps = 0;
+  for (let i = 0; i < pos.count; i += 3) {
+    const ys = [0, 1, 2].map((k) => v.fromBufferAttribute(pos, i + k).y);
+    if (ys.every((y) => Math.abs(y) < 1e-6) || ys.every((y) => Math.abs(y - 30) < 1e-6)) caps++;
+  }
+  assert.ok(pos.count > 0);
+  assert.equal(caps, 0, 'triangles in an end face, hidden inside its dome');
+});
+
 test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no sphere above the ground far past what is drawn', async () => {
   const THREE = await import('three');
   const { landmarkGeometry, createLandmark } = await import('../src/render/landmarks.js');
@@ -386,9 +400,10 @@ test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no
       }
     }
   }
-  // The view's landmark is one mesh, and goes with dispose.
+  // The view's landmark is one flat-shaded mesh (faceted like the space hulks its wreck is one of), and goes with dispose.
   const sim = createSim({ seed: 2, surface: { biome: 'ice' } }), root = new THREE.Group(), drawn = createLandmark(sim, root);
   assert.equal(root.children.length, 1);
+  assert.equal(root.children[0].material.flatShading, true);
   drawn.dispose();
   assert.equal(root.children.length, 0);
 });

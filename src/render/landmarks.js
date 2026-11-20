@@ -25,7 +25,7 @@ function barParts(bar) {
   const spheres = barSpheres(bar), a = v3(bar.a), b = v3(bar.b), axis = b.clone().sub(a), length = axis.length();
   if (spheres.length === 1) return [new THREE.IcosahedronGeometry(spheres[0].radius, 1).translate(...spheres[0].pos)];
   axis.divideScalar(length);
-  const body = onto(new THREE.CylinderGeometry(bar.r1, bar.r0, length, SIDES), axis, a.clone().add(b).multiplyScalar(0.5));
+  const body = onto(new THREE.CylinderGeometry(bar.r1, bar.r0, length, SIDES, 1, true), axis, a.clone().add(b).multiplyScalar(0.5));
   const dome = (sphere, end, dir) => {
     const c = v3(sphere.pos), open = Math.acos(Math.min(1, c.distanceTo(end) / sphere.radius));
     return onto(new THREE.SphereGeometry(sphere.radius, SIDES, 3, 0, Math.PI * 2, 0, open), dir, c);
@@ -48,7 +48,7 @@ export function landmarkGeometry(landmark) {
 
 /** The landmark of `sim` (on a surface) under `root`: `dispose()` takes it away and frees it. */
 export function createLandmark(sim, root) {
-  const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const mesh = new THREE.Mesh(landmarkGeometry(sim.landmark), material);
   mesh.geometry.computeBoundingSphere();
   root.add(mesh);

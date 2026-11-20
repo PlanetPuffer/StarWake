@@ -10,15 +10,9 @@ it), and add new deferred findings here in the PR that defers them.
 - Every site shares one `polygonOffset` material, so the paving and the structures share one depth bias.
 - `hitsTerrain` (sim/world.js) returns `false`, `true` or an obstacle entry: three types from one function.
 - Untested paths: grind skipping structures, structures on a surface with a boss.
-- The shared `_c` scratch vector in sim/world.js can be overwritten across calls (`burst` now clones its own).
-- The rocky landmark's wreck is smooth-shaded (its lathe normals, no `flatShading`) where space hulks are faceted;
-  render/landmarks.js's header says flat-shaded.
 - No room for a landmark throws (`planLandmark`), where `planHulks` and `planSites` degrade; 0 failures in 1,500
   surfaces tried.
-- Each landmark bar draws end caps hidden inside its end domes, about 14% of its vertices; `openEnded` drops them.
 - A wreck's broken-off stern can cut into its bow (its turn may swing back across the bow's line).
-- The landmark mimic test asserts `reach`, weaker than the `reach + SPOT_CLEAR` the code keeps.
-- `barSpheres` (gen/landmarks.js) repeats the sites' `column` (gen/sites.js) for any direction; fold them together.
 
 ## Surfaces: ground detail and props (PRs #24, #25)
 
