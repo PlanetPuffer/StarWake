@@ -14,8 +14,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Surfaces: ground detail and props (PRs #24, #25)
 
-- `customProgramCacheKey` ignores the wrapped patch; anything reusing `groundDetail` must key on it.
-- The crust glow reads the lava level from `uShore.x`, a slot shared with the shore.
 - The spec's `gfx.compile` test for the ground detail became string checks: compiling needs a WebGL context,
   which no node test has.
 - A quality toggle while paused leaves the frozen frame's fine detail stale until play resumes.
