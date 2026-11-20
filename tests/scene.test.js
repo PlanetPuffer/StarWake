@@ -4,7 +4,8 @@ import {
   planSector, nextEnvironment, seedFor, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
   FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, BOUNDARY_RADIUS,
 } from '../src/gen/scene.js';
-import { SLAB_HALF } from '../src/gen/field.js';
+import { SLAB_HALF, planField } from '../src/gen/field.js';
+import { createRng } from '../src/core/rng.js';
 import { BIOMES, groundPalettes, planSurface } from '../src/gen/terrain.js';
 import { HULK_SPACING } from '../src/gen/hulks.js';
 
@@ -46,7 +47,7 @@ test('the sky has eight palettes', () => {
 });
 
 for (const env of ENVIRONMENTS) {
-  for (const seed of [1, 2, 3]) {
+  for (const seed of [1, 2, 3, 17, 58, 101, 256, 731]) {
     test(`${env} field is well formed (seed ${seed})`, () => {
       const plan = planSector(seed, env);
       const recipe = RECIPES[env];
@@ -121,8 +122,13 @@ test('generation over many seeds finishes quickly', () => {
   assert.ok(Date.now() - t0 < 6000, `${Date.now() - t0} ms`);
 });
 
+test('a debris field with no hulks scatters its wreckage', () => {
+  const rocks = planField(createRng(1), { count: 40, maxRadius: 12, shape: 'debris', hulks: [] });
+  assert.ok(rocks.length > 30, `only ${rocks.length} rocks`);
+});
+
 test('a wreck field holds 3–6 hulks clear of the spawn, the rocks and each other', () => {
-  for (let seed = 1; seed <= 5; seed++) {
+  for (let seed = 1; seed <= 60; seed++) {
     const { wrecks, asteroids } = planSector(seed, 'wrecks');
     assert.ok(wrecks.length >= 3 && wrecks.length <= 6, `seed ${seed}: ${wrecks.length} hulks`);
     const spheres = wrecks.map((w) => w.pieces.flatMap((p) => p.centers.map((c) => ({ pos: c, radius: p.radius }))));

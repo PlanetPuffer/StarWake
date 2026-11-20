@@ -3,56 +3,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createSim, EVENT_TYPES } from '../src/sim/world.js';
-import { forwardOf, upOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
+import { DT, arena as kitArena, controls as kitControls, killPlayer, run } from './simkit.js';
 
-const DT = 1 / 60;
-// createSim takes a valid loadout, as mergeLoadout makes one.
-const loadout = (...ids) => mergeLoadout({ secondarySlots: ids.length, secondaries: [0, 1, 2].map((i) => (ids[i] ? { id: ids[i], level: 1 } : null)) });
+const loadout = (...ids) => ({ secondarySlots: ids.length, secondaries: [0, 1, 2].map((i) => (ids[i] ? { id: ids[i], level: 1 } : null)) });
 const facing = (from, to) => new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, new Vector3(0, 1, 0)));
 const finite = (v) => Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 
 /** Controls that hold the player's heading (or aim at `aimAt`), plus overrides. */
-function controls(sim, extra = {}, aimAt = null) {
-  const p = sim.player.flight;
-  const aimDir = aimAt ? aimAt.clone().sub(p.position).normalize() : forwardOf(p.quaternion, new Vector3());
-  return { aimDir, aimUp: upOf(p.quaternion, new Vector3()), throttle: 0, boost: false, fire: false, secondary: false, select: null, ...extra };
-}
+const controls = (sim, extra = {}, aimAt = null) =>
+  kitControls(sim, aimAt ? { aimDir: aimAt.clone().sub(sim.player.flight.position).normalize(), ...extra } : extra);
 
-/** A sim with rocks moved far away, so nothing but the ships under test is in the line of fire. */
-function arena(ids, seed = 5) {
-  const sim = createSim({ seed, loadout: loadout(...ids) });
-  sim.invincible = true;
-  for (const a of sim.asteroids) a.pos.multiplyScalar(50);
-  sim.obstacleGrid.clear();
-  return sim;
-}
+/** simkit's arena (rocks moved far away), armed with the secondaries `ids` at level 1. */
+const arena = (ids) => kitArena(loadout(...ids));
 
 /** Keep `ship` parked at `offset` from the player, still and stunned, until it dies. */
 function park(sim, ship, offset) {
   ship.flight.position.copy(sim.player.flight.position).add(offset);
   ship.flight.velocity.set(0, 0, 0);
   ship.stun = 10;
-}
-
-function run(sim, seconds, make, each) {
-  const events = [];
-  for (let i = 0; i < Math.round(seconds / DT); i++) {
-    each?.();
-    sim.step(DT, make());
-    events.push(...sim.drainEvents());
-  }
-  return events;
-}
-
-/** Shoot the (not invincible) player dead with an enemy bolt, holding `extra` controls; returns the events. */
-function killPlayer(sim, extra = {}) {
-  sim.player.dmg.shield = 0;
-  sim.player.dmg.hull = 1;
-  sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 0, -3)), vel: new Vector3(0, 0, 300), damage: 50, owner: 'enemy', life: 1, radius: 0.6 });
-  const ev = run(sim, DT * 3, () => controls(sim, extra));
-  assert.ok(ev.some((e) => e.type === 'playerDestroyed'));
-  return ev;
 }
 
 
@@ -76,14 +45,14 @@ test('a locked seeker hits a crossing dart at 300 units', () => {
 test('an early seeker flies straight', () => {
   const sim = arena(['seeker']);
   const dart = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -300)));
-  run(sim, 0.3, () => controls(sim, { secondary: true }, dart.flight.position), () => park(sim, dart, new Vector3(0, 0, -300)));
-  run(sim, DT, () => controls(sim), () => park(sim, dart, new Vector3(0, 0, -300)));
+  run(sim, 0.3, () => (park(sim, dart, new Vector3(0, 0, -300)), controls(sim, { secondary: true }, dart.flight.position)));
+  run(sim, DT, () => (park(sim, dart, new Vector3(0, 0, -300)), controls(sim)));
   let missile = null;
   sim.ordnance.forEachActive((o) => { missile = o; });
   assert.ok(missile, 'a missile is out');
   assert.equal(missile.target, null);
   const heading = missile.vel.clone();
-  run(sim, 1, () => controls(sim), () => park(sim, dart, new Vector3(0, 0, -300)));
+  run(sim, 1, () => (park(sim, dart, new Vector3(0, 0, -300)), controls(sim)));
   assert.ok(missile.vel.angleTo(heading) < 1e-9);
 });
 
@@ -92,9 +61,9 @@ test('a swarm with three painted targets launches six missiles, two at each', ()
   const offsets = [new Vector3(-30, 0, -200), new Vector3(0, 10, -220), new Vector3(30, 0, -200)];
   const darts = offsets.map((o) => sim.spawnEnemy('dart', sim.player.flight.position.clone().add(o)));
   const keep = () => darts.forEach((d, i) => park(sim, d, offsets[i]));
-  const ev = run(sim, 0.6, () => controls(sim, { secondary: true }), keep);
+  const ev = run(sim, 0.6, () => (keep(), controls(sim, { secondary: true })));
   assert.equal(ev.filter((e) => e.type === 'paint').length, 3);
-  run(sim, DT, () => controls(sim), keep);
+  run(sim, DT, () => (keep(), controls(sim)));
   const per = new Map();
   sim.ordnance.forEachActive((o) => per.set(o.targetId, (per.get(o.targetId) ?? 0) + 1));
   assert.deepEqual([...per.keys()].sort(), darts.map((d) => d.id).sort());
@@ -106,12 +75,12 @@ test('a charged lance damages every ship on its line and an early release spends
   const near = new Vector3(0, 0, -200), far = new Vector3(0, 0, -450), off = new Vector3(120, 0, -300);
   const [a, b, c] = [near, far, off].map((o) => sim.spawnEnemy('strafer', sim.player.flight.position.clone().add(o)));
   const keep = () => { park(sim, a, near); park(sim, b, far); park(sim, c, off); };
-  let ev = run(sim, 0.6, () => controls(sim, { secondary: true }), keep);
-  ev = ev.concat(run(sim, DT, () => controls(sim), keep));
+  let ev = run(sim, 0.6, () => (keep(), controls(sim, { secondary: true })));
+  ev = ev.concat(run(sim, DT, () => (keep(), controls(sim))));
   assert.ok(!ev.some((e) => e.type === 'beam'), 'released early: no beam');
   assert.equal(sim.player.secondaries[0].charges, 1, 'released early: nothing spent');
-  run(sim, 1.3, () => controls(sim, { secondary: true }), keep);
-  ev = run(sim, DT, () => controls(sim), keep);
+  run(sim, 1.3, () => (keep(), controls(sim, { secondary: true })));
+  ev = run(sim, DT, () => (keep(), controls(sim)));
   const beam = ev.find((e) => e.type === 'beam');
   assert.ok(beam, 'released charged: a beam');
   assert.ok(beam.to.distanceTo(beam.from) > 1000, 'it reaches past both ships');
@@ -250,7 +219,7 @@ test('firing with the ordnance pool full spends no charge', () => {
   assert.equal(flak.charges, flak.stats.charges);
   const dart = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -150)));
   run(sim, DT, () => controls(sim, { select: 2 }));
-  ev = ev.concat(run(sim, 0.3, () => controls(sim, { secondary: true }), () => park(sim, dart, new Vector3(0, 0, -150))));
+  ev = ev.concat(run(sim, 0.3, () => (park(sim, dart, new Vector3(0, 0, -150)), controls(sim, { secondary: true }))));
   ev = ev.concat(run(sim, DT, () => controls(sim)));
   assert.equal(swarm.charges, swarm.stats.charges);
   assert.ok(!ev.some((e) => e.type === 'missile' || e.type === 'burst'));
@@ -260,7 +229,7 @@ test('a lock held at death fires nothing from the wreck', () => {
   const sim = arena(['seeker']);
   sim.invincible = false;
   const dart = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -250)));
-  run(sim, 1, () => controls(sim, { secondary: true }, dart.flight.position), () => park(sim, dart, new Vector3(0, 0, -250)));
+  run(sim, 1, () => (park(sim, dart, new Vector3(0, 0, -250)), controls(sim, { secondary: true }, dart.flight.position)));
   assert.equal(sim.player.secondaries[0].phase, 'locked');
   killPlayer(sim, { secondary: true });
   const ev = run(sim, 2.5, () => controls(sim));
@@ -273,7 +242,7 @@ test('a lock held at death fires nothing from the wreck', () => {
 test('switching slots mid-hold drops the hold, and the still-held trigger does not fire the new weapon', () => {
   const sim = arena(['seeker', 'flak']);
   const dart = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -250)));
-  run(sim, 1, () => controls(sim, { secondary: true }, dart.flight.position), () => park(sim, dart, new Vector3(0, 0, -250)));
+  run(sim, 1, () => (park(sim, dart, new Vector3(0, 0, -250)), controls(sim, { secondary: true }, dart.flight.position)));
   assert.equal(sim.player.secondaries[0].phase, 'locked');
   let ev = run(sim, DT, () => controls(sim, { secondary: true, select: 1 }));
   ev = ev.concat(run(sim, 0.5, () => controls(sim, { secondary: true })));
@@ -315,7 +284,7 @@ test('smoke: 60 s of combat cycling every secondary stays sane', () => {
 
 /** 30 s of a sector-3 fight firing and switching between three secondaries. */
 function smokeSecondaries(ids) {
-  const sim = createSim({ seed: 2, loadout: loadout(...ids), sector: { number: 3 } });
+  const sim = createSim({ seed: 2, loadout: mergeLoadout(loadout(...ids)), sector: { number: 3 } });
   sim.invincible = true;
   for (let i = 0; i < 30 / DT; i++) {
     const e = sim.enemies[0];

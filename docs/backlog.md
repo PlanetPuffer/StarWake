@@ -8,7 +8,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 - Every site shares one `polygonOffset` material, so the paving and the structures share one depth bias.
 - `hitsTerrain` (sim/world.js) returns `false`, `true` or an obstacle entry: three types from one function.
-- Untested paths: grind skipping structures, structures on a surface with a boss.
 - No room for a landmark throws (`planLandmark`), where `planHulks` and `planSites` degrade; 0 failures in 1,500
   surfaces tried.
 - A wreck's broken-off stern can cut into its bow (its turn may swing back across the bow's line).
@@ -17,8 +16,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - `customProgramCacheKey` ignores the wrapped patch; anything reusing `groundDetail` must key on it.
 - The crust glow reads the lava level from `uShore.x`, a slot shared with the shore.
-- Test gaps: the ocean shore-level assertion cannot fail (level 0 is the fallback); a shore without liquid is
-  untested; `crust.width > 0` is not pinned; the spec's `gfx.compile` test became string checks.
+- The spec's `gfx.compile` test for the ground detail became string checks: compiling needs a WebGL context,
+  which no node test has.
 - A quality toggle while paused leaves the frozen frame's fine detail stale until play resumes.
 - The pull-up weakness behind the surface-fight test's seed change: ships pulling up late over rising ground.
 
@@ -28,10 +27,6 @@ it), and add new deferred findings here in the PR that defers them.
 - A corona's ringed planet can have its rings pass through the star (11 of 2,000 corona seeds).
 - A landing scatter volley sends 8 hit events in one step, so 8 hit sounds stack; needs a listen before changing
   the mix.
-- The debris sampler would throw if a wreck field placed no hulks (never in 1,000 seeds).
 
 ## Tests
 
-- Rock-count and hulk-count assertions run on seeds 1–5 only (a 1,000-seed run was clean).
-- `secondaries.test.js`: its arena is not pinned to `belt` (seed 5 is now a corona), and it keeps its own sim
-  helpers beside `tests/simkit.js`.

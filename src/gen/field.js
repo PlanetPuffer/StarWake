@@ -48,10 +48,10 @@ function sampler(r, shape, normal, hulks) {
         v[1] *= 0.5;
         return v;
       };
-    case 'debris': { // wreckage: most chunks drift near a hulk, the rest are scattered
+    case 'debris': { // wreckage: most chunks drift near a hulk, the rest (all of it, with no hulk) are scattered
       const scatter = sampler(r, 'sparse');
       return () => {
-        if (!r.chance(0.65)) return scatter();
+        if (!hulks.length || !r.chance(0.65)) return scatter();
         const h = r.pick(hulks);
         return add(h.pos, scale(unitVector(r), h.radius + Math.abs(gaussian(r)) * 90 + 10));
       };

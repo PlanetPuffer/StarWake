@@ -418,8 +418,8 @@ export function createSim({
     },
     /**
      * A boss of `role` (the carrier by default) arrives at `position` (or BOSS_AHEAD from the player, inside the
-     * arena and clear of the big bodies) with its parts pinned on, in its livery. Null if a boss already flies
-     * or there is no room.
+     * arena and clear of the big bodies) with its parts pinned on, in its livery. Null if a boss already flies,
+     * on a surface, or if there is no room.
      */
     spawnBoss(position, role = 'carrier') {
       if (sim.boss || terrain) return null; // bosses stay in space

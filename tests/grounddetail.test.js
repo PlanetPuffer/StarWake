@@ -29,8 +29,14 @@ test('the uniforms follow the terrain: ripples across the wind, snow over the me
   assert.ok(desert.uRipple.value.w > 0);
   const ice = t('ice');
   assert.equal(detailUniforms(ice).uSnow.value.x, ice.mean + GROUND_DETAIL.ice.snow.above);
-  const ocean = t('ocean');
-  assert.equal(detailUniforms(ocean).uShore.value.x, ocean.plan.liquid.level);
+  // The sea lies at 0, the uniform's fallback, so the level is read off the same sea raised to 7.
+  const ocean = t('ocean'), raised = { ...ocean, plan: { ...ocean.plan, liquid: { ...ocean.plan.liquid, level: 7 } } };
+  assert.deepEqual(detailUniforms(raised).uShore.value.toArray(), [7, GROUND_DETAIL.ocean.shore.band, GROUND_DETAIL.ocean.shore.darken]);
+  const dry = { ...ocean, plan: { ...ocean.plan, liquid: null } }; // a shore entry with no water: no shore
+  assert.equal(detailUniforms(dry).uShore.value.z, 0);
+  const crust = detailUniforms(t('lava')).uCrust.value;
+  assert.ok(crust.y > 0 && crust.z > 0, 'the lava cracks have no width or glow');
+  assert.deepEqual(crust.toArray(), [GROUND_DETAIL.lava.crust.scale, GROUND_DETAIL.lava.crust.width, GROUND_DETAIL.lava.crust.glow]);
   const rocky = detailUniforms(t('rocky'));
   assert.equal(rocky.uRipple.value.w, 0);
   assert.equal(rocky.uShore.value.z, 0);
