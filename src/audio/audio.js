@@ -1,4 +1,4 @@
-// Every sound is synthesized with Web Audio: an ambient drone pad, the engine
+// Every sound is synthesized with Web Audio: the music (planned in music.js), the engine
 // hum, blasters, hits, explosions, boost, the shield-down alarm, and the
 // secondaries (lock ticks and tone, missiles, the lance's charge and beam, flak,
 // mines and the EMP), the scatter gun and rail driver, and the modules (cloak on
@@ -6,7 +6,13 @@
 // AudioContext (or if it refuses to start) a silent stand-in with the same
 // interface is returned, so the game never has to check.
 
+import { STEPS, STEP_DUR, createScheduler, layerGains, notesAt, planMusic } from './music.js';
+
 const MASTER = 0.7;
+const MUSIC_LEVEL = 0.32;       // the band under the effects, about -10 dB
+const MUSIC_LOOKAHEAD = 0.12;   // s of notes queued ahead of the clock
+const MUSIC_TICK = 25;          // ms between scheduler ticks
+const LAYER_FADE = STEPS * STEP_DUR / 3; // layers fade over about a bar
 const ENEMY_SHOT_GAP = 0.045; // s; many enemies firing at once would otherwise drown everything
 const LOCK_TICK_GAP = [0.12, 0.05]; // s between lock ticks as a lock starts and as it lands
 const NOOP = () => {};
@@ -19,7 +25,7 @@ function silent() {
     lockTick: NOOP, lockTone: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
     flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
     scatter: NOOP, rail: NOOP, cloak: NOOP, repair: NOOP, overdrive: NOOP, droneLaunch: NOOP,
-    waveHorn: NOOP, gateChime: NOOP, warp: NOOP, pickup: NOOP,
+    waveHorn: NOOP, gateChime: NOOP, warp: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP,
     setMuted(m) { a.muted = !!m; },
   };
   return a;
@@ -73,39 +79,84 @@ export function createAudio(Ctx = globalThis.AudioContext) {
     o.start(t);
     o.stop(t + dur + 0.05);
   }
-  function burst(t, dur, peak, filterType, f0, f1) {
+  function burst(t, dur, peak, filterType, f0, f1, dest) {
     const src = ctx.createBufferSource();
     src.buffer = white;
     const f = ctx.createBiquadFilter();
     f.type = filterType;
     f.frequency.setValueAtTime(f0, t);
     f.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    src.connect(f).connect(envelope(t, peak, 0.006, dur));
+    src.connect(f).connect(envelope(t, peak, 0.006, dur, dest));
     src.start(t, Math.random() * Math.max(0, white.duration - dur - 0.05)); // leave room for the whole sound
     src.stop(t + dur + 0.05);
   }
 
-  // Ambient pad: a detuned open fifth drifting under a slow filter sweep.
-  const padFilter = ctx.createBiquadFilter();
-  padFilter.type = 'lowpass';
-  padFilter.frequency.value = 420;
-  const padGain = ctx.createGain();
-  padGain.gain.value = 0.05;
-  padFilter.connect(padGain).connect(master);
-  for (const [freq, type, detune] of [[55, 'sawtooth', -6], [82.41, 'triangle', 4], [110, 'sawtooth', 7], [164.81, 'triangle', -3]]) {
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.value = freq;
-    o.detune.value = detune;
-    o.connect(padFilter);
-    o.start();
+  // The music: a bus under the effects, one gain per layer so the band can thin out and fill in.
+  const musicBus = ctx.createGain();
+  musicBus.gain.value = MUSIC_LEVEL;
+  musicBus.connect(master);
+  const layer = {};
+  for (const name of ['pad', 'arp', 'bass', 'drums']) {
+    layer[name] = ctx.createGain();
+    layer[name].connect(musicBus);
   }
-  const lfo = ctx.createOscillator();
-  lfo.frequency.value = 0.07;
-  const lfoDepth = ctx.createGain();
-  lfoDepth.gain.value = 180;
-  lfo.connect(lfoDepth).connect(padFilter.frequency);
-  lfo.start();
+  const padTone = ctx.createBiquadFilter();
+  padTone.type = 'lowpass';
+  padTone.frequency.value = 1100;
+  padTone.connect(layer.pad);
+  const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+  /** One note per voice: the pad swells under the bar, the arpeggio plucks, the bass growls, the drums tap. */
+  const voices = {
+    pad(n, t) {
+      const len = n.length * STEP_DUR;
+      for (const detune of [-7, 7]) {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = hz(n.midi);
+        o.detune.value = detune;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.03, t + len * 0.35);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + len * 1.05);
+        o.connect(g).connect(padTone);
+        o.start(t);
+        o.stop(t + len * 1.1);
+      }
+    },
+    arp(n, t) {
+      tone('triangle', hz(n.midi), hz(n.midi), t, 0.22, 0.09, layer.arp);
+    },
+    bass(n, t) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(900, t);
+      f.frequency.exponentialRampToValueAtTime(160, t + n.length * STEP_DUR);
+      f.connect(layer.bass);
+      tone('sawtooth', hz(n.midi), hz(n.midi), t, n.length * STEP_DUR, 0.16, f);
+    },
+    kick(n, t) {
+      tone('sine', 130, 42, t, 0.2, 0.5, layer.drums);
+    },
+    hat(n, t) {
+      burst(t, 0.035, 0.06, 'highpass', 8000, 6000, layer.drums);
+    },
+  };
+  let plan = null;
+  let intensity = 'calm';
+  function setLayers(at) {
+    const gains = layerGains(intensity);
+    for (const name of Object.keys(layer)) layer[name].gain.setTargetAtTime(gains[name], at, LAYER_FADE);
+  }
+  setLayers(0);
+  const scheduler = createScheduler({
+    now: () => ctx.currentTime,
+    stepDur: STEP_DUR,
+    lookahead: MUSIC_LOOKAHEAD,
+    play(i, t) {
+      for (const n of notesAt(plan, Math.floor(i / STEPS), i % STEPS, intensity)) voices[n.voice](n, t);
+    },
+  });
+  let ticking = false;
 
   // Engine: brown noise and a low saw through a lowpass that opens with throttle.
   const engFilter = ctx.createBiquadFilter();
@@ -152,41 +203,68 @@ export function createAudio(Ctx = globalThis.AudioContext) {
     },
     /** The pulse blasters; `gain` below 1 for the wingman drone's quieter guns. */
     blaster(gain = 1) {
-      const t = ctx.currentTime, f = 900 * (1 + (Math.random() - 0.5) * 0.08);
-      tone('square', f, f * 0.2, t, 0.11, 0.07 * gain);
-      burst(t, 0.05, 0.05 * gain, 'highpass', 3000, 1500);
+      const t = ctx.currentTime, f = 1250 * (1 + (Math.random() - 0.5) * 0.08);
+      tone('square', f, f * 0.22, t, 0.09, 0.05 * gain);
+      tone('triangle', f * 2, f * 0.5, t, 0.07, 0.04 * gain);
+      burst(t, 0.03, 0.04 * gain, 'highpass', 5000, 3000);
     },
+    /** A shotgun: a thump, the blast, and the pellets' rattle just after. */
     scatter() {
       const t = ctx.currentTime;
-      burst(t, 0.13, 0.17, 'lowpass', 3200, 380);
-      tone('square', 250, 85, t, 0.11, 0.07);
+      tone('sine', 190, 48, t, 0.16, 0.28);
+      burst(t, 0.16, 0.2, 'lowpass', 3000, 300);
+      burst(t + 0.03, 0.12, 0.06, 'bandpass', 2400, 1200);
     },
+    /** A crack, then a ring like struck metal (two inharmonic partials), over a recoil thud. */
     rail() {
       const t = ctx.currentTime;
-      burst(t, 0.07, 0.2, 'highpass', 6500, 2600);
-      tone('sawtooth', 2600, 280, t, 0.26, 0.08);
-      tone('sine', 120, 48, t, 0.32, 0.2);
+      burst(t, 0.05, 0.22, 'highpass', 7000, 3000);
+      tone('sine', 1870, 1840, t, 0.6, 0.05);
+      tone('sine', 2710, 2690, t, 0.45, 0.03);
+      tone('sine', 120, 46, t, 0.3, 0.22);
     },
+    /** The enemy's guns: a falling saw, its pitch wobbled by a sine (FM) into a buzz nothing of yours makes. */
     enemyBlaster(gain = 1) {
       const t = ctx.currentTime;
       if (gain < 0.02 || t - lastEnemyShot < ENEMY_SHOT_GAP) return;
       lastEnemyShot = t;
-      tone('sawtooth', 520, 120, t, 0.16, 0.06 * gain);
+      const carrier = ctx.createOscillator();
+      carrier.type = 'sawtooth';
+      carrier.frequency.setValueAtTime(560, t);
+      carrier.frequency.exponentialRampToValueAtTime(140, t + 0.16);
+      const mod = ctx.createOscillator();
+      mod.type = 'sine';
+      mod.frequency.value = 73;
+      const depth = ctx.createGain();
+      depth.gain.value = 180;
+      mod.connect(depth).connect(carrier.frequency);
+      carrier.connect(envelope(t, 0.06 * gain, 0.004, 0.16));
+      for (const o of [carrier, mod]) {
+        o.start(t);
+        o.stop(t + 0.21);
+      }
     },
+    /** Shields ring like glass (high inharmonic sines and a sparkle); the hull crunches. */
     hit(shield, gain = 1) {
       if (gain < 0.02) return;
       const t = ctx.currentTime;
-      if (shield) tone('sine', 1600, 700, t, 0.09, 0.08 * gain);
-      else {
-        burst(t, 0.12, 0.14 * gain, 'lowpass', 1200, 300);
-        tone('sine', 150, 60, t, 0.14, 0.12 * gain);
+      if (shield) {
+        tone('sine', 3100, 2950, t, 0.18, 0.05 * gain);
+        tone('sine', 4650, 4400, t, 0.12, 0.03 * gain);
+        burst(t, 0.06, 0.05 * gain, 'bandpass', 7000, 5000);
+      } else {
+        burst(t, 0.12, 0.14 * gain, 'lowpass', 1100, 250);
+        burst(t, 0.09, 0.08 * gain, 'bandpass', 2200, 700);
+        tone('square', 95, 45, t, 0.12, 0.05 * gain);
       }
     },
+    /** A boom over a sub drop, with a crackle of debris in its tail. */
     explosion(size, gain = 1) {
       if (gain < 0.02) return;
       const t = ctx.currentTime, dur = 0.5 + size * 0.25, loud = Math.min(1, 0.4 + size / 3) * gain;
       burst(t, dur, 0.35 * loud, 'lowpass', 1800, 160);
       tone('sine', 90, 32, t, 0.45, 0.4 * loud);
+      burst(t + 0.08, dur * 0.8, 0.07 * loud, 'highpass', 2500, 900);
     },
     boost(on) {
       const t = ctx.currentTime;
@@ -222,8 +300,8 @@ export function createAudio(Ctx = globalThis.AudioContext) {
     },
     missile(count = 1) {
       const t = ctx.currentTime, loud = Math.min(1.6, 0.8 + count * 0.08);
-      burst(t, 0.55, 0.12 * loud, 'bandpass', 500, 3200);
-      tone('sawtooth', 160, 640, t, 0.3, 0.04 * loud);
+      tone('triangle', 420, 80, t, 0.07, 0.1 * loud);
+      burst(t + 0.02, 0.6, 0.12 * loud, 'bandpass', 380, 2800);
     },
     /** The lance's charge, 0 (silent) to 1 (full). */
     setCharge(level) {
@@ -244,7 +322,9 @@ export function createAudio(Ctx = globalThis.AudioContext) {
       burst(t, 0.08, 0.1, 'lowpass', 2400, 700);
     },
     mineDrop() {
-      tone('sine', 240, 130, ctx.currentTime, 0.14, 0.09);
+      const t = ctx.currentTime;
+      tone('sine', 200, 70, t, 0.12, 0.14);
+      burst(t, 0.04, 0.06, 'lowpass', 1500, 400);
     },
     mineArm(gain = 1) {
       if (gain < 0.02) return;
@@ -252,11 +332,30 @@ export function createAudio(Ctx = globalThis.AudioContext) {
       tone('square', 1500, 1500, t, 0.035, 0.04 * gain);
       tone('square', 1500, 1500, t + 0.09, 0.035, 0.04 * gain);
     },
+    /** A wub: a low saw through a resonant lowpass swept by a slowing sine, over the discharge's hiss. */
     emp() {
       const t = ctx.currentTime;
-      tone('sine', 130, 28, t, 0.9, 0.4);
-      burst(t, 0.9, 0.18, 'bandpass', 3500, 180);
-      tone('square', 62, 41, t, 0.5, 0.06);
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.Q.value = 6;
+      f.frequency.value = 500;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(8, t);
+      lfo.frequency.exponentialRampToValueAtTime(2, t + 0.9);
+      const sweep = ctx.createGain();
+      sweep.gain.value = 420;
+      lfo.connect(sweep).connect(f.frequency);
+      const saw = ctx.createOscillator();
+      saw.type = 'sawtooth';
+      saw.frequency.setValueAtTime(55, t);
+      saw.frequency.exponentialRampToValueAtTime(38, t + 0.9);
+      saw.connect(f).connect(envelope(t, 0.3, 0.01, 0.9));
+      for (const o of [lfo, saw]) {
+        o.start(t);
+        o.stop(t + 0.95);
+      }
+      burst(t, 0.9, 0.14, 'bandpass', 3500, 180);
     },
     /** Cloaking falls away into a hush; uncloaking rises back out of it. */
     cloak(on) {
@@ -319,6 +418,23 @@ export function createAudio(Ctx = globalThis.AudioContext) {
       const f = kind === 'credits' ? 1320 : 880;
       tone('triangle', f, f * 1.5, t, 0.08, 0.07);
       tone('triangle', f * 1.5, f * 2, t + 0.07, 0.08, 0.05);
+    },
+    /** This sector's music, from its seed and environment; it starts again from its first bar. */
+    setMusic(seed, environment) {
+      plan = planMusic(seed, environment);
+      scheduler.start();
+      if (ticking) return;
+      ticking = true;
+      // A timer rather than the game loop, so the music keeps time through menus; a suspended context (pause) is skipped.
+      setInterval(() => {
+        if (ctx.state === 'running') scheduler.tick();
+      }, MUSIC_TICK);
+    },
+    /** 'calm', 'fight' or 'lift' (see music.js intensityFor); layers fade to it over about a bar. */
+    setIntensity(next) {
+      if (next === intensity) return;
+      intensity = next;
+      setLayers(ctx.currentTime);
     },
     setMuted(m) {
       audio.muted = !!m;
