@@ -116,6 +116,7 @@ const TARGET_KEEP = 1.5;       // a current target is kept until it leaves 1.5×
 const TARGET_SWITCH = 0.5;     // …or a rival sits at less than half its angle from the aim
 export const CONVERGE_RANGE = 250; // where the player's guns meet with nothing targeted
 const MAX_ORDNANCE = 160;
+const MAX_FLARES = 32;         // a level-5 press throws 12, and they burn out (6 s) before it cools down (10 s)
 const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus this
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
@@ -133,7 +134,7 @@ const FLARE_TILT = 10;         // …each this many degrees up from it
 const FLARE_LIFT = 1;          // over a surface a flare is held at least this high above the ground
 const FLARE_TOUCH = ITEMS.flares.base.touch; // an enemy shot this close to a flare goes off on it
 const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
-const WARD_FACTOR = 0.25;      // an enemy a shield drone wards takes this share of the damage
+export const WARD_FACTOR = 0.25;      // an enemy a shield drone wards takes this share of the damage
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
 const BOSS_EDGE = 300;         // …at least this far inside the boundary…
 const BOSS_BODY = 120;         // …and this far beyond a body's heat
@@ -366,7 +367,7 @@ export function createSim({
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
-    flares: createFlares(), // the flares module's burning flares
+    flares: createFlares(MAX_FLARES), // the flares module's burning flares
     loadout: sector?.carry?.loadout ?? loadout, // a later leg of a planet sector goes on with the sector's (see takeCarry)
     enemies: [],
     rings: [],          // the jellies' shock rings: { center, r, hit }
@@ -2393,11 +2394,11 @@ export function createSim({
   }
 
   /**
-   * Ordnance that breaches (`factor` over 0: a penetration missile's) hit `t`, an enemy's body or a breakable
-   * structure: it is breached if it is still alive and takes one.
+   * Ordnance that breaches (`factor` over 0: a penetration missile's) hit `t`, an enemy's body or a structure: it
+   * is breached if it is still alive, can break (cover never can), and takes one.
    */
   function breachTarget(t, factor, time, at) {
-    if (factor <= 0 || !t.alive) return;
+    if (factor <= 0 || !t.alive || t.hp === Infinity) return;
     const structure = t.spheres !== undefined, big = structure ? structureBig(t.kind) : isBig(t.role);
     if (applyBreach(t.breach, factor, time, big)) emit({ type: 'breach', targetId: structure ? null : t.id, pos: at, big });
   }
@@ -2451,7 +2452,7 @@ export function createSim({
         if (met.structure && o.owner === 'player') {
           const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
           markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
-          if (s.hp !== Infinity) breachTarget(s, o.breachFactor, o.breachTime, at); // cover never is
+          breachTarget(s, o.breachFactor, o.breachTime, at);
         }
       }
     });

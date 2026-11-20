@@ -32,6 +32,7 @@ export function createFlaresView(scene, effects, max) {
   // Per pool slot: which flare it last drew (a new one starts its own smoke clock) and its time since the last puff.
   const ids = new Float64Array(max);
   const since = new Float32Array(max);
+  const meshes = [cores, halos];
 
   return {
     /** How many flares are drawn. */
@@ -51,13 +52,13 @@ export function createFlaresView(scene, effects, max) {
         since[i] += dt;
         for (; since[i] >= PUFF_EVERY; since[i] -= PUFF_EVERY) effects.smoke(f.flight.position, PUFF_SIZE);
       });
-      for (const mesh of [cores, halos]) {
+      for (const mesh of meshes) {
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;
       }
     },
     dispose() {
-      for (const mesh of [cores, halos]) {
+      for (const mesh of meshes) {
         scene.remove(mesh);
         mesh.geometry.dispose();
         mesh.material.dispose();

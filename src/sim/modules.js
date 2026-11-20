@@ -49,11 +49,8 @@ export function stepModule(m, held, dt) {
     return null;
   }
   if (!pressed) return null;
-  m.active = m.stats.duration;
-  if (m.active <= 0) {
-    m.active = 0;
-    m.cooldown = m.stats.cooldown;
-  }
+  if (m.stats.duration > 0) m.active = m.stats.duration;
+  else m.cooldown = m.stats.cooldown;
   return 'start';
 }
 

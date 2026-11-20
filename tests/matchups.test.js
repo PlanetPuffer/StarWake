@@ -7,6 +7,7 @@ import { STRUCTURES } from '../src/gen/sites.js';
 import { applyDamage, createDamageable } from '../src/sim/damage.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { BOSS_ARMOR } from '../src/sim/boss.js';
+import { WARD_FACTOR } from '../src/sim/world.js';
 import { Vector3 } from 'three';
 import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf } from './simkit.js';
 
@@ -257,7 +258,7 @@ test('a warded light ship takes the light entry times the ward, and reads strong
   const ev = run(sim, 1, () => (hold(), controls(sim, { fire: true })));
   const hits = hitsOn(ev, e);
   assert.ok(hits.length > 0);
-  close(lost(e), hits.length * sim.player.primary.shot.damage * 1.25 * 0.25, 1e-6);
+  close(lost(e), hits.length * sim.player.primary.shot.damage * 1.25 * WARD_FACTOR, 1e-6);
   assert.ok(hits.every((h) => h.effect === 'strong'));
   // A ward is not a shield: a kinetic slug reads by the light entry (×1), not the shield's (×0.75, weak).
   const rail = arena({ primary: { id: 'rail', level: 1 } });

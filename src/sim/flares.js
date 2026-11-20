@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 
 const FLARE_DRAG = 0.35; // a flare keeps this share of its speed each second
 
-export function createFlares(max = 32) {
+export function createFlares(max) {
   const slots = Array.from({ length: max }, (_, index) => ({
     // id is new for every flare, so a missile lured to one never follows the next flare in its slot.
     index, id: 0, alive: false, life: 0, lure: 0,

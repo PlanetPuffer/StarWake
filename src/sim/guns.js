@@ -1,6 +1,7 @@
 // Primary weapons: what the equipped primary fires this step, and the scatter
 // gun's pellet pattern. Pure; the world spawns the shots.
 import { ITEMS, statsFor } from './arsenal.js';
+import { kindOf } from './matchups.js';
 
 const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug' };
 const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the golden angle: sunflower spacing
@@ -14,7 +15,7 @@ export function createPrimary(id, level) {
   const st = statsFor(id, level);
   return {
     id, level, stats: st,
-    shot: { period: 0, damage: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: ITEMS[id].damageKind },
+    shot: { period: 0, damage: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id) },
   };
 }
 
