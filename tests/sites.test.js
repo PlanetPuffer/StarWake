@@ -328,7 +328,7 @@ test('an enemy breaking a nova shield never sets off a tank beside the player', 
   assert.equal(tank.hp, tank.hpMax, 'the nova hurt a tank');
 });
 
-test("a grinding body breaks rocks, never a structure: a leviathan's coil through a tank leaves it standing", () => {
+test("a grinding body never breaks a structure: a leviathan's coil through a tank leaves it standing", () => {
   const sim = inRun('rocky', 6, 1);
   const tank = sim.structures.find((s) => s.alive && s.kind === 'tank');
   const at = tank.spheres[0].pos.clone();

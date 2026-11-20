@@ -227,7 +227,6 @@ test('firing with the ordnance pool full spends no charge', () => {
 
 test('a lock held at death fires nothing from the wreck', () => {
   const sim = arena(['seeker']);
-  sim.invincible = false;
   const dart = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -250)));
   run(sim, 1, () => (park(sim, dart, new Vector3(0, 0, -250)), controls(sim, { secondary: true }, dart.flight.position)));
   assert.equal(sim.player.secondaries[0].phase, 'locked');
