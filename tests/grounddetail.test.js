@@ -59,6 +59,18 @@ test('the detail patch lands on the real lambert shader, after the radial fog, w
   }
 });
 
+test('every fine feature fades by the ground one pixel covers, not by distance, and the cracks spread rather than sparkle', () => {
+  const { material } = groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, 'lava')));
+  const shader = lambertShader();
+  material.onBeforeCompile(shader);
+  const body = shader.fragmentShader.slice(shader.fragmentShader.indexOf('vec3 groundDetail('));
+  const first = body.indexOf('fwidth(p)');
+  assert.ok(first > 0 && first < body.indexOf('if ('), 'the footprint is not taken before the first branch');
+  assert.ok(!body.includes('cameraPosition'), 'a fade still goes by distance');
+  for (const period of ['2.0', '12.0', 'uStrata.x', 'uRipple.z']) assert.ok(body.includes(`fade(${period})`), `nothing fades the ${period} feature`);
+  assert.match(body, /max\(uCrust\.y, /, 'the cracks do not widen with the footprint');
+});
+
 test('the patch fails loudly when an anchor it needs is missing', () => {
   const { material } = groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, 'rocky')));
   const shader = lambertShader();

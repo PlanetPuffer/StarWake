@@ -273,3 +273,9 @@ git commit -m "Ground detail: changelog and the plan's Built section"
 - The per-vertex sin-hash grain in `buildChunk` is gone: the shader's grain replaces it.
 - Checked by eye on every biome at High and Low; Low drops the ripples and fine grain and keeps the rest. No console
   errors.
+- After review: every fine feature fades by the ground one pixel covers (`fwidth` of the world position), not by
+  distance. The 12- and 2-unit grain, the strata and the ripples each fade once a pixel covers a quarter to half of
+  their period, and the lava cracks widen to the pixel and dim to match, so far cracks are a soft glow rather than
+  flickering dots. The old fade, by distance from 150 to 400 units, let the fine grain alias from about 75 units on
+  a low pass and never faded the coarse grain, the strata or the cracks.
+- The ripples take `fract` of their phase before turning it into an angle, so `sin` never sees thousands of radians.

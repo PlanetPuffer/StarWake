@@ -90,21 +90,26 @@ float dnoise(vec3 x) {
 }
 
 vec3 crackGlow = vec3(0.0); // set by groundDetail, added to the emissive light
+float footprint;           // the ground one pixel covers here, in units, set by groundDetail
+
+// 1 for a feature repeating every period units while a pixel covers well under half of it, falling to 0 by half:
+// finer than that, it would only crawl and sparkle as the view moves.
+float fade(float period) {
+  return 1.0 - smoothstep(0.25, 0.5, footprint / period);
+}
 
 // The ground's colour base at world point p with normal n, with its detail.
 vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
-  float dist = length(p - cameraPosition);
-  float near = 1.0 - smoothstep(150.0, 400.0, dist); // the fine parts fade out before they shimmer
-  bool fine = uFine > 0.5 && near > 0.0;
+  footprint = length(fwidth(p)); // taken before any branch: derivatives inside one are undefined
   vec3 col = mix(base, base * uPatchShade, uPatch.y * smoothstep(0.35, 0.65, dnoise(p / uPatch.x)));
   float steep = smoothstep(0.3, 0.5, 1.0 - n.y);
   if (uStrata.y > 0.0 && steep > 0.0) {
     float band = sin(p.y * 6.2832 / uStrata.x + dnoise(p * 0.02) * 6.0);
-    col *= 1.0 + uStrata.y * band * steep;
+    col *= 1.0 + uStrata.y * band * steep * fade(uStrata.x);
   }
-  if (uRipple.w > 0.0 && fine) {
-    float ripple = sin(dot(p.xz, uRipple.xy) * 6.2832 / uRipple.z + dnoise(p * 0.15) * 3.0);
-    col *= 1.0 + uRipple.w * ripple * smoothstep(0.88, 0.96, n.y) * smoothstep(0.3, 0.7, dnoise(p * 0.04)) * near;
+  if (uRipple.w > 0.0 && uFine > 0.5) {
+    float ripple = sin(fract(dot(p.xz, uRipple.xy) / uRipple.z) * 6.2832 + dnoise(p * 0.15) * 3.0);
+    col *= 1.0 + uRipple.w * ripple * smoothstep(0.88, 0.96, n.y) * smoothstep(0.3, 0.7, dnoise(p * 0.04)) * fade(uRipple.z);
   }
   if (uSnow.y > 0.0) {
     float line = uSnow.x + (dnoise(p * 0.03) - 0.5) * 30.0;
@@ -112,12 +117,15 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
   }
   if (uShore.z > 0.0) col *= 1.0 - uShore.z * (1.0 - smoothstep(uShore.x, uShore.x + uShore.y, p.y));
   if (uCrust.z > 0.0) {
-    float crack = 1.0 - smoothstep(0.0, uCrust.y, abs(dnoise(p / uCrust.x) - 0.5));
+    // A crack is a thin band of the noise; where a pixel would cover more than the band, the band widens to the
+    // pixel and dims to match, so far cracks blur into a soft glow instead of flickering dots.
+    float width = max(uCrust.y, footprint / uCrust.x);
+    float crack = (1.0 - smoothstep(0.0, width, abs(dnoise(p / uCrust.x) - 0.5))) * uCrust.y / width;
     col = mix(col, col * 0.4, crack);
     crackGlow = vec3(1.0, 0.42, 0.12) * uCrust.z * crack * (1.0 - smoothstep(uShore.x, uShore.x + 40.0, p.y));
   }
-  float grain = dnoise(p / 12.0) - 0.5;
-  if (fine) grain += (dnoise(p / 2.0) - 0.5) * near;
+  float grain = (dnoise(p / 12.0) - 0.5) * fade(12.0);
+  if (uFine > 0.5) grain += (dnoise(p / 2.0) - 0.5) * fade(2.0);
   return col * (1.0 + uGrain * grain);
 }
 `;

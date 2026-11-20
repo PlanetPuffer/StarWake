@@ -111,8 +111,9 @@ const SKY_FRAGMENT = /* glsl */ `
   }`;
 
 /**
- * The surface world of `sim` (whose `terrain` is set) under `root`: `update(time, camera)` each frame streams the
- * chunks and moves the sky, liquid and clouds with the camera; `dispose()` frees what it built.
+ * The surface world of `sim` (whose `terrain` is set) under `root`: `update(time, camera, quality)` each frame sets
+ * the ground's detail for the quality, streams the chunks and moves the sky, liquid and clouds with the camera;
+ * `dispose()` frees what it built.
  */
 export function createSurfaceWorld(sim, root, scene) {
   const { terrain } = sim;
