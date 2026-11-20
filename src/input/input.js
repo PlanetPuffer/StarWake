@@ -56,7 +56,20 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
     throttle: k('KeyW') - k('KeyS'),
     boost: input.isDown('Space'),
     fire: input.fire,
+    secondary: input.secondary,
+    select: takeSelection(input, player),
   };
+}
+
+/** The slot a number key or the wheel asked for since last step, handed over once (null if none or no change). */
+function takeSelection(input, player) {
+  const { selectSlot, selectStep } = input;
+  input.selectSlot = null;
+  input.selectStep = 0;
+  if (selectSlot !== null) return selectSlot;
+  if (selectStep === 0) return null;
+  const n = player.secondaries.length;
+  return n < 2 ? null : (((player.selected + selectStep) % n) + n) % n;
 }
 
 /**
@@ -87,6 +100,9 @@ export function createInput(element, { tuning, aim }) {
     steerArmed: false,
     viewport: { width: window.innerWidth, height: window.innerHeight },
     fire: false,
+    secondary: false, // right mouse: the selected secondary's trigger
+    selectSlot: null, // a secondary slot asked for by 1 / 2 / 3, until the next step takes it
+    selectStep: 0,    // the wheel's +1 / -1 through the equipped secondaries, likewise
     locked: false,
     lockPending: false,
     lockFailed: false,
@@ -109,6 +125,8 @@ export function createInput(element, { tuning, aim }) {
 
   window.addEventListener('keydown', (e) => {
     down.add(e.code);
+    // 1 / 2 / 3 pick a secondary slot; with Shift they are debug keys (main.js).
+    if (input.active && !e.shiftKey && !e.repeat && /^Digit[123]$/.test(e.code)) input.selectSlot = Number(e.code.slice(5)) - 1;
     // Keep these keys from scrolling or typing in flight, but leave form fields (the tuning panel) alone.
     if (e.target.closest?.('input, textarea, select, button')) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Backquote') e.preventDefault();
@@ -117,7 +135,11 @@ export function createInput(element, { tuning, aim }) {
   window.addEventListener('blur', () => {
     down.clear();
     input.fire = false;
+    input.secondary = false;
   });
+  window.addEventListener('wheel', (e) => {
+    if (input.active && e.deltaY !== 0) input.selectStep = Math.sign(e.deltaY);
+  }, { passive: true });
   window.addEventListener('mousemove', (e) => {
     lastCursor.x = e.clientX;
     lastCursor.y = e.clientY;
@@ -130,11 +152,13 @@ export function createInput(element, { tuning, aim }) {
   });
   element.addEventListener('mousedown', (e) => {
     if (e.button === 0) input.fire = true;
+    if (e.button === 2) input.secondary = true;
     // After a refused request (Chrome's cooldown after Esc), a click is the gesture a new request needs.
     if (input.active && !input.locked && !input.lockPending) input.requestLock();
   });
   window.addEventListener('mouseup', (e) => {
     if (e.button === 0) input.fire = false;
+    if (e.button === 2) input.secondary = false;
   });
   element.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('pointerlockchange', () => {

@@ -23,9 +23,9 @@ const HEARING_RANGE = 650; // units at which distant shots and explosions fade o
 const SPAWN_AHEAD = 150;
 const DEBUG_KEYS = [
   ['I', 'Invincible on / off'],
-  ['1', 'Spawn a dart pack ahead'],
-  ['2', 'Spawn a strafer ahead'],
-  ['3', 'Spawn a rammer ahead'],
+  ['Shift+1', 'Spawn a dart pack ahead'],
+  ['Shift+2', 'Spawn a strafer ahead'],
+  ['Shift+3', 'Spawn a rammer ahead'],
   ['K', 'Destroy all enemies'],
   ['N', 'New sector (random seed)'],
   ['M', 'Sound on / off'],
@@ -118,6 +118,8 @@ const loop = createLoop({ step, frame });
 function stopPlaying() {
   loop.setPaused(true);
   input.fire = false;
+  input.secondary = false;
+  sim.cancelHolds(); // a lock or charge doesn't carry across a pause, so letting go of the button there fires nothing
   audio.suspend();
 }
 
@@ -165,15 +167,18 @@ function spawnAhead(role) {
   if (sim.spawnGroup(role, at).length === 0) hud.message(`ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
 }
 
-function debugKey(code) {
-  switch (code) {
+const SPAWN_KEYS = { Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer' }; // with Shift; plain 1–3 pick a secondary
+
+function debugKey(e) {
+  if (e.shiftKey && SPAWN_KEYS[e.code]) {
+    spawnAhead(SPAWN_KEYS[e.code]);
+    return;
+  }
+  switch (e.code) {
     case 'KeyI':
       sim.invincible = !sim.invincible;
       hud.message(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF', 1.2);
       break;
-    case 'Digit1': spawnAhead('dart'); break;
-    case 'Digit2': spawnAhead('strafer'); break;
-    case 'Digit3': spawnAhead('rammer'); break;
     case 'KeyK': sim.killAllEnemies(); break;
     case 'KeyN':
       build(randomSeed());
@@ -229,7 +234,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyM') {
     setMuted(!audio.muted);
   } else if (mode === 'playing') {
-    debugKey(e.code);
+    debugKey(e);
   }
 });
 document.addEventListener('pointerlockchange', () => {

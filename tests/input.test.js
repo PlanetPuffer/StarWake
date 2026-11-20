@@ -7,7 +7,8 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
 const DT = 1 / 60;
 const fakeInput = ({ held = [], locked = true, cursor = { x: 400, y: 300 }, steerArmed = true, lockPending = false } = {}) => ({
-  fire: false, locked, lockPending, steerArmed, cursor, viewport: { width: 800, height: 600 }, isDown: (code) => held.includes(code),
+  fire: false, secondary: false, selectSlot: null, selectStep: 0,
+  locked, lockPending, steerArmed, cursor, viewport: { width: 800, height: 600 }, isDown: (code) => held.includes(code),
 });
 const shipFacing = (q = new Quaternion(), alive = true) => ({ alive, flight: { quaternion: q } });
 const yawOf = (dir) => Math.atan2(dir.x, -dir.z);
@@ -293,4 +294,66 @@ test('a resize forgets the cursor position until the mouse moves again', () => {
   win.dispatchEvent(new Event('resize'));
   assert.equal(input.cursor, null);
   assert.equal(input.viewport.width, 700);
+});
+
+const armed = (n, selected = 0) => ({ alive: true, flight: { quaternion: new Quaternion() }, secondaries: Array.from({ length: n }, () => ({})), selected });
+const key = (win, code, extra = {}) => win.dispatchEvent(Object.assign(new Event('keydown'), { code, shiftKey: false, repeat: false, ...extra }));
+const wheel = (win, deltaY) => win.dispatchEvent(Object.assign(new Event('wheel'), { deltaY }));
+
+test('right mouse held is the secondary trigger, and a right click unlocked asks for the lock', () => {
+  const { win, canvas, press } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  press(2);
+  assert.equal(input.secondary, true);
+  assert.equal(input.fire, false, 'the right button is not the guns');
+  assert.equal(canvas.lockRequests, 1);
+  assert.equal(controlsFromInput(input, createAimFrame(), armed(1), TUNING_DEFAULTS, DT).secondary, true);
+  win.dispatchEvent(Object.assign(new Event('mouseup'), { button: 2 }));
+  assert.equal(input.secondary, false);
+  press(2);
+  win.dispatchEvent(new Event('blur'));
+  assert.equal(input.secondary, false, 'losing focus lets go of the trigger');
+});
+
+test('1, 2 and 3 select slots 0–2, handed over once', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  const aim = createAimFrame();
+  assert.equal(controlsFromInput(input, aim, armed(3), TUNING_DEFAULTS, DT).select, null);
+  for (const [code, slot] of [['Digit1', 0], ['Digit2', 1], ['Digit3', 2]]) {
+    key(win, code);
+    assert.equal(controlsFromInput(input, aim, armed(3), TUNING_DEFAULTS, DT).select, slot, code);
+    assert.equal(controlsFromInput(input, aim, armed(3), TUNING_DEFAULTS, DT).select, null, `${code} handed over twice`);
+  }
+});
+
+test('the wheel cycles forward and back through the equipped secondaries', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  const aim = createAimFrame();
+  wheel(win, 120);
+  assert.equal(controlsFromInput(input, aim, armed(3, 0), TUNING_DEFAULTS, DT).select, 1);
+  wheel(win, 120);
+  assert.equal(controlsFromInput(input, aim, armed(3, 2), TUNING_DEFAULTS, DT).select, 0, 'forward wraps to the first');
+  wheel(win, -120);
+  assert.equal(controlsFromInput(input, aim, armed(3, 0), TUNING_DEFAULTS, DT).select, 2, 'back wraps to the last');
+  wheel(win, -120);
+  assert.equal(controlsFromInput(input, aim, armed(1, 0), TUNING_DEFAULTS, DT).select, null, 'one secondary: nothing to cycle to');
+});
+
+test('Shift+1 is not a slot selection, and keys and the wheel do nothing off the flight screen', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  const aim = createAimFrame();
+  input.active = true;
+  key(win, 'Digit1', { shiftKey: true });
+  assert.equal(controlsFromInput(input, aim, armed(3, 2), TUNING_DEFAULTS, DT).select, null);
+  input.active = false;
+  key(win, 'Digit2');
+  wheel(win, 120);
+  input.active = true;
+  assert.equal(controlsFromInput(input, aim, armed(3, 0), TUNING_DEFAULTS, DT).select, null);
 });
