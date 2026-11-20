@@ -11,6 +11,7 @@ import { buildShipMesh, cloakOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createEffects, muzzleColor } from './effects.js';
 import { createOrdnanceView } from './ordnance.js';
+import { createLines, raiderLines } from './lines.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks } from './camera.js';
@@ -18,6 +19,7 @@ import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks 
 const BOOST_SMOOTH = 6;
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
+const MAX_LINES = 16;  // aim lines and tethers: more than eight enemies can draw
 
 const _local = new THREE.Vector3();
 const _inverse = new THREE.Quaternion();
@@ -115,7 +117,7 @@ export function createView(sim, gfx) {
       case 'asteroidBreak': effects.debris(ev.pos, ev.radius); break;
       case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
       case 'missile': case 'flakFire': effects.sparks(ev.pos, false); break;
-      case 'beam': ordnance.beam(ev.from, ev.to); break;
+      case 'beam': ordnance.beam(ev.from, ev.to, ev.owner); break;
       case 'burst': ordnance.burst(ev.pos, ev.radius); break;
       case 'mineArm': effects.sparks(ev.pos, false); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
@@ -129,16 +131,17 @@ export function createView(sim, gfx) {
     }
   }
 
+  const lines = createLines(root, MAX_LINES);
+  /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
+  const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
+
   // Compile every material now, hidden effects included, so the first shot, hit, missile or blast of the
   // sector compiles no shader mid-fight (a compile can stall a frame for a long while on some systems).
   gfx.compile();
 
   return {
     effects,
-    /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
-    poseOf(ship) {
-      return ships.get(ship.id)?.mesh ?? ship.flight;
-    },
+    poseOf,
     beforeStep() {
       for (const entry of ships.values()) {
         entry.prevPos.copy(entry.ship.flight.position);
@@ -175,6 +178,9 @@ export function createView(sim, gfx) {
       star.update(time);
       asteroids.update(time);
       clouds.update(time);
+      lines.begin();
+      raiderLines(lines, sim, poseOf, time);
+      lines.end();
       effects.syncBolts(sim.projectiles);
       ordnance.sync(sim.ordnance, time);
       gate.update(time);
@@ -192,6 +198,7 @@ export function createView(sim, gfx) {
       wrecks.dispose();
       clouds.dispose();
       ordnance.dispose();
+      lines.dispose();
       drone.dispose();
       effects.dispose();
       dust.dispose();

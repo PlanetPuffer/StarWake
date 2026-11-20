@@ -395,7 +395,7 @@ export function createHud(root) {
         if (!onScreen(s, width, height) && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
-          arrow.classList.toggle('arrow-rammer', e.role === 'rammer');
+          arrow.classList.toggle('arrow-danger', e.role === 'rammer' || (e.role === 'sniper' && e.ai.mode === 'aim'));
         } else {
           arrow.style.display = 'none';
         }

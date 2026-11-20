@@ -13,12 +13,17 @@ const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) p
 const TRACER_SPACING = 2.5; // a flak shell's
 const MISSILE_GLOW = new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3);
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
-const MINE_ARMING = new THREE.Color(0.6, 0.25, 0.2);
-const MINE_ARMED = new THREE.Color(1.0, 0.15, 0.1).multiplyScalar(2.5);
+// Mines by owner: an enemy's in danger red, the player's in teal, dim while arming and pulsing once armed.
+const MINE = {
+  enemy: { arming: new THREE.Color(0.6, 0.2, 0.15), armed: new THREE.Color(1.0, 0.15, 0.1).multiplyScalar(2.5) },
+  player: { arming: new THREE.Color(0.12, 0.4, 0.4), armed: new THREE.Color(0.15, 0.9, 0.85).multiplyScalar(2.2) },
+};
 const FLAME = new THREE.Color(1.0, 0.6, 0.3);
-const BEAM_CORE = new THREE.Color(1.6, 1.8, 2.2);
-const BEAM_GLOW = new THREE.Color(0.25, 0.7, 1.4);
-const BEAM_FLARE = new THREE.Color(0.8, 1.3, 2.2);
+// Beams by owner: the player's lance blue-white, a sniper's red.
+const BEAM = {
+  player: { core: new THREE.Color(1.6, 1.8, 2.2), glow: new THREE.Color(0.25, 0.7, 1.4), flare: new THREE.Color(0.8, 1.3, 2.2) },
+  enemy: { core: new THREE.Color(2.2, 1.3, 1.1), glow: new THREE.Color(1.4, 0.15, 0.1), flare: new THREE.Color(2.2, 0.6, 0.4) },
+};
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
 const SHOCK_RING = new THREE.Color(1.6, 1.2, 0.8);
@@ -55,7 +60,7 @@ export function createOrdnanceView(scene, effects, max) {
   const tails = instanced(new THREE.SphereGeometry(0.32, 8, 6), additive(MISSILE_GLOW, 1), scene, max, 'missileTail');
   const shells = instanced(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ color: FLAK, toneMapped: false }), scene, max, 'shell');
   const mines = instanced(new THREE.OctahedronGeometry(1.4, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), scene, max, 'mine');
-  mines.setColorAt(0, MINE_ARMING); // the colour buffer exists from the start, so the first mine changes no shader
+  mines.setColorAt(0, MINE.player.arming); // the colour buffer exists from the start, so the first mine changes no shader
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
@@ -71,8 +76,8 @@ export function createOrdnanceView(scene, effects, max) {
   // Beams: a bright core inside a wide glow, both open cylinders along +z, scaled to the beam.
   const tube = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).rotateX(Math.PI / 2);
   const beams = Array.from({ length: MAX_BEAMS }, () => {
-    const core = new THREE.Mesh(tube, additive(BEAM_CORE, 1));
-    const glow = new THREE.Mesh(tube, additive(BEAM_GLOW, 0.5));
+    const core = new THREE.Mesh(tube, additive(BEAM.player.core, 1));
+    const glow = new THREE.Mesh(tube, additive(BEAM.player.glow, 0.5));
     const group = new THREE.Group().add(core, glow);
     group.name = 'beam';
     group.visible = false;
@@ -106,8 +111,12 @@ export function createOrdnanceView(scene, effects, max) {
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
 
   return {
-    beam(from, to) {
+    /** A beam from `from` to `to` in `owner`'s colours (the player's lance, or a sniper's). */
+    beam(from, to, owner) {
+      const look = BEAM[owner];
       const b = beams.reduce((a, c) => (c.life < a.life ? c : a));
+      b.core.material.color.copy(look.core);
+      b.glow.material.color.copy(look.glow);
       d.copy(to).sub(from);
       const len = d.length();
       b.group.position.copy(mid.copy(from).add(to).multiplyScalar(0.5));
@@ -115,8 +124,8 @@ export function createOrdnanceView(scene, effects, max) {
       b.group.scale.set(1, 1, len);
       b.life = BEAM_LIFE;
       b.group.visible = true;
-      effects.flame(from, BEAM_FLARE, 5, 0.2);
-      effects.flame(to, BEAM_FLARE, 7, 0.25);
+      effects.flame(from, look.flare, 5, 0.2);
+      effects.flame(to, look.flare, 7, 0.25);
       effects.sparks(to, true);
     },
     burst(pos, radius) {
@@ -141,7 +150,7 @@ export function createOrdnanceView(scene, effects, max) {
           const pulse = armed ? 1 + 0.25 * Math.sin(time * 10 + o.index) : 0.8;
           m.compose(o.pos, q.setFromAxisAngle(Z, time * 1.5 + o.index), s.setScalar(pulse));
           mines.setMatrixAt(nn, m);
-          mines.setColorAt(nn, armed ? MINE_ARMED : MINE_ARMING);
+          mines.setColorAt(nn, armed ? MINE[o.owner].armed : MINE[o.owner].arming);
           nn++;
           return;
         }

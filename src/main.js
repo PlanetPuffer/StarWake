@@ -41,6 +41,7 @@ const DEBUG_KEYS = [
   ['Shift+1', 'Spawn a dart pack ahead'],
   ['Shift+2', 'Spawn a strafer ahead'],
   ['Shift+3', 'Spawn a rammer ahead'],
+  ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave'],
   ['N', 'Jump to the next sector (no clear bonus)'],
@@ -175,7 +176,11 @@ function route(ev) {
       break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
-    case 'missile': audio.missile(ev.count); break;
+    case 'missile':
+      audio.missile(ev.count);
+      if (ev.owner === 'enemy') hud.message('INCOMING MISSILE', 1.5);
+      break;
+    case 'snipe': audio.lockTone(); break;
     case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
     case 'flakFire': audio.flak(); break;
@@ -183,7 +188,7 @@ function route(ev) {
       audio.explosion(ev.radius / 15, falloff(ev.pos));
       if (ev.kind === 'nova') hud.message('NOVA', 1);
       break;
-    case 'mineDrop': audio.mineDrop(); break;
+    case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(); break; // a minelayer's are seen, not heard
     case 'mineArm': audio.mineArm(falloff(ev.pos)); break;
     case 'emp': audio.emp(); break;
     case 'cloak':
@@ -342,7 +347,10 @@ function spawnAhead(role) {
   if (sim.spawnGroup(role, at).length === 0) hud.message(`ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
 }
 
-const SPAWN_KEYS = { Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer' }; // with Shift; plain 1–3 pick a secondary
+// With Shift; plain 1–3 pick a secondary.
+const SPAWN_KEYS = {
+  Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer', Digit4: 'sniper', Digit5: 'minelayer', Digit6: 'frigate', Digit7: 'shielder', Digit8: 'gunboat',
+};
 
 /**
  * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to
