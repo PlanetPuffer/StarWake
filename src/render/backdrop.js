@@ -1,5 +1,6 @@
 // The sky: an inside-out sphere that follows the camera, drawing a hashed
-// starfield and an fbm nebula in the sector's two colours.
+// starfield and an fbm nebula in the sector's two colours. Inside a nebula the
+// sky mixes toward the fog colour, so distant things fade into it seamlessly.
 import * as THREE from 'three';
 import { NOISE_GLSL } from './glsl.js';
 
@@ -16,6 +17,8 @@ uniform vec3 uColorA;
 uniform vec3 uColorB;
 uniform float uDensity;
 uniform vec3 uOffset;
+uniform vec3 uFogColor;
+uniform float uFogMix;
 varying vec3 vDir;
 ${NOISE_GLSL}
 float hash(vec3 p) {
@@ -47,11 +50,12 @@ void main() {
   float band = exp(-pow(dir.y * 3.2 + fbm(q * 0.8, 3) * 0.6, 2.0));
   vec3 dust = mix(uColorA, vec3(0.8, 0.75, 0.7), 0.5) * band * 0.06;
   vec3 stars = starLayer(dir, 140.0, 0.93, 2.2) * 1.4 + starLayer(dir, 320.0, 0.965, 2.6) + starLayer(dir, 60.0, 0.985, 2.0) * 3.0;
-  stars *= 1.0 - clamp(cloud * 0.8, 0.0, 0.7);
-  gl_FragColor = vec4(neb + dust + stars, 1.0);
+  stars *= (1.0 - clamp(cloud * 0.8, 0.0, 0.7)) * (1.0 - 0.75 * uFogMix);
+  gl_FragColor = vec4(mix(neb + dust + stars, uFogColor, uFogMix), 1.0);
 }`;
 
-export function createBackdrop(nebula, seed) {
+/** `fog` is the plan's fog (null outside a nebula). */
+export function createBackdrop(nebula, seed, fog) {
   const offset = new THREE.Vector3((seed % 97) * 1.37, (seed % 89) * 2.11, (seed % 83) * 0.71);
   const material = new THREE.ShaderMaterial({
     vertexShader, fragmentShader, side: THREE.BackSide, depthWrite: false,
@@ -60,6 +64,8 @@ export function createBackdrop(nebula, seed) {
       uColorB: { value: new THREE.Color(nebula.colors[1]) },
       uDensity: { value: nebula.density },
       uOffset: { value: offset },
+      uFogColor: { value: new THREE.Color(fog ? fog.color : 0) },
+      uFogMix: { value: fog ? 0.7 : 0 },
     },
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1000, 64, 32), material);

@@ -1,6 +1,6 @@
 // A sector as plain data. The seed picks one of five environments; the
 // environment's recipe decides the rock field, any wreck hulks, the planets and
-// star around it, and the sky.
+// star around it, the sky, and a nebula's fog and clouds.
 import { createRng } from '../core/rng.js';
 import { planField, FIELD_RADIUS } from './field.js';
 import { planHulks, hulkSpheres } from './hulks.js';
@@ -25,6 +25,7 @@ export const RECIPES = {
   wrecks: { count: [90, 140], maxRadius: 14, shapes: ['debris'], materials: ['metal', 'carbon'] },
 };
 const MOON_CHANCE = { belt: 0.4, ringed: 0.4 };
+const CLOUDS = 24; // drifting cloud banks in a nebula
 
 /** A star's heat reaches this many star radii from its centre. */
 export const STAR_HEAT_RANGE = 1.6;
@@ -158,6 +159,21 @@ function planBodies(r, environment) {
   return { planets, star, normal };
 }
 
+/** A hex colour `t` of the way from `a` to `b`, scaled by `k` (at most 1). */
+function mixHex(a, b, t, k) {
+  const channel = (shift) => Math.round((((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t) * k);
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}
+
+/** Soft cloud banks scattered through and just past the field. */
+function planClouds(r) {
+  return Array.from({ length: CLOUDS }, () => {
+    const pos = scale(unitVector(r), FIELD_RADIUS * 1.1 * Math.cbrt(r.next()));
+    pos[1] *= 0.5;
+    return { pos, radius: r.range(140, 320), tint: r.next(), opacity: r.range(0.1, 0.22), spin: r.range(-0.02, 0.02) };
+  });
+}
+
 /** The sector for `seed`; `environment` (one of ENVIRONMENTS) overrides the seed's pick. */
 export function planSector(seed, environment = null) {
   if (environment !== null && !ENVIRONMENTS.includes(environment)) throw new Error(`unknown environment '${environment}'`);
@@ -177,5 +193,10 @@ export function planSector(seed, environment = null) {
   const nr = root.fork('nebula');
   const nebula = { colors: nr.pick(NEBULA_COLORS).slice(), density: env === 'nebula' ? nr.range(0.75, 1) : nr.range(0.4, 0.9) };
 
-  return { seed, environment: env, shape, material, asteroids, wrecks, planets, star, nebula };
+  // A nebula's gas: fog in a darkened mix of its sky colours, and cloud banks in those colours.
+  const gr = root.fork('fog');
+  const fog = env === 'nebula' ? { color: mixHex(nebula.colors[0], nebula.colors[1], 0.35, 0.45), density: gr.range(0.0026, 0.0034) } : null;
+  const clouds = env === 'nebula' ? planClouds(gr) : [];
+
+  return { seed, environment: env, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds };
 }

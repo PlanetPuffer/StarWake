@@ -14,7 +14,7 @@ export function createDroneView(scene) {
   );
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTexture(), color: COLOR.clone().multiplyScalar(0.7),
-    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // fog tints additive glows into haze
   }));
   halo.scale.setScalar(RADIUS * 7);
   group.add(body, halo);

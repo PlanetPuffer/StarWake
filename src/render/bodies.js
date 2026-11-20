@@ -199,6 +199,7 @@ export function createStar(star) {
   for (const [scale, opacity] of STAR_GLOWS) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glowTexture(), color: light, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity,
+      fog: false, // the star glows through a nebula's fog
     }));
     sprite.scale.setScalar(star.radius * scale);
     group.add(sprite);

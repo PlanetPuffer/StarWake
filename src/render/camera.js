@@ -82,7 +82,7 @@ export function createSpeedStreaks() {
     a: Math.random() * Math.PI * 2, r: 4 + Math.random() * 14, z: -Math.random() * 120, len: 6 + Math.random() * 10,
   }));
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-  const material = new THREE.LineBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const material = new THREE.LineBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const lines = new THREE.LineSegments(geo, material);
   lines.frustumCulled = false;
   return {

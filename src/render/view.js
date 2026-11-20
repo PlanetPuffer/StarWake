@@ -6,6 +6,7 @@ import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
 import { createAsteroids } from './asteroids.js';
 import { createWrecks } from './wrecks.js';
+import { createClouds } from './nebula.js';
 import { buildShipMesh, cloakOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createEffects } from './effects.js';
@@ -21,8 +22,12 @@ export function createView(sim, gfx) {
   scene.add(root);
   scene.add(camera);
 
-  const backdrop = createBackdrop(sim.plan.nebula, sim.seed);
+  const backdrop = createBackdrop(sim.plan.nebula, sim.seed, sim.plan.fog);
   root.add(backdrop);
+  const { fog } = sim.plan;
+  scene.fog = fog ? new THREE.FogExp2(fog.color, fog.density) : null;
+  const clouds = createClouds(sim.plan.clouds, sim.plan.nebula.colors);
+  root.add(clouds.object);
   for (const planet of sim.plan.planets) root.add(createPlanet(planet, sim.plan.star.pos));
   const star = createStar(sim.plan.star);
   root.add(star.object);
@@ -137,6 +142,7 @@ export function createView(sim, gfx) {
       backdrop.position.copy(camera.position);
       star.update(time);
       asteroids.update(time);
+      clouds.update(time);
       effects.syncBolts(sim.projectiles);
       ordnance.sync(sim.ordnance, time);
       ordnance.update(dt, camera);
@@ -150,6 +156,7 @@ export function createView(sim, gfx) {
       for (const id of [...ships.keys()]) removeShip(id);
       asteroids.dispose();
       wrecks.dispose();
+      clouds.dispose();
       ordnance.dispose();
       drone.dispose();
       effects.dispose();
@@ -157,6 +164,7 @@ export function createView(sim, gfx) {
       camera.remove(streaks.object);
       streaks.dispose();
       scene.remove(root);
+      scene.fog = null;
       root.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) o.material.dispose();

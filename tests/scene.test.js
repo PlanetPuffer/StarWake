@@ -147,3 +147,21 @@ test('a wreck field holds 3–6 hulks clear of the spawn, the rocks and each oth
 test('other environments have no hulks', () => {
   for (const env of ['belt', 'ringed', 'corona', 'nebula']) assert.equal(planSector(2, env).wrecks.length, 0);
 });
+
+test('a nebula is foggy with drifting clouds; other sectors are clear', () => {
+  const { fog, clouds } = planSector(4, 'nebula');
+  assert.ok(fog.density >= 0.0026 && fog.density <= 0.0034, `density ${fog.density}`);
+  assert.ok(Number.isInteger(fog.color) && fog.color >= 0 && fog.color <= 0xffffff);
+  assert.equal(clouds.length, 24);
+  for (const c of clouds) {
+    assert.ok(c.radius >= 140 && c.radius <= 320);
+    assert.ok(c.opacity >= 0.1 && c.opacity <= 0.22);
+    assert.ok(c.tint >= 0 && c.tint <= 1);
+    assert.equal(c.pos.length, 3);
+  }
+  for (const env of ['belt', 'ringed', 'corona', 'wrecks']) {
+    const plan = planSector(4, env);
+    assert.equal(plan.fog, null, env);
+    assert.equal(plan.clouds.length, 0, env);
+  }
+});

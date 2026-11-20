@@ -25,8 +25,9 @@ function instanced(geometry, scene, max) {
   return mesh;
 }
 
+/** An unfogged glow: fog would tint additive light into a coloured haze. */
 function additive(color, opacity) {
-  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
 }
 
 /** `max` is the sim's ordnance pool size, so every live missile, shell or mine has an instance. */
