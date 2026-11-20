@@ -1,6 +1,6 @@
 // The landmark on screen: one flat-shaded, vertex-coloured mesh drawn from the sim's own plan (see gen/landmarks.js).
-// A bar is an eight-sided bar inside its spheres, each end closed by the dome of its end sphere (which meets the end
-// face in the bar's own circle); a ball is a ball; a wreck is the space hulks' own hull. So what is drawn is what the
+// A bar is an eight-sided bar inside its spheres, each end closed by the dome of its end sphere: the bar's end is
+// drawn at that dome's rim, where the sphere crosses the end face, so the two share their corners; a ball is a ball; a wreck is the space hulks' own hull. So what is drawn is what the
 // sim meets.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -17,20 +17,26 @@ const PAINT = {
 const UP = new THREE.Vector3(0, 1, 0);
 const v3 = (p) => new THREE.Vector3(...p);
 
-/** `geo` (built round +y) turned onto `dir` and moved to `at`. */
-const onto = (geo, dir, at) => geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, dir)).translate(at.x, at.y, at.z);
 
 /** A bar's body and its two end domes, as geometries to paint. */
 function barParts(bar) {
   const spheres = barSpheres(bar), a = v3(bar.a), b = v3(bar.b), axis = b.clone().sub(a), length = axis.length();
   if (spheres.length === 1) return [new THREE.IcosahedronGeometry(spheres[0].radius, 1).translate(...spheres[0].pos)];
   axis.divideScalar(length);
-  const body = onto(new THREE.CylinderGeometry(bar.r1, bar.r0, length, SIDES, 1, true), axis, a.clone().add(b).multiplyScalar(0.5));
-  const dome = (sphere, end, dir) => {
-    const c = v3(sphere.pos), open = Math.acos(Math.min(1, c.distanceTo(end) / sphere.radius));
-    return onto(new THREE.SphereGeometry(sphere.radius, SIDES, 3, 0, Math.PI * 2, 0, open), dir, c);
+  // Everything is built round +y and given the one turn onto the axis, so the domes' corners land on the body's.
+  const turn = new THREE.Quaternion().setFromUnitVectors(UP, axis);
+  const place = (geo, at) => geo.applyQuaternion(turn).translate(at.x, at.y, at.z);
+  // An end sphere's cap past the end face (round +y), and the radius of its rim on that face.
+  const dome = (sphere, end) => {
+    const open = Math.acos(Math.min(1, v3(sphere.pos).distanceTo(end) / sphere.radius));
+    return { geo: new THREE.SphereGeometry(sphere.radius, SIDES, 3, 0, Math.PI * 2, 0, open), rim: sphere.radius * Math.sin(open) };
   };
-  return [body, dome(spheres[0], a, axis.clone().negate()), dome(spheres[spheres.length - 1], b, axis)];
+  const head = dome(spheres[0], a), tail = dome(spheres[spheres.length - 1], b);
+  return [
+    place(new THREE.CylinderGeometry(tail.rim, head.rim, length, SIDES, 1, true), a.clone().add(b).multiplyScalar(0.5)),
+    place(head.geo.rotateX(Math.PI), v3(spheres[0].pos)), // facing back along the axis, its corners where they were
+    place(tail.geo, v3(spheres[spheres.length - 1].pos)),
+  ];
 }
 
 /** The landmark (`sim.landmark`) as one geometry with position, normal and colour, in the world. */

@@ -361,18 +361,32 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   assert.equal(root.children.length, 0);
 });
 
-test("a landmark bar draws no end caps: its end domes close it", async () => {
+test('a landmark bar is closed by its end domes alone: no end caps, no gap where a dome meets the body', async () => {
   const THREE = await import('three');
   const { landmarkGeometry } = await import('../src/render/landmarks.js');
-  const geo = landmarkGeometry({ kind: 'rig', bars: [{ a: [0, 0, 0], b: [0, 30, 0], r0: 4, r1: 2, trim: 0 }], orbs: [], wreck: null });
-  const pos = geo.attributes.position, v = new THREE.Vector3();
-  let caps = 0;
-  for (let i = 0; i < pos.count; i += 3) {
-    const ys = [0, 1, 2].map((k) => v.fromBufferAttribute(pos, i + k).y);
-    if (ys.every((y) => Math.abs(y) < 1e-6) || ys.every((y) => Math.abs(y - 30) < 1e-6)) caps++;
+  for (const bar of [
+    { a: [0, 0, 0], b: [0, 30, 0], r0: 4, r1: 2, trim: 0 },     // upright, tapered
+    { a: [5, 2, -3], b: [-12, 26, 9], r0: 7, r1: 2.5, trim: 0 }, // slanted, tapered
+    { a: [0, 0, 0], b: [20, 8, 0], r0: 3, r1: 3, trim: 0 },      // slanted, even
+  ]) {
+    const geo = landmarkGeometry({ kind: 'rig', bars: [bar], orbs: [], wreck: null });
+    const pos = geo.attributes.position, idx = geo.index, v = new THREE.Vector3();
+    const at = (i) => v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).toArray().map((c) => Math.round(c * 1e4)).join();
+    const edges = new Map(), ends = [bar.a, bar.b].map((p) => new THREE.Vector3(...p)), axis = ends[1].clone().sub(ends[0]).normalize();
+    let caps = 0;
+    for (let i = 0; i < (idx ? idx.count : pos.count); i += 3) {
+      const keys = [0, 1, 2].map((k) => at(i + k));
+      for (let k = 0; k < 3; k++) {
+        const e = [keys[k], keys[(k + 1) % 3]].sort().join('|');
+        edges.set(e, (edges.get(e) ?? 0) + 1);
+      }
+      const pts = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(i + k) : i + k));
+      if (ends.some((end) => pts.every((p) => Math.abs(p.clone().sub(end).dot(axis)) < 1e-6))) caps++;
+    }
+    assert.equal(caps, 0, `${bar.r0}→${bar.r1}: triangles in an end face, hidden inside its dome`);
+    const open = [...edges.values()].filter((n) => n === 1).length;
+    assert.equal(open, 0, `${bar.r0}→${bar.r1}: ${open} edges where a dome does not meet the body`);
   }
-  assert.ok(pos.count > 0);
-  assert.equal(caps, 0, 'triangles in an end face, hidden inside its dome');
 });
 
 test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no sphere above the ground far past what is drawn', async () => {
