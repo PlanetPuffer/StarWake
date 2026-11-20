@@ -1,6 +1,6 @@
 // Title and pause screens. The markup lives in the page template so the title
 // shows while Three.js is still loading; this wires it up.
-export function createScreens(root, { onLaunch, onResume, onQuality, onMute }) {
+export function createScreens(root, { onLaunch, onResume, onQuality, onMute, onLoadout }) {
   const title = root.querySelector('#screen-title');
   const action = root.querySelector('#screen-action');
   const buttons = root.querySelector('.screen-buttons');
@@ -14,6 +14,10 @@ export function createScreens(root, { onLaunch, onResume, onQuality, onMute }) {
   root.querySelector('#btn-resume').addEventListener('click', onResume);
   quality.addEventListener('click', onQuality);
   mute.addEventListener('click', onMute);
+  root.querySelector('#btn-loadout').addEventListener('click', (e) => {
+    e.stopPropagation(); // on the title a click anywhere else launches
+    onLoadout();
+  });
 
   return {
     showPause() {
@@ -22,6 +26,10 @@ export function createScreens(root, { onLaunch, onResume, onQuality, onMute }) {
       action.hidden = true;
       buttons.hidden = false;
       root.classList.add('paused');
+      root.hidden = false;
+    },
+    /** Show the screen again as it was (title or pause), after the loadout panel covered it. */
+    show() {
       root.hidden = false;
     },
     hide() {

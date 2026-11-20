@@ -27,6 +27,8 @@ Then open <http://localhost:5173> and click to launch.
 |---|---|
 | Mouse | Aim: the ship flies where the circle points. The game holds the mouse until Esc where the browser allows it (Chrome and Edge do). Where it can't, bring the cursor to the centre ring, then hold it off-centre to turn |
 | Left click | Fire |
+| Right click | Secondary weapon: hold to lock, paint or charge, release to fire (flak, mines and the EMP fire on the click) |
+| 1 / 2 / 3, wheel | Pick a secondary slot by number, or cycle through them |
 | W / S | Throttle up / down |
 | A / D | Roll |
 | Space | Boost |
@@ -34,8 +36,13 @@ Then open <http://localhost:5173> and click to launch.
 | M | Sound on / off |
 | `` ` `` | Tuning panel |
 
-Debug keys: `I` invincible, `1` / `2` / `3` spawn a dart pack / strafer /
-rammer ahead, `K` destroy all enemies, `N` new sector.
+The **Loadout** button on the title and pause screens sets how many secondary
+slots are open (1–3), what sits in each, and at what level (1–5). In the
+sandbox every item and level is open. The loadout is saved in the browser and
+applies at launch, or at your next respawn once you are flying.
+
+Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
+pack / strafer / rammer ahead, `K` destroy all enemies, `N` new sector.
 
 ## Develop
 

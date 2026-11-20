@@ -22,6 +22,17 @@ test('destroyed is reported once and a dead target ignores damage', () => {
   assert.equal(again.hullDamage, 0);
 });
 
+test('a hit restarts a shorter wait but never shortens a longer hold (an EMP holds shields past its stun)', () => {
+  const d = createDamageable({ hull: 100, shield: 50, regenDelay: 3, regenRate: 25 });
+  d.shield = 0;
+  d.regenTimer = 7;
+  applyDamage(d, 5);
+  assert.equal(d.regenTimer, 7);
+  d.regenTimer = 1;
+  applyDamage(d, 5);
+  assert.equal(d.regenTimer, 3);
+});
+
 test('shields wait regenDelay, then regen at regenRate up to max', () => {
   const d = createDamageable({ hull: 100, shield: 50, regenDelay: 3, regenRate: 25 });
   applyDamage(d, 30);

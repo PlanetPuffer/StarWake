@@ -144,8 +144,38 @@ push you away and keep you out.
 - **W / S:** throttle up and down. **A / D:** roll.
 - **Space:** boost. It drains an energy bar that refills when you're not
   boosting. While boosting, the view widens and speed streaks show.
-- **Left mouse:** blasters. **Right mouse:** secondary weapon, once unlocked.
+- **Left mouse:** blasters. **Right mouse:** the selected secondary weapon
+  (below). **1 / 2 / 3** pick a secondary by its slot, and the **mouse
+  wheel** cycles through them. The debug spawns that used to sit on 1–3
+  moved to Shift+1–3.
 - **Esc:** pause. **M:** mute.
+
+### Secondary weapons
+
+The full catalogue, with each item's numbers at levels 1 and 5, is in
+`docs/superpowers/specs/2026-11-19-arsenal-design.md`. In short:
+
+- Up to three secondary slots (one open at the start, upgradable to two and
+  three). Each item has charges that refill one at a time, and five levels;
+  level 5 is about twice as effective as level 1.
+- **Seeker missile:** hold on the target until the lock lands, then release
+  to fire one homing missile. Released early, it flies straight.
+- **Swarm pod:** hold to paint enemies in a cone around the aim, then release
+  to send two micro-missiles at each one painted.
+- **Lance:** hold to charge, release at full charge: a beam that hurts every
+  enemy and rock on its line. Only the planet or the star stops it.
+- **Flak cannon:** a shell that bursts beside the first enemy it passes, or
+  at the end of its range.
+- **Mine dropper:** a mine dropped behind you that arms after half a second
+  and blows when an enemy comes close.
+- **EMP burst:** a pulse that strips enemy shields, stuns enemies (they drift
+  and hold fire) and wipes out enemy shots inside its radius.
+- The HUD has a secondary panel (charge pips and a recharge bar per slot, the
+  selected one lit), a lock diamond that closes on the target, paint marks,
+  and a charge ring around the aim circle.
+- The **loadout screen** (title and pause) sets the slot count, the item in
+  each slot and its level. Changes apply at launch, or at the next respawn or
+  new sector once you are flying; there are no swaps mid-flight.
 - Protection: **shields** recharge after a short time without taking damage,
   and **hull** does not. The run ends when the hull reaches zero.
 - Flight model in space: arcade. Velocity follows your nose with some drift,
@@ -215,8 +245,9 @@ damage).
   recharge), Blasters (damage and fire rate), Engines (top speed and turning),
   Boost (capacity and refill).
 - **Unlocks** (one-time, expensive):
-  - Weapons for the secondary slot: homing missiles, spread shot, charge
-    beam. You equip one at a time.
+  - Weapons for the secondary slots (see Secondary weapons) and the second
+    and third slots themselves. The sandbox opens all of them on the
+    loadout screen until the hangar exists.
   - Ships: **Interceptor** (fast, fragile) and **Gunship** (slow, tough),
     alongside the starter ship. Upgrades apply to every ship.
 - **In-run drops:** destroyed enemies sometimes drop shield repairs or credit
@@ -355,7 +386,13 @@ errors, frame rate and simulated fights, before handing it over.
   once they are 320 ahead of you. Strafers circle a ring 250 ahead. A
   fight's first group arrives from ahead, flying across the player's path.
 - Shields recharge and hull does not.
-- Five upgrade levels per track; one secondary weapon equipped at a time.
+- Five upgrade levels per track and per item.
+- Up to three secondary slots, each on its own number key: an empty slot's
+  key does nothing rather than the later weapons closing up. Debug spawns
+  moved to Shift+1–3 to free the number keys.
+- Loadout changes apply at launch, or at the next respawn or new sector once
+  you are flying: never mid-flight, so the pause screen can't swap or refill
+  weapons. Respawn keeps the selected slot.
 - Planet sectors about one in three, from sector 3, with mandatory surface
   objectives.
 - Three.js from a CDN, so the game needs an internet connection.

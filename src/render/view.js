@@ -7,9 +7,11 @@ import { createPlanet, createStar } from './bodies.js';
 import { createAsteroids } from './asteroids.js';
 import { buildShipMesh } from './ships.js';
 import { createEffects } from './effects.js';
+import { createOrdnanceView } from './ordnance.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks } from './camera.js';
 
 const BOOST_SMOOTH = 6;
+const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 
 export function createView(sim, gfx) {
   const { scene, camera } = gfx;
@@ -32,6 +34,7 @@ export function createView(sim, gfx) {
   const asteroids = createAsteroids(sim);
   root.add(asteroids.object);
   const effects = createEffects(root);
+  const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const dust = createSpaceDust();
   root.add(dust.object);
   const streaks = createSpeedStreaks();
@@ -78,6 +81,12 @@ export function createView(sim, gfx) {
       case 'explode': effects.explosion(ev.pos, Math.max(1, ev.size * 0.6)); break;
       case 'hit': effects.sparks(ev.pos, ev.shield); break;
       case 'asteroidBreak': effects.debris(ev.pos, ev.radius); break;
+      case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
+      case 'missile': case 'flakFire': effects.sparks(ev.pos, false); break;
+      case 'beam': ordnance.beam(ev.from, ev.to); break;
+      case 'burst': ordnance.burst(ev.pos, ev.radius); break;
+      case 'mineArm': effects.sparks(ev.pos, false); break;
+      case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       default: break;
     }
   }
@@ -108,6 +117,7 @@ export function createView(sim, gfx) {
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
         mesh.userData.setEngines(ship.flight.throttle, ship.flight.boosting ? 1 : 0);
         if (ship.role === 'rammer') mesh.userData.setGlow(ship.ai.charge * (0.6 + 0.4 * Math.sin(time * (8 + ship.ai.charge * 20))));
+        if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
       }
 
       const player = sim.player;
@@ -121,6 +131,8 @@ export function createView(sim, gfx) {
       star.update(time);
       asteroids.update(time);
       effects.syncBolts(sim.projectiles);
+      ordnance.sync(sim.ordnance, time);
+      ordnance.update(dt, camera);
       effects.update(dt, gfx.renderer.domElement.height);
       dust.update(camera);
       streaks.update(dt, boostT, player.flight.velocity.length());
@@ -130,6 +142,7 @@ export function createView(sim, gfx) {
     dispose() {
       for (const id of [...ships.keys()]) removeShip(id);
       asteroids.dispose();
+      ordnance.dispose();
       effects.dispose();
       dust.dispose();
       camera.remove(streaks.object);

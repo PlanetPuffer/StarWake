@@ -1,0 +1,116 @@
+// The secondary-weapon runtime: charges and recharge, and what holding and
+// releasing the trigger does for each kind of trigger (see `use` in arsenal.js).
+// It decides when a weapon fires and at what; the world carries the shot out
+// and, only if it could, spends the charge.
+import { ITEMS, statsFor } from './arsenal.js';
+
+const HOLD_PHASE = { lock: 'locking', paint: 'painting', charge: 'charging' };
+
+/**
+ * A secondary in loadout slot `slot` (0–2, which is also its number key), full of charges. `phase` is idle,
+ * locking, locked, painting or charging. `wasHeld` is the trigger last step, so a press and a release can be
+ * told apart.
+ */
+export function createSecondary(id, level, slot = 0) {
+  const stats = statsFor(id, level);
+  return {
+    id, level, slot, use: ITEMS[id].use, stats,
+    charges: stats.charges, rechargeT: 0,
+    phase: 'idle', lockT: 0, lockTarget: null, painted: [], paintT: 0, chargeT: 0,
+    wasHeld: false,
+  };
+}
+
+function clearHold(s) {
+  s.phase = 'idle';
+  s.lockT = 0;
+  s.lockTarget = null;
+  s.painted.length = 0;
+  s.paintT = 0;
+  s.chargeT = 0;
+}
+
+/** One charge per `recharge` seconds while below the maximum; nothing builds up while full. */
+function recharge(s, dt) {
+  if (s.charges >= s.stats.charges) {
+    s.rechargeT = 0;
+    return;
+  }
+  s.rechargeT += dt;
+  if (s.rechargeT >= s.stats.recharge) {
+    s.charges++;
+    s.rechargeT = s.charges >= s.stats.charges ? 0 : s.rechargeT - s.stats.recharge;
+  }
+}
+
+function holdStep(s, target, candidates, dt) {
+  if (s.use === 'lock') {
+    const t = target?.alive ? target : null;
+    if (t !== s.lockTarget) { // a new target, or the old one died: start over
+      s.lockTarget = t;
+      s.lockT = 0;
+      s.phase = 'locking';
+    }
+    if (s.lockTarget) {
+      s.lockT = Math.min(s.stats.lockTime, s.lockT + dt);
+      if (s.lockT >= s.stats.lockTime) s.phase = 'locked';
+    }
+  } else if (s.use === 'paint') {
+    for (let i = s.painted.length - 1; i >= 0; i--) if (!s.painted[i].alive) s.painted.splice(i, 1);
+    s.paintT -= dt;
+    if (s.paintT <= 0) {
+      const next = s.painted.length < s.stats.targets ? candidates.find((e) => e.alive && !s.painted.includes(e)) : null;
+      if (next) {
+        s.painted.push(next);
+        s.paintT += s.stats.paintInterval;
+      } else s.paintT = 0; // nothing to paint: no credit builds up
+    }
+  } else {
+    s.chargeT = Math.min(s.stats.chargeTime, s.chargeT + dt);
+  }
+}
+
+function releaseResult(s) {
+  if (s.use === 'lock') return { fire: s.id, target: s.phase === 'locked' && s.lockTarget.alive ? s.lockTarget : null };
+  if (s.use === 'paint') {
+    const targets = s.painted.filter((e) => e.alive);
+    return targets.length > 0 ? { fire: s.id, targets } : null;
+  }
+  return s.chargeT >= s.stats.chargeTime ? { fire: s.id } : null;
+}
+
+/**
+ * One step of a secondary. `held` is the trigger; `target` is the player's current target (or null);
+ * `candidates` are the enemies inside the swarm cone, nearest the aim first. Returns what to fire this step —
+ * `{ fire: id }`, plus `target` (seeker; null flies straight) or `targets` (swarm) — or null.
+ */
+export function stepSecondary(s, { held, target, candidates }, dt) {
+  recharge(s, dt);
+  const pressed = held && !s.wasHeld;
+  s.wasHeld = held;
+  if (pressed && s.charges > 0) {
+    if (s.use === 'click') return { fire: s.id };
+    clearHold(s);
+    s.phase = HOLD_PHASE[s.use];
+  }
+  if (s.phase === 'idle') return null;
+  if (held) {
+    holdStep(s, target, candidates, dt);
+    return null;
+  }
+  const result = releaseResult(s); // a hold only ends by release or reset, so this is the release
+  clearHold(s);
+  return result;
+}
+
+/** The world fired the shot: use up one charge. */
+export function spendCharge(s) {
+  if (s.charges <= 0) return;
+  s.charges--;
+}
+
+/** Drop any lock, paints or charge (death, respawn, a slot switch, a pause). The trigger must be let go before it counts again. */
+export function resetSecondary(s) {
+  clearHold(s);
+  s.wasHeld = true;
+}

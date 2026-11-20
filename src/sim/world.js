@@ -11,10 +11,14 @@ import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { aiControls, createAiState, leadTarget, ROLE_STATS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
+import { createOrdnance } from './ordnance.js';
+import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
+import { DEFAULT_LOADOUT } from './loadout.js';
 
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'playerRespawn', 'boundary',
+  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -48,6 +52,12 @@ const TARGET_RANGE = 800;
 const TARGET_KEEP = 1.5;       // a current target is kept until it leaves 1.5× the cone…
 const TARGET_SWITCH = 0.5;     // …or a rival sits at less than half its angle from the aim
 export const CONVERGE_RANGE = 250; // where the player's guns meet with nothing targeted
+const MAX_ORDNANCE = 160;
+const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus this
+const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
+const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
+const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
+const NONE = Object.freeze([]);
 
 const UP = new Vector3(0, 1, 0);
 const _m = new Matrix4();
@@ -60,6 +70,11 @@ const _home = new Vector3();
 const _homeUp = new Vector3();
 const _rel = new Vector3();
 const _gunLead = new Vector3();
+const _fwd = new Vector3();
+const _from = new Vector3();
+const _to = new Vector3();
+const _c = new Vector3();
+const _mid = new Vector3();
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -86,7 +101,8 @@ export function spreadDirection(dir, degrees, rng, out) {
     .normalize();
 }
 
-export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
+/** `loadout` is a valid loadout (see mergeLoadout); the player's secondaries are armed from it. */
+export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT }) {
   const plan = planSandbox(seed);
   const rng = createRng(seed).fork('sim');
   let events = [];
@@ -120,6 +136,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       dmg: createDamageable({ hull, shield }),
       ai: role === 'player' ? null : createAiState(role, rng),
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
+      stun: 0, // seconds an EMP leaves the ship drifting
     };
   }
 
@@ -128,6 +145,8 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
     seed, plan, tuning, rng, time: 0, kills: 0, invincible: false,
     asteroids, asteroidGrid, bodies, respawnPoint, zero: new Vector3(),
     projectiles: createProjectiles(MAX_PROJECTILES),
+    ordnance: createOrdnance(MAX_ORDNANCE),
+    loadout,
     enemies: [],
     player: makeShip('player', 'player', tuning, tuning.playerHull, tuning.playerShield, respawnPoint, new Quaternion()),
     respawnTimer: 0,
@@ -175,6 +194,14 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
       for (const e of sim.enemies) if (e.alive) destroy(e, false);
       compactEnemies();
     },
+    /** The (valid) loadout the ship arms with at its next respawn. Nothing is swapped or refilled mid-flight. */
+    setLoadout(next) {
+      sim.loadout = next;
+    },
+    /** Arm `sim.loadout` now, with full charges: for the title screen, before the ship has launched. */
+    rearm: armSecondaries,
+    /** Drop every lock, paint and charge in progress (the game pauses); the trigger must be let go before it counts again. */
+    cancelHolds,
     step,
   };
   const player = sim.player;
@@ -183,6 +210,22 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
   player.hasLead = false;
   player.leadAngle = Infinity;  // nose to lead point, radians
   player.onTarget = false;      // a shot fired now would be helped onto (or already meet) the target
+  player.secondaries = [];      // one runtime state per filled, open secondary slot (see weapons.js)
+  player.selected = 0;          // the one the right mouse fires
+  armSecondaries();
+
+  /** Arm `sim.loadout` with full charges, keeping the selected slot if it is still filled (else the first weapon). */
+  function armSecondaries() {
+    const { secondarySlots, secondaries } = sim.loadout;
+    const selectedSlot = player.secondaries[player.selected]?.slot;
+    // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
+    player.secondaries = secondaries.slice(0, secondarySlots).flatMap((s, slot) => (s ? [createSecondary(s.id, s.level, slot)] : []));
+    player.selected = Math.max(0, player.secondaries.findIndex((s) => s.slot === selectedSlot));
+  }
+
+  function cancelHolds() {
+    for (const s of player.secondaries) resetSecondary(s);
+  }
 
   /** Inside the arena, clear of rocks, and away from the planet and the star's heat. */
   function isClearSpawn(p) {
@@ -227,6 +270,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
     ship.alive = false;
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role });
     if (ship === player) {
+      cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
       emit({ type: 'playerDestroyed' });
       sim.respawnTimer = RESPAWN_DELAY;
       return;
@@ -477,7 +521,244 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
     player.alive = true;
     player.outside = false;
     player.fireCooldown = 0;
+    armSecondaries();
+    cancelHolds(); // a trigger held through death must be let go before it counts, as after a pause or a switch
     emit({ type: 'playerRespawn' });
+  }
+
+  /** Enemies inside `coneDeg` of the aim and within targeting range, nearest the aim first (the swarm paints these). */
+  function swarmCandidates(aimDir, coneDeg) {
+    const pos = player.flight.position, cone = coneDeg * DEG;
+    const found = [];
+    for (const e of sim.enemies) {
+      if (!e.alive) continue;
+      _v.copy(e.flight.position).sub(pos);
+      const d = _v.length();
+      if (d > TARGET_RANGE || d < 1e-6) continue;
+      const angle = aimDir.angleTo(_v);
+      if (angle <= cone) found.push({ e, angle });
+    }
+    return found.sort((a, b) => a.angle - b.angle).map((f) => f.e);
+  }
+
+  /** Step every secondary (all recharge; only the selected one sees the trigger), and carry out what they fire. */
+  function stepSecondaries(controls, dt) {
+    const list = player.secondaries;
+    const pick = controls.select;
+    if (Number.isInteger(pick) && pick >= 0 && pick < list.length && pick !== player.selected) {
+      resetSecondary(list[player.selected]);
+      resetSecondary(list[pick]); // a trigger still down for the old weapon must be let go before the new one fires
+      player.selected = pick;
+    }
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      const held = player.alive && i === player.selected && controls.secondary === true;
+      const lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length;
+      const candidates = held && s.use === 'paint' ? swarmCandidates(controls.aimDir, s.stats.cone) : NONE;
+      const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
+      if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
+      if (s.painted.length > paintedBefore) emit({ type: 'paint', targetId: s.painted[s.painted.length - 1].id });
+      if (shot && fireSecondary(s.stats, shot)) spendCharge(s);
+    }
+  }
+
+  /** Carry out a secondary's shot; false when it couldn't (no room in the ordnance pool), so no charge is spent. */
+  function fireSecondary(st, shot) {
+    switch (shot.fire) {
+      case 'seeker': return launchMissiles(st, [shot.target], 1, 0);
+      case 'swarm': return launchMissiles(st, shot.targets, st.perTarget, SWARM_SPREAD);
+      case 'lance': fireLance(st); return true;
+      case 'flak': return launchFlak(st);
+      case 'mines': return dropMine(st);
+      case 'emp': pulse(st); return true;
+      default: return false;
+    }
+  }
+
+  /** `per` missiles at each of `targets` (null: fly straight), from the nose, fanned out by `spread` degrees. */
+  function launchMissiles(st, targets, per, spread) {
+    const n = targets.length * per;
+    if (sim.ordnance.max - sim.ordnance.activeCount < n) return false;
+    const f = player.flight;
+    forwardOf(f.quaternion, _fwd);
+    _from.copy(_fwd).multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position);
+    for (const t of targets) {
+      for (let k = 0; k < per; k++) {
+        const dir = spread > 0 ? spreadDirection(_fwd, spread, rng, _w) : _w.copy(_fwd);
+        sim.ordnance.spawn({
+          kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
+          turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner: 'player',
+        });
+      }
+    }
+    emit({ type: 'missile', pos: _from.clone(), count: n, homing: targets[0] !== null });
+    return true;
+  }
+
+  /**
+   * The lance: an instant beam from the nose (straight at the target when it sits inside the aim-assist cone)
+   * that runs its full range or to the planet or star, hurting every ship and rock it crosses.
+   */
+  function fireLance(st) {
+    const f = player.flight;
+    forwardOf(f.quaternion, _fwd);
+    const t = player.target;
+    if (t) {
+      _v.copy(t.flight.position).sub(f.position);
+      const d = _v.length();
+      if (d > 1e-6 && _fwd.angleTo(_v) <= Math.max(tuning.aimAssist * DEG, Math.atan2(t.radius * HIT_SCALE, d))) _fwd.copy(_v).divideScalar(d);
+    }
+    _from.copy(_fwd).multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position);
+    _to.copy(_fwd).multiplyScalar(st.range).add(_from);
+    let reach = 1;
+    for (const b of bodies) {
+      const h = segmentSphereHit(_from, _to, b.pos, b.radius);
+      if (h !== null) reach = Math.min(reach, h);
+    }
+    _to.lerp(_from, 1 - reach);
+    _w.copy(_fwd).negate();
+    for (const e of sim.enemies) {
+      if (!e.alive) continue;
+      const h = segmentSphereHit(_from, _to, e.flight.position, e.radius * HIT_SCALE + st.beamRadius);
+      if (h !== null) hurt(e, st.damage, _v.copy(_from).lerp(_to, h), _w, true);
+    }
+    const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
+    for (const a of rocks) {
+      a.hp -= st.damage;
+      if (a.hp <= 0) shatter(a);
+    }
+    emit({ type: 'beam', from: _from.clone(), to: _to.clone() });
+  }
+
+  function launchFlak(st) {
+    const f = player.flight;
+    forwardOf(f.quaternion, _fwd);
+    _from.copy(_fwd).multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position);
+    _w.copy(_fwd).multiplyScalar(st.speed).add(f.velocity);
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life: st.range / st.speed, owner: 'player' });
+    if (!shell) return false;
+    emit({ type: 'flakFire', pos: _from.clone() });
+    return true;
+  }
+
+  /** Drop a mine behind the ship. At the live limit the oldest one fizzles out to make room. */
+  function dropMine(st) {
+    if (sim.ordnance.countKind('mine') >= st.maxLive) {
+      let oldest = null;
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && (!oldest || o.life < oldest.life)) oldest = o; });
+      sim.ordnance.kill(oldest);
+    }
+    const f = player.flight;
+    forwardOf(f.quaternion, _fwd);
+    _from.copy(_fwd).multiplyScalar(-player.radius * LAUNCH_AHEAD).add(f.position);
+    _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
+    const mine = sim.ordnance.spawn({
+      kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner: 'player',
+    });
+    if (!mine) return false;
+    emit({ type: 'mineDrop', pos: _from.clone() });
+    return true;
+  }
+
+  /** EMP: enemies in the radius lose their shields (back a regen delay after the stun) and drift; their bolts vanish. */
+  function pulse(st) {
+    const c = player.flight.position;
+    for (const e of sim.enemies) {
+      if (!e.alive || e.flight.position.distanceTo(c) > st.radius) continue;
+      e.dmg.shield = 0;
+      e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
+      e.stun = Math.max(e.stun, st.stun);
+    }
+    sim.projectiles.forEachActive((b) => {
+      if (b.owner === 'enemy' && b.pos.distanceTo(c) <= st.radius) sim.projectiles.kill(b);
+    });
+    emit({ type: 'emp', pos: c.clone(), radius: st.radius });
+  }
+
+  /** Blast damage to enemies, falling off linearly from full at the centre to half at the edge. */
+  function blast(center, radius, damage) {
+    for (const e of sim.enemies) {
+      if (!e.alive) continue;
+      const d = Math.max(0, e.flight.position.distanceTo(center) - e.radius * HIT_SCALE);
+      if (d >= radius) continue;
+      hurt(e, damage * (1 - (0.5 * d) / radius), e.flight.position, _w.copy(center).sub(e.flight.position).normalize(), true);
+    }
+  }
+
+  /** A flak shell or mine goes off at `at`. */
+  function burst(o, at, kind) {
+    const radius = o.blast, damage = o.damage;
+    _c.copy(at);
+    sim.ordnance.kill(o);
+    emit({ type: 'burst', kind, pos: _c.clone(), radius });
+    blast(_c, radius, damage);
+  }
+
+  const expireOrdnance = (o) => {
+    if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
+  };
+
+  /** First contact of the segment with a live rock or a big body, written to `out`; false if none. */
+  function hitsTerrain(p0, p1, out) {
+    _mid.copy(p0).add(p1).multiplyScalar(0.5);
+    _near.length = 0;
+    asteroidGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
+    for (const a of _near) {
+      if (!a.alive) continue;
+      const t = segmentSphereHit(p0, p1, a.pos, a.radius);
+      if (t !== null) { out.copy(p0).lerp(p1, t); return true; }
+    }
+    for (const b of bodies) {
+      const t = segmentSphereHit(p0, p1, b.pos, b.radius);
+      if (t !== null) { out.copy(p0).lerp(p1, t); return true; }
+    }
+    return false;
+  }
+
+  function fuseMine(o) {
+    if (o.justArmed) emit({ type: 'mineArm', pos: o.pos.clone() });
+    if (o.arm > 0) return;
+    for (const e of sim.enemies) {
+      if (e.alive && e.flight.position.distanceTo(o.pos) < o.fuse + e.radius * HIT_SCALE) {
+        burst(o, o.pos, 'mine');
+        return;
+      }
+    }
+  }
+
+  /**
+   * Missiles hit the first enemy they pass within its radius plus MISSILE_FUSE; flak shells burst beside the
+   * first enemy they pass within their fuse; armed mines blow for an enemy within their fuse. Rocks and big
+   * bodies stop missiles and shells without being hurt by them.
+   */
+  function collideOrdnance() {
+    sim.ordnance.forEachActive((o) => {
+      if (o.kind === 'mine') {
+        fuseMine(o);
+        return;
+      }
+      for (const e of sim.enemies) {
+        if (!e.alive) continue;
+        const reach = o.kind === 'missile' ? e.radius + MISSILE_FUSE : e.radius * HIT_SCALE + o.fuse;
+        const t = segmentSphereHit(o.prev, o.pos, e.flight.position, reach);
+        if (t === null) continue;
+        _v.copy(o.prev).lerp(o.pos, t);
+        if (o.kind === 'flak') {
+          burst(o, _v, 'flak');
+          return;
+        }
+        emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
+        sim.ordnance.kill(o);
+        hurt(e, o.damage, _v, _w.copy(o.prev).sub(e.flight.position).normalize(), true);
+        return;
+      }
+      if (!hitsTerrain(o.prev, o.pos, _v)) return;
+      if (o.kind === 'flak') burst(o, _v, 'flak');
+      else {
+        emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
+        sim.ordnance.kill(o);
+      }
+    });
   }
 
   function step(dt, controls) {
@@ -507,16 +788,22 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS }) {
         fire(e, tuning.enemyBoltSpeed, tuning.enemyBoltDamage, ENEMY_BOLT_LIFE, 'enemy');
       }
     });
+    stepSecondaries(controls, dt);
 
     sim.projectiles.step(dt);
     collideBolts();
+    sim.ordnance.step(dt, expireOrdnance);
+    collideOrdnance();
     detonateRammers();
     if (player.alive) collideTerrain(player, dt);
     for (const e of sim.enemies) if (e.alive) collideTerrain(e, dt);
     compactEnemies();
 
     if (player.alive) stepDamageable(player.dmg, dt);
-    for (const e of sim.enemies) stepDamageable(e.dmg, dt);
+    for (const e of sim.enemies) {
+      stepDamageable(e.dmg, dt);
+      if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
+    }
 
     if (!player.alive) {
       sim.respawnTimer -= dt;

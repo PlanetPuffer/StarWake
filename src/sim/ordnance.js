@@ -1,0 +1,110 @@
+// Preallocated pool for the heavier things secondaries fire: homing missiles, flak
+// shells and mines. Slots are reused; nothing is allocated per shot or per step.
+// The pool only moves them (homing, drag, arming, burning out); the world does
+// fusing and damage.
+import { Vector3 } from 'three';
+import { leadTarget } from './ai.js';
+
+const MINE_DRAG = 0.5; // a dropped mine keeps this share of its speed each second
+
+const _want = new Vector3();
+const _dir = new Vector3();
+const _axis = new Vector3();
+
+export function createOrdnance(max = 160) {
+  const slots = Array.from({ length: max }, (_, index) => ({
+    index, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
+    damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
+  }));
+  const free = slots.slice().reverse();
+
+  /** A missile whose target is still the same live ship turns toward its intercept point by at most turnRate·dt. */
+  function home(s, dt) {
+    const t = s.target;
+    if (!t) return;
+    if (!t.alive || t.id !== s.targetId) {
+      s.target = null; // lost for good: a recycled or dead ship is never chased
+      return;
+    }
+    if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want)) _want.copy(t.flight.position);
+    _want.sub(s.pos);
+    if (_want.lengthSq() < 1e-9) return;
+    _want.normalize();
+    _dir.copy(s.vel).normalize();
+    const angle = _dir.angleTo(_want);
+    const maxTurn = s.turnRate * dt;
+    if (angle <= maxTurn) _dir.copy(_want);
+    else {
+      _axis.crossVectors(_dir, _want);
+      if (_axis.lengthSq() < 1e-12) { // dead behind: any axis square to the heading will do
+        _axis.set(_dir.y, -_dir.x, 0);
+        if (_axis.lengthSq() < 1e-12) _axis.set(0, _dir.z, -_dir.y);
+      }
+      _dir.applyAxisAngle(_axis.normalize(), maxTurn);
+    }
+    s.vel.copy(_dir).multiplyScalar(s.speed);
+  }
+
+  const api = {
+    max,
+    activeCount: 0,
+    /** Take a slot for `spec` (vectors are copied); null when the pool is full. */
+    spawn(spec) {
+      const s = free.pop();
+      if (!s) return null;
+      s.active = true;
+      s.kind = spec.kind;
+      s.pos.copy(spec.pos);
+      s.prev.copy(spec.pos);
+      s.vel.copy(spec.vel);
+      s.damage = spec.damage ?? 0;
+      s.blast = spec.blast ?? 0;
+      s.fuse = spec.fuse ?? 0;
+      s.life = spec.life ?? 0;
+      s.arm = spec.arm ?? 0;
+      s.justArmed = false;
+      s.turnRate = spec.turnRate ?? 0;
+      s.speed = spec.speed ?? spec.vel.length();
+      s.target = spec.target ?? null;
+      s.targetId = spec.targetId ?? -1;
+      s.owner = spec.owner ?? 'player';
+      api.activeCount++;
+      return s;
+    },
+    kill(s) {
+      if (!s.active) return;
+      s.active = false;
+      s.target = null;
+      free.push(s);
+      api.activeCount--;
+    },
+    /** Move everything one step. `onExpire(slot)` runs for each one whose life runs out, before its slot is freed. */
+    step(dt, onExpire) {
+      for (const s of slots) {
+        if (!s.active) continue;
+        s.life -= dt;
+        if (s.life <= 0) {
+          onExpire?.(s);
+          api.kill(s);
+          continue;
+        }
+        if (s.kind === 'missile') home(s, dt);
+        else if (s.kind === 'mine') s.vel.multiplyScalar(MINE_DRAG ** dt);
+        const arming = s.arm > 0;
+        s.arm = Math.max(0, s.arm - dt);
+        s.justArmed = arming && s.arm === 0; // true for the one step it arms on
+        s.prev.copy(s.pos);
+        s.pos.addScaledVector(s.vel, dt);
+      }
+    },
+    forEachActive(fn) {
+      for (const s of slots) if (s.active) fn(s);
+    },
+    countKind(kind) {
+      let n = 0;
+      for (const s of slots) if (s.active && s.kind === kind) n++;
+      return n;
+    },
+  };
+  return api;
+}

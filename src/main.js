@@ -9,6 +9,7 @@ import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
 import { createSim, MAX_ENEMIES } from './sim/world.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
+import { mergeLoadout } from './sim/loadout.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
@@ -18,14 +19,15 @@ import { createAudio } from './audio/audio.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
+import { createLoadoutPanel } from './ui/loadout.js';
 
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
 const SPAWN_AHEAD = 150;
 const DEBUG_KEYS = [
   ['I', 'Invincible on / off'],
-  ['1', 'Spawn a dart pack ahead'],
-  ['2', 'Spawn a strafer ahead'],
-  ['3', 'Spawn a rammer ahead'],
+  ['Shift+1', 'Spawn a dart pack ahead'],
+  ['Shift+2', 'Spawn a strafer ahead'],
+  ['Shift+3', 'Spawn a rammer ahead'],
   ['K', 'Destroy all enemies'],
   ['N', 'New sector (random seed)'],
   ['M', 'Sound on / off'],
@@ -35,6 +37,7 @@ const DEBUG_KEYS = [
 const canvas = document.getElementById('game');
 const storage = createStorage('starwake');
 const tuning = mergeTuning(storage.get('tuning', null));
+let loadout = mergeLoadout(storage.get('loadout', null));
 const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
 const audio = createAudio();
 audio.setMuted(storage.get('muted', false) === true);
@@ -62,7 +65,7 @@ const randomSeed = () => (Math.random() * 2 ** 32) >>> 0;
 /** (Re)build the sector. The tuning object is shared, so panel changes carry over. */
 function build(seed) {
   if (view) view.dispose();
-  sim = createSim({ seed, tuning });
+  sim = createSim({ seed, tuning, loadout });
   aim.reset(sim.player.flight.quaternion);
   view = createView(sim, gfx);
   wasBoosting = false;
@@ -90,6 +93,16 @@ function route(ev) {
     case 'playerDestroyed': hud.message('SHIP DESTROYED', 2); break;
     case 'playerRespawn': hud.message('RELAUNCHED', 1.2); break;
     case 'boundary': hud.message(ev.inside ? 'BACK IN THE SECTOR' : 'LEAVING THE SECTOR — TURNING BACK', 2.5); break;
+    case 'lock': audio.lockTone(); break;
+    case 'paint': audio.paint(); break;
+    case 'missile': audio.missile(ev.count); break;
+    case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
+    case 'beam': audio.beam(); break;
+    case 'flakFire': audio.flak(); break;
+    case 'burst': audio.explosion(ev.radius / 15, falloff(ev.pos)); break;
+    case 'mineDrop': audio.mineDrop(); break;
+    case 'mineArm': audio.mineArm(falloff(ev.pos)); break;
+    case 'emp': audio.emp(); break;
     default: break;
   }
 }
@@ -102,6 +115,9 @@ function frame(dt, alpha) {
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
   audio.setEngine(p.alive ? p.flight.throttle : 0, boosting);
+  const sec = p.alive ? p.secondaries[p.selected] : null;
+  audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);
+  if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   hud.update(sim, view, gfx.camera, fps, dt, input);
 }
 
@@ -118,6 +134,8 @@ const loop = createLoop({ step, frame });
 function stopPlaying() {
   loop.setPaused(true);
   input.fire = false;
+  input.secondary = false;
+  sim.cancelHolds(); // a lock or charge doesn't carry across a pause, so letting go of the button there fires nothing
   audio.suspend();
 }
 
@@ -165,15 +183,18 @@ function spawnAhead(role) {
   if (sim.spawnGroup(role, at).length === 0) hud.message(`ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
 }
 
-function debugKey(code) {
-  switch (code) {
+const SPAWN_KEYS = { Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer' }; // with Shift; plain 1–3 pick a secondary
+
+function debugKey(e) {
+  if (e.shiftKey && SPAWN_KEYS[e.code]) {
+    spawnAhead(SPAWN_KEYS[e.code]);
+    return;
+  }
+  switch (e.code) {
     case 'KeyI':
       sim.invincible = !sim.invincible;
       hud.message(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF', 1.2);
       break;
-    case 'Digit1': spawnAhead('dart'); break;
-    case 'Digit2': spawnAhead('strafer'); break;
-    case 'Digit3': spawnAhead('rammer'); break;
     case 'KeyK': sim.killAllEnemies(); break;
     case 'KeyN':
       build(randomSeed());
@@ -193,7 +214,29 @@ const screens = createScreens(document.getElementById('screen'), {
     redrawIfStill();
   },
   onMute: () => setMuted(!audio.muted),
+  onLoadout: openLoadout,
 });
+
+/**
+ * The loadout panel opens over the title or pause screen. Closing it saves the choice. On the title the ship
+ * hasn't launched, so it arms at once; mid-flight it waits for the next respawn (or a new sector), so a trip to
+ * the pause screen never swaps or refills weapons.
+ */
+const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
+  onClose(next) {
+    loadout = next;
+    storage.set('loadout', loadout);
+    sim.setLoadout(loadout);
+    if (mode === 'title') sim.rearm();
+    screens.show();
+  },
+});
+
+function openLoadout() {
+  if (mode !== 'title' && mode !== 'paused') return;
+  screens.hide();
+  loadoutPanel.open(loadout);
+}
 screens.setQuality(gfx.quality);
 screens.setMuted(audio.muted);
 
@@ -214,6 +257,10 @@ const panel = createTuningPanel(document.getElementById('tuning'), {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && e.target.type !== 'range';
+  if (loadoutPanel.isOpen) {
+    if (e.code === 'Escape') loadoutPanel.close();
+    return; // the panel is its own little screen: no flight, tuning or debug keys behind it
+  }
   if (e.code === 'Escape') {
     if (mode === 'tuning') {
       panel.close();
@@ -229,7 +276,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyM') {
     setMuted(!audio.muted);
   } else if (mode === 'playing') {
-    debugKey(e.code);
+    debugKey(e);
   }
 });
 document.addEventListener('pointerlockchange', () => {
