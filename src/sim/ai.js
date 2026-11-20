@@ -13,7 +13,8 @@ import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
 
-// `class`: what a role is to the player's weapons (see matchups.js).
+// `class`: what a role is to the player's weapons (see matchups.js). `big`: a penetration missile's breach on it
+// is timed, not for good (see breach.js).
 export const ROLE_STATS = {
   dart: {
     class: 'light', hull: 20, shield: 0, fireInterval: 0.25,
@@ -48,25 +49,25 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 50, minSpeed: 10, pitchRate: 0.9, yawRate: 0.8, rollRate: 1.2, alignRate: 1.5 },
   },
   carrier: {
-    class: 'armoured', hull: 1200, shield: 150, fireInterval: Infinity,
+    class: 'armoured', big: true, hull: 1200, shield: 150, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 4, accel: 8, pitchRate: 0.25, yawRate: 0.22, rollRate: 0.3, alignRate: 0.6 },
   },
   dreadnought: {
-    class: 'armoured', hull: 1400, shield: 150, fireInterval: Infinity,
+    class: 'armoured', big: true, hull: 1400, shield: 150, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 14, minSpeed: 4, accel: 7, pitchRate: 0.22, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
   },
   // A boss's parts never fly (the world pins them to their mounts). A guard armours its boss while it stands.
-  turret: { class: 'armoured', hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
-  hangar: { class: 'armoured', hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
-  vent: { class: 'armoured', hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
+  hangar: { class: 'armoured', big: true, hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  vent: { class: 'armoured', big: true, hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die) and glowing nodes riding them (its guards).
   leviathan: {
-    class: 'creature', hull: 1600, shield: 0, fireInterval: Infinity, creature: true,
+    class: 'creature', big: true, hull: 1600, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 10, accel: 30, boostSpeed: 120, boostMax: 1000, boostMinStart: 1, pitchRate: 0.9, yawRate: 0.85, rollRate: 1.2, alignRate: 1.5 },
   },
   coil: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, flight: FLIGHT_DEFAULTS },
-  node: { class: 'creature', hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  node: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
   // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
@@ -86,9 +87,9 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
   },
   // Ground targets never fly (the world sets them on the ground).
-  generator: { class: 'structure', hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  flak: { class: 'structure', hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS },
-  hive: { class: 'creature', hull: 220, shield: 0, fireInterval: Infinity, creature: true, flight: FLIGHT_DEFAULTS },
+  generator: { class: 'structure', big: true, hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  flak: { class: 'structure', big: true, hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS },
+  hive: { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, flight: FLIGHT_DEFAULTS },
 };
 
 const AIM_TIME = 1.6;          // a sniper aims this long before it fires…

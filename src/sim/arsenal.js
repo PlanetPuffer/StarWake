@@ -42,6 +42,13 @@ export const ITEMS = {
     l1: { lockTime: 0.8, damage: 45, charges: 2, recharge: 5, turnRate: 2.5 },
     l5: { lockTime: 0.4, damage: 90, charges: 4, recharge: 3, turnRate: 3.5 },
   },
+  penetrator: {
+    kind: 'secondary', damageKind: 'kinetic', use: 'lock', name: 'Penetration missile',
+    blurb: 'Hold on a target until the lock lands, then release: a light missile that breaches its target, so everything you hit it with hurts more.',
+    base: { speed: 150, life: 6, turnRate: 3 },
+    l1: { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 10 },
+    l5: { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14 },
+  },
   swarm: {
     kind: 'secondary', damageKind: 'explosive', use: 'paint', name: 'Swarm pod',
     blurb: 'Hold to paint enemies in a cone, then release: two micro-missiles at each.',
@@ -133,6 +140,13 @@ export const ITEMS = {
     l1: { duration: 15, cooldown: 30 },
     l5: { duration: 25, cooldown: 20 },
   },
+  flares: {
+    kind: 'module', name: 'Flares',
+    blurb: 'Throw a fan of flares behind you: enemy missiles chase them, and enemy shots that touch one go off on it.',
+    base: { duration: 0, touch: 4 },
+    l1: { count: 6, cooldown: 18, burn: 4, lure: 250 },
+    l5: { count: 12, cooldown: 10, burn: 6, lure: 350 },
+  },
 };
 
 const idsOf = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
@@ -141,7 +155,7 @@ export const SECONDARY_IDS = idsOf('secondary');
 export const SHIELD_IDS = idsOf('shield');
 export const MODULE_IDS = idsOf('module');
 
-const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets']);
+const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count']);
 
 /** An item's numbers at `level` (clamped to 1–5 and rounded down to a whole level). Throws on an unknown id. */
 export function statsFor(id, level) {
