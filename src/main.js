@@ -219,7 +219,7 @@ function debugKey(e) {
 }
 
 const screens = createScreens(document.getElementById('screen'), {
-  onLaunch: play,
+  onStart: play,
   onResume: play,
   onQuality() {
     gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');

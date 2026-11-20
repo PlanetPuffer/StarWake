@@ -1,34 +1,84 @@
-// Title and pause screens. The markup lives in the page template so the title
+// Title, pause and run-summary screens. The markup lives in the page template so the title
 // shows while Three.js is still loading; this wires it up.
-export function createScreens(root, { onLaunch, onResume, onQuality, onMute, onLoadout }) {
+import { scoreText } from './hud.js';
+
+/** The run summary's rows, label and value, in the order the screen lists them. */
+export function summaryRows(s) {
+  const plus = (n) => `+${scoreText(n)}`;
+  const rows = [
+    ['Score', s.newBest ? `${scoreText(s.score)} · NEW BEST` : scoreText(s.score)],
+    ['Best', scoreText(s.best)],
+    ['Sectors cleared', String(s.sectorsCleared)],
+    ['Kills', String(s.kills)],
+    ['Credits earned', plus(s.credits)],
+    ['From score', plus(s.fromScore)],
+    ['From sectors', plus(s.fromSectors)],
+    ['From chips', plus(s.fromChips)],
+  ];
+  if (s.assisted) rows.push(['Assisted run', 'no best score']);
+  return rows;
+}
+
+export function createScreens(root, { onStart, onResume, onQuality, onMute, onLoadout, onEndRun, onContinue }) {
   const title = root.querySelector('#screen-title');
+  const sub = root.querySelector('.screen-sub');
+  const keys = root.querySelector('.keys');
   const action = root.querySelector('#screen-action');
   const buttons = root.querySelector('.screen-buttons');
+  const extra = root.querySelector('.screen-extra');
+  const summary = root.querySelector('#summary');
+  const summaryList = summary.querySelector('dl');
   const quality = root.querySelector('#btn-quality');
   const mute = root.querySelector('#btn-mute');
   let onTitle = true;
 
   root.addEventListener('click', () => {
-    if (onTitle) onLaunch();
+    if (onTitle) onStart();
   });
   root.querySelector('#btn-resume').addEventListener('click', onResume);
   quality.addEventListener('click', onQuality);
   mute.addEventListener('click', onMute);
-  root.querySelector('#btn-loadout').addEventListener('click', (e) => {
-    e.stopPropagation(); // on the title a click anywhere else launches
-    onLoadout();
+  root.querySelector('#btn-loadout').addEventListener('click', onLoadout);
+  root.querySelector('#btn-endrun').addEventListener('click', onEndRun);
+  root.querySelector('#btn-continue').addEventListener('click', (e) => {
+    e.stopPropagation(); // what Continue opens may put the title up before this click reaches the screen
+    onContinue();
   });
 
+  /** Lay the screen out as one of its three faces. */
+  function face(name, heading, subText) {
+    onTitle = name === 'title';
+    title.textContent = heading;
+    sub.textContent = subText;
+    keys.hidden = name === 'summary';
+    action.hidden = name !== 'title';
+    buttons.hidden = name !== 'pause';
+    extra.hidden = name !== 'pause';
+    summary.hidden = name !== 'summary';
+    root.classList.toggle('paused', name !== 'title'); // only the title takes a click anywhere
+    root.hidden = false;
+  }
+
   return {
-    showPause() {
-      onTitle = false;
-      title.textContent = 'PAUSED';
-      action.hidden = true;
-      buttons.hidden = false;
-      root.classList.add('paused');
-      root.hidden = false;
+    showTitle(best) {
+      face('title', 'STARWAKE', `Best ${scoreText(best)}`);
     },
-    /** Show the screen again as it was (title or pause), after the loadout panel covered it. */
+    showPause() {
+      face('pause', 'PAUSED', 'Loadout changes apply at the next sector');
+    },
+    showSummary(s) {
+      summaryList.replaceChildren();
+      for (const [label, value] of summaryRows(s)) {
+        const dt = document.createElement('dt');
+        dt.textContent = label;
+        const dd = document.createElement('dd');
+        dd.textContent = value;
+        summaryList.append(dt, dd);
+      }
+      summary.classList.toggle('best', s.newBest);
+      face('summary', 'RUN OVER', `Reached sector ${s.sector}`);
+    },
+    /** Show the screen again as it was, after a panel covered it. */
     show() {
       root.hidden = false;
     },
