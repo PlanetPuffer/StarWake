@@ -7,7 +7,8 @@ import { planSector, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
-import { createFlightState, knockFlight, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
+import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
+import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
@@ -142,6 +143,13 @@ const BITE_SHOVE = 30;         // …shoving the player this fast
 const JAWS_GAP = 3;            // a charging leviathan's head bites a player this close (past both radii)…
 const JAWS_DAMAGE = 30;        // …for this (times the sector's damage scale)…
 const JAWS_SHOVE = 45;         // …shoving them this fast
+const START_HEIGHT = 250;      // on a surface the player starts this high over the centre…
+const START_THROTTLE = 0.7;    // …at this throttle, level
+export const GROUND_CRASH = 30; // closing speed (u/s) at which hitting the ground (or water) destroys a ship
+const GROUND_HIT = 2;          // below that, a hit hurts this per unit of closing speed (at least 10, at most 60)…
+const SCRAPE_DPS = 40;         // …and touching it scrapes this off per second
+const LAVA_DPS = 60;           // touching lava burns this per second on top
+const SPAWN_HEIGHT = 60;       // a surface spawn point is at least this high over the ground
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -221,25 +229,28 @@ const SHIP_FLIGHT = Object.entries({
  * progress.js shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight
  * numbers, hull and shield without touching the tuning itself. `sector` (`{ number, hull, score, slot }`, see
  * run.js) makes this a sector of a run: its waves come from the number, and the hull and selected secondary
- * carry over from the last sector. Without one nothing spawns on its own.
+ * carry over from the last sector. Without one nothing spawns on its own. `surface` (`{ biome }`, one of the
+ * terrain's BIOMES) puts the sim on a planet's surface instead of in space: a heightfield (`sim.terrain`) in
+ * place of the rocks, hulks and bodies, a square arena under a ceiling, and atmospheric flight.
  */
 export function createSim({
-  seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null,
+  seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null,
 }) {
   const plan = planSector(seed, environment);
+  const terrain = surface ? createTerrain(planSurface(seed, surface.biome)) : null;
   const rng = createRng(seed).fork('sim');
   let events = [];
   let nextId = 0;
   const emit = (ev) => events.push(ev);
 
-  const asteroids = plan.asteroids.map((a, index) => ({
+  const asteroids = terrain ? [] : plan.asteroids.map((a, index) => ({
     index, pos: new Vector3(...a.pos), radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant,
     hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true,
   }));
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
-  const hulks = hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
+  const hulks = terrain ? [] : hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
   const obstacleGrid = createSpatialGrid(90);
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
@@ -248,11 +259,11 @@ export function createSim({
   };
   rebuildObstacleGrid();
 
-  const bodies = [
+  const bodies = terrain ? [] : [
     ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius })),
     { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius },
   ];
-  const star = bodies[bodies.length - 1];
+  const star = terrain ? null : bodies[bodies.length - 1];
 
   /** The tuning's numbers with the ship's multipliers on its flight keys, refreshed every step so the tuning panel still reaches it. */
   const playerParams = { ...tuning };
@@ -283,10 +294,10 @@ export function createSim({
   let queue = []; // the current wave's groups still to spawn
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
   const broods = [];    // spores to hatch at the end of the step: { ship, role, count } (see hatch)
-  const startPoint = new Vector3();
+  const startPoint = terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
   const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
   const sim = {
-    seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false,
+    seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is cloaked)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
@@ -297,7 +308,7 @@ export function createSim({
     rings: [],          // the jellies' shock rings: { center, r, hit }
     player: makeShip('player', planShip(look, ship.id), pickPalette(look, 'player'), playerParams, null, startPoint, new Quaternion()),
     sector: sector ? sector.number : null,
-    phase: sector ? 'arrive' : 'free', // free (no run), arrive, wave, breather, boss, gate, warped
+    phase: terrain ? 'surface' : sector ? 'arrive' : 'free', // free (no run), surface, arrive, wave, breather, boss, gate, warped
     phaseTimer: ARRIVE_TIME,
     waveIndex: 0,
     waveTotal: waves.length,
@@ -335,7 +346,7 @@ export function createSim({
      * or there is no room.
      */
     spawnBoss(position, role = 'carrier') {
-      if (sim.boss) return null;
+      if (sim.boss || terrain) return null; // bosses stay in space
       const pos = position ?? findBossSpot();
       const host = sim.spawnEnemy(role, pos);
       if (!host) return null;
@@ -412,6 +423,11 @@ export function createSim({
   player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
   player.cloaked = false;       // a cloak is running: the enemies fly to sim.lastSeen and hold fire
   armLoadout();
+  if (terrain) {
+    const f = player.flight;
+    f.throttle = START_THROTTLE;
+    forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
+  }
 
   /**
    * Arm `sim.loadout` at the sector start: the primary; the hull (full, or as carried over) and a full shield; the
@@ -598,8 +614,12 @@ export function createSim({
     return null;
   }
 
-  /** Inside the arena, clear of rocks and hulks, and away from the planets and the star's heat. */
+  /**
+   * Inside the arena, clear of rocks and hulks, and away from the planets and the star's heat; on a surface, inside
+   * the square, under the ceiling and SPAWN_HEIGHT over the ground.
+   */
   function isClearSpawn(p) {
+    if (terrain) return !outsideArena(p, 100) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT;
     if (p.length() > BOUNDARY_RADIUS - 100) return false;
     _near.length = 0;
     obstacleGrid.query(p, 20, _near);
@@ -1186,9 +1206,15 @@ export function createSim({
     flight.velocity.addScaledVector(gravityAt(bodies, flight.position, _g), dt);
   }
 
+  /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and its ceiling on a surface. */
+  function outsideArena(p, margin = 0) {
+    if (!terrain) return p.length() > BOUNDARY_RADIUS - margin;
+    return Math.abs(p.x) > SURFACE.half - margin || Math.abs(p.z) > SURFACE.half - margin || p.y > terrain.ceiling - margin;
+  }
+
   function keepInside(ship, dt) {
     const f = ship.flight;
-    const outside = f.position.length() > BOUNDARY_RADIUS;
+    const outside = outsideArena(f.position);
     // The player's autopilot is steered home instead (see step), so its own flight model does the turning.
     if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, startPoint, _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
@@ -1244,6 +1270,10 @@ export function createSim({
    * its bite is its attack), then pushed out of the rocks, hulks and boss hull it meets, which have the last word.
    */
   function collideTerrain(ship, dt) {
+    if (terrain) {
+      touchGround(ship, dt);
+      return;
+    }
     if (ship.hull || ship === sim.boss) grind(ship);
     else {
       if (sim.boss && !sim.boss.hull) {
@@ -1264,6 +1294,40 @@ export function createSim({
     if (ship.alive && ship.flight.position.distanceTo(star.pos) < star.radius * STAR_HEAT_RANGE) {
       hurt(ship, STAR_HEAT_DPS * dt, null, _w.copy(star.pos).sub(ship.flight.position).normalize(), false);
     }
+  }
+
+  /**
+   * A ship that sinks into the ground (or the liquid over it) is lifted back onto it. Hitting it at GROUND_CRASH
+   * destroys the ship, shield and all; a slower hit hurts by the closing speed, touching it scrapes, and lava burns.
+   */
+  function touchGround(ship, dt) {
+    const f = ship.flight, { x, z } = f.position;
+    const depth = terrain.surfaceAt(x, z) + ship.radius * COLLIDE_SCALE - f.position.y;
+    if (depth <= 0) return;
+    terrain.normalAt(x, z, _n);
+    f.position.y += depth;
+    const impact = shove(ship, 0);
+    _w.copy(_n).negate();
+    if (impact >= GROUND_CRASH) {
+      hurt(ship, Infinity, null, _w, false);
+      return;
+    }
+    const lava = terrain.liquidAt(x, z)?.kind === 'lava';
+    hurt(ship, (impact > CRASH_SPEED ? clamp(impact * GROUND_HIT, 10, 60) : 0) + (SCRAPE_DPS + (lava ? LAVA_DPS : 0)) * dt, null, _w, false);
+  }
+
+  /** Where (0–1) the segment from `p0` to `p1` first goes under the surface, or null if it stays above it. */
+  function groundHit(p0, p1) {
+    const under = (p) => p.y < terrain.surfaceAt(p.x, p.z);
+    if (!under(p1)) return null;
+    if (under(p0)) return 0;
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 10; i++) {
+      const t = (lo + hi) / 2;
+      if (under(_c.copy(p0).lerp(p1, t))) hi = t;
+      else lo = t;
+    }
+    return hi;
   }
 
   /** The rocks a boss's hull (or its sphere) touches break (no score); hulks stand. */
@@ -1302,7 +1366,7 @@ export function createSim({
     sim.projectiles.forEachActive((b) => {
       // What stops the bolt this step, if anything: the nearest rock, hulk or body its segment reaches, or for a
       // player bolt an enemy missile or mine it shoots.
-      let stopT = Infinity, rock = null, shot = null;
+      let stopT = Infinity, rock = null, shot = null, ground = false;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
       _near.length = 0;
       obstacleGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
@@ -1314,6 +1378,10 @@ export function createSim({
       for (const body of bodies) {
         const t = segmentSphereHit(b.prev, b.pos, body.pos, body.radius);
         if (t !== null && t < stopT) { stopT = t; rock = null; }
+      }
+      if (terrain) {
+        const t = groundHit(b.prev, b.pos);
+        if (t !== null && t < stopT) { stopT = t; rock = null; ground = true; }
       }
       if (b.owner === 'player') {
         for (const o of _hostile) {
@@ -1360,6 +1428,7 @@ export function createSim({
         }
         return;
       }
+      if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false }); // a puff of dust
       if (!rock) return;
       emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false });
       rock.hp -= b.damage;
@@ -1740,6 +1809,10 @@ export function createSim({
       const t = segmentSphereHit(p0, p1, b.pos, b.radius);
       if (t !== null && t < first) first = t;
     }
+    if (terrain) {
+      const t = groundHit(p0, p1);
+      if (t !== null && t < first) first = t;
+    }
     if (first === Infinity) return false;
     out.copy(p0).lerp(p1, first);
     return true;
@@ -1810,13 +1883,15 @@ export function createSim({
       const aimDir = player.outside ? _home.copy(startPoint).sub(f.position).normalize() : controls.aimDir;
       const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
-      stepFlight(f, { ...steerTo(f, aimDir, aimUp), throttle: controls.throttle, boost: controls.boost }, playerParams, dt);
+      const fly = terrain ? stepAtmosphere : stepFlight;
+      fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: controls.throttle, boost: controls.boost }, playerParams, dt);
       pull(f, dt);
       keepInside(player, dt);
     }
     sim.enemies.forEach((e, i) => {
       if (anchored(e)) return;
-      stepFlight(e.flight, enemyControls[i], ROLE_STATS[e.role].flight, dt);
+      const fly = terrain && !CREATURES.has(e.role) ? stepAtmosphere : stepFlight; // creatures float
+      fly(e.flight, enemyControls[i], ROLE_STATS[e.role].flight, dt);
       pull(e.flight, dt);
       keepInside(e, dt);
     });
