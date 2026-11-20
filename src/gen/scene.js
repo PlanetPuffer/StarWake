@@ -1,102 +1,229 @@
-// The sandbox sector as plain data: an asteroid belt around the spawn point,
-// a planet and a star just beyond it, and nebula colours for the backdrop.
+// A sector as plain data. The seed picks one of five environments; the
+// environment's recipe decides the rock field, any wreck hulks, the planets and
+// star around it, the sky, and a nebula's fog and clouds.
 import { createRng } from '../core/rng.js';
-import { createSpatialGrid } from '../sim/collision.js';
+import { planField, FIELD_RADIUS } from './field.js';
+import { planHulks, hulkSpheres } from './hulks.js';
+import { len, dot, dist, add, scale, normalize, unitVector, basis } from './geom.js';
 
-export const FIELD_RADIUS = 900;
-export const CLEAR_RADIUS = 60;
-/** A drawn rock may bump out this far past its collision radius; rocks are spaced so their drawn shapes never touch. */
-export const ROCK_EXTENT = 1.15;
-const TARGET_ASTEROIDS = 260;
-const MIN_R = 3, MAX_R = 45;
-const PLACE_ATTEMPTS = 40;
+export { FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R } from './field.js';
+
+/** In Shift+N order. */
+export const ENVIRONMENTS = ['belt', 'ringed', 'corona', 'nebula', 'wrecks'];
+export const ENVIRONMENT_NAMES = {
+  belt: 'Asteroid belt', ringed: 'Ringed giant', corona: 'Star corona', nebula: 'Nebula', wrecks: 'Wreck field',
+};
+const WEIGHTS = { belt: 0.3, ringed: 0.175, corona: 0.175, nebula: 0.175, wrecks: 0.175 };
+
+/** The environment after `env` in Shift+N order, wrapping round. */
+export const nextEnvironment = (env) => ENVIRONMENTS[(ENVIRONMENTS.indexOf(env) + 1) % ENVIRONMENTS.length];
+
+export const ROCK_MATERIALS = ['rock', 'ice', 'metal', 'carbon'];
+/** Per environment: how many rocks to try for, the largest, the field shapes and materials it picks from (repeats weight a pick). */
+export const RECIPES = {
+  belt: { count: [200, 300], maxRadius: 45, shapes: ['disc', 'clusters'], materials: ['rock', 'metal', 'ice'] },
+  ringed: { count: [260, 340], maxRadius: 28, shapes: ['slab'], materials: ['ice', 'ice', 'ice', 'rock'] },
+  corona: { count: [50, 90], maxRadius: 45, shapes: ['sparse'], materials: ['carbon', 'metal'] },
+  nebula: { count: [120, 180], maxRadius: 45, shapes: ['clusters'], materials: ['rock', 'ice', 'carbon'] },
+  wrecks: { count: [90, 140], maxRadius: 14, shapes: ['debris'], materials: ['metal', 'carbon'] },
+};
+const MOON_CHANCE = { belt: 0.4, ringed: 0.4 };
+const CLOUDS = 24; // drifting cloud banks in a nebula
+
+/** A star's heat reaches this many star radii from its centre. */
+export const STAR_HEAT_RANGE = 1.6;
+/** Planet rings span these multiples of the planet's radius. */
+export const RING_INNER = 1.35;
+export const RING_OUTER = 2.3;
+const TRIES = 20;
 
 const PLANET_COLORS = {
-  rocky: [[0x8a6a4f, 0xb89a72, 0x4e3b2c], [0x9c5a3c, 0xd29b6b, 0x5b2e1f], [0x6f7468, 0xa3a38f, 0x3c3f38]],
-  ice: [[0xcfe8f5, 0x8fb8d6, 0x5a7fa8], [0xe6f0f2, 0xa9c9c4, 0x6a8f99]],
-  gas: [[0xd9a066, 0xa8623a, 0xf2d6a2], [0x6fa3c9, 0x2f5c8a, 0xbfe0f0], [0xb58fd1, 0x5e3f8a, 0xe7d3f2]],
+  rocky: [[0x8a6a4f, 0xb89a72, 0x4e3b2c], [0x9c5a3c, 0xd29b6b, 0x5b2e1f], [0x6f7468, 0xa3a38f, 0x3c3f38], [0x5e6b4a, 0x9aa57a, 0x2f3524]],
+  ice: [[0xcfe8f5, 0x8fb8d6, 0x5a7fa8], [0xe6f0f2, 0xa9c9c4, 0x6a8f99], [0xd8e8ff, 0x9fb0e0, 0x5b6aa0]],
+  gas: [[0xd9a066, 0xa8623a, 0xf2d6a2], [0x6fa3c9, 0x2f5c8a, 0xbfe0f0], [0xb58fd1, 0x5e3f8a, 0xe7d3f2], [0xc97f6a, 0x7a3b33, 0xf0c2a8]],
 };
 export const STAR_COLORS = [0xfff1d6, 0xffd27a, 0xffa552, 0xff7a4a, 0xcfe0ff];
-const NEBULA_COLORS = [
+export const NEBULA_COLORS = [
   [0x3a1c71, 0xd76d77], [0x0f3b5f, 0x2fb7a8], [0x5b1a3a, 0xff8a3d], [0x1b2a6b, 0x9a5cff], [0x123a2e, 0x7fd36b],
+  [0x2b0f3a, 0x46c3d6], [0x3d2a10, 0xe0b060], [0x0b1f3d, 0xd65a9c],
 ];
 
-const len = (p) => Math.hypot(p[0], p[1], p[2]);
-const toV = (p) => ({ x: p[0], y: p[1], z: p[2] });
-
-function unitVector(r) {
-  const z = r.range(-1, 1), a = r.range(0, Math.PI * 2), s = Math.sqrt(1 - z * z);
-  const v = [s * Math.cos(a), s * Math.sin(a), z];
-  const l = len(v);
-  return [v[0] / l, v[1] / l, v[2] / l];
+function checkEnvironment(env) {
+  if (!ENVIRONMENTS.includes(env)) throw new Error(`unknown environment '${env}'`);
 }
 
-function gaussian(r) {
-  return Math.sqrt(-2 * Math.log(1 - r.next())) * Math.cos(2 * Math.PI * r.next());
+/** The environment `seed` picks for its own sector. */
+function environmentOf(seed) {
+  let x = createRng(seed).fork('environment').next();
+  for (const env of ENVIRONMENTS) {
+    x -= WEIGHTS[env];
+    if (x < 0) return env;
+  }
+  return ENVIRONMENTS[ENVIRONMENTS.length - 1];
 }
 
-function planAsteroids(r) {
-  const radii = Array.from({ length: TARGET_ASTEROIDS }, () => MIN_R + (MAX_R - MIN_R) * r.next() ** 3).sort((a, b) => b - a);
-  const grid = createSpatialGrid(MAX_R * 2);
-  const placed = [];
-  const near = [];
-  for (const radius of radii) {
-    for (let attempt = 0; attempt < PLACE_ATTEMPTS; attempt++) {
-      // A thick belt: uniform over the disc, flattened vertically.
-      const a = r.range(0, Math.PI * 2);
-      const d = Math.sqrt(r.next()) * FIELD_RADIUS;
-      const pos = [Math.cos(a) * d, gaussian(r) * 110, Math.sin(a) * d];
-      const l = len(pos);
-      if (l > FIELD_RADIUS || l - radius < CLEAR_RADIUS) continue;
-      near.length = 0;
-      grid.query(toV(pos), (radius + MAX_R) * ROCK_EXTENT, near);
-      if (near.some((o) => Math.hypot(o.pos[0] - pos[0], o.pos[1] - pos[1], o.pos[2] - pos[2]) < (o.radius + radius) * ROCK_EXTENT)) continue;
-      const rock = {
-        pos, radius,
-        axis: unitVector(r),
-        spin: r.range(0.05, 0.5) * (12 / Math.max(radius, 12)),
-        variant: r.int(0, 5),
-      };
-      grid.insert(rock, toV(pos), radius);
-      placed.push(rock);
-      break;
+// Each seed misses a given environment with odds of at most 0.825, so this many misses in a row never happen.
+const SEED_SEARCH = 1000;
+
+/** The first seed from `start` on whose own sector is `environment`, so a sector reached by Shift+N comes back from its seed alone. */
+export function seedFor(environment, start) {
+  checkEnvironment(environment);
+  for (let i = 0; i < SEED_SEARCH; i++) {
+    const seed = (start + i) >>> 0;
+    if (environmentOf(seed) === environment) return seed;
+  }
+  throw new Error(`no ${environment} seed within ${SEED_SEARCH} of ${start}`);
+}
+
+/** Straight up, leaning `lo`–`hi` toward a random horizontal direction. */
+function leaningUp(r, lo, hi) {
+  const a = r.range(0, Math.PI * 2), k = r.range(lo, hi);
+  return normalize([Math.cos(a) * k, 1, Math.sin(a) * k]);
+}
+
+/** A direction for a big body, kept nearer the field's plane so bodies frame the view, and away from `avoid` if it can be. */
+function bodyDirection(r, avoid = null) {
+  let dir;
+  for (let i = 0; i < TRIES; i++) {
+    dir = unitVector(r);
+    dir[1] *= 0.5;
+    dir = normalize(dir);
+    if (!avoid || dot(dir, avoid) <= 0.5) break;
+  }
+  return dir;
+}
+
+/** The smallest gap between `body` and any of `others` (negative when they overlap). */
+const clearance = (body, others) => Math.min(Infinity, ...others.map((o) => dist(o.pos, body.pos) - o.radius - body.radius));
+
+function planet(r, type, rings, axis) {
+  const radius = type === 'gas' ? r.range(500, 650) : r.range(380, 520);
+  return { type, radius, pos: null, colors: r.pick(PLANET_COLORS[type]).slice(), rings, axis };
+}
+
+/** A planet of any type just beyond the field, away from `avoid` if it can be. */
+function scenicPlanet(r, avoid = null) {
+  const type = r.pick(['rocky', 'ice', 'gas']);
+  const p = planet(r, type, r.chance(type === 'gas' ? 0.7 : 0.15), leaningUp(r, 0.2, 0.6));
+  p.pos = scale(bodyDirection(r, avoid), FIELD_RADIUS + p.radius + r.range(100, 500));
+  return p;
+}
+
+/**
+ * A ringed gas giant whose rings are parallel to the debris disc (normal `n`), far enough out that they never reach
+ * over the field. It sits 8–16° above or below the disc's plane: from inside a ring plane the rings are edge-on and
+ * vanish, so the slant is what lets the player see them.
+ */
+function ringedGiant(r, n) {
+  const p = planet(r, 'gas', true, n);
+  const [u, w] = basis(n);
+  const a = r.range(0, Math.PI * 2);
+  const dir = add(scale(u, Math.cos(a)), scale(w, Math.sin(a)));
+  const across = FIELD_RADIUS + p.radius * RING_OUTER + r.range(80, 300);
+  const slant = (r.range(8, 16) * Math.PI) / 180;
+  p.pos = add(scale(dir, across), scale(n, across * Math.tan(slant) * (r.chance(0.5) ? 1 : -1)));
+  return p;
+}
+
+/** A small moon beside `host`, outside its rings and the field; null if none fits. */
+function moon(r, host) {
+  const m = planet(r, r.pick(['rocky', 'ice']), false, leaningUp(r, 0.2, 0.6));
+  m.radius = r.range(70, 150);
+  for (let i = 0; i < TRIES; i++) {
+    const d = host.radius * (host.rings ? RING_OUTER + 0.3 : 1.5) + m.radius + r.range(60, 260);
+    const pos = add(host.pos, scale(unitVector(r), d));
+    if (len(pos) > FIELD_RADIUS + m.radius + 40) {
+      m.pos = pos;
+      return m;
     }
   }
-  return placed;
+  return null;
 }
 
-function placeBody(r, radius, gapMin, gapMax, avoidDir) {
-  for (;;) {
-    const dir = unitVector(r);
-    dir[1] *= 0.5; // keep big bodies nearer the belt plane so they frame the view
-    const l = len(dir);
-    const unit = [dir[0] / l, dir[1] / l, dir[2] / l];
-    if (avoidDir && unit[0] * avoidDir[0] + unit[1] * avoidDir[1] + unit[2] * avoidDir[2] > 0.5) continue;
-    const dist = FIELD_RADIUS + radius + r.range(gapMin, gapMax);
-    return { dir: unit, pos: [unit[0] * dist, unit[1] * dist, unit[2] * dist] };
+/** A scenery star beyond the planets: the clearest of up to TRIES placements. */
+function scenicStar(r, planets) {
+  const radius = r.range(260, 420), color = r.pick(STAR_COLORS);
+  const avoid = planets.length ? normalize(planets[0].pos) : null;
+  let best = null, bestGap = -Infinity;
+  for (let i = 0; i < TRIES; i++) {
+    const star = { radius, pos: scale(bodyDirection(r, avoid), FIELD_RADIUS + radius + r.range(400, 900)), color };
+    const gap = clearance(star, planets);
+    if (gap > bestGap) { best = star; bestGap = gap; }
+    if (gap > 0) break;
   }
+  return best;
 }
 
-export function planSandbox(seed) {
-  const root = createRng(seed);
-  const asteroids = planAsteroids(root.fork('asteroids'));
+/** A big star whose heat edge reaches 550–750 from the spawn: inside the field, clear of the spawn point. */
+function coronaStar(r) {
+  const radius = r.range(500, 700);
+  const edge = r.range(Math.max(550, FIELD_RADIUS + radius + 20 - STAR_HEAT_RANGE * radius), 750);
+  return { radius, pos: scale(bodyDirection(r), edge + STAR_HEAT_RANGE * radius), color: r.pick(STAR_COLORS) };
+}
 
-  const br = root.fork('bodies');
-  const type = br.pick(['rocky', 'ice', 'gas']);
-  const planetRadius = type === 'gas' ? br.range(500, 650) : br.range(380, 520);
-  const planetAt = placeBody(br, planetRadius, 100, 500);
-  const planet = {
-    type,
-    radius: planetRadius,
-    pos: planetAt.pos,
-    colors: br.pick(PLANET_COLORS[type]).slice(),
-    rings: br.chance(type === 'gas' ? 0.7 : 0.15),
-  };
-  const starRadius = br.range(260, 420);
-  const star = { radius: starRadius, pos: placeBody(br, starRadius, 400, 900, planetAt.dir).pos, color: br.pick(STAR_COLORS) };
+function planBodies(r, environment) {
+  const planets = [];
+  let normal = null, star;
+  if (environment === 'corona') {
+    star = coronaStar(r);
+    if (r.chance(0.5)) {
+      const p = scenicPlanet(r, normalize(star.pos));
+      if (clearance(p, [star]) > 0) planets.push(p);
+    }
+    return { planets, star, normal };
+  }
+  if (environment === 'ringed') {
+    normal = leaningUp(r, 0.15, 0.7);
+    planets.push(ringedGiant(r, normal));
+  } else if (environment !== 'nebula') {
+    planets.push(scenicPlanet(r));
+  }
+  if (planets.length && r.chance(MOON_CHANCE[environment] ?? 0)) {
+    const m = moon(r, planets[0]);
+    if (m) planets.push(m);
+  }
+  star = scenicStar(r, planets);
+  return { planets, star, normal };
+}
+
+/** A hex colour `t` of the way from `a` to `b`, scaled by `k` (at most 1). */
+function mixHex(a, b, t, k) {
+  const channel = (shift) => Math.round((((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t) * k);
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}
+
+/** Soft cloud banks scattered through and just past the field. */
+function planClouds(r) {
+  return Array.from({ length: CLOUDS }, () => {
+    const pos = scale(unitVector(r), FIELD_RADIUS * 1.1 * Math.cbrt(r.next()));
+    pos[1] *= 0.5;
+    return { pos, radius: r.range(140, 320), tint: r.next(), opacity: r.range(0.1, 0.22), spin: r.range(-0.02, 0.02) };
+  });
+}
+
+/** The sector for `seed`; `environment` (one of ENVIRONMENTS) overrides the seed's pick. */
+export function planSector(seed, environment = null) {
+  if (environment !== null) checkEnvironment(environment);
+  const root = createRng(seed);
+  const env = environment ?? environmentOf(seed);
+  const { planets, star, normal } = planBodies(root.fork('bodies'), env);
+  const wr = root.fork('wrecks');
+  const wrecks = env === 'wrecks' ? planHulks(wr, wr.int(3, 6)) : [];
+
+  const fr = root.fork('field');
+  const recipe = RECIPES[env];
+  const count = fr.int(recipe.count[0], recipe.count[1]);
+  const shape = fr.pick(recipe.shapes);
+  const material = fr.pick(recipe.materials);
+  const asteroids = planField(fr, { count, maxRadius: recipe.maxRadius, shape, normal, hulks: hulkSpheres(wrecks) });
 
   const nr = root.fork('nebula');
-  const nebula = { colors: nr.pick(NEBULA_COLORS).slice(), density: nr.range(0.4, 0.9) };
+  const nebula = { colors: nr.pick(NEBULA_COLORS).slice(), density: env === 'nebula' ? nr.range(0.75, 1) : nr.range(0.4, 0.9) };
 
-  return { seed, asteroids, planet, star, nebula };
+  // A nebula's gas: fog in a darkened mix of its sky colours, and cloud banks in those colours.
+  const gr = root.fork('fog');
+  const fog = env === 'nebula' ? { color: mixHex(nebula.colors[0], nebula.colors[1], 0.35, 0.45), density: gr.range(0.0026, 0.0034) } : null;
+  const clouds = env === 'nebula' ? planClouds(gr) : [];
+
+  return { seed, environment: env, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds };
 }

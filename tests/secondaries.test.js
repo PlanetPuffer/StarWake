@@ -26,7 +26,7 @@ function arena(ids, seed = 5) {
   const sim = createSim({ seed, tuning: quiet, loadout: loadout(...ids) });
   sim.invincible = true;
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
-  sim.asteroidGrid.clear();
+  sim.obstacleGrid.clear();
   return sim;
 }
 
@@ -135,7 +135,7 @@ test('the lance breaks rocks on its line', () => {
   const rock = sim.asteroids[0];
   rock.pos.copy(sim.player.flight.position).add(new Vector3(0, 0, -300));
   rock.hp = 50;
-  sim.asteroidGrid.insert(rock, rock.pos, rock.radius);
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
   run(sim, 1.3, () => controls(sim, { secondary: true }));
   const ev = run(sim, DT, () => controls(sim));
   assert.ok(ev.some((e) => e.type === 'asteroidBreak' && e.index === 0));

@@ -8,12 +8,12 @@ import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 
 export const DT = 1 / 60;
 
-/** A quiet, invincible sim (no spawner, rocks moved far away) armed with `loadout` (merged, so partial is fine). */
+/** A quiet, invincible belt sim (no spawner, rocks moved far away) armed with `loadout` (merged, so partial is fine). */
 export function arena(loadout = {}, tuning = {}, seed = 5) {
-  const sim = createSim({ seed, tuning: { ...TUNING_DEFAULTS, sandboxEnemies: 0, ...tuning }, loadout: mergeLoadout(loadout) });
+  const sim = createSim({ seed, environment: 'belt', tuning: { ...TUNING_DEFAULTS, sandboxEnemies: 0, ...tuning }, loadout: mergeLoadout(loadout) });
   sim.invincible = true;
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
-  sim.asteroidGrid.clear();
+  sim.obstacleGrid.clear();
   return sim;
 }
 

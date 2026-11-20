@@ -8,6 +8,7 @@ import { Vector3 } from 'three';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
 import { createSim, MAX_ENEMIES } from './sim/world.js';
+import { ENVIRONMENT_NAMES, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
 import { forwardOf } from './sim/flight.js';
@@ -30,6 +31,7 @@ const DEBUG_KEYS = [
   ['Shift+3', 'Spawn a rammer ahead'],
   ['K', 'Destroy all enemies'],
   ['N', 'New sector (random seed)'],
+  ['Shift+N', 'New sector of the next environment type'],
   ['M', 'Sound on / off'],
   ['`', 'Open / close this panel'],
 ];
@@ -212,9 +214,9 @@ function debugKey(e) {
       hud.message(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF', 1.2);
       break;
     case 'KeyK': sim.killAllEnemies(); break;
-    case 'KeyN':
-      build(randomSeed());
-      hud.message(`NEW SECTOR · SEED ${sim.seed}`, 2);
+    case 'KeyN': // with Shift: a seed of the next environment type, so every type is easy to visit and its seed brings it back
+      build(e.shiftKey ? seedFor(nextEnvironment(sim.plan.environment), randomSeed()) : randomSeed());
+      hud.message(`NEW SECTOR · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()} · SEED ${sim.seed}`, 2);
       break;
     default: break;
   }

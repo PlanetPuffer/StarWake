@@ -118,6 +118,14 @@ Planets, moons and distant stars also appear as scenery in the other
 environment types. Crashing into any solid body damages you. Large bodies
 push you away and keep you out.
 
+Built in the sandbox (calls in `docs/superpowers/specs/2026-11-19-sector-variety-design.md`):
+all five, picked from the seed (belt 30%, the others 17.5% each). Rocks come in
+rock, ice, metal or carbon. The ringed giant's debris lies in a thin sheet
+parallel to its rings, which are seen at a slant; the corona's star is big and close enough that its heat
+cuts into the arena (flares are not built); the nebula's fog limits sight to a
+few hundred units, with drifting cloud banks; wreck hulks are unbreakable cover.
+The mimic rocks, creatures and leeches arrive with the enemy roster.
+
 ### Player ship and controls
 
 - **Camera:** third-person chase camera behind the ship (my call). It keeps

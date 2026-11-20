@@ -98,13 +98,13 @@ export function buildShipMesh(plan, palette) {
   const engines = plan.engines.map((e) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glowTexture(), color: glowColor.clone().multiplyScalar(0.55),
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // fog tints additive glows into haze
     }));
     sprite.position.fromArray(e);
     group.add(sprite);
     const flame = new THREE.Mesh(flameGeometry(), new THREE.MeshBasicMaterial({
       color: glowColor.clone().multiplyScalar(1.3), vertexColors: true,
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false,
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false,
     }));
     flame.position.fromArray(e);
     group.add(flame);

@@ -43,8 +43,13 @@ how many module slots are open (1–2) and what sits in each, every item at a
 level (1–5). In the sandbox every item and level is open. The loadout is saved in the browser and
 applies at launch, or at your next respawn once you are flying.
 
+Each sector is one of five environments, picked from its seed: an asteroid
+belt, a ringed giant, a star corona, a nebula or a wreck field. The status line
+at the top left names it.
+
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
-pack / strafer / rammer ahead, `K` destroy all enemies, `N` new sector.
+pack / strafer / rammer ahead, `K` destroy all enemies, `N` new sector,
+`Shift+N` new sector of the next environment type.
 
 ## Develop
 

@@ -28,13 +28,27 @@ All notable changes to Starwake are recorded here. The format follows
     - the guns converge on the nose line at the target's range;
     - inside a small assist cone, shots fly to the target's lead point;
     - the gun sight lights up while a shot would hit.
-  - A procedurally generated sector from a seed: an asteroid belt, a planet
-    (some with rings), a star and a nebula backdrop. Every star looks equally
-    bright, with a glow small enough not to wash out the view.
+  - A procedurally generated sector from a seed, in one of five
+    environments, each with its own field, bodies and hazard:
+    - Asteroid belt (the most common): rocks in a thick disc or in clusters,
+      a planet (sometimes with a moon) and a star.
+    - Ringed giant: a thin sheet of smaller, mostly icy debris, parallel to
+      the rings of a giant planet seen at a slant.
+    - Star corona: a few scorched rocks near a huge star whose heat reaches
+      into the arena.
+    - Nebula: coloured gas that hides anything more than a few hundred units
+      away, with drifting cloud banks. Explosions and engine glows still show
+      through it.
+    - Wreck field: dead capital ships, some broken in two, among metal
+      debris. The hulks can't be broken: shots spark off them, and they stop
+      the lance, missiles and shells.
+    Rocks come in rock, ice, metal or carbon, and the sky, planet and star
+    colours vary too. Every star looks equally bright, with a glow small
+    enough not to wash out the view.
   - Every asteroid breaks apart under enough fire: the smallest in one shot,
     the largest in about fifty. Rocks darken as they take damage, and big
-    ones split into pieces. Crashing into rocks or the planet damages you,
-    and the star's heat burns.
+    ones split into pieces. Crashing into rocks, wreck hulks, planets or
+    moons damages you, and the star's heat burns.
   - Three enemy types, each with its own generated ship design:
     - Darts fly in packs of three. They make firing passes and break off
       across your nose, then come back round.
@@ -108,11 +122,14 @@ All notable changes to Starwake are recorded here. The format follows
     overdrive and the drone's launch.
   - Title and pause screens. The pause screen has Resume, Quality (High/Low)
     and Sound options.
+  - The status line names the sector's environment, such as
+    `SANDBOX · WRECK FIELD · SEED 12345`.
   - Tuning panel (`` ` `` key): a slider for every flight, aim, weapon and
     enemy number (including mouse sensitivity and the aim-assist cone, which
     0 turns off), plus invert mouse Y and the sector seed. It can copy
     settings as JSON and reset to defaults.
   - Debug keys: `I` invincible, `Shift+1`/`Shift+2`/`Shift+3` spawn enemies
-    ahead, `K` destroy all, `N` new sector, `M` mute.
+    ahead, `K` destroy all, `N` new sector, `Shift+N` new sector of the next
+    environment type, `M` mute.
   - Settings (tuning, quality, mute, loadout) are remembered in the browser
     when storage is available.
