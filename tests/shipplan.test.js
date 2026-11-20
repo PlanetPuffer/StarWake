@@ -5,7 +5,8 @@ import { planShip, ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
-const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'carrier', 'turret', 'hangar', 'dreadnought', 'vent'];
+const CREATURES = ['leech', 'jelly', 'spore', 'mimic'];
+const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'carrier', 'turret', 'hangar', 'dreadnought', 'vent', ...CREATURES];
 const ROLES = [...SHIPS, ...ENEMIES];
 
 test('planShip is deterministic per seed', () => {
@@ -17,6 +18,7 @@ test('radius stays inside the role range', () => {
     wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
     sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
     carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6],
+    leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
   });
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), role);
@@ -76,8 +78,26 @@ test('darts vary: 50 seeds give at least 40 distinct designs', () => {
   assert.ok(designs.size >= 40, `only ${designs.size} distinct`);
 });
 
+test('the creatures are soft and alive: flesh palettes, no guns or engines, round shapes; a mimic is rock shards round a glowing core', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    assert.equal(pickPalette(createRng(seed), 'creature').finish, 'flesh');
+    for (const role of CREATURES) {
+      const p = planShip(createRng(seed), role);
+      assert.equal(p.guns.length, 0, `${role}: guns`);
+      assert.equal(p.engines.length, 0, `${role}: engines`);
+      for (const x of p.parts) assert.ok(!['chamfer', 'plate', 'box'].includes(x.shape) || x.kind === 'eye', `${role} ${p.design}: a ${x.shape} ${x.kind}`);
+    }
+    const mimic = planShip(createRng(seed), 'mimic');
+    const shards = mimic.parts.filter((x) => x.shape === 'rock');
+    const drawn = shards.reduce((n, s) => n + (s.mirror ? 2 : 1), 0);
+    assert.ok(drawn >= 2, `${mimic.design}: ${drawn} shards`);
+    for (const s of shards) assert.ok(s.material === 'rock' && Number.isInteger(s.seed), 'a shard is rock, with its own shape seed');
+    assert.ok(mimic.parts.some((x) => x.kind === 'core' && x.material === 'glow'), 'a core inside');
+  }
+});
+
 test('pickPalette returns four colours per faction', () => {
-  for (const faction of ['player', 'raider']) {
+  for (const faction of ['player', 'raider', 'creature']) {
     const pal = pickPalette(createRng(1), faction);
     for (const k of ['body', 'accent', 'glow', 'dark']) {
       assert.ok(Number.isInteger(pal[k]) && pal[k] >= 0 && pal[k] <= 0xffffff, `${faction}.${k}`);
@@ -103,8 +123,8 @@ test('the ships look different: the Interceptor long and narrow with one engine,
   }
 });
 
-const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc']);
-const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow']);
+const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc', 'rock']);
+const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow', 'rock']);
 
 test('every enemy role comes in several designs', () => {
   for (const role of ENEMIES) {

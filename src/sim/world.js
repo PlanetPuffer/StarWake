@@ -12,7 +12,7 @@ import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { aiControls, createAiState, leadTarget, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
+import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { createOrdnance } from './ordnance.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
@@ -32,6 +32,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
+  'leechLatch', 'leechShed', 'shockRing', 'mimicWake',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -48,6 +49,7 @@ export const GATE_CLEAR = 60;
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300,
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250,
+  leech: 90, jelly: 160, spore: 20, mimic: 200,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -114,6 +116,29 @@ const BOSS_BODY = 120;         // …and this far beyond a body's heat
 const BOSS_TRIES = 24;         // random directions tried when straight ahead is not clear
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
+const CREATURES = new Set(['leech', 'jelly', 'spore', 'mimic']); // these wear a creature palette, not a raider's
+const LATCH_GAP = 1;           // a leech this close to the hull latches on
+const LEECH_DRAIN = 10;        // per second, a latched leech's drain on the shield…
+const LEECH_BITE = 3;          // …and on the hull once the shield is gone (times the sector's damage scale)
+const SHAKE_TIME = 0.5;        // seconds of boost that throw a leech off…
+const SHED_SPEED = 50;         // …flung away this fast,
+const SHED_STUN = 1.5;         // …stunned this long,
+const RELATCH = 4;             // …and unable to latch again for this long
+const RING_MAX = 110;          // a jelly's shock ring grows to this radius…
+const RING_SPEED = 70;         // …at this speed,
+const RING_DAMAGE = 12;        // …hitting once (times the damage scale) as it passes within the ship's radius plus RING_BAND,
+const RING_BAND = 3;
+const RING_SHOVE = 35;         // …and shoving it outward this fast
+const BROOD = 3;               // a jelly bursts into this many spores…
+const BROOD_SPEED = 25;        // …thrown out this fast
+const SPORE_POP = 2;           // a spore this close to the hull pops…
+const SPORE_DAMAGE = 8;        // …for this (times the damage scale)
+const MIMIC_WAKE = 130;        // a dormant mimic wakes when the player comes this close
+const LURK_NEAR = 250, LURK_FAR = 400; // a mimic lurks this far ahead of the player…
+const LURK_CONE = 40 * Math.PI / 180;  // …within this of their heading
+const BITE_GAP = 2;            // a lunging mimic this close to the hull bites…
+const BITE_DAMAGE = 16;        // …for this (times the damage scale)…
+const BITE_SHOVE = 30;         // …shoving the player this fast
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -249,11 +274,12 @@ export function createSim({
     };
   }
 
-  const waves = sector ? planWaves(createRng(seed).fork('waves'), sector.number) : [];
+  const waves = sector ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment) : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
+  const broods = [];    // jellies that died this step, to hatch their spores
   const startPoint = new Vector3();
   const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
   const sim = {
@@ -265,6 +291,7 @@ export function createSim({
     ordnance: createOrdnance(MAX_ORDNANCE),
     loadout,
     enemies: [],
+    rings: [],          // the jellies' shock rings: { center, r, hit }
     player: makeShip('player', planShip(look, ship.id), pickPalette(look, 'player'), playerParams, null, startPoint, new Quaternion()),
     sector: sector ? sector.number : null,
     phase: sector ? 'arrive' : 'free', // free (no run), arrive, wave, breather, boss, gate, warped
@@ -289,25 +316,15 @@ export function createSim({
       return out;
     },
     /**
-     * Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player).
-     * `look` seeds its design and livery: one number from the sim's stream unless given, so a design never
-     * shifts the sim's later draws.
+     * Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player),
+     * unless MAX_ENEMIES already fly. `look` seeds its design and livery: one number from the sim's stream unless
+     * given, so a design never shifts the sim's later draws.
      */
     spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff)) {
       if (freeEnemies() >= MAX_ENEMIES) return null;
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
-      const stats = ROLE_STATS[role];
-      const aim = sim.player.alive ? sim.player.flight.position : startPoint;
-      const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
-      const tough = sim.difficulty.hull;
-      const looks = createRng(look);
-      const enemy = makeShip(role, planShip(looks, role), pickPalette(looks, 'raider'), stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
-      enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
-      enemy.look = look;
-      sim.enemies.push(enemy);
-      emit({ type: 'spawn', ship: enemy });
-      return enemy;
+      return addEnemy(role, pos, quaternion, look);
     },
     /**
      * A boss of `role` (the carrier by default) arrives at `position` (or BOSS_AHEAD from the player, inside the
@@ -349,7 +366,8 @@ export function createSim({
     spawnGroup(role, position, limit = Infinity, quaternion) {
       if (limit < 1) return [];
       const look = rng.int(0, 0xffffffff);
-      const lead = sim.spawnEnemy(role, position, quaternion, look);
+      const at = position ?? (ROLE_STATS[role].disguised ? findLurk() : undefined); // a disguised creature lurks ahead
+      const lead = sim.spawnEnemy(role, at, quaternion, look);
       if (!lead) return [];
       const group = [lead];
       if (role !== 'dart') return group;
@@ -362,7 +380,7 @@ export function createSim({
       return group;
     },
     killAllEnemies() {
-      for (const e of sim.enemies) if (e.alive) destroy(e, false);
+      raze(() => true);
       compactEnemies();
     },
     /** Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or arrives now). */
@@ -375,7 +393,7 @@ export function createSim({
       }
       if (sim.phase !== 'wave') return;
       queue.length = 0;
-      for (const e of sim.enemies) if (e.alive && e.wave === sim.waveIndex) destroy(e, false);
+      raze((e) => e.wave === sim.waveIndex);
       compactEnemies();
     },
     /** Drop every lock, paint and charge in progress (the game pauses); the trigger must be let go before it counts again. */
@@ -508,6 +526,52 @@ export function createSim({
     }
   }
 
+  /** Debug: blow up (unscored) every enemy that `match`es, the broods they burst into as well. */
+  function raze(match) {
+    do {
+      for (const e of sim.enemies) if (e.alive && match(e)) destroy(e, false);
+      hatch();
+    } while (sim.enemies.some((e) => e.alive && match(e)));
+  }
+
+  /**
+   * An enemy of `role` at `pos`, facing `quaternion` (or the player), in its look (see spawnEnemy). A creature wears
+   * a creature palette; a disguised one (a mimic) also carries the field's rock kind, starts at rest and is hidden.
+   */
+  function addEnemy(role, pos, quaternion, look) {
+    const stats = ROLE_STATS[role];
+    const aim = player.alive ? player.flight.position : startPoint;
+    const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
+    const tough = sim.difficulty.hull;
+    const looks = createRng(look);
+    const shipPlan = planShip(looks, role);
+    const palette = pickPalette(looks, CREATURES.has(role) ? 'creature' : 'raider');
+    if (stats.disguised) palette.rock = plan.material;
+    const enemy = makeShip(role, shipPlan, palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
+    enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
+    enemy.look = look;
+    enemy.hidden = stats.disguised === true; // a hidden enemy is never targeted or marked until it shows itself
+    if (enemy.hidden) enemy.flight.throttle = 0;
+    sim.enemies.push(enemy);
+    emit({ type: 'spawn', ship: enemy });
+    return enemy;
+  }
+
+  /** Where a mimic lurks: a clear point LURK_NEAR to LURK_FAR ahead of the player, within LURK_CONE of their heading. */
+  function findLurk() {
+    if (!player.alive) return null;
+    const f = player.flight;
+    const fwd = forwardOf(f.quaternion, new Vector3());
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const off = randomUnit(rng, _v).projectOnPlane(fwd);
+      if (off.lengthSq() < 1e-9) continue;
+      const dir = fwd.clone().applyAxisAngle(off.cross(fwd).normalize(), rng.range(0, LURK_CONE));
+      const p = dir.multiplyScalar(rng.range(LURK_NEAR, LURK_FAR)).add(f.position);
+      if (isClearSpawn(p)) return p;
+    }
+    return null;
+  }
+
   /** Inside the arena, clear of rocks and hulks, and away from the planets and the star's heat. */
   function isClearSpawn(p) {
     if (p.length() > BOUNDARY_RADIUS - 100) return false;
@@ -586,6 +650,7 @@ export function createSim({
       dropFrom(ship);
     }
     emit({ type: 'despawn', id: ship.id });
+    if (ROLE_STATS[ship.role].brood) broods.push(ship); // it bursts at the next hatch
     const host = ship.mount?.host;
     if (ROLE_STATS[ship.role].guard && host?.alive) breach(host, byPlayer, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
@@ -631,14 +696,28 @@ export function createSim({
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0 });
     if (ship === player) {
-      if (r.hullDamage > 0) sim.flawless = false;
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
-      if (r.shieldBroken) {
-        emit({ type: 'shieldDown' });
-        if (player.shield.novaDamage > 0 && player.novaArmed) novaBlast();
-      }
+      afterPlayerDamage(r);
     }
+    if (ship.hidden) wake(ship);
     if (r.destroyed) destroy(ship, byPlayer);
+  }
+
+  /** A leech's drain on the player: damage like a hit, but with no hit flash or sound every step. */
+  function drain(amount) {
+    if (!player.alive || sim.invincible) return;
+    const r = applyDamage(player.dmg, amount);
+    afterPlayerDamage(r);
+    if (r.destroyed) destroy(player, false);
+  }
+
+  /** What any damage to the player sets off: the flawless run ends with hull damage; a broken shield may fire the nova. */
+  function afterPlayerDamage(r) {
+    if (r.hullDamage > 0) sim.flawless = false;
+    if (r.shieldBroken) {
+      emit({ type: 'shieldDown' });
+      if (player.shield.novaDamage > 0 && player.novaArmed) novaBlast();
+    }
   }
 
   /** A player kill scores its points times the combo; a kill inside the window first raises the combo. */
@@ -839,7 +918,127 @@ export function createSim({
     launch: launchEnemyMissiles,
     scramble,
     charge: (ship) => emit({ type: 'beamCharge', id: ship.id, pos: ship.flight.position.clone() }),
+    pulse: (ship) => {
+      sim.rings.push({ center: ship.flight.position.clone(), r: 0, hit: false });
+      emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: RING_MAX, speed: RING_SPEED });
+    },
   };
+
+  /** An enemy the world holds in place rather than flies: a boss's part, a latched leech, a dormant mimic. */
+  const anchored = (e) => e.mount !== null || e.hidden || (e.role === 'leech' && e.ai.mode === 'latched');
+
+  /**
+   * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
+   * player or wither; dormant mimics wake, and lunging ones bite.
+   */
+  function stepCreatures(dt) {
+    const p = player.flight;
+    let riders = sim.enemies.filter((e) => e.alive && e.role === 'leech' && e.ai.mode === 'latched').length;
+    for (const e of sim.enemies) {
+      if (!e.alive) continue;
+      const touching = (gap) => player.alive && e.flight.position.distanceTo(p.position) < player.radius + e.radius + gap;
+      if (e.role === 'leech') {
+        const ai = e.ai;
+        ai.cooldown = Math.max(0, ai.cooldown - dt);
+        if (ai.mode !== 'latched') {
+          if (ai.cooldown > 0 || e.stun > 0 || riders >= LEECH_MAX || player.cloaked || !touching(LATCH_GAP)) continue;
+          ai.mode = 'latched';
+          ai.shake = 0;
+          ai.offset.set(rng.range(-0.4, 0.4), 0.55, rng.range(0.15, 0.6)).multiplyScalar(player.radius);
+          riders++;
+          emit({ type: 'leechLatch', id: e.id });
+        }
+        if (p.boosting) ai.shake += dt;
+        if (!player.alive || e.stun > 0 || ai.shake >= SHAKE_TIME) {
+          shed(e);
+          riders--;
+          continue;
+        }
+        drain((player.dmg.shield > 0 ? LEECH_DRAIN : LEECH_BITE) * sim.difficulty.damage * dt);
+      } else if (e.role === 'spore') {
+        e.ai.life -= dt;
+        if (touching(SPORE_POP)) {
+          destroy(e, false);
+          hurt(player, SPORE_DAMAGE * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), false);
+        } else if (e.ai.life <= 0) destroy(e, false);
+      } else if (e.role === 'mimic') {
+        if (e.hidden) {
+          e.ai.timer -= dt;
+          if (e.ai.timer <= 0 || (player.alive && e.flight.position.distanceTo(p.position) < MIMIC_WAKE)) wake(e);
+        } else if (e.ai.mode === 'lunge' && touching(BITE_GAP)) {
+          e.ai.mode = 'circle';
+          e.ai.timer = MIMIC_GAP;
+          const away = _w.copy(p.position).sub(e.flight.position).normalize();
+          p.velocity.addScaledVector(away, BITE_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
+          hurt(player, BITE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), false);
+        }
+      }
+    }
+  }
+
+  /** Each latched leech rides its spot on the player's hull. */
+  function pinLeeches() {
+    const p = player.flight;
+    for (const e of sim.enemies) {
+      if (!e.alive || e.role !== 'leech' || e.ai.mode !== 'latched') continue;
+      e.flight.position.copy(e.ai.offset).applyQuaternion(p.quaternion).add(p.position);
+      e.flight.quaternion.copy(p.quaternion);
+      e.flight.velocity.copy(p.velocity);
+    }
+  }
+
+  /** A leech comes off: flung away from the hull, stunned, and unable to latch again for RELATCH. */
+  function shed(e) {
+    const p = player.flight;
+    const out = _w.copy(e.ai.offset).applyQuaternion(p.quaternion).normalize();
+    e.ai.mode = 'seek';
+    e.ai.cooldown = RELATCH;
+    e.stun = Math.max(e.stun, SHED_STUN);
+    e.flight.position.copy(p.position).addScaledVector(out, player.radius + e.radius + LATCH_GAP + 1);
+    e.flight.velocity.copy(p.velocity).addScaledVector(out, SHED_SPEED);
+    emit({ type: 'leechShed', id: e.id });
+  }
+
+  /** A dormant mimic shows itself: it can be seen, targeted and marked, and starts to hunt. */
+  function wake(e) {
+    e.hidden = false;
+    e.ai.mode = 'circle';
+    e.ai.timer = MIMIC_GAP;
+    emit({ type: 'mimicWake', id: e.id, pos: e.flight.position.clone() });
+  }
+
+  /** The jellies' shock rings grow; each hits the player once as its shell passes them, shoving them outward. */
+  function stepRings(dt) {
+    const p = player.flight;
+    for (const ring of sim.rings) {
+      ring.r += RING_SPEED * dt;
+      if (ring.hit || !player.alive) continue;
+      const d = p.position.distanceTo(ring.center);
+      if (Math.abs(d - ring.r) > player.radius + RING_BAND) continue;
+      ring.hit = true;
+      const out = _w.copy(p.position).sub(ring.center).normalize();
+      p.velocity.addScaledVector(out, RING_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
+      hurt(player, RING_DAMAGE * sim.difficulty.damage, null, out.clone().negate(), false);
+    }
+    sim.rings = sim.rings.filter((ring) => ring.r < RING_MAX);
+  }
+
+  /**
+   * Each jelly that died since the last hatch bursts into its brood where it died, thrown outward, part of its wave
+   * (not held back by MAX_ENEMIES). Hatched after the step's damage, so the blast that killed a jelly never meets
+   * the spores it frees, and no loop over the enemies sees the list grow under it.
+   */
+  function hatch() {
+    for (const ship of broods) {
+      for (let i = 0; i < BROOD; i++) {
+        const out = randomUnit(rng, new Vector3());
+        const spore = addEnemy(ROLE_STATS[ship.role].brood, out.clone().multiplyScalar(ship.radius).add(ship.flight.position), undefined, rng.int(0, 0xffffffff));
+        spore.flight.velocity.copy(ship.flight.velocity).addScaledVector(out, BROOD_SPEED);
+        spore.wave = ship.wave;
+      }
+    }
+    broods.length = 0;
+  }
 
   /** Each enemy is warded by the first live, unstunned shield drone within WARD_RADIUS of it, if any. */
   function ward() {
@@ -847,7 +1046,7 @@ export function createSim({
     for (const d of sim.enemies) {
       if (d.role !== 'shielder' || !d.alive || d.stun > 0) continue;
       for (const e of sim.enemies) {
-        if (e !== d && e.alive && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) e.wardedBy = d.id;
+        if (e !== d && e.alive && !e.hidden && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) e.wardedBy = d.id;
       }
     }
   }
@@ -904,7 +1103,7 @@ export function createSim({
     if (currentAngle > TARGET_CONE * TARGET_KEEP) { current = null; currentAngle = Infinity; }
     let best = null, bestAngle = TARGET_CONE;
     for (const e of sim.enemies) {
-      if (!e.alive || e === current) continue;
+      if (!e.alive || e.hidden || e === current) continue;
       const a = angleOf(e);
       if (a < bestAngle) { best = e; bestAngle = a; }
     }
@@ -1271,7 +1470,7 @@ export function createSim({
     const pos = player.flight.position, cone = coneDeg * DEG;
     const found = [];
     for (const e of sim.enemies) {
-      if (!e.alive) continue;
+      if (!e.alive || e.hidden) continue;
       _v.copy(e.flight.position).sub(pos);
       const d = _v.length();
       if (d > TARGET_RANGE || d < 1e-6) continue;
@@ -1415,6 +1614,7 @@ export function createSim({
     const c = player.flight.position;
     for (const e of sim.enemies) {
       if (!e.alive || shipGap(e, c, 0) > st.radius) continue;
+      if (e.hidden) wake(e);
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
       if (e !== sim.boss) e.stun = Math.max(e.stun, st.stun);
@@ -1541,12 +1741,13 @@ export function createSim({
       keepInside(player, dt);
     }
     sim.enemies.forEach((e, i) => {
-      if (e.mount) return;
+      if (anchored(e)) return;
       stepFlight(e.flight, enemyControls[i], ROLE_STATS[e.role].flight, dt);
       pull(e.flight, dt);
       keepInside(e, dt);
     });
     for (const e of sim.enemies) if (e.mount) pin(e);
+    pinLeeches();
 
     const shot = primaryShot(player.primary, tuning, overdriveBoost());
     aimAtTarget(controls.aimDir, shot.speed);
@@ -1559,6 +1760,8 @@ export function createSim({
       if (e.role === 'dreadnought' && e.ai.mode !== 'idle' && e.alive) traceBeam(e);
     });
     stepSecondaries(controls, dt);
+    stepCreatures(dt);
+    stepRings(dt);
     if (player.alive && !player.cloaked) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
     stepModules(controls, dt);
     stepDrone(dt);
@@ -1569,7 +1772,8 @@ export function createSim({
     collideOrdnance();
     detonateRammers();
     if (player.alive) collideTerrain(player, dt);
-    for (const e of sim.enemies) if (e.alive && !e.mount) collideTerrain(e, dt);
+    for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
+    hatch();
     compactEnemies();
 
     if (player.alive) {

@@ -14,6 +14,7 @@ const DAMAGE_STEP = 0.06;
 const DAMAGE_CAP = 2;
 const WARP_REPAIR = 0.2; // of the maximum hull
 const SECTOR_CREDITS = 100;
+const NONE = Object.freeze([]);
 
 /**
  * Sector `k`'s seed. Sector 1 is always a belt; after that the seed picks the environment, stepping on from the
@@ -54,10 +55,25 @@ const MIXES = [
   [['dart', 0.35], ['strafer', 0.25], ['rammer', 0.12], ['minelayer', 0.1], ['sniper', 0.1], ['frigate', 0.08]],
   [['dart', 0.3], ['strafer', 0.2], ['rammer', 0.1], ['minelayer', 0.08], ['sniper', 0.1], ['frigate', 0.08], ['shielder', 0.07], ['gunboat', 0.07]],
 ];
-export const roleMix = (s) => MIXES[Math.min(s, MIXES.length) - 1];
+/** The creatures each environment adds from sector 2 (the belt is the mimics' home; nebulas are mostly creatures). */
+const CREATURES = {
+  belt: [['mimic', 0.1]],
+  nebula: [['jelly', 0.25], ['leech', 0.15]],
+  wrecks: [['leech', 0.2], ['mimic', 0.1]],
+  ringed: [['leech', 0.08]],
+  corona: [['jelly', 0.08]],
+};
+
+/** Sector `s`'s role odds in `environment`: the raiders', shrunk to make room for the field's creatures from sector 2. */
+export function roleMix(s, environment = null) {
+  const raiders = MIXES[Math.min(s, MIXES.length) - 1];
+  const creatures = s >= 2 && environment ? CREATURES[environment] : NONE;
+  const share = 1 - creatures.reduce((n, [, p]) => n + p, 0);
+  return [...raiders.map(([role, p]) => [role, p * share]), ...creatures];
+}
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
-const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2 };
+const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3 };
 
 /** What a role counts for toward a wave's size (1 unless listed). */
 export const WAVE_WEIGHT = Object.freeze({ gunboat: 2 });
@@ -72,11 +88,11 @@ function pickRole(rng, mix) {
 }
 
 /**
- * Every wave of sector `s` as its groups in spawn order: a dart pack of up to three, or one of any other role.
- * A role past its WAVE_CAP, or heavier than what is left of the wave, becomes a dart pack.
+ * Every wave of sector `s` (in `environment`) as its groups in spawn order: a dart pack of up to three, or one of
+ * any other role. A role past its WAVE_CAP, or heavier than what is left of the wave, becomes a dart pack.
  */
-export function planWaves(rng, s) {
-  const mix = roleMix(s);
+export function planWaves(rng, s, environment = null) {
+  const mix = roleMix(s, environment);
   const waves = [];
   for (let w = 0; w < waveCount(s); w++) {
     const groups = [];

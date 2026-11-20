@@ -109,10 +109,11 @@ Target length: about 3–4 minutes per sector at a reasonable skill level.
 Built (calls in `docs/superpowers/specs/2026-11-19-sector-run-design.md`): 2
 waves in sector 1, 3 in sectors 2–3 and 4 after that, then the gate opens after
 the last wave. Sector 1 is always a belt and no environment repeats back to
-back. After the last wave the carrier arrives (calls in
-`docs/superpowers/specs/2026-11-20-carrier-boss-design.md`), and the gate
-opens when it dies. The dreadnought and the leviathan are still to come, so
-every sector ends with the carrier for now.
+back. After the last wave the boss arrives, and the gate opens when it dies:
+the carrier in sectors 1 and 2, then the dreadnought and the carrier take
+turns (calls in `docs/superpowers/specs/2026-11-20-carrier-boss-design.md` and
+`docs/superpowers/specs/2026-11-20-dreadnought-boss-design.md`). The leviathan
+is still to come.
 
 ### Environments (stage 1)
 
@@ -246,6 +247,12 @@ adds one or two types, until everything is in play. Environment biases the mix
     into smaller spores.
 11. **Mimic rock:** looks like an asteroid until you get close, then cracks
     open and attacks.
+
+Built (calls in `docs/superpowers/specs/2026-11-20-space-creatures-design.md`):
+all three, joining the waves from sector 2 by environment (mimics in belts,
+jellies and leeches in nebulas, leeches and mimics in wreck fields, a few in
+the other two). Raiders 1–8 are built as listed (calls in
+`docs/superpowers/specs/2026-11-20-raider-roster-design.md`).
 
 **Bosses** (one per sector, rotating)
 

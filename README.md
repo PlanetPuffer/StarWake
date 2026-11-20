@@ -11,8 +11,9 @@ Work is delivered in playtest checkpoints:
 2. **The sector run, more enemy types, motherships and the upgrade hangar.** The
    sector run, the hangar, the sound refresh, the look refresh (ships and
    weapons), five more raiders (sniper, minelayer, missile frigate, shield
-   drone and gunboat) and two bosses, the carrier mothership and the
-   dreadnought, are in. Next: **the leviathan and the space creatures.**
+   drone and gunboat), the space creatures (leech, spore jelly, mimic rock)
+   and two bosses, the carrier mothership and the dreadnought, are in. Next:
+   **the leviathan.**
 3. Planet descent and space monsters.
 
 ## Play locally
@@ -55,6 +56,11 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   two heat vents to strip its armour. When the boss dies a **warp gate** opens, marked on the HUD;
   fly through it to jump to the next sector. Your hull carries over, with 20%
   repaired by the jump.
+- From sector 2 the field brings its **creatures**: mimic rocks hide among a
+  belt's rocks and wake when you come close; nebulas are full of spore
+  jellies, whose shock rings knock you about, and leeches, which latch onto
+  your back and drain your shield until you **boost** to shake them off;
+  wreck fields have leeches and mimics.
 - Kills score by type, times a **combo** that rises with each kill inside
   3 seconds, up to ×8. Clearing a sector pays a bonus, and more when the hull
   took no damage. Kills sometimes drop a hull patch or a credit chip, which

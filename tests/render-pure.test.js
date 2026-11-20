@@ -102,10 +102,10 @@ test('every ship builds into clean geometry that stays near its collision sphere
   const { shipGeometries } = await import('../src/render/ships.js');
   const { planShip } = await import('../src/gen/shipplan.js');
   const { createRng } = await import('../src/core/rng.js');
-  for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat']) for (let seed = 0; seed < 12; seed++) {
+  for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'leech', 'jelly', 'spore', 'mimic']) for (let seed = 0; seed < 12; seed++) {
     const plan = planShip(createRng(seed), role);
     const geos = shipGeometries(plan);
-    assert.ok(Object.keys(geos).length >= 3, `${role}: ${Object.keys(geos)}`);
+    assert.ok(Object.keys(geos).length >= (role === 'mimic' ? 2 : 3), `${role}: ${Object.keys(geos)}`); // a mimic is rock and glow
     let reach = 0;
     for (const [mat, g] of Object.entries(geos)) {
       const pos = g.attributes.position.array;
@@ -147,7 +147,7 @@ async function plansByDesign(per = 2) {
   const { planShip } = await import('../src/gen/shipplan.js');
   const { createRng } = await import('../src/core/rng.js');
   const out = [];
-  for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat']) {
+  for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'leech', 'jelly', 'spore', 'mimic']) {
     const seen = {};
     for (let seed = 0; seed < 80; seed++) {
       const plan = planShip(createRng(seed), role);

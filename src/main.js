@@ -177,6 +177,13 @@ function route(ev) {
       audio.lockTone();
       break;
     case 'scramble': audio.droneLaunch(); break;
+    case 'leechLatch':
+      hud.message('LEECH · BOOST TO SHAKE IT OFF', 2);
+      audio.hit(true);
+      break;
+    case 'leechShed': audio.hit(false, 0.6); break;
+    case 'shockRing': audio.explosion(0.25, falloff(ev.pos) * 0.6); break;
+    case 'mimicWake': audio.explosion(0.4, falloff(ev.pos)); break;
     case 'gateOpen':
       audio.gateChime();
       after(GATE_NOTE_DELAY, () => hud.message('WARP GATE OPEN · FLY THROUGH IT', 3));

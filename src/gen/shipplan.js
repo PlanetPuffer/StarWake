@@ -10,18 +10,20 @@ export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6],
+  leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
 };
 
 /**
  * One part. `shape` is box, cone, cylinder, sphere, chamfer (a bevelled box), plate (a flat
  * `outline` of [x, z] points around the part's centre), ring (a torus around Z: `size` is its outer width,
- * height and tube thickness) or disc (a face looking back along +Z). `taper` [x, y] narrows the part toward
- * its nose end (-Z) to that share of its width and height.
+ * height and tube thickness), disc (a face looking back along +Z) or rock (a lumpy boulder, its shape from
+ * `seed`). `taper` [x, y] narrows the part toward its nose end (-Z) to that share of its width and height.
  */
-const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null } = {}) => {
+const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null, seed = null } = {}) => {
   const p = { kind, shape, size, pos, rot, mirror, material };
   if (taper) p.taper = taper;
   if (outline) p.outline = outline;
+  if (seed !== null) p.seed = seed;
   return p;
 };
 
@@ -734,6 +736,101 @@ function ventDesign(r) {
   return { design: grille ? 'grille' : 'louvre', parts, engines: [], guns: [] };
 }
 
+// ---------- the creatures: soft round bodies with glowing spots, no guns or engines ----------
+
+/** A glowing spot (a photophore, or a maw's light). */
+const spot = (d, pos, opts = {}) => part('core', 'sphere', [d, d, d], pos, { material: 'glow', ...opts });
+
+/**
+ * A leech: a lamprey (tapering segments behind a glowing ring mouth, barbs swept back, a row of lights down its
+ * back) or a tick (a round body on three pairs of legs, a small head with mandibles and a glowing eye).
+ */
+function leechDesign(r) {
+  const parts = [];
+  const lamprey = r.chance(0.5);
+  if (lamprey) {
+    const segs = [[0.9, 0.8, 1.0, -0.6], [0.8, 0.7, 0.9, 0.1], [0.65, 0.56, 0.8, 0.7], [0.45, 0.4, 0.7, 1.2]];
+    for (const [w, h, d, z] of segs) parts.push(part('hull', 'sphere', [w, h, d], [0, 0, z]));
+    parts.push(part('mouth', 'ring', [0.72, 0.72, 0.12], [0, 0, -1.04], { material: 'accent' }));
+    parts.push(spot(0.34, [0, 0, -0.98]));
+    parts.push(part('barb', 'cone', [0.12, 0.12, 0.5], [0.36, 0, 0.2], { rot: [0, Math.PI, 0], mirror: true, material: 'accent' }));
+    for (const [, h, , z] of segs.slice(0, 3)) parts.push(spot(0.1, [0.14, h / 2 - 0.06, z], { mirror: true }));
+  } else {
+    parts.push(part('hull', 'sphere', [1.3, 0.9, 1.4], [0, 0, 0.2]));
+    parts.push(part('head', 'sphere', [0.6, 0.5, 0.6], [0, 0, -0.65], { material: 'accent' }));
+    parts.push(spot(0.2, [0, 0.08, -0.92]));
+    parts.push(part('mandible', 'cone', [0.1, 0.1, 0.4], [0.16, -0.08, -1.0], { mirror: true, material: 'dark' }));
+    for (const z of [-0.2, 0.2, 0.6]) parts.push(part('leg', 'cylinder', [0.1, 0.1, 0.8], [0.7, -0.25, z], { rot: [0, Math.PI / 2 - 0.3, 0.4], mirror: true, material: 'dark' }));
+    parts.push(spot(0.12, [0.3, 0.38, 0.3], { mirror: true }));
+  }
+  return { design: lamprey ? 'lamprey' : 'tick', parts, engines: [], guns: [] };
+}
+
+/**
+ * A spore jelly: a bell (a domed bell facing forward round a glowing core, a rim, tentacles trailing behind) or a
+ * lantern (a taller bell ringed with glowing nodes, longer tentacles and a frilled arm).
+ */
+function jellyDesign(r) {
+  const parts = [];
+  const bell = r.chance(0.5);
+  const len = bell ? 2.2 : 2.8;
+  const tentacle = (x, y, opts = {}) => part('tentacle', 'cylinder', [0.1, 0.1, len], [x, y, 0.1 + len / 2], { rot: [0, Math.PI, 0], taper: [0.35, 0.35], material: 'accent', ...opts });
+  if (bell) {
+    parts.push(part('hull', 'sphere', [2.4, 2.4, 1.6], [0, 0, -0.4]));
+    parts.push(spot(1.0, [0, 0, -0.25]));
+    parts.push(part('rim', 'ring', [2.42, 2.42, 0.18], [0, 0, -0.35], { material: 'accent' }));
+    parts.push(tentacle(0.7, 0, { mirror: true }), tentacle(0.45, 0.55, { mirror: true }), tentacle(0.45, -0.55, { mirror: true }), tentacle(0, 0.75), tentacle(0, -0.75));
+  } else {
+    parts.push(part('hull', 'sphere', [2.0, 2.0, 2.4], [0, 0, -0.6]));
+    parts.push(spot(0.8, [0, 0, -0.5]));
+    for (const [x, y] of [[0.85, 0], [0.6, 0.6], [0.6, -0.6]]) parts.push(spot(0.26, [x, y, -0.3], { mirror: true }));
+    parts.push(spot(0.26, [0, 0.85, -0.3]), spot(0.26, [0, -0.85, -0.3]));
+    parts.push(tentacle(0.5, 0.3, { mirror: true }), tentacle(0.5, -0.3, { mirror: true }));
+    parts.push(part('arm', 'cone', [0.35, 0.35, 1.4], [0, 0, 1.1], { rot: [0, Math.PI, 0] }));
+  }
+  return { design: bell ? 'bell' : 'lantern', parts, engines: [], guns: [] };
+}
+
+/** A spore: a pod (a round body bristling with spikes round a glowing core) or a burr (a banded seed with a lit tip). */
+function sporeDesign(r) {
+  const parts = [];
+  const pod = r.chance(0.5);
+  if (pod) {
+    parts.push(part('hull', 'sphere', [1, 1, 1], [0, 0, 0]));
+    parts.push(spot(0.5, [0, 0, -0.3]));
+    parts.push(part('spike', 'cone', [0.16, 0.16, 0.5], [0.55, 0, 0], { rot: [0, Math.PI / 2, 0], mirror: true, material: 'accent' }));
+    parts.push(part('spike', 'cone', [0.16, 0.16, 0.5], [0, 0.55, 0], { rot: [Math.PI / 2, 0, 0], material: 'accent' }));
+    parts.push(part('spike', 'cone', [0.16, 0.16, 0.5], [0, -0.55, 0], { rot: [-Math.PI / 2, 0, 0], material: 'accent' }));
+  } else {
+    parts.push(part('hull', 'sphere', [0.8, 0.8, 1.2], [0, 0, 0]));
+    parts.push(part('band', 'ring', [0.84, 0.84, 0.14], [0, 0, 0.1], { material: 'accent' }));
+    parts.push(spot(0.36, [0, 0, -0.5]));
+    parts.push(part('tail', 'cone', [0.3, 0.3, 0.6], [0, 0, 0.75], { rot: [0, Math.PI, 0], material: 'accent' }));
+  }
+  return { design: pod ? 'pod' : 'burr', parts, engines: [], guns: [] };
+}
+
+/**
+ * A mimic rock: a boulder (rock shards packed round a glowing core, an eye in the gap at the front) or a split
+ * rock (two halves closed on a glowing seam, two eyes). Its shards are `rock` material, drawn as the field's rocks.
+ */
+function mimicDesign(r) {
+  const parts = [];
+  const shard = (size, pos, opts = {}) => part('shard', 'rock', size, pos, { material: 'rock', seed: r.int(0, 0x7fffffff), ...opts });
+  const boulder = r.chance(0.5);
+  if (boulder) {
+    parts.push(spot(1.4, [0, 0, 0]));
+    parts.push(shard([1.5, 1.4, 1.5], [0.55, 0.2, -0.2], { mirror: true }));
+    parts.push(shard([1.6, 1.3, 1.4], [0, -0.5, 0.3]), shard([1.3, 1.2, 1.3], [0, 0.55, 0.45]));
+    parts.push(spot(0.36, [0, -0.05, -0.85]));
+  } else {
+    parts.push(part('core', 'sphere', [0.8, 1.6, 1.8], [0, 0, 0], { material: 'glow' }));
+    parts.push(shard([1.4, 2.0, 2.2], [0.62, 0, 0], { mirror: true }));
+    parts.push(spot(0.24, [0.12, 0.15, -0.78], { mirror: true }));
+  }
+  return { design: boulder ? 'boulder' : 'split', parts, engines: [], guns: [] };
+}
+
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   dart: [arrowheadDart, needleDart, crescentDart],
@@ -742,6 +839,7 @@ const DESIGNS = {
   sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   dreadnought: [dreadnoughtDesign], vent: [ventDesign],
+  leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign],
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
