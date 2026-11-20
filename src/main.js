@@ -142,7 +142,7 @@ function frame(dt, alpha) {
 function step(dt) {
   view.beforeStep();
   const wasAlive = sim.player.alive;
-  sim.step(dt, controlsFromInput(input, aim, sim.player, sim.tuning, dt));
+  sim.step(dt, controlsFromInput(input, aim, sim.player, sim.playerParams, dt));
   // A relaunch starts the aim on the fresh ship, not wherever it pointed at death.
   if (!wasAlive && sim.player.alive) aim.reset(sim.player.flight.quaternion);
 }

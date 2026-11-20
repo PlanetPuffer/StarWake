@@ -8,6 +8,8 @@ import { leadTarget, ROLE_STATS } from '../src/sim/ai.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
+import { BASE_SHIP } from '../src/sim/progress.js';
+import { run, controls } from './simkit.js';
 
 const DT = 1 / 60;
 /** Player controls that keep the current heading, plus any overrides. */
@@ -896,4 +898,55 @@ test('enemies never spawn inside a hulk', () => {
     }
     assert.ok(spawns > 300, `seed ${seed}: only ${spawns} spawned`);
   }
+});
+
+test('the ship and its tracks reach speed, turning, boost, hull and shield', () => {
+  const tuning = { ...TUNING_DEFAULTS };
+  const copy = { ...tuning };
+  const ship = { ...BASE_SHIP, speed: 1.2, turn: 1.1, boost: 1.5, hull: 1.6, shield: 1.2 };
+  const sim = createSim({ seed: 1, environment: 'belt', tuning, ship });
+  const base = createSim({ seed: 1, environment: 'belt', tuning });
+  const p = sim.playerParams;
+  assert.equal(p.maxSpeed, TUNING_DEFAULTS.maxSpeed * 1.2);
+  assert.equal(p.boostSpeed, TUNING_DEFAULTS.boostSpeed * 1.2);
+  assert.equal(p.accel, TUNING_DEFAULTS.accel * 1.2);
+  assert.equal(p.pitchRate, TUNING_DEFAULTS.pitchRate * 1.1);
+  assert.equal(p.yawRate, TUNING_DEFAULTS.yawRate * 1.1);
+  assert.equal(p.rollRate, TUNING_DEFAULTS.rollRate * 1.1);
+  assert.equal(p.boostMax, TUNING_DEFAULTS.boostMax * 1.5);
+  assert.equal(p.boostRefill, TUNING_DEFAULTS.boostRefill * 1.5);
+  assert.equal(p.boostDrain, TUNING_DEFAULTS.boostDrain, 'what the ship does not change stays the tuning');
+  assert.equal(sim.player.flight.boost, p.boostMax, 'the boost starts full');
+  assert.equal(sim.player.dmg.hullMax, 160);
+  assert.equal(sim.player.dmg.hull, 160);
+  assert.ok(Math.abs(sim.player.dmg.shieldMax - base.player.dmg.shieldMax * 1.2) < 1e-9);
+  run(sim, 1, () => controls(sim, { throttle: 1, boost: true }));
+  assert.deepEqual(tuning, copy, 'the saved tuning is never changed');
+  assert.deepEqual(base.playerParams, { ...TUNING_DEFAULTS }, 'the base ship flies the tuning as it is');
+});
+
+test('an upgraded ship flies faster than the base one', () => {
+  const fast = createSim({ seed: 1, environment: 'belt', ship: { ...BASE_SHIP, speed: 1.3 } });
+  const base = createSim({ seed: 1, environment: 'belt' });
+  for (const sim of [fast, base]) run(sim, 4, () => controls(sim, { throttle: 1 }));
+  assert.ok(fast.player.flight.velocity.length() > base.player.flight.velocity.length() * 1.2);
+});
+
+test('a tuning change still reaches an upgraded ship', () => {
+  const tuning = { ...TUNING_DEFAULTS };
+  const sim = createSim({ seed: 1, environment: 'belt', tuning, ship: { ...BASE_SHIP, speed: 1.2 } });
+  tuning.maxSpeed = 80;
+  run(sim, DT, () => controls(sim));
+  assert.equal(sim.playerParams.maxSpeed, 80 * 1.2);
+});
+
+test("the player's ship looks the same in every sector for one ship seed", () => {
+  const ship = { ...BASE_SHIP, seed: 7 };
+  const a = createSim({ seed: 1, ship }), b = createSim({ seed: 2, ship });
+  assert.deepEqual(a.player.plan, b.player.plan);
+  assert.deepEqual(a.player.palette, b.player.palette);
+  const g = createSim({ seed: 1, ship: { ...ship, id: 'gunship' } });
+  assert.notDeepEqual(g.player.plan, a.player.plan, 'the design follows the ship');
+  assert.equal(g.player.radius, g.player.plan.radius);
+  assert.equal(g.player.role, 'player');
 });

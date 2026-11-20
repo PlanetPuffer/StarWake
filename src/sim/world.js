@@ -17,6 +17,7 @@ import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './w
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
+import { BASE_SHIP } from './progress.js';
 
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
@@ -110,11 +111,16 @@ export function spreadDirection(dir, degrees, rng, out) {
     .normalize();
 }
 
+/** The tuning's flight keys each ship stat multiplies. */
+const SHIP_FLIGHT = { speed: ['maxSpeed', 'boostSpeed', 'accel'], turn: ['pitchRate', 'yawRate', 'rollRate'], boost: ['boostMax', 'boostRefill'] };
+
 /**
  * `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. `environment` (one of the
- * scene's ENVIRONMENTS) overrides the one the seed picks.
+ * scene's ENVIRONMENTS) overrides the one the seed picks. `ship` is the player's ship and upgrades (see
+ * progress.js shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight
+ * numbers, hull and shield without touching the tuning itself.
  */
-export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null }) {
+export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP }) {
   const plan = planSector(seed, environment);
   const rng = createRng(seed).fork('sim');
   let events = [];
@@ -143,11 +149,18 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   ];
   const star = bodies[bodies.length - 1];
 
+  /** The tuning's numbers with the ship's multipliers on its flight keys, refreshed every step so the tuning panel still reaches it. */
+  const playerParams = { ...tuning };
+  function refreshPlayerParams() {
+    Object.assign(playerParams, tuning);
+    for (const [stat, keys] of Object.entries(SHIP_FLIGHT)) for (const k of keys) playerParams[k] = tuning[k] * ship[stat];
+  }
+  refreshPlayerParams();
+
   /** `dmg` is the ship's damage state; the player's is null until armLoadout gives it a hull and the shield. */
-  function makeShip(role, faction, flightParams, dmg, position, quaternion) {
-    const shipPlan = planShip(rng, role);
+  function makeShip(role, shipPlan, palette, flightParams, dmg, position, quaternion) {
     return {
-      id: nextId++, role, plan: shipPlan, palette: pickPalette(rng, faction), radius: shipPlan.radius,
+      id: nextId++, role, plan: shipPlan, palette, radius: shipPlan.radius,
       flight: createFlightState({ position, quaternion, params: flightParams }),
       dmg,
       ai: role === 'player' ? null : createAiState(role, rng),
@@ -157,8 +170,9 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   }
 
   const respawnPoint = new Vector3();
+  const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
   const sim = {
-    seed, plan, tuning, rng, time: 0, kills: 0, invincible: false,
+    seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false,
     asteroids, hulks, obstacleGrid, bodies, respawnPoint, zero: new Vector3(),
     lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is cloaked)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
@@ -166,7 +180,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     ordnance: createOrdnance(MAX_ORDNANCE),
     loadout,
     enemies: [],
-    player: makeShip('player', 'player', tuning, null, respawnPoint, new Quaternion()),
+    player: makeShip('player', planShip(look, ship.id), pickPalette(look, 'player'), playerParams, null, respawnPoint, new Quaternion()),
     respawnTimer: 0,
     spawnTimer: 2,
     firstContact: true, // the next group the spawner sends comes from ahead, crossing
@@ -183,10 +197,10 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       const stats = ROLE_STATS[role];
       const aim = sim.player.alive ? sim.player.flight.position : respawnPoint;
       const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
-      const ship = makeShip(role, 'raider', stats.flight, createDamageable({ hull: stats.hull, shield: stats.shield }), pos, heading);
-      sim.enemies.push(ship);
-      emit({ type: 'spawn', ship });
-      return ship;
+      const enemy = makeShip(role, planShip(rng, role), pickPalette(rng, 'raider'), stats.flight, createDamageable({ hull: stats.hull, shield: stats.shield }), pos, heading);
+      sim.enemies.push(enemy);
+      emit({ type: 'spawn', ship: enemy });
+      return enemy;
     },
     /**
      * Spawn a role's usual group: darts fly in packs of three sharing a livery, others alone.
@@ -245,9 +259,10 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   function armLoadout() {
     const { primary, secondarySlots, secondaries, shield } = sim.loadout;
     player.primary = createPrimary(primary.id, primary.level);
-    player.shield = shieldFor(shield, tuning);
-    const s = player.shield;
-    player.dmg = createDamageable({ hull: tuning.playerHull, shield: s.capacity, regenDelay: s.regenDelay, regenRate: s.regenRate });
+    const s = shieldFor(shield, tuning);
+    s.capacity *= ship.shield;
+    player.shield = s;
+    player.dmg = createDamageable({ hull: tuning.playerHull * ship.hull, shield: s.capacity, regenDelay: s.regenDelay, regenRate: s.regenRate });
     player.novaArmed = true;
     const selectedSlot = player.secondaries[player.selected]?.slot;
     // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
@@ -688,7 +703,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
 
   function respawnPlayer() {
     const f = player.flight;
-    const fresh = createFlightState({ position: respawnPoint, params: tuning });
+    const fresh = createFlightState({ position: respawnPoint, params: playerParams });
     Object.assign(f, { throttle: fresh.throttle, boost: fresh.boost, boosting: false, boostLatch: false, refillTimer: 0 });
     f.position.copy(fresh.position);
     f.quaternion.copy(fresh.quaternion);
@@ -945,6 +960,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
 
   function step(dt, controls) {
     sim.time += dt;
+    refreshPlayerParams();
 
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
 
@@ -953,7 +969,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       const f = player.flight;
       const aimDir = player.outside ? _home.copy(respawnPoint).sub(f.position).normalize() : controls.aimDir;
       const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
-      stepFlight(f, { ...steerTo(f, aimDir, aimUp), throttle: controls.throttle, boost: controls.boost }, tuning, dt);
+      stepFlight(f, { ...steerTo(f, aimDir, aimUp), throttle: controls.throttle, boost: controls.boost }, playerParams, dt);
       keepInside(player, dt);
     }
     sim.enemies.forEach((e, i) => {

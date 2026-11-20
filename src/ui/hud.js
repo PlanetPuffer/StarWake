@@ -289,7 +289,7 @@ export function createHud(root) {
       const p = sim.player;
       shield(p.dmg.shield, p.dmg.shieldMax);
       hull(p.dmg.hull, p.dmg.hullMax);
-      boost(p.flight.boost, sim.tuning.boostMax);
+      boost(p.flight.boost, sim.playerParams.boostMax);
       kills.textContent = `KILLS ${sim.kills}`;
       sector.textContent = sectorLabel(sim);
       fpsEl.textContent = `${Math.round(fps)} FPS`;
