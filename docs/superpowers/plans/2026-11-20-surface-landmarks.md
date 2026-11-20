@@ -53,11 +53,11 @@ section C, merged before this as their own PR).
 **Interfaces:**
 - Consumes `createTerrain` (levelled), `PAD_RADIUS`/`PAD_RIM` from `sites.js`, the hulk chain shape from `hulks.js`
   (`HULK_SPACING`).
-- Produces `planLandmark(terrain, seed, { start, sites }) → { kind, x, z, height, reach, struts, orbs, wreck,
+- Produces `planLandmark(terrain, seed, { start, sites }) → { kind, x, z, height, reach, bars, orbs, wreck,
   spheres: [{ pos: [x, y, z], radius }], legs: [{ x, z }] }`: `kind` one of `wreck`, `ribcage`, `obelisks`, `rig`,
-  `platform`. Everything but the wreck is built of `struts` (`{ a, b, r0, r1, trim }`: a round bar from point a to
+  `platform`. Everything but the wreck is built of `bars` (`{ a, b, r0, r1, trim }`: a round bar from point a to
   point b, radius r0 to r1) and `orbs` (`{ c, r, trim }`); `wreck` is a hulk (`{ seed, pieces }`, as `planHulks`
-  makes) for the rocky kind and null otherwise. `spheres` come from all three: a strut's run along it a local radius
+  makes) for the rocky kind and null otherwise. `spheres` come from all three: a bar's run along it a local radius
   apart, each √1.25 of it out, so the bar drawn inside is covered and covers them. `reach` is how far its spheres
   reach out from its centre; `legs` the points that rest on the floor.
 - The shapes (my calls): **wreck** one hulk piece rising from its buried bow, sometimes a broken-off stern lying
