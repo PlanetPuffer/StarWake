@@ -35,5 +35,13 @@ export function createGpuTimer(gl) {
       }
       return out;
     },
+    /** Free every query still in flight. */
+    dispose() {
+      if (!ext) return;
+      for (const p of pending) gl.deleteQuery(p.query);
+      pending.length = 0;
+      if (active) gl.deleteQuery(active.query);
+      active = null;
+    },
   };
 }

@@ -53,8 +53,10 @@ All notable changes to Starwake are recorded here. The format follows
 - A frame probe for tracing stutter: debug key `P` shows, under the FPS, the
   worst frame of the last two seconds split into sim, scene, draw, GPU (where
   the browser can time it) and browser time, with the canvas size and what
-  happened that frame (a shot, a missile, an explosion). Frames over 50 ms are
-  kept in `starwake.probe.spikes`. It does not mark the run assisted.
+  happened that frame (a shot, a missile, an explosion). Browser time includes
+  idle time until the next vsync, so a smooth frame still shows some. Frames
+  over 50 ms are kept in `starwake.probe.spikes`. It does not mark the run
+  assisted.
 - The flight and combat sandbox, built as one HTML page
   (`dist/starwake.html`):
   - Arcade flight with throttle, roll and boost (Space).

@@ -198,7 +198,8 @@ function route(ev) {
   }
 }
 
-function frame(dt, alpha) {
+/** `interval` is the uncapped seconds since the last animation frame; frames drawn outside the loop have none. */
+function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0) fps += (1 / dt - fps) * 0.08;
   // A warp swaps the sim and view mid-list; the old sector's remaining events (none follow the warp) go with it.
@@ -214,13 +215,10 @@ function frame(dt, alpha) {
   audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   hud.update(sim, view, gfx.camera, fps, dt, input);
-  if (probe) recordFrame(dt, performance.now() - t0, events);
+  if (probe) recordFrame(interval, performance.now() - t0, events);
 }
 
-/**
- * Frame probe (P). A frame's whole time is the interval to the next animation frame, which only the next frame
- * knows, so each frame's parts wait one frame for it. A frame drawn outside the loop (dt 0) has no interval.
- */
+/** Frame probe (P): see ui/perf.js. */
 function toggleProbe() {
   if (probe) {
     probe = null;
@@ -228,17 +226,16 @@ function toggleProbe() {
     hud.setProbe(null);
     return;
   }
-  probe = { stats: createFrameStats(), simMs: 0, last: null, shown: 0 };
+  probe = { stats: createFrameStats(), simMs: 0, shown: 0 };
   if (!gfx.probeGpu(true)) hud.message('GPU TIMING UNAVAILABLE IN THIS BROWSER', 1.6);
 }
 
-function recordFrame(dt, frameMs, events) {
+function recordFrame(interval, frameMs, events) {
   const now = performance.now() / 1000;
-  if (probe.last && dt > 0) probe.stats.push({ ...probe.last, total: dt * 1000 });
-  probe.last = {
+  probe.stats.frame(interval === null ? null : interval * 1000, {
     id: gfx.renders - 1, t: now, sim: probe.simMs, scene: frameMs - gfx.drawMs, draw: gfx.drawMs,
     events: events.map((ev) => ev.type),
-  };
+  });
   probe.simMs = 0;
   for (const r of gfx.pollGpu()) probe.stats.gpu(r.id, r.ms);
   if (now - probe.shown > 0.25) { // a few times a second, so the line can be read
@@ -369,11 +366,11 @@ function debugKey(e) {
     else hud.message(`+${scoreText(CHEAT_CREDITS)} CREDITS`, 1.2);
     return;
   }
-  if (e.code === 'KeyP' && mode === 'playing') {
+  if (mode !== 'playing') return;
+  if (e.code === 'KeyP') {
     toggleProbe(); // it changes nothing in the fight, so the run stays unassisted
     return;
   }
-  if (mode !== 'playing') return;
   if (e.shiftKey && SPAWN_KEYS[e.code]) {
     run.assisted = true;
     spawnAhead(SPAWN_KEYS[e.code]);

@@ -39,6 +39,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     get renders() { return renders; },
     /** Frame probe: also time each render on the GPU, where the browser allows it. */
     probeGpu(on) {
+      gpuTimer?.dispose();
       gpuTimer = on ? createGpuTimer(renderer.getContext()) : null;
       return !!gpuTimer?.available;
     },
@@ -68,11 +69,13 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       // A page can boot before its window has a size; there is nothing to draw into until it does.
       if (!sized) return;
       const t0 = performance.now();
-      gpuTimer?.begin(renders);
-      if (gfx.quality === 'high') composer.render();
-      else renderer.render(scene, camera);
-      gpuTimer?.end();
-      renders++;
+      gpuTimer?.begin(renders++);
+      try {
+        if (gfx.quality === 'high') composer.render();
+        else renderer.render(scene, camera);
+      } finally {
+        gpuTimer?.end(); // a throwing render must not leave the query open, or every later begin is refused
+      }
       gfx.drawMs = performance.now() - t0;
     },
   };

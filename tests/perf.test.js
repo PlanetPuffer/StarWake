@@ -4,41 +4,82 @@ import { createFrameStats, probeText, SPIKE_MS } from '../src/ui/perf.js';
 import { createGpuTimer } from '../src/render/gputimer.js';
 
 let ids = 0;
-const frame = (stats, t, total, parts = {}, events = []) => stats.push({ id: ids++, t, total, sim: 0, scene: 0, draw: 0, ...parts, events });
+/** One frame's parts as main.js reports them; `t` in seconds. */
+const parts = (t, more = {}, events = []) => ({ id: ids++, t, sim: 0, scene: 0, draw: 0, ...more, events });
 
-test('the browser share is what is left of the frame after our own work', () => {
+test("a frame's whole time is the interval that follows it, so it is recorded when the next frame comes", () => {
   const stats = createFrameStats();
-  const f = frame(stats, 0, 40, { sim: 2, scene: 3, draw: 5 });
-  assert.equal(f.browser, 30);
-  assert.equal(frame(stats, 0.1, 5, { sim: 2, scene: 3, draw: 5 }).browser, 0, 'never negative');
+  const first = parts(0, { sim: 2, scene: 3, draw: 5 });
+  stats.frame(16, first);
+  assert.equal(stats.worst(0), null, 'nothing until the next frame says how long this one took');
+  stats.frame(40, parts(0.04));
+  const w = stats.worst(0.04);
+  assert.equal(w.id, first.id);
+  assert.equal(w.total, 40);
+  assert.equal(w.browser, 30, 'what our own work does not explain');
+});
+
+test('the browser share is never negative', () => {
+  const stats = createFrameStats();
+  stats.frame(16, parts(0, { sim: 2, scene: 3, draw: 5 }));
+  stats.frame(5, parts(0.005));
+  assert.equal(stats.worst(0.005).browser, 0);
+});
+
+test('an interval of 0 (the first frame after a pause) drops the frame before the pause', () => {
+  const stats = createFrameStats();
+  stats.frame(16, parts(0));
+  stats.frame(0, parts(5));      // the pause's length is not a frame time
+  stats.frame(16, parts(5.016));
+  assert.equal(stats.worst(5.016).t, 5, 'only the frame after the pause is recorded');
+});
+
+test('a frame drawn outside the loop (null interval) records neither itself nor the frame before it', () => {
+  const stats = createFrameStats();
+  stats.frame(16, parts(0));
+  stats.frame(null, parts(0.01, { sim: 500 }));
+  stats.frame(16, parts(0.02));
+  assert.equal(stats.worst(0.02), null);
+  stats.frame(16, parts(0.036));
+  assert.equal(stats.worst(0.036).t, 0.02);
 });
 
 test('the worst frame comes from the last two seconds only', () => {
   const stats = createFrameStats();
-  frame(stats, 0, 90);
-  frame(stats, 1.5, 30);
-  frame(stats, 2.5, 20);
+  stats.frame(16, parts(0));
+  stats.frame(90, parts(1.5)); // ends the t=0 frame: 90 ms
+  stats.frame(30, parts(2.5)); // the t=1.5 frame: 30 ms
+  stats.frame(20, parts(2.6)); // the t=2.5 frame: 20 ms
   assert.equal(stats.worst(2.6).total, 30, 'the 90 ms frame at t=0 has aged out');
   assert.equal(stats.worst(10), null, 'nothing recent');
 });
 
-test('a frame over SPIKE_MS is logged with the events it drew, newest last, at most 20', () => {
+test('a frame over SPIKE_MS is logged with each event type once, newest last, at most 20', () => {
   const stats = createFrameStats();
-  frame(stats, 0, SPIKE_MS - 1);
+  stats.frame(SPIKE_MS - 1, parts(0));
+  stats.frame(16, parts(0.1, {}, ['missile', 'explode', 'missile']));
   assert.equal(stats.spikes.length, 0);
-  for (let i = 0; i < 25; i++) frame(stats, i, SPIKE_MS + i, {}, ['missile', 'explode', 'missile']);
+  for (let i = 0; i < 25; i++) stats.frame(SPIKE_MS + i, parts(1 + i, {}, ['missile', 'explode', 'missile']));
   assert.equal(stats.spikes.length, 20);
   assert.equal(stats.spikes.at(-1).total, SPIKE_MS + 24);
-  assert.deepEqual(stats.spikes.at(-1).events, ['missile', 'explode'], 'each event type once');
+  assert.deepEqual(stats.spikes.at(-1).events, ['missile', 'explode']);
 });
 
-test('a GPU time that arrives later lands on the frame it measured', () => {
+test('a GPU time that arrives later lands on the frame it measured, even once it is only a logged spike', () => {
   const stats = createFrameStats();
-  const a = frame(stats, 0, 20);
-  frame(stats, 0.02, 25);
+  const a = parts(0);
+  stats.frame(16, a);
+  const b = parts(0.02);
+  stats.frame(16, b);            // a took 16 ms
+  stats.frame(25, parts(0.04));  // b took 25 ms
   stats.gpu(a.id, 14.5);
-  assert.equal(stats.worst(0.03).gpu ?? null, null, 'the second frame has none yet');
-  assert.equal(a.gpu, 14.5);
+  assert.equal(stats.worst(0.04).id, b.id);
+  assert.equal(stats.worst(0.04).gpu, undefined, 'the other frame has none yet');
+  const spike = parts(5);
+  stats.frame(16, spike);
+  stats.frame(80, parts(9)); // the spike took 80 ms, and has aged out of the window by t=9
+  stats.gpu(spike.id, 70);
+  assert.equal(stats.spikes.at(-1).gpu, 70);
 });
 
 test('the probe line names every part, the canvas size and the events', () => {
@@ -49,24 +90,28 @@ test('the probe line names every part, the canvas size and the events', () => {
   assert.equal(probeText(null, [1280, 720]), 'WORST – · 1280×720');
 });
 
-/** A WebGL2 stand-in with the timer extension: queries finish when `ready` says so. */
+/** A WebGL2 stand-in with the timer extension: queries finish when `ready` says so; reading the disjoint flag clears it, as on a real GPU. */
 function fakeGl({ ext = true } = {}) {
-  const queries = [];
   const gl = {
-    ready: new Set(), elapsed: new Map(), disjoint: false,
+    ready: new Set(), elapsed: new Map(), disjoint: false, begun: 0, deleted: 0, made: 0,
     QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2,
     getExtension: (name) => (ext && name === 'EXT_disjoint_timer_query_webgl2' ? { TIME_ELAPSED_EXT: 9, GPU_DISJOINT_EXT: 10 } : null),
-    createQuery: () => { const q = { n: queries.length }; queries.push(q); return q; },
-    deleteQuery() {},
-    beginQuery: (target, q) => { gl.active = q; },
-    endQuery: () => { gl.active = null; },
-    getParameter: (p) => (p === 10 ? gl.disjoint : null),
+    createQuery: () => ({ n: gl.made++ }),
+    deleteQuery: () => { gl.deleted++; },
+    beginQuery: () => { gl.begun++; },
+    endQuery() {},
+    getParameter(p) {
+      if (p !== 10) return null;
+      const d = gl.disjoint;
+      gl.disjoint = false;
+      return d;
+    },
     getQueryParameter: (q, p) => (p === 1 ? gl.ready.has(q.n) : gl.elapsed.get(q.n)),
   };
   return gl;
 }
 
-test('the GPU timer reports each frame once its query is ready, in nanoseconds turned to ms', () => {
+test('the GPU timer reports each frame once its query is ready, in nanoseconds turned to ms, and frees the query', () => {
   const gl = fakeGl();
   const timer = createGpuTimer(gl);
   assert.equal(timer.available, true);
@@ -78,15 +123,37 @@ test('the GPU timer reports each frame once its query is ready, in nanoseconds t
   gl.ready.add(1); gl.elapsed.set(1, 3_000_000);
   assert.deepEqual(timer.poll(), [{ id: 8, ms: 3 }]);
   assert.deepEqual(timer.poll(), [], 'each result once');
+  assert.equal(gl.deleted, 2);
 });
 
-test('a disjoint GPU (clock change, context switch) drops the pending results', () => {
+test('a second begin before end is ignored, so queries never nest', () => {
+  const gl = fakeGl();
+  const timer = createGpuTimer(gl);
+  timer.begin(1); timer.begin(2); timer.end();
+  assert.equal(gl.begun, 1);
+  gl.ready.add(0); gl.elapsed.set(0, 1_000_000);
+  assert.deepEqual(timer.poll(), [{ id: 1, ms: 1 }]);
+});
+
+test('a disjoint GPU (clock change, context switch) drops and frees the results it spoiled', () => {
   const gl = fakeGl();
   const timer = createGpuTimer(gl);
   timer.begin(1); timer.end();
   gl.ready.add(0); gl.elapsed.set(0, 5_000_000);
   gl.disjoint = true;
   assert.deepEqual(timer.poll(), []);
+  assert.deepEqual(timer.poll(), [], 'the spoiled result does not come back once the flag clears');
+  assert.equal(gl.deleted, 1);
+});
+
+test('disposing the timer frees every query still in flight', () => {
+  const gl = fakeGl();
+  const timer = createGpuTimer(gl);
+  timer.begin(1); timer.end();
+  timer.begin(2); timer.end();
+  timer.begin(3);
+  timer.dispose();
+  assert.equal(gl.deleted, 3);
 });
 
 test('without the extension the timer does nothing and says so', () => {
@@ -94,4 +161,5 @@ test('without the extension the timer does nothing and says so', () => {
   assert.equal(timer.available, false);
   timer.begin(1); timer.end();
   assert.deepEqual(timer.poll(), []);
+  timer.dispose();
 });

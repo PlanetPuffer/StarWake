@@ -323,12 +323,12 @@ export function createHud(root) {
       msg.classList.add('show');
       msgTimer = seconds;
     },
-    /** The jump to the next sector: the screen flashes cyan-white and fades back over WARP_FADE. */
     /** The frame probe's line under the FPS, or null to hide it. */
     setProbe(text) {
       probeEl.hidden = text === null;
       if (text !== null) probeEl.textContent = text;
     },
+    /** The jump to the next sector: the screen flashes cyan-white and fades back over WARP_FADE. */
     warpFlash() {
       warpLevel = 1;
     },
