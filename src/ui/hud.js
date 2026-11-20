@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { MAX_ENEMIES, CONVERGE_RANGE } from '../sim/world.js';
-import { STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
+import { MODULE_KEYS, STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -55,8 +55,6 @@ export function panelLayout(rows) {
   return rows.map((r) => `${r.key}:${r.name}:${r.level}/${r.max}`).join('|');
 }
 
-const MODULE_KEYS = ['E', 'F'];
-
 /**
  * One row per equipped module for the HUD: its key, id, name, state, the seconds left of its effect (active)
  * or its cooldown (cooling), and the share of the cooldown still to run (1 just after the end, 0 ready).
@@ -65,7 +63,7 @@ export function moduleRows(player) {
   return player.modules.map((m) => {
     const state = m.active > 0 ? 'active' : m.cooldown > 0 ? 'cooling' : 'ready';
     return {
-      key: MODULE_KEYS[m.slot],
+      key: MODULE_KEYS[m.slot].slice(3),
       id: m.id,
       name: ITEMS[m.id].name.toUpperCase(),
       state,

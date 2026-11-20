@@ -239,6 +239,7 @@ const screens = createScreens(document.getElementById('screen'), {
  * the pause screen never swaps or refills weapons.
  */
 const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
+  tuning,
   onClose(next) {
     loadout = next;
     storage.set('loadout', loadout);
