@@ -20,7 +20,7 @@ import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'playerRespawn', 'boundary',
-  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module',
+  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
@@ -151,6 +151,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   const sim = {
     seed, plan, tuning, rng, time: 0, kills: 0, invincible: false,
     asteroids, asteroidGrid, bodies, respawnPoint, zero: new Vector3(),
+    lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is cloaked)
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     loadout,
@@ -241,6 +242,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     player.selected = Math.max(0, player.secondaries.findIndex((s) => s.slot === selectedSlot));
     const { moduleSlots, modules } = sim.loadout;
     player.modules = modules.slice(0, moduleSlots).flatMap((m, slot) => (m ? [createModule(m.id, m.level, slot)] : []));
+    player.cloaked = false;
   }
 
   /** Drop holds and make every trigger and module key be let go before it counts again (a pause, death, respawn). */
@@ -249,17 +251,34 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     for (const m of player.modules) m.wasHeld = true;
   }
 
-  /** Step every module (key E is slot 0, F slot 1), announce starts and ends, and apply repair's healing. */
+  /** A module started or stopped; the cloak also says so on its own, for the cues that only care about it. */
+  function announce(m, on) {
+    emit({ type: 'module', id: m.id, slot: m.slot, on });
+    if (m.id === 'cloak') emit({ type: 'cloak', on });
+  }
+
+  /**
+   * Step every module (key E is slot 0, F slot 1), announce starts and ends, and apply their effects: repair
+   * heals, and the cloak hides the player while it runs.
+   */
   function stepModules(controls, dt) {
     for (const m of player.modules) {
       const held = player.alive && controls.modules?.[m.slot] === true;
       const r = stepModule(m, held, dt);
-      if (r) emit({ type: 'module', id: m.id, slot: m.slot, on: r === 'start' });
+      if (r) announce(m, r === 'start');
       if (m.id === 'repair' && m.active > 0 && player.alive) {
         const d = player.dmg;
         d.hull = Math.min(d.hullMax, d.hull + (m.stats.amount / m.stats.duration) * dt);
       }
     }
+    player.cloaked = player.alive && player.modules.some((m) => m.id === 'cloak' && m.active > 0);
+  }
+
+  /** The player fired a weapon: a running cloak breaks (its cooldown starts). */
+  function breakCloak() {
+    if (!player.cloaked) return;
+    for (const m of player.modules) if (m.id === 'cloak' && endModule(m)) announce(m, false);
+    player.cloaked = false;
   }
 
   /** The running overdrive's multipliers for the primary, or null. */
@@ -270,7 +289,8 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
 
   /** The ship died: every running module stops. */
   function endModules() {
-    for (const m of player.modules) if (endModule(m)) emit({ type: 'module', id: m.id, slot: m.slot, on: false });
+    for (const m of player.modules) if (endModule(m)) announce(m, false);
+    player.cloaked = false;
   }
 
   /** Inside the arena, clear of rocks, and away from the planet and the star's heat. */
@@ -406,7 +426,9 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
         if (spawnPlayerBolt(_v, _dir, shot)) fired = true;
       }
     }
-    if (fired) emit({ type: 'shot', owner: 'player', id: player.id, weapon: player.primary.id, pos: _v.clone(), dir: _n.clone() });
+    if (!fired) return;
+    emit({ type: 'shot', owner: 'player', id: player.id, weapon: player.primary.id, pos: _v.clone(), dir: _n.clone() });
+    breakCloak();
   }
 
   /**
@@ -654,7 +676,10 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (s.painted.length > paintedBefore) emit({ type: 'paint', targetId: s.painted[s.painted.length - 1].id });
-      if (shot && fireSecondary(s.stats, shot)) spendCharge(s);
+      if (shot && fireSecondary(s.stats, shot)) {
+        spendCharge(s);
+        breakCloak();
+      }
     }
   }
 
@@ -882,6 +907,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       if (trigger(e, enemyControls[i].fire && e.plan.guns.length > 0, ROLE_STATS[e.role].fireInterval, dt)) fireEnemy(e);
     });
     stepSecondaries(controls, dt);
+    if (player.alive && !player.cloaked) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
     stepModules(controls, dt);
 
     sim.projectiles.step(dt);
