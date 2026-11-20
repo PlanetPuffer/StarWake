@@ -6,7 +6,8 @@ import { planSector, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
-import { createFlightState, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
+import { createFlightState, knockFlight, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
+import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
@@ -63,7 +64,10 @@ const DRONE_FOLLOW = 6;          // per second: how fast it eases back onto that
 const ENEMY_BOLT_LIFE = 2;
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
-const RESTITUTION = 0.4;
+const RESTITUTION = 0.1;  // of the closing speed, bounced back: a crash, not a ball
+const IMPACT_FULL = 40;   // closing speed (u/s) of the hardest knock and the most friction
+const FRICTION = 0.35;    // of the speed along the surface, lost at full severity
+const CRASH_SPEED = 2;    // closing speed above which a contact hurts and knocks
 const RAMMER_TRIGGER = 6;
 const RAMMER_BLAST_RADIUS = 14;
 const RAMMER_BLAST_DAMAGE = 40;
@@ -108,6 +112,7 @@ const _q = new Quaternion();
 const _v = new Vector3();
 const _w = new Vector3();
 const _n = new Vector3();
+const _g = new Vector3();
 const _near = [];
 const _home = new Vector3();
 const _homeUp = new Vector3();
@@ -674,6 +679,11 @@ export function createSim({
     forwardOf(f.quaternion, out).multiplyScalar(range).add(f.position).sub(gun).normalize();
   }
 
+  /** The bodies' gravity on a ship, after its flight step: the flight model turns it into drift to steer against. */
+  function pull(flight, dt) {
+    flight.velocity.addScaledVector(gravityAt(bodies, flight.position, _g), dt);
+  }
+
   function keepInside(ship, dt) {
     const f = ship.flight;
     const outside = f.position.length() > BOUNDARY_RADIUS;
@@ -683,7 +693,11 @@ export function createSim({
     ship.outside = outside;
   }
 
-  /** Push a ship out of a sphere; returns the closing speed it hit at (0 if it wasn't closing). */
+  /**
+   * Push a ship out of a sphere; returns the closing speed it hit at (0 if it wasn't closing, -1 if it wasn't
+   * touching). Most of the closing speed is lost, the speed along the surface scrapes away with the impact's
+   * severity, and a crash knocks the ship off line.
+   */
   function pushOut(ship, center, radius) {
     const f = ship.flight;
     _n.copy(f.position).sub(center);
@@ -695,8 +709,11 @@ export function createSim({
     f.position.copy(center).addScaledVector(_n, minD);
     const vn = f.velocity.dot(_n);
     if (vn >= 0) return 0;
-    f.velocity.addScaledVector(_n, -(1 + RESTITUTION) * vn);
-    return -vn;
+    const impact = -vn;
+    const severity = clamp(impact / IMPACT_FULL, 0, 1);
+    f.velocity.addScaledVector(_n, impact).multiplyScalar(1 - FRICTION * severity).addScaledVector(_n, impact * RESTITUTION);
+    if (impact > CRASH_SPEED) knockFlight(f, _n, severity);
+    return impact;
   }
 
   function collideTerrain(ship, dt) {
@@ -705,12 +722,12 @@ export function createSim({
     for (const a of _near) {
       if (!a.alive) continue;
       const impact = pushOut(ship, a.pos, a.radius);
-      if (impact > 2) hurt(ship, clamp(impact * 0.6, 5, 60), null, _w.copy(_n).negate(), false);
+      if (impact > CRASH_SPEED) hurt(ship, clamp(impact * 0.6, 5, 60), null, _w.copy(_n).negate(), false);
     }
     for (const b of bodies) {
       const impact = pushOut(ship, b.pos, b.radius);
       if (impact < 0) continue;
-      const dmg = (impact > 2 ? clamp(impact * 0.6, 5, 60) : 0) + BODY_CONTACT_DPS * dt;
+      const dmg = (impact > CRASH_SPEED ? clamp(impact * 0.6, 5, 60) : 0) + BODY_CONTACT_DPS * dt;
       hurt(ship, dmg, null, _w.copy(_n).negate(), false);
     }
     if (ship.alive && ship.flight.position.distanceTo(star.pos) < star.radius * STAR_HEAT_RANGE) {
@@ -1194,10 +1211,12 @@ export function createSim({
       const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
       stepFlight(f, { ...steerTo(f, aimDir, aimUp), throttle: controls.throttle, boost: controls.boost }, playerParams, dt);
+      pull(f, dt);
       keepInside(player, dt);
     }
     sim.enemies.forEach((e, i) => {
       stepFlight(e.flight, enemyControls[i], ROLE_STATS[e.role].flight, dt);
+      pull(e.flight, dt);
       keepInside(e, dt);
     });
 
