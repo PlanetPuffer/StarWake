@@ -23,6 +23,7 @@ import { createAimFrame } from './input/aimframe.js';
 import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
+import { intensityFor } from './audio/music.js';
 import { createHud, scoreText, slotHint } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -95,6 +96,7 @@ function show(next) {
   aim.reset(sim.player.flight.quaternion);
   view = createView(sim, gfx);
   wasBoosting = false;
+  audio.setMusic(sim.seed, sim.plan.environment);
 }
 
 /** A still sector behind the title and the hangar, with your ship in it. */
@@ -211,6 +213,7 @@ function frame(dt, alpha, interval = null) {
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
   audio.setEngine(p.alive ? p.flight.throttle : 0, boosting);
+  audio.setIntensity(intensityFor(sim.phase));
   const sec = p.alive ? p.secondaries[p.selected] : null;
   audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
