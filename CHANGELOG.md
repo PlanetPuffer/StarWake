@@ -307,8 +307,9 @@ All notable changes to Starwake are recorded here. The format follows
   - Every surface has grain you can read speed against when flying low, and
     broad patches of a second shade, so a plain is not one colour.
   - Rocky mountains and desert mesas show layered rock on their steep faces;
-    dunes carry sand ripples across the wind; high level ground on rocky and
-    ice worlds is under snow; ocean shores are darker where they are wet; lava
+    dunes carry sand ripples across the wind; ice worlds frost over on
+    their higher level ground, and the rare level tops of rocky peaks catch
+    snow; ocean shores are darker where they are wet; lava
     plains crack, and the cracks glow near the lava.
   - Low quality drops the finest grain and the ripples.
 - Look refresh, the weapons:
