@@ -1,11 +1,18 @@
-// Turns a ShipPlan into a mesh: one merged geometry per material, plus engine
-// glows and exhaust flames that the view scales with throttle and boost, and the
-// faint shimmer a cloaked ship shows.
+// Turns a ShipPlan into a mesh: each part built at its true size (so bevels stay round), mirrored parts
+// reflected, panels box-projected so they are one size everywhere, then one merged geometry per material,
+// with the shared worn or clean hull texture as colour and bump. Engine glows and exhaust flames are scaled
+// by the view with throttle and boost; a cloaked ship shows a faint shimmer.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { glowTexture } from './textures.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { glowTexture, hullTexture } from './textures.js';
 
-const GLOW_BOOST = 3.2; // HDR multiplier so glow parts catch the bloom
+const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
+const PANEL_SCALE = 0.42; // texture repeats per ship unit
+const SURFACE = {        // per finish: the painted materials' roughness, metalness and bump depth
+  worn: { roughness: 0.72, metalness: 0.22, bumpScale: 0.035 },
+  clean: { roughness: 0.5, metalness: 0.55, bumpScale: 0.045 },
+};
 
 /** A cloaked ship's opacity at `time`: a faint, uneven flicker between 0.08 and 0.2. */
 export function cloakOpacity(time) {
@@ -29,9 +36,12 @@ function flameGeometry() {
   return g;
 }
 
-function shapeGeometry(shape) {
-  switch (shape) {
-    case 'box': return new THREE.BoxGeometry(1, 1, 1);
+/** A part's geometry at its size, centred on its own origin, before rotation and placement. */
+function shapeGeometry(part) {
+  const [w, h, d] = part.size;
+  switch (part.shape) {
+    case 'box': return new THREE.BoxGeometry(w, h, d);
+    case 'chamfer': return new RoundedBoxGeometry(w, h, d, 1, Math.min(0.12, Math.min(w, h, d) * 0.2));
     case 'wedge': {
       const g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 2);
       const p = g.attributes.position;
@@ -41,63 +51,129 @@ function shapeGeometry(shape) {
         p.setX(i, p.getX(i) * k);
         p.setY(i, p.getY(i) * (z < 0 ? 0.45 : 1));
       }
+      g.scale(w, h, d);
       g.computeVertexNormals();
       return g;
     }
-    case 'cone': return new THREE.ConeGeometry(0.5, 1, 14).rotateX(-Math.PI / 2);
-    case 'cylinder': return new THREE.CylinderGeometry(0.5, 0.5, 1, 14).rotateX(Math.PI / 2);
-    case 'sphere': return new THREE.SphereGeometry(0.5, 18, 12);
-    default: throw new Error(`unknown ship shape ${shape}`);
+    case 'cone': return new THREE.ConeGeometry(0.5, 1, 14).rotateX(-Math.PI / 2).scale(w, h, d);
+    case 'cylinder': return new THREE.CylinderGeometry(0.5, 0.5, 1, 14).rotateX(Math.PI / 2).scale(w, h, d);
+    case 'sphere': return new THREE.SphereGeometry(0.5, 18, 12).scale(w, h, d);
+    case 'ring': {
+      const tube = d / 2;
+      return new THREE.TorusGeometry(Math.max(tube, w / 2 - tube), tube, 8, 24).scale(1, h / w, 1);
+    }
+    case 'disc': return new THREE.CircleGeometry(0.5, 20).scale(w, h, 1);
+    case 'plate': {
+      const shape = new THREE.Shape(part.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
+      const bevel = Math.min(0.03, h * 0.3);
+      const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.001, h - bevel * 2), bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 });
+      return g.rotateX(-Math.PI / 2).translate(0, -h / 2 + bevel, 0);
+    }
+    default: throw new Error(`unknown ship shape ${part.shape}`);
   }
+}
+
+/** Narrow `g` toward -Z: x and y scale from 1 at the back (+d/2) to `taper` at the nose (-d/2). */
+function taperGeometry(g, d, [fx, fy]) {
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.min(1, Math.max(0, (p.getZ(i) + d / 2) / d));
+    p.setX(i, p.getX(i) * (fx + (1 - fx) * t));
+    p.setY(i, p.getY(i) * (fy + (1 - fy) * t));
+  }
+  g.computeVertexNormals();
+}
+
+/** Reflect a non-indexed geometry across x = 0, rewinding its triangles so they still face outward. */
+function reflectX(g) {
+  g.scale(-1, 1, 1);
+  for (const name of ['position', 'normal']) {
+    const a = g.attributes[name].array;
+    for (let t = 0; t < a.length; t += 9) for (let k = 0; k < 3; k++) {
+      const tmp = a[t + 3 + k];
+      a[t + 3 + k] = a[t + 6 + k];
+      a[t + 6 + k] = tmp;
+    }
+  }
+  return g;
+}
+
+/** Box-projected UVs from ship-space positions, so panels keep one size on every part. */
+function boxUV(g) {
+  const p = g.attributes.position, n = g.attributes.normal;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    const [u, v] = ax >= ay && ax >= az ? [p.getZ(i), p.getY(i)] : ay >= az ? [p.getX(i), p.getZ(i)] : [p.getX(i), p.getY(i)];
+    uv[i * 2] = u * PANEL_SCALE;
+    uv[i * 2 + 1] = v * PANEL_SCALE;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
-const _s = new THREE.Vector3();
+const _one = new THREE.Vector3(1, 1, 1);
 
-function placed(part, mirrored) {
-  const g = shapeGeometry(part.shape);
-  if (g.index === null) throw new Error('ship parts must be indexed');
-  const [rx, ry, rz] = part.rot;
-  _e.set(rx, mirrored ? -ry : ry, mirrored ? -rz : rz);
-  _q.setFromEuler(_e);
-  _p.set(mirrored ? -part.pos[0] : part.pos[0], part.pos[1], part.pos[2]);
-  _s.fromArray(part.size);
-  return g.applyMatrix4(_m.compose(_p, _q, _s));
+/** One part placed in ship space: non-indexed, with position, normal and uv; and its mirror image if it has one. */
+export function partGeometries(part) {
+  const out = [];
+  for (const mirrored of part.mirror ? [false, true] : [false]) {
+    let g = shapeGeometry(part);
+    if (part.taper) taperGeometry(g, part.size[2], part.taper);
+    if (g.index !== null) g = g.toNonIndexed();
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    if (mirrored) reflectX(g);
+    const [rx, ry, rz] = part.rot;
+    _q.setFromEuler(_e.set(rx, mirrored ? -ry : ry, mirrored ? -rz : rz));
+    _p.set(mirrored ? -part.pos[0] : part.pos[0], part.pos[1], part.pos[2]);
+    g.applyMatrix4(_m.compose(_p, _q, _one));
+    boxUV(g);
+    out.push(g);
+  }
+  return out;
+}
+
+/** The ship's parts merged into one geometry per material. */
+export function shipGeometries(plan) {
+  const byMaterial = {};
+  for (const part of plan.parts) (byMaterial[part.material] ??= []).push(...partGeometries(part));
+  const out = {};
+  for (const [material, list] of Object.entries(byMaterial)) {
+    out[material] = mergeGeometries(list);
+    list.forEach((g) => g.dispose());
+  }
+  return out;
 }
 
 function materialsFor(palette) {
+  const tex = hullTexture(palette.finish);
+  const surface = SURFACE[palette.finish];
+  const painted = (color) => new THREE.MeshStandardMaterial({ color, map: tex, bumpMap: tex, ...surface });
   return {
-    body: new THREE.MeshStandardMaterial({ color: palette.body, metalness: 0.55, roughness: 0.42, flatShading: true }),
-    accent: new THREE.MeshStandardMaterial({ color: palette.accent, metalness: 0.3, roughness: 0.5, flatShading: true }),
-    dark: new THREE.MeshStandardMaterial({ color: palette.dark, metalness: 0.6, roughness: 0.65, flatShading: true }),
+    body: painted(palette.body),
+    accent: painted(palette.accent),
+    patch: painted(palette.patch ?? palette.body),
+    dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.glow).multiplyScalar(GLOW_BOOST), toneMapped: false }),
   };
 }
 
 export function buildShipMesh(plan, palette) {
   const group = new THREE.Group();
-  const byMaterial = { body: [], accent: [], dark: [], glow: [] };
-  for (const part of plan.parts) {
-    byMaterial[part.material].push(placed(part, false));
-    if (part.mirror) byMaterial[part.material].push(placed(part, true));
-  }
   const materials = materialsFor(palette);
-  const geometries = [];
-  for (const [key, list] of Object.entries(byMaterial)) {
-    if (list.length === 0) continue;
-    const merged = mergeGeometries(list);
-    list.forEach((g) => g.dispose());
-    geometries.push(merged);
-    group.add(new THREE.Mesh(merged, materials[key]));
-  }
+  const geometries = Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
+    group.add(new THREE.Mesh(geometry, materials[key]));
+    return geometry;
+  });
 
   const glowColor = new THREE.Color(palette.glow);
   const engines = plan.engines.map((e) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: glowColor.clone().multiplyScalar(0.55),
+      map: glowTexture(), color: glowColor.clone().multiplyScalar(palette.glare),
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // fog tints additive glows into haze
     }));
     sprite.position.fromArray(e);
@@ -137,6 +213,7 @@ export function buildShipMesh(plan, palette) {
       }
       for (const { sprite, flame } of engines) sprite.visible = flame.visible = !see;
     },
+    /** Frees this ship's geometry and materials; the hull and glow textures are shared and stay. */
     dispose() {
       geometries.forEach((g) => g.dispose());
       Object.values(materials).forEach((mat) => mat.dispose());

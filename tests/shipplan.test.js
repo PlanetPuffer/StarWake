@@ -99,3 +99,62 @@ test('the ships look different: the Interceptor long and narrow with one engine,
     assert.equal(g.guns.length, 4);
   }
 });
+
+const ENEMIES = ['dart', 'strafer', 'rammer'];
+const SHAPES = new Set(['box', 'wedge', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc']);
+const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow']);
+
+test('every enemy role comes in several designs', () => {
+  for (const role of ENEMIES) {
+    const designs = new Set();
+    for (let seed = 0; seed < 40; seed++) designs.add(planShip(createRng(seed), role).design);
+    assert.ok(designs.size >= 2, `${role}: only ${[...designs]}`);
+  }
+});
+
+test('your ships are worn and lopsided: one-sided parts, a patch of other paint, a glass canopy, glow only in the nozzles', () => {
+  for (const role of SHIPS) for (let seed = 0; seed < 20; seed++) {
+    const p = planShip(createRng(seed), role);
+    assert.ok(p.parts.some((x) => !x.mirror && Math.abs(x.pos[0]) > 0.05 * p.radius), `${role} ${seed}: nothing one-sided`);
+    assert.ok(p.parts.some((x) => x.material === 'patch'), `${role} ${seed}: no patch`);
+    assert.ok(p.parts.some((x) => x.kind === 'cockpit' && x.material === 'glass'), `${role} ${seed}: no glass canopy`);
+    for (const x of p.parts) if (x.material === 'glow') assert.equal(x.kind, 'nozzle', `${role} ${seed}: a glowing ${x.kind}`);
+  }
+});
+
+test("the enemies' ships are built clean: every part mirrored or on the centre line, no patches, and an eye", () => {
+  for (const role of ENEMIES) for (let seed = 0; seed < 30; seed++) {
+    const p = planShip(createRng(seed), role);
+    for (const x of p.parts) {
+      if (!x.mirror) assert.ok(Math.abs(x.pos[0]) < 1e-9, `${role} ${p.design}: one-sided ${x.kind} at x=${x.pos[0]}`);
+      assert.notEqual(x.material, 'patch', `${role} ${p.design}: patched`);
+    }
+    assert.ok(p.parts.some((x) => (x.kind === 'eye' || x.kind === 'core') && x.material === 'glow'), `${role} ${p.design}: no eye`);
+  }
+});
+
+test('every part is a shape and material the renderer knows, and plates carry their outline inside their size', () => {
+  for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {
+    for (const x of planShip(createRng(seed), role).parts) {
+      assert.ok(SHAPES.has(x.shape), `${role}: shape ${x.shape}`);
+      assert.ok(MATERIALS.has(x.material), `${role}: material ${x.material}`);
+      for (const v of [...x.size, ...x.pos, ...x.rot]) assert.ok(Number.isFinite(v), `${role} ${x.kind}: ${v}`);
+      if (x.shape !== 'plate') continue;
+      assert.ok(x.outline.length >= 3, `${role}: a plate with ${x.outline.length} points`);
+      for (const [px, pz] of x.outline) {
+        assert.ok(Math.abs(px) <= x.size[0] / 2 + 1e-9 && Math.abs(pz) <= x.size[2] / 2 + 1e-9, `${role} ${x.kind}: outline point outside its size`);
+      }
+    }
+  }
+});
+
+test('player palettes are worn paint with a dim engine glare; raider palettes are clean', () => {
+  for (let seed = 0; seed < 10; seed++) {
+    const mine = pickPalette(createRng(seed), 'player');
+    const theirs = pickPalette(createRng(seed), 'raider');
+    assert.equal(mine.finish, 'worn');
+    assert.equal(theirs.finish, 'clean');
+    assert.ok(Number.isInteger(mine.patch));
+    assert.ok(mine.glare < theirs.glare, 'your own engines glare less');
+  }
+});

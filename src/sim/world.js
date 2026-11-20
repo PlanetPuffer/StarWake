@@ -265,7 +265,8 @@ export function createSim({
       const aim = sim.player.alive ? sim.player.flight.position : startPoint;
       const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
       const tough = sim.difficulty.hull;
-      const enemy = makeShip(role, planShip(rng, role), pickPalette(rng, 'raider'), stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
+      const look = createRng(rng.int(0, 0xffffffff)); // its looks draw from a stream of their own, so a design never shifts the sim's
+      const enemy = makeShip(role, planShip(look, role), pickPalette(look, 'raider'), stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
       enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
       sim.enemies.push(enemy);
       emit({ type: 'spawn', ship: enemy });

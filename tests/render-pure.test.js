@@ -97,3 +97,47 @@ test('the pickup view shows live pickups only, in their colours', async () => {
   assert.ok(meshes[0].position.distanceTo(pool[0].pos) < 1, 'drawn where it floats (bobbing a little)');
   assert.notDeepEqual(meshes[0].userData.core.material.color.toArray(), meshes[1].userData.core.material.color.toArray(), 'hull and credits differ');
 });
+
+test('every ship builds into clean geometry that stays near its collision sphere', async () => {
+  const { shipGeometries } = await import('../src/render/ships.js');
+  const { planShip } = await import('../src/gen/shipplan.js');
+  const { createRng } = await import('../src/core/rng.js');
+  for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer']) for (let seed = 0; seed < 12; seed++) {
+    const plan = planShip(createRng(seed), role);
+    const geos = shipGeometries(plan);
+    assert.ok(Object.keys(geos).length >= 3, `${role}: ${Object.keys(geos)}`);
+    let reach = 0;
+    for (const [mat, g] of Object.entries(geos)) {
+      const pos = g.attributes.position.array;
+      assert.ok(g.attributes.normal && g.attributes.uv, `${role} ${mat}: missing normals or uvs`);
+      for (const v of pos) assert.ok(Number.isFinite(v), `${role} ${mat}: NaN`);
+      for (let i = 0; i < pos.length; i += 3) reach = Math.max(reach, Math.hypot(pos[i], pos[i + 1], pos[i + 2]));
+    }
+    assert.ok(reach <= plan.radius * 1.25, `${role} seed ${seed}: drawn out to ${(reach / plan.radius).toFixed(2)} of its radius`);
+  }
+});
+
+test('a mirrored part is a true reflection, still facing outward', async () => {
+  const { partGeometries } = await import('../src/render/ships.js');
+  const plate = { kind: 'wing', shape: 'plate', size: [1, 0.1, 1], pos: [2, 0, 0], rot: [0, 0.3, 0], mirror: true, material: 'body',
+    outline: [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]] };
+  const [left, right] = partGeometries(plate);
+  const key = (x, y, z) => `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+  const a = left.attributes.position, b = right.attributes.position;
+  const mirrored = new Set();
+  for (let i = 0; i < a.count; i++) mirrored.add(key(-a.getX(i), a.getY(i), a.getZ(i)));
+  for (let i = 0; i < b.count; i++) assert.ok(mirrored.has(key(b.getX(i), b.getY(i), b.getZ(i))), 'not a reflection');
+  // every triangle winds the way its normal points (counter-clockwise seen from outside), on both sides
+  for (const g of [left, right]) {
+    const p = g.attributes.position, n = g.attributes.normal;
+    for (let t = 0; t < p.count; t += 3) {
+      const e1 = [p.getX(t + 1) - p.getX(t), p.getY(t + 1) - p.getY(t), p.getZ(t + 1) - p.getZ(t)];
+      const e2 = [p.getX(t + 2) - p.getX(t), p.getY(t + 2) - p.getY(t), p.getZ(t + 2) - p.getZ(t)];
+      const c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      const area = Math.hypot(...c);
+      if (area < 1e-9) continue;
+      const dot = (c[0] * n.getX(t) + c[1] * n.getY(t) + c[2] * n.getZ(t)) / area;
+      assert.ok(dot > 0, 'a triangle faces inward');
+    }
+  }
+});
