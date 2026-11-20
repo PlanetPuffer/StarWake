@@ -89,7 +89,7 @@ it has one, then its class.
   explosive cracks structures and heavies but is wasted on nimble fighters.
 - **The objective for the starter:** no entry the default loadout meets on a required target or a boss is below
   ×1. A generator (shield 120, hull 320) takes the pulse blasters 400 damage-units of fire instead of 440; the
-  ground flak gun, the hive and the carrier take the same as today, and the seeker hits the carrier and its
+  ground flak gun and the hive take the same as today, the carrier a little less (its shield), and the seeker hits the carrier and its
   hangars harder. A kinetic loadout takes about 9% longer on a generator (its shield); an explosive one is quicker.
 - **The table is the whole balance pass** (my call): no weapon's or enemy's numbers change. Other loadouts do get
   slower against some targets today's game gives them for free, as scatter and rail against shielded fighters and
@@ -132,7 +132,8 @@ blast is the player's and explosive against enemies and structures, and untyped 
 ## Testing
 
 - The table: every weapon has a kind, every damaging role and breakable structure a class; the starter's
-  multipliers are never below 1 against light ships and shields.
+  multipliers are never below 1 against shields, required targets, bosses and their parts (the seeker is ×0.75 on light ships, which
+  is its matchup).
 - The split: a hit that breaks a shield carries its raw remainder into the hull at the hull's multiplier.
 - Each path: a bolt, a missile, a lance beam, a flak blast, a mine, the nova and a tank's blast each deal their
   kind's multiplier to a target of a known class (and a structure); enemy fire on the player is unchanged.

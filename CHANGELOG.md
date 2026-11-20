@@ -375,8 +375,9 @@ All notable changes to Starwake are recorded here. The format follows
   - No weapon or enemy numbers changed otherwise. The starting pulse blasters
     and seeker never do worse than before against a required target or a
     boss.
-  - Strong hits throw a bigger, white-hot spray of sparks with a sharp crack;
-    weak hits give a small grey puff and a dull tap.
+  - Strong hits throw a bigger, hotter spray of sparks (white-hot on a hull or
+    a structure) with a sharp crack; weak hits give a small grey puff and a
+    dull tap. A missile or blast that hits a structure strong shows it too.
   - Each weapon's card in the hangar and the loadout says what it is strong
     and weak against, for example "Strong vs armour, creatures · Weak vs
     shields".

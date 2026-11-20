@@ -137,7 +137,6 @@ test('ground with room for one site holds only the targets one site can: three, 
 
 // ---- Structures in the sim ----
 
-
 test('in a run, every required target stands at its site and counts, and the optional flak around them do not', () => {
   for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 4], ['desert', 5]]) {
     const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;

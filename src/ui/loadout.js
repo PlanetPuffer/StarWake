@@ -58,12 +58,9 @@ function numbersOf(group, item, tuning, ship) {
 }
 
 function row(group, slot, item, tuning, ship) {
-  if (!item) return { group, slot, id: null, level: null, name: 'Empty', stats: [], matchup: null };
+  if (!item) return { group, slot, id: null, level: null, name: 'Empty', stats: [] };
   const n = numbersOf(group, item, tuning, ship);
-  return {
-    group, slot, id: item.id, level: item.level, name: ITEMS[item.id].name,
-    stats: SHOWN[item.id].map(([key, label, fmt]) => [label, fmt(n[key])]), matchup: matchupLine(kindOf(item.id)),
-  };
+  return { group, slot, id: item.id, level: item.level, name: ITEMS[item.id].name, stats: SHOWN[item.id].map(([key, label, fmt]) => [label, fmt(n[key])]) };
 }
 
 /**

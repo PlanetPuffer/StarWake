@@ -124,6 +124,7 @@ const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of 
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live enemy mines at most: the oldest goes
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
+const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
 const WARD_FACTOR = 0.25;      // an enemy a shield drone wards takes this share of the damage
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
 const BOSS_EDGE = 300;         // …at least this far inside the boundary…
@@ -1029,8 +1030,7 @@ export function createSim({
       hurt(ship.mount.host, amount * relay, hitPos, fromDir, byPlayer, kind);
       return;
     }
-    const typed = ship === player ? null : kind;
-    const mult = { shield: multiplier(typed, 'shield'), hull: multiplier(typed, ship === player ? null : classOf(ship.role)) };
+    const mult = ship === player || !kind ? UNTYPED : { shield: multiplier(kind, 'shield'), hull: multiplier(kind, classOf(ship.role)) };
     const effect = effectOf(ship.dmg.shield > 0 ? mult.shield : mult.hull); // by the layer the hit lands on first
     const warded = ship.wardedBy !== null;
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
@@ -1658,22 +1658,36 @@ export function createSim({
    * harmless); a hulk or prop never breaks.
    */
   function hitObstacle(o, amount, byPlayer, kind, at) {
-    const effect = o.structure && byPlayer ? effectOf(multiplier(kind, structureClass(o.structure.kind))) : null; // cover has no class
-    emit({ type: 'hit', targetId: null, pos: at, shield: false, effect });
+    let effect = null;
     if (o.structure) {
-      if (byPlayer) hurtStructure(o.structure, amount, kind);
-      return;
+      if (byPlayer) effect = hurtStructure(o.structure, amount, kind);
+    } else {
+      o.hp -= amount;
+      if (o.hp <= 0) shatter(o);
     }
-    o.hp -= amount;
-    if (o.hp <= 0) shatter(o);
+    emit({ type: 'hit', targetId: null, pos: at, shield: false, effect });
   }
 
-  /** A structure loses `amount` of damage of `kind` at its class's entry (cover never does), and goes down at none left. */
+  /**
+   * A structure loses `amount` of damage of `kind` at its class's entry (cover never does), and goes down at none
+   * left. Returns how the hit reads (see matchups.js): null for cover, a fallen structure or a plain hit.
+   */
   function hurtStructure(s, amount, kind = null) {
-    if (!s.alive || s.hp === Infinity) return;
-    s.hp = Math.max(0, s.hp - amount * multiplier(kind, structureClass(s.kind)));
+    if (!s.alive || s.hp === Infinity) return null;
+    const m = multiplier(kind, structureClass(s.kind));
+    s.hp = Math.max(0, s.hp - amount * m);
     for (const e of s.spheres) e.hp = s.hp;
     if (s.hp === 0) structureDown(s);
+    return effectOf(m);
+  }
+
+  /**
+   * A hit on a structure that nothing else marks (a missile, a blast, a beam): a hit at `at` (else the structure's
+   * middle) when it reads strong or weak, so the matchup shows; a plain one stays unmarked, as before.
+   */
+  function markStructure(s, effect, at = null) {
+    if (!effect) return;
+    emit({ type: 'hit', targetId: null, pos: at ?? new Vector3(s.x, s.y + STRUCTURES[s.kind].height / 2, s.z), shield: false, effect });
   }
 
   /**
@@ -1709,7 +1723,7 @@ export function createSim({
       if (!s.alive || s.hp === Infinity) continue;
       let d = Infinity;
       for (const e of s.spheres) d = Math.min(d, Math.max(0, e.pos.distanceTo(c) - e.radius));
-      if (d < radius) hurtStructure(s, damage * (1 - (0.5 * d) / radius), kind);
+      if (d < radius) markStructure(s, hurtStructure(s, damage * (1 - (0.5 * d) / radius), kind));
     }
   }
 
@@ -2125,7 +2139,7 @@ export function createSim({
     }
     const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(_from, _to, e.pos, e.radius + st.beamRadius) !== null));
     const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'player' }; // before a tank going up reuses the scratch vectors
-    for (const s of burnt) hurtStructure(s, st.damage, kind);
+    for (const s of burnt) markStructure(s, hurtStructure(s, st.damage, kind));
     emit(beam);
   }
 
@@ -2301,7 +2315,10 @@ export function createSim({
       else {
         emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
         sim.ordnance.kill(o);
-        if (met.structure && o.owner === 'player') hurtStructure(met.structure, o.damage, o.damageKind);
+        if (met.structure && o.owner === 'player') {
+          const at = _v.clone(); // before a tank going up reuses the scratch vectors
+          markStructure(met.structure, hurtStructure(met.structure, o.damage, o.damageKind), at);
+        }
       }
     });
   }

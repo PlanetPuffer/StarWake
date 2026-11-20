@@ -4,6 +4,11 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Weapon matchups
+
+- guns.js reads `ITEMS[id].damageKind` where every other path uses `kindOf` (sim/matchups.js).
+- The warded-ship matchup test hard-codes the ward's 0.25: `WARD_FACTOR` (sim/world.js) is not exported.
+
 ## Surfaces: sites and landmarks (PRs #26, #27)
 
 - A chain of tank blasts rebuilds a site's mesh once per structure that goes down; one rebuild per step would do.

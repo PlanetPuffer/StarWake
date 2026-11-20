@@ -134,6 +134,11 @@ cards with a `matchup` string or null.
   take the raw amount; the player has no class, so `hurt` strips the kind for the player.
 - A hit's `effect` is read by the layer it lands on first; a ward is not a layer, so a warded light ship reads strong
   under energy. A structure hit reads by its class, cover by none.
+- A structure hit reads too: a bolt's through its own hit event, and a missile's, a blast's or the lance's by a hit
+  event only when it reads strong or weak (a plain one stays unmarked as before). `hurtStructure` returns the
+  reading; it is the one place the structure's multiplier is looked up.
+- The loadout rows do not carry the line: the panel's cards read it from the item (`matchupLine(kindOf(id))`), as
+  the hangar's do.
 - Flak on a dart no longer kills it in one burst (×0.75): `secondaries.test.js` now checks the burst hurt the dart.
 - The report test prints the raw damage to kill every role, today's and each kind's share: the pulse blasters take
   91% on a generator, kinetic 109%, explosive 76%.
