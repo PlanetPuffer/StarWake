@@ -97,6 +97,25 @@ All notable changes to Starwake are recorded here. The format follows
   - A ship's looks no longer draw from the sector's random stream, so future
     look changes cannot reshuffle where enemies spawn. (This shifts today's
     spawns once.)
+- Look refresh, the weapons:
+  - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
+    than before so they read as colour rather than white. Slugs leave a wake.
+  - Every shot flashes at the muzzle it left from, and the flash moves with
+    the ship.
+  - Hits read by what they hit: a shield lights a bubble round the ship, rim
+    first, brightest where the shot landed; a hull flashes and throws sparks
+    and a puff of smoke; a rock throws a few sparks and a puff of dust.
+  - Missiles are built shapes (body, nose, fins) with a glowing tail, laying
+    soft smoke over a hot flame. Flak shells leave hot tracers. Trails are
+    laid by distance flown, so they look and cost the same at any frame rate.
+  - Explosions are layered: a flash, a fireball cooling from white through
+    orange to red, sparks, shards and smoke that lingers and grows, with a
+    shockwave ring from a ship that blew up.
+  - Lance beams flare at both ends, throw sparks where they land, and flicker
+    as they fade.
+  - Every effect's shader is compiled when the sector loads, so the first
+    shot, hit, missile or explosion no longer stalls a frame mid-fight (a
+    likely cause of the stutter when firing or launching missiles).
 - The flight and combat sandbox, built as one HTML page
   (`dist/starwake.html`):
   - Arcade flight with throttle, roll and boost (Space).

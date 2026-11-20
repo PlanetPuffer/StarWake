@@ -9,7 +9,7 @@ import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
 import { buildShipMesh, cloakOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
-import { createEffects } from './effects.js';
+import { createEffects, muzzleColor } from './effects.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
@@ -17,6 +17,15 @@ import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks 
 
 const BOOST_SMOOTH = 6;
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
+const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
+
+const _local = new THREE.Vector3();
+const _inverse = new THREE.Quaternion();
+
+/** World point `p` in the frame of a ship's flight state (where the sim had it when the event happened). */
+function toLocal(flight, p) {
+  return _local.copy(p).sub(flight.position).applyQuaternion(_inverse.copy(flight.quaternion).invert());
+}
 
 export function createView(sim, gfx) {
   const { scene, camera } = gfx;
@@ -83,8 +92,26 @@ export function createView(sim, gfx) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
-      case 'explode': effects.explosion(ev.pos, Math.max(1, ev.size * 0.6)); break;
-      case 'hit': effects.sparks(ev.pos, ev.shield); break;
+      case 'shot': {
+        const entry = ev.drone ? null : ships.get(ev.id);
+        const color = muzzleColor(ev.owner, ev.weapon);
+        if (entry) effects.muzzle(entry.mesh, toLocal(entry.ship.flight, ev.pos), color);
+        else effects.muzzle(null, ev.pos, color);
+        break;
+      }
+      case 'explode':
+        effects.explosion(ev.pos, Math.max(1, ev.size * 0.6));
+        ordnance.shockwave(ev.pos, ev.size * SHOCK_REACH);
+        break;
+      case 'hit': {
+        const entry = ev.targetId === null ? null : ships.get(ev.targetId);
+        if (ev.targetId === null) effects.rockHit(ev.pos);
+        else if (ev.shield && entry) {
+          effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));
+          effects.sparks(ev.pos, true);
+        } else effects.hullHit(ev.pos);
+        break;
+      }
       case 'asteroidBreak': effects.debris(ev.pos, ev.radius); break;
       case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
       case 'missile': case 'flakFire': effects.sparks(ev.pos, false); break;
@@ -101,6 +128,10 @@ export function createView(sim, gfx) {
       default: break;
     }
   }
+
+  // Compile every material now, hidden effects included, so the first shot, hit, missile or blast of the
+  // sector compiles no shader mid-fight (a compile can stall a frame for a long while on some systems).
+  gfx.compile();
 
   return {
     effects,
@@ -149,7 +180,7 @@ export function createView(sim, gfx) {
       gate.update(time);
       pickups.sync(sim.pickups, time);
       ordnance.update(dt, camera);
-      effects.update(dt, gfx.renderer.domElement.height);
+      effects.update(dt, gfx.renderer.domElement.height, camera);
       dust.update(camera);
       streaks.update(dt, boostT, player.flight.velocity.length());
       gfx.render();
