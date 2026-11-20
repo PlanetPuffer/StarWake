@@ -28,6 +28,7 @@ import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createLoadoutPanel } from './ui/loadout.js';
 import { createHangar } from './ui/hangar.js';
+import { createFrameStats, probeText } from './ui/perf.js';
 
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
 const SPAWN_AHEAD = 150;
@@ -44,6 +45,7 @@ const DEBUG_KEYS = [
   ['N', 'Jump to the next sector (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
+  ['P', 'Frame probe on / off: the worst recent frame, split by part'],
   ['M', 'Sound on / off'],
   ['`', 'Open / close this panel'],
 ];
@@ -69,6 +71,7 @@ setMode('title');
 let hadLock = false;
 let wasBoosting = false;
 let fps = 60;
+let probe = null; // the frame probe's state while it is on (debug key P)
 let timers = []; // [{ at, fn }]: calls due at a sim time of the current sector
 
 /** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
@@ -196,9 +199,11 @@ function route(ev) {
 }
 
 function frame(dt, alpha) {
+  const t0 = probe ? performance.now() : 0;
   if (dt > 0) fps += (1 / dt - fps) * 0.08;
   // A warp swaps the sim and view mid-list; the old sector's remaining events (none follow the warp) go with it.
-  for (const ev of view.frame(dt, alpha, aim.quaternion)) route(ev);
+  const events = view.frame(dt, alpha, aim.quaternion);
+  for (const ev of events) route(ev);
   runTimers();
   const p = sim.player;
   const boosting = p.alive && p.flight.boosting;
@@ -209,13 +214,46 @@ function frame(dt, alpha) {
   audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   hud.update(sim, view, gfx.camera, fps, dt, input);
+  if (probe) recordFrame(dt, performance.now() - t0, events);
+}
+
+/**
+ * Frame probe (P). A frame's whole time is the interval to the next animation frame, which only the next frame
+ * knows, so each frame's parts wait one frame for it. A frame drawn outside the loop (dt 0) has no interval.
+ */
+function toggleProbe() {
+  if (probe) {
+    probe = null;
+    gfx.probeGpu(false);
+    hud.setProbe(null);
+    return;
+  }
+  probe = { stats: createFrameStats(), simMs: 0, last: null, shown: 0 };
+  if (!gfx.probeGpu(true)) hud.message('GPU TIMING UNAVAILABLE IN THIS BROWSER', 1.6);
+}
+
+function recordFrame(dt, frameMs, events) {
+  const now = performance.now() / 1000;
+  if (probe.last && dt > 0) probe.stats.push({ ...probe.last, total: dt * 1000 });
+  probe.last = {
+    id: gfx.renders - 1, t: now, sim: probe.simMs, scene: frameMs - gfx.drawMs, draw: gfx.drawMs,
+    events: events.map((ev) => ev.type),
+  };
+  probe.simMs = 0;
+  for (const r of gfx.pollGpu()) probe.stats.gpu(r.id, r.ms);
+  if (now - probe.shown > 0.25) { // a few times a second, so the line can be read
+    probe.shown = now;
+    hud.setProbe(probeText(probe.stats.worst(now), [gfx.renderer.domElement.width, gfx.renderer.domElement.height]));
+  }
 }
 
 function step(dt) {
+  const t0 = probe ? performance.now() : 0;
   view.beforeStep();
   const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
   if (controls.emptySlot !== null && sim.player.alive) hud.message(slotHint(controls.emptySlot, sim.loadout), 1.8);
   sim.step(dt, controls);
+  if (probe) probe.simMs += performance.now() - t0;
 }
 
 const loop = createLoop({ step, frame });
@@ -329,6 +367,10 @@ function debugKey(e) {
     saveProgress();
     if (mode === 'hangar') hangar.refresh(progress);
     else hud.message(`+${scoreText(CHEAT_CREDITS)} CREDITS`, 1.2);
+    return;
+  }
+  if (e.code === 'KeyP' && mode === 'playing') {
+    toggleProbe(); // it changes nothing in the fight, so the run stays unassisted
     return;
   }
   if (mode !== 'playing') return;
@@ -495,6 +537,8 @@ window.starwake = {
   get progress() { return progress; },
   tuning, gfx, input, aim, audio, loop,
   get mode() { return mode; },
+  /** The frame probe's record (P), with its logged spikes, or null while it is off. */
+  get probe() { return probe?.stats ?? null; },
   /** Debug: run `seconds` of fixed steps and draw one frame, for checks in a tab that gets no animation frames. */
   advance(seconds) {
     const dt = 1 / 60;

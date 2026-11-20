@@ -50,6 +50,11 @@ All notable changes to Starwake are recorded here. The format follows
     field marks the run assisted, so it sets no best score.
   - A **New seed** button beside the tuning panel's **Rebuild**: it rebuilds
     the sector from a random seed, where Rebuild replays the seed in the box.
+- A frame probe for tracing stutter: debug key `P` shows, under the FPS, the
+  worst frame of the last two seconds split into sim, scene, draw, GPU (where
+  the browser can time it) and browser time, with the canvas size and what
+  happened that frame (a shot, a missile, an explosion). Frames over 50 ms are
+  kept in `starwake.probe.spikes`. It does not mark the run assisted.
 - The flight and combat sandbox, built as one HTML page
   (`dist/starwake.html`):
   - Arcade flight with throttle, roll and boost (Space).
