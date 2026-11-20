@@ -88,6 +88,8 @@ const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus thi
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
 const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
+const SHOOT_MISSILE = 1.5;     // a player bolt passing this close to an enemy missile destroys it…
+const SHOOT_MINE = 2;          // …and this close to an enemy mine sets it off
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -129,6 +131,7 @@ const _dir = new Vector3();
 const _pattern = [];
 const _prevPos = new Vector3();
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
+const _hostile = []; // the enemy missiles and mines live this step, which the player's bolts can shoot
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -312,6 +315,9 @@ export function createSim({
     step,
   };
   const player = sim.player;
+  const playerOnly = [player];
+  /** The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. */
+  const foesOf = (owner) => (owner === 'player' ? sim.enemies : player.alive ? playerOnly : NONE);
   player.target = null;         // the enemy the HUD brackets and the guns converge on
   player.lead = new Vector3();  // where to aim so a bolt meets the target (valid while hasLead)
   player.hasLead = false;
@@ -563,7 +569,7 @@ export function createSim({
     const { novaRadius, novaDamage } = player.shield;
     player.novaArmed = false;
     emit({ type: 'burst', kind: 'nova', pos: player.flight.position.clone(), radius: novaRadius });
-    blast(player.flight.position, novaRadius, novaDamage);
+    blast(player.flight.position, novaRadius, novaDamage, 'player');
   }
 
   /**
@@ -764,9 +770,12 @@ export function createSim({
   }
 
   function collideBolts() {
+    _hostile.length = 0;
+    sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak') _hostile.push(o); });
     sim.projectiles.forEachActive((b) => {
-      // What stops the bolt this step, if anything: the nearest rock, hulk or body its segment reaches.
-      let stopT = Infinity, rock = null;
+      // What stops the bolt this step, if anything: the nearest rock, hulk or body its segment reaches, or for a
+      // player bolt an enemy missile or mine it shoots.
+      let stopT = Infinity, rock = null, shot = null;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
       _near.length = 0;
       obstacleGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
@@ -779,10 +788,17 @@ export function createSim({
         const t = segmentSphereHit(b.prev, b.pos, body.pos, body.radius);
         if (t !== null && t < stopT) { stopT = t; rock = null; }
       }
+      if (b.owner === 'player') {
+        for (const o of _hostile) {
+          if (!o.active) continue;
+          const t = segmentSphereHit(b.prev, b.pos, o.pos, (o.kind === 'mine' ? SHOOT_MINE : SHOOT_MISSILE) + b.radius);
+          if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
+        }
+      }
 
       // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
       // several; each is hurt once). Kept sorted as found: a step crosses few ships.
-      const targets = b.owner === 'player' ? sim.enemies : (player.alive ? [player] : []);
+      const targets = foesOf(b.owner);
       let n = 0;
       for (const ship of targets) {
         if (!ship.alive || b.hits.includes(ship.id)) continue;
@@ -808,6 +824,14 @@ export function createSim({
       if (stopT === Infinity) return;
 
       sim.projectiles.kill(b);
+      if (shot) {
+        if (shot.kind === 'mine') burst(shot, shot.pos, 'mine');
+        else {
+          emit({ type: 'ordnanceHit', targetId: null, pos: shot.pos.clone() });
+          sim.ordnance.kill(shot);
+        }
+        return;
+      }
       if (!rock) return;
       emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false });
       rock.hp -= b.damage;
@@ -1080,9 +1104,9 @@ export function createSim({
 
   /** Drop a mine behind the ship. At the live limit the oldest one fizzles out to make room. */
   function dropMine(st) {
-    if (sim.ordnance.countKind('mine') >= st.maxLive) {
+    if (sim.ordnance.countKind('mine', 'player') >= st.maxLive) {
       let oldest = null;
-      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && (!oldest || o.life < oldest.life)) oldest = o; });
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'player' && (!oldest || o.life < oldest.life)) oldest = o; });
       sim.ordnance.kill(oldest);
     }
     const f = player.flight;
@@ -1109,26 +1133,29 @@ export function createSim({
     sim.projectiles.forEachActive((b) => {
       if (b.owner === 'enemy' && b.pos.distanceTo(c) <= st.radius) sim.projectiles.kill(b);
     });
+    sim.ordnance.forEachActive((o) => {
+      if (o.owner === 'enemy' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o);
+    });
     emit({ type: 'emp', pos: c.clone(), radius: st.radius });
   }
 
-  /** Blast damage to enemies, falling off linearly from full at the centre to half at the edge. */
-  function blast(center, radius, damage) {
-    for (const e of sim.enemies) {
+  /** Blast damage to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
+  function blast(center, radius, damage, owner) {
+    for (const e of foesOf(owner)) {
       if (!e.alive) continue;
       const d = Math.max(0, e.flight.position.distanceTo(center) - e.radius * HIT_SCALE);
       if (d >= radius) continue;
-      hurt(e, damage * (1 - (0.5 * d) / radius), e.flight.position, _w.copy(center).sub(e.flight.position).normalize(), true);
+      hurt(e, damage * (1 - (0.5 * d) / radius), e.flight.position, _w.copy(center).sub(e.flight.position).normalize(), owner === 'player');
     }
   }
 
   /** A flak shell or mine goes off at `at`. */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage;
+    const radius = o.blast, damage = o.damage, owner = o.owner;
     _c.copy(at);
     sim.ordnance.kill(o);
     emit({ type: 'burst', kind, pos: _c.clone(), radius });
-    blast(_c, radius, damage);
+    blast(_c, radius, damage, owner);
   }
 
   const expireOrdnance = (o) => {
@@ -1155,7 +1182,7 @@ export function createSim({
   function fuseMine(o) {
     if (o.justArmed) emit({ type: 'mineArm', pos: o.pos.clone() });
     if (o.arm > 0) return;
-    for (const e of sim.enemies) {
+    for (const e of foesOf(o.owner)) {
       if (e.alive && e.flight.position.distanceTo(o.pos) < o.fuse + e.radius * HIT_SCALE) {
         burst(o, o.pos, 'mine');
         return;
@@ -1164,9 +1191,10 @@ export function createSim({
   }
 
   /**
-   * Missiles hit the first enemy they pass within its radius plus MISSILE_FUSE; flak shells burst beside the
-   * first enemy they pass within their fuse; armed mines blow for an enemy within their fuse. Rocks, hulks and
-   * big bodies stop missiles and shells without being hurt by them.
+   * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
+   * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
+   * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks and big bodies stop
+   * missiles and shells without being hurt by them.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
@@ -1174,7 +1202,7 @@ export function createSim({
         fuseMine(o);
         return;
       }
-      for (const e of sim.enemies) {
+      for (const e of foesOf(o.owner)) {
         if (!e.alive) continue;
         const reach = o.kind === 'missile' ? e.radius + MISSILE_FUSE : e.radius * HIT_SCALE + o.fuse;
         const t = segmentSphereHit(o.prev, o.pos, e.flight.position, reach);
@@ -1186,7 +1214,7 @@ export function createSim({
         }
         emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
         sim.ordnance.kill(o);
-        hurt(e, o.damage, _v, _w.copy(o.prev).sub(e.flight.position).normalize(), true);
+        hurt(e, o.damage, _v, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player');
         return;
       }
       if (!hitsTerrain(o.prev, o.pos, _v)) return;
