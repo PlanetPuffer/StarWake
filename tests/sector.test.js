@@ -67,8 +67,10 @@ test('at most 8 enemies fly at once; the rest of the wave arrives as room frees'
   assert.equal(size, 14);
   const ev = run(sim, ARRIVE_TIME + 25, hold(sim));
   assert.equal(sim.enemies.length, MAX_ENEMIES, 'the wave fills the field to the cap');
-  let spawned = ofType(ev, 'spawn').filter((e) => e.ship.wave === 0).length;
-  assert.equal(spawned, MAX_ENEMIES);
+  const wave0 = new Set(ofType(ev, 'spawn').filter((e) => e.ship.wave === 0).map((e) => e.ship.id));
+  const gone = ofType(ev, 'despawn').filter((e) => wave0.has(e.id)).length; // a ship can crash before it is shot
+  let spawned = wave0.size;
+  assert.equal(spawned - gone, MAX_ENEMIES, 'only losses make room for more');
   let cleared = false;
   for (let i = 0; i < 60 && !cleared; i++) {
     sim.killAllEnemies();

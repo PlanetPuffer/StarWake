@@ -97,3 +97,124 @@ test('the pickup view shows live pickups only, in their colours', async () => {
   assert.ok(meshes[0].position.distanceTo(pool[0].pos) < 1, 'drawn where it floats (bobbing a little)');
   assert.notDeepEqual(meshes[0].userData.core.material.color.toArray(), meshes[1].userData.core.material.color.toArray(), 'hull and credits differ');
 });
+
+test('every ship builds into clean geometry that stays near its collision sphere', async () => {
+  const { shipGeometries } = await import('../src/render/ships.js');
+  const { planShip } = await import('../src/gen/shipplan.js');
+  const { createRng } = await import('../src/core/rng.js');
+  for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer']) for (let seed = 0; seed < 12; seed++) {
+    const plan = planShip(createRng(seed), role);
+    const geos = shipGeometries(plan);
+    assert.ok(Object.keys(geos).length >= 3, `${role}: ${Object.keys(geos)}`);
+    let reach = 0;
+    for (const [mat, g] of Object.entries(geos)) {
+      const pos = g.attributes.position.array;
+      assert.ok(g.attributes.normal && g.attributes.uv, `${role} ${mat}: missing normals or uvs`);
+      for (const v of pos) assert.ok(Number.isFinite(v), `${role} ${mat}: NaN`);
+      for (let i = 0; i < pos.length; i += 3) reach = Math.max(reach, Math.hypot(pos[i], pos[i + 1], pos[i + 2]));
+    }
+    assert.ok(reach <= plan.radius * 1.08, `${role} seed ${seed}: drawn out to ${(reach / plan.radius).toFixed(2)} of its radius`);
+  }
+});
+
+test('a mirrored part is a true reflection, still facing outward', async () => {
+  const { partGeometries } = await import('../src/render/ships.js');
+  const plate = { kind: 'wing', shape: 'plate', size: [1, 0.1, 1], pos: [2, 0, 0], rot: [0, 0.3, 0], mirror: true, material: 'body',
+    outline: [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]] };
+  const [left, right] = partGeometries(plate);
+  const key = (x, y, z) => `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+  const a = left.attributes.position, b = right.attributes.position;
+  const mirrored = new Set();
+  for (let i = 0; i < a.count; i++) mirrored.add(key(-a.getX(i), a.getY(i), a.getZ(i)));
+  for (let i = 0; i < b.count; i++) assert.ok(mirrored.has(key(b.getX(i), b.getY(i), b.getZ(i))), 'not a reflection');
+  // every triangle winds the way its normal points (counter-clockwise seen from outside), on both sides
+  for (const g of [left, right]) {
+    const p = g.attributes.position, n = g.attributes.normal;
+    for (let t = 0; t < p.count; t += 3) {
+      const e1 = [p.getX(t + 1) - p.getX(t), p.getY(t + 1) - p.getY(t), p.getZ(t + 1) - p.getZ(t)];
+      const e2 = [p.getX(t + 2) - p.getX(t), p.getY(t + 2) - p.getY(t), p.getZ(t + 2) - p.getZ(t)];
+      const c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      const area = Math.hypot(...c);
+      if (area < 1e-9) continue;
+      const dot = (c[0] * n.getX(t) + c[1] * n.getY(t) + c[2] * n.getZ(t)) / area;
+      assert.ok(dot > 0, 'a triangle faces inward');
+    }
+  }
+});
+
+/** Plans of every design of every role: the first `per` seeds that land on each design. */
+async function plansByDesign(per = 2) {
+  const { planShip } = await import('../src/gen/shipplan.js');
+  const { createRng } = await import('../src/core/rng.js');
+  const out = [];
+  for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer']) {
+    const seen = {};
+    for (let seed = 0; seed < 80; seed++) {
+      const plan = planShip(createRng(seed), role);
+      if ((seen[plan.design] = (seen[plan.design] ?? 0) + 1) <= per) out.push({ seed, plan });
+    }
+  }
+  return out;
+}
+
+test('no part floats: every part of every design touches the rest of the ship', async () => {
+  const { looseParts } = await import('./shipkit.js');
+  for (const { seed, plan } of await plansByDesign(4)) {
+    const loose = looseParts(plan);
+    assert.deepEqual(loose, [], `${plan.role}/${plan.design} seed ${seed}: ${[...new Set(loose)]} float free`);
+  }
+});
+
+test('a tapered hull stays smooth: no crease where its faces meet', async () => {
+  const { partGeometries } = await import('../src/render/ships.js');
+  const hull = { kind: 'hull', shape: 'chamfer', size: [1.3, 0.9, 6], pos: [0, 0, 0], rot: [0, 0, 0], mirror: false, material: 'body', taper: [0.32, 0.45] };
+  const [g] = partGeometries(hull);
+  const p = g.attributes.position, n = g.attributes.normal;
+  const at = new Map();
+  let worst = 0;
+  for (let i = 0; i < p.count; i++) {
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(4)).join();
+    const v = [n.getX(i), n.getY(i), n.getZ(i)];
+    assert.ok(Math.abs(Math.hypot(...v) - 1) < 1e-4, 'a normal is not unit length');
+    for (const u of at.get(key) ?? []) worst = Math.max(worst, Math.acos(Math.min(1, u[0] * v[0] + u[1] * v[1] + u[2] * v[2])));
+    at.set(key, [...(at.get(key) ?? []), v]);
+  }
+  assert.ok(worst < Math.PI / 6, `normals jump ${(worst * 180 / Math.PI).toFixed(0)}° where faces meet`);
+  // and every normal still leans out of its own triangle
+  for (let t = 0; t < p.count; t += 3) {
+    const e1 = [p.getX(t + 1) - p.getX(t), p.getY(t + 1) - p.getY(t), p.getZ(t + 1) - p.getZ(t)];
+    const e2 = [p.getX(t + 2) - p.getX(t), p.getY(t + 2) - p.getY(t), p.getZ(t + 2) - p.getZ(t)];
+    const c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const area = Math.hypot(...c);
+    if (area < 1e-9) continue;
+    for (let k = 0; k < 3; k++) assert.ok((c[0] * n.getX(t + k) + c[1] * n.getY(t + k) + c[2] * n.getZ(t + k)) / area > 0.3, 'a normal leans into its triangle');
+  }
+});
+
+test('panels project per triangle: each triangle takes its texture from the side it faces', async () => {
+  const { shipGeometries } = await import('../src/render/ships.js');
+  for (const { seed, plan } of (await plansByDesign(1)).filter((x) => ['wayfarer', 'strafer'].includes(x.plan.role))) {
+    for (const [mat, g] of Object.entries(shipGeometries(plan))) {
+      const p = g.attributes.position, uv = g.attributes.uv;
+      let smeared = 0;
+      for (let t = 0; t < p.count; t += 3) {
+        const v = [0, 1, 2].map((k) => [p.getX(t + k), p.getY(t + k), p.getZ(t + k)]);
+        const e1 = v[1].map((x, k) => x - v[0][k]), e2 = v[2].map((x, k) => x - v[0][k]);
+        const c = [Math.abs(e1[1] * e2[2] - e1[2] * e2[1]), Math.abs(e1[2] * e2[0] - e1[0] * e2[2]), Math.abs(e1[0] * e2[1] - e1[1] * e2[0])];
+        if (Math.max(...c) < 1e-9) continue;
+        const axis = c[0] >= c[1] && c[0] >= c[2] ? 0 : c[1] >= c[2] ? 1 : 2;
+        const [ui, vi] = [[2, 1], [0, 2], [0, 1]][axis];
+        // the uvs are the positions seen from that side, times one panel scale: find it from the widest
+        // spread, then every vertex must sit where that scale puts it
+        const proj = v.map((q) => [q[ui], q[vi]]), uvs = [0, 1, 2].map((k) => [uv.getX(t + k), uv.getY(t + k)]);
+        let s = 0, spread = 0;
+        for (const k of [1, 2]) for (const j of [0, 1]) {
+          const d = proj[k][j] - proj[0][j];
+          if (Math.abs(d) > spread) { spread = Math.abs(d); s = (uvs[k][j] - uvs[0][j]) / d; }
+        }
+        if (s <= 0 || proj.some((q, k) => Math.abs(uvs[k][0] - q[0] * s) > 1e-4 || Math.abs(uvs[k][1] - q[1] * s) > 1e-4)) smeared++;
+      }
+      assert.equal(smeared, 0, `${plan.role}/${plan.design} seed ${seed} ${mat}: ${smeared} triangles mix projections`);
+    }
+  }
+});

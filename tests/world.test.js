@@ -248,7 +248,7 @@ test('enemy shots scatter inside the tuned spread cone', () => {
   assert.ok(Math.max(...wide) > 3, 'spread 10 should visibly scatter');
 });
 
-test('spawnGroup puts a dart pack of three, in one livery, near the given point', () => {
+test('spawnGroup puts a dart pack of three, one design in one livery, near the given point', () => {
   const sim = createSim({ seed: 3 });
   const at = new Vector3(0, 100, -300);
   const pack = sim.spawnGroup('dart', at);
@@ -258,6 +258,7 @@ test('spawnGroup puts a dart pack of three, in one livery, near the given point'
     assert.equal(d.role, 'dart');
     assert.ok(d.flight.position.distanceTo(at) < 25);
     assert.deepEqual(d.palette, pack[0].palette);
+    assert.deepEqual(d.plan, pack[0].plan, 'a pack flies one ship design');
   }
 });
 
@@ -920,4 +921,12 @@ test("the player's ship looks the same in every sector for one ship seed", () =>
   assert.notDeepEqual(g.player.plan, a.player.plan, 'the design follows the ship');
   assert.equal(g.player.radius, g.player.plan.radius);
   assert.equal(g.player.role, 'player');
+});
+
+test("an enemy's looks draw one number from the sim's random stream, however its design is built", () => {
+  const a = createSim({ seed: 9 });
+  const b = createSim({ seed: 9 });
+  a.rng.next();
+  b.spawnEnemy('dart', new Vector3(0, 0, -200), new Quaternion()); // a dart's AI draws nothing, so the one draw is its looks
+  for (let i = 0; i < 5; i++) assert.equal(b.rng.next(), a.rng.next());
 });
