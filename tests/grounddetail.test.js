@@ -34,9 +34,11 @@ test('the uniforms follow the terrain: ripples across the wind, snow over the me
   assert.deepEqual(detailUniforms(raised).uShore.value.toArray(), [7, GROUND_DETAIL.ocean.shore.band, GROUND_DETAIL.ocean.shore.darken]);
   const dry = { ...ocean, plan: { ...ocean.plan, liquid: null } }; // a shore entry with no water: no shore
   assert.equal(detailUniforms(dry).uShore.value.z, 0);
-  const crust = detailUniforms(t('lava')).uCrust.value;
+  const lava = t('lava'), crust = detailUniforms(lava).uCrust.value;
   assert.ok(crust.y > 0 && crust.z > 0, 'the lava cracks have no width or glow');
-  assert.deepEqual(crust.toArray(), [GROUND_DETAIL.lava.crust.scale, GROUND_DETAIL.lava.crust.width, GROUND_DETAIL.lava.crust.glow]);
+  // The cracks glow near the lava's own level, carried in their own slot (not the shore's).
+  const hot = { ...lava, plan: { ...lava.plan, liquid: { ...lava.plan.liquid, level: 9 } } };
+  assert.deepEqual(detailUniforms(hot).uCrust.value.toArray(), [GROUND_DETAIL.lava.crust.scale, GROUND_DETAIL.lava.crust.width, GROUND_DETAIL.lava.crust.glow, 9]);
   const rocky = detailUniforms(t('rocky'));
   assert.equal(rocky.uRipple.value.w, 0);
   assert.equal(rocky.uShore.value.z, 0);
@@ -50,6 +52,21 @@ const lambertShader = () => {
   return { vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, uniforms: THREE.UniformsUtils.clone(lib.uniforms) };
 };
 
+test('a detailed material keys its program on the patch it wraps as well as its own', () => {
+  const terrain = createTerrain(planSurface(5, 'lava'));
+  const wrapped = (before) => {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+    if (before) m.onBeforeCompile = before;
+    return groundDetail(m, terrain).material.customProgramCacheKey();
+  };
+  const fog = wrapped(radialFog(new THREE.MeshLambertMaterial()).onBeforeCompile);
+  const other = wrapped((shader) => { shader.fragmentShader = `// another patch
+${shader.fragmentShader}`; });
+  assert.notEqual(fog, other, 'two different wrapped patches share one program');
+  assert.notEqual(fog, wrapped(null));
+  assert.notEqual(fog, radialFog(new THREE.MeshLambertMaterial()).customProgramCacheKey(), 'the detail adds nothing to the key');
+});
+
 test('the detail patch lands on the real lambert shader, after the radial fog, with its uniforms', () => {
   const terrain = createTerrain(planSurface(5, 'lava'));
   const { material } = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain);
@@ -59,6 +76,7 @@ test('the detail patch lands on the real lambert shader, after the radial fog, w
   assert.ok(shader.vertexShader.includes('vDetailPos'), 'no world position for the detail');
   assert.ok(shader.fragmentShader.includes('groundDetail('), 'the colour is not detailed');
   assert.ok(shader.fragmentShader.includes('crackGlow'), 'the lava cracks do not glow');
+  assert.ok(!/crackGlow[^;]*uShore/.test(shader.fragmentShader), "the cracks' glow reads the shore's slot");
   for (const name of ['uFine', 'uGrain', 'uPatch', 'uPatchShade', 'uStrata', 'uRipple', 'uSnow', 'uShore', 'uCrust']) {
     assert.ok(shader.uniforms[name], `no ${name}`);
     assert.match(shader.fragmentShader, new RegExp(`uniform \\w+ ${name};`), `${name} not declared`);

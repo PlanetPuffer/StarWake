@@ -47,7 +47,7 @@ export function detailUniforms(terrain) {
     uRipple: { value: new THREE.Vector4(Math.cos(plan.wind), Math.sin(plan.wind), ripples?.spacing ?? 1, ripples?.strength ?? 0) },
     uSnow: { value: new THREE.Vector2(terrain.mean + (snow?.above ?? 0), snow?.strength ?? 0) },
     uShore: { value: new THREE.Vector3(plan.liquid?.level ?? 0, shore ? shore.band : 1, shore ? shore.darken : 0) },
-    uCrust: { value: new THREE.Vector3(crust?.scale ?? 1, crust?.width ?? 0, crust?.glow ?? 0) },
+    uCrust: { value: new THREE.Vector4(crust?.scale ?? 1, crust?.width ?? 0, crust?.glow ?? 0, plan.liquid?.level ?? 0) },
   };
 }
 
@@ -71,7 +71,7 @@ uniform vec2 uStrata;
 uniform vec4 uRipple;
 uniform vec2 uSnow;
 uniform vec3 uShore;
-uniform vec3 uCrust;
+uniform vec4 uCrust;
 
 // Cheap 3D value noise in [0, 1]: eight hashed corners, smoothly blended.
 float dhash(vec3 p) {
@@ -122,7 +122,7 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     float width = max(uCrust.y, footprint / uCrust.x);
     float crack = (1.0 - smoothstep(0.0, width, abs(dnoise(p / uCrust.x) - 0.5))) * uCrust.y / width;
     col = mix(col, col * 0.4, crack);
-    crackGlow = vec3(1.0, 0.42, 0.12) * uCrust.z * crack * (1.0 - smoothstep(uShore.x, uShore.x + 40.0, p.y));
+    crackGlow = vec3(1.0, 0.42, 0.12) * uCrust.z * crack * (1.0 - smoothstep(uCrust.w, uCrust.w + 40.0, p.y));
   }
   float grain = (dnoise(p / 12.0) - 0.5) * fade(12.0);
   if (uFine > 0.5) grain += (dnoise(p / 2.0) - 0.5) * fade(2.0);
@@ -144,6 +144,11 @@ function patch(source, anchor, text) {
 export function groundDetail(material, terrain) {
   const uniforms = detailUniforms(terrain);
   const before = material.onBeforeCompile;
+  // three keys a program on onBeforeCompile's source, which is this wrapper's whatever it wraps: key on the wrapped
+  // patch's own key too, so two materials wrapping different patches never share a program.
+  const beforeKey = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${beforeKey}
+groundDetail`;
   material.onBeforeCompile = (shader, renderer) => {
     before?.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
