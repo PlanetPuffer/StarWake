@@ -68,11 +68,11 @@ section C, merged before this as their own PR).
 - The spot (my calls): the most level (or, for a rig or platform, the most wet) of the candidates in the ring that
   keep every sphere 200 from every site's centre, a rig's and platform's centre over the liquid.
 
-- [ ] **Step 1: Failing tests:** deterministic; one per biome, of its kind; 800–1500 from the start; height
+- [x] **Step 1: Failing tests:** deterministic; one per biome, of its kind; 800–1500 from the start; height
   150–300 (its spheres' top over the ground at its centre); every sphere clear of every site's pad and rim and of
   the start's clearing; every leg's lowest sphere under the floor there (ground, or the floor under the liquid);
   a rig's or platform's centre over the liquid, every other kind's on dry ground.
-- [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5:** commit "Surface landmarks: planning".
+- [x] **Step 2–4:** FAIL, implement, PASS. **Step 5:** commit "Surface landmarks: planning".
 
 ### Task 2: The landmark in the sim
 
@@ -81,10 +81,10 @@ section C, merged before this as their own PR).
 **Interfaces:** Produces `sim.landmark` (the plan, or null in space). Its spheres join `propSpheres` (unbreakable
 rocks); a clearing (`reach`) keeps props off it, and the mimics' ground spots keep out of every clearing.
 
-- [ ] **Step 1: Failing tests:** a surface sim has its landmark, in a run and out of one, and space has none; a
+- [x] **Step 1: Failing tests:** a surface sim has its landmark, in a run and out of one, and space has none; a
   player bolt stops on it and it stands; a ship flown into it is hurt and pushed out; no big prop overlaps it; the
   planet-sector pilot still passes (the existing suite).
-- [ ] **Step 2–4:** FAIL, implement (plan after the sites, before the props), PASS. **Step 5:** commit.
+- [x] **Step 2–4:** FAIL, implement (plan after the sites, before the props), PASS. **Step 5:** commit.
 
 ### Task 3: The landmark on screen
 
@@ -93,12 +93,31 @@ rocks); a clearing (`reach`) keeps props off it, and the mimics' ground spots ke
 **Interfaces:** `landmarkGeometry(landmark) → BufferGeometry` (flat-shaded, coloured; the wreck through
 `hulkGeometry`), `createLandmark(sim, root) → { dispose() }`.
 
-- [ ] **Step 1: Failing test:** every kind, planned on a real surface, is drawn within 1 of its spheres, and every
+- [x] **Step 1: Failing test:** every kind, planned on a real surface, is drawn within 1 of its spheres, and every
   point of a sphere above the ground is within a quarter of its radius (at least 1.5) of what is drawn.
-- [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5:** commit.
+- [x] **Step 2–4:** FAIL, implement, PASS. **Step 5:** commit.
 
 ### Task 4: Bench, budget, docs
 
-- [ ] By eye on every biome: the landmark reads from across the map, nothing floats; no console errors.
-- [ ] GPU in place, drawn against hidden, within +0.5 ms at High.
-- [ ] CHANGELOG `[Unreleased]` "Surface landmarks"; the plan's Built section. Commit.
+- [x] By eye on every biome: the landmark reads from across the map, nothing floats; no console errors.
+- [x] GPU in place, drawn against hidden, within +0.5 ms at High.
+- [x] CHANGELOG `[Unreleased]` "Surface landmarks"; the plan's Built section. Commit.
+
+## Built
+
+- Every kind but the wreck is built of round bars (tapered, eight-sided) and balls. A bar's spheres run along it a
+  local radius apart, each √1.25 of it out, and its ends are drawn as the domes of its end spheres, which meet the
+  end face in the bar's own circle: a flat end left its sphere 0.6 of a radius past what is drawn. The fit test
+  holds every kind both ways, and fails with flat ends.
+- A wreck is one hulk piece rising from its bow, buried a third of its radius; half the time its stern lies beside
+  it, both ends buried a quarter radius, its spheres fitted end to end at no more than a hulk's spacing (a chain of
+  fixed length left one stern's far end in the air).
+- The spot is the best of 48 tried 800–1500 from the start: the most level, or for a rig or platform the least dry,
+  with every sphere 200 from every site's centre and 500 from the start. Lava always has some lava in that ring
+  (7–20% of it), the sea most of it. Planning costs 0.5–11 ms, the ribcage the most (up to 1228 spheres).
+- The landmark's spheres join the props' as unbreakable rocks; its reach is a clearing, which keeps the big props
+  out and, now, the mimics' ground spots (four belt surfaces had a mimic inside it).
+- By eye on every biome: each reads as its place, nothing floats, and it shows from the start through the fog;
+  no console errors.
+- GPU, drawn against hidden with it filling the view: the ribcage (the heaviest, 40,560 vertices) costs +0.28 ms
+  at the median at High, inside +0.5; the noise is about ±0.4 with the pane in the background.
