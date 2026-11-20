@@ -1,8 +1,7 @@
 # Planet descent
 
-Status: **draft, for the user's review before any of it is built.** Written overnight at the end of the second
-checkpoint. It is a whole new stage, and the calls below shape everything built on it, so it waits for a yes.
-Calls the game design doc did not make are marked as mine. Questions only the user can answer are at the end.
+Status: **approved.** Written overnight at the end of the second checkpoint; the user answered its four questions on
+2026-11-20 (recorded at the end and folded in above). Calls the game design doc did not make are marked as mine.
 
 ## Intent
 
@@ -38,8 +37,8 @@ into a planet's atmosphere and fly low over real terrain, with plane-like handli
   rocky, ice and gas. A gas giant has no surface. Desert, lava and ocean worlds do not exist yet.
 - **Planets** sit just beyond the rock field, 380–650 in radius, inside the 1600 boundary. A ship that touches one
   is pushed out and burned.
-- **The build** is 243 KB against a 250 KB guideline. Terrain, sky and clouds must be generated in code and
-  shaders, not shipped as assets. The guideline will likely need raising; the user should know.
+- **The build** is 243 KB against a 250 KB guideline. Terrain, sky and clouds are generated in code and shaders,
+  not shipped as assets. The user accepted the build growing toward about 300 KB.
 
 ## Approaches
 
@@ -78,8 +77,7 @@ into a planet's atmosphere and fly low over real terrain, with plane-like handli
 - **Area.** 4000 × 4000 units, with a soft wall at the edge that turns you back like the boundary does. The
   terrain is a heightfield from layered noise seeded by the sector and shaped by the biome. It is streamed in
   chunks around the camera and drawn to a fog distance of about 1500. The ceiling is at 900 above the mean
-  ground; climbing above it starts the climb-out (only once the objective is done; before that a warning turns
-  you back).
+  ground; climbing above it starts the climb-out.
 - **Biomes**, by planet type:
   - **Rocky:** mountains and canyons; anti-air turrets and shield generators.
   - **Ice:** ice fields and crevasses; shield generators.
@@ -93,8 +91,13 @@ into a planet's atmosphere and fly low over real terrain, with plane-like handli
   - **Creature hive:** spawns spores.
   - Each sits on the ground, so it is reached by flying low. The objective is done when all are destroyed; the
     gate is not involved.
-- **Fliers.** Darts, strafers and missile frigates arrive in small groups, capped like waves, for as long as the
-  objective stands.
+  - **The objective can be skipped** (the user's answer): climbing above the ceiling leaves the surface at any
+    time. Each ground target scores when destroyed, and destroying them all pays a surface bonus, so leaving early
+    forfeits what is left. Near the ceiling with targets standing, the HUD warns
+    `OBJECTIVE UNFINISHED · CLIMB TO LEAVE ANYWAY`.
+- **Fliers.** Enemies arrive in small groups, capped like waves, for as long as the objective stands. They are
+  drawn from the sector's own roster, so every role it fields can follow you down, raiders and creatures alike
+  (the user's answer); bosses stay in space. A dormant mimic lies on the ground as a boulder.
 - **Low flight.** Below 40 above the ground at over 70% of top speed, a low-flying meter fills and adds score
   each second into the combo. (Exact numbers are for the playtest.)
 
@@ -109,7 +112,15 @@ into a planet's atmosphere and fly low over real terrain, with plane-like handli
 - Arcade-friendly: full lift at cruise speed, a gentle stall, auto-level when the stick is centred.
 - Hitting the ground is deadly above a crash speed; scraping it below that does heavy damage. The existing
   `crash` scale is far too gentle for this.
-- Enemy fliers use the same model, so they can stall and crash too.
+- Enemy fliers use the same model, so they can stall and crash too. Creatures float: they keep the space model
+  (no lift or gravity) but still meet the ground.
+- **How plane-like (the user left it to me):**
+  - **The stall** drops the nose, gently. Below the stall speed (40% of the ship's top speed) lift fades with the
+    square of the speed, and the nose weathervanes toward the falling velocity. There is no spin and nothing
+    unrecoverable: speed brings full control back.
+  - **Yaw stays**, at half its space rate, so mouse aim still works. The autopilot banks up to 60° into turns,
+    and lift turns the velocity, so turns read as banking. With the stick centred the wings level (the aim's up is
+    the sky's up).
 
 ### Look and sound
 
@@ -131,13 +142,9 @@ into a planet's atmosphere and fly low over real terrain, with plane-like handli
 Each gets its own tests: the flight model, terrain determinism and collision, the objective, the run's phases,
 and a pilot that completes a planet sector.
 
-## Questions for the user
+## The user's answers (2026-11-20)
 
-1. **The build size.** Terrain, sky and clouds will push the file past the 250 KB guideline, maybe toward 300 KB.
-   Is that fine, or should something give (fewer biomes at first, simpler clouds)?
-2. **How plane-like?** The doc says "arcade-friendly". Should stalling really drop the nose, or only slow the
-   climb? And should yaw stay available, or should turning be by banking only?
-3. **Is the objective required?** The doc makes the surface objective mandatory in planet sectors. Should a run be
-   able to skip it (climb straight out to the boss) for a lower score instead?
-4. **Fliers in atmosphere:** the doc names darts, strafers and frigates. Should the creatures (leeches, jellies)
-   follow you down too, in nebula-adjacent sectors?
+1. **The build size:** growing toward about 300 KB is fine.
+2. **How plane-like:** left to me; see "How plane-like" under Atmospheric flight.
+3. **Is the objective required:** no; it can be skipped for a lower score.
+4. **Creatures in atmosphere:** yes, all can follow you down.
