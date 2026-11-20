@@ -305,3 +305,37 @@ test('small props draw under 8 units tall, coloured, and a chunk with no props d
     assert.equal(propsGeometry([], colors), null);
   }
 });
+
+test('a drawn structure covers its spheres, and each site draws as one mesh that loses what goes down', async () => {
+  const THREE = await import('three');
+  const { createSites, sitesGeometry } = await import('../src/render/sites.js');
+  const { STRUCTURES, structureSpheres } = await import('../src/gen/sites.js');
+  const { createSim } = await import('../src/sim/world.js');
+  for (const kind of Object.keys(STRUCTURES)) for (const yaw of [0, 0.7, 2.2]) {
+    const s = { kind, x: 10, y: 5, z: -20, yaw };
+    const geo = sitesGeometry(s);
+    for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, geo.attributes.position.count, `${kind}: ${name}`);
+    geo.computeBoundingBox();
+    const box = geo.boundingBox, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const sphere of structureSpheres(s, s.y)) {
+      for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], sphere.pos[a] - sphere.radius); hi[a] = Math.max(hi[a], sphere.pos[a] + sphere.radius); }
+      const [x, y, z] = sphere.pos, e = 0.01;
+      assert.ok(x >= box.min.x - e && x <= box.max.x + e && y >= box.min.y - e && y <= box.max.y + e && z >= box.min.z - e && z <= box.max.z + e, `a ${kind}'s sphere is outside what is drawn`);
+    }
+    const drawn = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z];
+    for (let a = 0; a < 3; a++) assert.ok(drawn[a] <= 1.6 * (hi[a] - lo[a]), `a ${kind} at yaw ${yaw} is drawn ${(drawn[a] / (hi[a] - lo[a])).toFixed(2)}× its spheres along axis ${a}`);
+    assert.ok(box.min.y >= s.y - 0.01, `a ${kind} drawn into the ground`);
+  }
+  const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 6, hull: null, score: 0, slot: 0 } });
+  const root = new THREE.Group(), sites = createSites(sim, root);
+  assert.equal(root.children.length, sim.sites.length);
+  const counts = () => root.children.map((m) => m.geometry.attributes.position.count);
+  const before = counts(), gone = sim.structures.find((s) => s.site === 1);
+  gone.alive = false;
+  sites.remove(gone.id);
+  const after = counts();
+  assert.equal(before[1] - after[1], sitesGeometry(gone).attributes.position.count, 'the fallen structure is still drawn');
+  assert.deepEqual([after[0], after[2]], [before[0], before[2]], 'another site changed');
+  sites.dispose();
+  assert.equal(root.children.length, 0);
+});

@@ -16,6 +16,7 @@ import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
+import { createSites } from './sites.js';
 
 const BOOST_SMOOTH = 6;
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
@@ -122,6 +123,7 @@ export function createView(sim, gfx) {
   scene.add(camera);
 
   const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : createSpaceWorld(sim, root, scene);
+  const sites = sim.terrain ? createSites(sim, root) : null;
   const effects = createEffects(root);
   const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const drone = createDroneView(root);
@@ -159,6 +161,7 @@ export function createView(sim, gfx) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
+      case 'structureDown': sites.remove(ev.id); break;
       case 'shot': {
         const entry = ev.drone ? null : ships.get(ev.id);
         const color = muzzleColor(ev.owner, ev.weapon);
@@ -259,6 +262,7 @@ export function createView(sim, gfx) {
     dispose() {
       for (const id of [...ships.keys()]) removeShip(id);
       world.dispose();
+      sites?.dispose();
       ordnance.dispose();
       lines.dispose();
       drone.dispose();

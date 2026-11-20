@@ -368,7 +368,7 @@ export function createSim({
     clearings: terrain ? [{ x: 0, z: 0, r: START_CLEAR }] : [], // on a surface: where props keep out, [{ x, z, r }]
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
-    structures: [],     // the sites' pieces: { id, kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
+    structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
@@ -600,9 +600,9 @@ export function createSim({
 
   /** The sites' pieces as structures, each on its pad, its spheres solid in the obstacle grid (built by placeProps). */
   function placeStructures() {
-    for (const piece of sites.flatMap((site) => site.pieces)) {
+    for (const [i, piece] of sites.flatMap((site, i) => site.pieces.map((piece) => [i, piece]))) {
       const k = STRUCTURES[piece.kind], y = terrain.surfaceAt(piece.x, piece.z);
-      const s = { id: sim.structures.length, kind: piece.kind, x: piece.x, y, z: piece.z, yaw: piece.yaw, hp: k.hp, hpMax: k.hp, points: k.points, alive: true, spheres: [] };
+      const s = { id: sim.structures.length, site: i, kind: piece.kind, x: piece.x, y, z: piece.z, yaw: piece.yaw, hp: k.hp, hpMax: k.hp, points: k.points, alive: true, spheres: [] };
       for (const sphere of structureSpheres(piece, y)) {
         s.spheres.push({ pos: new Vector3(...sphere.pos), radius: sphere.radius, hp: k.hp, hpMax: k.hp, alive: true, structure: s });
       }
