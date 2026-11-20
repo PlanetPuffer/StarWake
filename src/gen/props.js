@@ -15,7 +15,8 @@ const SINK = 0.15;           // a prop's base sinks this share of its size under
 const RING = 8;              // points on each ring round a base checked for its lowest and highest ground…
 const RINGS = [0.35, 0.7, 1]; // …at these shares of its size, so a crevasse under it is not missed
 const RELIEF = 3;            // a base whose ground rises or falls more than this many times its size is a cliff edge
-const WET_BIG_DEPTH = 4;     // a big prop standing in water needs at least this much of it…
+const WET_BIG_DEPTH = 4;     // a big prop standing in water needs at least this much of it, and at most this share
+const WET_BIG_SUNK = 0.5;    // of its height under the surface (one deeper would stand unseen under the water)…
 const WET_SMALL_DEPTH = 5;   // …and a small one (a reef head) at most this much
 const TAPER = 0.6;           // a column's top sphere is this share of its base's radius
 const SPACING = 1.2;         // spheres in a stack are at most this many times the smaller radius apart
@@ -140,6 +141,7 @@ export function createProps(terrain, seed, clearings) {
         const [low, high] = relief(x, z, size);
         if (high - low > RELIEF * size) continue;
         const y = low - SINK * size;
+        if (big && k.wet && level - y > WET_BIG_SUNK * hgt) continue;
         const height = big ? hgt : Math.min(7.5, s * SMALL_HEIGHT[k.shape]);
         const spheres = !big ? [] : k.shape === 'arch' ? arch(x, y, z, s, hgt, yaw) : column(x, y, z, s, hgt);
         out.push({ kind: k.name, shape: k.shape, big, x, y, z, size, height, yaw, spheres });

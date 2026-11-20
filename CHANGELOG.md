@@ -312,6 +312,18 @@ All notable changes to Starwake are recorded here. The format follows
     snow; ocean shores are darker where they are wet; lava
     plains crack, and the cracks glow near the lava.
   - Low quality drops the finest grain and the ripples.
+- **Surface props** (the second layer of surface detail): planet surfaces have
+  things standing on them, gathered in fields with open ground between.
+  - Small props to read your speed against when flying low: boulders and
+    scree on rocky worlds, ice shards, desert shrubs and stones, lava spikes
+    and vents, reef heads in the shallows and scrub on ocean islands. You fly
+    through these.
+  - Big props are solid: rock spires and slabs, ice pillars and blades, desert
+    arches and tall growths, lava towers and basalt columns, sea stacks rising
+    out of the shallows. Shots stop on them, the lance stops at them, flying
+    into one hurts, and enemies steer round them, so they make cover.
+  - Ground targets and the start point keep clear ground round them, and no
+    enemy arrives inside a prop.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

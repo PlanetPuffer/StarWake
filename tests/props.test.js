@@ -44,6 +44,15 @@ test('a prop belongs to the chunk holding its base, and keeps out of clearings a
   }
 });
 
+test('a big prop standing in water rises at least half out of it', () => {
+  for (const seed of [7, 11]) {
+    const t = createTerrain(planSurface(seed, 'ocean')), level = t.plan.liquid.level;
+    const wet = all(createProps(t, seed, [])).filter((p) => p.big);
+    assert.ok(wet.length > 20, `seed ${seed}: ${wet.length} sea stacks`);
+    for (const p of wet) assert.ok(p.y + p.height - level >= (p.height * 0.5), `seed ${seed}: a ${p.kind} shows ${(p.y + p.height - level).toFixed(0)} of its ${p.height.toFixed(0)}`);
+  }
+});
+
 test('no big prop floats: its lowest sphere reaches under the ground all round its base', () => {
   for (const biome of BIOMES) {
     const t = terrain(biome);
