@@ -154,33 +154,51 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 #btn-resume { color: var(--void); background: var(--hud); border-color: var(--hud); }
 #btn-resume:hover { background: var(--ink); }
 
-/* Loadout panel, centred over the title or pause screen */
-#loadout { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); }
-.loadout-box { width: min(760px, 100%); max-height: calc(100vh - 32px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
-.loadout-head, .loadout-foot { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; }
-.loadout-head { border-bottom: 1px solid var(--hud-dim); }
-.loadout-foot { justify-content: flex-end; border-top: 1px solid var(--hud-dim); }
-.loadout-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--hud); }
+/* Loadout panel over the pause screen or the hangar, and the hangar itself: a framed box with a head, a scrolling body and a foot. */
+#loadout, #hangar { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); }
+.loadout-box, .hangar-box { width: min(760px, 100%); max-height: calc(100vh - 32px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
+.hangar-box { width: min(1040px, 100%); }
+.loadout-head, .loadout-foot, .hangar-head, .hangar-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 20px; }
+.loadout-head, .hangar-head { border-bottom: 1px solid var(--hud-dim); }
+.loadout-foot, .hangar-foot { border-top: 1px solid var(--hud-dim); }
+.loadout-foot { justify-content: flex-end; }
+.loadout-head h2, .hangar-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--hud); }
 .loadout-close { padding: 4px 10px; font-size: 18px; letter-spacing: 0; }
-.loadout-body { overflow-y: auto; padding: 4px 20px 20px; }
+.loadout-body, .hangar-body { overflow-y: auto; padding: 4px 20px 20px; }
 .loadout-note { font: 12px var(--font-mono); color: var(--hud-dim); margin: 12px 0 0; }
-.loadout-count, .loadout-levels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
-.loadout-label { font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--hud-dim); margin-right: 8px; }
-.seg { min-width: 38px; padding: 8px 10px; }
-.seg[aria-pressed="true"], .card[aria-pressed="true"] { color: var(--void); background: var(--hud); border-color: var(--hud); }
-.loadout-slot { margin-top: 22px; }
-.loadout-slot h3 { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--hud); }
-.loadout-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.card { display: grid; gap: 6px; align-content: start; text-align: left; padding: 10px 12px; letter-spacing: normal; text-transform: none; }
+.card[aria-pressed="true"] { color: var(--void); background: var(--hud); border-color: var(--hud); }
+.loadout-slot, .hangar-section { margin-top: 22px; }
+.loadout-slot h3, .hangar-section h3 { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--hud); }
+.loadout-cards, .hangar-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.hangar-cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.card, .hcard { display: grid; gap: 6px; align-content: start; text-align: left; padding: 10px 12px; letter-spacing: normal; text-transform: none; }
 .card-name { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.card-level { font: 500 11px var(--font-mono); color: var(--hud); }
 .card-blurb { font: 400 11px/1.45 var(--font-mono); color: var(--ink); opacity: 0.7; }
-.card[aria-pressed="true"] .card-blurb { color: var(--void); opacity: 0.8; }
+.card[aria-pressed="true"] .card-blurb, .card[aria-pressed="true"] .card-level { color: var(--void); opacity: 0.8; }
 .card:disabled { opacity: 0.35; cursor: not-allowed; }
 .card-empty { align-content: center; }
 .loadout-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 14px 0 0; }
 .loadout-stats dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
 .loadout-stats dd { margin: 2px 0 0; font: 14px var(--font-mono); color: var(--ink); }
 .screen-extra { margin-top: -8px; }
+
+/* Hangar cards: name, level, blurb and a button that buys, picks the ship, or says what it already is. */
+.hcard { grid-template-rows: auto auto 1fr auto; border: 1px solid var(--hud-dim); background: rgba(159, 226, 255, 0.04); }
+.hcard:not(.owned) .card-name { color: var(--hud-dim); }
+.hcard.chosen { border-color: var(--hud); box-shadow: inset 0 0 0 1px var(--hud); }
+.hcard-buy { justify-self: start; margin-top: 4px; padding: 7px 12px; font-size: 12px; }
+.hcard-buy:disabled { opacity: 0.45; cursor: not-allowed; }
+.hcard.chosen .hcard-buy { opacity: 1; color: var(--void); background: var(--hud); border-color: var(--hud); }
+.hangar-wallet { display: flex; gap: 28px; }
+.hangar-stat { display: grid; gap: 2px; justify-items: end; }
+.hangar-stat-label { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
+.hangar-stat-value { font: 500 17px var(--font-mono); color: var(--ink); }
+.hangar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hangar-confirm { font: 12px var(--font-mono); color: var(--danger); }
+.hangar-yes { color: var(--danger); border-color: var(--danger); }
+.hangar-launch { padding: 14px 44px; font-size: 16px; letter-spacing: 0.3em; color: var(--void); background: var(--hud); border-color: var(--hud); }
+.hangar-launch:hover { background: var(--ink); }
 
 /* Run summary: label and value rows, the credits breakdown dimmer, then Continue. */
 #summary { display: grid; justify-items: center; gap: 24px; }
@@ -191,9 +209,6 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 #summary.best dd:first-of-type { color: var(--hull); }
 #btn-continue { color: var(--void); background: var(--hud); border-color: var(--hud); }
 #btn-continue:hover { background: var(--ink); }
-
-/* Hangar: one full-screen panel between runs (filled by ui/hangar.js). */
-#hangar { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); }
 
 /* Tuning panel, docked right */
 #tuning { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); display: grid; grid-template-rows: auto 1fr; background: var(--panel); border-left: 1px solid var(--hud-dim); backdrop-filter: blur(6px); color: var(--ink); }
