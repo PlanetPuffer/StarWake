@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.js';
-import { BOSS_ARMOR, BREACH, SPACING, along, createTrail, follow, phaseOf } from '../src/sim/boss.js';
+import { BOSS_ARMOR, GUARD_TEAR, SPACING, along, createTrail, follow, phaseOf } from '../src/sim/boss.js';
 import { bossOf } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls } from './simkit.js';
@@ -205,7 +205,7 @@ test('each node destroyed breaches 12% of the head; with all four gone the head 
     n.dmg.hull = 1;
     shoot(sim, n.flight.position, 10);
     assert.equal(n.alive, false, `node ${k} blew`);
-    assert.ok(Math.abs(before - boss.dmg.hull - BREACH * max) < 1e-6, `node ${k} breached ${before - boss.dmg.hull}`);
+    assert.ok(Math.abs(before - boss.dmg.hull - GUARD_TEAR * max) < 1e-6, `node ${k} breached ${before - boss.dmg.hull}`);
   }
   assert.equal(bossBar(sim).armored, false);
   const before = total(boss.dmg);

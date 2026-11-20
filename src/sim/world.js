@@ -15,6 +15,7 @@ import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
+import { breachFactor, createBreach, stepBreach } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
@@ -29,7 +30,7 @@ import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { DART_PACK, bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
-  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BREACH, CARRIER_FIGHTERS, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
+  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
 } from './boss.js';
 
@@ -344,6 +345,7 @@ export function createSim({
       mount: null, // a boss's part: where it is pinned (see boss.js)
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
+      breach: createBreach(), // a penetration missile's mark (see breach.js); the player's stays unbreached
     };
   }
 
@@ -617,7 +619,7 @@ export function createSim({
   function placeStructures() {
     for (const [i, piece] of sites.flatMap((site, i) => site.pieces.map((piece) => [i, piece]))) {
       const k = STRUCTURES[piece.kind], y = terrain.surfaceAt(piece.x, piece.z);
-      const s = { id: sim.structures.length, site: i, kind: piece.kind, x: piece.x, y, z: piece.z, yaw: piece.yaw, hp: k.hp, hpMax: k.hp, points: k.points, alive: true, spheres: [] };
+      const s = { id: sim.structures.length, site: i, kind: piece.kind, x: piece.x, y, z: piece.z, yaw: piece.yaw, hp: k.hp, hpMax: k.hp, points: k.points, alive: true, spheres: [], breach: createBreach() };
       for (const sphere of structureSpheres(piece, y)) {
         s.spheres.push({ pos: new Vector3(...sphere.pos), radius: sphere.radius, hp: k.hp, hpMax: k.hp, alive: true, structure: s });
       }
@@ -1058,7 +1060,7 @@ export function createSim({
     if (ship.objective && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
-    if (ROLE_STATS[ship.role].guard && host?.alive) breach(host, byPlayer, ship.flight.position);
+    if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, byPlayer, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
   }
 
@@ -1099,10 +1101,10 @@ export function createSim({
     if (sim.comboTimer > 0) sim.comboTimer = COMBO_WINDOW;
   }
 
-  /** A guard blew: its boss's hull takes BREACH of its maximum, past the shield and the armour. */
-  function breach(host, byPlayer, at) {
+  /** A guard blew: its boss's hull loses GUARD_TEAR of its maximum, past the shield, the armour and any breach. */
+  function tearHull(host, byPlayer, at) {
     const d = host.dmg;
-    d.hull = Math.max(0, d.hull - BREACH * d.hullMax);
+    d.hull = Math.max(0, d.hull - GUARD_TEAR * d.hullMax);
     emit({ type: 'hit', targetId: host.id, pos: at.clone(), shield: false, effect: null });
     if (d.hull > 0) updatePhase(host);
     else {
@@ -1132,7 +1134,7 @@ export function createSim({
   /**
    * Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). `kind` is the
    * player's weapon's kind of damage (see matchups.js), null for untyped damage; the player has no class, so any
-   * damage to the player is untyped.
+   * damage to the player is untyped. The player's damage to a breached enemy is multiplied by its breach.
    */
   function hurt(ship, amount, hitPos, fromDir, byPlayer, kind = null) {
     if (!ship.alive) return;
@@ -1146,7 +1148,8 @@ export function createSim({
     const effect = effectOf(ship.dmg.shield > 0 ? mult.shield : mult.hull); // by the layer the hit lands on first
     const warded = ship.wardedBy !== null;
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
-    const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1), mult);
+    const breached = byPlayer ? breachFactor(ship.breach) : 1; // the player is never breached
+    const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * breached, mult);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0, effect });
     if (ship === player) {
@@ -1781,13 +1784,14 @@ export function createSim({
   }
 
   /**
-   * A structure loses `amount` of damage of `kind` at its class's entry (cover never does), and goes down at none
-   * left. Returns how the hit reads (see matchups.js): null for cover, a fallen structure or a plain hit.
+   * A structure loses `amount` of damage of `kind` at its class's entry, times its breach (cover never loses any), and
+   * goes down at none left. Only the player hurts structures. Returns how the hit reads (see matchups.js): null for
+   * cover, a fallen structure or a plain hit.
    */
   function hurtStructure(s, amount, kind = null) {
     if (!s.alive || s.hp === Infinity) return null;
     const m = multiplier(kind, structureClass(s.kind));
-    s.hp = Math.max(0, s.hp - amount * m);
+    s.hp = Math.max(0, s.hp - amount * m * breachFactor(s.breach));
     for (const e of s.spheres) e.hp = s.hp;
     if (s.hp === 0) structureDown(s);
     return effectOf(m);
@@ -2510,8 +2514,10 @@ export function createSim({
     }
     for (const e of sim.enemies) {
       stepDamageable(e.dmg, dt);
+      stepBreach(e.breach, dt);
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
     }
+    for (const s of sim.structures) if (s.alive) stepBreach(s.breach, dt);
 
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.

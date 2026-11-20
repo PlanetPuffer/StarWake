@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim, MAX_ENEMIES } from '../src/sim/world.js';
-import { BREACH, BOSS_ARMOR, CARRIER_FIGHTERS, BOSS_PHASES, bossPhase, hullPoint, shipGap, shipHit } from '../src/sim/boss.js';
+import { GUARD_TEAR, BOSS_ARMOR, CARRIER_FIGHTERS, BOSS_PHASES, bossPhase, hullPoint, shipGap, shipHit } from '../src/sim/boss.js';
 import { rightOf, upOf } from '../src/sim/flight.js';
 import { DT, arena, controls, killPlayer, run } from './simkit.js';
 import { checkBoxes, halfAt, pilot, structure, samples } from './bosskit.js';
@@ -178,7 +178,7 @@ test('while a bay stands the hull takes 40% of the damage; a bay destroyed breac
   const ev = run(sim, 0.3, hold(sim));
   assert.equal(bay.alive, false);
   assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]), [['hangar', 250]]);
-  assert.ok(Math.abs(boss.dmg.hull - (hull - BREACH * hullMax)) < 1e-9, 'the breach');
+  assert.ok(Math.abs(boss.dmg.hull - (hull - GUARD_TEAR * hullMax)) < 1e-9, 'the breach');
   assert.equal(boss.dmg.shield, shield, 'past the shield');
 
   other.dmg.shield = 0;

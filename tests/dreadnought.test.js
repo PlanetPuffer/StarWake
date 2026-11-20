@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.js';
-import { BEAM_ARC, BEAM_CHARGE, BEAM_DAMAGE, BEAM_SWEEP, BOSS_ARMOR, BREACH, emitterOf, shipGap } from '../src/sim/boss.js';
+import { BEAM_ARC, BEAM_CHARGE, BEAM_DAMAGE, BEAM_SWEEP, BOSS_ARMOR, GUARD_TEAR, emitterOf, shipGap } from '../src/sim/boss.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls } from './simkit.js';
 import { checkBoxes, pilot } from './bosskit.js';
@@ -169,7 +169,7 @@ test('while a vent stands the hull takes 40% of the damage; each vent destroyed 
     v.dmg.hull = 1;
     shoot(v.flight.position, 10);
     assert.equal(v.alive, false);
-    assert.ok(Math.abs(before - boss.dmg.hull - BREACH * max) < 1e-6, `vent ${i} breached ${before - boss.dmg.hull}`);
+    assert.ok(Math.abs(before - boss.dmg.hull - GUARD_TEAR * max) < 1e-6, `vent ${i} breached ${before - boss.dmg.hull}`);
   }
   assert.equal(bossBar(sim).armored, false);
   before = total(boss.dmg);

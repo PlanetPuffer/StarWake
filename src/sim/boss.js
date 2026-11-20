@@ -8,7 +8,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
 
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
-export const BREACH = 0.12;        // a guard destroyed deals this share of its boss's maximum hull to it
+export const GUARD_TEAR = 0.12;    // a guard destroyed tears this share of its boss's maximum hull off it
 export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many of its fighters fly
 export const BEAM_CHARGE = 2;      // a dreadnought charges its beam this long, its line showing…
 export const BEAM_SWEEP = 3;       // …then the beam swings across its arc in this long…
