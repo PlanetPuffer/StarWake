@@ -1,0 +1,119 @@
+// A run: a chain of sectors that get harder until you die. Each sector is its own sim, built from a seed derived
+// from the run seed, so a run replays from its seed. The run record carries what crosses a warp (score, kills,
+// hull, the selected secondary) and banks the run into saved progress once, when it ends.
+import { hashSeed } from '../core/rng.js';
+import { environmentOf, seedFor } from '../gen/scene.js';
+
+const SEED_SEARCH = 1000; // each seed repeats the last environment with odds of at most 0.3
+const MAX_WAVE = 18;
+const PACK = 3; // darts fly in packs of three
+const HULL_STEP = 0.12;
+const HULL_CAP = 2.5;
+const DAMAGE_STEP = 0.06;
+const DAMAGE_CAP = 2;
+const WARP_REPAIR = 0.2; // of the maximum hull
+const SECTOR_CREDITS = 100;
+
+/**
+ * Sector `k`'s seed. Sector 1 is always a belt; after that the seed picks the environment, stepping on from the
+ * derived seed until it differs from the last sector's.
+ */
+export function sectorSeed(runSeed, k, prevEnvironment) {
+  const start = hashSeed(runSeed, 'sector', k);
+  if (k === 1) return seedFor('belt', start);
+  for (let i = 0; i < SEED_SEARCH; i++) {
+    const seed = (start + i) >>> 0;
+    if (environmentOf(seed) !== prevEnvironment) return seed;
+  }
+  throw new Error(`no sector seed within ${SEED_SEARCH} of ${start} that is not ${prevEnvironment}`);
+}
+
+/** 2 waves in sector 1, 3 in sectors 2–3, 4 from sector 4. */
+export const waveCount = (s) => (s === 1 ? 2 : s <= 3 ? 3 : 4);
+
+/** Enemies in wave `w` (0-based) of sector `s`. */
+export const waveSize = (s, w) => Math.min(MAX_WAVE, Math.round(4 + 1.2 * (s - 1) + 1.5 * w));
+
+/** Enemy hull and bolt-damage multipliers for sector `s`. */
+export const difficulty = (s) => ({
+  hull: Math.min(HULL_CAP, 1 + HULL_STEP * (s - 1)),
+  damage: Math.min(DAMAGE_CAP, 1 + DAMAGE_STEP * (s - 1)),
+});
+
+/** Each group's role odds: darts and strafers in sector 1, rammers too from sector 2. */
+export const roleMix = (s) => (s === 1
+  ? [['dart', 0.6], ['strafer', 0.4]]
+  : [['dart', 0.5], ['strafer', 0.3], ['rammer', 0.2]]);
+
+function pickRole(rng, mix) {
+  let x = rng.next();
+  for (const [role, p] of mix) {
+    x -= p;
+    if (x < 0) return role;
+  }
+  return mix[mix.length - 1][0];
+}
+
+/** Every wave of sector `s` as its groups in spawn order: a dart pack of up to three, or one strafer or rammer. */
+export function planWaves(rng, s) {
+  const mix = roleMix(s);
+  const waves = [];
+  for (let w = 0; w < waveCount(s); w++) {
+    const groups = [];
+    for (let left = waveSize(s, w); left > 0;) {
+      const role = pickRole(rng, mix);
+      const count = role === 'dart' ? Math.min(PACK, left) : 1;
+      groups.push({ role, count });
+      left -= count;
+    }
+    waves.push(groups);
+  }
+  return waves;
+}
+
+export function createRun(seed) {
+  return {
+    seed, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
+    assisted: false, over: false,
+  };
+}
+
+/** The run after warping out of `sim`'s sector: the next sector, with the score, kills and hull carried on. */
+export function advanceRun(run, sim) {
+  const { hull, hullMax } = sim.player.dmg;
+  return {
+    ...run,
+    sector: run.sector + 1,
+    environment: sim.plan.environment,
+    score: sim.score,
+    kills: run.kills + sim.kills,
+    sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
+    chips: run.chips + sim.chips,
+    hull: Math.min(hullMax, hull + WARP_REPAIR * hullMax),
+    slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
+  };
+}
+
+/**
+ * End the run in `sim`'s sector and bank it: credits = score ÷ 10 (rounded down) + 100 per sector cleared + credit
+ * chips; the best score rises unless the run was assisted. Null when the run was already banked.
+ */
+export function endRun(run, sim, progress) {
+  if (run.over) return null;
+  const score = sim.score;
+  const sectorsCleared = run.sectorsCleared + (sim.cleared ? 1 : 0);
+  const fromScore = Math.floor(score / 10);
+  const fromSectors = SECTOR_CREDITS * sectorsCleared;
+  const fromChips = run.chips + sim.chips;
+  const credits = fromScore + fromSectors + fromChips;
+  const newBest = !run.assisted && score > progress.best;
+  const best = newBest ? score : progress.best;
+  return {
+    run: { ...run, over: true },
+    progress: { ...progress, credits: progress.credits + credits, best },
+    summary: {
+      score, best, newBest, sector: run.sector, sectorsCleared, kills: run.kills + sim.kills, credits,
+      fromScore, fromSectors, fromChips, assisted: run.assisted,
+    },
+  };
+}
