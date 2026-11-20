@@ -186,6 +186,32 @@ All notable changes to Starwake are recorded here. The format follows
     the carrier.
   - Points: the dreadnought 2500, a vent 250.
   - Debug: Shift+0 brings in a dreadnought.
+- **The space creatures.** From sector 2 the sector's environment adds
+  creatures to the waves: mimic rocks in belts; spore jellies and leeches in
+  nebulas, where they make up 40% of what comes; leeches and mimics in wreck
+  fields; a few leeches round ringed planets and jellies near a star. Sector 1
+  is unchanged. Creatures are soft and glowing, in four colourings, two
+  designs each.
+  - **Leech:** fast and fragile, it flies at you and latches onto your back.
+    While it rides it drains 10 shield a second, then 3 hull a second once the
+    shield is gone (`LEECH · BOOST TO SHAKE IT OFF`). Half a second of boost
+    throws it off, stunned; it cannot latch again for 4 s. The EMP throws it
+    off too. Your guns cannot reach it on your back. At most three latch at
+    once.
+  - **Spore jelly:** drifts in to about 120 from you. Every 4 s, within 220,
+    its lights swell and it sends out a shock ring that grows to 110. The
+    ring hits once as it passes you, for 12, and shoves you outward; rocks do
+    not stop it. When it dies it bursts into three spores.
+  - **Spore:** tiny, it homes in slowly and pops on contact for 8. It withers
+    after 12 s.
+  - **Mimic rock:** sits among the rocks ahead of you, drawn as one of the
+    field's rocks, with no edge arrow, and it is never your target. It wakes
+    when you come within 130, when it is hit, or after 30 s; its seams light
+    up and it circles you. Every 3 s it coils, slowing almost to a stop to
+    face you, then lunges; a lunge that reaches you bites for 16 and knocks
+    you back. Its edge arrow turns red while it lunges.
+  - Creature damage scales with the sector like the raiders'.
+  - Points: leech 90, jelly 160, spore 20, mimic 200.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

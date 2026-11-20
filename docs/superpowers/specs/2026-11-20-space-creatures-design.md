@@ -75,7 +75,7 @@ leviathan (a creature boss) is the next step.
 - It pops on contact (your radius plus its own plus 2): 8 damage (times the damage scale). It withers after 12 s
   (no score, no drop).
 - Spores belong to the jelly's wave, so the wave waits for them; they are not held back by `MAX_ENEMIES`, so a
-  jelly that dies in a full field still bursts (my call).
+  jelly that dies in a full field still bursts (my call). The HUD shows as many edge arrows as its pool holds.
 
 ### Mimic rock (`mimic`)
 
@@ -86,8 +86,10 @@ leviathan (a creature boss) is the next step.
   to fly near it).
 - **Wakes** when you come within 130, when it is hurt, or 30 s after it arrives (my call, so it never stalls a
   wave). Its seams and eye light up and it is an ordinary enemy from then on. Event `mimicWake`.
-- **Awake:** it circles 60–100 from you and every 3 s lunges (boost) for up to 1.5 s. A lunge that touches you
-  (both radii plus 2) bites for 16 (times the damage scale), shoves you 30 u/s, and ends.
+- **Awake:** it circles about 80 from you and every 3 s lunges for up to 2.5 s: it **coils** (slows below 12 u/s
+  while turning to face you), then springs, boosting while its nose stays within 20° of you. A lunge that touches
+  you (both radii plus 2) bites for 16 (times the damage scale), shoves you 30 u/s, and ends. (Built: a lunge
+  that boosted at once kept the circling drift and flew past, so the coil was added.)
 
 ## Environment bias
 
@@ -108,14 +110,16 @@ Sector 1 stays darts and strafers. Wave caps: mimic 2, jelly 2, leech 3 (my call
 
 - A `creature` palette set (deep violet, green or red flesh with cyan, green or amber glow) and a `flesh`
   finish: smooth, not panelled, no metal.
-- Designs (two per role, one for the spore; mirrored or on the centre line, each with a glowing eye or core):
+- Designs (two per role; mirrored or on the centre line, each with a glowing eye or core):
   - leech: a lamprey (tapering sphere segments, a glowing ring mouth) or a tick (round body, legs);
   - jelly: a bell (a domed bell, a glowing core, trailing tentacles) or a lantern (a taller bell ringed with glow
     nodes);
-  - spore: a pod with spikes;
+  - spore: a pod with spikes, or a burr (a banded seed with a lit tip);
   - mimic: a boulder (rock shards round a glowing core) or a split rock (two halves with a glowing seam). Its
     shards use a `rock` shape and a `rock` material drawn in the sector's rock kind.
-- Motion: the jelly's bell pulses; glows breathe; a dormant mimic's glow is black (seams read as cracks).
+- Motion: the jelly's bell pulses and its lights swell over the last second before a pulse (a tell); glows
+  breathe; a dormant mimic's glow is black (seams read as cracks). Flesh is lit faintly from within so dark
+  bodies still read against space (found on the bench).
 
 ## Shared changes
 
@@ -127,7 +131,7 @@ Sector 1 stays darts and strafers. Wave caps: mimic 2, jelly 2, leech 3 (my call
 
 ## Tests
 
-- Plans: two designs per role (one for the spore), clean and with an eye or core, shapes and materials known.
+- Plans: two designs per role, clean and with an eye or core, shapes and materials known.
 - Leech: latches on contact; drains shield then hull at the rates; boost 0.5 s throws it off and it cannot
   relatch for 4 s; an EMP throws it off; at most 3 latch.
 - Jelly: pulses every 4 s within range; the ring hits once as it passes; rocks do not stop it; it bursts into 3
