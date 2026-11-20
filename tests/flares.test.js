@@ -2,7 +2,7 @@
 // drifting and burning out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { DT, arena, controls, inRun, run, settle, shoot } from './simkit.js';
 
@@ -101,4 +101,123 @@ test('a crowded flare pool throws what fits, and the module still cools down', (
 test('the flare pool holds more than one press can throw', () => {
   const sim = armed(5);
   assert.ok(sim.flares.max >= 2 * sim.player.modules[0].stats.count);
+});
+
+// ---- luring and soaking (Task 3) ----
+
+/** A point `d` ahead of the player (behind, for a negative `d`), `up` above it. */
+const along = (sim, d, up = 0) => forwardOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(d).add(sim.player.flight.position).add(new Vector3(0, up, 0));
+const heading = (from, to, speed) => to.clone().sub(from).normalize().multiplyScalar(speed);
+
+/** A frigate's homing missile at `pos`, flying at the player. */
+function enemyMissile(sim, pos) {
+  return sim.ordnance.spawn({
+    kind: 'missile', pos, vel: heading(pos, sim.player.flight.position, 95), damage: 18, life: 6, turnRate: 1.2, speed: 95,
+    target: sim.player, targetId: sim.player.id, owner: 'enemy',
+  });
+}
+const flareAt = (sim, pos, life = 6, lure = 250) => sim.flares.spawn({ pos, vel: new Vector3(), life, lure });
+const unhurt = (sim) => sim.player.dmg.hull === sim.player.dmg.hullMax && sim.player.dmg.shield === sim.player.dmg.shieldMax;
+const hits = (ev) => ev.filter((e) => e.type === 'playerHit').length;
+const exposed = () => {
+  const sim = armed();
+  sim.invincible = false;
+  return sim;
+};
+
+test('a missile chasing the player turns to a flare inside the lure radius and bursts on it', () => {
+  const sim = exposed();
+  const m = enemyMissile(sim, along(sim, -150));
+  const ev = [...press(sim), ...run(sim, 4, () => controls(sim))];
+  assert.ok(!m.active, 'the missile is still flying');
+  assert.ok(ev.some((e) => e.type === 'flareOut' && e.soaked), 'no flare took it');
+  assert.equal(hits(ev), 0);
+  assert.ok(unhurt(sim));
+});
+
+test('a lured missile from ahead passes the player without fusing', () => {
+  const sim = exposed();
+  flareAt(sim, along(sim, -60));
+  const m = enemyMissile(sim, along(sim, 120));
+  const ev = run(sim, 3, () => controls(sim));
+  assert.equal(m.lured, true);
+  assert.ok(!m.active);
+  assert.equal(hits(ev), 0);
+  assert.ok(unhurt(sim));
+});
+
+test('a lured missile whose flare burns out pops harmlessly', () => {
+  const sim = exposed();
+  const at = along(sim, 0, 600);
+  flareAt(sim, at, 0.2);
+  const pos = at.clone().add(new Vector3(100, 0, 0));
+  const m = sim.ordnance.spawn({ kind: 'missile', pos, vel: new Vector3(0, 0, 95), damage: 18, life: 6, turnRate: 0, speed: 95, target: sim.player, targetId: sim.player.id, owner: 'enemy' });
+  run(sim, DT, () => controls(sim));
+  assert.equal(m.lured, true, 'inside the lure radius, not lured');
+  const ev = run(sim, 0.5, () => controls(sim));
+  assert.ok(!m.active, 'a lured missile outlived its flare');
+  assert.equal(ev.filter((e) => e.type === 'ordnanceHit' && e.targetId === null).length, 1);
+  assert.equal(hits(ev), 0);
+});
+
+test("a missile outside every flare's lure radius keeps chasing the player", () => {
+  const sim = exposed();
+  const pos = along(sim, 600);
+  const m = enemyMissile(sim, pos);
+  flareAt(sim, pos.clone().add(new Vector3(0, 400, 0)));
+  run(sim, 0.5, () => controls(sim));
+  assert.equal(m.target, sim.player);
+  assert.equal(m.lured, false);
+});
+
+test('an enemy bolt that touches a flare stops on it and burns it out', () => {
+  const sim = exposed();
+  const fl = flareAt(sim, along(sim, -30));
+  const from = along(sim, -60);
+  sim.projectiles.spawn({ pos: from, vel: heading(from, sim.player.flight.position, 300), damage: 10, owner: 'enemy', life: 1, radius: 0.6 });
+  const ev = run(sim, 0.5, () => controls(sim));
+  assert.ok(!fl.alive);
+  assert.deepEqual(ev.filter((e) => e.type === 'flareOut').map((e) => e.soaked), [true]);
+  assert.equal(sim.projectiles.activeCount, 0);
+  assert.equal(hits(ev), 0);
+});
+
+test('an enemy mine that touches a flare blows there, and the flare goes', () => {
+  const sim = exposed();
+  const at = along(sim, 0, 600);
+  const fl = flareAt(sim, at);
+  sim.ordnance.spawn({ kind: 'mine', pos: at.clone().add(new Vector3(2, 0, 0)), vel: new Vector3(), damage: 22, blast: 18, fuse: 12, arm: 1, life: 25, owner: 'enemy' });
+  const ev = run(sim, DT, () => controls(sim));
+  const burst = ev.find((e) => e.type === 'burst');
+  assert.equal(burst?.kind, 'mine');
+  assert.ok(burst.pos.distanceTo(at) < 1e-9, 'the mine blew where it lay, not on the flare');
+  assert.ok(!fl.alive);
+  assert.equal(sim.ordnance.activeCount, 0);
+});
+
+test("the player's missiles and mines pass flares", () => {
+  const sim = armed();
+  const at = along(sim, 0, 600);
+  const fl = flareAt(sim, at);
+  const from = at.clone().add(new Vector3(-40, 0, 0));
+  const missile = sim.ordnance.spawn({ kind: 'missile', pos: from, vel: new Vector3(140, 0, 0), damage: 45, life: 6, speed: 140, owner: 'player' });
+  const mine = sim.ordnance.spawn({ kind: 'mine', pos: at.clone().add(new Vector3(0, 1, 0)), vel: new Vector3(), damage: 60, blast: 25, fuse: 18, arm: 0, life: 30, owner: 'player' });
+  run(sim, 0.6, () => controls(sim));
+  assert.ok(fl.alive);
+  assert.ok(missile.active && missile.pos.x > at.x + 20, 'the missile stopped at the flare');
+  assert.ok(mine.active);
+});
+
+test("a sniper's beam is not stopped by a flare on its line", () => {
+  const sim = exposed();
+  const pos = along(sim, 300);
+  const s = sim.spawnEnemy('sniper', pos, new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(pos, sim.player.flight.position, new Vector3(0, 1, 0))));
+  s.dmg.hull = s.dmg.hullMax = 1000;
+  s.ai.mode = 'move';
+  s.ai.timer = 0;
+  const fl = flareAt(sim, along(sim, 150), 6, 0);
+  const ev = run(sim, 1.8, () => controls(sim));
+  assert.ok(ev.some((e) => e.type === 'beam' && e.owner === 'enemy'), 'the sniper never fired');
+  assert.ok(hits(ev) > 0, 'the flare stopped the beam');
+  assert.ok(fl.alive);
 });

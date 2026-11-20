@@ -25,6 +25,7 @@ import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './w
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
+import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { DART_PACK, bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
@@ -129,6 +130,7 @@ const FLARE_THROW = 40;        // a flare leaves the ship's tail at this speed (
 const FLARE_ARC = 140;         // …spread evenly over this many degrees centred on straight back, in the wing plane…
 const FLARE_TILT = 10;         // …each this many degrees up from it
 const FLARE_LIFT = 1;          // over a surface a flare is held at least this high above the ground
+const FLARE_TOUCH = ITEMS.flares.base.touch; // an enemy shot this close to a flare goes off on it
 const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
 const WARD_FACTOR = 0.25;      // an enemy a shield drone wards takes this share of the damage
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
@@ -758,10 +760,72 @@ export function createSim({
     if (thrown > 0) emit({ type: 'flares', pos: _from.clone(), count: thrown });
   }
 
-  /** A flare is gone: `soaked` when a shot went off on it, else it burnt out. */
+  /**
+   * A flare is gone: `soaked` when a shot went off on it, else it burnt out. The missiles it lured are spent with it:
+   * each pops harmlessly where it is, so none comes back for the player.
+   */
   function flareOut(fl, soaked) {
     emit({ type: 'flareOut', pos: fl.flight.position.clone(), soaked });
     sim.flares.kill(fl);
+    sim.ordnance.forEachActive((o) => {
+      if (!o.lured || o.targetId !== fl.id) return;
+      emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
+      sim.ordnance.kill(o);
+    });
+  }
+
+  /** The first burning flare the segment p0→p1 passes within `reach` of, or null. */
+  function flareOn(p0, p1, reach) {
+    let hit = null;
+    sim.flares.forEachAlive((fl) => {
+      if (!hit && segmentSphereHit(p0, p1, fl.flight.position, reach) !== null) hit = fl;
+    });
+    return hit;
+  }
+
+  /** Every enemy homing missile not yet lured, inside a flare's lure radius, turns for the nearest such flare. */
+  function lureMissiles() {
+    if (sim.flares.activeCount === 0) return;
+    sim.ordnance.forEachActive((o) => {
+      if (o.owner !== 'enemy' || o.kind !== 'missile' || o.lured) return;
+      let best = null, bestD = Infinity;
+      sim.flares.forEachAlive((fl) => {
+        const d = fl.flight.position.distanceTo(o.pos);
+        if (d <= fl.lure && d < bestD) { best = fl; bestD = d; }
+      });
+      if (!best) return;
+      o.target = best;
+      o.targetId = best.id;
+      o.lured = true;
+    });
+  }
+
+  /** An enemy missile or mine that touches a flare goes off on it (a mine with its blast as usual), and the flare goes. */
+  function soakOrdnance() {
+    if (sim.flares.activeCount === 0) return;
+    sim.ordnance.forEachActive((o) => {
+      if (o.owner !== 'enemy' || o.kind === 'flak') return;
+      const fl = o.kind === 'mine' ? flareOn(o.pos, o.pos, FLARE_TOUCH) : flareOn(o.prev, o.pos, FLARE_TOUCH);
+      if (!fl) return;
+      if (o.kind === 'mine') burst(o, fl.flight.position, 'mine');
+      else {
+        emit({ type: 'ordnanceHit', targetId: null, pos: fl.flight.position.clone() });
+        sim.ordnance.kill(o);
+      }
+      flareOut(fl, true);
+    });
+  }
+
+  /** An enemy bolt that touches a flare stops on it, and the flare goes. */
+  function soakBolts() {
+    if (sim.flares.activeCount === 0) return;
+    sim.projectiles.forEachActive((b) => {
+      if (b.owner !== 'enemy') return;
+      const fl = flareOn(b.prev, b.pos, FLARE_TOUCH + b.radius);
+      if (!fl) return;
+      sim.projectiles.kill(b);
+      flareOut(fl, true);
+    });
   }
 
   /** The flares drift and burn; over a surface none sinks below FLARE_LIFT above the ground. */
@@ -2335,7 +2399,8 @@ export function createSim({
    * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
    * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props, structures and big
-   * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure.
+   * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure. A
+   * missile a flare lured has no foe left: it goes off on its flare (see soakOrdnance) or with it.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
@@ -2343,7 +2408,7 @@ export function createSim({
         fuseMine(o);
         return;
       }
-      for (const e of foesOf(o.owner)) {
+      for (const e of o.lured ? NONE : foesOf(o.owner)) {
         if (!e.alive) continue;
         const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
         if (t === null) continue;
@@ -2425,8 +2490,11 @@ export function createSim({
     stepFlares(dt);
 
     sim.projectiles.step(dt);
+    soakBolts();
     collideBolts();
     sim.ordnance.step(dt, expireOrdnance);
+    lureMissiles();
+    soakOrdnance();
     collideOrdnance();
     detonateRammers();
     if (player.alive) collideTerrain(player, dt);
