@@ -310,6 +310,13 @@ the Wayfarer; the Interceptor and Gunship cost 1,200 each.
   you take damage (for readable combat), plus the secondary panel and
   module row bottom right and a cool edge tint while cloaked.
 - Screens: title, hangar, pause, run summary.
+- **Planned refresh** (playtest feedback, 2026-11-19): the ships and weapons
+  look basic, and the player ship's glow is too bright. Ships move toward the
+  worn, lived-in feel of film spaceships (panel lines, surface detail,
+  weathered paint, chunkier engines) with more variety between designs, and
+  each weapon gets its own bolt, trail and impact look. The designs stay
+  original. It comes before the rest of the enemy roster, so new enemies are
+  built in the new look. Its design is still to be agreed.
 
 ### Sound
 
@@ -317,6 +324,10 @@ All sound is synthesized with Web Audio: blasters, hits, explosions sized to
 the ship, boost, shield-down warning, warp, UI clicks, and a looping ambient
 synth track that shifts per environment. M mutes, and the setting is
 remembered.
+
+**Planned refresh** (playtest feedback, 2026-11-19): the ambient track reads
+as a hum that adds little. It becomes music, and each weapon gets a sound of
+its own. It follows the look refresh. Its design is still to be agreed.
 
 ## Stage 2: planet descent
 
