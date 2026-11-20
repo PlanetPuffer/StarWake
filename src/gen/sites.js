@@ -36,11 +36,12 @@ const FINE = [8, 48];          // …and, if those pass, on these: about 13 apar
  * The kinds of structure: hp (Infinity for cover, which soaks shots), points, footprint radius (a wall's half
  * length), height, and a blast ({ radius, damage }) for the kinds that go up when shot down.
  */
+// `class`: what a breakable structure is to the player's weapons (see sim/matchups.js).
 export const STRUCTURES = Object.freeze({
-  tank: { hp: 30, points: 50, radius: 5, height: 8, blast: { radius: 30, damage: 50 } },
-  pod: { hp: 30, points: 50, radius: 4, height: 7, blast: { radius: 25, damage: 40 } },
-  mast: { hp: 90, points: 100, radius: 1.5, height: 45, blast: null },
-  silo: { hp: 300, points: 250, radius: 10, height: 30, blast: null },
+  tank: { class: 'structure', hp: 30, points: 50, radius: 5, height: 8, blast: { radius: 30, damage: 50, damageKind: 'explosive' } },
+  pod: { class: 'creature', hp: 30, points: 50, radius: 4, height: 7, blast: { radius: 25, damage: 40, damageKind: 'explosive' } },
+  mast: { class: 'structure', hp: 90, points: 100, radius: 1.5, height: 45, blast: null },
+  silo: { class: 'structure', hp: 300, points: 250, radius: 10, height: 30, blast: null },
   wall: { hp: Infinity, points: 0, radius: 15, height: 9, blast: null },
   bunker: { hp: Infinity, points: 0, radius: 9, height: 6, blast: null },
   spire: { hp: Infinity, points: 0, radius: 4, height: 40, blast: null },

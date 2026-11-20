@@ -6,6 +6,7 @@ import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
 import { PRICES, SHIPS, SHIP_IDS, TRACKS, TRACK_IDS, priceOf } from '../sim/progress.js';
 import { MODULE_KEYS } from '../input/input.js';
 import { scoreText } from './hud.js';
+import { kindOf, matchupLine } from '../sim/matchups.js';
 
 /** A card's purchase fields: what buying it would cost, whether you can, and the button that says so. */
 function offer(progress, purchase, verb) {
@@ -35,6 +36,7 @@ function itemCard(progress, id) {
   const owned = level !== null;
   return {
     key: `item:${id}`, name: ITEMS[id].name, blurb: ITEMS[id].blurb, level, maxLevel: MAX_LEVEL, owned, chosen: false,
+    matchup: matchupLine(kindOf(id)),
     ...(owned ? offer(progress, { kind: 'level', id }, 'Level up') : offer(progress, { kind: 'unlock', id }, 'Unlock')),
   };
 }
@@ -149,6 +151,7 @@ export function createHangar(root, { onBuy, onChooseShip, onLoadout, onReset, on
         el('span', 'card-name', cardEl, c.name);
         if (c.maxLevel !== null) el('span', 'card-level', cardEl, c.level === null ? 'Locked' : `Level ${c.level}/${c.maxLevel}`);
         el('span', 'card-blurb', cardEl, c.blurb);
+        if (c.matchup) el('span', 'card-matchup', cardEl, c.matchup);
         const b = button(cardEl, 'hcard-buy', c.label, c.action ?? 'none', { key: c.key });
         b.disabled = c.action === null || (c.action === 'buy' && !c.affordable);
       }

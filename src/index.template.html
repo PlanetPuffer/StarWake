@@ -199,7 +199,8 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .card-name { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .card-level { font: 500 11px var(--font-mono); color: var(--hud); }
 .card-blurb { font: 400 11px/1.45 var(--font-mono); color: var(--ink); opacity: 0.7; }
-.card[aria-pressed="true"] .card-blurb, .card[aria-pressed="true"] .card-level { color: var(--void); opacity: 0.8; }
+.card-matchup { font: 500 10px/1.4 var(--font-mono); color: var(--hull); letter-spacing: 0.02em; }
+.card[aria-pressed="true"] .card-blurb, .card[aria-pressed="true"] .card-level, .card[aria-pressed="true"] .card-matchup { color: var(--void); opacity: 0.8; }
 .card:disabled { opacity: 0.35; cursor: not-allowed; }
 .card-empty { align-content: center; }
 .loadout-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 14px 0 0; }

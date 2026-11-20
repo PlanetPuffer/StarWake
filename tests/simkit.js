@@ -5,6 +5,7 @@ import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
+import { STRUCTURES } from '../src/gen/sites.js';
 
 export const DT = 1 / 60;
 
@@ -56,6 +57,33 @@ export function dartAhead(sim, ahead, side = 0) {
   e.stun = 100;
   return e;
 }
+
+// ---- Surfaces: a sector-`n` run's sim over `biome`, its structures and shots at them ----
+
+export const inRun = (biome, n, seed = 1, { environment = 'belt', loadout } = {}) => createSim({
+  seed, environment, surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 }, ...(loadout ? { loadout: mergeLoadout(loadout) } : {}),
+});
+export const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const topOf = (s) => new Vector3(s.x, s.y + STRUCTURES[s.kind].height, s.z);
+
+/** Step the sim `steps` times with the player held still at `hold` (if given); every event. */
+export function settle(sim, steps, hold = null) {
+  const events = [];
+  for (let i = 0; i < steps; i++) {
+    if (hold) { sim.player.flight.position.copy(hold); sim.player.flight.velocity.set(0, 0, 0); }
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  return events;
+}
+
+/** A bolt from `from` straight at `to` (and a little past it), then the steps it takes to get there; the events. */
+export function shoot(sim, from, to, { damage = 1, owner = 'player', hold = null, damageKind = null } = {}) {
+  const speed = 600, life = from.distanceTo(to) / speed + 0.1;
+  sim.projectiles.spawn({ pos: from, vel: to.clone().sub(from).normalize().multiplyScalar(speed), damage, owner, life, radius: 0.6, damageKind });
+  return settle(sim, Math.ceil(life / DT) + 1, hold);
+}
+export const high = (sim) => sim.startPoint.clone().add(new Vector3(0, 300, 0)); // where a held player is out of everything's way
 
 /** Destroy the player with an enemy bolt, holding `extra` controls; returns the events. */
 export function killPlayer(sim, extra = {}) {

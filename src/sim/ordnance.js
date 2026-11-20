@@ -16,6 +16,7 @@ export function createOrdnance(max = 160) {
     // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
     index, serial: 0, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
+    damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
   }));
   const free = slots.slice().reverse();
 
@@ -70,6 +71,7 @@ export function createOrdnance(max = 160) {
       s.target = spec.target ?? null;
       s.targetId = spec.targetId ?? -1;
       s.owner = spec.owner ?? 'player';
+      s.damageKind = spec.damageKind ?? null;
       api.activeCount++;
       return s;
     },

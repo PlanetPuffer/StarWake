@@ -177,11 +177,11 @@ export function createView(sim, gfx) {
         break;
       case 'hit': {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
-        if (ev.targetId === null) effects.rockHit(ev.pos);
+        if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
         else if (ev.shield && entry) {
           effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));
-          effects.sparks(ev.pos, true);
-        } else effects.hullHit(ev.pos);
+          effects.sparks(ev.pos, true, ev.effect);
+        } else effects.hullHit(ev.pos, ev.effect);
         break;
       }
       case 'asteroidBreak': effects.debris(ev.pos, ev.radius); break;

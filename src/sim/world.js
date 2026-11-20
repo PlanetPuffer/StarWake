@@ -14,6 +14,7 @@ import { PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '..
 import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
+import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
@@ -123,6 +124,7 @@ const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of 
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live enemy mines at most: the oldest goes
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
+const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
 const WARD_FACTOR = 0.25;      // an enemy a shield drone wards takes this share of the damage
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
 const BOSS_EDGE = 300;         // …at least this far inside the boundary…
@@ -776,7 +778,7 @@ export function createSim({
     if (leadTarget(d.pos, t.flight.position, _rel, tuning.boltSpeed, _gunLead)) _n.copy(_gunLead).sub(d.pos).normalize();
     else _n.copy(t.flight.position).sub(d.pos).normalize();
     _w.copy(_n).multiplyScalar(tuning.boltSpeed).add(d.vel);
-    if (sim.projectiles.spawn({ pos: d.pos, vel: _w, damage: st.damage, owner: 'player', life: tuning.boltLife, radius: BOLT_RADIUS })) {
+    if (sim.projectiles.spawn({ pos: d.pos, vel: _w, damage: st.damage, owner: 'player', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: kindOf('drone') })) {
       emit({ type: 'shot', owner: 'player', id: -1, drone: true, pos: d.pos.clone(), dir: _n.clone() });
     }
   }
@@ -989,7 +991,7 @@ export function createSim({
   function breach(host, byPlayer, at) {
     const d = host.dmg;
     d.hull = Math.max(0, d.hull - BREACH * d.hullMax);
-    emit({ type: 'hit', targetId: host.id, pos: at.clone(), shield: false });
+    emit({ type: 'hit', targetId: host.id, pos: at.clone(), shield: false, effect: null });
     if (d.hull > 0) updatePhase(host);
     else {
       d.dead = true;
@@ -1015,20 +1017,26 @@ export function createSim({
     sim.boss = null;
   }
 
-  /** Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). */
-  function hurt(ship, amount, hitPos, fromDir, byPlayer) {
+  /**
+   * Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). `kind` is the
+   * player's weapon's kind of damage (see matchups.js), null for untyped damage; the player has no class, so any
+   * damage to the player is untyped.
+   */
+  function hurt(ship, amount, hitPos, fromDir, byPlayer, kind = null) {
     if (!ship.alive) return;
     if (ship === player && sim.invincible) return;
     const relay = ROLE_STATS[ship.role]?.relay;
     if (relay) { // a leviathan's segment: its head takes a share; it never dies
-      hurt(ship.mount.host, amount * relay, hitPos, fromDir, byPlayer);
+      hurt(ship.mount.host, amount * relay, hitPos, fromDir, byPlayer, kind);
       return;
     }
+    const mult = ship === player || !kind ? UNTYPED : { shield: multiplier(kind, 'shield'), hull: multiplier(kind, classOf(ship.role)) };
+    const effect = effectOf(ship.dmg.shield > 0 ? mult.shield : mult.hull); // by the layer the hit lands on first
     const warded = ship.wardedBy !== null;
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
-    const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1));
+    const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1), mult);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
-    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0 });
+    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0, effect });
     if (ship === player) {
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       afterPlayerDamage(r);
@@ -1110,7 +1118,7 @@ export function createSim({
     const { novaRadius, novaDamage } = player.shield;
     player.novaArmed = false;
     emit({ type: 'burst', kind: 'nova', pos: player.flight.position.clone(), radius: novaRadius });
-    blast(player.flight.position, novaRadius, novaDamage, 'player');
+    blast(player.flight.position, novaRadius, novaDamage, 'player', kindOf('nova'));
   }
 
   /**
@@ -1412,6 +1420,7 @@ export function createSim({
     _w.copy(dir).multiplyScalar(shot.speed).add(player.flight.velocity);
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner: 'player', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
+      damageKind: shot.damageKind,
     });
   }
 
@@ -1644,24 +1653,41 @@ export function createSim({
   }
 
   /**
-   * `amount` of damage to what a shot met in the obstacle grid: a rock loses it and breaks at none left; a structure
-   * takes the player's damage only (an enemy's shot stops on it, harmless); a hulk or prop never breaks.
+   * `amount` of damage of `kind` to what a shot met at `at` in the obstacle grid, and its hit: a rock loses the raw
+   * amount and breaks at none left; a structure takes the player's damage only (an enemy's shot stops on it,
+   * harmless); a hulk or prop never breaks.
    */
-  function hitObstacle(o, amount, byPlayer) {
+  function hitObstacle(o, amount, byPlayer, kind, at) {
+    let effect = null;
     if (o.structure) {
-      if (byPlayer) hurtStructure(o.structure, amount);
-      return;
+      if (byPlayer) effect = hurtStructure(o.structure, amount, kind);
+    } else {
+      o.hp -= amount;
+      if (o.hp <= 0) shatter(o);
     }
-    o.hp -= amount;
-    if (o.hp <= 0) shatter(o);
+    emit({ type: 'hit', targetId: null, pos: at, shield: false, effect });
   }
 
-  /** A structure loses `amount` (cover never does), and goes down at none left. */
-  function hurtStructure(s, amount) {
-    if (!s.alive || s.hp === Infinity) return;
-    s.hp = Math.max(0, s.hp - amount);
+  /**
+   * A structure loses `amount` of damage of `kind` at its class's entry (cover never does), and goes down at none
+   * left. Returns how the hit reads (see matchups.js): null for cover, a fallen structure or a plain hit.
+   */
+  function hurtStructure(s, amount, kind = null) {
+    if (!s.alive || s.hp === Infinity) return null;
+    const m = multiplier(kind, structureClass(s.kind));
+    s.hp = Math.max(0, s.hp - amount * m);
     for (const e of s.spheres) e.hp = s.hp;
     if (s.hp === 0) structureDown(s);
+    return effectOf(m);
+  }
+
+  /**
+   * A hit on a structure that nothing else marks (a missile, a blast, a beam): a hit at `at` (else the structure's
+   * middle) when it reads strong or weak, so the matchup shows; a plain one stays unmarked, as before.
+   */
+  function markStructure(s, effect, at = null) {
+    if (!effect) return;
+    emit({ type: 'hit', targetId: null, pos: at ?? new Vector3(s.x, s.y + STRUCTURES[s.kind].height / 2, s.z), shield: false, effect });
   }
 
   /**
@@ -1684,20 +1710,20 @@ export function createSim({
    * A fuel tank or spore pod goes up at `center`: its blast hurts every ship in range, the player too, and every
    * structure, so the next tank in a row goes up with it. What it destroys is the player's, who set it off.
    */
-  function fuelBlast(center, { radius, damage }) {
+  function fuelBlast(center, { radius, damage, damageKind }) {
     emit({ type: 'burst', kind: 'fuel', pos: center.clone(), radius });
-    blastShips([player, ...sim.enemies], center, radius, damage, true);
-    blastStructures(center, radius, damage);
+    blastShips([player, ...sim.enemies], center, radius, damage, true, damageKind);
+    blastStructures(center, radius, damage, damageKind);
   }
 
   /** A blast's damage to the structures in its radius, falling off as it does for a ship (to a structure's nearest sphere). */
-  function blastStructures(center, radius, damage) {
+  function blastStructures(center, radius, damage, kind = null) {
     const c = center.clone(); // a tank going up inside the loop uses the shared scratch vectors
     for (const s of sim.structures) {
       if (!s.alive || s.hp === Infinity) continue;
       let d = Infinity;
       for (const e of s.spheres) d = Math.min(d, Math.max(0, e.pos.distanceTo(c) - e.radius));
-      if (d < radius) hurtStructure(s, damage * (1 - (0.5 * d) / radius));
+      if (d < radius) markStructure(s, hurtStructure(s, damage * (1 - (0.5 * d) / radius), kind));
     }
   }
 
@@ -1773,7 +1799,7 @@ export function createSim({
         _w.copy(b.prev).sub(ship.flight.position).normalize();
         if (b.hits.includes(bodyOf(ship).id)) continue; // a nearer segment of this body took the hit
         b.hits.push(bodyOf(ship).id);
-        hurt(ship, b.damage, _v, _w, b.owner === 'player');
+        hurt(ship, b.damage, _v, _w, b.owner === 'player', b.damageKind);
         if (--b.pierce <= 0) {
           sim.projectiles.kill(b);
           _hitShips.fill(null, 0, n);
@@ -1792,10 +1818,9 @@ export function createSim({
         }
         return;
       }
-      if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false }); // a puff of dust
+      if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false, effect: null }); // a puff of dust
       if (!rock) return;
-      emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false });
-      hitObstacle(rock, b.damage, b.owner === 'player');
+      hitObstacle(rock, b.damage, b.owner === 'player', b.damageKind, b.prev.clone().lerp(b.pos, stopT));
     });
   }
 
@@ -2034,19 +2059,20 @@ export function createSim({
 
   /** Carry out a secondary's shot; false when it couldn't (no room in the ordnance pool), so no charge is spent. */
   function fireSecondary(st, shot) {
+    const kind = kindOf(shot.fire);
     switch (shot.fire) {
-      case 'seeker': return launchMissiles(st, [shot.target], 1, 0);
-      case 'swarm': return launchMissiles(st, shot.targets, st.perTarget, SWARM_SPREAD);
-      case 'lance': fireLance(st); return true;
-      case 'flak': return launchFlak(st);
-      case 'mines': return dropMine(st);
+      case 'seeker': return launchMissiles(st, [shot.target], 1, 0, kind);
+      case 'swarm': return launchMissiles(st, shot.targets, st.perTarget, SWARM_SPREAD, kind);
+      case 'lance': fireLance(st, kind); return true;
+      case 'flak': return launchFlak(st, kind);
+      case 'mines': return dropMine(st, kind);
       case 'emp': pulse(st); return true;
       default: return false;
     }
   }
 
-  /** `per` missiles at each of `targets` (null: fly straight), from the nose, fanned out by `spread` degrees. */
-  function launchMissiles(st, targets, per, spread) {
+  /** `per` missiles at each of `targets` (null: fly straight), from the nose, fanned out by `spread` degrees, dealing `kind`. */
+  function launchMissiles(st, targets, per, spread, kind) {
     const n = targets.length * per;
     if (sim.ordnance.max - sim.ordnance.activeCount < n) return false;
     const f = player.flight;
@@ -2057,7 +2083,7 @@ export function createSim({
         const dir = spread > 0 ? spreadDirection(_fwd, spread, rng, _w) : _w.copy(_fwd);
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
-          turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner: 'player',
+          turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner: 'player', damageKind: kind,
         });
       }
     }
@@ -2070,7 +2096,7 @@ export function createSim({
    * that runs its full range or to a hulk, prop, cover, planet or star, hurting every ship, rock and structure it
    * crosses (each once).
    */
-  function fireLance(st) {
+  function fireLance(st, kind) {
     const f = player.flight;
     forwardOf(f.quaternion, _fwd);
     const t = player.target;
@@ -2105,7 +2131,7 @@ export function createSim({
       const h = shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
       if (h !== null) hits.push({ ship: e, amount: st.damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
     }
-    strike(hits, true);
+    strike(hits, true, kind);
     const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
     for (const a of rocks) {
       a.hp -= st.damage;
@@ -2113,23 +2139,23 @@ export function createSim({
     }
     const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(_from, _to, e.pos, e.radius + st.beamRadius) !== null));
     const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'player' }; // before a tank going up reuses the scratch vectors
-    for (const s of burnt) hurtStructure(s, st.damage);
+    for (const s of burnt) markStructure(s, hurtStructure(s, st.damage, kind));
     emit(beam);
   }
 
-  function launchFlak(st) {
+  function launchFlak(st, kind) {
     const f = player.flight;
     forwardOf(f.quaternion, _fwd);
     _from.copy(_fwd).multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(_fwd).multiplyScalar(st.speed).add(f.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life: st.range / st.speed, owner: 'player' });
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life: st.range / st.speed, owner: 'player', damageKind: kind });
     if (!shell) return false;
     emit({ type: 'flakFire', pos: _from.clone() });
     return true;
   }
 
   /** Drop a mine behind the ship. At the live limit the oldest one fizzles out to make room. */
-  function dropMine(st) {
+  function dropMine(st, kind) {
     if (sim.ordnance.countKind('mine', 'player') >= st.maxLive) {
       let oldest = null;
       sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'player' && (!oldest || o.life < oldest.life)) oldest = o; });
@@ -2140,7 +2166,7 @@ export function createSim({
     _from.copy(_fwd).multiplyScalar(-player.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
     const mine = sim.ordnance.spawn({
-      kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner: 'player',
+      kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner: 'player', damageKind: kind,
     });
     if (!mine) return false;
     emit({ type: 'mineDrop', pos: _from.clone() });
@@ -2169,13 +2195,13 @@ export function createSim({
     emit({ type: 'emp', pos: c.clone(), radius: st.radius });
   }
 
-  /** Blast damage to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
-  function blast(center, radius, damage, owner) {
-    blastShips(foesOf(owner), center, radius, damage, owner === 'player');
+  /** Blast damage (of `kind`) to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
+  function blast(center, radius, damage, owner, kind = null) {
+    blastShips(foesOf(owner), center, radius, damage, owner === 'player', kind);
   }
 
   /** A blast's damage to `ships` in its radius, falling off linearly from full at the centre to half at the edge. */
-  function blastShips(ships, center, radius, damage, byPlayer) {
+  function blastShips(ships, center, radius, damage, byPlayer, kind = null) {
     const hits = [];
     for (const e of ships) {
       if (!e.alive) continue;
@@ -2183,7 +2209,7 @@ export function createSim({
       if (d >= radius) continue;
       hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at: e.flight.position.clone(), from: center.clone().sub(e.flight.position).normalize() });
     }
-    strike(hits, byPlayer);
+    strike(hits, byPlayer, kind);
   }
 
   /** The ship a hit on `e` lands on: a leviathan's segment is its head's body. */
@@ -2192,15 +2218,15 @@ export function createSim({
   /**
    * Hurt the ships one sweep reached (a blast, a beam: `{ ship, amount, at, from }` each), each body once: a
    * leviathan's head and segments are one body, hurt by the hit that lands hardest on it (a segment's passes only
-   * its relay share), so overlapping segments never stack.
+   * its relay share), so overlapping segments never stack. `kind` is the sweep's kind of damage.
    */
-  function strike(hits, byPlayer) {
+  function strike(hits, byPlayer, kind = null) {
     const best = new Map();
     for (const h of hits) {
       const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1), body = bodyOf(h.ship);
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
-    for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, byPlayer);
+    for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, byPlayer, kind);
   }
 
   /**
@@ -2208,11 +2234,11 @@ export function createSim({
    * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
    */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner, center = at.clone();
+    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, center = at.clone();
     sim.ordnance.kill(o);
     emit({ type: 'burst', kind, pos: center.clone(), radius });
-    blast(center, radius, damage, owner);
-    if (owner === 'player') blastStructures(center, radius, damage);
+    blast(center, radius, damage, owner, damageKind);
+    if (owner === 'player') blastStructures(center, radius, damage, damageKind);
   }
 
   const expireOrdnance = (o) => {
@@ -2280,7 +2306,7 @@ export function createSim({
         }
         emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
         sim.ordnance.kill(o);
-        hurt(e, o.damage, _v, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player');
+        hurt(e, o.damage, _v, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player', o.damageKind);
         return;
       }
       const met = hitsTerrain(o.prev, o.pos, _v);
@@ -2289,7 +2315,10 @@ export function createSim({
       else {
         emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
         sim.ordnance.kill(o);
-        if (met.structure && o.owner === 'player') hurtStructure(met.structure, o.damage);
+        if (met.structure && o.owner === 'player') {
+          const at = _v.clone(); // before a tank going up reuses the scratch vectors
+          markStructure(met.structure, hurtStructure(met.structure, o.damage, o.damageKind), at);
+        }
       }
     });
   }

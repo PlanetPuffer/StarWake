@@ -7,6 +7,7 @@
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 5;
 
+// `damageKind`: the kind of damage a weapon deals (see matchups.js); items that deal none have none.
 // `use`: how the trigger works —
 //   lock   hold on a target until the lock lands, release to fire
 //   paint  hold to mark several targets in a cone, release to fire at them all
@@ -14,56 +15,56 @@ export const MAX_LEVEL = 5;
 //   click  fire on press
 export const ITEMS = {
   pulse: {
-    kind: 'primary', name: 'Pulse blasters',
+    kind: 'primary', damageKind: 'energy', name: 'Pulse blasters',
     blurb: 'The all-round guns: a steady stream of bolts from both wings.',
     base: {},
     l1: { rate: 8, damage: 10 },
     l5: { rate: 12, damage: 16 },
   },
   scatter: {
-    kind: 'primary', name: 'Scatter gun',
+    kind: 'primary', damageKind: 'kinetic', name: 'Scatter gun',
     blurb: 'Eight pellets in a tight cone. Short reach, hits hard up close and into packs.',
     base: { pellets: 8, cone: 5, speed: 420, range: 300 },
     l1: { rate: 2.2, damage: 6 },
     l5: { rate: 3, damage: 9 },
   },
   rail: {
-    kind: 'primary', name: 'Rail driver',
+    kind: 'primary', damageKind: 'kinetic', name: 'Rail driver',
     blurb: 'A slow-firing, very fast slug that punches through several ships in a line.',
     base: { speed: 1400, range: 1400 },
     l1: { rate: 1.4, damage: 55, pierce: 2 },
     l5: { rate: 2, damage: 90, pierce: 4 },
   },
   seeker: {
-    kind: 'secondary', use: 'lock', name: 'Seeker missile',
+    kind: 'secondary', damageKind: 'explosive', use: 'lock', name: 'Seeker missile',
     blurb: 'Hold on a target until the lock lands, then release: one homing missile.',
     base: { speed: 140, life: 6 },
     l1: { lockTime: 0.8, damage: 45, charges: 2, recharge: 5, turnRate: 2.5 },
     l5: { lockTime: 0.4, damage: 90, charges: 4, recharge: 3, turnRate: 3.5 },
   },
   swarm: {
-    kind: 'secondary', use: 'paint', name: 'Swarm pod',
+    kind: 'secondary', damageKind: 'explosive', use: 'paint', name: 'Swarm pod',
     blurb: 'Hold to paint enemies in a cone, then release: two micro-missiles at each.',
     base: { paintInterval: 0.25, cone: 30, perTarget: 2, turnRate: 3.5, speed: 150, life: 5 },
     l1: { targets: 3, damage: 12, charges: 1, recharge: 9 },
     l5: { targets: 6, damage: 20, charges: 2, recharge: 6 },
   },
   lance: {
-    kind: 'secondary', use: 'charge', name: 'Lance',
+    kind: 'secondary', damageKind: 'energy', use: 'charge', name: 'Lance',
     blurb: 'Hold to charge, release charged: a beam that pierces everything on its line.',
     base: { range: 1200, beamRadius: 2.5 },
     l1: { chargeTime: 1.2, damage: 120, charges: 1, recharge: 10 },
     l5: { chargeTime: 0.7, damage: 220, charges: 1, recharge: 6 },
   },
   flak: {
-    kind: 'secondary', use: 'click', name: 'Flak cannon',
+    kind: 'secondary', damageKind: 'explosive', use: 'click', name: 'Flak cannon',
     blurb: 'A shell that bursts beside the first enemy it passes, hurting all inside the burst.',
     base: { blast: 30, fuse: 12, speed: 260, range: 400 },
     l1: { damage: 30, charges: 4, recharge: 2.5 },
     l5: { damage: 55, charges: 6, recharge: 1.5 },
   },
   mines: {
-    kind: 'secondary', use: 'click', name: 'Mine dropper',
+    kind: 'secondary', damageKind: 'explosive', use: 'click', name: 'Mine dropper',
     blurb: 'Drops a mine behind you that arms in half a second and blows for any enemy close by.',
     base: { blast: 25, fuse: 18, armTime: 0.5, mineLife: 30, maxLive: 6 },
     l1: { damage: 60, charges: 3, recharge: 4 },
@@ -98,7 +99,7 @@ export const ITEMS = {
     l5: { capacity: 140, regenRate: 15 },
   },
   nova: {
-    kind: 'shield', name: 'Nova shield',
+    kind: 'shield', damageKind: 'energy', name: 'Nova shield',
     blurb: 'When it breaks it lets out a shockwave that hurts every enemy close by.',
     base: { regenDelay: 3, novaRadius: 40 },
     l1: { capacity: 45, regenRate: 15, novaDamage: 40 },
@@ -126,7 +127,7 @@ export const ITEMS = {
     l5: { duration: 8, cooldown: 15 },
   },
   drone: {
-    kind: 'module', name: 'Wingman drone',
+    kind: 'module', damageKind: 'energy', name: 'Wingman drone',
     blurb: 'A drone flies beside you for a while and shoots whatever you target.',
     base: { fireRate: 3, damage: 8, range: 450 },
     l1: { duration: 15, cooldown: 30 },

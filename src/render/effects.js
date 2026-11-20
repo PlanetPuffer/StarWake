@@ -71,6 +71,9 @@ const EMBERS = FIRE.slice(1);
 const SMOKES = [SMOKE];
 const SHARDS = [SHARD];
 const DUSTS = [DUST];
+const STRONG = [new THREE.Color(2.2, 2.1, 1.6), new THREE.Color(1.8, 1.3, 0.5)]; // a strong hit's white-hot sparks
+const DULL = [new THREE.Color(0.45, 0.45, 0.47)];                             // a weak hit's grey ones…
+const GREYS = [new THREE.Color(0.3, 0.3, 0.32)];                              // …and its wisp of smoke
 const SHIELD_SPARKS = [SHIELD_SPARK];
 
 // White hot, yellow, orange, red, then nearly black: every channel only falls as the particle ages, so it
@@ -359,6 +362,11 @@ export function createEffects(scene) {
     return { mesh, target: null, local: new THREE.Vector3(), life: 0, roll: 0 };
   });
   const oldest = (list) => list.reduce((a, b) => (b.life < a.life ? b : a));
+  /** A weak hit: a few small grey sparks and a wisp of grey smoke. */
+  const dud = (p) => {
+    burst(light, p, 3, 14, DULL, 0.5, 0.2, 2.5);
+    burst(smoke, p, 1, 2, GREYS, 0.9, 0.5, 1.5, 0, 1.2);
+  };
 
   return {
     get liveParticles() { return light.live; },
@@ -377,18 +385,30 @@ export function createEffects(scene) {
       burst(smoke, p, Math.min(30, Math.round(6 + radius * 0.6)), radius * 2.5, DUSTS, 1.6 + radius * 0.2, 1.6, 1.0, 0, 1.6);
       burst(light, p, Math.min(40, Math.round(10 + radius * 2)), radius * 3, EMBERS, 0.8, 0.6, 1.5);
     },
-    sparks(p, shield) {
+    /**
+     * A spray of sparks (a shield's blue ones, or hot ones). `effect` is a hit's matchup (see sim/matchups.js): a
+     * strong hit sprays more and bigger, white-hot; a weak one only a small grey puff.
+     */
+    sparks(p, shield, effect = null) {
+      if (effect === 'weak') return dud(p);
+      if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
       burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
     },
-    /** A shot striking a hull: a white flash, orange sparks and a puff of dark smoke. */
-    hullHit(p) {
-      light.spawn(p, 0, 0, 0, FLASH, 3, 0.08, 0);
-      burst(light, p, 12, 32, HOT, 0.8, 0.4, 2.5);
+    /** A shot striking a hull: a white flash, orange sparks and a puff of dark smoke (strong or weak as `sparks`). */
+    hullHit(p, effect = null) {
+      if (effect === 'weak') return dud(p);
+      const strong = effect === 'strong';
+      light.spawn(p, 0, 0, 0, FLASH, strong ? 6 : 3, strong ? 0.12 : 0.08, 0);
+      burst(light, p, strong ? 24 : 12, strong ? 44 : 32, strong ? STRONG : HOT, strong ? 1.1 : 0.8, 0.4, 2.5);
       burst(smoke, p, 2, 3, SMOKES, 1.2, 0.8, 1.5, 0, 1.2);
     },
-    /** A shot stopped by a rock: a puff of dust and a few sparks. */
-    rockHit(p) {
-      burst(light, p, 6, 25, HOT, 0.6, 0.3, 2.5);
+    /** A shot stopped by a rock or a structure: a puff of dust and a few sparks (a structure's strong or weak as `sparks`). */
+    rockHit(p, effect = null) {
+      if (effect === 'weak') return dud(p);
+      if (effect === 'strong') {
+        light.spawn(p, 0, 0, 0, FLASH, 5, 0.1, 0);
+        burst(light, p, 18, 40, STRONG, 1.0, 0.4, 2.5);
+      } else burst(light, p, 6, 25, HOT, 0.6, 0.3, 2.5);
       burst(smoke, p, 3, 4, DUSTS, 1.4, 0.9, 1.5, 0, 1.5);
     },
     /** One puff of trail smoke that spreads as it lingers. */

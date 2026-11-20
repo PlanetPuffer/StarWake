@@ -8,6 +8,7 @@ import { ITEMS, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
 import { mergeLoadout } from '../sim/loadout.js';
 import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
+import { kindOf, matchupLine } from '../sim/matchups.js';
 import { shieldFor } from '../sim/modules.js';
 import { MODULE_KEYS } from '../input/input.js';
 
@@ -160,6 +161,8 @@ export function createLoadoutPanel(root, { onClose, tuning }) {
       el('span', 'card-name', card, ITEMS[id].name);
       el('span', 'card-level', card, `Level ${progress.items[id]}`);
       el('span', 'card-blurb', card, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
+      const line = matchupLine(kindOf(id));
+      if (line) el('span', 'card-matchup', card, line);
     }
     if (list && slot >= g.emptyFrom) {
       const empty = button(cards, 'card card-empty', '', { act: 'pick', group, slot, id: '' }, { pressed: row.id === null });
