@@ -11,10 +11,30 @@ import { PROP_CHUNK, PROP_KINDS, createProps, fieldChunks } from '../src/gen/pro
 const terrain = (biome, seed = 7) => createTerrain(planSurface(seed, biome));
 const all = (props, half = 2000) => fieldChunks(half).flatMap(([i, j]) => props.chunk(i, j));
 
+test('the field is the arena square and one ring of chunks past it, the same on every side', () => {
+  const chunks = fieldChunks(2000), is = chunks.map(([i]) => i), js = chunks.map(([, j]) => j);
+  for (const k of [is, js]) {
+    assert.equal(Math.min(...k) * PROP_CHUNK, -Math.max(...k) * PROP_CHUNK - PROP_CHUNK, 'lopsided');
+    assert.ok(Math.min(...k) * PROP_CHUNK <= -2000 - PROP_CHUNK && (Math.max(...k) + 1) * PROP_CHUNK >= 2000 + PROP_CHUNK);
+  }
+});
+
 test('the scatter is the same for the same seed, chunk and clearings', () => {
   const t = terrain('rocky'), clear = [{ x: 0, z: 0, r: 150 }];
   assert.deepEqual(createProps(t, 7, clear).chunk(2, -1), createProps(t, 7, clear).chunk(2, -1));
   assert.notDeepEqual(createProps(t, 7, clear).chunk(2, -1), createProps(t, 8, clear).chunk(2, -1));
+});
+
+test("a chunk's big props alone are exactly the big ones of its full scatter, asked for first or after", () => {
+  for (const biome of BIOMES) {
+    const t = terrain(biome), clear = [{ x: 0, z: 0, r: 150 }];
+    const first = createProps(t, 7, clear), after = createProps(t, 7, clear);
+    for (const [i, j] of fieldChunks(2000).slice(0, 40)) {
+      const full = after.chunk(i, j).filter((p) => p.big);
+      assert.deepEqual(first.big(i, j), full, `${biome} (${i}, ${j})`);
+      assert.deepEqual(after.big(i, j), full, `${biome} (${i}, ${j})`);
+    }
+  }
 });
 
 test('every biome makes small and big props; small ones are never solid, big ones always', () => {
@@ -53,14 +73,22 @@ test('a big prop standing in water rises at least half out of it', () => {
   }
 });
 
-test('no big prop floats: its lowest sphere reaches under the ground all round its base', () => {
+test('no big prop floats: the base of every foot (both legs of an arch) is under the ground all across it', () => {
   for (const biome of BIOMES) {
-    const t = terrain(biome);
-    for (const p of all(createProps(t, 7, [])).filter((q) => q.big)) {
-      const low = p.spheres.reduce((a, s) => (s.pos[1] < a.pos[1] ? s : a));
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2, x = low.pos[0] + Math.cos(a) * low.radius * 0.7, z = low.pos[2] + Math.sin(a) * low.radius * 0.7;
-        assert.ok(low.pos[1] - low.radius * 0.7 < t.heightAt(x, z), `${biome}: a ${p.kind} floats at (${p.x | 0}, ${p.z | 0})`);
+    for (const seed of [7, 8, 9]) {
+      const t = terrain(biome, seed);
+      for (const p of all(createProps(t, seed, [])).filter((q) => q.big)) {
+        const feet = p.spheres.filter((s) => s.pos[1] === p.y); // a column's base sphere, or the foot of each arch leg
+        assert.equal(feet.length, p.shape === 'arch' ? 2 : 1);
+        for (const f of feet) {
+          for (const ring of [0.2, 0.5, 0.8, 1.05]) {
+            for (let k = 0; k < 32; k++) {
+              const a = (k / 32) * Math.PI * 2, x = f.pos[0] + Math.cos(a) * f.radius * ring, z = f.pos[2] + Math.sin(a) * f.radius * ring;
+              const gap = p.y - t.heightAt(x, z);
+              assert.ok(gap < 1, `${biome} seed ${seed}: a ${p.kind} at (${p.x | 0}, ${p.z | 0}) floats ${gap.toFixed(1)} over the ground`);
+            }
+          }
+        }
       }
     }
   }
@@ -154,22 +182,35 @@ test('a flier steers round a big prop in its path', () => {
     if (!dart.alive) break;
     for (const s of prop.spheres) closest = Math.min(closest, dart.flight.position.distanceTo(v3(s.pos)) - s.radius);
   }
-  assert.ok(closest > 0, `the dart flew ${(-closest).toFixed(1)} into the prop`);
+  // Steering round keeps about 29 off it; with no avoidance the dart's weave alone passes about 14 off.
+  assert.ok(closest > 20, `the dart passed ${closest.toFixed(1)} from the prop`);
 });
 
+// A mimic lurks 250–400 ahead of the player, within 40° of their heading, so each case points the player at a tall prop.
 test('no enemy spawns inside a big prop', () => {
-  for (const biome of ['rocky', 'desert']) {
-    const sim = surfaceRun(biome, 6);
+  for (const biome of ['rocky', 'ice', 'lava']) {
+    const sim = surface(biome);
     sim.invincible = true;
     const spheres = sim.props.flatMap((p) => p.spheres).map((s) => ({ c: v3(s.pos), r: s.radius }));
-    for (let i = 0; i < 60 / DT; i++) {
-      sim.step(DT, controls(sim));
-      for (const e of sim.drainEvents()) {
-        if (e.type !== 'spawn' || e.ship.grounded) continue;
-        for (const s of spheres) assert.ok(e.ship.flight.position.distanceTo(s.c) > s.r + e.ship.radius, `${biome}: a ${e.ship.role} spawned inside a prop`);
+    const tall = sim.props.filter((p) => p.height > 80 && Math.hypot(p.x, p.z) < 1200).slice(0, 8);
+    let spawns = 0, lurks = 0;
+    for (const p of tall) {
+      const toward = new Vector3(-p.x, 0, -p.z).normalize(), f = sim.player.flight;
+      f.position.set(p.x, p.y + p.height * 0.75, p.z).addScaledVector(toward, 320);
+      f.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(toward.x, toward.z)); // nose (-z) at the prop
+      for (let i = 0; i < 150; i++) {
+        const [ship] = sim.spawnGroup('mimic');
+        if (ship) {
+          spawns++;
+          const at = ship.flight.position;
+          for (const s of spheres) assert.ok(at.distanceTo(s.c) > s.r + ship.radius, `${biome}: a mimic spawned inside a prop near a ${p.kind}`);
+          if (at.distanceTo(f.position) <= 400) lurks++; // with no clear lurk it arrives on the usual ring
+        }
+        sim.killAllEnemies();
       }
-      if (i % Math.round(10 / DT) === 0) for (const e of sim.enemies) if (!e.grounded && !e.hidden) e.alive = false;
+      sim.drainEvents();
     }
+    assert.ok(tall.length >= 6 && lurks > 400, `${biome}: ${tall.length} tall props, ${lurks} of ${spawns} spawns lurking`);
   }
 });
 

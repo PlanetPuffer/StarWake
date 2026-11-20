@@ -39,15 +39,29 @@ function jitter(geo, seed) {
   return geo;
 }
 
+/** A copy of the unit shape `key` (non-indexed, no uv or normals), built by `make` the first time it is asked for. */
+const units = new Map();
+function unit(key, make) {
+  if (!units.has(key)) {
+    let g = make();
+    if (g.index) g = g.toNonIndexed();
+    g.deleteAttribute('uv');
+    g.deleteAttribute('normal');
+    units.set(key, g);
+  }
+  return units.get(key).clone();
+}
+
 /** A column: a tapered, jittered cylinder from its base up past its top sphere's centre, leaning if its kind does. */
 function columnShape(p, seed) {
-  const top = p.spheres.at(-1).radius, height = p.height + top * 0.5;
-  const geo = jitter(new THREE.CylinderGeometry(top, p.size, height, SIDES, Math.max(2, Math.round(height / SEGMENT))).translate(0, height / 2, 0), seed);
+  const top = p.spheres.at(-1).radius, height = p.height + top * 0.5, rings = Math.max(2, Math.round(height / SEGMENT)), taper = top / p.size;
+  const geo = jitter(unit(`column ${rings} ${taper.toFixed(3)}`, () => new THREE.CylinderGeometry(taper, 1, 1, SIDES, rings).translate(0, 0.5, 0)), seed)
+    .scale(p.size, height, p.size);
   if (LEANING.has(p.kind)) {
     const pos = geo.attributes.position, lean = LEAN * p.size;
     for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) + lean * (pos.getY(i) / height) ** 2);
   }
-  return geo.rotateY(-p.yaw).translate(p.x, p.y, p.z);
+  return [geo.rotateY(-p.yaw).translate(p.x, p.y, p.z)];
 }
 
 /** An arch: a tube up one leg, over a half circle and down the other, as thick as its spheres. */
@@ -61,27 +75,28 @@ function archShape(p) {
     points.push(at(-half * Math.cos(a), legTop + half * Math.sin(a)));
   }
   points.push(at(half, legTop * 0.5), at(half, 0));
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), ARCH_SEGMENTS, r, ARCH_SIDES, false);
+  return [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), ARCH_SEGMENTS, r, ARCH_SIDES, false)];
 }
 
 /** A lump: a jittered, squashed icosahedron, its top at the prop's height. */
 function lumpShape(p, seed) {
-  return jitter(new THREE.IcosahedronGeometry(1, 0), seed).scale(p.size, p.height * 0.6, p.size).translate(0, p.height * 0.4, 0)
-    .rotateY(-p.yaw).translate(p.x, p.y, p.z);
+  return [jitter(unit('lump', () => new THREE.IcosahedronGeometry(1, 0)), seed).scale(p.size, p.height * 0.6, p.size).translate(0, p.height * 0.4, 0)
+    .rotateY(-p.yaw).translate(p.x, p.y, p.z)];
 }
 
 /** A cone: a jittered six-sided spike. */
 function coneShape(p, seed) {
-  return jitter(new THREE.ConeGeometry(p.size * 0.6, p.height, 6).translate(0, p.height / 2, 0), seed).rotateY(-p.yaw).translate(p.x, p.y, p.z);
+  return [jitter(unit('cone', () => new THREE.ConeGeometry(1, 1, 6).translate(0, 0.5, 0)), seed).scale(p.size * 0.6, p.height, p.size * 0.6)
+    .rotateY(-p.yaw).translate(p.x, p.y, p.z)];
 }
 
 /** A shrub: three thin stems fanned out from its base. */
 function shrubShape(p, seed) {
-  const stems = [0, 1, 2].map((k) => jitter(new THREE.ConeGeometry(p.size * 0.3, p.height, 5).translate(0, p.height / 2, 0), seed + k)
-    .rotateZ(SHRUB_TILT).rotateY(-p.yaw + (k * Math.PI * 2) / 3).toNonIndexed());
-  return mergeGeometries(stems).translate(p.x, p.y, p.z);
+  return [0, 1, 2].map((k) => jitter(unit('stem', () => new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0)), seed + k)
+    .scale(p.size * 0.3, p.height, p.size * 0.3).rotateZ(SHRUB_TILT).rotateY(-p.yaw + (k * Math.PI * 2) / 3).translate(p.x, p.y, p.z));
 }
 
+/** Each shape's builder: the prop's geometries (a shrub's are its stems), placed in the world. */
 const SHAPES = { column: columnShape, arch: archShape, lump: lumpShape, cone: coneShape, shrub: shrubShape };
 
 /**
@@ -93,10 +108,9 @@ export function propsGeometry(props, colors) {
   const plant = colors.low.clone().lerp(PLANT, 0.5);
   const tones = { low: colors.low, high: colors.high, steep: colors.steep, plant };
   const c = new THREE.Color();
-  const parts = props.map((p) => {
-    let geo = SHAPES[p.shape](p, hash(p.x, p.y, p.z) * 100);
-    if (geo.index) geo = geo.toNonIndexed();
-    geo.deleteAttribute('uv');
+  const parts = props.flatMap((p) => SHAPES[p.shape](p, hash(p.x, p.y, p.z) * 100).map((g) => {
+    const geo = g.index ? g.toNonIndexed() : g;
+    if (geo.attributes.uv) geo.deleteAttribute('uv');
     geo.computeVertexNormals();
     const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), tone = tones[TONE[p.kind] ?? 'steep'];
     for (let i = 0; i < pos.count; i++) {
@@ -105,7 +119,7 @@ export function propsGeometry(props, colors) {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return geo;
-  });
+  }));
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   merged.computeBoundingSphere();

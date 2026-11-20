@@ -12,8 +12,10 @@ const SMALL_TRIES = 60;      // tries per chunk for small props…
 const BIG_TRIES = 6;         // …and for big ones; the density field keeps some share of each
 const DENSITY_SCALE = 450;   // the density field's feature size, in units
 const SINK = 0.15;           // a prop's base sinks this share of its size under the lowest ground round it
-const RING = 8;              // points on each ring round a base checked for its lowest and highest ground…
-const RINGS = [0.35, 0.7, 1]; // …at these shares of its size, so a crevasse under it is not missed
+const RING = 16;             // points on each ring round a foot checked for its lowest and highest ground…
+const RINGS = [0.35, 0.7, 1.1]; // …at these shares of its radius (out past it, where the drawn shape's jitter reaches),
+                             // so a crevasse under it is not missed
+const ARCH_LEG = 0.125;      // an arch's legs are this share of its span in radius
 const RELIEF = 3;            // a base whose ground rises or falls more than this many times its size is a cliff edge
 const WET_BIG_DEPTH = 4;     // a big prop standing in water needs at least this much of it, and at most this share
 const WET_BIG_SUNK = 0.5;    // of its height under the surface (one deeper would stand unseen under the water)…
@@ -56,7 +58,7 @@ const SMALL_HEIGHT = { lump: 1.1, cone: 2.4, shrub: 2.2 };
 
 /** The chunks [i, j] covering the arena square `half` each way, and one ring of chunks round it. */
 export function fieldChunks(half) {
-  const lo = Math.floor(-half / PROP_CHUNK) - 1, hi = Math.ceil(half / PROP_CHUNK);
+  const lo = Math.floor(-half / PROP_CHUNK) - 1, hi = Math.floor(half / PROP_CHUNK) + 2; // hi is past the last
   const out = [];
   for (let i = lo; i < hi; i++) for (let j = lo; j < hi; j++) out.push([i, j]);
   return out;
@@ -77,7 +79,7 @@ function column(x, y, z, radius, height) {
 
 /** An arch's spheres: two legs at ±span/2 along `yaw`, joined by a half circle peaking at `height`. */
 function arch(x, y, z, span, height, yaw) {
-  const r = span * 0.25 * 0.5, half = span / 2, legTop = height - half;
+  const r = span * ARCH_LEG, half = span / 2, legTop = height - half;
   const dx = Math.cos(yaw), dz = Math.sin(yaw);
   const spheres = [...column(x - dx * half, y, z - dz * half, r, legTop), ...column(x + dx * half, y, z + dz * half, r, legTop)]
     .map((s) => ({ pos: s.pos, radius: r }));
@@ -91,12 +93,13 @@ function arch(x, y, z, span, height, yaw) {
 
 /**
  * The props of `terrain` for `seed`, kept out of `clearings` ([{ x, z, r }]): `chunk(i, j)` gives chunk (i, j)'s,
- * which covers [i, i + 1) × [j, j + 1) chunk sides, the same every time.
+ * which covers [i, i + 1) × [j, j + 1) chunk sides, the same every time; `big(i, j)` its big ones alone, without
+ * scattering the small (what the sim needs).
  */
 export function createProps(terrain, seed, clearings) {
   const kinds = PROP_KINDS[terrain.plan.biome];
   const density = createNoise3D(createRng(seed).fork('props'));
-  const cache = new Map();
+  const full = new Map(), bigs = new Map(); // by chunk key: its whole scatter, and its big props alone
   const level = terrain.plan.liquid?.level ?? -Infinity;
 
   /** The ground's normal y at (x, z) (the ground's, under any liquid). */
@@ -104,19 +107,30 @@ export function createProps(terrain, seed, clearings) {
     const dx = terrain.heightAt(x + EPS, z) - terrain.heightAt(x - EPS, z), dz = terrain.heightAt(x, z + EPS) - terrain.heightAt(x, z - EPS);
     return (2 * EPS) / Math.hypot(dx, 2 * EPS, dz);
   };
-  /** The lowest and highest ground at (x, z) and on RINGS rings out to `r` round it: [low, high]. */
-  const relief = (x, z, r) => {
-    let low = terrain.heightAt(x, z), high = low;
-    for (const ring of RINGS) {
-      for (let k = 0; k < RING; k++) {
-        const a = (k / RING) * Math.PI * 2, h = terrain.heightAt(x + Math.cos(a) * r * ring, z + Math.sin(a) * r * ring);
-        low = Math.min(low, h);
-        high = Math.max(high, h);
+  /** The lowest and highest ground under `feet` ([[x, z, r]]), each sampled at its centre and on RINGS rings: [low, high]. */
+  const relief = (feet) => {
+    let low = Infinity, high = -Infinity;
+    for (const [x, z, r] of feet) {
+      const h0 = terrain.heightAt(x, z);
+      low = Math.min(low, h0);
+      high = Math.max(high, h0);
+      for (const ring of RINGS) {
+        for (let k = 0; k < RING; k++) {
+          const a = (k / RING) * Math.PI * 2, h = terrain.heightAt(x + Math.cos(a) * r * ring, z + Math.sin(a) * r * ring);
+          low = Math.min(low, h);
+          high = Math.max(high, h);
+        }
       }
     }
     return [low, high];
   };
-  const cleared = (x, z, size) => clearings.some((c) => Math.hypot(x - c.x, z - c.z) <= c.r + size);
+  /** Where a prop of `shape` stands on the ground: [[x, z, r]], one foot, or one under each leg of an arch. */
+  const feetOf = (shape, x, z, s, yaw) => {
+    if (shape !== 'arch') return [[x, z, s]];
+    const half = s / 2, dx = Math.cos(yaw) * half, dz = Math.sin(yaw) * half;
+    return [[x - dx, z - dz, s * ARCH_LEG], [x + dx, z + dz, s * ARCH_LEG]];
+  };
+  const cleared = (x, z, reach) => clearings.some((c) => Math.hypot(x - c.x, z - c.z) <= c.r + reach);
   /** Whether the ground at (x, z) suits `k`: dry for a dry kind, water of the right depth for a wet one. */
   const footing = (k, big, x, z) => {
     const depth = level - terrain.heightAt(x, z);
@@ -124,11 +138,12 @@ export function createProps(terrain, seed, clearings) {
     return big ? depth >= WET_BIG_DEPTH : depth > 0 && depth <= WET_SMALL_DEPTH;
   };
 
-  function scatter(i, j) {
+  /** Chunk (i, j)'s props: its big ones, then (with `small`) its small ones, which draw on after the big ones'. */
+  function scatter(i, j, small) {
     const r = createRng(seed).fork(`props ${i} ${j}`);
     const x0 = i * PROP_CHUNK, z0 = j * PROP_CHUNK;
     const out = [];
-    for (const big of [true, false]) {
+    for (const big of small ? [true, false] : [true]) {
       for (let t = 0; t < (big ? BIG_TRIES : SMALL_TRIES); t++) {
         const k = r.pick(big ? kinds.big : kinds.small);
         const x = x0 + r.next() * PROP_CHUNK, z = z0 + r.next() * PROP_CHUNK;
@@ -136,9 +151,10 @@ export function createProps(terrain, seed, clearings) {
         if (keep > density(x / DENSITY_SCALE, 0.5, z / DENSITY_SCALE) * 0.5 + 0.5) continue;
         if (!footing(k, big, x, z) || (!k.wet && up(x, z) < k.minUp)) continue;
         const size = k.shape === 'arch' ? s / 2 : s;
-        if (cleared(x, z, size)) continue;
+        const feet = feetOf(k.shape, x, z, s, yaw);
+        if (cleared(x, z, k.shape === 'arch' ? size + s * ARCH_LEG : size)) continue;
         if (big && out.some((p) => p.big && Math.hypot(p.x - x, p.z - z) < p.size + size)) continue;
-        const [low, high] = relief(x, z, size);
+        const [low, high] = relief(feet);
         if (high - low > RELIEF * size) continue;
         const y = low - SINK * size;
         if (big && k.wet && level - y > WET_BIG_SUNK * hgt) continue;
@@ -153,8 +169,13 @@ export function createProps(terrain, seed, clearings) {
   return {
     chunk(i, j) {
       const key = `${i},${j}`;
-      if (!cache.has(key)) cache.set(key, scatter(i, j));
-      return cache.get(key);
+      if (!full.has(key)) full.set(key, scatter(i, j, true));
+      return full.get(key);
+    },
+    big(i, j) {
+      const key = `${i},${j}`;
+      if (!bigs.has(key)) bigs.set(key, full.has(key) ? full.get(key).filter((p) => p.big) : scatter(i, j, false));
+      return bigs.get(key);
     },
   };
 }

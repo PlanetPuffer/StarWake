@@ -301,17 +301,35 @@ git commit -m "Surface props: drawn per chunk with the ground"
 - The props geometry is non-indexed and flat-shaded, as the jittered shapes want (three's icosahedron is
   non-indexed anyway): a desert chunk, with its arches, is at most about 7,500 vertices, other biomes about 3,000.
 - The view draws props in every chunk it streams; the sim makes solid only the field's (the arena square and a ring
-  of chunks past it, at least 240 past the edge). A ship over the edge is turned home, so only an overshoot of more
-  than 240 meets a drawn prop that is not solid.
+  of chunks past it, 560 past the edge on every side). A ship over the edge is turned home, so only an overshoot of
+  more than 560 meets a drawn prop that is not solid.
+- Small props are drawn in every streamed chunk, out to the view's 1900 rather than the spec's "about 800": the
+  measured cost fits the budget, and a second, shorter range would add a second set of chunk meshes to stream.
 - A surface-fight test ("darts chasing a player 25 over desert mesas pull up") failed on seed 4: the props' avoidance
   shifts the darts' paths (same spawn, apart by 5 s; the lost dart never came within 3 units of a prop) into a dive
   onto a mesa top it cannot clear. Over 32 seeds, desert and rocky, main loses 4 of 96 darts in that chase and the
   branch 5, so the weakness is the pull-up's, not the props'. The test moved to seed 5, which passes on both; the
   pull-up wants its own fix.
-- Per-chunk cost of the props (scatter and geometry, in node): median 0.1–1.9 ms by biome, worst 3.9 ms (desert),
-  inside the 4 ms the plan allowed.
+- Per-chunk cost of the props geometry (in node, after review): median 0.1–1.5 ms by biome, 95th percentile at most
+  2.8 ms, one 4.1 ms outlier in rocky. The unit shapes (a column's cylinder, the lump, cone and stem) are built
+  once and copied per prop; building each from scratch had put desert's worst chunk at 5.2 ms.
+- The sim scatters only the big props (`big(i, j)`): big tries come first in a chunk's random stream, so they are
+  the same with or without the small ones. A surface sim builds in 12–27 ms; scattering the small props too, only to
+  drop them, took 82–155 ms.
 - GPU time per frame, an A/B in one session at 1024 × 768 over 240 frames per biome: main 0.31–0.38 ms at High and
   0.22–0.30 at Low, the branch 0.32–0.54 (its first, cold pass) and 0.31–0.41. About +0.1 ms, well inside the
   +0.5 ms budget.
 - Checked by eye on every biome: the props read as the biome's, nothing floats, and big ones look solid. No console
   errors.
+- After review:
+  - A prop's ground is sampled under each of its feet (one for a column, one under each leg of an arch), on 16
+    points per ring out to 1.1 of the foot's radius, where the drawn shape's jitter reaches. Sampled round the
+    centre at 8 points, arch legs could hang up to 80 over a drop and a pillar 45 over a crevasse.
+  - The no-float test samples twice as finely as the scatter, under every foot. The old one sampled exactly the
+    points the scatter did, so it could not fail.
+  - The spawn test points the player at tall props so a mimic's lurk point lands in them. With the old check order
+    (the surface test before the obstacle grid) it fails; the old test passed either way.
+  - The flier test requires the dart to keep more than 20 off the prop (it keeps about 29). With its avoidance
+    blinded it passes 13 off, which the old `> 0` let through.
+  - The field's chunks reach as far on the + side as the − side (`fieldChunks`).
+  - An arch's clearing check reaches out to its legs' outer edge.

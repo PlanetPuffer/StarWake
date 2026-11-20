@@ -219,7 +219,7 @@ export function steerToward(flight, worldDir) {
   return { pitch, yaw, roll };
 }
 
-/** Sum of pushes away from rocks, hulks and big bodies on the ship's path over the next LOOKAHEAD seconds. */
+/** Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds. */
 function avoidance(ship, sim, out) {
   out.set(0, 0, 0);
   const pos = ship.flight.position, vel = ship.flight.velocity;

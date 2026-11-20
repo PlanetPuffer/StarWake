@@ -495,7 +495,7 @@ export function createSim({
   if (stage === 'orbit') enterOrbit();
   if (sector?.carry) takeCarry(sector.carry);
 
-  /** How far `p` is from the nearest rock or hulk surface, up to CLEAR_RADIUS. */
+  /** How far `p` is from the nearest rock, hulk or prop surface, up to CLEAR_RADIUS. */
   function roomAt(p) {
     _near.length = 0;
     obstacleGrid.query(p, CLEAR_RADIUS, _near);
@@ -580,7 +580,7 @@ export function createSim({
    */
   function placeProps() {
     const scatter = createProps(terrain, seed, sim.clearings);
-    for (const [i, j] of fieldChunks(SURFACE.half)) for (const p of scatter.chunk(i, j)) if (p.big) sim.props.push(p);
+    for (const [i, j] of fieldChunks(SURFACE.half)) sim.props.push(...scatter.big(i, j));
     for (const p of sim.props) {
       for (const s of p.spheres) propSpheres.push({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true });
     }
@@ -1130,14 +1130,14 @@ export function createSim({
     }
   }
 
-  /** Where an aiming sniper's line runs to: SNIPE_RANGE along its aim, or the first rock, hulk or body on it. */
+  /** Where an aiming sniper's line runs to: SNIPE_RANGE along its aim, or the first rock, hulk, prop or body on it. */
   function traceAim(ship) {
     muzzle(ship, 0, _from);
     _to.copy(ship.ai.aim).multiplyScalar(SNIPE_RANGE).add(_from);
     ship.ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : SNIPE_RANGE;
   }
 
-  /** A sniper's beam along its locked aim, stopped by rocks, hulks and bodies (which it does not cut), hurting the player on it. */
+  /** A sniper's beam along its locked aim, stopped by rocks, hulks, props and bodies (which it does not cut), hurting the player on it. */
   function fireSnipe(ship) {
     traceAim(ship);
     _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
@@ -1150,7 +1150,7 @@ export function createSim({
 
   /**
    * A dreadnought's beam while it charges or sweeps: from its emitter along its aim, BEAM_RANGE long or up to the
-   * first rock, hulk or body on it (`ai.reach`, which it does not cut). Sweeping, it hurts a player on it once a
+   * first rock, hulk, prop or body on it (`ai.reach`, which it does not cut). Sweeping, it hurts a player on it once a
    * pass.
    */
   function traceBeam(ship) {
@@ -1625,7 +1625,7 @@ export function createSim({
     _hostile.length = 0;
     sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak') _hostile.push(o); });
     sim.projectiles.forEachActive((b) => {
-      // What stops the bolt this step, if anything: the nearest rock, hulk or body its segment reaches, or for a
+      // What stops the bolt this step, if anything: the nearest rock, hulk, prop or body its segment reaches, or for a
       // player bolt an enemy missile or mine it shoots.
       let stopT = Infinity, rock = null, shot = null, ground = false;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
@@ -2105,7 +2105,7 @@ export function createSim({
     if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
   };
 
-  /** The segment's first contact (the nearest to p0) with a live rock, a hulk or a big body, written to `out`; false if none. */
+  /** The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop or a big body, written to `out`; false if none. */
   function hitsTerrain(p0, p1, out) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
@@ -2143,7 +2143,7 @@ export function createSim({
   /**
    * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
-   * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks and big bodies stop
+   * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props and big bodies stop
    * missiles and shells without being hurt by them.
    */
   function collideOrdnance() {
