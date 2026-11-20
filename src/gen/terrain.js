@@ -73,8 +73,12 @@ export function planSurface(seed, biome, ground = null) {
   };
 }
 
-/** The heightfield for a plan (see planSurface): heights, the surface over them, normals, the liquid, the ceiling. */
-export function createTerrain(plan) {
+/**
+ * The heightfield for a plan (see planSurface): heights, the surface over them, normals, the liquid, the ceiling.
+ * Each of `pads` ({ x, z, radius, rim, level }) levels the ground: flat at `level` out to `radius`, blending back to
+ * the ground over the `rim` past it.
+ */
+export function createTerrain(plan, pads = []) {
   const r = createRng(plan.seed).fork('terrain');
   const n1 = createNoise3D(r.fork('a')), n2 = createNoise3D(r.fork('b'));
   const f = (noise, x, z, scale, octaves) => fbm3(noise, x / scale, 0.37, z / scale, { octaves });
@@ -111,7 +115,15 @@ export function createTerrain(plan) {
     },
   };
 
-  const heightAt = SHAPES[plan.biome];
+  const shape = SHAPES[plan.biome];
+  const heightAt = pads.length === 0 ? shape : (x, z) => {
+    let h = shape(x, z);
+    for (const p of pads) {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < p.radius + p.rim) h = p.level + (h - p.level) * smooth(p.radius, p.radius + p.rim, d);
+    }
+    return h;
+  };
   const { liquid } = plan;
   const liquidAt = (x, z) => (liquid && liquid.level > heightAt(x, z) ? liquid : null);
   const mean = BIOME[plan.biome].mean;
