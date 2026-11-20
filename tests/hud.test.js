@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS } from '../src/ui/hud.js';
+import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
 import { createSecondary, spendCharge } from '../src/sim/weapons.js';
@@ -177,4 +178,8 @@ test('the atmosphere wash covers the screen when the leg swaps, then clears by t
   let last = -1;
   for (let t = 0; t <= ENTRY_SWAP; t += 0.05) { assert.ok(entryLevel(t) >= last); last = entryLevel(t); }
   for (let t = ENTRY_SWAP; t <= ENTRY_TIME; t += 0.05) { assert.ok(entryLevel(t) <= last); last = entryLevel(t); }
+});
+
+test('every module has a HUD icon', () => {
+  for (const id of MODULE_IDS) assert.match(MODULE_ICONS[id] ?? '', /^M/, id);
 });
