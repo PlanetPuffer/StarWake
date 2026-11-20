@@ -36,17 +36,24 @@ Impacts, for rocks, hulks and bodies alike (one `pushOut`):
 - **Severity** = clamp(closing speed / 40, 0, 1). Friction: the speed along the surface drops by
   35% × severity, so a glancing touch slides and a hard hit scrapes.
 - **Knock** (closing speed above 2, the existing damage threshold): lasts 0.25 + 0.6 × severity s. While
-  it runs, velocity re-aligns to the nose at 15% of `alignRate`, easing back to 100% as it ends, so the
-  ship drifts on the line the impact gave it instead of snapping back.
+  it runs the ship has 15% of its grip, easing back to 100% as it ends: the velocity turns onto the nose at
+  15% of `alignRate`, so the ship drifts on the line the impact gave it instead of snapping back, and the
+  pilot's pitch, yaw and roll work at 15% too, so the tumble below shows even while the aim is held.
 - **Tumble**: an angular kick of up to 2.5 rad/s × severity about the axis that turns the nose away from
-  the surface, decaying with a 0.25 s time constant. Steering still works throughout.
+  the surface, decaying with a 0.25 s time constant (up to about 36° of swing).
+- **Engines push along the nose** (found in review): the velocity turns toward the nose by a share of the
+  angle between them, not by a lerp of the two directions, which never turned a velocity pointing straight
+  back; and speed is only gained as far as the velocity points along the nose, so a head-on bounce does not
+  speed up tail-first. Side effect on ordinary flying: in a sustained full-rate turn the velocity lags the
+  nose by about 49° instead of 59°, a slightly tighter drift.
 - Damage is unchanged.
 
 Gravity, from every planet, moon and the star:
 
 - Surface pull = 0.02 × radius (u/s²): a 500-radius planet pulls 10 at its surface, a 100-radius moon 2.
   Ship acceleration is 40, so every pull can be escaped at any throttle.
-- It falls off as (radius / distance)², fading smoothly to nothing between 3 and 4 radii from the centre.
+- It falls off as (radius / distance)², fading smoothly to nothing between 2 and 3 radii from the centre (body surfaces sit 950–1950 from the
+  middle of the sector, so a longer reach would tug across the whole sector).
 - It acts on the player and enemies (added to velocity after each flight step, so the flight model turns
   it into drift you steer against). Bolts, missiles, mines, pickups and the drone ignore it: they are fast
   or short-lived, and their tuning assumes straight lines.
@@ -57,9 +64,11 @@ Moving or shoving rocks; mass per ship; orbits; gravity on projectiles; HUD for 
 
 ## Tests
 
-- A head-on crash keeps at most 15% of its closing speed and stays off the nose for the first 0.2 s, back
-  on it within 1.5 s; the nose turns away from the surface.
+- A head-on crash keeps at most 11% of its closing speed; a knock stays off the nose for the first 0.2 s and
+  is back on it within 3 s; the nose turns away from the surface, visibly even while the pilot holds the aim.
+- After a head-on bounce the ship never speeds up tail-first, and flies on its nose again within 3 s.
+- A crash scrapes off more speed along the surface the harder it hits; a knock and its tumble run out to 0.
 - A glancing touch (closing speed under 2) slides with no knock.
-- `gravityAt`: points at the body, inverse-square, scales with radius, zero past 4 radii, sums bodies.
-- In a sim: a ship flying past a planet is pulled toward it; one at the surface at full throttle away
+- `gravityAt`: points at the body, inverse-square, scales with radius, zero past 3 radii, sums bodies.
+- In a sim: a ship (and an enemy) flying past a planet is pulled toward it; one at the surface at full throttle away
   still climbs out. Existing crash, AI-avoidance and survival tests keep passing.

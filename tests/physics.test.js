@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { GRAVITY, gravityAt } from '../src/sim/gravity.js';
-import { FLIGHT_DEFAULTS as P, createFlightState, knockFlight, stepFlight, forwardOf } from '../src/sim/flight.js';
+import { FLIGHT_DEFAULTS as P, KNOCK, createFlightState, knockFlight, stepFlight, steerTo, forwardOf } from '../src/sim/flight.js';
 import { createSim } from '../src/sim/world.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -90,6 +90,48 @@ test('grinding into a surface does not wind the tumble up past one kick', () => 
   assert.ok(near(grind.spin.length(), once.spin.length(), 1e-9));
 });
 
+const AHEAD = new Vector3(0, 0, -1);
+const UP = new Vector3(0, 1, 0);
+/** One step as the game flies it: the pilot holds the aim on `aim` and steers the nose to it. */
+const hold = (s, aim, throttle = 0) => stepFlight(s, { ...steerTo(s, aim, UP), throttle, boost: false }, P, DT);
+const noseOffAim = (s, aim) => (forwardOf(s.quaternion, new Vector3()).angleTo(aim) * 180) / Math.PI;
+
+test('after a head-on bounce the ship never speeds up tail-first, and is flying on its nose again', () => {
+  const s = createFlightState({ quaternion: facingAlong(AHEAD) });
+  s.velocity.set(0, 0, 6); // what a head-on crash leaves: a little speed straight back off the rock
+  knockFlight(s, new Vector3(0, 0, 1), 1);
+  let back = 0;
+  for (let i = 0; i < 3 / DT; i++) {
+    hold(s, AHEAD, 1);
+    back = Math.max(back, s.velocity.z);
+  }
+  assert.ok(back <= 6 + 1e-9, `backed away at ${back}`);
+  assert.ok(offNose(s) < 2, `still ${offNose(s)}° off the nose`);
+  assert.ok(s.velocity.length() > 40, `only ${s.velocity.length()} u/s`);
+});
+
+test('a hard knock swings the nose visibly even while the pilot holds the aim, then the nose comes back', () => {
+  const s = createFlightState({ quaternion: facingAlong(AHEAD) });
+  knockFlight(s, new Vector3(1, 0, 0), 1); // a wall on the left
+  let swing = 0;
+  for (let i = 0; i < 0.6 / DT; i++) {
+    hold(s, AHEAD);
+    swing = Math.max(swing, noseOffAim(s, AHEAD));
+  }
+  assert.ok(swing > 15, `the nose only swung ${swing}°`);
+  for (let i = 0; i < 1.5 / DT; i++) hold(s, AHEAD);
+  assert.ok(noseOffAim(s, AHEAD) < 2, `still ${noseOffAim(s, AHEAD)}° off the aim`);
+});
+
+test('a knock and its tumble run out completely', () => {
+  const s = createFlightState();
+  knockFlight(s, new Vector3(0, 1, 0), 1);
+  fly(s, KNOCK.base + KNOCK.perSeverity + 0.1);
+  assert.equal(s.knock, 0);
+  fly(s, 3);
+  assert.equal(s.spin.length(), 0);
+});
+
 // ---------- in the sim ----------
 
 const largestRock = (sim) => sim.asteroids.reduce((a, b) => (b.radius > a.radius ? b : a));
@@ -111,8 +153,23 @@ test('a head-on crash into a rock keeps little of its speed and knocks the ship'
   const n = approach(sim, rock.pos, rock.radius, new Vector3(0, 0, -1), 60, 0.5);
   sim.step(DT, controls(sim, { throttle: 1 }));
   const v = sim.player.flight.velocity;
-  assert.ok(v.dot(n) >= 0 && v.dot(n) <= 0.15 * 60, `rebound ${v.dot(n)}`);
+  assert.ok(v.dot(n) >= 0 && v.dot(n) <= 0.11 * 60, `rebound ${v.dot(n)}`);
   assert.ok(sim.player.flight.knock > 0, 'no knock');
+});
+
+test('a crash scrapes off speed along the surface, more the harder it hits', () => {
+  const scrape = (closing) => {
+    const sim = createSim({ seed: 2 });
+    sim.invincible = true;
+    const rock = largestRock(sim);
+    approach(sim, rock.pos, rock.radius, new Vector3(30, 0, -closing), Math.hypot(30, closing), 0.3);
+    sim.player.flight.throttle = 0;
+    sim.step(DT, controls(sim));
+    return Math.abs(sim.player.flight.velocity.x);
+  };
+  const soft = scrape(3);
+  const hard = scrape(40);
+  assert.ok(hard < soft - 5, `along the surface: ${hard} after a hard hit, ${soft} after a soft one`);
 });
 
 test('a glancing touch slides along the rock with no knock', () => {
@@ -137,6 +194,19 @@ test('a ship flying past a planet is pulled toward it', () => {
   p.velocity.copy(tangent).setLength(P.minSpeed);
   for (let i = 0; i < 1 / DT; i++) sim.step(DT, controls(sim));
   assert.ok(p.velocity.dot(toward) > 1, `pull ${p.velocity.dot(toward)}`);
+});
+
+test('enemies feel the pull too', () => {
+  const sim = arena();
+  const planet = sim.bodies.find((b) => b.kind === 'planet');
+  const toward = planet.pos.clone().normalize();
+  const tangent = new Vector3().crossVectors(toward, new Vector3(0, 1, 0)).normalize();
+  const e = sim.spawnEnemy('dart', planet.pos.clone().addScaledVector(toward, -1.3 * planet.radius));
+  e.stun = 100; // drifting, so its own steering does not hide the pull
+  e.flight.quaternion.copy(facingAlong(tangent));
+  e.flight.velocity.copy(tangent).setLength(20);
+  for (let i = 0; i < 1 / DT; i++) sim.step(DT, controls(sim));
+  assert.ok(e.flight.velocity.dot(toward) > 0.5, `pull ${e.flight.velocity.dot(toward)}`);
 });
 
 test('a ship at a planet surface climbs out at full throttle', () => {

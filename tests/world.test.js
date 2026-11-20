@@ -522,6 +522,7 @@ test("spawnGroup's wingmen share the lead's heading, given or not", () => {
 test('with aim assist off, a close target inside its own angular size is still on target', () => {
   const sim = createSim({ seed: 1, tuning: { ...TUNING_DEFAULTS, aimAssist: 0 } });
   const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -40));
+  dart.flight.quaternion.identity(); // nose on -Z, flying away nose first
   dart.flight.velocity.set(0, 0, -60); // keeping pace with the player: the lead is the dart itself
   setPlayer(sim, new Vector3(0, 0, -1).applyAxisAngle(new Vector3(0, 1, 0), 1.5 * DEG));
   sim.step(DT, hold(sim));
