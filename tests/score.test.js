@@ -37,7 +37,7 @@ function inject(sim, kind, pos) {
 
 test('the scoring events are known', () => {
   for (const type of ['kill', 'sectorClear', 'drop', 'pickup']) assert.ok(EVENT_TYPES.includes(type), type);
-  assert.deepEqual(POINTS, { dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250 });
+  assert.deepEqual(POINTS, { dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, leech: 90, jelly: 160, spore: 20, mimic: 200 });
   assert.equal(COMBO_WINDOW, 3);
   assert.equal(COMBO_MAX, 8);
 });

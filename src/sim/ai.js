@@ -3,10 +3,11 @@
 // sow mines across your path, Missile frigates keep their distance and launch missiles, Shield drones shelter
 // their allies, Gunboats sit beside you and fire their turrets. The bosses circle you while their parts fight
 // (turrets fire at you from their side of the hull): a carrier's hangar bays launch fighters, and a dreadnought
-// sweeps a beam across you.
+// sweeps a beam across you. The creatures: Leeches fly at you to latch on, Spore jellies drift near and pulse,
+// Spores home in, and Mimic rocks sit still until they wake, then circle and lunge.
 // Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
-// hangar bay's `scramble`, a dreadnought's `charge`).
+// hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`).
 import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
 import { BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
@@ -56,6 +57,23 @@ export const ROLE_STATS = {
   turret: { hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
   hangar: { hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   vent: { hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  // The creatures. A jelly's brood bursts from it when it dies; a disguised creature starts hidden (see the world).
+  leech: {
+    hull: 18, shield: 0, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 115, minSpeed: 10, accel: 70, pitchRate: 2.4, yawRate: 2.2, rollRate: 3.0, alignRate: 3.5 },
+  },
+  jelly: {
+    hull: 70, shield: 0, fireInterval: Infinity, brood: 'spore',
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 22, minSpeed: 0, accel: 10, pitchRate: 0.8, yawRate: 0.8, rollRate: 1.0, alignRate: 1.0 },
+  },
+  spore: {
+    hull: 6, shield: 0, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 5, accel: 30, pitchRate: 1.6, yawRate: 1.6, rollRate: 2.0, alignRate: 2.0 },
+  },
+  mimic: {
+    hull: 110, shield: 0, fireInterval: Infinity, disguised: true,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
+  },
 };
 
 const AIM_TIME = 1.6;          // a sniper aims this long before it fires…
@@ -81,6 +99,18 @@ const GUNBOAT_RANGE = 450;     // …and its turrets fire inside this range
 const BOSS_CIRCLE = 150;       // a boss aims this far along its circle round the player, so it keeps moving
 const TURRET_RANGE = 500;
 const SCRAMBLE_RETRY = 1;      // a bay with its carrier's fighters all out tries again this soon
+export const LEECH_MAX = 3;    // at most this many leeches latch at once…
+const LEECH_WAIT = 20;         // …the rest wait this far off
+const JELLY_STAND = 120;       // a jelly drifts toward a point this far from the player…
+const JELLY_REACH = 220;       // …and pulses only this close,
+export const JELLY_PULSE = 4;  // every this many seconds
+export const SPORE_LIFE = 12;  // a spore withers after this long
+export const MIMIC_SLEEP = 30; // a dormant mimic wakes after this long at most
+export const MIMIC_GAP = 3;    // an awake mimic lunges this often…
+const LUNGE_TIME = 2.5;        // …for at most this long: it coils (slows below COIL_SPEED, turning to face them),
+const COIL_SPEED = 12;         // …then springs, boosting while its nose stays within LUNGE_CONE of them,
+const LUNGE_CONE = (20 * Math.PI) / 180;
+const MIMIC_CIRCLE = 80;       // circling this far from the player between lunges
 
 const STEER_GAIN = 2.5;
 const BANK = 0.7;
@@ -115,6 +145,7 @@ const _right = new Vector3();
 const _fwd = new Vector3();
 const _a = new Vector3();
 const _b = new Vector3();
+const _c = new Vector3();
 const _desired = new Vector3();
 const _steer = new Vector3(); // steer()'s own scratch, so callers may pass _desired as the seek direction
 const _avoid = new Vector3();
@@ -550,6 +581,80 @@ function hangar(ship, sim, dt) {
   return SCRAMBLE;
 }
 
+/** Straight at the player, flat out. */
+function seek(ship, sim, avoidWeight, boost = false) {
+  _desired.copy(target(sim).position).sub(ship.flight.position);
+  if (_desired.lengthSq() < 1e-12) forwardOf(ship.flight.quaternion, _desired);
+  return { ...steer(ship, sim, _desired.normalize(), avoidWeight), throttle: 1, boost, fire: false };
+}
+
+/**
+ * A leech flies straight at the player; the world latches it on contact and pins it while it rides. With LEECH_MAX
+ * already latched it waits LEECH_WAIT off.
+ */
+function leech(ship, sim) {
+  if (ship.ai.mode === 'latched') return HOLD;
+  const riders = sim.enemies.filter((e) => e.alive && e.role === 'leech' && e.ai.mode === 'latched').length;
+  if (riders < LEECH_MAX) return seek(ship, sim, 0.5);
+  const t = target(sim);
+  _a.copy(ship.flight.position).sub(t.position);
+  if (_a.lengthSq() < 1e-12) _a.set(0, 1, 0);
+  return flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a.normalize(), LEECH_WAIT), ROLE_STATS.leech.flight);
+}
+
+/** A jelly drifts toward a point JELLY_STAND from the player and, within JELLY_REACH, pulses every JELLY_PULSE. */
+function jelly(ship, sim, dt) {
+  const ai = ship.ai, t = target(sim);
+  ai.timer -= dt;
+  _a.copy(ship.flight.position).sub(t.position);
+  const d = _a.length();
+  if (d < 1e-6) _a.set(0, 0, 1);
+  const move = flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a.normalize(), JELLY_STAND), ROLE_STATS.jelly.flight);
+  if (ai.timer > 0 || !visible(sim) || d > JELLY_REACH) return move;
+  ai.timer = JELLY_PULSE;
+  return { ...move, act: 'pulse' };
+}
+
+/**
+ * A mimic: dormant, it holds still (the world wakes it). Awake, it circles MIMIC_CIRCLE from the player and every
+ * MIMIC_GAP lunges at them for up to LUNGE_TIME (the world ends a lunge that bites).
+ */
+function mimic(ship, sim, dt) {
+  const ai = ship.ai;
+  if (ai.mode === 'dormant') return HOLD;
+  ai.timer -= dt;
+  if (ai.mode === 'lunge') {
+    if (ai.timer > 0 && visible(sim)) return lunge(ship, sim);
+    ai.mode = 'circle';
+    ai.timer = MIMIC_GAP;
+  }
+  if (ai.timer <= 0 && visible(sim)) {
+    ai.mode = 'lunge';
+    ai.timer = LUNGE_TIME;
+    return lunge(ship, sim);
+  }
+  const t = target(sim);
+  _a.copy(ship.flight.position).sub(t.position);
+  if (_a.lengthSq() < 1e-12) _a.set(0, 0, 1);
+  _a.normalize();
+  _b.crossVectors(ai.axis, _a);
+  if (_b.lengthSq() < 1e-6) _b.crossVectors(_c.set(0, 1, 0), _a);
+  _a.addScaledVector(_b.normalize(), 0.6).normalize(); // a little way round the circle, so it keeps moving
+  return flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a, MIMIC_CIRCLE), ROLE_STATS.mimic.flight);
+}
+
+/**
+ * A mimic's lunge: it turns to face the player and coils, slowing below COIL_SPEED so its drift is gone, then
+ * springs at them, boosting while its nose stays within LUNGE_CONE of them.
+ */
+function lunge(ship, sim) {
+  const f = ship.flight, go = seek(ship, sim, 0.3);
+  const onThem = forwardOf(f.quaternion, _fwd).angleTo(_desired) < LUNGE_CONE;
+  go.boost = onThem && (f.boosting || f.velocity.length() < COIL_SPEED);
+  if (!go.boost) go.throttle = -1;
+  return go;
+}
+
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
   if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
@@ -568,14 +673,22 @@ export function createAiState(role, rng) {
   }
   if (role === 'turret') return { aim: new Vector3() };
   if (role === 'hangar') return { timer: rng.range(2, 4) };
+  if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3() };
+  if (role === 'jelly') return { timer: rng.range(1.5, 3) };
+  if (role === 'spore') return { life: SPORE_LIFE };
+  if (role === 'mimic') return { mode: 'dormant', timer: MIMIC_SLEEP, axis: randomUnit(rng, new Vector3()) };
   return { charge: 0 };
 }
 
-const BEHAVIOURS = { dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: circle, dreadnought, turret, hangar, vent: () => HOLD };
+const BEHAVIOURS = {
+  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: circle, dreadnought, turret, hangar, vent: () => HOLD,
+  leech, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic,
+};
 
-/** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh. */
+/** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge ends. */
 const INTERRUPTS = {
   sniper(ai) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; },
+  mimic(ai) { if (ai.mode === 'lunge') { ai.mode = 'circle'; ai.timer = MIMIC_GAP; } },
 };
 
 /** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire. */
