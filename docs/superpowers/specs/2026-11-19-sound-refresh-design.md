@@ -35,10 +35,14 @@ Music (`src/audio/music.js`, pure planning in `planMusic(seed, environment)` so 
 - Tempo is 96 BPM in 16th-note steps, scheduled about 120 ms ahead on the audio clock by a 25 ms timer
   (started with the first sector's music), so it keeps time through menus.
 - Layers by intensity:
-  - **calm**: hangar, title, arriving, breathers. Pad chords and a soft arpeggio.
+  - **calm**: arriving and breathers. Pad chords and a soft arpeggio. (The title, hangar, summary and pause
+    screens stay silent, as before: the audio context only runs in flight, and starts on the first launch.)
   - **fight**: waves. Adds the bass line, kick and hats.
   - **lift**: the gate is open. Fight minus the kick, the arpeggio up an octave.
-  - Layers fade in and out over a bar, never cut.
+  - Layers fade in and out over a bar, never cut: every voice always plays, and the layer gains (pad, arp,
+    bass, kick, hat) alone thin the band out or fill it in (found in review: the first build stopped the
+    notes at the end of a wave, so the fade had nothing to fade).
+  - The arpeggio sits an octave over the pad (two in a lift), so it stays under about 2.7 kHz.
 - The pad replaces today's hum. The engine noise stays as it is.
 - Music sits under the effects (about -10 dB against weapons) and follows M (mute) and pause like
   everything else.
@@ -53,7 +57,7 @@ Weapons (same calls from `main.js`, new insides):
 | Enemy blaster | A lower, buzzier saw with a wobble (FM), so incoming fire never sounds like yours. |
 | Missiles | An ignition pop, then a rising whoosh. |
 | Lance | A charge whine, then a heavy sweep (unchanged: it was already its own). |
-| Flak | A hollow pop. |
+| Flak | A pop (unchanged: already its own). |
 | Mines | A dull thunk. |
 | EMP | A deep wub. |
 | Hits | Shield hits ring like glass; hull hits crunch. |
@@ -67,7 +71,11 @@ Stereo panning by position (a good follow-up), samples, a music volume slider.
 ## Tests
 
 - `planMusic` is deterministic per seed, stays in its environment's scale, and differs between seeds.
-- Layer gains follow intensity: calm has no drums, fight has all layers, lift has no kick.
+- Every voice plays at every intensity; layer gains follow intensity: calm has no bass or drums, fight has
+  all layers, lift has no kick.
+- Driven through a fake context and a hand-driven timer: the music plays every voice it plans, never in the
+  past, on one timer however often the sector changes; a wave's end fades the layers rather than stopping
+  the notes; the layers start at their calm levels.
 - The scheduler queues notes only up to its lookahead and never twice for a step (fake clock).
 - Every weapon voice uses a distinct set of oscillator and filter types (a fingerprint over a fake
   AudioContext), so two weapons can't silently collapse into the same sound again.

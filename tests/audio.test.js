@@ -70,16 +70,22 @@ test('muted follows setMuted, even when silent', () => {
   assert.equal(audio.muted, false);
 });
 
-/** A Web Audio stand-in that records every source and filter a sound builds, with its type. */
+/**
+ * A Web Audio stand-in that records every source and filter a sound builds, with its type (`log`), when each
+ * source starts (`starts`, against the clock), and every gain fade's target (`targets`).
+ */
 function fakeContext() {
   const log = [];
-  const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} });
+  const starts = [];
+  const targets = [];
+  let clock = null;
+  const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime: (v) => targets.push(v) });
   const node = (kind, extra = {}) => {
     const n = { kind, connect: (to) => to, disconnect() {}, start() {}, stop() {}, gain: param(), frequency: param(), detune: param(), Q: param(), ...extra };
     return n;
   };
   class Ctx {
-    constructor() { this.currentTime = 0; this.state = 'running'; this.sampleRate = 8000; this.destination = node('out'); }
+    constructor() { this.currentTime = 0; this.state = 'running'; this.sampleRate = 8000; this.destination = node('out'); clock = this; }
     resume() { return Promise.resolve(); }
     suspend() { return Promise.resolve(); }
     createGain() { return node('gain'); }
@@ -89,7 +95,7 @@ function fakeContext() {
       const o = node('osc');
       let type = 'sine';
       Object.defineProperty(o, 'type', { get: () => type, set: (v) => { type = v; } });
-      o.start = () => log.push(`osc:${type}`);
+      o.start = (t) => { log.push(`osc:${type}`); starts.push({ t: t ?? clock.currentTime, now: clock.currentTime }); };
       return o;
     }
     createBiquadFilter() {
@@ -99,10 +105,67 @@ function fakeContext() {
       f.connect = (to) => { log.push(`filter:${type}`); return to; };
       return f;
     }
-    createBufferSource() { const s = node('noise'); s.start = () => log.push('noise'); return s; }
+    createBufferSource() {
+      const s = node('noise');
+      s.start = (t) => { log.push('noise'); starts.push({ t: t ?? clock.currentTime, now: clock.currentTime }); };
+      return s;
+    }
   }
-  return { Ctx, log };
+  return { Ctx, log, starts, targets, clock: () => clock };
 }
+
+/** A timer the test drives by hand: `every` registers, `fire()` runs them all. */
+function fakeTimer() {
+  const timers = [];
+  return { timers, every: (fn) => timers.push(fn), fire: () => timers.forEach((fn) => fn()) };
+}
+
+/** Run the music for `seconds` of audio clock, ticking the scheduler every 25 ms. */
+function playFor(fake, timer, seconds) {
+  const ctx = fake.clock();
+  const end = ctx.currentTime + seconds;
+  while (ctx.currentTime < end) {
+    ctx.currentTime += 0.025;
+    timer.fire();
+  }
+}
+
+test('the music plays every voice it plans, never in the past, on one timer however often the sector changes', () => {
+  const fake = fakeContext();
+  const timer = fakeTimer();
+  const audio = createAudio(fake.Ctx, { every: timer.every });
+  assert.equal(timer.timers.length, 0, 'no timer before there is music');
+  audio.setMusic(3, 'belt');
+  audio.setMusic(4, 'corona');
+  assert.equal(timer.timers.length, 1);
+  audio.setIntensity('fight');
+  fake.starts.length = 0;
+  playFor(fake, timer, 6);
+  assert.ok(fake.starts.length > 40, `only ${fake.starts.length} notes in 6 s of a fight`);
+  for (const s of fake.starts) assert.ok(s.t >= s.now - 1e-9, `a note at ${s.t} scheduled at ${s.now}`);
+});
+
+test('when a wave ends the band fades out instead of stopping dead', () => {
+  const fake = fakeContext();
+  const timer = fakeTimer();
+  const audio = createAudio(fake.Ctx, { every: timer.every });
+  audio.setMusic(3, 'belt');
+  audio.setIntensity('fight');
+  playFor(fake, timer, 2);
+  fake.targets.length = 0;
+  audio.setIntensity('calm');
+  assert.deepEqual([...fake.targets].sort(), [0, 0, 0, 0.6, 1], 'each layer fades to its calm level');
+  fake.log.length = 0;
+  playFor(fake, timer, 0.6);
+  assert.ok(fake.log.includes('osc:sawtooth'), 'the bass stopped at once instead of fading with its layer');
+  assert.ok(fake.log.includes('noise'), 'the hats stopped at once instead of fading with their layer');
+});
+
+test('the layers start at their calm levels rather than fading down to them', () => {
+  const fake = fakeContext();
+  createAudio(fake.Ctx, { every: fakeTimer().every });
+  assert.equal(fake.targets.length, 0);
+});
 
 test('every weapon, hit and blast has a sound of its own', () => {
   const { Ctx, log } = fakeContext();

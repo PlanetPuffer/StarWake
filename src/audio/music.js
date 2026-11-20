@@ -1,10 +1,11 @@
 // Generative music, planned here and played by audio.js. Each environment has its own key and mode; the
 // sector's seed picks a chord progression and the patterns over it, so every sector sounds its own. Layers
 // follow the fight: calm (pad and arpeggio) on arrival and between waves, a full band in a wave, and a lift
-// with the kick dropped once the gate is open.
+// with the kick dropped once the gate is open. Every voice always plays; the layer gains (audio.js) fade them
+// in and out, so the band never cuts off.
 import { createRng } from '../core/rng.js';
 
-export const BPM = 96;
+const BPM = 96;
 export const STEPS = 16;                    // sixteenth notes in a bar
 export const STEP_DUR = 60 / BPM / 4;       // seconds per step
 
@@ -13,7 +14,7 @@ const LYDIAN = [0, 2, 4, 6, 7, 9, 11];
 const PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
 const DORIAN = [0, 2, 3, 5, 7, 9, 10];
 
-/** Each environment's key: `root` as a MIDI note (around the bass's octave) and the scale's intervals. */
+/** Each environment's key: `root` as a MIDI note (the bass plays an octave under it) and the scale's intervals. */
 export const KEYS = Object.freeze({
   belt: { root: 50, scale: MINOR },        // D minor
   ringed: { root: 53, scale: LYDIAN },     // F lydian: wide and bright
@@ -66,14 +67,16 @@ const chordTones = (environment, degree) => [0, 2, 4].map((i) => degreeNote(envi
 
 export const intensityFor = (phase) => (phase === 'wave' ? 'fight' : phase === 'gate' ? 'lift' : 'calm');
 
-/** How loud each layer plays at an intensity (the kick's absence in a lift is in notesAt). */
+/** How loud each layer plays at an intensity: the only thing that thins the band out or fills it in. */
 export function layerGains(intensity) {
-  return intensity === 'calm' ? { pad: 1, arp: 0.6, bass: 0, drums: 0 } : { pad: 1, arp: 1, bass: 1, drums: 1 };
+  if (intensity === 'calm') return { pad: 1, arp: 0.6, bass: 0, kick: 0, hat: 0 };
+  return { pad: 1, arp: 1, bass: 1, kick: intensity === 'lift' ? 0 : 1, hat: 1 };
 }
 
 /**
  * The notes that start on `step` of `bar` (bars loop over the progression): `{ voice, midi?, length? }` with
- * `length` in steps. The pad holds the bar's chord; the others follow their patterns.
+ * `length` in steps. The pad holds the bar's chord; the others follow their patterns. Intensity only lifts the
+ * arpeggio an octave once the gate is open; which layers are heard is up to `layerGains`.
  */
 export function notesAt(plan, bar, step, intensity) {
   const env = plan.environment;
@@ -82,10 +85,9 @@ export function notesAt(plan, bar, step, intensity) {
   const out = [];
   if (step === 0) for (const midi of tones) out.push({ voice: 'pad', midi: midi + 12, length: STEPS });
   const a = plan.arp[step];
-  if (a >= 0) out.push({ voice: 'arp', midi: (a === 3 ? tones[0] + 12 : tones[a]) + (intensity === 'lift' ? 36 : 24), length: 1 });
-  if (intensity === 'calm') return out;
+  if (a >= 0) out.push({ voice: 'arp', midi: (a === 3 ? tones[0] + 12 : tones[a]) + (intensity === 'lift' ? 24 : 12), length: 1 });
   for (const [s, fifth] of plan.bass) if (s === step) out.push({ voice: 'bass', midi: degreeNote(env, degree + fifth) - 12, length: 2 });
-  if (intensity === 'fight' && plan.kick.includes(step)) out.push({ voice: 'kick' });
+  if (plan.kick.includes(step)) out.push({ voice: 'kick' });
   if (plan.hat.includes(step)) out.push({ voice: 'hat' });
   return out;
 }

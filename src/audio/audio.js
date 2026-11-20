@@ -1,5 +1,5 @@
-// Every sound is synthesized with Web Audio: the music (planned in music.js), the engine
-// hum, blasters, hits, explosions, boost, the shield-down alarm, and the
+// Every sound is synthesized with Web Audio: the music (planned in music.js),
+// the engine hum, blasters, hits, explosions, boost, the shield-down alarm, and the
 // secondaries (lock ticks and tone, missiles, the lance's charge and beam, flak,
 // mines and the EMP), the scatter gun and rail driver, and the modules (cloak on
 // and off, the repair hum, overdrive, the drone's launch). Without an
@@ -45,7 +45,8 @@ function noiseBuffer(ctx, seconds, brown) {
   return buf;
 }
 
-export function createAudio(Ctx = globalThis.AudioContext) {
+/** `every(fn, ms)` runs the music's scheduler on a timer (tests pass their own to drive it by hand). */
+export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) => setInterval(fn, ms) } = {}) {
   if (typeof Ctx !== 'function') return silent();
   let ctx;
   try {
@@ -95,9 +96,11 @@ export function createAudio(Ctx = globalThis.AudioContext) {
   const musicBus = ctx.createGain();
   musicBus.gain.value = MUSIC_LEVEL;
   musicBus.connect(master);
+  let intensity = 'calm';
   const layer = {};
-  for (const name of ['pad', 'arp', 'bass', 'drums']) {
+  for (const [name, level] of Object.entries(layerGains(intensity))) {
     layer[name] = ctx.createGain();
+    layer[name].gain.value = level;
     layer[name].connect(musicBus);
   }
   const padTone = ctx.createBiquadFilter();
@@ -135,19 +138,17 @@ export function createAudio(Ctx = globalThis.AudioContext) {
       tone('sawtooth', hz(n.midi), hz(n.midi), t, n.length * STEP_DUR, 0.16, f);
     },
     kick(n, t) {
-      tone('sine', 130, 42, t, 0.2, 0.5, layer.drums);
+      tone('sine', 130, 42, t, 0.2, 0.5, layer.kick);
     },
     hat(n, t) {
-      burst(t, 0.035, 0.06, 'highpass', 8000, 6000, layer.drums);
+      burst(t, 0.035, 0.06, 'highpass', 8000, 6000, layer.hat);
     },
   };
   let plan = null;
-  let intensity = 'calm';
   function setLayers(at) {
     const gains = layerGains(intensity);
     for (const name of Object.keys(layer)) layer[name].gain.setTargetAtTime(gains[name], at, LAYER_FADE);
   }
-  setLayers(0);
   const scheduler = createScheduler({
     now: () => ctx.currentTime,
     stepDur: STEP_DUR,
@@ -425,8 +426,9 @@ export function createAudio(Ctx = globalThis.AudioContext) {
       scheduler.start();
       if (ticking) return;
       ticking = true;
-      // A timer rather than the game loop, so the music keeps time through menus; a suspended context (pause) is skipped.
-      setInterval(() => {
+      // A timer rather than the game loop, so a slow frame never starves the queue; while the context is
+      // suspended (pause, menus) nothing is queued.
+      every(() => {
         if (ctx.state === 'running') scheduler.tick();
       }, MUSIC_TICK);
     },

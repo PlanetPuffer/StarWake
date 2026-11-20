@@ -31,11 +31,9 @@ const voicesIn = (plan, intensity) => {
   return v;
 };
 
-test('calm is pad and arpeggio only; a fight adds bass and drums; the open gate drops the kick', () => {
+test('every voice plays at every intensity, so the layer gains alone fade the band in and out', () => {
   const plan = planMusic(11, 'nebula');
-  assert.deepEqual([...voicesIn(plan, 'calm')].sort(), ['arp', 'pad']);
-  assert.deepEqual([...voicesIn(plan, 'fight')].sort(), ['arp', 'bass', 'hat', 'kick', 'pad']);
-  assert.deepEqual([...voicesIn(plan, 'lift')].sort(), ['arp', 'bass', 'hat', 'pad']);
+  for (const intensity of ['calm', 'fight', 'lift']) assert.deepEqual([...voicesIn(plan, intensity)].sort(), ['arp', 'bass', 'hat', 'kick', 'pad'], intensity);
 });
 
 test('the open gate lifts the arpeggio an octave', () => {
@@ -44,10 +42,19 @@ test('the open gate lifts the arpeggio an octave', () => {
   assert.equal(arps('lift'), arps('fight') + 12);
 });
 
-test('layer gains follow the intensity', () => {
-  assert.deepEqual(layerGains('calm'), { pad: 1, arp: 0.6, bass: 0, drums: 0 });
-  assert.deepEqual(layerGains('fight'), { pad: 1, arp: 1, bass: 1, drums: 1 });
-  assert.deepEqual(layerGains('lift'), { pad: 1, arp: 1, bass: 1, drums: 1 });
+test('calm is pad and a soft arpeggio; a fight adds bass, kick and hats; the open gate drops the kick', () => {
+  assert.deepEqual(layerGains('calm'), { pad: 1, arp: 0.6, bass: 0, kick: 0, hat: 0 });
+  assert.deepEqual(layerGains('fight'), { pad: 1, arp: 1, bass: 1, kick: 1, hat: 1 });
+  assert.deepEqual(layerGains('lift'), { pad: 1, arp: 1, bass: 1, kick: 0, hat: 1 });
+});
+
+test('the arpeggio stays below about 2.7 kHz, even lifted', () => {
+  for (const env of ENVIRONMENTS) for (let seed = 0; seed < 8; seed++) {
+    const plan = planMusic(seed, env);
+    for (let step = 0; step < STEPS; step++) for (const n of notesAt(plan, 0, step, 'lift')) {
+      if (n.voice === 'arp') assert.ok(n.midi <= 100, `${env} ${seed}: MIDI ${n.midi}`);
+    }
+  }
 });
 
 test('a wave is a fight, the open gate a lift, anything else calm', () => {
