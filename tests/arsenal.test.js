@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, SECONDARY_IDS, statsFor } from '../src/sim/arsenal.js';
+import { ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, statsFor } from '../src/sim/arsenal.js';
 
 // The spec's tables (docs/superpowers/specs/2026-11-19-arsenal-design.md), level 1 then level 5.
 const SPEC = {
@@ -21,8 +21,39 @@ test("every secondary's level 1 and level 5 stats match the spec", () => {
   }
 });
 
+// Arsenal II: primaries, shields and modules (plan docs/superpowers/plans/2026-11-19-arsenal-2.md, Task 1).
+const SPEC_II = {
+  pulse: [{ rate: 8, damage: 10 }, { rate: 12, damage: 16 }],
+  scatter: [{ pellets: 8, cone: 5, rate: 2.2, damage: 6, range: 300 }, { rate: 3, damage: 9 }],
+  rail: [{ rate: 1.4, damage: 55, pierce: 2 }, { rate: 2, damage: 90, pierce: 4 }],
+  standard: [{ capacity: 50, regenDelay: 3, regenRate: 15 }, { capacity: 80, regenRate: 22 }],
+  rapid: [{ capacity: 35, regenDelay: 1.2, regenRate: 25 }, { capacity: 55, regenRate: 35 }],
+  bulwark: [{ capacity: 90, regenDelay: 5, regenRate: 10 }, { capacity: 140, regenRate: 15 }],
+  nova: [{ capacity: 45, novaRadius: 40, novaDamage: 40 }, { capacity: 70, novaDamage: 80 }],
+  cloak: [{ duration: 4, cooldown: 20 }, { duration: 7, cooldown: 12 }],
+  repair: [{ amount: 25, duration: 3, cooldown: 30 }, { amount: 50, cooldown: 20 }],
+  overdrive: [{ duration: 5, cooldown: 25, rateMul: 1.6, damageMul: 1.25 }, { duration: 8, cooldown: 15 }],
+  drone: [{ duration: 15, cooldown: 30 }, { duration: 25, cooldown: 20 }],
+};
+
+test("every primary, shield and module's level 1 and level 5 stats match the spec", () => {
+  for (const [id, [l1, l5]] of Object.entries(SPEC_II)) {
+    const a = statsFor(id, 1), b = statsFor(id, 5);
+    for (const [k, v] of Object.entries(l1)) assert.equal(a[k], v, `${id} level 1 ${k}`);
+    for (const [k, v] of Object.entries(l5)) assert.equal(b[k], v, `${id} level 5 ${k}`);
+  }
+});
+
+test('the id lists hold every item of their kind once, in catalogue order', () => {
+  assert.deepEqual(PRIMARY_IDS, ['pulse', 'scatter', 'rail']);
+  assert.deepEqual(SHIELD_IDS, ['standard', 'rapid', 'bulwark', 'nova']);
+  assert.deepEqual(MODULE_IDS, ['cloak', 'repair', 'overdrive', 'drone']);
+  assert.deepEqual(SECONDARY_IDS, ['seeker', 'swarm', 'lance', 'flak', 'mines', 'emp']);
+  for (const id of Object.keys(ITEMS)) assert.ok(typeof ITEMS[id].name === 'string' && typeof ITEMS[id].blurb === 'string', id);
+});
+
 test('levels in between move monotonically from level 1 to level 5', () => {
-  for (const id of SECONDARY_IDS) {
+  for (const id of Object.keys(ITEMS)) {
     for (const k of Object.keys(ITEMS[id].l1)) {
       const vals = [1, 2, 3, 4, 5].map((lv) => statsFor(id, lv)[k]);
       const up = vals[4] >= vals[0];
@@ -32,10 +63,10 @@ test('levels in between move monotonically from level 1 to level 5', () => {
 });
 
 test('counts are whole numbers at every level', () => {
-  for (const id of SECONDARY_IDS) {
+  for (const id of Object.keys(ITEMS)) {
     for (let lv = 1; lv <= 5; lv++) {
       const s = statsFor(id, lv);
-      for (const k of ['charges', 'targets', 'perTarget', 'maxLive']) if (k in s) assert.ok(Number.isInteger(s[k]), `${id} ${k} at ${lv}`);
+      for (const k of ['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets']) if (k in s) assert.ok(Number.isInteger(s[k]), `${id} ${k} at ${lv}`);
     }
   }
 });
