@@ -64,8 +64,9 @@ void main() {
       col = mix(col, uC1, smoothstep(0.2, 0.55, h + detail * 0.1));
       float crater = smoothstep(0.55, 0.7, fbm(p * 7.0 + 4.0, 3));
       col *= 1.0 - crater * 0.35;
-    } else if (uType == 1) {
-      col = mix(uC1, uC0, smoothstep(-0.2, 0.4, h));
+    } else if (uType == 1) { // ice: blue basins in the steep colour, rising through the low to the high snow
+      col = mix(uC2, uC0, smoothstep(-0.45, -0.05, h));
+      col = mix(col, uC1, smoothstep(0.15, 0.5, h + detail * 0.1));
       float cracks = 1.0 - smoothstep(0.0, 0.025, abs(fbm(p * 5.0 + 2.0, 4)));
       col = mix(col, uC2, cracks * 0.7);
     } else if (uType == 3) { // desert: sand in long dune bands, darker mesas on the heights

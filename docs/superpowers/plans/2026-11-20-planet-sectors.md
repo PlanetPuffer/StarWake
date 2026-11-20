@@ -138,7 +138,10 @@ merge, server and artifact.
 ## Built
 
 - Every planet of a descendable type wears one of its biome's ground palettes, so rocky and ice planets in space
-  changed colour too, to match the surface under them.
+  changed colour too, to match the surface under them. The ice shader was written for the old palettes' order
+  (light, mid, dark) and spread the ground's near-white high colour over its lows; it now shades like rocky ground,
+  steep-blue basins rising through the low colour to the high snow. Checked by eye against main's ice planets
+  through the game's renderer (a shader has no unit test here).
 - The descent planet is drawn from its own fork, so the rest of a sector's plan is the same with or without it.
 - The space leg's atmosphere trigger needs the `descend` phase: diving at the planet during the wave just meets the
   planet, as in any sector.
