@@ -163,6 +163,24 @@ test("a tank's blast the player set off is multiplied on a breached target, neve
   close(marked.playerLoss, plain.playerLoss);
 });
 
+/** A gunboat sunk into the ground under the player's start for one step: what scraping the ground costs it. */
+function scraped(prep) {
+  const sim = inRun('rocky', 6, 1);
+  const { x, z } = sim.startPoint;
+  const e = sim.spawnEnemy('gunboat', new Vector3(x, sim.terrain.surfaceAt(x, z) - 1, z));
+  e.dmg.shield = e.dmg.shieldMax = 0;
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  e.stun = 1e3;
+  prep(e);
+  sim.player.flight.position.copy(high(sim));
+  sim.step(DT, controls(sim));
+  return e;
+}
+
+test("damage that is not the player's is never multiplied on a breached target", () => {
+  assert.equal(ratio(scraped), 1);
+});
+
 test('a ward still applies under a breach', () => {
   const sim = arena();
   const e = parked(sim, 'dart', 120);

@@ -24,35 +24,38 @@ function ringGeometry() {
   return new THREE.BufferGeometry().setFromPoints(pts);
 }
 
-export function createBreachMarks(scene, max = 24) {
+/** Rings are made as more targets are breached at once than ever before, and kept: a breach never goes unmarked. */
+export function createBreachMarks(scene) {
   const geometry = ringGeometry();
-  const rings = Array.from({ length: max }, () => {
+  const rings = [];
+  const addRing = () => {
     const ring = new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({
       color: COLOR, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
     }));
-    ring.visible = false;
     ring.frustumCulled = false;
     scene.add(ring);
-    return ring;
-  });
+    rings.push(ring);
+  };
   let shown = 0;
 
   return {
     /** How many marks are drawn. */
     get shown() { return shown; },
-    /** Mark each of `targets` (`{ pos, radius, breach }`, the first `max`), facing `camera`. */
+    /** Mark each of `targets` (`{ pos, radius, breach }`), facing `camera`. */
     sync(targets, time, camera) {
-      shown = Math.min(targets.length, max);
+      shown = targets.length;
+      while (rings.length < shown) addRing();
       const pulse = 0.5 + 0.5 * Math.sin(time * PULSE_HZ * Math.PI * 2);
-      rings.forEach((ring, i) => {
+      for (let i = 0; i < rings.length; i++) {
+        const ring = rings[i];
         ring.visible = i < shown;
-        if (!ring.visible) return;
+        if (!ring.visible) continue;
         const { pos, radius, breach } = targets[i];
         ring.position.copy(pos);
         ring.quaternion.copy(camera.quaternion);
         ring.scale.setScalar(radius * SPREAD * (1 + 0.08 * pulse));
         ring.material.opacity = markOpacity(breach) * (0.65 + 0.35 * pulse);
-      });
+      }
     },
     dispose() {
       for (const r of rings) {

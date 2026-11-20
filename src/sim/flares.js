@@ -8,7 +8,7 @@ const FLARE_DRAG = 0.35; // a flare keeps this share of its speed each second
 export function createFlares(max = 32) {
   const slots = Array.from({ length: max }, (_, index) => ({
     // id is new for every flare, so a missile lured to one never follows the next flare in its slot.
-    index, id: 0, alive: false, life: 0, lure: 0, prev: new Vector3(),
+    index, id: 0, alive: false, life: 0, lure: 0,
     flight: { position: new Vector3(), velocity: new Vector3() },
   }));
   const free = slots.slice().reverse();
@@ -26,7 +26,6 @@ export function createFlares(max = 32) {
       f.life = life;
       f.lure = lure;
       f.flight.position.copy(pos);
-      f.prev.copy(pos);
       f.flight.velocity.copy(vel);
       api.activeCount++;
       return f;
@@ -48,7 +47,6 @@ export function createFlares(max = 32) {
           continue;
         }
         f.flight.velocity.multiplyScalar(FLARE_DRAG ** dt);
-        f.prev.copy(f.flight.position);
         f.flight.position.addScaledVector(f.flight.velocity, dt);
       }
     },

@@ -328,8 +328,8 @@ test('a burnt-out flare stops glowing', () => {
   assert.equal(view.glowing, 0);
 });
 
-test('a breach mark shows on each breached target, as many as the pool holds', () => {
-  const scene = new Group(), marks = createBreachMarks(scene, 4);
+test('a breach mark shows on every breached target, however many there are', () => {
+  const scene = new Group(), marks = createBreachMarks(scene);
   const marked = () => {
     const b = createBreach();
     applyBreach(b, 1.4, 10, false);
@@ -337,8 +337,9 @@ test('a breach mark shows on each breached target, as many as the pool holds', (
   };
   marks.sync([marked(), marked(), marked()], 0, camera);
   assert.equal(marks.shown, 3);
-  marks.sync(Array.from({ length: 9 }, marked), 0, camera);
-  assert.equal(marks.shown, 4);
+  marks.sync(Array.from({ length: 40 }, marked), 0, camera);
+  assert.equal(marks.shown, 40);
+  assert.equal(scene.children.filter((c) => c.visible).length, 40);
   marks.sync([], 0, camera);
   assert.equal(marks.shown, 0);
   marks.dispose();
