@@ -140,12 +140,22 @@ test('a rammer explodes on the player', () => {
   assert.equal(sim.kills, 0, 'a rammer blowing itself up is not a kill');
 });
 
+/** A direction out of the field whose line to well past the boundary keeps clear of every planet and star. */
+function openDirection(sim) {
+  const dirs = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]].map((d) => new Vector3(...d));
+  return dirs.find((d) => sim.bodies.every((b) => {
+    const along = Math.max(0, Math.min(BOUNDARY_RADIUS + 600, b.pos.dot(d)));
+    return b.pos.distanceTo(d.clone().multiplyScalar(along)) > b.radius + 200;
+  }));
+}
+
 test('the boundary turns the player back', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1, tuning: quiet, environment: 'belt' });
   const p = sim.player;
-  p.flight.position.set(0, 0, -(BOUNDARY_RADIUS + 100));
-  p.flight.quaternion.identity(); // facing -Z, straight out
-  p.flight.velocity.set(0, 0, -34);
+  const out = openDirection(sim);
+  p.flight.position.copy(out).multiplyScalar(BOUNDARY_RADIUS + 100);
+  p.flight.quaternion.copy(facing(p.flight.position, p.flight.position.clone().add(out))); // straight out
+  p.flight.velocity.copy(out).multiplyScalar(34);
   const start = p.flight.position.length();
   const events = [];
   for (let i = 0; i < 12 / DT; i++) {
@@ -185,7 +195,7 @@ test('the player respawns at full strength two seconds after dying', () => {
 });
 
 test('a dart chasing a full-throttle player through a big asteroid steers clear with room to spare', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1, tuning: quiet, environment: 'belt' });
   sim.invincible = true;
   const rock = sim.asteroids.find((a) => a.radius > 30);
   const away = new Vector3(1, 0.2, 0.3).normalize();
@@ -715,7 +725,7 @@ test("every rock's hit points follow 1.6 × radius^1.5", () => {
 });
 
 test('the largest rock breaks under steady fire in 4 to 9 seconds', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1, tuning: quiet, environment: 'belt' });
   const rock = largestRock(sim);
   assert.ok(rock.radius > 35, `largest rock is only ${rock.radius}`);
   const p = sim.player;
@@ -732,7 +742,7 @@ test('the largest rock breaks under steady fire in 4 to 9 seconds', () => {
 });
 
 test('rocks keep splitting long after 200 pieces have been made, and the list stays capped', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1, tuning: quiet, environment: 'belt' });
   const initial = sim.asteroids.length;
   sim.player.flight.position.set(0, 1500, 0); // well away from the field
   let made = 0;

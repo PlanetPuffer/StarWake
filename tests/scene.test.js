@@ -1,48 +1,116 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planSandbox, FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT } from '../src/gen/scene.js';
+import {
+  planSector, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
+  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R,
+} from '../src/gen/scene.js';
 
 const len = (p) => Math.hypot(p[0], p[1], p[2]);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (v) => Math.abs(len(v) - 1) < 1e-9;
 
-test('planSandbox is deterministic', () => {
-  assert.deepEqual(planSandbox(3), planSandbox(3));
-  assert.notDeepEqual(planSandbox(3).asteroids.slice(0, 5), planSandbox(4).asteroids.slice(0, 5));
+test('planSector is deterministic', () => {
+  for (const env of ENVIRONMENTS) assert.deepEqual(planSector(3, env), planSector(3, env));
+  assert.notDeepEqual(planSector(3).asteroids.slice(0, 5), planSector(4).asteroids.slice(0, 5));
 });
 
 test('field constants match the plan', () => {
   assert.equal(FIELD_RADIUS, 900);
   assert.equal(CLEAR_RADIUS, 60);
+  assert.equal(MIN_R, 3);
 });
 
-for (const seed of [1, 2, 3]) {
-  test(`asteroid field is well formed (seed ${seed})`, () => {
-    const { asteroids } = planSandbox(seed);
-    assert.ok(asteroids.length >= 247, `only ${asteroids.length} asteroids`);
-    for (const a of asteroids) {
-      assert.ok(len(a.pos) - a.radius >= CLEAR_RADIUS, 'asteroid inside the spawn clearing');
-      assert.ok(len(a.pos) <= FIELD_RADIUS, 'asteroid outside the field');
-      assert.ok(a.radius >= 3 && a.radius <= 45, `radius ${a.radius}`);
-      assert.ok(Number.isInteger(a.variant) && a.variant >= 0 && a.variant <= 5);
-      assert.ok(Math.abs(len(a.axis) - 1) < 1e-9, 'axis not unit length');
-    }
-    for (let i = 0; i < asteroids.length; i++) for (let j = i + 1; j < asteroids.length; j++) {
-      const a = asteroids[i], b = asteroids[j];
-      assert.ok(dist(a.pos, b.pos) >= (a.radius + b.radius) * ROCK_EXTENT, `asteroids ${i} and ${j} overlap as drawn`);
-    }
-    const small = asteroids.filter((a) => a.radius < 12).length;
-    assert.ok(small > asteroids.length - small, 'field should be mostly small rocks');
-  });
+test('the seed picks every environment, belt the most', () => {
+  const counts = Object.fromEntries(ENVIRONMENTS.map((e) => [e, 0]));
+  for (let s = 1; s <= 1000; s++) counts[planSector(s).environment]++;
+  for (const e of ENVIRONMENTS) assert.ok(counts[e] > 100, `${e} ${counts[e]}`);
+  assert.ok(counts.belt > 240 && counts.belt < 360, `belt ${counts.belt}`);
+});
 
-  test(`planet and star sit outside the field and apart (seed ${seed})`, () => {
-    const { planet, star, nebula } = planSandbox(seed);
-    assert.ok(['rocky', 'ice', 'gas'].includes(planet.type));
-    assert.equal(planet.colors.length, 3);
-    assert.equal(typeof planet.rings, 'boolean');
-    assert.ok(len(planet.pos) > FIELD_RADIUS + planet.radius);
-    assert.ok(len(star.pos) > FIELD_RADIUS + star.radius);
-    assert.ok(dist(planet.pos, star.pos) > planet.radius + star.radius);
-    assert.equal(nebula.colors.length, 2);
-    assert.ok(nebula.density > 0 && nebula.density <= 1);
-  });
+test('an environment override wins', () => {
+  assert.equal(planSector(7, 'nebula').environment, 'nebula');
+});
+
+test('the belt comes as a disc or in clusters', () => {
+  const shapes = new Set();
+  for (let s = 1; s <= 40; s++) shapes.add(planSector(s, 'belt').shape);
+  assert.deepEqual([...shapes].sort(), ['clusters', 'disc']);
+});
+
+test('the sky has eight palettes', () => {
+  assert.equal(NEBULA_COLORS.length, 8);
+});
+
+for (const env of ENVIRONMENTS) {
+  for (const seed of [1, 2, 3]) {
+    test(`${env} field is well formed (seed ${seed})`, () => {
+      const plan = planSector(seed, env);
+      const recipe = RECIPES[env];
+      const { asteroids } = plan;
+      assert.ok(asteroids.length >= 0.9 * recipe.count[0], `only ${asteroids.length} rocks`);
+      assert.ok(recipe.materials.includes(plan.material), plan.material);
+      assert.ok(recipe.shapes.includes(plan.shape), plan.shape);
+      for (const a of asteroids) {
+        assert.ok(len(a.pos) <= FIELD_RADIUS, 'rock outside the field');
+        assert.ok(len(a.pos) - a.radius >= CLEAR_RADIUS, 'rock inside the spawn clearing');
+        assert.ok(a.radius >= MIN_R && a.radius <= recipe.maxRadius, `radius ${a.radius}`);
+        assert.ok(Number.isInteger(a.variant) && a.variant >= 0 && a.variant <= 5);
+        assert.ok(unit(a.axis), 'axis not unit length');
+      }
+      for (let i = 0; i < asteroids.length; i++) for (let j = i + 1; j < asteroids.length; j++) {
+        const a = asteroids[i], b = asteroids[j];
+        assert.ok(dist(a.pos, b.pos) >= (a.radius + b.radius) * ROCK_EXTENT, `rocks ${i} and ${j} overlap as drawn`);
+      }
+    });
+
+    test(`${env} bodies sit outside the field and apart (seed ${seed})`, () => {
+      const { planets, star, nebula } = planSector(seed, env);
+      const bodies = [...planets, star];
+      for (const b of bodies) assert.ok(len(b.pos) > FIELD_RADIUS + b.radius, 'body reaches into the field');
+      for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+        assert.ok(dist(bodies[i].pos, bodies[j].pos) > bodies[i].radius + bodies[j].radius, `bodies ${i} and ${j} overlap`);
+      }
+      for (const p of planets) {
+        assert.ok(['rocky', 'ice', 'gas'].includes(p.type));
+        assert.equal(p.colors.length, 3);
+        assert.equal(typeof p.rings, 'boolean');
+        assert.ok(unit(p.axis), 'planet axis not unit length');
+      }
+      assert.equal(nebula.colors.length, 2);
+      assert.ok(nebula.density > 0 && nebula.density <= 1);
+    });
+  }
 }
+
+test('the ringed giant lines its rings up with a thin debris disc', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const { planets, asteroids } = planSector(seed, 'ringed');
+    const giant = planets[0];
+    assert.equal(giant.type, 'gas');
+    assert.equal(giant.rings, true);
+    const n = giant.axis;
+    assert.ok(Math.abs(dot(giant.pos, n)) < 1e-6 * len(giant.pos), 'giant sits off the ring plane');
+    assert.ok(len(giant.pos) - giant.radius * RING_OUTER > FIELD_RADIUS, 'rings reach into the field');
+    for (const a of asteroids) assert.ok(Math.abs(dot(a.pos, n)) <= 50, `rock ${dot(a.pos, n)} off the plane`);
+  }
+});
+
+test("the corona's heat reaches into the field but not the spawn", () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const { star } = planSector(seed, 'corona');
+    assert.ok(star.radius >= 500 && star.radius <= 700, `radius ${star.radius}`);
+    const edge = len(star.pos) - star.radius * STAR_HEAT_RANGE;
+    assert.ok(edge >= 500 && edge < FIELD_RADIUS, `heat edge at ${edge}`);
+  }
+});
+
+test('a nebula has no planet', () => {
+  assert.equal(planSector(4, 'nebula').planets.length, 0);
+});
+
+test('generation over many seeds finishes quickly', () => {
+  const t0 = Date.now();
+  for (let s = 1; s <= 300; s++) planSector(s);
+  assert.ok(Date.now() - t0 < 6000, `${Date.now() - t0} ms`);
+});

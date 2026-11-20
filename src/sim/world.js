@@ -2,7 +2,7 @@
 // Pure logic — no DOM, WebGL or audio. The view reads state and drains events.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
-import { planSandbox } from '../gen/scene.js';
+import { planSector, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { createFlightState, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
@@ -43,7 +43,6 @@ const RAMMER_BLAST_RADIUS = 14;
 const RAMMER_BLAST_DAMAGE = 40;
 const BODY_CONTACT_DPS = 30;
 const STAR_HEAT_DPS = 8;
-const STAR_HEAT_RANGE = 1.6;
 const BOUNDARY_TURN_RATE = 2.5;
 const RESPAWN_DELAY = 2;
 const SPAWN_MIN = 400, SPAWN_MAX = 600;
@@ -110,9 +109,12 @@ export function spreadDirection(dir, degrees, rng, out) {
     .normalize();
 }
 
-/** `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. */
-export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT }) {
-  const plan = planSandbox(seed);
+/**
+ * `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. `environment` (one of the
+ * scene's ENVIRONMENTS) overrides the one the seed picks.
+ */
+export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null }) {
+  const plan = planSector(seed, environment);
   const rng = createRng(seed).fork('sim');
   let events = [];
   let nextId = 0;
@@ -132,10 +134,10 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   rebuildAsteroidGrid();
 
   const bodies = [
-    { kind: 'planet', pos: new Vector3(...plan.planet.pos), radius: plan.planet.radius },
+    ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius })),
     { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius },
   ];
-  const star = bodies[1];
+  const star = bodies[bodies.length - 1];
 
   /** `dmg` is the ship's damage state; the player's is null until armLoadout gives it a hull and the shield. */
   function makeShip(role, faction, flightParams, dmg, position, quaternion) {

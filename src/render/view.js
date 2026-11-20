@@ -22,7 +22,7 @@ export function createView(sim, gfx) {
 
   const backdrop = createBackdrop(sim.plan.nebula, sim.seed);
   root.add(backdrop);
-  root.add(createPlanet(sim.plan.planet, sim.plan.star.pos));
+  for (const planet of sim.plan.planets) root.add(createPlanet(planet, sim.plan.star.pos));
   const star = createStar(sim.plan.star);
   root.add(star.object);
 
