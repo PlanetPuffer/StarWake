@@ -1,0 +1,250 @@
+// One landmark on every surface: a tall, unbreakable place seen across the map and fought round, its kind the
+// biome's. Planned on the levelled ground from the seed, as plain data the sim and the view share: what it is made
+// of (round bars and balls, or for a wreck a space hulk), the spheres it is solid with, and the legs it rests on.
+import { createRng } from '../core/rng.js';
+import { add, dist, normalize, scale } from './geom.js';
+import { HULK_SPACING, hulkSpheres } from './hulks.js';
+import { PAD_RADIUS, PAD_RIM } from './sites.js';
+import { SURFACE } from './terrain.js';
+
+/** Each biome's landmark. */
+export const LANDMARKS = Object.freeze({ rocky: 'wreck', ice: 'ribcage', desert: 'obelisks', lava: 'rig', ocean: 'platform' });
+const WET = new Set(['rig', 'platform']); // these stand over the liquid, the rest on dry ground
+const RING = [800, 1500];  // it stands this far from the start…
+const START_GAP = 500;     // …every sphere this clear of the start…
+const SITE_GAP = PAD_RADIUS + PAD_RIM + 55; // …and of every site's centre, room to fly between…
+const EDGE = SURFACE.half - 100; // …and inside the arena
+const TALL = [150, 300];   // its top over the ground (or liquid) at its centre
+const CANDIDATES = 48;     // spots tried, the best kept…
+const MAX_TRIES = 1000;    // …or more, until one fits
+const SINK = 6;            // a leg reaches this far under the floor
+const COVER = Math.sqrt(1.25); // a bar's spheres reach this share of its radius out (see barSpheres)
+const LEVEL_POINTS = 12;   // the ground a spot is judged on: its centre and two rings of this many
+
+/**
+ * The spheres a bar (`{ a, b, r0, r1 }`, radius r0 at a to r1 at b) is solid with: along it, each its local radius
+ * from the last and reaching √1.25 of it out, so the circles halfway between them are the bar's own; the first and
+ * last half a radius in from its ends, so its end faces are theirs too.
+ */
+export function barSpheres({ a, b, r0, r1 }) {
+  const length = dist(a, b), at = (t) => add(a, scale(add(b, scale(a, -1)), t / length));
+  const r = (t) => r0 + ((r1 - r0) * t) / length;
+  if (length <= Math.max(r0, r1)) return [{ pos: at(length / 2), radius: Math.hypot(length / 2, Math.max(r0, r1)) }];
+  const out = [];
+  for (let t = r(0) / 2; ; t += r(t)) {
+    const last = t + r(t) / 2 >= length, here = last ? length - r(length) / 2 : t;
+    out.push({ pos: at(here), radius: r(here) * COVER });
+    if (last) return out;
+  }
+}
+
+/**
+ * The landmark of a surface (`terrain`, levelled round its `sites`) for `seed`, `start` its start ({ x, z }):
+ * { kind, x, z, height, reach, bars, orbs, wreck, spheres, legs }. It is built of `bars` ({ a, b, r0, r1, trim })
+ * and `orbs` ({ c, r, trim }), or is a `wreck` (a hulk, { seed, pieces }, as planHulks makes); `spheres` are what it
+ * is solid with ([{ pos, radius }]), reaching `reach` out from its centre (x, z); its top stands `height` over the
+ * ground there; `legs` ([{ x, z }]) are where it rests on the floor. Of the spots tried in the ring round the start,
+ * clear of the sites, it takes the most level (a rig or platform: the most over the liquid).
+ */
+export function planLandmark(terrain, seed, { start, sites }) {
+  const kind = LANDMARKS[terrain.plan.biome], wet = WET.has(kind), r = createRng(seed).fork('landmark');
+  let best = null;
+  for (let i = 0; i < MAX_TRIES && (i < CANDIDATES || !best); i++) {
+    const angle = r.range(0, Math.PI * 2), d = r.range(RING[0], RING[1]), yaw = r.range(0, Math.PI * 2), build = r.int(0, 0x7fffffff);
+    const x = start.x + Math.cos(angle) * d, z = start.z + Math.sin(angle) * d;
+    if ((terrain.liquidAt(x, z) !== null) !== wet) continue;
+    const landmark = assemble(kind, terrain, x, z, yaw, createRng(build));
+    if (!landmark || !fits(landmark, start, sites)) continue;
+    const score = judge(terrain, landmark, wet);
+    if (!best || score < best.score) best = { score, landmark };
+  }
+  if (!best) throw new Error(`no room for a ${kind} on this surface`);
+  return best.landmark;
+}
+
+/** The landmark of `kind` built at (x, z) facing `yaw`, or null where it cannot stand. */
+function assemble(kind, terrain, x, z, yaw, r) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  // Its frame: u along its yaw, v across, y the world's height.
+  const P = (u, y, v) => [x + c * u - s * v, y, z + s * u + c * v];
+  const frame = {
+    P,
+    floor: (u, v) => { const [px, , pz] = P(u, 0, v); return terrain.heightAt(px, pz); },
+    ground: terrain.surfaceAt(x, z),
+    leg: (u, v) => { const [px, , pz] = P(u, 0, v); return { x: px, z: pz }; },
+    // Whether a piece lying from a to b, `radius` round, rests on the ground all along: never more than its radius of
+    // air under it (else it bridges a hollow, a canyon or a trough, as if it floated).
+    rests: (a, b, radius) => steps(0, 1, 16).every((t) => {
+      const p = add(a, scale(add(b, scale(a, -1)), t));
+      return p[1] - radius - terrain.heightAt(p[0], p[2]) <= radius;
+    }),
+  };
+  const built = BUILD[kind](r, frame);
+  if (!built) return null;
+  const { bars = [], orbs = [], wreck = null, legs } = built;
+  const spheres = [...bars.flatMap(barSpheres), ...orbs.map((o) => ({ pos: o.c, radius: o.r })), ...(wreck ? hulkSpheres([wreck]) : [])];
+  const top = Math.max(...spheres.map((q) => q.pos[1] + q.radius));
+  const reach = Math.max(...spheres.map((q) => Math.hypot(q.pos[0] - x, q.pos[2] - z) + q.radius));
+  return { kind, x, z, height: top - frame.ground, reach, bars, orbs, wreck, spheres, legs };
+}
+
+/** Whether `landmark` is tall enough, inside the arena and clear of the start and every site. */
+function fits(landmark, start, sites) {
+  if (landmark.height < TALL[0] || landmark.height > TALL[1]) return false;
+  return landmark.spheres.every(({ pos: [px, , pz], radius }) => Math.max(Math.abs(px), Math.abs(pz)) + radius <= EDGE
+    && Math.hypot(px - start.x, pz - start.z) - radius >= START_GAP
+    && sites.every((site) => Math.hypot(px - site.x, pz - site.z) - radius >= SITE_GAP));
+}
+
+/** A spot's score, lower better: how much the ground varies under it, or for a `wet` kind, how much of it is dry. */
+function judge(terrain, { x, z, reach }, wet) {
+  let lo = Infinity, hi = -Infinity, dry = 0, n = 0;
+  for (const ring of [0, 0.5, 0.9]) {
+    for (let k = 0; k < (ring ? LEVEL_POINTS : 1); k++) {
+      const a = (k / LEVEL_POINTS) * Math.PI * 2, px = x + Math.cos(a) * reach * ring, pz = z + Math.sin(a) * reach * ring;
+      const h = terrain.heightAt(px, pz);
+      lo = Math.min(lo, h); hi = Math.max(hi, h); n++;
+      if (terrain.liquidAt(px, pz) === null) dry++;
+    }
+  }
+  return wet ? dry / n : hi - lo;
+}
+
+/** A bar from a to b, radius r0 to r1 (r0 throughout without one); `trim` paints it in the kind's second colour. */
+const bar = (a, b, r0, r1 = r0, trim = 0) => ({ a, b, r0, r1, trim });
+/** Bars through `points` in turn. */
+const path = (points, r0, r1 = r0, trim = 0) => points.slice(1).map((p, i) => bar(points[i], p, r0 + ((r1 - r0) * i) / (points.length - 1), r0 + ((r1 - r0) * (i + 1)) / (points.length - 1), trim));
+/** `count` + 1 values from `from` to `to`. */
+const steps = (from, to, count) => Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
+
+const BUILD = {
+  /**
+   * A crashed capital ship: one hulk piece rising from its bow, buried in the ground, and sometimes its stern,
+   * broken off, lying beside it.
+   */
+  wreck(r, { P, floor, ground, leg, rests }) {
+    const radius = r.range(38, 52), n = r.int(8, 10), step = HULK_SPACING * radius, length = (n - 1) * step;
+    const rise = r.range(180, 250); // its top over the ground at its centre
+    // Its bow, buried a third of its radius, lands where its pitch puts it and sets how steep it must rise.
+    const bowAt = (pitch) => { const u = (-length * Math.cos(pitch)) / 2; return { u, first: P(u, floor(u, 0) - 0.3 * radius, 0) }; };
+    let pitch = 0.5;
+    for (let k = 0; k < 4; k++) pitch = Math.asin(Math.min(0.8, Math.max(0.2, (ground + rise - radius - bowAt(pitch).first[1]) / length)));
+    const { u: u0, first } = bowAt(pitch);
+    const axis = normalize(add(P(Math.cos(pitch), Math.sin(pitch), 0), scale(P(0, 0, 0), -1)));
+    const bow = { radius, axis, centers: Array.from({ length: n }, (_, i) => add(first, scale(axis, i * step))) };
+    const legs = [leg(u0, 0)], pieces = [bow];
+    if (r.chance(0.5)) {
+      // The stern, lying beside the bow with both ends buried a quarter of its radius, its spheres at most a hulk's
+      // spacing apart from end to end.
+      const side = r.chance(0.5) ? 1 : -1, turn = r.range(-0.6, 0.6), span = r.int(3, 5) * step;
+      const v0 = side * 2.4 * radius, u1 = u0 + Math.cos(turn) * span, v1 = v0 + Math.sin(turn) * side * span;
+      const start = P(u0, floor(u0, v0) - 0.25 * radius, v0), end = P(u1, floor(u1, v1) - 0.25 * radius, v1);
+      const m = Math.ceil(dist(start, end) / step) + 1, gap = dist(start, end) / (m - 1), dir = normalize(add(end, scale(start, -1)));
+      const centers = Array.from({ length: m }, (_, i) => add(start, scale(dir, i * gap)));
+      if (rests(start, end, radius)) {
+        pieces.push({ radius, axis: dir, centers });
+        for (const [cx, , cz] of [centers[0], centers[m - 1]]) legs.push({ x: cx, z: cz });
+      }
+    }
+    return { wreck: { seed: r.int(0, 0x7fffffff), pieces }, legs };
+  },
+
+  /** A giant creature's ribcage: a spine arched along the ground, paired ribs curving down from it, its skull. */
+  ribcage(r, { P, floor, ground, leg }) {
+    const length = r.range(260, 340), tall = r.range(170, 225), n = r.int(7, 9);
+    // The spine's height over the ground at the centre along its length: highest over the chest, low at the tail.
+    const hump = (u) => { const t = u / length; return t < -0.1 ? 1 - 0.4 * ((t + 0.1) / 0.4) ** 2 : 1 - 0.65 * ((t + 0.1) / 0.6) ** 1.5; };
+    const spineAt = (u) => P(u, ground + tall * hump(u), 0);
+    const us = steps(-length / 2, length / 2, 10), spine = us.map(spineAt);
+    if (us.some((u) => spineAt(u)[1] < floor(u, 0) + 25)) return null; // the ground rises into it
+    const tail = length / 2 + 45, skullR = r.range(26, 34), skullU = -length / 2 - skullR * 0.8;
+    const skull = P(skullU, floor(skullU, 0) + 0.6 * skullR, 0);
+    const bars = [...path(spine, 8, 7), bar(spine[spine.length - 1], P(tail, floor(tail, 0) - SINK, 0), 7, 5), bar(skull, spine[0], 7)];
+    const legs = [leg(tail, 0), leg(skullU, 0)];
+    for (const k of steps(0, 1, n - 1)) {
+      const u = -length / 2 + length * (0.1 + 0.72 * k), top = spineAt(u), width = 0.55 * (top[1] - ground) + 30, lean = 0.12 * width;
+      for (const side of [-1, 1]) {
+        const footY = floor(u + lean, side * width) - SINK;
+        const arc = steps(0, Math.PI / 2, 6).map((a) => P(u + lean * Math.sin(a), footY + (top[1] - footY) * Math.cos(a), side * width * Math.sin(a)));
+        bars.push(...path(arc, 5, 4, 1));
+        legs.push(leg(u + lean, side * width));
+      }
+    }
+    return { bars, orbs: [{ c: skull, r: skullR, trim: 0 }], legs };
+  },
+
+  /** A ring of ancient obelisks, some leaning and some fallen, round a broken arch on two pillars. */
+  obelisks(r, { P, floor, ground, leg, rests }) {
+    const span = r.range(55, 75), pillar = r.range(130, 165), archY = ground + pillar;
+    const bars = [], legs = [];
+    for (const u of [-span, span]) { bars.push(bar(P(u, floor(u, 0) - SINK, 0), P(u, archY, 0), 11, 9)); legs.push(leg(u, 0)); }
+    const broken = r.range(0.3, 0.42) * Math.PI, stub = r.range(0.1, 0.18) * Math.PI;
+    const arc = (from, to, count) => steps(from, to, count).map((a) => P(span * Math.cos(a), archY + span * Math.sin(a), 0));
+    bars.push(...path(arc(Math.PI, broken, 7), 8), ...path(arc(0, stub, 2), 8));
+    // A fallen piece of the arch on the ground by its broken side.
+    const fu = span + 25, fv = r.range(20, 35) * (r.chance(0.5) ? 1 : -1), fa = r.range(0, Math.PI), fl = r.range(40, 60);
+    const fu2 = fu + Math.cos(fa) * fl, fv2 = fv + Math.sin(fa) * fl;
+    const piece = [P(fu, floor(fu, fv) + 2, fv), P(fu2, floor(fu2, fv2) + 2, fv2)];
+    if (rests(...piece, 8)) { bars.push(bar(...piece, 8)); legs.push(leg(fu, fv), leg(fu2, fv2)); }
+    const count = r.int(6, 9), ring = r.range(150, 185);
+    for (let i = 0; i < count; i++) {
+      const a = ((i + r.range(-0.2, 0.2)) / count) * Math.PI * 2, u = Math.cos(a) * ring, v = Math.sin(a) * ring;
+      const tall = r.range(60, 110), base = P(u, floor(u, v) - SINK, v);
+      legs.push(leg(u, v));
+      const u2 = u - Math.sin(a) * tall, v2 = v + Math.cos(a) * tall, fallen = [P(u, floor(u, v) + 2, v), P(u2, floor(u2, v2) - 1, v2)];
+      if (r.chance(0.2) && rests(...fallen, 7)) { // fallen along the ring, where it lies on the ground (else it stands)
+        bars.push(bar(...fallen, 7, 2.5));
+        continue;
+      }
+      const tilt = r.range(0, 0.2), dir = r.range(0, Math.PI * 2);
+      const tu = u + Math.cos(dir) * Math.sin(tilt) * tall, tv = v + Math.sin(dir) * Math.sin(tilt) * tall;
+      bars.push(bar(base, P(tu, base[1] + Math.cos(tilt) * tall, tv), 7, 2.5));
+    }
+    return { bars, legs };
+  },
+
+  /** A derelict mining rig over the lava: a deck frame on four legs, a derrick over it, its drill pipe and a boom. */
+  rig(r, { P, floor, ground, leg }) {
+    const half = r.range(40, 55), deck = ground + r.range(45, 65), tall = r.range(150, 190), apex = P(0, deck + tall, 0);
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [a * half, b * half]);
+    const bars = [], legs = [];
+    for (const [u, v] of corners) { bars.push(bar(P(u, floor(u, v) - SINK, v), P(u, deck, v), 6)); legs.push(leg(u, v)); }
+    bars.push(...path([...corners, corners[0]].map(([u, v]) => P(u, deck, v)), 4.5));
+    bars.push(bar(P(-half, deck, 0), P(half, deck, 0), 4), bar(P(0, deck, -half), P(0, deck, half), 4));
+    const feet = corners.map(([u, v]) => P(0.55 * u, deck, 0.55 * v));
+    for (const foot of feet) bars.push(bar(foot, apex, 4.5, 3, 1));
+    for (const t of [0.3, 0.6]) {
+      const ring = feet.map((f) => add(f, scale(add(apex, scale(f, -1)), t)));
+      bars.push(...path([...ring, ring[0]], 2.5, 2.5, 1));
+    }
+    bars.push(bar(apex, P(0, floor(0, 0) - SINK, 0), 2.5)); // the drill pipe, down through the deck into the lava
+    legs.push(leg(0, 0));
+    bars.push(bar(P(half, deck, -half), P(half + 70, deck + 55, -half - 20), 2.5, 2.5, 1)); // the crane's boom
+    return { bars, orbs: [{ c: apex, r: 5, trim: 1 }], legs };
+  },
+
+  /**
+   * A ruined platform out in the sea: a deck frame on six stilts, one corner sunk into the water on a broken stilt,
+   * a control tower with a dome and a mast, and a flare boom.
+   */
+  platform(r, { P, floor, ground, leg }) {
+    const half = r.range(55, 70), deck = ground + r.range(35, 50), sunk = r.int(0, 3);
+    // Round its edge: the corners, with a stilt halfway along two sides.
+    const edge = [[-1, -1], [0, -1], [1, -1], [1, 1], [0, 1], [-1, 1]].map(([a, b]) => [a * half, b * half]);
+    const corner = [0, 2, 3, 5][sunk], bars = [], legs = [];
+    const top = edge.map(([u, v], i) => P(u, i === corner ? ground - 4 : deck, v));
+    for (const [i, [u, v]] of edge.entries()) {
+      bars.push(bar(P(u, floor(u, v) - SINK, v), i === corner ? P(u, ground + 8, v) : top[i], 8));
+      legs.push(leg(u, v));
+    }
+    bars.push(...path([...top, top[0]], 5.5), bar(top[1], top[4], 4.5));
+    const far = [3, 5, 0, 2][sunk]; // the corner across from the sunk one
+    bars.push(bar(top[corner === 0 || corner === 3 ? 2 : 0], top[corner === 0 || corner === 3 ? 5 : 3], 4.5));
+    const [fu, fv] = edge[far], tower = r.range(100, 140), dome = r.range(14, 18);
+    const foot = P(fu * 0.35, deck, fv * 0.35), crown = P(fu * 0.35, deck + tower, fv * 0.35), dc = P(fu * 0.35, deck + tower + dome * 0.6, fv * 0.35);
+    bars.push(bar(foot, crown, 13, 11), bar(add(dc, [0, dome * 0.7, 0]), add(dc, [0, dome + 35, 0]), 1.8, 1.8, 1));
+    const out = Math.atan2(fv, fu), flare = P(fu + Math.cos(out) * 60, deck + 70, fv + Math.sin(out) * 60);
+    bars.push(bar(top[far], flare, 3));
+    return { bars, orbs: [{ c: dc, r: dome, trim: 1 }, { c: flare, r: 4, trim: 1 }], legs };
+  },
+};

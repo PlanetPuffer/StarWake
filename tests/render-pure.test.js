@@ -349,3 +349,46 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   sites.dispose();
   assert.equal(root.children.length, 0);
 });
+
+test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no sphere above the ground far past what is drawn', async () => {
+  const THREE = await import('three');
+  const { landmarkGeometry, createLandmark } = await import('../src/render/landmarks.js');
+  const { planLandmark } = await import('../src/gen/landmarks.js');
+  const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
+  const { createSim } = await import('../src/sim/world.js');
+  const POKE = 1; // how far a drawn point may stand outside every sphere…
+  const collar = (r) => Math.max(1.5, 0.25 * r); // …and a sphere's point outside what is drawn
+  const near = new THREE.Vector3(), box = new THREE.Box3(), probe = new THREE.Vector3();
+  for (const biome of BIOMES) for (const seed of [1, 2, 3]) {
+    const terrain = createTerrain(planSurface(seed, biome)), l = planLandmark(terrain, seed, { start: { x: 0, z: 0 }, sites: [] });
+    const geo = landmarkGeometry(l), pos = geo.attributes.position, where = `${biome} seed ${seed} (${l.kind})`;
+    for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${where}: ${name}`);
+    const spheres = l.spheres.map((q) => ({ c: new THREE.Vector3(...q.pos), r: q.radius }));
+    const tris = [];
+    for (let i = 0; i < pos.count; i += 3) {
+      const t = new THREE.Triangle(...[0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, i + k)));
+      if (t.getArea() > 1e-9) tris.push(t); // a hull's lathe closes on its axis in triangles with no area, seen by no one
+    }
+    for (const t of tris) for (const p of [t.a, t.b, t.c, t.getMidpoint(new THREE.Vector3())]) {
+      let out = Infinity;
+      for (const q of spheres) { out = Math.min(out, p.distanceTo(q.c) - q.r); if (out <= 0) break; }
+      assert.ok(out <= POKE, `${where}: drawn ${out.toFixed(2)} outside its spheres at ${p.toArray().map(Math.round)}`);
+    }
+    // Points spread over each sphere, those over the ground (or liquid) and outside every other: each near what is drawn.
+    for (const q of spheres) {
+      const reach = q.r + collar(q.r), nearby = tris.filter((t) => box.setFromPoints([t.a, t.b, t.c]).distanceToPoint(q.c) <= reach);
+      for (let k = 0; k < 48; k++) {
+        const h = 1 - (2 * (k + 0.5)) / 48, ring = Math.sqrt(1 - h * h), a = k * 2.399963;
+        probe.set(Math.cos(a) * ring, h, Math.sin(a) * ring).multiplyScalar(q.r).add(q.c);
+        if (probe.y < terrain.surfaceAt(probe.x, probe.z) || spheres.some((o) => o !== q && probe.distanceTo(o.c) < o.r - 1e-6)) continue;
+        const gap = Math.min(...nearby.map((t) => t.closestPointToPoint(probe, near).distanceTo(probe)));
+        assert.ok(gap <= collar(q.r), `${where}: meets shots ${gap.toFixed(2)} out from what is drawn at ${probe.toArray().map(Math.round)} (radius ${q.r.toFixed(1)})`);
+      }
+    }
+  }
+  // The view's landmark is one mesh, and goes with dispose.
+  const sim = createSim({ seed: 2, surface: { biome: 'ice' } }), root = new THREE.Group(), drawn = createLandmark(sim, root);
+  assert.equal(root.children.length, 1);
+  drawn.dispose();
+  assert.equal(root.children.length, 0);
+});

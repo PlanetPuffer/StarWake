@@ -17,6 +17,7 @@ import { createPickups } from './pickups.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
 import { createSites } from './sites.js';
+import { createLandmark } from './landmarks.js';
 
 const BOOST_SMOOTH = 6;
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
@@ -124,6 +125,7 @@ export function createView(sim, gfx) {
 
   const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : createSpaceWorld(sim, root, scene);
   const sites = sim.terrain ? createSites(sim, root) : null;
+  const landmark = sim.landmark ? createLandmark(sim, root) : null;
   const effects = createEffects(root);
   const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const drone = createDroneView(root);
@@ -263,6 +265,7 @@ export function createView(sim, gfx) {
       for (const id of [...ships.keys()]) removeShip(id);
       world.dispose();
       sites?.dispose();
+      landmark?.dispose();
       ordnance.dispose();
       lines.dispose();
       drone.dispose();

@@ -1,0 +1,183 @@
+// The landmark: one tall, unbreakable place on every surface (see gen/landmarks.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
+import { PAD_RADIUS, PAD_RIM, planSites } from '../src/gen/sites.js';
+import { Vector3 } from 'three';
+import { LANDMARKS, planLandmark } from '../src/gen/landmarks.js';
+import { createSim } from '../src/sim/world.js';
+import { controls, run } from './simkit.js';
+
+const ROLES = ['generator', 'generator', 'flak', 'hive', 'generator', 'flak'];
+const START = { x: 0, z: 0 };
+/** A surface as a run's sim makes it: its sites, then the ground with their pads levelled (no sites out of a run). */
+function surface(biome, seed, run = true) {
+  const plan = planSurface(seed, biome);
+  const sites = run ? planSites(createTerrain(plan), seed, { roles: ROLES, sector: 6, start: START }) : [];
+  return { terrain: createTerrain(plan, sites.map((s) => s.pad)), sites };
+}
+const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 50]; // 50: a rocky wreck whose stern once ended off the ground
+const flat = (a, x, z) => Math.hypot(a[0] - x, a[2] - z);
+
+test('the landmark is the same for the same surface', () => {
+  for (const biome of BIOMES) {
+    const { terrain, sites } = surface(biome, 3);
+    assert.deepEqual(planLandmark(terrain, 3, { start: START, sites }), planLandmark(terrain, 3, { start: START, sites }));
+  }
+});
+
+test("each biome has its own kind, tall, far from the start and inside the arena", () => {
+  for (const biome of BIOMES) for (const seed of SEEDS) for (const run of [true, false]) {
+    const { terrain, sites } = surface(biome, seed, run);
+    const l = planLandmark(terrain, seed, { start: START, sites }), where = `${biome} seed ${seed}${run ? '' : ' (no run)'}`;
+    assert.equal(l.kind, LANDMARKS[biome], where);
+    const d = Math.hypot(l.x - START.x, l.z - START.z);
+    assert.ok(d >= 800 && d <= 1500, `${where}: ${d.toFixed(0)} from the start`);
+    const top = Math.max(...l.spheres.map((s) => s.pos[1] + s.radius)) - terrain.surfaceAt(l.x, l.z);
+    assert.ok(top >= 150 && top <= 300, `${where}: ${top.toFixed(0)} tall`);
+    assert.ok(Math.abs(l.height - top) < 1e-9, `${where}: its height is not its spheres' top`);
+    for (const s of l.spheres) {
+      assert.ok(Math.max(Math.abs(s.pos[0]), Math.abs(s.pos[2])) + s.radius <= SURFACE.half - 100, `${where}: past the arena`);
+      assert.ok(flat(s.pos, l.x, l.z) + s.radius <= l.reach + 1e-9, `${where}: a sphere past its reach`);
+    }
+  }
+});
+
+test('the landmark keeps clear of every site and of the start', () => {
+  for (const biome of BIOMES) for (const seed of SEEDS) {
+    const { terrain, sites } = surface(biome, seed);
+    assert.ok(sites.length > 0, `${biome} seed ${seed}: no sites`);
+    const l = planLandmark(terrain, seed, { start: START, sites });
+    for (const s of l.spheres) {
+      for (const site of sites) {
+        const gap = flat(s.pos, site.x, site.z) - s.radius;
+        assert.ok(gap >= PAD_RADIUS + PAD_RIM + 55, `${biome} seed ${seed}: ${gap.toFixed(0)} from a site's centre`);
+      }
+      assert.ok(flat(s.pos, START.x, START.z) - s.radius >= 500, `${biome} seed ${seed}: in the start's clearing`);
+    }
+  }
+});
+
+test('nothing floats: every leg reaches under the floor, under any liquid', () => {
+  for (const biome of BIOMES) for (const seed of SEEDS) {
+    const { terrain, sites } = surface(biome, seed);
+    const l = planLandmark(terrain, seed, { start: START, sites });
+    assert.ok(l.legs.length > 0, `${biome} seed ${seed}: no legs`);
+    for (const leg of l.legs) {
+      const floor = terrain.heightAt(leg.x, leg.z);
+      const into = l.spheres.some((s) => flat(s.pos, leg.x, leg.z) < s.radius && s.pos[1] - s.radius < floor - 1);
+      assert.ok(into, `${biome} seed ${seed}: a leg at ${Math.round(leg.x)}, ${Math.round(leg.z)} stands on nothing`);
+    }
+  }
+});
+
+test("a rig or platform stands over the liquid, every other kind on dry ground", () => {
+  for (const biome of BIOMES) for (const seed of SEEDS) {
+    const { terrain, sites } = surface(biome, seed);
+    const l = planLandmark(terrain, seed, { start: START, sites });
+    const wet = terrain.liquidAt(l.x, l.z) !== null;
+    assert.equal(wet, l.kind === 'rig' || l.kind === 'platform', `${biome} seed ${seed}: ${l.kind} ${wet ? 'in' : 'out of'} the liquid`);
+  }
+});
+
+test('a wreck is a hulk for the hulk renderer; no other kind has one', () => {
+  for (const biome of BIOMES) {
+    const { terrain, sites } = surface(biome, 2);
+    const l = planLandmark(terrain, 2, { start: START, sites });
+    if (l.kind !== 'wreck') { assert.equal(l.wreck, null); continue; }
+    assert.ok(Number.isInteger(l.wreck.seed) && l.wreck.pieces.length >= 1);
+    for (const p of l.wreck.pieces) assert.ok(p.centers.length >= 2 && p.radius > 0 && Math.abs(Math.hypot(...p.axis) - 1) < 1e-9);
+  }
+});
+
+// ---------- in the sim ----------
+
+const v3 = (a) => new Vector3(...a);
+const surfaceSim = (biome, seed = 7) => createSim({ seed, surface: { biome } });
+const surfaceRun = (biome, n, seed = 1) => createSim({ seed, surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 } });
+/** The landmark's highest sphere. */
+const crown = (l) => l.spheres.reduce((a, b) => (b.pos[1] + b.radius > a.pos[1] + a.radius ? b : a));
+
+test('a surface sim has its landmark, in a run or not; space has none', () => {
+  for (const biome of BIOMES) {
+    for (const sim of [surfaceSim(biome), surfaceRun(biome, 6)]) {
+      assert.ok(sim.landmark, `${biome}: no landmark`);
+      assert.deepEqual(sim.landmark, planLandmark(sim.terrain, sim.seed, { start: { x: 0, z: 0 }, sites: sim.sites }));
+    }
+  }
+  assert.equal(createSim({ seed: 7 }).landmark, null);
+});
+
+test('a bolt stops on the landmark, with a hit, and the landmark stands', () => {
+  for (const biome of BIOMES) {
+    const sim = surfaceSim(biome);
+    sim.invincible = true;
+    const top = crown(sim.landmark), c = v3(top.pos), from = c.clone().add(new Vector3(0, top.radius + 30, 0));
+    sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -400, 0), damage: 1000, owner: 'player', life: 1, radius: 0.6 });
+    const events = run(sim, 0.3, () => controls(sim));
+    const hit = events.find((e) => e.type === 'hit' && e.targetId === null);
+    assert.ok(hit, `${biome}: no hit`);
+    assert.ok(hit.pos.distanceTo(c) <= top.radius + 2, `${biome}: the hit is ${hit.pos.distanceTo(c).toFixed(1)} from the sphere's centre`);
+    sim.projectiles.forEachActive((b) => assert.ok(b.pos.y > c.y, `${biome}: a bolt went through the landmark`));
+    const grid = [];
+    sim.obstacleGrid.query(c, 1, grid);
+    assert.ok(grid.some((o) => o.alive && o.hp === Infinity && o.pos.distanceTo(c) < 1e-9), `${biome}: the landmark's sphere is gone`);
+  }
+});
+
+test('a ship that flies into the landmark is pushed out and hurt', () => {
+  for (const biome of BIOMES) {
+    const sim = surfaceSim(biome), l = sim.landmark, top = crown(l), c = v3(top.pos), f = sim.player.flight;
+    const out = new Vector3(c.x - l.x, 0, c.z - l.z);
+    if (out.lengthSq() < 1) out.set(1, 0, 0);
+    out.normalize();
+    f.position.copy(c).addScaledVector(out, top.radius + 8);
+    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), out.clone().negate());
+    f.velocity.copy(out).multiplyScalar(-90);
+    run(sim, 0.5, () => controls(sim));
+    const d = sim.player.dmg;
+    assert.ok(d.hull < d.hullMax || d.shield < d.shieldMax, `${biome}: the crash did nothing`);
+    for (const s of l.spheres) assert.ok(f.position.distanceTo(v3(s.pos)) >= s.radius - 0.01, `${biome}: the ship is inside the landmark`);
+  }
+});
+
+test('no big prop stands in the landmark', () => {
+  for (const biome of BIOMES) for (const sim of [surfaceSim(biome), surfaceRun(biome, 6)]) {
+    const l = sim.landmark;
+    for (const s of sim.props.flatMap((p) => p.spheres)) {
+      assert.ok(Math.hypot(s.pos[0] - l.x, s.pos[2] - l.z) - s.radius >= l.reach, `${biome}: a prop in the landmark`);
+    }
+  }
+});
+
+test("no mimic lies in the landmark: the ground spots keep out of every clearing", () => {
+  // Surfaces where a mimic once lay inside the landmark.
+  for (const [biome, seed, n] of [['rocky', 9, 7], ['desert', 4, 7], ['desert', 5, 4], ['lava', 4, 7]]) {
+    const sim = createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 } });
+    const l = sim.landmark, mimics = sim.enemies.filter((e) => e.role === 'mimic');
+    assert.ok(mimics.length > 0, `${biome} seed ${seed}: no mimics`);
+    for (const m of mimics) {
+      const d = Math.hypot(m.flight.position.x - l.x, m.flight.position.z - l.z);
+      assert.ok(d >= l.reach, `${biome} seed ${seed}: a mimic ${d.toFixed(0)} from the landmark's centre, inside its ${l.reach.toFixed(0)}`);
+    }
+  }
+});
+
+test('a piece lying on the ground rests on it all along: never more than its own radius of air under it', () => {
+  // Surfaces where a wreck's stern once bridged a canyon (rocky) or a fallen piece a trough (desert).
+  const cases = [...[9, 74, 93, 201, 225].map((s) => ['rocky', s]), ...SEEDS.map((s) => ['desert', s])];
+  for (const [biome, seed] of cases) {
+    const { terrain } = surface(biome, seed, false);
+    const l = planLandmark(terrain, seed, { start: START, sites: [] });
+    const near = (p, r) => Math.abs(p[1] - terrain.heightAt(p[0], p[2])) <= r + 6 + 3;
+    // Lying: a wreck's pieces after its bow, and every bar with both ends at the ground.
+    const lying = [
+      ...(l.wreck ? l.wreck.pieces.slice(1).map((p) => ({ a: p.centers[0], b: p.centers[p.centers.length - 1], r: p.radius })) : []),
+      ...l.bars.filter((b) => near(b.a, b.r0) && near(b.b, b.r1)).map((b) => ({ a: b.a, b: b.b, r: Math.max(b.r0, b.r1) })),
+    ];
+    for (const { a, b, r } of lying) for (let k = 0; k <= 16; k++) {
+      const p = a.map((v, i) => v + ((b[i] - v) * k) / 16), air = p[1] - r - terrain.heightAt(p[0], p[2]);
+      assert.ok(air <= r, `${biome} seed ${seed}: ${air.toFixed(0)} of air under a lying piece of radius ${r.toFixed(0)}, ${Math.round((k / 16) * 100)}% along`);
+    }
+  }
+});
