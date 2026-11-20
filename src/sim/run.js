@@ -41,10 +41,23 @@ export const difficulty = (s) => ({
   damage: Math.min(DAMAGE_CAP, 1 + DAMAGE_STEP * (s - 1)),
 });
 
-/** Each group's role odds: darts and strafers in sector 1, rammers too from sector 2. */
-export const roleMix = (s) => (s === 1
-  ? [['dart', 0.6], ['strafer', 0.4]]
-  : [['dart', 0.5], ['strafer', 0.3], ['rammer', 0.2]]);
+/**
+ * Each group's role odds. Sector 1 has darts and strafers; rammers and minelayers join in sector 2, snipers and
+ * missile frigates in sector 3, shield drones and gunboats from sector 4.
+ */
+const MIXES = [
+  [['dart', 0.6], ['strafer', 0.4]],
+  [['dart', 0.45], ['strafer', 0.3], ['rammer', 0.15], ['minelayer', 0.1]],
+  [['dart', 0.35], ['strafer', 0.25], ['rammer', 0.12], ['minelayer', 0.1], ['sniper', 0.1], ['frigate', 0.08]],
+  [['dart', 0.3], ['strafer', 0.2], ['rammer', 0.1], ['minelayer', 0.08], ['sniper', 0.1], ['frigate', 0.08], ['shielder', 0.07], ['gunboat', 0.07]],
+];
+export const roleMix = (s) => MIXES[Math.min(s, MIXES.length) - 1];
+
+/** The most of a role one wave holds; a pick past it becomes a dart pack. */
+const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2 };
+
+/** What a role counts for toward a wave's size (1 unless listed). */
+export const WAVE_WEIGHT = Object.freeze({ gunboat: 2 });
 
 function pickRole(rng, mix) {
   let x = rng.next();
@@ -55,17 +68,24 @@ function pickRole(rng, mix) {
   return mix[mix.length - 1][0];
 }
 
-/** Every wave of sector `s` as its groups in spawn order: a dart pack of up to three, or one strafer or rammer. */
+/**
+ * Every wave of sector `s` as its groups in spawn order: a dart pack of up to three, or one of any other role.
+ * A role past its WAVE_CAP, or heavier than what is left of the wave, becomes a dart pack.
+ */
 export function planWaves(rng, s) {
   const mix = roleMix(s);
   const waves = [];
   for (let w = 0; w < waveCount(s); w++) {
     const groups = [];
+    const flown = {};
     for (let left = waveSize(s, w); left > 0;) {
-      const role = pickRole(rng, mix);
+      let role = pickRole(rng, mix);
+      const weight = WAVE_WEIGHT[role] ?? 1;
+      if ((flown[role] ?? 0) >= (WAVE_CAP[role] ?? Infinity) || weight > left) role = 'dart';
       const count = role === 'dart' ? Math.min(PACK, left) : 1;
+      flown[role] = (flown[role] ?? 0) + count;
       groups.push({ role, count });
-      left -= count;
+      left -= count * (WAVE_WEIGHT[role] ?? 1);
     }
     waves.push(groups);
   }

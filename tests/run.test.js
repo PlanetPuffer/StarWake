@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sectorSeed, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary,
+  sectorSeed, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary, WAVE_WEIGHT,
 } from '../src/sim/run.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
@@ -52,7 +52,7 @@ test('wave plans', () => {
       const waves = planWaves(createRng(seed), s);
       assert.equal(waves.length, waveCount(s));
       waves.forEach((groups, w) => {
-        assert.equal(groups.reduce((n, g) => n + g.count, 0), waveSize(s, w), `sector ${s} wave ${w}`);
+        assert.equal(groups.reduce((n, g) => n + g.count * (WAVE_WEIGHT[g.role] ?? 1), 0), waveSize(s, w), `sector ${s} wave ${w}`);
         for (const g of groups) {
           if (g.role === 'dart') assert.ok(g.count >= 1 && g.count <= 3, `dart pack of ${g.count}`);
           else assert.equal(g.count, 1, g.role);
@@ -65,7 +65,38 @@ test('wave plans', () => {
   assert.ok(rammers > 0, 'rammers fly from sector 2');
   assert.deepEqual(planWaves(createRng(4), 3), planWaves(createRng(4), 3));
   assert.deepEqual(roleMix(1), [['dart', 0.6], ['strafer', 0.4]]);
-  assert.deepEqual(roleMix(2), [['dart', 0.5], ['strafer', 0.3], ['rammer', 0.2]]);
+});
+
+test('the raiders join by sector: minelayers from 2, snipers and frigates from 3, shield drones and gunboats from 4', () => {
+  const roles = (s) => roleMix(s).map(([r]) => r);
+  assert.deepEqual(roles(1), ['dart', 'strafer']);
+  assert.deepEqual(roles(2), ['dart', 'strafer', 'rammer', 'minelayer']);
+  assert.deepEqual(roles(3), ['dart', 'strafer', 'rammer', 'minelayer', 'sniper', 'frigate']);
+  for (const s of [4, 9]) assert.deepEqual(roles(s), ['dart', 'strafer', 'rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat']);
+  for (let s = 1; s <= 5; s++) assert.ok(Math.abs(roleMix(s).reduce((n, [, p]) => n + p, 0) - 1) < 1e-9, `sector ${s} odds sum to 1`);
+});
+
+test('a wave holds at most 1 gunboat, 1 shield drone, 2 snipers and 2 frigates, and a gunboat counts as two', () => {
+  const caps = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2 };
+  const seen = {};
+  for (let s = 3; s <= 8; s++) for (let seed = 1; seed <= 40; seed++) {
+    for (const groups of planWaves(createRng(seed), s)) {
+      const n = {};
+      for (const g of groups) n[g.role] = (n[g.role] ?? 0) + g.count;
+      for (const [role, cap] of Object.entries(caps)) assert.ok((n[role] ?? 0) <= cap, `sector ${s}: ${n[role]} ${role}s in a wave`);
+      for (const role of Object.keys(n)) seen[role] = true;
+    }
+  }
+  for (const role of ['minelayer', 'sniper', 'frigate', 'shielder', 'gunboat']) assert.ok(seen[role], `${role} never flies`);
+  assert.equal(WAVE_WEIGHT.gunboat, 2);
+});
+
+test('sector 1\'s waves are exactly as before the raiders came', () => {
+  assert.deepEqual([3, 7, 11].map((s) => planWaves(createRng(s), 1)), [
+    [[{ role: 'strafer', count: 1 }, { role: 'dart', count: 3 }], [{ role: 'dart', count: 3 }, { role: 'dart', count: 3 }]],
+    [[{ role: 'dart', count: 3 }, { role: 'dart', count: 1 }], [{ role: 'strafer', count: 1 }, { role: 'strafer', count: 1 }, { role: 'dart', count: 3 }, { role: 'dart', count: 1 }]],
+    [[{ role: 'dart', count: 3 }, { role: 'dart', count: 1 }], [{ role: 'strafer', count: 1 }, { role: 'dart', count: 3 }, { role: 'strafer', count: 1 }, { role: 'dart', count: 1 }]],
+  ]);
 });
 
 test('difficulty grows linearly and caps', () => {
