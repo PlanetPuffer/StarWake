@@ -53,7 +53,7 @@ function checkEnvironment(env) {
 }
 
 /** The environment `seed` picks for its own sector. */
-function environmentOf(seed) {
+export function environmentOf(seed) {
   let x = createRng(seed).fork('environment').next();
   for (const env of ENVIRONMENTS) {
     x -= WEIGHTS[env];

@@ -1,7 +1,7 @@
 // Tuning panel (Backquote): a slider for every number the sim reads, the
-// invert-Y switch, the sector seed, copy/reset, and the debug key list.
+// invert-Y switch, the sector seed (rebuild it, or roll a new one), copy/reset, and the debug key list.
+import { randomSeed } from '../core/rng.js';
 import { TUNING_ZERO_OK } from '../sim/tuning.js';
-import { MAX_ENEMIES } from '../sim/world.js';
 
 /** Panel sections, in order. A test checks they list every numeric tuning key exactly once. */
 export const TUNING_GROUPS = [
@@ -9,13 +9,12 @@ export const TUNING_GROUPS = [
   ['Flight', ['maxSpeed', 'minSpeed', 'accel', 'pitchRate', 'yawRate', 'rollRate', 'alignRate']],
   ['Boost', ['boostSpeed', 'boostMax', 'boostDrain', 'boostRefill', 'boostRefillDelay', 'boostMinStart', 'boostFov']],
   ['Pulse blasters', ['fireRate', 'boltSpeed', 'boltDamage', 'boltLife']], // the drone's bolts share their speed and life
-  ['Enemies', ['enemyBoltSpeed', 'enemyBoltDamage', 'enemySpread', 'sandboxEnemies']],
-  ['Player · applies on respawn', ['playerHull', 'playerShield', 'shieldRegen']],
+  ['Enemies', ['enemyBoltSpeed', 'enemyBoltDamage', 'enemySpread']],
+  ['Player · applies at the next sector', ['playerHull', 'playerShield', 'shieldRegen']],
 ];
 
 /** Slider range for a tuning key: up to three times its default, never zero unless zero is a real setting. */
 export function sliderSpec(key, def) {
-  if (key === 'sandboxEnemies') return { min: 0, max: MAX_ENEMIES, step: 1 };
   const step = def >= 20 ? 1 : def >= 2 ? 0.1 : 0.01;
   return { min: TUNING_ZERO_OK.has(key) ? 0 : step, max: def > 0 ? def * 3 : 1, step };
 }
@@ -38,7 +37,7 @@ function el(tag, attrs, parent, text) {
  * @param tuning   the live tuning object the sim reads; sliders write into it
  * @param defaults the values Reset restores
  * @param getSeed  current sector seed
- * @param onSeed(seed)  rebuild the sector with this seed
+ * @param onSeed(seed)  rebuild the sector with this seed (the one typed in, or a new random one)
  * @param onChange()    a value changed (persist it)
  * @param onClose()     the close button was pressed
  * @param debugKeys     [[key, description], ...] for the reference list
@@ -56,6 +55,8 @@ export function createTuningPanel(root, { tuning, defaults, getSeed, onSeed, onC
   el('label', { for: 'tuning-seed' }, seedRow, 'Sector seed');
   const seedInput = el('input', { id: 'tuning-seed', inputmode: 'numeric', autocomplete: 'off', spellcheck: 'false' }, seedRow);
   el('button', { type: 'submit' }, seedRow, 'Rebuild');
+  const newSeed = el('button', { type: 'button' }, seedRow, 'New seed');
+  newSeed.addEventListener('click', () => onSeed(randomSeed()));
   seedRow.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = seedInput.value.trim();

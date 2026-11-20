@@ -117,7 +117,7 @@ test('unlocked steering stays off until the cursor has been in the dead zone, th
   assert.ok(yawOf(aim.forward(new Vector3())) > 0, 'armed steering did not turn');
 });
 
-test('a death disarms cursor steering, so a respawn waits for the cursor to come back to the centre', () => {
+test('a death disarms cursor steering', () => {
   const aim = createAimFrame();
   const input = fakeInput({ locked: false, cursor: { x: 700, y: 300 } });
   controlsFromInput(input, aim, shipFacing(new Quaternion(), false), TUNING_DEFAULTS, DT);
@@ -396,4 +396,21 @@ test('Shift+1 is not a slot selection, and keys and the wheel do nothing off the
   wheel(win, 120, 1000);
   input.active = true;
   assert.equal(controlsFromInput(input, aim, armed(3, 0), TUNING_DEFAULTS, DT).select, null);
+});
+
+test('a number key for an empty slot reports that slot once, so the HUD can say why nothing changed', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.active = true;
+  const aim = createAimFrame();
+  const gap = { ...armed(0), secondaries: [{ slot: 0 }, { slot: 2 }] };
+  const step = () => controlsFromInput(input, aim, gap, TUNING_DEFAULTS, DT);
+  assert.equal(step().emptySlot, null, 'no key, no news');
+  key(win, 'Digit2');
+  const c = step();
+  assert.equal(c.select, null);
+  assert.equal(c.emptySlot, 1, 'key 2 asked for slot 2, which holds nothing');
+  assert.equal(step().emptySlot, null, 'reported once');
+  key(win, 'Digit3');
+  assert.equal(step().emptySlot, null, 'a filled slot is no news');
 });

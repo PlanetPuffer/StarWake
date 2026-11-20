@@ -1,0 +1,144 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  sectorSeed, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary,
+} from '../src/sim/run.js';
+import { environmentOf } from '../src/gen/scene.js';
+import { createRng } from '../src/core/rng.js';
+import { startingProgress } from '../src/sim/progress.js';
+
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+
+/** A stand-in for a finished sector's sim: only the fields the run reads. */
+const sectorSim = (over = {}) => ({
+  score: 1200, kills: 5, cleared: true, chips: 25, plan: { environment: 'belt' },
+  player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1 },
+  ...over,
+});
+
+test('sector 1 is a belt, and a run is reproducible from its seed', () => {
+  for (let s = 1; s <= 30; s++) assert.equal(environmentOf(sectorSeed(s, 1, null)), 'belt', `run ${s}`);
+  assert.equal(sectorSeed(9, 4, 'nebula'), sectorSeed(9, 4, 'nebula'));
+  assert.notEqual(sectorSeed(9, 2, 'belt'), sectorSeed(10, 2, 'belt'), 'different runs, different sectors');
+});
+
+test('no environment repeats back to back', () => {
+  const seen = new Set();
+  for (let run = 1; run <= 50; run++) {
+    let prev = null;
+    for (let k = 1; k <= 8; k++) {
+      const env = environmentOf(sectorSeed(run, k, prev));
+      assert.notEqual(env, prev, `run ${run} sector ${k}`);
+      seen.add(env);
+      prev = env;
+    }
+  }
+  assert.equal(seen.size, 5, 'every environment comes up');
+});
+
+test('wave counts and sizes follow the spec', () => {
+  assert.deepEqual([1, 2, 3, 4, 9].map(waveCount), [2, 3, 3, 4, 4]);
+  assert.equal(waveSize(1, 0), 4);
+  assert.equal(waveSize(1, 1), 6);
+  assert.equal(waveSize(2, 2), 8); // 4 + 1.2 + 3 = 8.2
+  assert.equal(waveSize(3, 1), 8); // 4 + 2.4 + 1.5 = 7.9
+  assert.equal(waveSize(20, 3), 18, 'capped at 18');
+});
+
+test('wave plans', () => {
+  let rammers = 0;
+  for (let s = 1; s <= 6; s++) {
+    for (let seed = 1; seed <= 20; seed++) {
+      const waves = planWaves(createRng(seed), s);
+      assert.equal(waves.length, waveCount(s));
+      waves.forEach((groups, w) => {
+        assert.equal(groups.reduce((n, g) => n + g.count, 0), waveSize(s, w), `sector ${s} wave ${w}`);
+        for (const g of groups) {
+          if (g.role === 'dart') assert.ok(g.count >= 1 && g.count <= 3, `dart pack of ${g.count}`);
+          else assert.equal(g.count, 1, g.role);
+          if (s === 1) assert.ok(g.role === 'dart' || g.role === 'strafer', g.role);
+          if (g.role === 'rammer') rammers++;
+        }
+      });
+    }
+  }
+  assert.ok(rammers > 0, 'rammers fly from sector 2');
+  assert.deepEqual(planWaves(createRng(4), 3), planWaves(createRng(4), 3));
+  assert.deepEqual(roleMix(1), [['dart', 0.6], ['strafer', 0.4]]);
+  assert.deepEqual(roleMix(2), [['dart', 0.5], ['strafer', 0.3], ['rammer', 0.2]]);
+});
+
+test('difficulty grows linearly and caps', () => {
+  assert.deepEqual(difficulty(1), { hull: 1, damage: 1 });
+  const d2 = difficulty(2);
+  assert.ok(near(d2.hull, 1.12) && near(d2.damage, 1.06), JSON.stringify(d2));
+  assert.equal(difficulty(14).hull, 2.5);
+  assert.equal(difficulty(40).hull, 2.5);
+  assert.equal(difficulty(20).damage, 2);
+});
+
+test('advanceRun carries score, kills and hull with the 20% repair, and counts only cleared sectors', () => {
+  const run = createRun(42);
+  assert.deepEqual(run, {
+    seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
+    assisted: false, over: false,
+  });
+  const next = advanceRun(run, sectorSim());
+  assert.deepEqual(next, { ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 50, slot: 1 });
+  assert.equal(run.sector, 1, 'the run passed in is unchanged');
+  assert.equal(advanceRun(run, sectorSim({ cleared: false })).sectorsCleared, 0);
+  assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0 } })).hull, 100);
+  assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0 } })).slot, 0);
+  const third = advanceRun(next, sectorSim({ score: 3000, kills: 2, chips: 0, plan: { environment: 'nebula' } }));
+  assert.equal(third.sector, 3);
+  assert.equal(third.kills, 7);
+  assert.equal(third.sectorsCleared, 2);
+  assert.equal(third.chips, 25);
+  assert.equal(third.score, 3000, 'the sim counts the carried score on');
+});
+
+test('endRun pays score ÷ 10 + 100 per cleared sector + chips, and sets the best', () => {
+  const run = { ...createRun(1), sector: 3, kills: 9, sectorsCleared: 2, chips: 50, score: 2000 };
+  const progress = { ...startingProgress(1), credits: 100 };
+  const r = endRun(run, sectorSim({ score: 3456, kills: 3, cleared: false, chips: 25 }), progress);
+  assert.equal(r.summary.credits, 345 + 200 + 75);
+  assert.deepEqual(r.summary, {
+    score: 3456, best: 3456, newBest: true, sector: 3, sectorsCleared: 2, kills: 12, credits: 620,
+    fromScore: 345, fromSectors: 200, fromChips: 75, assisted: false,
+  });
+  assert.equal(r.progress.credits, 720);
+  assert.equal(r.progress.best, 3456);
+  assert.equal(progress.credits, 100, 'the progress passed in is unchanged');
+  assert.equal(r.run.over, true);
+  const again = endRun(createRun(2), sectorSim({ score: 100, cleared: false, chips: 0, kills: 0 }), r.progress);
+  assert.equal(again.progress.best, 3456);
+  assert.equal(again.summary.best, 3456);
+  assert.equal(again.summary.newBest, false);
+  assert.equal(again.progress.credits, 730);
+  const cleared = endRun(createRun(3), sectorSim({ score: 0, cleared: true, chips: 0 }), progress);
+  assert.equal(cleared.summary.sectorsCleared, 1, 'a sector cleared before the run ended counts');
+});
+
+test('an assisted run pays credits but sets no best', () => {
+  const r = endRun({ ...createRun(1), assisted: true }, sectorSim({ score: 9000, cleared: false, chips: 0 }), startingProgress(1));
+  assert.equal(r.progress.credits, 900);
+  assert.equal(r.progress.best, 0);
+  assert.equal(r.summary.newBest, false);
+  assert.equal(r.summary.best, 0);
+  assert.equal(r.summary.assisted, true);
+});
+
+test('a run banks once', () => {
+  const r = endRun(createRun(1), sectorSim(), startingProgress(1));
+  assert.equal(endRun(r.run, sectorSim(), r.progress), null);
+});
+
+test('a saved run summary is repaired field by field, or dropped when it is not a record', () => {
+  const r = endRun(createRun(7), sectorSim(), startingProgress(1));
+  assert.deepEqual(mergeSummary(JSON.parse(JSON.stringify(r.summary))), r.summary, 'a real summary comes back as it was');
+  for (const junk of [null, undefined, 'run', 42, []]) assert.equal(mergeSummary(junk), null);
+  assert.deepEqual(mergeSummary({ score: -5, best: 'lots', newBest: 'yes', sector: 0, kills: 3.7, credits: NaN, assisted: 1 }), {
+    score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
+    fromScore: 0, fromSectors: 0, fromChips: 0, assisted: false,
+  });
+});

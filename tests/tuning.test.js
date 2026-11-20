@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TUNING_DEFAULTS, mergeTuning } from '../src/sim/tuning.js';
 import { sliderSpec, TUNING_GROUPS } from '../src/ui/tuning.js';
-import { MAX_ENEMIES } from '../src/sim/world.js';
 
 const numericKeys = Object.keys(TUNING_DEFAULTS).filter((k) => typeof TUNING_DEFAULTS[k] === 'number');
 
@@ -54,11 +53,6 @@ test('aim settings default to 0.1°/px, a 2.5° assist cone and a 1.8 rad/s unlo
   assert.equal(mergeTuning({ cursorSteerRate: 3 }).cursorSteerRate, 3);
   assert.equal(mergeTuning({ cursorSteerRate: 0 }).cursorSteerRate, 1.8, 'a zero steer rate would freeze unlocked steering');
   assert.equal(mergeTuning({ aimAssist: 0 }).aimAssist, 0);
-});
-
-test('the enemy count slider stops at the enemy cap in whole ships', () => {
-  const s = sliderSpec('sandboxEnemies', TUNING_DEFAULTS.sandboxEnemies);
-  assert.deepEqual([s.min, s.max, s.step], [0, MAX_ENEMIES, 1]);
 });
 
 test('the panel groups list every numeric key exactly once', () => {

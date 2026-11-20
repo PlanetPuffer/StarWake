@@ -53,3 +53,47 @@ test('the cloak shimmer stays faint', async () => {
   assert.ok(lo >= 0.08 && hi <= 0.2, `${lo}..${hi}`);
   assert.ok(hi - lo > 0.05, 'it shimmers');
 });
+
+test('pickups blink only in their last 4 seconds', async () => {
+  const { pickupAlpha } = await import('../src/render/pickups.js');
+  assert.equal(pickupAlpha(20), 1);
+  assert.equal(pickupAlpha(10), 1);
+  assert.equal(pickupAlpha(4), 1);
+  let lo = 1, hi = 0;
+  for (let i = 1; i <= 240; i++) {
+    const a = pickupAlpha(4 - i / 240);
+    assert.ok(a >= 0.25 - 1e-9 && a <= 1 + 1e-9, `alpha ${a}`);
+    lo = Math.min(lo, a);
+    hi = Math.max(hi, a);
+  }
+  assert.ok(lo < 0.26 && hi > 0.99, `blinks between ${lo} and ${hi}`);
+});
+
+test('the gate is hidden until it opens, then sits at its spot facing along its normal', async () => {
+  const { createGate } = await import('../src/render/gate.js');
+  const { Vector3 } = await import('three');
+  const gate = createGate();
+  assert.equal(gate.object.visible, false);
+  gate.show({ pos: new Vector3(1, 2, 3), normal: new Vector3(1, 0, 0), radius: 30 });
+  assert.equal(gate.object.visible, true);
+  assert.deepEqual(gate.object.position.toArray(), [1, 2, 3]);
+  const axis = new Vector3(0, 0, 1).applyQuaternion(gate.object.quaternion);
+  assert.ok(axis.distanceTo(new Vector3(1, 0, 0)) < 1e-9, `faces ${axis.toArray()}`);
+  assert.doesNotThrow(() => gate.update(1.5));
+});
+
+test('the pickup view shows live pickups only, in their colours', async () => {
+  const { createPickups } = await import('../src/render/pickups.js');
+  const { Vector3 } = await import('three');
+  const view = createPickups(3);
+  const pool = [
+    { id: 0, kind: 'hull', pos: new Vector3(5, 0, 0), life: 10, alive: true },
+    { id: 1, kind: 'credits', pos: new Vector3(0, 5, 0), life: 1, alive: true },
+    { id: 2, kind: 'hull', pos: new Vector3(), life: 0, alive: false },
+  ];
+  view.sync(pool, 0);
+  const meshes = view.object.children;
+  assert.deepEqual(meshes.map((m) => m.visible), [true, true, false]);
+  assert.ok(meshes[0].position.distanceTo(pool[0].pos) < 1, 'drawn where it floats (bobbing a little)');
+  assert.notDeepEqual(meshes[0].userData.core.material.color.toArray(), meshes[1].userData.core.material.color.toArray(), 'hull and credits differ');
+});

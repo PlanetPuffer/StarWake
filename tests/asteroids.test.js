@@ -2,13 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Color, Matrix4, Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
-import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
 import { createAsteroids, ROCK_LOOKS } from '../src/render/asteroids.js';
 import { ROCK_MATERIALS } from '../src/gen/scene.js';
 
 const DT = 1 / 60;
-const quiet = { ...TUNING_DEFAULTS, sandboxEnemies: 0 };
 const hold = (sim) => ({
   aimDir: forwardOf(sim.player.flight.quaternion, new Vector3()),
   aimUp: upOf(sim.player.flight.quaternion, new Vector3()),
@@ -38,7 +36,7 @@ function breakRock(sim, rock) {
 }
 
 test("a reused slot is drawn at the fragment's position and size", () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   sim.player.flight.position.set(0, 1500, 0);
   const view = createAsteroids(sim);
   view.update(0);
@@ -55,7 +53,7 @@ test("a reused slot is drawn at the fragment's position and size", () => {
 });
 
 test('a damaged rock is drawn darker than a whole one, and leans to charcoal at zero hp', () => {
-  const sim = createSim({ seed: 1, tuning: quiet });
+  const sim = createSim({ seed: 1 });
   const view = createAsteroids(sim);
   view.update(0);
   const rock = sim.asteroids.reduce((a, b) => (b.radius > a.radius ? b : a));
@@ -84,7 +82,7 @@ test('every rock material has a look', () => {
 });
 
 test("a sector's rocks are drawn in its material", () => {
-  const sim = createSim({ seed: 3, environment: 'ringed', tuning: quiet });
+  const sim = createSim({ seed: 3, environment: 'ringed' });
   const view = createAsteroids(sim);
   const material = view.object.children[0].material;
   assert.equal(material.roughness, ROCK_LOOKS[sim.plan.material].roughness);

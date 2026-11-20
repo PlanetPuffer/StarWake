@@ -1,5 +1,5 @@
-// The sandbox simulation: player, enemies, bolts, asteroids, wreck hulks and big bodies.
-// Pure logic — no DOM, WebGL or audio. The view reads state and drains events.
+// One sector's simulation: player, enemies, bolts, asteroids, wreck hulks and big bodies, and in a run the
+// sector's waves and warp gate. Pure logic — no DOM, WebGL or audio. The view reads state and drains events.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, STAR_HEAT_RANGE } from '../gen/scene.js';
@@ -17,16 +17,41 @@ import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './w
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
+import { BASE_SHIP } from './progress.js';
+import { difficulty, planWaves } from './run.js';
 
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
-  'playerHit', 'shieldDown', 'playerDestroyed', 'playerRespawn', 'boundary',
+  'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
+  'kill', 'sectorClear', 'drop', 'pickup',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak',
 ];
 export const BOUNDARY_RADIUS = 1600;
 export const MAX_ENEMIES = 8;
 /** Rock hit points per radius^1.5: the smallest rock breaks in one pulse shot, the largest in about fifty. */
 export const ROCK_TOUGHNESS = 1.6;
+/** A sector: seconds of quiet on arrival, and between waves. */
+export const ARRIVE_TIME = 3;
+export const BREATHER = 4;
+/** The warp gate opens this far from the player, with this radius, and this far clear of rocks and hulks. */
+export const GATE_AHEAD = 400;
+export const GATE_RADIUS = 30;
+export const GATE_CLEAR = 60;
+/** Scoring: points per kill times the combo, which rises by one per kill inside the window, up to ×8. */
+export const POINTS = Object.freeze({ dart: 100, strafer: 150, rammer: 120 });
+export const COMBO_WINDOW = 3;
+export const COMBO_MAX = 8;
+/** A cleared sector pays this × its number, and again this × its number when the hull took no damage. */
+export const CLEAR_BONUS = 500;
+export const FLAWLESS_BONUS = 300;
+/** Drops: a player kill leaves a hull patch or a credit chip this often; they fade after DROP_LIFE seconds. */
+export const DROP_HULL = 0.10;
+export const DROP_CHIP = 0.12;
+export const HULL_PATCH = 0.15; // of the maximum hull
+export const CHIP_CREDITS = 25;
+export const DROP_LIFE = 20;
+export const MAGNET = 50;       // a drop this close is pulled to the ship
+export const MAX_PICKUPS = 12;
 
 export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 
@@ -45,11 +70,9 @@ const RAMMER_BLAST_DAMAGE = 40;
 const BODY_CONTACT_DPS = 30;
 const STAR_HEAT_DPS = 8;
 const BOUNDARY_TURN_RATE = 2.5;
-const RESPAWN_DELAY = 2;
 const SPAWN_MIN = 400, SPAWN_MAX = 600;
 const FIRST_CONTACT_RANGE = 350; // a fight's first group spawns this far ahead of the player…
 const FIRST_CONTACT_SIDE = 120;  // …and this far off to one side, flying across their path
-const ROLE_WEIGHTS = [['dart', 0.5], ['strafer', 0.3], ['rammer', 0.2]];
 const DEG = Math.PI / 180;
 const TARGET_CONE = 20 * DEG;  // the player's target is the enemy nearest the aim inside this cone
 const TARGET_RANGE = 800;
@@ -62,6 +85,22 @@ const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of 
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
 const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
 const NONE = Object.freeze([]);
+const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
+const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
+const PICKUP_DRAG = 0.8;     // …and slows by this rate (per second) unless pulled
+const PICKUP_PULL = 120;     // inside the magnet it closes on the ship at this speed…
+const PICKUP_STEER = 6;      // …turning onto that course at this rate
+const PICKUP_REACH = 4;      // collected within the ship's radius plus this
+const GATE_EDGE = 200;       // the gate stays this far inside the boundary…
+const GATE_BODY = 100;       // …and this far beyond a body's heat
+const GATE_DISTANCES = [GATE_AHEAD, 250, 550];
+const GATE_TRIES = 60;       // random spots tried near the ship when no turn of the nose finds a clear one, then anywhere
+const GATE_ZONE = BOUNDARY_RADIUS - GATE_EDGE; // the gate stands within this of the centre
+// Where the gate looks first: the nose, then the nose yawed and pitched (degrees).
+const GATE_TURNS = [
+  ['yaw', 0], ['yaw', 30], ['yaw', -30], ['yaw', 60], ['yaw', -60], ['pitch', 30], ['pitch', -30],
+  ['yaw', 90], ['yaw', -90], ['pitch', 60], ['pitch', -60], ['yaw', 135], ['yaw', -135], ['yaw', 180],
+];
 
 const UP = new Vector3(0, 1, 0);
 const _m = new Matrix4();
@@ -83,6 +122,7 @@ const _right = new Vector3();
 const _up = new Vector3();
 const _dir = new Vector3();
 const _pattern = [];
+const _prevPos = new Vector3();
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
@@ -110,11 +150,22 @@ export function spreadDirection(dir, degrees, rng, out) {
     .normalize();
 }
 
+/** The tuning's flight keys each ship stat multiplies. */
+const SHIP_FLIGHT = Object.entries({
+  speed: ['maxSpeed', 'boostSpeed', 'accel'], turn: ['pitchRate', 'yawRate', 'rollRate'], boost: ['boostMax', 'boostRefill'],
+});
+
 /**
  * `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. `environment` (one of the
- * scene's ENVIRONMENTS) overrides the one the seed picks.
+ * scene's ENVIRONMENTS) overrides the one the seed picks. `ship` is the player's ship and upgrades (see
+ * progress.js shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight
+ * numbers, hull and shield without touching the tuning itself. `sector` (`{ number, hull, score, slot }`, see
+ * run.js) makes this a sector of a run: its waves come from the number, and the hull and selected secondary
+ * carry over from the last sector. Without one nothing spawns on its own.
  */
-export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null }) {
+export function createSim({
+  seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null,
+}) {
   const plan = planSector(seed, environment);
   const rng = createRng(seed).fork('sim');
   let events = [];
@@ -143,11 +194,18 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   ];
   const star = bodies[bodies.length - 1];
 
+  /** The tuning's numbers with the ship's multipliers on its flight keys, refreshed every step so the tuning panel still reaches it. */
+  const playerParams = { ...tuning };
+  function refreshPlayerParams() {
+    Object.assign(playerParams, tuning);
+    for (const [stat, keys] of SHIP_FLIGHT) for (const k of keys) playerParams[k] = tuning[k] * ship[stat];
+  }
+  refreshPlayerParams();
+
   /** `dmg` is the ship's damage state; the player's is null until armLoadout gives it a hull and the shield. */
-  function makeShip(role, faction, flightParams, dmg, position, quaternion) {
-    const shipPlan = planShip(rng, role);
+  function makeShip(role, shipPlan, palette, flightParams, dmg, position, quaternion) {
     return {
-      id: nextId++, role, plan: shipPlan, palette: pickPalette(rng, faction), radius: shipPlan.radius,
+      id: nextId++, role, plan: shipPlan, palette, radius: shipPlan.radius,
       flight: createFlightState({ position, quaternion, params: flightParams }),
       dmg,
       ai: role === 'player' ? null : createAiState(role, rng),
@@ -156,20 +214,38 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     };
   }
 
-  const respawnPoint = new Vector3();
+  const waves = sector ? planWaves(createRng(seed).fork('waves'), sector.number) : [];
+  const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
+  let nextPickupId = 0;
+  let queue = []; // the current wave's groups still to spawn
+  const startPoint = new Vector3();
+  const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
   const sim = {
-    seed, plan, tuning, rng, time: 0, kills: 0, invincible: false,
-    asteroids, hulks, obstacleGrid, bodies, respawnPoint, zero: new Vector3(),
+    seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false,
+    asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is cloaked)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     loadout,
     enemies: [],
-    player: makeShip('player', 'player', tuning, null, respawnPoint, new Quaternion()),
-    respawnTimer: 0,
-    spawnTimer: 2,
-    firstContact: true, // the next group the spawner sends comes from ahead, crossing
+    player: makeShip('player', planShip(look, ship.id), pickPalette(look, 'player'), playerParams, null, startPoint, new Quaternion()),
+    sector: sector ? sector.number : null,
+    phase: sector ? 'arrive' : 'free', // free (no run), arrive, wave, breather, gate, warped
+    phaseTimer: ARRIVE_TIME,
+    waveIndex: 0,
+    waveTotal: waves.length,
+    gate: null,         // { pos, normal, radius } once the last wave is cleared
+    difficulty: sector ? difficulty(sector.number) : NO_SCALING,
+    score: sector?.score ?? 0, // the run's score, carried in from the last sector
+    combo: 1,
+    comboTimer: 0,      // seconds left for the next kill to raise the combo
+    cleared: false,     // every wave of this sector was cleared
+    flawless: true,     // the hull has taken no damage in this sector
+    chips: 0,           // credits from chips collected in this sector
+    pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', pos: new Vector3(), vel: new Vector3(), life: 0, alive: false })),
+    spawnTimer: 0,
+    firstContact: true, // the sector's first group comes from ahead, crossing
     drainEvents() {
       const out = events;
       events = [];
@@ -181,16 +257,18 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
       const stats = ROLE_STATS[role];
-      const aim = sim.player.alive ? sim.player.flight.position : respawnPoint;
+      const aim = sim.player.alive ? sim.player.flight.position : startPoint;
       const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
-      const ship = makeShip(role, 'raider', stats.flight, createDamageable({ hull: stats.hull, shield: stats.shield }), pos, heading);
-      sim.enemies.push(ship);
-      emit({ type: 'spawn', ship });
-      return ship;
+      const tough = sim.difficulty.hull;
+      const enemy = makeShip(role, planShip(rng, role), pickPalette(rng, 'raider'), stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
+      enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
+      sim.enemies.push(enemy);
+      emit({ type: 'spawn', ship: enemy });
+      return enemy;
     },
     /**
      * Spawn a role's usual group: darts fly in packs of three sharing a livery, others alone.
-     * `limit` caps the group size (the spawner passes what is left of the sandbox count); `quaternion` is the
+     * `limit` caps the group size (the director passes what is left of the group); `quaternion` is the
      * lead's heading, which the wingmen share. Returns what spawned.
      */
     spawnGroup(role, position, limit = Infinity, quaternion) {
@@ -212,12 +290,13 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       for (const e of sim.enemies) if (e.alive) destroy(e, false);
       compactEnemies();
     },
-    /** The (valid) loadout the ship arms with at its next respawn. Nothing is swapped or refilled mid-flight. */
-    setLoadout(next) {
-      sim.loadout = next;
+    /** Debug: this wave's ships blow up (no score) and the rest of it never comes. */
+    skipWave() {
+      if (sim.phase !== 'wave') return;
+      queue.length = 0;
+      for (const e of sim.enemies) if (e.alive && e.wave === sim.waveIndex) destroy(e, false);
+      compactEnemies();
     },
-    /** Arm `sim.loadout` now, with full charges: for the title screen, before the ship has launched. */
-    rearm: armLoadout,
     /** Drop every lock, paint and charge in progress (the game pauses); the trigger must be let go before it counts again. */
     cancelHolds,
     step,
@@ -239,26 +318,29 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   armLoadout();
 
   /**
-   * Arm `sim.loadout`: the primary; a full hull and the shield; and the secondaries with full charges, keeping
-   * the selected slot if it is still filled (else the first weapon).
+   * Arm `sim.loadout` at the sector start: the primary; the hull (full, or as carried over) and a full shield; the
+   * secondaries with full charges, selecting the carried-over slot if it is filled (else the first weapon); and
+   * the modules, ready.
    */
   function armLoadout() {
     const { primary, secondarySlots, secondaries, shield } = sim.loadout;
     player.primary = createPrimary(primary.id, primary.level);
-    player.shield = shieldFor(shield, tuning);
-    const s = player.shield;
-    player.dmg = createDamageable({ hull: tuning.playerHull, shield: s.capacity, regenDelay: s.regenDelay, regenRate: s.regenRate });
+    const s = shieldFor(shield, tuning);
+    s.capacity *= ship.shield;
+    player.shield = s;
+    player.dmg = createDamageable({ hull: tuning.playerHull * ship.hull, shield: s.capacity, regenDelay: s.regenDelay, regenRate: s.regenRate });
+    if (sector && sector.hull != null) player.dmg.hull = Math.min(sector.hull, player.dmg.hullMax);
     player.novaArmed = true;
-    const selectedSlot = player.secondaries[player.selected]?.slot;
     // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
     player.secondaries = secondaries.slice(0, secondarySlots).flatMap((s, slot) => (s ? [createSecondary(s.id, s.level, slot)] : []));
-    player.selected = Math.max(0, player.secondaries.findIndex((s) => s.slot === selectedSlot));
+    const slot = sector?.slot ?? 0;
+    player.selected = Math.max(0, player.secondaries.findIndex((w) => w.slot === slot));
     const { moduleSlots, modules } = sim.loadout;
     player.modules = modules.slice(0, moduleSlots).flatMap((m, slot) => (m ? [createModule(m.id, m.level, slot)] : []));
     player.cloaked = false;
   }
 
-  /** Drop holds and make every trigger and module key be let go before it counts again (a pause, death, respawn). */
+  /** Drop holds and make every trigger and module key be let go before it counts again (a pause, death). */
   function cancelHolds() {
     for (const s of player.secondaries) resetSecondary(s);
     for (const m of player.modules) m.wasHeld = true;
@@ -352,7 +434,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   }
 
   function findSpawnPoint() {
-    const center = player.alive ? player.flight.position : respawnPoint;
+    const center = player.alive ? player.flight.position : startPoint;
     for (let attempt = 0; attempt < 12; attempt++) {
       const p = randomUnit(rng, new Vector3()).multiplyScalar(rng.range(SPAWN_MIN, SPAWN_MAX)).add(center);
       if (isClearSpawn(p)) return p;
@@ -388,10 +470,13 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
       endModules();
       emit({ type: 'playerDestroyed' });
-      sim.respawnTimer = RESPAWN_DELAY;
       return;
     }
-    if (byPlayer) sim.kills++;
+    if (byPlayer) {
+      sim.kills++;
+      scoreKill(ship);
+      dropFrom(ship);
+    }
     emit({ type: 'despawn', id: ship.id });
   }
 
@@ -402,6 +487,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     const r = applyDamage(ship.dmg, amount);
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: r.shieldDamage > 0 });
     if (ship === player) {
+      if (r.hullDamage > 0) sim.flawless = false;
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       if (r.shieldBroken) {
         emit({ type: 'shieldDown' });
@@ -409,6 +495,57 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       }
     }
     if (r.destroyed) destroy(ship, byPlayer);
+  }
+
+  /** A player kill scores its points times the combo; a kill inside the window first raises the combo. */
+  function scoreKill(ship) {
+    sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
+    sim.comboTimer = COMBO_WINDOW;
+    const points = POINTS[ship.role] * sim.combo;
+    sim.score += points;
+    emit({ type: 'kill', role: ship.role, points, combo: sim.combo, pos: ship.flight.position.clone() });
+  }
+
+  /** A player kill may leave a hull patch or a credit chip where it died, if the pool has room. */
+  function dropFrom(ship) {
+    const roll = dropRng.next();
+    const kind = roll < DROP_HULL ? 'hull' : roll < DROP_HULL + DROP_CHIP ? 'credits' : null;
+    if (!kind) return;
+    const p = sim.pickups.find((x) => !x.alive);
+    if (!p) return;
+    Object.assign(p, { id: nextPickupId++, kind, life: DROP_LIFE, alive: true });
+    p.pos.copy(ship.flight.position);
+    p.vel.copy(ship.flight.velocity).multiplyScalar(DROP_CARRY);
+    emit({ type: 'drop', kind, pos: p.pos.clone() });
+  }
+
+  /** Drops drift and slow, are pulled to a ship within MAGNET, are collected on touch, and fade at the end of their life. */
+  function stepPickups(dt) {
+    const f = player.flight;
+    for (const p of sim.pickups) {
+      if (!p.alive) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.alive = false;
+        continue;
+      }
+      const d = player.alive ? _v.copy(f.position).sub(p.pos).length() : Infinity;
+      if (d <= player.radius + PICKUP_REACH) {
+        collect(p);
+        continue;
+      }
+      if (d < MAGNET) p.vel.lerp(_w.copy(_v).multiplyScalar(PICKUP_PULL / d).add(f.velocity), 1 - Math.exp(-PICKUP_STEER * dt));
+      else p.vel.multiplyScalar(Math.exp(-PICKUP_DRAG * dt));
+      p.pos.addScaledVector(p.vel, dt);
+    }
+  }
+
+  function collect(p) {
+    p.alive = false;
+    const d = player.dmg;
+    if (p.kind === 'hull') d.hull = Math.min(d.hullMax, d.hull + HULL_PATCH * d.hullMax);
+    else sim.chips += CHIP_CREDITS;
+    emit({ type: 'pickup', kind: p.kind });
   }
 
   /** The nova shield broke: a shockwave around the player hurts every enemy close by. */
@@ -446,7 +583,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     nextMuzzle(ship, _v);
     spreadDirection(forwardOf(f.quaternion, _n), tuning.enemySpread, rng, _n);
     _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
-    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
+    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
       emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
     }
   }
@@ -541,7 +678,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     const f = ship.flight;
     const outside = f.position.length() > BOUNDARY_RADIUS;
     // The player's autopilot is steered home instead (see step), so its own flight model does the turning.
-    if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, respawnPoint, _q), BOUNDARY_TURN_RATE * dt);
+    if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, startPoint, _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
   }
@@ -671,34 +808,130 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     }
   }
 
-  function spawner(dt) {
-    sim.spawnTimer -= dt;
-    const room = Math.min(tuning.sandboxEnemies, MAX_ENEMIES) - sim.enemies.length;
-    if (sim.spawnTimer > 0 || room < 1) return;
-    sim.spawnTimer = rng.range(1, 2);
-    let roll = rng.next(), role = 'dart';
-    for (const [r, w] of ROLE_WEIGHTS) {
-      if (roll < w) { role = r; break; }
-      roll -= w;
-    }
-    const ahead = sim.firstContact && player.alive ? findSpawnAhead() : null;
-    sim.firstContact = false;
-    sim.spawnGroup(role, ahead?.position, room, ahead?.quaternion);
+  function startWave(index) {
+    sim.phase = 'wave';
+    sim.waveIndex = index;
+    sim.spawnTimer = 0;
+    queue = waves[index].map((g) => ({ ...g }));
+    emit({ type: 'waveStart', index, total: sim.waveTotal });
   }
 
-  function respawnPlayer() {
+  function clearWave() {
+    emit({ type: 'waveClear', index: sim.waveIndex, total: sim.waveTotal });
+    if (sim.waveIndex + 1 < sim.waveTotal) {
+      sim.phase = 'breather';
+      sim.phaseTimer = BREATHER;
+    } else {
+      payClear();
+      openGate();
+    }
+  }
+
+  /** The last wave is down: the sector-clear bonus, and the flawless bonus when the hull took no damage. */
+  function payClear() {
+    const n = sim.sector;
+    const bonus = CLEAR_BONUS * n + (sim.flawless ? FLAWLESS_BONUS * n : 0);
+    sim.score += bonus;
+    sim.cleared = true;
+    emit({ type: 'sectorClear', bonus, flawless: sim.flawless });
+  }
+
+  /**
+   * The wave director: a quiet arrival, then each wave's groups in order every 1–2 s while the field has room
+   * (at most MAX_ENEMIES fly at once), a breather between waves, and the gate after the last. A wave is cleared
+   * once all of it has spawned and died. It stops with the ship.
+   */
+  function direct(dt) {
+    if (!player.alive) return;
+    if (sim.phase === 'arrive' || sim.phase === 'breather') {
+      sim.phaseTimer -= dt;
+      if (sim.phaseTimer <= 0) startWave(sim.phase === 'arrive' ? 0 : sim.waveIndex + 1);
+      return;
+    }
+    if (sim.phase !== 'wave') return;
+    sim.spawnTimer -= dt;
+    const next = queue[0];
+    if (next && sim.spawnTimer <= 0 && MAX_ENEMIES - sim.enemies.length >= next.count) {
+      sim.spawnTimer = rng.range(1, 2);
+      const ahead = sim.firstContact ? findSpawnAhead() : null;
+      sim.firstContact = false;
+      const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion);
+      for (const e of group) e.wave = sim.waveIndex;
+      next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
+      if (next.count <= 0) queue.shift();
+    }
+    if (queue.length === 0 && !sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex)) clearWave();
+  }
+
+  /**
+   * How much room a gate at `p` has: the smallest margin by which it stays inside the boundary with room to spare,
+   * clear of rocks and hulks by GATE_CLEAR, and away from the bodies' heat. It fits where this is 0 or more.
+   */
+  function gateRoom(p) {
+    let room = GATE_ZONE - p.length();
+    const reach = GATE_RADIUS + GATE_CLEAR;
+    _near.length = 0;
+    obstacleGrid.query(p, reach, _near);
+    for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
+    for (const b of bodies) room = Math.min(room, b.pos.distanceTo(p) - (b.radius * STAR_HEAT_RANGE + GATE_BODY));
+    return room;
+  }
+
+  /**
+   * A clear spot for the gate: ahead of the player if it can be, else the nose turned further and further away, then
+   * random spots nearby, then the nearest of random spots anywhere the gate may stand (out past the edge against a
+   * star, nothing near is clear). If none of those fits, the roomiest spot tried.
+   */
+  function findGateSpot() {
     const f = player.flight;
-    const fresh = createFlightState({ position: respawnPoint, params: tuning });
-    Object.assign(f, { throttle: fresh.throttle, boost: fresh.boost, boosting: false, boostLatch: false, refillTimer: 0 });
-    f.position.copy(fresh.position);
-    f.quaternion.copy(fresh.quaternion);
-    f.velocity.copy(fresh.velocity);
-    player.alive = true;
-    player.outside = false;
-    player.fireCooldown = 0;
-    armLoadout();
-    cancelHolds(); // a trigger held through death must be let go before it counts, as after a pause or a switch
-    emit({ type: 'playerRespawn' });
+    let best = null;
+    let bestRoom = -Infinity;
+    const fits = (p) => {
+      const room = gateRoom(p);
+      if (room > bestRoom) {
+        bestRoom = room;
+        best = p.clone();
+      }
+      return room >= 0;
+    };
+    forwardOf(f.quaternion, _fwd);
+    upOf(f.quaternion, _up);
+    rightOf(f.quaternion, _right);
+    for (const d of GATE_DISTANCES) {
+      for (const [turn, deg] of GATE_TURNS) {
+        _dir.copy(_fwd).applyAxisAngle(turn === 'yaw' ? _up : _right, deg * DEG);
+        if (fits(_c.copy(f.position).addScaledVector(_dir, d))) return best;
+      }
+    }
+    for (let i = 0; i < GATE_TRIES; i++) {
+      if (fits(randomUnit(rng, _c).multiplyScalar(rng.range(SPAWN_MIN / 2, SPAWN_MAX)).add(f.position))) return best;
+    }
+    let nearest = null;
+    for (let i = 0; i < GATE_TRIES; i++) {
+      randomUnit(rng, _c).multiplyScalar(GATE_ZONE * Math.cbrt(rng.next())); // even over the zone's volume
+      if (fits(_c) && (nearest === null || _c.distanceToSquared(f.position) < nearest.distanceToSquared(f.position))) {
+        nearest = _c.clone();
+      }
+    }
+    return nearest ?? best;
+  }
+
+  /** The last wave is cleared: the warp gate opens, facing the player. */
+  function openGate() {
+    const pos = findGateSpot();
+    const normal = player.flight.position.clone().sub(pos);
+    if (normal.lengthSq() < 1e-6) forwardOf(player.flight.quaternion, normal).negate();
+    sim.gate = { pos, normal: normal.normalize(), radius: GATE_RADIUS };
+    sim.phase = 'gate';
+    emit({ type: 'gateOpen', pos: pos.clone() });
+  }
+
+  /** The step from `from` to `to` passes through the gate's ring (either way). */
+  function crossesGate(from, to) {
+    const { pos, normal, radius } = sim.gate;
+    const a = _v.copy(from).sub(pos).dot(normal), b = _w.copy(to).sub(pos).dot(normal);
+    if ((a > 0) === (b > 0)) return false;
+    return _c.copy(from).lerp(to, a / (a - b)).distanceTo(pos) <= radius;
   }
 
   /** Enemies inside `coneDeg` of the aim and within targeting range, nearest the aim first (the swarm paints these). */
@@ -944,16 +1177,23 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   }
 
   function step(dt, controls) {
+    if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
+    refreshPlayerParams();
+    if (sim.comboTimer > 0) {
+      sim.comboTimer = Math.max(0, sim.comboTimer - dt);
+      if (sim.comboTimer === 0) sim.combo = 1;
+    }
 
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
 
     if (player.alive) {
       // The player steers by aim direction; past the boundary the autopilot is pointed home.
       const f = player.flight;
-      const aimDir = player.outside ? _home.copy(respawnPoint).sub(f.position).normalize() : controls.aimDir;
+      const aimDir = player.outside ? _home.copy(startPoint).sub(f.position).normalize() : controls.aimDir;
       const aimUp = player.outside ? upOf(f.quaternion, _homeUp) : controls.aimUp;
-      stepFlight(f, { ...steerTo(f, aimDir, aimUp), throttle: controls.throttle, boost: controls.boost }, tuning, dt);
+      _prevPos.copy(f.position);
+      stepFlight(f, { ...steerTo(f, aimDir, aimUp), throttle: controls.throttle, boost: controls.boost }, playerParams, dt);
       keepInside(player, dt);
     }
     sim.enemies.forEach((e, i) => {
@@ -990,11 +1230,14 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
     }
 
-    if (!player.alive) {
-      sim.respawnTimer -= dt;
-      if (sim.respawnTimer <= 0) respawnPlayer();
+    stepPickups(dt);
+    // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
+    if (sim.phase === 'gate' && player.alive && crossesGate(_prevPos, player.flight.position)) {
+      sim.phase = 'warped';
+      emit({ type: 'warp' });
+      return;
     }
-    spawner(dt);
+    direct(dt);
   }
 
   return sim;

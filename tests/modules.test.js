@@ -5,9 +5,8 @@ import { Vector3 } from 'three';
 import { createModule, endModule, shieldFor, stepModule } from '../src/sim/modules.js';
 import { EVENT_TYPES } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf } from '../src/sim/flight.js';
-import { arena, controls, dartAhead, killPlayer, respawn, run } from './simkit.js';
+import { arena, controls, dartAhead, killPlayer, run } from './simkit.js';
 
 // --- Shields ---------------------------------------------------------------
 
@@ -24,17 +23,12 @@ test("every shield keeps the spec's proportions and follows the sliders", () => 
   assert.deepEqual([nova.capacity, nova.novaRadius, nova.novaDamage, nova.regenDelay], [140, 40, 80, 3]);
 });
 
-test('the player arms the equipped shield at launch and respawn', () => {
-  const sim = arena({ shield: { id: 'bulwark', level: 1 } });
-  const d = sim.player.dmg;
+test('the player arms the equipped shield at launch', () => {
+  const d = arena({ shield: { id: 'bulwark', level: 1 } }).player.dmg;
   assert.deepEqual([d.shield, d.shieldMax, d.regenDelay, d.regenRate, d.hullMax], [180, 180, 5, 1000 / 60, 100]);
-  sim.setLoadout(mergeLoadout({ shield: { id: 'rapid', level: 1 } }));
-  respawn(sim);
-  const r = sim.player.dmg;
+  const r = arena({ shield: { id: 'rapid', level: 1 } }).player.dmg;
   assert.deepEqual([r.shield, r.shieldMax, r.regenDelay], [70, 70, 1.2]);
-  sim.setLoadout(mergeLoadout({ shield: { id: 'nova', level: 2 } }));
-  sim.rearm();
-  assert.equal(sim.player.dmg.shieldMax, 2 * (45 + (70 - 45) / 4), 'rearm arms the shield too');
+  assert.equal(arena({ shield: { id: 'nova', level: 2 } }).player.dmg.shieldMax, 2 * (45 + (70 - 45) / 4));
 });
 
 test('a nova shield that breaks blasts nearby enemies', () => {
@@ -180,17 +174,11 @@ test("overdrive raises the pulse's fire rate by 1.6 while it runs", () => {
   assert.ok(Math.abs(fast - 12.8) <= 1, `overdrive ${fast}`);
 });
 
-test('a module key held through death or a pause does not fire on respawn or resume', () => {
+test('a module key held through a pause does not fire on resume', () => {
   const sim = arena({ modules: [{ id: 'repair', level: 1 }] });
   run(sim, DT, () => controls(sim));
-  killPlayer(sim);
-  let ev = run(sim, 2.5, () => controls(sim, E));
-  assert.ok(ev.some((e) => e.type === 'playerRespawn'));
-  ev = run(sim, 0.5, () => controls(sim, E));
-  assert.ok(!ev.some((e) => e.type === 'module'), 'E held through the respawn did not start it');
-  run(sim, DT, () => controls(sim));
   sim.cancelHolds(); // the game pauses with E down…
-  ev = run(sim, 0.5, () => controls(sim, E)); // …and E is still down on resume
+  let ev = run(sim, 0.5, () => controls(sim, E)); // …and E is still down on resume
   assert.ok(!ev.some((e) => e.type === 'module'), 'E held through a pause did not start it');
   ev = pressE(sim);
   assert.ok(ev.some((e) => e.type === 'module' && e.on), 'a new press starts it');

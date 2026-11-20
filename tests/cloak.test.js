@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { target } from '../src/sim/ai.js';
 import { EVENT_TYPES } from '../src/sim/world.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
-import { DT, arena, controls, killPlayer, respawn, run } from './simkit.js';
+import { DT, arena, controls, killPlayer, run } from './simkit.js';
 
 const E = { modules: [true, false] };
 const pressE = (sim) => [...run(sim, DT, () => controls(sim)), ...run(sim, DT, () => controls(sim, E))];
@@ -111,7 +111,6 @@ test('after any end of the cloak enemies track the real player again', () => {
   const ends = {
     timer: (sim) => run(sim, 4.1, () => controls(sim)),
     fire: (sim) => run(sim, DT, () => controls(sim, { fire: true })),
-    death: (sim) => respawn(sim),
   };
   for (const [how, end] of Object.entries(ends)) {
     const sim = arena({ modules: [{ id: 'cloak', level: 1 }] });
@@ -124,12 +123,10 @@ test('after any end of the cloak enemies track the real player again', () => {
   }
 });
 
-test('a cloak ends at death, and the respawned ship can cloak again at once', () => {
+test('a cloak ends at death', () => {
   const sim = arena({ modules: [{ id: 'cloak', level: 1 }] });
   pressE(sim);
   const ev = killPlayer(sim);
   assert.ok(ev.some((e) => e.type === 'cloak' && !e.on));
-  run(sim, 2.5, () => controls(sim));
-  assert.ok(sim.player.alive);
-  assert.ok(pressE(sim).some((e) => e.type === 'cloak' && e.on), 'fresh modules are ready');
+  assert.equal(sim.player.cloaked, false);
 });

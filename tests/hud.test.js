@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, sectorLabel, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, scoreText, comboText, gateText, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT } from '../src/ui/hud.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
 import { createSecondary, spendCharge } from '../src/sim/weapons.js';
 
@@ -75,7 +76,36 @@ test('module time reads one decimal under 10 s and whole seconds above', () => {
   assert.equal(moduleTime(14.2), '15');
 });
 
-test('the status line names the environment', () => {
-  assert.equal(sectorLabel({ seed: 12345, plan: { environment: 'wrecks' } }), 'SANDBOX · WRECK FIELD · SEED 12345');
-  assert.equal(sectorLabel({ seed: 7, plan: { environment: 'belt' } }), 'SANDBOX · ASTEROID BELT · SEED 7');
+test('the status line names the sector, its environment and its seed', () => {
+  assert.equal(runLabel({ sector: 3, seed: 12345, plan: { environment: 'wrecks' } }), 'SECTOR 3 · WRECK FIELD · SEED 12345');
+  assert.equal(runLabel({ sector: 1, seed: 7, plan: { environment: 'belt' } }), 'SECTOR 1 · ASTEROID BELT · SEED 7');
+});
+
+test('the phase line says where the sector stands', () => {
+  const at = (phase, waveIndex = 0) => phaseLabel({ phase, waveIndex, waveTotal: 3 });
+  assert.equal(at('arrive'), 'ARRIVING');
+  assert.equal(at('wave', 0), 'WAVE 1/3');
+  assert.equal(at('wave', 2), 'WAVE 3/3');
+  assert.equal(at('breather', 1), 'WAVE 2/3');
+  assert.equal(at('gate', 2), 'GATE OPEN');
+  assert.equal(at('warped', 2), '');
+  assert.equal(at('free'), '');
+});
+
+test('the score is grouped in thousands, the combo shows from ×2, and the gate shows its distance', () => {
+  assert.equal(scoreText(0), '0');
+  assert.equal(scoreText(12340), '12,340');
+  assert.equal(scoreText(1234567), '1,234,567');
+  assert.equal(comboText({ combo: 1 }), '');
+  assert.equal(comboText({ combo: 3 }), '×3');
+  assert.equal(comboText({ combo: 8 }), '×8');
+  assert.equal(gateText(399.6), 'GATE 400');
+  assert.equal(gateText(12.2), 'GATE 12');
+});
+
+test('an empty slot key says whether the slot is still to buy or just has nothing in it', () => {
+  const loadout = mergeLoadout(null); // one secondary slot open
+  assert.equal(slotHint(1, loadout), 'SLOT 2 LOCKED · BUY IT IN THE HANGAR');
+  assert.equal(slotHint(2, loadout), 'SLOT 3 LOCKED · BUY IT IN THE HANGAR');
+  assert.equal(slotHint(1, { ...loadout, secondarySlots: 2 }), 'SLOT 2 EMPTY · PICK A WEAPON IN LOADOUT');
 });

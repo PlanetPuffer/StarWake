@@ -92,6 +92,9 @@ Stage 2).
 Title → Hangar (spend credits, choose ship and weapon) → Launch → Sector 1 →
 … → death → run summary (score, sectors reached, credits earned) → Hangar.
 
+Built (calls in `docs/superpowers/specs/2026-11-19-sector-run-design.md`): the
+whole loop, with **End run** on the pause screen to bank a run on purpose.
+
 ### A sector
 
 1. Warp in. The environment is generated from the run seed plus the sector
@@ -101,6 +104,11 @@ Title → Hangar (spend credits, choose ship and weapon) → Launch → Sector 1
 4. Kill the boss. A warp gate opens. Fly into it to jump to the next sector.
 
 Target length: about 3–4 minutes per sector at a reasonable skill level.
+
+Built (calls in `docs/superpowers/specs/2026-11-19-sector-run-design.md`): 2
+waves in sector 1, 3 in sectors 2–3 and 4 after that, then the gate opens after
+the last wave. Sector 1 is always a belt and no environment repeats back to
+back. Bosses arrive with the enemy roster.
 
 ### Environments (stage 1)
 
@@ -142,8 +150,8 @@ The mimic rocks, creatures and leeches arrive with the enemy roster.
   game. Instead the cursor's offset from the centre steers: past a small dead
   zone the aim turns toward it, faster the further out (1.8 rad/s at full
   deflection, reached short of the window edge; tunable). Steering starts
-  only once the cursor has been in the centre ring since launch, resume or
-  respawn, so the last click's position never yanks the aim. The HUD draws
+  only once the cursor has been in the centre ring since launch or resume,
+  so the last click's position never yanks the aim. The HUD draws
   the cursor as a steer marker and says why the mouse isn't held.
 - **Aim help:** the target is the enemy nearest the aim within 20°. The guns
   converge at its lead range, and inside a small assist cone (2.5° by default,
@@ -181,10 +189,10 @@ The full catalogue, with each item's numbers at levels 1 and 5, is in
 - The HUD has a secondary panel (charge pips and a recharge bar per slot, the
   selected one lit), a lock diamond that closes on the target, paint marks,
   and a charge ring around the aim circle.
-- The **loadout screen** (title and pause) sets the primary, the secondary
-  and module slot counts, the item in each slot, the shield, and every
-  item's level, showing each item's numbers as the ship gets them. Changes
-  apply at launch, or at the next respawn or new sector once you are flying;
+- The **loadout screen** (hangar and pause) sets the primary, the item in
+  each open slot and the shield from what you own, at the levels and slot
+  counts bought in the hangar, showing each item's numbers as the ship gets
+  them. Changes apply at launch, or at the next sector once you are flying;
   there are no swaps mid-flight.
 - **Primary weapons** (left mouse, five levels each): the pulse blasters
   (all-round; level 1 is the tuning panel's guns), the scatter gun (eight
@@ -258,6 +266,11 @@ damage).
   without hull damage.
 - The best score is saved and shown on the title and hangar screens.
 
+Built (calls in `docs/superpowers/specs/2026-11-19-sector-run-design.md`): darts
+100, strafers 150, rammers 120; combo up to ×8 with a 3 s window; sector clear
+500 × the sector number and flawless 300 × the sector number. The boss bonus
+comes with the bosses.
+
 ### Progression (hangar)
 
 - On death: **credits = score ÷ 10 + a bonus per sector cleared.** The exact
@@ -269,8 +282,7 @@ damage).
 - **Unlocks** (one-time, expensive):
   - Primaries, secondaries, shields and modules (see Weapons, shields and
     modules),
-    and the extra secondary and module slots themselves. The sandbox opens all of them on the
-    loadout screen until the hangar exists.
+    and the extra secondary and module slots themselves.
   - Ships: **Interceptor** (fast, fragile) and **Gunship** (slow, tough),
     alongside the starter ship. Upgrades apply to every ship.
 - **In-run drops:** destroyed enemies sometimes drop shield repairs or credit
@@ -279,6 +291,13 @@ damage).
   are how you get further.
 - Progress saves in browser storage. The hangar has a reset button, which
   asks you to confirm.
+
+Built (calls in `docs/superpowers/specs/2026-11-19-sector-run-design.md`):
+credits = score ÷ 10 + 100 per sector cleared + credit chips. The tracks are
+Hull, Engines and Boost; every shield and primary already has five levels of
+its own, which stand in for the Shields and Blasters tracks. Drops are hull
+patches (shields recharge on their own) and credit chips. The starter ship is
+the Wayfarer; the Interceptor and Gunship cost 1,200 each.
 
 ### Look and HUD
 
@@ -291,6 +310,13 @@ damage).
   you take damage (for readable combat), plus the secondary panel and
   module row bottom right and a cool edge tint while cloaked.
 - Screens: title, hangar, pause, run summary.
+- **Planned refresh** (playtest feedback, 2026-11-19): the ships and weapons
+  look basic, and the player ship's glow is too bright. Ships move toward the
+  worn, lived-in feel of film spaceships (panel lines, surface detail,
+  weathered paint, chunkier engines) with more variety between designs, and
+  each weapon gets its own bolt, trail and impact look. The designs stay
+  original. It comes before the rest of the enemy roster, so new enemies are
+  built in the new look. Its design is still to be agreed.
 
 ### Sound
 
@@ -298,6 +324,10 @@ All sound is synthesized with Web Audio: blasters, hits, explosions sized to
 the ship, boost, shield-down warning, warp, UI clicks, and a looping ambient
 synth track that shifts per environment. M mutes, and the setting is
 remembered.
+
+**Planned refresh** (playtest feedback, 2026-11-19): the ambient track reads
+as a hum that adds little. It becomes music, and each weapon gets a sound of
+its own. It follows the look refresh. Its design is still to be agreed.
 
 ## Stage 2: planet descent
 
@@ -416,9 +446,9 @@ errors, frame rate and simulated fights, before handing it over.
   moved to Shift+1–3 to free the number keys.
 - Two module slots on E and F. A module's cooldown starts when its effect
   ends. The ship starts with one module slot open and the cloak in it.
-- Loadout changes apply at launch, or at the next respawn or new sector once
-  you are flying: never mid-flight, so the pause screen can't swap or refill
-  weapons. Respawn keeps the selected slot.
+- Loadout changes apply at launch, or at the next sector once you are
+  flying: never mid-flight, so the pause screen can't swap or refill weapons.
+  A warp keeps the selected slot.
 - Planet sectors about one in three, from sector 3, with mandatory surface
   objectives.
 - Three.js from a CDN, so the game needs an internet connection.

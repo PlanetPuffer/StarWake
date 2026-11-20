@@ -1,11 +1,12 @@
-// The loadout screen: the primary, how many secondary and module slots are open,
-// what sits in each, the shield, and every item's level, with each item's numbers
-// at that level as the ship gets them (the pulse blasters and the shields follow
-// the tuning panel). Sandbox rules: every item and level is open. The panel edits
-// a draft, kept valid after every edit, and hands it back on close; main.js saves
-// and arms it.
-import { ITEMS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, statsFor } from '../sim/arsenal.js';
-import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS, mergeLoadout } from '../sim/loadout.js';
+// The loadout screen: the primary, what sits in each open secondary and module
+// slot, and the shield, chosen from what you own, at the levels and with the slot
+// counts you bought in the hangar. Each item shows its numbers as the ship gets
+// them (the pulse blasters and the shields follow the tuning panel). The panel
+// edits a draft, re-armed from your progress after every pick so it never holds
+// more than you own, and hands it back on close; main.js saves and arms it.
+import { ITEMS, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
+import { mergeLoadout } from '../sim/loadout.js';
+import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
 import { shieldFor } from '../sim/modules.js';
 import { MODULE_KEYS } from '../input/input.js';
@@ -39,32 +40,38 @@ const SHOWN = {
   drone: [...TIMED, ['damage', 'Damage', round2], ['fireRate', 'Fire rate', perSecond]],
 };
 
-/** An item's numbers as the ship gets them: a primary's shot and a shield at `tuning`, anything else as catalogued. */
-function numbersOf(group, item, tuning) {
+/**
+ * An item's numbers as `ship` gets them: a primary's shot at `tuning`, a shield at `tuning` scaled by the ship's
+ * shield multiplier (as the sim arms it), anything else as catalogued.
+ */
+function numbersOf(group, item, tuning, ship) {
   if (group === 'primary') {
     const shot = primaryShot(createPrimary(item.id, item.level), tuning);
     return { ...shot, rate: 1 / shot.period, range: shot.speed * shot.life };
   }
-  if (group === 'shield') return shieldFor(item, tuning);
+  if (group === 'shield') {
+    const s = shieldFor(item, tuning);
+    return { ...s, capacity: s.capacity * ship.shield };
+  }
   return statsFor(item.id, item.level);
 }
 
-function row(group, slot, item, tuning) {
+function row(group, slot, item, tuning, ship) {
   if (!item) return { group, slot, id: null, level: null, name: 'Empty', stats: [] };
-  const n = numbersOf(group, item, tuning);
+  const n = numbersOf(group, item, tuning, ship);
   return { group, slot, id: item.id, level: item.level, name: ITEMS[item.id].name, stats: SHOWN[item.id].map(([key, label, fmt]) => [label, fmt(n[key])]) };
 }
 
 /**
  * The panel's rows in order — the primary, each open secondary slot, the shield, each open module slot — with what
- * is in each, at what level, and its numbers there at `tuning` as [label, text].
+ * is in each, at what level, and its numbers there at `tuning` on `ship` (see progress.js shipStats) as [label, text].
  */
-export function loadoutRows(loadout, tuning) {
+export function loadoutRows(loadout, tuning, ship) {
   return [
-    row('primary', 0, loadout.primary, tuning),
-    ...loadout.secondaries.slice(0, loadout.secondarySlots).map((s, slot) => row('secondary', slot, s, tuning)),
-    row('shield', 0, loadout.shield, tuning),
-    ...loadout.modules.slice(0, loadout.moduleSlots).map((m, slot) => row('module', slot, m, tuning)),
+    row('primary', 0, loadout.primary, tuning, ship),
+    ...loadout.secondaries.slice(0, loadout.secondarySlots).map((s, slot) => row('secondary', slot, s, tuning, ship)),
+    row('shield', 0, loadout.shield, tuning, ship),
+    ...loadout.modules.slice(0, loadout.moduleSlots).map((m, slot) => row('module', slot, m, tuning, ship)),
   ];
 }
 
@@ -72,42 +79,30 @@ export function loadoutRows(loadout, tuning) {
 const SLOTTED = { secondary: ['secondaries', 'secondarySlots'], module: ['modules', 'moduleSlots'] };
 
 /**
- * One panel edit — `slots` (count `n` of the secondary or module `group`), `pick` (item `id` for `group`'s `slot`,
- * '' for empty) or `level` (`lv` for `group`'s `slot`) — as closing the panel would save it, so the panel never
- * shows a choice that saving would throw away. A pick keeps the level already set there. The loadout passed in is
- * not changed.
+ * One panel pick — item `id` for `group`'s `slot`, '' for empty — as closing the panel would save it, so the panel
+ * never shows a choice that saving would throw away. The level is the lowest; arming from progress sets the owned
+ * one. The loadout passed in is not changed.
  */
-export function editLoadout(loadout, { act, group, slot, id, n, lv }) {
+export function editLoadout(loadout, { group, slot, id }) {
   const next = { ...loadout, secondaries: loadout.secondaries.slice(), modules: loadout.modules.slice() };
-  const [list, count] = SLOTTED[group] ?? [];
-  if (act === 'slots') {
-    next[count] = n;
-    return mergeLoadout(next);
-  }
-  const current = list ? next[list][slot] : loadout[group];
-  const edited = act === 'pick' ? (id ? { id, level: current?.level ?? MIN_LEVEL } : null) : { ...current, level: lv };
-  if (list) next[list][slot] = edited;
-  else next[group] = edited;
+  const picked = id ? { id, level: MIN_LEVEL } : null;
+  const [list] = SLOTTED[group] ?? [];
+  if (list) next[list][slot] = picked;
+  else next[group] = picked;
   return mergeLoadout(next);
 }
 
 const keyName = (slot) => MODULE_KEYS[slot].slice(3);
 
 /**
- * How the panel shows each group: its cards, each slot's title, and for the slotted groups the slot-count row,
- * the first slot that may be empty, and what a card already in another open slot says instead of its blurb.
+ * How the panel shows each group: each slot's title, and for the slotted groups the first slot that may be empty
+ * and what a card already in another open slot says instead of its blurb.
  */
 const GROUPS = {
-  primary: { ids: PRIMARY_IDS, title: () => 'Primary · left mouse' },
-  secondary: {
-    ids: SECONDARY_IDS, title: (slot) => `Slot ${slot + 1} · key ${slot + 1}`,
-    count: ['Secondary slots', MAX_SECONDARY_SLOTS], emptyFrom: 1, taken: (slot) => `In slot ${slot + 1}`,
-  },
-  shield: { ids: SHIELD_IDS, title: () => 'Shield' },
-  module: {
-    ids: MODULE_IDS, title: (slot) => `Module ${slot + 1} · key ${keyName(slot)}`,
-    count: ['Module slots', MAX_MODULE_SLOTS], emptyFrom: 0, taken: (slot) => `On key ${keyName(slot)}`,
-  },
+  primary: { title: () => 'Primary · left mouse' },
+  secondary: { title: (slot) => `Slot ${slot + 1} · key ${slot + 1}`, emptyFrom: 1, taken: (slot) => `In slot ${slot + 1}` },
+  shield: { title: () => 'Shield' },
+  module: { title: (slot) => `Module ${slot + 1} · key ${keyName(slot)}`, emptyFrom: 0, taken: (slot) => `On key ${keyName(slot)}` },
 };
 
 const el = (tag, cls, parent, text) => {
@@ -131,11 +126,12 @@ function button(parent, cls, text, data, { pressed = false, disabled = false } =
 const actionKey = (b) => JSON.stringify(b.dataset);
 
 /**
- * `onClose(loadout)` gets the edited (valid) loadout when the panel closes. `tuning` is the live tuning, so the
- * numbers shown are the ones the ship will fly with.
+ * `onClose(loadout)` gets the edited (valid, owned-only) loadout when the panel closes. `tuning` is the live tuning,
+ * so the numbers shown are the ones the ship will fly with.
  */
 export function createLoadoutPanel(root, { onClose, tuning }) {
   let draft = null;
+  let progress = null;
 
   // The frame is built once; only the body is rebuilt on each change, so its
   // scroll position and the focused button survive the edit.
@@ -149,38 +145,27 @@ export function createLoadoutPanel(root, { onClose, tuning }) {
   const foot = el('div', 'loadout-foot', box);
   const done = button(foot, 'loadout-done', 'Done', { act: 'close' });
 
-  function slotCount(group) {
-    const [label, max] = GROUPS[group].count;
-    const open = draft[SLOTTED[group][1]];
-    const count = el('div', 'loadout-count', body);
-    el('span', 'loadout-label', count, label);
-    for (let n = 1; n <= max; n++) button(count, 'seg', String(n), { act: 'slots', group, n }, { pressed: open === n });
-  }
-
-  /** One slot: a card per item (one already in another open slot of the group is disabled), its level and numbers. */
+  /** One slot: a card per owned item with its level (one already in another open slot of the group is disabled), and the numbers of the one picked. */
   function section(row) {
     const { group, slot } = row;
     const g = GROUPS[group];
-    const others = g.count ? draft[SLOTTED[group][0]].slice(0, draft[SLOTTED[group][1]]) : [];
+    const [list, count] = SLOTTED[group] ?? [];
+    const others = list ? draft[list].slice(0, draft[count]) : [];
     const sectionEl = el('section', 'loadout-slot', body);
     el('h3', null, sectionEl, g.title(slot));
     const cards = el('div', 'loadout-cards', sectionEl);
-    for (const id of g.ids) {
+    for (const id of ownedIds(progress, group)) {
       const elsewhere = others.findIndex((s, i) => i !== slot && s?.id === id);
       const card = button(cards, 'card', '', { act: 'pick', group, slot, id }, { pressed: row.id === id, disabled: elsewhere >= 0 });
       el('span', 'card-name', card, ITEMS[id].name);
+      el('span', 'card-level', card, `Level ${progress.items[id]}`);
       el('span', 'card-blurb', card, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
     }
-    if (g.count && slot >= g.emptyFrom) {
+    if (list && slot >= g.emptyFrom) {
       const empty = button(cards, 'card card-empty', '', { act: 'pick', group, slot, id: '' }, { pressed: row.id === null });
       el('span', 'card-name', empty, 'Empty');
     }
     if (!row.id) return;
-    const levels = el('div', 'loadout-levels', sectionEl);
-    el('span', 'loadout-label', levels, 'Level');
-    for (let lv = MIN_LEVEL; lv <= MAX_LEVEL; lv++) {
-      button(levels, 'seg', String(lv), { act: 'level', group, slot, lv }, { pressed: row.level === lv });
-    }
     const stats = el('dl', 'loadout-stats', sectionEl);
     for (const [label, text] of row.stats) {
       el('dt', null, stats, label);
@@ -192,16 +177,8 @@ export function createLoadoutPanel(root, { onClose, tuning }) {
     const scroll = body.scrollTop;
     const focused = body.contains(document.activeElement) ? actionKey(document.activeElement) : null;
     body.replaceChildren();
-    el('p', 'loadout-note', body, 'Sandbox: every item and level is open. Changes apply at launch, or at your next respawn once you are flying.');
-    let shownGroup = null;
-    for (const row of loadoutRows(draft, tuning)) {
-      // A slotted group opens with its slot-count row.
-      if (row.group !== shownGroup) {
-        shownGroup = row.group;
-        if (GROUPS[row.group].count) slotCount(row.group);
-      }
-      section(row);
-    }
+    el('p', 'loadout-note', body, 'Items you own. Unlock and level them up in the hangar. Changes apply at launch, or at the next sector once you are flying.');
+    for (const row of loadoutRows(draft, tuning, shipStats(progress))) section(row);
     body.scrollTop = scroll;
     if (focused) [...body.querySelectorAll('button')].find((b) => actionKey(b) === focused && !b.disabled)?.focus({ preventScroll: true });
   }
@@ -214,16 +191,17 @@ export function createLoadoutPanel(root, { onClose, tuning }) {
       api.close();
       return;
     }
-    const { group, slot, id, n, lv } = b.dataset;
-    draft = editLoadout(draft, { act, group, slot: Number(slot), id, n: Number(n), lv: Number(lv) });
+    const { group, slot, id } = b.dataset;
+    draft = armedLoadout(progress, editLoadout(draft, { group, slot: Number(slot), id }));
     render();
   });
 
   const api = {
     get isOpen() { return !root.hidden; },
-    /** Show the panel editing a copy of `loadout`. */
-    open(loadout) {
-      draft = mergeLoadout(loadout);
+    /** Show the panel editing `loadout` as `owned` (the player's progress) arms it. */
+    open(loadout, owned) {
+      progress = owned;
+      draft = armedLoadout(progress, loadout);
       render();
       root.hidden = false;
       done.focus();

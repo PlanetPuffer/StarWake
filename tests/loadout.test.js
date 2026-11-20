@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_LOADOUT, MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS, mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { BASE_SHIP, SHIPS, armedLoadout, startingProgress } from '../src/sim/progress.js';
 
 // Everything but the secondaries, as a loadout with nothing else saved gets it.
 const REST = { primary: { id: 'pulse', level: 1 }, shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null] };
@@ -83,13 +84,13 @@ test('slot counts outside 1–3 fall back to 1', () => {
 
 test('loadoutRows lists primary, secondaries, shield and modules in panel order', async () => {
   const { loadoutRows } = await import('../src/ui/loadout.js');
-  assert.deepEqual(loadoutRows(mergeLoadout(null), TUNING_DEFAULTS), [
+  assert.deepEqual(loadoutRows(mergeLoadout(null), TUNING_DEFAULTS, BASE_SHIP), [
     { group: 'primary', slot: 0, id: 'pulse', level: 1, name: 'Pulse blasters', stats: [['Fire rate', '8 /s'], ['Damage', '10']] },
     { group: 'secondary', slot: 0, id: 'seeker', level: 1, name: 'Seeker missile', stats: [['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '2'], ['Recharge', '5 s']] },
     { group: 'shield', slot: 0, id: 'standard', level: 1, name: 'Standard shield', stats: [['Capacity', '100'], ['Recharge delay', '3 s'], ['Recharge rate', '25 /s']] },
     { group: 'module', slot: 0, id: 'cloak', level: 1, name: 'Cloak', stats: [['Duration', '4 s'], ['Cooldown', '20 s']] },
   ]);
-  const shown = (loadout, group, slot = 0) => loadoutRows(mergeLoadout(loadout), TUNING_DEFAULTS).find((r) => r.group === group && r.slot === slot);
+  const shown = (loadout, group, slot = 0) => loadoutRows(mergeLoadout(loadout), TUNING_DEFAULTS, BASE_SHIP).find((r) => r.group === group && r.slot === slot);
   assert.deepEqual(shown({ primary: { id: 'scatter', level: 1 } }, 'primary').stats,
     [['Fire rate', '2.2 /s'], ['Damage per pellet', '6'], ['Pellets', '8'], ['Range', '300']]);
   assert.deepEqual(shown({ primary: { id: 'rail', level: 5 } }, 'primary').stats, [['Fire rate', '2 /s'], ['Damage', '90'], ['Pierces', '4']]);
@@ -103,14 +104,14 @@ test('loadoutRows lists primary, secondaries, shield and modules in panel order'
 
   // The numbers are the ship's: the pulse and the shields follow the tuning panel.
   const tuned = { ...TUNING_DEFAULTS, fireRate: 10, playerShield: 150, shieldRegen: 30 };
-  const rows = loadoutRows(mergeLoadout(null), tuned);
+  const rows = loadoutRows(mergeLoadout(null), tuned, BASE_SHIP);
   assert.deepEqual(rows[0].stats[0], ['Fire rate', '10 /s']);
   assert.deepEqual(rows[2].stats, [['Capacity', '150'], ['Recharge delay', '3 s'], ['Recharge rate', '30 /s']]);
 });
 
 test('loadoutRows shows each open secondary slot with readable stats at its level', async () => {
   const { loadoutRows } = await import('../src/ui/loadout.js');
-  const secondaries = (loadout) => loadoutRows(mergeLoadout(loadout), TUNING_DEFAULTS).filter((r) => r.group === 'secondary');
+  const secondaries = (loadout) => loadoutRows(mergeLoadout(loadout), TUNING_DEFAULTS, BASE_SHIP).filter((r) => r.group === 'secondary');
   assert.deepEqual(secondaries({ secondarySlots: 2, secondaries: [{ id: 'seeker', level: 1 }, { id: 'emp', level: 5 }, { id: 'flak', level: 1 }] }), [
     { group: 'secondary', slot: 0, id: 'seeker', level: 1, name: 'Seeker missile', stats: [['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '2'], ['Recharge', '5 s']] },
     { group: 'secondary', slot: 1, id: 'emp', level: 5, name: 'EMP burst', stats: [['Radius', '250'], ['Stun', '4 s'], ['Charges', '1'], ['Recharge', '11 s']] },
@@ -121,41 +122,49 @@ test('loadoutRows shows each open secondary slot with readable stats at its leve
   assert.deepEqual(swarm[2].stats, [['Damage', '145'], ['Charge time', '1.08 s'], ['Range', '1200'], ['Charges', '1'], ['Recharge', '9 s']]);
 });
 
-test('editLoadout applies one secondary edit as closing the panel would save it', async () => {
+test('editLoadout applies one secondary pick as closing the panel would save it', async () => {
   const { editLoadout } = await import('../src/ui/loadout.js');
   const start = mergeLoadout({ secondarySlots: 3, secondaries: [{ id: 'seeker', level: 1 }, { id: 'flak', level: 2 }, { id: 'emp', level: 1 }] });
-  let l = editLoadout(start, { act: 'slots', group: 'secondary', n: 1 });
-  l = editLoadout(l, { act: 'pick', group: 'secondary', slot: 0, id: 'flak' });
-  assert.deepEqual(l.secondaries[0], { id: 'flak', level: 1 }, 'a pick keeps the level already set for that slot');
-  l = editLoadout(l, { act: 'slots', group: 'secondary', n: 3 });
-  assert.deepEqual(l.secondaries, [{ id: 'flak', level: 1 }, null, { id: 'emp', level: 1 }], 'the hidden duplicate is gone, as it would be on close');
-  assert.deepEqual(editLoadout(l, { act: 'level', group: 'secondary', slot: 2, lv: 4 }).secondaries[2], { id: 'emp', level: 4 });
-  assert.equal(editLoadout(l, { act: 'pick', group: 'secondary', slot: 1, id: '' }).secondaries[1], null, 'the Empty card');
+  const l = editLoadout(start, { group: 'secondary', slot: 0, id: 'flak' });
+  assert.deepEqual(l.secondaries, [{ id: 'flak', level: 1 }, null, { id: 'emp', level: 1 }], 'the duplicate in slot 2 is gone, as it would be on close');
+  assert.equal(editLoadout(l, { group: 'secondary', slot: 2, id: '' }).secondaries[2], null, 'the Empty card');
   assert.deepEqual(start.secondaries[1], { id: 'flak', level: 2 }, 'the loadout passed in is not changed');
   const full = mergeLoadout({ primary: { id: 'rail', level: 2 }, shield: { id: 'nova', level: 3 }, moduleSlots: 2, modules: [null, { id: 'drone', level: 4 }] });
-  const edited = editLoadout(full, { act: 'level', group: 'secondary', slot: 0, lv: 3 });
-  assert.deepEqual([edited.primary, edited.shield, edited.moduleSlots, edited.modules], [full.primary, full.shield, 2, full.modules], 'a secondary edit keeps the rest');
+  const edited = editLoadout(full, { group: 'secondary', slot: 0, id: 'emp' });
+  assert.deepEqual([edited.primary, edited.shield, edited.moduleSlots, edited.modules], [full.primary, full.shield, 2, full.modules], 'a secondary pick keeps the rest');
 });
 
 test('editLoadout handles every group', async () => {
   const { editLoadout } = await import('../src/ui/loadout.js');
   const start = mergeLoadout(null);
-  let l = editLoadout(start, { act: 'pick', group: 'primary', slot: 0, id: 'rail' });
-  l = editLoadout(l, { act: 'level', group: 'primary', slot: 0, lv: 3 });
-  assert.deepEqual(l.primary, { id: 'rail', level: 3 });
-  l = editLoadout(l, { act: 'pick', group: 'primary', slot: 0, id: 'scatter' });
-  assert.deepEqual(l.primary, { id: 'scatter', level: 3 }, 'a pick keeps the level, as in a secondary slot');
-  l = editLoadout(l, { act: 'pick', group: 'shield', slot: 0, id: 'nova' });
+  let l = editLoadout(start, { group: 'primary', slot: 0, id: 'rail' });
+  assert.deepEqual(l.primary, { id: 'rail', level: 1 });
+  l = editLoadout(l, { group: 'shield', slot: 0, id: 'nova' });
   assert.deepEqual(l.shield, { id: 'nova', level: 1 });
-  l = editLoadout(l, { act: 'slots', group: 'module', n: 2 });
-  assert.equal(l.moduleSlots, 2);
-  l = editLoadout(l, { act: 'pick', group: 'module', slot: 1, id: 'drone' });
+  l = editLoadout({ ...l, moduleSlots: 2 }, { group: 'module', slot: 1, id: 'drone' });
   assert.deepEqual(l.modules, [{ id: 'cloak', level: 1 }, { id: 'drone', level: 1 }]);
-  assert.deepEqual(editLoadout(l, { act: 'level', group: 'module', slot: 1, lv: 5 }).modules[1], { id: 'drone', level: 5 });
-  assert.deepEqual(editLoadout(l, { act: 'pick', group: 'module', slot: 1, id: 'cloak' }).modules, [{ id: 'cloak', level: 1 }, null],
+  assert.deepEqual(editLoadout(l, { group: 'module', slot: 1, id: 'cloak' }).modules, [{ id: 'cloak', level: 1 }, null],
     'a module already in the other slot is dropped, as a repeated secondary is');
-  l = editLoadout(l, { act: 'pick', group: 'module', slot: 0, id: '' });
+  l = editLoadout(l, { group: 'module', slot: 0, id: '' });
   assert.deepEqual(l.modules, [null, { id: 'drone', level: 1 }], 'any module slot may be empty');
   assert.deepEqual(l.secondaries, start.secondaries, 'the secondaries are untouched');
   assert.deepEqual(start, mergeLoadout(null), 'the loadout passed in is not changed');
+});
+
+test("the loadout panel's draft never holds more than you own", async () => {
+  const { editLoadout } = await import('../src/ui/loadout.js');
+  const progress = startingProgress(1);
+  const draft = armedLoadout(progress, mergeLoadout(null));
+  const picked = armedLoadout(progress, editLoadout(draft, { group: 'secondary', slot: 0, id: 'lance' }));
+  assert.deepEqual(picked.secondaries, [{ id: 'seeker', level: 1 }, null, null], 'the lance is not owned, so the seeker stays');
+  const owning = { ...progress, items: { ...progress.items, lance: 3 } };
+  const lance = armedLoadout(owning, editLoadout(draft, { group: 'secondary', slot: 0, id: 'lance' }));
+  assert.deepEqual(lance.secondaries[0], { id: 'lance', level: 3 }, 'an owned pick comes at its owned level');
+});
+
+test("the loadout panel's shield numbers are the ship's", async () => {
+  const { loadoutRows } = await import('../src/ui/loadout.js');
+  const capacity = (ship) => loadoutRows(mergeLoadout(null), TUNING_DEFAULTS, ship).find((r) => r.group === 'shield').stats[0];
+  assert.deepEqual(capacity(BASE_SHIP), ['Capacity', '100']);
+  assert.deepEqual(capacity({ ...BASE_SHIP, id: 'gunship', shield: SHIPS.gunship.shield }), ['Capacity', '120'], 'the Gunship carries 1.2× the shield');
 });

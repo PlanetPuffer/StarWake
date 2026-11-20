@@ -2,7 +2,7 @@
 // centre (where the player is telling the ship to fly), the gun sight where the
 // nose points (warm when a shot would land), a bracket and lead marker on the
 // sim's target, edge arrows for off-screen enemies, hit flashes, centre
-// messages, kill count and FPS. Without pointer lock it also draws the cursor
+// messages, the sector and its wave, the score and combo, the warp gate and FPS. Without pointer lock it also draws the cursor
 // as a steer marker with the dead zone, and says why the mouse isn't held.
 // Secondaries get a panel (charges and recharge per slot), a lock diamond that
 // closes onto the seeker's target, paint marks for the swarm and a charge ring
@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
-import { MAX_ENEMIES, CONVERGE_RANGE } from '../sim/world.js';
+import { MAX_ENEMIES, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
@@ -19,6 +19,7 @@ import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
 const FLASH_FADE = 1.6; // per second
+const WARP_FADE = 0.8;  // seconds for the warp flash to fade out
 const MAX_PAINTS = 6;   // the swarm's most targets, at level 5
 const LOCK_OPEN = 2.6;  // the lock diamond starts this many bracket sizes wide and closes to 0.9
 const CHARGE_RING = 18; // px: the lance's charge ring around the aim circle
@@ -26,6 +27,12 @@ const DIAMOND = '0,-1 1,0 0,1 -1,0';
 export const LOCK_NOTICE = 'MOUSE LOCK UNAVAILABLE HERE · HOLD THE CURSOR OFF-CENTRE TO TURN · CHROME OR EDGE CAN LOCK IT';
 export const RELOCK_NOTICE = 'CLICK TO LOCK THE MOUSE · UNTIL THEN, HOLD THE CURSOR OFF-CENTRE TO TURN';
 export const CENTRE_HINT = 'BRING THE CURSOR INTO THE RING TO START STEERING';
+
+/** Why a number key did nothing: secondary slot `slot` (0-based) is still to buy, or open with nothing in it. */
+export function slotHint(slot, loadout) {
+  const n = slot + 1;
+  return slot >= loadout.secondarySlots ? `SLOT ${n} LOCKED · BUY IT IN THE HANGAR` : `SLOT ${n} EMPTY · PICK A WEAPON IN LOADOUT`;
+}
 
 /**
  * What the HUD says about the mouse, or '' for nothing: after a refused lock, either that this page can't lock
@@ -125,10 +132,41 @@ function gauge(parent, label, cls) {
   };
 }
 
-/** The top-left status line: the mode, the sector's environment and its seed. */
-export function sectorLabel(sim) {
-  return `SANDBOX · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()} · SEED ${sim.seed}`;
+/** The top-left status line: the sector's number, its environment and its own seed. */
+export function runLabel(sim) {
+  return `SECTOR ${sim.sector} · ${ENVIRONMENT_NAMES[sim.plan.environment].toUpperCase()} · SEED ${sim.seed}`;
 }
+
+/** The line beneath it: where the sector stands. A wave keeps its number through the breather after it. */
+export function phaseLabel(sim) {
+  switch (sim.phase) {
+    case 'arrive': return 'ARRIVING';
+    case 'wave': case 'breather': return `WAVE ${sim.waveIndex + 1}/${sim.waveTotal}`;
+    case 'gate': return 'GATE OPEN';
+    default: return '';
+  }
+}
+
+/** A score as the HUD and the screens print it, grouped in thousands. */
+export const scoreText = (n) => n.toLocaleString('en-US');
+
+/** The combo multiplier, shown only once it is above ×1. */
+export const comboText = (sim) => (sim.combo > 1 ? `×${sim.combo}` : '');
+
+/** The gate marker's label: its distance in whole units. */
+export const gateText = (distance) => `GATE ${Math.round(distance)}`;
+
+/** Point `arrow` from the screen centre at screen point `s` (mirrored when behind), pinned inside the edge. */
+function edgeArrow(arrow, s, cx, cy) {
+  let dx = s.x - cx, dy = s.y - cy;
+  if (!s.inFront) { dx = -dx; dy = -dy; }
+  const ang = Math.atan2(dy, dx);
+  const rx = cx - 40, ry = cy - 40;
+  const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-6), ry / Math.abs(Math.sin(ang) || 1e-6));
+  arrow.setAttribute('transform', `translate(${cx + Math.cos(ang) * k},${cy + Math.sin(ang) * k}) rotate(${(ang * 180) / Math.PI + 90})`);
+}
+
+const onScreen = (s, width, height) => s.inFront && s.x >= 0 && s.x <= width && s.y >= 0 && s.y <= height;
 
 export function createHud(root) {
   root.replaceChildren();
@@ -144,12 +182,18 @@ export function createHud(root) {
   const paintMarks = Array.from({ length: MAX_PAINTS }, () => svg('polygon', { class: 'paint', points: DIAMOND }, overlay));
   const chargeRing = svg('circle', { class: 'charge', r: CHARGE_RING }, overlay);
   const arrows = Array.from({ length: MAX_ENEMIES }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
+  const gateMark = svg('g', { class: 'gate-mark' }, overlay);
+  svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
+  const gateLabel = svg('text', { y: 26 }, gateMark);
+  const gateArrow = svg('polygon', { class: 'arrow arrow-gate', points: '0,-11 8,8 0,4 -8,8' }, overlay);
 
   const flash = {
     left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
     top: el('div', 'flash flash-top', root), bottom: el('div', 'flash flash-bottom', root),
   };
   const flashLevel = { left: 0, right: 0, top: 0, bottom: 0 };
+  const warp = el('div', 'warp-flash', root);
+  let warpLevel = 0;
 
   const gauges = el('div', 'gauges', root);
   const shield = gauge(gauges, 'SHIELD', 'g-shield');
@@ -157,9 +201,15 @@ export function createHud(root) {
   const boost = gauge(gauges, 'BOOST', 'g-boost');
 
   const status = el('div', 'status', root);
-  const sector = el('div', 'status-sector', status, 'SANDBOX');
-  const kills = el('div', 'status-kills', status, 'KILLS 0');
-  const fpsEl = el('div', 'fps', root, '-- FPS');
+  const sector = el('div', 'status-sector', status);
+  const phase = el('div', 'status-phase', status);
+  // Top right: the score, the combo with the bar that drains over its window, and FPS.
+  const board = el('div', 'board', root);
+  const score = el('div', 'score', board, '0');
+  const comboRow = el('div', 'combo', board);
+  const comboEl = el('span', 'combo-text', comboRow);
+  const comboFill = el('span', 'combo-fill', el('span', 'combo-bar', comboRow));
+  const fpsEl = el('div', 'fps', board, '-- FPS');
   const msg = el('div', 'message', root);
   const noticeEl = el('div', 'lock-notice', root);
   const cloakTint = el('div', 'cloak-tint', root);
@@ -271,6 +321,10 @@ export function createHud(root) {
       msg.classList.add('show');
       msgTimer = seconds;
     },
+    /** The jump to the next sector: the screen flashes cyan-white and fades back over WARP_FADE. */
+    warpFlash() {
+      warpLevel = 1;
+    },
     hitFlash(fromDir, camera) {
       w.copy(fromDir).applyQuaternion(inv.copy(camera.quaternion).invert());
       const behind = w.z > 0.3 ? 0.35 : 0;
@@ -289,9 +343,13 @@ export function createHud(root) {
       const p = sim.player;
       shield(p.dmg.shield, p.dmg.shieldMax);
       hull(p.dmg.hull, p.dmg.hullMax);
-      boost(p.flight.boost, sim.tuning.boostMax);
-      kills.textContent = `KILLS ${sim.kills}`;
-      sector.textContent = sectorLabel(sim);
+      boost(p.flight.boost, sim.playerParams.boostMax);
+      sector.textContent = runLabel(sim);
+      phase.textContent = phaseLabel(sim);
+      score.textContent = scoreText(sim.score);
+      comboEl.textContent = comboText(sim);
+      comboRow.classList.toggle('on', sim.comboTimer > 0);
+      comboFill.style.transform = `scaleX(${(sim.comboTimer / COMBO_WINDOW).toFixed(3)})`;
       fpsEl.textContent = `${Math.round(fps)} FPS`;
 
       const cx = width / 2, cy = height / 2;
@@ -327,14 +385,8 @@ export function createHud(root) {
         const arrow = arrows[i];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
-        const onScreen = s.inFront && s.x >= 0 && s.x <= width && s.y >= 0 && s.y <= height;
-        if (!onScreen && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
-          let dx = s.x - cx, dy = s.y - cy;
-          if (!s.inFront) { dx = -dx; dy = -dy; }
-          const ang = Math.atan2(dy, dx);
-          const rx = width / 2 - 40, ry = height / 2 - 40;
-          const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-6), ry / Math.abs(Math.sin(ang) || 1e-6));
-          arrow.setAttribute('transform', `translate(${cx + Math.cos(ang) * k},${cy + Math.sin(ang) * k}) rotate(${(ang * 180) / Math.PI + 90})`);
+        if (!onScreen(s, width, height) && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
+          edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
           arrow.classList.toggle('arrow-rammer', e.role === 'rammer');
         } else {
@@ -342,6 +394,17 @@ export function createHud(root) {
         }
       });
       for (let i = sim.enemies.length; i < arrows.length; i++) arrows[i].style.display = 'none';
+
+      // The open gate: a marker with its distance while it is in view, an edge arrow while it is not.
+      const gateOn = sim.phase === 'gate' && p.alive;
+      const gs = gateOn ? projectToScreen(sim.gate.pos, camera, width, height) : null;
+      const gateSeen = gateOn && onScreen(gs, width, height);
+      gateMark.style.display = gateSeen ? '' : 'none';
+      gateArrow.style.display = gateOn && !gateSeen ? '' : 'none';
+      if (gateSeen) {
+        gateMark.setAttribute('transform', `translate(${gs.x},${gs.y})`);
+        gateLabel.textContent = gateText(sim.gate.pos.distanceTo(me.position));
+      } else if (gateOn) edgeArrow(gateArrow, gs, cx, cy);
 
       const target = p.alive && p.target?.alive ? p.target : null;
       const targetAt = target ? view.poseOf(target).position : null;
@@ -380,6 +443,8 @@ export function createHud(root) {
         flashLevel[side] = Math.max(0, flashLevel[side] - FLASH_FADE * dt);
         flash[side].style.opacity = flashLevel[side].toFixed(3);
       }
+      warpLevel = Math.max(0, warpLevel - dt / WARP_FADE);
+      warp.style.opacity = warpLevel.toFixed(3);
       if (msgTimer > 0) {
         msgTimer -= dt;
         if (msgTimer <= 0) msg.classList.remove('show');

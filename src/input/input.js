@@ -5,8 +5,8 @@
 // screen centre steers instead: hold it off-centre and the aim turns toward it,
 // faster the further out. Each step the ship's autopilot flies along the aim.
 // That steering waits until the cursor has been to the centre since flight
-// started, because launch, resume and respawn leave it wherever the last click
-// was, and turning toward that would yank the aim.
+// started, because launch, resume and closing a panel leave it wherever the last
+// click was, and turning toward that would yank the aim.
 import { Vector3 } from 'three';
 import { forwardOf } from '../sim/flight.js';
 
@@ -61,14 +61,15 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
     boost: input.isDown('Space'),
     fire: input.fire,
     secondary: input.secondary,
-    select: takeSelection(input, player),
+    ...takeSelection(input, player),
     modules: MODULE_KEYS.map((code) => input.isDown(code)),
   };
 }
 
 /**
- * The secondary a number key or the wheel asked for since last step, as an index into `player.secondaries`,
- * handed over once (null if none, no change, or the key's loadout slot is empty).
+ * What a number key or the wheel asked for since last step, handed over once: `select`, the secondary to switch to
+ * as an index into `player.secondaries` (null if none or no change), and `emptySlot`, the loadout slot whose key
+ * was pressed while nothing is in it (null otherwise), so the HUD can say why nothing changed.
  */
 function takeSelection(input, player) {
   const { selectSlot, selectStep } = input;
@@ -76,11 +77,11 @@ function takeSelection(input, player) {
   input.selectStep = 0;
   if (selectSlot !== null) {
     const index = player.secondaries.findIndex((s) => s.slot === selectSlot);
-    return index < 0 ? null : index; // an empty slot's key does nothing
+    return index < 0 ? { select: null, emptySlot: selectSlot } : { select: index, emptySlot: null };
   }
-  if (selectStep === 0) return null;
+  if (selectStep === 0) return { select: null, emptySlot: null };
   const n = player.secondaries.length;
-  return n < 2 ? null : (((player.selected + selectStep) % n) + n) % n;
+  return { select: n < 2 ? null : (((player.selected + selectStep) % n) + n) % n, emptySlot: null };
 }
 
 /**

@@ -1,16 +1,19 @@
-// Parts-based ship designs as plain data. Each role has its own silhouette
-// rules; proportions come from the rng, then the whole design is scaled so its
+// Parts-based ship designs as plain data. Each design (the player's three ships
+// and the enemy roles) has its own silhouette rules; proportions come from the rng, then the whole design is scaled so its
 // bounding radius lands inside the role's range.
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
-export const ROLE_RADIUS = { player: [2.6, 3.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3] };
+export const ROLE_RADIUS = {
+  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+};
 
 const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body' } = {}) =>
   ({ kind, shape, size, pos, rot, mirror, material });
 
 const pair = (x, y, z) => [[x, y, z], [-x, y, z]];
 
-function playerDesign(r) {
+/** The starter ship: an all-round wedge with swept wings, twin engines and a gun on each wing. */
+function wayfarerDesign(r) {
   const len = r.range(3.6, 4.6), w = r.range(0.9, 1.3), h = r.range(0.55, 0.8);
   const span = r.range(1.6, 2.4), chord = r.range(1.0, 1.5), sweep = r.range(0.2, 0.55);
   const wingX = w * 0.5 + span * 0.45, wingZ = len * 0.12;
@@ -26,6 +29,48 @@ function playerDesign(r) {
   ];
   if (r.chance(0.6)) parts.push(part('hull', 'box', [w * 1.02, 0.08, len * 0.5], [0, h * 0.28, len * 0.05], { material: 'accent' }));
   return { parts, engines: pair(engX, 0, len * 0.46 + 0.45), guns: pair(gunX, -h * 0.12, gunZ - 0.5) };
+}
+
+/** Long and narrow: thin, steeply swept wings, one big engine, twin nose guns and canted fins. */
+function interceptorDesign(r) {
+  const len = r.range(4.6, 5.6), w = r.range(0.6, 0.8), h = r.range(0.45, 0.6);
+  const span = r.range(1.8, 2.6), chord = r.range(0.7, 1.0), sweep = r.range(0.6, 0.9);
+  const wingX = w * 0.5 + span * 0.42, wingZ = len * 0.22;
+  const gunX = w * 0.5 + 0.15, gunZ = -len * 0.2;
+  const parts = [
+    part('hull', 'wedge', [w, h, len], [0, 0, 0]),
+    part('cockpit', 'sphere', [w * 0.6, h * 0.8, len * 0.22], [0, h * 0.4, -len * 0.12], { material: 'glow' }),
+    part('wing', 'wedge', [span, 0.08, chord], [wingX, 0, wingZ], { rot: [0, -sweep, 0], mirror: true }),
+    part('engine', 'cylinder', [0.5, 0.5, 1.1], [0, 0, len * 0.47], { material: 'dark' }),
+    part('gun', 'cylinder', [0.1, 0.1, 1.2], [gunX, -h * 0.2, gunZ], { mirror: true, material: 'dark' }),
+    part('fin', 'box', [0.08, r.range(0.5, 0.8), 0.8], [w * 0.35, h * 0.5 + 0.25, len * 0.36], { rot: [0, 0, -0.35], mirror: true, material: 'accent' }),
+  ];
+  if (r.chance(0.5)) parts.push(part('wing', 'box', [r.range(0.5, 0.8), 0.06, 0.35], [w * 0.5 + 0.2, 0, -len * 0.3], { rot: [0, -0.4, 0], mirror: true, material: 'accent' }));
+  return { parts, engines: [[0, 0, len * 0.47 + 0.55]], guns: pair(gunX, -h * 0.2, gunZ - 0.6) };
+}
+
+/** Broad and bulky: a boxy hull, short thick wings carrying engine pods, twin rear engines and four guns. */
+function gunshipDesign(r) {
+  const len = r.range(3.2, 3.8), w = r.range(1.6, 2.1), h = r.range(0.8, 1.1);
+  const podR = r.range(0.4, 0.55), podL = r.range(2.2, 2.8), podX = w * 0.5 + podR + r.range(0.3, 0.6);
+  const chord = r.range(1.2, 1.6), podY = -h * 0.1, podZ = len * 0.1;
+  const podGunZ = podZ - podL * 0.5 - 0.3, chinGunX = w * 0.3, chinGunY = -h * 0.45, chinGunZ = -len * 0.5;
+  const parts = [
+    part('hull', 'box', [w, h, len], [0, 0, 0]),
+    part('cockpit', 'box', [w * 0.5, h * 0.4, len * 0.25], [0, h * 0.55, -len * 0.22], { material: 'glow' }),
+    part('wing', 'box', [podX, 0.25, chord], [podX * 0.5, podY, podZ], { mirror: true }),
+    part('engine', 'cylinder', [podR * 2, podR * 2, podL], [podX, podY, podZ], { mirror: true, material: 'accent' }),
+    part('engine', 'cylinder', [0.45, 0.45, 0.8], [w * 0.28, 0, len * 0.5], { mirror: true, material: 'dark' }),
+    part('gun', 'cylinder', [0.16, 0.16, 1.0], [podX, podY - podR * 0.2, podGunZ], { mirror: true, material: 'dark' }),
+    part('gun', 'cylinder', [0.14, 0.14, 0.9], [chinGunX, chinGunY, chinGunZ], { mirror: true, material: 'dark' }),
+    part('hull', 'box', [w * 1.04, 0.12, len * 0.6], [0, h * 0.5, len * 0.05], { material: 'accent' }),
+  ];
+  if (r.chance(0.5)) parts.push(part('fin', 'box', [0.14, r.range(0.5, 0.8), len * 0.35], [w * 0.38, h * 0.5 + 0.25, len * 0.3], { mirror: true, material: 'accent' }));
+  return {
+    parts,
+    engines: [...pair(w * 0.28, 0, len * 0.5 + 0.4), ...pair(podX, podY, podZ + podL * 0.5)],
+    guns: [...pair(podX, podY - podR * 0.2, podGunZ - 0.5), ...pair(chinGunX, chinGunY, chinGunZ - 0.45)],
+  };
 }
 
 function dartDesign(r) {
@@ -98,7 +143,10 @@ function rammerDesign(r) {
   return { parts, engines, guns: [] };
 }
 
-const DESIGNS = { player: playerDesign, dart: dartDesign, strafer: straferDesign, rammer: rammerDesign };
+const DESIGNS = {
+  wayfarer: wayfarerDesign, interceptor: interceptorDesign, gunship: gunshipDesign,
+  dart: dartDesign, strafer: straferDesign, rammer: rammerDesign,
+};
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
 

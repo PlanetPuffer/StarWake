@@ -11,6 +11,8 @@ import { buildShipMesh, cloakOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createEffects } from './effects.js';
 import { createOrdnanceView } from './ordnance.js';
+import { createGate } from './gate.js';
+import { createPickups } from './pickups.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks } from './camera.js';
 
 const BOOST_SMOOTH = 6;
@@ -45,6 +47,10 @@ export function createView(sim, gfx) {
   const effects = createEffects(root);
   const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const drone = createDroneView(root);
+  const gate = createGate();
+  root.add(gate.object);
+  const pickups = createPickups(sim.pickups.length);
+  root.add(pickups.object);
   const dust = createSpaceDust();
   root.add(dust.object);
   const streaks = createSpeedStreaks();
@@ -73,20 +79,9 @@ export function createView(sim, gfx) {
   let boostT = 0;
   let time = 0;
 
-  /** A teleport, not motion: drop the interpolation history and let the camera snap behind the ship. */
-  function snap(ship) {
-    const entry = ships.get(ship.id);
-    if (entry) {
-      entry.prevPos.copy(ship.flight.position);
-      entry.prevQuat.copy(ship.flight.quaternion);
-    }
-    rig.ready = false;
-  }
-
   function handle(ev) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
-      case 'playerRespawn': snap(sim.player); break;
       case 'despawn': removeShip(ev.id); break;
       case 'explode': effects.explosion(ev.pos, Math.max(1, ev.size * 0.6)); break;
       case 'hit': effects.sparks(ev.pos, ev.shield); break;
@@ -97,6 +92,12 @@ export function createView(sim, gfx) {
       case 'burst': ordnance.burst(ev.pos, ev.radius); break;
       case 'mineArm': effects.sparks(ev.pos, false); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
+      case 'gateOpen': gate.show(sim.gate); break;
+      case 'pickup': {
+        const p = ships.get(sim.player.id);
+        if (p) effects.sparks(p.mesh.position, ev.kind === 'hull');
+        break;
+      }
       default: break;
     }
   }
@@ -145,6 +146,8 @@ export function createView(sim, gfx) {
       clouds.update(time);
       effects.syncBolts(sim.projectiles);
       ordnance.sync(sim.ordnance, time);
+      gate.update(time);
+      pickups.sync(sim.pickups, time);
       ordnance.update(dt, camera);
       effects.update(dt, gfx.renderer.domElement.height);
       dust.update(camera);

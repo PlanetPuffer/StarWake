@@ -19,6 +19,7 @@ function silent() {
     lockTick: NOOP, lockTone: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
     flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
     scatter: NOOP, rail: NOOP, cloak: NOOP, repair: NOOP, overdrive: NOOP, droneLaunch: NOOP,
+    waveHorn: NOOP, gateChime: NOOP, warp: NOOP, pickup: NOOP,
     setMuted(m) { a.muted = !!m; },
   };
   return a;
@@ -283,6 +284,41 @@ export function createAudio(Ctx = globalThis.AudioContext) {
       const t = ctx.currentTime;
       tone('triangle', 900, 1800, t, 0.08, 0.05);
       tone('triangle', 1400, 2400, t + 0.1, 0.08, 0.05);
+    },
+    /** A wave arrives: a low sawtooth swell, a fifth over the root, through a closing filter. */
+    waveHorn() {
+      const t = ctx.currentTime;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(900, t);
+      f.frequency.exponentialRampToValueAtTime(240, t + 1.3);
+      f.connect(envelope(t, 0.14, 0.35, 1.0));
+      for (const freq of [73.4, 110]) {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = freq;
+        o.connect(f);
+        o.start(t);
+        o.stop(t + 1.45);
+      }
+    },
+    /** The gate opens: four rising sines. */
+    gateChime() {
+      const t = ctx.currentTime;
+      [523, 659, 784, 1047].forEach((freq, i) => tone('sine', freq, freq, t + i * 0.12, 0.55, 0.07));
+    },
+    /** The jump: a rushing noise sweep over a falling tone. */
+    warp() {
+      const t = ctx.currentTime;
+      burst(t, 1.1, 0.22, 'bandpass', 300, 5200);
+      tone('sine', 880, 55, t, 1.1, 0.16);
+    },
+    /** A drop collected: a short bright blip, higher for a credit chip. */
+    pickup(kind) {
+      const t = ctx.currentTime;
+      const f = kind === 'credits' ? 1320 : 880;
+      tone('triangle', f, f * 1.5, t, 0.08, 0.07);
+      tone('triangle', f * 1.5, f * 2, t + 0.07, 0.08, 0.05);
     },
     setMuted(m) {
       audio.muted = !!m;
