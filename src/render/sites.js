@@ -50,7 +50,7 @@ const PARTS = {
 };
 
 /** `geo` flat-shaded (non-indexed, no uv) and coloured `color`, each corner shaded a little by where it is. */
-function paint(geo, color) {
+export function paint(geo, color) {
   const flat = geo.index ? geo.toNonIndexed() : geo;
   if (flat !== geo) geo.dispose();
   if (flat.attributes.uv) flat.deleteAttribute('uv');
