@@ -40,7 +40,7 @@ export function editLoadout(loadout, { act, slot, id, n, lv }) {
   const secondaries = loadout.secondaries.slice();
   if (act === 'pick') secondaries[slot] = id ? { id, level: secondaries[slot]?.level ?? MIN_LEVEL } : null;
   else if (act === 'level') secondaries[slot] = { ...secondaries[slot], level: lv };
-  return mergeLoadout({ secondarySlots: act === 'slots' ? n : loadout.secondarySlots, secondaries });
+  return mergeLoadout({ ...loadout, secondarySlots: act === 'slots' ? n : loadout.secondarySlots, secondaries });
 }
 
 const el = (tag, cls, parent, text) => {

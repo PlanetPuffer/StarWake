@@ -1,15 +1,21 @@
-// The loadout: which secondaries sit in which slots, at what level, and how many
-// slots are open. A saved loadout may come from an older build or be garbage, so
-// mergeLoadout repairs it slot by slot rather than throwing it all away.
-import { MAX_LEVEL, MIN_LEVEL, SECONDARY_IDS } from './arsenal.js';
+// The loadout: the primary, which secondaries and modules sit in which slots, the
+// shield, every item's level, and how many secondary and module slots are open.
+// A saved loadout may come from an older build or be garbage, so mergeLoadout
+// repairs it field by field and slot by slot rather than throwing it all away.
+import { MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 
 export const MAX_SECONDARY_SLOTS = 3;
+export const MAX_MODULE_SLOTS = 2;
 
-const DEFAULT_SECONDARY = Object.freeze({ id: 'seeker', level: MIN_LEVEL });
+const item = (id) => Object.freeze({ id, level: MIN_LEVEL });
 
 export const DEFAULT_LOADOUT = Object.freeze({
+  primary: item('pulse'),
   secondarySlots: 1,
-  secondaries: Object.freeze([DEFAULT_SECONDARY, null, null]),
+  secondaries: Object.freeze([item('seeker'), null, null]),
+  shield: item('standard'),
+  moduleSlots: 1,
+  modules: Object.freeze([item('cloak'), null]),
 });
 
 /** A level is a number, floored and clamped to 1–5; anything else is level 1. */
@@ -18,25 +24,45 @@ function cleanLevel(level) {
   return Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.floor(level)));
 }
 
+/** A fresh `{ id, level }` if `entry` names one of `ids`, else null. */
+function cleanItem(entry, ids) {
+  return entry !== null && typeof entry === 'object' && ids.includes(entry.id) ? { id: entry.id, level: cleanLevel(entry.level) } : null;
+}
+
+const cleanCount = (n, max, fallback) => (Number.isInteger(n) && n >= 1 && n <= max ? n : fallback);
+
 /**
- * A fresh, valid loadout from whatever was saved. Each slot is a known secondary at a clean level, or empty;
- * slot 0 is never empty (it falls back to the seeker). An item already in an earlier slot leaves later ones
- * empty. The slot count is a whole number from 1 to 3, else 1.
+ * `count` slots from `entries`: each a known item at a clean level, or empty. An item already in an earlier slot
+ * leaves later ones empty. `first`, if given, fills slot 0 when it would be empty.
+ */
+function cleanSlots(entries, ids, count, first = null) {
+  const used = new Set();
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    let slot = cleanItem(entries[i], ids);
+    if (!slot && i === 0 && first) slot = { ...first };
+    if (slot && used.has(slot.id)) slot = null;
+    if (slot) used.add(slot.id);
+    out.push(slot);
+  }
+  return out;
+}
+
+/**
+ * A fresh, valid loadout from whatever was saved. The primary and shield fall back to the defaults. Secondary
+ * slot 0 is never empty (it falls back to the seeker); module slots may all be empty, but a saved loadout with no
+ * module list at all (one from before modules) gets the default modules. Slot counts are whole numbers in range,
+ * else 1.
  */
 export function mergeLoadout(saved) {
   const src = saved !== null && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
-  const n = src.secondarySlots;
-  const secondarySlots = Number.isInteger(n) && n >= 1 && n <= MAX_SECONDARY_SLOTS ? n : DEFAULT_LOADOUT.secondarySlots;
-  const entries = Array.isArray(src.secondaries) ? src.secondaries : [];
-  const used = new Set();
-  const secondaries = [];
-  for (let i = 0; i < MAX_SECONDARY_SLOTS; i++) {
-    const e = entries[i];
-    let slot = e !== null && typeof e === 'object' && SECONDARY_IDS.includes(e.id) ? { id: e.id, level: cleanLevel(e.level) } : null;
-    if (!slot && i === 0) slot = { ...DEFAULT_SECONDARY };
-    if (slot && used.has(slot.id)) slot = null;
-    if (slot) used.add(slot.id);
-    secondaries.push(slot);
-  }
-  return { secondarySlots, secondaries };
+  const d = DEFAULT_LOADOUT;
+  return {
+    primary: cleanItem(src.primary, PRIMARY_IDS) ?? { ...d.primary },
+    secondarySlots: cleanCount(src.secondarySlots, MAX_SECONDARY_SLOTS, d.secondarySlots),
+    secondaries: cleanSlots(Array.isArray(src.secondaries) ? src.secondaries : [], SECONDARY_IDS, MAX_SECONDARY_SLOTS, d.secondaries[0]),
+    shield: cleanItem(src.shield, SHIELD_IDS) ?? { ...d.shield },
+    moduleSlots: cleanCount(src.moduleSlots, MAX_MODULE_SLOTS, d.moduleSlots),
+    modules: cleanSlots(Array.isArray(src.modules) ? src.modules : d.modules, MODULE_IDS, MAX_MODULE_SLOTS),
+  };
 }
