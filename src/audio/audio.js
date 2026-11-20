@@ -1,7 +1,8 @@
 // Every sound is synthesized with Web Audio: an ambient drone pad, the engine
 // hum, blasters, hits, explosions, boost, the shield-down alarm, and the
 // secondaries (lock ticks and tone, missiles, the lance's charge and beam, flak,
-// mines and the EMP). Without an
+// mines and the EMP), the scatter gun and rail driver, and the modules (cloak on
+// and off, the repair hum, overdrive, the drone's launch). Without an
 // AudioContext (or if it refuses to start) a silent stand-in with the same
 // interface is returned, so the game never has to check.
 
@@ -17,6 +18,7 @@ function silent() {
     explosion: NOOP, boost: NOOP, shieldDown: NOOP, setEngine: NOOP,
     lockTick: NOOP, lockTone: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
     flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
+    scatter: NOOP, rail: NOOP, cloak: NOOP, repair: NOOP, overdrive: NOOP, droneLaunch: NOOP,
     setMuted(m) { a.muted = !!m; },
   };
   return a;
@@ -147,10 +149,22 @@ export function createAudio(Ctx = globalThis.AudioContext) {
     suspend() {
       if (ctx.state === 'running') ctx.suspend().catch(NOOP);
     },
-    blaster() {
+    /** The pulse blasters; `gain` below 1 for the wingman drone's quieter guns. */
+    blaster(gain = 1) {
       const t = ctx.currentTime, f = 900 * (1 + (Math.random() - 0.5) * 0.08);
-      tone('square', f, f * 0.2, t, 0.11, 0.07);
-      burst(t, 0.05, 0.05, 'highpass', 3000, 1500);
+      tone('square', f, f * 0.2, t, 0.11, 0.07 * gain);
+      burst(t, 0.05, 0.05 * gain, 'highpass', 3000, 1500);
+    },
+    scatter() {
+      const t = ctx.currentTime;
+      burst(t, 0.13, 0.17, 'lowpass', 3200, 380);
+      tone('square', 250, 85, t, 0.11, 0.07);
+    },
+    rail() {
+      const t = ctx.currentTime;
+      burst(t, 0.07, 0.2, 'highpass', 6500, 2600);
+      tone('sawtooth', 2600, 280, t, 0.26, 0.08);
+      tone('sine', 120, 48, t, 0.32, 0.2);
     },
     enemyBlaster(gain = 1) {
       const t = ctx.currentTime;
@@ -242,6 +256,33 @@ export function createAudio(Ctx = globalThis.AudioContext) {
       tone('sine', 130, 28, t, 0.9, 0.4);
       burst(t, 0.9, 0.18, 'bandpass', 3500, 180);
       tone('square', 62, 41, t, 0.5, 0.06);
+    },
+    /** Cloaking falls away into a hush; uncloaking rises back out of it. */
+    cloak(on) {
+      const t = ctx.currentTime;
+      if (on) {
+        burst(t, 0.7, 0.1, 'bandpass', 2600, 200);
+        tone('sine', 660, 210, t, 0.6, 0.06);
+      } else {
+        burst(t, 0.45, 0.1, 'bandpass', 220, 2600);
+        tone('sine', 220, 660, t, 0.4, 0.06);
+      }
+    },
+    /** A soft hum that fades over the repair's three seconds. */
+    repair() {
+      const t = ctx.currentTime;
+      tone('triangle', 196, 247, t, 3, 0.06);
+      tone('sine', 294, 370, t, 3, 0.04);
+    },
+    overdrive() {
+      const t = ctx.currentTime;
+      tone('sawtooth', 110, 990, t, 0.45, 0.06);
+      burst(t, 0.45, 0.08, 'bandpass', 400, 4200);
+    },
+    droneLaunch() {
+      const t = ctx.currentTime;
+      tone('triangle', 900, 1800, t, 0.08, 0.05);
+      tone('triangle', 1400, 2400, t + 0.1, 0.08, 0.05);
     },
     setMuted(m) {
       audio.muted = !!m;

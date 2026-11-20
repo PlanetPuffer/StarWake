@@ -90,6 +90,14 @@ test('keys map to throttle and boost', () => {
   assert.equal(c2.boost, false);
 });
 
+test('E and F are the module keys', () => {
+  const modules = (held) => controlsFromInput(fakeInput({ held }), createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT).modules;
+  assert.deepEqual(modules([]), [false, false]);
+  assert.deepEqual(modules(['KeyE']), [true, false]);
+  assert.deepEqual(modules(['KeyE', 'KeyF']), [true, true]);
+  assert.deepEqual(modules(['KeyF']), [false, true]);
+});
+
 test('boost is on Space, not Shift', () => {
   const c = controlsFromInput(fakeInput({ held: ['ShiftLeft'] }), createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT);
   assert.equal(c.boost, false);

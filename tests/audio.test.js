@@ -5,6 +5,7 @@ import { createAudio } from '../src/audio/audio.js';
 const METHODS = [
   'resume', 'suspend', 'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setMuted',
   'lockTick', 'lockTone', 'paint', 'missile', 'setCharge', 'beam', 'flak', 'mineDrop', 'mineArm', 'emp',
+  'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch',
 ];
 
 function exercise(audio) {
@@ -32,6 +33,14 @@ function exercise(audio) {
     audio.mineDrop();
     audio.mineArm(0.5);
     audio.emp();
+    audio.blaster(0.4);
+    audio.scatter();
+    audio.rail();
+    audio.cloak(true);
+    audio.cloak(false);
+    audio.repair();
+    audio.overdrive();
+    audio.droneLaunch();
   });
 }
 

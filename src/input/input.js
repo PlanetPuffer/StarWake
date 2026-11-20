@@ -61,6 +61,7 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
     fire: input.fire,
     secondary: input.secondary,
     select: takeSelection(input, player),
+    modules: [input.isDown('KeyE'), input.isDown('KeyF')], // module slots 1 and 2
   };
 }
 
