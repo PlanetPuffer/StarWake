@@ -171,7 +171,7 @@ test('a sniper warns, aims for its charge time, then its beam hurts a player who
 test('a player who leaves the line while the sniper is locked is missed', () => {
   const sim = arena();
   sniperReady(sim);
-  run(sim, 1.42); // into the lock
+  run(sim, 1.3); // just into the lock: an aim still following would catch the sidestep in time
   const p = sim.player.flight;
   p.position.addScaledVector(rightOf(p.quaternion, new Vector3()), 25);
   const ev = run(sim, 0.4);
@@ -275,4 +275,36 @@ test('a gunboat\'s turrets fire at the player wherever its nose points', () => {
     const toPlayer = sim.player.flight.position.clone().sub(s.pos).normalize();
     assert.ok(s.dir.dot(toPlayer) > 0.9, `a shot off target by ${Math.acos(s.dir.dot(toPlayer))} rad`);
   }
+});
+
+test('a player who sidesteps before the lock is still hit: the unlocked aim follows', () => {
+  const sim = arena();
+  sniperReady(sim);
+  run(sim, 0.6); // well before the lock
+  const p = sim.player.flight;
+  p.position.addScaledVector(rightOf(p.quaternion, new Vector3()), 25);
+  run(sim, 1.2);
+  assert.equal(hurt(sim), 30);
+});
+
+test('two gunboats each aim their own turrets', () => {
+  const sim = arena();
+  const boats = [-200, 200].map((side) => { const pos = ahead(sim, 0, side); return sim.spawnEnemy('gunboat', pos, facing(pos, sim.player.flight.position)); });
+  const ev = run(sim, 1.5);
+  for (const g of boats) {
+    const shots = ev.filter((e) => e.type === 'shot' && e.id === g.id);
+    assert.ok(shots.length >= 2);
+    for (const s of shots) assert.ok(s.dir.dot(sim.player.flight.position.clone().sub(s.pos).normalize()) > 0.9, 'a turret fired away from the player');
+  }
+});
+
+test('a shield drone shelters a cluster even when its allies are spread far apart', () => {
+  const sim = arena();
+  const drone = raider(sim, 'shielder', 350, 0);
+  const a = raider(sim, 'frigate', 450, -250);
+  const b = raider(sim, 'sniper', 450, 250);
+  const hold = () => { a.flight.position.copy(ahead(sim, 450, -250)); b.flight.position.copy(ahead(sim, 450, 250)); };
+  let warded = 0;
+  run(sim, 12, undefined, () => { hold(); if (a.wardedBy === drone.id || b.wardedBy === drone.id) warded++; });
+  assert.ok(warded > 60 * 4, `warded for only ${warded} steps`);
 });

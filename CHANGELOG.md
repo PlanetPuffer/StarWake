@@ -115,7 +115,10 @@ All notable changes to Starwake are recorded here. The format follows
   - Each raider comes in two designs. Minelayers join in sector 2, snipers
     and frigates in sector 3, shield drones and gunboats in sector 4. A wave
     holds at most one gunboat, one shield drone, two snipers and two frigates,
-    and a gunboat counts as two toward the wave's size. Sector 1 is unchanged.
+    and a gunboat counts as two toward the wave's size. Sector 1 is unchanged;
+    from sector 2 the older types come a little less often to make room
+    (rammers from 0.2 to between 0.15 and 0.1 of groups, darts from 0.5 to
+    between 0.45 and 0.3).
   - Points: sniper 175, minelayer 150, frigate 200, shield drone 200,
     gunboat 300.
   - Enemy missiles and mines can hurt you:

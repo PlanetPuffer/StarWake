@@ -11,7 +11,7 @@ import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { aiControls, createAiState, leadTarget, ROLE_STATS, SNIPE_RANGE } from './ai.js';
+import { aiControls, createAiState, leadTarget, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { createOrdnance } from './ordnance.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
@@ -96,8 +96,7 @@ const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of 
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live enemy mines at most: the oldest goes
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
-const WARD_RADIUS = 70;        // a shield drone wards the other enemies this close…
-const WARD_FACTOR = 0.25;      // …so they take this share of the damage
+const WARD_FACTOR = 0.25;      // an enemy a shield drone wards takes this share of the damage
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…

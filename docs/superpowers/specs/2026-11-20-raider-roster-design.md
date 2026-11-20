@@ -58,8 +58,9 @@ All numbers are starting values, scaled like today's enemies by sector difficult
      than you cruise at 60, slower than your boost at 150), turn rate 1.2 rad/s, life 6 s, 18 damage each.
    - A launch shows `INCOMING MISSILE` on the HUD.
 4. **Shield drone** (`shielder`): hull 30, no shield, top speed 100, no guns.
-   - It flies to the middle of its allies, staying on the far side of them from you; with no allies left it
-     keeps 300 units away from you.
+   - It shelters the ally with the most others near it (the nearest, among equals), sitting just beyond it
+     on the far side from you; with no allies left it keeps 300 units away from you. (Changed after review:
+     flying to the middle of all its allies left it sheltering no one when they were spread out.)
    - Every other enemy within 70 units of a live drone that is not stunned is **warded**: it takes a quarter
      of the damage. A ward does not stack. A thin blue tether runs from the drone to each ship it wards, and a hit
      on a warded ship shows a shield flash.
