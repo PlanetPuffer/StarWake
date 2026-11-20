@@ -1,8 +1,9 @@
-// The sandbox simulation: player, enemies, bolts, asteroids and big bodies.
+// The sandbox simulation: player, enemies, bolts, asteroids, wreck hulks and big bodies.
 // Pure logic — no DOM, WebGL or audio. The view reads state and drains events.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, STAR_HEAT_RANGE } from '../gen/scene.js';
+import { hulkSpheres } from '../gen/hulks.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { createFlightState, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
@@ -126,12 +127,15 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   }));
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
-  const asteroidGrid = createSpatialGrid(90);
-  const rebuildAsteroidGrid = () => {
-    asteroidGrid.clear();
-    for (const a of asteroids) if (a.alive) asteroidGrid.insert(a, a.pos, a.radius);
+  // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
+  const hulks = hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
+  const obstacleGrid = createSpatialGrid(90);
+  const rebuildObstacleGrid = () => {
+    obstacleGrid.clear();
+    for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
+    for (const h of hulks) obstacleGrid.insert(h, h.pos, h.radius);
   };
-  rebuildAsteroidGrid();
+  rebuildObstacleGrid();
 
   const bodies = [
     ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius })),
@@ -155,7 +159,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
   const respawnPoint = new Vector3();
   const sim = {
     seed, plan, tuning, rng, time: 0, kills: 0, invincible: false,
-    asteroids, asteroidGrid, bodies, respawnPoint, zero: new Vector3(),
+    asteroids, hulks, obstacleGrid, bodies, respawnPoint, zero: new Vector3(),
     lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is cloaked)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
@@ -338,11 +342,11 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     }
   }
 
-  /** Inside the arena, clear of rocks, and away from the planet and the star's heat. */
+  /** Inside the arena, clear of rocks and hulks, and away from the planets and the star's heat. */
   function isClearSpawn(p) {
     if (p.length() > BOUNDARY_RADIUS - 100) return false;
     _near.length = 0;
-    asteroidGrid.query(p, 20, _near);
+    obstacleGrid.query(p, 20, _near);
     if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + 20)) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50);
   }
@@ -560,7 +564,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
 
   function collideTerrain(ship, dt) {
     _near.length = 0;
-    asteroidGrid.query(ship.flight.position, ship.radius, _near);
+    obstacleGrid.query(ship.flight.position, ship.radius, _near);
     for (const a of _near) {
       if (!a.alive) continue;
       const impact = pushOut(ship, a.pos, a.radius);
@@ -597,16 +601,16 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
       asteroids[index] = body;
       emit({ type: 'asteroidSpawn', body });
     }
-    rebuildAsteroidGrid();
+    rebuildObstacleGrid();
   }
 
   function collideBolts() {
     sim.projectiles.forEachActive((b) => {
-      // What stops the bolt this step, if anything: the nearest rock or body its segment reaches.
+      // What stops the bolt this step, if anything: the nearest rock, hulk or body its segment reaches.
       let stopT = Infinity, rock = null;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
       _near.length = 0;
-      asteroidGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
+      obstacleGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
       for (const a of _near) {
         if (!a.alive) continue;
         const t = segmentSphereHit(b.prev, b.pos, a.pos, a.radius + b.radius);
@@ -771,7 +775,7 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
 
   /**
    * The lance: an instant beam from the nose (straight at the target when it sits inside the aim-assist cone)
-   * that runs its full range or to the planet or star, hurting every ship and rock it crosses.
+   * that runs its full range or to a hulk, planet or star, hurting every ship and rock it crosses.
    */
   function fireLance(st) {
     const f = player.flight;
@@ -787,6 +791,10 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     let reach = 1;
     for (const b of bodies) {
       const h = segmentSphereHit(_from, _to, b.pos, b.radius);
+      if (h !== null) reach = Math.min(reach, h);
+    }
+    for (const s of hulks) {
+      const h = segmentSphereHit(_from, _to, s.pos, s.radius);
       if (h !== null) reach = Math.min(reach, h);
     }
     _to.lerp(_from, 1 - reach);
@@ -872,11 +880,11 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
     if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
   };
 
-  /** First contact of the segment with a live rock or a big body, written to `out`; false if none. */
+  /** First contact of the segment with a live rock, a hulk or a big body, written to `out`; false if none. */
   function hitsTerrain(p0, p1, out) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
-    asteroidGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
+    obstacleGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
     for (const a of _near) {
       if (!a.alive) continue;
       const t = segmentSphereHit(p0, p1, a.pos, a.radius);
@@ -902,8 +910,8 @@ export function createSim({ seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LO
 
   /**
    * Missiles hit the first enemy they pass within its radius plus MISSILE_FUSE; flak shells burst beside the
-   * first enemy they pass within their fuse; armed mines blow for an enemy within their fuse. Rocks and big
-   * bodies stop missiles and shells without being hurt by them.
+   * first enemy they pass within their fuse; armed mines blow for an enemy within their fuse. Rocks, hulks and
+   * big bodies stop missiles and shells without being hurt by them.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {

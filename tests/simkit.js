@@ -13,7 +13,7 @@ export function arena(loadout = {}, tuning = {}, seed = 5) {
   const sim = createSim({ seed, environment: 'belt', tuning: { ...TUNING_DEFAULTS, sandboxEnemies: 0, ...tuning }, loadout: mergeLoadout(loadout) });
   sim.invincible = true;
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
-  sim.asteroidGrid.clear();
+  sim.obstacleGrid.clear();
   return sim;
 }
 

@@ -1,6 +1,6 @@
 // A sector's rock field. Each shape is a way of drawing candidate positions;
-// rocks are placed biggest first, spaced so their drawn shapes never touch,
-// and kept inside the field and clear of the spawn point.
+// rocks are placed biggest first, spaced so their drawn shapes never touch
+// each other or a hulk, and kept inside the field and clear of the spawn point.
 import { createSpatialGrid } from '../sim/collision.js';
 import { len, dist, add, scale, normalize, unitVector, gaussian, basis, toV } from './geom.js';
 
@@ -15,7 +15,7 @@ const PLACE_ATTEMPTS = 40;
 const CELL = 90;
 
 /** A function drawing one candidate position for `shape` (null when a draw is rejected outright). */
-function sampler(r, shape, normal) {
+function sampler(r, shape, normal, hulks) {
   switch (shape) {
     case 'disc': // a thick belt: uniform over the disc, flattened vertically
       return () => {
@@ -48,16 +48,26 @@ function sampler(r, shape, normal) {
         v[1] *= 0.5;
         return v;
       };
+    case 'debris': { // wreckage: most chunks drift near a hulk, the rest are scattered
+      const scatter = sampler(r, 'sparse');
+      return () => {
+        if (!r.chance(0.65)) return scatter();
+        const h = r.pick(hulks);
+        return add(h.pos, scale(unitVector(r), h.radius + Math.abs(gaussian(r)) * 90 + 10));
+      };
+    }
     default:
       throw new Error(`unknown field shape '${shape}'`);
   }
 }
 
-/** The rocks of a field: `count` tries, `maxRadius` the largest, drawn from `shape`. */
-export function planField(r, { count, maxRadius, shape, normal = null }) {
+/** The rocks of a field: `count` tries, `maxRadius` the largest, drawn from `shape`, kept out of `hulks` ([{ pos, radius }]). */
+export function planField(r, { count, maxRadius, shape, normal = null, hulks = [] }) {
   const radii = Array.from({ length: count }, () => MIN_R + (maxRadius - MIN_R) * r.next() ** 3).sort((a, b) => b - a);
-  const draw = sampler(r, shape, normal);
+  const draw = sampler(r, shape, normal, hulks);
   const grid = createSpatialGrid(CELL);
+  for (const h of hulks) grid.insert(h, toV(h.pos), h.radius);
+  const reach = Math.max(maxRadius, ...hulks.map((h) => h.radius)); // the largest thing a new rock could touch
   const placed = [];
   const near = [];
   for (const radius of radii) {
@@ -67,7 +77,7 @@ export function planField(r, { count, maxRadius, shape, normal = null }) {
       const l = len(pos);
       if (l > FIELD_RADIUS || l - radius < CLEAR_RADIUS) continue;
       near.length = 0;
-      grid.query(toV(pos), (radius + maxRadius) * ROCK_EXTENT, near);
+      grid.query(toV(pos), (radius + reach) * ROCK_EXTENT, near);
       if (near.some((o) => dist(o.pos, pos) < (o.radius + radius) * ROCK_EXTENT)) continue;
       const rock = {
         pos, radius,

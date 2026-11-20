@@ -1,8 +1,9 @@
 // A sector as plain data. The seed picks one of five environments; the
-// environment's recipe decides the rock field, the planets and star around it,
-// and the sky.
+// environment's recipe decides the rock field, any wreck hulks, the planets and
+// star around it, and the sky.
 import { createRng } from '../core/rng.js';
 import { planField, FIELD_RADIUS } from './field.js';
+import { planHulks, hulkSpheres } from './hulks.js';
 import { len, dot, dist, add, scale, normalize, unitVector, basis } from './geom.js';
 
 export { FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R } from './field.js';
@@ -21,7 +22,7 @@ export const RECIPES = {
   ringed: { count: [260, 340], maxRadius: 28, shapes: ['slab'], materials: ['ice', 'ice', 'ice', 'rock'] },
   corona: { count: [50, 90], maxRadius: 45, shapes: ['sparse'], materials: ['carbon', 'metal'] },
   nebula: { count: [120, 180], maxRadius: 45, shapes: ['clusters'], materials: ['rock', 'ice', 'carbon'] },
-  wrecks: { count: [90, 140], maxRadius: 14, shapes: ['sparse'], materials: ['metal', 'carbon'] },
+  wrecks: { count: [90, 140], maxRadius: 14, shapes: ['debris'], materials: ['metal', 'carbon'] },
 };
 const MOON_CHANCE = { belt: 0.4, ringed: 0.4 };
 
@@ -163,16 +164,18 @@ export function planSector(seed, environment = null) {
   const root = createRng(seed);
   const env = environment ?? pickEnvironment(root.fork('environment'));
   const { planets, star, normal } = planBodies(root.fork('bodies'), env);
+  const wr = root.fork('wrecks');
+  const wrecks = env === 'wrecks' ? planHulks(wr, wr.int(3, 6)) : [];
 
   const fr = root.fork('field');
   const recipe = RECIPES[env];
   const count = fr.int(recipe.count[0], recipe.count[1]);
   const shape = fr.pick(recipe.shapes);
   const material = fr.pick(recipe.materials);
-  const asteroids = planField(fr, { count, maxRadius: recipe.maxRadius, shape, normal });
+  const asteroids = planField(fr, { count, maxRadius: recipe.maxRadius, shape, normal, hulks: hulkSpheres(wrecks) });
 
   const nr = root.fork('nebula');
   const nebula = { colors: nr.pick(NEBULA_COLORS).slice(), density: env === 'nebula' ? nr.range(0.75, 1) : nr.range(0.4, 0.9) };
 
-  return { seed, environment: env, shape, material, asteroids, planets, star, nebula };
+  return { seed, environment: env, shape, material, asteroids, wrecks, planets, star, nebula };
 }

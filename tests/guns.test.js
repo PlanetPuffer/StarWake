@@ -89,7 +89,7 @@ test('a rock stops a rail slug', () => {
   rock.pos.copy(forwardOf(p.quaternion, new Vector3()).multiplyScalar(70).add(p.position));
   rock.radius = 6;
   rock.hp = rock.hpMax = 10000;
-  sim.asteroidGrid.insert(rock, rock.pos, rock.radius);
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
   run(sim, 0.4, (i) => controls(sim, { fire: i === 0 }));
   assert.equal(dart.dmg.hull, 1000);
   assert.ok(rock.hp < 10000, 'the rock took the hit');
@@ -141,7 +141,7 @@ test('a rock shields a ship just behind it, wherever in a step the slug crosses 
     rock.pos.copy(forwardOf(p.quaternion, new Vector3()).multiplyScalar(ahead).add(p.position));
     rock.radius = 6;
     rock.hp = rock.hpMax = 10000;
-    sim.asteroidGrid.insert(rock, rock.pos, rock.radius);
+    sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
     run(sim, 0.3, (i) => controls(sim, { fire: i === 0 }));
     assert.equal(dart.dmg.hull, 1000, `rock at ${ahead}: the dart behind it was not hit`);
     assert.ok(rock.hp < 10000, `rock at ${ahead}: the rock took the slug`);

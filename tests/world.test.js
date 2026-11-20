@@ -6,6 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { leadTarget, ROLE_STATS } from '../src/sim/ai.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 
 const DT = 1 / 60;
 /** Player controls that keep the current heading, plus any overrides. */
@@ -757,4 +758,123 @@ test('rocks keep splitting long after 200 pieces have been made, and the list st
   }
   assert.ok(made > 200, `only ${made} pieces made`);
   assert.ok(sim.asteroids.length <= initial + 200, `${sim.asteroids.length} rocks in the list`);
+});
+
+/**
+ * A wreck sector with every rock inert, the player `gap` units off the side of a hulk's middle sphere, facing
+ * it. Returns the sim, that sphere (from sim.hulks) and the unit direction from the sphere out to the player.
+ */
+function besideHulk(gap, extra = {}) {
+  const sim = createSim({ seed: 2, environment: 'wrecks', tuning: quiet, ...extra });
+  sim.invincible = true;
+  for (const a of sim.asteroids) a.alive = false;
+  const wreck = sim.plan.wrecks[0];
+  const piece = wreck.pieces[0];
+  const own = wreck.pieces.flatMap((q) => q.centers.map((cc) => new Vector3(...cc)));
+  const ofThisHulk = (h) => own.some((o) => o.distanceTo(h.pos) < 1e-6);
+  const c = new Vector3(...piece.centers[Math.floor(piece.centers.length / 2)]);
+  const sphere = sim.hulks.find((h) => h.pos.distanceTo(c) < 1e-6);
+  const axis = new Vector3(...piece.axis);
+  const side = new Vector3().crossVectors(axis, Math.abs(axis.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)).normalize();
+  const out = [side, side.clone().negate()].find((d) => {
+    const at = c.clone().addScaledVector(d, piece.radius + gap);
+    return sim.hulks.every((h) => ofThisHulk(h) || h.pos.distanceTo(at) > h.radius + 20); // clear of other hulks
+  });
+  const p = sim.player.flight;
+  p.position.copy(c).addScaledVector(out, piece.radius + gap);
+  p.quaternion.copy(facing(p.position, c));
+  p.velocity.set(0, 0, 0);
+  return { sim, sphere, out };
+}
+
+test('a hulk stops bolts with sparks and never breaks', () => {
+  const { sim, sphere } = besideHulk(120);
+  const events = [];
+  for (let i = 0; i < 2 / DT; i++) {
+    sim.step(DT, hold(sim, { fire: true }));
+    events.push(...sim.drainEvents());
+  }
+  const sparks = events.filter((e) => e.type === 'hit' && e.targetId === null);
+  assert.ok(sparks.length > 5, `only ${sparks.length} sparks`);
+  assert.ok(sparks.every((e) => e.pos.distanceTo(sphere.pos) < sphere.radius + 2), 'a spark away from the hulk');
+  assert.ok(!events.some((e) => e.type === 'asteroidBreak'));
+  assert.ok(sim.hulks.every((h) => h.alive && h.hp === Infinity));
+});
+
+test('a hulk pushes a ship out', () => {
+  const { sim, sphere, out } = besideHulk(-2);
+  const p = sim.player;
+  p.flight.velocity.copy(out).multiplyScalar(-40);
+  for (let i = 0; i < 0.5 / DT; i++) sim.step(DT, hold(sim));
+  assert.ok(p.flight.position.distanceTo(sphere.pos) >= sphere.radius + p.radius - 0.5, 'ship left inside the hulk');
+});
+
+test('the lance stops at a hulk', () => {
+  const lance = mergeLoadout({ secondarySlots: 1, secondaries: [{ id: 'lance', level: 1 }, null, null] });
+  const { sim, sphere, out } = besideHulk(150, { loadout: lance });
+  const behind = sphere.pos.clone().addScaledVector(out, -(sphere.radius + 60));
+  const dart = sim.spawnEnemy('dart', behind);
+  const park = () => { dart.flight.position.copy(behind); dart.flight.velocity.set(0, 0, 0); dart.stun = 10; };
+  const events = [];
+  for (let i = 0; i < 1.3 / DT; i++) { park(); sim.step(DT, hold(sim, { secondary: true })); events.push(...sim.drainEvents()); }
+  park(); sim.step(DT, hold(sim)); events.push(...sim.drainEvents());
+  const beam = events.find((e) => e.type === 'beam');
+  assert.ok(beam, 'the lance fired');
+  assert.ok(beam.to.distanceTo(sphere.pos) < sphere.radius + 1, `beam ends ${beam.to.distanceTo(sphere.pos)} from the hulk`);
+  assert.equal(dart.dmg.hull, dart.dmg.hullMax, 'the dart behind the hulk was hurt');
+  assert.equal(dart.dmg.shield, dart.dmg.shieldMax);
+});
+
+test('missiles stop at a hulk', () => {
+  const { sim, sphere, out } = besideHulk(150);
+  const behind = sphere.pos.clone().addScaledVector(out, -(sphere.radius + 60));
+  const dart = sim.spawnEnemy('dart', behind);
+  const from = sim.player.flight.position.clone();
+  sim.ordnance.spawn({
+    kind: 'missile', pos: from, vel: out.clone().multiplyScalar(-200), damage: 50, life: 3,
+    turnRate: 2, speed: 200, target: dart, targetId: dart.id, owner: 'player',
+  });
+  const events = [];
+  for (let i = 0; i < 2 / DT; i++) {
+    dart.flight.position.copy(behind); dart.flight.velocity.set(0, 0, 0); dart.stun = 10;
+    sim.step(DT, hold(sim));
+    events.push(...sim.drainEvents());
+  }
+  const hit = events.find((e) => e.type === 'ordnanceHit');
+  assert.ok(hit, 'the missile met nothing');
+  assert.equal(hit.targetId, null, 'the missile reached the dart');
+  assert.ok(hit.pos.distanceTo(sphere.pos) < sphere.radius + 2);
+  assert.equal(dart.dmg.hull, dart.dmg.hullMax);
+});
+
+test('hulks survive a rock breaking', () => {
+  const { sim, sphere, out } = besideHulk(120);
+  const rock = sim.asteroids.find((a) => a.radius > 5);
+  rock.alive = true;
+  shootUntilBroken(sim, rock);
+  sim.projectiles.spawn({ pos: sphere.pos.clone().addScaledVector(out, sphere.radius + 5), vel: out.clone().multiplyScalar(-420), damage: 10, owner: 'player', life: 1, radius: 0.6 });
+  sim.step(DT, hold(sim));
+  assert.ok(sim.drainEvents().some((e) => e.type === 'hit' && e.targetId === null), 'the bolt went through the hulk');
+});
+
+test('enemies never spawn inside the corona heat or a hulk', () => {
+  for (const environment of ['corona', 'wrecks']) {
+    for (const seed of [1, 2, 3]) {
+      const sim = createSim({ seed, environment });
+      sim.invincible = true;
+      const star = sim.bodies[sim.bodies.length - 1];
+      let spawns = 0;
+      for (let i = 0; i < 40 / DT; i++) {
+        sim.step(DT, hold(sim));
+        for (const e of sim.drainEvents()) {
+          if (e.type !== 'spawn') continue;
+          spawns++;
+          const at = e.ship.flight.position;
+          assert.ok(at.distanceTo(star.pos) >= star.radius * 1.6, `${environment} ${seed}: spawned in the heat`);
+          assert.ok(sim.hulks.every((h) => at.distanceTo(h.pos) > h.radius), `${environment} ${seed}: spawned in a hulk`);
+        }
+      }
+      assert.ok(spawns > 0, `${environment} ${seed}: nothing spawned`);
+    }
+  }
 });

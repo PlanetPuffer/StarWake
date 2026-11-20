@@ -4,6 +4,7 @@ import {
   planSector, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
   FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R,
 } from '../src/gen/scene.js';
+import { HULK_SPACING } from '../src/gen/hulks.js';
 
 const len = (p) => Math.hypot(p[0], p[1], p[2]);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -113,4 +114,36 @@ test('generation over many seeds finishes quickly', () => {
   const t0 = Date.now();
   for (let s = 1; s <= 300; s++) planSector(s);
   assert.ok(Date.now() - t0 < 6000, `${Date.now() - t0} ms`);
+});
+
+test('a wreck field holds 3–6 hulks clear of the spawn, the rocks and each other', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const { wrecks, asteroids } = planSector(seed, 'wrecks');
+    assert.ok(wrecks.length >= 3 && wrecks.length <= 6, `seed ${seed}: ${wrecks.length} hulks`);
+    const spheres = wrecks.map((w) => w.pieces.flatMap((p) => p.centers.map((c) => ({ pos: c, radius: p.radius }))));
+    for (const w of wrecks) {
+      assert.ok(Number.isInteger(w.seed));
+      assert.ok(w.pieces.length === 1 || w.pieces.length === 2);
+      for (const p of w.pieces) {
+        assert.ok(p.radius >= 35 && p.radius <= 65, `radius ${p.radius}`);
+        assert.ok(p.centers.length >= 5 && p.centers.length <= 10);
+        assert.ok(unit(p.axis));
+        for (let i = 1; i < p.centers.length; i++) assert.ok(Math.abs(dist(p.centers[i], p.centers[i - 1]) - HULK_SPACING * p.radius) < 1e-6);
+      }
+    }
+    for (const s of spheres.flat()) {
+      assert.ok(len(s.pos) <= FIELD_RADIUS, 'hulk outside the field');
+      assert.ok(len(s.pos) - s.radius >= CLEAR_RADIUS, 'hulk covers the spawn');
+      for (const a of asteroids) assert.ok(dist(a.pos, s.pos) >= (a.radius + s.radius) * ROCK_EXTENT, 'rock inside a hulk');
+    }
+    for (let i = 0; i < spheres.length; i++) for (let j = i + 1; j < spheres.length; j++) {
+      for (const a of spheres[i]) for (const b of spheres[j]) {
+        assert.ok(dist(a.pos, b.pos) >= (a.radius + b.radius) * ROCK_EXTENT, `hulks ${i} and ${j} overlap`);
+      }
+    }
+  }
+});
+
+test('other environments have no hulks', () => {
+  for (const env of ['belt', 'ringed', 'corona', 'nebula']) assert.equal(planSector(2, env).wrecks.length, 0);
 });

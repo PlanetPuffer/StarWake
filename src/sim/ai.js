@@ -92,7 +92,7 @@ export function steerToward(flight, worldDir) {
   return { pitch, yaw, roll };
 }
 
-/** Sum of pushes away from asteroids and big bodies on the ship's path over the next LOOKAHEAD seconds. */
+/** Sum of pushes away from rocks, hulks and big bodies on the ship's path over the next LOOKAHEAD seconds. */
 function avoidance(ship, sim, out) {
   out.set(0, 0, 0);
   const pos = ship.flight.position, vel = ship.flight.velocity;
@@ -100,7 +100,7 @@ function avoidance(ship, sim, out) {
   if (travel < 1e-6) return out;
   _a.copy(vel).multiplyScalar(LOOKAHEAD * 0.5).add(pos);
   _near.length = 0;
-  sim.asteroidGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
+  sim.obstacleGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
   const obstacles = _near.concat(sim.bodies);
   for (const o of obstacles) {
     if (o.alive === false) continue;
