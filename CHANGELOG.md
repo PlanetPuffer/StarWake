@@ -256,7 +256,7 @@ All notable changes to Starwake are recorded here. The format follows
   - Ground targets: each surface has 4–6 (more in later sectors), standing on
     dry, level ground at least 500 from where you arrive. A shield generator
     is tough and unarmed, with a pulsing core; a flak gun fires leading shots
-    up at you within 650 and inside a 70° cone; a creature hive (only where
+    up at you within 650 and within 70° of straight up; a creature hive (only where
     the sector has creatures) breathes and swells before it sends a spore up,
     one every 5 s while you are within 800, at most 4 of its spores at once.
     Points: generator 300, flak 250, hive 350.
@@ -265,8 +265,10 @@ All notable changes to Starwake are recorded here. The format follows
   - Enemies follow you down: every role in the sector's mix, creatures
     included, arrives in groups every 6–10 s while targets stand (bosses stay
     in space). Dormant mimics lie on the ground as boulders. Fliers look 2 s
-    ahead and climb clear of hills and ridges, and raiders never fly slow
-    enough to stall.
+    ahead and climb clear of hills and ridges (turning from walls too tall to
+    climb), and raiders never fly slow enough to stall. Flying low is no
+    refuge: they follow you down to your own height, and leeches, spores and
+    rammers can still reach you there.
   - Low flight: under 40 over the ground (or the water or lava) at more than
     70% of top speed, each full second pays 20 × the combo and keeps the combo
     alive. `LOW FLIGHT` shows beside the combo while it counts.

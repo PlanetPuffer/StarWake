@@ -10,7 +10,7 @@
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
 // hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`, a hive's `brood`).
 import { Quaternion, Vector3 } from 'three';
-import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
+import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
 
 export const ROLE_STATS = {
@@ -122,11 +122,13 @@ const FLAK_CONE = Math.cos((70 * Math.PI) / 180); // …and within 70° of strai
 const HIVE_GAP = 5;            // a hive sends a spore this often…
 const HIVE_REACH = 800;        // …at a player this close…
 export const HIVE_SPORES = 4;  // …while fewer than this many of its spores are alive
-const CLEARANCE = 35;          // on a surface a flier keeps its path this far over the ground (past its radius)…
+const CLEARANCE = 35;          // on a surface a flier keeps its path this far over the ground (past its radius), or as
+const LOW_CLEARANCE = 6;       // high as a player flying lower is (but never under this)…
 const LOOK_AHEAD = 2;          // …for the next this many seconds, checked at points at most this far apart (a sharp
 const LOOK_SPACING = 8;        // ridge between two is missed);
-const CLIMB = 2;               // it climbs along its heading tipped up by this much of the sky's up at the closest,
-export const STALL_MARGIN = 1.3; // and its throttle keeps it above this many times its stall speed
+const CLIMB = 2;               // it climbs along its heading tipped up by this much of the sky's up (and out from the
+                               // slope ahead) at the closest,
+const STALL_MARGIN = 1.3;      // and its throttle keeps it above this many times its stall speed
 const SKY_UP = new Vector3(0, 1, 0);
 const SCRAMBLE_RETRY = 1;      // a bay with its carrier's fighters all out tries again this soon
 export const LEECH_MAX = 3;    // at most this many leeches latch at once…
@@ -653,14 +655,18 @@ function hangar(ship, sim, dt) {
   return SCRAMBLE;
 }
 
-/** A hive sends a spore every HIVE_GAP at a player within HIVE_REACH, while fewer than HIVE_SPORES of its own fly. */
+/**
+ * A hive sends a spore every HIVE_GAP at a player within HIVE_REACH, while fewer than HIVE_SPORES of its own fly; its
+ * timer runs only while it could send one, so it is never left about to (the view swells it as the timer ends).
+ */
 function hive(ship, sim, dt) {
   const ai = ship.ai;
-  ai.timer = Math.max(0, ai.timer - dt);
-  if (ai.timer > 0 || !visible(sim) || target(sim).position.distanceTo(ship.flight.position) > HIVE_REACH) return HOLD;
+  if (!visible(sim) || target(sim).position.distanceTo(ship.flight.position) > HIVE_REACH) return HOLD;
   let mine = 0;
   for (const e of sim.enemies) if (e.alive && e.parent === ship.id) mine++;
   if (mine >= HIVE_SPORES) return HOLD;
+  ai.timer -= dt;
+  if (ai.timer > 0) return HOLD;
   ai.timer = HIVE_GAP;
   return { ...HOLD, act: 'brood' };
 }
@@ -796,23 +802,41 @@ export function aiControls(ship, sim, dt) {
 
 /**
  * The controls `c` of a ship flying free on a surface, with a pull-up: when its path over the next LOOK_AHEAD comes
- * within its radius plus CLEARANCE of the surface, it steers to climb, along its heading tipped up toward the sky
- * by how close; and the throttle of one that can stall (not a creature, which floats) never lets it slow below
- * STALL_MARGIN × its stall speed.
+ * within its radius plus `clear` of the surface, it steers to climb, along its heading tipped up toward the sky and
+ * out from the slope by how close (a wall too tall to climb is turned from), levelling its wings to the sky as it
+ * goes (a ship rolled over gets no lift); and the throttle of one
+ * that can stall (not a creature, which floats) never lets it slow below STALL_MARGIN × its stall speed. So that a
+ * ship can still reach a player flying low, `clear` is CLEARANCE or the player's own height over the ground,
+ * whichever is lower, and a path that meets the player ends there.
  */
 function pullUp(ship, sim, c) {
-  const f = ship.flight, terrain = sim.terrain, params = ROLE_STATS[ship.role].flight;
+  const f = ship.flight, terrain = sim.terrain, params = ROLE_STATS[ship.role].flight, p = sim.player;
+  const ahead = Math.min(LOOK_AHEAD, timeToMeet(ship, p));
+  const pp = p.flight.position, under = pp.y - terrain.surfaceAt(pp.x, pp.z) - ship.radius; // its level by the player
+  const clear = p.alive ? Math.max(LOW_CLEARANCE, Math.min(CLEARANCE, under)) : CLEARANCE;
+  const steps = Math.max(1, Math.ceil((f.velocity.length() * ahead) / LOOK_SPACING));
   let low = Infinity;
-  const steps = Math.max(1, Math.ceil((f.velocity.length() * LOOK_AHEAD) / LOOK_SPACING));
   for (let k = 0; k <= steps; k++) {
-    _a.copy(f.velocity).multiplyScalar((k / steps) * LOOK_AHEAD).add(f.position);
-    low = Math.min(low, _a.y - terrain.surfaceAt(_a.x, _a.z) - ship.radius);
+    _a.copy(f.velocity).multiplyScalar((k / steps) * ahead).add(f.position);
+    const gap = _a.y - terrain.surfaceAt(_a.x, _a.z) - ship.radius;
+    if (gap < low) { low = gap; _c.copy(_a); }
   }
   const floor = params.maxSpeed * ATMOSPHERE.stall * STALL_MARGIN;
   const throttle = ROLE_STATS[ship.role].creature ? c.throttle
     : Math.max(c.throttle, f.velocity.length() < floor ? 1 : throttleFor(f, params, floor));
-  const close = Math.min(1, 1 - low / CLEARANCE);
+  const close = Math.min(1, 1 - low / clear);
   if (close <= 0) return throttle === c.throttle ? c : { ...c, throttle };
-  forwardOf(f.quaternion, _b).addScaledVector(SKY_UP, CLIMB * close).normalize();
-  return { ...c, ...steerToward(f, _b), throttle };
+  terrain.normalAt(_c.x, _c.z, _c).setY(0).add(SKY_UP); // up, and out from the slope it would hit
+  forwardOf(f.quaternion, _b).addScaledVector(_c, CLIMB * close).normalize();
+  return { ...c, ...steerTo(f, _b, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle };
+}
+
+/** How soon `ship`, held to its course, meets the living `player` (their hulls touch); Infinity if it misses them. */
+function timeToMeet(ship, player) {
+  const pos = ship.flight.position, vel = ship.flight.velocity, speed2 = vel.lengthSq();
+  if (!player.alive || speed2 < 1e-6) return Infinity;
+  const t = _b.copy(player.flight.position).sub(pos).dot(vel) / speed2;
+  if (t < 0) return Infinity;
+  const miss = _b.copy(vel).multiplyScalar(t).add(pos).distanceTo(player.flight.position);
+  return miss < ship.radius + player.radius ? t : Infinity;
 }

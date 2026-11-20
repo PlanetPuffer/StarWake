@@ -91,21 +91,59 @@ test('no raider stalls on a surface: each keeps above its stall speed and none f
   assert.deepEqual(ships.filter((e) => !e.alive).map((e) => e.role), []);
 });
 
-test('in a whole fight over rocky mountains, with the player hugging the ground, nothing flies into it', () => {
-  const sim = surfaceRun('rocky', 7, 1, 'wrecks');
-  sim.invincible = true;
-  const lost = [];
-  for (let i = 0; i < Math.round(80 / DT); i++) {
-    const a = ((i * DT) / 30) * Math.PI * 2;
-    let top = -Infinity; // 40 over the highest ground in the next 400 of a circle 700 across
-    for (let s = 0; s <= 400; s += 25) top = Math.max(top, sim.terrain.surfaceAt(Math.cos(a + s / 700) * 700, Math.sin(a + s / 700) * 700));
-    const f = sim.player.flight;
-    f.position.set(Math.cos(a) * 700, top + 40, Math.sin(a) * 700);
-    f.velocity.set(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(146);
-    sim.step(DT, controls(sim));
-    for (const e of sim.drainEvents()) {
-      if (e.type === 'explode' && e.pos.y - sim.terrain.surfaceAt(e.pos.x, e.pos.z) < 6) lost.push(`${e.role} at ${sim.time.toFixed(1)} s`);
+test('in a whole fight over rocky mountains or desert mesas, with the player hugging the ground, nothing flies into it', () => {
+  for (const [biome, seed, environment] of [['rocky', 1, 'wrecks'], ['desert', 2, 'nebula']]) {
+    const sim = surfaceRun(biome, 7, seed, environment);
+    sim.invincible = true;
+    const lost = [];
+    for (let i = 0; i < Math.round(80 / DT); i++) {
+      const a = ((i * DT) / 30) * Math.PI * 2;
+      let top = -Infinity; // 40 over the highest ground in the next 400 of a circle 700 across
+      for (let s = 0; s <= 400; s += 25) top = Math.max(top, sim.terrain.surfaceAt(Math.cos(a + s / 700) * 700, Math.sin(a + s / 700) * 700));
+      const f = sim.player.flight;
+      f.position.set(Math.cos(a) * 700, top + 40, Math.sin(a) * 700);
+      f.velocity.set(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(146);
+      sim.step(DT, controls(sim));
+      for (const e of sim.drainEvents()) {
+        if (e.type === 'explode' && e.pos.y - sim.terrain.surfaceAt(e.pos.x, e.pos.z) < 6) lost.push(`${e.role} at ${sim.time.toFixed(1)} s`);
+      }
     }
+    assert.deepEqual(lost, [], biome);
   }
-  assert.deepEqual(lost, []);
+});
+
+test('a leech latches on and a rammer blows up beside a player flying 25 over the ground', () => {
+  for (const role of ['leech', 'rammer']) {
+    const reached = [];
+    for (const seed of [1, 2, 3]) {
+      const sim = createSim({ seed, surface: { biome: 'ice' } });
+      sim.invincible = true;
+      holdPlayer(sim, -600, 0, 25, 0);
+      const e = sim.spawnEnemy(role, new Vector3(-600, sim.terrain.surfaceAt(-600, 120) + 85, 120));
+      let hit = false;
+      for (let i = 0; i < Math.round(20 / DT) && !hit; i++) {
+        holdPlayer(sim, -600, 0, 25, 0);
+        sim.step(DT, controls(sim));
+        for (const ev of sim.drainEvents()) {
+          if (ev.type === 'leechLatch' && ev.id === e.id) hit = true;
+          if (ev.type === 'explode' && ev.role === 'rammer' && ev.pos.distanceTo(sim.player.flight.position) < 40) hit = true;
+        }
+      }
+      reached.push(hit);
+    }
+    assert.deepEqual(reached, [true, true, true], `${role} never reached the player`);
+  }
+});
+
+test('darts chasing a player 25 over desert mesas pull up instead of rolling into the ground', () => {
+  const sim = createSim({ seed: 4, surface: { biome: 'desert' } });
+  sim.invincible = true;
+  holdPlayer(sim, -1200, 0, 25);
+  const pack = sim.spawnGroup('dart', new Vector3(-1450, sim.terrain.surfaceAt(-1450, 0) + 115, 0), 3, EAST);
+  for (let i = 0; i < Math.round(30 / DT); i++) {
+    holdPlayer(sim, -1200 + 70 * i * DT, 0, 25);
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+  }
+  assert.deepEqual(pack.map((d) => d.alive), [true, true, true]);
 });

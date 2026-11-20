@@ -59,6 +59,10 @@ export const BOSS_DELAY = 4;
 export const BOSS_BONUS = 1000;
 /** On a surface in a run, destroying every ground target pays this × the sector. */
 export const SURFACE_BONUS = 400;
+/** The most ground targets a surface has. */
+export const MAX_TARGETS = 6;
+/** Darts come in packs of this many. */
+export const DART_PACK = 3;
 /** On a surface, each full second flown under LOW_HEIGHT over it at over LOW_SPEED of top speed pays this × the combo. */
 export const LOW_POINTS = 20;
 const LOW_HEIGHT = 40;
@@ -315,7 +319,7 @@ export function createSim({
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
-  const broods = [];    // spores to hatch at the end of the step: { ship, role, count } (see hatch)
+  const broods = [];    // spores to hatch at the end of the step: { ship, role, count, sent } (see hatch)
   let fliers = [];      // on a surface in a run: the sector's mix that arrives by air (its mimics lie on the ground)
   let nextFlier = null; // the role of the surface director's next group, waiting for room
   const startPoint = terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
@@ -402,7 +406,7 @@ export function createSim({
       if (!lead) return [];
       const group = [lead];
       if (role !== 'dart') return group;
-      for (let i = 0; i < 2 && group.length < limit; i++) {
+      for (let i = 0; i < DART_PACK - 1 && group.length < limit; i++) {
         const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
         const mate = sim.spawnEnemy('dart', wing, lead.flight.quaternion, look);
         if (!mate) break;
@@ -420,7 +424,7 @@ export function createSim({
       const heading = new Quaternion().setFromAxisAngle(up, (look / 0x100000000) * Math.PI * 2)
         .multiply(new Quaternion().setFromUnitVectors(UP, up));
       const e = addEnemy(role, new Vector3(x, terrain.surfaceAt(x, z), z), heading, look);
-      e.flight.position.y += e.plan.foot - GROUND_SINK;
+      e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
       e.flight.velocity.set(0, 0, 0);
       e.flight.throttle = 0;
       e.grounded = true;
@@ -474,14 +478,15 @@ export function createSim({
   if (terrain && sector) placeGround(createRng(seed).fork('ground'));
 
   /**
-   * A surface in a run: its ground targets, clamp(3 + ⌈sector / 3⌉, 4, 6) of them (generators and flak guns in
-   * turn, and hives where the sector's mix has creatures), and one or two dormant mimics where it has mimics, each on
-   * its own spot (see groundSpots; the targets first, if spots run short). The targets are the objective.
+   * A surface in a run: its ground targets, clamp(3 + ⌈sector / 3⌉, 4, MAX_TARGETS) of them (generators and flak
+   * guns in turn, and hives where the sector's mix has creatures), and one or two dormant mimics where it has mimics,
+   * each on its own spot (see groundSpots; the targets first, if spots run short). The targets are the objective;
+   * with no spot for any, there is none.
    */
   function placeGround(r) {
     const mix = roleMix(sector.number, plan.environment).map(([role]) => role);
     const kinds = mix.some(isCreature) ? ['generator', 'flak', 'hive'] : ['generator', 'flak'];
-    const count = Math.min(6, Math.max(4, 3 + Math.ceil(sector.number / 3)));
+    const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(sector.number / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     const mimics = mix.includes('mimic') ? r.int(1, 2) : 0;
     const spots = groundSpots(r, count + mimics);
@@ -492,7 +497,7 @@ export function createSim({
       m.flight.position.y += m.radius * MIMIC_BURIED;
       m.flight.velocity.set(0, 0, 0);
     }
-    sim.objective = { total: targets.length, left: targets.length, done: false };
+    sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false } : null;
     const air = roleMix(sector.number, plan.environment).filter(([role]) => role !== 'mimic');
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
@@ -1125,7 +1130,7 @@ export function createSim({
       if (spores > 0) broods.push({ ship: ship.parts.findLast((p) => p.role === 'coil'), role: 'spore', count: spores }); // shed from its tail at the next hatch
     },
     brood: (ship) => {
-      if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: 'spore', count: 1 });
+      if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: 'spore', count: 1, sent: true });
     },
     pulse: (ship) => {
       sim.rings.push({ center: ship.flight.position.clone(), r: 0, hit: false });
@@ -1245,10 +1250,11 @@ export function createSim({
    * of its wave (not held back by MAX_ENEMIES) and marked as its ship's (`parent`): a jelly's where it died, a
    * charging leviathan's from its tail, a hive's spore. Hatched after the step's damage, so
    * the blast that killed a jelly never meets the spores it frees, and no loop over the enemies sees the list grow
-   * under it.
+   * under it; a spore a ship `sent` hatches only if the ship lived through the step.
    */
   function hatch() {
-    for (const { ship, role, count } of broods) {
+    for (const { ship, role, count, sent } of broods) {
+      if (sent && !ship.alive) continue;
       for (let i = 0; i < count; i++) {
         const out = randomUnit(rng, new Vector3());
         if (ship.grounded) out.addScaledVector(UP, BROOD_RISE).normalize();
@@ -1700,7 +1706,7 @@ export function createSim({
     sim.spawnTimer -= dt;
     if (sim.spawnTimer > 0) return;
     nextFlier ??= pickRole(rng, fliers);
-    if (MAX_ENEMIES - freeEnemies() < (nextFlier === 'dart' ? 3 : 1)) return;
+    if (MAX_ENEMIES - freeEnemies() < (nextFlier === 'dart' ? DART_PACK : 1)) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
     nextFlier = null;
     sim.spawnTimer = rng.range(...SURFACE_GAP);

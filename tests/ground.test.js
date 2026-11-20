@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip, ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { createSim, MAX_ENEMIES, POINTS } from '../src/sim/world.js';
-import { ROLE_STATS } from '../src/sim/ai.js';
+import { HIVE_SPORES, ROLE_STATS } from '../src/sim/ai.js';
 import { DT, controls, run } from './simkit.js';
 
 const GROUND = ['generator', 'flak', 'hive'];
@@ -43,14 +43,17 @@ test('a ground target sits on the ground with its top along the normal, and is n
   const t = sim.spawnGround('generator', 300, -200);
   const f = t.flight;
   const surface = sim.terrain.surfaceAt(300, -200);
-  assert.ok(f.position.y > surface && f.position.y < surface + t.radius, `at ${f.position.y - surface} over the ground`);
   const n = sim.terrain.normalAt(300, -200, new Vector3());
+  const base = f.position.clone().addScaledVector(n, -t.plan.foot); // its foot, back down along the normal
+  assert.ok(Math.hypot(base.x - 300, base.z + 200) <= 0.5, 'its foot is off its spot'); // sunk a little along the normal
+  assert.ok(surface - base.y >= 0 && surface - base.y <= 0.5, `its foot ${(surface - base.y).toFixed(2)} into the ground`);
+  const start = f.position.clone();
   assert.ok(new Vector3(0, 1, 0).applyQuaternion(f.quaternion).angleTo(n) < 1e-6);
   assert.ok(t.grounded);
   for (let i = 0; i < MAX_ENEMIES; i++) assert.ok(sim.spawnEnemy('dart', new Vector3(i * 30, 600, -400)), `dart ${i} refused`);
   run(sim, 1, () => controls(sim));
   assert.ok(t.alive);
-  assert.ok(f.position.distanceTo(new Vector3(300, f.position.y, -200)) < 1e-9, 'a ground target moved');
+  assert.ok(f.position.distanceTo(start) < 1e-9, 'a ground target moved');
 });
 
 test('the flak gun fires at a player above it and in range, and holds when they are low beside it or far off', () => {
@@ -88,7 +91,7 @@ test('a hive sends spores at a near player, one at a time, at most four alive, a
     }
     return controls(sim);
   });
-  assert.equal(spores().length, 4);
+  assert.equal(spores().length, HIVE_SPORES);
   for (const s of spores()) s.alive = false;
   hive.dmg.hull = 0;
   hive.alive = false;
@@ -98,6 +101,41 @@ test('a hive sends spores at a near player, one at a time, at most four alive, a
   const lonely = far.spawnGround('hive', dryX(far), 0);
   run(far, 10, () => { holdPlayer(far, lonely.flight.position.clone().add(new Vector3(0, 300, 1200))); return controls(far); });
   assert.equal(far.enemies.filter((e) => e.role === 'spore').length, 0, 'spores sent at a far player');
+});
+
+test('a spore a hive sends in the step it is destroyed never hatches', () => {
+  const sim = field();
+  const hive = sim.spawnGround('hive', dryX(sim), 0);
+  holdPlayer(sim, hive.flight.position.clone().add(new Vector3(0, 300, 200)));
+  hive.ai.timer = DT / 2; // it sends one this step…
+  hive.dmg.shield = 0;
+  hive.dmg.hull = 1;      // …and a bolt already on it destroys it the same step
+  sim.projectiles.spawn({ pos: hive.flight.position.clone(), vel: new Vector3(0, -1, 0), damage: 10, owner: 'player', life: 1, radius: 0.6 });
+  sim.step(DT, controls(sim));
+  assert.equal(hive.alive, false);
+  run(sim, 0.5, () => controls(sim));
+  assert.equal(sim.enemies.filter((e) => e.role === 'spore').length, 0);
+});
+
+test("a hive's timer waits while it cannot send a spore, so it is never left about to", () => {
+  const sim = field();
+  const hive = sim.spawnGround('hive', dryX(sim), 0);
+  const timer = hive.ai.timer;
+  run(sim, 10, () => { holdPlayer(sim, hive.flight.position.clone().add(new Vector3(0, 300, 1200))); return controls(sim); });
+  assert.equal(hive.ai.timer, timer, 'it ran down with the player out of reach');
+});
+
+test('spores from several hives never take the field past MAX_ENEMIES', () => {
+  const sim = field();
+  const hives = [0, 1, 2, 3].map((i) => sim.spawnGround('hive', dryX(sim, i * 150), 0));
+  let peak = 0;
+  run(sim, 40, () => {
+    holdPlayer(sim, hives[1].flight.position.clone().add(new Vector3(0, 300, 200)));
+    for (const s of sim.enemies) if (s.role === 'spore') { s.flight.position.y = hives[1].flight.position.y + 80; s.ai.life = 12; }
+    peak = Math.max(peak, sim.enemies.filter((e) => e.alive && !e.grounded).length);
+    return controls(sim);
+  });
+  assert.equal(peak, MAX_ENEMIES);
 });
 
 test("a hive's spores are thrown up into the air, even from a hive on a slope", () => {

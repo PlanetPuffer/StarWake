@@ -26,7 +26,9 @@ test('a surface in a run has 4 to 6 ground targets by sector, spread over dry, l
         assert.equal(sim.terrain.liquidAt(x, z), null, `${where}: liquid under a target's edge`);
         assert.ok(Math.abs(sim.terrain.surfaceAt(x, z) - ground) <= 10, `${where}: the ground ${(sim.terrain.surfaceAt(x, z) - ground).toFixed(1)} off under a target's edge`);
       }
-      assert.ok(p.y > ground && p.y < ground + t.radius, `${where}: ${(p.y - ground).toFixed(1)} over the ground`);
+      const foot = p.clone().addScaledVector(t.up, -t.plan.foot); // its foot, back down along its up
+      const sunk = sim.terrain.surfaceAt(foot.x, foot.z) - foot.y;
+      assert.ok(sunk >= 0 && sunk <= 0.5, `${where}: its foot ${sunk.toFixed(2)} into the ground`);
       assert.ok(Math.hypot(p.x, p.z) <= 1500, `${where}: too far out`);
       assert.ok(flat(p, sim.startPoint) >= 500, `${where}: too near the start`);
       for (const u of targets.slice(i + 1)) assert.ok(flat(p, u.flight.position) >= 350, `${where}: two targets ${flat(p, u.flight.position).toFixed(0)} apart`);

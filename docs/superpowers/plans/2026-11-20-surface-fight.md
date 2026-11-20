@@ -102,4 +102,13 @@ CHANGELOG, the spec's built notes. Fresh-subagent review, fixes with tests, PR, 
 - The objective counts any destruction of a target, including a rammer's blast and the debug `K`.
 - The status line counts targets destroyed (`TARGETS 1/4`), so it rises as you go.
 - `CREATURE_LOOKS` in the view became `LOOKS`, since the generator and the hive animate too.
+- After review, the pull-up was reworked. Its clearance is 35 or the player's own height over the ground (less the
+  ship's radius, never under 6), whichever is lower, and a path that meets the player ends there: before this, the
+  band under 40 that low flight pays for was out of reach for leeches, spores and rammers. It steers with the sky
+  as up, so a ship rolled over levels its wings as it climbs, and it climbs out from the slope it would hit as well
+  as up, so it turns from a mesa wall too tall to climb. A blend that let the ship's own steering share control near
+  the margin was tried and dropped: it caught a fast low player more often but lost ships to mesa walls.
+- A hive's timer runs only while it could send a spore, and a spore it sends in the step it is destroyed does not
+  hatch. With no spot for any target, a surface has no objective.
+- Dormant mimics count toward MAX_ENEMIES on a surface, as they do in space.
 - Not fixed, outside this PR: dormant mimics in space keep their spawn speed, as before.

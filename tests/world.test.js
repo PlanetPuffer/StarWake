@@ -260,6 +260,8 @@ test('spawnGroup puts a dart pack of three, one design in one livery, near the g
     assert.deepEqual(d.palette, pack[0].palette);
     assert.deepEqual(d.plan, pack[0].plan, 'a pack flies one ship design');
   }
+  const side = (d) => Math.sign(d.flight.position.clone().sub(pack[0].flight.position).x); // the lead faces -z
+  assert.deepEqual([side(pack[1]), side(pack[2])].sort(), [-1, 1], 'a wingman on each side of the lead');
 });
 
 test('spawnGroup spawns larger roles alone, and nothing at the cap', () => {

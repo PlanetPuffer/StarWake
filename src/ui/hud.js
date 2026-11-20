@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { ROLE_STATS, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
-import { MAX_ENEMIES, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
+import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
@@ -194,8 +194,6 @@ export const targetText = (distance) => `${Math.round(distance)}`;
 export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
 export const objectiveText = (bonus) => `GROUND TARGETS DESTROYED · +${scoreText(bonus)}`;
 
-const TARGET_MARKS = 6; // the most ground targets a surface has
-
 /** Point `arrow` from the screen centre at screen point `s` (mirrored when behind), pinned inside the edge. */
 function edgeArrow(arrow, s, cx, cy) {
   let dx = s.x - cx, dy = s.y - cy;
@@ -226,7 +224,7 @@ export function createHud(root) {
   svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
   const gateLabel = svg('text', { y: 26 }, gateMark);
   const gateArrow = svg('polygon', { class: 'arrow arrow-gate', points: '0,-11 8,8 0,4 -8,8' }, overlay);
-  const targetMarks = Array.from({ length: TARGET_MARKS }, () => {
+  const targetMarks = Array.from({ length: MAX_TARGETS }, () => {
     const mark = svg('g', { class: 'target-mark' }, overlay);
     svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, mark);
     return { mark, label: svg('text', { y: 22 }, mark), arrow: svg('polygon', { class: 'arrow arrow-target', points: '0,-9 7,7 0,3 -7,7' }, overlay) };
