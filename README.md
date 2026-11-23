@@ -122,6 +122,15 @@ blade crowns and pressure ridges; deserts, hoodoos and leaning slabs, and now
 and then a great arch; lava, basalt columns and cinder cones; oceans, lines of
 sea stacks in the shallows and rocks along the coast.
 
+The ground fights back. Besides flak guns, sites stand **ground defenses** that
+unlock by sector: missile batteries (from 3; their rails glow before a salvo,
+and flares fool the missiles), radar dishes (from 4; while one stands, enemy
+groups arrive sooner and ground guns aim better, and the HUD shows `RADAR
+ACTIVE`), mine mortars (from 5), beam towers (from 6; put the ground or a rock
+between you, or cross the line once it locks) and point defense (from 7; it
+shoots down your missiles and mines). Batteries and beam towers can also be
+required targets.
+
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
 pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
 missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` / `Shift+Minus` a

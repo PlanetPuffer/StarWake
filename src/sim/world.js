@@ -13,7 +13,7 @@ import { bossParts, trailLength } from './bossparts.js';
 import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
+import { GUARD_FROM, PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
@@ -620,12 +620,16 @@ export function createSim({
 
   /**
    * The ground of a surface in a run, from `r`: the roles of its required targets, clamp(3 + ⌈sector / 3⌉, 4,
-   * MAX_TARGETS) of them (generators and flak guns in turn, and hives where the sector's mix has creatures), and how
+   * MAX_TARGETS) of them (generators and flak guns in turn, hives where the sector's mix has creatures, and missile
+   * batteries and beam towers from the sectors they stand guard from), and how
    * many mimics lie dormant on it (one or two where the mix has mimics).
    */
   function groundRoles(r) {
     const mix = roleMix(sector.number, plan.environment).map(([role]) => role);
-    const kinds = mix.some(isCreature) ? ['generator', 'flak', 'hive'] : ['generator', 'flak'];
+    const kinds = [
+      'generator', 'flak', ...(mix.some(isCreature) ? ['hive'] : []),
+      ...['battery', 'beamtower'].filter((role) => sector.number >= GUARD_FROM[role]),
+    ];
     const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(sector.number / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     return { roles, mimics: mix.includes('mimic') ? r.int(1, 2) : 0 };
@@ -639,7 +643,7 @@ export function createSim({
   function placeGround(r) {
     for (const site of sites) sim.clearings.push({ x: site.x, z: site.z, r: PAD_RADIUS + PAD_RIM });
     const targets = sites.flatMap((site) => site.targets.map((t) => sim.spawnGround(t.role, t.x, t.z, r.int(0, 0xffffffff))));
-    for (const site of sites) for (const g of site.flak) sim.spawnGround('flak', g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+    for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
     placeStructures();
     const spots = groundSpots(r, ground.mimics);
     for (const [x, z] of spots) sim.clearings.push({ x, z, r: SPOT_CLEAR });

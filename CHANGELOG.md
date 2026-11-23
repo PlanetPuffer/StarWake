@@ -484,6 +484,19 @@ All notable changes to Starwake are recorded here. The format follows
     drifting in). The HUD tags the twist under the wave line and says what it
     does on arrival; the run summary has a From twists line.
   - Debug key `T` rebuilds the sector with the next twist.
+- **Ground defenses:** five new defenses stand on planet surfaces beside the
+  flak gun, each with a tell and an answer.
+  - Missile battery (from sector 3): a salvo of three homing missiles every
+    six seconds or so. Its rails glow first; flares fool the missiles.
+  - Radar dish (from sector 4): no weapon, but while one stands, enemy groups
+    arrive sooner and ground guns aim better. `RADAR ACTIVE` shows on the HUD.
+  - Mine mortar (from sector 5): lobs mines that hang over its site.
+  - Beam tower (from sector 6): tracks you with an aiming line, which blinks as
+    it locks, then fires a heavy beam. Rock, ground and buildings block it.
+  - Point defense (from sector 7): shoots down your missiles and mines, and
+    never fires at you.
+  - Sites stand them as optional guards from those sectors. Missile batteries
+    and beam towers can also be required targets. Each has an Encounters entry.
 - **Formations:** the big scenery on planet surfaces stands in designed groups
   in place of a scatter of the same few shapes.
   - Each formation is a big piece, two to five lower ones leaning in or broken,

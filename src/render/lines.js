@@ -60,8 +60,8 @@ const _color = new THREE.Color();
 /**
  * The raiders' lines for this frame into `lines` (anything with add()): each aiming sniper's line from its barrel
  * along its aim to where its beam would stop, a tether from each shield drone to every ship it wards, and a
- * dreadnought's beam from its emitter along its aim to where the beam stops. `poseOf(ship)` is where a ship is
- * drawn.
+ * dreadnought's beam from its emitter along its aim to where the beam stops, and a beam tower's aiming line (blinking
+ * once it locks) and its beam. `poseOf(ship)` is where a ship is drawn.
  */
 export function raiderLines(lines, sim, poseOf, time) {
   for (const e of sim.enemies) {
@@ -81,6 +81,18 @@ export function raiderLines(lines, sim, poseOf, time) {
       else {
         lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), BEAM_GLOW_WIDTH);
         lines.add(_from, _to, BEAM_CORE, BEAM_CORE_WIDTH);
+      }
+    }
+    if (e.role === 'beamtower' && e.ai.mode !== 'idle') {
+      const pose = poseOf(e), g = e.plan.guns[0];
+      _from.set(g[0], g[1], g[2]).applyQuaternion(pose.quaternion).add(pose.position);
+      _to.copy(e.ai.aim).multiplyScalar(e.ai.reach).add(_from);
+      if (e.ai.mode === 'aim') {
+        const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
+        lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
+      } else {
+        lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), BEAM_GLOW_WIDTH * 0.6);
+        lines.add(_from, _to, BEAM_CORE, BEAM_CORE_WIDTH * 0.6);
       }
     }
     const drone = e.wardedBy === null ? null : liveShip(sim, e.wardedBy);

@@ -191,6 +191,7 @@ function gaps(sim, times) {
 test('while a dish stands, surface groups come 0.6 times as far apart; two dishes the same; as before once they fall', () => {
   const sim = surfaceRun();
   holdPlayer(sim, new Vector3(0, sim.terrain.surfaceAt(0, 0) + 300, 0));
+  for (const e of sim.enemies) if (e.role === 'radar') e.alive = false; // any dish guarding a site
   const plain = gaps(sim, 12);
   assert.ok(plain.length >= 8 && plain.every((g) => g >= 6 - DT && g <= 10), plain.map((g) => g.toFixed(2)).join(' '));
   const dishes = [sim.spawnGround('radar', 400, 400, 1, { objective: false }), sim.spawnGround('radar', -400, 400, 2, { objective: false })];
@@ -217,4 +218,15 @@ test("a radar halves a ground gun's spread", () => {
   };
   const ratio = spread(true) / spread(false);
   assert.ok(ratio > 0.35 && ratio < 0.65, `spread ratio ${ratio.toFixed(2)}`);
+});
+
+test("the objective's mix gains the battery from sector 3 and the beam tower from sector 6", () => {
+  const required = (sector, seed) => {
+    const sim = createSim({ seed, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: sector, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+    return new Set(sim.enemies.filter((e) => e.grounded && e.objective).map((e) => e.role));
+  };
+  const at = (sector) => new Set([1, 2, 3, 4, 5].flatMap((seed) => [...required(sector, seed)]));
+  assert.ok(!at(2).has('battery') && !at(2).has('beamtower'));
+  assert.ok(at(3).has('battery') && !at(3).has('beamtower'));
+  assert.ok(at(6).has('battery') && at(6).has('beamtower'));
 });
