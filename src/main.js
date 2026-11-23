@@ -26,7 +26,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, createHud, entryLevel, objectiveText, placeLabel, scoreText, slotHint, targetDownText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, createHud, entryLevel, objectiveText, scoreText, slotHint, targetDownText } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
@@ -127,7 +127,7 @@ function showBackdrop() {
  */
 function buildSector({ biome } = {}) {
   show(createSim({ tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress), ...sectorOptions(run, { biome }) }));
-  if (sim.terrain || run.leg !== 'orbit') hud.message(`SECTOR ${run.sector} · ${placeLabel(sim)}`, ARRIVE_TIME);
+  if (sim.terrain || run.leg !== 'orbit') hud.message(arrivalText(sim), ARRIVE_TIME);
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */

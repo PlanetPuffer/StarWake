@@ -42,9 +42,11 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .arrow-target { fill: var(--hull); opacity: 1; }
 .hud-svg .target-mark polygon { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .target-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
-/* The planet to descend to: an amber ring with the distance to its atmosphere in view, an amber edge arrow out of it. */
+/* The planet to descend to: an amber ring with the distance to its atmosphere in view, an amber edge arrow out of it;
+   both at half strength, labelled shut, until the wave is down. */
 .hud-svg .planet-mark circle { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .planet-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
+.hud-svg .planet-mark.shut, .hud-svg .arrow-target.shut { opacity: 0.5; }
 .hud-svg .steer { fill: var(--hud); stroke: none; opacity: 0.7; }
 .hud-svg .dead-zone { fill: none; stroke: var(--hud); stroke-width: 1.5; stroke-dasharray: 3 5; animation: pulse 1.6s ease-in-out infinite; }
 /* Secondary cues: the lock diamond closes onto the target and goes solid, paint marks, the lance's charge ring. */
