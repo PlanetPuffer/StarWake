@@ -6,6 +6,9 @@
 // radius lands inside the role's range.
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
+import { SINK, cannon, pair, part } from './parts.js';
+import { hardwareParts } from './hardware.js';
+
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
@@ -14,24 +17,6 @@ export const ROLE_RADIUS = {
   leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
   generator: [7, 9], flak: [4.5, 5.5], hive: [8, 10],
 };
-
-/**
- * One part. `shape` is box, cone, cylinder, sphere, chamfer (a bevelled box), plate (a flat
- * `outline` of [x, z] points around the part's centre), ring (a torus around Z: `size` is its outer width,
- * height and tube thickness), disc (a face looking back along +Z) or rock (a lumpy boulder, its shape from
- * `seed`). `taper` [x, y] narrows the part toward its nose end (-Z) to that share of its width and height.
- */
-const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null, seed = null } = {}) => {
-  const p = { kind, shape, size, pos, rot, mirror, material };
-  if (taper) p.taper = taper;
-  if (outline) p.outline = outline;
-  if (seed !== null) p.seed = seed;
-  return p;
-};
-
-const pair = (x, y, z) => [[x, y, z], [-x, y, z]];
-
-const SINK = 0.03; // how far a bolted-on part sits into the surface it is bolted to
 
 /** Half width and half height of a box, chamfer or cylinder part at ship z, after its taper. */
 function halfAt(p, z) {
@@ -84,16 +69,6 @@ function plate(kind, points, t, y, opts = {}) {
 function strip(kind, [x0, z0], [x1, z1], y, w, opts) {
   const dx = x1 - x0, dz = z1 - z0;
   return part(kind, 'chamfer', [Math.hypot(dx, dz), 0.03, w], [(x0 + x1) / 2, y, (z0 + z1) / 2], { ...opts, rot: [0, -Math.atan2(dz, dx), 0] });
-}
-
-/** A gun: a shroud at the back, cooling rings, the barrel and a muzzle. Returns the muzzle point (the gun mount). */
-function cannon(parts, [x, y, z], len, r, { mirror = x > 0, rings = 3 } = {}) {
-  const o = { mirror, material: 'dark' };
-  parts.push(part('gun', 'cylinder', [r * 2.2, r * 2.2, len * 0.4], [x, y, z + len * 0.3], o));
-  for (let k = 0; k < rings; k++) parts.push(part('gun', 'ring', [r * 2, r * 2, r * 0.45], [x, y, z + len * 0.02 - k * len * 0.12], o));
-  parts.push(part('gun', 'cylinder', [r, r, len], [x, y, z], o));
-  parts.push(part('gun', 'cylinder', [r * 1.45, r * 1.45, len * 0.08], [x, y, z - len * 0.48], o));
-  return [x, y, z - len * 0.52];
 }
 
 /** An engine nacelle: a tapered can, an intake ring, a dark nozzle and a glowing face. Returns the exhaust point. */
@@ -1006,16 +981,22 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * far its base sits under its centre). `radius`, if given, is the
  * ship's radius in place of one from the role's range (a leviathan's segments taper).
  */
-export function planShip(rng, role, radius = null) {
+export function planShip(rng, role, radius = null, loadout = null) {
   const built = rng.pick(DESIGNS[role])(rng);
   const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints } = built;
   let { parts, guns } = built;
-  if (hardpoints) { // a player ship: its guns go on its gun hardpoints
+  let sized = parts; // what the ship is measured over
+  if (hardpoints) {
+    // A player ship is sized as if it carried the stock guns, whatever it has on: nothing equipped changes the
+    // hull. Then its hardware goes on, the guns first, and its muzzles are the fitted barrels'.
     const stock = [];
-    guns = hardpoints.guns.flatMap((g) => pair(...cannon(stock, g.at, g.len, g.r, { rings: g.rings })));
-    parts = [...parts, ...stock];
+    for (const g of hardpoints.guns) cannon(stock, g.at, g.len, g.r, { rings: g.rings });
+    sized = [...parts, ...stock];
+    const hardware = hardwareParts(hardpoints, loadout);
+    parts = [...parts, ...hardware.parts];
+    guns = hardware.guns;
   }
-  const natural = Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
+  const natural = Math.max(...sized.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
   const [lo, hi] = ROLE_RADIUS[role];
   radius ??= rng.range(lo, hi);
   const s = radius / natural;

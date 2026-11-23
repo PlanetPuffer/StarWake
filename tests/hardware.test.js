@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRng } from '../src/core/rng.js';
 import { designsOf, planShip } from '../src/gen/shipplan.js';
+import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
+import { armedLoadout, startingProgress } from '../src/sim/progress.js';
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
 
@@ -60,6 +62,55 @@ test('a player design gives its guns as hardpoints and no gun parts', () => {
       assert.equal(d.guns, undefined, ship);
       assert.equal(d.hardpoints.guns.length, count[ship], ship);
       assert.ok(!d.parts.some((p) => p.kind === 'gun'), `${ship} still builds gun parts`);
+    }
+  }
+});
+
+const armedDefault = armedLoadout(startingProgress(1), DEFAULT_LOADOUT);
+const kit = (primary) => ({ ...armedDefault, primary: { id: primary, level: 1 } });
+const isHardware = (p) => p.kind === 'gun' || p.kind.startsWith('hw-');
+const barrels = (plan, kind) => plan.parts.filter((p) => p.kind === kind && p.shape === 'cylinder');
+
+test('the pulse blasters are today\'s guns', () => {
+  for (const ship of SHIPS) for (let seed = 0; seed < 10; seed++) {
+    assert.equal(hash(planShip(createRng(seed), ship, null, kit('pulse'))), TODAY[ship][seed], `${ship} seed ${seed}`);
+  }
+});
+
+test('the scatter gun is short triple barrels and the rail driver one long barrel between rails', () => {
+  const pulse = planShip(createRng(3), 'wayfarer', null, kit('pulse'));
+  const longest = (plan, kind) => Math.max(...barrels(plan, kind).map((p) => p.size[2]));
+  const pulseBarrel = longest(pulse, 'gun') * 0.98; // the shroud is shorter than the barrel
+  const scatter = planShip(createRng(3), 'wayfarer', null, kit('scatter'));
+  const thin = barrels(scatter, 'hw-gun').filter((p) => p.size[0] < pulse.parts.find((q) => q.kind === 'gun').size[0]);
+  assert.equal(thin.length, 3, 'the scatter gun has three barrels a side');
+  for (const b of thin) assert.ok(b.size[2] < pulseBarrel, 'a scatter barrel is as long as a pulse barrel');
+  const rail = planShip(createRng(3), 'wayfarer', null, kit('rail'));
+  const front = (plan, kind) => Math.min(...barrels(plan, kind).map((p) => p.pos[2] - p.size[2] / 2));
+  const thinnest = (plan, kind) => Math.min(...barrels(plan, kind).map((p) => p.size[0]));
+  assert.ok(thinnest(rail, 'hw-gun') < thinnest(pulse, 'gun'), 'the rail barrel is not thinner');
+  assert.ok(front(rail, 'hw-gun') < front(pulse, 'gun'), 'the rail barrel does not reach further forward');
+  assert.equal(rail.parts.filter((p) => p.kind === 'hw-gun' && p.material === 'glow').length, 2, 'two glowing rails a side');
+});
+
+test('the muzzle is the fitted barrel\'s', () => {
+  for (const ship of SHIPS) {
+    const [scatter, pulse, rail] = ['scatter', 'pulse', 'rail'].map((id) => planShip(createRng(3), ship, null, kit(id)));
+    assert.equal(scatter.guns.length, pulse.guns.length);
+    assert.equal(rail.guns.length, pulse.guns.length);
+    assert.ok(scatter.guns[0][2] > pulse.guns[0][2], `${ship}: the scatter muzzle is not behind the pulse's`);
+    assert.ok(rail.guns[0][2] < pulse.guns[0][2], `${ship}: the rail muzzle is not ahead of the pulse's`);
+  }
+});
+
+test('hardware never sizes the hull', () => {
+  for (const ship of SHIPS) for (let seed = 0; seed < 10; seed++) {
+    const hull = (plan) => plan.parts.filter((p) => !isHardware(p));
+    const pulse = planShip(createRng(seed), ship, null, kit('pulse'));
+    for (const id of ['scatter', 'rail']) {
+      const plan = planShip(createRng(seed), ship, null, kit(id));
+      assert.equal(plan.radius, pulse.radius, `${ship} ${id}`);
+      assert.deepEqual(hull(plan), hull(pulse), `${ship} ${id}: the hull changed`);
     }
   }
 });
