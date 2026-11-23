@@ -23,7 +23,7 @@ import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
-import { createOrdnance } from './ordnance.js';
+import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { createFlares } from './flares.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
@@ -145,7 +145,10 @@ const SHOOT_MINE = 2;          // …and this close to an enemy mine sets it off
 const SNIPE_DAMAGE = 30;       // a sniper's beam (times the sector's damage scale)…
 const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
-const ENEMY_MINES = 6;         // live enemy mines at most: the oldest goes
+const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
+const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
+const MORTAR_SPREAD = 50;      // …within this of the mortar,
+const MORTAR_ARM = 1.5;        // arming once it has risen this long
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
 const FLARE_THROW = 40;        // a flare leaves the ship's tail at this speed (the ship's own is not added: they fall behind)…
 const FLARE_ARC = 140;         // …spread evenly over this many degrees centred on straight back, in the wing plane…
@@ -1433,13 +1436,15 @@ export function createSim({
     hurt(player, BEAM_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), false);
   }
 
-  /** A minelayer's mine, dropped behind it; past ENEMY_MINES live, the oldest enemy mine goes. */
+  /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the minelayers' live, the oldest of them goes. */
   function layEnemyMine(ship) {
-    if (sim.ordnance.countKind('mine', 'enemy') >= ENEMY_MINES) {
-      let oldest = null;
-      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'enemy' && (!oldest || o.life < oldest.life)) oldest = o; });
-      sim.ordnance.kill(oldest);
-    }
+    let laid = 0, oldest = null;
+    sim.ordnance.forEachActive((o) => {
+      if (o.kind !== 'mine' || o.owner !== 'enemy' || o.source !== -1) return;
+      laid++;
+      if (!oldest || o.life < oldest.life) oldest = o;
+    });
+    if (laid >= ENEMY_MINES) sim.ordnance.kill(oldest);
     const f = ship.flight;
     _from.copy(forwardOf(f.quaternion, _fwd)).multiplyScalar(-ship.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
@@ -1466,12 +1471,29 @@ export function createSim({
     emit({ type: 'missile', pos: ship.flight.position.clone(), count: guns, homing: true, owner: 'enemy' });
   }
 
+  /**
+   * A mine mortar's mine, lobbed from its tube to a point MORTAR_HANG over the ground within MORTAR_SPREAD of the
+   * mortar: launched at the speed the mines' drag brings to rest there, armed once it has risen.
+   */
+  function lobMine(ship) {
+    muzzle(ship, 0, _from);
+    const a = rng.range(0, Math.PI * 2), d = rng.range(0, MORTAR_SPREAD), site = ship.flight.position;
+    const x = site.x + Math.cos(a) * d, z = site.z + Math.sin(a) * d;
+    _to.set(x, terrain.surfaceAt(x, z) + rng.range(...MORTAR_HANG), z);
+    _w.copy(_to).sub(_from).multiplyScalar(-Math.log(MINE_DRAG));
+    const m = ENEMY_MINE;
+    if (sim.ordnance.spawn({ kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: m.life, owner: 'enemy', source: ship.id })) {
+      emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
+    }
+  }
+
   /** The one-off actions an enemy's controls can ask for (`act`). */
   const ACTS = {
     cue: (ship) => emit({ type: 'snipe', id: ship.id, pos: ship.flight.position.clone() }),
     snipe: fireSnipe,
     mine: layEnemyMine,
     launch: launchEnemyMissiles,
+    lob: lobMine,
     scramble,
     charge: (ship) => emit({ type: 'beamCharge', id: ship.id, pos: ship.flight.position.clone() }),
     strike: (ship) => {

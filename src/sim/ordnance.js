@@ -5,7 +5,7 @@
 import { Vector3 } from 'three';
 import { leadTarget } from './ai.js';
 
-const MINE_DRAG = 0.5; // a dropped mine keeps this share of its speed each second
+export const MINE_DRAG = 0.5; // a dropped mine keeps this share of its speed each second
 
 const _want = new Vector3();
 const _dir = new Vector3();
@@ -19,6 +19,7 @@ export function createOrdnance(max = 160) {
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     lured: false, // an enemy missile a flare took: it chases that flare and goes with it (see the world's flares)
     breachFactor: 0, breachTime: 0, // a penetration missile's breach on what it hits (see breach.js); 0: none
+    source: -1, // the id of the ground defense that made it (a mortar's mines); -1: none
   }));
   const free = slots.slice().reverse();
 
@@ -77,6 +78,7 @@ export function createOrdnance(max = 160) {
       s.lured = false;
       s.breachFactor = spec.breachFactor ?? 0;
       s.breachTime = spec.breachTime ?? 0;
+      s.source = spec.source ?? -1;
       api.activeCount++;
       return s;
     },

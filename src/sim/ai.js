@@ -127,6 +127,12 @@ const STRIKE_TIME = 4;         // …for at most this long
 const TURRET_RANGE = 500;
 const FLAK_RANGE = 650;        // a flak gun fires at a player this close…
 const FLAK_CONE = Math.cos((70 * Math.PI) / 180); // …and within 70° of straight up from it
+const BATTERY_RANGE = 600;     // a missile battery fires a salvo at a player this close…
+const SALVO_GAP = [5.5, 6.5];  // …this often (its timer runs only while it could fire)
+export const SALVO_TELL = 1;   // its rails glow over the last this many seconds before a salvo
+const MORTAR_REACH = 700;      // a mine mortar lobs at a player this close…
+const MORTAR_GAP = 3;          // …this often…
+export const MORTAR_MINES = 6; // …while fewer than this many of its own mines are live
 const HIVE_GAP = 5;            // a hive sends a spore this often…
 const HIVE_REACH = 800;        // …at a player this close…
 export const HIVE_SPORES = 4;  // …while fewer than this many of its spores are alive
@@ -771,6 +777,35 @@ function lunge(ship, sim) {
   return go;
 }
 
+/**
+ * A missile battery fires a salvo (`act: 'launch'`, one missile from each of its rails) every SALVO_GAP at a player
+ * within BATTERY_RANGE; its timer runs only while it could fire, so its rails' glow (see the view) always means one.
+ */
+function battery(ship, sim, dt) {
+  const ai = ship.ai;
+  if (!visible(sim) || target(sim).position.distanceTo(ship.flight.position) > BATTERY_RANGE) return HOLD;
+  ai.timer -= dt;
+  if (ai.timer > 0) return HOLD;
+  ai.timer = sim.rng.range(...SALVO_GAP);
+  return { ...HOLD, act: 'launch' };
+}
+
+/**
+ * A mine mortar lobs a mine (`act: 'lob'`) every MORTAR_GAP at a player within MORTAR_REACH, while fewer than
+ * MORTAR_MINES of its own are live; with that many its next lob waits ready.
+ */
+function mortar(ship, sim, dt) {
+  const ai = ship.ai;
+  if (!visible(sim) || target(sim).position.distanceTo(ship.flight.position) > MORTAR_REACH) return HOLD;
+  ai.timer = Math.max(0, ai.timer - dt);
+  if (ai.timer > 0) return HOLD;
+  let mine = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === ship.id) mine++; });
+  if (mine >= MORTAR_MINES) return HOLD;
+  ai.timer = MORTAR_GAP;
+  return { ...HOLD, act: 'lob' };
+}
+
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
   if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
@@ -790,6 +825,8 @@ export function createAiState(role, rng) {
   if (role === 'leviathan') return { axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD) };
   if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
+  if (role === 'battery') return { timer: rng.range(2, 4) };
+  if (role === 'mortar') return { timer: rng.range(1, 2) };
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3(), lure: null, lureId: 0 };
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
@@ -803,7 +840,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   leech, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic,
   generator: () => HOLD, flak, hive,
-  battery: () => HOLD, beamtower: () => HOLD, mortar: () => HOLD, pointdef: () => HOLD, radar: () => HOLD,
+  battery, beamtower: () => HOLD, mortar, pointdef: () => HOLD, radar: () => HOLD,
 };
 
 /** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge ends. */
