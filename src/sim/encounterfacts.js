@@ -3,6 +3,7 @@
 // (encounters.js) stays free of the sim, so the save layer never loads it.
 import { createRng } from '../core/rng.js';
 import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { typeColor } from '../gen/palettes.js';
 import { planShip } from '../gen/shipplan.js';
 import { LAYOUTS, STRUCTURES } from '../gen/sites.js';
 import { ROLE_STATS } from './ai.js';
@@ -163,9 +164,9 @@ function partsOf(id) {
 }
 
 /**
- * Everything the Encounters tab shows about `id`: its name, description and tip; its class, traits and base hull,
- * shield and points; its weaknesses layer by layer (the matchup table's); where it is found and from which sector;
- * and for a boss, its parts.
+ * Everything the Encounters tab shows about `id`: its name, description and tip; its class, traits, type colour (null
+ * for none) and base hull, shield and points; its weaknesses layer by layer (the matchup table's); where it is found
+ * and from which sector; and for a boss, its parts.
  */
 export function encounterFacts(id) {
   if (!isEncounter(id)) throw new Error(`unknown encounter '${id}'`);
@@ -173,7 +174,7 @@ export function encounterFacts(id) {
   const stats = statsOf(id);
   const traits = [CLASS_NAMES[stats.class], ...(stats.shield > 0 ? ['Shielded'] : []), ...(stats.explodes ? ['Explodes'] : [])];
   return {
-    id, section, ...ENTRIES[id], class: stats.class, traits, hull: stats.hull, shield: stats.shield, points: stats.points,
+    id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield, points: stats.points,
     weaknesses: weaknessesOf(stats), found: foundOf(id, section), parts: section === 'Bosses' ? partsOf(id) : [],
   };
 }

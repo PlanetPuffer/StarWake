@@ -238,6 +238,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     el('span', 'enc-destroyed', title, `Destroyed ${times(defeatedCount(f.id))}`);
     const traits = el('div', 'enc-traits', card);
     for (const t of f.traits) el('span', 'enc-trait', traits, t);
+    if (f.color) {
+      const chip = el('span', 'enc-color', traits, `${f.color.name} lights · ${f.color.meaning}`);
+      chip.style.setProperty('--type', `#${f.color.hex.toString(16).padStart(6, '0')}`);
+    }
     el('p', 'enc-desc', card, f.description);
     el('h4', null, card, 'Weaknesses');
     drawWeaknesses(card, f.weaknesses);

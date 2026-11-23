@@ -80,8 +80,9 @@ the pause screen) shows your ship as a blueprint with a label on each slot:
 pick one to choose what it carries from what you own. What you equip shows on
 the ship, in flight too. Changes apply at launch, or at the next sector once
 you are flying. Its **Encounters** tab lists every enemy and breakable
-structure, each ??? until you have destroyed one, then what it is, its
-weaknesses and where it is found. **Reset progress** asks before it clears
+structure, each ??? until you have destroyed one, then what it is, the colour
+of its lights (each enemy type has one, by what it does), its weaknesses and
+where it is found. **Reset progress** asks before it clears
 everything but your encounters. Progress and the loadout are saved in the
 browser.
 
