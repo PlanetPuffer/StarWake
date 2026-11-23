@@ -21,6 +21,7 @@ test('radius stays inside the role range', () => {
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
     leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
     generator: [7, 9], flak: [4.5, 5.5], hive: [8, 10],
+    battery: [4.5, 5.5], beamtower: [5, 6], mortar: [4, 5], pointdef: [3.5, 4.2], radar: [5, 6],
   });
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), role);
