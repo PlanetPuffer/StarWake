@@ -31,6 +31,7 @@ import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
+import { bountyFor } from './twists.js';
 import { DART_PACK, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
@@ -44,7 +45,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
-  'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown',
+  'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
 ];
 export { BOUNDARY_RADIUS };
 export const MAX_ENEMIES = 8;
@@ -97,6 +98,11 @@ const SALVAGE_NEAR = 70;          // …this far from the ship…
 const SALVAGE_FAR = 120;
 const SALVAGE_DRIFT = 20;         // …closing on it at this speed
 const AMBUSH_GAP = 0.4;           // an ambush: its first wave's groups arrive this far apart, from either side
+export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull and shield…
+const ELITE_FIRE = 0.6;           // …and fire this much sooner
+export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
+/** The aces a bounty is put on. */
+export const ACE_NAMES = Object.freeze(['VEX', 'SABLE', 'KORRIN', 'MARROW', 'ASHKA', 'TALON', 'NYX', 'CRANE', 'HOLLOW', 'JUNO']);
 
 export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 
@@ -365,9 +371,10 @@ export function createSim({
     };
   }
 
-  const waves = sector && stage !== 'orbit' ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, { planet: sector.planet === true }) : [];
+  const waves = sector && stage !== 'orbit' ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, { planet: sector.planet === true, twist }) : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
+  const aceRng = createRng(seed).fork('ace');
   let salvageTimer = SALVAGE_EVERY;
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let nextPickupId = 0;
@@ -1106,6 +1113,11 @@ export function createSim({
       defeat(ship.role);
       scoreKill(ship);
       dropFrom(ship);
+      if (ship.ace) {
+        const credits = bountyFor(sim.sector);
+        sim.bounty += credits;
+        emit({ type: 'bounty', name: ship.ace, credits });
+      }
     }
     emit({ type: 'despawn', id: ship.id });
     if (ship.objective && sim.objective) targetDown(ship);
@@ -1333,8 +1345,17 @@ export function createSim({
   /** The ship's next gun, in world space, written to `out` (the guns take turns). */
   const nextMuzzle = (ship, out) => muzzle(ship, ship.gunIndex++ % ship.plan.guns.length, out);
 
-  /** Seconds between an enemy's shots: its role's, quickened by its boss's phase for a boss's part. */
-  const fireInterval = (e) => ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1);
+  /** Seconds between an enemy's shots: its role's, quickened by its boss's phase for a boss's part, and for an elite. */
+  const fireInterval = (e) => ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1) * (e.elite ? ELITE_FIRE : 1);
+
+  /** `e` with `k` times its hull and shield (an elite, or an ace). */
+  function toughen(e, k) {
+    const d = e.dmg;
+    d.hull *= k;
+    d.hullMax *= k;
+    d.shield *= k;
+    d.shieldMax *= k;
+  }
 
   /** A hangar bay launches up to two fighters out of its mouth, while its carrier has fewer than CARRIER_FIGHTERS out. */
   function scramble(bay) {
@@ -2039,7 +2060,7 @@ export function createSim({
     queue = waves[index].map((g) => ({ ...g }));
     const ambush = index === 0 && twist === 'ambush';
     if (ambush) sim.firstContact = false;
-    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush });
+    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: queue.some((g) => g.elite) });
   }
 
   function clearWave() {
@@ -2106,7 +2127,15 @@ export function createSim({
       const ahead = ambush ? findFlank(ambushSide *= -1) : sim.firstContact ? findSpawnAhead() : null;
       sim.firstContact = false;
       const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion);
-      for (const e of group) e.wave = sim.waveIndex;
+      for (const e of group) {
+        e.wave = sim.waveIndex;
+        if (next.elite) toughen(e, ELITE_HULL);
+        e.elite = next.elite === true;
+        if (next.ace) {
+          toughen(e, ACE_HULL);
+          e.ace = aceRng.pick(ACE_NAMES);
+        }
+      }
       next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
       if (next.count <= 0) queue.shift();
     }

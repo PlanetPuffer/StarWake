@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { TWISTS, TWIST_IDS, bountyFor, twistReward } from '../src/sim/twists.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, sectorOptions } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
-import { waveSize } from '../src/sim/run.js';
+import { ELITE_SHARE, WAVE_WEIGHT, difficulty, planWaves, waveSize } from '../src/sim/run.js';
+import { createRng } from '../src/core/rng.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
 import { Vector3 } from 'three';
-import { ION_REGEN, MAGNET, SALVAGE_DROPS, createSim } from '../src/sim/world.js';
+import { ACE_HULL, ACE_NAMES, ELITE_HULL, EVENT_TYPES, ION_REGEN, MAGNET, SALVAGE_DROPS, createSim } from '../src/sim/world.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { DT, controls } from './simkit.js';
 
@@ -185,4 +187,90 @@ test('an ambush skips the quiet arrival and comes from both sides', () => {
   assert.equal(plain.phase, 'arrive');
   for (let i = 0; i < 4 / DT; i++) plain.step(DT, controls(plain));
   assert.ok(ofType(plain.drainEvents(), 'waveStart').every((e) => !e.ambush));
+});
+
+// ---- In the sim: elite waves and bounties ----
+
+/** `sim` stepped to the start of wave `w` (earlier waves skipped), with the events since. */
+function toWave(sim, w) {
+  const events = [];
+  for (let i = 0; i < 60 / DT && !(sim.phase === 'wave' && sim.waveIndex === w); i++) {
+    if (sim.phase === 'wave') sim.skipWave();
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  assert.equal(sim.waveIndex, w);
+  return events;
+}
+/** Step until the wave's queue has spawned (6 s at most); the events. */
+const fly = (sim, seconds) => {
+  const events = [];
+  for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); }
+  return events;
+};
+
+test('an elite wave is fewer, tougher enemies', () => {
+  const plain = planWaves(createRng(5), 4, 'belt');
+  const elite = planWaves(createRng(5), 4, 'belt', { twist: 'elite' });
+  assert.deepEqual(elite.slice(0, -1), plain.slice(0, -1), 'the other waves are as planned');
+  const last = elite.at(-1);
+  assert.ok(last.every((g) => g.elite), 'every group of the last wave is elite');
+  assert.equal(last.reduce((n, g) => n + g.count * (WAVE_WEIGHT[g.role] ?? 1), 0), Math.round(ELITE_SHARE * waveSize(4, plain.length - 1)));
+  const sim = twistSim('elite');
+  const start = toWave(sim, sim.waveTotal - 1);
+  assert.deepEqual(ofType(start, 'waveStart').at(-1).elite, true);
+  fly(sim, 6);
+  const wave = sim.enemies.filter((e) => e.wave === sim.waveIndex);
+  assert.ok(wave.length > 0);
+  for (const e of wave) {
+    assert.equal(e.elite, true);
+    assert.equal(e.dmg.hullMax, ELITE_HULL * ROLE_STATS[e.role].hull * difficulty(3).hull, e.role);
+  }
+  const before = twistSim(null);
+  toWave(before, 0);
+  fly(before, 6);
+  assert.ok(before.enemies.every((e) => !e.elite), 'a plain sector has no elites');
+});
+
+test('a bounty puts a named ace in the middle wave, and pays when it falls', () => {
+  const waves = planWaves(createRng(5), 3, 'belt', { twist: 'bounty' });
+  const mid = Math.floor(waves.length / 2);
+  waves.forEach((w, i) => assert.equal(w.filter((g) => g.ace).length, i === mid ? 1 : 0, `wave ${i}`));
+  assert.deepEqual(waves[mid].find((g) => g.ace), { role: 'frigate', count: 1, ace: true }, "sector 3's toughest raider");
+  assert.equal(planWaves(createRng(5), 2, 'belt', { twist: 'bounty' }).flat().find((g) => g.ace).role, 'strafer');
+  assert.equal(planWaves(createRng(5), 6, 'belt', { twist: 'bounty' }).flat().find((g) => g.ace).role, 'gunboat');
+
+  const sim = twistSim('bounty');
+  toWave(sim, mid);
+  const comes = (s) => { // the ace is its wave's last group: clear the field each second until it has come
+    for (let i = 0; i < 30 / DT; i++) {
+      if (i % 60 === 59) s.killAllEnemies();
+      s.step(DT, controls(s));
+      s.drainEvents();
+      const found = s.enemies.find((e) => e.ace && e.alive);
+      if (found) return found;
+    }
+    return null;
+  };
+  const ace = comes(sim);
+  assert.ok(ace, 'the ace never came');
+  assert.ok(ACE_NAMES.includes(ace.ace), ace.ace);
+  assert.equal(ace.dmg.hullMax, ACE_HULL * ROLE_STATS[ace.role].hull * difficulty(3).hull);
+  for (const e of sim.enemies) if (e !== ace && e.wave === mid) e.alive = false;
+  fly(sim, 3);
+  assert.equal(sim.phase, 'wave', 'the wave waits for its ace');
+  ace.stun = 100;
+  ace.flight.velocity.set(0, 0, 0);
+  sim.projectiles.spawn({ pos: ace.flight.position.clone().add(new Vector3(0, ace.radius + 4, 0)), vel: new Vector3(0, -300, 0), damage: 1e7, owner: 'player', life: 1, radius: 0.6 });
+  const events = fly(sim, 0.2);
+  assert.deepEqual(ofType(events, 'bounty').map((e) => [e.name, e.credits]), [[ace.ace, bountyFor(3)]]);
+  assert.equal(sim.bounty, bountyFor(3));
+  assert.ok(EVENT_TYPES.includes('bounty'));
+
+  const other = twistSim('bounty');
+  toWave(other, mid);
+  assert.ok(comes(other));
+  other.killAllEnemies();
+  other.step(DT, controls(other));
+  assert.equal(other.bounty, 0, 'an ace not shot down by the player pays nothing');
 });

@@ -127,27 +127,45 @@ export function pickRole(rng, mix) {
   return mix[mix.length - 1][0];
 }
 
+/** An elite wave is this share of the wave it replaces (see twists.js). */
+export const ELITE_SHARE = 0.6;
+/** A bounty's ace is the first of these the sector's mix holds: the toughest raider about. */
+const ACE_ROLES = ['gunboat', 'frigate', 'sniper', 'strafer'];
+
+/** One wave of `size` from `mix`: a dart pack of up to three, or one of any other role. */
+function planWave(rng, mix, size) {
+  const groups = [];
+  const flown = {};
+  for (let left = size; left > 0;) {
+    let role = pickRole(rng, mix);
+    const weight = WAVE_WEIGHT[role] ?? 1;
+    if ((flown[role] ?? 0) >= (WAVE_CAP[role] ?? Infinity) || weight > left) role = 'dart';
+    const count = role === 'dart' ? Math.min(DART_PACK, left) : 1;
+    flown[role] = (flown[role] ?? 0) + count;
+    groups.push({ role, count });
+    left -= count * (WAVE_WEIGHT[role] ?? 1);
+  }
+  return groups;
+}
+
 /**
  * Every wave of sector `s` (in `environment`, a `planet` sector or not) as its groups in spawn order: a dart pack
  * of up to three, or one of any other role. A role past its WAVE_CAP, or heavier than what is left of the wave,
- * becomes a dart pack.
+ * becomes a dart pack. The sector's `twist` changes it: an elite wave is the last one, ELITE_SHARE of its size with
+ * every group `elite`; a bounty's ace (`ace`, one of ACE_ROLES) joins the middle wave.
  */
-export function planWaves(rng, s, environment = null, { planet = false } = {}) {
+export function planWaves(rng, s, environment = null, { planet = false, twist = null } = {}) {
   const mix = roleMix(s, environment);
+  const total = waveCount(s, { planet });
   const waves = [];
-  for (let w = 0; w < waveCount(s, { planet }); w++) {
-    const groups = [];
-    const flown = {};
-    for (let left = waveSize(s, w); left > 0;) {
-      let role = pickRole(rng, mix);
-      const weight = WAVE_WEIGHT[role] ?? 1;
-      if ((flown[role] ?? 0) >= (WAVE_CAP[role] ?? Infinity) || weight > left) role = 'dart';
-      const count = role === 'dart' ? Math.min(DART_PACK, left) : 1;
-      flown[role] = (flown[role] ?? 0) + count;
-      groups.push({ role, count });
-      left -= count * (WAVE_WEIGHT[role] ?? 1);
-    }
-    waves.push(groups);
+  for (let w = 0; w < total; w++) {
+    const elite = twist === 'elite' && w === total - 1;
+    const groups = planWave(rng, mix, elite ? Math.round(ELITE_SHARE * waveSize(s, w)) : waveSize(s, w));
+    waves.push(elite ? groups.map((g) => ({ ...g, elite: true })) : groups);
+  }
+  if (twist === 'bounty') {
+    const role = ACE_ROLES.find((r) => mix.some(([m, p]) => m === r && p > 0));
+    waves[Math.floor(total / 2)].push({ role, count: 1, ace: true });
   }
   return waves;
 }
