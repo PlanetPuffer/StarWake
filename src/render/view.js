@@ -252,7 +252,11 @@ export function createView(sim, gfx) {
       const player = sim.player;
       const p = ships.get(player.id);
       boostT += ((player.alive && player.flight.boosting ? 1 : 0) - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
-      if (p) p.mesh.userData.setCloak(player.cloaked ? cloakOpacity(time) : 1);
+      if (p) {
+        p.mesh.userData.setCloak(player.cloaked ? cloakOpacity(time) : 1);
+        p.mesh.userData.setDocked(!sim.drone.active); // the drone leaves its cradle while it flies
+        p.mesh.userData.setHeat(player.modules.some((m) => m.id === 'overdrive' && m.active > 0) ? 1 : 0);
+      }
       drone.update(sim.drone, alpha, time);
       flares.sync(sim.flares, dt, time);
       let n = 0;

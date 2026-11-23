@@ -361,6 +361,7 @@ export function createSim({
   let nextFlier = null; // the role of the surface director's next group, waiting for room
   const startPoint = terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
   const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
+  const armed = sector?.carry?.loadout ?? loadout; // a later leg of a planet sector goes on with the sector's (see takeCarry)
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
@@ -369,10 +370,10 @@ export function createSim({
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     flares: createFlares(MAX_FLARES), // the flares module's burning flares
-    loadout: sector?.carry?.loadout ?? loadout, // a later leg of a planet sector goes on with the sector's (see takeCarry)
+    loadout: armed,
     enemies: [],
     rings: [],          // the jellies' shock rings: { center, r, hit }
-    player: makeShip('player', planShip(look, ship.id), pickPalette(look, 'player'), playerParams, null, startPoint, new Quaternion()),
+    player: makeShip('player', planShip(look, ship.id, null, armed), pickPalette(look, 'player'), playerParams, null, startPoint, new Quaternion()), // it carries what it is armed with
     sector: sector ? sector.number : null,
     stage, // the leg of a planet sector (space, surface, orbit), or null
     // free (no run), surface, arrive, wave, breather, descend, boss, gate, warped; leaving once a leg has ended

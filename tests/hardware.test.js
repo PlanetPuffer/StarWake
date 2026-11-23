@@ -243,3 +243,51 @@ test('enemies ignore a loadout', () => {
     assert.deepEqual(planShip(createRng(5), role, null, fullKit()), planShip(createRng(5), role), role);
   }
 });
+
+test("the player's ship carries what the sim armed", async () => {
+  const { arena } = await import('./simkit.js');
+  const sim = arena({ secondaries: [item('flak')] });
+  assert.ok(sim.player.plan.parts.some((p) => p.item === 'flak' && p.slot === 'secondary-1'), 'no flak on the flown ship');
+});
+
+test("a later leg flies the sector's carried loadout, not the one it was given", async () => {
+  const { createSim } = await import('../src/sim/world.js');
+  const { mergeLoadout } = await import('../src/sim/loadout.js');
+  const carry = {
+    shield: 10, boost: 5, combo: 1, comboTimer: 0, flawless: true, novaArmed: true, secondaries: [], modules: [],
+    loadout: mergeLoadout({ secondaries: [item('swarm')] }),
+  };
+  const sim = createSim({
+    seed: 3, loadout: mergeLoadout({ secondaries: [item('flak')] }),
+    sector: { number: 4, hull: null, score: 0, slot: 0, planet: true, stage: 'orbit', carry },
+  });
+  const flown = sim.player.plan.parts.filter((p) => p.slot === 'secondary-1').map((p) => p.item);
+  assert.ok(flown.length > 0 && flown.every((id) => id === 'swarm'), `the flown ship carries ${[...new Set(flown)]}`);
+});
+
+test('the docked drone hides while the drone is out, and the overdrive fins glow while it runs', async () => {
+  // Enough of a canvas for the engine glow texture: a node test has no DOM.
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+  globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+  const { buildShipMesh } = await import('../src/render/ships.js');
+  const { pickPalette } = await import('../src/gen/palettes.js');
+  const kit = { ...fullKit(), modules: [item('drone'), item('overdrive')] };
+  const plan = planShip(createRng(6), 'wayfarer', null, kit);
+  const palette = { ...pickPalette(createRng(6), 'player'), finish: 'flesh' }; // flesh: no panel texture to paint
+  const mesh = buildShipMesh(plan, palette);
+  const drone = mesh.children.find((m) => m.material?.name === 'drone');
+  const heat = mesh.children.find((m) => m.material?.name === 'heat');
+  assert.ok(drone && heat, 'no drone or heat mesh');
+  mesh.userData.setDocked(false);
+  assert.equal(drone.visible, false);
+  mesh.userData.setDocked(true);
+  assert.equal(drone.visible, true);
+  mesh.userData.setHeat(1);
+  assert.equal(heat.material.emissiveIntensity, 2);
+  mesh.userData.setHeat(0);
+  assert.equal(heat.material.emissiveIntensity, 0);
+  mesh.userData.setCloak(0.1);
+  for (const m of [drone, heat]) assert.ok(m.material.transparent && m.material.opacity === 0.1, `${m.material.name} does not cloak`);
+  const bare = buildShipMesh(planShip(createRng(6), 'wayfarer'), palette);
+  assert.doesNotThrow(() => { bare.userData.setDocked(false); bare.userData.setHeat(1); }, 'a ship without the pieces throws');
+});

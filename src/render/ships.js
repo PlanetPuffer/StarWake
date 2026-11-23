@@ -188,8 +188,10 @@ function materialsFor(palette) {
 export function buildShipMesh(plan, palette) {
   const group = new THREE.Group();
   const materials = materialsFor(palette);
+  for (const [key, mat] of Object.entries(materials)) mat.name = key;
+  const meshes = {};
   const geometries = Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
-    group.add(new THREE.Mesh(geometry, materials[key]));
+    group.add(meshes[key] = new THREE.Mesh(geometry, materials[key]));
     return geometry;
   });
 
@@ -223,6 +225,14 @@ export function buildShipMesh(plan, palette) {
     /** The glow parts at `level` over a `base` brightness (0.6 as built; 0 and 0 is dark). */
     setGlow(level, base = 0.6) {
       materials.glow.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (base + level * 2.4));
+    },
+    /** Show the drone in its cradle (`docked`), or the empty cradle while it is out. */
+    setDocked(docked) {
+      if (meshes.drone) meshes.drone.visible = docked;
+    },
+    /** The overdrive fins' glow at `level` (0: off, 1: running). */
+    setHeat(level) {
+      materials.heat.emissiveIntensity = level * 2;
     },
     /** Draw the hull at `opacity` (1: solid, as built). Below 1 it is see-through and the engines are dark. */
     setCloak(opacity) {
