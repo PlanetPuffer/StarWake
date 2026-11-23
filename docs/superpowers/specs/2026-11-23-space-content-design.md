@@ -1,0 +1,314 @@
+# Space content: satellites, three creatures and two bosses
+
+Designed 2026-11-23, after the routes work. Five PRs, in order. Not yet reviewed by the owner: every choice below is
+the designer's and is marked *(My call)*; they are gathered at the end for the owner to check.
+
+## Intent
+
+The owner's words:
+- "can we add more things in the space? Satellites? More space monsters? Add more bosses?"
+
+The why *(My call: my reading, the owner gave none)*: space sectors are the part of a run you fly most, and today
+they have five environments, eight raiders, four creatures and three bosses. Routes now let you pick a sector by
+its environment and boss, so each environment needs its own residents, and the boss line on a card needs more than
+three names. Space should have things in it worth flying to, things that make you change what you do, and
+fights you have not had yet.
+
+## Goals
+
+1. **Derelict satellites** drift in every environment as scenery. You can shoot one open for a hull patch or a
+   credit chip.
+2. **Hostile satellites:** a **relay** that calls in reinforcements while it stands (find it, kill it first, a HUD
+   line while one stands), and a **mine tender** that keeps a ring of mines round itself.
+3. **Three creatures**, each at home in its own environments, each with a tell and an answer you already carry:
+   the **needlefin shoal**, the **veilwing** and the **barbshell**.
+4. **Two bosses**, each joining the pool from a sector: the **ringfort**, a built station with counter-turning gun
+   rings and shield pylons round a core; and the **ovarch**, a creature whose carapace plates break to bare its
+   glands while it births its brood.
+5. **Each new thing has an Encounters entry**, a type colour, and (for bosses) a health bar with phase marks.
+
+## Non-goals
+
+- **No new player weapons, items or ships, and no new environment.** Every answer below is in `src/sim/arsenal.js`.
+- **No new sounds** *(My call, as for the creatures and the leviathan)*: the new things reuse the cues.
+- **No change to the route cards:** a card does not show a relay or a tender *(My call: a find-and-kill surprise)*.
+- **Nothing on planet surfaces.** All of this is space only.
+
+## Anti-goals: failures even if everything works
+
+- **Salvage that pays better than fighting.** Shooting satellites must stay a side errand, never the way to farm a
+  run.
+- **An invisible enemy that hurts you from nowhere.** The veilwing always shows itself before it strikes.
+- **A creature or satellite that stalls a wave.** Nothing new holds a wave open by hiding or by being out of reach.
+- **A boss you can stall at.** Every guard and weak point stays reachable and marked; no stage hard-locks the core.
+- **A swarm that tanks the frame rate.** Each new thing has a stated draw cost and a cap (see Draw cost).
+- **Anything that reads as borrowed.** Names, shapes and fights are the game's own.
+
+## Constraints
+
+- Satellites are planned from the sector seed as plain data in `planSector`'s result, as rocks and hulks are, under
+  a **new rng fork** (`satellites`) so today's fields and hulks keep their layouts for a given seed.
+- New enemies are roles in `ROLE_STATS` (`src/sim/ai.js`) with a class for the matchup table, `POINTS`, a type
+  colour in `TYPE_GROUP` (`src/gen/palettes.js`) and an entry in `ENCOUNTER_SECTIONS` / `encounterfacts.js`; the tab's
+  count follows `ENCOUNTER_IDS`. Saved `defeated` records take new ids with no migration (`mergeDefeats` keeps known
+  ids).
+- Adding creatures to `roleMix` and bosses to `bossPool` changes what a given run seed draws. That is fine: a run in
+  progress is never saved (closing banks it), and a run record carries its sector's boss.
+- Bosses use the shared boss frame (`src/sim/boss.js`, `bossparts.js`): a host with mounted parts, guards
+  (`BOSS_ARMOR`, `GUARD_TEAR`), a `BOSS_PHASES` table with marks at 60% and 30%, `BOSS_NAMES` (`src/ui/hud.js`),
+  the boss bar.
+- Sim and gen stay node-testable; no import cycles (`tests/imports.test.js`); Three.js 0.170, no new dependencies.
+- Each PR has a CHANGELOG `[Unreleased]` entry and README updates where it lists enemies or bosses. Each PR adds
+  backward-compatible content: a **minor** bump for whoever cuts the release.
+
+## Approaches
+
+- **Derelict satellites:**
+  - **A. Ride the rock list, picked** *(My call)*. A derelict is a rock with a `satellite` design: it already gets
+    hits, breaking, the obstacle grid, AI avoidance, crash damage and an instanced draw. On breaking it leaves a
+    drop instead of child rocks.
+  - B. Their own breakable list. Cleaner data, but it copies every rock path for one prop.
+  - C. Satellites as pure backdrop beyond the field. Cheap, but you could never touch them.
+- **Hostile satellites and creatures: as enemy roles, picked** *(My call)*, as the space-creatures design chose, so
+  targeting, locks, matchups, drops and the HUD work unchanged. Satellites are anchored, as ground targets are. A
+  shoal as its own flocking system was set aside: its members are ordinary enemies that share a leader.
+- **Bosses:**
+  - **A. On the shared boss frame, picked** *(My call)*. Hosts, mounts, guards and phase tables already serve three
+    bosses; each new boss adds one or two part roles and one new rule.
+  - B. Staged bosses with hard gates (the core untouchable until the pylons fall). Clearer, but a missed pylon
+    behind a ring stalls the fight.
+  - C. Variants of the existing three. Cheap, but it is not "more bosses".
+
+## The design
+
+### Derelict satellites (PR 1)
+
+- **What:** dead satellites of 3 designs *(My call)*: a box bus with folded panel wings, a dish on a truss, a long
+  boom with a cracked sphere. Radius 4–10. Dim hulls, one slow-blinking white light, no type colour: scenery.
+- **Placement**, per environment from the `satellites` fork, clear of rocks, hulks and the spawn *(My call)*:
+
+  | Environment | Count | Where |
+  |---|---|---|
+  | Wreck field | 6–9 | near hulks, as the debris shape places chunks |
+  | Ringed giant | 4–6 | in the ring plane (`normal`), tumbling slowly |
+  | Asteroid belt | 3–5 | through the field |
+  | Nebula | 2–4 | inside cloud banks, so you find them in the fog |
+  | Star corona | 2–3 | scorched black, outside the heat edge |
+
+  A salvage-field twist doubles the count *(My call)*.
+- **Shooting one open:** its hit points follow `rockHp` at its radius (a second or so of pulse fire). It breaks with
+  sparks and no child rocks, and leaves one drop through the existing pickup pool: a hull patch one time in three,
+  else a credit chip *(My call)*. Drops still fade after `DROP_LIFE`. No score, no combo, and only the player's
+  fire pays (a boss grinding through one leaves nothing).
+- **Encounters:** a new section, **Satellites**, after Creatures *(My call)*: `derelict` here, `relay` and `tender`
+  in PR 2. The derelict's entry says what it drops and where it drifts.
+
+### Hostile satellites (PR 2)
+
+Both are roles of class `structure` (explosives ×1.5, energy strips their shields), anchored where they stand, with
+an edge arrow. Neither belongs to a wave, so neither holds one open; each stands until killed. At most one hostile
+satellite per sector *(My call)*.
+
+- **Relay** (`relay`): hull 200, shield 60, points 300 *(My call)*. A dish on a mast with a ring of lit emitters.
+  - **While it stands:** the breather between waves drops from `BREATHER` (4 s) to 1.5 s, groups within a wave come
+    0.6–1 s apart instead of 1–2 s, and each wave gains one extra group from the sector's mix. In the boss stage it
+    calls a dart pack every 20 s while there is room under `MAX_ENEMIES` *(My call: all numbers)*.
+  - **Tell:** the dish turns and its emitters flash each time it calls; the HUD shows `RELAY ACTIVE ·
+    REINFORCEMENTS` while one stands, and a message when it falls.
+  - **Answer:** find it and kill it first: a seeker or rail from range, flak up close.
+  - **One rule with the radar dish:** the planets design's radar dish (planets PR 3) speeds surface waves the same
+    way. Both read one `calls` flag on the role, and the directors share it; whichever PR lands first builds the
+    rule. Several never stack.
+  - **Where:** from sector 3, in a third of space sectors, any environment, placed 500–900 from the spawn
+    *(My call)*.
+- **Mine tender** (`tender`): hull 160, shield 30, points 250 *(My call)*. A squat drum with mine racks.
+  - **What it does:** keeps a loose shell of the minelayer's mines 90–150 round itself, at most 8 alive, one new mine
+    every 6 s. It never fires at you. **Tell:** its rack lights before each mine leaves, and the shell itself shows.
+  - **Answer:** flak through the shell, a Lance or rail from outside it, or a seeker lock.
+  - **Where:** from sector 5, in a quarter of belt and wreck-field sectors, placed across the field where a fight
+    tends to pass *(My call)*.
+- **Colours:** relay green (the "kill it first" group); tender orange (mines).
+
+### Three creatures (PR 3)
+
+Each joins `CREATURES` in `src/sim/run.js` from its own sector *(My call: a per-creature `from`)*.
+
+| Creature | Class / hull | Points | Environments (share) | From | Wave cap | Colour |
+|---|---|---|---|---|---|---|
+| Needlefin shoal | creature, 8 each, ×6 | 30 each | Ringed 0.12, corona 0.08 | 2 | 1 shoal | amber |
+| Veilwing | creature, 140 | 260 | Nebula 0.10, corona 0.06 | 4 | 1 | amber |
+| Barbshell | creature, 120 | 220 | Wreck field 0.12, belt 0.08 | 3 | 2 | red |
+
+All numbers are *(My call)*; the builder tunes them as earlier creatures were tuned.
+
+- **Needlefin shoal** (`needlefin`): six small, quick, silver-finned creatures that move as one body.
+  - **How it fights:** the shoal circles you about 150 out. Every ~5 s it bunches into a tight ball, then streams
+    through you in a line; each fin that touches you nips for 4 (times the damage scale) and flies on.
+  - **Tell:** the ball tightens and its fins glint together for ~0.8 s before the run.
+  - **Answer:** the scatter gun into the ball (kinetic ×1.5 on creatures), a flak burst, the swarm pod's paint,
+    the nova. **Flares lure and burn fins**, one flare per fin, as with leeches and spores, from the owner's earlier
+    words: "Make it so the flares can target leeches and small creatures too."
+  - **Waves:** a shoal is one group that spawns whole and counts 3 toward a wave's size (`WAVE_WEIGHT`). How its
+    six fins sit under `MAX_ENEMIES` is the builder's call, as long as it spawns whole and never crowds a wave out.
+- **Veilwing** (`veilwing`): a broad glider, wings twice its body's length, with a skin that bends the light behind
+  it.
+  - **How it fights:** it starts `hidden`, as a dormant mimic does (never targeted, no edge arrow), but half visible:
+    a shimmer and a faint rim. It glides to your rear quarter; every ~8 s it unveils and rakes across you for 22 and
+    a shove (times the damage scale), then veils again 3 s later.
+  - **Tell:** before each pass it shows fully, its markings flaring for ~0.7 s. It always strikes within 12 s of
+    veiling, so it always shows itself and never stalls a wave.
+  - **Answer:** the EMP unveils and stuns it, using the mimic's wake on a pulse; coming within 90 unveils it; any
+    blast that catches it (flak, mines, the nova) unveils it. Once unveiled it stays targetable for 6 s.
+- **Barbshell** (`barbshell`): a sessile shell creature clamped to a hulk in a wreck field or to one of the larger
+  rocks in a belt.
+  - **How it fights:** closed, its shell takes 25% of the damage it is dealt. Every ~5 s, with you within 500 on
+    its open side, it opens and looses a fan of 5 slow barbs, then stays open ~2 s. Barbs are enemy shots, so
+    flares set them off.
+  - **Tell:** it opens, glowing within, for ~1 s before the volley.
+  - **Answer:** hit it while it is open, with kinetic best. A penetration missile's breach lets damage through the
+    closed shell while it holds.
+  - **If its rock breaks** it drifts loose, still fighting. Its edge arrow means it can always be found.
+
+### The ringfort (PR 4): a built boss
+
+A ring-walled station that holds its ground. You fly round it.
+
+- **Host** (`ringfort`): class `structure`, hull 1500, shield 200, radius 55–65, points 3000 *(My call)*. A core
+  with two counter-turning rings round it; two designs, the rings flat or crossed. It holds station, turning slowly
+  and drifting to keep you within 500, rather than circling you as the carrier does.
+- **Rings** (`ring`): two parts that turn with the fight, each with its own hit boxes. They never break and pass
+  nothing to the core, like the leviathan's body but with a relay of 0. They are the station's armour, in the way of
+  your shots.
+- **Turrets:** the carrier's `turret` role, 4 on each ring along three quarters of its round. The empty quarter is
+  the ring's **gap**. A turret fires only at a player on its own side, as on every boss.
+- **Shield pylons** (`pylon`): 3 on spokes between the rings. Class structure, hull 150, shield 50, points 250.
+  Each is a **guard** (armour while one stands, a 12% tear when one dies). While any stands, the core's shield
+  refills (10/s, 3 s after its last hit) *(My call)*. A beam joins each pylon to the core.
+- **Phases:**
+
+  | Phase | Hull | Rings | Turret fire | Also | Message |
+  |---|---|---|---|---|---|
+  | 1 | above 60% | 10°/s | × 1 | — | — |
+  | 2 | 60% or less | 18°/s | × 0.7 | — | `RINGFORT · RINGS ACCELERATING` |
+  | 3 | 30% or less | locked | × 0.5 | the core sows a shell of the tender's mines every 8 s | `RINGFORT · CORE BREACHED` |
+
+- **Tells:** the rings' gaps are dark sections that swing past you; where both gaps line up, a blind lane opens for
+  a moment. Pylon beams show which guards still stand.
+- **Answers:** ride the gaps, and kill turrets to widen one; explosives on pylons and core; the EMP strips the
+  core's shield (an EMP strips a boss's shield today); flak clears the phase-3 mines.
+- **HUD:** the boss bar reads `RINGFORT`, `ARMORED` while a pylon stands, marks at 60% and 30%. One boss edge arrow.
+- **Pool:** from sector 4 *(My call)*.
+
+### The ovarch (PR 5): a creature boss
+
+A swollen, plated creature with a glowing egg sac. It births its brood through the fight.
+
+- **Host** (`ovarch`): class `creature`, hull 1500, no shield (as the leviathan), radius about 30, points 3500
+  *(My call)*. It hangs about 260 from you, turning slowly to keep its maw to you; its plates sit on its back and
+  flanks, so flanking it is the way in.
+- **Carapace plates** (`plate`): 4 parts, class armoured, hull 140, points 150. A plate is not a guard. Breaking one
+  bares the gland beneath it.
+- **Glands** (`gland`): 4 parts, class creature, hull 120, points 250, each a **guard**. A gland is `hidden` (not
+  targeted) under its plate until the plate breaks. The fight changes weapons: explosives crack plates (armoured
+  ×1.5), kinetic tears glands (creature ×1.5).
+- **The brood:** it births PR 3's needlefin shoals from its sac, at most one shoal of its own alive. Its brood
+  stays after it dies and does not hold the gate, as the carrier's fighters do.
+- **Phases:**
+
+  | Phase | Hull | Brood | Also | Message |
+  |---|---|---|---|---|
+  | 1 | above 60% | a shoal every 12 s | — | — |
+  | 2 | 60% or less | a shoal every 10 s | lobs 3 eggs every 8 s; an egg unshot after 3 s hatches into 2 spores | `OVARCH · CLUTCH SWELLING` |
+  | 3 | 30% or less | a shoal every 8 s | sheds every plate left (all glands bare); every 6 s it sprays a short cone of acid from its maw (20, times the damage scale) | `OVARCH · CARAPACE SHED` |
+
+- **Tells:** the sac swells and glows for 2 s before a shoal bursts out; eggs glow as they fly; the maw lights for
+  1.2 s before a spray.
+- **Answers:** flank it for the plates; scatter or flak the shoal as it bursts out bunched; shoot eggs before they
+  hatch; get behind it when the maw lights.
+- **HUD:** the boss bar reads `OVARCH`, `ARMORED` while a gland stands, marks at 60% and 30%.
+- **Pool:** from sector 6 *(My call)*.
+
+### Bosses by sector
+
+`bossPool(s)`: the carrier and the dreadnought from sector 1, the leviathan from 3 (as now), the ringfort from 4,
+the ovarch from 6 *(My call)*. The routes rules are kept: drawn per card, never the boss of the sector just flown.
+The Encounters "Found" line already reads `bossPool`, so it follows. With five bosses drawn evenly, the leviathan's
+share falls from a third to a fifth by sector 6. That keeps it "rarer", as the game design doc asked.
+
+### Encounters
+
+New ids: Creatures gain `needlefin`, `veilwing`, `barbshell`; the new Satellites section holds `derelict`, `relay`,
+`tender`; Bosses gain `ringfort` (parts: turret, ring, pylon) and `ovarch` (parts: plate, gland). Each entry has
+words, a tip naming its answer, weaknesses from the matchup table, a model in `encountermodel.js`, and "Found" read
+from the tables (`roleMix`, the satellite plan, `bossPool`).
+
+### Draw cost, and how it is bounded
+
+The frame-rate target is the existing one: hold the frame rate on High as space sectors do now, and stay playable on
+Low. The leviathan (1 head, 12 segments, 4 nodes: 17 ships) is the known heaviest fight; nothing new may exceed it.
+
+| Thing | Adds | Bound |
+|---|---|---|
+| Derelicts | one InstancedMesh per design, as `asteroids.js` draws rocks: 3 draw calls in all | at most 9 per sector (18 in a salvage field) |
+| Relay, tender | one ship each (one draw per material) and up to 8 existing mines | one hostile satellite per sector |
+| Needlefin shoal | its fins drawn as one InstancedMesh, not a ship each | one shoal per wave; at most 2 shoals alive anywhere |
+| Veilwing | one ship with a fresnel shimmer material: no extra render pass, no refraction target | wave cap 1 |
+| Barbshell | one ship; barbs use the existing bolt instancing | wave cap 2; barbs within `MAX_PROJECTILES` |
+| Ringfort | 1 host + 2 rings + 8 turrets + 3 pylons = 14 ships; parts of a kind share one design's geometry | under the leviathan's 17 |
+| Ovarch | 1 host + 4 plates + 4 glands = 9 ships, plus its shoal and its eggs, drawn as one InstancedMesh | one shoal of its own; at most 6 eggs |
+
+The builder checks each new fight against the leviathan's on the perf overlay (`src/ui/perf.js`) on High and Low.
+
+## Delivery
+
+Each PR is playable on its own and merged when done, smallest first:
+
+1. **Derelict satellites:** the plan, rock-list breaking and drops, instanced drawing, the Satellites section.
+2. **Hostile satellites:** the relay and its shared reinforcement rule with the radar dish, the mine tender, the HUD
+   line.
+3. **Creatures:** the needlefin shoal, the veilwing and the barbshell, and their `roleMix` entries.
+4. **The ringfort.** It uses PR 2's tender mines.
+5. **The ovarch.** It uses PR 3's shoal.
+
+Order with the planets work *(My call)*: these may run alongside planets PRs 3 to 5. Planets PR 3's radar dish and
+PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own plan when its turn comes.
+
+## Left to the builder
+
+- The designs' exact shapes and greebles, and the veilwing's shimmer.
+- How derelicts ride the rock list (a design field, a flag), or their own list if the rock code fights it, with a
+  ledgered reason.
+- How a shoal flocks and how it counts under `MAX_ENEMIES`.
+- How the ringfort's rings turn their hit boxes and carry their turrets (a turret mounted `on` a ring, as a node
+  rides a segment).
+- How the ovarch's glands sit under their plates in the hit order.
+- Debug keys for the new bosses and satellites (the number row is full).
+- Every number marked *(My call)*, tuned in play with the change recorded here.
+
+## Calls for the owner to check
+
+None of these has been put to the owner.
+
+1. The why given in Intent (more residents per environment, more boss answers for the route cards).
+2. No new sounds; no change to the route cards (a relay or tender is not shown on a card).
+3. Derelicts ride the rock list, in 3 designs, with the counts per environment above, doubled in a salvage field.
+4. A derelict always drops one thing, a hull patch one time in three, else a chip; no score.
+5. A new Encounters section, **Satellites**, holding the derelict, relay and tender.
+6. Hostile satellites are anchored enemy roles outside the waves, at most one per sector.
+7. The relay: its numbers, what it speeds (breather 1.5 s, groups 0.6–1 s apart, one extra group a wave, a dart
+   pack every 20 s at the boss), from sector 3 in a third of sectors; one shared rule with the radar dish.
+8. The mine tender as the optional third satellite (over a turret satellite): from sector 5, a quarter of belt and
+   wreck sectors, 8 mines at most.
+9. The three creatures' names, looks and numbers, their environments and shares, their starting sectors (2, 4, 3)
+   and their wave caps.
+10. Flares lure and burn needlefins, extending the owner's earlier flare rule to the shoal.
+11. The veilwing's reveal rules: the EMP, coming within 90, and blasts; 6 s unveiled.
+12. The barbshell's shell takes 25%, and a penetration breach lets damage through it.
+13. Type colours: needlefin and veilwing amber, barbshell red, relay green, tender orange.
+14. Both bosses use the shared guard rule (armour and tear), not a hard gate before the core.
+15. The ringfort: its name, numbers, rings and gaps, the pylons refilling the core's shield, phase 3's mines, and
+    joining the pool from sector 4.
+16. The ovarch: its name, numbers, plates over guard glands, broods of needlefins, eggs in phase 2, the plate shed
+    and acid in phase 3, and joining the pool from sector 6.
+17. Five bosses drawn evenly, so the leviathan falls from a third to a fifth of draws by sector 6.
+18. The delivery order, and that this work may run alongside planets PRs 3 to 5.
