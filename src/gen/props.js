@@ -61,7 +61,7 @@ export function createProps(terrain, seed, clearings) {
   const biome = terrain.plan.biome;
   const smallKinds = PROP_KINDS[biome];
   const density = createNoise3D(createRng(seed).fork('props'));
-  const full = new Map(), bigs = new Map(), proposals = new Map(); // by chunk key
+  const full = new Map(), formations = new Map(), proposals = new Map(); // by chunk key
   const level = terrain.plan.liquid?.level ?? -Infinity;
 
   /** The lowest and highest ground under `feet` ([[x, z, r]]), each sampled at its centre and on RINGS rings: [low, high]. */
@@ -152,8 +152,15 @@ export function createProps(terrain, seed, clearings) {
     return p;
   }
 
-  /** Chunk (i, j)'s formation: its pieces (anchor first) and its rubble; none unless its proposal outranks every rival's within FORMATION_GAP. */
+  /** Chunk (i, j)'s formation, built once: its pieces (anchor first) and its rubble. */
   function formation(i, j) {
+    const key = `${i},${j}`;
+    if (!formations.has(key)) formations.set(key, standing(i, j));
+    return formations.get(key);
+  }
+
+  /** Chunk (i, j)'s formation as built: none unless its proposal outranks every rival's within FORMATION_GAP. */
+  function standing(i, j) {
     const p = proposal(i, j);
     if (!p) return { pieces: [], rubble: [] };
     for (let di = -NEAR; di <= NEAR; di++) {
@@ -195,15 +202,12 @@ export function createProps(terrain, seed, clearings) {
       const key = `${i},${j}`;
       if (!full.has(key)) {
         const f = formation(i, j);
-        bigs.set(key, f.pieces);
         full.set(key, [...f.pieces, ...f.rubble, ...scatter(i, j)]);
       }
       return full.get(key);
     },
     big(i, j) {
-      const key = `${i},${j}`;
-      if (!bigs.has(key)) bigs.set(key, formation(i, j).pieces);
-      return bigs.get(key);
+      return formation(i, j).pieces;
     },
   };
 }

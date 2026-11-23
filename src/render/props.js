@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
 import { createNoise3D } from '../core/noise.js';
-import { ARCH_LEG } from '../gen/formations.js';
+import { ARCH_LEG, CONE_TOP } from '../gen/formations.js';
 
 const JITTER = 0.1;          // a small prop's corners move in or out from its axis by up to this share…
 const SHADE = 0.06;          // …and each corner's colour is up to this share lighter or darker
@@ -99,9 +99,9 @@ function stand(geo, p) {
 
 const rough = (p) => (CRISP[p.kind] ?? ROUGH) * p.size;
 
-/** A column: a tapered cylinder of its sides from its base up past its top sphere's centre, rough, its top broken if it is. */
+/** A column: a tapered cylinder of its sides from its base to its height, rough, its top broken if it is. */
 function columnShape(p, seed) {
-  const top = p.spheres.at(-1).radius, height = p.height + top * 0.5, rings = Math.max(2, Math.round(height / SEGMENT));
+  const top = p.spheres.at(-1).radius, height = p.height, rings = Math.max(2, Math.round(height / SEGMENT));
   const geo = unit(`column ${p.sides} ${rings} ${p.taper.toFixed(3)}`, () => new THREE.CylinderGeometry(p.taper, 1, 1, p.sides, rings).translate(0, 0.5, 0))
     .scale(p.size, height, p.size);
   if (p.broken) { // the top ring slants down across the piece
@@ -111,12 +111,21 @@ function columnShape(p, seed) {
   return [stand(roughen(geo, rough(p), seed, axis), p)];
 }
 
-/** A slab: a thick rough board as wide and deep as its row of spheres, standing on its edge. */
+/**
+ * A slab: a thick rough board standing on its edge, the shape its row of spheres makes: as deep as one, rounded at
+ * its ends, as wide as the row, and roughened out from the row's line.
+ */
 function slabShape(p, seed) {
-  const r = p.depth / 2, height = p.height + r * 0.5;
-  const geo = unit(`slab ${Math.max(2, Math.round(height / SEGMENT))}`, () => new THREE.BoxGeometry(1, 1, 1, 3, Math.max(2, Math.round(height / SEGMENT)), 2).translate(0, 0.5, 0))
-    .scale(2 * p.size, height, p.depth);
-  return [stand(roughen(geo, ROUGH * r, seed, axis), p)];
+  const r = p.depth / 2, half = p.size - r, along = Math.max(1, Math.round((2 * half) / SEGMENT));
+  const outline = new THREE.Shape().moveTo(-half, -r);
+  for (let k = 1; k <= along; k++) outline.lineTo(-half + (2 * half * k) / along, -r);
+  outline.absarc(half, 0, r, -Math.PI / 2, Math.PI / 2, false);
+  for (let k = 1; k <= along; k++) outline.lineTo(half - (2 * half * k) / along, r);
+  outline.absarc(-half, 0, r, Math.PI / 2, (Math.PI * 3) / 2, false);
+  const geo = new THREE.ExtrudeGeometry(outline, { depth: p.height, steps: Math.max(2, Math.round(p.height / SEGMENT)), bevelEnabled: false, curveSegments: 4 })
+    .rotateX(-Math.PI / 2).toNonIndexed();
+  const line = (x, y, z, out) => out.set(Math.max(-half, Math.min(half, x)), y, 0);
+  return [stand(roughen(geo, ROUGH * r, seed, line), p)];
 }
 
 /** A hoodoo: its tiers of rough rock up its axis, and a flat cap stone on top. */
@@ -133,7 +142,7 @@ function stackShape(p, seed) {
 
 /** A cinder cone: a rough wide frustum with a small top for its crater. */
 function coneShape(p, seed) {
-  const geo = unit('cinder', () => new THREE.CylinderGeometry(0.22, 1, 1, 12, 4).translate(0, 0.5, 0)).scale(p.size, p.height, p.size);
+  const geo = unit('cinder', () => new THREE.CylinderGeometry(CONE_TOP, 1, 1, 12, 4).translate(0, 0.5, 0)).scale(p.size, p.height, p.size);
   return [stand(roughen(geo, ROUGH * 0.5 * p.size, seed, axis), p)];
 }
 

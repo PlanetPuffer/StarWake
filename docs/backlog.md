@@ -4,6 +4,25 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Planets, part 2 (formations)
+
+- Pop-in margin is used up: a chunk is built when its centre is within `VIEW` = 1900 (render/surface.js), the fog ends
+  at 1600, and formation pieces reach up to ~313 from their chunk's centre (a few appear at ~99% fog). Derive `VIEW` as
+  fog end + CHUNK·√2/2 + the formation overhang.
+- The sim reads `big()` over `fieldChunks` (to ±2560); formations anchored one chunk further out put drawn pieces as
+  close as ~±2410 that the sim does not know. Widen the sim's field by one ring, or say so in `big`'s doc.
+- An ocean surface with a run's real clearings (start, landmark, sites, spots) can land 13 formations, under the
+  15 the count test asks with empty clearings.
+- Chunk generation is ~4× slower at worst (desert ~6.6 ms a chunk, warm); in dry biomes both groups score the same
+  `groundSuit`, computed once per group: compute it once. And with the strict `>`, the first group in the drawn
+  order always wins in a dry biome, so the ground never picks the group: it is a coin flip.
+- Sea-stack offsets are `±ceil(k/2)·d_k` with each `d_k` drawn alone, so neighbours stand 30–50 apart, not the
+  ruling's 35–40; cumulative offsets would match it.
+- A broken column's top sphere stands up to ~1.2× its top radius over the low side of the break; a tilted column's
+  rough base reaches 1.2r while `relief` samples 1.1r (up to 1.4 of float).
+- "No two pieces share proportions" cannot fail (sizes are continuous draws), and the layered-colour test's 0.08 bar
+  is nearly reachable from corner shading alone: neither measures what it names.
+
 ## Routes, part 2 (twists)
 
 - `twistReward` floors `0.35 * credits` in floating point, so some amounts pay one credit short (180 pays 62, not 63).

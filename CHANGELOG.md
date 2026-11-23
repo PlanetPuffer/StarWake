@@ -318,9 +318,9 @@ All notable changes to Starwake are recorded here. The format follows
     scree on rocky worlds, ice shards, desert shrubs and stones, lava spikes
     and vents, reef heads in the shallows and scrub on ocean islands. You fly
     through these.
-  - Big props are solid: rock spires and slabs, ice pillars and blades, desert
-    arches and tall growths, lava towers and basalt columns, sea stacks rising
-    out of the shallows. Shots stop on them, the lance stops at them, flying
+  - Big props are solid: the pieces of every formation (see Formations), from
+    rock spires and ice blades to hoodoos, arches, basalt columns, cinder cones
+    and sea stacks rising out of the shallows. Shots stop on them, the lance stops at them, flying
     into one hurts, and enemies steer round them, so they make cover.
   - Ground targets and the start point keep clear ground round them, and no
     enemy arrives inside a prop.

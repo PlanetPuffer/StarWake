@@ -123,6 +123,19 @@ test('the great arch: at most two a map, often none, thick-legged', () => {
   for (const biome of BIOMES.filter((b) => b !== 'desert')) assert.ok(!all(createProps(terrain(biome), 7, [])).some((p) => p.shape === 'arch'), biome);
 });
 
+test("no piece of a formation stands inside another's footprint", () => {
+  for (const biome of BIOMES) {
+    for (const seed of [1, 2, 3, 4]) {
+      for (const f of formationsOf(all(createProps(terrain(biome, seed), seed, [])))) {
+        f.pieces.forEach((a, k) => f.pieces.slice(k + 1).forEach((b) => {
+          const d = Math.hypot(a.x - b.x, a.z - b.z);
+          assert.ok(d >= Math.max(a.size, b.size), `${biome} seed ${seed}: a ${a.kind} and a ${b.kind} of a ${f.anchor.group} ${d.toFixed(1)} apart`);
+        }));
+      }
+    }
+  }
+});
+
 test('no two pieces share proportions', () => {
   for (const biome of BIOMES) {
     const keys = all(createProps(terrain(biome), 7, [])).filter((p) => p.big).map((p) => `${p.shape} ${p.size.toFixed(2)} ${p.height.toFixed(2)}`);

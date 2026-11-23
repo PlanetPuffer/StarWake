@@ -18,6 +18,7 @@ export const FORMATION_GAP = 480;   // …and anchors at least this far apart (s
 
 const SPACING = 1.2;      // spheres in a chain are at most this many times their radius apart
 export const ARCH_LEG = 0.15; // a great arch's legs are this share of its span in radius (0.3 of it across)
+export const CONE_TOP = 0.22; // a cinder cone's flat top is this share of its base's radius (its crater)
 const COAST = [20, 40, 60]; // rings round a point searched for the other side of the shore
 const SUIT_RING = 60;     // groundSuit samples the ground on a ring this far out…
 const SUIT_POINTS = 16;
@@ -77,7 +78,10 @@ export function groupSuit(terrain, group, x, z, wetDepth) {
 
 // ---- Spheres: what the sim meets, fitted to each shape as drawn ----
 
-/** A chain of spheres up a tilted axis from (x, y, z): `height` up, `tilt` × height across, tapering to `taper` × radius. */
+/**
+ * A chain of spheres up a tilted axis from (x, y, z): centres `height` up, `tilt` × height across, tapering to `taper` ×
+ * radius. A shape `h` tall ends its chain at h less its top radius, so the top sphere meets the drawn top.
+ */
 function chain(x, y, z, radius, height, taper = 1, tilt = [0, 0]) {
   const spheres = [];
   const length = height * Math.hypot(1, tilt[0], tilt[1]);
@@ -112,29 +116,28 @@ export const reachOf = (p) => (p.shape === 'arch' ? p.size * (1 + 2 * ARCH_LEG) 
 export function spheresOf(p) {
   const { x, y, z } = p;
   switch (p.shape) {
-    case 'column': return chain(x, y, z, p.size, p.height, p.taper, p.tilt);
+    case 'column': return chain(x, y, z, p.size, p.height - p.size * p.taper, p.taper, p.tilt);
     case 'slab': { // a row of chains across its width, as thick as the slab
       const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw);
-      return slabRows(p).flatMap((o) => chain(x + dx * o, y, z + dz * o, p.depth / 2, p.height, 1, p.tilt));
+      return slabRows(p).flatMap((o) => chain(x + dx * o, y, z + dz * o, p.depth / 2, p.height - p.depth / 2, 1, p.tilt));
     }
-    case 'stack': { // each tier a chain of its own radius, from its foot
+    case 'stack': { // each tier a chain of its own radius, its top sphere meeting the tier's top (a thin cap's one sphere hangs under it)
       const out = [];
       let h = 0;
       for (const [r, th] of p.tiers) {
-        out.push(...chain(x, y + h, z, r, th));
+        out.push(...chain(x, y + Math.max(0, h + Math.min(0, th - r)), z, r, Math.max(0, th - r))); // the foot stays at the ground
         h += th;
       }
       return out;
     }
-    case 'cone': { // rings of spheres round the slope, closing to one near the top
-      const rho = Math.max(6, p.height / 4), out = [];
-      for (let h = 0; h <= p.height; h += rho * SPACING) {
-        const R = p.size * (1 - h / p.height);
-        if (R < rho * 0.5) break;
-        if (R <= rho * 1.5) { out.push({ pos: [x, y + h, z], radius: R }); continue; }
+    case 'cone': { // rings of spheres round the frustum's slope, the top ring meeting its flat top
+      const rho = Math.max(6, p.height / 4), out = [], top = p.height - rho, steps = Math.max(1, Math.ceil(top / (rho * SPACING)));
+      for (let k = 0; k <= steps; k++) {
+        const h = (top * k) / steps, R = p.size * (1 - ((1 - CONE_TOP) * h) / p.height);
+        if (R <= rho * 1.5) { out.push({ pos: [x, y + (k === steps ? p.height - R : h), z], radius: R }); continue; } // the top one meets the top
         const ring = R - rho, n = Math.ceil((2 * Math.PI * ring) / (rho * SPACING));
-        for (let k = 0; k < n; k++) {
-          const a = (k / n) * Math.PI * 2;
+        for (let m = 0; m < n; m++) {
+          const a = (m / n) * Math.PI * 2;
           out.push({ pos: [x + Math.cos(a) * ring, y + h, z + Math.sin(a) * ring], radius: rho });
         }
       }
@@ -189,16 +192,19 @@ const out = (at, a, d) => ({ x: at.x + Math.cos(a) * d, z: at.z + Math.sin(a) * 
 
 /**
  * `n` satellites round `anchor`, each made by `make(spot, k)` at 1.6–3.2 anchor radii out (within FORMATION_REACH),
- * spread round it; up to three tries each. Fewer than `lo` placed drops the formation (null).
+ * one to each of `n` slots spread round it; up to three tries a slot, and a slot no try fills stays empty. Fewer than
+ * `lo` placed drops the formation (null).
  */
 function ring(rng, anchor, n, lo, place, make) {
   const placed = [];
   const a0 = rng.range(0, Math.PI * 2);
-  for (let k = 0, tries = 0; placed.length < n && tries < n * 3; tries++, k++) {
-    const a = a0 + (k * Math.PI * 2) / n + rng.range(-0.4, 0.4);
-    const spot = out(anchor, a, Math.min(FORMATION_REACH - 10, anchor.size * rng.range(1.6, 3.2) + 6));
-    const p = place(make(spot, placed.length));
-    if (p) placed.push(p);
+  for (let k = 0; k < n; k++) {
+    for (let t = 0; t < 3; t++) {
+      const a = a0 + (k * Math.PI * 2) / n + rng.range(-0.4, 0.4);
+      const spot = out(anchor, a, Math.min(FORMATION_REACH - 10, anchor.size * rng.range(1.6, 3.2) + 6));
+      const p = place(make(spot, placed.length));
+      if (p) { placed.push(p); break; }
+    }
   }
   return placed.length >= lo ? placed : null;
 }
@@ -304,10 +310,12 @@ export function buildFormation(group, at, rng, ground) {
       if (!a) return [];
       const sats = [];
       const n = rng.int(1, 3), a0 = rng.range(0, Math.PI * 2);
-      for (let k = 0, tries = 0; sats.length < n && tries < n * 3; tries++, k++) {
-        const r = rng.range(14, 22), s = out(at, a0 + (k * Math.PI * 2) / n + rng.range(-0.4, 0.4), Math.min(FORMATION_REACH - 10, a.size + r + rng.range(5, 20)));
-        const p = sat({ kind: 'cinder cone', shape: 'cone', x: s.x, z: s.z, size: r, height: under(rng, a, 30, 36), yaw: rng.range(0, Math.PI * 2), wet: false, minUp: 0.75 });
-        if (p) sats.push(p);
+      for (let k = 0; k < n; k++) { // a slot each, up to three tries a slot
+        for (let t = 0; t < 3; t++) {
+          const r = rng.range(14, 22), s = out(at, a0 + (k * Math.PI * 2) / n + rng.range(-0.4, 0.4), Math.min(FORMATION_REACH - 10, a.size + r + rng.range(5, 20)));
+          const p = sat({ kind: 'cinder cone', shape: 'cone', x: s.x, z: s.z, size: r, height: under(rng, a, 30, 36), yaw: rng.range(0, Math.PI * 2), wet: false, minUp: 0.75 });
+          if (p) { sats.push(p); break; }
+        }
       }
       return done(a, sats.length >= 1 ? sats : null);
     }

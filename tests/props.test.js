@@ -37,6 +37,16 @@ test("a chunk's big props alone are exactly the big ones of its full scatter, as
   }
 });
 
+test("a chunk's full scatter, rubble and all, is the same whether its big props were asked for first or not", () => {
+  for (const biome of BIOMES) {
+    const t = terrain(biome), clear = [{ x: 0, z: 0, r: 150 }];
+    const bigFirst = createProps(t, 7, clear), alone = createProps(t, 7, clear);
+    const chunks = fieldChunks(2000);
+    for (const [i, j] of chunks) bigFirst.big(i, j);
+    for (const [i, j] of chunks) assert.deepEqual(bigFirst.chunk(i, j), alone.chunk(i, j), `${biome} (${i}, ${j})`);
+  }
+});
+
 test('every biome makes small and big props; small ones are never solid, big ones always', () => {
   for (const biome of BIOMES) {
     const props = all(createProps(terrain(biome), 7, []));

@@ -278,6 +278,33 @@ async function biomeProps() {
   });
 }
 
+test("a big piece's spheres end where its drawn top does: no invisible rock over it, none drawn but not solid", async () => {
+  const { propsGeometry } = await import('../src/render/props.js');
+  for (const { biome, colors, all } of await biomeProps()) {
+    for (const p of all.filter((q) => q.big && q.shape !== 'arch')) {
+      const geo = propsGeometry([p], colors);
+      geo.computeBoundingBox();
+      const drawn = geo.boundingBox.max.y, solid = Math.max(...p.spheres.map((s) => s.pos[1] + s.radius));
+      assert.ok(Math.abs(solid - drawn) <= 0.05 * p.height + 1, `${biome}: a ${p.kind}'s spheres reach ${solid.toFixed(1)}, drawn to ${drawn.toFixed(1)}`);
+    }
+  }
+});
+
+test("a slab's drawn base stays on the rows of its spheres", async () => {
+  const { propsGeometry } = await import('../src/render/props.js');
+  const { feetOf } = await import('../src/gen/formations.js');
+  for (const { biome, colors, all } of await biomeProps()) {
+    for (const p of all.filter((q) => q.big && q.shape === 'slab')) {
+      const pos = propsGeometry([p], colors).attributes.position, feet = feetOf(p);
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) > p.y + 0.5) continue;
+        const off = Math.min(...feet.map(([x, z, r]) => Math.hypot(pos.getX(i) - x, pos.getZ(i) - z) / r));
+        assert.ok(off <= 1.25, `${biome}: a ${p.kind}'s base drawn ${off.toFixed(2)} row radii out`);
+      }
+    }
+  }
+});
+
 test('a drawn big prop covers its spheres: the solid part is what you see', async () => {
   const { propsGeometry } = await import('../src/render/props.js');
   for (const { biome, colors, all } of await biomeProps()) {
