@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addDefeats, isEncounter } from '../src/sim/encounters.js';
+import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addDefeats, encounterFacts, isEncounter } from '../src/sim/encounters.js';
+import { KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
@@ -83,4 +84,74 @@ test('defeats cross the warp and the legs, and bank with the run', () => {
   const r = endRun(leg, sectorSim({ carrier: 1 }), progress);
   assert.deepEqual(r.progress.defeated, { flak: 5, carrier: 2, dart: 3 }, "the last sector's defeats bank with the rest");
   assert.deepEqual(progress.defeated, { flak: 4, carrier: 1 }, 'the progress passed in is unchanged');
+});
+
+// ---- The entries ----
+
+test('every entry is complete', () => {
+  for (const id of ENCOUNTER_IDS) {
+    const f = encounterFacts(id);
+    assert.equal(f.id, id);
+    for (const k of ['name', 'description', 'tip', 'class']) assert.ok(typeof f[k] === 'string' && f[k].length > 0, `${id}: no ${k}`);
+    assert.ok(f.weaknesses.length > 0, `${id}: no weaknesses`);
+    assert.ok(f.found.places.length > 0 && f.found.places.every((p) => typeof p === 'string' && p), `${id}: found nowhere`);
+    assert.ok(Number.isFinite(f.hull) && f.hull > 0 && Number.isFinite(f.shield) && f.shield >= 0 && f.points > 0, `${id}: stats`);
+    assert.equal(f.section, ENCOUNTER_SECTIONS.find((s) => s.ids.includes(id)).title);
+  }
+  assert.throws(() => encounterFacts('turret'));
+});
+
+test("weaknesses are the matchup table's", () => {
+  for (const id of ENCOUNTER_IDS) {
+    for (const { layer, hits } of encounterFacts(id).weaknesses) {
+      assert.deepEqual(hits.map((h) => h.kind), KINDS, `${id} ${layer}`);
+      for (const h of hits) {
+        assert.equal(h.multiplier, multiplier(h.kind, layer), `${id} ${layer} ${h.kind}`);
+        assert.equal(h.effect, effectOf(h.multiplier));
+      }
+    }
+  }
+  assert.deepEqual(layerHits('shield').map((h) => [h.kind, h.multiplier, h.effect]), [['energy', 1.5, 'strong'], ['kinetic', 0.75, 'weak'], ['explosive', 1, null]]);
+});
+
+test('a shielded enemy lists its shield first, then its class', () => {
+  const layers = (id) => encounterFacts(id).weaknesses.map((w) => w.layer);
+  assert.deepEqual(layers('strafer'), ['shield', 'light']);
+  assert.deepEqual(layers('dart'), ['light']);
+  assert.deepEqual(layers('generator'), ['shield', 'structure']);
+  assert.deepEqual(layers('gunboat'), ['shield', 'armoured']);
+  assert.deepEqual(layers('pod'), ['creature']);
+  assert.ok(encounterFacts('strafer').traits.includes('Shielded'));
+  assert.ok(encounterFacts('tank').traits.includes('Explodes'));
+  assert.deepEqual(encounterFacts('dart').traits, ['Light ship']);
+  assert.deepEqual(encounterFacts('generator').traits, ['Structure', 'Shielded']);
+});
+
+test('where they are found', () => {
+  const found = (id) => encounterFacts(id).found;
+  assert.equal(found('dart').from, 1);
+  assert.equal(found('rammer').from, 2);
+  assert.equal(found('sniper').from, 3);
+  assert.equal(found('gunboat').from, 4);
+  assert.deepEqual(found('jelly'), { from: 2, places: ['Star corona', 'Nebula'] });
+  assert.deepEqual(found('leech').places, ['Ringed giant', 'Nebula', 'Wreck field']);
+  assert.ok(found('mimic').places.includes('Asteroid belt'));
+  assert.equal(found('carrier').from, 1);
+  assert.equal(found('dreadnought').from, 3);
+  assert.equal(found('leviathan').from, 5);
+  assert.equal(found('flak').from, 3);
+  assert.ok(found('tank').places.some((p) => /outpost/i.test(p)) && found('tank').places.some((p) => /camp/i.test(p)));
+  assert.ok(found('pod').places.some((p) => /nest/i.test(p)));
+  assert.ok(found('spore').places.some((p) => /jell/i.test(p)) && found('spore').places.some((p) => /hive/i.test(p)));
+});
+
+test('a boss lists its parts, each with its own weaknesses', () => {
+  const parts = (id) => encounterFacts(id).parts.map((p) => p.role);
+  assert.deepEqual(parts('carrier'), ['turret', 'hangar']);
+  assert.deepEqual(parts('dreadnought'), ['turret', 'vent']);
+  assert.deepEqual(parts('leviathan'), ['coil', 'node']);
+  for (const id of ['carrier', 'dreadnought', 'leviathan']) {
+    for (const p of encounterFacts(id).parts) assert.ok(p.name && p.description && p.weaknesses.length > 0, `${id} ${p.role}`);
+  }
+  assert.deepEqual(encounterFacts('dart').parts, []);
 });

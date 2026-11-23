@@ -23,6 +23,9 @@ export function multiplier(kind, layer) {
 /** How a hit at multiplier `m` reads: 'strong' above 1, 'weak' below, else null. */
 export const effectOf = (m) => (m > 1 ? 'strong' : m < 1 ? 'weak' : null);
 
+/** How each kind of damage fares against `layer` ('shield' or a class), in KINDS order. */
+export const layerHits = (layer) => KINDS.map((kind) => ({ kind, multiplier: TABLE[kind][layer], effect: effectOf(TABLE[kind][layer]) }));
+
 /** The kind of damage item `id` deals, or null for one that deals none. */
 export const kindOf = (id) => ITEMS[id]?.damageKind ?? null;
 

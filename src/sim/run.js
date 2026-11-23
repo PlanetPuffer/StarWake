@@ -10,7 +10,7 @@ const SEED_SEARCH = 1000; // each seed repeats the last environment with odds of
 const MAX_WAVE = 18;
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
-const PLANET_FROM = 3;      // planet sectors start at this sector…
+export const PLANET_FROM = 3;      // planet sectors start at this sector…
 const PLANET_ODDS = 1 / 3;  // …each one with these odds, never two in a row
 const HULL_STEP = 0.12;
 const HULL_CAP = 2.5;
