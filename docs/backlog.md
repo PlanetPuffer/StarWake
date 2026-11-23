@@ -4,6 +4,19 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Planets fixes (PR #38)
+
+- The helipad's ring sits 0.05 over its disc in one material (`src/render/landmarks.js`); it could flicker looking
+  steeply down from ~650 units or more (arithmetic only, not seen). Lift it, or offset it as sites do.
+- The steer hint's fixed `top: calc(50% + 48px)` overlaps the pulsing ring once the window's shorter side passes
+  1600 px; offset it from the ring's radius.
+- `fog.js` and `water.js` comments say every surface material wears the radial fog; enemies, ground targets, ships
+  and the clouds still use three's depth fog. Reword, or give them the radial fog too.
+- Weak tests: the pad-on-deck bound checks against the stilts' radius (check |u|, |v| + r ≤ half instead); the
+  water test pins `uFine`/`uTime` values but not that the shader reads them; `createSurfaceWorld`'s wiring
+  (`water.setQuality`/`setTime`, `detail.setTime`, lava's material) is untested; `noticeClock` has no
+  notice → '' → same notice case.
+
 ## Encounters (PR #37)
 
 - Some entry facts are hand-written copies of the game's numbers: flak "standing guard from sector 4" (sites.js's

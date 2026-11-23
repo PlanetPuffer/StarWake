@@ -1,5 +1,6 @@
 // The ground's detail, drawn per pixel over its per-vertex biome colours: grain, colour patches, rock strata on
-// steep faces, sand ripples across the wind, snow on high level ground, a wet shore and glowing cracks near lava.
+// steep faces, sand ripples across the wind, snow on high level ground, a wet shore with shallows and foam at the sea,
+// and glowing cracks near lava.
 // One shader for every biome: a biome's look is its uniforms, and a part with no strength draws nothing.
 import * as THREE from 'three';
 
@@ -7,28 +8,30 @@ import * as THREE from 'three';
  * Per biome: grain (± brightness), colour patches (scale in units, the shade they turn toward as a multiplier of
  * the ground's colour, how far), and the parts its ground has, each null where it has none: strata (band spacing,
  * contrast) on steep faces, ripples (spacing, strength) on level ground, snow (its line above the mean ground,
- * strength), shore (band over the liquid, darkening), crust (crack scale, width, glow).
+ * strength), shore (band over the liquid, darkening), sea (the seabed's colour just under the water and deep under
+ * it, that depth, the foam's strength at the waterline), crust (crack scale, width, glow).
  */
 export const GROUND_DETAIL = Object.freeze({
   rocky: {
     grain: 0.3, patch: { scale: 150, shade: [0.75, 0.68, 0.6], strength: 0.8 },
-    strata: { spacing: 16, contrast: 0.25 }, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, crust: null,
+    strata: { spacing: 16, contrast: 0.25 }, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, sea: null, crust: null,
   },
   ice: {
     grain: 0.25, patch: { scale: 180, shade: [0.9, 0.95, 1.08], strength: 0.8 },
-    strata: null, ripples: null, snow: { above: 20, strength: 0.6 }, shore: null, crust: null,
+    strata: null, ripples: null, snow: { above: 20, strength: 0.6 }, shore: null, sea: null, crust: null,
   },
   desert: {
     grain: 0.25, patch: { scale: 160, shade: [1.06, 0.9, 0.8], strength: 0.8 },
-    strata: { spacing: 6, contrast: 0.3 }, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, crust: null,
+    strata: { spacing: 6, contrast: 0.3 }, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, sea: null, crust: null,
   },
   lava: {
     grain: 0.3, patch: { scale: 120, shade: [0.8, 0.75, 0.75], strength: 0.8 },
-    strata: null, ripples: null, snow: null, shore: null, crust: { scale: 18, width: 0.06, glow: 1.1 },
+    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.06, glow: 1.1 },
   },
   ocean: {
     grain: 0.25, patch: { scale: 150, shade: [0.85, 0.95, 0.8], strength: 0.8 },
-    strata: null, ripples: null, snow: null, shore: { band: 6, darken: 0.35 }, crust: null,
+    strata: null, ripples: null, snow: null, shore: { band: 6, darken: 0.35 },
+    sea: { shallow: [0.25, 0.75, 0.72], deep: [0.05, 0.22, 0.38], depth: 18, foam: 0.8 }, crust: null,
   },
 });
 
@@ -37,7 +40,7 @@ export function detailUniforms(terrain) {
   const { plan } = terrain;
   const d = GROUND_DETAIL[plan.biome];
   const { strata, ripples, snow, crust } = d;
-  const shore = plan.liquid && d.shore;
+  const shore = plan.liquid && d.shore, sea = plan.liquid && d.sea;
   return {
     uFine: { value: 1 },
     uGrain: { value: d.grain },
@@ -48,6 +51,10 @@ export function detailUniforms(terrain) {
     uSnow: { value: new THREE.Vector2(terrain.mean + (snow?.above ?? 0), snow?.strength ?? 0) },
     uShore: { value: new THREE.Vector3(plan.liquid?.level ?? 0, shore ? shore.band : 1, shore ? shore.darken : 0) },
     uCrust: { value: new THREE.Vector4(crust?.scale ?? 1, crust?.width ?? 0, crust?.glow ?? 0, plan.liquid?.level ?? 0) },
+    uSea: { value: new THREE.Vector4(plan.liquid?.level ?? 0, sea ? sea.depth : 1, sea ? sea.foam : 0, 0) },
+    uSeaShallow: { value: new THREE.Color(...(d.sea?.shallow ?? [0, 0, 0])) },
+    uSeaDeep: { value: new THREE.Color(...(d.sea?.deep ?? [0, 0, 0])) },
+    uTime: { value: 0 },
   };
 }
 
@@ -72,6 +79,10 @@ uniform vec4 uRipple;
 uniform vec2 uSnow;
 uniform vec3 uShore;
 uniform vec4 uCrust;
+uniform vec4 uSea;
+uniform vec3 uSeaShallow;
+uniform vec3 uSeaDeep;
+uniform float uTime;
 
 // Cheap 3D value noise in [0, 1]: eight hashed corners, smoothly blended.
 float dhash(vec3 p) {
@@ -116,6 +127,16 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     col = mix(col, vec3(0.94, 0.96, 1.0), uSnow.y * smoothstep(line, line + 8.0, p.y) * smoothstep(0.7, 0.85, n.y));
   }
   if (uShore.z > 0.0) col *= 1.0 - uShore.z * (1.0 - smoothstep(uShore.x, uShore.x + uShore.y, p.y));
+  if (uSea.z > 0.0) {
+    // Under the water the seabed turns to the shallows' colour, then to the deep's by uSea.y down; at the waterline
+    // a band of foam breathes.
+    float under = uSea.x - p.y;
+    col = mix(col, uSeaShallow, 0.75 * smoothstep(0.0, 1.5, under));
+    col = mix(col, uSeaDeep, smoothstep(1.5, uSea.y, under));
+    float swell = sin(uTime * 1.3 + dnoise(p * 0.15) * 6.2832);
+    float band = 1.0 - smoothstep(0.0, 0.8, abs(p.y - uSea.x - 0.25 * swell));
+    col = mix(col, vec3(0.92, 0.96, 0.98), uSea.z * band * (0.55 + 0.45 * swell) * smoothstep(0.3, 0.7, dnoise(p * 0.3)) * fade(4.0));
+  }
   if (uCrust.z > 0.0) {
     // A crack is a thin band of the noise; where a pixel would cover more than the band, the band widens to the
     // pixel and dims to match, so far cracks blur into a soft glow instead of flickering dots.
@@ -139,7 +160,7 @@ function patch(source, anchor, text) {
 /**
  * `material` (a MeshLambertMaterial) with the ground's detail for `terrain`, after any patch it already has (the
  * radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples) off at 'low' by uniform, with no
- * recompile.
+ * recompile, and `setTime` moves the foam.
  */
 export function groundDetail(material, terrain) {
   const uniforms = detailUniforms(terrain);
@@ -163,5 +184,6 @@ groundDetail`;
   return {
     material,
     setQuality(quality) { uniforms.uFine.value = quality === 'low' ? 0 : 1; },
+    setTime(seconds) { uniforms.uTime.value = seconds; },
   };
 }

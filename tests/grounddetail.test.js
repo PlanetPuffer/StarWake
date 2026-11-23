@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { GROUND_DETAIL, detailUniforms, groundDetail } from '../src/render/grounddetail.js';
-import { radialFog } from '../src/render/surface.js';
+import { radialFog } from '../src/render/fog.js';
 
 test('every biome has a detail entry, and only the parts its ground has', () => {
   assert.deepEqual(Object.keys(GROUND_DETAIL).sort(), [...BIOMES].sort());
@@ -13,6 +13,7 @@ test('every biome has a detail entry, and only the parts its ground has', () => 
   assert.ok(has('desert', 'ripples') && !has('rocky', 'ripples'));
   assert.ok(has('rocky', 'snow') && has('ice', 'snow') && !has('desert', 'snow'));
   assert.ok(has('ocean', 'shore') && !has('desert', 'shore'));
+  assert.ok(has('ocean', 'sea') && !has('lava', 'sea'));
   assert.ok(has('lava', 'crust') && !has('ocean', 'crust'));
   for (const b of BIOMES) {
     const d = GROUND_DETAIL[b];
@@ -47,6 +48,18 @@ test('the uniforms follow the terrain: ripples across the wind, snow over the me
   assert.equal(rocky.uFine.value, 1);
 });
 
+test("the shallows and foam follow the sea's level, and no other ground has them", () => {
+  const ocean = createTerrain(planSurface(5, 'ocean')), sea = GROUND_DETAIL.ocean.sea;
+  const raised = { ...ocean, plan: { ...ocean.plan, liquid: { ...ocean.plan.liquid, level: 7 } } };
+  const u = detailUniforms(raised);
+  assert.deepEqual(u.uSea.value.toArray(), [7, sea.depth, sea.foam, 0]);
+  assert.deepEqual(u.uSeaShallow.value.toArray(), sea.shallow);
+  assert.deepEqual(u.uSeaDeep.value.toArray(), sea.deep);
+  assert.equal(u.uTime.value, 0);
+  for (const b of BIOMES.filter((b) => b !== 'ocean')) assert.equal(detailUniforms(createTerrain(planSurface(5, b))).uSea.value.z, 0, b);
+  assert.equal(detailUniforms({ ...ocean, plan: { ...ocean.plan, liquid: null } }).uSea.value.z, 0, 'shallows with no water');
+});
+
 const lambertShader = () => {
   const lib = THREE.ShaderLib.lambert;
   return { vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, uniforms: THREE.UniformsUtils.clone(lib.uniforms) };
@@ -72,14 +85,16 @@ test('the detail patch lands on the real lambert shader, after the radial fog, w
   const { material } = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain);
   const shader = lambertShader();
   material.onBeforeCompile(shader);
-  assert.ok(shader.vertexShader.includes('vFogDepth = length( mvPosition.xyz );'), 'the radial fog was lost');
+  assert.ok(shader.vertexShader.includes('vFogPosition = mvPosition.xyz;'), 'the radial fog was lost');
   assert.ok(shader.vertexShader.includes('vDetailPos'), 'no world position for the detail');
   assert.ok(shader.fragmentShader.includes('groundDetail('), 'the colour is not detailed');
   assert.ok(shader.fragmentShader.includes('crackGlow'), 'the lava cracks do not glow');
   assert.ok(!/crackGlow[^;]*uShore/.test(shader.fragmentShader), "the cracks' glow reads the shore's slot");
   // Each declared as the type its value is (no GL here to compile it, so a mismatch would only show in the browser).
   const glsl = (v) => (typeof v === 'number' ? 'float' : v.isColor ? 'vec3' : `vec${v.toArray().length}`);
-  for (const name of ['uFine', 'uGrain', 'uPatch', 'uPatchShade', 'uStrata', 'uRipple', 'uSnow', 'uShore', 'uCrust']) {
+  const body = shader.fragmentShader.slice(shader.fragmentShader.indexOf('vec3 groundDetail('));
+  assert.ok(body.includes('uSea') && body.includes('uTime'), 'the shallows and foam are not drawn');
+  for (const name of ['uFine', 'uGrain', 'uPatch', 'uPatchShade', 'uStrata', 'uRipple', 'uSnow', 'uShore', 'uCrust', 'uSea', 'uSeaShallow', 'uSeaDeep', 'uTime']) {
     assert.ok(shader.uniforms[name], `no ${name}`);
     assert.match(shader.fragmentShader, new RegExp(`uniform ${glsl(shader.uniforms[name].value)} ${name};`), `${name} not declared as its value's type`);
   }
@@ -102,6 +117,14 @@ test('the patch fails loudly when an anchor it needs is missing', () => {
   const shader = lambertShader();
   shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '');
   assert.throws(() => material.onBeforeCompile(shader), /color_fragment/);
+});
+
+test('the foam breathes with the time the surface is given', () => {
+  const detail = groundDetail(new THREE.MeshLambertMaterial(), createTerrain(planSurface(5, 'ocean')));
+  const shader = lambertShader();
+  detail.material.onBeforeCompile(shader);
+  detail.setTime(3);
+  assert.equal(shader.uniforms.uTime.value, 3);
 });
 
 test('Low quality turns the fine detail off and High back on, by uniform', () => {

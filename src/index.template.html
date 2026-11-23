@@ -45,11 +45,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* The planet to descend to: an amber ring with the distance to its atmosphere in view, an amber edge arrow out of it. */
 .hud-svg .planet-mark circle { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .planet-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
-.hud-svg .steer { fill: none; stroke: var(--hud); stroke-width: 1.5; opacity: 0.9; }
-.hud-svg .steer-line { stroke: var(--hud); stroke-width: 1; opacity: 0.3; }
-.hud-svg .steer.idle { opacity: 0.4; }
-.hud-svg .dead-zone { fill: none; stroke: var(--hud-dim); stroke-width: 1; stroke-dasharray: 3 5; }
-.hud-svg .dead-zone.call { stroke: var(--hud); stroke-width: 1.5; animation: pulse 1.6s ease-in-out infinite; }
+.hud-svg .steer { fill: var(--hud); stroke: none; opacity: 0.7; }
+.hud-svg .dead-zone { fill: none; stroke: var(--hud); stroke-width: 1.5; stroke-dasharray: 3 5; animation: pulse 1.6s ease-in-out infinite; }
 /* Secondary cues: the lock diamond closes onto the target and goes solid, paint marks, the lance's charge ring. */
 .hud-svg .lock { fill: none; stroke: var(--hull); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .hud-svg .lock.locked { stroke: var(--danger); stroke-width: 2.5; fill: rgba(255, 85, 71, 0.12); filter: drop-shadow(0 0 4px var(--danger)); }
@@ -59,7 +56,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* While dead the aim and sight go, but the steer marker stays: the system cursor is hidden in unlocked flight. */
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js). */
-body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .message, body:not([data-mode="playing"]) .lock-notice { visibility: hidden; }
+body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint { visibility: hidden; }
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud { visibility: hidden; }
 /* Without pointer lock the HUD draws the cursor as a steer marker, so the system cursor is hidden in flight. */
@@ -153,8 +150,10 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 
 /* Shown in flight when the page refused pointer lock */
 /* Below the top status row and inset from both sides, so it can't run into the sector, score or FPS readouts. */
-.lock-notice { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); width: min(560px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--hud-dim); white-space: pre-line; display: none; }
-.lock-notice.show { display: block; }
+.lock-notice { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); width: min(560px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--hud-dim); opacity: 0; transition: opacity 1s; pointer-events: none; }
+.lock-notice.show { opacity: 1; transition-duration: 0.2s; }
+.steer-hint { position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%); width: min(480px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--hud); display: none; }
+.steer-hint.show { display: block; }
 
 /* Centre message */
 .message { position: absolute; left: 0; right: 0; top: 24vh; text-align: center; font-size: 18px; font-weight: 600; letter-spacing: 0.32em; color: var(--hud); text-shadow: 0 0 14px rgba(159, 226, 255, 0.6); opacity: 0; transition: opacity 0.2s; }

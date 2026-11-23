@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel } from '../src/ui/hud.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
@@ -8,20 +8,38 @@ import { createSecondary, spendCharge } from '../src/sim/weapons.js';
 
 const state = (over = {}) => ({ locked: false, lockPending: false, lockFailed: true, lockWorked: false, steerArmed: true, ...over });
 
-test('no lock notice while locked, while a request is pending, or before any request failed', () => {
-  assert.equal(lockNotice(state({ locked: true })), '');
-  assert.equal(lockNotice(state({ lockPending: true })), '');
-  assert.equal(lockNotice(state({ lockFailed: false })), '');
-});
-
-test('the notice says the page cannot lock only if a lock never worked here; otherwise it asks for a click', () => {
-  assert.equal(LOCK_NOTICE, 'MOUSE LOCK UNAVAILABLE HERE · HOLD THE CURSOR OFF-CENTRE TO TURN · CHROME OR EDGE CAN LOCK IT');
+test('the lock notice is one short line: the page cannot lock, or a click will', () => {
+  assert.equal(LOCK_NOTICE, 'NO MOUSE LOCK HERE · STEER WITH THE CURSOR OFF-CENTRE');
+  assert.equal(RELOCK_NOTICE, 'CLICK TO LOCK THE MOUSE');
   assert.equal(lockNotice(state()), LOCK_NOTICE);
   assert.equal(lockNotice(state({ lockWorked: true })), RELOCK_NOTICE);
+  assert.equal(lockNotice(state({ steerArmed: false })), LOCK_NOTICE);
+  for (const s of [{ locked: true }, { lockPending: true }, { lockFailed: false }]) assert.equal(lockNotice(state(s)), '');
 });
 
-test('until the cursor has been to the centre, the notice says to bring it there', () => {
-  assert.equal(lockNotice(state({ steerArmed: false })), `${LOCK_NOTICE}\n${CENTRE_HINT}`);
+test('the centre hint shows only until the cursor has been to the centre', () => {
+  assert.equal(CENTRE_HINT, 'BRING THE CURSOR INTO THE RING TO STEER');
+  assert.equal(steerHint(state({ steerArmed: false })), CENTRE_HINT);
+  assert.equal(steerHint(state()), '');
+  assert.equal(steerHint(state({ steerArmed: false, locked: true })), '');
+});
+
+test('steering marks: the ring only before steering, then only the dot; nothing while locked or locking', () => {
+  assert.deepEqual(steerMarks(state({ steerArmed: false })), { ring: true, dot: true });
+  assert.deepEqual(steerMarks(state()), { ring: false, dot: true });
+  assert.deepEqual(steerMarks(state({ locked: true })), { ring: false, dot: false });
+  assert.deepEqual(steerMarks(state({ lockPending: true, steerArmed: false })), { ring: false, dot: false });
+});
+
+test('the notice shows for 4 s, hides, and shows again only when it changes', () => {
+  const clock = noticeClock(4);
+  assert.equal(clock.step(LOCK_NOTICE, 0), true);
+  assert.equal(clock.step(LOCK_NOTICE, 3.9), true);
+  assert.equal(clock.step(LOCK_NOTICE, 0.2), false);
+  assert.equal(clock.step(LOCK_NOTICE, 10), false);
+  assert.equal(clock.step('', 0), false);        // locked: nothing
+  assert.equal(clock.step(RELOCK_NOTICE, 0), true); // refused again after Esc: a new line
+  assert.equal(clock.step(LOCK_NOTICE, 5), true);   // a change shows again, whatever time passed
 });
 
 test('secondaryRows lists each equipped secondary with the key of its slot, charges and recharge progress', () => {

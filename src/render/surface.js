@@ -7,6 +7,8 @@ import { cloudTexture } from './textures.js';
 import { groundDetail } from './grounddetail.js';
 import { PROP_CHUNK, createProps } from '../gen/props.js';
 import { propsGeometry } from './props.js';
+import { createWater } from './water.js';
+import { radialFog } from './fog.js';
 
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
 const CELLS = 32;        // …in this many cells a side
@@ -21,7 +23,7 @@ const SKY_LIGHT = 0.6; // the sky and fog are drawn at this share of their colou
 
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
 const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40] };
-const LIQUID = { water: 0x1d5a8a, lava: 0xff5a1a };
+const LAVA = 0xff5a1a;
 
 /** A chunk's key: chunk (i, j) covers [i, i + 1) × [j, j + 1) chunk sides. */
 export const chunkKey = (i, j) => `${i},${j}`;
@@ -37,17 +39,6 @@ export function chunksAround(x, z, radius, size) {
     }
   }
   return out.sort((a, b) => a[2] - b[2]).map(([i, j]) => [i, j]);
-}
-
-/**
- * `material`, fogged by distance from the camera rather than by depth along the view, so the ground's far edge is
- * as deep in the fog at the sides of the screen as straight ahead. Returns it.
- */
-export function radialFog(material) {
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', '#ifdef USE_FOG\n\tvFogDepth = length( mvPosition.xyz );\n#endif');
-  };
-  return material;
 }
 
 /** One chunk's geometry: heights on a grid with a cell of border, so normals match across chunk edges. */
@@ -187,12 +178,11 @@ export function createSurfaceWorld(sim, root, scene) {
     }
   }
 
-  let liquid = null;
+  let liquid = null, water = null;
   if (plan.liquid) {
-    const material = plan.liquid.kind === 'water'
-      ? new THREE.MeshPhongMaterial({ color: LIQUID.water, specular: 0x88aacc, shininess: 80, transparent: true, opacity: 0.88 })
-      : new THREE.MeshBasicMaterial({ color: LIQUID.lava });
-    liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), radialFog(material));
+    if (plan.liquid.kind === 'water') water = createWater({ horizon, sunDir, sunColor });
+    const material = water ? water.material : radialFog(new THREE.MeshBasicMaterial({ color: LAVA }));
+    liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), material);
     liquid.rotation.x = -Math.PI / 2;
     liquid.position.y = plan.liquid.level;
     root.add(liquid);
@@ -229,6 +219,9 @@ export function createSurfaceWorld(sim, root, scene) {
   return {
     update(time, camera, quality) {
       detail.setQuality(quality);
+      detail.setTime(time);
+      water?.setQuality(quality);
+      water?.setTime(time);
       const p = camera.position;
       want(p.x, p.z);
       build(BUILDS);
@@ -236,7 +229,7 @@ export function createSurfaceWorld(sim, root, scene) {
       if (liquid) {
         liquid.position.x = Math.round(p.x / CHUNK) * CHUNK;
         liquid.position.z = Math.round(p.z / CHUNK) * CHUNK;
-        if (plan.liquid.kind === 'lava') liquid.material.color.setHex(LIQUID.lava).multiplyScalar(0.85 + 0.15 * Math.sin(time * 1.3));
+        if (!water) liquid.material.color.setHex(LAVA).multiplyScalar(0.85 + 0.15 * Math.sin(time * 1.3));
       }
       for (const { sprite, base } of clouds) {
         sprite.position.set(wrap(base.x + windX * time), base.y, wrap(base.z + windZ * time));

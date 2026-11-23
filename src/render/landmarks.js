@@ -1,15 +1,17 @@
 // The landmark on screen: one flat-shaded, vertex-coloured mesh drawn from the sim's own plan (see gen/landmarks.js).
 // A bar is an eight-sided bar inside its spheres, each end closed by the dome of its end sphere: the bar's end is
 // drawn at that dome's rim, where the sphere crosses the end face, so the two share their corners; a ball is a ball; a wreck is the space hulks' own hull. So what is drawn is what the
-// sim meets.
+// sim meets, but for a helipad: a disc on the deck, too thin for spheres, drawn and not solid.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { barSpheres } from '../gen/landmarks.js';
 import { hulkGeometry } from './wrecks.js';
 import { paint } from './sites.js';
-import { radialFog } from './surface.js';
+import { radialFog } from './fog.js';
 
 const SIDES = 8;
+const PAD_THICK = 1.2; // a helipad's disc is this thick…
+const PAD_SIDES = 24;  // …and this many-sided, its ring painted on top
 /** Each kind's colours: its body and its trim. */
 const PAINT = {
   ribcage: [0xd8ccb0, 0xc8bc9c], obelisks: [0x9a7a58, 0x7a5e44], rig: [0x4a3e36, 0x8a5a2e], platform: [0x7c8288, 0xa8502c],
@@ -46,6 +48,10 @@ export function landmarkGeometry(landmark) {
   const parts = [
     ...landmark.bars.flatMap((bar) => barParts(bar).map((geo) => paint(geo, colors[bar.trim]))),
     ...landmark.orbs.map((o) => paint(new THREE.IcosahedronGeometry(o.r, 1).translate(...o.c), colors[o.trim])),
+    ...landmark.pads.flatMap((p) => [
+      paint(new THREE.CylinderGeometry(p.r, p.r, PAD_THICK, PAD_SIDES).translate(...p.c), colors[0]),
+      paint(new THREE.RingGeometry(p.r * 0.62, p.r * 0.78, PAD_SIDES).rotateX(-Math.PI / 2).translate(p.c[0], p.c[1] + PAD_THICK / 2 + 0.05, p.c[2]), colors[p.trim]),
+    ]),
   ];
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
