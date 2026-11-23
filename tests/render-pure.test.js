@@ -278,6 +278,33 @@ async function biomeProps() {
   });
 }
 
+test("a big piece's spheres end where its drawn top does: no invisible rock over it, none drawn but not solid", async () => {
+  const { propsGeometry } = await import('../src/render/props.js');
+  for (const { biome, colors, all } of await biomeProps()) {
+    for (const p of all.filter((q) => q.big && q.shape !== 'arch')) {
+      const geo = propsGeometry([p], colors);
+      geo.computeBoundingBox();
+      const drawn = geo.boundingBox.max.y, solid = Math.max(...p.spheres.map((s) => s.pos[1] + s.radius));
+      assert.ok(Math.abs(solid - drawn) <= 0.05 * p.height + 1, `${biome}: a ${p.kind}'s spheres reach ${solid.toFixed(1)}, drawn to ${drawn.toFixed(1)}`);
+    }
+  }
+});
+
+test("a slab's drawn base stays on the rows of its spheres", async () => {
+  const { propsGeometry } = await import('../src/render/props.js');
+  const { feetOf } = await import('../src/gen/formations.js');
+  for (const { biome, colors, all } of await biomeProps()) {
+    for (const p of all.filter((q) => q.big && q.shape === 'slab')) {
+      const pos = propsGeometry([p], colors).attributes.position, feet = feetOf(p);
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) > p.y + 0.5) continue;
+        const off = Math.min(...feet.map(([x, z, r]) => Math.hypot(pos.getX(i) - x, pos.getZ(i) - z) / r));
+        assert.ok(off <= 1.25, `${biome}: a ${p.kind}'s base drawn ${off.toFixed(2)} row radii out`);
+      }
+    }
+  }
+});
+
 test('a drawn big prop covers its spheres: the solid part is what you see', async () => {
   const { propsGeometry } = await import('../src/render/props.js');
   for (const { biome, colors, all } of await biomeProps()) {
@@ -448,4 +475,31 @@ test("a platform's helipad is drawn: a disc and its ring on the deck", async () 
   assert.ok(padded.attributes.position.count > bare.attributes.position.count, 'the pad is not drawn');
   padded.computeBoundingBox();
   assert.ok(padded.boundingBox.max.x >= 19.9 && padded.boundingBox.max.x <= 20.1, 'the pad is not 20 across its radius');
+});
+
+test('a big piece is rough: its corners stray from a clean shape', async () => {
+  const { propsGeometry } = await import('../src/render/props.js');
+  for (const { biome, colors, all } of await biomeProps()) {
+    const p = all.find((q) => q.big && q.shape === 'column' && q.kind !== 'basalt') ?? all.find((q) => q.big && q.shape !== 'arch');
+    const geo = propsGeometry([{ ...p, tilt: [0, 0] }], colors), pos = geo.attributes.position;
+    const rings = new Map(); // corner distance from the axis, by height
+    for (let i = 0; i < pos.count; i++) {
+      const y = Math.round(pos.getY(i) - p.y), d = Math.hypot(pos.getX(i) - p.x, pos.getZ(i) - p.z);
+      if (y <= 1 || d < 0.5) continue;
+      if (!rings.has(y)) rings.set(y, []);
+      rings.get(y).push(d);
+    }
+    const spreads = [...rings.values()].filter((d) => d.length >= 6).map((d) => (Math.max(...d) - Math.min(...d)) / Math.max(...d));
+    assert.ok(spreads.length > 0 && Math.max(...spreads) > 0.1, `${biome}: a ${p.kind} is a clean shape`);
+  }
+});
+
+test("desert's stacks and arches are layered in colour", async () => {
+  const { propsGeometry } = await import('../src/render/props.js');
+  const { colors, all } = (await biomeProps()).find((b) => b.biome === 'desert');
+  const p = all.find((q) => q.big && q.shape === 'stack');
+  const col = propsGeometry([p], colors).attributes.color;
+  const lum = [];
+  for (let i = 0; i < col.count; i++) lum.push(0.2126 * col.getX(i) + 0.7152 * col.getY(i) + 0.0722 * col.getZ(i));
+  assert.ok(Math.max(...lum) - Math.min(...lum) > 0.08, `a hoodoo's colours span ${(Math.max(...lum) - Math.min(...lum)).toFixed(3)}`);
 });

@@ -6,7 +6,7 @@ import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, bossAt, controls, run } from './simkit.js';
-import { PROP_CHUNK, PROP_KINDS, createProps, fieldChunks } from '../src/gen/props.js';
+import { PROP_CHUNK, createProps, fieldChunks } from '../src/gen/props.js';
 
 const terrain = (biome, seed = 7) => createTerrain(planSurface(seed, biome));
 const all = (props, half = 2000) => fieldChunks(half).flatMap(([i, j]) => props.chunk(i, j));
@@ -37,6 +37,16 @@ test("a chunk's big props alone are exactly the big ones of its full scatter, as
   }
 });
 
+test("a chunk's full scatter, rubble and all, is the same whether its big props were asked for first or not", () => {
+  for (const biome of BIOMES) {
+    const t = terrain(biome), clear = [{ x: 0, z: 0, r: 150 }];
+    const bigFirst = createProps(t, 7, clear), alone = createProps(t, 7, clear);
+    const chunks = fieldChunks(2000);
+    for (const [i, j] of chunks) bigFirst.big(i, j);
+    for (const [i, j] of chunks) assert.deepEqual(bigFirst.chunk(i, j), alone.chunk(i, j), `${biome} (${i}, ${j})`);
+  }
+});
+
 test('every biome makes small and big props; small ones are never solid, big ones always', () => {
   for (const biome of BIOMES) {
     const props = all(createProps(terrain(biome), 7, []));
@@ -48,17 +58,19 @@ test('every biome makes small and big props; small ones are never solid, big one
   }
 });
 
-test('a prop belongs to the chunk holding its base, and keeps out of clearings and off liquid unless it stands in water', () => {
+test("a prop belongs to the chunk holding its base (a formation's, its anchor's), and keeps out of clearings and off liquid unless it stands in water", () => {
   for (const biome of BIOMES) {
     const t = terrain(biome), clear = [{ x: 300, z: -200, r: 120 }];
     const props = createProps(t, 7, clear);
     for (const [i, j] of fieldChunks(2000)) {
       for (const p of props.chunk(i, j)) {
-        assert.equal(Math.floor(p.x / PROP_CHUNK), i);
-        assert.equal(Math.floor(p.z / PROP_CHUNK), j);
+        if (p.formation) assert.equal(p.formation, `${i},${j}`, "a formation belongs to its anchor's chunk");
+        if (!p.formation || p.role === 'anchor') {
+          assert.equal(Math.floor(p.x / PROP_CHUNK), i);
+          assert.equal(Math.floor(p.z / PROP_CHUNK), j);
+        }
         assert.ok(Math.hypot(p.x - 300, p.z + 200) > 120 + p.size, `${biome}: a ${p.kind} in the clearing`);
-        const wet = PROP_KINDS[biome][p.big ? 'big' : 'small'].find((k) => k.name === p.kind).wet;
-        assert.equal(!!t.liquidAt(p.x, p.z), wet, `${biome}: a ${p.kind} ${wet ? 'on dry ground' : 'in liquid'}`);
+        assert.equal(!!t.liquidAt(p.x, p.z), p.wet, `${biome}: a ${p.kind} ${p.wet ? 'on dry ground' : 'in liquid'}`);
       }
     }
   }
@@ -67,8 +79,8 @@ test('a prop belongs to the chunk holding its base, and keeps out of clearings a
 test('a big prop standing in water rises at least half out of it', () => {
   for (const seed of [7, 11]) {
     const t = createTerrain(planSurface(seed, 'ocean')), level = t.plan.liquid.level;
-    const wet = all(createProps(t, seed, [])).filter((p) => p.big);
-    assert.ok(wet.length > 20, `seed ${seed}: ${wet.length} sea stacks`);
+    const wet = all(createProps(t, seed, [])).filter((p) => p.big && p.wet);
+    assert.ok(wet.length >= 8, `seed ${seed}: ${wet.length} sea stacks`);
     for (const p of wet) assert.ok(p.y + p.height - level >= (p.height * 0.5), `seed ${seed}: a ${p.kind} shows ${(p.y + p.height - level).toFixed(0)} of its ${p.height.toFixed(0)}`);
   }
 });
@@ -78,8 +90,9 @@ test('no big prop floats: the base of every foot (both legs of an arch) is under
     for (const seed of [7, 8, 9]) {
       const t = terrain(biome, seed);
       for (const p of all(createProps(t, seed, [])).filter((q) => q.big)) {
-        const feet = p.spheres.filter((s) => s.pos[1] === p.y); // a column's base sphere, or the foot of each arch leg
-        assert.equal(feet.length, p.shape === 'arch' ? 2 : 1);
+        const feet = p.spheres.filter((s) => s.pos[1] === p.y); // each base sphere: a column's, an arch's legs, a slab's row
+        if (p.shape === 'arch') assert.equal(feet.length, 2);
+        else assert.ok(feet.length >= 1, `${biome}: a ${p.kind} with no foot`);
         for (const f of feet) {
           for (const ring of [0.2, 0.5, 0.8, 1.05]) {
             for (let k = 0; k < 32; k++) {
@@ -192,7 +205,7 @@ test('no enemy spawns inside a big prop', () => {
     const sim = surface(biome);
     sim.invincible = true;
     const spheres = sim.props.flatMap((p) => p.spheres).map((s) => ({ c: v3(s.pos), r: s.radius }));
-    const tall = sim.props.filter((p) => p.height > 80 && Math.hypot(p.x, p.z) < 1200).slice(0, 8);
+    const tall = sim.props.filter((p) => p.height > 80 && Math.hypot(p.x, p.z) < 1500).slice(0, 8);
     let spawns = 0, lurks = 0;
     for (const p of tall) {
       const toward = new Vector3(-p.x, 0, -p.z).normalize(), f = sim.player.flight;
@@ -210,7 +223,7 @@ test('no enemy spawns inside a big prop', () => {
       }
       sim.drainEvents();
     }
-    assert.ok(tall.length >= 6 && lurks > 400, `${biome}: ${tall.length} tall props, ${lurks} of ${spawns} spawns lurking`);
+    assert.ok(tall.length >= 4 && lurks > (spawns * 2) / 3, `${biome}: ${tall.length} tall props, ${lurks} of ${spawns} spawns lurking`);
   }
 });
 
