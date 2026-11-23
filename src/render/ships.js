@@ -17,6 +17,19 @@ const SURFACE = {        // per finish: the painted materials' roughness, metaln
   clean: { roughness: 0.5, metalness: 0.55, bumpScale: 0.045 },
 };
 const FLESH = { roughness: 0.42, metalness: 0, emissiveIntensity: 0.45 }; // a creature's skin: smooth and wet, no panels, faintly lit from within
+export const RIM_STRENGTH = 0.35; // an enemy's rim at the hull's very edge, as a share of its type colour
+
+/**
+ * The rim (an enemy's palette `rim`): light of the type colour added toward the hull's edge, where it turns away from
+ * the view, so the silhouette shows against space. One function for every rim, so they share one program; each
+ * material carries its own colour (`userData.rim`).
+ */
+function rimPatch(shader) {
+  shader.uniforms.uRim = this.userData.rim;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('uniform vec3 emissive;', 'uniform vec3 emissive;\nuniform vec3 uRim;')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );');
+}
 
 /** A cloaked ship's opacity at `time`: a faint, uneven flicker between 0.08 and 0.2. */
 export function cloakOpacity(time) {
@@ -168,9 +181,17 @@ export function shipGeometries(plan) {
 function materialsFor(palette) {
   const flesh = palette.finish === 'flesh';
   const tex = flesh ? null : hullTexture(palette.finish);
-  const painted = flesh
+  const paint = flesh
     ? (color) => new THREE.MeshStandardMaterial({ color, emissive: color, ...FLESH })
     : (color) => new THREE.MeshStandardMaterial({ color, map: tex, bumpMap: tex, ...SURFACE[palette.finish] });
+  const painted = (color) => {
+    const material = paint(color);
+    if (palette.rim !== undefined) {
+      material.userData.rim = { value: new THREE.Color(palette.rim).multiplyScalar(RIM_STRENGTH) };
+      material.onBeforeCompile = rimPatch;
+    }
+    return material;
+  };
   const rock = ROCK_LOOKS[palette.rock ?? 'rock'];
   return {
     rock: new THREE.MeshStandardMaterial({ color: rock.tints[0], roughness: rock.roughness, metalness: rock.metalness }),
