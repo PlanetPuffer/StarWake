@@ -9,7 +9,7 @@ import { pickPalette, TYPE_COLORS } from '../src/gen/palettes.js';
 // Enough of a canvas for the engine glow texture: a node test has no DOM.
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
-const { buildShipMesh, RIM_STRENGTH } = await import('../src/render/ships.js');
+const { buildShipMesh, rimSwatches, RIM_STRENGTH } = await import('../src/render/ships.js');
 
 const flesh = (palette) => ({ ...palette, finish: 'flesh' }); // flesh: no panel texture to paint in a node test
 const painted = (mesh) => mesh.children.map((m) => m.material).filter((m) => ['body', 'accent', 'patch'].includes(m?.name));
@@ -50,4 +50,20 @@ test('your ship and the ground targets have no rim', () => {
       assert.equal(compiled(m).uniforms.uRim, undefined, role);
     }
   }
+});
+
+// What makes two materials one shader program here: the kind, its maps and its patch.
+const programOf = (m) => [m.type, !!m.map, !!m.bumpMap, m.transparent, m.customProgramCacheKey()].join();
+
+test("hidden swatches hold every enemy hull's program, so the view compiles them when it is built", () => {
+  const swatches = rimSwatches();
+  assert.equal(swatches.object.visible, false, 'the swatches show');
+  const ready = new Set();
+  swatches.object.traverse((o) => o.material && ready.add(programOf(o.material)));
+  for (const [role, faction] of [['dart', 'raider'], ['gunboat', 'raider'], ['leech', 'creature'], ['jelly', 'creature']]) {
+    for (const m of painted(buildShipMesh(planShip(createRng(5), role), pickPalette(createRng(5), faction, role)))) {
+      assert.ok(ready.has(programOf(m)), role + ' ' + m.name + ' has no swatch');
+    }
+  }
+  swatches.dispose();
 });

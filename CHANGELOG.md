@@ -456,8 +456,8 @@ All notable changes to Starwake are recorded here. The format follows
 - **Readable enemies:** every enemy type wears one light colour, so you can
   see enemies against space and tell what they are.
   - The colour is on its engine flames, its lights and a rim round its hull,
-    so it shows from the front as well as behind. The hull's paint still
-    varies from ship to ship.
+    so it shows from the front as well as behind (a mimic shows no rim: it
+    still passes for a rock). The hull's paint still varies from ship to ship.
   - By what they do: red shoots bolts (darts, strafers, gunboats), amber hurts
     on contact (rammers, mimics), violet aims a beam (snipers), orange fires
     missiles or lays mines (frigates, minelayers), green shelters the others

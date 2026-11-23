@@ -30,6 +30,8 @@ const FINISH = {
   raider: { finish: 'clean', glare: 0.55 },
   creature: { finish: 'flesh', glare: 0.4 },
 };
+/** The finishes an enemy can wear (every faction but yours): the view keeps a rimmed hull of each ready. */
+export const ENEMY_FINISHES = Object.freeze([...new Set(Object.entries(FINISH).filter(([f]) => f !== 'player').map(([, v]) => v.finish))]);
 
 /** The enemy types' light colours, grouped by what the type does: its name and that, for the Encounters tab. */
 export const TYPE_COLORS = Object.freeze({
