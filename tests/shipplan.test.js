@@ -126,7 +126,7 @@ test('the ships look different: the Interceptor long and narrow with one engine,
 });
 
 const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc', 'rock']);
-const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow', 'rock']);
+const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow', 'rock', 'drone', 'heat']);
 
 test('every enemy role comes in several designs', () => {
   for (const role of ENEMIES) {

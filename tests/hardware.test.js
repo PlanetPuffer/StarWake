@@ -73,7 +73,8 @@ const barrels = (plan, kind) => plan.parts.filter((p) => p.kind === kind && p.sh
 
 test('the pulse blasters are today\'s guns', () => {
   for (const ship of SHIPS) for (let seed = 0; seed < 10; seed++) {
-    assert.equal(hash(planShip(createRng(seed), ship, null, kit('pulse'))), TODAY[ship][seed], `${ship} seed ${seed}`);
+    const gunsOnly = { primary: { id: 'pulse', level: 1 } }; // no slots open, no shield: the guns alone
+    assert.equal(hash(planShip(createRng(seed), ship, null, gunsOnly)), TODAY[ship][seed], `${ship} seed ${seed}`);
   }
 });
 
@@ -112,5 +113,133 @@ test('hardware never sizes the hull', () => {
       assert.equal(plan.radius, pulse.radius, `${ship} ${id}`);
       assert.deepEqual(hull(plan), hull(pulse), `${ship} ${id}: the hull changed`);
     }
+  }
+});
+
+const SECONDARY_IDS = ['seeker', 'penetrator', 'swarm', 'lance', 'flak', 'mines', 'emp'];
+const SHIELD_IDS = ['standard', 'rapid', 'bulwark', 'nova'];
+const MODULE_IDS = ['cloak', 'repair', 'overdrive', 'drone', 'flares'];
+const item = (id) => ({ id, level: 1 });
+/** Every slot open and filled: pulse, seeker · swarm · flak, standard, cloak · repair. */
+const fullKit = () => ({
+  primary: item('pulse'), secondarySlots: 3, secondaries: [item('seeker'), item('swarm'), item('flak')],
+  shield: item('standard'), moduleSlots: 2, modules: [item('cloak'), item('repair')],
+});
+/** The full kit with one item swapped in at `group`'s `slot` (0-based). */
+function withItem(group, slot, id) {
+  const k = fullKit();
+  if (group === 'primary') k.primary = item(id);
+  else if (group === 'shield') k.shield = item(id);
+  else {
+    const list = group === 'secondary' ? k.secondaries : k.modules;
+    const other = list.findIndex((x) => x?.id === id); // an item sits in one slot only
+    if (other >= 0) list[other] = null;
+    list[slot] = item(id);
+  }
+  return k;
+}
+/** Every single-item variation of the full kit, as [label, loadout]. */
+const VARIANTS = [
+  ...['pulse', 'scatter', 'rail'].map((id) => [id, withItem('primary', 0, id)]),
+  ...SECONDARY_IDS.flatMap((id) => [0, 1, 2].map((s) => [`${id}@${s + 1}`, withItem('secondary', s, id)])),
+  ...SHIELD_IDS.map((id) => [id, withItem('shield', 0, id)]),
+  ...MODULE_IDS.flatMap((id) => [0, 1].map((s) => [`${id}@${s + 1}`, withItem('module', s, id)])),
+];
+
+test('every item puts its part on its slot', () => {
+  for (const ship of SHIPS) {
+    const pulse = planShip(createRng(4), ship, null, { primary: item('pulse') });
+    for (const [label, kit] of VARIANTS) {
+      const plan = planShip(createRng(4), ship, null, kit);
+      const wanted = [
+        ...kit.secondaries.map((x, k) => x && ['hw-secondary', x.id, `secondary-${k + 1}`]),
+        ['hw-shield', kit.shield.id, 'shield'],
+        ...kit.modules.map((x, k) => x && ['hw-module', x.id, `module-${k + 1}`]),
+      ].filter(Boolean);
+      for (const [kind, id, slot] of wanted) {
+        const mine = plan.parts.filter((p) => p.kind === kind && p.item === id && p.slot === slot);
+        assert.ok(mine.length > 0, `${ship} ${label}: no part for ${id} in ${slot}`);
+        if (kind === 'hw-module') {
+          for (const p of mine) assert.ok(slot === 'module-1' ? p.pos[0] < 0 : p.pos[0] > 0, `${ship} ${label}: ${id} on the wrong side`);
+        }
+      }
+      // Slot 2 sits on top of the ship and slots 1 and 3 hang underneath: compare with the hull's own middle.
+      const hullMid = pulse.parts.find((p) => p.kind === 'hull').pos[1];
+      for (const [slot, below] of [['secondary-1', true], ['secondary-2', false], ['secondary-3', true]]) {
+        const mine = plan.parts.filter((p) => p.slot === slot);
+        if (!mine.length) continue;
+        const centre = mine.reduce((a, p) => a + p.pos[1], 0) / mine.length;
+        assert.ok(below ? centre < hullMid : centre > hullMid, `${ship} ${label}: ${slot} is on the wrong side`);
+      }
+    }
+  }
+});
+
+test('an open empty slot shows a bare mount; an unbought slot shows nothing', () => {
+  for (const ship of SHIPS) {
+    const kit = { ...fullKit(), secondarySlots: 2, secondaries: [item('seeker'), null, null], moduleSlots: 1, modules: [null, null] };
+    const plan = planShip(createRng(2), ship, null, kit);
+    const mounts = plan.parts.filter((p) => p.kind === 'hw-mount');
+    assert.deepEqual(mounts.map((p) => p.slot).sort(), ['module-1', 'secondary-2'], ship);
+    assert.ok(!plan.parts.some((p) => p.slot === 'secondary-3' || p.slot === 'module-2'), `${ship}: an unbought slot shows`);
+    const starter = planShip(createRng(2), ship, null, armedDefault);
+    assert.ok(!starter.parts.some((p) => p.kind === 'hw-mount'), `${ship}: the starter ship carries a bare mount`);
+  }
+});
+
+/** Distance from point p to the segment a→b. */
+function toSegment(p, a, b) {
+  const ab = [0, 1, 2].map((k) => b[k] - a[k]), ap = [0, 1, 2].map((k) => p[k] - a[k]);
+  const t = Math.max(0, Math.min(1, (ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2)));
+  return Math.hypot(...[0, 1, 2].map((k) => ap[k] - ab[k] * t));
+}
+
+test('hardware stays on the ship: inside its radius, clear of the exhausts and the lines of fire', () => {
+  for (const ship of SHIPS) for (let seed = 0; seed < 6; seed++) for (const [label, kit] of VARIANTS) {
+    const plan = planShip(createRng(seed), ship, null, kit);
+    const where = `${ship} seed ${seed} ${label}`;
+    const sides = (p) => (p.mirror ? [p.pos, [-p.pos[0], p.pos[1], p.pos[2]]] : [p.pos]);
+    for (const p of plan.parts.filter(isHardware)) {
+      const r = Math.max(...p.size) / 2;
+      assert.ok(Math.hypot(...p.pos) + r <= plan.radius + 1e-9, `${where}: ${p.kind} ${p.item ?? ''} reaches past the radius`);
+      for (const c of sides(p)) {
+        for (const e of plan.engines) {
+          assert.ok(toSegment(c, e, [e[0], e[1], e[2] + 3]) > r + 0.1, `${where}: ${p.kind} ${p.item} sits in an exhaust`);
+        }
+        if (p.kind === 'gun' || p.kind === 'hw-gun') continue;
+        for (const g of plan.guns) {
+          assert.ok(toSegment(c, g, [g[0], g[1], g[2] - 6]) > r + 0.1, `${where}: ${p.kind} ${p.item} sits in a line of fire`);
+        }
+      }
+    }
+  }
+});
+
+test('no hardware floats: every part touches the ship', async () => {
+  const { looseParts } = await import('./shipkit.js');
+  for (const ship of SHIPS) for (const seed of [0, 1]) for (const [label, kit] of VARIANTS) {
+    const loose = looseParts(planShip(createRng(seed), ship, null, kit));
+    assert.deepEqual(loose, [], `${ship} seed ${seed} ${label}: ${[...new Set(loose)]} float free`);
+  }
+});
+
+test('a garbage loadout builds: unknown items are empty slots, an unknown gun the pulse blasters', () => {
+  const garbage = armedLoadout(startingProgress(1), { primary: { id: 'nope' }, secondaries: 'x', modules: [null] });
+  for (const ship of SHIPS) {
+    const plan = planShip(createRng(1), ship, null, garbage);
+    assert.deepEqual(plan.guns, planShip(createRng(1), ship).guns, `${ship}: not the pulse blasters`);
+    assert.ok(plan.parts.some((p) => p.kind === 'hw-mount' && p.slot === 'module-1'), `${ship}: the emptied module slot shows no mount`);
+    assert.ok(planShip(createRng(1), ship, null, { primary: { id: 'nope' } }).parts.every((p) => !p.kind.startsWith('hw-')), `${ship}: an unknown gun builds hardware`);
+    assert.doesNotThrow(() => planShip(createRng(1), ship, null, { primary: 7, secondaries: 'x', secondarySlots: 3, modules: null, moduleSlots: 2 }));
+  }
+});
+
+test('hardware is deterministic', () => {
+  for (const ship of SHIPS) assert.deepEqual(planShip(createRng(9), ship, null, fullKit()), planShip(createRng(9), ship, null, fullKit()));
+});
+
+test('enemies ignore a loadout', () => {
+  for (const role of ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'carrier', 'dreadnought', 'leviathan', 'jelly', 'mimic', 'generator']) {
+    assert.deepEqual(planShip(createRng(5), role, null, fullKit()), planShip(createRng(5), role), role);
   }
 });

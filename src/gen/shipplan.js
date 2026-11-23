@@ -34,6 +34,18 @@ function topAt(p, x, z) {
 }
 
 /** A panel `d` long on side `side` (±1) of tapered part `p`, centred at (y, z), turned to lie along the taper. */
+/** The z where the line from a to b ([x, z] points) crosses x. */
+const zAt = (a, b, x) => a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+
+/** A flank hardpoint on the +x side of tapered part `p` at (y, z): a plate `h` high and `d` long lies along the taper. */
+function flankAt(p, z, y, h, d) {
+  const slope = (halfAt(p, z + d / 2)[0] - halfAt(p, z - d / 2)[0]) / d;
+  return { at: [halfAt(p, z)[0] - 0.01, y, z], h, d, yaw: Math.atan(slope) };
+}
+
+/** A hull collar hardpoint round tapered part `p` at z. */
+const collarAt = (p, z) => ({ at: [p.pos[0], p.pos[1], z], hw: halfAt(p, z)[0], hh: halfAt(p, z)[1] });
+
 function sidePanel(kind, p, side, y, z, h, d, opts) {
   const slope = (halfAt(p, z + d / 2)[0] - halfAt(p, z - d / 2)[0]) / d;
   return part(kind, 'chamfer', [0.05, h, d], [side * (halfAt(p, z)[0] - 0.01), y, z], { ...opts, rot: [0, side * Math.atan(slope), 0] });
@@ -113,9 +125,10 @@ function wayfarerDesign(r) {
   const len = r.range(5.6, 6.6), w = r.range(1.25, 1.5), h = r.range(0.85, 1.05);
   const span = r.range(2.5, 3.1), sweep = r.range(0.35, 0.6);
   const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.32, 0.45] });
+  const keel = part('keel', 'chamfer', [w * 0.65, h * 0.36, len * 0.7], [0, -h * 0.55, len * 0.1], { material: 'dark', taper: [0.4, 0.4] });
   const parts = [
     hull,
-    part('keel', 'chamfer', [w * 0.65, h * 0.36, len * 0.7], [0, -h * 0.55, len * 0.1], { material: 'dark', taper: [0.4, 0.4] }),
+    keel,
     part('cockpit', 'sphere', [w * 0.7, h * 0.72, len * 0.34], [0, h * 0.42, -len * 0.2], { material: 'glass' }),
     part('cockpit', 'chamfer', [0.05, 0.05, len * 0.3], [0, h * 0.78, -len * 0.2], { material: 'dark' }),
     part('cockpit', 'chamfer', [0.05, 0.05, len * 0.28], [w * 0.17, h * 0.68, -len * 0.2], { mirror: true, material: 'dark' }),
@@ -142,7 +155,21 @@ function wayfarerDesign(r) {
   });
   greebles(r, parts, r.int(10, 16), hull, (q) => [q.range(-w * 0.28, w * 0.28), q.range(len * 0.1, len * 0.45)]);
   greebles(r, parts, r.int(3, 6), can, (q) => [(q.chance(0.5) ? 1 : -1) * q.range(ex - 0.2, ex + 0.2), q.range(ez - 0.8, ez + 0.9)], { material: 'body' });
-  return { design: 'wayfarer', parts, engines: pair(...engine), hardpoints: { guns: [gun] } };
+  const wingY = -h * 0.22, under = wingY - 0.06 + SINK, over = wingY + 0.06 - SINK; // the wing plate is 0.12 thick
+  const mid = (x) => (zAt(lead, tipLead, x) + zAt(trail, tipTrail, x)) / 2;
+  const edge = (t) => { const x = root + span * t; return [x, over, zAt(lead, tipLead, x) + 0.12]; };
+  const s1 = root + span * 0.5, tipX = root + span * 0.7, spineZ = len * 0.06, bellyZ = len * 0.3, modZ = ez + 0.2;
+  const hardpoints = {
+    guns: [gun], unit: 1,
+    secondary: [
+      { at: [s1, under, mid(s1)], mirror: true, dir: -1 },
+      { at: [0, topAt(hull, 0, spineZ) - SINK, spineZ], dir: 1 },
+      { at: [0, keel.pos[1] - halfAt(keel, bellyZ)[1] + SINK, bellyZ], dir: -1 },
+    ],
+    shield: { tip: [tipX, over, mid(tipX)], edge: [edge(0.2), edge(0.75)], flank: flankAt(hull, len * 0.11, h * 0.05, h * 0.5, len * 0.12), collar: collarAt(hull, len * 0.15) },
+    module: [-1, 1].map((side) => ({ at: [side * ex, topAt(can, ex, modZ) - SINK, modZ], dir: 1 })),
+  };
+  return { design: 'wayfarer', parts, engines: pair(...engine), hardpoints };
 }
 
 /** Long and narrow: a needle fuselage, a long low canopy, steep delta wings, one big engine, twin chin guns, canted fins. */
@@ -150,11 +177,12 @@ function interceptorDesign(r) {
   const len = r.range(6.8, 7.8), w = r.range(0.85, 1.05), h = r.range(0.62, 0.78);
   const span = r.range(2.1, 2.7), sweep = r.range(1.1, 1.5);
   const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.18, 0.3] });
+  const spine = part('spine', 'chamfer', [w * 0.4, h * 0.3, len * 0.42], [0, h * 0.55, len * 0.18], { material: 'accent', taper: [0.5, 0.6] });
   const parts = [
     hull,
     part('cockpit', 'sphere', [w * 0.62, h * 0.7, len * 0.3], [0, h * 0.4, -len * 0.18], { material: 'glass' }),
     part('cockpit', 'chamfer', [0.05, 0.05, len * 0.26], [0, h * 0.74, -len * 0.18], { material: 'dark' }),
-    part('spine', 'chamfer', [w * 0.4, h * 0.3, len * 0.42], [0, h * 0.55, len * 0.18], { material: 'accent', taper: [0.5, 0.6] }),
+    spine,
   ];
   const root = w * 0.42, lead = [root, -len * 0.06], tip = [root + span, lead[1] + span * sweep];
   parts.push(plate('wing', [lead, tip, [tip[0], tip[1] + 0.45], [root, len * 0.42]], 0.09, -h * 0.1, { mirror: true }));
@@ -175,7 +203,23 @@ function interceptorDesign(r) {
   });
   parts.push(part('pod', 'cylinder', [0.22, 0.22, 1.1], [-s * (root + span * 0.55), -h * 0.1 - 0.12, len * 0.18], { material: 'dark' }));
   greebles(r, parts, r.int(8, 12), hull, (q) => [q.range(-w * 0.3, w * 0.3), q.range(len * 0.0, len * 0.4)]);
-  return { design: 'interceptor', parts, engines: [engine], hardpoints: { guns: [gun] } };
+  const wingY = -h * 0.1, under = wingY - 0.045 + SINK, over = wingY + 0.045 - SINK; // the wing plate is 0.09 thick
+  const rootTrail = [root, len * 0.42], tipTrail = [tip[0], tip[1] + 0.45];
+  const mid = (x) => (zAt(lead, tip, x) + zAt(rootTrail, tipTrail, x)) / 2;
+  const edge = (t) => { const x = root + span * t; return [x, over, zAt(lead, tip, x) + 0.1]; };
+  const s1 = root + span * 0.3, tipX = root + span * 0.75, spineZ = len * 0.12, bellyZ = len * 0.22;
+  const modX = 0.85, modZ = zAt(rootTrail, tipTrail, modX) - 0.35; // on the wing, beside the one engine
+  const hardpoints = {
+    guns: [gun], unit: 0.85,
+    secondary: [
+      { at: [s1, under, mid(s1)], mirror: true, dir: -1 },
+      { at: [0, topAt(spine, 0, spineZ) - SINK, spineZ], dir: 1 },
+      { at: [0, -halfAt(hull, bellyZ)[1] + SINK, bellyZ], dir: -1 },
+    ],
+    shield: { tip: [tipX, over, mid(tipX)], edge: [edge(0.15), edge(0.8)], flank: flankAt(hull, len * 0.02, 0, h * 0.5, len * 0.14), collar: collarAt(hull, len * 0.05) },
+    module: [-1, 1].map((side) => ({ at: [side * modX, over, modZ], dir: 1 })),
+  };
+  return { design: 'interceptor', parts, engines: [engine], hardpoints };
 }
 
 /** Broad and bulky: an armoured box hull, a framed canopy, stub wings carrying engine pods with guns, chin guns, twin rear engines. */
@@ -188,13 +232,14 @@ function gunshipDesign(r) {
   const armour = part('armour', 'chamfer', [w * 1.04, 0.14, len * 0.55], [0, h * 0.5, len * 0.12], { material: 'accent' });
   const postZ = -len * 0.3, postX = halfAt(glass, postZ)[0] - 0.01; // the frame's posts stand on the hull at the glass's edges
   const postLo = topAt(hull, postX, postZ) - SINK, postHi = topAt(glass, postX, postZ);
+  const wing = part('wing', 'chamfer', [podX - w * 0.45, 0.28, r.range(1.3, 1.7)], [(podX + w * 0.45) / 2, podY, podZ], { mirror: true });
   const parts = [
     hull,
     glass,
     part('cockpit', 'chamfer', [w * 0.5, 0.06, 0.06], [0, topAt(glass, 0, -len * 0.18) - 0.01, -len * 0.18], { material: 'dark' }),
     part('cockpit', 'chamfer', [0.06, postHi - postLo, 0.06], [postX, (postLo + postHi) / 2, postZ], { mirror: true, material: 'dark' }),
     armour,
-    part('wing', 'chamfer', [podX - w * 0.45, 0.28, r.range(1.3, 1.7)], [(podX + w * 0.45) / 2, podY, podZ], { mirror: true }),
+    wing,
   ];
   const podAt = parts.length, pod = nacelle(parts, [podX, podY, podZ], podR, podL, { material: 'accent', ring: 'dark' }), podCan = parts[podAt];
   const podGun = { at: [podX, podY - podR * 0.3, podZ - podL * 0.5 - 0.45], len: 1.3, r: 0.09, rings: 2 };
@@ -217,7 +262,24 @@ function gunshipDesign(r) {
   return {
     design: 'gunship', parts,
     engines: [...pair(...rear), ...pair(...pod)],
-    hardpoints: { guns: [podGun, chin] },
+    hardpoints: {
+      guns: [podGun, chin], unit: 1.3,
+      secondary: [
+        { at: [(w * 0.5 + podX - podR) / 2, podY - 0.14 + SINK, podZ], mirror: true, dir: -1 }, // under the stub wings (0.28 thick)
+        { at: [0, topAt(armour, 0, len * 0.02) - SINK, len * 0.02], dir: 1 },
+        { at: [0, -halfAt(hull, len * 0.25)[1] + SINK, len * 0.25], dir: -1 },
+      ],
+      shield: {
+        tip: [podX, podCan.pos[1] + halfAt(podCan, podZ - podL * 0.25)[1] - SINK, podZ - podL * 0.25],
+        edge: [[w * 0.55, podY + 0.14 - SINK, podZ - wing.size[2] / 2 + 0.12], [podX - podR - 0.05, podY + 0.14 - SINK, podZ - wing.size[2] / 2 + 0.12]],
+        flank: flankAt(hull, len * 0.08, h * 0.15, h * 0.35, len * 0.3),
+        collar: collarAt(hull, len * 0.32),
+      },
+      module: [-1, 1].map((side) => { // on the pods' tops toward the back, outboard of any radiator
+        const x = podX + 0.14, z = podZ + podL * 0.3;
+        return { at: [side * x, topAt(podCan, x, z) - SINK, z], dir: 1 };
+      }),
+    },
   };
 }
 

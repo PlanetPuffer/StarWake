@@ -7,8 +7,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { glowTexture, hullTexture } from './textures.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
+import { DRONE_COLOR } from './drone.js';
 
 const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
+const HEAT_COLOR = new THREE.Color(0xff3a1a); // the overdrive fins' glow while it runs
 const PANEL_SCALE = 0.42; // texture repeats per ship unit
 const SURFACE = {        // per finish: the painted materials' roughness, metalness and bump depth
   worn: { roughness: 0.72, metalness: 0.22, bumpScale: 0.035 },
@@ -178,6 +180,8 @@ function materialsFor(palette) {
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.glow).multiplyScalar(GLOW_BOOST), toneMapped: false }),
+    drone: new THREE.MeshBasicMaterial({ color: DRONE_COLOR.clone().multiplyScalar(GLOW_BOOST), toneMapped: false }), // the docked drone, as it flies
+    heat: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.5, metalness: 0.6, emissive: HEAT_COLOR, emissiveIntensity: 0 }), // the overdrive fins
   };
 }
 
