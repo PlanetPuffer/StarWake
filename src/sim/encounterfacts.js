@@ -49,7 +49,7 @@ const ENTRIES = {
   },
   leech: {
     name: 'Leech', description: 'Flies straight at you and latches on, draining your shield, then your hull.',
-    tip: 'Boost to shake it off: it is flung away, stunned.',
+    tip: 'Boost to shake it off: it is flung away, stunned. Or throw flares: they shake it off and lure it, and it burns on a flare.',
   },
   jelly: {
     name: 'Spore jelly', description: 'Drifts near you and pulses a shock ring that hurts and shoves. It bursts into spores when it dies.',
@@ -57,7 +57,7 @@ const ENTRIES = {
   },
   spore: {
     name: 'Spore', description: 'A small creature that homes in and pops against your hull. It soon withers.',
-    tip: 'Shoot them as they come, or outfly them until they wither.',
+    tip: 'Shoot them as they come, outfly them until they wither, or throw flares: a spore burns on the flare it chases.',
   },
   mimic: {
     name: 'Mimic', description: 'Looks like a rock and lies still until you come close, then circles you and lunges.',

@@ -746,8 +746,8 @@ export function createSim({
 
   /**
    * The flares module's press: `st.count` flares from the ship's tail, fanned over FLARE_ARC degrees centred on
-   * straight back in the wing plane and tilted FLARE_TILT up, as many as the pool has room for. Throwing flares is
-   * no weapon fire: a running cloak holds.
+   * straight back in the wing plane and tilted FLARE_TILT up, as many as the pool has room for. A throw sheds every
+   * latched leech. Throwing flares is no weapon fire: a running cloak holds.
    */
   function throwFlares(st) {
     const f = player.flight;
@@ -764,7 +764,9 @@ export function createSim({
       if (!sim.flares.spawn({ pos: _from, vel: _dir, life: st.burn, lure: st.lure })) break;
       thrown++;
     }
-    if (thrown > 0) emit({ type: 'flares', pos: _from.clone(), count: thrown });
+    if (thrown === 0) return;
+    emit({ type: 'flares', pos: _from.clone(), count: thrown });
+    for (const e of sim.enemies) if (e.alive && e.role === 'leech' && e.ai.mode === 'latched') shed(e, 0); // unstunned, so the flares lure it at once
   }
 
   /**
@@ -790,21 +792,53 @@ export function createSim({
     return hit;
   }
 
+  /** The nearest burning flare whose lure radius reaches `pos`, or null. */
+  function nearestLure(pos) {
+    let best = null, bestD = Infinity;
+    sim.flares.forEachAlive((fl) => {
+      const d = fl.flight.position.distanceTo(pos);
+      if (d <= fl.lure && d < bestD) { best = fl; bestD = d; }
+    });
+    return best;
+  }
+
   /** Every enemy homing missile not yet lured, inside a flare's lure radius, turns for the nearest such flare. */
   function lureMissiles() {
     if (sim.flares.activeCount === 0) return;
     sim.ordnance.forEachActive((o) => {
       if (o.owner !== 'enemy' || o.kind !== 'missile' || o.lured) return;
-      let best = null, bestD = Infinity;
-      sim.flares.forEachAlive((fl) => {
-        const d = fl.flight.position.distanceTo(o.pos);
-        if (d <= fl.lure && d < bestD) { best = fl; bestD = d; }
-      });
+      const best = nearestLure(o.pos);
       if (!best) return;
       o.target = best;
       o.targetId = best.id;
       o.lured = true;
     });
+  }
+
+  /** The creatures a flare lures: spores, and leeches not latched on. */
+  const lurable = (e) => e.alive && (e.role === 'spore' || (e.role === 'leech' && e.ai.mode !== 'latched'));
+  /** The flare creature `e` is lured to while it burns, or null (gone, or its slot reused by a later flare). */
+  const lureOf = (e) => (e.ai.lure?.alive && e.ai.lure.id === e.ai.lureId ? e.ai.lure : null);
+
+  /**
+   * Before the enemies decide, each step: a creature's lure ends with its flare, and a lurable creature not lured,
+   * inside a flare's lure radius, turns for the nearest such flare. One whose flare is gone comes back for the player.
+   */
+  function lureCreatures() {
+    for (const e of sim.enemies) {
+      if (!lurable(e)) continue;
+      e.ai.lure = lureOf(e) ?? (sim.flares.activeCount > 0 ? nearestLure(e.flight.position) : null);
+      e.ai.lureId = e.ai.lure?.id ?? 0;
+    }
+  }
+
+  /** A lured creature that reaches its flare burns on it, as a kill of the player's, and the flare goes. */
+  function burnOnLure(e) {
+    const fl = lureOf(e);
+    if (!fl || e.flight.position.distanceTo(fl.flight.position) > e.radius + FLARE_TOUCH) return false;
+    destroy(e, true);
+    flareOut(fl, true);
+    return true;
   }
 
   /** An enemy missile or mine that touches a flare goes off on it (a mine with its blast as usual), and the flare goes. */
@@ -1394,11 +1428,12 @@ export function createSim({
     for (const e of sim.enemies) {
       if (!e.alive) continue;
       const touching = (gap) => player.alive && e.flight.position.distanceTo(p.position) < player.radius + e.radius + gap;
+      if (lurable(e) && burnOnLure(e)) continue;
       if (e.role === 'leech') {
         const ai = e.ai;
         ai.cooldown = Math.max(0, ai.cooldown - dt);
         if (ai.mode !== 'latched') {
-          if (ai.cooldown > 0 || e.stun > 0 || riders >= LEECH_MAX || player.cloaked || !touching(LATCH_GAP)) continue;
+          if (ai.cooldown > 0 || e.stun > 0 || riders >= LEECH_MAX || player.cloaked || lureOf(e) || !touching(LATCH_GAP)) continue;
           ai.mode = 'latched';
           ai.shake = 0;
           ai.offset.set(rng.range(-0.4, 0.4), 0.55, rng.range(0.15, 0.6)).multiplyScalar(player.radius);
@@ -1451,13 +1486,13 @@ export function createSim({
     }
   }
 
-  /** A leech comes off: flung away from the hull, stunned, and unable to latch again for RELATCH. */
-  function shed(e) {
+  /** A leech comes off: flung away from the hull, stunned for `stun`, and unable to latch again for RELATCH. */
+  function shed(e, stun = SHED_STUN) {
     const p = player.flight;
     const out = _w.copy(e.ai.offset).applyQuaternion(p.quaternion).normalize();
     e.ai.mode = 'seek';
     e.ai.cooldown = RELATCH;
-    e.stun = Math.max(e.stun, SHED_STUN);
+    e.stun = Math.max(e.stun, stun);
     e.flight.position.copy(p.position).addScaledVector(out, player.radius + e.radius + LATCH_GAP + 1);
     e.flight.velocity.copy(p.velocity).addScaledVector(out, SHED_SPEED);
     emit({ type: 'leechShed', id: e.id });
@@ -2460,6 +2495,7 @@ export function createSim({
     }
 
     if (sim.boss) countFighters(sim.boss);
+    lureCreatures();
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
     ward();
 

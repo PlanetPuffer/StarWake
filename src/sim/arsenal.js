@@ -142,7 +142,7 @@ export const ITEMS = {
   },
   flares: {
     kind: 'module', name: 'Flares',
-    blurb: 'Throw a fan of flares behind you: enemy missiles chase them, and enemy shots that touch one go off on it.',
+    blurb: 'Throw a fan of flares behind you: enemy missiles, leeches and spores chase them, enemy shots that touch one go off on it, and the throw shakes off latched leeches.',
     base: { duration: 0, touch: 4 },
     l1: { count: 6, cooldown: 18, burn: 4, lure: 250 },
     l5: { count: 12, cooldown: 10, burn: 6, lure: 350 },
