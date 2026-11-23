@@ -1,9 +1,10 @@
 // Boot: wires the sim, the view, input, sound, HUD, screens, the dock and the
 // tuning panel to the fixed-step loop, and carries a run from sector to sector.
-// The game is in one of six modes:
+// The game is in one of seven modes:
 //   title   → the start screen over a still of a sector
 //   hangar  → between runs, in the dock: buy, choose the ship and the loadout, launch
 //   playing → the loop runs
+//   route   → through a warp gate: the warp tunnel and the route screen's cards (sim frozen, cursor free)
 //   paused  → Esc, losing pointer lock, or leaving the window/tab
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
 //   summary → the run is over and banked; Continue goes to the hangar
@@ -30,6 +31,7 @@ import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, createHud, entryLevel,
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
+import { createRouteScreen } from './ui/route.js';
 import { createFrameStats, probeText } from './ui/perf.js';
 
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
@@ -55,7 +57,7 @@ const DEBUG_KEYS = [
   ['Shift+9 / Shift+0 / Shift+−', 'Bring in a carrier / a dreadnought / a leviathan (no gate when it dies)'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
-  ['N', 'Jump to the next sector (no clear bonus)'],
+  ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
@@ -221,8 +223,7 @@ function route(ev) {
     case 'warp':
       hud.warpFlash();
       audio.warp();
-      run = advanceRun(run, sim, routeCards(run)[0]);
-      buildSector();
+      enterRoute();
       break;
     case 'pickup':
       hud.message(ev.kind === 'hull' ? 'HULL PATCHED' : `+${CHIP_CREDITS} CREDITS`, 1.2);
@@ -269,6 +270,7 @@ function frame(dt, alpha, interval = null) {
   const wash = passage === null ? 0 : entryLevel(passage);
   // A warp swaps the sim and view mid-list; the old sector's remaining events (none follow the warp) go with it.
   const events = view.frame(dt, alpha, aim.quaternion, wash);
+  if (mode === 'route') routeScreen.update(dt);
   for (const ev of events) route(ev);
   runTimers();
   const p = sim.player;
@@ -313,6 +315,7 @@ function recordFrame(interval, frameMs, events) {
 }
 
 function step(dt) {
+  if (mode === 'route') return; // the sim waits in the warp while the route is chosen
   const t0 = probe ? performance.now() : 0;
   view.beforeStep();
   if (sim.terrain) aim.level(SKY_UP, AIM_LEVEL_RATE, dt);
@@ -374,12 +377,35 @@ function finishRun() {
   progress = r.progress;
   saveProgress();
   storage.set('lastRun', r.summary);
-  if (mode === 'playing') stopPlaying();
+  if (mode === 'playing' || mode === 'route') stopPlaying();
+  routeScreen.hide(); // pagehide can come on the route screen
   panel.close(); // pagehide can come with the tuning panel or the dock open
   dock.close();
   setMode('summary');
   screens.showSummary(r.summary);
   if (document.pointerLockElement) document.exitPointerLock();
+}
+
+/**
+ * Through the gate: the warp tunnel round the ship and the next sector's cards over it. The mode changes before the
+ * mouse is let go, so losing the lock pauses nothing.
+ */
+function enterRoute() {
+  setMode('route');
+  input.fire = false;
+  input.secondary = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  view.setWarp();
+  routeScreen.show(routeCards(run), run.sector + 1);
+}
+
+/** A card is chosen: the run goes the way it names. */
+function takeRoute(card) {
+  hud.warpFlash();
+  routeScreen.hide();
+  run = advanceRun(run, sim, card);
+  buildSector();
+  play();
 }
 
 function openTuning() {
@@ -504,6 +530,8 @@ function debugKey(e) {
   }
 }
 
+const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute });
+
 const screens = createScreens(document.getElementById('screen'), {
   onStart: openHangar,
   onResume: play,
@@ -613,6 +641,9 @@ window.addEventListener('keydown', (e) => {
     else openTuning();
   } else if (e.code === 'KeyM') {
     setMuted(!audio.muted);
+  } else if (mode === 'route') {
+    const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+    if (i >= 0) routeScreen.choose(i);
   } else if (mode === 'playing' || mode === 'hangar') {
     debugKey(e);
   }
