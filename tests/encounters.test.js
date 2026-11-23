@@ -68,7 +68,7 @@ test('a death the player did not cause is not a defeat', () => {
 
 /** A stand-in for a finished sector's sim, as run.test.js has it, with its defeats. */
 const sectorSim = (defeated) => ({
-  score: 100, kills: 1, cleared: true, chips: 0, defeated, plan: { environment: 'belt' },
+  score: 100, kills: 1, cleared: true, chips: 0, bounty: 0, defeated, plan: { environment: 'belt' },
   player: {
     dmg: { hull: 30, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], selected: 0, modules: [], novaArmed: false,
   },

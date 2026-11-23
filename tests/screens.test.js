@@ -4,7 +4,7 @@ import { summaryRows } from '../src/ui/screens.js';
 
 const summary = (over = {}) => ({
   score: 4340, best: 9000, newBest: false, sector: 3, sectorsCleared: 2, kills: 14, credits: 654,
-  fromScore: 434, fromSectors: 200, fromChips: 20, assisted: false, ...over,
+  fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, assisted: false, ...over,
 });
 
 test('the run summary lists the score, best, sectors, kills and the credits with their breakdown', () => {
@@ -18,6 +18,10 @@ test('the run summary lists the score, best, sectors, kills and the credits with
     ['From sectors', '+200'],
     ['From chips', '+20'],
   ]);
+});
+
+test('credits from twists show when a twist paid any', () => {
+  assert.deepEqual(summaryRows(summary({ credits: 744, fromTwists: 90 })).slice(-2), [['From chips', '+20'], ['From twists', '+90']]);
 });
 
 test('a new best is marked on the score', () => {

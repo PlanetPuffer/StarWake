@@ -65,6 +65,16 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   waits, so take a break there. A **planet sector** says so on arrival and
   marks its planet from the start, dimmed until its one wave is down; then
   dive into the atmosphere to fight on the surface.
+- From sector 2 about half the cards carry a **twist**, named on the card with
+  what it pays, so you can take it or steer round it. An **ion storm** halves
+  your shield recharge (+40% credits if you clear the sector); an **elite
+  wave** makes the last wave fewer enemies with twice the hull and quicker
+  guns (+35%); an **ambush** skips the quiet arrival and brings the first wave
+  in from both sides at once (+25%); a **bounty** sends a named ace with four
+  times the hull, marked in red, that pays 100 credits plus 100 per sector
+  when you shoot it down; a **salvage field** doubles the drops and drifts
+  salvage in toward you. The twist is tagged under the wave line, and the run
+  summary shows what twists paid.
 - From sector 2 the field brings its **creatures**: mimic rocks hide among a
   belt's rocks and wake when you come close; nebulas are full of spore
   jellies, whose shock rings knock you about, and leeches, which latch onto
@@ -111,7 +121,7 @@ missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` / `Shift+Minus` 
 carrier / a dreadnought / a leviathan, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next
-environment type, `L` drop to this sector's planet surface and its ground targets, as a planet sector
+environment type, `T` rebuild this sector with the next twist (then none), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Shift+C` +1,000 credits (also in the hangar). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,

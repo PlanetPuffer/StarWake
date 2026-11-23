@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText } from '../src/ui/hud.js';
 import { createSim } from '../src/sim/world.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -235,4 +235,49 @@ test('the descent planet is marked from arrival, shut until the wave is down', (
   assert.equal(descentMark(planetLeg('wave', { stage: null })), null, 'a sector of space has no descent');
   assert.equal(descentMark(planetLeg('boss', { stage: 'orbit' })), null, 'the orbit leg has none');
   assert.equal(descentMark(planetLeg('descend', { alive: false })), null, 'nor a dead pilot');
+});
+
+// ---- Twists ----
+
+test('a twist is tagged under the phase line while its sector lasts', () => {
+  const tag = (twist, enemies = []) => twistTag({ twist, enemies });
+  assert.equal(tag(null), '');
+  assert.equal(tag('ion'), 'ION STORM · +40%');
+  assert.equal(tag('elite'), 'ELITE WAVE · +35%');
+  assert.equal(tag('ambush'), 'AMBUSH · +25%');
+  assert.equal(tag('salvage'), 'SALVAGE FIELD');
+  assert.equal(tag('bounty'), 'BOUNTY', 'before the ace comes');
+  assert.equal(tag('bounty', [{ ace: 'VEX', alive: true }]), 'BOUNTY · VEX');
+  assert.equal(tag('bounty', [{ ace: 'VEX', alive: false }]), 'BOUNTY', 'down, but not by you');
+  assert.equal(twistTag({ twist: 'bounty', enemies: [], bounty: 300 }), 'BOUNTY PAID · +300 CREDITS', 'shot down: what it paid stays up, whatever message follows the kill');
+});
+
+test('a twist says what it does on arrival; an ambush says it with its wave', () => {
+  assert.equal(twistNote('ion'), 'ION STORM · SHIELDS RECHARGE AT HALF RATE');
+  assert.equal(twistNote('elite'), 'ELITE WAVE AHEAD · +35% CREDITS IF CLEARED');
+  assert.equal(twistNote('bounty'), 'BOUNTY · AN ACE FLIES WITH THE ENEMY');
+  assert.equal(twistNote('salvage'), 'SALVAGE FIELD · MORE DROPS, AND SALVAGE DRIFTING IN');
+  assert.equal(twistNote('ambush'), '');
+  assert.equal(twistNote(null), '');
+});
+
+test('the elite wave reads ELITE WAVE on the phase line', () => {
+  const at = (waveIndex, extra = {}) => phaseLabel({ phase: 'wave', waveIndex, waveTotal: 3, twist: 'elite', ...extra });
+  assert.equal(at(1), 'WAVE 2/3');
+  assert.equal(at(2), 'ELITE WAVE 3/3');
+  assert.equal(at(0, { waveTotal: 1, stage: 'space' }), 'ELITE WAVE 1/1 · THEN DESCEND');
+});
+
+test('a wave says an ambush or an elite wave as it starts; a bounty says what the ace paid', () => {
+  assert.equal(waveText({ index: 1, total: 3 }), 'WAVE 2/3');
+  assert.equal(waveText({ index: 0, total: 3, ambush: true }), 'AMBUSH · WAVE 1/3');
+  assert.equal(waveText({ index: 2, total: 3, elite: true }), 'ELITE WAVE 3/3');
+  assert.equal(bountyText({ name: 'VEX', credits: 300 }), 'BOUNTY · VEX DOWN · +300 CREDITS');
+});
+
+test("a twisted sector's arrival says what its twist does on a second line, inside the arrival", () => {
+  const sim = createSim({ seed: 11, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: 'ion' } });
+  assert.equal(arrivalText(sim), `SECTOR 3 · ${placeLabel(sim)}\nION STORM · SHIELDS RECHARGE AT HALF RATE`);
+  const ambush = createSim({ seed: 11, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: 'ambush' } });
+  assert.equal(arrivalText(ambush), `SECTOR 3 · ${placeLabel(ambush)}`, 'an ambush says itself with its wave');
 });

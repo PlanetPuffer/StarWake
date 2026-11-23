@@ -15,6 +15,7 @@ export function summaryRows(s) {
     ['From sectors', plus(s.fromSectors)],
     ['From chips', plus(s.fromChips)],
   ];
+  if (s.fromTwists > 0) rows.push(['From twists', plus(s.fromTwists)]);
   if (s.assisted) rows.push(['Assisted run', 'no best score']);
   return rows;
 }

@@ -27,7 +27,8 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, createHud, entryLevel, objectiveText, scoreText, slotHint, targetDownText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, createHud, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
+import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
@@ -59,6 +60,7 @@ const DEBUG_KEYS = [
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
+  ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['P', 'Frame probe on / off: the worst recent frame, split by part'],
@@ -174,9 +176,10 @@ function route(ev) {
       break;
     case 'boundary': hud.message(ev.inside ? 'BACK IN THE SECTOR' : 'LEAVING THE SECTOR — TURNING BACK', 2.5); break;
     case 'waveStart':
-      hud.message(`WAVE ${ev.index + 1}/${ev.total}`, 2);
+      hud.message(waveText(ev), 2);
       audio.waveHorn();
       break;
+    case 'bounty': hud.message(bountyText(ev), 2.5); break;
     case 'sectorClear': hud.message(`${BOSS_NAMES[ev.role]} DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
     case 'bossWarning':
       hud.message(`WARNING · ${BOSS_NAMES[ev.role]} INBOUND`, BOSS_DELAY);
@@ -482,6 +485,19 @@ function debugRebuild(seed) {
   return true;
 }
 
+/**
+ * Debug: this sector again from its space leg with the next twist in TWIST_IDS order, then none, then the first;
+ * says which. Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ */
+function debugTwist() {
+  if (!sim.player.alive) return;
+  run.assisted = true;
+  const order = [...TWIST_IDS, null];
+  run = { ...run, twist: order[(order.indexOf(run.twist) + 1) % order.length], leg: 'space', carry: null };
+  buildSector();
+  if (!run.twist) hud.message('NO TWIST', 1.5);
+}
+
 /** Debug keys. Any that changes the fight marks the run assisted, so it sets no best score. */
 function debugKey(e) {
   if (e.shiftKey && e.code === 'KeyC') {
@@ -523,6 +539,9 @@ function debugKey(e) {
       break;
     case 'KeyL':
       debugSurface();
+      break;
+    case 'KeyT':
+      debugTwist();
       break;
     case 'KeyN':
       // With Shift: this sector again as a seed of the next environment type, so every type is easy to visit.
