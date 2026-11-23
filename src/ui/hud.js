@@ -3,7 +3,7 @@
 // nose points (warm when a shot would land), a bracket and lead marker on the
 // sim's target, edge arrows for off-screen enemies, hit flashes, centre
 // messages, the sector and its wave, the score and combo, the warp gate and FPS. Without pointer lock it also draws the cursor
-// as a steer marker with the dead zone, and says why the mouse isn't held.
+// as a small dot (with the dead zone's ring until steering starts), and says briefly why the mouse isn't held.
 // Secondaries get a panel (charges and recharge per slot), a lock diamond that
 // closes onto the seeker's target, paint marks for the swarm and a charge ring
 // for the lance. Modules (E/F) get a row above it: an icon per module with its
@@ -13,7 +13,7 @@ import { ROLE_STATS, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
 import { BOSS_PHASES } from '../sim/boss.js';
-import { MODULE_KEYS, STEER_DEAD_ZONE, cursorSteering } from '../input/input.js';
+import { MODULE_KEYS, STEER_DEAD_ZONE } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 
@@ -42,9 +42,10 @@ export function entryLevel(t) {
   if (t <= ENTRY_HOLD) return 1;
   return smooth((ENTRY_TIME - t) / (ENTRY_TIME - ENTRY_HOLD));
 }
-export const LOCK_NOTICE = 'MOUSE LOCK UNAVAILABLE HERE · HOLD THE CURSOR OFF-CENTRE TO TURN · CHROME OR EDGE CAN LOCK IT';
-export const RELOCK_NOTICE = 'CLICK TO LOCK THE MOUSE · UNTIL THEN, HOLD THE CURSOR OFF-CENTRE TO TURN';
-export const CENTRE_HINT = 'BRING THE CURSOR INTO THE RING TO START STEERING';
+export const LOCK_NOTICE = 'NO MOUSE LOCK HERE · STEER WITH THE CURSOR OFF-CENTRE';
+export const RELOCK_NOTICE = 'CLICK TO LOCK THE MOUSE';
+export const CENTRE_HINT = 'BRING THE CURSOR INTO THE RING TO STEER';
+const NOTICE_SECONDS = 4; // the lock notice shows this long, then fades until it changes
 
 /** Why a number key did nothing: secondary slot `slot` (0-based) is still to buy, or open with nothing in it. */
 export function slotHint(slot, loadout) {
@@ -53,14 +54,43 @@ export function slotHint(slot, loadout) {
 }
 
 /**
- * What the HUD says about the mouse, or '' for nothing: after a refused lock, either that this page can't lock
- * (no lock has ever landed here) or that a click will lock it, plus a hint while cursor steering waits for the
- * cursor to come to the centre.
+ * What the HUD says about the mouse, in one line, or '' for nothing: after a refused lock, either that this page
+ * can't lock (no lock has ever landed here) or that a click will lock it.
  */
-export function lockNotice({ locked, lockPending, lockFailed, lockWorked, steerArmed }) {
+export function lockNotice({ locked, lockPending, lockFailed, lockWorked }) {
   if (locked || lockPending || !lockFailed) return '';
-  const reason = lockWorked ? RELOCK_NOTICE : LOCK_NOTICE;
-  return steerArmed ? reason : `${reason}\n${CENTRE_HINT}`;
+  return lockWorked ? RELOCK_NOTICE : LOCK_NOTICE;
+}
+
+/** Whether the cursor steers: the mouse is neither held nor about to be. */
+const cursorSteers = ({ locked, lockPending }) => !locked && !lockPending;
+
+/** The hint while cursor steering waits for the cursor to come to the centre, or ''. */
+export const steerHint = (input) => (cursorSteers(input) && !input.steerArmed ? CENTRE_HINT : '');
+
+/** Which steering marks show: the ring only while it calls the cursor in, the cursor's dot while the cursor steers. */
+export function steerMarks(input) {
+  const steering = cursorSteers(input);
+  return { ring: steering && !input.steerArmed, dot: steering };
+}
+
+/**
+ * A clock for a notice that shows for `seconds` and then fades: `step(text, dt)` says whether `text` shows, a new
+ * non-empty text showing afresh.
+ */
+export function noticeClock(seconds) {
+  let shown = '', left = 0;
+  return {
+    step(text, dt) {
+      if (text !== shown) {
+        shown = text;
+        left = seconds;
+        return text !== '';
+      }
+      left -= dt;
+      return text !== '' && left > 0;
+    },
+  };
 }
 
 /** One row per equipped secondary for the HUD panel: its key, name, charges and recharge progress (1 when full). */
@@ -240,8 +270,7 @@ export function createHud(root) {
   root.replaceChildren();
   const overlay = svg('svg', { class: 'hud-svg' }, root);
   const deadZone = svg('circle', { class: 'dead-zone' }, overlay);
-  const steerLine = svg('line', { class: 'steer-line' }, overlay);
-  const steer = svg('circle', { class: 'steer', r: 6 }, overlay);
+  const steer = svg('circle', { class: 'steer', r: 3 }, overlay);
   const aimCircle = svg('circle', { class: 'aim', r: 10 }, overlay);
   const sight = svg('path', { class: 'sight', d: 'M-14 0h8M6 0h8M0 -14v8M0 6v8' }, overlay);
   const lead = svg('rect', { class: 'lead', width: 12, height: 12, transform: 'rotate(45)' }, overlay);
@@ -305,8 +334,9 @@ export function createHud(root) {
   probeEl.hidden = true;
   const msg = el('div', 'message', root);
   const noticeEl = el('div', 'lock-notice', root);
+  const hintEl = el('div', 'steer-hint', root);
   const cloakTint = el('div', 'cloak-tint', root);
-  let noticeShown = '';
+  const notice = noticeClock(NOTICE_SECONDS);
   let msgTimer = 0;
 
   // Bottom right: the module row above the secondary panel. Rows are rebuilt only when the equipped set changes.
@@ -468,29 +498,23 @@ export function createHud(root) {
       aimCircle.setAttribute('cx', cx); aimCircle.setAttribute('cy', cy);
       overlay.classList.toggle('dead', !p.alive);
 
-      // Unlocked (and no lock on its way): the cursor is the steering input, so draw it, the dead zone, and why.
-      // Until the cursor has been to the centre the marker is dim and the ring calls it in.
-      const unlocked = !input.locked && !input.lockPending;
-      document.body.toggleAttribute('data-unlocked', unlocked);
-      const notice = lockNotice(input);
-      if (notice !== noticeShown) {
-        noticeEl.textContent = notice;
-        noticeEl.classList.toggle('show', notice !== '');
-        noticeShown = notice;
-      }
+      // Unlocked (and no lock on its way): the cursor steers, so it is drawn as a dot in place of the hidden pointer.
+      // Until it has been to the centre the dead zone's ring calls it in, with a hint; the lock notice says why for
+      // a few seconds and fades.
+      const marks = steerMarks(input);
+      document.body.toggleAttribute('data-unlocked', marks.dot);
+      const said = lockNotice(input);
+      noticeEl.textContent = said;
+      noticeEl.classList.toggle('show', notice.step(said, dt));
+      const hint = steerHint(input);
+      hintEl.textContent = hint;
+      hintEl.classList.toggle('show', hint !== '');
       const dz = STEER_DEAD_ZONE * Math.min(width, height) / 2;
       deadZone.setAttribute('cx', cx); deadZone.setAttribute('cy', cy); deadZone.setAttribute('r', dz);
-      deadZone.style.display = unlocked ? '' : 'none';
-      deadZone.classList.toggle('call', !input.steerArmed);
-      const c = cursorSteering(input) ? input.cursor : null;
+      deadZone.style.display = marks.ring ? '' : 'none';
+      const c = marks.dot ? input.cursor : null;
       steer.style.display = c ? '' : 'none';
-      steer.classList.toggle('idle', !input.steerArmed);
-      steerLine.style.display = c && input.steerArmed && p.alive && Math.hypot(c.x - cx, c.y - cy) > dz ? '' : 'none';
-      if (c) {
-        steer.setAttribute('cx', c.x); steer.setAttribute('cy', c.y);
-        steerLine.setAttribute('x1', cx); steerLine.setAttribute('y1', cy);
-        steerLine.setAttribute('x2', c.x); steerLine.setAttribute('y2', c.y);
-      }
+      if (c) { steer.setAttribute('cx', c.x); steer.setAttribute('cy', c.y); }
 
       // One arrow per enemy that flies on its own (a boss's parts ride on it; ground targets have their own markers)
       // and has shown itself (a dormant mimic has not), as many as the pool holds (a jelly's brood can take the
