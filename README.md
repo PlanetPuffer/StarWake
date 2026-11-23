@@ -115,6 +115,13 @@ dive into the marked planet's atmosphere to fight on its surface, then climb pas
 the ceiling to meet the boss back in space. The ground targets are optional;
 climbing out early only costs their bonus.
 
+Each surface's big scenery stands in **formations**: a big piece with lower ones
+leaning in and rubble at its foot, on ridges and at the foot of slopes, with
+open ground between. Rocky worlds have spire clusters and slab stacks; ice,
+blade crowns and pressure ridges; deserts, hoodoos and leaning slabs, and now
+and then a great arch; lava, basalt columns and cinder cones; oceans, lines of
+sea stacks in the shallows and rocks along the coast.
+
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
 pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
 missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` / `Shift+Minus` a

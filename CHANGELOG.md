@@ -484,6 +484,17 @@ All notable changes to Starwake are recorded here. The format follows
     drifting in). The HUD tags the twist under the wave line and says what it
     does on arrival; the run summary has a From twists line.
   - Debug key `T` rebuilds the sector with the next twist.
+- **Formations:** the big scenery on planet surfaces stands in designed groups
+  in place of a scatter of the same few shapes.
+  - Each formation is a big piece, two to five lower ones leaning in or broken,
+    and rubble at its foot. About 15 to 35 stand on a map, on ridges, at the
+    foot of slopes and, on oceans, along the coast, with open ground between.
+  - Rocky: spire clusters and slab stacks. Ice: blade crowns and pressure
+    ridges. Desert: hoodoo groups and leaning slabs, and at most two great
+    arches a map (often none), thick-legged and layered in colour, in place of
+    the thin arches. Lava: basalt column clusters and cinder cones. Ocean:
+    sea-stack lines in the shallows and coastal rocks.
+  - Every piece has its own proportions and a rough, uneven surface.
 - **Readable enemies:** every enemy type wears one light colour, so you can
   see enemies against space and tell what they are.
   - The colour is on its engine flames, its lights and a rim round its hull,
