@@ -404,6 +404,21 @@ All notable changes to Starwake are recorded here. The format follows
     timed ring fades over its last second. The breaching hit has its own
     crack and metallic punch.
   - A guard's death still tears the same 12% off its boss, breach or not.
+- **Your ship shows what it carries** (the first part of the hangar rework):
+  every item you fit adds its own hardware to the ship, in flight too.
+  - The primary sets the guns: pulse keeps the plain cannons, scatter a
+    shrouded triple barrel, rail a slim barrel between glowing rails. Shots
+    leave from the fitted barrel's muzzle.
+  - Each secondary hangs in its own slot: slot 1 under the wings, slot 2 on
+    the spine, slot 3 under the belly. A seeker, a swarm pod or a mine rack
+    each looks different.
+  - The shield shows as emitters (standard, rapid), armour plates (bulwark)
+    or a glowing collar (nova). Modules sit on the left (E) and right (F).
+  - The drone rides docked on its cradle and is gone while it is out.
+    Overdrive's fins glow hot while it runs.
+  - An open slot with nothing in it shows a bare mount; a slot you have not
+    bought shows nothing. The hull itself, its size and its engines are
+    unchanged, and so are the enemies.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

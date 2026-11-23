@@ -3,17 +3,17 @@
 import * as THREE from 'three';
 import { glowTexture } from './textures.js';
 
-const COLOR = new THREE.Color(0x8ff0ff);
+export const DRONE_COLOR = new THREE.Color(0x8ff0ff);
 const RADIUS = 0.9;
 
 export function createDroneView(scene) {
   const group = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.OctahedronGeometry(RADIUS),
-    new THREE.MeshBasicMaterial({ color: COLOR.clone().multiplyScalar(2.4), toneMapped: false }),
+    new THREE.MeshBasicMaterial({ color: DRONE_COLOR.clone().multiplyScalar(2.4), toneMapped: false }),
   );
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTexture(), color: COLOR.clone().multiplyScalar(0.7),
+    map: glowTexture(), color: DRONE_COLOR.clone().multiplyScalar(0.7),
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // fog tints additive glows into haze
   }));
   halo.scale.setScalar(RADIUS * 7);

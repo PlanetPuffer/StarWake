@@ -4,6 +4,11 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Hangar hardware (PR #35)
+
+- The docked drone is a rounded pod (`hardware.js`, a sphere) but flies as a diamond (`render/drone.js`, an
+  octahedron), so it changes shape at launch. The part kit has no octahedron; two cones or a 4-sided shape would match.
+
 ## Surfaces: sites and landmarks (PRs #26, #27)
 
 - Every site shares one `polygonOffset` material, so the paving and the structures share one depth bias.
