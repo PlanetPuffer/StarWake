@@ -934,7 +934,7 @@ export function createSim({
     const tough = sim.difficulty.hull;
     const looks = createRng(look);
     const shipPlan = planShip(looks, role);
-    const palette = pickPalette(looks, isCreature(role) ? 'creature' : 'raider');
+    const palette = pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role);
     if (stats.disguised) palette.rock = plan.material;
     const enemy = makeShip(role, shipPlan, palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open

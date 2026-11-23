@@ -453,6 +453,18 @@ All notable changes to Starwake are recorded here. The format follows
   - Defeats are saved with your progress when a run ends; mid-run, the
     pause screen's dock counts the run so far too. Reset progress keeps
     them.
+- **Readable enemies:** every enemy type wears one light colour, so you can
+  see enemies against space and tell what they are.
+  - The colour is on its engine flames, its lights and a rim round its hull,
+    so it shows from the front as well as behind (a mimic shows no rim: it
+    still passes for a rock). The hull's paint still varies from ship to ship.
+  - By what they do: red shoots bolts (darts, strafers, gunboats), amber hurts
+    on contact (rammers, mimics), violet aims a beam (snipers), orange fires
+    missiles or lays mines (frigates, minelayers), green shelters the others
+    (shield drones), pale gold is a boss and its parts, lime latches on
+    (leeches) and pink pulses and spores (jellies, spores). Ground targets
+    keep their own markers.
+  - Each Encounters entry shows its colour and what it means.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

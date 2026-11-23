@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { glowTexture, hullTexture } from './textures.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_COLOR } from './drone.js';
+import { ENEMY_FINISHES } from '../gen/palettes.js';
 
 const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
 const HEAT_COLOR = new THREE.Color(0xff3a1a); // the overdrive fins' glow while it runs
@@ -17,6 +18,49 @@ const SURFACE = {        // per finish: the painted materials' roughness, metaln
   clean: { roughness: 0.5, metalness: 0.55, bumpScale: 0.045 },
 };
 const FLESH = { roughness: 0.42, metalness: 0, emissiveIntensity: 0.45 }; // a creature's skin: smooth and wet, no panels, faintly lit from within
+export const RIM_STRENGTH = 0.35; // an enemy's rim at the hull's very edge, as a share of its type colour
+
+/**
+ * The rim (an enemy's palette `rim`): light of the type colour added toward the hull's edge, where it turns away from
+ * the view, so the silhouette shows against space. One function for every rim, so they share one program; each
+ * material carries its own colour (`userData.rim`).
+ */
+function rimPatch(shader) {
+  shader.uniforms.uRim = this.userData.rim;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('uniform vec3 emissive;', 'uniform vec3 emissive;\nuniform vec3 uRim;')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += uRim * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );');
+}
+
+/** A painted part's material in `finish` and `color`; with a `rim` colour (an enemy's), it wears that rim. */
+function paintedMaterial(finish, color, rim) {
+  const material = finish === 'flesh'
+    ? new THREE.MeshStandardMaterial({ color, emissive: color, ...FLESH })
+    : new THREE.MeshStandardMaterial({ color, map: hullTexture(finish), bumpMap: hullTexture(finish), ...SURFACE[finish] });
+  if (rim !== undefined) {
+    material.userData.rim = { value: new THREE.Color(rim).multiplyScalar(RIM_STRENGTH) };
+    material.onBeforeCompile = rimPatch;
+  }
+  return material;
+}
+
+/**
+ * A hidden, rimmed hull of every finish an enemy can wear. The rim makes an enemy's hull a program of its own, and
+ * enemies arrive after the view compiles: the view adds these first, so the first enemy of a sector compiles nothing.
+ */
+export function rimSwatches() {
+  const object = new THREE.Group();
+  object.visible = false;
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  for (const finish of ENEMY_FINISHES) object.add(new THREE.Mesh(geometry, paintedMaterial(finish, 0xffffff, 0xffffff)));
+  return {
+    object,
+    dispose() {
+      geometry.dispose();
+      for (const mesh of object.children) mesh.material.dispose();
+    },
+  };
+}
 
 /** A cloaked ship's opacity at `time`: a faint, uneven flicker between 0.08 and 0.2. */
 export function cloakOpacity(time) {
@@ -166,11 +210,7 @@ export function shipGeometries(plan) {
  * draws its rock parts like the field's rocks of that kind.
  */
 function materialsFor(palette) {
-  const flesh = palette.finish === 'flesh';
-  const tex = flesh ? null : hullTexture(palette.finish);
-  const painted = flesh
-    ? (color) => new THREE.MeshStandardMaterial({ color, emissive: color, ...FLESH })
-    : (color) => new THREE.MeshStandardMaterial({ color, map: tex, bumpMap: tex, ...SURFACE[palette.finish] });
+  const painted = (color) => paintedMaterial(palette.finish, color, palette.rim);
   const rock = ROCK_LOOKS[palette.rock ?? 'rock'];
   return {
     rock: new THREE.MeshStandardMaterial({ color: rock.tints[0], roughness: rock.roughness, metalness: rock.metalness }),

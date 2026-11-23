@@ -7,7 +7,7 @@ import { createPlanet, createStar } from './bodies.js';
 import { createAsteroids } from './asteroids.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
-import { buildShipMesh, cloakOpacity } from './ships.js';
+import { buildShipMesh, cloakOpacity, rimSwatches } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
@@ -217,8 +217,10 @@ export function createView(sim, gfx) {
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
 
-  // Compile every material now, hidden effects included, so the first shot, hit, missile or blast of the
-  // sector compiles no shader mid-fight (a compile can stall a frame for a long while on some systems).
+  // Compile every material now, hidden effects and enemy hulls included, so the first enemy, shot, hit, missile or
+  // blast of the sector compiles no shader mid-fight (a compile can stall a frame for a long while on some systems).
+  const swatches = rimSwatches();
+  root.add(swatches.object);
   gfx.compile();
 
   return {
@@ -306,6 +308,7 @@ export function createView(sim, gfx) {
       flares.dispose();
       marks.dispose();
       effects.dispose();
+      swatches.dispose();
       camera.remove(streaks.object);
       streaks.dispose();
       scene.remove(root);

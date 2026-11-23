@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { planShip, ROLE_RADIUS } from '../src/gen/shipplan.js';
-import { pickPalette } from '../src/gen/palettes.js';
+import { pickPalette, typeColor, TYPE_COLORS } from '../src/gen/palettes.js';
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
@@ -104,6 +104,41 @@ test('pickPalette returns four colours per faction', () => {
     for (const k of ['body', 'accent', 'glow', 'dark']) {
       assert.ok(Number.isInteger(pal[k]) && pal[k] >= 0 && pal[k] <= 0xffffff, `${faction}.${k}`);
     }
+  }
+});
+
+// The spec's groups: what each enemy's lights say it does.
+const GROUPS = {
+  red: ['dart', 'strafer', 'gunboat'], amber: ['rammer', 'mimic'], violet: ['sniper'], orange: ['frigate', 'minelayer'],
+  green: ['shielder'], gold: ['carrier', 'dreadnought', 'leviathan'], lime: ['leech'], pink: ['jelly', 'spore'],
+};
+const rgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+const apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+
+test('every enemy type wears its group colour; ground targets, parts and your ships wear none', () => {
+  assert.deepEqual(Object.keys(TYPE_COLORS).sort(), Object.keys(GROUPS).sort());
+  for (const [group, roles] of Object.entries(GROUPS)) for (const role of roles) assert.equal(typeColor(role), TYPE_COLORS[group], role);
+  for (const role of ['flak', 'generator', 'hive', 'turret', 'hangar', 'vent', 'coil', 'node', ...SHIPS]) assert.equal(typeColor(role), null, role);
+  for (const c of Object.values(TYPE_COLORS)) assert.ok(c.name && c.meaning, 'a colour with no name or meaning');
+});
+
+test("the type colours are far apart, and far from your own ship's lights", () => {
+  const hexes = Object.values(TYPE_COLORS).map((c) => c.hex);
+  for (let i = 0; i < hexes.length; i++) for (let j = i + 1; j < hexes.length; j++) assert.ok(apart(hexes[i], hexes[j]) >= 60, `${hexes[i].toString(16)} near ${hexes[j].toString(16)}`);
+  for (let s = 0; s < 3; s++) {
+    const own = pickPalette(createRng(s), 'player').glow;
+    for (const h of hexes) assert.ok(apart(h, own) >= 60, `${h.toString(16)} near the player's ${own.toString(16)}`);
+  }
+});
+
+test("a role's colour sets the glow and the rim, and leaves the paint the seed picked", () => {
+  for (let s = 0; s < 20; s++) {
+    const plain = pickPalette(createRng(s), 'raider'), dart = pickPalette(createRng(s), 'raider', 'dart');
+    assert.equal(dart.glow, TYPE_COLORS.red.hex);
+    assert.equal(dart.rim, TYPE_COLORS.red.hex);
+    for (const k of ['body', 'accent', 'dark', 'finish']) assert.equal(dart[k], plain[k], `seed ${s} ${k}`);
+    assert.equal(plain.rim, undefined);
+    assert.equal(pickPalette(createRng(s), 'creature', 'hive').rim, undefined, 'a ground target got a rim');
   }
 });
 

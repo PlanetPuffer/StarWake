@@ -146,6 +146,14 @@ test('where they are found', () => {
   assert.ok(found('spore').places.some((p) => /jell/i.test(p)) && found('spore').places.some((p) => /hive/i.test(p)));
 });
 
+test("an entry names its type's colour; ground targets have none", async () => {
+  const { TYPE_COLORS } = await import('../src/gen/palettes.js');
+  assert.equal(encounterFacts('dart').color, TYPE_COLORS.red);
+  assert.equal(encounterFacts('shielder').color, TYPE_COLORS.green);
+  assert.equal(encounterFacts('leviathan').color, TYPE_COLORS.gold);
+  for (const id of ['flak', 'generator', 'hive', 'silo']) assert.equal(encounterFacts(id).color, null, id);
+});
+
 test('a boss lists its parts, each with its own weaknesses', () => {
   const parts = (id) => encounterFacts(id).parts.map((p) => p.role);
   assert.deepEqual(parts('carrier'), ['turret', 'hangar']);

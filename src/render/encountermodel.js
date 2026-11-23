@@ -35,7 +35,7 @@ function shipModel(role, look) {
   const looks = createRng(look);
   const plan = planShip(looks, role);
   const stats = ROLE_STATS[role];
-  const palette = pickPalette(looks, stats.creature ? 'creature' : 'raider');
+  const palette = pickPalette(looks, stats.creature ? 'creature' : 'raider', role);
   if (stats.disguised) palette.rock = 'rock'; // a mimic wears its field's rock; here, plain rock
   const group = new THREE.Group();
   const add = (p) => {
