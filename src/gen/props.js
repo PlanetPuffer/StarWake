@@ -1,56 +1,44 @@
-// Props: the things standing on a surface, scattered per chunk from the seed so the sim and the view always agree.
-// Small ones (under 8 units) are only to look at and to read speed by; big ones (30–150 units) are solid, each a few
-// spheres the sim puts in its obstacle grid. Density comes from a noise field, so props gather in fields and leave
-// open ground between.
+// Props: the things standing on a surface, from the seed per chunk so the sim and the view always agree. Small ones
+// (under 8 units) are only to look at and to read speed by, scattered per chunk by a density field so they gather in
+// fields and leave open ground between. Big ones (30–150 units) are solid, each a few spheres the sim puts in its
+// obstacle grid, and stand in formations (formations.js): designed groups placed where the ground suggests, with wide
+// open stretches between them. A formation, with the rubble at its foot, belongs to its anchor's chunk.
 import { createRng } from '../core/rng.js';
 import { createNoise3D } from '../core/noise.js';
+import { SURFACE } from './terrain.js';
+import { FORMATIONS, FORMATION_GAP, FORMATION_REACH, buildFormation, feetOf, groupSuit, normalUp, reachOf, spheresOf } from './formations.js';
 
 /** The side of the square chunks props are scattered in (the surface's drawn chunks are the same). */
 export const PROP_CHUNK = 320;
+const NEAR = Math.ceil(FORMATION_GAP / PROP_CHUNK); // chunks each way a rival proposal can lie within FORMATION_GAP
 
-const SMALL_TRIES = 60;      // tries per chunk for small props…
-const BIG_TRIES = 6;         // …and for big ones; the density field keeps some share of each
+const SMALL_TRIES = 60;      // tries per chunk for small props; the density field keeps some share of them
 const DENSITY_SCALE = 450;   // the density field's feature size, in units
 const SINK = 0.15;           // a prop's base sinks this share of its size under the lowest ground round it
 const RING = 16;             // points on each ring round a foot checked for its lowest and highest ground…
 const RINGS = [0.35, 0.7, 1.1]; // …at these shares of its radius (out past it, where the drawn shape's jitter reaches),
                              // so a crevasse under it is not missed
-const ARCH_LEG = 0.125;      // an arch's legs are this share of its span in radius
 const RELIEF = 3;            // a base whose ground rises or falls more than this many times its size is a cliff edge
 const WET_BIG_DEPTH = 4;     // a big prop standing in water needs at least this much of it, and at most this share
 const WET_BIG_SUNK = 0.5;    // of its height under the surface (one deeper would stand unseen under the water)…
 const WET_SMALL_DEPTH = 5;   // …and a small one (a reef head) at most this much
-const TAPER = 0.6;           // a column's top sphere is this share of its base's radius
-const SPACING = 1.2;         // spheres in a stack are at most this many times the smaller radius apart
-const EPS = 2;               // the slope's finite difference
+const CANDIDATES = 8;        // a chunk proposes a formation at the best-suited of this many spots in it, for any of its groups…
+const SUIT_MIN = 0.25;       // …if that suits it at least this well (see groupSuit)
+const OUTRANK = 0.25;        // a proposal's priority is its suit plus up to this much chance
+const RUBBLE = [6, 14];      // small props at a formation's foot…
+const RUBBLE_TRIES = 160;    // …from this many tries, round the foot of a piece…
+const RUBBLE_OUT = 3;        // …out to this many times its size
+const ARCH_SLOTS = [[0, 0.3], [1, 0.4], [2, 0.3]]; // a desert map's great arches: how many, and how often
 
-const kind = (name, shape, size, { height = null, minUp = 0.85, wet = false } = {}) => ({ name, shape, size, height, minUp, wet });
+const kind = (name, shape, size, { minUp = 0.85, wet = false } = {}) => ({ name, shape, size, minUp, wet });
 
-/**
- * Per biome, the small and big kinds of prop: shape, base radius range (`size`; an arch's is its span), height range
- * (a small prop's height follows its size), the least normal `y` it stands on, and whether it stands in water.
- */
+/** Per biome, the small kinds of prop: shape, base radius range, the least normal `y` it stands on, and whether it stands in water. */
 export const PROP_KINDS = Object.freeze({
-  rocky: {
-    small: [kind('boulder', 'lump', [1.5, 3.5]), kind('scree', 'lump', [0.8, 1.6])],
-    big: [kind('spire', 'column', [8, 14], { height: [50, 120], minUp: 0.6 }), kind('slab', 'column', [12, 18], { height: [30, 50], minUp: 0.75 })],
-  },
-  ice: {
-    small: [kind('shard', 'cone', [0.8, 2.5])],
-    big: [kind('pillar', 'column', [6, 10], { height: [40, 90], minUp: 0.75 }), kind('blade', 'column', [5, 8], { height: [60, 130], minUp: 0.6 })],
-  },
-  desert: {
-    small: [kind('shrub', 'shrub', [1, 2.5]), kind('stone', 'lump', [1, 2.5])],
-    big: [kind('arch', 'arch', [25, 45], { height: [40, 80] }), kind('growth', 'column', [4, 6], { height: [30, 60], minUp: 0.75 })],
-  },
-  lava: {
-    small: [kind('spike', 'cone', [0.8, 2.5]), kind('vent', 'cone', [2, 3.5])],
-    big: [kind('tower', 'column', [7, 12], { height: [50, 130], minUp: 0.6 }), kind('basalt', 'column', [10, 16], { height: [30, 55], minUp: 0.75 })],
-  },
-  ocean: {
-    small: [kind('reef head', 'lump', [1.5, 3.5], { wet: true }), kind('scrub', 'shrub', [1, 2.2]), kind('rock', 'lump', [1, 2.5])],
-    big: [kind('sea stack', 'column', [12, 20], { height: [40, 100], wet: true })],
-  },
+  rocky: [kind('boulder', 'lump', [1.5, 3.5]), kind('scree', 'lump', [0.8, 1.6])],
+  ice: [kind('shard', 'cone', [0.8, 2.5])],
+  desert: [kind('shrub', 'shrub', [1, 2.5]), kind('stone', 'lump', [1, 2.5])],
+  lava: [kind('spike', 'cone', [0.8, 2.5]), kind('vent', 'cone', [2, 3.5])],
+  ocean: [kind('reef head', 'lump', [1.5, 3.5], { wet: true }), kind('scrub', 'shrub', [1, 2.2]), kind('rock', 'lump', [1, 2.5])],
 });
 
 /** A small prop's height for its shape and size: lumps are squat, cones and shrubs taller, all under 8. */
@@ -64,49 +52,18 @@ export function fieldChunks(half) {
   return out;
 }
 
-/** A stack of spheres up from (x, y, z) to `height`, tapering from `radius` to TAPER × it. */
-function column(x, y, z, radius, height) {
-  const spheres = [];
-  let h = 0;
-  while (h <= height) {
-    const r = radius * (1 - (1 - TAPER) * Math.min(1, h / height));
-    spheres.push({ pos: [x, y + h, z], radius: r });
-    if (h === height) break;
-    h = Math.min(height, h + r * SPACING);
-  }
-  return spheres;
-}
-
-/** An arch's spheres: two legs at ±span/2 along `yaw`, joined by a half circle peaking at `height`. */
-function arch(x, y, z, span, height, yaw) {
-  const r = span * ARCH_LEG, half = span / 2, legTop = height - half;
-  const dx = Math.cos(yaw), dz = Math.sin(yaw);
-  const spheres = [...column(x - dx * half, y, z - dz * half, r, legTop), ...column(x + dx * half, y, z + dz * half, r, legTop)]
-    .map((s) => ({ pos: s.pos, radius: r }));
-  const steps = Math.max(2, Math.ceil((Math.PI * half) / (r * SPACING)));
-  for (let k = 1; k < steps; k++) {
-    const a = Math.PI * (k / steps);
-    spheres.push({ pos: [x - dx * half * Math.cos(a), y + legTop + half * Math.sin(a), z - dz * half * Math.cos(a)], radius: r });
-  }
-  return spheres;
-}
-
 /**
- * The props of `terrain` for `seed`, kept out of `clearings` ([{ x, z, r }]): `chunk(i, j)` gives chunk (i, j)'s,
- * which covers [i, i + 1) × [j, j + 1) chunk sides, the same every time; `big(i, j)` its big ones alone, without
- * scattering the small (what the sim needs).
+ * The props of `terrain` for `seed`, kept out of `clearings` ([{ x, z, r }]): `chunk(i, j)` gives chunk (i, j)'s
+ * (its formation's pieces and rubble, then its small scatter), the same every time; `big(i, j)` its formation's
+ * pieces alone (what the sim needs).
  */
 export function createProps(terrain, seed, clearings) {
-  const kinds = PROP_KINDS[terrain.plan.biome];
+  const biome = terrain.plan.biome;
+  const smallKinds = PROP_KINDS[biome];
   const density = createNoise3D(createRng(seed).fork('props'));
-  const full = new Map(), bigs = new Map(); // by chunk key: its whole scatter, and its big props alone
+  const full = new Map(), bigs = new Map(), proposals = new Map(); // by chunk key
   const level = terrain.plan.liquid?.level ?? -Infinity;
 
-  /** The ground's normal y at (x, z) (the ground's, under any liquid). */
-  const up = (x, z) => {
-    const dx = terrain.heightAt(x + EPS, z) - terrain.heightAt(x - EPS, z), dz = terrain.heightAt(x, z + EPS) - terrain.heightAt(x, z - EPS);
-    return (2 * EPS) / Math.hypot(dx, 2 * EPS, dz);
-  };
   /** The lowest and highest ground under `feet` ([[x, z, r]]), each sampled at its centre and on RINGS rings: [low, high]. */
   const relief = (feet) => {
     let low = Infinity, high = -Infinity;
@@ -124,44 +81,111 @@ export function createProps(terrain, seed, clearings) {
     }
     return [low, high];
   };
-  /** Where a prop of `shape` stands on the ground: [[x, z, r]], one foot, or one under each leg of an arch. */
-  const feetOf = (shape, x, z, s, yaw) => {
-    if (shape !== 'arch') return [[x, z, s]];
-    const half = s / 2, dx = Math.cos(yaw) * half, dz = Math.sin(yaw) * half;
-    return [[x - dx, z - dz, s * ARCH_LEG], [x + dx, z + dz, s * ARCH_LEG]];
-  };
   const cleared = (x, z, reach) => clearings.some((c) => Math.hypot(x - c.x, z - c.z) <= c.r + reach);
-  /** Whether the ground at (x, z) suits `k`: dry for a dry kind, water of the right depth for a wet one. */
-  const footing = (k, big, x, z) => {
+  /** Whether the ground at (x, z) suits a prop: dry for a dry one, water of the right depth for a wet one. */
+  const footing = (wet, big, x, z) => {
     const depth = level - terrain.heightAt(x, z);
-    if (!k.wet) return depth <= 0;
+    if (!wet) return depth <= 0;
     return big ? depth >= WET_BIG_DEPTH : depth > 0 && depth <= WET_SMALL_DEPTH;
   };
 
-  /** Chunk (i, j)'s props: its big ones, then (with `small`) its small ones, which draw on after the big ones'. */
-  function scatter(i, j, small) {
+  /** A small prop of kind `k` at (x, z), or null where it cannot stand. */
+  function small(k, x, z, s, yaw) {
+    if (!footing(k.wet, false, x, z) || (!k.wet && normalUp(terrain, x, z) < k.minUp) || cleared(x, z, s)) return null;
+    const [low, high] = relief([[x, z, s]]);
+    if (high - low > RELIEF * s) return null;
+    return { kind: k.name, shape: k.shape, big: false, wet: k.wet, x, y: low - SINK * s, z, size: s, height: Math.min(7.5, s * SMALL_HEIGHT[k.shape]), yaw, spheres: [] };
+  }
+
+  /** A formation's piece standing on the ground (its `y` and spheres set), or null where it cannot. */
+  function place(p) {
+    if (!footing(p.wet, true, p.x, p.z) || (!p.wet && normalUp(terrain, p.x, p.z) < p.minUp)) return null;
+    if (cleared(p.x, p.z, reachOf(p))) return null;
+    const [low, high] = relief(feetOf(p));
+    if (high - low > RELIEF * p.size) return null;
+    const y = low - SINK * p.size;
+    if (p.wet && level - y > WET_BIG_SUNK * p.height) return null;
+    const placed = { ...p, big: true, y };
+    placed.spheres = spheresOf(placed);
+    return placed;
+  }
+
+  // A desert's great arches: up to two chunks of the arena, drawn once for the map, that always propose one.
+  const arches = new Set();
+  if (biome === 'desert') {
+    const r = createRng(seed).fork('arches');
+    let roll = r.next(), count = 0;
+    for (const [n, odds] of ARCH_SLOTS) { if (roll < odds) { count = n; break; } roll -= odds; }
+    const arena = fieldChunks(SURFACE.half).filter(([i, j]) => Math.abs((i + 0.5) * PROP_CHUNK) < SURFACE.half && Math.abs((j + 0.5) * PROP_CHUNK) < SURFACE.half);
+    while (arches.size < count) arches.add(r.pick(arena).join(','));
+  }
+
+  /**
+   * Chunk (i, j)'s proposal: the best-suited of CANDIDATES spots in it and the group it suits (its biome's groups in a
+   * drawn order, the first best winning), built there (its pieces, anchor first), with a priority (its suit, plus up to
+   * OUTRANK of chance) and the rng its rubble draws on; null when nowhere suits (SUIT_MIN) or it cannot stand there.
+   * A great arch's chunk proposes the arch and outranks any rival.
+   */
+  function proposal(i, j) {
+    const key = `${i},${j}`;
+    if (proposals.has(key)) return proposals.get(key);
+    const rng = createRng(seed).fork(`formation ${i} ${j}`);
+    const arch = arches.has(key);
+    const groups = arch ? ['great arch'] : rng.chance(0.5) ? FORMATIONS[biome] : [...FORMATIONS[biome]].reverse();
+    let best = null;
+    for (let t = 0; t < CANDIDATES; t++) {
+      const x = (i + rng.next()) * PROP_CHUNK, z = (j + rng.next()) * PROP_CHUNK;
+      if (cleared(x, z, FORMATION_REACH)) continue;
+      for (const group of groups) {
+        const suit = groupSuit(terrain, group, x, z, WET_BIG_DEPTH);
+        if (suit >= SUIT_MIN && (!best || suit > best.suit)) best = { x, z, suit, group };
+      }
+    }
+    let p = null;
+    if (best) {
+      const priority = arch ? Infinity : best.suit + OUTRANK * rng.next(), build = rng.fork('build');
+      const pieces = buildFormation(best.group, best, build, { place, terrain, wetDepth: WET_BIG_DEPTH })
+        .map((q) => ({ ...q, group: best.group, formation: key }));
+      if (pieces.length > 0) p = { ...best, priority, pieces, rng: build };
+    }
+    proposals.set(key, p);
+    return p;
+  }
+
+  /** Chunk (i, j)'s formation: its pieces (anchor first) and its rubble; none unless its proposal outranks every rival's within FORMATION_GAP. */
+  function formation(i, j) {
+    const p = proposal(i, j);
+    if (!p) return { pieces: [], rubble: [] };
+    for (let di = -NEAR; di <= NEAR; di++) {
+      for (let dj = -NEAR; dj <= NEAR; dj++) {
+        const q = di || dj ? proposal(i + di, j + dj) : null;
+        if (q && q.priority > p.priority && Math.hypot(q.x - p.x, q.z - p.z) < FORMATION_GAP) return { pieces: [], rubble: [] };
+      }
+    }
+    const { pieces, rng } = p, id = `${i},${j}`;
+    const anchor = pieces[0], want = rng.int(...RUBBLE), rubble = [];
+    for (let t = 0; t < RUBBLE_TRIES && rubble.length < want; t++) {
+      const k = rng.pick(smallKinds), at = rng.pick(pieces), a = rng.range(0, Math.PI * 2), d = rng.range(at.size, at.size * RUBBLE_OUT);
+      const x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d;
+      if (Math.hypot(x - anchor.x, z - anchor.z) > 1.3 * FORMATION_REACH) continue;
+      const q = small(k, x, z, rng.range(...k.size), rng.range(0, Math.PI * 2));
+      if (q) rubble.push({ ...q, formation: id });
+    }
+    return { pieces, rubble };
+  }
+
+  /** Chunk (i, j)'s small scatter. */
+  function scatter(i, j) {
     const r = createRng(seed).fork(`props ${i} ${j}`);
     const x0 = i * PROP_CHUNK, z0 = j * PROP_CHUNK;
     const out = [];
-    for (const big of small ? [true, false] : [true]) {
-      for (let t = 0; t < (big ? BIG_TRIES : SMALL_TRIES); t++) {
-        const k = r.pick(big ? kinds.big : kinds.small);
-        const x = x0 + r.next() * PROP_CHUNK, z = z0 + r.next() * PROP_CHUNK;
-        const keep = r.next(), s = r.range(...k.size), hgt = k.height ? r.range(...k.height) : 0, yaw = r.range(0, Math.PI * 2);
-        if (keep > density(x / DENSITY_SCALE, 0.5, z / DENSITY_SCALE) * 0.5 + 0.5) continue;
-        if (!footing(k, big, x, z) || (!k.wet && up(x, z) < k.minUp)) continue;
-        const size = k.shape === 'arch' ? s / 2 : s;
-        const feet = feetOf(k.shape, x, z, s, yaw);
-        if (cleared(x, z, k.shape === 'arch' ? size + s * ARCH_LEG : size)) continue;
-        if (big && out.some((p) => p.big && Math.hypot(p.x - x, p.z - z) < p.size + size)) continue;
-        const [low, high] = relief(feet);
-        if (high - low > RELIEF * size) continue;
-        const y = low - SINK * size;
-        if (big && k.wet && level - y > WET_BIG_SUNK * hgt) continue;
-        const height = big ? hgt : Math.min(7.5, s * SMALL_HEIGHT[k.shape]);
-        const spheres = !big ? [] : k.shape === 'arch' ? arch(x, y, z, s, hgt, yaw) : column(x, y, z, s, hgt);
-        out.push({ kind: k.name, shape: k.shape, big, x, y, z, size, height, yaw, spheres });
-      }
+    for (let t = 0; t < SMALL_TRIES; t++) {
+      const k = r.pick(smallKinds);
+      const x = x0 + r.next() * PROP_CHUNK, z = z0 + r.next() * PROP_CHUNK;
+      const keep = r.next(), s = r.range(...k.size), yaw = r.range(0, Math.PI * 2);
+      if (keep > density(x / DENSITY_SCALE, 0.5, z / DENSITY_SCALE) * 0.5 + 0.5) continue;
+      const p = small(k, x, z, s, yaw);
+      if (p) out.push(p);
     }
     return out;
   }
@@ -169,12 +193,16 @@ export function createProps(terrain, seed, clearings) {
   return {
     chunk(i, j) {
       const key = `${i},${j}`;
-      if (!full.has(key)) full.set(key, scatter(i, j, true));
+      if (!full.has(key)) {
+        const f = formation(i, j);
+        bigs.set(key, f.pieces);
+        full.set(key, [...f.pieces, ...f.rubble, ...scatter(i, j)]);
+      }
       return full.get(key);
     },
     big(i, j) {
       const key = `${i},${j}`;
-      if (!bigs.has(key)) bigs.set(key, full.has(key) ? full.get(key).filter((p) => p.big) : scatter(i, j, false));
+      if (!bigs.has(key)) bigs.set(key, formation(i, j).pieces);
       return bigs.get(key);
     },
   };
