@@ -168,3 +168,53 @@ test('point defense leaves the player and enemy ordnance alone', () => {
   assert.equal(health(sim), full);
   assert.equal(events.filter((e) => e.type === 'intercept').length, 0);
 });
+
+/** A run's surface (sector 6, so the director sends groups while the objective stands), the player held high over the start. */
+function surfaceRun() {
+  const sim = createSim({ seed: 2, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 6, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+  sim.invincible = true;
+  return sim;
+}
+/** The gaps the director draws after a group each time, over `times` groups (fliers cleared so each one fits). */
+function gaps(sim, times) {
+  const out = [];
+  for (let i = 0; i < times; i++) {
+    sim.spawnTimer = 0;
+    for (const e of sim.enemies) if (!e.grounded && !e.hidden) e.alive = false;
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    if (sim.spawnTimer > 0) out.push(sim.spawnTimer);
+  }
+  return out;
+}
+
+test('while a dish stands, surface groups come 0.6 times as far apart; two dishes the same; as before once they fall', () => {
+  const sim = surfaceRun();
+  holdPlayer(sim, new Vector3(0, sim.terrain.surfaceAt(0, 0) + 300, 0));
+  const plain = gaps(sim, 12);
+  assert.ok(plain.length >= 8 && plain.every((g) => g >= 6 - DT && g <= 10), plain.map((g) => g.toFixed(2)).join(' '));
+  const dishes = [sim.spawnGround('radar', 400, 400, 1, { objective: false }), sim.spawnGround('radar', -400, 400, 2, { objective: false })];
+  const quick = gaps(sim, 12);
+  assert.ok(sim.radar);
+  assert.ok(quick.length >= 8 && quick.every((g) => g >= 3.6 - DT && g <= 6), quick.map((g) => g.toFixed(2)).join(' '));
+  dishes[0].alive = false;
+  assert.ok(gaps(sim, 6).every((g) => g >= 3.6 - DT && g <= 6), 'one dish standing still counts');
+  dishes[1].alive = false;
+  const after = gaps(sim, 6);
+  assert.equal(sim.radar, false);
+  assert.ok(after.every((g) => g >= 6 - DT && g <= 10), after.map((g) => g.toFixed(2)).join(' '));
+});
+
+test("a radar halves a ground gun's spread", () => {
+  const spread = (withRadar) => {
+    const sim = field();
+    const gun = sim.spawnGround('flak', dryX(sim), 0);
+    if (withRadar) sim.spawnGround('radar', dryX(sim) + 60, 60);
+    const at = gun.flight.position.clone().add(new Vector3(0, 300, 100));
+    const dirs = watch(sim, 30, at).filter((e) => e.type === 'shot' && e.id === gun.id).map((e) => e.dir);
+    const mean = dirs.reduce((s, d) => s.add(d), new Vector3()).normalize();
+    return dirs.reduce((s, d) => s + d.angleTo(mean), 0) / dirs.length;
+  };
+  const ratio = spread(true) / spread(false);
+  assert.ok(ratio > 0.35 && ratio < 0.65, `spread ratio ${ratio.toFixed(2)}`);
+});

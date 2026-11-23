@@ -217,7 +217,9 @@ const SPOT_GRID = 40;          // ground spots are drawn from a grid this fine o
 const PROP_START_CLEAR = 150;  // props keep this far from the surface's start…
 export const SPOT_CLEAR = TARGET_FOOTPRINT + 30; // …and from each ground spot
 const MIMIC_BURIED = 0.4;      // a dormant mimic on the ground sits this share of its radius over it
-const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this often (seconds) while the objective stands
+const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this often (seconds) while the objective stands,
+const RADAR_GAP = 0.6;         // this share as long while a radar dish stands (several do not stack),
+const RADAR_SPREAD = 0.5;      // when ground guns' spread is this share of the raiders'
 const NONE = Object.freeze([]);
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
@@ -436,6 +438,7 @@ export function createSim({
     bounty: 0,          // credits paid for an ace shot down in this leg (see twists.js)
     pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', pos: new Vector3(), vel: new Vector3(), life: 0, alive: false, salvage: false })),
     spawnTimer: 0,
+    radar: false, // a radar dish stands: surface groups come sooner and ground guns aim truer
     firstContact: true, // the sector's first group comes from ahead, crossing
     drainEvents() {
       const out = events;
@@ -1398,7 +1401,7 @@ export function createSim({
   function fireEnemy(ship, aim) {
     const f = ship.flight;
     nextMuzzle(ship, _v);
-    spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), tuning.enemySpread, rng, _n);
+    spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1), rng, _n);
     _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
     if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
       emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
@@ -2234,7 +2237,7 @@ export function createSim({
     if (MAX_ENEMIES - freeEnemies() < (nextFlier === 'dart' ? DART_PACK : 1)) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
     nextFlier = null;
-    sim.spawnTimer = rng.range(...SURFACE_GAP);
+    sim.spawnTimer = rng.range(...SURFACE_GAP) * (sim.radar ? RADAR_GAP : 1);
   }
 
   /**
@@ -2634,6 +2637,7 @@ export function createSim({
   function step(dt, controls) {
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
+    sim.radar = sim.enemies.some((e) => e.alive && e.role === 'radar');
     refreshPlayerParams();
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);
