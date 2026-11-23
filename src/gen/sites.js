@@ -49,7 +49,7 @@ export const STRUCTURES = Object.freeze({
 });
 
 /** What stands in each kind of site, besides its targets: [kind, count] and rows of tanks or clusters of pods. */
-const LAYOUTS = {
+export const LAYOUTS = {
   outpost: { walls: true, pieces: [['bunker', 2], ['mast', 2], ['silo', 1]], rows: [['tank', 3]] },
   camp: { walls: false, pieces: [['silo', 2], ['mast', 3], ['bunker', 1]], rows: [['tank', 4]] },
   nest: { walls: false, pieces: [['spire', 6]], rows: [['pod', 3], ['pod', 2]] },

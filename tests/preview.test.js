@@ -116,10 +116,43 @@ test('no WebGL leaves a working, empty preview', () => {
   const { plan, palette } = look('wayfarer');
   assert.doesNotThrow(() => {
     preview.show(plan, palette);
+    preview.showModel(() => assert.fail('a model built with nowhere to draw it'));
+    preview.clear();
     preview.setView('blueprint');
     preview.resize(400, 300);
     preview.start();
     preview.stop();
   });
   assert.deepEqual(preview.project([[0, 0, 0], [1, 0, 0]]), [null, null]);
+});
+
+// ---- The Encounters tab's models ----
+
+const { encounterDesigns, encounterModel } = await import('../src/render/encountermodel.js');
+const { ENCOUNTER_IDS } = await import('../src/sim/encounters.js');
+
+test('every entry has a model, centred, inside the radius it gives', () => {
+  for (const id of ENCOUNTER_IDS) {
+    const { object, radius } = encounterModel(id, 0);
+    assert.ok(Number.isFinite(radius) && radius > 0, `${id}: radius ${radius}`);
+    object.updateMatrixWorld(true);
+    const sphere = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());
+    assert.ok(sphere.center.length() < radius * 0.02, `${id}: centred at ${sphere.center.toArray()}`);
+    assert.ok(sphere.radius <= radius * 1.0001, `${id}: reaches ${sphere.radius} past its radius ${radius}`);
+    disposeTree(object);
+  }
+});
+
+test("a role's designs come in turn, and a boss comes whole", () => {
+  for (const id of ['dart', 'jelly', 'carrier']) {
+    const n = encounterDesigns(id);
+    assert.ok(n >= 2, `${id}: ${n} designs`);
+    const seen = Array.from({ length: n + 1 }, (_, step) => encounterModel(id, step).object.userData.design);
+    assert.equal(new Set(seen.slice(0, n)).size, n, `${id}: ${seen}`);
+    assert.equal(seen[n], seen[0], `${id}: the designs do not wrap`);
+  }
+  assert.equal(encounterDesigns('silo'), 1);
+  const leviathan = encounterModel('leviathan', 0).object;
+  assert.equal(leviathan.userData.parts, 16, 'the leviathan without its body and nodes'); // 12 segments, 4 nodes
+  assert.equal(encounterModel('carrier', 0).object.userData.parts, 6);
 });

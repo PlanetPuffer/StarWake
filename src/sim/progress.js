@@ -1,9 +1,10 @@
 // What the player owns between runs, what it costs, and what it arms. Saved progress holds what you own (credits,
-// best score, ships, upgrade tracks, item levels, open slots); the loadout says what you equip. The sim is armed
+// best score, ships, upgrade tracks, item levels, open slots, what you have defeated); the loadout says what you equip. The sim is armed
 // from the two combined, so a stale or sandbox loadout can never arm more than you own. A saved record may come from
 // an older build or be garbage, so mergeProgress repairs it field by field, as mergeLoadout does.
 import { ITEMS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS, mergeLoadout } from './loadout.js';
+import { mergeDefeats } from './encounters.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship'];
 export const SHIPS = {
@@ -52,8 +53,13 @@ export function startingProgress(shipSeed) {
   return {
     credits: 0, best: 0, shipSeed, ships: ['wayfarer'], ship: 'wayfarer',
     tracks: { hull: MIN_LEVEL, engines: MIN_LEVEL, boost: MIN_LEVEL }, items: { ...STARTING_ITEMS },
-    secondarySlots: 1, moduleSlots: 1,
+    secondarySlots: 1, moduleSlots: 1, defeated: {},
   };
+}
+
+/** Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters you have defeated. */
+export function resetProgress(progress, shipSeed) {
+  return { ...startingProgress(shipSeed), defeated: { ...progress.defeated } };
 }
 
 export const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -66,7 +72,7 @@ const cleanCount = (n, max) => (Number.isInteger(n) && n >= 1 && n <= max ? n : 
 /**
  * A fresh, valid progress record from whatever was saved. Known items with a numeric level stay owned (levels
  * clamped to 1–5); the starting items and the Wayfarer are always owned. `shipSeed` is used only when the saved one
- * is not a u32.
+ * is not a u32. Of the defeats, only known ids with a whole count above 0 stay.
  */
 export function mergeProgress(saved, shipSeed) {
   const src = isRecord(saved) ? saved : {};
@@ -88,6 +94,7 @@ export function mergeProgress(saved, shipSeed) {
     items,
     secondarySlots: cleanCount(src.secondarySlots, MAX_SECONDARY_SLOTS),
     moduleSlots: cleanCount(src.moduleSlots, MAX_MODULE_SLOTS),
+    defeated: mergeDefeats(src.defeated),
   };
 }
 

@@ -434,6 +434,22 @@ All notable changes to Starwake are recorded here. The format follows
   - Tabs work with the arrow keys. On a narrow window the ship sits above
     the cards. Without WebGL the dock still works and says the ship view is
     unavailable.
+- **Encounters** (the third part of the hangar rework): a third tab in the
+  dock, in violet, listing the 22 enemies and breakable structures in four
+  sections (ships, creatures, ground, bosses).
+  - Each is a ??? tile until you have destroyed one: a player kill, or a
+    structure brought down. A boss counts when the boss itself dies. The
+    header reads how many of the 22 you have defeated.
+  - A defeated entry shows its model turning (stepping through its
+    designs), how many you have destroyed, its class and traits, what it is
+    and how it fights, its weaknesses layer by layer (each kind of damage's
+    multiplier, from the same table the game uses, with the weapons that deal
+    each kind), its base hull, shield and points, where it is found and from
+    which sector, and a tip. A boss's entry also lists its parts and their
+    weaknesses.
+  - Defeats are saved with your progress when a run ends; mid-run, the
+    pause screen's dock counts the run so far too. Reset progress keeps
+    them.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

@@ -8,6 +8,8 @@ import { hulkSpheres } from '../gen/hulks.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
+import { isEncounter } from './encounters.js';
+import { bossParts, trailLength } from './bossparts.js';
 import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
@@ -31,7 +33,7 @@ import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { DART_PACK, bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
-  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
+  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
 } from './boss.js';
 
@@ -365,6 +367,7 @@ export function createSim({
   const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
+    defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is cloaked)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
@@ -432,11 +435,9 @@ export function createSim({
       host.fighters = 0;
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.parts = [];
-      const looks = createRng(host.look).fork('parts');
-      const kindLook = {}; // its parts of a kind match (its turrets, its bays, its vents)
-      for (const m of host.plan.mounts ?? []) kindLook[m.kind] ??= looks.int(0, 0xffffffff);
-      for (const m of host.plan.mounts ?? []) addPart(host, planShip(createRng(kindLook[m.kind]), m.kind), m);
-      if (host.plan.body) layBody(host, looks);
+      const parts = bossParts(host.plan, host.look);
+      if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
+      for (const p of parts) addPart(host, p.plan, typeof p.mount.on === 'number' ? { ...p.mount, on: host.parts[p.mount.on] } : p.mount);
       sim.boss = host;
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       return host;
@@ -914,25 +915,6 @@ export function createSim({
     return part;
   }
 
-  /**
-   * A leviathan's body: its segments one after another down its trail, each SPACING of its own share of the head's
-   * radius behind the one before, then a node on the back of each of its plan's `nodes`.
-   */
-  function layBody(host, looks) {
-    const coilLook = looks.int(0, 0xffffffff), nodeLook = looks.int(0, 0xffffffff);
-    let dist = 0;
-    const coils = host.plan.body.map(({ size }) => {
-      dist += SPACING * size * host.radius;
-      return { radius: size * host.radius, dist };
-    });
-    host.trail = createTrail(host.flight, dist + TRAIL_STEP);
-    const segments = coils.map(({ radius, dist: d }) => addPart(host, planShip(createRng(coilLook), 'coil', radius), { kind: 'coil', dist: d }));
-    for (const i of host.plan.nodes) {
-      const seg = segments[i];
-      addPart(host, planShip(createRng(nodeLook), 'node'), { kind: 'node', on: seg, pos: [0, seg.radius * 0.8, 0], normal: [0, 1, 0] });
-    }
-  }
-
   /** Debug: blow up (unscored) every enemy that `match`es, the broods they burst into as well. */
   function raze(match) {
     do {
@@ -1057,6 +1039,7 @@ export function createSim({
     }
     if (byPlayer) {
       sim.kills++;
+      defeat(ship.role);
       scoreKill(ship);
       dropFrom(ship);
     }
@@ -1066,6 +1049,11 @@ export function createSim({
     const host = ship.mount?.host;
     if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, byPlayer, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
+  }
+
+  /** One more `id` destroyed by the player, when it is one of the encounters (a boss's parts are not). */
+  function defeat(id) {
+    if (isEncounter(id)) sim.defeated[id] = (sim.defeated[id] ?? 0) + 1;
   }
 
   /**
@@ -1820,6 +1808,7 @@ export function createSim({
     rebuildObstacleGrid();
     const k = STRUCTURES[s.kind], points = s.points * sim.combo, pos = new Vector3(s.x, s.y + k.height / 2, s.z);
     sim.score += points;
+    defeat(s.kind);
     if (sim.comboTimer > 0) sim.comboTimer = COMBO_WINDOW;
     emit({ type: 'structureDown', id: s.id, kind: s.kind, points, pos });
     emit({ type: 'explode', pos: pos.clone(), size: Math.max(k.radius, k.height / 4), id: -1, role: s.kind });
