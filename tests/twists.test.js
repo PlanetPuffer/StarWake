@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { TWISTS, TWIST_IDS, bountyFor, twistReward } from '../src/sim/twists.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, sectorOptions } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
+import { waveSize } from '../src/sim/run.js';
+import { Vector3 } from 'three';
+import { ION_REGEN, MAGNET, SALVAGE_DROPS, createSim } from '../src/sim/world.js';
+import { forwardOf, rightOf } from '../src/sim/flight.js';
+import { DT, controls } from './simkit.js';
 
 /** A stand-in for a finished sector's (or leg's) sim: only the fields the run reads. */
 const left = (over = {}) => ({
@@ -90,4 +95,94 @@ test('endRun pays the twist credits', () => {
   delete saved.fromTwists;
   assert.equal(mergeSummary(saved).fromTwists, 0, 'a summary saved before twists reads 0');
   assert.equal(mergeSummary(cleared).fromTwists, cleared.fromTwists);
+});
+
+// ---- In the sim: ion storm, salvage field, ambush ----
+
+/** A sector-3 sim (invincible) with `twist`; `extra` for a planet sector's leg. */
+const twistSim = (twist, extra = {}, seed = 3) => {
+  const sim = createSim({
+    seed, environment: 'belt', surface: extra.stage === 'surface' ? { biome: 'rocky' } : null,
+    sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist, ...extra },
+  });
+  sim.invincible = true;
+  return sim;
+};
+const ofType = (events, type) => events.filter((e) => e.type === type);
+
+test('an ion storm halves the shield\'s recharge, in space only', () => {
+  const plain = twistSim(null).player.dmg.regenRate;
+  const ion = twistSim('ion');
+  assert.equal(ion.twist, 'ion');
+  assert.equal(ion.player.dmg.regenRate, ION_REGEN * plain);
+  const surface = twistSim('ion', { planet: true, stage: 'surface' });
+  assert.equal(surface.twist, null, 'the surface keeps its own rules');
+  assert.equal(surface.player.dmg.regenRate, plain);
+  assert.equal(twistSim('ion', { planet: true, stage: 'orbit' }).twist, 'ion', 'the orbit leg is in space');
+});
+
+/** A dart killed by a player bolt, held still `ahead` of the ship; the step's events. */
+function playerKill(sim, ahead = -80) {
+  const f = sim.player.flight;
+  const dir = forwardOf(f.quaternion, new Vector3()).multiplyScalar(Math.sign(ahead));
+  const e = sim.spawnEnemy('dart', f.position.clone().addScaledVector(dir, Math.abs(ahead)));
+  e.stun = 100;
+  e.flight.velocity.set(0, 0, 0);
+  sim.projectiles.spawn({ pos: e.flight.position.clone().addScaledVector(dir, -4), vel: dir.clone().multiplyScalar(300), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  sim.step(DT, controls(sim));
+  assert.equal(e.alive, false);
+  return sim.drainEvents();
+}
+
+test('a salvage field drops more', () => {
+  const drops = (twist) => {
+    const sim = twistSim(twist);
+    let n = 0;
+    for (let i = 0; i < 400; i++) {
+      n += ofType(playerKill(sim), 'drop').filter((d) => !d.salvage).length;
+      for (const p of sim.pickups) p.alive = false;
+    }
+    return n;
+  };
+  const plain = drops(null), salvage = drops('salvage');
+  assert.ok(salvage >= SALVAGE_DROPS * 0.8 * plain, `${salvage} drops against ${plain}`);
+});
+
+test('a salvage field drifts salvage in during the fight', () => {
+  const sim = twistSim('salvage');
+  const seen = [];
+  for (let i = 0; i < 40 / DT; i++) {
+    sim.step(DT, controls(sim));
+    for (const d of ofType(sim.drainEvents(), 'drop')) if (d.salvage) seen.push(d.pos.distanceTo(sim.player.flight.position));
+  }
+  assert.ok(seen.length >= 5, `${seen.length} pieces of salvage in 40 s`);
+  for (const d of seen) assert.ok(d > MAGNET && d < 150, `salvage ${d.toFixed(0)} from the ship`);
+  const plain = twistSim(null);
+  let none = 0;
+  for (let i = 0; i < 40 / DT; i++) {
+    plain.step(DT, controls(plain));
+    none += ofType(plain.drainEvents(), 'drop').filter((d) => d.salvage).length;
+  }
+  assert.equal(none, 0);
+});
+
+test('an ambush skips the quiet arrival and comes from both sides', () => {
+  const sim = twistSim('ambush');
+  const sides = new Set();
+  let first = null;
+  for (let i = 0; i < 4 / DT; i++) {
+    sim.step(DT, controls(sim));
+    const events = sim.drainEvents();
+    first ??= events;
+    const right = rightOf(sim.player.flight.quaternion, new Vector3());
+    for (const s of ofType(events, 'spawn')) sides.add(Math.sign(s.ship.flight.position.clone().sub(sim.player.flight.position).dot(right)));
+  }
+  assert.deepEqual(ofType(first, 'waveStart').map((e) => [e.index, e.ambush]), [[0, true]]);
+  assert.equal(sim.enemies.filter((e) => e.wave === 0).length, waveSize(3, 0), 'the whole first wave is there within 4 s');
+  assert.ok(sides.has(1) && sides.has(-1), 'from both sides');
+  const plain = twistSim(null);
+  plain.step(DT, controls(plain));
+  assert.equal(plain.phase, 'arrive');
+  for (let i = 0; i < 4 / DT; i++) plain.step(DT, controls(plain));
+  assert.ok(ofType(plain.drainEvents(), 'waveStart').every((e) => !e.ambush));
 });

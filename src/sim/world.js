@@ -89,6 +89,15 @@ export const DROP_LIFE = 20;
 export const MAGNET = 50;       // a drop this close is pulled to the ship
 export const MAX_PICKUPS = 12;
 
+// Twists (see twists.js), in a sector's space legs.
+export const ION_REGEN = 0.5;     // an ion storm: the shield recharges at this share of its rate
+export const SALVAGE_DROPS = 2;   // a salvage field: kills drop this many times as often…
+export const SALVAGE_EVERY = 6;   // …and a piece of salvage drifts in this often (seconds) through the waves…
+const SALVAGE_NEAR = 70;          // …this far from the ship…
+const SALVAGE_FAR = 120;
+const SALVAGE_DRIFT = 20;         // …closing on it at this speed
+const AMBUSH_GAP = 0.4;           // an ambush: its first wave's groups arrive this far apart, from either side
+
 export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 
 const MAX_PROJECTILES = 400;
@@ -296,6 +305,7 @@ export function createSim({
   const surfacePlan = surface ? planSurface(seed, surface.biome, surface.ground ?? null) : null;
   const sites = ground ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: sector.number, start: { x: 0, z: 0 } }) : [];
   const terrain = surface ? createTerrain(surfacePlan, sites.map((s) => s.pad)) : null;
+  const twist = terrain ? null : sector?.twist ?? null; // a twist plays out in space; the surface keeps its own rules
   // Every surface's landmark, in a run or not, clear of its sites and the start (see gen/landmarks.js).
   const landmark = terrain ? planLandmark(terrain, seed, { start: { x: 0, z: 0 }, sites }) : null;
   const rng = createRng(seed).fork('sim');
@@ -357,6 +367,9 @@ export function createSim({
 
   const waves = sector && stage !== 'orbit' ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, { planet: sector.planet === true }) : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
+  const salvageRng = createRng(seed).fork('salvage');
+  let salvageTimer = SALVAGE_EVERY;
+  let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
@@ -381,6 +394,7 @@ export function createSim({
     player: makeShip('player', flown.plan, flown.palette, playerParams, null, startPoint, new Quaternion()),
     sector: sector ? sector.number : null,
     stage, // the leg of a planet sector (space, surface, orbit), or null
+    twist, // the sector's twist in play (see twists.js), or null
     // free (no run), surface, arrive, wave, breather, descend, boss, gate, warped; leaving once a leg has ended
     phase: terrain ? 'surface' : stage === 'orbit' ? 'boss' : sector ? 'arrive' : 'free',
     phaseTimer: stage === 'orbit' ? BOSS_DELAY : ARRIVE_TIME,
@@ -531,6 +545,7 @@ export function createSim({
   if (ground) placeGround(groundRng);
   if (terrain) placeProps();
   if (stage === 'orbit') enterOrbit();
+  else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
   if (sector?.carry) takeCarry(sector.carry);
 
   /** How far `p` is from the nearest rock, hulk or prop surface, up to CLEAR_RADIUS. */
@@ -704,7 +719,9 @@ export function createSim({
     const s = shieldFor(shield, tuning);
     s.capacity *= ship.shield;
     player.shield = s;
-    player.dmg = createDamageable({ hull: tuning.playerHull * ship.hull, shield: s.capacity, regenDelay: s.regenDelay, regenRate: s.regenRate });
+    player.dmg = createDamageable({
+      hull: tuning.playerHull * ship.hull, shield: s.capacity, regenDelay: s.regenDelay, regenRate: s.regenRate * (twist === 'ion' ? ION_REGEN : 1),
+    });
     if (sector && sector.hull != null) player.dmg.hull = Math.min(sector.hull, player.dmg.hullMax);
     player.novaArmed = true;
     // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
@@ -1033,6 +1050,17 @@ export function createSim({
     return null;
   }
 
+  /** An ambush group's spot: a clear point FIRST_CONTACT_SIDE off the ship's `side` (1 right, -1 left), facing it. */
+  function findFlank(side) {
+    const f = player.flight;
+    const fwd = forwardOf(f.quaternion, new Vector3()), right = rightOf(f.quaternion, new Vector3());
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const position = f.position.clone().addScaledVector(right, side * (FIRST_CONTACT_SIDE + attempt * 15)).addScaledVector(fwd, rng.range(-30, 60));
+      if (isClearSpawn(position)) return { position, quaternion: lookRotation(position, f.position, new Quaternion()) };
+    }
+    return null;
+  }
+
   /** Enemies that fly on their own: a boss's parts and ground targets don't count toward MAX_ENEMIES. */
   function freeEnemies() {
     let n = 0;
@@ -1214,17 +1242,34 @@ export function createSim({
     emit({ type: 'kill', role: ship.role, points, combo: sim.combo, pos: ship.flight.position.clone() });
   }
 
-  /** A player kill may leave a hull patch or a credit chip where it died, if the pool has room. */
+  /** A player kill may leave a hull patch or a credit chip where it died (more often in a salvage field), if the pool has room. */
   function dropFrom(ship) {
-    const roll = dropRng.next();
+    const roll = dropRng.next() / (twist === 'salvage' ? SALVAGE_DROPS : 1);
     const kind = roll < DROP_HULL ? 'hull' : roll < DROP_HULL + DROP_CHIP ? 'credits' : null;
-    if (!kind) return;
+    if (kind) addPickup(kind, ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
+  }
+
+  /** A pickup of `kind` at `pos` moving at `vel`, if the pool has room; `salvage` when a salvage field sent it. */
+  function addPickup(kind, pos, vel, salvage) {
     const p = sim.pickups.find((x) => !x.alive);
     if (!p) return;
     Object.assign(p, { id: nextPickupId++, kind, life: DROP_LIFE, alive: true });
-    p.pos.copy(ship.flight.position);
-    p.vel.copy(ship.flight.velocity).multiplyScalar(DROP_CARRY);
-    emit({ type: 'drop', kind, pos: p.pos.clone() });
+    p.pos.copy(pos);
+    p.vel.copy(vel);
+    emit({ type: 'drop', kind, pos: p.pos.clone(), salvage });
+  }
+
+  /** In a salvage field, through the waves and the breathers, a hull patch or a credit chip drifts in toward the ship every SALVAGE_EVERY. */
+  function driftSalvage(dt) {
+    if (!player.alive || (sim.phase !== 'wave' && sim.phase !== 'breather')) return;
+    salvageTimer -= dt;
+    if (salvageTimer > 0) return;
+    salvageTimer = SALVAGE_EVERY;
+    const dir = new Vector3(salvageRng.range(-1, 1), salvageRng.range(-1, 1), salvageRng.range(-1, 1));
+    if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0);
+    dir.normalize();
+    const at = player.flight.position.clone().addScaledVector(dir, salvageRng.range(SALVAGE_NEAR, SALVAGE_FAR));
+    addPickup(salvageRng.chance(0.5) ? 'hull' : 'credits', at, dir.multiplyScalar(-SALVAGE_DRIFT), true);
   }
 
   /** Drops drift and slow, are pulled to a ship within MAGNET, are collected on touch, and fade at the end of their life. */
@@ -1992,7 +2037,9 @@ export function createSim({
     sim.waveIndex = index;
     sim.spawnTimer = 0;
     queue = waves[index].map((g) => ({ ...g }));
-    emit({ type: 'waveStart', index, total: sim.waveTotal });
+    const ambush = index === 0 && twist === 'ambush';
+    if (ambush) sim.firstContact = false;
+    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush });
   }
 
   function clearWave() {
@@ -2054,8 +2101,9 @@ export function createSim({
     sim.spawnTimer -= dt;
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && MAX_ENEMIES - freeEnemies() >= next.count) {
-      sim.spawnTimer = rng.range(1, 2);
-      const ahead = sim.firstContact ? findSpawnAhead() : null;
+      const ambush = sim.waveIndex === 0 && twist === 'ambush';
+      sim.spawnTimer = ambush ? AMBUSH_GAP : rng.range(1, 2);
+      const ahead = ambush ? findFlank(ambushSide *= -1) : sim.firstContact ? findSpawnAhead() : null;
       sim.firstContact = false;
       const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion);
       for (const e of group) e.wave = sim.waveIndex;
@@ -2567,6 +2615,7 @@ export function createSim({
     }
     for (const s of sim.structures) if (s.alive) stepBreach(s.breach, dt);
 
+    if (twist === 'salvage') driftSalvage(dt);
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
     if (sim.phase === 'gate' && player.alive && crossesGate(_prevPos, player.flight.position)) {
