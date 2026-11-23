@@ -74,6 +74,15 @@ And the descent is only possible in a planet sector after its one wave, which no
 
 - **When it shows:** the boss dies and the gate opens as now. Flying into the gate warps, and the game shows the route
   screen over the warp before the next sector is built.
+- **Inside the warp** (the user's ask, 2026-11-23: "it seems that we are inside a warp hole, with the boost animation at
+  max, then show the selection. This would also give the user a chance to take a break"):
+  - Flying into the gate takes you into a warp tunnel: the old sector is gone, the ship flies on at the centre with
+    its engines and the speed streaks at full boost, through a tunnel of light rushing past.
+  - The cards fade in over the tunnel after a moment (about 1.5 s), so the jump reads first.
+  - Nothing can hurt you in the tunnel and no time passes in the run: it is a rest, and it waits as long as you like.
+    The tunnel keeps flowing while you choose.
+  - Choosing a card flies you out: a flash, and the next sector is built as now.
+  - The tunnel is drawn from the warp's own effect, not a new scene: the sector's backdrop gives way to the tunnel.
 - **Cards:** 2 cards, or 3 with a one-in-three chance from sector 3.
 - **What a card shows, one line each:**
   - its environment;
