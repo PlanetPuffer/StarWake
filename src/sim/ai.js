@@ -390,13 +390,27 @@ function playerFrame(t, fallback) {
 
 /** Fly for `point`, at the player's speed plus a closing speed that grows with the distance to it. */
 function flyTo(ship, sim, point, params, avoidWeight = 1.5) {
-  const f = ship.flight, t = target(sim);
+  return closeOn(ship, sim, point, target(sim).velocity, params, avoidWeight);
+}
+
+/**
+ * Fly for `point`, which moves at `velocity`: at its speed plus a closing speed that grows with the distance to it, so
+ * the ship slows as it nears and its turns tighten instead of circling the point.
+ */
+function closeOn(ship, sim, point, velocity, params, avoidWeight) {
+  const f = ship.flight;
   _desired.copy(point).sub(f.position);
   const d = _desired.length();
   if (d < 1e-6) _desired.copy(forwardOf(f.quaternion, _desired));
-  const speed = t.velocity.length() + Math.min(d * 0.8, params.maxSpeed);
+  const speed = velocity.length() + Math.min(d * 0.8, params.maxSpeed);
   return { ...steer(ship, sim, _desired.normalize(), avoidWeight), throttle: throttleFor(f, params, speed), boost: false, fire: false };
 }
+
+/** A creature lured by a flare (the world sets `ai.lure`, and burns it there) makes for the flare. */
+const toLure = (ship, sim, avoidWeight) => {
+  const fl = ship.ai.lure.flight;
+  return closeOn(ship, sim, fl.position, fl.velocity, ROLE_STATS[ship.role].flight, avoidWeight);
+};
 
 /**
  * A sniper holds a station well ahead of the player and off to one side, then aims: its aim swings after the
@@ -682,10 +696,11 @@ function seek(ship, sim, avoidWeight) {
 
 /**
  * A leech flies straight at the player; the world latches it on contact and pins it while it rides. With LEECH_MAX
- * already latched it waits LEECH_WAIT off.
+ * already latched it waits LEECH_WAIT off. Lured by a flare, it makes for the flare instead.
  */
 function leech(ship, sim) {
   if (ship.ai.mode === 'latched') return HOLD;
+  if (ship.ai.lure) return toLure(ship, sim, 0.5);
   const riders = sim.enemies.filter((e) => e.alive && e.role === 'leech' && e.ai.mode === 'latched').length;
   if (riders < LEECH_MAX) return seek(ship, sim, 0.5);
   const t = target(sim);
@@ -770,9 +785,9 @@ export function createAiState(role, rng) {
   if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'hangar') return { timer: rng.range(2, 4) };
-  if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3() };
+  if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3(), lure: null, lureId: 0 };
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
-  if (role === 'spore') return { life: SPORE_LIFE };
+  if (role === 'spore') return { life: SPORE_LIFE, lure: null, lureId: 0 };
   if (role === 'mimic') return { mode: 'dormant', timer: MIMIC_SLEEP, axis: randomUnit(rng, new Vector3()) };
   return { charge: 0 };
 }
@@ -780,7 +795,7 @@ export function createAiState(role, rng) {
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
-  leech, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic,
+  leech, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic,
   generator: () => HOLD, flak, hive,
 };
 

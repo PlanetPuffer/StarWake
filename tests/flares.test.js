@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
+import { POINTS } from '../src/sim/world.js';
 import { DT, arena, controls, inRun, run, settle, shoot } from './simkit.js';
 
 const FLARES = (level = 1) => ({ moduleSlots: 1, modules: [{ id: 'flares', level }, null] });
@@ -220,4 +221,89 @@ test("a sniper's beam is not stopped by a flare on its line", () => {
   assert.ok(ev.some((e) => e.type === 'beam' && e.owner === 'enemy'), 'the sniper never fired');
   assert.ok(hits(ev) > 0, 'the flare stopped the beam');
   assert.ok(fl.alive);
+});
+
+// ---- creatures (spec docs/superpowers/specs/2026-11-23-readable-enemies-design.md, "Flares against creatures") ----
+
+const flareGone = (ev) => ev.filter((e) => e.type === 'flareOut' && e.soaked).length;
+
+test("a spore inside a flare's lure radius chases it and burns on it, as a kill", () => {
+  const sim = exposed();
+  const fl = flareAt(sim, along(sim, -70), 8);
+  const spore = sim.spawnEnemy('spore', along(sim, -40));
+  const score = sim.score;
+  run(sim, DT, () => controls(sim));
+  assert.equal(spore.ai.lure, fl, 'not lured');
+  const ev = run(sim, 6, () => controls(sim));
+  assert.ok(!spore.alive, 'the spore never reached its flare');
+  assert.equal(flareGone(ev), 1);
+  assert.ok(!fl.alive);
+  assert.ok(sim.score - score >= POINTS.spore, 'the burn did not score');
+  assert.equal(sim.defeated.spore, 1);
+  assert.ok(unhurt(sim));
+});
+
+test('a leech outside every lure radius keeps coming for you', () => {
+  const sim = exposed();
+  sim.invincible = true;
+  flareAt(sim, along(sim, 0, 600), 8);
+  const leech = sim.spawnEnemy('leech', along(sim, 30));
+  run(sim, DT, () => controls(sim));
+  assert.equal(leech.ai.lure, null);
+  run(sim, 2, () => controls(sim));
+  assert.equal(leech.ai.mode, 'latched');
+});
+
+test('a creature whose flare goes comes back for you, and a flare reusing its slot does not lure it', () => {
+  const sim = exposed();
+  sim.invincible = true;
+  const fl = flareAt(sim, along(sim, 0, 300), 8);
+  const leech = sim.spawnEnemy('leech', along(sim, 0, 200));
+  run(sim, DT, () => controls(sim));
+  assert.equal(leech.ai.lure, fl, 'not lured');
+  sim.flares.kill(fl);
+  const next = flareAt(sim, along(sim, 0, 2000), 8, 10); // far off, with a short reach
+  assert.equal(next, fl, 'the next flare took another slot: the test proves nothing');
+  run(sim, DT, () => controls(sim));
+  assert.equal(leech.ai.lure, null, 'still lured');
+  const d = leech.flight.position.distanceTo(sim.player.flight.position);
+  run(sim, 1, () => controls(sim));
+  assert.ok(leech.flight.position.distanceTo(sim.player.flight.position) < d - 30, 'it does not come back');
+});
+
+test('two spores and one flare: one burns, the other comes on', () => {
+  const sim = exposed();
+  const fl = flareAt(sim, along(sim, -70), 8);
+  const spores = [sim.spawnEnemy('spore', along(sim, -40, 4)), sim.spawnEnemy('spore', along(sim, -40, -4))];
+  for (let i = 0; i < 6 / DT && fl.alive; i++) run(sim, DT, () => controls(sim));
+  assert.ok(!fl.alive, 'no spore reached the flare');
+  assert.equal(sim.defeated.spore, 1);
+  const [other] = spores.filter((s) => s.alive);
+  assert.ok(other, 'both spores went');
+  run(sim, DT, () => controls(sim));
+  assert.equal(other.ai.lure, null);
+  const d = other.flight.position.distanceTo(sim.player.flight.position);
+  run(sim, 3, () => controls(sim));
+  assert.ok(!other.alive || other.flight.position.distanceTo(sim.player.flight.position) < d, 'it does not come on');
+});
+
+test('a flare lures creatures while you are cloaked', () => {
+  const sim = arena({ moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null] });
+  press(sim);
+  assert.ok(sim.player.cloaked, 'not cloaked');
+  const fl = flareAt(sim, along(sim, -70), 8);
+  const leech = sim.spawnEnemy('leech', along(sim, -40));
+  run(sim, DT, () => controls(sim));
+  assert.ok(sim.player.cloaked);
+  assert.equal(leech.ai.lure, fl);
+});
+
+test('jellies and mimics ignore flares', () => {
+  const sim = exposed();
+  flareAt(sim, along(sim, -70), 8);
+  const jelly = sim.spawnEnemy('jelly', along(sim, -40));
+  const mimic = sim.spawnEnemy('mimic', along(sim, -40, 10));
+  run(sim, DT, () => controls(sim));
+  assert.equal(jelly.ai.lure, undefined);
+  assert.equal(mimic.ai.lure, undefined);
 });
