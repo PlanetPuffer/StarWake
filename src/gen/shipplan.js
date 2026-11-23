@@ -152,7 +152,7 @@ function wayfarerDesign(r) {
   parts.push(plate('wing', [lead, tipLead, tipTrail, trail], 0.12, -h * 0.22, { mirror: true }));
   parts.push(part('fin', 'chamfer', [0.08, 0.6, 0.75], [tipTrail[0] - 0.06, -h * 0.45, (tipLead[1] + tipTrail[1]) / 2], { rot: [0, 0, 0.35], mirror: true, material: 'accent' }));
   if (r.chance(0.7)) parts.push(strip('wing', [lead[0] + 0.15, lead[1] + 0.1], [tipLead[0] - 0.1, tipLead[1] + 0.1], -h * 0.22 + 0.08, 0.18, { mirror: true, material: 'accent' }));
-  const gun = cannon(parts, [tipLead[0] - 0.25, -h * 0.12, tipLead[1] - 0.5], 1.9, 0.065);
+  const gun = { at: [tipLead[0] - 0.25, -h * 0.12, tipLead[1] - 0.5], len: 1.9, r: 0.065, rings: 3 };
   const ex = w * 0.8, ez = len * 0.3;
   parts.push(part('pylon', 'chamfer', [0.5, 0.18, 1.4], [w * 0.55, 0.02, ez], { mirror: true }));
   const canAt = parts.length, engine = nacelle(parts, [ex, 0.06, ez], 0.44, 2.4), can = parts[canAt];
@@ -167,7 +167,7 @@ function wayfarerDesign(r) {
   });
   greebles(r, parts, r.int(10, 16), hull, (q) => [q.range(-w * 0.28, w * 0.28), q.range(len * 0.1, len * 0.45)]);
   greebles(r, parts, r.int(3, 6), can, (q) => [(q.chance(0.5) ? 1 : -1) * q.range(ex - 0.2, ex + 0.2), q.range(ez - 0.8, ez + 0.9)], { material: 'body' });
-  return { design: 'wayfarer', parts, engines: pair(...engine), guns: pair(...gun) };
+  return { design: 'wayfarer', parts, engines: pair(...engine), hardpoints: { guns: [gun] } };
 }
 
 /** Long and narrow: a needle fuselage, a long low canopy, steep delta wings, one big engine, twin chin guns, canted fins. */
@@ -190,7 +190,7 @@ function interceptorDesign(r) {
     parts.push(plate('canard', [[cr, -len * 0.32], [cr + 0.55, -len * 0.26], [cr + 0.55, -len * 0.22], [cr, -len * 0.2]], 0.05, 0, { mirror: true, material: 'accent' }));
   }
   const gunZ = -len * 0.2, [chinW, chinH] = halfAt(hull, gunZ + 1.5 * 0.3); // the guns hang under the nose by their shrouds
-  const gun = cannon(parts, [chinW * 0.55, -chinH + 0.03, gunZ], 1.5, 0.055, { rings: 2 });
+  const gun = { at: [chinW * 0.55, -chinH + 0.03, gunZ], len: 1.5, r: 0.055, rings: 2 };
   const engine = nacelle(parts, [0, 0, len * 0.47], 0.52, 1.4, { material: 'dark' });
   const s = r.chance(0.5) ? 1 : -1;
   lopsided(r, parts, hull, s, {
@@ -200,7 +200,7 @@ function interceptorDesign(r) {
   });
   parts.push(part('pod', 'cylinder', [0.22, 0.22, 1.1], [-s * (root + span * 0.55), -h * 0.1 - 0.12, len * 0.18], { material: 'dark' }));
   greebles(r, parts, r.int(8, 12), hull, (q) => [q.range(-w * 0.3, w * 0.3), q.range(len * 0.0, len * 0.4)]);
-  return { design: 'interceptor', parts, engines: [engine], guns: pair(...gun) };
+  return { design: 'interceptor', parts, engines: [engine], hardpoints: { guns: [gun] } };
 }
 
 /** Broad and bulky: an armoured box hull, a framed canopy, stub wings carrying engine pods with guns, chin guns, twin rear engines. */
@@ -222,8 +222,8 @@ function gunshipDesign(r) {
     part('wing', 'chamfer', [podX - w * 0.45, 0.28, r.range(1.3, 1.7)], [(podX + w * 0.45) / 2, podY, podZ], { mirror: true }),
   ];
   const podAt = parts.length, pod = nacelle(parts, [podX, podY, podZ], podR, podL, { material: 'accent', ring: 'dark' }), podCan = parts[podAt];
-  const podGun = cannon(parts, [podX, podY - podR * 0.3, podZ - podL * 0.5 - 0.45], 1.3, 0.09, { rings: 2 });
-  const chin = cannon(parts, [w * 0.3, -h * 0.48, -len * 0.48], 1.2, 0.08, { rings: 2 });
+  const podGun = { at: [podX, podY - podR * 0.3, podZ - podL * 0.5 - 0.45], len: 1.3, r: 0.09, rings: 2 };
+  const chin = { at: [w * 0.3, -h * 0.48, -len * 0.48], len: 1.2, r: 0.08, rings: 2 };
   const rear = nacelle(parts, [w * 0.28, 0, len * 0.5], 0.42, 0.9, { material: 'dark', ring: 'accent' });
   const s = r.chance(0.5) ? 1 : -1;
   lopsided(r, parts, armour, s, {
@@ -242,7 +242,7 @@ function gunshipDesign(r) {
   return {
     design: 'gunship', parts,
     engines: [...pair(...rear), ...pair(...pod)],
-    guns: [...pair(...podGun), ...pair(...chin)],
+    hardpoints: { guns: [podGun, chin] },
   };
 }
 
@@ -981,6 +981,9 @@ function hiveDesign(r) {
   return { design: mound ? 'mound' : 'spire', parts, engines: [], guns: [], foot };
 }
 
+/** The designs a role picks from (for tests). */
+export const designsOf = (role) => DESIGNS[role];
+
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   dart: [arrowheadDart, needleDart, crescentDart],
@@ -1004,7 +1007,14 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * ship's radius in place of one from the role's range (a leviathan's segments taper).
  */
 export function planShip(rng, role, radius = null) {
-  const { design, parts, engines, guns, boxes, mounts, emitter, body, nodes, foot } = rng.pick(DESIGNS[role])(rng);
+  const built = rng.pick(DESIGNS[role])(rng);
+  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints } = built;
+  let { parts, guns } = built;
+  if (hardpoints) { // a player ship: its guns go on its gun hardpoints
+    const stock = [];
+    guns = hardpoints.guns.flatMap((g) => pair(...cannon(stock, g.at, g.len, g.r, { rings: g.rings })));
+    parts = [...parts, ...stock];
+  }
   const natural = Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
   const [lo, hi] = ROLE_RADIUS[role];
   radius ??= rng.range(lo, hi);
