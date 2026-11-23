@@ -108,7 +108,7 @@ opacity.
 
 **The sea platform.** In `planLandmark`'s `platform` (`src/gen/landmarks.js`), remove the flare boom (the bar from
 the far corner to `flare`) and the flare orb. Put a helipad on the deck's open side, the side away from the tower: a
-low disc about 20 across, on the deck, with a contrasting ring painted on top.
+low disc about 40 across, on the deck, with a contrasting ring painted on top.
 - It is part of the landmark's planned data, so the sim and the view agree.
 - The sim needs no new solid shape for it: it lies on the deck, inside the frame.
 - How it's drawn, and whether it is a bar-and-orb shape or its own kind of piece, is the builder's call.

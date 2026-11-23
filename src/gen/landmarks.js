@@ -20,7 +20,7 @@ const MAX_TRIES = 1000;    // …or more, until one fits
 const SINK = 6;            // a leg reaches this far under the floor
 const LEVEL_POINTS = 12;   // the ground a spot is judged on: its centre and two rings of this many
 const HELIPAD = 20;        // a platform's helipad's radius…
-const PAD_LIFT = 6.2;      // …its centre this far over the deck, so it lies on the deck's bars (5.5 round at most)
+const PAD_LIFT = 5.1;      // …its centre this far over the deck: a 1.2-thick disc lying on the 4.5-round brace under it
 
 /**
  * The spheres a bar (`{ a, b, r0, r1 }`, radius r0 at a to r1 at b) is solid with: a chain along it (see chainSteps),
@@ -239,7 +239,7 @@ const BUILD = {
     const [fu, fv] = edge[far], tower = r.range(100, 140), dome = r.range(14, 18);
     const foot = P(fu * 0.35, deck, fv * 0.35), crown = P(fu * 0.35, deck + tower, fv * 0.35), dc = P(fu * 0.35, deck + tower + dome * 0.6, fv * 0.35);
     bars.push(bar(foot, crown, 13, 11), bar(add(dc, [0, dome * 0.7, 0]), add(dc, [0, dome + 35, 0]), 1.8, 1.8, 1));
-    // The helipad, on the level diagonal (the corners neither sunk nor under the tower), resting on the deck's bars.
+    // The helipad, on the level diagonal (the corners neither sunk nor under the tower), resting on its brace.
     const [pu, pv] = edge[[2, 0, 5, 3][sunk]];
     const pads = [{ c: P(pu * 0.45, deck + PAD_LIFT, pv * 0.45), r: HELIPAD, trim: 1 }];
     return { bars, orbs: [{ c: dc, r: dome, trim: 1 }], pads, legs };

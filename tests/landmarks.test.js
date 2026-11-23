@@ -203,6 +203,15 @@ test("a platform has one helipad on its deck, clear of the tower, and it is not 
     assert.ok(flat(pad.c, l.x, l.z) + pad.r <= stilts, `seed ${seed}: the pad hangs off the deck`);
     assert.ok(flat(pad.c, dome.c[0], dome.c[2]) >= pad.r + 13, `seed ${seed}: the pad runs into the tower`);
     assert.ok(!l.spheres.some((s) => Math.hypot(s.pos[0] - pad.c[0], s.pos[1] - pad.c[1], s.pos[2] - pad.c[2]) < 1e-6), `seed ${seed}: the pad is solid`);
+    // It rests on the bar under its centre (a 1.2-thick disc: its centre 0.6 over the bar's top), not hovering.
+    const under = (b) => {
+      const [dx, dz] = [b.b[0] - b.a[0], b.b[2] - b.a[2]];
+      const t = Math.max(0, Math.min(1, ((pad.c[0] - b.a[0]) * dx + (pad.c[2] - b.a[2]) * dz) / (dx * dx + dz * dz)));
+      return { off: Math.hypot(b.a[0] + t * dx - pad.c[0], b.a[2] + t * dz - pad.c[2]), top: b.a[1] + t * (b.b[1] - b.a[1]) + b.r0 + t * (b.r1 - b.r0) };
+    };
+    const bed = l.bars.map(under).filter((u) => u.off < 1).sort((p, q) => q.top - p.top)[0];
+    assert.ok(bed, `seed ${seed}: no bar under the pad`);
+    assert.ok(Math.abs(pad.c[1] - 0.6 - bed.top) < 0.05, `seed ${seed}: the pad's underside is ${(pad.c[1] - 0.6 - bed.top).toFixed(2)} off the bar under it`);
   }
   for (const biome of BIOMES.filter((b) => b !== 'ocean')) {
     const { terrain, sites } = surface(biome, 1);
