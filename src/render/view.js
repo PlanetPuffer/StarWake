@@ -22,6 +22,7 @@ import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks,
 import { createSurfaceWorld } from './surface.js';
 import { createSites } from './sites.js';
 import { createLandmark } from './landmarks.js';
+import { createWarpTunnel } from './warptunnel.js';
 
 const BOOST_SMOOTH = 6;
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
@@ -144,6 +145,9 @@ export function createView(sim, gfx) {
   root.add(pickups.object);
   const streaks = createSpeedStreaks();
   camera.add(streaks.object);
+  const tunnel = createWarpTunnel();
+  camera.add(tunnel.object);
+  let warping = false;
 
   const ships = new Map();
   function addShip(ship) {
@@ -223,6 +227,20 @@ export function createView(sim, gfx) {
   root.add(swatches.object);
   gfx.compile();
 
+  function warpFrame(dt, aimQuaternion) {
+    const { player, playerParams } = sim;
+    const { mesh } = ships.get(player.id);
+    mesh.position.copy(player.flight.position);
+    mesh.quaternion.copy(player.flight.quaternion);
+    mesh.userData.setEngines(1, 1);
+    boostT = 1;
+    updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, 1, sim.tuning.boostFov);
+    streaks.update(dt, 1, playerParams.boostSpeed);
+    tunnel.update(time);
+    gfx.render();
+    return [];
+  }
+
   return {
     effects,
     poseOf,
@@ -232,9 +250,24 @@ export function createView(sim, gfx) {
         entry.prevQuat.copy(entry.ship.flight.quaternion);
       }
     },
-    /** `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). */
+    /**
+     * Into the warp tunnel, for good (the next sector builds a new view): the sector is hidden but for the player's
+     * ship and the lights, and the tunnel shows round the camera.
+     */
+    setWarp() {
+      warping = true;
+      const p = ships.get(sim.player.id);
+      for (const child of root.children) child.visible = child === p.mesh || child.isLight === true;
+      p.mesh.visible = true;
+      tunnel.object.visible = true;
+    },
+    /**
+     * `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). In the warp the
+     * sim stands still and reads no events: the ship flies flat out down the tunnel, the camera at full boost behind it.
+     */
     frame(dt, alpha, aimQuaternion, shake = 0) {
       time += dt;
+      if (warping) return warpFrame(dt, aimQuaternion);
       const events = sim.drainEvents();
       for (const ev of events) handle(ev);
       sites?.sync();
@@ -311,6 +344,8 @@ export function createView(sim, gfx) {
       swatches.dispose();
       camera.remove(streaks.object);
       streaks.dispose();
+      camera.remove(tunnel.object);
+      tunnel.dispose();
       scene.remove(root);
       root.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
