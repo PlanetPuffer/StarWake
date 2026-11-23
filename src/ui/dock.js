@@ -106,7 +106,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     }
     const actions = el('div', 'dock-actions', foot);
     if (!midRun && confirming) {
-      el('span', 'dock-confirm', actions, 'Really reset? Credits, ships and upgrades all go.');
+      el('span', 'dock-confirm', actions, 'Really reset? Credits, ships and upgrades all go. Encounters are kept.');
       button(actions, 'dock-yes', 'Yes', { act: 'reset-yes' });
       button(actions, null, 'No', { act: 'reset-no' }).focus();
     } else if (!midRun) {

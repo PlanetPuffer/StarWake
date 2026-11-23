@@ -1,9 +1,10 @@
 // A run: a chain of sectors that get harder until you die. Each sector is its own sim, built from a seed derived
-// from the run seed, so a run replays from its seed. The run record carries what crosses a warp (score, kills,
+// from the run seed, so a run replays from its seed. The run record carries what crosses a warp (score, kills, defeats,
 // hull, the selected secondary) and banks the run into saved progress once, when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
 import { environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { cleanAmount, isRecord } from './progress.js';
+import { addDefeats } from './encounters.js';
 
 const SEED_SEARCH = 1000; // each seed repeats the last environment with odds of at most 0.3
 const MAX_WAVE = 18;
@@ -131,6 +132,7 @@ export function createRun(seed) {
   return {
     seed, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false,
+    defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
     planet: false, // this sector centres on a planet
     leg: 'space',  // the part of a planet sector being flown: space (to the descent), surface, orbit (the boss)
     carry: null,   // what crosses from one leg to the next (see foldLeg)
@@ -140,7 +142,7 @@ export function createRun(seed) {
 
 /**
  * The run after warping out of `sim`'s sector: the next sector (a planet sector or not, from its space leg), with
- * the score, kills and hull carried on.
+ * the score, kills, defeats and hull carried on.
  */
 export function advanceRun(run, sim) {
   const { hull, hullMax } = sim.player.dmg;
@@ -154,6 +156,7 @@ export function advanceRun(run, sim) {
     environment: sim.plan.environment,
     score: sim.score,
     kills: run.kills + sim.kills,
+    defeated: addDefeats(run.defeated, sim.defeated),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     chips: run.chips + sim.chips,
     hull: Math.min(hullMax, hull + WARP_REPAIR * hullMax),
@@ -163,7 +166,7 @@ export function advanceRun(run, sim) {
 
 /**
  * The run after a leg of a planet sector (`sim`), going on to `leg`: the score, the hull (unrepaired) and the
- * selected secondary carried as across a warp, the leg's kills and chips banked, and in `carry` for the next leg's
+ * selected secondary carried as across a warp, the leg's kills, defeats and chips banked, and in `carry` for the next leg's
  * sim the shield, boost, combo and flawless state, and the sector's loadout as it was armed and left (each
  * secondary's charges and recharge, each module running or cooling down, the nova).
  */
@@ -174,6 +177,7 @@ export function foldLeg(run, sim, leg) {
     leg,
     score: sim.score,
     kills: run.kills + sim.kills,
+    defeated: addDefeats(run.defeated, sim.defeated),
     chips: run.chips + sim.chips,
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
@@ -210,7 +214,8 @@ export function sectorOptions(run, { biome = null } = {}) {
 
 /**
  * End the run in `sim`'s sector and bank it: credits = score ÷ 10 (rounded down) + 100 per sector cleared + credit
- * chips; the best score rises unless the run was assisted. Null when the run was already banked.
+ * chips; the best score rises unless the run was assisted; what the run defeated is added to the record. Null when
+ * the run was already banked.
  */
 export function endRun(run, sim, progress) {
   if (run.over) return null;
@@ -224,7 +229,7 @@ export function endRun(run, sim, progress) {
   const best = newBest ? score : progress.best;
   return {
     run: { ...run, over: true },
-    progress: { ...progress, credits: progress.credits + credits, best },
+    progress: { ...progress, credits: progress.credits + credits, best, defeated: addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated)) },
     summary: {
       score, best, newBest, sector: run.sector, sectorsCleared, kills: run.kills + sim.kills, credits,
       fromScore, fromSectors, fromChips, assisted: run.assisted,

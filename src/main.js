@@ -16,7 +16,7 @@ import { nextEnvironment, seedFor } from './gen/scene.js';
 import { BIOMES } from './gen/terrain.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
-import { armedLoadout, buy, chooseShip, mergeProgress, shipStats, startingProgress } from './sim/progress.js';
+import { armedLoadout, buy, chooseShip, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, sectorOptions } from './sim/run.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
@@ -547,7 +547,7 @@ const dock = createDock(document.getElementById('dock'), {
     storage.set('loadout', loadout);
   },
   onReset() {
-    progress = startingProgress(randomSeed());
+    progress = resetProgress(progress, randomSeed()); // the encounters are kept
     loadout = mergeLoadout(null);
     saveProgress();
     storage.set('loadout', loadout);

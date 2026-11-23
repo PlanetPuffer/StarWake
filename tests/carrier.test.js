@@ -270,6 +270,21 @@ test('the carrier going down scores 2000 and takes its parts with it unscored; o
   assert.ok(ofType(ev, 'explode').length >= 1 + parts.length + 3, 'the hull breaks up');
 });
 
+test('a boss part the player destroys is not a defeat; the boss is, and its parts go unrecorded', () => {
+  const { sim, boss, parts } = bossArena();
+  const turret = parts.find((p) => p.role === 'turret');
+  intoPart(sim, turret, 1e6);
+  run(sim, 0.3, hold(sim));
+  assert.equal(turret.alive, false);
+  assert.deepEqual(sim.defeated, {});
+  boss.dmg.shield = 0;
+  boss.dmg.hull = 1;
+  intoBow(sim, boss, 10);
+  run(sim, 0.3, hold(sim));
+  assert.equal(boss.alive, false);
+  assert.deepEqual(sim.defeated, { carrier: 1 });
+});
+
 test("a carrier's parts do not count toward the enemy cap", () => {
   const { sim } = bossArena();
   let spawned = 0;

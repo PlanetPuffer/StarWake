@@ -1,0 +1,35 @@
+// The encounters: the enemies and breakable structures the dock's Encounters tab lists, and the record of how many
+// of each you have destroyed. A defeat is a player kill or a structure brought down; a boss counts when the boss
+// itself dies (its parts are described in its entry, never counted on their own).
+
+/** The four sections of the Encounters tab, in order, and the ids in each. */
+export const ENCOUNTER_SECTIONS = Object.freeze([
+  { title: 'Ships', ids: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat'] },
+  { title: 'Creatures', ids: ['leech', 'jelly', 'spore', 'mimic'] },
+  { title: 'Ground', ids: ['generator', 'flak', 'hive', 'tank', 'pod', 'mast', 'silo'] },
+  { title: 'Bosses', ids: ['carrier', 'dreadnought', 'leviathan'] },
+]);
+
+export const ENCOUNTER_IDS = Object.freeze(ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
+const KNOWN = new Set(ENCOUNTER_IDS);
+
+/** Whether `id` is one of the encounters (a name every object has, such as `toString`, is not). */
+export const isEncounter = (id) => KNOWN.has(id);
+
+/** The sum of two defeat records; neither is changed. */
+export function addDefeats(a, b) {
+  const sum = { ...a };
+  for (const [id, n] of Object.entries(b)) sum[id] = (sum[id] ?? 0) + n;
+  return sum;
+}
+
+/** A defeat record from whatever was saved: only known ids with a whole count above 0. */
+export function mergeDefeats(saved) {
+  const out = {};
+  if (saved === null || typeof saved !== 'object' || Array.isArray(saved)) return out;
+  for (const id of ENCOUNTER_IDS) {
+    const n = Object.hasOwn(saved, id) ? saved[id] : undefined;
+    if (Number.isSafeInteger(n) && n > 0) out[id] = n;
+  }
+  return out;
+}

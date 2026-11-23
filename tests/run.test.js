@@ -12,7 +12,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 /** A stand-in for a finished sector's sim: only the fields the run reads. */
 const sectorSim = (over = {}) => ({
-  score: 1200, kills: 5, cleared: true, chips: 25, plan: { environment: 'belt' },
+  score: 1200, kills: 5, cleared: true, chips: 25, defeated: {}, plan: { environment: 'belt' },
   player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1 },
   ...over,
 });
@@ -144,7 +144,7 @@ test('advanceRun carries score, kills and hull with the 20% repair, and counts o
   const run = createRun(42);
   assert.deepEqual(run, {
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
-    assisted: false, over: false, planet: false, leg: 'space', carry: null, sectorSeed: sectorSeed(42, 1, null),
+    assisted: false, over: false, defeated: {}, planet: false, leg: 'space', carry: null, sectorSeed: sectorSeed(42, 1, null),
   });
   const next = advanceRun(run, sectorSim());
   assert.deepEqual(next, {

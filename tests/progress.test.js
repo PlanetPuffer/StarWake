@@ -12,7 +12,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 test('starting progress owns the default loadout and the Wayfarer', () => {
   assert.deepEqual(startingProgress(7), {
     credits: 0, best: 0, shipSeed: 7, ships: ['wayfarer'], ship: 'wayfarer',
-    tracks: { hull: 1, engines: 1, boost: 1 }, items: STARTING_ITEMS, secondarySlots: 1, moduleSlots: 1,
+    tracks: { hull: 1, engines: 1, boost: 1 }, items: STARTING_ITEMS, secondarySlots: 1, moduleSlots: 1, defeated: {},
   });
   assert.deepEqual(STARTING_ITEMS, { pulse: 1, seeker: 1, standard: 1, cloak: 1 });
   assert.deepEqual(armedLoadout(startingProgress(7), mergeLoadout(null)), mergeLoadout(null));
@@ -43,7 +43,7 @@ test('a valid save keeps every field', () => {
     credits: 4321, best: 98765, shipSeed: 2 ** 32 - 1, ships: ['wayfarer', 'interceptor', 'gunship'], ship: 'interceptor',
     tracks: { hull: 3, engines: 5, boost: 2 },
     items: { pulse: 2, rail: 4, seeker: 1, lance: 3, emp: 5, standard: 1, nova: 2, cloak: 4, drone: 1 },
-    secondarySlots: 3, moduleSlots: 2,
+    secondarySlots: 3, moduleSlots: 2, defeated: { dart: 14, carrier: 2, silo: 1 },
   };
   assert.deepEqual(mergeProgress(structuredClone(p), 3), p);
 });

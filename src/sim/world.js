@@ -8,6 +8,7 @@ import { hulkSpheres } from '../gen/hulks.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
+import { isEncounter } from './encounters.js';
 import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
@@ -365,6 +366,7 @@ export function createSim({
   const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
+    defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is cloaked)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
@@ -1057,6 +1059,7 @@ export function createSim({
     }
     if (byPlayer) {
       sim.kills++;
+      defeat(ship.role);
       scoreKill(ship);
       dropFrom(ship);
     }
@@ -1066,6 +1069,11 @@ export function createSim({
     const host = ship.mount?.host;
     if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, byPlayer, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
+  }
+
+  /** One more `id` destroyed by the player, when it is one of the encounters (a boss's parts are not). */
+  function defeat(id) {
+    if (isEncounter(id)) sim.defeated[id] = (sim.defeated[id] ?? 0) + 1;
   }
 
   /**
@@ -1820,6 +1828,7 @@ export function createSim({
     rebuildObstacleGrid();
     const k = STRUCTURES[s.kind], points = s.points * sim.combo, pos = new Vector3(s.x, s.y + k.height / 2, s.z);
     sim.score += points;
+    defeat(s.kind);
     if (sim.comboTimer > 0) sim.comboTimer = COMBO_WINDOW;
     emit({ type: 'structureDown', id: s.id, kind: s.kind, points, pos });
     emit({ type: 'explode', pos: pos.clone(), size: Math.max(k.radius, k.height / 4), id: -1, role: s.kind });
