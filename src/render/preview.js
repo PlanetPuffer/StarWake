@@ -1,5 +1,5 @@
-// The dock's preview: one ship on a small canvas of its own, separate from the game's, turning slowly or drawn from
-// above as a blueprint (the hull in cyan lines over a faint fill, the hardware solid and never hidden by the hull).
+// The dock's preview: one ship (or any model: the Encounters tab's) on a small canvas of its own, separate from the
+// game's, turning slowly or drawn from above as a blueprint (the hull in cyan lines over a faint fill, the hardware solid and never hidden by the hull).
 // Without WebGL, or while its context is lost, it draws nothing and the dock says so (it is told of each change).
 import * as THREE from 'three';
 import { buildShipMesh, shipGeometries } from './ships.js';
@@ -96,13 +96,15 @@ export function watchContext(canvas, onChange) {
 function blankPreview(canvas) {
   return {
     status: 'none', canvas,
-    show() {}, setView() {}, resize() {}, start() {}, stop() {},
+    show() {}, showModel() {}, clear() {}, setView() {}, resize() {}, start() {}, stop() {},
     project: (points) => points.map(() => null),
   };
 }
 
 /**
- * The preview: `show(plan, palette)` sets the ship, `setView('turn' | 'blueprint')` how it is drawn, `resize(w, h)`
+ * The preview: `show(plan, palette)` sets the ship, `showModel(make)` any other model (`make()` builds it, centred:
+ * `{ object, radius }`; the preview frees it when it is replaced), `clear()` nothing, `setView('turn' | 'blueprint')` how a ship is
+ * drawn (a model always turns), `resize(w, h)`
  * its size in CSS pixels, `start()` / `stop()` its turning, and `project(points)` where points of the plan land on
  * the canvas, in CSS pixels ([x, y], or null when it cannot draw). `status` is 'ready', 'lost' (the context, until
  * it comes back) or 'none' (no WebGL); `onChange()` hears it change.
@@ -129,14 +131,15 @@ export function createPreview({ onChange = () => {} } = {}) {
   const pivot = new THREE.Group(); // turns the ship; the model sits in it
   scene.add(pivot);
 
-  let plan = null, palette = null, view = 'turn', model = null;
+  let build = null, radius = 0, view = 'turn', model = null; // build(view) makes the model to show
   let width = 0, height = 0;
   let running = false, frameId = 0, last = 0;
 
   function frame() {
-    if (!plan || !width) return;
-    const c = previewCamera(plan.radius, width / height, view);
+    if (!model || !width) return;
+    const c = previewCamera(radius, width / height, view);
     camera.fov = c.fov;
+    camera.far = Math.hypot(...c.position) + 2 * radius;
     camera.aspect = width / height;
     camera.position.fromArray(c.position);
     camera.up.fromArray(c.up);
@@ -154,9 +157,8 @@ export function createPreview({ onChange = () => {} } = {}) {
       disposeTree(model);
       model = null;
     }
-    if (!plan || context.lost) return;
-    model = view === 'blueprint' ? blueprintGroup(plan, palette) : buildShipMesh(plan, palette);
-    if (view === 'turn') model.userData.setEngines(0.3, 0);
+    if (!build || context.lost) return;
+    model = build(view);
     pivot.add(model);
     frame();
     draw();
@@ -179,9 +181,26 @@ export function createPreview({ onChange = () => {} } = {}) {
   return {
     get status() { return context.lost ? 'lost' : 'ready'; },
     canvas,
-    show(p, pal) {
-      plan = p;
-      palette = pal;
+    show(plan, palette) {
+      build = (v) => {
+        radius = plan.radius;
+        if (v === 'blueprint') return blueprintGroup(plan, palette);
+        const ship = buildShipMesh(plan, palette);
+        ship.userData.setEngines(0.3, 0);
+        return ship;
+      };
+      rebuild();
+    },
+    showModel(make) {
+      build = () => {
+        const made = make();
+        radius = made.radius;
+        return made.object;
+      };
+      rebuild();
+    },
+    clear() {
+      build = null;
       rebuild();
     },
     setView(v) {

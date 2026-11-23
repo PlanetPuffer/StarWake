@@ -17,6 +17,7 @@ import { BIOMES } from './gen/terrain.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
 import { armedLoadout, buy, chooseShip, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
+import { addDefeats } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, sectorOptions } from './sim/run.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
@@ -561,11 +562,15 @@ const dock = createDock(document.getElementById('dock'), {
   },
 });
 
-/** The pause screen's Loadout: the dock on its Loadout tab, with the shop closed until the run ends. */
+/**
+ * The pause screen's Loadout: the dock on its Loadout tab, with the shop closed until the run ends. Its Encounters
+ * count what this run has destroyed so far too (banked when the run ends).
+ */
 function openLoadout() {
   if (mode !== 'paused') return;
   screens.hide();
-  dock.open({ progress, loadout, midRun: true, tab: 'loadout' });
+  const defeated = addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated));
+  dock.open({ progress: { ...progress, defeated }, loadout, midRun: true, tab: 'loadout' });
 }
 screens.setQuality(gfx.quality);
 screens.setMuted(audio.muted);

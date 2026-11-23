@@ -1,16 +1,20 @@
 // The dock: one screen between runs, and over the pause screen mid-run, with a tab per job. Shop (amber) sells
 // ships, upgrades, items and slots, with your ship turning beside the cards. Loadout (cyan) draws your ship from
 // above as a blueprint, with a label on each open slot's hardware, and the chosen slot's cards and numbers under it.
+// Encounters (violet) lists every enemy and structure, ??? until you have destroyed one, then what it is, how to
+// beat it and where it is found, with its model turning beside the list.
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
 import { ITEMS } from '../sim/arsenal.js';
 import { SHIPS, armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
+import { CLASS_NAMES, ENCOUNTER_IDS, encounterFacts } from '../sim/encounters.js';
 import { playerLook } from '../gen/playerlook.js';
 import { createPreview } from '../render/preview.js';
+import { encounterDesigns, encounterModel } from '../render/encountermodel.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, editLoadout, loadoutRows } from './loadout.js';
-import { SLOT_GROUPS, blueprintSlots, dockTabs, focusKey } from './dockmodel.js';
+import { SLOT_GROUPS, blueprintSlots, dockTabs, encounterHeader, encounterTiles, focusKey } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
 const PIN_GAP = 40;    // px between the centres of labels stacked on one side of the blueprint
@@ -20,7 +24,15 @@ const UNAVAILABLE = {  // what the dock says for each preview status that shows 
   none: 'Ship view unavailable: this browser has no WebGL.',
   lost: 'Ship view unavailable: the graphics context was lost.',
 };
+const DESIGN_STEP_MS = 4000; // the Encounters preview shows an enemy's next design this often
+const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 const SVG = 'http://www.w3.org/2000/svg';
+
+/** The weapons that deal damage of `kind`, by name. */
+const weaponsOf = (kind) => Object.values(ITEMS).filter((item) => item.damageKind === kind).map((item) => item.name);
+
+/** A multiplier as the Encounters tab writes it: ×1.5, ×0.75, ×1. */
+const times = (m) => `×${m}`;
 
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
@@ -60,6 +72,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   let shownKey = '';     // what the preview shows, so a redraw that changes nothing rebuilds nothing
   let look = null;       // { plan, palette } of the ship as it launches
   let pins = [];         // the blueprint's labels: blueprintSlots entries with their buttons
+  let entry = null;      // the Encounters tab's chosen entry (one you have defeated), or null
+  let step = 0;          // which of its designs the preview shows
+  let stepper = 0;       // the interval stepping through its designs, while it runs
 
   // The frame is built once; the tabs, body and foot are redrawn on each change, keeping scroll and focus.
   const box = el('div', 'dock-box', root);
@@ -118,11 +133,31 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   /** The ship as it would launch, rebuilt in the preview only when it changed. */
   function updateLook() {
     const ship = shipStats(progress);
-    const key = JSON.stringify([ship.id, ship.seed, draft]);
+    const key = JSON.stringify(['ship', ship.id, ship.seed, draft]);
     if (key === shownKey) return;
     shownKey = key;
     look = playerLook(ship, draft);
     preview.show(look.plan, look.palette);
+  }
+
+  /** The chosen entry's model at its current design (or nothing), rebuilt only when it changed. */
+  function updateModel() {
+    const key = JSON.stringify(['entry', entry, step]);
+    if (key === shownKey) return;
+    shownKey = key;
+    if (entry) preview.showModel(() => encounterModel(entry, step));
+    else preview.clear();
+  }
+
+  /** How many of `id` you have destroyed. */
+  const defeatedCount = (id) => (Object.hasOwn(progress.defeated, id) ? progress.defeated[id] : 0);
+
+  /** The pane's caption: your ship's name, or on Encounters the chosen entry's (and which design, of several). */
+  function captionText() {
+    if (tab !== 'encounters') return `${SHIPS[progress.ship].name} · as it launches`;
+    if (!entry) return 'Nothing destroyed yet';
+    const n = encounterDesigns(entry);
+    return n > 1 ? `${encounterFacts(entry).name} · design ${(step % n) + 1} of ${n}` : encounterFacts(entry).name;
   }
 
   function drawShop() {
@@ -174,6 +209,92 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     for (const [label, text] of row.stats) {
       el('dt', null, stats, label);
       el('dd', null, stats, text);
+    }
+  }
+
+  /** A layer-by-layer list of what each kind of damage does to it: green for strong, red for weak. */
+  function drawWeaknesses(parent, weaknesses) {
+    const list = el('div', 'enc-weak', parent);
+    for (const { layer, hits } of weaknesses) {
+      const row = el('div', 'enc-layer', list);
+      el('span', 'enc-layer-name', row, layer === 'shield' ? 'Shield' : CLASS_NAMES[layer]);
+      const kinds = el('span', 'enc-hits', row);
+      for (const h of hits) {
+        const hit = el('span', `enc-hit${h.effect ? ` ${h.effect}` : ''}`, kinds, `${KIND_NAMES[h.kind]} ${times(h.multiplier)}`);
+        hit.title = `${KIND_NAMES[h.kind]}: ${weaponsOf(h.kind).join(', ')}`;
+      }
+    }
+  }
+
+  /** The chosen entry: what it is, how many you have destroyed, its weaknesses, numbers, where it is found and a tip. */
+  function drawEntry(f) {
+    const card = el('section', 'dock-section enc-entry', body);
+    const title = el('div', 'enc-title', card);
+    el('h3', null, title, f.name);
+    el('span', 'enc-destroyed', title, `Destroyed ${times(defeatedCount(f.id))}`);
+    const traits = el('div', 'enc-traits', card);
+    for (const t of f.traits) el('span', 'enc-trait', traits, t);
+    el('p', 'enc-desc', card, f.description);
+    el('h4', null, card, 'Weaknesses');
+    drawWeaknesses(card, f.weaknesses);
+    const stats = el('div', 'enc-stats', card);
+    for (const [label, value] of [['Hull (base)', f.hull], ['Shield (base)', f.shield], ['Points', f.points]]) {
+      const stat = el('span', 'dock-stat', stats);
+      el('span', 'dock-stat-label', stat, label);
+      el('span', 'enc-stat-value', stat, String(value));
+    }
+    const from = f.found.from > 1 && f.section !== 'Bosses' ? ` · from sector ${f.found.from}` : ''; // a boss's names its sectors
+    el('h4', null, card, 'Found');
+    el('p', 'enc-desc', card, `${f.found.places.join(' · ')}${from}`);
+    el('p', 'enc-tip', card, `Tip: ${f.tip}`);
+    if (!f.parts.length) return;
+    el('h4', null, card, 'Parts');
+    for (const p of f.parts) {
+      const part = el('div', 'enc-part', card);
+      el('span', 'enc-part-name', part, p.name);
+      el('p', 'enc-desc', part, p.description);
+      drawWeaknesses(part, p.weaknesses);
+    }
+  }
+
+  /** The Encounters tab: how many you have defeated, a tile for each (??? until you have), and the chosen one. */
+  function drawEncounters() {
+    const head = el('div', 'enc-head', body);
+    el('span', 'enc-count', head, encounterHeader(progress.defeated));
+    if (!entry) el('span', 'dock-note', head, 'Destroy an enemy or a structure to add it here.');
+    for (const section of encounterTiles(progress.defeated)) {
+      const sectionEl = el('section', 'dock-section', body);
+      el('h3', null, sectionEl, section.title);
+      const grid = el('div', 'enc-tiles', sectionEl);
+      for (const t of section.tiles) {
+        if (t.locked) {
+          button(grid, 'enc-tile locked', t.label, { act: 'none' }, { disabled: true });
+          continue;
+        }
+        const b = button(grid, 'enc-tile', '', { act: 'entry', id: t.id }, { pressed: t.id === entry });
+        el('span', 'enc-tile-name', b, t.label);
+        el('span', 'enc-tile-count', b, times(t.count));
+      }
+    }
+    if (entry) drawEntry(encounterFacts(entry));
+  }
+
+  function stopStepper() {
+    clearInterval(stepper);
+    stepper = 0;
+  }
+
+  /** Step the Encounters preview through the chosen entry's designs while it is shown and has more than one. */
+  function syncStepper() {
+    const want = !root.hidden && tab === 'encounters' && entry !== null && encounterDesigns(entry) > 1;
+    if (want && !stepper) {
+      stepper = setInterval(() => {
+        step++;
+        caption.textContent = captionText();
+        updateModel();
+      }, DESIGN_STEP_MS);
+    } else if (!want && stepper) {
+      stopStepper();
     }
   }
 
@@ -252,15 +373,33 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     if (tab === 'loadout') placePins();
   }
 
-  /** Put the preview in this tab's box: turning in the side pane on the Shop, the blueprint on Loadout. */
+  /**
+   * Each tab: what it draws in the body, whether the preview is in the side pane (else in the body's blueprint), how
+   * the preview draws, and what it shows (your ship, or the chosen entry).
+   */
+  const TABS = {
+    shop: { draw: drawShop, pane: true, view: 'turn', update: updateLook },
+    loadout: { draw: drawLoadout, pane: false, view: 'blueprint', update: updateLook },
+    encounters: { draw: drawEncounters, pane: true, view: 'turn', update: updateModel },
+  };
+
+  /** Put the preview in this tab's box, turning in the side pane or drawn in the Loadout tab's blueprint. */
   function placePreview() {
-    const host = tab === 'shop' ? pane : body.querySelector('.dock-blueprint');
+    const t = TABS[tab];
+    const host = t.pane ? pane : body.querySelector('.dock-blueprint');
     host.prepend(preview.canvas);
     sizes.disconnect();
     sizes.observe(host);
     fit();
-    if (tab === 'shop') preview.start();
+    if (t.view === 'turn') preview.start();
     else preview.stop();
+  }
+
+  /** The entry the Encounters tab opens on: the one chosen before, while you have defeated it, else the first you have. */
+  function chooseEntry() {
+    if (entry && defeatedCount(entry) > 0) return;
+    entry = ENCOUNTER_IDS.find((id) => defeatedCount(id) > 0) ?? null;
+    step = 0;
   }
 
   function render() {
@@ -268,17 +407,19 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     const focused = root.contains(document.activeElement) && document.activeElement.dataset?.act ? focusKey(document.activeElement.dataset) : null;
     const tabChanged = box.dataset.tab !== tab;
     box.dataset.tab = tab;
-    pane.hidden = tab !== 'shop';
-    caption.textContent = `${SHIPS[progress.ship].name} · as it launches`;
+    const t = TABS[tab];
+    if (tab === 'encounters') chooseEntry();
+    pane.hidden = !t.pane;
+    caption.textContent = captionText();
     drawPaneNote();
     drawTabs();
-    preview.setView(tab === 'shop' ? 'turn' : 'blueprint');
-    updateLook();
+    preview.setView(t.view);
+    t.update();
     body.replaceChildren();
-    if (tab === 'shop') drawShop();
-    else drawLoadout();
+    t.draw();
     drawFoot();
     placePreview();
+    syncStepper();
     body.scrollTop = tabChanged ? 0 : scroll;
     if (focused) [...root.querySelectorAll('button')].find((b) => focusKey(b.dataset) === focused && !b.disabled)?.focus({ preventScroll: true });
   }
@@ -299,6 +440,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       case 'slot':
         selected = { group: d.group, index: Number(d.index) };
         render();
+        break;
+      case 'entry':
+        entry = d.id;
+        step = 0;
+        stopStepper(); // its first design gets its full turn
+        render();
+        body.querySelector('.enc-entry')?.scrollIntoView({ block: 'nearest' });
         break;
       case 'pick':
         draft = armedLoadout(progress, editLoadout(draft, { group: d.group, slot: Number(d.slot), id: d.id }));
@@ -351,6 +499,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       root.hidden = true;
       preview?.stop();
       sizes.disconnect();
+      syncStepper();
     },
   };
 }

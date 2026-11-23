@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playerLook } from '../src/gen/playerlook.js';
 import { isHardware, splitHardware } from '../src/gen/hardware.js';
-import { blueprintSlots, dockTabs, focusKey, slotAnchors } from '../src/ui/dockmodel.js';
+import { blueprintSlots, dockTabs, encounterHeader, encounterTiles, focusKey, slotAnchors } from '../src/ui/dockmodel.js';
+import { ENCOUNTER_IDS, encounterFacts } from '../src/sim/encounters.js';
 import { createSim } from '../src/sim/world.js';
 import { armedLoadout, shipStats, startingProgress } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -53,12 +54,36 @@ test('a shop card keeps the focus when its button changes what it does', () => {
   assert.notEqual(focusKey({ act: 'launch' }), focusKey({ act: 'resume' }));
 });
 
-test('the shop is closed mid-run', () => {
+test('the shop is closed mid-run; the encounters never close', () => {
   assert.deepEqual(dockTabs({ midRun: false }), [
     { id: 'shop', label: 'Shop', disabled: false },
     { id: 'loadout', label: 'Loadout', disabled: false },
+    { id: 'encounters', label: 'Encounters', disabled: false },
   ]);
-  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false]]);
+  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['encounters', false]]);
+});
+
+test('a locked tile gives nothing away', () => {
+  const sections = encounterTiles({});
+  assert.deepEqual(sections.map((s) => s.title), ['Ships', 'Creatures', 'Ground', 'Bosses']);
+  const tiles = sections.flatMap((s) => s.tiles);
+  assert.equal(tiles.length, 22);
+  for (const t of tiles) assert.deepEqual(t, { id: t.id, locked: true, label: '???' });
+  const text = JSON.stringify(sections);
+  for (const id of ENCOUNTER_IDS) assert.ok(!text.includes(encounterFacts(id).name), `${id}'s name shows while locked`);
+});
+
+test('a defeated tile shows its name and how many were destroyed', () => {
+  const tiles = encounterTiles({ dart: 12, silo: 1 }).flatMap((s) => s.tiles);
+  assert.deepEqual(tiles.find((t) => t.id === 'dart'), { id: 'dart', locked: false, label: 'Dart', count: 12 });
+  assert.deepEqual(tiles.find((t) => t.id === 'silo'), { id: 'silo', locked: false, label: 'Silo', count: 1 });
+  assert.equal(tiles.filter((t) => !t.locked).length, 2);
+});
+
+test('the header counts what is defeated', () => {
+  assert.equal(encounterHeader({}), '0 / 22 defeated');
+  assert.equal(encounterHeader({ dart: 3, silo: 1, turret: 4, wyvern: 2 }), '2 / 22 defeated');
+  assert.equal(encounterHeader(Object.fromEntries(ENCOUNTER_IDS.map((id) => [id, 1]))), '22 / 22 defeated');
 });
 
 test('every open slot has an anchor on its own hardware', () => {

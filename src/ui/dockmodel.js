@@ -1,13 +1,15 @@
-// The dock's pure parts: its tabs, how each slot is named, and where on your ship each open slot's hardware sits, so
-// the Loadout tab's blueprint can pin a label to it.
+// The dock's pure parts: its tabs, how each slot is named, where on your ship each open slot's hardware sits (so the
+// Loadout tab's blueprint can pin a label to it), and the Encounters tab's tiles.
 import { MODULE_KEYS } from '../input/input.js';
 import { loadoutRows } from './loadout.js';
+import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, encounterFacts } from '../sim/encounters.js';
 
-/** The dock's tabs in order. Mid-run the shop is closed: buying happens between runs. */
+/** The dock's tabs in order. Mid-run the shop is closed (buying happens between runs); the rest only show. */
 export function dockTabs({ midRun }) {
   return [
     { id: 'shop', label: 'Shop', disabled: midRun },
     { id: 'loadout', label: 'Loadout', disabled: false },
+    { id: 'encounters', label: 'Encounters', disabled: false },
   ];
 }
 
@@ -58,3 +60,23 @@ export function blueprintSlots(loadout, plan, tuning, ship) {
     return { slot, group: row.group, index: row.slot, title: SLOT_GROUPS[row.group].title(row.slot), name: row.name, anchor: anchors[slot] ?? null };
   });
 }
+
+/** How many of encounter `id` the record `defeated` holds (0 for any other id). */
+const timesDefeated = (defeated, id) => (Object.hasOwn(defeated, id) && defeated[id] > 0 ? defeated[id] : 0);
+
+/**
+ * The Encounters tab's tiles by section: one you have defeated shows its name and how many you have destroyed; one
+ * you have not is `???` and carries nothing else, so a locked tile gives nothing away.
+ */
+export function encounterTiles(defeated) {
+  return ENCOUNTER_SECTIONS.map(({ title, ids }) => ({
+    title,
+    tiles: ids.map((id) => {
+      const count = timesDefeated(defeated, id);
+      return count ? { id, locked: false, label: encounterFacts(id).name, count } : { id, locked: true, label: '???' };
+    }),
+  }));
+}
+
+/** The Encounters tab's header: how many of the encounters you have defeated. */
+export const encounterHeader = (defeated) => `${ENCOUNTER_IDS.filter((id) => timesDefeated(defeated, id)).length} / ${ENCOUNTER_IDS.length} defeated`;

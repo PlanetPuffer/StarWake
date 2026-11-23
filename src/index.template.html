@@ -179,14 +179,15 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 #btn-resume:hover { background: var(--ink); }
 
 /* The dock: one framed screen with a tab bar, a body, the preview pane and a foot. Each tab has its own accent on
-   its tab, headings and card borders: Shop amber, Loadout cyan. */
-#dock { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); }
+   its tab, headings and card borders: Shop amber, Loadout cyan, Encounters violet. */
+#dock { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); } /* the column never grows past the window for what is in it */
 .dock-box {
   --accent: var(--hull); --accent-dim: rgba(255, 178, 74, 0.34); --accent-wash: rgba(255, 178, 74, 0.06);
   width: min(1180px, 100%); height: min(860px, calc(100vh - 32px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--panel); border: 1px solid var(--accent-dim); backdrop-filter: blur(6px);
 }
 .dock-box[data-tab="loadout"] { --accent: var(--hud); --accent-dim: var(--hud-dim); --accent-wash: rgba(159, 226, 255, 0.06); }
+.dock-box[data-tab="encounters"] { --accent: var(--boost); --accent-dim: rgba(196, 162, 255, 0.34); --accent-wash: rgba(196, 162, 255, 0.07); }
 .dock-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 28px; padding: 14px 20px 0; border-bottom: 1px solid var(--accent-dim); }
 .dock-head h2 { margin: 0 0 13px; font-size: 15px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink); }
 .dock-tabs { display: flex; gap: 4px; }
@@ -250,6 +251,38 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .dock-stats dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
 .dock-stats dd { margin: 2px 0 0; font: 14px var(--font-mono); color: var(--ink); }
 
+/* Encounters: the count, a tile per encounter (??? until defeated), then the chosen one's entry. */
+.enc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-top: 16px; }
+.enc-head .dock-note { margin: 0; }
+.enc-count { font: 600 13px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.enc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.enc-tile { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 8px 10px; text-align: left; letter-spacing: normal; text-transform: none; border-color: var(--accent-dim); background: var(--accent-wash); }
+.enc-tile[aria-pressed="true"] { color: var(--void); background: var(--accent); border-color: var(--accent); }
+.enc-tile.locked { justify-content: center; color: var(--hud-dim); background: none; border-style: dashed; border-color: rgba(159, 226, 255, 0.16); font: 600 13px var(--font-mono); letter-spacing: 0.3em; cursor: default; }
+.enc-tile-name { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.enc-tile-count { font: 11px var(--font-mono); opacity: 0.75; }
+.enc-entry { padding: 14px 16px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
+.enc-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.enc-title h3 { margin: 0; font-size: 17px; letter-spacing: 0.18em; }
+.enc-destroyed { font: 12px var(--font-mono); color: var(--ink); opacity: 0.8; }
+.enc-traits { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.enc-trait { padding: 2px 8px; font: 500 10px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent-dim); }
+.enc-desc { margin: 10px 0 0; font: 12px/1.5 var(--font-mono); color: var(--ink); opacity: 0.85; }
+.enc-entry h4 { margin: 16px 0 0; font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hud-dim); }
+.enc-weak { display: grid; gap: 4px; margin-top: 6px; }
+.enc-layer { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: baseline; gap: 10px; }
+.enc-hits { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.enc-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; }
+.enc-stat-value { font: 14px var(--font-mono); color: var(--ink); }
+.enc-layer-name { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); }
+.enc-hit { font: 11px var(--font-mono); color: var(--hud-dim); }
+.enc-hit.strong { color: #8dffb0; }
+.enc-hit.weak { color: var(--danger); }
+.enc-tip { margin: 14px 0 0; padding-left: 10px; border-left: 2px solid var(--accent); font: 12px/1.5 var(--font-mono); color: var(--ink); }
+.enc-part { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--accent-dim); }
+.enc-part-name { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+.enc-part .enc-desc { margin-top: 4px; }
+
 /* The foot: credits and best, Reset progress, Launch (Resume mid-run). */
 .dock-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 14px 20px; border-top: 1px solid var(--accent-dim); }
 .dock-wallet { display: flex; gap: 28px; }
@@ -270,6 +303,7 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
   .dock-box[data-tab="loadout"] .dock-main { grid-template-rows: minmax(0, 1fr); }
   .dock-pane { order: -1; border-left: none; border-bottom: 1px solid var(--accent-dim); }
   .dock-head { padding: 10px 16px 0; }
+  .dock-tab { padding: 10px 12px 12px; letter-spacing: 0.06em; }
   .dock-head h2 { display: none; }
   .dock-body { padding: 4px 16px 16px; }
   .dock-blueprint { --pin-col: 104px; height: clamp(260px, 52vh, 420px); }
