@@ -4,6 +4,14 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Flares against creatures (PR #40)
+
+- No test pins that a lured leech never latches: removing `lureOf(e) ||` from the latch check in `stepCreatures`
+  passes the suite (a probe: 0/10 latch with it, 10/10 without). Add a leech ahead, a flare behind, and assert no latch.
+- The cloak test (`tests/flares.test.js`) checks only that the lure is set while cloaked, not that the leech flies to
+  the flare.
+- A lured creature keeps its first flare when a nearer one comes in range (as a lured missile does); nothing tests it.
+
 ## Readable enemies (PR #39)
 
 - No test pins the Encounters preview's type colour: dropping `role` from `encountermodel.js`'s `pickPalette` call passes
