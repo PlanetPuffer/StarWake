@@ -746,8 +746,8 @@ export function createSim({
 
   /**
    * The flares module's press: `st.count` flares from the ship's tail, fanned over FLARE_ARC degrees centred on
-   * straight back in the wing plane and tilted FLARE_TILT up, as many as the pool has room for. Throwing flares is
-   * no weapon fire: a running cloak holds.
+   * straight back in the wing plane and tilted FLARE_TILT up, as many as the pool has room for. A throw sheds every
+   * latched leech. Throwing flares is no weapon fire: a running cloak holds.
    */
   function throwFlares(st) {
     const f = player.flight;
@@ -764,7 +764,9 @@ export function createSim({
       if (!sim.flares.spawn({ pos: _from, vel: _dir, life: st.burn, lure: st.lure })) break;
       thrown++;
     }
-    if (thrown > 0) emit({ type: 'flares', pos: _from.clone(), count: thrown });
+    if (thrown === 0) return;
+    emit({ type: 'flares', pos: _from.clone(), count: thrown });
+    for (const e of sim.enemies) if (e.alive && e.role === 'leech' && e.ai.mode === 'latched') shed(e); // the flares shake them off
   }
 
   /**

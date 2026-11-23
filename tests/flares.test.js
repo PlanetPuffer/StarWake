@@ -307,3 +307,40 @@ test('jellies and mimics ignore flares', () => {
   assert.equal(jelly.ai.lure, undefined);
   assert.equal(mimic.ai.lure, undefined);
 });
+
+/** `n` leeches latched onto the player's back (spawned just ahead, run until they latch). */
+function riders(sim, n) {
+  const leeches = Array.from({ length: n }, (_, i) => sim.spawnEnemy('leech', along(sim, 12, i * 2)));
+  run(sim, 2, () => controls(sim));
+  for (const l of leeches) assert.equal(l.ai.mode, 'latched', 'a leech never latched');
+  return leeches;
+}
+
+test('a throw sheds every latched leech', () => {
+  const sim = armed();
+  const leeches = riders(sim, 2);
+  const ev = press(sim);
+  for (const l of leeches) assert.notEqual(l.ai.mode, 'latched');
+  assert.equal(ev.filter((e) => e.type === 'leechShed').length, 2);
+});
+
+test('a shed leech, once its stun ends, chases a flare and burns (level 5: flung clear, it needs the longer burn)', () => {
+  const sim = armed(5);
+  const [leech] = riders(sim, 1);
+  const ev = press(sim);
+  for (let i = 0; i < 6 / DT && leech.stun > 0; i++) ev.push(...run(sim, DT, () => controls(sim)));
+  ev.push(...run(sim, DT, () => controls(sim)));
+  assert.ok(leech.ai.lure?.alive, 'not lured once its stun ended');
+  ev.push(...run(sim, sim.player.modules[0].stats.burn, () => controls(sim)));
+  assert.ok(!leech.alive, 'the leech outlived the flares');
+  assert.ok(flareGone(ev) >= 1, 'no flare took it');
+  assert.equal(sim.defeated.leech, 1);
+});
+
+test('a press that throws no flares (a full pool) sheds nothing', () => {
+  const sim = crowded(0);
+  const [leech] = riders(sim, 1);
+  const ev = press(sim);
+  assert.equal(leech.ai.mode, 'latched');
+  assert.equal(ev.filter((e) => e.type === 'leechShed').length, 0);
+});
