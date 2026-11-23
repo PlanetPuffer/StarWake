@@ -12,7 +12,7 @@ const canvas = () => ({
 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { blueprintGroup, createPreview, disposeTree, previewCamera } = await import('../src/render/preview.js');
+const { blueprintGroup, createPreview, disposeTree, previewCamera, watchContext } = await import('../src/render/preview.js');
 const { playerLook } = await import('../src/gen/playerlook.js');
 const { pickPalette } = await import('../src/gen/palettes.js');
 const { createRng } = await import('../src/core/rng.js');
@@ -73,6 +73,8 @@ test('the blueprint draws the hull see-through and the hardware over it', () => 
     for (const m of meshes.filter((x) => x.userData.blueprint !== 'hardware')) assert.equal(m.material.depthWrite, false, `${id}: the hull hides what is under it`);
     for (const m of hardware) {
       assert.ok(m.material.depthTest && m.material.depthWrite, `${id}: hardware does not hide its own back`);
+      // Drawn with the hull's see-through pieces, after them (three sorts by renderOrder only within one list).
+      assert.ok(m.material.transparent && m.material.opacity === 1, `${id}: hardware drawn before the hull, in the opaque list`);
       assert.ok(m.renderOrder > fill.renderOrder && m.renderOrder > edges.renderOrder, `${id}: hardware drawn under the hull`);
     }
   }
@@ -94,9 +96,23 @@ test('disposeTree frees every geometry and material once', () => {
   for (const [r, n] of calls) assert.equal(n, 1, `${r.type} ${r.name} disposed ${n} times`);
 });
 
+test('a lost context is asked back and reported, and so is its return', () => {
+  const canvas = new EventTarget();
+  const seen = [];
+  const context = watchContext(canvas, (lost) => seen.push(lost));
+  assert.equal(context.lost, false);
+  const lost = new Event('webglcontextlost', { cancelable: true });
+  canvas.dispatchEvent(lost);
+  assert.equal(lost.defaultPrevented, true, 'the context was not asked back');
+  assert.equal(context.lost, true);
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  assert.equal(context.lost, false);
+  assert.deepEqual(seen, [true, false]);
+});
+
 test('no WebGL leaves a working, empty preview', () => {
   const preview = createPreview();
-  assert.equal(preview.ok, false);
+  assert.equal(preview.status, 'none');
   const { plan, palette } = look('wayfarer');
   assert.doesNotThrow(() => {
     preview.show(plan, palette);

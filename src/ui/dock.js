@@ -10,12 +10,16 @@ import { playerLook } from '../gen/playerlook.js';
 import { createPreview } from '../render/preview.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, editLoadout, loadoutRows } from './loadout.js';
-import { SLOT_GROUPS, blueprintSlots, dockTabs } from './dockmodel.js';
+import { SLOT_GROUPS, blueprintSlots, dockTabs, focusKey } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
 const PIN_GAP = 40;    // px between the centres of labels stacked on one side of the blueprint
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
 const CENTRE_PX = 6;   // px either side of the ship's centre line that count as on it
+const UNAVAILABLE = {  // what the dock says for each preview status that shows no ship
+  none: 'Ship view unavailable: this browser has no WebGL.',
+  lost: 'Ship view unavailable: the graphics context was lost.',
+};
 const SVG = 'http://www.w3.org/2000/svg';
 
 const el = (tag, cls, parent, text) => {
@@ -41,9 +45,6 @@ function button(parent, cls, text, data, { pressed = null, disabled = false } = 
   b.disabled = disabled;
   return b;
 }
-
-/** What a button does, as one string, so the same button can be found again after a redraw. */
-const actionKey = (b) => JSON.stringify(b.dataset);
 
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
@@ -76,10 +77,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   const foot = el('div', 'dock-foot', box);
   const sizes = new ResizeObserver(() => fit());
 
-  function makePreview() {
-    const p = createPreview();
-    if (!p.ok) el('p', 'dock-pane-note', pane, 'Ship view unavailable: this browser has no WebGL.');
-    return p;
+  /** Why the ship can't be shown, or null when it can. */
+  const unavailable = () => UNAVAILABLE[preview.status] ?? null;
+
+  /** The preview pane's note, while the ship can't be shown in it. */
+  function drawPaneNote() {
+    pane.querySelector('.dock-pane-note')?.remove();
+    if (unavailable()) el('p', 'dock-pane-note', pane, unavailable());
   }
 
   function drawTabs() {
@@ -182,7 +186,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       : 'Pick a slot on your ship to change what is in it: the items you own. Unlock and level them up in the Shop.');
     const blueprint = el('div', 'dock-blueprint', body);
     svg('svg', blueprint, { class: 'dock-leads', 'aria-hidden': 'true' });
-    if (!preview.ok) el('p', 'dock-blueprint-note', blueprint, 'Ship view unavailable: this browser has no WebGL.');
+    if (unavailable()) el('p', 'dock-blueprint-note', blueprint, unavailable());
     pins = blueprintSlots(draft, look.plan, tuning, ship).map((s) => {
       const on = s.group === selected.group && s.index === selected.index;
       const b = button(blueprint, 'dock-pin', '', { act: 'slot', group: s.group, index: String(s.index) }, { pressed: on });
@@ -261,11 +265,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
 
   function render() {
     const scroll = body.scrollTop;
-    const focused = root.contains(document.activeElement) && document.activeElement.dataset?.act ? actionKey(document.activeElement) : null;
+    const focused = root.contains(document.activeElement) && document.activeElement.dataset?.act ? focusKey(document.activeElement.dataset) : null;
     const tabChanged = box.dataset.tab !== tab;
     box.dataset.tab = tab;
     pane.hidden = tab !== 'shop';
     caption.textContent = `${SHIPS[progress.ship].name} · as it launches`;
+    drawPaneNote();
     drawTabs();
     preview.setView(tab === 'shop' ? 'turn' : 'blueprint');
     updateLook();
@@ -275,7 +280,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     drawFoot();
     placePreview();
     body.scrollTop = tabChanged ? 0 : scroll;
-    if (focused) [...root.querySelectorAll('button')].find((b) => actionKey(b) === focused && !b.disabled)?.focus({ preventScroll: true });
+    if (focused) [...root.querySelectorAll('button')].find((b) => focusKey(b.dataset) === focused && !b.disabled)?.focus({ preventScroll: true });
   }
 
   root.addEventListener('click', (e) => {
@@ -331,7 +336,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       tab = t;
       confirming = false;
       selected = { group: 'primary', index: 0 };
-      preview ??= makePreview();
+      preview ??= createPreview({ onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels
       root.hidden = false; // shown before drawing, so the preview has a size
       render();
       foot.querySelector('.dock-launch').focus();

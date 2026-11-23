@@ -63,7 +63,7 @@ function slotCards(progress) {
   });
 }
 
-/** The hangar's sections in order, each with its cards as the panel draws them. */
+/** The shop's sections in order, each with its cards as the dock's Shop tab draws them. */
 export function hangarSections(progress) {
   const items = (ids) => ids.map((id) => itemCard(progress, id));
   return [

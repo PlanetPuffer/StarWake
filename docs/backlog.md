@@ -4,6 +4,21 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## The dock (PR #36)
+
+- The ship behind the dock keeps its old hardware after a slot pick or a slot purchase until Launch (onLoadout and
+  onBuy do not refresh the backdrop, as onChooseShip does).
+- With no ship view (no WebGL, or a lost context) a full kit's 7 labels stack in the left column and the first can
+  be half clipped at the top of the narrow (260 px) blueprint.
+- A landscape phone (740x360) gets a 200 px preview pane and about 50 px of scrolling cards; a max-height query
+  could shrink or hide the pane.
+- Tab bar accessibility: no aria-controls / aria-labelledby ids, no Home and End keys, and the mid-run Shop tab
+  uses disabled rather than aria-disabled, so screen readers skip it.
+- The dock-slot class on the Loadout's slot section has no CSS and nothing queries it.
+- The blueprint label layout (placePins) is pure arithmetic once the points are projected, and is tested only in
+  the browser; it could move to dockmodel.js with node tests (no overlaps, inside the box, centre-line labels
+  spread, labels with no anchor in the left column).
+
 ## Hangar hardware (PR #35)
 
 - The docked drone is a rounded pod (`hardware.js`, a sphere) but flies as a diamond (`render/drone.js`, an

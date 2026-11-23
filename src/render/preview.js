@@ -1,6 +1,6 @@
 // The dock's preview: one ship on a small canvas of its own, separate from the game's, turning slowly or drawn from
 // above as a blueprint (the hull in cyan lines over a faint fill, the hardware solid and never hidden by the hull).
-// Without WebGL, or while its context is lost, it draws nothing and the dock says so.
+// Without WebGL, or while its context is lost, it draws nothing and the dock says so (it is told of each change).
 import * as THREE from 'three';
 import { buildShipMesh, shipGeometries } from './ships.js';
 import { splitHardware } from '../gen/hardware.js';
@@ -24,7 +24,11 @@ export function previewCamera(radius, aspect, view) {
   return { position: TURN_FROM.clone().multiplyScalar(d).toArray(), target: [0, 0, 0], up: [0, 1, 0], fov: FOV };
 }
 
-/** `plan` as a blueprint: the hull as see-through fill and edges that write no depth, the hardware solid over it. */
+/**
+ * `plan` as a blueprint: the hull as see-through fill and edges that write no depth, the hardware solid over it. The
+ * hardware is marked transparent (at full opacity) so three draws it with the hull's pieces, where renderOrder puts
+ * it last; in the opaque list it would be drawn first, and the hull's edges over it.
+ */
 export function blueprintGroup(plan, palette) {
   const { hull, hardware } = splitHardware(plan);
   const group = new THREE.Group();
@@ -42,6 +46,7 @@ export function blueprintGroup(plan, palette) {
   parts.traverse((o) => {
     if (!o.isMesh) return;
     o.userData.blueprint = 'hardware';
+    for (const m of [o.material].flat()) m.transparent = true; // its own materials (see buildShipMesh)
     o.renderOrder = 2; // after the hull, which wrote no depth, so nothing of the hull covers it
   });
   group.add(parts);
@@ -69,10 +74,28 @@ export function disposeTree(object) {
   });
 }
 
+/**
+ * Watches `canvas` for its WebGL context being lost (it asks for it back) and restored; `lost` says which it is now,
+ * and `onChange(lost)` hears each change.
+ */
+export function watchContext(canvas, onChange) {
+  const context = { lost: false };
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); // ask for it back
+    context.lost = true;
+    onChange(true);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    context.lost = false;
+    onChange(false);
+  });
+  return context;
+}
+
 /** A preview with no WebGL: it keeps its canvas so the dock can lay it out, and draws nothing. */
 function blankPreview(canvas) {
   return {
-    ok: false, canvas,
+    status: 'none', canvas,
     show() {}, setView() {}, resize() {}, start() {}, stop() {},
     project: (points) => points.map(() => null),
   };
@@ -81,9 +104,10 @@ function blankPreview(canvas) {
 /**
  * The preview: `show(plan, palette)` sets the ship, `setView('turn' | 'blueprint')` how it is drawn, `resize(w, h)`
  * its size in CSS pixels, `start()` / `stop()` its turning, and `project(points)` where points of the plan land on
- * the canvas, in CSS pixels ([x, y], or null when it cannot draw). `ok` is false when there is no WebGL.
+ * the canvas, in CSS pixels ([x, y], or null when it cannot draw). `status` is 'ready', 'lost' (the context, until
+ * it comes back) or 'none' (no WebGL); `onChange()` hears it change.
  */
-export function createPreview() {
+export function createPreview({ onChange = () => {} } = {}) {
   const canvas = document.createElement('canvas');
   let renderer;
   try {
@@ -107,7 +131,7 @@ export function createPreview() {
 
   let plan = null, palette = null, view = 'turn', model = null;
   let width = 0, height = 0;
-  let running = false, frameId = 0, last = 0, lost = false;
+  let running = false, frameId = 0, last = 0;
 
   function frame() {
     if (!plan || !width) return;
@@ -121,7 +145,7 @@ export function createPreview() {
   }
 
   function draw() {
-    if (!lost && model && width) renderer.render(scene, camera);
+    if (!context.lost && model && width) renderer.render(scene, camera);
   }
 
   function rebuild() {
@@ -130,7 +154,7 @@ export function createPreview() {
       disposeTree(model);
       model = null;
     }
-    if (!plan || lost) return;
+    if (!plan || context.lost) return;
     model = view === 'blueprint' ? blueprintGroup(plan, palette) : buildShipMesh(plan, palette);
     if (view === 'turn') model.userData.setEngines(0.3, 0);
     pivot.add(model);
@@ -146,18 +170,15 @@ export function createPreview() {
     draw();
   }
 
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault(); // ask for it back
-    lost = true;
-  });
-  canvas.addEventListener('webglcontextrestored', () => {
-    lost = false;
-    rebuild();
+  const context = watchContext(canvas, (lost) => {
+    if (!lost) rebuild();
+    onChange();
   });
 
   const _v = new THREE.Vector3();
   return {
-    ok: true, canvas,
+    get status() { return context.lost ? 'lost' : 'ready'; },
+    canvas,
     show(p, pal) {
       plan = p;
       palette = pal;
@@ -189,7 +210,7 @@ export function createPreview() {
       cancelAnimationFrame(frameId);
     },
     project(points) {
-      if (lost || !model || !width) return points.map(() => null);
+      if (context.lost || !model || !width) return points.map(() => null);
       pivot.updateMatrixWorld();
       camera.updateMatrixWorld();
       return points.map((p) => {

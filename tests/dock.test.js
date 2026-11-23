@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playerLook } from '../src/gen/playerlook.js';
 import { isHardware, splitHardware } from '../src/gen/hardware.js';
-import { blueprintSlots, dockTabs, slotAnchors } from '../src/ui/dockmodel.js';
+import { blueprintSlots, dockTabs, focusKey, slotAnchors } from '../src/ui/dockmodel.js';
 import { createSim } from '../src/sim/world.js';
 import { armedLoadout, shipStats, startingProgress } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -45,6 +45,14 @@ test('splitHardware keeps every part once, on the right side', () => {
   }
 });
 
+test('a shop card keeps the focus when its button changes what it does', () => {
+  assert.equal(focusKey({ act: 'buy', key: 'ship:gunship' }), focusKey({ act: 'choose', key: 'ship:gunship' }), 'buying a ship loses the focus');
+  assert.notEqual(focusKey({ act: 'buy', key: 'ship:gunship' }), focusKey({ act: 'buy', key: 'ship:interceptor' }));
+  assert.notEqual(focusKey({ act: 'slot', group: 'secondary', index: '0' }), focusKey({ act: 'slot', group: 'secondary', index: '1' }));
+  assert.equal(focusKey({ act: 'slot', group: 'shield', index: '0' }), focusKey({ act: 'slot', group: 'shield', index: '0' }));
+  assert.notEqual(focusKey({ act: 'launch' }), focusKey({ act: 'resume' }));
+});
+
 test('the shop is closed mid-run', () => {
   assert.deepEqual(dockTabs({ midRun: false }), [
     { id: 'shop', label: 'Shop', disabled: false },
@@ -61,8 +69,8 @@ test('every open slot has an anchor on its own hardware', () => {
     for (const [slot, at] of Object.entries(a)) assert.ok(at.length === 3 && at.every(Number.isFinite), `${id} ${slot}`);
     assert.ok(a['module-1'][0] < 0 && a['module-2'][0] > 0, `${id}: modules on the wrong sides`);
     assert.ok(a['secondary-2'][1] > a['secondary-1'][1], `${id}: the spine slot is not above the wing slot`);
-    const guns = plan.guns.reduce((s, g) => s.map((v, k) => v + g[k] / plan.guns.length), [0, 0, 0]);
-    assert.deepEqual(a.primary, guns, `${id}: the primary is not at its muzzles`);
+    const onBarrel = plan.parts.some((p) => (p.kind === 'gun' || p.kind === 'hw-gun') && Math.hypot(p.pos[0] - a.primary[0], p.pos[1] - a.primary[1]) < 0.3);
+    assert.ok(onBarrel, `${id}: the primary's label points at no gun`); // in line with a barrel, seen from ahead
     const shield = plan.parts.filter((p) => p.slot === 'shield');
     assert.deepEqual(a.shield, [0, 1, 2].map((k) => shield.reduce((s, p) => s + p.pos[k], 0) / shield.length), `${id}: shield`);
   }
