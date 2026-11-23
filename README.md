@@ -32,7 +32,7 @@ Then open <http://localhost:5173> and click to start.
 
 | Input | Action |
 |---|---|
-| Mouse | Aim: the ship flies where the circle points. The game holds the mouse until Esc where the browser allows it (Chrome and Edge do). Where it can't, bring the cursor to the centre ring, then hold it off-centre to turn |
+| Mouse | Aim: the ship flies where the circle points. The game holds the mouse until Esc where the browser allows it (Chrome and Edge do). Where it can't, bring the cursor to the centre ring, then hold it off-centre to turn; once you're steering, a dot marks the cursor |
 | Left click | Fire the primary weapon |
 | Right click | Secondary weapon: hold to lock, paint or charge, release to fire (flak, mines and the EMP fire on the click) |
 | 1 / 2 / 3, wheel | Pick a secondary slot by number (a slot not yet bought, or empty, says so), or cycle through them |

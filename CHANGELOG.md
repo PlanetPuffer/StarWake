@@ -242,7 +242,9 @@ All notable changes to Starwake are recorded here. The format follows
   - Five biomes: rocky mountains cut by canyons, ice fields with crevasses,
     desert dunes and mesas, lava plains with glowing lava in the lows, and
     oceans with islands. Each surface has its own sky, sun, fog and drifting
-    clouds, and is 4000 × 4000 under a ceiling 900 above the ground.
+    clouds, and is 4000 × 4000 under a ceiling 900 above the ground. The sea
+    ripples, glints in the sun and takes the sky's colour at a low angle,
+    and you can see into it near the shore.
   - Flight in atmosphere: gravity, and lift that grows with speed. Below 40%
     of top speed the ship stalls: it sinks and its nose drops gently, and
     speed brings control back. Turns bank (up to 60°), yaw is at half rate,
@@ -309,7 +311,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Rocky mountains and desert mesas show layered rock on their steep faces;
     dunes carry sand ripples across the wind; ice worlds frost over on
     their higher level ground, and the rare level tops of rocky peaks catch
-    snow; ocean shores are darker where they are wet; lava
+    snow; ocean shores are darker where they are wet, with foam at the
+    waterline and turquoise shallows deepening to blue; lava
     plains crack, and the cracks glow near the lava.
   - Low quality drops the finest grain and the ripples.
 - **Surface props** (the second layer of surface detail): planet surfaces have
@@ -350,7 +353,7 @@ All notable changes to Starwake are recorded here. The format follows
     with its broken-off stern beside it. Ice worlds have a giant creature's
     ribcage. Deserts have a broken arch in a ring of obelisks. Lava worlds have
     a derelict mining rig on legs over the lava. Oceans have a ruined platform
-    on stilts out in the sea.
+    on stilts out in the sea, with a helipad on its deck.
   - It stands 800 to 1500 units from the start, clear of the sites, and no
     dormant mimic lies inside it.
 - **Weapon matchups:** each of your weapons is better against some targets
@@ -480,9 +483,10 @@ All notable changes to Starwake are recorded here. The format follows
   - Where the mouse can't be held (such as the Claude app's browser pane),
     the cursor's offset from the centre steers instead, so it never has to
     leave the game. Steering starts once you bring the cursor into the
-    centre ring after launch or resume. The HUD shows the cursor as
-    a steer marker and a line explaining why. The steer rate is on the
-    tuning panel.
+    centre ring after launch or resume: until then the ring pulses with a
+    hint. Once you are steering, the cursor is a small dot and the ring
+    goes. A short line says why the mouse isn't held and fades after 4 s.
+    The steer rate is on the tuning panel.
   - Aim help:
     - the target is the enemy nearest the aim within 20°, and it stays
       selected until it leaves the cone or a rival sits much nearer the aim;
