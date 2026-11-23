@@ -4,6 +4,28 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Encounters (PR #37)
+
+- Some entry facts are hand-written copies of the game's numbers: flak "standing guard from sector 4" (sites.js's
+  inline `sector < 4`), the ground targets (world.js's `groundRoles` kinds), the spore's and mimic's places, and
+  numbers in the prose (packs of three, a quarter of the damage, half of every hit). Export `FLAK_FROM` and the
+  ground target kinds and derive them; pin the flak sector with a test.
+- Flak's Found line reads two different "from sector" values (its guard sector and the planet sector).
+- Tile accessibility: locked tiles are disabled buttons named "???" (make them non-interactive with an
+  `aria-label`), a defeated tile reads "Dart×12" (add an `aria-label`), choosing a tile announces nothing (polite
+  live region or `aria-controls`), the ×1 hits and "???" are low contrast, and "strong" green is a literal
+  (`--strong` token).
+- The design stepper and its caption keep cycling while the preview cannot draw (no WebGL, context lost); the
+  pane note says "Ship view unavailable" on an enemy's entry.
+- Mid-run, main.js hands the dock a made-up progress record (`{ ...progress, defeated: … }`); pass the run's
+  defeats as their own `open()` option.
+- Stale words: main.js's dock comment (Shop and Loadout only, Loadout mid-run), the README's "Loadout tab (also on
+  the pause screen)" (Encounters is too, and counts the run so far), the reflowed comments in preview.js's header
+  and JSDoc, and progress.js's overlong header line.
+- `defeatedCount` (dock.js) and `timesDefeated` (dockmodel.js) are one helper twice.
+- Test gaps: a rammer hitting the player and a popped spore are not counted (only a withering spore is tested);
+  the locked tile's DOM is not tested (only its model).
+
 ## The dock (PR #36)
 
 - The ship behind the dock keeps its old hardware after a slot pick or a slot purchase until Launch (onLoadout and

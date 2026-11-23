@@ -1,8 +1,13 @@
 // The dock's pure parts: its tabs, how each slot is named, where on your ship each open slot's hardware sits (so the
-// Loadout tab's blueprint can pin a label to it), and the Encounters tab's tiles.
+// Loadout tab's blueprint can pin a label to it), and the Encounters tab's tiles and kinds of damage.
 import { MODULE_KEYS } from '../input/input.js';
 import { loadoutRows } from './loadout.js';
-import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, encounterFacts } from '../sim/encounters.js';
+import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../sim/encounters.js';
+import { encounterFacts } from '../sim/encounterfacts.js';
+import { ITEMS } from '../sim/arsenal.js';
+import { KINDS } from '../sim/matchups.js';
+
+const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 
 /** The dock's tabs in order. Mid-run the shop is closed (buying happens between runs); the rest only show. */
 export function dockTabs({ midRun }) {
@@ -80,3 +85,7 @@ export function encounterTiles(defeated) {
 
 /** The Encounters tab's header: how many of the encounters you have defeated. */
 export const encounterHeader = (defeated) => `${ENCOUNTER_IDS.filter((id) => timesDefeated(defeated, id)).length} / ${ENCOUNTER_IDS.length} defeated`;
+
+/** Each kind of damage in KINDS order, its name and the weapons that deal it: what a weakness tells you to bring. */
+export const damageKinds = () =>
+  KINDS.map((kind) => ({ kind, name: KIND_NAMES[kind], weapons: Object.values(ITEMS).filter((item) => item.damageKind === kind).map((item) => item.name) }));

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addDefeats, encounterFacts, isEncounter } from '../src/sim/encounters.js';
+import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addDefeats, isEncounter } from '../src/sim/encounters.js';
+import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg } from '../src/sim/run.js';

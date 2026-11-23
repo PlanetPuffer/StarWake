@@ -8,13 +8,14 @@
 import { ITEMS } from '../sim/arsenal.js';
 import { SHIPS, armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
-import { CLASS_NAMES, ENCOUNTER_IDS, encounterFacts } from '../sim/encounters.js';
+import { ENCOUNTER_IDS } from '../sim/encounters.js';
+import { CLASS_NAMES, encounterFacts } from '../sim/encounterfacts.js';
 import { playerLook } from '../gen/playerlook.js';
 import { createPreview } from '../render/preview.js';
 import { encounterDesigns, encounterModel } from '../render/encountermodel.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, editLoadout, loadoutRows } from './loadout.js';
-import { SLOT_GROUPS, blueprintSlots, dockTabs, encounterHeader, encounterTiles, focusKey } from './dockmodel.js';
+import { SLOT_GROUPS, blueprintSlots, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
 const PIN_GAP = 40;    // px between the centres of labels stacked on one side of the blueprint
@@ -25,11 +26,7 @@ const UNAVAILABLE = {  // what the dock says for each preview status that shows 
   lost: 'Ship view unavailable: the graphics context was lost.',
 };
 const DESIGN_STEP_MS = 4000; // the Encounters preview shows an enemy's next design this often
-const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 const SVG = 'http://www.w3.org/2000/svg';
-
-/** The weapons that deal damage of `kind`, by name. */
-const weaponsOf = (kind) => Object.values(ITEMS).filter((item) => item.damageKind === kind).map((item) => item.name);
 
 /** A multiplier as the Encounters tab writes it: ×1.5, ×0.75, ×1. */
 const times = (m) => `×${m}`;
@@ -214,15 +211,22 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
 
   /** A layer-by-layer list of what each kind of damage does to it: green for strong, red for weak. */
   function drawWeaknesses(parent, weaknesses) {
+    const kinds = damageKinds();
+    const nameOf = (kind) => kinds.find((k) => k.kind === kind).name;
     const list = el('div', 'enc-weak', parent);
     for (const { layer, hits } of weaknesses) {
       const row = el('div', 'enc-layer', list);
       el('span', 'enc-layer-name', row, layer === 'shield' ? 'Shield' : CLASS_NAMES[layer]);
       const kinds = el('span', 'enc-hits', row);
       for (const h of hits) {
-        const hit = el('span', `enc-hit${h.effect ? ` ${h.effect}` : ''}`, kinds, `${KIND_NAMES[h.kind]} ${times(h.multiplier)}`);
-        hit.title = `${KIND_NAMES[h.kind]}: ${weaponsOf(h.kind).join(', ')}`;
+        const hit = el('span', `enc-hit${h.effect ? ` ${h.effect}` : ''}`, kinds, `${nameOf(h.kind)} ${times(h.multiplier)}`);
       }
+    }
+    const legend = el('div', 'enc-kinds', parent);
+    for (const k of kinds) {
+      const line = el('p', 'enc-kind', legend);
+      el('span', 'enc-kind-name', line, k.name);
+      el('span', null, line, k.weapons.join(', '));
     }
   }
 

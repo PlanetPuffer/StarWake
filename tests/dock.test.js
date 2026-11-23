@@ -3,12 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playerLook } from '../src/gen/playerlook.js';
 import { isHardware, splitHardware } from '../src/gen/hardware.js';
-import { blueprintSlots, dockTabs, encounterHeader, encounterTiles, focusKey, slotAnchors } from '../src/ui/dockmodel.js';
-import { ENCOUNTER_IDS, encounterFacts } from '../src/sim/encounters.js';
+import { blueprintSlots, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, slotAnchors } from '../src/ui/dockmodel.js';
+import { ENCOUNTER_IDS } from '../src/sim/encounters.js';
+import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { createSim } from '../src/sim/world.js';
 import { armedLoadout, shipStats, startingProgress } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ITEMS } from '../src/sim/arsenal.js';
+import { KINDS } from '../src/sim/matchups.js';
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
 const item = (id) => ({ id, level: 1 });
@@ -122,4 +124,13 @@ test('an empty open slot is labelled Empty, at its bare mount', () => {
   const slot2 = blueprintSlots(kit, plan, TUNING_DEFAULTS, ship).find((s) => s.slot === 'secondary-2');
   assert.equal(slot2.name, 'Empty');
   assert.deepEqual(slot2.anchor, slotAnchors(plan)['secondary-2']);
+});
+
+test('the Encounters tab names the weapons of each kind of damage, so a weakness says what to bring', () => {
+  const kinds = damageKinds();
+  assert.deepEqual(kinds.map((k) => k.kind), KINDS);
+  assert.deepEqual(kinds.map((k) => k.name), ['Energy', 'Kinetic', 'Explosive']);
+  assert.deepEqual(kinds.find((k) => k.kind === 'kinetic').weapons, ['Scatter gun', 'Rail driver', 'Penetration missile']);
+  const dealing = Object.values(ITEMS).filter((item) => item.damageKind).map((item) => item.name).sort();
+  assert.deepEqual(kinds.flatMap((k) => k.weapons).sort(), dealing);
 });

@@ -443,9 +443,10 @@ All notable changes to Starwake are recorded here. The format follows
   - A defeated entry shows its model turning (stepping through its
     designs), how many you have destroyed, its class and traits, what it is
     and how it fights, its weaknesses layer by layer (each kind of damage's
-    multiplier, from the same table the game uses), its base hull, shield
-    and points, where it is found and from which sector, and a tip. A
-    boss's entry also lists its parts and their weaknesses.
+    multiplier, from the same table the game uses, with the weapons that deal
+    each kind), its base hull, shield and points, where it is found and from
+    which sector, and a tip. A boss's entry also lists its parts and their
+    weaknesses.
   - Defeats are saved with your progress when a run ends; mid-run, the
     pause screen's dock counts the run so far too. Reset progress keeps
     them.
