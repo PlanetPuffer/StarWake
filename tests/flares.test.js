@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { POINTS } from '../src/sim/world.js';
-import { DT, arena, controls, inRun, run, settle, shoot } from './simkit.js';
+import { DT, arena, controls, high, inRun, run, settle, shoot } from './simkit.js';
 
 const FLARES = (level = 1) => ({ moduleSlots: 1, modules: [{ id: 'flares', level }, null] });
 const armed = (level = 1) => arena(FLARES(level));
@@ -324,17 +324,19 @@ test('a throw sheds every latched leech', () => {
   assert.equal(ev.filter((e) => e.type === 'leechShed').length, 2);
 });
 
-test('a shed leech, once its stun ends, chases a flare and burns (level 5: flung clear, it needs the longer burn)', () => {
-  const sim = armed(5);
-  const [leech] = riders(sim, 1);
-  const ev = press(sim);
-  for (let i = 0; i < 6 / DT && leech.stun > 0; i++) ev.push(...run(sim, DT, () => controls(sim)));
-  ev.push(...run(sim, DT, () => controls(sim)));
-  assert.ok(leech.ai.lure?.alive, 'not lured once its stun ended');
-  ev.push(...run(sim, sim.player.modules[0].stats.burn, () => controls(sim)));
-  assert.ok(!leech.alive, 'the leech outlived the flares');
-  assert.ok(flareGone(ev) >= 1, 'no flare took it');
-  assert.equal(sim.defeated.leech, 1);
+test('a leech the flares shake off is let go unstunned, chases a flare and burns, at every level', () => {
+  for (const level of [1, 3, 5]) {
+    const sim = armed(level);
+    const [leech] = riders(sim, 1);
+    const ev = press(sim);
+    ev.push(...run(sim, DT, () => controls(sim)));
+    assert.equal(leech.stun, 0, 'stunned');
+    assert.ok(leech.ai.lure?.alive, 'not lured');
+    ev.push(...run(sim, sim.player.modules[0].stats.burn, () => controls(sim)));
+    assert.ok(!leech.alive, `level ${level}: the leech outlived the flares`);
+    assert.ok(flareGone(ev) >= 1, 'no flare took it');
+    assert.equal(sim.defeated.leech, 1);
+  }
 });
 
 test('a press that throws no flares (a full pool) sheds nothing', () => {
@@ -343,4 +345,21 @@ test('a press that throws no flares (a full pool) sheds nothing', () => {
   const ev = press(sim);
   assert.equal(leech.ai.mode, 'latched');
   assert.equal(ev.filter((e) => e.type === 'leechShed').length, 0);
+});
+
+test("over a surface, a spore lured to a flare low over the ground reaches it and burns (its pull-up aims at the flare, not you)", () => {
+  for (const [dx, dz, lift] of [[0, 0, 5], [150, -80, 5], [-120, 140, 5], [150, -80, 1.2], [-120, 140, 1.2]]) { // 1.2: where a thrown flare settles
+    const sim = inRun('rocky', 6, 1, { loadout: FLARES(1) });
+    sim.invincible = true;
+    const hold = high(sim);
+    const ground = (x, z) => sim.terrain.surfaceAt(x, z);
+    const at = sim.startPoint.clone().add(new Vector3(dx, 0, dz));
+    at.y = ground(at.x, at.z) + lift;
+    const fl = flareAt(sim, at, 8);
+    const from = at.clone().add(new Vector3(60, 0, 0));
+    from.y = Math.max(at.y, ground(from.x, from.z) + 5) + 10;
+    const spore = sim.spawnEnemy('spore', from);
+    settle(sim, Math.round(7 / DT), hold);
+    assert.ok(!spore.alive && !fl.alive, `the spore at ${dx},${dz} (flare ${lift} up) never burnt on its flare`);
+  }
 });

@@ -823,14 +823,16 @@ export function aiControls(ship, sim, dt) {
  * out from the slope by how close (a wall too tall to climb is turned from), levelling its wings to the sky as it
  * goes (a ship rolled over gets no lift); and the throttle of one
  * that can stall (not a creature, which floats) never lets it slow below STALL_MARGIN × its stall speed. So that a
- * ship can still reach a player flying low, `clear` is CLEARANCE or the player's own height over the ground,
- * whichever is lower, and a path that meets the player ends there.
+ * ship can still reach a goal low over the ground (the player, or a lured creature's flare), `clear` is CLEARANCE or
+ * the goal's own height over the ground, whichever is lower, though never under the goal's floor, and a path that
+ * meets the goal ends there (see goalOf).
  */
 function pullUp(ship, sim, c) {
-  const f = ship.flight, terrain = sim.terrain, params = ROLE_STATS[ship.role].flight, p = sim.player;
-  const ahead = Math.min(LOOK_AHEAD, timeToMeet(ship, p));
-  const pp = p.flight.position, under = pp.y - terrain.surfaceAt(pp.x, pp.z) - ship.radius; // its level by the player
-  const clear = p.alive ? Math.max(LOW_CLEARANCE, Math.min(CLEARANCE, under)) : CLEARANCE;
+  const f = ship.flight, terrain = sim.terrain, params = ROLE_STATS[ship.role].flight;
+  const goal = goalOf(ship, sim);
+  const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
+  const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
+  const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
   const steps = Math.max(1, Math.ceil((f.velocity.length() * ahead) / LOOK_SPACING));
   let low = Infinity;
   for (let k = 0; k <= steps; k++) {
@@ -848,12 +850,25 @@ function pullUp(ship, sim, c) {
   return { ...c, ...steerTo(f, _b, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle };
 }
 
-/** How soon `ship`, held to its course, meets the living `player` (their hulls touch); Infinity if it misses them. */
-function timeToMeet(ship, player) {
+/**
+ * What a free ship flies to, for its pull-up, with how near its path must pass to count as meeting it and the least
+ * clearance kept chasing it: a lured creature's flare (its path ends where it passes nearest the flare, hit or miss: it
+ * turns for the flare and never flies on past it; no clearance, since it must reach the flare to burn), else the living
+ * player (met when the hulls touch; LOW_CLEARANCE); null when the player is dead.
+ */
+function goalOf(ship, sim) {
+  const fl = ship.ai.lure;
+  if (fl) return { position: fl.flight.position, reach: Infinity, floor: 0 };
+  const p = sim.player;
+  return p.alive ? { position: p.flight.position, reach: p.radius, floor: LOW_CLEARANCE } : null;
+}
+
+/** How soon `ship`, held to its course, comes within `reach` (plus its radius) of `at`; Infinity if it misses it. */
+function timeToMeet(ship, at, reach) {
   const pos = ship.flight.position, vel = ship.flight.velocity, speed2 = vel.lengthSq();
-  if (!player.alive || speed2 < 1e-6) return Infinity;
-  const t = _b.copy(player.flight.position).sub(pos).dot(vel) / speed2;
+  if (speed2 < 1e-6) return Infinity;
+  const t = _b.copy(at).sub(pos).dot(vel) / speed2;
   if (t < 0) return Infinity;
-  const miss = _b.copy(vel).multiplyScalar(t).add(pos).distanceTo(player.flight.position);
-  return miss < ship.radius + player.radius ? t : Infinity;
+  const miss = _b.copy(vel).multiplyScalar(t).add(pos).distanceTo(at);
+  return miss < ship.radius + reach ? t : Infinity;
 }

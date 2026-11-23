@@ -394,7 +394,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Leeches and spores within a flare's lure radius make for the nearest
     flare and burn on it, as your kill; the flare goes with them, so one flare
     takes one creature. One whose flare goes comes back for you. A throw also
-    shakes off every leech latched onto you.
+    shakes off every leech latched onto you, unstunned, so the flares lure it
+    in to burn.
   - Flares never stop beams, a rammer's blast, a jelly's pulse, a mimic's bite
     or ramming; jellies, mimics and the leviathan ignore them.
   - Level 1 to 5: 6 to 12 flares a press, an 18 s to 10 s cooldown, a 4 s to

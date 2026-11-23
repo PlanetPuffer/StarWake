@@ -766,7 +766,7 @@ export function createSim({
     }
     if (thrown === 0) return;
     emit({ type: 'flares', pos: _from.clone(), count: thrown });
-    for (const e of sim.enemies) if (e.alive && e.role === 'leech' && e.ai.mode === 'latched') shed(e); // the flares shake them off
+    for (const e of sim.enemies) if (e.alive && e.role === 'leech' && e.ai.mode === 'latched') shed(e, 0); // unstunned, so the flares lure it at once
   }
 
   /**
@@ -1486,13 +1486,13 @@ export function createSim({
     }
   }
 
-  /** A leech comes off: flung away from the hull, stunned, and unable to latch again for RELATCH. */
-  function shed(e) {
+  /** A leech comes off: flung away from the hull, stunned for `stun`, and unable to latch again for RELATCH. */
+  function shed(e, stun = SHED_STUN) {
     const p = player.flight;
     const out = _w.copy(e.ai.offset).applyQuaternion(p.quaternion).normalize();
     e.ai.mode = 'seek';
     e.ai.cooldown = RELATCH;
-    e.stun = Math.max(e.stun, SHED_STUN);
+    e.stun = Math.max(e.stun, stun);
     e.flight.position.copy(p.position).addScaledVector(out, player.radius + e.radius + LATCH_GAP + 1);
     e.flight.velocity.copy(p.velocity).addScaledVector(out, SHED_SPEED);
     emit({ type: 'leechShed', id: e.id });
