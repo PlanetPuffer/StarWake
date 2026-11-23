@@ -7,7 +7,9 @@ import { createSim, MAX_ENEMIES, POINTS } from '../src/sim/world.js';
 import { HIVE_SPORES, ROLE_STATS } from '../src/sim/ai.js';
 import { DT, controls, run } from './simkit.js';
 
-const GROUND = ['generator', 'flak', 'hive'];
+const GROUND = ['generator', 'flak', 'hive', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar'];
+/** Each ground role's guns: the flak gun's barrels, the battery's three rails, one emitter, tube or barrel; none. */
+const GUNS = { generator: 0, hive: 0, radar: 0, battery: 3, beamtower: 1, mortar: 1, pointdef: 1 };
 
 /** A quiet surface sim (no sector, so nothing spawns) with the player held still at `height` over (x, z). */
 function field(biome = 'ice', seed = 3) {
@@ -25,16 +27,19 @@ function dryX(sim, from = 0) {
   throw new Error('no dry ground');
 }
 
-test('each ground target has a design, in its size range; only the flak gun has guns', () => {
+test('each ground target has a design, in its size range, with its guns', () => {
   for (const role of GROUND) {
     for (let seed = 1; seed <= 6; seed++) {
       const plan = planShip(createRng(seed), role);
       assert.ok(plan.radius >= ROLE_RADIUS[role][0] && plan.radius <= ROLE_RADIUS[role][1], role);
-      assert.equal(plan.guns.length > 0, role === 'flak', role);
+      if (role === 'flak') assert.ok(plan.guns.length > 0);
+      else assert.equal(plan.guns.length, GUNS[role], role);
+      assert.ok(plan.foot > 0, role);
       assert.equal(plan.engines.length, 0, role);
     }
     assert.ok(POINTS[role] > 0, role);
     assert.ok(ROLE_STATS[role].hull > 0, role);
+    assert.equal(ROLE_STATS[role].class, role === 'hive' ? 'creature' : 'structure', role);
   }
 });
 

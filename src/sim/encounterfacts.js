@@ -5,7 +5,7 @@ import { createRng } from '../core/rng.js';
 import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { typeColor } from '../gen/palettes.js';
 import { planShip } from '../gen/shipplan.js';
-import { LAYOUTS, STRUCTURES } from '../gen/sites.js';
+import { GUARD_FROM, LAYOUTS, STRUCTURES } from '../gen/sites.js';
 import { ROLE_STATS } from './ai.js';
 import { bossParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
@@ -71,6 +71,26 @@ const ENTRIES = {
     name: 'Flak gun', description: 'A ground gun that fires bursting shells up at you.',
     tip: 'Explosives level structures. Do not linger above it.',
   },
+  battery: {
+    name: 'Missile battery', description: 'A ground launcher that fires a salvo of three homing missiles at you while you are within reach.',
+    tip: 'Its rails glow before a salvo. Throw flares, turn hard, or shoot the missiles down.',
+  },
+  beamtower: {
+    name: 'Beam tower', description: 'A tall tower that tracks you with a thin aiming line, then fires a heavy beam along it.',
+    tip: 'Put the ground, a rock or a building between you, or cross its line as the beam fires.',
+  },
+  mortar: {
+    name: 'Mine mortar', description: 'Lobs floating mines that hang in the air over its site.',
+    tip: 'Each launch puffs from its tube. Climb over the mines or shoot them before you pass.',
+  },
+  pointdef: {
+    name: 'Point defense', description: 'A small turret that shoots down your missiles and mines. It never fires at you.',
+    tip: 'Kill it with guns, the lance or the flak cannon before you send missiles in.',
+  },
+  radar: {
+    name: 'Radar dish', description: 'A turning dish with no weapon. While one stands, enemy groups arrive sooner and ground guns aim better.',
+    tip: 'RADAR ACTIVE shows while one stands. Find it and kill it first.',
+  },
   hive: {
     name: 'Hive', description: 'A creature nest on the ground that sends spores at you while you are within reach.',
     tip: 'Kinetic weapons tear it. Thin out its spores or keep moving.',
@@ -113,10 +133,17 @@ const ENTRIES = {
 
 export const CLASS_NAMES = Object.freeze({ light: 'Light ship', armoured: 'Armoured', creature: 'Creature', structure: 'Structure' });
 const LAYOUT_NAMES = { outpost: 'Outposts', camp: 'Mining camps', nest: 'Nests round hives' };
+const guarding = (id) => `Outposts, camps and nests, standing guard from sector ${GUARD_FROM[id]}`;
+/** Where each ground role stands, and the sector it is first met from. */
 const GROUND_PLACES = {
-  generator: ['Planet surfaces, as a target'],
-  flak: ['Planet surfaces, as a target', 'Outposts, camps and nests, standing guard from sector 4'],
-  hive: ['Planet surfaces where creatures live, as a target'],
+  generator: { from: PLANET_FROM, places: ['Planet surfaces, as a target'] },
+  flak: { from: PLANET_FROM, places: ['Planet surfaces, as a target', guarding('flak')] },
+  hive: { from: PLANET_FROM, places: ['Planet surfaces where creatures live, as a target'] },
+  battery: { from: GUARD_FROM.battery, places: [`Planet surfaces, as a target from sector ${GUARD_FROM.battery}`, guarding('battery')] },
+  beamtower: { from: GUARD_FROM.beamtower, places: [`Planet surfaces, as a target from sector ${GUARD_FROM.beamtower}`, guarding('beamtower')] },
+  mortar: { from: GUARD_FROM.mortar, places: [guarding('mortar')] },
+  pointdef: { from: GUARD_FROM.pointdef, places: [guarding('pointdef')] },
+  radar: { from: GUARD_FROM.radar, places: [guarding('radar')] },
 };
 const LAST_SECTOR = 12; // how far ahead "where found" looks for an encounter's first sector
 
@@ -142,7 +169,7 @@ function foundOf(id, section) {
     return { from, places: [from === 1 ? 'The boss of any sector, drawn for each run' : `The boss of any sector from ${from}, drawn for each run`] };
   }
   if (section === 'Ground') {
-    if (Object.hasOwn(GROUND_PLACES, id)) return { from: PLANET_FROM, places: GROUND_PLACES[id] };
+    if (Object.hasOwn(GROUND_PLACES, id)) return { ...GROUND_PLACES[id] };
     const layouts = Object.entries(LAYOUTS).filter(([, l]) => [...l.pieces, ...l.rows].some(([kind]) => kind === id));
     return { from: PLANET_FROM, places: layouts.map(([name]) => `${LAYOUT_NAMES[name]} on planet surfaces`) };
   }

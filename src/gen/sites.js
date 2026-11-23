@@ -28,6 +28,9 @@ const WALL_GAP = 6;            // …this far apart along it
 const APPROACH_HALF = (35 * Math.PI) / 180; // nothing stands within this of the approach, seen from the centre
 const APPROACH_PROBE = 150;    // the approach is the way the ground is lowest this far out
 const FLAK_RADIUS = 8;         // an optional flak gun's footprint
+
+/** The sector each ground defense first stands guard at sites from. */
+export const GUARD_FROM = Object.freeze({ battery: 3, flak: 4, radar: 4, mortar: 5, beamtower: 6, pointdef: 7 });
 const SPACING = 4;             // pieces keep at least this between their footprints
 const TRIES = 40;              // tries to stand each piece before going without it
 const COARSE = [2, 16];        // a candidate's ground is sampled on this many rings of this many points…

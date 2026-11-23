@@ -64,6 +64,7 @@ export const POINTS = Object.freeze({
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250,
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
+  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;

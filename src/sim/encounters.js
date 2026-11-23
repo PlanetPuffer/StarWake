@@ -6,7 +6,7 @@
 export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Ships', ids: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat'] },
   { title: 'Creatures', ids: ['leech', 'jelly', 'spore', 'mimic'] },
-  { title: 'Ground', ids: ['generator', 'flak', 'hive', 'tank', 'pod', 'mast', 'silo'] },
+  { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'tank', 'pod', 'mast', 'silo'] },
   { title: 'Bosses', ids: ['carrier', 'dreadnought', 'leviathan'] },
 ]);
 

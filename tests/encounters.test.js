@@ -8,11 +8,12 @@ import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progr
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
 
-test('the encounters are 22, in four sections, each once', () => {
+test('the encounters are 27, in four sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Creatures', 'Ground', 'Bosses']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 22);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 22);
+  assert.equal(ENCOUNTER_IDS.length, 27);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 27);
+  assert.deepEqual(ENCOUNTER_SECTIONS[2].ids, ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'tank', 'pod', 'mast', 'silo']);
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('leviathan'));
   for (const id of ['turret', 'coil', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
 });
@@ -141,6 +142,10 @@ test('where they are found', () => {
   assert.deepEqual(found('dreadnought'), { from: 1, places: ['The boss of any sector, drawn for each run'] });
   assert.deepEqual(found('leviathan'), { from: 3, places: ['The boss of any sector from 3, drawn for each run'] });
   assert.equal(found('flak').from, 3);
+  for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7]]) {
+    assert.equal(found(id).from, from, id);
+    assert.ok(found(id).places.some((p) => p.includes(`from sector ${from}`)), id);
+  }
   assert.ok(found('tank').places.some((p) => /outpost/i.test(p)) && found('tank').places.some((p) => /camp/i.test(p)));
   assert.ok(found('pod').places.some((p) => /nest/i.test(p)));
   assert.ok(found('spore').places.some((p) => /jell/i.test(p)) && found('spore').places.some((p) => /hive/i.test(p)));
@@ -151,7 +156,7 @@ test("an entry names its type's colour; ground targets have none", async () => {
   assert.equal(encounterFacts('dart').color, TYPE_COLORS.red);
   assert.equal(encounterFacts('shielder').color, TYPE_COLORS.green);
   assert.equal(encounterFacts('leviathan').color, TYPE_COLORS.gold);
-  for (const id of ['flak', 'generator', 'hive', 'silo']) assert.equal(encounterFacts(id).color, null, id);
+  for (const id of ['flak', 'generator', 'hive', 'silo', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar']) assert.equal(encounterFacts(id).color, null, id);
 });
 
 test('a boss lists its parts, each with its own weaknesses', () => {
