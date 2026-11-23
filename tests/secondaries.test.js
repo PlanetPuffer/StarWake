@@ -283,7 +283,7 @@ test('smoke: 60 s of combat cycling every secondary stays sane', () => {
 
 /** 30 s of a sector-3 fight firing and switching between three secondaries. */
 function smokeSecondaries(ids) {
-  const sim = createSim({ seed: 2, loadout: mergeLoadout(loadout(...ids)), sector: { number: 3 } });
+  const sim = createSim({ seed: 2, loadout: mergeLoadout(loadout(...ids)), sector: { number: 3, boss: 'dreadnought' } });
   sim.invincible = true;
   for (let i = 0; i < 30 / DT; i++) {
     const e = sim.enemies[0];

@@ -332,7 +332,7 @@ test("the EMP reaches the carrier's hull, not just its centre: it strips the shi
 
 /** A sector-1 run, its waves skipped, up to the carrier's arrival (invincible, so nothing in the waves ends it). */
 function stageSim(seed = 3) {
-  const sim = createSim({ seed, environment: 'belt', sector: { number: 1 } });
+  const sim = createSim({ seed, environment: 'belt', sector: { number: 1, boss: 'carrier' } });
   sim.invincible = true;
   for (let w = 0; w < sim.waveTotal; w++) {
     run(sim, (w === 0 ? ARRIVE_TIME : BREATHER) + 0.1, hold(sim));
@@ -398,7 +398,7 @@ test("a debug carrier that flies when the boss stage begins opens no gate; the s
 
 test('the boss fight ends: a pilot that shoots the bays, then the hull, brings a sector-1 carrier down and the gate opens', () => {
   for (const seed of [1, 2, 3]) {
-    const sim = createSim({ seed, environment: 'belt', sector: { number: 1 } });
+    const sim = createSim({ seed, environment: 'belt', sector: { number: 1, boss: 'carrier' } });
     // A check that the fight can be finished, not of survival (see the sector tests) or of its length: this crude
     // pilot rams the hull and loses its aim, so it takes far longer than a player would.
     sim.invincible = true;

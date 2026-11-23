@@ -8,12 +8,12 @@ import { waveSize, WAVE_WEIGHT } from '../src/sim/run.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
-import { DT, controls, run, killPlayer } from './simkit.js';
+import { DT, bossAt, controls, run, killPlayer } from './simkit.js';
 import { forwardOf } from '../src/sim/flight.js';
 
 /** An invincible sim flying sector `number` of a belt (or `environment`). */
 function sectorSim(number, { seed = 3, environment = 'belt', ...sector } = {}, options = {}) {
-  const sim = createSim({ seed, environment, sector: { number, ...sector }, ...options });
+  const sim = createSim({ seed, environment, sector: { number, boss: bossAt(number), ...sector }, ...options });
   sim.invincible = true;
   return sim;
 }
@@ -315,7 +315,7 @@ test('a sim without a sector spawns nothing on its own', () => {
 test("sector 1's waves can be survived: an aim-and-fire bot clears them without invincibility", () => {
   let hits = 0;
   for (const seed of [1, 2, 3]) {
-    const sim = createSim({ seed, environment: 'belt', sector: { number: 1 } });
+    const sim = createSim({ seed, environment: 'belt', sector: { number: 1, boss: 'carrier' } });
     assert.equal(sim.invincible, false);
     let outcome = null;
     for (let i = 0; i < 180 / DT && outcome === null; i++) {

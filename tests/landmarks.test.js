@@ -6,7 +6,7 @@ import { PAD_RADIUS, PAD_RIM, planSites } from '../src/gen/sites.js';
 import { Vector3 } from 'three';
 import { LANDMARKS, planLandmark } from '../src/gen/landmarks.js';
 import { SPOT_CLEAR, createSim } from '../src/sim/world.js';
-import { controls, run } from './simkit.js';
+import { bossAt, controls, run } from './simkit.js';
 
 const ROLES = ['generator', 'generator', 'flak', 'hive', 'generator', 'flak'];
 const START = { x: 0, z: 0 };
@@ -94,7 +94,7 @@ test('a wreck is a hulk for the hulk renderer; no other kind has one', () => {
 
 const v3 = (a) => new Vector3(...a);
 const surfaceSim = (biome, seed = 7) => createSim({ seed, surface: { biome } });
-const surfaceRun = (biome, n, seed = 1) => createSim({ seed, surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 } });
+const surfaceRun = (biome, n, seed = 1) => createSim({ seed, surface: { biome }, sector: { number: n, boss: bossAt(n), hull: null, score: 0, slot: 0 } });
 /** The landmark's highest sphere. */
 const crown = (l) => l.spheres.reduce((a, b) => (b.pos[1] + b.radius > a.pos[1] + a.radius ? b : a));
 
@@ -153,7 +153,7 @@ test('no big prop stands in the landmark', () => {
 test("no mimic lies in the landmark: the ground spots keep out of every clearing", () => {
   // Surfaces where a mimic once lay inside the landmark.
   for (const [biome, seed, n] of [['rocky', 9, 7], ['desert', 4, 7], ['desert', 5, 4], ['lava', 4, 7]]) {
-    const sim = createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 } });
+    const sim = createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: n, boss: bossAt(n), hull: null, score: 0, slot: 0 } });
     const l = sim.landmark, mimics = sim.enemies.filter((e) => e.role === 'mimic');
     assert.ok(mimics.length > 0, `${biome} seed ${seed}: no mimics`);
     for (const m of mimics) {

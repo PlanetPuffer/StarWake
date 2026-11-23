@@ -5,7 +5,6 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.js';
 import { BOSS_ARMOR, GUARD_TEAR, SPACING, along, createTrail, follow, phaseOf } from '../src/sim/boss.js';
-import { bossOf } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls } from './simkit.js';
 import { pilot } from './bosskit.js';
@@ -13,13 +12,7 @@ import { pilot } from './bosskit.js';
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const total = (d) => d.hull + d.shield;
 
-// ---------- the rotation and the plan ----------
-
-test('from sector 3 the dreadnought, the carrier and the leviathan take turns: the leviathan first ends sector 5', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(bossOf), [
-    'carrier', 'carrier', 'dreadnought', 'carrier', 'leviathan', 'dreadnought', 'carrier', 'leviathan', 'dreadnought', 'carrier', 'leviathan',
-  ]);
-});
+// ---------- the plan ----------
 
 test('a leviathan plan is a serpent or an eel: a head with eyes and jaws, 12 body segments tapering to the tail, nodes on four of them', () => {
   const designs = new Set();
@@ -279,9 +272,9 @@ test('the leviathan breaks the rocks its body passes through', () => {
 
 // ---------- the boss stage ----------
 
-/** A run of sector `n`, its waves skipped, up to its boss's arrival (invincible). */
-function stageSim(n, seed = 3) {
-  const sim = createSim({ seed, environment: 'belt', sector: { number: n } });
+/** A run of sector `n` planned with `boss`, its waves skipped, up to the boss's arrival (invincible). */
+function stageSim(n, boss, seed = 3) {
+  const sim = createSim({ seed, environment: 'belt', sector: { number: n, boss } });
   sim.invincible = true;
   const events = [];
   for (let w = 0; w < sim.waveTotal; w++) {
@@ -294,8 +287,8 @@ function stageSim(n, seed = 3) {
   return { sim, events };
 }
 
-test('sector 5 ends with a leviathan, named in its warning and its clear', () => {
-  const { sim, events } = stageSim(5);
+test('a sector planned with a leviathan ends with one, named in its warning and its clear', () => {
+  const { sim, events } = stageSim(5, 'leviathan');
   assert.deepEqual(ofType(events, 'bossWarning').map((e) => e.role), ['leviathan']);
   assert.equal(sim.boss?.role, 'leviathan');
   sim.skipWave();
@@ -308,7 +301,7 @@ test('sector 5 ends with a leviathan, named in its warning and its clear', () =>
 
 test('the leviathan fight ends: a pilot that shoots the nodes, then the head, brings a sector-5 leviathan down', () => {
   for (const seed of [1, 2, 3]) {
-    const { sim } = stageSim(5, seed);
+    const { sim } = stageSim(5, 'leviathan', seed);
     assert.equal(sim.boss?.role, 'leviathan');
     let opened = false;
     for (let i = 0; i < 420 / DT && !opened; i++) {

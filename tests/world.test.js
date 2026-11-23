@@ -58,7 +58,7 @@ function shootUntilBroken(sim, rock) {
 }
 
 test('smoke: 120 s of bot-flown combat stays sane', () => {
-  const sim = createSim({ seed: 1, sector: { number: 2 } });
+  const sim = createSim({ seed: 1, sector: { number: 2, boss: 'carrier' } });
   sim.invincible = true; // a liveness check of the fight, not of survival
   let enemyKills = 0;
   for (let i = 0; i < 120 / DT; i++) {
@@ -83,8 +83,8 @@ test('smoke: 120 s of bot-flown combat stays sane', () => {
 });
 
 test('the same seed and inputs give bitwise-identical runs', () => {
-  const a = createSim({ seed: 7, sector: { number: 2 } });
-  const b = createSim({ seed: 7, sector: { number: 2 } });
+  const a = createSim({ seed: 7, sector: { number: 2, boss: 'carrier' } });
+  const b = createSim({ seed: 7, sector: { number: 2, boss: 'carrier' } });
   for (let i = 0; i < 30 / DT; i++) {
     a.step(DT, bot(a));
     b.step(DT, bot(b));
@@ -587,7 +587,7 @@ test("a dart attacking head-on stays within 45° of the player's nose for most o
 
 test('the first group of a sector spawns within 30° of the player\'s nose and flies across it', () => {
   for (const seed of [1, 2, 3, 4, 5]) {
-    const sim = createSim({ seed, sector: { number: 1 } });
+    const sim = createSim({ seed, sector: { number: 1, boss: 'carrier' } });
     let first = null;
     for (let i = 0; i < 5 / DT && !first; i++) {
       sim.step(DT, hold(sim));
@@ -679,7 +679,7 @@ function humanBot(sim, rng) {
 test('a human-like bot gets its first kill within 45 s on at least 15 of 16 seeds', () => {
   const times = [];
   for (let seed = 1; seed <= 16; seed++) {
-    const sim = createSim({ seed, sector: { number: 1 } });
+    const sim = createSim({ seed, sector: { number: 1, boss: 'carrier' } });
     sim.invincible = true; // the first kill is the point, not surviving to it
     const play = humanBot(sim, createRng(seed * 977));
     let t = null;

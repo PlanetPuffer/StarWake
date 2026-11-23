@@ -1,12 +1,11 @@
-// A run: a chain of sectors that get harder until you die. Each sector is its own sim, built from a seed derived
-// from the run seed, so a run replays from its seed. The run record carries what crosses a warp (score, kills, defeats,
+// A run: a chain of sectors that get harder until you die. Each sector is its own sim, built from a seed drawn from
+// the run seed and the route chosen at each warp, so a run replays from its seed and its choices. The run record carries what crosses a warp (score, kills, defeats,
 // hull, the selected secondary) and banks the run into saved progress once, when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
-import { environmentOf, planSector, seedFor } from '../gen/scene.js';
+import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { cleanAmount, isRecord } from './progress.js';
 import { addDefeats } from './encounters.js';
 
-const SEED_SEARCH = 1000; // each seed repeats the last environment with odds of at most 0.3
 const MAX_WAVE = 18;
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -20,34 +19,51 @@ const WARP_REPAIR = 0.2; // of the maximum hull
 const SECTOR_CREDITS = 100;
 const NONE = Object.freeze([]);
 
+/** Sector 1's environments: the corona's heat edge and the nebula's fog are kept for later sectors. */
+export const OPENING = Object.freeze(['belt', 'ringed', 'wrecks']);
+const BOSSES = ['carrier', 'dreadnought', 'leviathan'];
+const ALL_BOSSES_FROM = 3; // sectors 1 and 2 draw from the gentler two
+const THIRD_CARD_FROM = 3; // from this sector a route has 3 cards…
+const THIRD_CARD_ODDS = 1 / 3; // …with these odds
+const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least
+
+/** The bosses sector `s` can be drawn from. */
+export const bossPool = (s) => (s < ALL_BOSSES_FROM ? BOSSES.slice(0, 2) : [...BOSSES]);
+
+/** The type of the planet a planet sector from `seed` descends to. */
+const descentBiome = (seed) => {
+  const plan = planSector(seed, null, { descent: true });
+  return plan.planets[plan.descent].type;
+};
+
 /**
- * Sector `k`'s seed. Sector 1 is always a belt; after that the seed picks the environment, stepping on from the
- * derived seed until it differs from the last sector's.
+ * The next sector's cards, one for each way the route can go: 2, or from THIRD_CARD_FROM 3 with THIRD_CARD_ODDS, each
+ * `{ index, sectorSeed, environment, planet, biome, boss }`. Drawn from the run seed, the sector number and the route
+ * so far, so a run replays from its seed and its choices. No two share an environment, none repeats the sector just
+ * flown's, and none has its boss. From PLANET_FROM each card is a planet sector with PLANET_ODDS, never after a planet
+ * sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type.
  */
-export function sectorSeed(runSeed, k, prevEnvironment) {
-  const start = hashSeed(runSeed, 'sector', k);
-  if (k === 1) return seedFor('belt', start);
-  for (let i = 0; i < SEED_SEARCH; i++) {
-    const seed = (start + i) >>> 0;
-    if (environmentOf(seed) !== prevEnvironment) return seed;
+export function routeCards(run) {
+  const k = run.sector + 1;
+  const route = run.route.join('.');
+  const rng = createRng(hashSeed(run.seed, 'route', k, route));
+  const count = k >= THIRD_CARD_FROM && rng.chance(THIRD_CARD_ODDS) ? 3 : 2;
+  const here = environmentOf(run.sectorSeed);
+  const envs = ENVIRONMENTS.filter((e) => e !== here);
+  for (let i = envs.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [envs[i], envs[j]] = [envs[j], envs[i]];
   }
-  throw new Error(`no sector seed within ${SEED_SEARCH} of ${start} that is not ${prevEnvironment}`);
+  const allowed = k >= PLANET_FROM && !run.planet;
+  const planets = Array.from({ length: count }, () => allowed && rng.chance(PLANET_ODDS));
+  const due = allowed && k - 1 - Math.max(run.lastPlanet, PLANET_FROM - 1) >= PLANET_DUE;
+  if (due && !planets.includes(true)) planets[rng.int(0, count - 1)] = true;
+  const bosses = bossPool(k).filter((b) => b !== run.boss);
+  return planets.map((planet, index) => {
+    const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
+    return { index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed) : null, boss: rng.pick(bosses) };
+  });
 }
-
-/**
- * Whether sector `k` of the run from `runSeed` centres on a planet (its objective on the surface): from
- * PLANET_FROM, with PLANET_ODDS drawn from the run seed, never after one that did (`prevPlanet`). A fixed cadence
- * would always meet the same boss, since the bosses rotate in threes.
- */
-export function isPlanetSector(runSeed, k, prevPlanet) {
-  if (k < PLANET_FROM || prevPlanet) return false;
-  return createRng(hashSeed(runSeed, 'planet', k)).next() < PLANET_ODDS;
-}
-
-const ROTATION = ['dreadnought', 'carrier', 'leviathan'];
-
-/** The boss that ends sector `s`: the carrier in sectors 1–2, then the dreadnought, the carrier and the leviathan in turn (the leviathan first in sector 5). */
-export const bossOf = (s) => (s < 3 ? 'carrier' : ROTATION[(s - 3) % 3]);
 
 /** 2 waves in sector 1, 3 in sectors 2–3, 4 from sector 4; one before the descent in a planet sector. */
 export const waveCount = (s, { planet = false } = {}) => (planet ? 1 : s === 1 ? 2 : s <= 3 ? 3 : 4);
@@ -128,7 +144,10 @@ export function planWaves(rng, s, environment = null, { planet = false } = {}) {
   return waves;
 }
 
+/** A new run from `seed`: sector 1 in one of the OPENING environments, against a boss drawn from sector 1's pool. */
 export function createRun(seed) {
+  const rng = createRng(hashSeed(seed, 'opening'));
+  const opening = rng.pick(OPENING);
   return {
     seed, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false,
@@ -136,23 +155,29 @@ export function createRun(seed) {
     planet: false, // this sector centres on a planet
     leg: 'space',  // the part of a planet sector being flown: space (to the descent), surface, orbit (the boss)
     carry: null,   // what crosses from one leg to the next (see foldLeg)
-    sectorSeed: sectorSeed(seed, 1, null), // the seed every leg of this sector is built from
+    sectorSeed: seedFor(opening, hashSeed(seed, 'sector', 1)), // the seed every leg of this sector is built from
+    boss: rng.pick(bossPool(1)), // the boss this sector was planned with
+    route: [],     // the card chosen at each warp so far
+    lastPlanet: 0, // the last planet sector flown (0: none)
   };
 }
 
 /**
- * The run after warping out of `sim`'s sector: the next sector (a planet sector or not, from its space leg), with
- * the score, kills, defeats and hull carried on.
+ * The run after warping out of `sim`'s sector by `card` (one of routeCards(run)): the card's sector (a planet sector
+ * or not, from its space leg) with its boss, and the score, kills, defeats and hull carried on.
  */
-export function advanceRun(run, sim) {
+export function advanceRun(run, sim, card) {
   const { hull, hullMax } = sim.player.dmg;
   return {
     ...run,
-    planet: isPlanetSector(run.seed, run.sector + 1, run.planet),
+    planet: card.planet,
+    boss: card.boss,
+    route: [...run.route, card.index],
+    lastPlanet: run.planet ? run.sector : run.lastPlanet,
     leg: 'space',
     carry: null,
     sector: run.sector + 1,
-    sectorSeed: sectorSeed(run.seed, run.sector + 1, sim.plan.environment),
+    sectorSeed: card.sectorSeed,
     environment: sim.plan.environment,
     score: sim.score,
     kills: run.kills + sim.kills,
@@ -205,7 +230,7 @@ export function sectorOptions(run, { biome = null } = {}) {
   return {
     seed,
     sector: {
-      number: run.sector, hull: run.hull, score: run.score, slot: run.slot,
+      number: run.sector, boss: run.boss, hull: run.hull, score: run.score, slot: run.slot,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry,
     },
     surface,

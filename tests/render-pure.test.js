@@ -343,7 +343,7 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
       assert.ok(gap <= COLLAR, `a ${kind} at yaw ${yaw} meets shots ${gap.toFixed(2)} out from what is drawn at ${p.toArray().map(Math.round)}`);
     }
   }
-  const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 6, hull: null, score: 0, slot: 0 } });
+  const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 6, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
   const root = new THREE.Group(), sites = createSites(sim, root);
   assert.equal(root.children.length, sim.sites.length);
   const counts = () => root.children.map((m) => m.geometry.attributes.position.count);

@@ -18,7 +18,7 @@ import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
 import { armedLoadout, buy, chooseShip, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { addDefeats } from './sim/encounters.js';
-import { advanceRun, createRun, endRun, foldLeg, mergeSummary, sectorOptions } from './sim/run.js';
+import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, sectorOptions } from './sim/run.js';
 import { forwardOf } from './sim/flight.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
@@ -221,7 +221,7 @@ function route(ev) {
     case 'warp':
       hud.warpFlash();
       audio.warp();
-      run = advanceRun(run, sim);
+      run = advanceRun(run, sim, routeCards(run)[0]);
       buildSector();
       break;
     case 'pickup':
@@ -444,7 +444,7 @@ function debugRebuild(seed) {
   if (!sim.player.alive) return false;
   run.assisted = true;
   if (seed === undefined) {
-    run = advanceRun(run, sim);
+    run = advanceRun(run, sim, routeCards(run)[0]);
     buildSector();
   } else {
     run = { ...run, sectorSeed: seed, leg: 'space', carry: null };
