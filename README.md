@@ -36,7 +36,7 @@ Then open <http://localhost:5173> and click to start.
 | Left click | Fire the primary weapon |
 | Right click | Secondary weapon: hold to lock, paint or charge, release to fire (flak, mines and the EMP fire on the click) |
 | 1 / 2 / 3, wheel | Pick a secondary slot by number (a slot not yet bought, or empty, says so), or cycle through them |
-| E / F | Start the module in slot 1 / 2 (cloak, repair, overdrive or wingman drone) |
+| E / F | Start the module in slot 1 / 2 (cloak, repair, overdrive, wingman drone or flares) |
 | W / S | Throttle up / down |
 | A / D | Roll |
 | Space | Boost |
@@ -61,7 +61,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
 - From sector 2 the field brings its **creatures**: mimic rocks hide among a
   belt's rocks and wake when you come close; nebulas are full of spore
   jellies, whose shock rings knock you about, and leeches, which latch onto
-  your back and drain your shield until you **boost** to shake them off;
+  your back and drain your shield until you **boost** or throw flares to shake
+  them off (flares also lure leeches and spores in, to burn on them);
   wreck fields have leeches and mimics.
 - Kills score by type, times a **combo** that rises with each kill inside
   3 seconds, up to ×8. Clearing a sector pays a bonus, and more when the hull

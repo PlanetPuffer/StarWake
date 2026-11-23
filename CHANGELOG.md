@@ -391,7 +391,12 @@ All notable changes to Starwake are recorded here. The format follows
     flies past, and it goes when its flare does.
   - An enemy bolt, missile or mine that touches a flare goes off on it, and
     the flare burns out. One flare stops one shot.
-  - Flares never stop beams, a rammer's blast, creatures' attacks or ramming.
+  - Leeches and spores within a flare's lure radius make for the nearest
+    flare and burn on it, as your kill; the flare goes with them, so one flare
+    takes one creature. One whose flare goes comes back for you. A throw also
+    shakes off every leech latched onto you.
+  - Flares never stop beams, a rammer's blast, a jelly's pulse, a mimic's bite
+    or ramming; jellies, mimics and the leviathan ignore them.
   - Level 1 to 5: 6 to 12 flares a press, an 18 s to 10 s cooldown, a 4 s to
     6 s burn, a 250 to 350 lure radius.
 - **The penetration missile**, a new secondary (550 credits): hold on a target
