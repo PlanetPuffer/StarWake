@@ -233,7 +233,6 @@ export function createView(sim, gfx) {
     mesh.position.copy(player.flight.position);
     mesh.quaternion.copy(player.flight.quaternion);
     mesh.userData.setEngines(1, 1);
-    boostT = 1;
     updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, 1, sim.tuning.boostFov);
     streaks.update(dt, 1, playerParams.boostSpeed);
     tunnel.update(time);

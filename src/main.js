@@ -268,7 +268,6 @@ function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0) fps += (1 / dt - fps) * 0.08;
   const wash = passage === null ? 0 : entryLevel(passage);
-  // A warp swaps the sim and view mid-list; the old sector's remaining events (none follow the warp) go with it.
   const events = view.frame(dt, alpha, aim.quaternion, wash);
   if (mode === 'route') routeScreen.update(dt);
   for (const ev of events) route(ev);
@@ -328,11 +327,16 @@ function step(dt) {
 
 const loop = createLoop({ step, frame });
 
-function stopPlaying() {
-  loop.setPaused(true);
+/** Let go of the controls: a lock or charge doesn't carry across a pause or the warp, so letting go of the button there fires nothing. */
+function releaseControls() {
   input.fire = false;
   input.secondary = false;
-  sim.cancelHolds(); // a lock or charge doesn't carry across a pause, so letting go of the button there fires nothing
+  sim.cancelHolds();
+}
+
+function stopPlaying() {
+  loop.setPaused(true);
+  releaseControls();
   audio.suspend();
 }
 
@@ -392,8 +396,7 @@ function finishRun() {
  */
 function enterRoute() {
   setMode('route');
-  input.fire = false;
-  input.secondary = false;
+  releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
   routeScreen.show(routeCards(run), run.sector + 1);

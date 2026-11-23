@@ -468,8 +468,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Bosses are drawn for each sector: the carrier or the dreadnought in
     sectors 1 and 2, any of the three from sector 3, never the same boss twice
     in a row. The Encounters tab says so.
-  - Planet sectors come one in three from sector 3, and at least one card is a
-    planet sector once three sectors from sector 3 on have had none.
+  - From sector 3 about one card in three is a planet sector, and at least one
+    card is once three sectors from sector 3 on have had none.
   - A planet sector says so on arrival (`PLANET SECTOR · CLEAR THE WAVE, THEN
     DESCEND`), its wave reads `WAVE 1/1 · THEN DESCEND`, and the descent planet
     is marked from the start, dimmed and labelled `OPENS AFTER THE WAVE` until

@@ -16,15 +16,14 @@ export function cardLines(card) {
 }
 
 /**
- * The choice between `cards`: `tick(dt)` with the time on the screen, `ready` once ROUTE_DELAY has passed, and
- * `choose(i)` the card picked, or null before then, for no such card, or once a card has been chosen.
+ * The choice between `cards`: `tick(dt)` with the time on the screen, and `choose(i)` the card picked, or null before
+ * ROUTE_DELAY has passed, for no such card, or once a card has been chosen.
  */
 export function createRouteState(cards) {
   let shown = 0;
   let chosen = false;
   return {
     tick(dt) { shown += dt; },
-    get ready() { return shown >= ROUTE_DELAY; },
     choose(i) {
       if (chosen || shown < ROUTE_DELAY || !cards[i]) return null;
       chosen = true;
