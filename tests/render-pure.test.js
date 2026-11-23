@@ -266,12 +266,12 @@ test('camera shake turns the camera a little, differently each moment, and not a
   assert.ok(turns[0].angleTo(turns[1]) > 1e-4 && turns[1].angleTo(turns[2]) > 1e-4);
 });
 
-/** Props of each biome's surface, with the colours the surface world draws them in. */
+/** Props of each wild biome's surface (a city's buildings have their own tests), with the colours the surface world draws them in. */
 async function biomeProps() {
   const THREE = await import('three');
-  const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
+  const { WILDS, createTerrain, planSurface } = await import('../src/gen/terrain.js');
   const { createProps, fieldChunks } = await import('../src/gen/props.js');
-  return BIOMES.map((biome) => {
+  return WILDS.map((biome) => {
     const terrain = createTerrain(planSurface(7, biome)), [low, high, steep] = terrain.plan.ground.map((c) => new THREE.Color(c));
     const props = createProps(terrain, 7, []);
     return { biome, colors: { low, high, steep, glow: new THREE.Color(0xff6a20) }, all: fieldChunks(2000).flatMap(([i, j]) => props.chunk(i, j)) };

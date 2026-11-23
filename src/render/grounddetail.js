@@ -33,6 +33,10 @@ export const GROUND_DETAIL = Object.freeze({
     strata: null, ripples: null, snow: null, shore: { band: 6, darken: 0.35 },
     sea: { shallow: [0.25, 0.75, 0.72], deep: [0.05, 0.22, 0.38], depth: 18, foam: 0.8 }, crust: null,
   },
+  city: {
+    grain: 0.15, patch: { scale: 200, shade: [0.92, 0.92, 0.96], strength: 0.5 },
+    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: null,
+  },
 });
 
 /** The detail shader's uniforms for `terrain`, three-style ({ value }); a part the biome lacks has no strength. */

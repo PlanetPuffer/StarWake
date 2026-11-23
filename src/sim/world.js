@@ -314,7 +314,7 @@ export function createSim({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null,
 }) {
   if (sector && !sector.boss) throw new Error(`sector ${sector.number} has no boss`);
-  const plan = planSector(seed, environment, { descent: sector?.planet === true });
+  const plan = planSector(seed, environment, { descent: sector?.planet === true, sector: sector?.number ?? 0 });
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.

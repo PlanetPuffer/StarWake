@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
+import { BIOMES, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, bossAt, controls, run } from './simkit.js';
@@ -47,8 +47,8 @@ test("a chunk's full scatter, rubble and all, is the same whether its big props 
   }
 });
 
-test('every biome makes small and big props; small ones are never solid, big ones always', () => {
-  for (const biome of BIOMES) {
+test('every wild biome makes small and big props; small ones are never solid, big ones always', () => {
+  for (const biome of WILDS) {
     const props = all(createProps(terrain(biome), 7, []));
     const small = props.filter((p) => !p.big), big = props.filter((p) => p.big);
     assert.ok(small.length > 200, `${biome}: ${small.length} small props`);
@@ -59,7 +59,7 @@ test('every biome makes small and big props; small ones are never solid, big one
 });
 
 test("a prop belongs to the chunk holding its base (a formation's, its anchor's), and keeps out of clearings and off liquid unless it stands in water", () => {
-  for (const biome of BIOMES) {
+  for (const biome of WILDS) {
     const t = terrain(biome), clear = [{ x: 300, z: -200, r: 120 }];
     const props = createProps(t, 7, clear);
     for (const [i, j] of fieldChunks(2000)) {

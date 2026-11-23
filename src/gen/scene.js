@@ -5,7 +5,7 @@ import { createRng } from '../core/rng.js';
 import { planField, FIELD_RADIUS } from './field.js';
 import { planHulks, hulkSpheres } from './hulks.js';
 import { len, dot, dist, add, scale, normalize, unitVector, basis } from './geom.js';
-import { BIOMES, groundPalettes } from './terrain.js';
+import { BIOMES, WILDS, groundPalettes } from './terrain.js';
 
 export { FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R } from './field.js';
 
@@ -42,6 +42,8 @@ export const BOUNDARY_RADIUS = 1600;
 export const ATMOSPHERE_SHELL = 1.15;
 const DESCENT_REACH = BOUNDARY_RADIUS - 200; // a descent planet's atmosphere starts within this of the centre
 const TRIES = 20;
+/** The sector a planet sector's descent planet may first be a city from. */
+export const CITY_FROM = 5;
 
 // A gas giant's palettes; a planet with a surface wears one of its biome's ground palettes (see groundPalettes).
 const GAS_COLORS = [[0xd9a066, 0xa8623a, 0xf2d6a2], [0x6fa3c9, 0x2f5c8a, 0xbfe0f0], [0xb58fd1, 0x5e3f8a, 0xe7d3f2], [0xc97f6a, 0x7a3b33, 0xf0c2a8]];
@@ -112,7 +114,7 @@ function planet(r, type, rings, axis) {
 
 /** A planet of any type just beyond the field, away from `avoid` if it can be. */
 function scenicPlanet(r, avoid = null) {
-  const type = r.pick(['rocky', 'ice', 'gas', ...BIOMES.slice(2)]);
+  const type = r.pick(['rocky', 'ice', 'gas', ...WILDS.slice(2)]);
   const p = planet(r, type, r.chance(type === 'gas' ? 0.7 : 0.15), leaningUp(r, 0.2, 0.6));
   p.pos = scale(bodyDirection(r, avoid), FIELD_RADIUS + p.radius + r.range(100, 500));
   return p;
@@ -219,7 +221,7 @@ function bodyGap(p, planets, star) {
 }
 
 /** A planet (not a moon: its sky is too thin to hide the way down) with a surface whose atmosphere starts inside DESCENT_REACH, clear of the other bodies. */
-const descendable = (p, planets, star) => !p.moon && BIOMES.includes(p.type) && len(p.pos) - p.radius * ATMOSPHERE_SHELL <= DESCENT_REACH
+const descendable = (p, planets, star) => !p.moon && WILDS.includes(p.type) && len(p.pos) - p.radius * ATMOSPHERE_SHELL <= DESCENT_REACH
   && bodyGap(p, planets, star) > 0;
 
 /**
@@ -231,7 +233,7 @@ function descentPlanet(r, planets, star) {
   if (found >= 0) return found;
   let best = null, bestGap = -Infinity;
   for (let i = 0; i < TRIES; i++) {
-    const p = planet(r, r.pick(BIOMES), r.chance(0.15), leaningUp(r, 0.2, 0.6));
+    const p = planet(r, r.pick(WILDS), r.chance(0.15), leaningUp(r, 0.2, 0.6));
     p.pos = scale(bodyDirection(r, normalize(star.pos)), FIELD_RADIUS + p.radius + r.range(100, 400));
     const gap = bodyGap(p, planets, star);
     if (gap > bestGap) { best = p; bestGap = gap; }
@@ -244,14 +246,22 @@ function descentPlanet(r, planets, star) {
 /**
  * The sector for `seed`; `environment` (one of ENVIRONMENTS) overrides the seed's pick. With `descent` (a planet
  * sector), `descent` is the index of the planet it descends to (see descentPlanet), drawn apart from the rest so the
- * sector is otherwise the same; without, null.
+ * sector is otherwise the same; without, null. From sector CITY_FROM (`sector`, the run's sector number; 0 outside a
+ * run) the descent planet is a city one time in BIOMES.length, drawn from a fork of its own so nothing else changes.
  */
-export function planSector(seed, environment = null, { descent = false } = {}) {
+export function planSector(seed, environment = null, { descent = false, sector = 0 } = {}) {
   if (environment !== null) checkEnvironment(environment);
   const root = createRng(seed);
   const env = environment ?? environmentOf(seed);
   const { planets, star, normal } = planBodies(root.fork('bodies'), env);
   const descentIndex = descent ? descentPlanet(root.fork('descent'), planets, star) : null;
+  if (descent && sector >= CITY_FROM) {
+    const cr = root.fork('city');
+    if (cr.chance(1 / BIOMES.length)) {
+      const palettes = groundPalettes('city'), ground = cr.int(0, palettes.length - 1);
+      planets[descentIndex] = { ...planets[descentIndex], type: 'city', colors: palettes[ground].slice(), ground };
+    }
+  }
   const wr = root.fork('wrecks');
   const wrecks = env === 'wrecks' ? planHulks(wr, wr.int(3, 6)) : [];
 

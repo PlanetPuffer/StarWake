@@ -6,10 +6,12 @@
 import { createRng } from '../core/rng.js';
 import { createNoise3D } from '../core/noise.js';
 import { SURFACE } from './terrain.js';
+import { CHUNK_BLOCKS, CITY_BLOCK, createCity } from './city.js';
 import { FORMATIONS, FORMATION_GAP, FORMATION_REACH, buildFormation, feetOf, groupSuit, normalUp, reachOf, spheresOf } from './formations.js';
 
 /** The side of the square chunks props are scattered in (the surface's drawn chunks are the same). */
 export const PROP_CHUNK = 320;
+if (PROP_CHUNK !== CHUNK_BLOCKS * CITY_BLOCK) throw new Error('a prop chunk must hold whole city blocks');
 const NEAR = Math.ceil(FORMATION_GAP / PROP_CHUNK); // chunks each way a rival proposal can lie within FORMATION_GAP
 
 const SMALL_TRIES = 60;      // tries per chunk for small props; the density field keeps some share of them
@@ -59,6 +61,7 @@ export function fieldChunks(half) {
  */
 export function createProps(terrain, seed, clearings) {
   const biome = terrain.plan.biome;
+  if (biome === 'city') return createCity(terrain, seed, clearings); // a city's big things are its buildings
   const smallKinds = PROP_KINDS[biome];
   const density = createNoise3D(createRng(seed).fork('props'));
   const full = new Map(), formations = new Map(), proposals = new Map(); // by chunk key

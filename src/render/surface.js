@@ -22,7 +22,7 @@ const WIND_SPEED = 6;
 const SKY_LIGHT = 0.6; // the sky and fog are drawn at this share of their colours, so a bright haze stays under the bloom
 
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
-const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40] };
+const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], city: [-20, 30] };
 const LAVA = 0xff5a1a;
 
 /** A chunk's key: chunk (i, j) covers [i, i + 1) × [j, j + 1) chunk sides. */

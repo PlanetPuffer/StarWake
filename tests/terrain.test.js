@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BIOMES, SURFACE, planSurface, createTerrain } from '../src/gen/terrain.js';
 
-const BANDS = { rocky: [-150, 450], ice: [-80, 120], desert: [-40, 220], lava: [-80, 140], ocean: [-300, 200] };
+const BANDS = { rocky: [-150, 450], ice: [-80, 120], desert: [-40, 220], lava: [-80, 140], ocean: [-300, 200], city: [0, 80] };
 
 /** Points over the square and a little past its edge, on a coarse grid. */
 function* grid(step = 160, reach = SURFACE.half * 1.2) {
@@ -34,7 +34,7 @@ test("each biome's ground stays in its band, over the square and past its edge",
         hi = Math.max(hi, h);
       }
       assert.ok(lo >= BANDS[biome][0] && hi <= BANDS[biome][1], `${biome} seed ${seed}: ${lo.toFixed(0)}..${hi.toFixed(0)}`);
-      assert.ok(hi - lo > 30, `${biome} seed ${seed} is flat: ${lo.toFixed(0)}..${hi.toFixed(0)}`);
+      assert.ok(hi - lo > (biome === 'city' ? 12 : 30), `${biome} seed ${seed} is flat: ${lo.toFixed(0)}..${hi.toFixed(0)}`);
     }
   }
 });
@@ -108,5 +108,14 @@ test('a pad is flat across its radius, blends over its rim, and leaves the groun
     }
     assert.equal(createTerrain(plan, pads).heightAt(310, -190), t.heightAt(310, -190));
     assert.equal(createTerrain(plan, []).heightAt(50, 60), raw.heightAt(50, 60));
+  }
+});
+
+test('a city is broad paved plains: no liquid, gentle relief', () => {
+  for (const seed of [1, 2, 3]) {
+    const t = createTerrain(planSurface(seed, 'city'));
+    assert.equal(t.plan.liquid, null);
+    const n = new Vector3();
+    for (const [x, z] of grid(80, SURFACE.half)) assert.ok(t.normalAt(x, z, n).y > 0.97, `seed ${seed}: steep at ${x}, ${z}`);
   }
 });

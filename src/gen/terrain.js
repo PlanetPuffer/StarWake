@@ -4,7 +4,9 @@
 import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
 
-export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean'];
+export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city'];
+/** The wild biomes: every one but the city, whose ground is built on (see city.js) and which is only ever a descent planet. */
+export const WILDS = BIOMES.filter((b) => b !== 'city');
 
 /** The arena: a square `half` from the centre each way, a ceiling this far above the mean ground, the fog's range. */
 export const SURFACE = Object.freeze({ half: 2000, ceiling: 900, fog: [450, 1600] });
@@ -41,6 +43,12 @@ const BIOME = {
     ground: [[0xd8c89a, 0x5e7a3a, 0x6a6a60], [0xe0d0a8, 0x4e6e40, 0x707068]],
     skies: [[0x2f6fc0, 0xb8d8f0], [0x3a78c0, 0xc8e0f0]],
     liquid: { kind: 'water', level: 0 },
+  },
+  city: {
+    mean: 30,
+    ground: [[0x8a8a86, 0xa8a49a, 0x5a5a58], [0x7e8288, 0x9ea4aa, 0x50545a]],
+    skies: [[0x4a6a90, 0xc0c4c4], [0x5a6680, 0xd0c8b8]],
+    liquid: null,
   },
 };
 
@@ -112,6 +120,9 @@ export function createTerrain(plan, pads = []) {
     ocean(x, z) {
       const island = f(n1, x, z, 800, 5);
       return -60 + 230 * island + 40 * smooth(0.25, 0.5, island) * f(n2, x, z, 150, 3);
+    },
+    city(x, z) { // broad plains of gentle relief, built on
+      return 30 + 18 * f(n1, x, z, 900, 3) + 6 * f(n2, x, z, 250, 2);
     },
   };
 

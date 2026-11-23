@@ -34,9 +34,9 @@ const TWIST_ODDS = 1 / 2; // …with these odds
 /** The bosses sector `s` can be drawn from. */
 export const bossPool = (s) => (s < ALL_BOSSES_FROM ? BOSSES.slice(0, 2) : [...BOSSES]);
 
-/** The type of the planet a planet sector from `seed` descends to. */
-const descentBiome = (seed) => {
-  const plan = planSector(seed, null, { descent: true });
+/** The type of the planet a planet sector from `seed`, as sector `sector`, descends to. */
+const descentBiome = (seed, sector) => {
+  const plan = planSector(seed, null, { descent: true, sector });
   return plan.planets[plan.descent].type;
 };
 
@@ -69,7 +69,7 @@ export function routeCards(run) {
   return planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
-    return { index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed) : null, boss: rng.pick(bosses), twist };
+    return { index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses), twist };
   });
 }
 
@@ -263,7 +263,7 @@ export function sectorOptions(run, { biome = null } = {}) {
   const seed = run.sectorSeed;
   let surface = null;
   if (run.planet && run.leg === 'surface') {
-    const plan = planSector(seed, null, { descent: true });
+    const plan = planSector(seed, null, { descent: true, sector: run.sector });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
   }

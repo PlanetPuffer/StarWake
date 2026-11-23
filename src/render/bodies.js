@@ -6,7 +6,7 @@ import { NOISE_GLSL } from './glsl.js';
 import { glowTexture } from './textures.js';
 import { RING_INNER, RING_OUTER } from '../gen/scene.js';
 
-const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2, desert: 3, lava: 4, ocean: 5 };
+const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2, desert: 3, lava: 4, ocean: 5, city: 6 };
 const STAR_REFERENCE = 0xffa552; // every star is drawn as bright as an orange one
 // Glow sprites around a star: [size in star radii, opacity]. Kept small so the star doesn't wash out the view.
 const STAR_GLOWS = [[2.4, 0.55], [5.5, 0.14]];
@@ -18,7 +18,7 @@ export function starLight(hex) {
   const c = new THREE.Color(hex);
   return c.multiplyScalar(luminance(new THREE.Color(STAR_REFERENCE)) / luminance(c));
 }
-const ATMOSPHERE = { rocky: 0x9fc4ff, ice: 0xbfe9ff, gas: 0xffd9a8, desert: 0xffd6a0, lava: 0xff8a50, ocean: 0x8cc8ff };
+const ATMOSPHERE = { rocky: 0x9fc4ff, ice: 0xbfe9ff, gas: 0xffd9a8, desert: 0xffd6a0, lava: 0xff8a50, ocean: 0x8cc8ff, city: 0xc8d0e0 };
 
 const planetVertex = /* glsl */ `
 varying vec3 vLocal;
@@ -48,6 +48,7 @@ void main() {
   vec3 p = vLocal + uSeed;
   vec3 col;
   vec3 glow = vec3(0.0); // lit from within: a lava world's flows show on its night side too
+  vec3 lights = vec3(0.0); // a city's lights, seen on its night side only
   if (uType == 2) {
     float turb = fbm(p * vec3(1.5, 6.0, 1.5), 5);
     float bands = sin(vLocal.y * 22.0 + turb * 4.0) * 0.5 + 0.5;
@@ -79,6 +80,14 @@ void main() {
       float pools = smoothstep(-0.3, -0.45, h);
       glow = vec3(1.0, 0.36, 0.08) * max(flow, pools) * 1.4;
       col *= 1.0 - max(flow, pools) * 0.6;
+    } else if (uType == 6) { // city: grey land paved in a fine grid of blocks, its districts lit at night
+      col = mix(uC2, uC0, smoothstep(-0.4, 0.1, h));
+      col = mix(col, uC1, smoothstep(0.1, 0.5, h + detail * 0.1));
+      vec3 cell = fract(vLocal * 90.0);
+      float street = 1.0 - smoothstep(0.0, 0.08, min(min(cell.x, cell.y), cell.z));
+      float district = smoothstep(0.05, 0.35, fbm(p * 3.0 + 7.0, 4));
+      col *= 1.0 - street * 0.25 * district;
+      lights = vec3(1.0, 0.72, 0.38) * district * (0.35 + 0.65 * street) * smoothstep(0.3, 0.7, fbm(p * 24.0, 3) + 0.4) * 1.3;
     } else { // ocean: water over the lows, beaches and green land above
       float land = smoothstep(0.12, 0.18, h);
       vec3 water = mix(vec3(0.03, 0.12, 0.28), vec3(0.08, 0.3, 0.48), smoothstep(-0.4, 0.12, h));
@@ -94,6 +103,7 @@ void main() {
   vec3 lit = col * (0.025 + light * 1.15);
   float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
   lit += uAtmo * fres * smoothstep(-0.3, 0.5, ndl) * 0.9;
+  lit += lights * (1.0 - smoothstep(-0.25, 0.1, ndl)); // the city's lights where its sky is dark
   gl_FragColor = vec4(lit + glow, 1.0);
 }`;
 

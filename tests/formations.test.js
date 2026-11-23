@@ -1,7 +1,7 @@
-// Formations: the big scenery on a surface, in designed groups placed by the ground.
+// Formations: the big scenery on a wild surface, in designed groups placed by the ground (a city's are its buildings: city.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
+import { WILDS as BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { PROP_CHUNK, createProps, fieldChunks } from '../src/gen/props.js';
 import { FORMATIONS, FORMATION_REACH, groundSuit } from '../src/gen/formations.js';
 import { createRng } from '../src/core/rng.js';
