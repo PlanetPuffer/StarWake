@@ -16,6 +16,7 @@ import { BOSS_PHASES } from '../sim/boss.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { TWISTS } from '../sim/twists.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
@@ -191,6 +192,47 @@ export function arrivalText(sim) {
   return `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}`;
 }
 
+const pct = (twist) => `+${Math.round(TWISTS[twist].reward * 100)}%`;
+
+/** A bounty sector's ace while it flies; undefined before it comes and once it is down. */
+const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);
+
+/**
+ * The tag under the phase line for the sector's twist, '' with none: its name and what it pays if cleared, a bounty's
+ * ace by name while it flies and what it paid once you shot it down (so that stays up whatever message follows the
+ * kill), and a salvage field's name alone (its help is its reward).
+ */
+export function twistTag(sim) {
+  const t = sim.twist;
+  if (!t) return '';
+  if (t === 'bounty') {
+    if (sim.bounty > 0) return `BOUNTY PAID · +${sim.bounty} CREDITS`;
+    const ace = liveAce(sim);
+    return ace ? `BOUNTY · ${ace.ace}` : 'BOUNTY';
+  }
+  return TWISTS[t].reward ? `${TWISTS[t].name} · ${pct(t)}` : TWISTS[t].name;
+}
+
+/** What a twist does, said once after the arrival line; an ambush says itself with its wave instead ('' then, or with none). */
+export function twistNote(twist) {
+  switch (twist) {
+    case 'ion': return 'ION STORM · SHIELDS RECHARGE AT HALF RATE';
+    case 'elite': return `ELITE WAVE AHEAD · ${pct('elite')} CREDITS IF CLEARED`;
+    case 'bounty': return 'BOUNTY · AN ACE FLIES WITH THE ENEMY';
+    case 'salvage': return 'SALVAGE FIELD · MORE DROPS, AND SALVAGE DRIFTING IN';
+    default: return '';
+  }
+}
+
+/** A wave's message as it starts (a waveStart event): an ambush and an elite wave say so. */
+export function waveText(ev) {
+  const n = `WAVE ${ev.index + 1}/${ev.total}`;
+  return ev.ambush ? `AMBUSH · ${n}` : ev.elite ? `ELITE ${n}` : n;
+}
+
+/** The message as a bounty's ace falls (a bounty event). */
+export const bountyText = (ev) => `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`;
+
 /** The descent planet's label until its wave is down. */
 export const DESCENT_SHUT = 'OPENS AFTER THE WAVE';
 
@@ -216,7 +258,10 @@ export function runLabel(sim) {
 export function phaseLabel(sim) {
   switch (sim.phase) {
     case 'arrive': return 'ARRIVING';
-    case 'wave': case 'breather': return `WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
+    case 'wave': case 'breather': {
+      const elite = sim.twist === 'elite' && sim.waveIndex === sim.waveTotal - 1 ? 'ELITE ' : '';
+      return `${elite}WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
+    }
     case 'boss': return 'BOSS';
     case 'gate': return 'GATE OPEN';
     case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
@@ -310,6 +355,12 @@ export function createHud(root) {
     svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, mark);
     return { mark, label: svg('text', { y: 22 }, mark), arrow: svg('polygon', { class: 'arrow arrow-target', points: '0,-9 7,7 0,3 -7,7' }, overlay) };
   });
+  // A bounty's ace: a doubled red diamond with its name in view, a red edge arrow out of it.
+  const aceMark = svg('g', { class: 'ace-mark' }, overlay);
+  svg('polygon', { points: '0,-13 13,0 0,13 -13,0' }, aceMark);
+  svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, aceMark);
+  const aceLabel = svg('text', { y: 28 }, aceMark);
+  const aceArrow = svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay);
 
   const flash = {
     left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
@@ -339,6 +390,7 @@ export function createHud(root) {
   const status = el('div', 'status', root);
   const sector = el('div', 'status-sector', status);
   const phase = el('div', 'status-phase', status);
+  const twist = el('div', 'status-twist', status);
   // Top right: the score, the combo with the bar that drains over its window, and FPS.
   const board = el('div', 'board', root);
   const score = el('div', 'score', board, '0');
@@ -353,6 +405,7 @@ export function createHud(root) {
   const noticeEl = el('div', 'lock-notice', root);
   const hintEl = el('div', 'steer-hint', root);
   const cloakTint = el('div', 'cloak-tint', root);
+  const ionStatic = el('div', 'ion-static', root);
   const notice = noticeClock(NOTICE_SECONDS);
   let msgTimer = 0;
 
@@ -495,6 +548,7 @@ export function createHud(root) {
       boost(p.flight.boost, sim.playerParams.boostMax);
       sector.textContent = runLabel(sim);
       phase.textContent = phaseLabel(sim);
+      twist.textContent = twistTag(sim);
       score.textContent = scoreText(sim.score);
       comboEl.textContent = comboText(sim);
       comboRow.classList.toggle('on', sim.comboTimer > 0);
@@ -597,6 +651,17 @@ export function createHud(root) {
       }
       for (let i = marked; i < targetMarks.length; i++) targetMarks[i].mark.style.display = targetMarks[i].arrow.style.display = 'none';
 
+      // A bounty's ace while it flies: a marker with its name in view, an edge arrow out of it, at any range.
+      const ace = p.alive ? liveAce(sim) : undefined;
+      const as = ace ? projectToScreen(view.poseOf(ace).position, camera, width, height) : null;
+      const aceSeen = ace && onScreen(as, width, height);
+      aceMark.style.display = aceSeen ? '' : 'none';
+      aceArrow.style.display = ace && !aceSeen ? '' : 'none';
+      if (aceSeen) {
+        aceMark.setAttribute('transform', `translate(${as.x},${as.y})`);
+        aceLabel.textContent = ace.ace;
+      } else if (ace) edgeArrow(aceArrow, as, cx, cy);
+
       const target = p.alive && p.target?.alive ? p.target : null;
       const targetAt = target ? view.poseOf(target).position : null;
       if (p.alive) {
@@ -628,6 +693,7 @@ export function createHud(root) {
       updatePanel(p);
       updateModules(p);
       cloakTint.classList.toggle('on', p.cloaked);
+      ionStatic.classList.toggle('on', sim.twist === 'ion' && p.alive);
       updateCues(p, view, camera, width, height, cx, cy);
 
       for (const side of Object.keys(flashLevel)) {

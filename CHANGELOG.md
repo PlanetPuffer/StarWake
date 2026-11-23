@@ -474,6 +474,16 @@ All notable changes to Starwake are recorded here. The format follows
     DESCEND`), its wave reads `WAVE 1/1 · THEN DESCEND`, and the descent planet
     is marked from the start, dimmed and labelled `OPENS AFTER THE WAVE` until
     the wave is down.
+  - From sector 2 about half the cards carry a twist, named on the card with
+    its reward: an ion storm (shields recharge at half rate, +40% credits if
+    the sector is cleared), an elite wave (the last wave is 60% of its size
+    with twice the hull and quicker fire, +35%), an ambush (the first wave is
+    already there, coming from both sides, +25%), a bounty (a named ace with
+    four times the hull, marked in red, paying 100 + 100 × the sector's number
+    when you shoot it down) or a salvage field (twice the drops, and salvage
+    drifting in). The HUD tags the twist under the wave line and says what it
+    does on arrival; the run summary has a From twists line.
+  - Debug key `T` rebuilds the sector with the next twist.
 - **Readable enemies:** every enemy type wears one light colour, so you can
   see enemies against space and tell what they are.
   - The colour is on its engine flames, its lights and a rim round its hull,
