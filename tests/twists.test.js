@@ -274,3 +274,24 @@ test('a bounty puts a named ace in the middle wave, and pays when it falls', () 
   other.step(DT, controls(other));
   assert.equal(other.bounty, 0, 'an ace not shot down by the player pays nothing');
 });
+
+test("salvage drifts all the way in: an idle ship collects every piece before it fades", () => {
+  const sim = twistSim('salvage');
+  sim.invincible = true;
+  const tracked = new Map(); // pickup → seconds since it appeared
+  const fates = [];
+  for (let i = 0; i < 60 / DT; i++) {
+    sim.step(DT, controls(sim));
+    for (const d of ofType(sim.drainEvents(), 'drop')) {
+      if (!d.salvage) continue;
+      const p = sim.pickups.find((x) => x.alive && !tracked.has(x) && x.pos.distanceTo(d.pos) < 2); // it has moved on this step
+      assert.ok(p, 'the piece is in the pool');
+      tracked.set(p, 0);
+    }
+    for (const [p, t] of tracked) {
+      if (!p.alive) { fates.push({ collected: p.life > 0, t }); tracked.delete(p); } else tracked.set(p, t + DT);
+    }
+  }
+  assert.ok(fates.length >= 4, `${fates.length} pieces settled`);
+  for (const f of fates) assert.ok(f.collected && f.t < 8, `a piece ${f.collected ? 'took' : 'faded after'} ${f.t.toFixed(1)} s`);
+});

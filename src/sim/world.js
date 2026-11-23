@@ -425,7 +425,7 @@ export function createSim({
     flawless: true,     // the hull has taken no damage in this sector
     chips: 0,           // credits from chips collected in this sector
     bounty: 0,          // credits paid for an ace shot down in this leg (see twists.js)
-    pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', pos: new Vector3(), vel: new Vector3(), life: 0, alive: false })),
+    pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', pos: new Vector3(), vel: new Vector3(), life: 0, alive: false, salvage: false })),
     spawnTimer: 0,
     firstContact: true, // the sector's first group comes from ahead, crossing
     drainEvents() {
@@ -1265,7 +1265,7 @@ export function createSim({
   function addPickup(kind, pos, vel, salvage) {
     const p = sim.pickups.find((x) => !x.alive);
     if (!p) return;
-    Object.assign(p, { id: nextPickupId++, kind, life: DROP_LIFE, alive: true });
+    Object.assign(p, { id: nextPickupId++, kind, life: DROP_LIFE, alive: true, salvage });
     p.pos.copy(pos);
     p.vel.copy(vel);
     emit({ type: 'drop', kind, pos: p.pos.clone(), salvage });
@@ -1284,7 +1284,10 @@ export function createSim({
     addPickup(salvageRng.chance(0.5) ? 'hull' : 'credits', at, dir.multiplyScalar(-SALVAGE_DRIFT), true);
   }
 
-  /** Drops drift and slow, are pulled to a ship within MAGNET, are collected on touch, and fade at the end of their life. */
+  /**
+   * Drops drift and slow, are pulled to a ship within MAGNET, are collected on touch, and fade at the end of their life.
+   * Salvage does not slow: it keeps closing on the ship at SALVAGE_DRIFT, relative to the ship, until the magnet has it.
+   */
   function stepPickups(dt) {
     const f = player.flight;
     for (const p of sim.pickups) {
@@ -1300,6 +1303,7 @@ export function createSim({
         continue;
       }
       if (d < MAGNET) p.vel.lerp(_w.copy(_v).multiplyScalar(PICKUP_PULL / d).add(f.velocity), 1 - Math.exp(-PICKUP_STEER * dt));
+      else if (p.salvage && player.alive) p.vel.copy(_v).multiplyScalar(SALVAGE_DRIFT / d).add(f.velocity);
       else p.vel.multiplyScalar(Math.exp(-PICKUP_DRAG * dt));
       p.pos.addScaledVector(p.vel, dt);
     }

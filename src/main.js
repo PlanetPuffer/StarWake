@@ -27,7 +27,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, createHud, entryLevel, objectiveText, scoreText, slotHint, targetDownText, twistNote, waveText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, createHud, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -47,7 +47,6 @@ const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan'
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const CHEAT_CREDITS = 1000;
-const TWIST_NOTE_TIME = 2.5; // seconds a twist's note shows, after the arrival line
 const SKY_UP = new Vector3(0, 1, 0);
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
 const DEBUG_KEYS = [
@@ -127,16 +126,12 @@ function showBackdrop() {
 
 /**
  * Build the run's current sector (its leg, in a planet sector), armed from what you own, carrying what the run
- * carries (see sectorOptions); `biome` replaces the descent planet's (debug). A leg arrives with its arrival line, then
- * its twist's note; the orbit leg arrives unannounced: its boss warning speaks for it.
+ * carries (see sectorOptions); `biome` replaces the descent planet's (debug). The orbit leg arrives
+ * unannounced: its boss warning speaks for it.
  */
 function buildSector({ biome } = {}) {
   show(createSim({ tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress), ...sectorOptions(run, { biome }) }));
-  if (sim.terrain || run.leg !== 'orbit') {
-    hud.message(arrivalText(sim), ARRIVE_TIME);
-    const note = twistNote(sim.twist); // then what the sector's twist does, once
-    if (note) after(ARRIVE_TIME, () => hud.message(note, TWIST_NOTE_TIME));
-  }
+  if (sim.terrain || run.leg !== 'orbit') hud.message(arrivalText(sim), ARRIVE_TIME);
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */

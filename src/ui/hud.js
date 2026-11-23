@@ -187,9 +187,15 @@ export function placeLabel(sim) {
   return (sim.terrain ? `${sim.terrain.plan.biome} surface` : ENVIRONMENT_NAMES[sim.plan.environment]).toUpperCase();
 }
 
-/** The line a sector (or a leg of one) arrives with; a planet sector's space leg says how to reach its surface. */
+/**
+ * The message a sector (or a leg of one) arrives with; a planet sector's space leg says how to reach its surface. A
+ * twist's note (twistNote) is its second line, so it is read before the first wave starts and says itself.
+ */
 export function arrivalText(sim) {
-  return `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}`;
+  const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}`;
+  const note = twistNote(sim.twist);
+  return note ? `${line}
+${note}` : line;
 }
 
 const pct = (twist) => `+${Math.round(TWISTS[twist].reward * 100)}%`;
@@ -213,7 +219,7 @@ export function twistTag(sim) {
   return TWISTS[t].reward ? `${TWISTS[t].name} · ${pct(t)}` : TWISTS[t].name;
 }
 
-/** What a twist does, said once after the arrival line; an ambush says itself with its wave instead ('' then, or with none). */
+/** What a twist does, said once under the arrival line; an ambush says itself with its wave instead ('' then, or with none). */
 export function twistNote(twist) {
   switch (twist) {
     case 'ion': return 'ION STORM · SHIELDS RECHARGE AT HALF RATE';

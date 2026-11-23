@@ -274,3 +274,10 @@ test('a wave says an ambush or an elite wave as it starts; a bounty says what th
   assert.equal(waveText({ index: 2, total: 3, elite: true }), 'ELITE WAVE 3/3');
   assert.equal(bountyText({ name: 'VEX', credits: 300 }), 'BOUNTY · VEX DOWN · +300 CREDITS');
 });
+
+test("a twisted sector's arrival says what its twist does on a second line, inside the arrival", () => {
+  const sim = createSim({ seed: 11, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: 'ion' } });
+  assert.equal(arrivalText(sim), `SECTOR 3 · ${placeLabel(sim)}\nION STORM · SHIELDS RECHARGE AT HALF RATE`);
+  const ambush = createSim({ seed: 11, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: 'ambush' } });
+  assert.equal(arrivalText(ambush), `SECTOR 3 · ${placeLabel(ambush)}`, 'an ambush says itself with its wave');
+});
