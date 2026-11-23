@@ -407,7 +407,7 @@ All notable changes to Starwake are recorded here. The format follows
 - **Your ship shows what it carries** (the first part of the hangar rework):
   every item you fit adds its own hardware to the ship, in flight too.
   - The primary sets the guns: pulse keeps the plain cannons, scatter a
-    shrouded triple barrel, rail a long barrel between glowing rails. Shots
+    shrouded triple barrel, rail a slim barrel between glowing rails. Shots
     leave from the fitted barrel's muzzle.
   - Each secondary hangs in its own slot: slot 1 under the wings, slot 2 on
     the spine, slot 3 under the belly. A seeker, a swarm pod or a mine rack

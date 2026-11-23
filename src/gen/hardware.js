@@ -169,7 +169,8 @@ function slotParts(parts, kind, group, hardpoints, entries, count, table, u) {
  */
 export function hardwareParts(hardpoints, loadout) {
   const parts = [];
-  const primary = PRIMARIES[loadout?.primary?.id] ?? PRIMARIES.pulse;
+  const id = loadout?.primary?.id;
+  const primary = Object.hasOwn(PRIMARIES, id) ? PRIMARIES[id] : PRIMARIES.pulse;
   const guns = hardpoints.guns.flatMap((g) => {
     const [x, y, z] = primary(parts, g);
     return [[x, y, z], [-x, y, z]];

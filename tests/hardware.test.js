@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { Euler, Matrix4 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { designsOf, planShip } from '../src/gen/shipplan.js';
 import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
@@ -215,6 +216,30 @@ test('hardware stays on the ship: inside its radius, clear of the exhausts and t
   }
 });
 
+/** A part's world box (each mirrored copy too), as [[minX, minY, minZ], [maxX, maxY, maxZ]], from its turned size. */
+function boxesOf(p) {
+  const m = new Matrix4().makeRotationFromEuler(new Euler(...(p.rot ?? [0, 0, 0])));
+  const e = m.elements; // column-major
+  const half = [0, 1, 2].map((r) => [0, 1, 2].reduce((s, c) => s + Math.abs(e[c * 4 + r]) * p.size[c] / 2, 0));
+  const box = (c) => [c.map((v, k) => v - half[k]), c.map((v, k) => v + half[k])];
+  return p.mirror ? [box(p.pos), box([-p.pos[0], p.pos[1], p.pos[2]])] : [box(p.pos)];
+}
+const overlaps = (a, b) => [0, 1, 2].every((k) => a[0][k] < b[1][k] - 1e-6 && b[0][k] < a[1][k] - 1e-6);
+
+test("no slot's hardware cuts into another slot's", () => {
+  // Every variation under every shield: a shield reaches round the hull, past the other slots.
+  const kits = SHIELD_IDS.flatMap((shield) => VARIANTS.map(([label, kit]) => [`${label} + ${shield}`, { ...kit, shield: item(shield) }]));
+  for (const ship of SHIPS) for (const seed of [0, 3, 7]) for (const [label, kit] of kits) {
+    const parts = planShip(createRng(seed), ship, null, kit).parts.filter((p) => p.slot);
+    for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+      const a = parts[i], b = parts[j];
+      if (a.slot === b.slot) continue;
+      const hit = boxesOf(a).some((x) => boxesOf(b).some((y) => overlaps(x, y)));
+      assert.ok(!hit, `${ship} seed ${seed} ${label}: ${a.item ?? 'mount'} (${a.slot}) cuts into ${b.item ?? 'mount'} (${b.slot})`);
+    }
+  }
+});
+
 test('no hardware floats: every part touches the ship', async () => {
   const { looseParts } = await import('./shipkit.js');
   for (const ship of SHIPS) for (const seed of [0, 1]) for (const [label, kit] of VARIANTS) {
@@ -231,6 +256,14 @@ test('a garbage loadout builds: unknown items are empty slots, an unknown gun th
     assert.ok(plan.parts.some((p) => p.kind === 'hw-mount' && p.slot === 'module-1'), `${ship}: the emptied module slot shows no mount`);
     assert.ok(planShip(createRng(1), ship, null, { primary: { id: 'nope' } }).parts.every((p) => !p.kind.startsWith('hw-')), `${ship}: an unknown gun builds hardware`);
     assert.doesNotThrow(() => planShip(createRng(1), ship, null, { primary: 7, secondaries: 'x', secondarySlots: 3, modules: null, moduleSlots: 2 }));
+  }
+});
+
+test('an id that names a built-in property of every object is unknown, as any other', () => {
+  for (const ship of SHIPS) for (const id of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+    const kit = { primary: { id, level: 1 }, secondarySlots: 1, secondaries: [{ id }], shield: { id }, moduleSlots: 1, modules: [{ id }] };
+    const plain = { primary: { id: 'pulse', level: 1 }, secondarySlots: 1, secondaries: [null], shield: null, moduleSlots: 1, modules: [null] };
+    assert.deepEqual(planShip(createRng(1), ship, null, kit), planShip(createRng(1), ship, null, plain), `${ship} ${id}`);
   }
 });
 

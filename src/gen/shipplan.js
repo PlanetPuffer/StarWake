@@ -33,7 +33,6 @@ function topAt(p, x, z) {
   return p.pos[1] + hh * Math.sqrt(1 - u * u);
 }
 
-/** A panel `d` long on side `side` (±1) of tapered part `p`, centred at (y, z), turned to lie along the taper. */
 /** The z where the line from a to b ([x, z] points) crosses x. */
 const zAt = (a, b, x) => a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
 
@@ -46,6 +45,7 @@ function flankAt(p, z, y, h, d) {
 /** A hull collar hardpoint round tapered part `p` at z. */
 const collarAt = (p, z) => ({ at: [p.pos[0], p.pos[1], z], hw: halfAt(p, z)[0], hh: halfAt(p, z)[1] });
 
+/** A panel `d` long on side `side` (±1) of tapered part `p`, centred at (y, z), turned to lie along the taper. */
 function sidePanel(kind, p, side, y, z, h, d, opts) {
   const slope = (halfAt(p, z + d / 2)[0] - halfAt(p, z - d / 2)[0]) / d;
   return part(kind, 'chamfer', [0.05, h, d], [side * (halfAt(p, z)[0] - 0.01), y, z], { ...opts, rot: [0, side * Math.atan(slope), 0] });
@@ -267,7 +267,7 @@ function gunshipDesign(r) {
       secondary: [
         { at: [(w * 0.5 + podX - podR) / 2, podY - 0.14 + SINK, podZ], mirror: true, dir: -1 }, // under the stub wings (0.28 thick)
         { at: [0, topAt(armour, 0, len * 0.02) - SINK, len * 0.02], dir: 1 },
-        { at: [0, -halfAt(hull, len * 0.25)[1] + SINK, len * 0.25], dir: -1 },
+        { at: [0, -halfAt(hull, len * 0.08)[1] + SINK, len * 0.08], dir: -1 }, // ahead of the nova collar, even a lance
       ],
       shield: {
         tip: [podX, podCan.pos[1] + halfAt(podCan, podZ - podL * 0.25)[1] - SINK, podZ - podL * 0.25],
@@ -1041,7 +1041,9 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * `mounts` (`{ kind, pos, normal }`: where its parts sit, and which way each faces); a dreadnought's, `emitter`
  * (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
  * far its base sits under its centre). `radius`, if given, is the
- * ship's radius in place of one from the role's range (a leviathan's segments taper).
+ * ship's radius in place of one from the role's range (a leviathan's segments taper). `loadout` (armed; the player's
+ * ships only) adds the hardware for what is equipped, and null gives the stock guns alone; the ship is never
+ * sized by it, so neither its hull nor its radius depends on what you fit.
  */
 export function planShip(rng, role, radius = null, loadout = null) {
   const built = rng.pick(DESIGNS[role])(rng);
