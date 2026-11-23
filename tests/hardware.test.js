@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { Euler, Matrix4 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { designsOf, planShip } from '../src/gen/shipplan.js';
+import { isHardware } from '../src/gen/hardware.js';
 import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
 import { armedLoadout, startingProgress } from '../src/sim/progress.js';
 
@@ -69,7 +70,6 @@ test('a player design gives its guns as hardpoints and no gun parts', () => {
 
 const armedDefault = armedLoadout(startingProgress(1), DEFAULT_LOADOUT);
 const kit = (primary) => ({ ...armedDefault, primary: { id: primary, level: 1 } });
-const isHardware = (p) => p.kind === 'gun' || p.kind.startsWith('hw-');
 const barrels = (plan, kind) => plan.parts.filter((p) => p.kind === kind && p.shape === 'cylinder');
 
 test('the pulse blasters are today\'s guns', () => {

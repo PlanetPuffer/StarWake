@@ -1,0 +1,222 @@
+// The dock's preview: one ship on a small canvas of its own, separate from the game's, turning slowly or drawn from
+// above as a blueprint (the hull in cyan lines over a faint fill, the hardware solid and never hidden by the hull).
+// Without WebGL, or while its context is lost, it draws nothing and the dock says so (it is told of each change).
+import * as THREE from 'three';
+import { buildShipMesh, shipGeometries } from './ships.js';
+import { splitHardware } from '../gen/hardware.js';
+
+const FOV = 30;              // degrees, vertical
+const MARGIN = 0.82;         // the ship's sphere fills this much of the narrower half-view
+const TURN_SPEED = 0.35;     // rad/s
+const BLUEPRINT = 0x9fe2ff;  // the HUD's cyan
+const EDGE_ANGLE = 30;       // degrees between faces before an edge is drawn
+const TURN_FROM = new THREE.Vector3(0.62, 0.42, 0.66).normalize(); // behind (+z), above and to the right
+
+/**
+ * Where the preview's camera sits for a ship of `radius` on a canvas of `aspect` (width / height): `turn` from
+ * behind and above, `blueprint` straight down with the nose up the screen. The whole ship fits either way.
+ */
+export function previewCamera(radius, aspect, view) {
+  const half = THREE.MathUtils.degToRad(FOV / 2);
+  const narrow = Math.min(half, Math.atan(Math.tan(half) * aspect));
+  const d = radius / Math.sin(narrow) / MARGIN;
+  if (view === 'blueprint') return { position: [0, d, 0], target: [0, 0, 0], up: [0, 0, -1], fov: FOV };
+  return { position: TURN_FROM.clone().multiplyScalar(d).toArray(), target: [0, 0, 0], up: [0, 1, 0], fov: FOV };
+}
+
+/**
+ * `plan` as a blueprint: the hull as see-through fill and edges that write no depth, the hardware solid over it. The
+ * hardware is marked transparent (at full opacity) so three draws it with the hull's pieces, where renderOrder puts
+ * it last; in the opaque list it would be drawn first, and the hull's edges over it.
+ */
+export function blueprintGroup(plan, palette) {
+  const { hull, hardware } = splitHardware(plan);
+  const group = new THREE.Group();
+  const fillMaterial = new THREE.MeshBasicMaterial({ color: BLUEPRINT, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide });
+  const lineMaterial = new THREE.LineBasicMaterial({ color: BLUEPRINT, transparent: true, opacity: 0.8, depthWrite: false });
+  for (const geometry of Object.values(shipGeometries(hull))) {
+    const fill = new THREE.Mesh(geometry, fillMaterial);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, EDGE_ANGLE), lineMaterial);
+    fill.userData.blueprint = 'fill';
+    edges.userData.blueprint = 'edges';
+    edges.renderOrder = 1;
+    group.add(fill, edges);
+  }
+  const parts = buildShipMesh(hardware, palette);
+  parts.traverse((o) => {
+    if (!o.isMesh) return;
+    o.userData.blueprint = 'hardware';
+    for (const m of [o.material].flat()) m.transparent = true; // its own materials (see buildShipMesh)
+    o.renderOrder = 2; // after the hull, which wrote no depth, so nothing of the hull covers it
+  });
+  group.add(parts);
+  return group;
+}
+
+/**
+ * Frees every geometry and material under `object` once. A built ship frees its own (see buildShipMesh); the hull
+ * and glow textures and three's shared sprite quad are shared, and stay.
+ */
+export function disposeTree(object) {
+  const done = new Set();
+  const resources = (o) => [o.geometry, ...[o.material].flat()].filter(Boolean);
+  object.traverse((o) => {
+    if (typeof o.userData.dispose !== 'function') return;
+    o.userData.dispose();
+    o.traverse((c) => resources(c).forEach((r) => done.add(r)));
+  });
+  object.traverse((o) => {
+    for (const r of resources(o)) {
+      if (done.has(r) || (o.isSprite && r === o.geometry)) continue;
+      done.add(r);
+      r.dispose();
+    }
+  });
+}
+
+/**
+ * Watches `canvas` for its WebGL context being lost (it asks for it back) and restored; `lost` says which it is now,
+ * and `onChange(lost)` hears each change.
+ */
+export function watchContext(canvas, onChange) {
+  const context = { lost: false };
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); // ask for it back
+    context.lost = true;
+    onChange(true);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    context.lost = false;
+    onChange(false);
+  });
+  return context;
+}
+
+/** A preview with no WebGL: it keeps its canvas so the dock can lay it out, and draws nothing. */
+function blankPreview(canvas) {
+  return {
+    status: 'none', canvas,
+    show() {}, setView() {}, resize() {}, start() {}, stop() {},
+    project: (points) => points.map(() => null),
+  };
+}
+
+/**
+ * The preview: `show(plan, palette)` sets the ship, `setView('turn' | 'blueprint')` how it is drawn, `resize(w, h)`
+ * its size in CSS pixels, `start()` / `stop()` its turning, and `project(points)` where points of the plan land on
+ * the canvas, in CSS pixels ([x, y], or null when it cannot draw). `status` is 'ready', 'lost' (the context, until
+ * it comes back) or 'none' (no WebGL); `onChange()` hears it change.
+ */
+export function createPreview({ onChange = () => {} } = {}) {
+  const canvas = document.createElement('canvas');
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  } catch {
+    return blankPreview(canvas);
+  }
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setClearColor(0x000000, 0); // the pane's own background shows through
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 1000);
+  const key = new THREE.DirectionalLight(0xfff4e6, 2.6);
+  key.position.set(4, 7, 5);
+  const rim = new THREE.DirectionalLight(0x9fc8ff, 1.1);
+  rim.position.set(-5, 2, -6);
+  scene.add(key, rim, new THREE.AmbientLight(0x2a3550, 0.9), new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6));
+  const pivot = new THREE.Group(); // turns the ship; the model sits in it
+  scene.add(pivot);
+
+  let plan = null, palette = null, view = 'turn', model = null;
+  let width = 0, height = 0;
+  let running = false, frameId = 0, last = 0;
+
+  function frame() {
+    if (!plan || !width) return;
+    const c = previewCamera(plan.radius, width / height, view);
+    camera.fov = c.fov;
+    camera.aspect = width / height;
+    camera.position.fromArray(c.position);
+    camera.up.fromArray(c.up);
+    camera.lookAt(new THREE.Vector3().fromArray(c.target));
+    camera.updateProjectionMatrix();
+  }
+
+  function draw() {
+    if (!context.lost && model && width) renderer.render(scene, camera);
+  }
+
+  function rebuild() {
+    if (model) {
+      pivot.remove(model);
+      disposeTree(model);
+      model = null;
+    }
+    if (!plan || context.lost) return;
+    model = view === 'blueprint' ? blueprintGroup(plan, palette) : buildShipMesh(plan, palette);
+    if (view === 'turn') model.userData.setEngines(0.3, 0);
+    pivot.add(model);
+    frame();
+    draw();
+  }
+
+  function tick(now) {
+    frameId = requestAnimationFrame(tick);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (view === 'turn') pivot.rotation.y += TURN_SPEED * dt;
+    draw();
+  }
+
+  const context = watchContext(canvas, (lost) => {
+    if (!lost) rebuild();
+    onChange();
+  });
+
+  const _v = new THREE.Vector3();
+  return {
+    get status() { return context.lost ? 'lost' : 'ready'; },
+    canvas,
+    show(p, pal) {
+      plan = p;
+      palette = pal;
+      rebuild();
+    },
+    setView(v) {
+      if (v === view) return;
+      view = v;
+      pivot.rotation.y = 0;
+      rebuild();
+    },
+    resize(w, h) {
+      if (!(w > 0 && h > 0)) return;
+      width = w;
+      height = h;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      frame();
+      draw();
+    },
+    start() {
+      if (running) return;
+      running = true;
+      last = performance.now();
+      frameId = requestAnimationFrame(tick);
+    },
+    stop() {
+      running = false;
+      cancelAnimationFrame(frameId);
+    },
+    project(points) {
+      if (context.lost || !model || !width) return points.map(() => null);
+      pivot.updateMatrixWorld();
+      camera.updateMatrixWorld();
+      return points.map((p) => {
+        _v.fromArray(p).applyMatrix4(pivot.matrixWorld).project(camera);
+        return [(_v.x + 1) / 2 * width, (1 - _v.y) / 2 * height];
+      });
+    },
+  };
+}

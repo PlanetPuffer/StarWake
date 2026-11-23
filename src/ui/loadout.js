@@ -1,16 +1,10 @@
-// The loadout screen: the primary, what sits in each open secondary and module
-// slot, and the shield, chosen from what you own, at the levels and with the slot
-// counts you bought in the hangar. Each item shows its numbers as the ship gets
-// them (the pulse blasters and the shields follow the tuning panel). The panel
-// edits a draft, re-armed from your progress after every pick so it never holds
-// more than you own, and hands it back on close; main.js saves and arms it.
+// The loadout's rows and picks, as the dock's Loadout tab shows and edits them: the primary, what sits in each open
+// secondary and module slot, and the shield, with each item's numbers as the ship gets them (the pulse blasters and
+// the shields follow the tuning panel). See ui/dock.js.
 import { ITEMS, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
 import { mergeLoadout } from '../sim/loadout.js';
-import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
-import { kindOf, matchupLine } from '../sim/matchups.js';
 import { shieldFor } from '../sim/modules.js';
-import { MODULE_KEYS } from '../input/input.js';
 
 const round2 = (v) => String(Math.round(v * 100) / 100);
 const seconds = (v) => `${round2(v)} s`;
@@ -66,7 +60,7 @@ function row(group, slot, item, tuning, ship) {
 }
 
 /**
- * The panel's rows in order — the primary, each open secondary slot, the shield, each open module slot — with what
+ * The loadout's rows in order — the primary, each open secondary slot, the shield, each open module slot — with what
  * is in each, at what level, and its numbers there at `tuning` on `ship` (see progress.js shipStats) as [label, text].
  */
 export function loadoutRows(loadout, tuning, ship) {
@@ -79,11 +73,11 @@ export function loadoutRows(loadout, tuning, ship) {
 }
 
 /** The slotted groups: the loadout's list of slots and its count of open ones. */
-const SLOTTED = { secondary: ['secondaries', 'secondarySlots'], module: ['modules', 'moduleSlots'] };
+export const SLOTTED = { secondary: ['secondaries', 'secondarySlots'], module: ['modules', 'moduleSlots'] };
 
 /**
- * One panel pick — item `id` for `group`'s `slot`, '' for empty — as closing the panel would save it, so the panel
- * never shows a choice that saving would throw away. The level is the lowest; arming from progress sets the owned
+ * One pick — item `id` for `group`'s `slot`, '' for empty — as saving would keep it, so the dock never shows a
+ * choice that saving would throw away. The level is the lowest; arming from progress sets the owned
  * one. The loadout passed in is not changed.
  */
 export function editLoadout(loadout, { group, slot, id }) {
@@ -93,129 +87,4 @@ export function editLoadout(loadout, { group, slot, id }) {
   if (list) next[list][slot] = picked;
   else next[group] = picked;
   return mergeLoadout(next);
-}
-
-const keyName = (slot) => MODULE_KEYS[slot].slice(3);
-
-/**
- * How the panel shows each group: each slot's title, and for the slotted groups the first slot that may be empty
- * and what a card already in another open slot says instead of its blurb.
- */
-const GROUPS = {
-  primary: { title: () => 'Primary · left mouse' },
-  secondary: { title: (slot) => `Slot ${slot + 1} · key ${slot + 1}`, emptyFrom: 1, taken: (slot) => `In slot ${slot + 1}` },
-  shield: { title: () => 'Shield' },
-  module: { title: (slot) => `Module ${slot + 1} · key ${keyName(slot)}`, emptyFrom: 0, taken: (slot) => `On key ${keyName(slot)}` },
-};
-
-const el = (tag, cls, parent, text) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  parent.appendChild(e);
-  return e;
-};
-
-function button(parent, cls, text, data, { pressed = false, disabled = false } = {}) {
-  const b = el('button', cls, parent, text);
-  b.type = 'button';
-  for (const [k, v] of Object.entries(data)) b.dataset[k] = v;
-  b.setAttribute('aria-pressed', String(pressed));
-  b.disabled = disabled;
-  return b;
-}
-
-/** What a button does, as one string, so the same button can be found again after a re-render. */
-const actionKey = (b) => JSON.stringify(b.dataset);
-
-/**
- * `onClose(loadout)` gets the edited (valid, owned-only) loadout when the panel closes. `tuning` is the live tuning,
- * so the numbers shown are the ones the ship will fly with.
- */
-export function createLoadoutPanel(root, { onClose, tuning }) {
-  let draft = null;
-  let progress = null;
-
-  // The frame is built once; only the body is rebuilt on each change, so its
-  // scroll position and the focused button survive the edit.
-  const box = el('div', 'loadout-box', root);
-  box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-label', 'Loadout');
-  const head = el('div', 'loadout-head', box);
-  el('h2', null, head, 'Loadout');
-  button(head, 'loadout-close', '×', { act: 'close' }).setAttribute('aria-label', 'Close');
-  const body = el('div', 'loadout-body', box);
-  const foot = el('div', 'loadout-foot', box);
-  const done = button(foot, 'loadout-done', 'Done', { act: 'close' });
-
-  /** One slot: a card per owned item with its level (one already in another open slot of the group is disabled), and the numbers of the one picked. */
-  function section(row) {
-    const { group, slot } = row;
-    const g = GROUPS[group];
-    const [list, count] = SLOTTED[group] ?? [];
-    const others = list ? draft[list].slice(0, draft[count]) : [];
-    const sectionEl = el('section', 'loadout-slot', body);
-    el('h3', null, sectionEl, g.title(slot));
-    const cards = el('div', 'loadout-cards', sectionEl);
-    for (const id of ownedIds(progress, group)) {
-      const elsewhere = others.findIndex((s, i) => i !== slot && s?.id === id);
-      const card = button(cards, 'card', '', { act: 'pick', group, slot, id }, { pressed: row.id === id, disabled: elsewhere >= 0 });
-      el('span', 'card-name', card, ITEMS[id].name);
-      el('span', 'card-level', card, `Level ${progress.items[id]}`);
-      el('span', 'card-blurb', card, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
-      const line = matchupLine(kindOf(id));
-      if (line) el('span', 'card-matchup', card, line);
-    }
-    if (list && slot >= g.emptyFrom) {
-      const empty = button(cards, 'card card-empty', '', { act: 'pick', group, slot, id: '' }, { pressed: row.id === null });
-      el('span', 'card-name', empty, 'Empty');
-    }
-    if (!row.id) return;
-    const stats = el('dl', 'loadout-stats', sectionEl);
-    for (const [label, text] of row.stats) {
-      el('dt', null, stats, label);
-      el('dd', null, stats, text);
-    }
-  }
-
-  function render() {
-    const scroll = body.scrollTop;
-    const focused = body.contains(document.activeElement) ? actionKey(document.activeElement) : null;
-    body.replaceChildren();
-    el('p', 'loadout-note', body, 'Items you own. Unlock and level them up in the hangar. Changes apply at launch, or at the next sector once you are flying.');
-    for (const row of loadoutRows(draft, tuning, shipStats(progress))) section(row);
-    body.scrollTop = scroll;
-    if (focused) [...body.querySelectorAll('button')].find((b) => actionKey(b) === focused && !b.disabled)?.focus({ preventScroll: true });
-  }
-
-  root.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-act]');
-    if (!b || !root.contains(b) || b.disabled) return;
-    const { act } = b.dataset;
-    if (act === 'close') {
-      api.close();
-      return;
-    }
-    const { group, slot, id } = b.dataset;
-    draft = armedLoadout(progress, editLoadout(draft, { group, slot: Number(slot), id }));
-    render();
-  });
-
-  const api = {
-    get isOpen() { return !root.hidden; },
-    /** Show the panel editing `loadout` as `owned` (the player's progress) arms it. */
-    open(loadout, owned) {
-      progress = owned;
-      draft = armedLoadout(progress, loadout);
-      render();
-      root.hidden = false;
-      done.focus();
-    },
-    close() {
-      if (root.hidden) return;
-      root.hidden = true;
-      onClose(draft);
-    },
-  };
-  return api;
 }

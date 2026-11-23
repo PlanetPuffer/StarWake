@@ -1,8 +1,8 @@
-// Boot: wires the sim, the view, input, sound, HUD, screens, the hangar and the
+// Boot: wires the sim, the view, input, sound, HUD, screens, the dock and the
 // tuning panel to the fixed-step loop, and carries a run from sector to sector.
 // The game is in one of six modes:
 //   title   → the start screen over a still of a sector
-//   hangar  → between runs: buy, choose the ship and the loadout, launch
+//   hangar  → between runs, in the dock: buy, choose the ship and the loadout, launch
 //   playing → the loop runs
 //   paused  → Esc, losing pointer lock, or leaving the window/tab
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
@@ -28,8 +28,7 @@ import { intensityFor } from './audio/music.js';
 import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, createHud, entryLevel, objectiveText, placeLabel, scoreText, slotHint, targetDownText } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
-import { createLoadoutPanel } from './ui/loadout.js';
-import { createHangar } from './ui/hangar.js';
+import { createDock } from './ui/dock.js';
 import { createFrameStats, probeText } from './ui/perf.js';
 
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
@@ -353,11 +352,11 @@ function play() {
 function openHangar() {
   setMode('hangar');
   screens.hide();
-  hangar.open(progress);
+  dock.open({ progress, loadout, midRun: false, tab: 'shop' });
 }
 
 function launch() {
-  hangar.close();
+  dock.close();
   run = createRun(randomSeed());
   buildSector();
   play();
@@ -375,8 +374,8 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   if (mode === 'playing') stopPlaying();
-  panel.close(); // pagehide can come with either panel open
-  loadoutPanel.close();
+  panel.close(); // pagehide can come with the tuning panel or the dock open
+  dock.close();
   setMode('summary');
   screens.showSummary(r.summary);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -459,7 +458,7 @@ function debugKey(e) {
     if (liveRun()) run.assisted = true;
     progress = { ...progress, credits: progress.credits + CHEAT_CREDITS };
     saveProgress();
-    if (mode === 'hangar') hangar.refresh(progress);
+    if (mode === 'hangar') dock.refresh(progress, loadout);
     else hud.message(`+${scoreText(CHEAT_CREDITS)} CREDITS`, 1.2);
     return;
   }
@@ -523,52 +522,50 @@ const screens = createScreens(document.getElementById('screen'), {
   },
 });
 
-const hangarRoot = document.getElementById('hangar');
-const hangar = createHangar(hangarRoot, {
+/**
+ * The dock: the screen between runs (Shop and Loadout), and the Loadout tab over the pause screen mid-run. A slot
+ * pick is saved at once; mid-flight it waits for the next sector, so a trip to the pause screen never swaps or
+ * refills weapons.
+ */
+const dock = createDock(document.getElementById('dock'), {
+  tuning,
   onBuy(purchase) {
     const r = buy(progress, purchase);
     if (!r.ok) return;
     progress = r.progress;
     saveProgress();
-    hangar.refresh(progress);
+    dock.refresh(progress, loadout);
   },
   onChooseShip(id) {
     progress = chooseShip(progress, id);
     saveProgress();
-    hangar.refresh(progress);
-    showBackdrop(); // the ship behind the hangar is the one you fly
+    dock.refresh(progress, loadout);
+    showBackdrop(); // the ship behind the dock is the one you fly
   },
-  onLoadout: openLoadout,
+  onLoadout(next) {
+    loadout = next;
+    storage.set('loadout', loadout);
+  },
   onReset() {
     progress = startingProgress(randomSeed());
     loadout = mergeLoadout(null);
     saveProgress();
     storage.set('loadout', loadout);
-    hangar.refresh(progress);
+    dock.refresh(progress, loadout);
     showBackdrop();
   },
   onLaunch: launch,
-});
-
-/**
- * The loadout panel opens over the hangar or the pause screen. Closing it saves the choice; mid-flight it waits
- * for the next sector, so a trip to the pause screen never swaps or refills weapons.
- */
-const loadoutPanel = createLoadoutPanel(document.getElementById('loadout'), {
-  tuning,
-  onClose(next) {
-    hangarRoot.inert = false;
-    loadout = next;
-    storage.set('loadout', loadout);
-    if (mode === 'paused') screens.show();
+  onResume() {
+    dock.close();
+    play();
   },
 });
 
+/** The pause screen's Loadout: the dock on its Loadout tab, with the shop closed until the run ends. */
 function openLoadout() {
-  if (mode !== 'hangar' && mode !== 'paused') return;
-  if (mode === 'paused') screens.hide();
-  else hangarRoot.inert = true; // the panel is the screen now: Tab never reaches the hangar behind it
-  loadoutPanel.open(loadout, progress);
+  if (mode !== 'paused') return;
+  screens.hide();
+  dock.open({ progress, loadout, midRun: true, tab: 'loadout' });
 }
 screens.setQuality(gfx.quality);
 screens.setMuted(audio.muted);
@@ -590,9 +587,12 @@ const panel = createTuningPanel(document.getElementById('tuning'), {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && e.target.type !== 'range';
-  if (loadoutPanel.isOpen) {
-    if (e.code === 'Escape') loadoutPanel.close();
-    return; // the panel is its own little screen: no flight, tuning or debug keys behind it
+  if (dock.isOpen && mode === 'paused') {
+    if (e.code === 'Escape') {
+      dock.close();
+      screens.show();
+    }
+    return; // mid-run the dock is its own little screen: no flight, tuning or debug keys behind it
   }
   if (e.code === 'Escape') {
     if (mode === 'tuning') {

@@ -71,14 +71,16 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   summary shows your score, your best, and the credits earned: a tenth of the
   score, 100 per sector cleared, and the chips you picked up.
 
-In the hangar, credits buy the **Interceptor** (fast, thin hull) and the
+Between runs you are in the dock, with your ship beside it as it will launch.
+On its **Shop** tab, credits buy the **Interceptor** (fast, thin hull) and the
 **Gunship** (slow, tough), three upgrade tracks (Hull, Engines, Boost, five
 levels each), every weapon, shield and module, their levels, and the second and
-third secondary slots and the second module slot. **Loadout** (in the hangar,
-or on the pause screen) picks what you fly with from what you own; changes
-apply at launch, or at the next sector once you are flying. **Reset progress**
-asks before it clears everything. Progress and the loadout are saved in the
-browser.
+third secondary slots and the second module slot. Its **Loadout** tab (also on
+the pause screen) shows your ship as a blueprint with a label on each slot:
+pick one to choose what it carries from what you own. What you equip shows on
+the ship, in flight too. Changes apply at launch, or at the next sector once
+you are flying. **Reset progress** asks before it clears everything. Progress
+and the loadout are saved in the browser.
 
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line

@@ -178,53 +178,108 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 #btn-resume { color: var(--void); background: var(--hud); border-color: var(--hud); }
 #btn-resume:hover { background: var(--ink); }
 
-/* Loadout panel over the pause screen or the hangar, and the hangar itself: a framed box with a head, a scrolling body and a foot. */
-#loadout, #hangar { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); }
-.loadout-box, .hangar-box { width: min(760px, 100%); max-height: calc(100vh - 32px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
-.hangar-box { width: min(1040px, 100%); }
-.loadout-head, .loadout-foot, .hangar-head, .hangar-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 20px; }
-.loadout-head, .hangar-head { border-bottom: 1px solid var(--hud-dim); }
-.loadout-foot, .hangar-foot { border-top: 1px solid var(--hud-dim); }
-.loadout-foot { justify-content: flex-end; }
-.loadout-head h2, .hangar-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--hud); }
-.loadout-close { padding: 4px 10px; font-size: 18px; letter-spacing: 0; }
-.loadout-body, .hangar-body { overflow-y: auto; padding: 4px 20px 20px; }
-.loadout-note { font: 12px var(--font-mono); color: var(--hud-dim); margin: 12px 0 0; }
+/* The dock: one framed screen with a tab bar, a body, the preview pane and a foot. Each tab has its own accent on
+   its tab, headings and card borders: Shop amber, Loadout cyan. */
+#dock { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); }
+.dock-box {
+  --accent: var(--hull); --accent-dim: rgba(255, 178, 74, 0.34); --accent-wash: rgba(255, 178, 74, 0.06);
+  width: min(1180px, 100%); height: min(860px, calc(100vh - 32px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--panel); border: 1px solid var(--accent-dim); backdrop-filter: blur(6px);
+}
+.dock-box[data-tab="loadout"] { --accent: var(--hud); --accent-dim: var(--hud-dim); --accent-wash: rgba(159, 226, 255, 0.06); }
+.dock-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 28px; padding: 14px 20px 0; border-bottom: 1px solid var(--accent-dim); }
+.dock-head h2 { margin: 0 0 13px; font-size: 15px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink); }
+.dock-tabs { display: flex; gap: 4px; }
+.dock-tab { margin-bottom: -1px; padding: 11px 22px 13px; color: var(--hud-dim); background: none; border: 1px solid transparent; border-bottom: none; }
+.dock-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.04); border-color: transparent; }
+.dock-tab[aria-selected="true"] { color: var(--accent); background: var(--panel); border-color: var(--accent-dim); box-shadow: inset 0 2px 0 var(--accent); }
+.dock-tab:disabled { opacity: 0.35; cursor: not-allowed; }
+.dock-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 34%); min-height: 0; }
+.dock-box[data-tab="loadout"] .dock-main { grid-template-columns: minmax(0, 1fr); }
+.dock-body { overflow-y: auto; padding: 4px 20px 20px; }
+.dock-section { margin-top: 22px; }
+.dock-section h3 { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); }
+.dock-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.dock-note { font: 12px var(--font-mono); color: var(--hud-dim); margin: 12px 0 0; }
+
+/* The preview pane: your ship turning, on a soft glow in the tab's accent. */
+.dock-pane { position: relative; min-height: 0; border-left: 1px solid var(--accent-dim); background: radial-gradient(ellipse at 50% 45%, var(--accent-wash), transparent 70%), rgba(2, 4, 9, 0.5); }
+.dock-pane canvas, .dock-blueprint canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dock-pane-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px; font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); text-align: center; pointer-events: none; }
+.dock-pane-note, .dock-blueprint-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; font: 12px var(--font-mono); color: var(--hud-dim); text-align: center; }
+
+/* Shop cards: name and the button that pays (the price up front), then level, blurb and matchups. */
+.hcard { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
+.card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.hcard:not(.owned) .card-name { color: var(--hud-dim); }
+.hcard.chosen { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.hcard-buy { flex: none; padding: 6px 10px; font-size: 11px; color: var(--accent); border-color: var(--accent-dim); background: none; }
+.hcard-buy:hover { border-color: var(--accent); background: var(--accent-wash); }
+.hcard-buy:disabled { opacity: 0.45; cursor: not-allowed; }
+.hcard.chosen .hcard-buy { opacity: 1; color: var(--void); background: var(--accent); border-color: var(--accent); }
+
+/* Loadout: the blueprint of your ship on a cyan grid, a label pinned to each open slot, then that slot's cards. */
+.dock-blueprint {
+  --pin-col: 200px; /* each side's label column; the ship is drawn between them */
+  position: relative; height: clamp(280px, 48vh, 480px); margin-top: 14px; overflow: hidden; border: 1px solid var(--hud-dim);
+  background-color: rgba(4, 16, 30, 0.6);
+  background-image: linear-gradient(rgba(159, 226, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(159, 226, 255, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px; background-position: center;
+}
+.dock-blueprint canvas { left: var(--pin-col); width: calc(100% - 2 * var(--pin-col)); } /* a canvas will not stretch between left and right */
+.dock-leads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.dock-leads polyline { fill: none; stroke: var(--hud-dim); stroke-width: 1; }
+.dock-leads circle { fill: var(--hud-dim); }
+.dock-leads .on { stroke: var(--hud); fill: var(--hud); }
+.dock-leads polyline.on { fill: none; }
+.dock-pin { position: absolute; left: 12px; top: 0; transform: translateY(-50%); display: grid; gap: 3px; max-width: calc(var(--pin-col) - 16px); padding: 6px 10px; text-align: left; letter-spacing: normal; text-transform: none; background: rgba(4, 12, 24, 0.85); }
+.dock-pin.right { left: auto; right: 12px; text-align: right; }
+.dock-pin[aria-pressed="true"] { color: var(--void); background: var(--hud); border-color: var(--hud); }
+.pin-title { font: 500 10px var(--font-mono); letter-spacing: 0.08em; opacity: 0.75; }
+.pin-name { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.card { display: grid; gap: 6px; align-content: start; text-align: left; padding: 10px 12px; letter-spacing: normal; text-transform: none; }
 .card[aria-pressed="true"] { color: var(--void); background: var(--hud); border-color: var(--hud); }
-.loadout-slot, .hangar-section { margin-top: 22px; }
-.loadout-slot h3, .hangar-section h3 { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--hud); }
-.loadout-cards, .hangar-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.hangar-cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
-.card, .hcard { display: grid; gap: 6px; align-content: start; text-align: left; padding: 10px 12px; letter-spacing: normal; text-transform: none; }
 .card-name { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.card-level { font: 500 11px var(--font-mono); color: var(--hud); }
+.card-level { font: 500 11px var(--font-mono); color: var(--accent); }
 .card-blurb { font: 400 11px/1.45 var(--font-mono); color: var(--ink); opacity: 0.7; }
 .card-matchup { font: 500 10px/1.4 var(--font-mono); color: var(--hull); letter-spacing: 0.02em; }
 .card[aria-pressed="true"] .card-blurb, .card[aria-pressed="true"] .card-level, .card[aria-pressed="true"] .card-matchup { color: var(--void); opacity: 0.8; }
 .card:disabled { opacity: 0.35; cursor: not-allowed; }
 .card-empty { align-content: center; }
-.loadout-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 14px 0 0; }
-.loadout-stats dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
-.loadout-stats dd { margin: 2px 0 0; font: 14px var(--font-mono); color: var(--ink); }
-.screen-extra { margin-top: -8px; }
+.dock-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 14px 0 0; }
+.dock-stats dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
+.dock-stats dd { margin: 2px 0 0; font: 14px var(--font-mono); color: var(--ink); }
 
-/* Hangar cards: name, level, blurb and a button that buys, picks the ship, or says what it already is. */
-/* A column whose button sits at the foot, whether or not the card has a level line. */
-.hcard { display: flex; flex-direction: column; border: 1px solid var(--hud-dim); background: rgba(159, 226, 255, 0.04); }
-.hcard:not(.owned) .card-name { color: var(--hud-dim); }
-.hcard.chosen { border-color: var(--hud); box-shadow: inset 0 0 0 1px var(--hud); }
-.hcard-buy { align-self: flex-start; margin-top: auto; padding: 7px 12px; font-size: 12px; }
-.hcard-buy:disabled { opacity: 0.45; cursor: not-allowed; }
-.hcard.chosen .hcard-buy { opacity: 1; color: var(--void); background: var(--hud); border-color: var(--hud); }
-.hangar-wallet { display: flex; gap: 28px; }
-.hangar-stat { display: grid; gap: 2px; justify-items: end; }
-.hangar-stat-label { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
-.hangar-stat-value { font: 500 17px var(--font-mono); color: var(--ink); }
-.hangar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.hangar-confirm { font: 12px var(--font-mono); color: var(--danger); }
-.hangar-yes { color: var(--danger); border-color: var(--danger); }
-.hangar-launch { padding: 14px 44px; font-size: 16px; letter-spacing: 0.3em; color: var(--void); background: var(--hud); border-color: var(--hud); }
-.hangar-launch:hover { background: var(--ink); }
+/* The foot: credits and best, Reset progress, Launch (Resume mid-run). */
+.dock-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 14px 20px; border-top: 1px solid var(--accent-dim); }
+.dock-wallet { display: flex; gap: 28px; }
+.dock-stat { display: grid; gap: 2px; }
+.dock-stat-label { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
+.dock-stat-value { font: 500 17px var(--font-mono); color: var(--ink); }
+.dock-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-right: auto; }
+.dock-confirm { font: 12px var(--font-mono); color: var(--danger); }
+.dock-yes { color: var(--danger); border-color: var(--danger); }
+.dock-launch { padding: 14px 44px; font-size: 16px; letter-spacing: 0.3em; color: var(--void); background: var(--accent); border-color: var(--accent); }
+.dock-launch:hover { background: var(--ink); border-color: var(--ink); }
+
+/* A narrow window: the preview pane sits above the cards, and the dock fills the window. */
+@media (max-width: 820px) {
+  #dock { padding: 0; }
+  .dock-box { height: 100vh; height: 100dvh; border: none; }
+  .dock-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 200px minmax(0, 1fr); }
+  .dock-box[data-tab="loadout"] .dock-main { grid-template-rows: minmax(0, 1fr); }
+  .dock-pane { order: -1; border-left: none; border-bottom: 1px solid var(--accent-dim); }
+  .dock-head { padding: 10px 16px 0; }
+  .dock-head h2 { display: none; }
+  .dock-body { padding: 4px 16px 16px; }
+  .dock-blueprint { --pin-col: 104px; height: clamp(260px, 52vh, 420px); }
+  .dock-pin { padding: 5px 7px; }
+  .pin-title { display: none; } /* the name alone: a phone has no keys to name */
+  .pin-name { font-size: 11px; }
+  .dock-foot { padding: 10px 16px; }
+  .dock-launch { flex: 1 0 auto; padding: 12px 28px; }
+}
+.screen-extra { margin-top: -8px; }
 
 /* Run summary: label and value rows, the credits breakdown (rows 6–8) dimmer, then Continue. */
 #summary { display: grid; justify-items: center; gap: 24px; }
@@ -294,8 +349,7 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
     </div>
   </div>
 </div>
-<aside id="hangar" hidden></aside>
-<aside id="loadout" hidden></aside>
+<aside id="dock" hidden></aside>
 <aside id="tuning" hidden></aside>
 <script type="importmap">
 {

@@ -1,0 +1,60 @@
+// The dock's pure parts: its tabs, how each slot is named, and where on your ship each open slot's hardware sits, so
+// the Loadout tab's blueprint can pin a label to it.
+import { MODULE_KEYS } from '../input/input.js';
+import { loadoutRows } from './loadout.js';
+
+/** The dock's tabs in order. Mid-run the shop is closed: buying happens between runs. */
+export function dockTabs({ midRun }) {
+  return [
+    { id: 'shop', label: 'Shop', disabled: midRun },
+    { id: 'loadout', label: 'Loadout', disabled: false },
+  ];
+}
+
+const keyName = (slot) => MODULE_KEYS[slot].slice(3);
+
+/**
+ * How the dock names each group's slots: each slot's title, and for the slotted groups the first slot that may be
+ * empty and what a card already in another open slot says instead of its blurb.
+ */
+export const SLOT_GROUPS = {
+  primary: { title: () => 'Primary · left mouse' },
+  secondary: { title: (slot) => `Slot ${slot + 1} · key ${slot + 1}`, emptyFrom: 1, taken: (slot) => `In slot ${slot + 1}` },
+  shield: { title: () => 'Shield' },
+  module: { title: (slot) => `Module ${slot + 1} · key ${keyName(slot)}`, emptyFrom: 0, taken: (slot) => `On key ${keyName(slot)}` },
+};
+
+/**
+ * What a dock button does, as one string, so the same button can be found again after a redraw: a shop card's button
+ * by its card, whatever it does now (buying a ship turns Buy into Fly this), any other by all it says.
+ */
+export const focusKey = (dataset) => dataset.key ?? JSON.stringify(dataset);
+
+/** The slot tag a loadout row's hardware carries on the plan (see gen/hardware.js). */
+const slotTag = ({ group, slot }) => (group === 'secondary' || group === 'module' ? `${group}-${slot + 1}` : group);
+
+const mean = (points) => [0, 1, 2].map((k) => points.reduce((s, p) => s + p[k], 0) / points.length);
+
+/**
+ * Where each slot's hardware sits on `plan`: the middle of its parts (as placed, so a mirrored pair counts on its +x
+ * side), and the primary's at its first muzzle (its first gun hardpoint's, on the +x side, where a barrel is).
+ */
+export function slotAnchors(plan) {
+  const bySlot = {};
+  for (const p of plan.parts) if (p.slot) (bySlot[p.slot] ??= []).push(p.pos);
+  const anchors = Object.fromEntries(Object.entries(bySlot).map(([slot, points]) => [slot, mean(points)]));
+  if (plan.guns.length) anchors.primary = [...plan.guns[0]];
+  return anchors;
+}
+
+/**
+ * The blueprint's labels: one per open slot, in the loadout panel's order, with its slot tag, group and index, its
+ * title, what is in it (or Empty), and where its hardware sits on `plan` (null if it has none).
+ */
+export function blueprintSlots(loadout, plan, tuning, ship) {
+  const anchors = slotAnchors(plan);
+  return loadoutRows(loadout, tuning, ship).map((row) => {
+    const slot = slotTag(row);
+    return { slot, group: row.group, index: row.slot, title: SLOT_GROUPS[row.group].title(row.slot), name: row.name, anchor: anchors[slot] ?? null };
+  });
+}

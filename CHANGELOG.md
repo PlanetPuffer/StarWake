@@ -419,6 +419,21 @@ All notable changes to Starwake are recorded here. The format follows
   - An open slot with nothing in it shows a bare mount; a slot you have not
     bought shows nothing. The hull itself, its size and its engines are
     unchanged, and so are the enemies.
+- **The dock** (the second part of the hangar rework): one screen with a tab
+  per job replaces the separate hangar and loadout screens.
+  - **Shop** (amber): the ships, upgrades, items and slots, each card with
+    the button that pays for it up front, and your ship turning beside them
+    as it would launch, redrawn after every purchase or ship change.
+  - **Loadout** (cyan): your ship drawn from above as a blueprint, the hull
+    in lines and the hardware solid, with a label pinned to each open slot.
+    Pick a slot to see its cards and numbers; a pick is saved at once and
+    the blueprint shows it.
+  - Mid-run, the pause screen's Loadout opens the dock on Loadout: the Shop
+    is closed, Launch reads Resume, Esc goes back to the pause screen, and
+    changes still apply at the next sector.
+  - Tabs work with the arrow keys. On a narrow window the ship sits above
+    the cards. Without WebGL the dock still works and says the ship view is
+    unavailable.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

@@ -56,6 +56,17 @@ function placer(parts, kind, item, slot, { at: [x, y, z], mirror = false, dir = 
 
 const FLAT = [Math.PI / 2, 0, 0]; // a cylinder or ring turned to stand on the surface (its axis out of it)
 
+/** Whether a plan's part is hardware: the primary's guns, and every part a slot puts on (all tagged with it). */
+export const isHardware = (p) => p.kind === 'gun' || p.kind.startsWith('hw-');
+
+/** `plan` as two plans: its hull (with the engines) and its hardware (with none), every part in exactly one. */
+export function splitHardware(plan) {
+  return {
+    hull: { ...plan, parts: plan.parts.filter((p) => !isHardware(p)) },
+    hardware: { ...plan, parts: plan.parts.filter(isHardware), engines: [] },
+  };
+}
+
 /** An open slot with nothing in it: a bare mount plate. */
 const bareMount = ({ add }) => add('chamfer', [0.34, 0.05, 0.48], [0, 0.025, 0]);
 
