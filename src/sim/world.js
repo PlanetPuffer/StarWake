@@ -9,6 +9,7 @@ import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
 import { isEncounter } from './encounters.js';
+import { bossParts, trailLength } from './bossparts.js';
 import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
@@ -32,7 +33,7 @@ import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { DART_PACK, bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
-  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, SPACING, TRAIL_STEP, bossPhase, boxContact, createMount,
+  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
 } from './boss.js';
 
@@ -434,11 +435,9 @@ export function createSim({
       host.fighters = 0;
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.parts = [];
-      const looks = createRng(host.look).fork('parts');
-      const kindLook = {}; // its parts of a kind match (its turrets, its bays, its vents)
-      for (const m of host.plan.mounts ?? []) kindLook[m.kind] ??= looks.int(0, 0xffffffff);
-      for (const m of host.plan.mounts ?? []) addPart(host, planShip(createRng(kindLook[m.kind]), m.kind), m);
-      if (host.plan.body) layBody(host, looks);
+      const parts = bossParts(host.plan, host.look);
+      if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
+      for (const p of parts) addPart(host, p.plan, typeof p.mount.on === 'number' ? { ...p.mount, on: host.parts[p.mount.on] } : p.mount);
       sim.boss = host;
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       return host;
@@ -914,25 +913,6 @@ export function createSim({
     sim.enemies.push(part);
     emit({ type: 'spawn', ship: part });
     return part;
-  }
-
-  /**
-   * A leviathan's body: its segments one after another down its trail, each SPACING of its own share of the head's
-   * radius behind the one before, then a node on the back of each of its plan's `nodes`.
-   */
-  function layBody(host, looks) {
-    const coilLook = looks.int(0, 0xffffffff), nodeLook = looks.int(0, 0xffffffff);
-    let dist = 0;
-    const coils = host.plan.body.map(({ size }) => {
-      dist += SPACING * size * host.radius;
-      return { radius: size * host.radius, dist };
-    });
-    host.trail = createTrail(host.flight, dist + TRAIL_STEP);
-    const segments = coils.map(({ radius, dist: d }) => addPart(host, planShip(createRng(coilLook), 'coil', radius), { kind: 'coil', dist: d }));
-    for (const i of host.plan.nodes) {
-      const seg = segments[i];
-      addPart(host, planShip(createRng(nodeLook), 'node'), { kind: 'node', on: seg, pos: [0, seg.radius * 0.8, 0], normal: [0, 1, 0] });
-    }
   }
 
   /** Debug: blow up (unscored) every enemy that `match`es, the broods they burst into as well. */

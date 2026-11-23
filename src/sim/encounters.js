@@ -6,6 +6,7 @@ import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { planShip } from '../gen/shipplan.js';
 import { LAYOUTS, STRUCTURES } from '../gen/sites.js';
 import { ROLE_STATS } from './ai.js';
+import { bossParts } from './bossparts.js';
 import { layerHits } from './matchups.js';
 import { PLANET_FROM, bossOf, roleMix } from './run.js';
 import { POINTS } from './world.js';
@@ -151,9 +152,6 @@ const GROUND_PLACES = {
 };
 const LAST_SECTOR = 12; // how far ahead "where found" looks for a role's first sector or a boss's sectors
 
-// The leviathan's body is laid on its trail by the sim, not mounted on its plan.
-const BODY_PARTS = { leviathan: ['coil', 'node'] };
-
 /** What an enemy of role `id` (or a structure of that kind) is to the player's weapons, and what it pays. */
 function statsOf(id) {
   if (Object.hasOwn(STRUCTURES, id)) {
@@ -191,10 +189,9 @@ function foundOf(id, section) {
   return { from, places: [...envs.map((e) => ENVIRONMENT_NAMES[e]), ...(id === 'mimic' ? ['Lying dormant on planet surfaces'] : [])] };
 }
 
-/** A boss's parts in the order its plan mounts them (one of each), then its body's; each with what it is and its weaknesses. */
+/** A boss's kinds of part, in the order the sim adds them (see bossparts.js); each with what it is and its weaknesses. */
 function partsOf(id) {
-  const mounts = planShip(createRng(0), id).mounts ?? [];
-  const roles = [...new Set([...mounts.map((m) => m.kind), ...(BODY_PARTS[id] ?? [])])];
+  const roles = [...new Set(bossParts(planShip(createRng(0), id), 0).map((p) => p.role))];
   return roles.map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
