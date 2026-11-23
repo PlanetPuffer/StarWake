@@ -92,6 +92,15 @@ test('the same seed and inputs give bitwise-identical runs', () => {
   assert.deepEqual(a.player.flight.position.toArray(), b.player.flight.position.toArray());
 });
 
+test('an enemy wears its type colour: a dart red, the boss and its parts pale gold', async () => {
+  const { TYPE_COLORS } = await import('../src/gen/palettes.js');
+  const sim = createSim({ seed: 1 });
+  assert.equal(sim.spawnEnemy('dart', new Vector3(0, 0, -60)).palette.glow, TYPE_COLORS.red.hex);
+  const boss = sim.spawnBoss(new Vector3(0, 0, 300));
+  assert.equal(boss.palette.glow, TYPE_COLORS.gold.hex);
+  for (const part of sim.enemies.filter((e) => e.mount)) assert.equal(part.palette.glow, TYPE_COLORS.gold.hex, part.role);
+});
+
 test('the player kills a dart spawned dead ahead', () => {
   const sim = createSim({ seed: 1 });
   const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -60));

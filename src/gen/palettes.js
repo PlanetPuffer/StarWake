@@ -1,7 +1,8 @@
 // Faction colour sets for generated ships: body, accent trim, glow (engine nozzles and sensor eyes), a dark
 // material for barrels, intakes and nozzles, the surface `finish` (worn paint for yours, clean for theirs, flesh
 // for the creatures), `glare` (how bright the engine sprite burns) and, on worn ships, a `patch` paint for repair
-// panels.
+// panels. An enemy's lights and the rim round its hull wear its type's colour (TYPE_COLORS), so the colour says
+// what it does.
 
 const PALETTES = {
   player: [
@@ -30,6 +31,34 @@ const FINISH = {
   creature: { finish: 'flesh', glare: 0.4 },
 };
 
-export function pickPalette(rng, faction) {
-  return { ...rng.pick(PALETTES[faction]), ...FINISH[faction] };
+/** The enemy types' light colours, grouped by what the type does: its name and that, for the Encounters tab. */
+export const TYPE_COLORS = Object.freeze({
+  red: { hex: 0xff3a3a, name: 'Red', meaning: 'shoots bolts at you' },
+  amber: { hex: 0xffb020, name: 'Amber', meaning: 'hurts on contact' },
+  violet: { hex: 0xb070ff, name: 'Violet', meaning: 'aims a beam' },
+  orange: { hex: 0xff6a10, name: 'Orange', meaning: 'missiles and mines: flares answer them' },
+  green: { hex: 0x50ff70, name: 'Green', meaning: 'shelters the others: kill it first' },
+  gold: { hex: 0xffe6a0, name: 'Pale gold', meaning: 'a boss' },
+  lime: { hex: 0xc0ff40, name: 'Lime', meaning: 'latches on' },
+  pink: { hex: 0xff60c0, name: 'Pink', meaning: 'pulses and spores' },
+});
+
+// Each coloured type's group. A boss's parts wear the boss's palette; ground targets keep their own markers.
+const TYPE_GROUP = {
+  dart: 'red', strafer: 'red', gunboat: 'red', rammer: 'amber', mimic: 'amber', sniper: 'violet',
+  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', leviathan: 'gold',
+  leech: 'lime', jelly: 'pink', spore: 'pink',
+};
+
+/** The light colour `role` wears (one of TYPE_COLORS), or null for a role with none. */
+export const typeColor = (role) => (Object.hasOwn(TYPE_GROUP, role) ? TYPE_COLORS[TYPE_GROUP[role]] : null);
+
+/**
+ * A palette of `faction`'s, picked by `rng`. With a `role` that has a type colour, its glow is that colour and it
+ * carries a `rim` of it; the paint is the one the rng picked either way.
+ */
+export function pickPalette(rng, faction, role) {
+  const palette = { ...rng.pick(PALETTES[faction]), ...FINISH[faction] };
+  const type = typeColor(role);
+  return type ? { ...palette, glow: type.hex, rim: type.hex } : palette;
 }
