@@ -7,6 +7,7 @@ import { planSector, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CLEAR_RADIUS, STAR_HEAT_
 import { hulkSpheres } from '../gen/hulks.js';
 import { planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
+import { playerLook } from '../gen/playerlook.js';
 import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
@@ -360,8 +361,8 @@ export function createSim({
   let fliers = [];      // on a surface in a run: the sector's mix that arrives by air (its mimics lie on the ground)
   let nextFlier = null; // the role of the surface director's next group, waiting for room
   const startPoint = terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
-  const look = createRng(ship.seed).fork('ship'); // the player's ship looks the same in every sector
   const armed = sector?.carry?.loadout ?? loadout; // a later leg of a planet sector goes on with the sector's (see takeCarry)
+  const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
@@ -373,7 +374,7 @@ export function createSim({
     loadout: armed,
     enemies: [],
     rings: [],          // the jellies' shock rings: { center, r, hit }
-    player: makeShip('player', planShip(look, ship.id, null, armed), pickPalette(look, 'player'), playerParams, null, startPoint, new Quaternion()), // it carries what it is armed with
+    player: makeShip('player', flown.plan, flown.palette, playerParams, null, startPoint, new Quaternion()),
     sector: sector ? sector.number : null,
     stage, // the leg of a planet sector (space, surface, orbit), or null
     // free (no run), surface, arrive, wave, breather, descend, boss, gate, warped; leaving once a leg has ended
