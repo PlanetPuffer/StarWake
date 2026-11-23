@@ -19,6 +19,8 @@ const CANDIDATES = 48;     // spots tried, the best kept…
 const MAX_TRIES = 1000;    // …or more, until one fits
 const SINK = 6;            // a leg reaches this far under the floor
 const LEVEL_POINTS = 12;   // the ground a spot is judged on: its centre and two rings of this many
+const HELIPAD = 20;        // a platform's helipad's radius…
+const PAD_LIFT = 6.2;      // …its centre this far over the deck, so it lies on the deck's bars (5.5 round at most)
 
 /**
  * The spheres a bar (`{ a, b, r0, r1 }`, radius r0 at a to r1 at b) is solid with: a chain along it (see chainSteps),
@@ -33,8 +35,9 @@ export function barSpheres({ a, b, r0, r1 }) {
 
 /**
  * The landmark of a surface (`terrain`, levelled round its `sites`) for `seed`, `start` its start ({ x, z }):
- * { kind, x, z, height, reach, bars, orbs, wreck, spheres, legs }. It is built of `bars` ({ a, b, r0, r1, trim })
- * and `orbs` ({ c, r, trim }), or is a `wreck` (a hulk, { seed, pieces }, as planHulks makes); `spheres` are what it
+ * { kind, x, z, height, reach, bars, orbs, pads, wreck, spheres, legs }. It is built of `bars` ({ a, b, r0, r1, trim })
+ * and `orbs` ({ c, r, trim }), or is a `wreck` (a hulk, { seed, pieces }, as planHulks makes); `pads` ({ c, r, trim },
+ * a platform's helipad) are flat discs drawn on it but not solid, too thin for spheres to fit; `spheres` are what it
  * is solid with ([{ pos, radius }]), reaching `reach` out from its centre (x, z); its top stands `height` over the
  * ground there; `legs` ([{ x, z }]) are where it rests on the floor. Of the spots tried in the ring round the start,
  * clear of the sites, it takes the most level (a rig or platform: the most over the liquid).
@@ -74,11 +77,11 @@ function assemble(kind, terrain, x, z, yaw, r) {
   };
   const built = BUILD[kind](r, frame);
   if (!built) return null;
-  const { bars = [], orbs = [], wreck = null, legs } = built;
+  const { bars = [], orbs = [], pads = [], wreck = null, legs } = built;
   const spheres = [...bars.flatMap(barSpheres), ...orbs.map((o) => ({ pos: o.c, radius: o.r })), ...(wreck ? hulkSpheres([wreck]) : [])];
   const top = Math.max(...spheres.map((q) => q.pos[1] + q.radius));
   const reach = Math.max(...spheres.map((q) => Math.hypot(q.pos[0] - x, q.pos[2] - z) + q.radius));
-  return { kind, x, z, height: top - frame.ground, reach, bars, orbs, wreck, spheres, legs };
+  return { kind, x, z, height: top - frame.ground, reach, bars, orbs, pads, wreck, spheres, legs };
 }
 
 /** Whether `landmark` is tall enough, inside the arena and clear of the start and every site. */
@@ -218,7 +221,7 @@ const BUILD = {
 
   /**
    * A ruined platform out in the sea: a deck frame on six stilts, one corner sunk into the water on a broken stilt,
-   * a control tower with a dome and a mast, and a flare boom.
+   * a control tower with a dome and a mast, and a helipad.
    */
   platform(r, { P, floor, ground, leg }) {
     const half = r.range(55, 70), deck = ground + r.range(35, 50), sunk = r.int(0, 3);
@@ -236,8 +239,9 @@ const BUILD = {
     const [fu, fv] = edge[far], tower = r.range(100, 140), dome = r.range(14, 18);
     const foot = P(fu * 0.35, deck, fv * 0.35), crown = P(fu * 0.35, deck + tower, fv * 0.35), dc = P(fu * 0.35, deck + tower + dome * 0.6, fv * 0.35);
     bars.push(bar(foot, crown, 13, 11), bar(add(dc, [0, dome * 0.7, 0]), add(dc, [0, dome + 35, 0]), 1.8, 1.8, 1));
-    const out = Math.atan2(fv, fu), flare = P(fu + Math.cos(out) * 60, deck + 70, fv + Math.sin(out) * 60);
-    bars.push(bar(top[far], flare, 3));
-    return { bars, orbs: [{ c: dc, r: dome, trim: 1 }, { c: flare, r: 4, trim: 1 }], legs };
+    // The helipad, on the level diagonal (the corners neither sunk nor under the tower), resting on the deck's bars.
+    const [pu, pv] = edge[[2, 0, 5, 3][sunk]];
+    const pads = [{ c: P(pu * 0.45, deck + PAD_LIFT, pv * 0.45), r: HELIPAD, trim: 1 }];
+    return { bars, orbs: [{ c: dc, r: dome, trim: 1 }], pads, legs };
   },
 };

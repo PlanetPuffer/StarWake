@@ -181,3 +181,31 @@ test('a piece lying on the ground rests on it all along: never more than its own
     }
   }
 });
+
+test('a platform stands within its stilts: no flare boom reaching out over the sea', () => {
+  for (const seed of SEEDS) {
+    const { terrain, sites } = surface('ocean', seed);
+    const l = planLandmark(terrain, seed, { start: START, sites });
+    const stilts = Math.max(...l.legs.map((g) => Math.hypot(g.x - l.x, g.z - l.z)));
+    for (const s of l.spheres) assert.ok(flat(s.pos, l.x, l.z) <= stilts + 8 + 1e-9, `seed ${seed}: a piece reaches past the stilts`);
+    assert.equal(l.orbs.length, 1, `seed ${seed}: an orb besides the dome`);
+  }
+});
+
+test("a platform has one helipad on its deck, clear of the tower, and it is not solid", () => {
+  for (const seed of SEEDS) {
+    const { terrain, sites } = surface('ocean', seed);
+    const l = planLandmark(terrain, seed, { start: START, sites });
+    assert.equal(l.pads.length, 1, `seed ${seed}`);
+    const [pad] = l.pads, dome = l.orbs[0];
+    assert.ok(pad.r >= 18 && pad.r <= 22, `seed ${seed}: pad radius ${pad.r}`);
+    const stilts = Math.max(...l.legs.map((g) => Math.hypot(g.x - l.x, g.z - l.z)));
+    assert.ok(flat(pad.c, l.x, l.z) + pad.r <= stilts, `seed ${seed}: the pad hangs off the deck`);
+    assert.ok(flat(pad.c, dome.c[0], dome.c[2]) >= pad.r + 13, `seed ${seed}: the pad runs into the tower`);
+    assert.ok(!l.spheres.some((s) => Math.hypot(s.pos[0] - pad.c[0], s.pos[1] - pad.c[1], s.pos[2] - pad.c[2]) < 1e-6), `seed ${seed}: the pad is solid`);
+  }
+  for (const biome of BIOMES.filter((b) => b !== 'ocean')) {
+    const { terrain, sites } = surface(biome, 1);
+    assert.deepEqual(planLandmark(terrain, 1, { start: START, sites }).pads, [], biome);
+  }
+});

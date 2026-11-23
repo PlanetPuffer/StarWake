@@ -369,7 +369,7 @@ test('a landmark bar is closed by its end domes alone: no end caps, no gap where
     { a: [5, 2, -3], b: [-12, 26, 9], r0: 7, r1: 2.5, trim: 0 }, // slanted, tapered
     { a: [0, 0, 0], b: [20, 8, 0], r0: 3, r1: 3, trim: 0 },      // slanted, even
   ]) {
-    const geo = landmarkGeometry({ kind: 'rig', bars: [bar], orbs: [], wreck: null });
+    const geo = landmarkGeometry({ kind: 'rig', bars: [bar], orbs: [], pads: [], wreck: null });
     const pos = geo.attributes.position, idx = geo.index, v = new THREE.Vector3();
     const at = (i) => v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).toArray().map((c) => Math.round(c * 1e4)).join();
     const edges = new Map(), ends = [bar.a, bar.b].map((p) => new THREE.Vector3(...p)), axis = ends[1].clone().sub(ends[0]).normalize();
@@ -400,7 +400,8 @@ test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no
   const near = new THREE.Vector3(), box = new THREE.Box3(), probe = new THREE.Vector3();
   for (const biome of BIOMES) for (const seed of [1, 2, 3]) {
     const terrain = createTerrain(planSurface(seed, biome)), l = planLandmark(terrain, seed, { start: { x: 0, z: 0 }, sites: [] });
-    const geo = landmarkGeometry(l), pos = geo.attributes.position, where = `${biome} seed ${seed} (${l.kind})`;
+    // A helipad is drawn on the deck but is not solid (a disc that thin has no fair sphere fit), so it is left out here.
+    const geo = landmarkGeometry({ ...l, pads: [] }), pos = geo.attributes.position, where = `${biome} seed ${seed} (${l.kind})`;
     for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${where}: ${name}`);
     const spheres = l.spheres.map((q) => ({ c: new THREE.Vector3(...q.pos), r: q.radius }));
     const tris = [];
@@ -431,4 +432,13 @@ test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no
   assert.equal(root.children[0].material.flatShading, true);
   drawn.dispose();
   assert.equal(root.children.length, 0);
+});
+
+test("a platform's helipad is drawn: a disc and its ring on the deck", async () => {
+  const { landmarkGeometry } = await import('../src/render/landmarks.js');
+  const base = { kind: 'platform', bars: [{ a: [0, 0, 0], b: [0, 30, 0], r0: 4, r1: 4, trim: 0 }], orbs: [], wreck: null };
+  const bare = landmarkGeometry({ ...base, pads: [] }), padded = landmarkGeometry({ ...base, pads: [{ c: [0, 31, 0], r: 20, trim: 1 }] });
+  assert.ok(padded.attributes.position.count > bare.attributes.position.count, 'the pad is not drawn');
+  padded.computeBoundingBox();
+  assert.ok(padded.boundingBox.max.x >= 19.9 && padded.boundingBox.max.x <= 20.1, 'the pad is not 20 across its radius');
 });
