@@ -10,14 +10,14 @@ All notable changes to Starwake are recorded here. The format follows
 
 - The sector run and the hangar, the game's core loop: title → hangar → a run
   of sectors → run summary → hangar.
-  - A run is a chain of sectors from one seed. Sector 1 is always an asteroid
-    belt, and no environment comes twice in a row. Each sector names itself
+  - A run is a chain of sectors from one seed and the route you choose (see
+    **Routes**). Each sector names itself
     on arrival, then sends 2–4 waves that grow and toughen with the sector
     number (rammers join from sector 2). When the last wave is down, the boss
     arrives; when it dies, a warp gate opens somewhere clear, marked on the
     HUD with its distance (an edge
     arrow when it is off screen). Flying through it jumps to the next sector
-    with a flash, carrying your score and hull (20% repaired).
+    you choose, carrying your score and hull (20% repaired).
   - Death ends the run; there is no respawn. **End run** on the pause screen
     banks a run on purpose, and leaving the page mid-run banks it too; its
     summary then shows on your next visit.
@@ -129,9 +129,8 @@ All notable changes to Starwake are recorded here. The format follows
       tell which will hurt you.
   - Debug: Shift+4 to Shift+8 spawn a sniper, minelayer, frigate, shield drone
     or gunboat ahead.
-- **The carrier mothership, the first boss.** It ends sectors 1 and 2, then
-  takes turns with the dreadnought and the leviathan (sectors 4, 7, …):
-  after the last wave, `WARNING · CARRIER INBOUND` sounds a klaxon, and four
+- **The carrier mothership, the first boss.** Each sector's boss is drawn for
+  the run (see **Routes**). After the last wave, `WARNING · CARRIER INBOUND` sounds a klaxon, and four
   seconds later a capital ship about 80 units long arrives ahead of you. The
   warp gate opens only when it dies.
   - **Its parts fight on their own and can be destroyed separately.**
@@ -164,8 +163,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Debug: Shift+9 brings in a carrier (its death clears nothing, and the boss
     stage waits while it flies). In the boss stage `J` destroys the boss, or
     during the warning brings it in at once.
-- **The dreadnought, the second boss.** It ends sector 3, then every third
-  sector (6, 9, …), announced by `WARNING · DREADNOUGHT INBOUND`. A gun
+- **The dreadnought, the second boss**, announced by
+  `WARNING · DREADNOUGHT INBOUND`. A gun
   platform about 95 units long that fights with one weapon you can see coming.
   - **The beam.** Every few seconds it charges for 2 s
     (`DREADNOUGHT · BEAM CHARGING`, a lock tone, a red line that brightens),
@@ -213,10 +212,8 @@ All notable changes to Starwake are recorded here. The format follows
     you back. Its edge arrow turns red while it lunges.
   - Creature damage scales with the sector like the raiders'.
   - Points: leech 90, jelly 160, spore 20, mimic 200.
-- **The leviathan, the third boss.** A serpent creature that ends sector 5,
-  then every third sector (8, 11, …), announced by
-  `WARNING · LEVIATHAN INBOUND`. From sector 3 the bosses come in turn:
-  dreadnought, carrier, leviathan.
+- **The leviathan, the third boss.** A serpent creature, from sector 3,
+  announced by `WARNING · LEVIATHAN INBOUND`.
   - A head about 19 units across leads a body of 12 segments that follows the
     path the head flew, tapering to the tail, about 90 units long. It weaves
     round you, swinging from side to side, and smashes through the rocks in
@@ -280,9 +277,9 @@ All notable changes to Starwake are recorded here. The format follows
     a chime for the last one.
 - **Planet sectors** (the third part of planet descent: the run now visits
   surfaces):
-  - From sector 3, each sector centres on a planet with odds of one in three,
-    never two in a row. A planet sector keeps its environment and flies one
-    space wave; then the phase line reads `DESCEND · DESTROY THE GROUND
+  - From sector 3, a route's card is a planet sector with odds of one in
+    three, never two in a row. A planet sector keeps its environment and flies
+    one space wave; then the phase line reads `DESCEND · DESTROY THE GROUND
     TARGETS` and the planet is marked with the distance to its atmosphere
     (an edge arrow when it is off screen).
   - Diving into the atmosphere (the planet's radius plus 15%) plays about
@@ -459,6 +456,24 @@ All notable changes to Starwake are recorded here. The format follows
   - Defeats are saved with your progress when a run ends; mid-run, the
     pause screen's dock counts the run so far too. Reset progress keeps
     them.
+- **Routes:** you choose where the run goes.
+  - Through a warp gate you are inside the warp tunnel, boosting flat out,
+    and after a moment the route screen offers the next sector's cards: two,
+    or from sector 3 sometimes three. Each names its environment, its planet
+    when it is a planet sector, and its boss. Click a card or press its number;
+    the screen waits as long as you like, so it is a place to take a break.
+  - A run opens in an asteroid belt, a ringed giant or a wreck field. No card
+    repeats the sector you just flew, and two cards never share an
+    environment.
+  - Bosses are drawn for each sector: the carrier or the dreadnought in
+    sectors 1 and 2, any of the three from sector 3, never the same boss twice
+    in a row. The Encounters tab says so.
+  - From sector 3 about one card in three is a planet sector, and at least one
+    card is once three sectors from sector 3 on have had none.
+  - A planet sector says so on arrival (`PLANET SECTOR · CLEAR THE WAVE, THEN
+    DESCEND`), its wave reads `WAVE 1/1 · THEN DESCEND`, and the descent planet
+    is marked from the start, dimmed and labelled `OPENS AFTER THE WAVE` until
+    the wave is down.
 - **Readable enemies:** every enemy type wears one light colour, so you can
   see enemies against space and tell what they are.
   - The colour is on its engine flames, its lights and a rim round its hull,

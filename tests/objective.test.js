@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BIOMES } from '../src/gen/terrain.js';
 import { createSim, EVENT_TYPES, SURFACE_BONUS } from '../src/sim/world.js';
-import { DT, controls, run } from './simkit.js';
+import { DT, bossAt, controls, run } from './simkit.js';
 
 const surfaceRun = (biome, n, seed = 1, environment = 'belt') =>
-  createSim({ seed, environment, surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 } });
+  createSim({ seed, environment, surface: { biome }, sector: { number: n, boss: bossAt(n), hull: null, score: 0, slot: 0 } });
 const targetsOf = (sim) => sim.enemies.filter((e) => e.alive && e.objective); // the required ones
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -98,7 +98,7 @@ test('a surface outside a run has no targets, and space has no objective', () =>
   const sandbox = createSim({ seed: 1, surface: { biome: 'rocky' } });
   assert.equal(sandbox.objective, null);
   assert.equal(targetsOf(sandbox).length, 0);
-  const space = createSim({ seed: 1, sector: { number: 4, hull: null, score: 0, slot: 0 } });
+  const space = createSim({ seed: 1, sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0 } });
   assert.equal(space.objective, null);
 });
 

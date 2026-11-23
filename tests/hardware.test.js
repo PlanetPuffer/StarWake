@@ -292,7 +292,7 @@ test("a later leg flies the sector's carried loadout, not the one it was given",
   };
   const sim = createSim({
     seed: 3, loadout: mergeLoadout({ secondaries: [item('flak')] }),
-    sector: { number: 4, hull: null, score: 0, slot: 0, planet: true, stage: 'orbit', carry },
+    sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0, planet: true, stage: 'orbit', carry },
   });
   const flown = sim.player.plan.parts.filter((p) => p.slot === 'secondary-1').map((p) => p.item);
   assert.ok(flown.length > 0 && flown.every((id) => id === 'swarm'), `the flown ship carries ${[...new Set(flown)]}`);

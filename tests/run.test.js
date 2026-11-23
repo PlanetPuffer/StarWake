@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sectorSeed, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary, WAVE_WEIGHT,
-  isPlanetSector, foldLeg, sectorOptions,
+  OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary,
+  WAVE_WEIGHT, foldLeg, sectorOptions,
 } from '../src/sim/run.js';
 import { environmentOf, planSector } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
@@ -17,24 +17,94 @@ const sectorSim = (over = {}) => ({
   ...over,
 });
 
-test('sector 1 is a belt, and a run is reproducible from its seed', () => {
-  for (let s = 1; s <= 30; s++) assert.equal(environmentOf(sectorSeed(s, 1, null)), 'belt', `run ${s}`);
-  assert.equal(sectorSeed(9, 4, 'nebula'), sectorSeed(9, 4, 'nebula'));
-  assert.notEqual(sectorSeed(9, 2, 'belt'), sectorSeed(10, 2, 'belt'), 'different runs, different sectors');
+/** The run's first card (debug N's jump). */
+const first = (run) => routeCards(run)[0];
+/** The sim left behind in `run`'s sector, as advanceRun reads it. */
+const leaving = (run, over = {}) => sectorSim({ plan: { environment: environmentOf(run.sectorSeed) }, ...over });
+/** The run from `seed` after choosing card `pick` (wrapped to the cards there are) at each of `picks`. */
+function flown(seed, picks) {
+  let run = createRun(seed);
+  for (const pick of picks) {
+    const cards = routeCards(run);
+    run = advanceRun(run, leaving(run), cards[pick % cards.length]);
+  }
+  return run;
+}
+
+test('a run opens in a belt, a ringed field or the wrecks, against the carrier or the dreadnought, the same for its seed every time', () => {
+  const seen = new Set();
+  for (let s = 1; s <= 60; s++) {
+    const run = createRun(s);
+    const env = environmentOf(run.sectorSeed);
+    assert.ok(OPENING.includes(env), `run ${s}: ${env}`);
+    assert.ok(['carrier', 'dreadnought'].includes(run.boss), `run ${s}: ${run.boss}`);
+    assert.deepEqual(createRun(s), run);
+    seen.add(env);
+  }
+  assert.deepEqual([...seen].sort(), [...OPENING].sort());
 });
 
-test('no environment repeats back to back', () => {
-  const seen = new Set();
-  for (let run = 1; run <= 50; run++) {
-    let prev = null;
-    for (let k = 1; k <= 8; k++) {
-      const env = environmentOf(sectorSeed(run, k, prev));
-      assert.notEqual(env, prev, `run ${run} sector ${k}`);
-      seen.add(env);
-      prev = env;
+test('bosses: the carrier and the dreadnought in sectors 1 and 2, all three from sector 3', () => {
+  assert.deepEqual(bossPool(1), ['carrier', 'dreadnought']);
+  assert.deepEqual(bossPool(2), ['carrier', 'dreadnought']);
+  for (const s of [3, 4, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan']);
+});
+
+test("the cards: 2, or 3 from sector 3, each its own environment, never the sector just flown's, nor its boss", () => {
+  const counts = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    let run = createRun(seed);
+    for (let k = 2; k <= 9; k++) {
+      const cards = routeCards(run);
+      assert.deepEqual(routeCards(run), cards, 'the same run, the same cards');
+      if (k < 3) assert.equal(cards.length, 2);
+      else {
+        assert.ok(cards.length === 2 || cards.length === 3);
+        counts.add(cards.length);
+      }
+      const here = environmentOf(run.sectorSeed);
+      assert.equal(new Set(cards.map((c) => c.environment)).size, cards.length, 'two cards share an environment');
+      cards.forEach((c, i) => {
+        assert.equal(c.index, i);
+        assert.notEqual(c.environment, here, `seed ${seed} sector ${k}: the environment just flown`);
+        assert.equal(environmentOf(c.sectorSeed), c.environment);
+        assert.ok(bossPool(k).includes(c.boss) && c.boss !== run.boss, `seed ${seed} sector ${k}: ${c.boss} after ${run.boss}`);
+        if (k < 3 || run.planet) assert.equal(c.planet, false, `seed ${seed} sector ${k}: a planet card`);
+        assert.equal(c.biome === null, !c.planet);
+      });
+      run = advanceRun(run, leaving(run), cards[seed % cards.length]);
     }
   }
-  assert.equal(seen.size, 5, 'every environment comes up');
+  assert.deepEqual([...counts].sort(), [2, 3]);
+});
+
+test('a run replays from its seed and its choices; another choice changes what follows', () => {
+  assert.deepEqual(routeCards(flown(9, [1, 0, 1])), routeCards(flown(9, [1, 0, 1])));
+  assert.deepEqual(flown(9, [1, 0, 1]), flown(9, [1, 0, 1]));
+  assert.notDeepEqual(routeCards(flown(9, [0, 0, 1])).map((c) => c.sectorSeed), routeCards(flown(9, [1, 0, 1])).map((c) => c.sectorSeed));
+});
+
+test("the sector built from a card is that card's: its seed, its boss, and on a planet card its planet", () => {
+  let planets = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const run = { ...createRun(seed), sector: 3, route: [0, 1] };
+    for (const card of routeCards(run)) {
+      const next = advanceRun(run, leaving(run), card);
+      const options = sectorOptions(next);
+      assert.equal(options.seed, card.sectorSeed);
+      assert.equal(options.sector.boss, card.boss);
+      if (card.planet) {
+        planets++;
+        assert.equal(sectorOptions({ ...next, leg: 'surface' }).surface.biome, card.biome);
+      }
+    }
+  }
+  assert.ok(planets > 0, 'no planet card to check');
+});
+
+test('closing the page on the route screen banks the sector just warped out of as cleared', () => {
+  const r = endRun(createRun(4), sectorSim({ cleared: true, chips: 0 }), startingProgress(1));
+  assert.equal(r.summary.sectorsCleared, 1);
 });
 
 test('wave counts and sizes follow the spec', () => {
@@ -140,22 +210,25 @@ test('difficulty grows linearly and caps', () => {
   assert.equal(difficulty(20).damage, 2);
 });
 
-test('advanceRun carries score, kills and hull with the 20% repair, and counts only cleared sectors', () => {
+test('advanceRun carries score, kills and hull with the 20% repair, counts only cleared sectors, and flies the chosen card', () => {
   const run = createRun(42);
   assert.deepEqual(run, {
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
-    assisted: false, over: false, defeated: {}, planet: false, leg: 'space', carry: null, sectorSeed: sectorSeed(42, 1, null),
+    assisted: false, over: false, defeated: {}, planet: false, leg: 'space', carry: null,
+    sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0,
   });
-  const next = advanceRun(run, sectorSim());
+  const card = routeCards(run)[1];
+  const next = advanceRun(run, sectorSim(), card);
   assert.deepEqual(next, {
     ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 50, slot: 1,
-    sectorSeed: sectorSeed(42, 2, 'belt'),
+    sectorSeed: card.sectorSeed, boss: card.boss, planet: false, route: [1], lastPlanet: 0,
   });
+  assert.equal(advanceRun({ ...next, sector: 4, planet: true }, sectorSim(), first(next)).lastPlanet, 4, 'a planet sector flown is remembered');
   assert.equal(run.sector, 1, 'the run passed in is unchanged');
-  assert.equal(advanceRun(run, sectorSim({ cleared: false })).sectorsCleared, 0);
-  assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0 } })).hull, 100);
-  assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0 } })).slot, 0);
-  const third = advanceRun(next, sectorSim({ score: 3000, kills: 2, chips: 0, plan: { environment: 'nebula' } }));
+  assert.equal(advanceRun(run, sectorSim({ cleared: false }), first(run)).sectorsCleared, 0);
+  assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0 } }), first(run)).hull, 100);
+  assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0 } }), first(run)).slot, 0);
+  const third = advanceRun(next, sectorSim({ score: 3000, kills: 2, chips: 0, plan: { environment: 'nebula' } }), first(next));
   assert.equal(third.sector, 3);
   assert.equal(third.kills, 7);
   assert.equal(third.sectorsCleared, 2);
@@ -209,20 +282,17 @@ test('a saved run summary is repaired field by field, or dropped when it is not 
   });
 });
 
-test('about one sector in three from sector 3 is a planet sector, never two in a row, the same for a run seed every time', () => {
-  let eligible = 0, planets = 0;
-  for (let seed = 1; seed <= 400; seed++) {
-    let prev = false;
-    for (let k = 1; k <= 12; k++) {
-      const planet = isPlanetSector(seed, k, prev);
-      assert.equal(isPlanetSector(seed, k, prev), planet);
-      if (k < 3) assert.equal(planet, false, `seed ${seed}: sector ${k}`);
-      if (prev) assert.equal(planet, false, `seed ${seed}: two in a row at ${k}`);
-      if (k >= 3 && !prev) { eligible++; if (planet) planets++; }
-      prev = planet;
-    }
+test('about one card in three from sector 3 is a planet sector; one at least once three sectors from sector 3 on had none', () => {
+  let cards = 0, planets = 0, open = false, after3 = false;
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const c of routeCards({ ...createRun(seed), sector: 3, lastPlanet: 0, route: [seed % 2] })) { cards++; if (c.planet) planets++; }
+    if (!routeCards({ ...createRun(seed), sector: 4, lastPlanet: 0 }).some((c) => c.planet)) open = true; // sector 5: not due yet
+    if (!routeCards({ ...createRun(seed), sector: 5, lastPlanet: 3 }).some((c) => c.planet)) after3 = true; // a planet at 3: not due
+    assert.ok(routeCards({ ...createRun(seed), sector: 5, lastPlanet: 0 }).some((c) => c.planet), `seed ${seed}: sector 6 offers no planet`);
   }
-  assert.ok(planets / eligible > 0.25 && planets / eligible < 0.42, `${planets} of ${eligible}`);
+  assert.ok(planets / cards > 0.25 && planets / cards < 0.42, `${planets} of ${cards}`);
+  assert.ok(open, 'sector 5 always offers a planet');
+  assert.ok(after3, 'a planet at sector 3 still forces one at sector 6');
 });
 
 test('a planet sector plans one space wave', () => {
@@ -232,11 +302,12 @@ test('a planet sector plans one space wave', () => {
   }
 });
 
-test('the run carries whether the next sector is a planet sector, starting it in space', () => {
+test('a chosen card starts its sector in space, a planet sector or not', () => {
   let run = createRun(7);
   for (let k = 2; k <= 10; k++) {
-    const next = advanceRun({ ...run, leg: 'orbit', carry: { combo: 3 } }, sectorSim());
-    assert.equal(next.planet, isPlanetSector(7, k, run.planet));
+    const card = routeCards(run).at(-1);
+    const next = advanceRun({ ...run, leg: 'orbit', carry: { combo: 3 } }, sectorSim(), card);
+    assert.equal(next.planet, card.planet);
     assert.equal(next.leg, 'space');
     assert.equal(next.carry, null);
     run = next;
@@ -272,7 +343,7 @@ test('a leg hands the next one its score, hull (unrepaired), shield, boost, comb
   assert.equal(next.sector, 4);
   assert.equal(next.sectorsCleared, run.sectorsCleared);
   const last = sectorSim({ kills: 2, chips: 0, score: 3000 });
-  assert.equal(advanceRun(next, last).kills, 17, 'kills counted once across the legs');
+  assert.equal(advanceRun(next, last, first(next)).kills, 17, 'kills counted once across the legs');
   assert.equal(endRun(next, last, startingProgress(1)).summary.kills, 17);
 });
 
@@ -285,7 +356,7 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
   const planet = planSector(o.seed, null, { descent: true });
   const p = planet.planets[planet.descent];
   assert.deepEqual(o.surface, { biome: p.type, ground: p.ground });
-  assert.deepEqual(o.sector, { number: 4, hull: null, score: 0, slot: 0, planet: true, stage: 'surface', carry: run.carry });
+  assert.deepEqual(o.sector, { number: 4, boss: run.boss, hull: null, score: 0, slot: 0, planet: true, stage: 'surface', carry: run.carry });
   assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });
   assert.equal(sectorOptions({ ...run, leg: 'orbit' }).surface, null);
   const plain = sectorOptions({ ...run, planet: false, leg: 'space', carry: null });

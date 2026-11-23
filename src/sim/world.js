@@ -31,7 +31,7 @@ import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
-import { DART_PACK, bossOf, difficulty, pickRole, planWaves, roleMix } from './run.js';
+import { DART_PACK, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
@@ -272,8 +272,8 @@ const SHIP_FLIGHT = Object.entries({
  * `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. `environment` (one of the
  * scene's ENVIRONMENTS) overrides the one the seed picks. `ship` is the player's ship and upgrades (see
  * progress.js shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight
- * numbers, hull and shield without touching the tuning itself. `sector` (`{ number, hull, score, slot }`, see
- * run.js) makes this a sector of a run: its waves come from the number, and the hull and selected secondary
+ * numbers, hull and shield without touching the tuning itself. `sector` (`{ number, boss, hull, score, slot }`,
+ * see run.js) makes this a sector of a run: its waves come from the number, it ends with `boss`, and the hull and selected secondary
  * carry over from the last sector. Without one nothing spawns on its own. `surface` (`{ biome, ground }`, one of the
  * terrain's BIOMES and optionally its palette) puts the sim on a planet's surface instead of in space: a heightfield (`sim.terrain`) in
  * place of the rocks, hulks and bodies, a square arena under a ceiling, and atmospheric flight.
@@ -286,6 +286,7 @@ const SHIP_FLIGHT = Object.entries({
 export function createSim({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null,
 }) {
+  if (sector && !sector.boss) throw new Error(`sector ${sector.number} has no boss`);
   const plan = planSector(seed, environment, { descent: sector?.planet === true });
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
@@ -564,7 +565,7 @@ export function createSim({
     out.copy(best.dir);
     lookRotation(f.position, _v.copy(f.position).add(out), f.quaternion);
     f.velocity.copy(out).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * f.throttle);
-    emit({ type: 'bossWarning', role: bossOf(sector.number) });
+    emit({ type: 'bossWarning', role: sector.boss });
   }
 
   /**
@@ -2002,7 +2003,7 @@ export function createSim({
     }
     sim.phase = sim.waveIndex + 1 < sim.waveTotal ? 'breather' : 'boss';
     sim.phaseTimer = sim.phase === 'boss' ? BOSS_DELAY : BREATHER;
-    if (sim.phase === 'boss') emit({ type: 'bossWarning', role: bossOf(sim.sector) });
+    if (sim.phase === 'boss') emit({ type: 'bossWarning', role: sector.boss });
   }
 
   /**
@@ -2045,7 +2046,7 @@ export function createSim({
         if (stageBoss.alive) return;
         payClear(BOSS_BONUS * sim.sector, stageBoss.role);
         openGate();
-      } else if (sim.phaseTimer <= 0) stageBoss = sim.spawnBoss(undefined, bossOf(sim.sector)); // null while another boss flies or there is no room: it tries again next step
+      } else if (sim.phaseTimer <= 0) stageBoss = sim.spawnBoss(undefined, sector.boss); // null while another boss flies or there is no room: it tries again next step
       return;
     }
     if (sim.phase !== 'wave') return;

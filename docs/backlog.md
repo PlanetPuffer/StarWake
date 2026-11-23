@@ -4,6 +4,21 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Routes, part 1
+
+- The test "closing the page on the route screen banks the sector just warped out of as cleared" (`tests/run.test.js`)
+  only calls `endRun`, which routes did not change; it would pass without the route screen. Rename it to what it
+  checks, or replace it with a test of the route-mode wiring.
+- The sector built from a card is checked to carry the card's boss (`options.sector.boss`), not flown to its boss
+  stage; the boss stage itself is covered by `stageSim(n, boss)` in the dreadnought and leviathan tests.
+- `createSim`'s `sector ${n} has no boss` throw has no test.
+- Line lengths: `src/sim/run.js`'s header line (165 characters) and a reflowed CHANGELOG line (103); the `phaseLabel`
+  and `createSim` doc comments were reflowed raggedly.
+- On the route screen the engine and boost sound stay at the values of the gate crossing while the picture is at full
+  boost, and sound keeps playing when the tab is hidden (the hangar does the same).
+- `bossAt(n)` in `tests/simkit.js` keeps the deleted boss rotation alive in the tests; literal boss names per test
+  would read more honestly.
+
 ## Flares against creatures (PR #40)
 
 - No test pins that a lured leech never latches: removing `lureOf(e) ||` from the latch check in `stepCreatures`

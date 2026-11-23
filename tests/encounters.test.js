@@ -5,7 +5,7 @@ import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addDefeats, isEncounter } from '../s
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
-import { advanceRun, createRun, endRun, foldLeg } from '../src/sim/run.js';
+import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
 
 test('the encounters are 22, in four sections, each once', () => {
@@ -77,7 +77,7 @@ const sectorSim = (defeated) => ({
 test('defeats cross the warp and the legs, and bank with the run', () => {
   const run = createRun(1);
   assert.deepEqual(run.defeated, {});
-  const next = advanceRun(run, sectorSim({ dart: 2 }));
+  const next = advanceRun(run, sectorSim({ dart: 2 }), routeCards(run)[0]);
   assert.deepEqual(next.defeated, { dart: 2 });
   const leg = foldLeg(next, sectorSim({ dart: 1, flak: 1 }), 'surface');
   assert.deepEqual(leg.defeated, { dart: 3, flak: 1 });
@@ -137,9 +137,9 @@ test('where they are found', () => {
   assert.deepEqual(found('jelly'), { from: 2, places: ['Star corona', 'Nebula'] });
   assert.deepEqual(found('leech').places, ['Ringed giant', 'Nebula', 'Wreck field']);
   assert.ok(found('mimic').places.includes('Asteroid belt'));
-  assert.equal(found('carrier').from, 1);
-  assert.equal(found('dreadnought').from, 3);
-  assert.equal(found('leviathan').from, 5);
+  assert.deepEqual(found('carrier'), { from: 1, places: ['The boss of any sector, drawn for each run'] });
+  assert.deepEqual(found('dreadnought'), { from: 1, places: ['The boss of any sector, drawn for each run'] });
+  assert.deepEqual(found('leviathan'), { from: 3, places: ['The boss of any sector from 3, drawn for each run'] });
   assert.equal(found('flak').from, 3);
   assert.ok(found('tank').places.some((p) => /outpost/i.test(p)) && found('tank').places.some((p) => /camp/i.test(p)));
   assert.ok(found('pod').places.some((p) => /nest/i.test(p)));

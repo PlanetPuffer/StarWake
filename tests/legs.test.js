@@ -9,7 +9,7 @@ import { DT, controls } from './simkit.js';
 const SEED = 11;
 const leg = (stage, extra = {}) => createSim({
   seed: SEED, surface: stage === 'surface' ? { biome: 'rocky' } : null,
-  sector: { number: 3, hull: null, score: 0, slot: 0, planet: true, stage, ...extra },
+  sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, planet: true, stage, ...extra },
 });
 const descentOf = (sim) => {
   const p = sim.plan.planets[sim.plan.descent];
@@ -89,7 +89,7 @@ test('climbing past the ceiling leaves a surface leg once; a sandbox surface tur
   let events = play(sim, 1, () => hold(sim));
   assert.deepEqual(events.filter((e) => e.type === 'atmosphere').map((e) => e.entering), [false]);
   assert.equal(sim.phase, 'leaving');
-  const sandbox = createSim({ seed: SEED, surface: { biome: 'rocky' }, sector: { number: 3, hull: null, score: 0, slot: 0 } });
+  const sandbox = createSim({ seed: SEED, surface: { biome: 'rocky' }, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
   sandbox.invincible = true;
   events = play(sandbox, 1, () => hold(sandbox));
   assert.equal(events.filter((e) => e.type === 'atmosphere').length, 0);
@@ -98,7 +98,7 @@ test('climbing past the ceiling leaves a surface leg once; a sandbox surface tur
 
 test('the orbit leg starts beside the planet, heading away, inside the arena, with the boss warned and on its way', () => {
   for (const seed of [1, 2, 3, 4, 5, 11, 20, 33]) {
-    const sim = createSim({ seed, sector: { number: 4, hull: null, score: 0, slot: 0, planet: true, stage: 'orbit' } });
+    const sim = createSim({ seed, sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0, planet: true, stage: 'orbit' } });
     sim.invincible = true;
     const { center, radius } = descentOf(sim);
     const p = sim.player.flight.position;
@@ -167,7 +167,7 @@ test("a leg goes on with the sector's armed loadout as it was left: its charges,
 test('the orbit leg starts clear of rocks and hulks', async () => {
   const { CLEAR_RADIUS } = await import('../src/gen/scene.js');
   for (const seed of [12853, 1, 2, 3, 11, 20, 33]) {
-    const sim = createSim({ seed, sector: { number: 4, hull: null, score: 0, slot: 0, planet: true, stage: 'orbit' } });
+    const sim = createSim({ seed, sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0, planet: true, stage: 'orbit' } });
     const p = sim.player.flight.position;
     for (const o of [...sim.asteroids, ...sim.hulks]) {
       assert.ok(p.distanceTo(o.pos) - o.radius >= CLEAR_RADIUS, `seed ${seed}: ${(p.distanceTo(o.pos) - o.radius).toFixed(1)} from a rock`);

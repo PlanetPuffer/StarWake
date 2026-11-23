@@ -49,15 +49,22 @@ Then open <http://localhost:5173> and click to start.
 The title leads to the **hangar**, and **Launch** starts a run: a chain of
 sectors that get harder until your ship is destroyed. There is no respawn.
 
-- Each sector opens with its name, then sends waves of enemies (2 in sector 1,
+- A run opens in an asteroid belt, a ringed giant or a wreck field. Each
+  sector opens with its name, then sends waves of enemies (2 in sector 1,
   3 in sectors 2–3, 4 after that). When the last wave is down, the boss
-  arrives. The **carrier** ends sectors 1 and 2: kill its two hangar bays to
-  strip its armour and stop its fighters, and mind its turrets. From sector 3
-  the **dreadnought** takes turns with it: it charges, then sweeps a beam
-  across you, so get behind a rock or out of the beam's plane, and kill its
-  two heat vents to strip its armour. When the boss dies a **warp gate** opens, marked on the HUD;
-  fly through it to jump to the next sector. Your hull carries over, with 20%
+  arrives, drawn for each sector: the **carrier** (kill its two hangar bays to
+  strip its armour and stop its fighters, and mind its turrets) or the
+  **dreadnought** (it charges, then sweeps a beam across you, so get behind a
+  rock or out of the beam's plane, and kill its two heat vents to strip its
+  armour), and from sector 3 the **leviathan** too. When the boss dies a
+  **warp gate** opens, marked on the HUD. Your hull carries over, with 20%
   repaired by the jump.
+- Through the gate you are in the **warp tunnel**, and the **route screen**
+  offers the next sector's cards: each names its environment, its planet if it
+  is a planet sector, and its boss. Click one or press its number; the screen
+  waits, so take a break there. A **planet sector** says so on arrival and
+  marks its planet from the start, dimmed until its one wave is down; then
+  dive into the atmosphere to fight on the surface.
 - From sector 2 the field brings its **creatures**: mimic rocks hide among a
   belt's rocks and wake when you come close; nebulas are full of spore
   jellies, whose shock rings knock you about, and leeches, which latch onto
@@ -93,7 +100,7 @@ at the top left names the sector's number, its environment and its seed, with th
 wave, `BOSS` or `GATE OPEN` beneath; the score and combo sit at the top right,
 and the boss's health bar at the top centre.
 
-From sector 3, about one sector in three centres on a planet: after one wave,
+From sector 3, about one route card in three is a planet sector: after one wave,
 dive into the marked planet's atmosphere to fight on its surface, then climb past
 the ceiling to meet the boss back in space. The ground targets are optional;
 climbing out early only costs their bonus.
@@ -103,7 +110,7 @@ pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
 missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` / `Shift+Minus` a
 carrier / a dreadnought / a leviathan, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
-`N` jump to the next sector, `Shift+N` rebuild this sector as the next
+`N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next
 environment type, `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Shift+C` +1,000 credits (also in the hangar). Using any of

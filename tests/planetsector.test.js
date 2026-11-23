@@ -5,14 +5,17 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3, Matrix4 } from 'three';
 import { createSim, BOSS_DELAY, SURFACE_BONUS } from '../src/sim/world.js';
 import { ATMOSPHERE_SHELL } from '../src/gen/scene.js';
-import { advanceRun, createRun, foldLeg, isPlanetSector, sectorOptions, sectorSeed } from '../src/sim/run.js';
+import { advanceRun, createRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
 import { DT, controls } from './simkit.js';
 
 const SECTOR = 3;
-/** The first run seed whose sector 3 is a planet sector. */
-const SEED = (() => {
-  for (let seed = 1; seed < 1000; seed++) if (isPlanetSector(seed, SECTOR, false)) return seed;
-  throw new Error('no planet sector 3 in 1000 seeds');
+/** The first run seed whose route can go to a planet sector 3, and that sector's card. */
+const { SEED, CARD } = (() => {
+  for (let seed = 1; seed < 1000; seed++) {
+    const card = routeCards({ ...createRun(seed), sector: SECTOR - 1 }).find((c) => c.planet);
+    if (card) return { SEED: seed, CARD: card };
+  }
+  throw new Error('no planet card for sector 3 in 1000 seeds');
 })();
 
 const build = (run) => {
@@ -98,11 +101,13 @@ function orbitLeg(run, hull) {
   assert.ok(sim.cleared);
   const warp = throughGate(sim);
   assert.ok(has('warp')(warp), 'never warped');
-  return { sim, next: advanceRun(run, sim) };
+  return { sim, next: advanceRun(run, sim, routeCards(run)[0]) };
 }
 
-/** The run arriving in sector 3, a planet sector. */
-const arriving = () => ({ ...createRun(SEED), sector: SECTOR, planet: true, sectorSeed: sectorSeed(SEED, SECTOR, null) });
+/** The run arriving in sector 3 by its planet card. */
+const arriving = () => ({
+  ...createRun(SEED), sector: SECTOR, planet: true, sectorSeed: CARD.sectorSeed, boss: CARD.boss, route: [CARD.index],
+});
 
 test('a planet sector flown leg by leg: every leg scores into the run, the hull crosses each leg unrepaired, and the sector counts as cleared', () => {
   let run = arriving();

@@ -186,20 +186,37 @@ export function placeLabel(sim) {
   return (sim.terrain ? `${sim.terrain.plan.biome} surface` : ENVIRONMENT_NAMES[sim.plan.environment]).toUpperCase();
 }
 
+/** The line a sector (or a leg of one) arrives with; a planet sector's space leg says how to reach its surface. */
+export function arrivalText(sim) {
+  return `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}`;
+}
+
+/** The descent planet's label until its wave is down. */
+export const DESCENT_SHUT = 'OPENS AFTER THE WAVE';
+
+/**
+ * The descent planet's marker on a planet sector's space leg: shut from arrival until the wave is down, then open;
+ * null on any other sector or leg, and once the ship is destroyed.
+ */
+export function descentMark(sim) {
+  return sim.stage === 'space' && sim.player.alive ? { open: sim.phase === 'descend' } : null;
+}
+
 /** The top-left status line: the sector's number, its place and its own seed. */
 export function runLabel(sim) {
   return `SECTOR ${sim.sector} · ${placeLabel(sim)} · SEED ${sim.seed}`;
 }
 
 /**
- * The line beneath it: where the sector stands. A wave keeps its number through the breather after it; on a surface
+ * The line beneath it: where the sector stands. A wave keeps its number through the breather after it, and on a planet
+ * sector's space leg says the descent follows; on a surface
  * it is the height over the ground (or water) below. On a planet sector's surface leg it says to climb once the
  * targets are down, and warns near the ceiling while they stand that climbing leaves anyway.
  */
 export function phaseLabel(sim) {
   switch (sim.phase) {
     case 'arrive': return 'ARRIVING';
-    case 'wave': case 'breather': return `WAVE ${sim.waveIndex + 1}/${sim.waveTotal}`;
+    case 'wave': case 'breather': return `WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     case 'boss': return 'BOSS';
     case 'gate': return 'GATE OPEN';
     case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
@@ -548,15 +565,19 @@ export function createHud(root) {
         gateLabel.textContent = gateText(sim.gate.pos.distanceTo(me.position));
       } else if (gateOn) edgeArrow(gateArrow, gs, cx, cy);
 
-      // The descent planet while the descent is open: its distance to the atmosphere in view, an edge arrow out of it.
-      const descent = sim.phase === 'descend' && p.alive ? sim.plan.planets[sim.plan.descent] : null;
+      // The descent planet from arrival: shut until the wave is down, then its distance to the atmosphere; in view a
+      // marker, out of it an edge arrow.
+      const mark = descentMark(sim);
+      const descent = mark ? sim.plan.planets[sim.plan.descent] : null;
       const ps = descent ? projectToScreen(planetAt.set(...descent.pos), camera, width, height) : null;
       const planetSeen = descent && onScreen(ps, width, height);
       planetMark.style.display = planetSeen ? '' : 'none';
       planetArrow.style.display = descent && !planetSeen ? '' : 'none';
+      planetMark.classList.toggle('shut', mark?.open === false);
+      planetArrow.classList.toggle('shut', mark?.open === false);
       if (planetSeen) {
         planetMark.setAttribute('transform', `translate(${ps.x},${ps.y})`);
-        planetLabel.textContent = planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL));
+        planetLabel.textContent = mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL)) : DESCENT_SHUT;
       } else if (descent) edgeArrow(planetArrow, ps, cx, cy);
 
       // Each standing objective target: a marker with its distance while it is in view, an edge arrow while it is not.

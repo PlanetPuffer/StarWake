@@ -4,10 +4,10 @@ import { Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { ATMOSPHERE } from '../src/sim/flight.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { DT, controls } from './simkit.js';
+import { DT, bossAt, controls } from './simkit.js';
 
 const surfaceRun = (biome, n, seed = 1, environment = 'belt') =>
-  createSim({ seed, environment, surface: { biome }, sector: { number: n, hull: null, score: 0, slot: 0 } });
+  createSim({ seed, environment, surface: { biome }, sector: { number: n, boss: bossAt(n), hull: null, score: 0, slot: 0 } });
 const EAST = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2); // nose along +x
 
 /** Hold the player `height` over the surface at (x, z), flying east at `speed`. */

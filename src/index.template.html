@@ -42,9 +42,11 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .arrow-target { fill: var(--hull); opacity: 1; }
 .hud-svg .target-mark polygon { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .target-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
-/* The planet to descend to: an amber ring with the distance to its atmosphere in view, an amber edge arrow out of it. */
+/* The planet to descend to: an amber ring with the distance to its atmosphere in view, an amber edge arrow out of it;
+   both at half strength, labelled shut, until the wave is down. */
 .hud-svg .planet-mark circle { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .planet-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
+.hud-svg .planet-mark.shut, .hud-svg .arrow-target.shut { opacity: 0.5; }
 .hud-svg .steer { fill: var(--hud); stroke: none; opacity: 0.7; }
 .hud-svg .dead-zone { fill: none; stroke: var(--hud); stroke-width: 1.5; stroke-dasharray: 3 5; animation: pulse 1.6s ease-in-out infinite; }
 /* Secondary cues: the lock diamond closes onto the target and goes solid, paint marks, the lance's charge ring. */
@@ -58,7 +60,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js). */
 body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint { visibility: hidden; }
 /* The title, the hangar and the run summary have no flight HUD at all. */
-body[data-mode="title"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud { visibility: hidden; }
+body[data-mode="title"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud { visibility: hidden; }
+body[data-mode="route"] .warp-flash { visibility: visible; } /* the flash into the warp tunnel */
 /* Without pointer lock the HUD draws the cursor as a steer marker, so the system cursor is hidden in flight. */
 body[data-mode="playing"][data-unlocked] { cursor: none; }
 
@@ -207,6 +210,24 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .dock-pane canvas, .dock-blueprint canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .dock-pane-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px; font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); text-align: center; pointer-events: none; }
 .dock-pane-note, .dock-blueprint-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; font: 12px var(--font-mono); color: var(--hud-dim); text-align: center; }
+
+/* The route screen: inside the warp tunnel, a card for each way the route can go, fading in once the tunnel is up. */
+#route { position: fixed; inset: 0; display: grid; justify-items: center; align-content: start; padding: max(16px, 14vh) 16px 16px; overflow-y: auto; } /* above the ship, which sits low in the tunnel */
+.route-box { display: grid; justify-items: center; gap: 18px; width: min(820px, 100%); opacity: 0; animation: route-in var(--route-fade) ease-out var(--route-delay) forwards; }
+@keyframes route-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.route-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.3em; text-align: center; color: var(--ink); text-shadow: 0 0 14px rgba(111, 243, 255, 0.5); }
+.route-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 250px); justify-content: center; gap: 12px; width: 100%; }
+.route-card { display: grid; justify-items: start; gap: 14px; padding: 14px 18px 18px; text-align: left; background: var(--panel); border: 1px solid var(--hud-dim); backdrop-filter: blur(6px); }
+.route-card:hover, .route-card:focus-visible { background: rgba(6, 18, 30, 0.92); border-color: var(--gate); box-shadow: inset 0 0 0 1px var(--gate), 0 0 24px rgba(111, 243, 255, 0.25); }
+.route-key { padding: 3px 8px; font: 500 12px var(--font-mono); letter-spacing: 0; color: var(--void); background: var(--hud); }
+.route-lines { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.route-line { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: var(--ink); }
+.route-icon { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--hud); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.route-line[data-kind="planet"] { color: var(--hull); }
+.route-line[data-kind="planet"] .route-icon { stroke: var(--hull); }
+.route-line[data-kind="boss"] .route-icon { stroke: var(--danger); }
+.route-hint { margin: 0; padding: 6px 12px; font: 500 11px var(--font-mono); letter-spacing: 0.14em; color: var(--hud); background: var(--panel); }
+@media (max-width: 600px) { .route-cards { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); } }
 
 /* Shop cards: name and the button that pays (the price up front), then level, blurb and matchups. */
 .hcard { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
@@ -388,6 +409,7 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
   </div>
 </div>
 <aside id="dock" hidden></aside>
+<div id="route" hidden></div>
 <aside id="tuning" hidden></aside>
 <script type="importmap">
 {

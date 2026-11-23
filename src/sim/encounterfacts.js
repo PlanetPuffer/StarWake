@@ -10,7 +10,7 @@ import { ROLE_STATS } from './ai.js';
 import { bossParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { PLANET_FROM, bossOf, roleMix } from './run.js';
+import { PLANET_FROM, bossPool, roleMix } from './run.js';
 import { POINTS } from './world.js';
 
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
@@ -118,7 +118,7 @@ const GROUND_PLACES = {
   flak: ['Planet surfaces, as a target', 'Outposts, camps and nests, standing guard from sector 4'],
   hive: ['Planet surfaces where creatures live, as a target'],
 };
-const LAST_SECTOR = 12; // how far ahead "where found" looks for a role's first sector or a boss's sectors
+const LAST_SECTOR = 12; // how far ahead "where found" looks for an encounter's first sector
 
 /** What an enemy of role `id` (or a structure of that kind) is to the player's weapons, and what it pays. */
 function statsOf(id) {
@@ -138,8 +138,8 @@ const sectorsWhere = (test) => Array.from({ length: LAST_SECTOR }, (_, i) => i +
 /** Where an encounter in `section` is met, and from which sector. */
 function foundOf(id, section) {
   if (section === 'Bosses') {
-    const sectors = sectorsWhere((s) => bossOf(s) === id);
-    return { from: sectors[0], places: [`The boss of sectors ${sectors.slice(0, 4).join(', ')}…`] };
+    const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
+    return { from, places: [from === 1 ? 'The boss of any sector, drawn for each run' : `The boss of any sector from ${from}, drawn for each run`] };
   }
   if (section === 'Ground') {
     if (Object.hasOwn(GROUND_PLACES, id)) return { from: PLANET_FROM, places: GROUND_PLACES[id] };

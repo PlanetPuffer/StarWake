@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT } from '../src/ui/hud.js';
+import { createSim } from '../src/sim/world.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
@@ -205,4 +206,33 @@ test('the atmosphere wash covers the screen when the leg swaps, then clears by t
 
 test('every module has a HUD icon', () => {
   for (const id of MODULE_IDS) assert.match(MODULE_ICONS[id] ?? '', /^M/, id);
+});
+
+// ---- A planet sector's descent, from arrival ----
+
+/** A planet sector's space leg (or, with `stage` null, a sector of space) as the sim builds it, at `phase`. */
+const planetLeg = (phase, { stage = 'space', alive = true } = {}) => {
+  const sim = createSim({ seed: 11, sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, planet: stage !== null, stage } });
+  return { ...sim, phase, player: { ...sim.player, alive } };
+};
+
+test('a planet sector says on arrival how to descend', () => {
+  assert.equal(arrivalText(planetLeg('arrive')), 'SECTOR 3 · PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND');
+  const space = planetLeg('arrive', { stage: null });
+  assert.equal(arrivalText(space), `SECTOR 3 · ${placeLabel(space)}`);
+});
+
+test('its wave reads WAVE 1/1 · THEN DESCEND', () => {
+  assert.equal(phaseLabel({ ...planetLeg('wave'), waveIndex: 0 }), 'WAVE 1/1 · THEN DESCEND');
+  assert.equal(phaseLabel({ ...planetLeg('breather'), waveIndex: 0 }), 'WAVE 1/1 · THEN DESCEND');
+  assert.equal(phaseLabel({ ...planetLeg('wave', { stage: null }), waveIndex: 0 }), `WAVE 1/${planetLeg('wave', { stage: null }).waveTotal}`);
+});
+
+test('the descent planet is marked from arrival, shut until the wave is down', () => {
+  assert.equal(DESCENT_SHUT, 'OPENS AFTER THE WAVE');
+  for (const phase of ['arrive', 'wave', 'breather']) assert.deepEqual(descentMark(planetLeg(phase)), { open: false }, phase);
+  assert.deepEqual(descentMark(planetLeg('descend')), { open: true });
+  assert.equal(descentMark(planetLeg('wave', { stage: null })), null, 'a sector of space has no descent');
+  assert.equal(descentMark(planetLeg('boss', { stage: 'orbit' })), null, 'the orbit leg has none');
+  assert.equal(descentMark(planetLeg('descend', { alive: false })), null, 'nor a dead pilot');
 });

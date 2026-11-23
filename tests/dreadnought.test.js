@@ -179,9 +179,9 @@ test('while a vent stands the hull takes 40% of the damage; each vent destroyed 
 
 // ---------- the boss stage ----------
 
-/** A run of sector `n`, its waves skipped, up to its boss's arrival (invincible). */
-function stageSim(n, seed = 3) {
-  const sim = createSim({ seed, environment: 'belt', sector: { number: n } });
+/** A run of sector `n` planned with `boss`, its waves skipped, up to the boss's arrival (invincible). */
+function stageSim(n, boss, seed = 3) {
+  const sim = createSim({ seed, environment: 'belt', sector: { number: n, boss } });
   sim.invincible = true;
   const events = [];
   for (let w = 0; w < sim.waveTotal; w++) {
@@ -194,8 +194,8 @@ function stageSim(n, seed = 3) {
   return { sim, events };
 }
 
-test('sector 3 ends with a dreadnought, named in its warning and its clear; sector 2 still ends with a carrier', () => {
-  const three = stageSim(3);
+test('a sector ends with the boss it was planned with, named in its warning and its clear', () => {
+  const three = stageSim(3, 'dreadnought');
   assert.deepEqual(ofType(three.events, 'bossWarning').map((e) => e.role), ['dreadnought']);
   assert.equal(three.sim.boss?.role, 'dreadnought');
   three.sim.skipWave();
@@ -203,13 +203,13 @@ test('sector 3 ends with a dreadnought, named in its warning and its clear; sect
   for (let i = 0; i < 3; i++) { three.sim.step(DT, controls(three.sim)); ev.push(...three.sim.drainEvents()); }
   assert.deepEqual(ofType(ev, 'sectorClear').map((e) => e.role), ['dreadnought']);
   assert.equal(ofType(ev, 'gateOpen').length, 1);
-  const two = stageSim(2);
-  assert.equal(two.sim.boss?.role, 'carrier');
+  const other = stageSim(3, 'carrier');
+  assert.equal(other.sim.boss?.role, 'carrier');
 });
 
 test('the dreadnought fight ends: a pilot that shoots the vents, then the hull, brings a sector-3 dreadnought down', () => {
   for (const seed of [1, 2, 3]) {
-    const { sim } = stageSim(3, seed);
+    const { sim } = stageSim(3, 'dreadnought', seed);
     assert.equal(sim.boss?.role, 'dreadnought');
     let opened = false;
     for (let i = 0; i < 420 / DT && !opened; i++) {

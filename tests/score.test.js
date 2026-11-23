@@ -97,7 +97,7 @@ function clearSector(sim) {
 }
 
 test('clearing a sector pays 500 × sector, plus 300 × sector when the hull took no damage, plus 1000 × sector for the boss', () => {
-  const flawless = createSim({ seed: 3, environment: 'belt', sector: { number: 3 } });
+  const flawless = createSim({ seed: 3, environment: 'belt', sector: { number: 3, boss: 'dreadnought' } });
   flawless.invincible = true;
   const ev = clearSector(flawless);
   const types = ev.map((e) => e.type);
@@ -106,7 +106,7 @@ test('clearing a sector pays 500 × sector, plus 300 × sector when the hull too
   assert.equal(flawless.score, 5400, 'a debug kill of the boss scores no kill points');
   assert.equal(flawless.cleared, true);
 
-  const hurt = createSim({ seed: 3, environment: 'belt', sector: { number: 3 } });
+  const hurt = createSim({ seed: 3, environment: 'belt', sector: { number: 3, boss: 'dreadnought' } });
   hurt.player.dmg.shield = 0;
   const p = hurt.player.flight.position;
   hurt.projectiles.spawn({ pos: p.clone().add(new Vector3(0, 0, -3)), vel: new Vector3(0, 0, 300), damage: 5, owner: 'enemy', life: 1, radius: 0.6 });
@@ -133,7 +133,7 @@ test('shield damage keeps a sector flawless; hull damage does not', () => {
 });
 
 test('a new sector starts the combo at ×1 on top of the carried score', () => {
-  const sim = createSim({ seed: 3, environment: 'belt', sector: { number: 2, score: 5000 } });
+  const sim = createSim({ seed: 3, environment: 'belt', sector: { number: 2, boss: 'carrier', score: 5000 } });
   sim.invincible = true;
   assert.deepEqual([sim.score, sim.combo], [5000, 1]);
   const [kill] = ofType(playerKill(sim), 'kill');
