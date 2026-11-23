@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { barSpheres } from '../gen/landmarks.js';
 import { hulkGeometry } from './wrecks.js';
 import { paint } from './sites.js';
-import { radialFog } from './surface.js';
+import { radialFog } from './fog.js';
 
 const SIDES = 8;
 const PAD_THICK = 1.2; // a helipad's disc is this thick…

@@ -234,13 +234,20 @@ test('chunksAround covers the radius once each, nearest first', async () => {
   assert.deepEqual(chunks[0], [Math.floor(x / size), Math.floor(z / size)]);
 });
 
-test('radial fog fogs by distance from the camera, not by depth', async () => {
-  const { radialFog } = await import('../src/render/surface.js');
+test('radial fog fogs by distance from the camera, measured per pixel rather than interpolated', async () => {
+  // A distance is not linear across a triangle: from a big one's far corners it would fog its near pixels too.
+  const { radialFog } = await import('../src/render/fog.js');
   const material = radialFog({});
-  const shader = { vertexShader: 'void main() {\n#include <fog_vertex>\n}' };
+  const shader = {
+    vertexShader: '#include <fog_pars_vertex>\nvoid main() {\n#include <fog_vertex>\n}',
+    fragmentShader: '#include <fog_pars_fragment>\nvoid main() {\n#include <fog_fragment>\n}',
+  };
   material.onBeforeCompile(shader);
-  assert.ok(shader.vertexShader.includes('vFogDepth = length( mvPosition.xyz );'));
-  assert.ok(!shader.vertexShader.includes('#include <fog_vertex>'));
+  assert.ok(shader.vertexShader.includes('vFogPosition = mvPosition.xyz;'));
+  assert.ok(!/vFogDepth|#include <fog_/.test(shader.vertexShader), 'a fog depth is still interpolated');
+  assert.ok(shader.fragmentShader.includes('varying vec3 vFogPosition;') && !shader.fragmentShader.includes('varying float vFogDepth'));
+  assert.ok(shader.fragmentShader.includes('float vFogDepth = length( vFogPosition );'));
+  assert.ok(shader.fragmentShader.indexOf('length( vFogPosition )') < shader.fragmentShader.indexOf('#include <fog_fragment>'));
 });
 
 test('camera shake turns the camera a little, differently each moment, and not at all at rest', async () => {

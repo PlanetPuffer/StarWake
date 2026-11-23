@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAD_RADIUS } from '../gen/sites.js';
 import { hash } from './props.js';
-import { radialFog } from './surface.js';
+import { radialFog } from './fog.js';
 
 const SHADE = 0.05;      // each corner's colour is up to this share lighter or darker
 const PAD_LIFT = 0.3;    // the paving lies this far over the levelled ground (and is drawn in front of it)…
