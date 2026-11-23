@@ -92,3 +92,79 @@ test('a destroyed mortar lobs no more', () => {
   const near = mortar.flight.position.clone().add(new Vector3(0, 300, 350));
   assert.equal(watch(sim, 10, near).filter((e) => e.type === 'mineDrop').length, 0);
 });
+
+/** The player's shield and hull together. */
+const health = (sim) => sim.player.dmg.shield + sim.player.dmg.hull;
+/** A sim whose player can be hurt, with hull to spare, and a beam tower standing on dry ground near the centre. */
+function towerField() {
+  const sim = field('ice', 3, { invincible: false });
+  sim.player.dmg.hullMax = sim.player.dmg.hull = 1e6;
+  const tower = sim.spawnGround('beamtower', dryX(sim), 0);
+  tower.ai.timer = 0.2;
+  return { sim, tower, at: tower.flight.position.clone().add(new Vector3(0, 200, 330)) };
+}
+
+test('a beam tower aims for 1.5 s, then burns a player still on its line once', () => {
+  const { sim, at } = towerField();
+  const full = health(sim);
+  watch(sim, 1.5, at);
+  assert.equal(health(sim), full, 'hurt while it aimed');
+  watch(sim, 1.2, at);
+  const lost = full - health(sim);
+  assert.ok(lost > 20 && lost < 60, `lost ${lost.toFixed(1)}`);
+});
+
+test('moving across its aim once it locks dodges the burn', () => {
+  const { sim, tower, at } = towerField();
+  const full = health(sim);
+  let locked = false, fired = false;
+  run(sim, 3, () => {
+    locked ||= tower.ai.locked;
+    fired ||= tower.ai.mode === 'fire';
+    holdPlayer(sim, locked ? at.clone().add(new Vector3(40, 0, 0)) : at);
+    return controls(sim);
+  });
+  assert.ok(locked && fired, 'it never locked and fired');
+  assert.equal(health(sim), full);
+});
+
+test('the beam stops at the ground and at props', () => {
+  const sim = createSim({ seed: 7, surface: { biome: 'rocky' } });
+  sim.player.dmg.hullMax = sim.player.dmg.hull = 1e6;
+  const p = sim.props.find((q) => q.shape === 'column' && q.height > 60 && Math.hypot(q.x, q.z) < 1500);
+  const mid = p.spheres[Math.floor(p.spheres.length / 2)], c = new Vector3(...mid.pos);
+  const tower = sim.spawnGround('beamtower', p.x - (mid.radius + 140), p.z);
+  tower.ai.timer = 0.2;
+  const emitter = tower.plan.guns[0];
+  const from = new Vector3(...emitter).applyQuaternion(tower.flight.quaternion).add(tower.flight.position);
+  const behind = c.clone().add(c.clone().sub(from).normalize().multiplyScalar(mid.radius + 120));
+  const full = health(sim);
+  watch(sim, 3, behind);
+  assert.equal(health(sim), full, 'burned through the rock');
+  assert.ok(tower.ai.reach < from.distanceTo(behind) - 50, `its line ran ${tower.ai.reach.toFixed(0)}`);
+});
+
+test('point defense shoots down player missiles and mines within 250, one every 0.35 s', () => {
+  const sim = field();
+  const pd = sim.spawnGround('pointdef', dryX(sim), 0);
+  const top = pd.flight.position;
+  const shots = [0, 1, 2].map((k) => sim.ordnance.spawn({
+    kind: k === 2 ? 'mine' : 'missile', pos: top.clone().add(new Vector3(-30 + k * 30, 120, 120)), vel: new Vector3(), life: 20, owner: 'player',
+  }));
+  const events = watch(sim, 1.2, top.clone().add(new Vector3(0, 400, 600)));
+  for (const s of shots) assert.equal(s.active, false, `a player ${s.kind} survived`);
+  assert.equal(events.filter((e) => e.type === 'intercept').length, 3);
+});
+
+test('point defense leaves the player and enemy ordnance alone', () => {
+  const sim = field('ice', 3, { invincible: false });
+  const pd = sim.spawnGround('pointdef', dryX(sim), 0);
+  const top = pd.flight.position;
+  const theirs = sim.ordnance.spawn({ kind: 'missile', pos: top.clone().add(new Vector3(0, 150, 0)), vel: new Vector3(), life: 20, owner: 'enemy' });
+  const far = sim.ordnance.spawn({ kind: 'missile', pos: top.clone().add(new Vector3(0, 100, 400)), vel: new Vector3(), life: 20, owner: 'player' });
+  const full = health(sim);
+  const events = watch(sim, 5, top.clone().add(new Vector3(0, 80, 60)));
+  assert.ok(theirs.active && far.active);
+  assert.equal(health(sim), full);
+  assert.equal(events.filter((e) => e.type === 'intercept').length, 0);
+});

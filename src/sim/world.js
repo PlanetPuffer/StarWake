@@ -21,7 +21,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
+import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, ROLE_STATS, SNIPE_RANGE, TOWER_BURN, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { createFlares } from './flares.js';
@@ -42,7 +42,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
-  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -144,6 +144,11 @@ const SHOOT_MISSILE = 1.5;     // a player bolt passing this close to an enemy m
 const SHOOT_MINE = 2;          // …and this close to an enemy mine sets it off
 const SNIPE_DAMAGE = 30;       // a sniper's beam (times the sector's damage scale)…
 const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
+const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
+const TOWER_DAMAGE = 34;       // …and its beam burns a ship on it once a shot for this (times the sector's damage scale),
+const TOWER_BEAM = 2;          // within its radius plus this of the line
+const PD_RANGE = 250;          // point defense brings down a shot of the player's this close, in clear sight…
+const PD_GAP = 0.35;           // …one this often
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
 const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
@@ -1487,6 +1492,40 @@ export function createSim({
     }
   }
 
+  /**
+   * A beam tower's line while it aims or fires: from its emitter along its aim, TOWER_REACH long or up to the first
+   * rock, prop, structure, body or ground on it (`ai.reach`). Firing, it burns a player on it once a shot.
+   */
+  function traceTower(ship) {
+    const ai = ship.ai;
+    muzzle(ship, 0, _from);
+    _to.copy(ai.aim).multiplyScalar(TOWER_REACH).add(_from);
+    ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : TOWER_REACH;
+    if (ai.mode !== 'fire' || ai.burned) return;
+    _to.copy(ai.aim).multiplyScalar(ai.reach).add(_from);
+    if (ai.timer >= TOWER_BURN - 1e-9) emit({ type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'enemy' }); // the burn's first step
+    if (!player.alive) return;
+    const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + TOWER_BEAM);
+    if (t === null) return;
+    ai.burned = true;
+    hurt(player, TOWER_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), false);
+  }
+
+  /** Point defense brings down the nearest of the player's missiles and mines within PD_RANGE in clear sight of its barrel, if any. */
+  function intercept(ship) {
+    muzzle(ship, 0, _from);
+    let best = null, bestD = PD_RANGE;
+    sim.ordnance.forEachActive((o) => {
+      if (o.owner !== 'player' || (o.kind !== 'missile' && o.kind !== 'mine')) return;
+      const d = o.pos.distanceTo(_from);
+      if (d < bestD && !hitsTerrain(_from, o.pos, _v)) { best = o; bestD = d; }
+    });
+    if (!best) return;
+    emit({ type: 'intercept', id: ship.id, from: _from.clone(), to: best.pos.clone() });
+    sim.ordnance.kill(best);
+    ship.ai.timer = PD_GAP;
+  }
+
   /** The one-off actions an enemy's controls can ask for (`act`). */
   const ACTS = {
     cue: (ship) => emit({ type: 'snipe', id: ship.id, pos: ship.flight.position.clone() }),
@@ -1494,6 +1533,7 @@ export function createSim({
     mine: layEnemyMine,
     launch: launchEnemyMissiles,
     lob: lobMine,
+    intercept,
     scramble,
     charge: (ship) => emit({ type: 'beamCharge', id: ship.id, pos: ship.flight.position.clone() }),
     strike: (ship) => {
@@ -2636,6 +2676,7 @@ export function createSim({
       if (c.act && e.alive) ACTS[c.act](e);
       if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
       if (e.role === 'dreadnought' && e.ai.mode !== 'idle' && e.alive) traceBeam(e);
+      if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
     stepSecondaries(controls, dt);
     stepCreatures(dt);

@@ -133,6 +133,12 @@ export const SALVO_TELL = 1;   // its rails glow over the last this many seconds
 const MORTAR_REACH = 700;      // a mine mortar lobs at a player this close…
 const MORTAR_GAP = 3;          // …this often…
 export const MORTAR_MINES = 6; // …while fewer than this many of its own mines are live
+export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
+export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
+const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last
+const TOWER_LOCK = 0.3;        // this long, locked (it stops following: the moment to cross its line),
+export const TOWER_BURN = 0.6; // then fires along its aim, held still, for this long,
+const TOWER_REST = [4, 5];     // and rests this long before it may aim again
 const HIVE_GAP = 5;            // a hive sends a spore this often…
 const HIVE_REACH = 800;        // …at a player this close…
 export const HIVE_SPORES = 4;  // …while fewer than this many of its spores are alive
@@ -806,6 +812,48 @@ function mortar(ship, sim, dt) {
   return { ...HOLD, act: 'lob' };
 }
 
+/**
+ * A beam tower: resting, it waits out its timer; then at a visible player within TOWER_RANGE it aims (`act: 'cue'` as
+ * it starts) for TOWER_AIM, its aim following them with a lag until it locks for the last TOWER_LOCK, and fires (`mode` 'fire': the world burns along the
+ * held aim) for TOWER_BURN. Losing sight of them while it aims, it rests a moment and starts again.
+ */
+function beamtower(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.timer -= dt;
+  if (ai.mode === 'fire') {
+    if (ai.timer > 0) return HOLD;
+    ai.mode = 'idle';
+    ai.timer = sim.rng.range(...TOWER_REST);
+    return HOLD;
+  }
+  _b.copy(target(sim).position).sub(ship.flight.position);
+  const d = _b.length();
+  if (ai.mode === 'aim') {
+    if (!visible(sim)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }
+    ai.charge = Math.min(1, ai.charge + dt / TOWER_AIM);
+    ai.locked = ai.charge > 1 - TOWER_LOCK / TOWER_AIM;
+    if (!ai.locked && d > 1e-6) ai.aim.lerp(_b.divideScalar(d), 1 - Math.exp(-TOWER_TRACK * dt)).normalize();
+    if (ai.charge < 1) return HOLD;
+    ai.mode = 'fire';
+    ai.charge = 0;
+    ai.locked = false;
+    ai.burned = false;
+    ai.timer = TOWER_BURN;
+    return HOLD;
+  }
+  if (ai.timer > 0 || !visible(sim) || d > TOWER_RANGE || d < 1e-6) return HOLD;
+  ai.mode = 'aim';
+  ai.charge = 0;
+  ai.aim.copy(_b).divideScalar(d);
+  return { ...HOLD, act: 'cue' };
+}
+
+/** Point defense waits out its timer, then looks for a shot of the player's to bring down (`act: 'intercept'`; the world resets the timer when it fires). */
+function pointdef(ship, sim, dt) {
+  ship.ai.timer = Math.max(0, ship.ai.timer - dt);
+  return ship.ai.timer > 0 ? HOLD : { ...HOLD, act: 'intercept' };
+}
+
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
   if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
@@ -827,6 +875,8 @@ export function createAiState(role, rng) {
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
   if (role === 'mortar') return { timer: rng.range(1, 2) };
+  if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1) };
+  if (role === 'pointdef') return { timer: 0 };
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3(), lure: null, lureId: 0 };
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
@@ -840,13 +890,14 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   leech, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic,
   generator: () => HOLD, flak, hive,
-  battery, beamtower: () => HOLD, mortar, pointdef: () => HOLD, radar: () => HOLD,
+  battery, beamtower, mortar, pointdef, radar: () => HOLD,
 };
 
 /** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge ends. */
 const INTERRUPTS = {
   sniper(ai) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; },
   mimic(ai) { if (ai.mode === 'lunge') { ai.mode = 'circle'; ai.timer = MIMIC_GAP; } },
+  beamtower(ai) { if (ai.mode !== 'idle') { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; } },
 };
 
 /** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire. */
