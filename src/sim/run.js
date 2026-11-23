@@ -1,10 +1,12 @@
 // A run: a chain of sectors that get harder until you die. Each sector is its own sim, built from a seed drawn from
-// the run seed and the route chosen at each warp, so a run replays from its seed and its choices. The run record carries what crosses a warp (score, kills, defeats,
-// hull, the selected secondary) and banks the run into saved progress once, when it ends.
+// the run seed and the route chosen at each warp, so a run replays from its seed and its choices. The run record
+// carries what crosses a warp (score, kills, defeats, hull, the selected secondary, what twists have paid) and banks
+// the run into saved progress once, when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { cleanAmount, isRecord } from './progress.js';
 import { addDefeats } from './encounters.js';
+import { TWIST_IDS, twistReward } from './twists.js';
 
 const MAX_WAVE = 18;
 /** Darts fly in packs of this many. */
@@ -26,6 +28,8 @@ const ALL_BOSSES_FROM = 3; // sectors 1 and 2 draw from the gentler two
 const THIRD_CARD_FROM = 3; // from this sector a route has 3 cards…
 const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least
+const TWIST_FROM = 2; // from this sector a card may have a twist…
+const TWIST_ODDS = 1 / 2; // …with these odds
 
 /** The bosses sector `s` can be drawn from. */
 export const bossPool = (s) => (s < ALL_BOSSES_FROM ? BOSSES.slice(0, 2) : [...BOSSES]);
@@ -42,6 +46,8 @@ const descentBiome = (seed) => {
  * so far, so a run replays from its seed and its choices. No two share an environment, none repeats the sector just
  * flown's, and none has its boss. From PLANET_FROM each card is a planet sector with PLANET_ODDS, never after a planet
  * sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type.
+ * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
+ * for none.
  */
 export function routeCards(run) {
   const k = run.sector + 1;
@@ -59,9 +65,11 @@ export function routeCards(run) {
   const due = allowed && k - 1 - Math.max(run.lastPlanet, PLANET_FROM - 1) >= PLANET_DUE;
   if (due && !planets.includes(true)) planets[rng.int(0, count - 1)] = true;
   const bosses = bossPool(k).filter((b) => b !== run.boss);
+  const twists = createRng(hashSeed(run.seed, 'twist', k, route));
   return planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
-    return { index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed) : null, boss: rng.pick(bosses) };
+    const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
+    return { index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed) : null, boss: rng.pick(bosses), twist };
   });
 }
 
@@ -159,12 +167,22 @@ export function createRun(seed) {
     boss: rng.pick(bossPool(1)), // the boss this sector was planned with
     route: [],     // the card chosen at each warp so far
     lastPlanet: 0, // the last planet sector flown (0: none)
+    twist: null,   // this sector's twist (see twists.js); sector 1 has none
+    sectorScore: 0, // the score when this sector began, so its twist's reward counts the whole sector
+    twistCredits: 0, // credits twists have paid: rewards of cleared sectors, and bounties
   };
 }
 
 /**
+ * What the twist of the run's sector pays as the sector in `sim` ends: the ace's bounty if it fell, and if the sector
+ * was cleared its reward on the sector's credits (its score ÷ 10, rounded down, and its clear payment).
+ */
+const twistPaid = (run, sim) => sim.bounty + (sim.cleared ? twistReward(run.twist, Math.floor((sim.score - run.sectorScore) / 10) + SECTOR_CREDITS) : 0);
+
+/**
  * The run after warping out of `sim`'s sector by `card` (one of routeCards(run)): the card's sector (a planet sector
- * or not, from its space leg) with its boss, and the score, kills, defeats and hull carried on.
+ * or not, from its space leg) with its boss and twist, and the score, kills, defeats and hull carried on; what the
+ * sector's twist paid is banked.
  */
 export function advanceRun(run, sim, card) {
   const { hull, hullMax } = sim.player.dmg;
@@ -172,6 +190,9 @@ export function advanceRun(run, sim, card) {
     ...run,
     planet: card.planet,
     boss: card.boss,
+    twist: card.twist,
+    sectorScore: sim.score,
+    twistCredits: run.twistCredits + twistPaid(run, sim),
     route: [...run.route, card.index],
     lastPlanet: run.planet ? run.sector : run.lastPlanet,
     leg: 'space',
@@ -204,6 +225,7 @@ export function foldLeg(run, sim, leg) {
     kills: run.kills + sim.kills,
     defeated: addDefeats(run.defeated, sim.defeated),
     chips: run.chips + sim.chips,
+    twistCredits: run.twistCredits + sim.bounty, // a bounty is kept like chips
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     carry: {
@@ -230,7 +252,7 @@ export function sectorOptions(run, { biome = null } = {}) {
   return {
     seed,
     sector: {
-      number: run.sector, boss: run.boss, hull: run.hull, score: run.score, slot: run.slot,
+      number: run.sector, boss: run.boss, twist: run.twist, hull: run.hull, score: run.score, slot: run.slot,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry,
     },
     surface,
@@ -239,7 +261,7 @@ export function sectorOptions(run, { biome = null } = {}) {
 
 /**
  * End the run in `sim`'s sector and bank it: credits = score ÷ 10 (rounded down) + 100 per sector cleared + credit
- * chips; the best score rises unless the run was assisted; what the run defeated is added to the record. Null when
+ * chips + what twists paid; the best score rises unless the run was assisted; what the run defeated is added to the record. Null when
  * the run was already banked.
  */
 export function endRun(run, sim, progress) {
@@ -249,7 +271,8 @@ export function endRun(run, sim, progress) {
   const fromScore = Math.floor(score / 10);
   const fromSectors = SECTOR_CREDITS * sectorsCleared;
   const fromChips = run.chips + sim.chips;
-  const credits = fromScore + fromSectors + fromChips;
+  const fromTwists = run.twistCredits + twistPaid(run, sim);
+  const credits = fromScore + fromSectors + fromChips + fromTwists;
   const newBest = !run.assisted && score > progress.best;
   const best = newBest ? score : progress.best;
   return {
@@ -257,7 +280,7 @@ export function endRun(run, sim, progress) {
     progress: { ...progress, credits: progress.credits + credits, best, defeated: addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated)) },
     summary: {
       score, best, newBest, sector: run.sector, sectorsCleared, kills: run.kills + sim.kills, credits,
-      fromScore, fromSectors, fromChips, assisted: run.assisted,
+      fromScore, fromSectors, fromChips, fromTwists, assisted: run.assisted,
     },
   };
 }
@@ -272,6 +295,7 @@ export function mergeSummary(saved) {
   return {
     score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: n('credits'),
-    fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), assisted: saved.assisted === true,
+    fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
+    assisted: saved.assisted === true,
   };
 }

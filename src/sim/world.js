@@ -403,6 +403,7 @@ export function createSim({
     cleared: false,     // every wave of this sector was cleared
     flawless: true,     // the hull has taken no damage in this sector
     chips: 0,           // credits from chips collected in this sector
+    bounty: 0,          // credits paid for an ace shot down in this leg (see twists.js)
     pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', pos: new Vector3(), vel: new Vector3(), life: 0, alive: false })),
     spawnTimer: 0,
     firstContact: true, // the sector's first group comes from ahead, crossing

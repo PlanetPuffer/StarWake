@@ -12,7 +12,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 /** A stand-in for a finished sector's sim: only the fields the run reads. */
 const sectorSim = (over = {}) => ({
-  score: 1200, kills: 5, cleared: true, chips: 25, defeated: {}, plan: { environment: 'belt' },
+  score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, defeated: {}, plan: { environment: 'belt' },
   player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1 },
   ...over,
 });
@@ -215,13 +215,13 @@ test('advanceRun carries score, kills and hull with the 20% repair, counts only 
   assert.deepEqual(run, {
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false, defeated: {}, planet: false, leg: 'space', carry: null,
-    sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0,
+    sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, sectorScore: 0, twistCredits: 0,
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
   assert.deepEqual(next, {
     ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 50, slot: 1,
-    sectorSeed: card.sectorSeed, boss: card.boss, planet: false, route: [1], lastPlanet: 0,
+    sectorSeed: card.sectorSeed, boss: card.boss, planet: false, route: [1], lastPlanet: 0, twist: card.twist, sectorScore: 1200,
   });
   assert.equal(advanceRun({ ...next, sector: 4, planet: true }, sectorSim(), first(next)).lastPlanet, 4, 'a planet sector flown is remembered');
   assert.equal(run.sector, 1, 'the run passed in is unchanged');
@@ -243,7 +243,7 @@ test('endRun pays score ÷ 10 + 100 per cleared sector + chips, and sets the bes
   assert.equal(r.summary.credits, 345 + 200 + 75);
   assert.deepEqual(r.summary, {
     score: 3456, best: 3456, newBest: true, sector: 3, sectorsCleared: 2, kills: 12, credits: 620,
-    fromScore: 345, fromSectors: 200, fromChips: 75, assisted: false,
+    fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, assisted: false,
   });
   assert.equal(r.progress.credits, 720);
   assert.equal(r.progress.best, 3456);
@@ -278,7 +278,7 @@ test('a saved run summary is repaired field by field, or dropped when it is not 
   for (const junk of [null, undefined, 'run', 42, []]) assert.equal(mergeSummary(junk), null);
   assert.deepEqual(mergeSummary({ score: -5, best: 'lots', newBest: 'yes', sector: 0, kills: 3.7, credits: NaN, assisted: 1 }), {
     score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
-    fromScore: 0, fromSectors: 0, fromChips: 0, assisted: false,
+    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, assisted: false,
   });
 });
 
@@ -356,7 +356,7 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
   const planet = planSector(o.seed, null, { descent: true });
   const p = planet.planets[planet.descent];
   assert.deepEqual(o.surface, { biome: p.type, ground: p.ground });
-  assert.deepEqual(o.sector, { number: 4, boss: run.boss, hull: null, score: 0, slot: 0, planet: true, stage: 'surface', carry: run.carry });
+  assert.deepEqual(o.sector, { number: 4, boss: run.boss, twist: run.twist, hull: null, score: 0, slot: 0, planet: true, stage: 'surface', carry: run.carry });
   assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });
   assert.equal(sectorOptions({ ...run, leg: 'orbit' }).surface, null);
   const plain = sectorOptions({ ...run, planet: false, leg: 'space', carry: null });

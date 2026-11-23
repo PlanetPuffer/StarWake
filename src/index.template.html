@@ -226,6 +226,10 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .route-line[data-kind="planet"] { color: var(--hull); }
 .route-line[data-kind="planet"] .route-icon { stroke: var(--hull); }
 .route-line[data-kind="boss"] .route-icon { stroke: var(--danger); }
+.route-line[data-kind="twist"] { color: var(--boost); }
+.route-line[data-kind="twist"] .route-icon { stroke: var(--boost); }
+.route-line[data-kind="reward"] { color: var(--gate); }
+.route-line[data-kind="reward"] .route-icon { stroke: var(--gate); }
 .route-hint { margin: 0; padding: 6px 12px; font: 500 11px var(--font-mono); letter-spacing: 0.14em; color: var(--hud); background: var(--panel); }
 @media (max-width: 600px) { .route-cards { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); } }
 

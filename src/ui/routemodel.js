@@ -2,16 +2,30 @@
 // chosen until the cards have faded in (so a click or key held over from the gate picks nothing).
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { BOSS_NAMES } from './hud.js';
+import { TWISTS, bountyFor } from '../sim/twists.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
 
-/** A card's lines, one per thing it tells: its environment, its planet (a planet sector only) and its boss. */
-export function cardLines(card) {
+/** What a card's twist pays, as its reward line says it, or null for no reward line. */
+function rewardText(twist, sector) {
+  if (twist === 'bounty') return `REWARD · ${bountyFor(sector)} CREDIT BOUNTY`;
+  const { reward } = TWISTS[twist];
+  return reward > 0 ? `REWARD · +${Math.round(reward * 100)}% CREDITS` : null;
+}
+
+/**
+ * A card's lines for sector `sector`, one per thing it tells: its environment, its planet (a planet sector only), its
+ * boss, and its twist and what the twist pays (a twisted card only; a salvage field pays nothing more).
+ */
+export function cardLines(card, sector) {
+  const reward = card.twist ? rewardText(card.twist, sector) : null;
   return [
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
     ...(card.planet ? [{ kind: 'planet', text: `PLANET · ${card.biome.toUpperCase()}` }] : []),
     { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]}` },
+    ...(card.twist ? [{ kind: 'twist', text: TWISTS[card.twist].name }] : []),
+    ...(reward ? [{ kind: 'reward', text: reward }] : []),
   ];
 }
 

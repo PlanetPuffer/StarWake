@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ROUTE_DELAY, cardLines, createRouteState } from '../src/ui/routemodel.js';
+import { bountyFor } from '../src/sim/twists.js';
 
-const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', ...over });
+const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: null, ...over });
 
 test('a card reads environment, planet and boss, one line each', () => {
   assert.deepEqual(cardLines(card(0, { planet: true, biome: 'ocean', boss: 'dreadnought' })), [
@@ -26,4 +27,14 @@ test('no card can be chosen until the cards have faded in', () => {
   assert.equal(state.choose(2), null, 'there is no third card');
   assert.equal(state.choose(1), cards[1]);
   assert.equal(state.choose(0), null, 'a route is chosen once');
+});
+
+test('a twisted card reads its twist and its reward', () => {
+  assert.deepEqual(cardLines(card(0, { twist: 'ion' }), 3).slice(-2), [
+    { kind: 'twist', text: 'ION STORM' },
+    { kind: 'reward', text: 'REWARD · +40% CREDITS' },
+  ]);
+  assert.deepEqual(cardLines(card(0, { twist: 'bounty' }), 3).at(-1), { kind: 'reward', text: `REWARD · ${bountyFor(3)} CREDIT BOUNTY` });
+  assert.deepEqual(cardLines(card(0, { twist: 'salvage' }), 3).map((l) => l.kind), ['environment', 'boss', 'twist'], 'salvage pays no reward');
+  assert.deepEqual(cardLines(card(0, { twist: null }), 3).map((l) => l.kind), ['environment', 'boss']);
 });
