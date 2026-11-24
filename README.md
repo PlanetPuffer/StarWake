@@ -122,6 +122,11 @@ blade crowns and pressure ridges; deserts, hoodoos and leaning slabs, and now
 and then a great arch; lava, basalt columns and cinder cones; oceans, lines of
 sea stacks in the shallows and rocks along the coast.
 
+Some surfaces have **weather**, always told before it acts: a desert's
+sandstorms hide you from the enemies while you are inside one (and hide them
+from your targeting), lava's vents glow and then throw up columns of fire that
+burn any ship, and ice's gusts shove your ship sideways.
+
 From sector 5 a planet may be a **city**: paved plains cut by avenues, blocks of
 round towers, slab blocks and civic domes with lit windows, open plazas, and an
 arcology for its landmark. Its buildings are solid and never break, and nothing

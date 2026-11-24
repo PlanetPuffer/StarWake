@@ -159,3 +159,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The city (PR 4a review)
 - Avenues run into the arcology's base and across site and district pads: neither is snapped to the block grid, so asphalt and its dashes run under them. Snap them to a block's lot, or have the streets shader skip a pad.
+
+## Hazards (PR 5a review)
+- A swarm paint made before an enemy enters a storm stays on it and is fired at (weapons.js checks only `alive`), while a seeker's lock drops. Drop the paint as the lock does.
+- Untested: the swarm candidates' storm filter, the leech latch reading `unseen`, a geyser burning a grounded enemy, and a geyser kill scoring nothing.
+- A storm's drawn top sits at the ground under its centre plus STORM_TOP; the sim's at the ground under the ship. They differ by the relief under the storm.
+- `weather()` builds `[player, ...enemies]` every step on every hazard world, even where no vent burns.

@@ -33,6 +33,7 @@ import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
+import { GEYSER, GUST_PUSH, VENT_CLEAR, inFire, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
@@ -47,6 +48,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
+  'geyserTell', 'geyser', 'gustTell', 'gust',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
 ];
 export { BOUNDARY_RADIUS };
@@ -337,6 +339,7 @@ export function createSim({
     start: { x: 0, z: 0 }, sites, clear: districts.flatMap((d) => [{ x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA }]),
   }) : null;
   const rng = createRng(seed).fork('sim');
+  const hazardRng = createRng(seed).fork('hazard steps'); // its own stream, so a hazard leaves the rest of the sim alone
   let events = [];
   let nextId = 0;
   const emit = (ev) => events.push(ev);
@@ -412,7 +415,8 @@ export function createSim({
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
-    lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is cloaked)
+    lastSeen: startPoint.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
+    hazards: null, // see sim/hazards.js; planned with the ground (placeHazards)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
@@ -566,7 +570,10 @@ export function createSim({
   player.modules = [];          // one runtime state per filled, open module slot (see modules.js)
   player.shield = null;         // the equipped shield's numbers on this ship (see modules.js shieldFor)
   player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
-  player.cloaked = false;       // a cloak is running: the enemies fly to sim.lastSeen and hold fire
+  player.cloaked = false;       // a cloak is running
+  player.stormed = false;       // the player was in a sandstorm at this step's start
+  // Cloaked or in a storm, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
+  Object.defineProperty(player, 'unseen', { get: () => player.alive && (player.cloaked || player.stormed) });
   armLoadout();
   if (terrain) {
     const f = player.flight;
@@ -574,6 +581,7 @@ export function createSim({
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
   if (ground) placeGround(groundRng);
+  if (terrain) placeHazards();
   if (terrain) placeProps();
   if (stage === 'orbit') enterOrbit();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
@@ -709,6 +717,15 @@ export function createSim({
       siteSpheres.push(...s.spheres);
       sim.structures.push(s);
     }
+  }
+
+  /**
+   * A surface's hazard, its vents clear of everything placed so far (the start, the landmark, the sites and ground
+   * spots: the clearings), each a clearing of its own the props keep out of.
+   */
+  function placeHazards() {
+    sim.hazards = planHazards(terrain, seed, surface.biome, { start: { x: 0, z: 0 }, clear: sim.clearings });
+    for (const v of sim.hazards?.vents ?? []) sim.clearings.push({ x: v.x, z: v.z, r: VENT_CLEAR });
   }
 
   /**
@@ -1632,7 +1649,7 @@ export function createSim({
         const ai = e.ai;
         ai.cooldown = Math.max(0, ai.cooldown - dt);
         if (ai.mode !== 'latched') {
-          if (ai.cooldown > 0 || e.stun > 0 || riders >= LEECH_MAX || player.cloaked || lureOf(e) || !touching(LATCH_GAP)) continue;
+          if (ai.cooldown > 0 || e.stun > 0 || riders >= LEECH_MAX || player.unseen || lureOf(e) || !touching(LATCH_GAP)) continue;
           ai.mode = 'latched';
           ai.shake = 0;
           ai.offset.set(rng.range(-0.4, 0.4), 0.55, rng.range(0.15, 0.6)).multiplyScalar(player.radius);
@@ -1800,17 +1817,21 @@ export function createSim({
       return;
     }
     const pos = player.flight.position;
+    if (stormy(pos)) { // nothing is seen out of a storm…
+      player.target = null;
+      return;
+    }
     const angleOf = (e) => {
       _v.copy(e.flight.position).sub(pos);
       const d = _v.length();
       return d > TARGET_RANGE || d < 1e-6 ? Infinity : aimDir.angleTo(_v);
     };
-    let current = player.target?.alive ? player.target : null;
+    let current = player.target?.alive && !stormy(player.target.flight.position) ? player.target : null; // …or into one
     let currentAngle = current ? angleOf(current) : Infinity;
     if (currentAngle > TARGET_CONE * TARGET_KEEP) { current = null; currentAngle = Infinity; }
     let best = null, bestAngle = TARGET_CONE;
     for (const e of sim.enemies) {
-      if (!e.alive || e.hidden || e === current) continue;
+      if (!e.alive || e.hidden || e === current || stormy(e.flight.position)) continue;
       const a = angleOf(e);
       if (a < bestAngle) { best = e; bestAngle = a; }
     }
@@ -2383,8 +2404,9 @@ export function createSim({
   function swarmCandidates(aimDir, coneDeg) {
     const pos = player.flight.position, cone = coneDeg * DEG;
     const found = [];
+    if (stormy(pos)) return found;
     for (const e of sim.enemies) {
-      if (!e.alive || e.hidden) continue;
+      if (!e.alive || e.hidden || stormy(e.flight.position)) continue;
       _v.copy(e.flight.position).sub(pos);
       const d = _v.length();
       if (d > TARGET_RANGE || d < 1e-6) continue;
@@ -2741,6 +2763,22 @@ export function createSim({
     });
   }
 
+  /** Whether `p` is inside a sandstorm. */
+  const stormy = (p) => inStorm(sim.hazards, terrain, p.x, p.y, p.z);
+
+  /** A burning vent's fire hurts every ship in its column (untyped: no matchup multiplies it); a gust shoves the player. */
+  function weather(dt) {
+    const h = sim.hazards;
+    for (const ship of [player, ...sim.enemies]) {
+      const p = ship.flight.position;
+      if (ship.alive && inFire(h, p.x, p.y, p.z, ship.radius * COLLIDE_SCALE)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), false);
+    }
+    if (h.gust?.phase === 'blow' && player.alive) {
+      player.flight.velocity.x += h.gust.dir[0] * GUST_PUSH * dt;
+      player.flight.velocity.z += h.gust.dir[1] * GUST_PUSH * dt;
+    }
+  }
+
   function step(dt, controls) {
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
@@ -2752,6 +2790,8 @@ export function createSim({
     }
 
     if (sim.boss) countFighters(sim.boss);
+    if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt)) emit(ev);
+    player.stormed = stormy(player.flight.position);
     lureCreatures();
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
     ward();
@@ -2792,7 +2832,7 @@ export function createSim({
     stepSecondaries(controls, dt);
     stepCreatures(dt);
     stepRings(dt);
-    if (player.alive && !player.cloaked) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
+    if (player.alive && !player.unseen) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
     stepModules(controls, dt);
     stepDrone(dt);
     stepFlares(dt);
@@ -2809,6 +2849,7 @@ export function createSim({
     if (terrain) stepLowFlight(dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
     for (const e of sim.enemies) if (e.alive && e.role === 'coil') grind(e); // a leviathan's body breaks the rocks it passes through
+    if (sim.hazards) weather(dt);
     hatch();
     compactEnemies();
 
