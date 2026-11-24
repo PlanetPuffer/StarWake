@@ -116,7 +116,7 @@ test('no WebGL leaves a working, empty preview', () => {
   const { plan, palette } = look('wayfarer');
   assert.doesNotThrow(() => {
     preview.show(plan, palette);
-    preview.showModel(() => assert.fail('a model built with nowhere to draw it'));
+    preview.play(() => assert.fail('a show staged with nowhere to draw it'));
     preview.clear();
     preview.setView('blueprint');
     preview.resize(400, 300);
@@ -124,78 +124,4 @@ test('no WebGL leaves a working, empty preview', () => {
     preview.stop();
   });
   assert.deepEqual(preview.project([[0, 0, 0], [1, 0, 0]]), [null, null]);
-});
-
-// ---- The Encounters tab's models ----
-
-const { encounterModel } = await import('../src/render/encountermodel.js');
-const { encounterVariants } = await import('../src/sim/encountervariants.js');
-const { ENCOUNTER_IDS } = await import('../src/sim/encounters.js');
-const { RIM_STRENGTH } = await import('../src/render/ships.js');
-const { typeColor } = await import('../src/gen/palettes.js');
-
-const first = (id) => encounterVariants(id, {})[0];
-
-test('every entry has a model, centred, inside the radius it gives', () => {
-  for (const id of ENCOUNTER_IDS) {
-    const { object, radius } = encounterModel(id, first(id));
-    assert.ok(Number.isFinite(radius) && radius > 0, `${id}: radius ${radius}`);
-    object.updateMatrixWorld(true);
-    const sphere = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());
-    assert.ok(sphere.center.length() < radius * 0.02, `${id}: centred at ${sphere.center.toArray()}`);
-    assert.ok(sphere.radius <= radius * 1.0001, `${id}: reaches ${sphere.radius} past its radius ${radius}`);
-    disposeTree(object);
-  }
-});
-
-test("each variant's model is that variant: its design, and a boss's every part's", () => {
-  for (const id of ['dart', 'jelly', 'flak', 'derelict', 'silo', 'carrier', 'ringfort']) {
-    for (const v of encounterVariants(id, {})) {
-      const { object } = encounterModel(id, v);
-      assert.deepEqual(object.userData.design, v.design, `${id}: ${v.key}`);
-      disposeTree(object);
-    }
-  }
-  const leviathan = encounterModel('leviathan', first('leviathan')).object;
-  assert.equal(leviathan.userData.parts, 16, 'the leviathan without its body and nodes'); // 12 segments, 4 nodes
-  assert.equal(encounterModel('carrier', first('carrier')).object.userData.parts, 6);
-});
-
-test('an elite variant carries its strobes, lit by the preview each frame; a plain one has none', () => {
-  const strobes = (object) => {
-    const out = [];
-    object.traverse((o) => { if (o.name === 'strobe') out.push(o); });
-    return out;
-  };
-  const variants = encounterVariants('dart', { dart: 1 });
-  const plain = encounterModel('dart', variants[0]).object;
-  assert.equal(strobes(plain).length, 0);
-  assert.equal(plain.userData.animate, undefined);
-  const elite = encounterModel('dart', variants.find((v) => v.elite)).object;
-  assert.equal(strobes(elite).length, 2);
-  elite.userData.animate(0); // the left strobe's flash starts each beat
-  assert.ok(strobes(elite).some((s) => s.visible), 'no strobe lit');
-  disposeTree(plain);
-  disposeTree(elite);
-});
-
-test("an entry's model wears its type's colour, as the sim's enemy does: its glow, and its rim", () => {
-  const hue = (c) => new THREE.Vector3(c.r, c.g, c.b).normalize(); // the glow's brightness follows its engines
-  for (const id of ENCOUNTER_IDS.filter((id) => typeColor(id))) {
-    const type = new THREE.Color(typeColor(id).hex);
-    const object = encounterModel(id, first(id)).object;
-    const glows = [], rims = [];
-    object.traverse((o) => {
-      if (o.material?.isMeshBasicMaterial && o.material.toneMapped === false) glows.push(o.material.color);
-      if (o.material?.userData.rim) rims.push(o.material.userData.rim.value);
-    });
-    assert.ok(glows.length > 0, `${id}: no glow`);
-    for (const g of glows) {
-      assert.ok(hue(g).distanceTo(hue(type)) < 1e-6, `${id}: glow ${g.getHexString()}, not its type's`);
-    }
-    if (id !== 'mimic') assert.ok(rims.length > 0, `${id}: no rim`); // a mimic is all rock, which wears none
-    const want = type.clone().multiplyScalar(RIM_STRENGTH);
-    for (const rim of rims) assert.ok(rim.equals(want), `${id}: rim ${rim.getHexString()}, not its type's`);
-    disposeTree(object);
-  }
 });

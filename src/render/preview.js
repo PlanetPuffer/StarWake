@@ -1,5 +1,6 @@
-// The dock's preview: one ship (or any model: the Encounters tab's) on a small canvas of its own, separate from the
-// game's, turning slowly or drawn from above as a blueprint (the hull in cyan lines over a faint fill, the hardware solid and never hidden by the hull).
+// The dock's preview: one ship on a small canvas of its own, separate from the game's, turning slowly or drawn from
+// above as a blueprint (the hull in cyan lines over a faint fill, the hardware solid and never hidden by the hull); or
+// the Encounters tab's show, a scene of its own (see show.js).
 // Without WebGL, or while its context is lost, it draws nothing and the dock says so (it is told of each change).
 import * as THREE from 'three';
 import { buildShipMesh, shipGeometries } from './ships.js';
@@ -7,7 +8,7 @@ import { splitHardware } from '../gen/hardware.js';
 
 const FOV = 30;              // degrees, vertical
 const MARGIN = 0.82;         // the ship's sphere fills this much of the narrower half-view
-const TURN_SPEED = 0.35;     // rad/s
+export const TURN_SPEED = 0.35; // rad/s
 const BLUEPRINT = 0x9fe2ff;  // the HUD's cyan
 const EDGE_ANGLE = 30;       // degrees between faces before an edge is drawn
 const TURN_FROM = new THREE.Vector3(0.62, 0.42, 0.66).normalize(); // behind (+z), above and to the right
@@ -22,6 +23,15 @@ export function previewCamera(radius, aspect, view) {
   const d = radius / Math.sin(narrow) / MARGIN;
   if (view === 'blueprint') return { position: [0, d, 0], target: [0, 0, 0], up: [0, 0, -1], fov: FOV };
   return { position: TURN_FROM.clone().multiplyScalar(d).toArray(), target: [0, 0, 0], up: [0, 1, 0], fov: FOV };
+}
+
+/** The preview's lights: a warm key from above, a cool rim from behind, a little fill; the show's scene wears them too. */
+export function previewLights() {
+  const key = new THREE.DirectionalLight(0xfff4e6, 2.6);
+  key.position.set(4, 7, 5);
+  const rim = new THREE.DirectionalLight(0x9fc8ff, 1.1);
+  rim.position.set(-5, 2, -6);
+  return [key, rim, new THREE.AmbientLight(0x2a3550, 0.9), new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6)];
 }
 
 /**
@@ -96,18 +106,20 @@ export function watchContext(canvas, onChange) {
 function blankPreview(canvas) {
   return {
     status: 'none', canvas,
-    show() {}, showModel() {}, clear() {}, setView() {}, resize() {}, start() {}, stop() {},
+    show() {}, play() {}, clear() {}, setView() {}, resize() {}, start() {}, stop() {},
     project: (points) => points.map(() => null),
   };
 }
 
 /**
- * The preview: `show(plan, palette)` sets the ship, `showModel(make)` any other model (`make()` builds it, centred:
- * `{ object, radius }`; the preview frees it when it is replaced, and calls its `userData.animate(t)`, if it has
- * one, each frame it turns), `clear()` nothing, `setView('turn' | 'blueprint')` how a ship is
- * drawn (a model always turns), `resize(w, h)`
- * its size in CSS pixels, `start()` / `stop()` its turning, and `project(points)` where points of the plan land on
- * the canvas, in CSS pixels ([x, y], or null when it cannot draw). `status` is 'ready', 'lost' (the context, until
+ * The preview: `show(plan, palette)` sets the ship; `play(make)` a show in its place (`make(compile)` stages it: `{
+ * scene, camera, frame(dt, width, height), dispose() }`, see show.js, calling `compile(scene, camera)` to ready its
+ * shaders whenever it stages; the preview draws its scene through its camera, frames it each animation frame with the
+ * canvas's size in device pixels, disposes of it when it is replaced, and stages it afresh when a lost context comes
+ * back); `clear()` nothing; `setView('turn' | 'blueprint')` how a ship is drawn (a show has its own camera);
+ * `resize(w, h)` its size in CSS pixels; `start()` / `stop()` its animation frames (a ship's turning, a show's
+ * running); and `project(points)` where points of the ship's plan land on the canvas, in CSS pixels ([x, y], or null
+ * when it cannot draw). `status` is 'ready', 'lost' (the context, until
  * it comes back) or 'none' (no WebGL); `onChange()` hears it change.
  */
 export function createPreview({ onChange = () => {} } = {}) {
@@ -124,15 +136,12 @@ export function createPreview({ onChange = () => {} } = {}) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 1000);
-  const key = new THREE.DirectionalLight(0xfff4e6, 2.6);
-  key.position.set(4, 7, 5);
-  const rim = new THREE.DirectionalLight(0x9fc8ff, 1.1);
-  rim.position.set(-5, 2, -6);
-  scene.add(key, rim, new THREE.AmbientLight(0x2a3550, 0.9), new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6));
+  scene.add(...previewLights());
   const pivot = new THREE.Group(); // turns the ship; the model sits in it
   scene.add(pivot);
 
-  let build = null, radius = 0, view = 'turn', model = null; // build(view) makes the model to show
+  let build = null, radius = 0, view = 'turn', model = null; // build(view) makes the ship to show
+  let make = null, playing = null; // make(compile) stages the show to play, in place of a ship
   let width = 0, height = 0;
   let running = false, frameId = 0, last = 0;
 
@@ -149,8 +158,15 @@ export function createPreview({ onChange = () => {} } = {}) {
   }
 
   function draw() {
-    if (!context.lost && model && width) renderer.render(scene, camera);
+    if (context.lost || !width) return;
+    if (playing) renderer.render(playing.scene, playing.camera);
+    else if (model) renderer.render(scene, camera);
   }
+
+  /** The show, moved on `dt` seconds and framed for the canvas as it is now. */
+  const play = (dt) => playing.frame(dt, canvas.width, canvas.height);
+  /** A show's shaders, readied as it stages, so its first shot or blast stalls no frame. */
+  const compile = (s, c) => renderer.compile(s, c);
 
   function rebuild() {
     if (model) {
@@ -158,10 +174,17 @@ export function createPreview({ onChange = () => {} } = {}) {
       disposeTree(model);
       model = null;
     }
-    if (!build || context.lost) return;
-    model = build(view);
-    pivot.add(model);
-    frame();
+    playing?.dispose();
+    playing = null;
+    if (context.lost) return;
+    if (make) {
+      playing = make(compile);
+      if (width) play(0);
+    } else if (build) {
+      model = build(view);
+      pivot.add(model);
+      frame();
+    }
     draw();
   }
 
@@ -169,8 +192,8 @@ export function createPreview({ onChange = () => {} } = {}) {
     frameId = requestAnimationFrame(tick);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (view === 'turn') pivot.rotation.y += TURN_SPEED * dt;
-    model?.userData.animate?.(now / 1000); // an elite's strobes
+    if (playing && !context.lost && width) play(dt);
+    else if (view === 'turn') pivot.rotation.y += TURN_SPEED * dt;
     draw();
   }
 
@@ -184,6 +207,7 @@ export function createPreview({ onChange = () => {} } = {}) {
     get status() { return context.lost ? 'lost' : 'ready'; },
     canvas,
     show(plan, palette) {
+      make = null;
       build = (v) => {
         radius = plan.radius;
         if (v === 'blueprint') return blueprintGroup(plan, palette);
@@ -193,23 +217,21 @@ export function createPreview({ onChange = () => {} } = {}) {
       };
       rebuild();
     },
-    showModel(make) {
-      build = () => {
-        const made = make();
-        radius = made.radius;
-        return made.object;
-      };
+    play(m) {
+      build = null;
+      make = m;
       rebuild();
     },
     clear() {
       build = null;
+      make = null;
       rebuild();
     },
     setView(v) {
       if (v === view) return;
       view = v;
       pivot.rotation.y = 0;
-      rebuild();
+      if (build) rebuild(); // a show is drawn the same either way
     },
     resize(w, h) {
       if (!(w > 0 && h > 0)) return;
@@ -217,7 +239,8 @@ export function createPreview({ onChange = () => {} } = {}) {
       height = h;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
-      frame();
+      if (playing) play(0);
+      else frame();
       draw();
     },
     start() {

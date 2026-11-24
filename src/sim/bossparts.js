@@ -1,9 +1,8 @@
 // A boss's parts: which ships it carries, their plans, and where each is mounted, from its plan and look alone. The
-// sim pins these on when a boss arrives; the dock places them at rest to show a boss whole.
-import { Quaternion, Vector3 } from 'three';
+// sim pins these on when a boss arrives.
 import { createRng } from '../core/rng.js';
 import { planShip } from '../gen/shipplan.js';
-import { SPACING, TRAIL_STEP, createMount, createTrail, pin } from './boss.js';
+import { SPACING, TRAIL_STEP } from './boss.js';
 
 /**
  * The parts of a boss planned as `hostPlan` with look `look`, in the order the sim adds them: `[{ role, plan,
@@ -49,21 +48,3 @@ export const mountOn = (mount, ships) => ({
   on: typeof mount.on === 'number' ? ships[mount.on] : null,
   under: typeof mount.under === 'number' ? ships[mount.under] : null,
 });
-
-/**
- * Where each of `parts` (bossParts of `hostPlan`) sits on a host at rest at the origin, unturned, its body laid
- * straight behind: `[{ position, quaternion }]` as arrays. The sim's own seating (pin) places them.
- */
-export function partPoses(hostPlan, parts) {
-  const rest = () => ({ position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() });
-  const host = { flight: rest() };
-  host.trail = createTrail(host.flight, trailLength(parts));
-  const seated = [];
-  for (const p of parts) {
-    const ship = { radius: p.plan.radius, flight: rest(), ai: {} };
-    ship.mount = createMount(host, mountOn(p.mount, seated));
-    pin(ship);
-    seated.push(ship);
-  }
-  return seated.map((s) => ({ position: s.flight.position.toArray(), quaternion: s.flight.quaternion.toArray() }));
-}
