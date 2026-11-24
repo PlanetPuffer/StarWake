@@ -3,11 +3,11 @@
 // never touches a run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { encounterVariants } from '../src/sim/encountervariants.js';
-import { OPENING, SHOW_GAP, SHOW_LOOP, stageShow } from '../src/sim/show.js';
+import { FLOOR, OPENING, SHOW_GAP, SHOW_LOOP, stageShow } from '../src/sim/show.js';
 import { showControls } from '../src/sim/showpilot.js';
-import { ROLE_STATS } from '../src/sim/ai.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ELITE_HULL, createSim } from '../src/sim/world.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
@@ -39,14 +39,22 @@ function play(show, seconds, each = () => {}) {
 /** The acts: events an encounter's weapons, launches and contacts send. */
 const ACTS = new Set([
   'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid',
-  'leechLatch', 'mimicWake', 'leviathanCharge', 'leviathanBite', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn', 'playerHit',
+  'leechLatch', 'mimicWake', 'leviathanCharge', 'leviathanBite', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
 ]);
+const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
+/** The encounter's own ships among the staged: those of its role, and a boss's parts (not a shield drone's darts). */
+const ownShips = (id, show) => show.staged.ships.filter((e) => e.role === id || e.mount);
 /**
- * Whether an event is the encounter acting: an act of the enemy's, or of one of the staged ships by its id, or a
- * launch (a ship spawned whose parent is staged: a hive's spore).
+ * Whether an event is one of the encounter's own (`own`) acting: an act it sends by its id, or that starts at it, or
+ * a launch (a ship spawned whose parent it is: a hive's spore).
  */
-const isAct = (ev, ids) => (ev.type === 'spawn' && ids.has(ev.ship.parent))
-  || (ACTS.has(ev.type) && ev.owner !== 'player' && (ev.owner === 'enemy' || ids.has(ev.id) || ev.type === 'playerHit'));
+function isAct(ev, own) {
+  if (ev.type === 'spawn') return own.some((e) => e.id === ev.ship.parent);
+  if (!ACTS.has(ev.type) || ev.owner === 'player') return false;
+  if (own.some((e) => e.id === ev.id)) return true;
+  const at = ev.from ?? ev.pos;
+  return ev.owner === 'enemy' && Boolean(at) && own.some((e) => e.flight.position.distanceTo(at) < e.radius + SOURCE_NEAR);
+}
 /** The encounters with no weapon: their act is to be hit (a 'hit' on them, or hp lost). */
 const UNARMED = new Set(['generator', 'radar', 'relay', 'mast', 'silo']);
 /** The encounters whose act is to die: a rammer's blast, spores popping or withering, a row going up, a derelict cracking. */
@@ -91,6 +99,8 @@ test('the usual groups: darts three, fins a shoal, spores a brood, the shield dr
   assert.equal(count('sniper'), 1);
   assert.equal(stage('tank').staged.structures.length, 3);
   assert.equal(stage('mast').staged.structures.length, 1);
+  const row = stage('tank').sim;
+  assert.deepEqual([row.sites.length, row.sites[0].x, row.sites[0].z], [1, 0, 0], 'the row stands on one site, on the levelled centre');
   const barb = stage('barbshell');
   assert.ok(barb.staged.ships[0].ai.perch, 'clamped to its rock');
   assert.equal(barb.staged.rocks.length, 1);
@@ -108,24 +118,25 @@ test('every encounter, at every variant, acts within 20 s, and nothing staged di
   for (const id of ENCOUNTER_IDS) {
     for (const variant of variantsOf(id)) {
       const show = stage(id, variant);
-      const ids = stagedIds(show);
+      const own = ownShips(id, show), ownIds = new Set(own.map((e) => e.id));
       const start = { ships: [...show.staged.ships], structures: [...show.staged.structures], rocks: [...show.staged.rocks] };
-      const hidden = new Set(start.ships.filter((e) => e.hidden).map((e) => e.id));
+      const hidden = new Set(own.filter((e) => e.hidden).map((e) => e.id));
       let actedAt = null;
       const events = play(show, 20, (ev) => {
         if (actedAt !== null) return;
-        const unveiled = start.ships.some((e) => hidden.has(e.id) && !e.hidden);
-        const ran = start.ships.some((e) => e.ai?.shoal?.mode === 'run'); // a needlefin shoal's run at the stand-in
-        const hit = UNARMED.has(id) && (ev.some((e) => e.type === 'hit' && ids.has(e.targetId)) || start.structures.some((s) => s.hp < s.hpMax));
-        const died = DIES.has(id) && [...start.ships, ...start.structures, ...start.rocks].some((t) => !t.alive); // dying is its act
-        if (ev.some((e) => isAct(e, ids)) || unveiled || ran || hit || died) actedAt = show.sim.time;
+        const unveiled = own.some((e) => hidden.has(e.id) && !e.hidden);
+        const ran = own.some((e) => e.ai?.shoal?.mode === 'run'); // a needlefin shoal's run at the stand-in
+        const warded = start.ships.some((e) => e.alive && ownIds.has(e.wardedBy)); // a shield drone warding its darts
+        const hit = UNARMED.has(id) && (ev.some((e) => e.type === 'hit' && ownIds.has(e.targetId)) || start.structures.some((s) => s.hp < s.hpMax));
+        const died = DIES.has(id) && [...own, ...start.structures, ...start.rocks].some((t) => !t.alive); // dying is its act
+        if (ev.some((e) => isAct(e, own)) || unveiled || ran || warded || hit || died) actedAt = show.sim.time;
       });
       assert.ok(actedAt !== null, `${id} ${variant.key}: no act in 20 s (${[...new Set(events.map((e) => e.type))].join(', ')})`);
       if (!show.ended) play(show, SHOW_LOOP - 20);
+      assert.ok(show.sim.player.alive, `${id} ${variant.key}: the stand-in died`);
       if (DIES.has(id)) continue;
       const dead = [...start.ships.filter((e) => !e.alive).map((e) => e.role), ...start.structures.filter((s) => !s.alive).map((s) => s.kind)];
       assert.deepEqual(dead, [], `${id} ${variant.key}: died in its show`);
-      assert.ok(show.sim.player.alive, `${id}: the stand-in died`);
     }
   }
 });
@@ -152,6 +163,23 @@ const snapshot = (sim) => JSON.stringify({
   rocks: sim.asteroids.map((a) => [a.alive, a.hp]), structures: sim.structures.map((s) => [s.alive, s.hp]),
 });
 
+/** A run's sim (sector 3, its waves coming) and how the isolation test flies it. */
+const runSim = () => createSim({ seed: 21, environment: 'belt', sector: { number: 3, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+const steer = (sim) => controls(sim, { throttle: 1, fire: sim.time > 5 });
+const RUN_STEPS = 900;
+/**
+ * The run's sim stepped alone, as this file loads: before any test stages a show, so whatever a show might write
+ * where a run could read it (at staging or stepping) cannot already be in it. Each step's event types, and the end.
+ */
+const ALONE = (() => {
+  const sim = runSim(), events = [];
+  for (let i = 0; i < RUN_STEPS; i++) {
+    sim.step(DT, steer(sim));
+    events.push(sim.drainEvents().map((e) => e.type));
+  }
+  return { events, state: snapshot(sim) };
+})();
+
 test('the same staging gives the same states, step for step', () => {
   for (const [id, phase] of [['dart', 1], ['mimic', 1], ['flak', 1], ['carrier', 2], ['ringfort', 3]]) {
     const a = stage(id, variantsOf(id)[0], phase), b = stage(id, variantsOf(id)[0], phase);
@@ -174,18 +202,15 @@ test('the pilot draws nothing: asking it again changes nothing', () => {
   assert.equal(snapshot(once.sim), snapshot(often.sim));
 });
 
-test("a show never touches a run: a run's sim stepped alone and stepped beside a show end the same", () => {
-  const runSim = () => createSim({ seed: 21, environment: 'belt', sector: { number: 3, boss: 'carrier', hull: null, score: 0, slot: 0 } });
-  const alone = runSim(), beside = runSim();
+test("a show never touches a run: a run's sim stepped alone and stepped beside shows end the same", () => {
+  const beside = runSim();
   const shows = ['dart', 'jelly', 'carrier', 'flak', 'derelict'].map((id) => stage(id));
-  const steer = (sim) => controls(sim, { throttle: 1, fire: sim.time > 5 });
-  for (let i = 0; i < 900; i++) {
-    alone.step(DT, steer(alone));
+  for (let i = 0; i < RUN_STEPS; i++) {
     for (const show of shows) show.step(DT);
     beside.step(DT, steer(beside));
-    assert.deepEqual(alone.drainEvents().map((e) => e.type), beside.drainEvents().map((e) => e.type), `apart at step ${i}`);
+    assert.deepEqual(beside.drainEvents().map((e) => e.type), ALONE.events[i], `apart at step ${i}`);
   }
-  assert.equal(snapshot(alone), snapshot(beside));
+  assert.equal(snapshot(beside), ALONE.state);
 });
 
 test('a show ends at SHOW_LOOP, or SHOW_GAP after the act that ends it', () => {
@@ -236,17 +261,68 @@ test('point defense is lent a stock seeker when the loadout has no missile or mi
   assert.equal(stage('pointdef', variantsOf('pointdef')[0], 1, swarm).sim.player.secondaries[0].id, 'swarm');
   assert.equal(stage('flak', variantsOf('flak')[0], 1, lance).sim.player.secondaries[0].id, 'lance', 'nothing lent elsewhere');
   assert.equal(lance.secondaries[0].id, 'lance', 'the loadout handed in is untouched');
+  // The stand-in fires only its selected secondary, the first armed: a seeker behind a lance is never fired, so lend.
+  const behind = stage('pointdef', variantsOf('pointdef')[0], 1, mergeLoadout({ ...DEFAULT_LOADOUT, secondarySlots: 2, secondaries: [{ id: 'lance', level: 2 }, { id: 'seeker', level: 1 }, null] }));
+  const fired = behind.sim.player.secondaries[behind.sim.player.selected];
+  assert.equal(fired.id, 'seeker', `it fires a ${fired.id}`);
+  assert.ok(play(behind, 20).some((e) => e.type === 'intercept'), 'it intercepts the seeker behind the lance');
+  const first = stage('pointdef', variantsOf('pointdef')[0], 1, { ...DEFAULT_LOADOUT, secondarySlots: 2, secondaries: [null, { id: 'seeker', level: 2 }, null] });
+  assert.deepEqual(first.sim.player.secondaries.map((w) => [w.id, w.level, w.slot]), [['seeker', 2, 1]], 'the first armed is a seeker: nothing lent');
 });
 
 test('a show takes its ship, loadout and tuning by value, and its sim floors the stand-in and the encounter', () => {
   const show = stage('gunboat');
-  assert.equal(show.sim.player.dmg.floor, 0.25);
-  assert.ok(show.staged.ships.every((e) => e.dmg.floor === 0.25));
+  assert.equal(show.sim.player.dmg.floor, FLOOR);
+  assert.ok(show.staged.ships.every((e) => e.dmg.floor === FLOOR));
   const boss = stage('ringfort', variantsOf('ringfort')[0], 2);
   assert.ok(Math.abs(boss.sim.boss.dmg.floor - (BOSS_PHASES.ringfort[2].at + 0.02)) < 1e-9);
-  assert.ok(boss.staged.ships.filter((e) => e.mount).every((p) => p.dmg.floor === 0.25));
+  assert.ok(boss.staged.ships.filter((e) => e.mount).every((p) => p.dmg.floor === FLOOR));
   assert.equal(stage('carrier', variantsOf('carrier')[0], 3).sim.boss.dmg.floor, 0.05);
-  assert.equal(stage('silo').staged.structures[0].floor, 0.25);
+  assert.equal(stage('silo').staged.structures[0].floor, FLOOR);
   assert.equal(stage('tank').staged.structures[0].floor, 0, 'a row is free to go up');
-  assert.ok(!ROLE_STATS.dart.moored);
+});
+
+/** Player bolts of `damage` at `ship` from six sides, from just outside its own hull (inside a ringfort's rings). */
+function pound(sim, ship, damage) {
+  const c = ship.flight.position, reach = (ship.hull?.reach ?? ship.radius) + 4;
+  for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+    const from = c.clone().addScaledVector(new Vector3(...d), reach);
+    sim.projectiles.spawn({ pos: from, vel: c.clone().sub(from).normalize().multiplyScalar(600), damage, owner: 'player', life: 1, radius: 0.6 });
+  }
+}
+
+test("a boss under fire that would kill it stops at its floor, in its phase, in every phase", () => {
+  for (const id of BOSSES) {
+    for (const phase of [1, 2, 3]) {
+      const show = stage(id, variantsOf(id)[0], phase);
+      const boss = show.sim.boss;
+      for (let k = 0; k < 20 && boss.dmg.hull > boss.dmg.floor * boss.dmg.hullMax + 1e-6; k++) {
+        pound(show.sim, boss, 1e9);
+        play(show, 0.25);
+      }
+      assert.ok(boss.alive, `${id} phase ${phase}: died`);
+      assert.ok(Math.abs(boss.dmg.hull / boss.dmg.hullMax - boss.dmg.floor) < 1e-9, `${id} phase ${phase}: hull at ${(boss.dmg.hull / boss.dmg.hullMax).toFixed(3)}, floor ${boss.dmg.floor}`);
+      assert.equal(boss.phase, phase, `${id}: left phase ${phase}`);
+    }
+  }
+});
+
+test("a boss's phase is entered through the sim's own phase change: the ovarch's third sheds its plates", () => {
+  const show = stage('ovarch', variantsOf('ovarch')[0], 3);
+  assert.ok(show.sim.boss.parts.some((p) => p.role === 'plate'), 'it had plates');
+  assert.ok(show.sim.boss.parts.filter((p) => p.role === 'plate').every((p) => !p.alive));
+  assert.ok(!show.staged.ships.some((e) => e.role === 'plate'), 'no shed plate is staged');
+  assert.ok(stage('ovarch', variantsOf('ovarch')[0], 2).staged.ships.some((e) => e.role === 'plate'), 'phase 2 keeps them');
+});
+
+test("a latched leech's drain never takes the stand-in under its floor", () => {
+  const show = stage('leech');
+  const d = show.sim.player.dmg;
+  d.shield = d.shieldMax = 0;
+  d.hull = FLOOR * d.hullMax;
+  let latched = false;
+  play(show, 10, (ev) => { latched ||= ev.some((e) => e.type === 'leechLatch'); });
+  assert.ok(latched, 'it latched');
+  assert.ok(show.sim.player.alive);
+  assert.ok(d.hull >= FLOOR * d.hullMax - 1e-9, `hull ${d.hull} under its floor`);
 });

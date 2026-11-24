@@ -22,8 +22,8 @@ const BAND_FLOOR = 0.02;       // a boss's floor sits this share of its hull ove
 const LAST_FLOOR = 0.05;       // …and in its last phase, at this
 const SPACE = 'belt';          // where the show's space entries fly…
 const GROUND = 'ice';          // …and the ground its ground entries stand on: dry, and gentle enough to pass low over
-const AHEAD = 300;             // a flier is staged this far ahead of the stand-in (a mimic wakes once it closes, after the opening)…
-const MOORED = 300;            // …a hostile satellite this far…
+const AHEAD = 300;             // a flier or hostile satellite is staged this far ahead of the stand-in (a mimic
+                               // wakes once it closes, just after the opening)…
 const DERELICT_AT = 160;       // …a derelict this far…
 const PERCH = [340, 40];       // …and the barbshell's rock this far, this big (PERCH_ROCK and PERCH_RANGE in the world)
 const ROW = 3;                 // a tank or pod row: this many, ROW_GAP apart (LAYOUTS' rows)
@@ -41,15 +41,21 @@ const LENDS = Object.freeze({
 
 const SECTION = new Map(ENCOUNTER_SECTIONS.flatMap((s) => s.ids.map((id) => [id, s.title])));
 
-/** `loadout` with `id`'s lent weapon in its first secondary slot when it arms none of the weapons `id` answers. */
+/**
+ * `loadout` with `id`'s lent weapon in its first secondary slot unless the secondary the stand-in fires (its selected
+ * one: the first armed, since the pilot never selects another) is one `id` answers.
+ */
 function lend(id, loadout) {
   const rule = LENDS[id];
-  const armed = loadout.secondaries.slice(0, loadout.secondarySlots).filter(Boolean);
-  if (!rule || armed.some((s) => rule.answers.includes(s.id))) return loadout;
+  const fired = loadout.secondaries.slice(0, loadout.secondarySlots).find(Boolean);
+  if (!rule || (fired && rule.answers.includes(fired.id))) return loadout;
   return { ...loadout, secondarySlots: Math.max(1, loadout.secondarySlots), secondaries: [rule.lend, ...loadout.secondaries.slice(1)] };
 }
 
-/** The ships of `id`'s variant staged in `sim`: its usual group (with what it needs beside it), its lead kitted if elite. */
+/**
+ * The ships of `id`'s variant staged in `sim`: its usual group (a hostile satellite alone, moored where it spawns),
+ * with what it needs beside it, its lead kitted if elite.
+ */
 function stageGroup(sim, id, variant) {
   const at = new Vector3(0, 0, -AHEAD);
   let group;
@@ -96,11 +102,13 @@ export function stageShow({ id, variant, phase = 1, ship, loadout, tuning }) {
     const level = sim.terrain.surfaceAt(0, 0);
     sim.player.flight.position.set(0, level + RUN_IN[0], RUN_IN[1]);
     if (Object.hasOwn(STRUCTURES, id)) {
-      const n = STRUCTURES[id].blast ? ROW : 1; // what goes up stands in a row, to go up in its chain
-      for (let k = 0; k < n; k++) sim.placeStructure(id, (k - (n - 1) / 2) * ROW_GAP, 0, 0);
+      // What goes up stands in a row, to go up in its chain, placed from its middle out so its site opens on the
+      // levelled centre.
+      const n = STRUCTURES[id].blast ? ROW : 1;
+      const along = Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * ROW_GAP).sort((a, b) => Math.abs(a) - Math.abs(b));
+      for (const x of along) sim.placeStructure(id, x, 0, 0);
     } else sim.spawnGround(id, 0, 0, variant.look, { objective: false });
   } else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
-  else if (id === 'relay' || id === 'tender') sim.spawnEnemy(id, new Vector3(0, 0, -MOORED), undefined, variant.look);
   else if (id !== 'derelict') stageGroup(sim, id, variant);
 
   const staged = { ships: sim.enemies.filter((e) => e.alive), structures: [...sim.structures], rocks: [...sim.asteroids] };

@@ -160,8 +160,8 @@ export const ACE_NAMES = Object.freeze(['VEX', 'SABLE', 'KORRIN', 'MARROW', 'ASH
 export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 
 const MAX_PROJECTILES = 400;
-const EXTRA_ASTEROIDS = 200;
-const BARE_SPIN = 0.1;       // rad/s: a bare field's rocks tumble this fast (a derelict's own tumble is 0.04–0.2) // the rock list holds at most this many more than the field starts with
+const EXTRA_ASTEROIDS = 200; // the rock list holds at most this many more than the field starts with
+const BARE_SPIN = 0.1;       // rad/s: a bare field's rocks tumble this fast (a derelict's own tumble is 0.04–0.2)
 const BOLT_RADIUS = 0.6;
 const DRONE_STATION = [7, 3, 6]; // the wingman drone keeps 7 right, 3 up and 6 back of the player (the nose is -z)
 const DRONE_FOLLOW = 6;          // per second: how fast it eases back onto that station
@@ -611,7 +611,7 @@ export function createSim({
      * if the sim is on a surface, or if there is no room. `look` builds it, hull and parts; without one, spawnEnemy
      * draws it from the sim's stream.
      */
-    spawnBoss(position, role = 'carrier', look = undefined) {
+    spawnBoss(position, role = 'carrier', look) {
       if (sim.boss || terrain) return null; // bosses stay in space
       const pos = position ?? findBossSpot();
       const host = sim.spawnEnemy(role, pos, undefined, look);
@@ -633,7 +633,7 @@ export function createSim({
      * lead's heading, which the wingmen share; `look` the group's design and livery, else one drawn from the sim's
      * stream. Returns what spawned.
      */
-    spawnGroup(role, position, limit = Infinity, quaternion = undefined, look = null) {
+    spawnGroup(role, position, limit = Infinity, quaternion, look) {
       if (limit < 1) return [];
       look ??= rng.int(0, 0xffffffff);
       const at = position ?? (ROLE_STATS[role].disguised ? findLurk() : undefined); // a disguised creature lurks ahead
@@ -1987,13 +1987,13 @@ export function createSim({
     }
   }
 
-  /** `e` with `k` times its hull and shield (an elite, or an ace). */
   /** Enemy `e` is an elite: ELITE_HULL times its hull and shield. */
   function makeElite(e) {
     e.elite = true;
     toughen(e, ELITE_HULL);
   }
 
+  /** `e` with `k` times its hull and shield (an elite, or an ace). */
   function toughen(e, k) {
     const d = e.dmg;
     d.hull *= k;
@@ -2820,8 +2820,8 @@ export function createSim({
 
   /**
    * A structure loses `amount` of damage of `kind` at its class's entry, times its breach (cover never loses any), never
-   * past its floor (a share of its hp, 0 unless the show sets one), and goes down at none left. Only the player hurts structures. Returns how the hit reads (see matchups.js): null for
-   * cover, a fallen structure or a plain hit.
+   * past its floor (a share of its hp, 0 unless the show sets one), and goes down at none left. Only the player hurts
+   * structures. Returns how the hit reads (see matchups.js): null for cover, a fallen structure or a plain hit.
    */
   function hurtStructure(s, amount, kind = null) {
     if (!s.alive || s.hp === Infinity) return null;

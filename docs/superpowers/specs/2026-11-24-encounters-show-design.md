@@ -446,15 +446,16 @@ The show's sim, in node only. `src/sim/show.js` (`stageShow`, `OPENING`, `SHOW_L
   or pod row is free to chain, since that is its act.
 - **`placeStructure` joins the site whose pad it stands on, else opens its own** at the ground's height there, paved
   as the first `LAYOUTS` kind that stands that structure (an outpost for a tank, mast or silo; a nest for a pod). A
-  row of three shares one site, so no pads are drawn over each other. It stands on the ground as it is: the bare
-  surface's centre is level.
+  row of three shares one site, so no pads are drawn over each other; the show places it from its middle out, so the
+  site opens on the bare surface's levelled centre. It stands on the ground as it is.
 - **A bare field's rocks** tumble about the up axis at 0.1 rad/s (inside a derelict's own 0.04–0.2), as variant 0. A
   bare sim with a sector is refused.
 - **The ground is ice:** dry, and gentle enough to pass low over. Over the rocky biome the stand-in scraped its
   floor on the hills within 4 s.
 - **Where things stand:** the stand-in at the origin heading -Z in space; over the ground 420 out and 90 up, heading
   in. Fliers 300 ahead (a mimic then wakes at its 130 just after the opening, at about 3 s; at 220 it woke at 1.6 s);
-  a relay or tender moored 300 ahead; a derelict of the middling radius 160 ahead; the barbshell's rock 40 in radius,
+  a relay or tender the same way, by `spawnGroup`, whose lone path is the `spawnEnemy` the table above names, moored
+  where it spawns; a derelict of the middling radius 160 ahead; the barbshell's rock 40 in radius,
   340 ahead (inside `PERCH_RANGE`); the shield drone with a dart pack of the first dart design, 25 behind it; a brood
   of spores in a ring 8 apart.
 - **The barbshell's rock can break** under the stand-in's misses (at about 23 s), and the barbshell goes loose, as it
@@ -469,14 +470,18 @@ The show's sim, in node only. `src/sim/show.js` (`stageShow`, `OPENING`, `SHOW_L
 - **`ended`** is `SHOW_LOOP` after staging, or `SHOW_GAP` after every ship, structure and rock staged at the start is
   gone.
 - **The lent-weapon table** is `LENDS[id] = { answers, lend }`: point defense answers seekers, swarms, penetrators
-  and mines, and lends a level 1 seeker.
-- **What the tests count as an act:** an event of an enemy's weapons, launches and contacts (the list in
-  `tests/show.test.js`); a launch is a spawn whose parent is staged (a hive's spores); a hidden encounter showing
-  itself (a veilwing unveiling); a needlefin shoal's run, which has no event of its own; for an encounter with no
-  weapon (generator, radar, relay, mast, silo), the stand-in's hits on it; for one whose act is to die (rammer, spore,
-  tank, pod, derelict), its death.
+  and mines, and lends a level 1 seeker. It asks of the secondary the stand-in fires, not the loadout: the pilot
+  never selects, so it fires the first armed one, and a seeker in a second slot behind a lance would never fly. Then
+  the seeker goes in the first slot.
+- **What the tests count as an act,** always the encounter's own (its role's ships, or a boss's parts; never a
+  shield drone's darts or a launched fighter): an event of its weapons, launches and contacts (the list in
+  `tests/show.test.js`) sent by its id or starting at it; a launch, a spawn whose parent it is (a hive's spores); it
+  showing itself (a veilwing unveiling); a needlefin shoal's run and a shield drone's ward, which have no event of
+  their own; for an encounter with no weapon (generator, radar, relay, mast, silo), the stand-in's hits on it; for one
+  whose act is to die (rammer, spore, tank, pod, derelict), its death. A hit on the stand-in is not counted: it may be
+  the ground's or a rock's.
 
-**Every `destroy(` in `world.js`, and what stops it** (lines at this PR's first commit):
+**Every `destroy(` in `world.js`, and what stops it** (lines as this PR leaves it):
 
 | Where | What | In the show |
 |---|---|---|

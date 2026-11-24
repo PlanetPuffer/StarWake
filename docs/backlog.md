@@ -216,3 +216,16 @@ it), and add new deferred findings here in the PR that defers them.
 - A purchase that fills a kind disables its button, and keyboard focus drops to the page; a Tab-and-Enter buyer has to Tab back in. Moving focus to the next enabled offer (or using `aria-disabled` so the button keeps focus) would fix it.
 - "A purchase never shifts the route cards" holds by construction (each draw hashes its own label, and `routeCards` reads neither `spent` nor the carry); nothing pins `routeCards`' output for a fixed seed, so a change to it would go unnoticed by these tests. A golden test of a few seeds' cards would pin it.
 - `offerText` gives an `'unknown'` refusal no words, leaving its button enabled; the strip only shows the warp's own offers, so it never sees one.
+
+## Encounters, part 2
+
+- A rammer's show lasts about 4 s: it blows at 1.8 s, inside the opening, then the loop waits SHOW_GAP. PR 3's camera
+  may want it staged farther out, so its run reads before it goes up.
+- The barbshell's rock breaks under the stand-in's fire at about 23 s (kept as the sim's own reaction); after that
+  the barbshell flies unperched for the rest of the loop.
+- The stand-in rarely lands hits on fast fliers (in 40 s: a strafer 4, a veilwing 2). The show still reads, since
+  the act is theirs, but a lead on its aim would make the exchange two-sided.
+- The act test still counts a needlefin shoal's run and a shield drone's ward by their state, since neither sends
+  an event; an event for each would let the test read the event stream alone.
+- The beam tower takes the stand-in to its floor at about 16 s with its real beam. Nothing breaks (the floor holds),
+  but its show spends its last 24 s at the floor; a shorter pass under the beam, or a loop sized per entry, would fix it.
