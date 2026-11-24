@@ -324,3 +324,21 @@ test('the docked drone hides while the drone is out, and the overdrive fins glow
   const bare = buildShipMesh(planShip(createRng(6), 'wayfarer'), palette);
   assert.doesNotThrow(() => { bare.userData.setDocked(false); bare.userData.setHeat(1); }, 'a ship without the pieces throws');
 });
+
+test("a radar's dish turns on its mast while its plinth stands still", async () => {
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+  globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+  const { buildShipMesh } = await import('../src/render/ships.js');
+  const { pickPalette } = await import('../src/gen/palettes.js');
+  const plan = planShip(createRng(3), 'radar');
+  assert.ok(plan.parts.some((p) => p.turns) && plan.parts.some((p) => !p.turns), 'nothing turns, or everything does');
+  assert.ok(plan.parts.filter((p) => p.kind === 'base').every((p) => !p.turns), 'the plinth turns');
+  assert.ok(plan.parts.filter((p) => p.kind === 'dish').every((p) => p.turns), 'the dish stands still');
+  const mesh = buildShipMesh(plan, { ...pickPalette(createRng(3), 'player'), finish: 'flesh' });
+  const still = mesh.children.filter((m) => m.isMesh).map((m) => m.matrix.clone());
+  mesh.userData.setTurn(1.2);
+  const turner = mesh.children.find((m) => m.isGroup);
+  assert.ok(turner && Math.abs(turner.rotation.y - 1.2) < 1e-9, 'no turning part');
+  assert.ok(turner.children.length > 0);
+  mesh.children.filter((m) => m.isMesh).forEach((m, i) => assert.ok(m.matrix.equals(still[i]), 'a standing part moved'));
+});

@@ -1095,17 +1095,17 @@ function pointDefenseDesign(r) {
   return { design: 'pointdef', parts, engines: [], guns, foot };
 }
 
-/** A radar dish: a wide dish on a yoke over a mast, a feed horn on struts before it, on a plinth. No guns. */
+/** A radar dish: a wide dish on a yoke over a mast, a feed horn on struts before it, on a plinth. No guns. The yoke and all above it turn. */
 function radarDesign(r) {
   const dish = r.range(4.2, 5);
   const parts = [
     part('base', 'chamfer', [2.6, 0.8, 2.6], [0, 0.4, 0], { material: 'dark' }),
     part('mast', 'cylinder', [0.6, 0.6, 2.4], [0, 2, 0], { rot: UPRIGHT, material: 'dark' }),
-    part('yoke', 'box', [1.6, 0.3, 0.3], [0, 3.2, 0], { material: 'dark' }),
-    part('dish', 'ring', [dish, dish, 0.3], [0, 4.6, 0], { rot: [0.35, 0, 0] }),
-    part('dish', 'disc', [dish * 0.85, dish * 0.85, 0.01], [0, 4.6, 0.05], { rot: [0.35, 0, 0], material: 'accent' }),
-    part('strut', 'box', [0.08, 0.08, 1.8], [0.5, 4.9, -0.9], { mirror: true, rot: [0.35, 0, 0], material: 'dark' }),
-    spot(0.45, [0, 5.2, -1.7]),
+    part('yoke', 'box', [1.6, 0.3, 0.3], [0, 3.2, 0], { material: 'dark', turns: true }),
+    part('dish', 'ring', [dish, dish, 0.3], [0, 4.6, 0], { rot: [0.35, 0, 0], turns: true }),
+    part('dish', 'disc', [dish * 0.85, dish * 0.85, 0.01], [0, 4.6, 0.05], { rot: [0.35, 0, 0], material: 'accent', turns: true }),
+    part('strut', 'box', [0.08, 0.08, 1.8], [0.5, 4.9, -0.9], { mirror: true, rot: [0.35, 0, 0], material: 'dark', turns: true }),
+    spot(0.45, [0, 5.2, -1.7], { turns: true }),
   ];
   const foot = sink(parts, [], 1.0);
   return { design: 'dish', parts, engines: [], guns: [], foot };

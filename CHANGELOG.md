@@ -533,7 +533,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Missile battery (from sector 3): a salvo of three homing missiles every
     six seconds or so. Its rails glow first; flares fool the missiles.
   - Radar dish (from sector 4): no weapon, but while one stands, enemy groups
-    arrive sooner and ground guns aim better. `RADAR ACTIVE` shows on the HUD.
+    arrive sooner and ground guns aim better. `RADAR ACTIVE` shows on the HUD. Its
+    dish turns on its mast; the plinth stands still.
   - Mine mortar (from sector 5): lobs mines that hang over its site.
   - Beam tower (from sector 6): tracks you with an aiming line, which blinks as
     it locks, then fires a heavy beam. Rock, ground and buildings block it.
