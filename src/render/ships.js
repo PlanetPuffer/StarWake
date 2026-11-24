@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { glowTexture, hullTexture } from './textures.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
-import { DRONE_COLOR } from './drone.js';
+import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
 import { RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
@@ -256,7 +256,9 @@ function materialsFor(palette) {
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.glow).multiplyScalar(GLOW_BOOST), toneMapped: false }),
-    drone: new THREE.MeshBasicMaterial({ color: DRONE_COLOR.clone().multiplyScalar(GLOW_BOOST), toneMapped: false }), // the docked drone, as it flies
+    // The docked drone's hull and lights, as it flies (render/drone.js); in the ship's finish, so they compile nothing new.
+    droneHull: paintedMaterial(palette.finish, DRONE_PALETTE.body),
+    droneGlow: new THREE.MeshBasicMaterial({ color: new THREE.Color(DRONE_GLOW).multiplyScalar(GLOW_BOOST), toneMapped: false }),
     heat: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.5, metalness: 0.6, emissive: HEAT_COLOR, emissiveIntensity: 0 }), // the overdrive fins
   };
 }
@@ -348,7 +350,7 @@ export function buildShipMesh(plan, palette, { elite = false } = {}) {
     },
     /** Show the drone in its cradle (`docked`), or the empty cradle while it is out. */
     setDocked(docked) {
-      if (meshes.drone) meshes.drone.visible = docked;
+      for (const key of ['droneHull', 'droneGlow']) if (meshes[key]) meshes[key].visible = docked;
     },
     /** The overdrive fins' glow at `level` (0: off, 1: running). */
     setHeat(level) {

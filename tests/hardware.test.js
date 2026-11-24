@@ -308,19 +308,19 @@ test('the docked drone hides while the drone is out, and the overdrive fins glow
   const plan = planShip(createRng(6), 'wayfarer', null, kit);
   const palette = { ...pickPalette(createRng(6), 'player'), finish: 'flesh' }; // flesh: no panel texture to paint
   const mesh = buildShipMesh(plan, palette);
-  const drone = mesh.children.find((m) => m.material?.name === 'drone');
+  const drone = mesh.children.filter((m) => m.material?.name === 'droneHull' || m.material?.name === 'droneGlow');
   const heat = mesh.children.find((m) => m.material?.name === 'heat');
-  assert.ok(drone && heat, 'no drone or heat mesh');
+  assert.ok(drone.length === 2 && heat, 'no docked drone (its hull and its lights) or heat mesh');
   mesh.userData.setDocked(false);
-  assert.equal(drone.visible, false);
+  assert.ok(drone.every((m) => !m.visible));
   mesh.userData.setDocked(true);
-  assert.equal(drone.visible, true);
+  assert.ok(drone.every((m) => m.visible));
   mesh.userData.setHeat(1);
   assert.equal(heat.material.emissiveIntensity, 2);
   mesh.userData.setHeat(0);
   assert.equal(heat.material.emissiveIntensity, 0);
   mesh.userData.setCloak(0.1);
-  for (const m of [drone, heat]) assert.ok(m.material.transparent && m.material.opacity === 0.1, `${m.material.name} does not cloak`);
+  for (const m of [...drone, heat]) assert.ok(m.material.transparent && m.material.opacity === 0.1, `${m.material.name} does not cloak`);
   const bare = buildShipMesh(planShip(createRng(6), 'wayfarer'), palette);
   assert.doesNotThrow(() => { bare.userData.setDocked(false); bare.userData.setHeat(1); }, 'a ship without the pieces throws');
 });

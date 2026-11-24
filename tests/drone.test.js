@@ -1,6 +1,7 @@
 // The wingman drone: flies beside the player and shoots the player's target.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { Vector3 } from 'three';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { DT, arena, controls, dartAhead, killPlayer, placeAhead, run } from './simkit.js';
@@ -74,4 +75,30 @@ test('the drone goes when the player dies', () => {
   run(sim, 0.5, () => controls(sim));
   killPlayer(sim);
   assert.equal(sim.drone.active, false);
+});
+
+// The drone's flight and fire over a turning chase, fingerprinted on main before its redraw (allies PR 5): the
+// redraw is render-only, so this trace never moves.
+const DRONE_TRACE = 'b5ae7434a44459ef';
+
+test("the drone's flight and fire are as they were before its redraw", () => {
+  const sim = arena({ modules: [{ id: 'drone', level: 1 }] });
+  const dart = dartAhead(sim, 200);
+  press(sim, E);
+  const trace = [];
+  let shots = 0;
+  for (let k = 0; k < 360; k++) {
+    const ev = run(sim, DT, () => {
+      if (k < 240) placeAhead(sim, dart, 200, 30);
+      const q = sim.player.flight.quaternion;
+      const aimDir = forwardOf(q, new Vector3()).addScaledVector(rightOf(q, new Vector3()), 0.5 * Math.sin(k / 40))
+        .addScaledVector(upOf(q, new Vector3()), 0.3 * Math.cos(k / 55)).normalize();
+      return controls(sim, { aimDir, throttle: k < 180 ? 1 : 0.2 });
+    });
+    shots += droneShots(ev).length;
+    trace.push(sim.drone.active, ...sim.drone.pos.toArray().map((v) => v.toFixed(4)), droneShots(ev).length);
+  }
+  assert.ok(shots > 5, `${shots} drone shots: the trace covers its fire`);
+  const hash = createHash('sha256').update(trace.join(',')).digest('hex').slice(0, 16);
+  assert.equal(hash, DRONE_TRACE);
 });

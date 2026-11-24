@@ -2,6 +2,7 @@
 // plan scales them with the hull). The hull is planned first and never measured with these, so nothing you equip
 // changes its size or its hit area. No rng: the same loadout always builds the same parts.
 import { cannon, part } from './parts.js';
+import { dockedDrone } from './droneplan.js';
 
 /** A primary's guns at one gun hardpoint: pushes their parts, returns the muzzle (mirrored hardpoints: the +x side). */
 const PRIMARIES = {
@@ -37,11 +38,13 @@ const PRIMARIES = {
 /**
  * A placer for one slot's parts at hardpoint `hp` ({ at, mirror, dir }). An offset is [across, out from the
  * surface, along] and a size [w, h, d], both in item units `u`. Out from the surface is up for `dir` 1 and down for
- * -1. Every part is tagged with its `item` id and `slot`.
+ * -1. Every part is tagged with its `item` id and `slot`. A plate's outline is in item units too.
  */
 function placer(parts, kind, item, slot, { at: [x, y, z], mirror = false, dir = 1 }, u) {
   const add = (shape, size, [dx, dy, dz], opts = {}) => {
-    const p = part(kind, shape, size.map((v) => v * u), [x + dx * u, y + dir * dy * u, z + dz * u], { mirror, material: 'dark', ...opts });
+    const o = { mirror, material: 'dark', ...opts };
+    if (o.outline) o.outline = o.outline.map(([ox, oz]) => [ox * u, oz * u]);
+    const p = part(kind, shape, size.map((v) => v * u), [x + dx * u, y + dir * dy * u, z + dz * u], o);
     p.item = item;
     p.slot = slot;
     parts.push(p);
@@ -153,10 +156,10 @@ const MODULES = {
     add('chamfer', [0.36, 0.05, 0.5], [0, 0.025, 0]);
     for (let i = 0; i < 4; i++) add('chamfer', [0.035, 0.28, 0.46], [-0.135 + i * 0.09, 0.17, 0], { material: 'heat' });
   },
-  drone({ add, twin }) { // the drone in its cradle (the view hides the drone while it is out)
+  drone({ add, twin }) { // the drone's own craft docked on a cradle, its wings on two arms (the view hides it while it is out)
     add('chamfer', [0.4, 0.06, 0.5], [0, 0.03, 0]);
-    twin('box', [0.04, 0.14, 0.1], [0.16, 0.1, 0]);
-    add('sphere', [0.3, 0.2, 0.38], [0, 0.16, 0], { material: 'drone' });
+    twin('box', [0.04, 0.04, 0.1], [0.16, 0.08, 0]);
+    for (const { shape, size, pos, opts } of dockedDrone()) add(shape, size, pos, opts);
   },
   flares({ add }) { // a rack of flare tubes facing back
     add('chamfer', [0.36, 0.26, 0.5], [0, 0.13, 0], { material: 'accent' });

@@ -8,6 +8,12 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **The Wingman drone is a small craft now**, not a glowing octahedron: a
+  dark dart about the size of half a fighter, with a lit sensor eye at its
+  nose, two swept stub wings, two small tail fins, cyan glow lines along its
+  spine and wings, and one engine whose flame grows with its speed. It faces
+  where it flies and turns onto your target while it fires on it, and the
+  cradle on your ship docks the same craft. What it does is unchanged.
 - **The module keys moved to Q and E** (they were E and F), so F can use a
   consumable and R switch between them. A third module slot, when a ship has
   one, will be on C.

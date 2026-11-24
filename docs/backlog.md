@@ -100,11 +100,6 @@ it), and add new deferred findings here in the PR that defers them.
   the browser; it could move to dockmodel.js with node tests (no overlaps, inside the box, centre-line labels
   spread, labels with no anchor in the left column).
 
-## Hangar hardware (PR #35)
-
-- The docked drone is a rounded pod (`hardware.js`, a sphere) but flies as a diamond (`render/drone.js`, an
-  octahedron), so it changes shape at launch. The part kit has no octahedron; two cones or a 4-sided shape would match.
-
 ## Surfaces: sites and landmarks (PRs #26, #27)
 
 - Every site shares one `polygonOffset` material, so the paving and the structures share one depth bias.

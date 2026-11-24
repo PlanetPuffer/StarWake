@@ -291,7 +291,7 @@ export function createActors(sim, root) {
         else if (p.charged) p.mesh.userData.setGlow(0, 1);
         p.charged = charged;
       }
-      drone.update(sim.drone, alpha, time);
+      drone.update(sim.drone, sim.player, alpha, time, dt);
       flares.sync(sim.flares, dt, time);
       let n = 0;
       for (const e of sim.enemies) {
