@@ -253,14 +253,16 @@ export function enemyLock(sim) {
 }
 
 /**
- * The line under a kitted target's bracket: its rank (ELITE, or ACE) and its kit by name, the primary first and the
- * ace's support item last. '' for a ship without a kit.
+ * The line under a kitted target's bracket: its rank (ELITE, or ACE) and its kit by name, the primary first, then its
+ * secondary and its module (flares with a pip for each throw left) and an ace's shield. '' for a ship without a kit.
  */
 export function kitLine(ship) {
   const kit = ship?.kit;
   if (!kit) return '';
-  const items = [kit.primary?.id, ...kit.secondaries.map((s) => s.id), kit.support?.id].filter(Boolean);
-  return [ship.ace ? 'ACE' : 'ELITE', ...items.map((id) => ITEMS[id].name.toUpperCase())].join(' · ');
+  const name = (id) => ITEMS[id].name.toUpperCase();
+  const module = kit.module && (kit.module.throws > 0 ? `${name(kit.module.id)} ${'●'.repeat(kit.module.throws)}` : name(kit.module.id));
+  const items = [kit.primary && name(kit.primary.id), ...kit.secondaries.map((s) => name(s.id)), module, kit.shield && name(kit.shield)];
+  return [ship.ace ? 'ACE' : 'ELITE', ...items.filter(Boolean)].join(' · ');
 }
 
 /** What a twist does, said once under the arrival line; an ambush says itself with its wave instead ('' then, or with none). */

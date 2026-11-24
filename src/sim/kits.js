@@ -27,25 +27,26 @@ export const KIT_DPS = 1.25; // a kit primary deals this many times its role's o
 export const ENEMY_SCALE = Object.freeze({ seeker: 0.8, swarm: 0.75, lance: 0.375, flak: 0.5, mines: 0.4 });
 const KIT_SLOW = 1.5; // an enemy's lock and paint take this many times the player's
 
-/** The support items an ace may carry: two modules and two shields (overdrive only with a roster primary to drive). */
-export const ACE_SUPPORT = Object.freeze(['repair', 'overdrive', 'bulwark', 'nova']);
+/** The modules a kit may carry (overdrive only with a roster primary to drive); the cloak and the drone stay the player's. */
+export const KIT_MODULES = Object.freeze(['flares', 'repair', 'overdrive']);
+/** The shields an ace carries one of, as the player carries a shield beside its module. */
+export const ACE_SHIELDS = Object.freeze(['bulwark', 'nova']);
 
 /**
- * The kit `role` carries, drawn from `rng`: `{ primary, secondaries, support, level }`, or null for a role with no row
- * (a creature, a boss, a part or a ground target). An elite carries one secondary at ELITE_LEVEL and no support item;
- * an `ace` two different secondaries at ACE_LEVEL, from its row widened with the strafer's and the gunboat's, and
- * one of ACE_SUPPORT, drawn last.
+ * The kit `role` carries, drawn from `rng` in this order: `{ primary, secondaries: [id], module, shield, level }`,
+ * or null for a role with no row (a creature, a boss, a part or a ground target). One of each at most: a primary (a
+ * gun role's), a secondary and a module (KIT_MODULES). An elite's are at ELITE_LEVEL, with no shield; an `ace`'s at
+ * ACE_LEVEL, its secondary from its row widened with the strafer's and the gunboat's, and it carries one of
+ * ACE_SHIELDS.
  */
 export function planKit(rng, role, ace = false) {
   if (!Object.hasOwn(KITS, role)) return null;
   const row = KITS[role];
   const primary = row.primary.length ? rng.pick(row.primary) : null;
-  if (!ace) return { primary, secondaries: [rng.pick(row.secondaries)], support: null, level: ELITE_LEVEL };
-  const pool = [...new Set([...row.secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries])];
-  const first = rng.pick(pool);
-  const second = rng.pick(pool.filter((id) => id !== first));
-  const support = rng.pick(primary ? ACE_SUPPORT : ACE_SUPPORT.filter((id) => id !== 'overdrive'));
-  return { primary, secondaries: [first, second], support, level: ACE_LEVEL };
+  const secondary = rng.pick(ace ? [...new Set([...row.secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries])] : row.secondaries);
+  const module = rng.pick(primary ? KIT_MODULES : KIT_MODULES.filter((id) => id !== 'overdrive'));
+  const shield = ace ? rng.pick(ACE_SHIELDS) : null;
+  return { primary, secondaries: [secondary], module, shield, level: ace ? ACE_LEVEL : ELITE_LEVEL };
 }
 
 /**

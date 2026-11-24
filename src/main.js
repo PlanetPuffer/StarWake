@@ -265,7 +265,7 @@ function route(ev) {
       audio.cloak(ev.on);
       hud.message(ev.on ? 'CLOAKED' : 'VISIBLE', 1.2);
       break;
-    case 'support': // an ace's repair or overdrive starting
+    case 'kitModule': // an elite's repair or overdrive starting
       if (!ev.on) break;
       if (ev.item === 'repair') audio.repair();
       else audio.overdrive();

@@ -121,10 +121,12 @@ const MINE_BEHIND = 250;          // a mine, for a player this close behind
 const EMP_IN = 0.8;               // an EMP winds up once the player has been inside this share of its radius…
 const EMP_DWELL = 0.5;            // …this long; the wind-up lasts…
 const EMP_WIND = 1;               // …this long before the pulse
-// An ace's support item (kits.js ACE_SUPPORT), run by stepEnemyKits and, for the nova, hurt:
+// A kit's module (kits.js KIT_MODULES), run by stepKitModule, and an ace's shield (ACE_SHIELDS; the nova's burst in hurt):
 const REPAIR_AT = 0.5;            // repair starts once its hull is down to this share
 const OVERDRIVE_RANGE = 500;      // overdrive starts with the player this close inside SEEK_CONE
 export const NOVA_SCALE = 0.5;    // a nova ace's burst deals this share of the item's damage (times the difficulty's)
+export const ELITE_THROWS = 2;    // a flares module's throws: an elite's…
+export const ACE_THROWS = 3;      // …and an ace's, never recharged in the sector
 /** Each role's kit items its own act fires (the sniper's snipe, the frigate's launch), not stepEnemyKits. */
 const ACT_ITEMS = Object.freeze({ sniper: ['lance'], frigate: ['seeker', 'swarm'] });
 /** The aces a bounty is put on. */
@@ -1478,7 +1480,7 @@ export function createSim({
 
   /** The shot an enemy's kit primary fires this step (see kitShot; an overdrive runs it faster), or null for a ship without one. */
   const enemyShot = (e) => (e.kit?.primary
-    ? kitShot(e.kit.primary, tuning, (tuning.enemyBoltDamage * sim.difficulty.damage) / ROLE_STATS[e.role].fireInterval, overdriving(e) ? e.kit.support.stats.rateMul : 1)
+    ? kitShot(e.kit.primary, tuning, (tuning.enemyBoltDamage * sim.difficulty.damage) / ROLE_STATS[e.role].fireInterval, overdriving(e) ? e.kit.module.stats.rateMul : 1)
     : null);
 
   /**
@@ -1487,14 +1489,17 @@ export function createSim({
    */
   function armKit(e, kit) {
     const ace = Boolean(e.ace);
-    const support = kit.support ? { id: kit.support, stats: statsFor(kit.support, kit.level), active: 0, cooldown: 0 } : null;
+    const module = kit.module
+      ? { id: kit.module, stats: statsFor(kit.module, kit.level), active: 0, cooldown: 0, throws: kit.module === 'flares' ? (ace ? ACE_THROWS : ELITE_THROWS) : 0, react: 0 }
+      : null;
+    const shieldStats = kit.shield ? statsFor(kit.shield, kit.level) : null;
     e.kit = {
       primary: kit.primary ? createPrimary(kit.primary, kit.level) : null,
       secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, kitSecondaryStats(id, kit.level, ace, sim.difficulty.damage))),
-      support, novaArmed: support?.id === 'nova',
+      module, shield: kit.shield ?? null, shieldStats, novaArmed: kit.shield === 'nova',
       ace, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
     };
-    if (support?.id === 'bulwark') bulwarkShield(e.dmg, support.stats, kit.level);
+    if (kit.shield === 'bulwark') bulwarkShield(e.dmg, shieldStats, kit.level);
     enemyShot(e); // its primary's shot filled now: the AI leads with its speed (see boltSpeed in ai.js)
   }
 
@@ -1511,19 +1516,18 @@ export function createSim({
   }
 
   /** Is kitted `e`'s overdrive running. */
-  const overdriving = (e) => e.kit?.support?.id === 'overdrive' && e.kit.support.active > 0;
+  const overdriving = (e) => e.kit?.module?.id === 'overdrive' && e.kit.module.active > 0;
 
   /**
-   * An ace's repair or overdrive this step. Repair starts once its hull is down to REPAIR_AT and heals the item's share
-   * of the player's hull (as a share of the ace's own) over its duration; overdrive starts with the player seen within
-   * OVERDRIVE_RANGE inside SEEK_CONE and runs the kit primary faster. Each then waits out its cooldown. A nova re-arms
-   * once the shield is full again.
+   * A kit's module this step. Repair starts once its hull is down to REPAIR_AT and heals the item's share of the
+   * player's hull (as a share of the ship's own) over its duration; overdrive starts with the player seen within
+   * OVERDRIVE_RANGE inside SEEK_CONE and runs the kit primary faster. Each then waits out its cooldown. A nova shield
+   * re-arms once it is full again.
    */
-  function stepSupport(e, able, dt) {
-    const kit = e.kit, sup = kit.support;
-    if (!sup) return;
-    if (sup.id === 'nova' && !kit.novaArmed && e.dmg.shield >= e.dmg.shieldMax) kit.novaArmed = true;
-    if (sup.id !== 'repair' && sup.id !== 'overdrive') return;
+  function stepKitModule(e, able, dt) {
+    const kit = e.kit, sup = kit.module;
+    if (kit.shield === 'nova' && !kit.novaArmed && e.dmg.shield >= e.dmg.shieldMax) kit.novaArmed = true;
+    if (!sup || (sup.id !== 'repair' && sup.id !== 'overdrive')) return;
     sup.cooldown = Math.max(0, sup.cooldown - dt);
     if (sup.active > 0) {
       const run = Math.min(dt, sup.active);
@@ -1532,7 +1536,7 @@ export function createSim({
         d.hull = Math.min(d.hullMax, d.hull + ((sup.stats.amount / tuning.playerHull) * d.hullMax * run) / sup.stats.duration);
       }
       sup.active -= run;
-      if (sup.active <= 0) emit({ type: 'support', id: e.id, item: sup.id, on: false });
+      if (sup.active <= 0) emit({ type: 'kitModule', id: e.id, item: sup.id, on: false });
       return;
     }
     if (sup.cooldown > 0) return;
@@ -1540,12 +1544,12 @@ export function createSim({
     if (!start) return;
     sup.active = sup.stats.duration;
     sup.cooldown = sup.stats.duration + sup.stats.cooldown;
-    emit({ type: 'support', id: e.id, item: sup.id, on: true, pos: e.flight.position.clone() });
+    emit({ type: 'kitModule', id: e.id, item: sup.id, on: true, pos: e.flight.position.clone() });
   }
 
   /** A nova ace's shield broke: a burst around it hurts the player close by (NOVA_SCALE of the item's damage). */
   function enemyNova(e) {
-    const { novaRadius, novaDamage } = e.kit.support.stats;
+    const { novaRadius, novaDamage } = e.kit.shieldStats;
     e.kit.novaArmed = false;
     emit({ type: 'burst', kind: 'nova', id: e.id, owner: 'enemy', pos: e.flight.position.clone(), radius: novaRadius });
     blast(e.flight.position, novaRadius, NOVA_SCALE * novaDamage * sim.difficulty.damage, 'enemy', kindOf('nova'));
@@ -1592,7 +1596,7 @@ export function createSim({
       if (!e.alive || !kit) continue;
       kit.cool = Math.max(0, kit.cool - dt);
       const able = seen && !(e.stun > 0);
-      stepSupport(e, able, dt);
+      stepKitModule(e, able, dt);
       for (const s of kit.secondaries) {
         if (ACT_ITEMS[e.role]?.includes(s.id)) {
           stepSecondary(s, { held: false, target: null, candidates: NONE }, dt); // it recharges; its act fires it

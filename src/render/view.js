@@ -181,11 +181,10 @@ export function createView(sim, gfx) {
 
   /**
    * A kitted elite's or ace's tell (strobes, the pulsing rim; a flicker as a nova ace's shield nears breaking), and
-   * its support item at work: its guns glowing hot under overdrive (back as built once it ends), green sparks under
-   * repair.
+   * its module at work: its guns glowing hot under overdrive (back as built once it ends), green sparks under repair.
    */
   function eliteLook(entry, t, dt) {
-    const { ship, mesh } = entry, kit = ship.kit, sup = kit.support, d = ship.dmg;
+    const { ship, mesh } = entry, kit = ship.kit, sup = kit.module, d = ship.dmg;
     mesh.userData.setElite(t, kit.novaArmed && d.shield > 0 && d.shield < NOVA_TELL * d.shieldMax);
     const hot = sup?.id === 'overdrive' && sup.active > 0;
     if (hot) mesh.userData.setGlow(1 + 0.4 * Math.sin(t * 12));

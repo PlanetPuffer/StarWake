@@ -255,3 +255,27 @@ None of these has been put to the owner.
 20. The "ELITE STRAFER" arrival message, and "ELITE" on a wave's start only for the twist's wave.
 21. `ELITE_FIRE` is deleted, since kits replace it.
 22. Delivery as three PRs, in this order: kits, flares, then elites beyond the twist.
+
+## Amendment: the owner's brief for delivery 2 (2026-11-23)
+
+The owner's words, on starting delivery 2: "the elites have modules too, and when my missiles lock on them, they do the
+flares, or other modules/secondaries to fix or whatever the pool of options there are. Obviously they can only have 1
+primary, 1 secondary, 1 module at any point."
+
+What changes against the design above:
+- **One of each.** Every kit is at most one primary (a gun role's), one secondary and one module. That holds for
+  elites and aces alike.
+  - An ace's second secondary is gone. It keeps level 3 and two charges.
+  - 1b's "support item" splits in two: a **module** for every kitted ship, and a **shield** for an ace.
+  - *(Builder's call:)* bulwark and nova are shields in the player's loadout, not modules. The player carries a shield
+    besides one module, so an ace keeps one of the two as its shield.
+- **The module pool:**
+  - flares, repair, and overdrive (overdrive only with a primary);
+  - not the cloak or the wingman drone (the non-goals above stand).
+- **Answers to your missiles:**
+  - Flares, thrown as one of your homing missiles closes on it, as designed above.
+  - A kit EMP pulses at once to wipe your missiles inside its radius. It does so only while you are outside that
+    radius, so the pulse never hurts you without its wind-up tell.
+  - Repair patches the hull once it is down to half.
+- **Flares on the hull:** the HUD kit line's pips are the tell. *(Builder's call:)* no hull pods; the strobes already
+  mark the elite.
