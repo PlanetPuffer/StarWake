@@ -878,7 +878,7 @@ export function createHud(root) {
       // can take the field past that). While a scan runs, every enemy it marks (see scanMark) gets an arrow at any
       // range, ground guns and hidden ones too, and a ring while it is in view.
       const me = view.poseOf(p);
-      radar.update(blips, radarBlips(sim, me, [], blips));
+      radar.update(blips, radarBlips(sim, me, incoming, blips));
       const scanning = sim.scan > 0 && p.alive;
       let shown = 0, scanned = 0;
       for (const e of sim.enemies) {

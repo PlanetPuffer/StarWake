@@ -31,12 +31,13 @@ const _rel = new Vector3();
 
 /**
  * Fill `out` (createBlips') with what the radar shows round `me` (the player's drawn pose: `position`, `quaternion`)
- * and return how many. `homing` is the missiles homing on the player. Filled by what matters most, so the cap cuts
+ * and return how many. `incoming` is the HUD's missiles homing on the player (incomingMissiles' `{ missile }`, the
+ * soonest first). Filled by what matters most, so the cap cuts
  * from the least: the boss, missiles homing on you, every other ship (its parts and hidden ones off, unless a scan
  * runs), drops, other missiles (no mines, flak or eggs). Past the range the boss and homing missiles pin to the rim;
  * everything else drops off. Nothing while the player is destroyed.
  */
-export function radarBlips(sim, me, homing, out) {
+export function radarBlips(sim, me, incoming, out) {
   if (!sim.player.alive) return 0;
   _inv.copy(me.quaternion).invert();
   let n = 0;
@@ -59,7 +60,7 @@ export function radarBlips(sim, me, homing, out) {
   const scanning = sim.scan > 0;
   const boss = sim.boss?.alive && (!sim.boss.hidden || scanning) ? sim.boss : null;
   if (boss && !add(boss.flight.position, 'diamond', boss.palette.glow, true, boss.hidden)) return n;
-  for (const m of homing) if (!add(m.pos, 'homing', null, true)) return n;
+  for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) return n;
   for (const e of sim.enemies) {
     if (!e.alive || e.mount || e === sim.boss || (e.hidden && !scanning)) continue;
     const shape = e.grounded ? 'square' : e.kit ? 'ring' : 'dot';
@@ -67,7 +68,12 @@ export function radarBlips(sim, me, homing, out) {
   }
   for (const p of sim.pickups) if (p.alive && !add(p.pos, 'plus', DROP_COLORS[p.kind], false)) return n;
   sim.ordnance.forEachActive((o) => {
-    if (o.kind === 'missile' && !homing.includes(o)) add(o.pos, 'missile', MISSILE_COLOR, false);
+    if (o.kind === 'missile' && !isIncoming(incoming, o)) add(o.pos, 'missile', MISSILE_COLOR, false);
   });
   return n;
+}
+
+function isIncoming(incoming, o) {
+  for (const i of incoming) if (i.missile === o) return true;
+  return false;
 }

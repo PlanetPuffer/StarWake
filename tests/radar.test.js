@@ -5,6 +5,7 @@ import { RADAR_RANGE, RADAR_BLIPS, createBlips, radarBlips } from '../src/ui/rad
 import { MISSILE_FLAME } from '../src/render/ordnance.js';
 import { PICKUP_COLORS } from '../src/render/pickups.js';
 import { createSim } from '../src/sim/world.js';
+import { incomingMissiles } from '../src/ui/hud.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
 
@@ -82,7 +83,7 @@ test('missiles: one homing on you a red blip (no flame colour: the HUD’s dange
     hunting, missile(0, 0, -200), missile(0, 0, -50, { active: false }),
     missile(0, 0, -60, { kind: 'mine' }), missile(0, 0, -70, { kind: 'flak' }), missile(0, 0, -80, { kind: 'egg' }),
   ];
-  const got = blips(field({ ordnance }), level, [hunting]).map((b) => [b.shape, b.color]);
+  const got = blips(field({ ordnance }), level, [{ missile: hunting }]).map((b) => [b.shape, b.color]);
   assert.deepEqual(got, [['homing', null], ['missile', MISSILE_FLAME.getHex()]]);
 });
 
@@ -97,7 +98,7 @@ test('past the range: the boss and a missile homing on you pin to the rim, faded
   const boss = ship(0, 0, 2000);
   const hunting = missile(3000, 0, 0, { owner: 'enemy' });
   const sim = field({ boss, enemies: [boss, ship(0, 0, -900)], pickups: [pickup('hull', 0, 0, -900)], ordnance: [hunting, missile(900, 0, 0)] });
-  const got = blips(sim, level, [hunting]);
+  const got = blips(sim, level, [{ missile: hunting }]);
   assert.deepEqual(got.map((b) => [b.shape, b.pinned]), [['diamond', true], ['homing', true]]);
   near(got[0].x, 0); near(got[0].y, -1);
   near(got[1].x, 1); near(got[1].y, 0);
@@ -133,7 +134,7 @@ test('the cap: at most RADAR_BLIPS, filled boss first, then homing missiles, shi
   const hunting = missile(0, 0, -100, { owner: 'enemy' });
   const crowd = Array.from({ length: RADAR_BLIPS }, (_, i) => ship(i, 0, -10));
   const sim = field({ boss, enemies: [...crowd, boss], pickups: [pickup('hull', 0, 0, -10)], ordnance: [missile(0, 0, -20), hunting] });
-  const got = blips(sim, level, [hunting]);
+  const got = blips(sim, level, [{ missile: hunting }]);
   assert.equal(RADAR_BLIPS, 48);
   assert.equal(got.length, RADAR_BLIPS);
   assert.deepEqual(got.slice(0, 3).map((b) => b.shape), ['diamond', 'homing', 'dot']);
@@ -162,4 +163,17 @@ test('a real sim reads: its player, its enemies, its drops and its ordnance pool
   assert.equal(n, 1);
   assert.equal(out[0].color, e.palette.glow);
   near(out[0].y, 300 / RADAR_RANGE, 1e-6);
+});
+
+test('the red blip is the HUD’s own incoming missiles: an enemy missile homing on you, and not one homing on another ship', () => {
+  const sim = createSim({ seed: 5 });
+  const p = sim.player;
+  const me = { position: p.flight.position.clone(), quaternion: p.flight.quaternion.clone() };
+  const e = sim.spawnEnemy('dart', me.position.clone().add(new Vector3(0, 0, -600)));
+  const at = me.position.clone().add(new Vector3(0, 0, -300));
+  sim.ordnance.spawn({ kind: 'missile', pos: at, vel: new Vector3(0, 0, 100), life: 6, owner: 'enemy', target: p, targetId: p.id });
+  sim.ordnance.spawn({ kind: 'missile', pos: at, vel: new Vector3(0, 0, -100), life: 6, owner: 'player', target: e, targetId: e.id });
+  const out = createBlips();
+  const n = radarBlips(sim, me, incomingMissiles(sim), out);
+  assert.deepEqual(out.slice(0, n).map((b) => b.shape), ['homing', 'dot', 'missile']);
 });
