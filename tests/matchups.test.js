@@ -27,7 +27,7 @@ test('every role has a class, and every breakable structure', () => {
   const want = {
     light: ['dart', 'strafer', 'sniper', 'minelayer', 'frigate', 'shielder', 'rammer'],
     armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent'],
-    creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'leviathan', 'coil', 'node', 'needlefin'],
+    creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'leviathan', 'coil', 'node', 'needlefin', 'veilwing'],
     structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay', 'tender'],
   };
   const named = Object.values(want).flat();

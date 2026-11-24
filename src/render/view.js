@@ -9,7 +9,7 @@ import { createSatellites } from './satellites.js';
 import { createFins } from './needlefins.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
-import { buildShipMesh, cloakOpacity, rimSwatches } from './ships.js';
+import { buildShipMesh, cloakOpacity, rimSwatches, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
@@ -66,6 +66,11 @@ const LOOKS = {
   mimic(ship, mesh, t) {
     if (ship.hidden) mesh.userData.setGlow(0, 0); // dark seams: a rock like any other
     else mesh.userData.setGlow(ship.ai.mode === 'lunge' ? 0.25 + 0.1 * Math.sin(t * 20) : 0.04 + 0.03 * Math.sin(t * 3), 0.12); // its core is big: a dim glow through the seams
+  },
+  veilwing(ship, mesh, t) {
+    mesh.userData.setCloak(veilOpacity(ship, t)); // veiled, a shimmer and its rim
+    const { mode } = ship.ai;
+    mesh.userData.setGlow(mode === 'tell' ? 0.8 + 0.2 * Math.sin(t * 24) : mode === 'rake' ? 0.6 : 0.12); // its markings flare before a rake
   },
   generator(ship, mesh, t) {
     mesh.userData.setGlow(0.15 + 0.15 * Math.sin(t * 2.2)); // the core's slow pulse

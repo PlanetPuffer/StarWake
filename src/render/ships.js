@@ -76,6 +76,9 @@ export function cloakOpacity(time) {
   return 0.14 + 0.06 * Math.sin(time * 11.3) * Math.sin(time * 3.7);
 }
 
+/** A veilwing's opacity at `time`: the cloak's shimmer while it is veiled, solid once it shows itself. */
+export const veilOpacity = (ship, time) => (ship.hidden ? cloakOpacity(time) : 1);
+
 /**
  * Open cone from the nozzle (z = 0) back to its tip (z = 1). Vertex colours fade
  * to black along its length, which additive blending draws as nothing, so the

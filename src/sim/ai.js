@@ -90,6 +90,11 @@ export const ROLE_STATS = {
     class: 'creature', hull: 8, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 90, minSpeed: 20, accel: 90, boostSpeed: 170, boostMax: 1000, boostMinStart: 1, pitchRate: 3.2, yawRate: 3.2, rollRate: 4, alignRate: 4 },
   },
+  // A veilwing flies `veiled`: hidden as a dormant mimic is, but flying (see the world).
+  veilwing: {
+    class: 'creature', hull: 140, shield: 0, fireInterval: Infinity, veiled: true, creature: true,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 15, accel: 45, boostSpeed: 150, boostMax: 1000, boostMinStart: 1, pitchRate: 1.6, yawRate: 1.5, rollRate: 2.2, alignRate: 2.2 },
+  },
   mimic: {
     class: 'creature', hull: 110, shield: 0, fireInterval: Infinity, disguised: true, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
@@ -154,7 +159,14 @@ export const SHOAL_RUN = 2.5;    // …for this long
 const SHOAL_TURN = 0.45;         // radians a second round the player as it circles
 const SHOAL_SPREAD = 14;         // a circling fin keeps this far from its place on the ring, by its slot
 const RUN_STAGGER = 0.12;        // on a run each fin leaves the ball this long after the one before, so they stream in a line
-const RUN_NEAR = 30;             // a running fin this close to the player, and past them, flies straight on
+const RUN_NEAR = 30;             // a running fin (or raking veilwing) this close to the player, and past them, flies straight on
+export const VEIL_EVERY = 8;     // a veilwing glides this long from the end of one rake to its next tell…
+export const VEIL_TELL = 0.7;    // …shows itself fully this long, its markings flaring…
+const RAKE_TIME = 2.5;           // …then rakes across the player for this long,
+export const VEIL_AFTER = 3;     // …staying shown this long after
+export const VEIL_EXPOSE = 6;    // unveiled by the EMP, a hit or coming close, it stays shown this long
+const VEIL_REAR = 150;           // it glides to its place this far from the player, behind them…
+const VEIL_SIDE = 60;            // …leaning to its side as 60 is to 150 (about 139 back and 56 aside)
 export const RELAY_FLASH = 0.5;  // a relay's emitters flash this long each time it calls
 export const TENDER_EVERY = 6;   // a mine tender lays a mine this often…
 export const TENDER_MINES = 8;   // …while fewer than this many of its own are live…
@@ -915,15 +927,63 @@ function needlefin(ship, sim, dt) {
   if (s.mode === 'run') {
     if (ai.run !== s.run) { ai.run = s.run; ai.past = false; }
     if (SHOAL_RUN - s.timer < ai.slot * RUN_STAGGER) return ball();
-    _a.copy(target(sim).position).sub(f.position);
-    if (!ai.past && _a.length() < RUN_NEAR && _a.dot(f.velocity) < 0) ai.past = true;
-    // Toward the player, the nose leading the path past it by the drift (at a run's speed the path lags the nose).
-    const dir = ai.past ? _b.copy(f.velocity).normalize() : _a.normalize().multiplyScalar(2).sub(_b.copy(f.velocity).normalize()).normalize();
-    return { ...steer(ship, sim, dir, 0.3), throttle: 1, boost: true, fire: false };
+    return runAt(ship, sim);
   }
   if (s.mode === 'bunch') return ball();
   return flyTo(ship, sim, ringPlace(s, sim, ai.slot, 1, _c), params, 0.6);
 }
+
+/**
+ * A run through the player (a needlefin's, a veilwing's rake): boosting at them until within RUN_NEAR and past them
+ * (`ai.past`), then straight on. It steers its path, not its nose, onto them: at a run's speed the path lags the
+ * nose, so the nose leads the path past them by the drift.
+ */
+function runAt(ship, sim) {
+  const ai = ship.ai, f = ship.flight;
+  _a.copy(target(sim).position).sub(f.position);
+  if (!ai.past && _a.length() < RUN_NEAR && _a.dot(f.velocity) < 0) ai.past = true;
+  const dir = ai.past ? _b.copy(f.velocity).normalize() : _a.normalize().multiplyScalar(2).sub(_b.copy(f.velocity).normalize()).normalize();
+  return { ...steer(ship, sim, dir, 0.3), throttle: 1, boost: true, fire: false };
+}
+
+/**
+ * A veilwing glides (veiled, unless something showed it: see the world) to the player's rear quarter for VEIL_EVERY,
+ * shows itself for VEIL_TELL turning on them, then rakes across them (see runAt) for RAKE_TIME and glides again,
+ * shown for VEIL_AFTER.
+ */
+function veilwing(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.timer -= dt;
+  if (ai.timer <= 0) {
+    if (ai.mode === 'glide') { ai.mode = 'tell'; ai.timer = VEIL_TELL; }
+    else if (ai.mode === 'tell') { ai.mode = 'rake'; ai.timer = RAKE_TIME; ai.past = false; ai.struck = false; }
+    else endRake(ai);
+  }
+  if (ai.mode === 'rake') return runAt(ship, sim);
+  if (ai.mode === 'tell') return seek(ship, sim, 0.3);
+  // Round the player to its place, not through them: toward the point VEIL_REAR out halfway between where it is and
+  // where its place is (round their side when its place is straight across).
+  const q = sim.player.flight.quaternion, at = target(sim).position;
+  rightOf(q, _b).multiplyScalar(ai.side);
+  _c.copy(forwardOf(q, _a)).multiplyScalar(-VEIL_REAR).addScaledVector(_b, VEIL_SIDE).normalize(); // its place
+  _a.copy(ship.flight.position).sub(at);
+  _a.normalize().add(_c);
+  if (_a.lengthSq() < 0.1) _a.copy(_b);
+  return flyTo(ship, sim, _c.copy(at).addScaledVector(_a.normalize(), VEIL_REAR), ROLE_STATS.veilwing.flight);
+}
+
+/** A veilwing's rake is over (or stunned off): it glides again, shown for VEIL_AFTER, its next tell VEIL_EVERY off. */
+function endRake(ai) {
+  ai.mode = 'glide';
+  ai.timer = VEIL_EVERY;
+  ai.shown = Math.max(ai.shown, VEIL_AFTER);
+}
+
+/** A ship the player's guns, locks, paint and missiles may take as their target: alive and not hiding. */
+export const targetable = (ship) => ship.alive && !ship.hidden;
+
+/** A mimic lying dormant: hidden and held still until the world wakes it. */
+export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';
 
 /**
  * A mine tender lays a mine (`act: 'tend'`) every TENDER_EVERY wherever the player is, while fewer than TENDER_MINES of
@@ -1017,13 +1077,14 @@ export function createAiState(role, rng) {
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
   if (role === 'spore') return { life: SPORE_LIFE, lure: null, lureId: 0 };
   if (role === 'mimic') return { mode: 'dormant', timer: MIMIC_SLEEP, axis: randomUnit(rng, new Vector3()) };
+  if (role === 'veilwing') return { mode: 'glide', timer: VEIL_EVERY, shown: 0, side: rng.chance(0.5) ? 1 : -1, past: false, struck: false };
   return { charge: 0 };
 }
 
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
-  leech, needlefin, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic,
+  leech, needlefin, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic, veilwing,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
@@ -1033,10 +1094,11 @@ const BEHAVIOURS = {
   tender,
 };
 
-/** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge ends. */
+/** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge and a veilwing's tell or rake end. */
 const INTERRUPTS = {
   sniper(ai) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; },
   mimic(ai) { if (ai.mode === 'lunge') { ai.mode = 'circle'; ai.timer = MIMIC_GAP; } },
+  veilwing(ai) { if (ai.mode !== 'glide') endRake(ai); },
   beamtower(ai) { if (ai.mode !== 'idle') { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; } },
 };
 
@@ -1049,7 +1111,7 @@ export function aiControls(ship, sim, dt) {
     return STUNNED;
   }
   const c = BEHAVIOURS[ship.role](ship, sim, dt);
-  return sim.terrain && !ship.mount && !ship.grounded && !ship.hidden ? pullUp(ship, sim, c) : c;
+  return sim.terrain && !ship.mount && !ship.grounded && !dormant(ship) ? pullUp(ship, sim, c) : c;
 }
 
 /**

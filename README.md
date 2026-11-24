@@ -90,7 +90,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   them off (flares also lure leeches and spores in, to burn on them);
   wreck fields have leeches and mimics. Round ringed giants and in star
   coronas, **needlefin shoals** circle you, bunch into a glinting ball and
-  stream through you; flares lure and burn their fins one by one.
+  stream through you; flares lure and burn their fins one by one. In nebulas
+  and coronas, **veilwings** glide veiled behind you, show themselves and
+  rake across you; the EMP, coming close or any hit unveils one.
 - Kills score by type, times a **combo** that rises with each kill inside
   3 seconds, up to ×8. Clearing a sector pays a bonus, and more when the hull
   took no damage. Kills sometimes drop a hull patch or a credit chip, which
