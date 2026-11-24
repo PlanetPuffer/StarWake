@@ -39,6 +39,10 @@ import { DART_PACK, difficulty, extraGroup, pickRole, planWaves, roleMix, surfac
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitSecondaryStats, kitShot } from './kits.js';
 import {
+  FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
+  freighterControls, planCall, planDistress, rescueFor,
+} from './distress.js';
+import {
   MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, planArrival, think, wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import {
@@ -59,6 +63,7 @@ export const EVENT_TYPES = [
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'wingIn', 'wingOut', 'wingLeaving', 'wingDown',
+  'distress', 'freighterSafe', 'freighterLost',
 ];
 export { BOUNDARY_RADIUS };
 export const MAX_ENEMIES = 8;
@@ -180,6 +185,8 @@ const PATROL_WING = 2;            // (an Allied patrol, this many)
 const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
+const FREIGHTER_TURNS = [0, 25, -25, 50, -50]; // a freighter's spot is turned this many degrees from straight off your side…
+const RAID_SPREAD = 30;    // …and its raid's groups this far apart across its wake
 const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
@@ -523,6 +530,10 @@ export function createSim({
   const supplyRng = createRng(seed).fork('supply drops'); // consumable drops, drawn after the drops they join, so they shift none
   const aceRng = createRng(seed).fork('ace');
   const wingRng = createRng(seed).fork('wing'); // the wing's arrivals and its pilots' choices, so a wing shifts no other draw
+  // A space sector's distress call (see distress.js), planned whole from its own stream, so it shifts no other draw.
+  const distress = sector && !terrain && stage === null
+    ? planDistress(createRng(seed).fork('distress'), sector.number, plan.environment, { planet: sector.planet === true })
+    : null;
   let salvageTimer = SALVAGE_EVERY;
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let nextPickupId = 0;
@@ -548,6 +559,8 @@ export function createSim({
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     wing: [],     // the wingmen out, on your side (see wing.js); never in `enemies`
     beacon: null, // while a beacon wing is out: { left (seconds), warned }
+    freighter: null, // a distress call's freighter, on your side, from its arrival until it jumps or dies (see distress.js)
+    distress,     // the sector's distress call as planned (see planDistress), or null; read only
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     flares: createFlares(MAX_FLARES), // the flares module's burning flares
@@ -583,6 +596,7 @@ export function createSim({
     flawless: true,     // the hull has taken no damage in this sector
     chips: 0,           // credits from chips collected in this sector
     bounty: 0,          // credits paid for an ace shot down in this leg (see twists.js)
+    rescue: 0,          // credits paid for a freighter saved in this leg (see distress.js)
     /** A bounty's ace is yet to come in this leg: its group still queued, or in a wave yet to start. */
     get aceDue() {
       const started = sim.phase === 'arrive' ? -1 : sim.waveIndex;
@@ -730,6 +744,15 @@ export function createSim({
     cancelHolds,
     /** A beacon's wing, as the beacon brings it but spending none (debug, tests). Returns the wingmen that came. */
     callWing: () => beaconWing(statsFor('beacon').duration),
+    /**
+     * A distress call now, its freighter and raid drawn from a stream of their own (debug): in a sector's space, with
+     * no freighter out. Returns the freighter, or null.
+     */
+    callDistress() {
+      if (!sector || terrain || sim.freighter || !player.alive) return null;
+      const call = planCall(createRng(seed).fork('distress debug'), sector.number, plan.environment);
+      return arriveDistress(call, sim.phase === 'wave' ? sim.waveIndex : null);
+    },
     step,
   };
   const player = sim.player;
@@ -737,7 +760,8 @@ export function createSim({
   const wingFoes = [];
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies;
-   * the wing's the enemies but the ground targets, which stay yours; the enemies' the player and the live wing.
+   * the wing's the enemies but the ground targets, which stay yours; the enemies' the player, the live wing and a
+   * distress call's freighter.
    */
   function foesOf(owner) {
     if (owner === 'player') return sim.enemies;
@@ -749,6 +773,7 @@ export function createSim({
     enemyFoes.length = 0;
     if (player.alive) enemyFoes.push(player);
     for (const w of sim.wing) if (w.alive) enemyFoes.push(w);
+    if (sim.freighter?.alive) enemyFoes.push(sim.freighter);
     return enemyFoes;
   }
   /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
@@ -1413,11 +1438,96 @@ export function createSim({
     }
   }
 
-  /** The dead and the departed leave the wing. */
+  /** The dead and the departed leave the wing; a freighter gone leaves the sim. */
   function compactWing() {
     let j = 0;
     for (const w of sim.wing) if (w.alive) sim.wing[j++] = w;
     sim.wing.length = j;
+    if (sim.freighter && !sim.freighter.alive) sim.freighter = null;
+  }
+
+  /**
+   * Where a distress call's freighter drops out of warp: FREIGHTER_OFF off your `side` (1 right, -1 left), turned
+   * toward your nose or tail by FREIGHTER_TURNS in turn until the spot is clear and its course out from you (the line
+   * it flies for JUMP_TIME) ends inside the arena and out of the bodies' heat; else the first clear spot, else straight
+   * off your side. Draws nothing. `{ position, course }`.
+   */
+  function freighterSpot(side) {
+    const f = player.flight, up = upOf(f.quaternion, new Vector3()), across = rightOf(f.quaternion, new Vector3());
+    const reach = FREIGHTER_FLIGHT.maxSpeed * JUMP_TIME;
+    let clear = null;
+    for (const s of [side, -side]) {
+      for (const deg of FREIGHTER_TURNS) {
+        const course = across.clone().multiplyScalar(s).applyAxisAngle(up, s * deg * DEG);
+        const position = f.position.clone().addScaledVector(course, FREIGHTER_OFF);
+        if (!isClearSpawn(position, ROLE_RADIUS.freighter[1])) continue;
+        clear ??= { position, course };
+        if (isClearSpawn(position.clone().addScaledVector(course, reach))) return { position, course };
+      }
+    }
+    return clear ?? { position: f.position.clone().addScaledVector(across, side * FREIGHTER_OFF), course: across.clone().multiplyScalar(side) };
+  }
+
+  /**
+   * A distress call (`call`, see distress.js planCall) comes: the freighter drops out of warp off your side, flying
+   * away from the fight, and its raid RAID_BEHIND on its tail facing it, its groups spread RAID_SPREAD apart across its
+   * wake, each held on it as its quarry. The raid belongs to wave `wave` (null for none: debug). Returns the freighter.
+   */
+  function arriveDistress(call, wave) {
+    const { position, course } = freighterSpot(call.side);
+    const look = createRng(call.look);
+    const shipPlan = planShip(look, 'freighter');
+    const dmg = createDamageable({
+      hull: FREIGHTER_HULL * wingGrowth(sim.difficulty.hull), shield: FREIGHTER_SHIELD, regenDelay: FREIGHTER_REGEN_DELAY,
+      regenRate: FREIGHTER_REGEN * (twist === 'ion' ? ION_REGEN : 1),
+    });
+    const heading = lookRotation(position, position.clone().add(course), new Quaternion());
+    const f = makeShip('freighter', shipPlan, pickPalette(look, 'ally'), FREIGHTER_FLIGHT, dmg, position, heading);
+    f.flight.throttle = 1;
+    f.flight.velocity.copy(course).multiplyScalar(FREIGHTER_FLIGHT.maxSpeed);
+    Object.assign(f, {
+      wing: true, freighter: true, course, left: JUMP_TIME, supply: call.supply,
+      attacker: -1, attackedAt: -Infinity, // the enemy that last hurt it (its id), and when (see hurt)
+    });
+    sim.freighter = f;
+    emit({ type: 'spawn', ship: f });
+    emit({ type: 'distress', id: f.id, pos: position.clone() });
+    const across = rightOf(heading, new Vector3());
+    call.raid.forEach((g, i) => {
+      const at = position.clone().addScaledVector(course, -RAID_BEHIND).addScaledVector(across, (i - (call.raid.length - 1) / 2) * RAID_SPREAD);
+      for (const e of sim.spawnGroup(g.role, at, g.count, lookRotation(at, position, new Quaternion()), g.look)) {
+        e.wave = wave;
+        e.elite = false;
+        e.ai.quarry = f;
+        e.ai.quarryT = Infinity; // held on it until it jumps or dies (see ai.js stepQuarry)
+      }
+    });
+    return f;
+  }
+
+  /** The freighter flies its course; its time up, it jumps clear. */
+  function stepFreighter(dt) {
+    const f = sim.freighter;
+    if (!f?.alive) return;
+    stepFlight(f.flight, freighterControls(f, sim), FREIGHTER_FLIGHT, dt);
+    pull(f.flight, dt);
+    keepInside(f, dt);
+    f.left = Math.max(0, f.left - dt);
+    if (f.left === 0) freighterSafe(f);
+  }
+
+  /**
+   * The freighter `f` is safe, by its jump or your warp: it pays rescueFor(the sector) in credits (kept as a bounty is,
+   * never in the score), drops a hull patch where it was, and gives its consumable straight to you (see deliver).
+   */
+  function freighterSafe(f) {
+    f.alive = false;
+    const credits = rescueFor(sim.sector);
+    sim.rescue += credits;
+    emit({ type: 'freighterSafe', id: f.id, credits, pos: f.flight.position.clone() });
+    emit({ type: 'despawn', id: f.id });
+    addPickup('hull', f.flight.position, f.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
+    deliver(f.supply, 'freighter');
   }
 
   /** A part of `host` from its plan, pinned on at `mount` (see createMount), in its host's livery. */
@@ -1676,6 +1786,11 @@ export function createSim({
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
       endModules();
       emit({ type: 'playerDestroyed' });
+      return;
+    }
+    if (ship.freighter) {
+      emit({ type: 'freighterLost', id: ship.id });
+      emit({ type: 'despawn', id: ship.id });
       return;
     }
     if (ship.wing) {
@@ -1937,10 +2052,10 @@ export function createSim({
 
   /**
    * A consumable of `id` delivered straight to the player (see supply), with no pickup to chase, since a guaranteed
-   * drop must never fade in a hard fight: the sector boss's (and, once the allies design lands, a saved freighter's).
+   * drop must never fade in a hard fight: `from` the sector's boss (`'boss'`) or a saved freighter (`'freighter'`).
    */
-  function deliver(id) {
-    emit({ type: 'supply', id, stowed: supply(id) });
+  function deliver(id, from) {
+    emit({ type: 'supply', id, stowed: supply(id), from });
   }
 
   /**
@@ -3240,16 +3355,16 @@ export function createSim({
     });
   }
 
-  /** A rammer that reaches you or a wingman goes off: its blast hurts every ship near it, either side's. */
+  /** A rammer that reaches your side (you, a wingman, the freighter) goes off: its blast hurts every ship near it, either side's. */
   function detonateRammers() {
     for (const r of sim.enemies) {
       if (r.role !== 'rammer' || !r.alive) continue;
       const reaches = (s) => s.alive && r.flight.position.distanceTo(s.flight.position) < RAMMER_TRIGGER;
-      if (!reaches(player) && !sim.wing.some(reaches)) continue;
+      if (!foesOf('enemy').some(reaches)) continue;
       const center = r.flight.position.clone();
       destroy(r, null);
       const hits = [];
-      for (const ship of [player, ...sim.wing, ...sim.enemies]) {
+      for (const ship of [player, ...sim.wing, ...(sim.freighter ? [sim.freighter] : []), ...sim.enemies]) {
         if (!ship.alive) continue;
         const d = ship.flight.position.distanceTo(center);
         if (d < RAMMER_BLAST_RADIUS) hits.push({ ship, amount: RAMMER_BLAST_DAMAGE, at: null, from: center.clone().sub(ship.flight.position).normalize() });
@@ -3270,6 +3385,7 @@ export function createSim({
     const ambush = index === 0 && twist === 'ambush';
     if (ambush) sim.firstContact = false;
     emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: twist === 'elite' && index === waves.length - 1 });
+    if (distress?.wave === index) arriveDistress(distress, index);
   }
 
   function clearWave() {
@@ -3324,7 +3440,7 @@ export function createSim({
       if (stageBoss) {
         if (stageBoss.alive) return;
         payClear(BOSS_BONUS * sim.sector, stageBoss.role);
-        deliver(supplyKind());
+        deliver(supplyKind(), 'boss');
         openGate();
       } else if (sim.phaseTimer <= 0) stageBoss = sim.spawnBoss(undefined, sector.boss); // null while another boss flies or there is no room: it tries again next step
       return;
@@ -3992,6 +4108,7 @@ export function createSim({
       pull(w.flight, dt);
       keepInside(w, dt);
     });
+    stepFreighter(dt);
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     if (sim.boss) turnRings(sim.boss, dt);
     for (const e of sim.enemies) if (e.mount) pin(e);
@@ -4042,12 +4159,14 @@ export function createSim({
     if (terrain) stepLowFlight(dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
     for (const w of sim.wing) if (w.alive) collideTerrain(w, dt);
+    if (sim.freighter?.alive) collideTerrain(sim.freighter, dt);
     for (const e of sim.enemies) if (e.alive && (e.role === 'coil' || e.role === 'ring')) grind(e); // a leviathan's body and a ringfort's rings break the rocks they pass through
     if (sim.hazards) weather(dt);
     hatch();
     compactEnemies();
     stepBeacon(dt);
     for (const w of sim.wing) if (w.alive) stepDamageable(w.dmg, dt);
+    if (sim.freighter?.alive) stepDamageable(sim.freighter.dmg, dt);
     compactWing();
 
     if (player.alive) {
@@ -4065,6 +4184,7 @@ export function createSim({
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
     if (sim.phase === 'gate' && player.alive && crossesGate(_prevPos, player.flight.position)) {
+      if (sim.freighter?.alive) freighterSafe(sim.freighter); // a warp before its jump counts as safe
       sim.phase = 'warped';
       emit({ type: 'warp' });
       return;

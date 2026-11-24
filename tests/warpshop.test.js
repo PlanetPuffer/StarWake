@@ -9,7 +9,7 @@ import { createRng } from '../src/core/rng.js';
 
 /** The sim frozen in the warp at the end of a sector: only the fields the run and the shop read. */
 const warping = (run, over = {}, consumables = []) => ({
-  score: run.score + 1500, kills: 5, cleared: true, chips: 25, bounty: 0, defeated: {}, elites: {}, stowed: {},
+  score: run.score + 1500, kills: 5, cleared: true, chips: 25, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {},
   plan: { environment: environmentOf(run.sectorSeed) }, scan: 0,
   player: { alive: true, dmg: { hull: 60, hullMax: 100 }, secondaries: [], selected: 0, consumables, pick: 0, overcharge: 0 },
   ...over,

@@ -381,31 +381,37 @@ export function target(sim) {
 const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often…
 const QUARRY_YOU = 0.6;   // …counting your distance as this much of it, so it prefers you
 /** The roles that take a quarry: the rest stay on you, their mechanics built around your ship. */
-const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
 
-/** A wingman `ship`'s quarry is, while it lives; null when its quarry is you or it has none. */
+/** The ship on your side (a wingman, or a distress call's freighter) `ship`'s quarry is, while it lives; null when its quarry is you or it has none. */
 export const wingQuarry = (ship) => {
   const q = ship.ai?.quarry;
   return q?.wing && q.alive ? q : null;
 };
 
 /**
- * The nearest of the player (seen and alive, at QUARRY_YOU of their distance) and the live wing to `ship`, or null with
- * neither: what an enemy that takes a quarry goes for. With no wing out, the player or null. Draws nothing.
+ * The nearest of the player (seen and alive, at QUARRY_YOU of their distance), the live wing and a distress call's
+ * freighter to `ship`, or null with none: what an enemy that takes a quarry goes for. With no wing or freighter out,
+ * the player or null. Draws nothing.
  */
 function pickQuarry(ship, sim) {
   const pos = ship.flight.position, p = sim.player;
   let best = null, bestD = Infinity;
   if (p.alive && !p.unseen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * QUARRY_YOU];
-  for (const w of sim.wing) {
-    if (!w.alive) continue;
+  const nearer = (w) => {
+    if (!w?.alive) return;
     const d = w.flight.position.distanceTo(pos);
     if (d < bestD) [best, bestD] = [w, d];
-  }
+  };
+  for (const w of sim.wing) nearer(w);
+  nearer(sim.freighter);
   return best;
 }
 
-/** An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when its wingman is gone. */
+/**
+ * An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when the ship of your side it is on is gone.
+ * A distress call's raid is held on its freighter (`quarryT` Infinity) until then.
+ */
 function stepQuarry(ship, sim, dt) {
   const ai = ship.ai;
   ai.quarryT -= dt;
@@ -415,8 +421,8 @@ function stepQuarry(ship, sim, dt) {
 }
 
 /**
- * What `ship` flies at: its quarry while that is a wingman, else what every enemy flies at (target): so with no wing
- * out, the roles that take a quarry fly exactly as the rest.
+ * What `ship` flies at: its quarry while that is a wingman or the freighter, else what every enemy flies at (target):
+ * so with neither out, the roles that take a quarry fly exactly as the rest.
  */
 export const quarry = (ship, sim) => wingQuarry(ship)?.flight ?? target(sim);
 

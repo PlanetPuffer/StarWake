@@ -219,16 +219,39 @@ export function consumableText(ev) {
 /** How far off a wingman's edge arrow still shows: farther than an enemy's, since it roams the fight. */
 export const ALLY_ARROW_RANGE = 1500;
 
+/** The roster's name for a distress call's freighter. */
+export const FREIGHTER_NAME = 'FREIGHTER';
+
 /**
- * The roster: one row per live wingman, in the wing's order: its id, callsign, hull and shield (shares of their
- * maximums), and a beacon wingman's seconds left, rounded up (null for one the beacon did not bring).
+ * The roster: one row per live wingman, in the wing's order, then a distress call's freighter: its id, callsign (the
+ * freighter's FREIGHTER_NAME), hull and shield (shares of their maximums), and a beacon wingman's seconds left or the
+ * freighter's seconds to its jump, rounded up (null for a wingman the beacon did not bring).
  */
 export function rosterRows(sim) {
   const left = sim.beacon ? Math.ceil(sim.beacon.left) : null;
-  return sim.wing.filter((w) => w.alive).map((w) => ({
-    id: w.id, callsign: w.callsign, hull: w.dmg.hull / w.dmg.hullMax, shield: w.dmg.shieldMax > 0 ? w.dmg.shield / w.dmg.shieldMax : 0,
-    left: w.beacon ? left : null,
-  }));
+  const row = (s, callsign, secs) => ({
+    id: s.id, callsign, hull: s.dmg.hull / s.dmg.hullMax, shield: s.dmg.shieldMax > 0 ? s.dmg.shield / s.dmg.shieldMax : 0, left: secs,
+  });
+  const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : null));
+  const f = sim.freighter;
+  if (f?.alive) rows.push(row(f, FREIGHTER_NAME, Math.ceil(f.left)));
+  return rows;
+}
+
+/** What a distress call says: as it comes, when its freighter jumps clear with its pay, and when it is lost. */
+export function distressText(ev) {
+  if (ev.type === 'distress') return 'DISTRESS CALL · PROTECT THE FREIGHTER';
+  if (ev.type === 'freighterSafe') return `FREIGHTER SAFE · +${ev.credits} CREDITS`;
+  return 'FREIGHTER LOST';
+}
+
+/**
+ * The freighter's bracket in view: an open box of four corners `half` out from its centre, as an SVG path, unlike the
+ * target's whole bracket. Its hull bar sits under it.
+ */
+export function freighterBox(half) {
+  const a = half.toFixed(1), b = (half * 0.55).toFixed(1); // each corner's arms run from `b` out to `a`
+  return `M-${a},-${b} V-${a} H-${b} M${b},-${a} H${a} V-${b} M${a},${b} V${a} H${b} M-${b},${a} H-${a} V${b}`;
 }
 
 /** What the roster is built from; it is rebuilt only when this changes (its bars and seconds are drawn every frame). */
@@ -572,6 +595,12 @@ export function createHud(root) {
     svg('polyline', { points: '-8,-4 0,4 8,-4' }, mark);
     return { mark, label: svg('text', { y: -10 }, mark), arrow: svg('polygon', { class: 'arrow arrow-ally', points: '0,-9 7,7 0,3 -7,7' }, overlay) };
   });
+  // A distress call's freighter: an open azure box with its hull bar in view, an azure edge arrow out of it at any range.
+  const freighterMark = svg('g', { class: 'freighter-mark' }, overlay);
+  const freighterCorners = svg('path', {}, freighterMark);
+  const freighterTrack = svg('rect', { class: 'freighter-track', height: 3 }, freighterMark);
+  const freighterHull = svg('rect', { class: 'freighter-hull', height: 3 }, freighterMark);
+  const freighterArrow = svg('polygon', { class: 'arrow arrow-ally', points: '0,-11 8,8 0,4 -8,8' }, overlay);
 
   const flash = {
     left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
@@ -979,6 +1008,24 @@ export function createHud(root) {
         } else if (arrow.style.display === '') edgeArrow(arrow, s, cx, cy);
       }
       for (let i = winged; i < wingMarks.length; i++) wingMarks[i].mark.style.display = wingMarks[i].arrow.style.display = 'none';
+
+      const freighter = p.alive && sim.freighter?.alive ? sim.freighter : null;
+      const fAt = freighter ? view.poseOf(freighter).position : null;
+      const fs = fAt ? projectToScreen(fAt, camera, width, height) : null;
+      const fSeen = freighter && onScreen(fs, width, height);
+      freighterMark.style.display = fSeen ? '' : 'none';
+      freighterArrow.style.display = freighter && !fSeen ? '' : 'none';
+      if (fSeen) {
+        const half = bracketSize(fAt.distanceTo(camera.position)) / 2 + 8;
+        freighterMark.setAttribute('transform', `translate(${fs.x},${fs.y})`);
+        freighterCorners.setAttribute('d', freighterBox(half));
+        for (const bar of [freighterTrack, freighterHull]) {
+          bar.setAttribute('x', -half);
+          bar.setAttribute('y', half + 5);
+        }
+        freighterTrack.setAttribute('width', 2 * half);
+        freighterHull.setAttribute('width', 2 * half * (freighter.dmg.hull / freighter.dmg.hullMax));
+      } else if (freighter) edgeArrow(freighterArrow, fs, cx, cy);
 
       const locker = p.alive ? enemyLock(sim)?.ship : undefined;
       const ls = locker ? projectToScreen(view.poseOf(locker).position, camera, width, height) : null;

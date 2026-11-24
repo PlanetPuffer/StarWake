@@ -23,6 +23,7 @@ export const ROLE_RADIUS = {
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
   // The hostile satellites, anchored in space (twice the size they first came at).
   relay: [16, 19], tender: [14, 17],
+  freighter: [9.5, 10.5], // the distress call's allied freighter
 };
 
 /** Half width and half height of a box, chamfer or cylinder part at ship z, after its taper. */
@@ -1153,6 +1154,48 @@ function tenderDesign(r) {
   return { design: 'tender', parts, engines: [], guns: [] };
 }
 
+// ---------- the allied freighter (see sim/distress.js) ----------
+
+/**
+ * An allied freighter: a long cargo spine with a bridge at its nose, rows of cargo pods clamped down both flanks (and,
+ * stacked, along its back too), and a block of four heavy engines at its tail. Worn like your ships, with a patched
+ * pod or two. No guns.
+ */
+function freighterDesign(r) {
+  const L = r.range(15, 17), W = 1.2, H = 1.1;
+  const spine = part('spine', 'chamfer', [W, H, L], [0, 0, 0], { taper: [0.85, 0.85] });
+  const bridgeZ = -L / 2 + 0.9;
+  const parts = [
+    spine,
+    part('bridge', 'chamfer', [W * 2, H * 1.4, 2.4], [0, H * 0.45, bridgeZ], { taper: [0.65, 0.7] }),
+    part('cockpit', 'box', [W * 1.5, 0.2, 0.06], [0, H * 0.85, bridgeZ - 1.12], { material: 'glass' }),
+    part('bridge', 'chamfer', [W * 2.3, 0.18, 0.5], [0, H * 1.18, bridgeZ + 0.4], { material: 'dark' }),
+  ];
+  const rows = r.int(3, 4), podLen = r.range(2.2, 2.6), gap = 0.35;
+  const first = bridgeZ + 1.9 + podLen / 2, stacked = r.chance(0.5);
+  const patched = r.int(0, rows - 1);
+  for (let i = 0; i < rows; i++) {
+    const z = first + i * (podLen + gap), x = W / 2 + 0.85;
+    const material = i === patched ? 'patch' : i % 2 ? 'accent' : 'body';
+    parts.push(part('pod', 'chamfer', [1.55, 1.55, podLen], [x, 0, z], { mirror: true, material }));
+    for (const dz of [-podLen * 0.3, podLen * 0.3]) {
+      parts.push(part('clamp', 'box', [0.55, 0.22, 0.28], [W / 2 + 0.1, 0.45, z + dz], { mirror: true, material: 'dark' }));
+      parts.push(part('clamp', 'box', [0.55, 0.22, 0.28], [W / 2 + 0.1, -0.45, z + dz], { mirror: true, material: 'dark' }));
+    }
+    if (stacked && i > 0) parts.push(part('pod', 'chamfer', [1.3, 0.9, podLen], [0, H / 2 + 0.45, z], { material: i === patched ? 'body' : 'patch' }));
+  }
+  const tail = first + rows * (podLen + gap) - gap / 2 - podLen / 2; // the last pod's aft end
+  const blockZ = Math.max(L / 2, tail) + 0.6;
+  parts.push(part('engine', 'chamfer', [W * 2.8, H * 1.9, 1.6], [0, 0, blockZ], { material: 'dark' }));
+  const engines = [];
+  for (const y of [0.55, -0.55]) engines.push(...pair(...nacelle(parts, [0.85, y, blockZ + 1.5], 0.5, 1.6)));
+  greebles(r, parts, r.int(6, 10), spine, (q) => [q.range(-W * 0.3, W * 0.3), q.range(bridgeZ + 1.4, L * 0.45)]);
+  const mast = r.range(0.9, 1.3), side = r.chance(0.5) ? 1 : -1;
+  parts.push(part('antenna', 'cylinder', [0.06, 0.06, mast], [side * W * 0.5, H * 1.15 + mast / 2, bridgeZ + 0.5], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
+  parts.push(part('lamp', 'sphere', [0.22, 0.22, 0.22], [side * W * 0.5, H * 1.15 + mast, bridgeZ + 0.5], { material: 'glow' }));
+  return { design: stacked ? 'stacked' : 'flat', parts, engines, guns: [] };
+}
+
 // ---------- the ringfort and its parts ----------
 
 const RING_SECTIONS = 20;            // a ring's band is this many straight sections round it…
@@ -1397,7 +1440,7 @@ const DESIGNS = {
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
-  relay: [relayDesign], tender: [tenderDesign],
+  relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign],
   ringfort: [ringfortDesign], ring: [ringDesign], pylon: [pylonDesign],
   ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
 };

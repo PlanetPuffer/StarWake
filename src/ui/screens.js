@@ -30,6 +30,7 @@ export function summaryRows(s) {
     ['From chips', signedText(s.fromChips)],
   ];
   if (s.fromTwists !== 0) rows.push(['From twists', signedText(s.fromTwists)]); // a patrol's cut is a minus
+  if (s.fromRescues > 0) rows.push(['From rescues', signedText(s.fromRescues)]);
   if (s.spent > 0) rows.push(['Warp shop', signedText(-s.spent)]);
   if (s.assisted) rows.push(['Assisted run', 'no best score']);
   return rows;

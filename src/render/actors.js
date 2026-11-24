@@ -200,7 +200,7 @@ export function createActors(sim, root) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
-      case 'wingIn': case 'wingOut': effects.warpFlash(ev.pos); break;
+      case 'wingIn': case 'wingOut': case 'distress': case 'freighterSafe': effects.warpFlash(ev.pos); break;
       case 'structureDown': sites.remove(ev.id); break;
       case 'shot': {
         const entry = ev.drone ? null : ships.get(ev.id);
