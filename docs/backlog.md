@@ -314,3 +314,13 @@ it), and add new deferred findings here in the PR that defers them.
   earns its 100 clear credits, so it never comes up), but `+ 0` or a sign-aware rounding would make it a plain 0.
 - Not checked in the browser: the patrol's arrival line, its HUD tag, the card's reward line, and its wingmen coming
   down to a surface.
+
+## Toughness cut
+
+- `tests/toughness.test.js` counts hits against a damageable built as `addEnemy` builds one, with the matchups
+  `hurt` uses; it never goes through `hurt` itself, so a change to the world's damage path (a ward, a breach, a
+  shell) would not show in it. A world-level check (spawn each target in a sector sim, land seekers on it) would.
+- The bar is scored in sectors 1, 6 and 10 for every target, though the relay first comes in sector 3 and the tender
+  in sector 5 (both take 2 level-1 seekers there too). Scoring each from its own first sector would read truer.
+- Not checked in play: the new hulls against the owner's own feel, an elite one (about twice the hits) and a shut
+  barbshell included.

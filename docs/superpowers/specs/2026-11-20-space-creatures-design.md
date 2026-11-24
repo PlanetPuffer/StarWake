@@ -79,7 +79,7 @@ leviathan (a creature boss) is the next step.
 
 ### Mimic rock (`mimic`)
 
-- Hull 110, no shield; radius 6–8 (a middling rock). Points 200.
+- Hull 70 (110 as first built; see the space content spec's "Owner change: toughness"), no shield; radius 6–8 (a middling rock). Points 200.
 - **Dormant:** it sits still, drawn as a rock of the sector's rock kind (its glowing seams dark), and it is
   hidden: no edge arrow, never the player's target, never a missile's.
 - It is placed **ahead of you**: 250–400 out, within 40° of your heading, clear of rocks (my call: so you tend

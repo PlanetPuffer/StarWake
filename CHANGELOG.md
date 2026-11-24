@@ -8,6 +8,16 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **Relays, mine tenders, mimics, barbshells and veilwings are much easier
+  to kill.** A level-1 seeker missile now takes one down in 2 hits in the
+  first sector and at most 3 by sector 6 (a fully upgraded seeker, 1 or 2).
+  Before, a relay's shield came back faster than level-1 seekers could wear
+  it down, so seekers alone never killed one. Relay hull 200 → 75 and shield
+  60 → 15; tender hull 160 → 60 and shield 30 → 10; mimic hull 110 → 70;
+  barbshell 120 → 75; veilwing 140 → 80 (the mimic on planet surfaces too).
+  Every other weapon kills them faster too. Elites still have twice the
+  hull, and a shut barbshell still shrugs off most of a hit. What each one
+  does is unchanged.
 - **The Wingman drone is a small craft now**, not a glowing octahedron: a
   dark dart about the size of half a fighter, with a lit sensor eye at its
   nose, two swept stub wings, two small tail fins, cyan glow lines along its

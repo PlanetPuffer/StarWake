@@ -294,7 +294,8 @@ Every ruling below is *(My call, while building)*, settled by the harness.
 - `planWaves` takes the sector's mix shift as an option (`shift`, by default `mixShift(s)`), so the harness can
   plan a sector without it for the "mix earns its place" band.
 
-**The numbers,** as multiples of a stock Wayfarer in sector 3 (before → after):
+**The numbers,** as multiples of a stock Wayfarer in sector 3 (before → after), as this build left them; the
+toughness cut has since moved them a little (the note after the table):
 
 | Sector | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -306,6 +307,13 @@ Sectors 1–6 are unchanged: checked against the old `run.js` over 43,200 plans 
 sector, with the elite and kit streams), and pinned in the harness by digests of their plans taken from the old
 build. The largest step past sector 6 is 7.4% (6 to 7); the mix shift adds 9.1% to sector 12's attrition; a stock
 ship in sector 8 is at 4.71×.
+
+**Moved by the toughness cut** (the space content spec's "Owner change: toughness": the mimic, barbshell and veilwing
+hulls cut, the relay and tender outside the waves): every band still holds. The reference's work falls from 919 to
+855; maxed attrition at sectors 6 / 9 / 12 / 15 is now 1.07 / 1.27 / 1.44 / 1.59, maxed kill time 1.31 / 1.53 /
+1.73 / 1.92, and stock attrition 4.10 / 4.87 / 5.53 / 6.11. The largest step past sector 6 is 7.1% (6 to 7); the mix
+shift adds 7.3% to sector 12's attrition (over its 5% band, from 9.1%, since the creatures it grows are softer now); a
+stock ship in sector 8 is at 4.63×.
 
 **Not done in this build:** the wall-clock check in play (sectors 6, 9 and 12 in a maxed Wayfarer, 2–4 minutes
 each) was not run; it is the owner's to make.

@@ -111,16 +111,16 @@ export const ROLE_STATS = {
   },
   // A veilwing flies `veiled`: hidden as a dormant mimic is, but flying (see the world).
   veilwing: {
-    class: 'creature', hull: 140, shield: 0, fireInterval: Infinity, veiled: true, creature: true,
+    class: 'creature', hull: 80, shield: 0, fireInterval: Infinity, veiled: true, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 15, accel: 45, boostSpeed: 150, boostMax: 1000, boostMinStart: 1, pitchRate: 1.6, yawRate: 1.5, rollRate: 2.2, alignRate: 2.2 },
   },
   // A barbshell clamps to a hulk or a big rock (see the world); loose, it drifts slowly, turning its mouth.
   barbshell: {
-    class: 'creature', hull: 120, shield: 0, fireInterval: Infinity, creature: true,
+    class: 'creature', hull: 75, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 8, minSpeed: 0, accel: 4, boostSpeed: 8, boostMax: 1000, boostMinStart: 1, pitchRate: 0.6, yawRate: 0.6, rollRate: 0.8, alignRate: 1 },
   },
   mimic: {
-    class: 'creature', hull: 110, shield: 0, fireInterval: Infinity, disguised: true, creature: true,
+    class: 'creature', hull: 70, shield: 0, fireInterval: Infinity, disguised: true, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
   },
   // Ground targets never fly (the world sets them on the ground).
@@ -135,8 +135,8 @@ export const ROLE_STATS = {
   hive: { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, flight: FLIGHT_DEFAULTS },
   // The hostile satellites stand outside the waves, `moored`: held where they stand in space, never counted toward
   // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
-  relay: { class: 'structure', big: true, hull: 200, shield: 60, fireInterval: Infinity, calls: true, moored: true, flight: FLIGHT_DEFAULTS },
-  tender: { class: 'structure', big: true, hull: 160, shield: 30, fireInterval: Infinity, moored: true, flight: FLIGHT_DEFAULTS },
+  relay: { class: 'structure', big: true, hull: 75, shield: 15, fireInterval: Infinity, calls: true, moored: true, flight: FLIGHT_DEFAULTS },
+  tender: { class: 'structure', big: true, hull: 60, shield: 10, fireInterval: Infinity, moored: true, flight: FLIGHT_DEFAULTS },
 };
 
 const AIM_TIME = 1.6;          // a sniper aims this long before it fires…
