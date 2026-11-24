@@ -35,6 +35,7 @@ import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, difficulty, pickRole, planWaves, roleMix } from './run.js';
+import { kitSecondaryStats, kitShot } from './kits.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
@@ -46,6 +47,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
+  'glint',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -103,9 +105,9 @@ const SALVAGE_NEAR = 70;          // …this far from the ship…
 const SALVAGE_FAR = 120;
 const SALVAGE_DRIFT = 20;         // …closing on it at this speed
 const AMBUSH_GAP = 0.4;           // an ambush: its first wave's groups arrive this far apart, from either side
-export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull and shield…
-const ELITE_FIRE = 0.6;           // …and fire this much sooner
+export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull and shield
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
+export const RAIL_GLINT = 0.4;    // a kit rail driver glints this long before its slug leaves
 /** The aces a bounty is put on. */
 export const ACE_NAMES = Object.freeze(['VEX', 'SABLE', 'KORRIN', 'MARROW', 'ASHKA', 'TALON', 'NYX', 'CRANE', 'HOLLOW', 'JUNO']);
 
@@ -397,7 +399,9 @@ export function createSim({
     };
   }
 
-  const waves = sector && stage !== 'orbit' ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, { planet: sector.planet === true, twist }) : [];
+  const waves = sector && stage !== 'orbit'
+    ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, { planet: sector.planet === true, twist, kitRng: createRng(seed).fork('kits') })
+    : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
   const aceRng = createRng(seed).fork('ace');
@@ -472,6 +476,10 @@ export function createSim({
      * unless MAX_ENEMIES already fly. `look` seeds its design and livery: one number from the sim's stream unless
      * given, so a design never shifts the sim's later draws.
      */
+    /** Arm enemy `e` with a planned kit (planKit's), as an elite or ace spawning with one is. */
+    armKit(e, kit) {
+      armKit(e, kit);
+    },
     spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff)) {
       if (freeEnemies() >= MAX_ENEMIES) return null;
       const pos = position ?? findSpawnPoint();
@@ -1439,8 +1447,24 @@ export function createSim({
   /** The ship's next gun, in world space, written to `out` (the guns take turns). */
   const nextMuzzle = (ship, out) => muzzle(ship, ship.gunIndex++ % ship.plan.guns.length, out);
 
-  /** Seconds between an enemy's shots: its role's, quickened by its boss's phase for a boss's part, and for an elite. */
-  const fireInterval = (e) => ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1) * (e.elite ? ELITE_FIRE : 1);
+  /** Seconds between an enemy's shots: its role's, quickened by its boss's phase for a boss's part. */
+  const fireInterval = (e) => ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1);
+
+  /** The shot an enemy's kit primary fires this step (see kitShot), or null for a ship without one. */
+  const enemyShot = (e) => (e.kit?.primary ? kitShot(e.kit.primary, tuning, (tuning.enemyBoltDamage * sim.difficulty.damage) / ROLE_STATS[e.role].fireInterval) : null);
+
+  /**
+   * Arm `e` with `kit` (planKit's): its roster primary, if any, and its secondaries with an enemy's numbers (see
+   * kitSecondaryStats). `glint` counts down a rail slug's tell.
+   */
+  function armKit(e, kit) {
+    const ace = Boolean(e.ace);
+    e.kit = {
+      primary: kit.primary ? createPrimary(kit.primary, kit.level) : null,
+      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, kitSecondaryStats(id, kit.level, ace, sim.difficulty.damage))),
+      ace, glint: 0, scatterTurn: 0,
+    };
+  }
 
   /** `e` with `k` times its hull and shield (an elite, or an ace). */
   function toughen(e, k) {
@@ -1475,15 +1499,43 @@ export function createSim({
     boss.fighters = n;
   }
 
-  /** An enemy bolt from its next gun, along `aim` (a turret's) or else its nose, spread a little. */
-  function fireEnemy(ship, aim) {
+  /**
+   * An enemy's shot from its next gun, along `aim` (a turret's) or else its nose, spread a little: a bolt, or with
+   * `shot` (its kit primary's) that gun's bolt, slug or pellets.
+   */
+  function fireEnemy(ship, aim, shot = null) {
     const f = ship.flight;
     nextMuzzle(ship, _v);
     spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1), rng, _n);
-    _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
-    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
-      emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
+    if (!shot) {
+      _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
+      if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
+        emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
+      }
+      return;
     }
+    let fired = false;
+    if (shot.pellets === 1) fired = spawnEnemyBolt(ship, _v, _n, shot);
+    else {
+      rightOf(f.quaternion, _right);
+      upOf(f.quaternion, _up);
+      scatterPattern(shot.pellets, shot.cone, ship.kit.scatterTurn, _pattern);
+      ship.kit.scatterTurn = (ship.kit.scatterTurn + GOLDEN) % (Math.PI * 2);
+      for (const p of _pattern) {
+        _dir.copy(_n).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();
+        if (spawnEnemyBolt(ship, _v, _dir, shot)) fired = true;
+      }
+    }
+    if (fired) emit({ type: 'shot', owner: 'enemy', id: ship.id, weapon: ship.kit.primary.id, pos: _v.clone(), dir: _n.clone() });
+  }
+
+  /** One of an enemy kit primary's projectiles, from `pos` along `dir`. */
+  function spawnEnemyBolt(ship, pos, dir, shot) {
+    _w.copy(dir).multiplyScalar(shot.speed).add(ship.flight.velocity);
+    return sim.projectiles.spawn({
+      pos, vel: _w, damage: shot.damage, owner: 'enemy', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
+      damageKind: shot.damageKind,
+    });
   }
 
   /** Where an aiming sniper's line runs to: SNIPE_RANGE along its aim, or the first rock, hulk, prop or body on it. */
@@ -2301,6 +2353,7 @@ export function createSim({
           toughen(e, ACE_HULL);
           e.ace = aceRng.pick(ACE_NAMES);
         }
+        if (next.kit) armKit(e, next.kit);
       }
       next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
       if (next.count <= 0) queue.shift();
@@ -2896,8 +2949,14 @@ export function createSim({
     aimAtTarget(controls.aimDir, shot.speed);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
-      const c = enemyControls[i];
-      if (trigger(e, c.fire && e.plan.guns.length > 0, fireInterval(e), dt)) fireEnemy(e, c.aim);
+      const c = enemyControls[i], kit = e.kit, gun = enemyShot(e);
+      if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, c.aim, gun); // a rail slug, its glint over
+      if (trigger(e, c.fire && e.plan.guns.length > 0, gun ? gun.period : fireInterval(e), dt)) {
+        if (kit?.primary?.id === 'rail') {
+          kit.glint = RAIL_GLINT;
+          emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
+        } else fireEnemy(e, c.aim, gun);
+      }
       if (c.act && e.alive) ACTS[c.act](e);
       if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
       if (e.role === 'dreadnought' && e.ai.mode !== 'idle' && e.alive) traceBeam(e);
