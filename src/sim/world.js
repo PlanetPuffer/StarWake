@@ -817,10 +817,10 @@ export function createSim({
 
   /**
    * What the last leg of a planet sector left (see foldLeg): the shield, boost, combo, whether the hull is untouched,
-   * the nova, each secondary's charges and recharge and each module's run or cooldown, by slot, and a running
-   * overcharge and scan.
+   * the nova, each secondary's charges and recharge and each module's run or cooldown, by slot, a running overcharge
+   * and scan, and the wing that came with you (arriving beside you as a called one does) with the beacon's timer.
    */
-  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules, overcharge, scan }) {
+  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules, overcharge, scan, wing = [], beacon = null }) {
     player.dmg.shield = Math.min(shield, player.dmg.shieldMax);
     player.flight.boost = Math.min(boost, playerParams.boostMax);
     sim.combo = combo;
@@ -831,6 +831,8 @@ export function createSim({
     sim.scan = scan;
     for (const { slot, charges, rechargeT } of secondaries) Object.assign(player.secondaries.find((s) => s.slot === slot), { charges, rechargeT });
     for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
+    sim.beacon = beacon && { ...beacon };
+    arrive(wing);
   }
 
   /**

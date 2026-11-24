@@ -10,7 +10,7 @@ import { DT, arena, controls, run } from './simkit.js';
 import { createRng } from '../src/core/rng.js';
 import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { difficulty } from '../src/sim/run.js';
+import { advanceRun, createRun, difficulty, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
 import { ATTACKER_TIME, TEMPER, WING_HULL, WING_SHIELD, planArrival } from '../src/sim/wing.js';
 
 const at = (v) => [v.x, v.y, v.z].map((x) => Math.round(x * 1000) / 1000);
@@ -536,4 +536,45 @@ test('a boss the wing finishes still clears the sector in full; only its own poi
   assert.equal(clear[0].boss, BOSS_BONUS * 3);
   assert.equal(typed(ev, 'gateOpen').length, 1);
   assert.equal(sim.kills, 0);
+});
+
+// ---- Across legs ----
+
+test('a wing out at a descent and a climb-out goes with you, with its hull, its pilots and its seconds left', () => {
+  const run0 = { ...createRun(7), sector: 3, planet: true };
+  const space = createSim(sectorOptions(run0));
+  space.invincible = true;
+  const wing = space.callWing();
+  run(space, 3, () => controls(space));
+  wing[0].dmg.hull = 31;
+  const left = space.beacon.left;
+  const down = foldLeg(run0, space, 'surface');
+  const surface = createSim(sectorOptions(down));
+  const pilots = (sim) => sim.wing.map((w) => [w.callsign, w.shipId, w.look, w.temper.spot, w.beacon]);
+  assert.deepEqual(pilots(surface), pilots(space));
+  assert.equal(surface.wing[0].dmg.hull, 31);
+  assert.equal(surface.beacon.left, left);
+  for (const w of surface.wing) {
+    assert.ok(w.flight.position.distanceTo(surface.player.flight.position) < 120);
+    assert.ok(w.flight.position.y > surface.terrain.surfaceAt(w.flight.position.x, w.flight.position.z));
+  }
+  run(surface, 2, () => controls(surface));
+  const orbit = createSim(sectorOptions(foldLeg(down, surface, 'orbit')));
+  assert.deepEqual(pilots(orbit), pilots(space));
+  assert.ok(Math.abs(orbit.beacon.left - (left - 2)) < 1e-6);
+});
+
+test('a warp ends the wing, and the beacon stays spent', () => {
+  const run0 = { ...createRun(7), sector: 2 };
+  const sim = createSim(sectorOptions(run0));
+  sim.callWing();
+  const next = createSim(sectorOptions(advanceRun(run0, sim, routeCards(run0)[0])));
+  assert.deepEqual([next.wing.length, next.beacon], [0, null]);
+});
+
+test('with no wing, a leg carries none', () => {
+  const run0 = { ...createRun(7), sector: 3, planet: true };
+  const space = createSim(sectorOptions(run0));
+  const carry = foldLeg(run0, space, 'surface').carry;
+  assert.deepEqual([carry.wing, carry.beacon], [[], null]);
 });
