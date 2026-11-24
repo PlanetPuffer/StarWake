@@ -416,11 +416,13 @@ Still the designer's calls:
 
 Numbers as above unless named here.
 
-- *(My call, while building)* **Streams.** The wing draws only from its own `fork('wing')` stream; the quarry draws
-  nothing, so no other stream shifts with a wing out, and with none out every enemy's controls are as before (the
-  pinned paths prove it).
-- *(My call, while building)* **The beacon is refused in the gate, the descent and the climb to the gate**
-  (`gate`, `descend`, `leaving`): "NO WING NOW", spending nothing. "With nothing to fight" was dropped as a refusal:
+- *(My call, while building)* **Streams.** The wing draws only from its own `fork('wing')` stream and the quarry
+  draws nothing, so calling a wing adds no draw to any other stream. Once it is out the fight goes differently, so
+  the enemies' own draws come at other times; with none out every enemy's controls are as before (the pinned paths
+  prove it).
+- *(My call, while building)* **The beacon is refused once the gate is open, on the way down and while leaving a
+  leg** (`gate`, `descend`, `leaving`: diving into the atmosphere or climbing out of it): "NO WING NOW", spending
+  nothing. "With nothing to fight" was dropped as a refusal:
   the arrive, wave, breather and boss phases all take it.
 - *(My call, while building)* A beacon wing all shot down frees the beacon at once: the next press calls a new wing.
 - *(My call, while building)* **Toughness.** A wingman's shield recharges at 12/s after 3 s unhurt (an ion storm
@@ -431,8 +433,11 @@ Numbers as above unless named here.
 - *(My call, while building)* **Scoring.** An ally's kill pays a quarter of its points times its rank (an elite's or
   ace's multiplier), rounded. `kill` events carry `by` (`'player'` or `'wing'`). The boss bonus is paid in full by
   the sector clear, whoever killed it.
-- *(My call, while building)* **Wing fire against the scenery:** its bolts stop at domes and hurt rocks as yours
-  do, but never hurt structures (ground targets are yours); a derelict the wing breaks drops nothing.
+- *(My call, while building)* **Wing fire against the scenery:** its bolts stop at domes and hurt rocks (raw,
+  with no matchup), but pass through structures and ground targets, which stay yours (the wing's foes are the
+  enemies off the ground); a derelict the wing breaks drops nothing. A fuel tank you set off never hurts the wing.
+- *(My call, while building)* **A boss is fair game, its bulk an obstacle:** a wingman fights a boss and its parts,
+  and flies round the boss's hull (out to its reach) and its solid parts as it does a rock, so it never rams it.
 - *(My call, while building)* Dropped mines keep `source` -1 (`roomForMine` counts a tender's mines by it).
 - *(My call, while building)* An enemy's EMP and contact attacks stay on the player only; a frigate's kit swarm
   still seeks the player, while its roster seekers and plain missiles go to its quarry.

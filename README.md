@@ -133,7 +133,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   combo, and is not your kill; its drops still fall. They follow you down to a
   surface and back, warp out when the 40 s are up ("WING BREAKING OFF" at 5 s),
   and a warp at the gate ends them. One wing at a time: a press while one is
-  out, or in the gate or the descent, spends nothing. On the HUD each has an
+  out, once the gate is open, or on the way down to a surface or up out of
+  it, spends nothing. On the HUD each has an
   azure chevron and callsign, and the roster at the left edge shows their hull,
   shield and seconds left.
 - From sector 3 a sector may hold a **hostile satellite**, outside the waves:

@@ -22,7 +22,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS } from './ai.js';
+import { FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { createFlares } from './flares.js';
@@ -137,8 +137,8 @@ export const ELITE_HULL = 2;      // an elite wave's enemies have this many time
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
 export const ELITE_POINTS = 2;    // an elite scores this many times its role's POINTS…
 export const ACE_POINTS = 3;      // …and an ace this many (both before the combo); each always drops a credit chip
-export const WING_SHARE = 0.25;   // a kill by the wing pays this share of its points, with no combo…
-export const WING_BOUNTY = 0.5;   // …and an ace it kills this share of its bounty
+const WING_SHARE = 0.25;   // a kill by the wing pays this share of its points, with no combo…
+const WING_BOUNTY = 0.5;   // …and an ace it kills this share of its bounty
                                   // (an elite here is a kitted ship: a creature in an elite wave gets only ELITE_HULL)
 export const RAIL_GLINT = 0.4;    // a kit rail driver glints this long before its slug leaves
 // When an enemy fires a kit secondary (stepEnemyKits; a sniper's lance and a frigate's missiles go on their acts):
@@ -179,7 +179,7 @@ const BEACON_WING = 2;            // a beacon brings this many wingmen…
 const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
-export const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
+const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
@@ -733,12 +733,18 @@ export function createSim({
   };
   const player = sim.player;
   const enemyFoes = [];
+  const wingFoes = [];
   /**
-   * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's and the wing's hurt
-   * the enemies; the enemies' hurt the player and the live wing.
+   * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies;
+   * the wing's the enemies but the ground targets, which stay yours; the enemies' the player and the live wing.
    */
   function foesOf(owner) {
-    if (owner !== 'enemy') return sim.enemies;
+    if (owner === 'player') return sim.enemies;
+    if (owner === 'wing') {
+      wingFoes.length = 0;
+      for (const e of sim.enemies) if (!e.grounded) wingFoes.push(e);
+      return wingFoes;
+    }
     enemyFoes.length = 0;
     if (player.alive) enemyFoes.push(player);
     for (const w of sim.wing) if (w.alive) enemyFoes.push(w);
@@ -1198,7 +1204,7 @@ export function createSim({
     return _boost;
   }
 
-  /** The phases with no fight left for a wing: the gate is open, or you are on the way down to the surface. */
+  /** The phases with no fight left for a wing: the gate is open, or you are leaving a leg (on the way down to the surface, or climbing out of it). */
   const CALM = new Set(['gate', 'descend', 'leaving']);
 
   /**
@@ -2384,7 +2390,7 @@ export function createSim({
    */
   function launchEnemyMissiles(ship) {
     const item = actItem(ship);
-    const prey = ship.ai.quarry?.wing && ship.ai.quarry.alive ? ship.ai.quarry : player;
+    const prey = wingQuarry(ship) ?? player;
     if (item && prey.alive) { // a frigate's kit: one roster seeker at its prey, or a swarm's pair at the player
       const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: prey };
       if (fireSecondary(ship, item.stats, shot)) {
@@ -3087,8 +3093,9 @@ export function createSim({
   }
 
   /**
-   * A fuel tank or spore pod goes up at `center`: its blast hurts every ship in range, the player too, and every
-   * structure, so the next tank in a row goes up with it. What it destroys is the player's, who set it off.
+   * A fuel tank or spore pod goes up at `center`: its blast hurts every ship in range, the player too (never the
+   * wing, since it is the player's doing), and every structure, so the next tank in a row goes up with it. What it
+   * destroys is the player's, who set it off.
    */
   function fuelBlast(center, { radius, damage, damageKind }) {
     emit({ type: 'burst', kind: 'fuel', pos: center.clone(), radius });
@@ -3825,7 +3832,8 @@ export function createSim({
   }
 
   /**
-   * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
+   * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, an enemy's the player and
+   * the wing). Missiles
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
    * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props, structures and big
    * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure or a

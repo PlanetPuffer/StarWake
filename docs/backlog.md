@@ -266,3 +266,12 @@ it), and add new deferred findings here in the PR that defers them.
   `frame()` and passing it to `hud.update` would halve it, and could take `enemyLock` with it.
 - `.missile-mark` carries a `filter: drop-shadow` on up to 8 blinking SVG diamonds, which repaints on each blink; the
   lock chevron has none. Not measured: if the frame probe shows it in a missile-heavy fight, drop the filter.
+
+## Allies, part 1
+- Ordnance checks its owner two ways: a missile or mine stops at a dome, and hurts a structure or derelict, only when `owner === 'player'`, while bolts now test `owner !== 'enemy'`. The wing fires no ordnance in PR 1, so nothing differs yet; PR 2's elite allies (kit seekers and mines) must settle which side's ordnance does what, in one place.
+- `foesOf` hands back shared arrays (the enemies' foes and the wing's), refilled each call. Every caller collects or returns before it hurts anything, but a loop that hurt a ship inside its iteration over them would see the list change under it. A fresh array per call, or a callback, would make that impossible.
+- Debug `Shift+B` while a beacon wing is out restarts its 40 s (and its warning), and with the wing full it starts a timer for no one. Debug only, the run marked assisted; it could take the beacon's own refusal instead.
+- The `ally` palettes (`palettes.js`) copy the player's paints by hand; deriving them from the player's set would keep the two in step.
+- Friendly-fire tests cover bolts both ways, your mine and your nova; your beams, EMP and drone, and a fuel tank you set off, are right by reading (they reach only the enemies, or you and the enemies) but have no test of their own.
+- The first nudge test rests on two exactly equal distances (it does fail with the nudge removed); a margin either side would make it less brittle.
+- Not checked in the browser: the ally livery and rim, the warp flash, the chevrons and edge arrows, the roster's place at the left edge, and the wing's shot sound.

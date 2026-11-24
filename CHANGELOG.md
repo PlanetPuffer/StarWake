@@ -872,15 +872,17 @@ All notable changes to Starwake are recorded here. The format follows
     the warp shop, and it drops like the others): select it with R and press
     F, and two wingmen warp in behind you for 40 s, "WING BREAKING OFF" at
     5 s left. One beacon wing at a time; a press while one is out ("WING
-    ALREADY OUT"), or in the gate, the descent or the climb to the gate ("NO
-    WING NOW"), spends nothing. With a fifth kind in the list, a given seed's
+    ALREADY OUT"), or once the gate is open or on the way down to a surface
+    or up out of it ("NO WING NOW"), spends nothing. With a fifth kind in the list, a given seed's
     consumable drops and warp-shop offers may be other kinds than before.
   - Wingmen fly your own ship designs, drawn evenly, in a worn deep-azure
     livery, each with a callsign. Each fights what shot at it in the last
     3 s first, then hunts the enemies within its range of you (your target
     counts as nearer), and flies with you only when nothing is in reach. Each
     has its own range, pace, and favourite place beside you, so no two fly
-    alike. On a surface they fight flyers only and pull up over the ground.
+    alike. On a surface they fight flyers only (their shots pass through the
+    ground targets, which stay yours) and pull up over the ground; they fly
+    round a boss's hull rather than into it.
   - Darts, strafers, rammers, gunboats and frigates now pick a quarry, you
     or a wingman, preferring you; every other enemy stays on you. With no
     wing out, every enemy flies exactly as before.

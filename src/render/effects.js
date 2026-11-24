@@ -409,7 +409,7 @@ export function createEffects(scene) {
       if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
       burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
     },
-    /** A wingman warping in or out: a hard azure-white flash and a quick shell of azure sparks. */
+    /** A wingman warping in or out: a hard white flash and a quick shell of azure sparks. */
     warpFlash(p) {
       light.spawn(p, 0, 0, 0, FLASH, 10, 0.16, 0);
       burst(light, p, 28, 38, WARP_SPARKS, 0.9, 0.35, 3);

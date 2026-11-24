@@ -322,8 +322,11 @@ export function steerToward(flight, worldDir) {
   return { pitch, yaw, roll };
 }
 
-/** Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds. */
-export function avoidance(ship, sim, out) {
+/**
+ * Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds, and
+ * from any obstacles `also` names, each of the same shape (`{ pos, radius }`).
+ */
+export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   out.set(0, 0, 0);
   const pos = ship.flight.position, vel = ship.flight.velocity;
   const travel = vel.length() * LOOKAHEAD;
@@ -331,7 +334,7 @@ export function avoidance(ship, sim, out) {
   _a.copy(vel).multiplyScalar(LOOKAHEAD * 0.5).add(pos);
   _near.length = 0;
   sim.obstacleGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
-  const obstacles = _near.concat(sim.bodies);
+  const obstacles = _near.concat(sim.bodies, also);
   for (const o of obstacles) {
     if (o.alive === false) continue;
     _b.copy(o.pos).sub(pos);
@@ -347,6 +350,8 @@ export function avoidance(ship, sim, out) {
   }
   return out;
 }
+
+const NO_OBSTACLES = Object.freeze([]);
 
 function separation(ship, sim, out) {
   for (const other of sim.enemies) {
@@ -373,13 +378,13 @@ export function target(sim) {
   return p.unseen ? { position: sim.lastSeen, velocity: sim.zero } : p.flight;
 }
 
-export const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often…
-export const QUARRY_YOU = 0.6;   // …counting your distance as this much of it, so it prefers you
+const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often…
+const QUARRY_YOU = 0.6;   // …counting your distance as this much of it, so it prefers you
 /** The roles that take a quarry: the rest stay on you, their mechanics built around your ship. */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
+const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
 
 /** A wingman `ship`'s quarry is, while it lives; null when its quarry is you or it has none. */
-const wingQuarry = (ship) => {
+export const wingQuarry = (ship) => {
   const q = ship.ai?.quarry;
   return q?.wing && q.alive ? q : null;
 };
@@ -435,7 +440,7 @@ function steer(ship, sim, seekDir, avoidWeight) {
   return steerToward(ship.flight, _steer.normalize());
 }
 
-/** Where a breaking-off dart heads: well ahead of the player and off to one side, so its pass crosses their view. */
+/** Where a breaking-off dart heads: well ahead of its quarry `t` and off to one side, so its pass crosses their view. */
 function breakWaypoint(t, side, out) {
   if (t.velocity.lengthSq() < 1) return out.copy(t.position);
   _fwd.copy(t.velocity).normalize();
@@ -453,8 +458,8 @@ export function throttleFor(f, params, speed) {
 function dart(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   const dist = t.position.distanceTo(f.position);
-  // Darts hold a set margin over the player's speed, so they can always get back in front of a player at full
-  // throttle for another pass; a boosting player still leaves them behind.
+  // Darts hold a set margin over their quarry's speed (yours, or a wingman's), so they can always get back in front
+  // of a ship at full throttle for another pass; a boosting one still leaves them behind.
   const throttle = throttleFor(f, ROLE_STATS.dart.flight, Math.max(DART_CRUISE, t.velocity.length() + DART_SPEED_MARGIN));
   if (ai.mode === 'attack') ai.rearm -= dt;
   if (ai.mode === 'attack' && dist < DART_BREAK_DIST && ai.rearm <= 0) {
@@ -463,7 +468,7 @@ function dart(ship, sim, dt) {
     ai.side = sim.rng.next() < 0.5 ? -1 : 1;
   }
   if (ai.mode === 'breakoff') {
-    // No boosting away: the dart swings out in front of the player, opens the range past its firing distance,
+    // No boosting away: the dart swings out in front of its quarry, opens the range past its firing distance,
     // then turns back for a full firing pass.
     const to = breakWaypoint(t, ai.side, _way).sub(f.position);
     ai.timer -= dt;
@@ -490,7 +495,7 @@ function strafer(ship, sim, dt) {
   if (ai.mode === 'orbit') {
     ai.timer -= dt;
     if (ai.timer <= 0) { ai.mode = 'run'; ai.timer = RUN_TIME; ai.burst = 0; }
-    // Circle a ring ahead of the player, square to their path, keeping pace with them: the strafer stays in
+    // Circle a ring ahead of its quarry, square to their path, keeping pace with them: the strafer stays in
     // view and its attack runs start from in front and to the side.
     const axis = playerSpeed > 1 ? _fwd.copy(t.velocity).divideScalar(playerSpeed) : _fwd.copy(ai.axis);
     _b.copy(f.position).sub(t.position).addScaledVector(axis, -ORBIT_AHEAD); // from the ring's centre
@@ -632,13 +637,13 @@ function minelayer(ship, sim, dt) {
   return { ...c, act: 'mine' };
 }
 
-/** A frigate keeps between FRIGATE_NEAR and FRIGATE_FAR of the player, circling, and launches missiles on a reload (`act`: `launch`). */
+/** A frigate keeps between FRIGATE_NEAR and FRIGATE_FAR of its quarry, circling, and launches missiles on a reload (`act`: `launch`). */
 function frigate(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   const params = ROLE_STATS.frigate.flight;
   _b.copy(f.position).sub(t.position);
   const dist = Math.max(_b.length(), 1e-6);
-  _b.divideScalar(dist); // from the player toward the frigate
+  _b.divideScalar(dist); // from its quarry toward the frigate
   const inOut = dist > FRIGATE_FAR ? -1 : dist < FRIGATE_NEAR ? 1 : 0;
   _desired.crossVectors(ai.axis, _b);
   if (_desired.lengthSq() < 1e-6) _desired.crossVectors(_a.set(0, 1, 0), _b);
@@ -679,7 +684,7 @@ function shielder(ship, sim) {
   return flyTo(ship, sim, _way, ROLE_STATS.shielder.flight);
 }
 
-/** A gunboat holds station off the player's side; its turrets fire at the player's lead point wherever its nose points. */
+/** A gunboat holds station off its quarry's side; its turrets fire at the quarry's lead point wherever its nose points. */
 function gunboat(ship, sim) {
   const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   playerFrame(t, ai.axis);
