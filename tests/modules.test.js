@@ -118,7 +118,7 @@ test('endModule cuts an active module short and starts the cooldown', () => {
 // --- Modules in the sim -----------------------------------------------------
 
 const E = { modules: [true, false] };
-/** Press module key E (after a step with it up), then let go; returns the events. */
+/** Press module key Q (after a step with it up), then let go; returns the events. */
 function pressE(sim) {
   return [...run(sim, DT, () => controls(sim)), ...run(sim, DT, () => controls(sim, E))];
 }

@@ -21,7 +21,7 @@ export function shieldFor(shield, tuning) {
 }
 
 /**
- * A module in loadout slot `slot` (0 is key E, 1 is key F), ready. `active` and `cooldown` are seconds left of
+ * A module in loadout slot `slot` (0 is key Q, 1 is key E: see input.js MODULE_KEYS), ready. `active` and `cooldown` are seconds left of
  * the effect and of the wait after it. `wasHeld` is the key last step; it starts true, so a key already down
  * when the module is armed must be let go before it counts.
  */

@@ -14,7 +14,10 @@ export const STEER_DEAD_ZONE = 0.06;            // of half the shorter window si
 export const STEER_FULL = 0.85;                 // full turn rate this far out, short of the edge, so a hard turn stays on the page
 export const STEER_POWER = 1.5;                 // response past the dead zone: fine control near the centre
 export const AIM_LEASH = (70 * Math.PI) / 180;  // how far the aim may lead the nose
-export const MODULE_KEYS = ['KeyE', 'KeyF']; // module slots 1 and 2; the HUD and loadout screen show them as E and F
+/** Module slots 1, 2 and 3 (a ship with two never reads C); the HUD, dock and pause screen show them as Q, E and C. */
+export const MODULE_KEYS = ['KeyQ', 'KeyE', 'KeyC'];
+export const USE_KEY = 'KeyF';  // uses the selected consumable
+export const NEXT_KEY = 'KeyR'; // selects the next consumable carried
 const WHEEL_STEP = 50;                           // pixels of wheel travel for one selection step (a mouse notch is ~100)
 const WHEEL_QUIET_MS = 120;                      // a gap this long ends a wheel gesture
 const WHEEL_MODE_SCALE = [1, 40, 800];           // deltaMode pixels, lines, pages → pixels
@@ -63,7 +66,16 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
     secondary: input.secondary,
     ...takeSelection(input, player),
     modules: MODULE_KEYS.map((code) => input.isDown(code)),
+    ...takeConsumable(input),
   };
+}
+
+/** F's and R's presses since last step, each handed over once, so holding F uses one consumable. */
+function takeConsumable(input) {
+  const { useConsumable, nextConsumable } = input;
+  input.useConsumable = false;
+  input.nextConsumable = false;
+  return { useConsumable, nextConsumable };
 }
 
 /**
@@ -115,6 +127,8 @@ export function createInput(element, { tuning, aim }) {
     secondary: false, // right mouse: the selected secondary's trigger
     selectSlot: null, // a secondary slot asked for by 1 / 2 / 3, until the next step takes it
     selectStep: 0,    // the wheel's +1 / -1 through the equipped secondaries, likewise
+    useConsumable: false,  // F was pressed, until the next step takes it
+    nextConsumable: false, // R was pressed, likewise
     locked: false,
     lockPending: false,
     lockFailed: false,
@@ -139,6 +153,9 @@ export function createInput(element, { tuning, aim }) {
     down.add(e.code);
     // 1 / 2 / 3 pick a secondary slot; with Shift they are debug keys (main.js).
     if (input.active && !e.shiftKey && !e.repeat && /^Digit[123]$/.test(e.code)) input.selectSlot = Number(e.code.slice(5)) - 1;
+    // F uses the selected consumable and R picks the next one, once a press; Shift+R is a debug key (main.js).
+    if (input.active && !e.shiftKey && !e.repeat && e.code === USE_KEY) input.useConsumable = true;
+    if (input.active && !e.shiftKey && !e.repeat && e.code === NEXT_KEY) input.nextConsumable = true;
     // Keep these keys from scrolling or typing in flight, but leave form fields (the tuning panel) alone.
     if (e.target.closest?.('input, textarea, select, button')) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Backquote') e.preventDefault();

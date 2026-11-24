@@ -71,12 +71,12 @@ test("moduleRows reports each module's key, state, time left and cooldown sweep"
   const repair = createModule('repair', 1, 1); // 30 s cooldown
   repair.active = 1.5;
   assert.deepEqual(moduleRows({ modules: [cloak, repair] }), [
-    { key: 'E', id: 'cloak', name: 'CLOAK', state: 'ready', left: 0, sweep: 0 },
-    { key: 'F', id: 'repair', name: 'REPAIR', state: 'active', left: 1.5, sweep: 0 },
+    { key: 'Q', id: 'cloak', name: 'CLOAK', state: 'ready', left: 0, sweep: 0 },
+    { key: 'E', id: 'repair', name: 'REPAIR', state: 'active', left: 1.5, sweep: 0 },
   ]);
   repair.active = 0;
   repair.cooldown = 15;
-  assert.deepEqual(moduleRows({ modules: [repair] }), [{ key: 'F', id: 'repair', name: 'REPAIR', state: 'cooling', left: 15, sweep: 0.5 }]);
+  assert.deepEqual(moduleRows({ modules: [repair] }), [{ key: 'E', id: 'repair', name: 'REPAIR', state: 'cooling', left: 15, sweep: 0.5 }]);
 });
 
 test('the module row is rebuilt only when the equipped modules change', () => {

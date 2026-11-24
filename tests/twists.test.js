@@ -16,6 +16,7 @@ const left = (over = {}) => ({
   score: 4000, kills: 5, cleared: true, chips: 0, bounty: 0, defeated: {}, elites: {}, plan: { environment: 'belt' },
   player: {
     dmg: { hull: 30, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], selected: 0, modules: [], novaArmed: false,
+    consumables: [], pick: 0, overcharge: 0,
   },
   ...over,
 });
