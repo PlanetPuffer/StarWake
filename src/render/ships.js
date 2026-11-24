@@ -232,8 +232,8 @@ export function buildShipMesh(plan, palette) {
   const meshes = {};
   const head = new THREE.Group(); // the parts that turn (a radar's dish), about the ship's upright axis
   const geometries = Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
-    const [material, turns] = key.split('@');
-    (turns ? head : group).add(meshes[key] = new THREE.Mesh(geometry, materials[material]));
+    const [material, onHead] = key.split('@');
+    (onHead ? head : group).add(meshes[key] = new THREE.Mesh(geometry, materials[material]));
     return geometry;
   });
   if (head.children.length) group.add(head);
