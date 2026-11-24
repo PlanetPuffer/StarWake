@@ -30,7 +30,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -54,6 +54,7 @@ const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const SUPPLY_NOTE_DELAY = 1.4; // the boss's consumable is announced between the two
 const DOME_NOTE_DELAY = 2;   // a dome's message follows its generator's target-down one
 const CHEAT_CREDITS = 1000;
+const WING_SHOT = 0.4; // a wingman's shot sounds as loud as the drone's, close by, and fades with distance
 const SKY_UP = new Vector3(0, 1, 0);
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
 const DEBUG_KEYS = [
@@ -71,6 +72,7 @@ const DEBUG_KEYS = [
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
+  ['Shift+B', 'Call a beacon wing, spending no beacon'],
   ['P', 'Frame probe on / off: the worst recent frame, split by part'],
   ['M', 'Sound on / off'],
   ['`', 'Open / close this panel'],
@@ -162,7 +164,8 @@ function falloff(pos) {
 function route(ev) {
   switch (ev.type) {
     case 'shot':
-      if (ev.owner !== 'player') audio.enemyBlaster(falloff(ev.pos));
+      if (ev.owner === 'enemy') audio.enemyBlaster(falloff(ev.pos));
+      else if (ev.owner === 'wing') audio.blaster(WING_SHOT * falloff(ev.pos));
       else if (ev.drone) audio.blaster(0.4);
       else if (ev.weapon === 'scatter') audio.scatter();
       else if (ev.weapon === 'rail') audio.rail();
@@ -293,6 +296,7 @@ function route(ev) {
       else audio.pickup(ev.id);
       break;
     case 'consumableRefused': hud.message(consumableText(ev), 1.2); break;
+    case 'wingLeaving': case 'wingDown': hud.message(wingText(ev), 2); break;
     case 'module':
       if (!ev.on) break;
       if (ev.id === 'repair') audio.repair();
@@ -586,6 +590,12 @@ function debugKey(e) {
   }
   if (e.shiftKey && e.code === 'KeyR') {
     debugFill();
+    return;
+  }
+  if (e.shiftKey && e.code === 'KeyB') {
+    if (!sim.player.alive) return;
+    run.assisted = true;
+    if (sim.callWing().length) hud.message(consumableText({ type: 'consumable', id: 'beacon', amount: sim.beacon.left }), 1.6);
     return;
   }
   if (e.shiftKey && BOSS_KEYS[e.code]) {

@@ -15,6 +15,7 @@
   --boost: #c4a2ff;
   --danger: #ff5547;
   --gate: #6ff3ff;
+  --ally: #3d8bff; /* ALLY_COLOR in src/gen/palettes.js: the wing's glow, bolts, marks and roster */
   --panel: rgba(6, 12, 22, 0.82);
   --font-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -51,6 +52,10 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .planet-mark circle { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .planet-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
 .hud-svg .planet-mark.shut, .hud-svg .arrow-target.shut { opacity: 0.5; }
+/* A wingman: an open azure chevron with its callsign in view, an azure edge arrow out of it. */
+.hud-svg .arrow-ally { fill: var(--ally); opacity: 0.9; }
+.hud-svg .wing-mark polyline { fill: none; stroke: var(--ally); stroke-width: 1.5; }
+.hud-svg .wing-mark text { fill: var(--ally); font: 600 10px var(--font-mono); letter-spacing: 0.16em; text-anchor: middle; }
 /* A bounty's ace: a doubled red diamond with its name in view, a red edge arrow out of it. */
 .hud-svg .arrow-ace { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; }
 .hud-svg .ace-mark polygon { fill: none; stroke: var(--danger); stroke-width: 1.5; }
@@ -101,6 +106,15 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .flash-right { right: 0; background: linear-gradient(to left, rgba(255, 85, 71, 0.45), transparent); }
 .flash-top { top: 0; background: linear-gradient(to bottom, rgba(255, 85, 71, 0.45), transparent); }
 .flash-bottom { bottom: 0; background: linear-gradient(to top, rgba(255, 85, 71, 0.45), transparent); }
+
+/* The roster, left edge while a wing is out: a callsign, a hull bar under a thin shield line, a beacon's seconds left. */
+.roster { position: absolute; left: 28px; top: 50%; transform: translateY(-50%); display: grid; gap: 6px; width: min(200px, 30vw); }
+.roster-line { display: grid; grid-template-columns: 64px 1fr 32px; align-items: center; gap: 8px; }
+.roster-name { font: 600 10px var(--font-mono); letter-spacing: 0.16em; color: var(--ally); }
+.roster-track { position: relative; height: 6px; background: rgba(61, 139, 255, 0.14); }
+.roster-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--ally); transform-origin: left; transition: transform 0.15s linear; }
+.roster-shield { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
+.roster-left { font: 500 10px var(--font-mono); text-align: right; color: var(--hud-dim); }
 
 /* Gauges, bottom left */
 .gauges { position: absolute; left: 28px; bottom: 28px; display: grid; gap: 8px; width: min(300px, 40vw); }

@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ACE_POINTS, ARRIVE_TIME, BOSS_BONUS, BOSS_DELAY, BREATHER, ELITE_POINTS, POINTS, createSim } from '../src/sim/world.js';
 import { bountyFor } from '../src/sim/twists.js';
+import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS } from '../src/gen/palettes.js';
+import { ALLY_ARROW_RANGE, rosterLayout, rosterRows, wingText } from '../src/ui/hud.js';
 import { DT, arena, controls, run } from './simkit.js';
 import { createRng } from '../src/core/rng.js';
 import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
@@ -577,4 +579,53 @@ test('with no wing, a leg carries none', () => {
   const space = createSim(sectorOptions(run0));
   const carry = foldLeg(run0, space, 'surface').carry;
   assert.deepEqual([carry.wing, carry.beacon], [[], null]);
+});
+
+// ---- The look ----
+
+test('a wingman wears the ally livery: your worn paints, the azure lights and a rim of it', () => {
+  const { wing } = winged();
+  for (const w of wing) {
+    assert.deepEqual([w.palette.glow, w.palette.rim, w.palette.finish], [ALLY_COLOR, ALLY_COLOR, 'worn']);
+    assert.equal(w.plan.role, w.shipId, 'it flies a player ship design');
+  }
+  assert.ok(RIMMED_FINISHES.includes('worn'), 'the view keeps a rimmed worn hull ready');
+  for (const c of Object.values(TYPE_COLORS)) assert.notEqual(c.hex, ALLY_COLOR);
+});
+
+test('the wing\'s bolts and muzzle flashes are its own, in the ally colour', async () => {
+  const { boltShape, muzzleColor } = await import('../src/render/effects.js');
+  const wing = boltShape('bolt', 'wing');
+  assert.notEqual(wing, boltShape('bolt', 'player'));
+  assert.notEqual(wing, boltShape('bolt', 'enemy'));
+  assert.equal(wing, boltShape('bolt', 'wing'), 'one shared look');
+  assert.ok(wing.color.b > wing.color.r, 'blue');
+  assert.notEqual(muzzleColor('wing'), muzzleColor('player', 'pulse'));
+  assert.notEqual(muzzleColor('wing'), muzzleColor('enemy'));
+});
+
+// ---- On the HUD ----
+
+test('the roster: a line per wingman with its callsign, hull, shield and the beacon wing\'s seconds left; none with no wing', () => {
+  const { sim, wing } = winged();
+  assert.deepEqual(rosterRows(arena()), []);
+  wing[0].dmg.hull = wing[0].dmg.hullMax / 2;
+  wing[1].dmg.shield = wing[1].dmg.shieldMax / 4;
+  sim.beacon.left = 12.3;
+  assert.deepEqual(rosterRows(sim), [
+    { id: wing[0].id, callsign: wing[0].callsign, hull: 0.5, shield: 1, left: 13 },
+    { id: wing[1].id, callsign: wing[1].callsign, hull: 1, shield: 0.25, left: 13 },
+  ]);
+  assert.equal(rosterLayout(rosterRows(sim)), rosterLayout(rosterRows(sim)), 'the same wing, the same layout');
+  wing[0].alive = false;
+  assert.deepEqual(rosterRows(sim).map((r) => r.callsign), [wing[1].callsign], 'the dead leave it');
+});
+
+test('the wing says when it breaks off and when one of it goes down', () => {
+  assert.equal(wingText({ type: 'wingLeaving' }), 'WING BREAKING OFF');
+  assert.equal(wingText({ type: 'wingDown', callsign: 'WREN' }), 'WREN IS DOWN');
+});
+
+test('an ally\'s edge arrow shows out to 1500, past an enemy\'s', () => {
+  assert.equal(ALLY_ARROW_RANGE, 1500);
 });
