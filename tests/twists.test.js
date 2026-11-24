@@ -288,7 +288,10 @@ test('salvage drifts in only where it is clear: never inside a rock', () => {
   // comes from; every other rock sent far off.
   const around = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => new Vector3(x, y, z).normalize())));
   const rocks = sim.asteroids.slice(0, around.length);
-  rocks.forEach((r, i) => Object.assign(r, { radius: 45, hp: Infinity, hpMax: Infinity, alive: true }).pos.copy(ship).addScaledVector(around[i], 100));
+  for (const [i, r] of rocks.entries()) {
+    Object.assign(r, { radius: 45, hp: Infinity, hpMax: Infinity, alive: true });
+    r.pos.copy(ship).addScaledVector(around[i], 100);
+  }
   for (const r of sim.asteroids.slice(around.length)) r.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();
   for (const r of sim.asteroids) if (r.alive) sim.obstacleGrid.insert(r, r.pos, r.radius);
