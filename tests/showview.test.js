@@ -18,7 +18,6 @@ const { BASE_SHIP } = await import('../src/sim/progress.js');
 const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
 const { DEFAULT_LOADOUT } = await import('../src/sim/loadout.js');
 const { STRUCTURES } = await import('../src/gen/sites.js');
-const { forwardOf } = await import('../src/sim/flight.js');
 
 const DT = 1 / 60;
 const W = 640, H = 400; // the canvas, in device pixels
@@ -52,43 +51,43 @@ test("every encounter's show draws", () => {
   }
 });
 
-test('a flier is kept in view, and opens close on it', () => {
-  for (const id of ['dart', 'sniper', 'veilwing', 'jelly', 'derelict', 'relay']) {
+test("a flier's lead is kept in view, close enough to see it whole, from the opening on", () => {
+  for (const id of ['dart', 'sniper', 'veilwing', 'jelly', 'derelict', 'relay', 'shielder']) {
     const view = createShowView(options(id));
-    const fill = []; // the share of the view's height the encounter's radius takes, during the opening
-    let checked = 0;
+    let checked = 0, least = Infinity;
     play(view, 20, () => {
       const { sim, staged } = view.show;
-      const t = sim.time;
-      const things = [...staged.ships.filter((e) => e.alive).map((e) => ({ at: e.flight.position, r: e.radius })),
-        ...staged.rocks.filter((r) => r.alive).map((r) => ({ at: r.pos, r: r.radius }))];
-      if (t < 1) return; // settling from the first frame
-      for (const { at } of things) {
-        assert.ok(inView(onScreen(view.camera, at), 1.05), `${id} at ${t.toFixed(2)} s: out of view`);
-        checked++;
-      }
-      if (t < OPENING && things.length) {
-        const mid = things.reduce((m, x) => m.add(x.at), new THREE.Vector3()).divideScalar(things.length);
-        const radius = Math.max(...things.map((x) => x.at.distanceTo(mid) + x.r));
-        fill.push(radius / (view.camera.position.distanceTo(mid) * Math.tan(THREE.MathUtils.degToRad(view.camera.fov / 2))));
-      }
+      if (sim.time < 1) return; // settling from the first frame
+      const lead = staged.ships.find((e) => e.alive) ?? null;
+      const rock = staged.rocks.find((r) => r.alive && r.satellite);
+      const thing = lead ? { at: lead.flight.position, r: lead.radius } : rock ? { at: rock.pos, r: rock.radius } : null;
+      if (!thing) return;
+      assert.ok(inView(onScreen(view.camera, thing.at), 1), `${id} at ${sim.time.toFixed(2)} s: its lead out of view`);
+      // How much of the view's height the lead's radius takes: it must never shrink to a speck.
+      const fill = thing.r / (view.camera.position.distanceTo(thing.at) * Math.tan(THREE.MathUtils.degToRad(view.camera.fov / 2)));
+      least = Math.min(least, fill);
+      checked++;
     });
     assert.ok(checked > 100, `${id}: hardly anything to check`);
-    assert.ok(Math.max(...fill) > 0.5, `${id}: the opening is not close (${Math.max(...fill).toFixed(3)})`);
+    assert.ok(least > 0.04, `${id}: its lead shrank to ${least.toFixed(3)} of the view`);
     view.dispose();
   }
 });
 
-test("a boss is seen from the chase camera behind the stand-in, as in flight", () => {
+test("a boss is seen from the game's chase camera behind the stand-in, kept in its sights", () => {
   for (const id of ['carrier', 'leviathan', 'ringfort']) {
     const view = createShowView(options(id));
-    play(view, OPENING + EASE + 1);
-    const p = view.show.sim.player.flight;
-    const cam = view.camera;
-    assert.ok(cam.position.distanceTo(p.position) < 20, `${id}: the camera is ${cam.position.distanceTo(p.position).toFixed(0)} from the stand-in`);
-    assert.ok(Math.abs(cam.fov - 70) < 1, `${id}: fov ${cam.fov}`);
-    const look = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
-    assert.ok(look.dot(forwardOf(p.quaternion, new THREE.Vector3())) > 0.8, `${id}: not looking where the stand-in flies`);
+    let checked = 0;
+    play(view, 20, () => {
+      const { sim } = view.show;
+      if (sim.time < OPENING + EASE + 0.5) return;
+      const p = sim.player.flight.position, cam = view.camera;
+      assert.ok(cam.position.distanceTo(p) < 20, `${id}: the camera is ${cam.position.distanceTo(p).toFixed(0)} from the stand-in`);
+      assert.ok(Math.abs(cam.fov - 70) < 1, `${id}: fov ${cam.fov}`);
+      assert.ok(inView(onScreen(cam, sim.boss.flight.position)), `${id} at ${sim.time.toFixed(2)} s: the boss is out of view`);
+      checked++;
+    });
+    assert.ok(checked > 100, `${id}: hardly anything to check`);
     view.dispose();
   }
 });

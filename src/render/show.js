@@ -1,11 +1,11 @@
 // The encounters show on screen (see sim/show.js and docs/superpowers/specs/2026-11-24-encounters-show-design.md):
 // a staged show drawn by the game's own renderers into a scene of its own, for the dock's preview to play. The sim's
 // actors draw as in flight (see actors.js), with the rocks of a bare field and, under a ground entry, a patch of its
-// real ground fading out at its edge. A camera per section: fliers a pair camera that keeps the encounter (and the
-// stand-in when it is near) in view; bosses the game's chase camera behind the stand-in; ground a fixed three-quarter
-// view from above. Each opens close on the encounter, turning slowly round it, then eases out to its framing. The show
-// steps at a fixed 1/60 s, at most twice a frame, and comes round again from its seed when it ends. Its events are its
-// actors' alone: nothing reaches the game.
+// real ground fading out at its edge. A camera per section: fliers a pair camera that keeps the encounter's lead (and
+// the stand-in when it is near) in view; bosses the game's chase camera behind the stand-in, aimed at the boss; ground
+// a fixed three-quarter view from above. Each opens close on the encounter, turning slowly round it, then eases out to
+// its framing. The show steps at a fixed 1/60 s, at most twice a frame, and comes round again from its seed when it
+// ends. Its events are its actors' alone: nothing reaches the game.
 import * as THREE from 'three';
 import { OPENING, stageShow } from '../sim/show.js';
 import { STRUCTURES } from '../gen/sites.js';
@@ -24,13 +24,15 @@ const MAX_STEPS = 2;              // …at most this many a frame, so a slow fra
 const FOLLOW = 2.5;               // 1/s: the pair camera's look point and distance settle at this rate
 const NEAR_RADII = 8;             // the stand-in is framed with the encounter while within this many of its group's radii…
 const TOWARD = 0.3;               // …and the look point leans this share of the way toward it
-const GROUND_FRAME = 180;         // a ground view frames this far round its target: the airspace the passes cross
+const GROUND_FRAME = 45;          // a ground view frames this far round its target: the airspace over it the passes cross
 const GROUND_FROM = new THREE.Vector3(0.45, 0.62, 0.64).normalize(); // from the side the stand-in comes in from, up 38°
 const PATCH = 1.5;                // the ground patch reaches this many GROUND_FRAMEs from the target…
 const FADE_FROM = 0.7;            // …and fades out from this share of its radius
 const CHASE_CLIP = [0.5, 20000];  // the chase camera's near and far, as the game's
 
 const UP = new THREE.Vector3(0, 1, 0);
+const _look = new THREE.Matrix4();
+const _aim = new THREE.Quaternion();
 const smoothstep = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
 /** A lit ground material whose fragments fade out between FADE_FROM and all of `radius` from (x, z). */
@@ -49,12 +51,14 @@ function fadingGround(x, z, radius) {
 }
 
 /**
- * What the camera keeps in view: the encounter as staged, while it stands (its ships, a boss's parts among them, as
- * drawn; its structures; a derelict), each `{ key, at, r }`.
+ * What the camera keeps in view, each `{ key, at, r }`: a boss whole (its hull and parts), as drawn; else the lead of
+ * the group staged (the first of it still flying: a pack breaking away spreads far too wide to frame whole, and its
+ * others pass through the lead's frame), or its structures, or a derelict.
  */
-function membersOf({ staged }, poseOf) {
+function membersOf({ sim, staged }, poseOf) {
   const out = [];
-  for (const e of staged.ships) if (e.alive) out.push({ key: `s${e.id}`, at: poseOf(e).position, r: e.radius });
+  const ships = staged.ships.filter((e) => e.alive);
+  for (const e of sim.boss ? ships : ships.slice(0, 1)) out.push({ key: `s${e.id}`, at: poseOf(e).position, r: e.radius });
   for (const s of staged.structures) {
     if (!s.alive) continue;
     const k = STRUCTURES[s.kind];
@@ -186,8 +190,10 @@ export function createShowView(options) {
     placePair(aspect, dt, flier && t >= OPENING);
     let to = null;
     if (show.sim.boss) {
-      const p = actors.poseOf(show.sim.player);
-      updateChaseCamera(chase, rig, p.position, show.sim.player.flight.quaternion, dt, 0, 0);
+      // Aimed at the boss, as a player keeps it in their sights: the stand-in's own heading turns it away on each pass.
+      const p = actors.poseOf(show.sim.player).position;
+      _aim.setFromRotationMatrix(_look.lookAt(p, actors.poseOf(show.sim.boss).position, UP));
+      updateChaseCamera(chase, rig, p, _aim, dt, 0, 0);
       to = chase;
     } else if (show.sim.terrain) {
       const fit = previewCamera(GROUND_FRAME, aspect, 'turn');
