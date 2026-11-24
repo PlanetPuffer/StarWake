@@ -488,9 +488,10 @@ All notable changes to Starwake are recorded here. The format follows
     the wave line and says what it does on arrival; the run summary has a From
     twists line.
   - Debug key `T` rebuilds the sector with the next twist.
-- **Kits:** an elite wave's raiders and a bounty's ace fight with your own
-  weapons. Each carries a kit drawn for its role: a dart, strafer or gunboat
-  trades its guns for a pulse blaster, scatter gun or rail driver, dealing
+- **Kits:** an elite wave's raiders, a bounty's ace and, from sector 4, a
+  lone elite in any wave fight with your own weapons. Each carries a kit
+  drawn for its role: a dart, strafer or gunboat trades its guns for a pulse
+  blaster, scatter gun or rail driver, dealing
   1.25 times its role's damage per second. Every kit holds one secondary and
   one module from your roster, never more (an ace's at a higher level, its
   secondary with two charges), and an ace also carries a shield.
@@ -500,7 +501,8 @@ All notable changes to Starwake are recorded here. The format follows
     drops when you are close behind; an EMP's ring grows for a second once you
     have stayed close, then strips your shield, wipes your shots in its reach
     and drops your lock or charge, though it never stops your controls. A
-    rail elite glints before each slug, which flies true.
+    rail elite glints before each slug, which scatters as enemy bolts do
+    (an unspread slug dealt several times its role's damage).
   - A sniper's lance fires on its snipe, and a frigate's seeker or swarm on its
     launch, in place of their own while they have a charge.
   - Nothing locks or fires at you while you are cloaked or in a storm, and
@@ -529,6 +531,17 @@ All notable changes to Starwake are recorded here. The format follows
     its lock closes.
   - An elite always drops a credit chip and scores twice its role's points;
     an ace scores three times.
+  - From sector 4 any wave of the sector (not the elite wave's) may bring one
+    lone elite with twice the hull: 15% of waves at sector 4, 15% more each
+    sector, up to 60% from sector 7. It is one of the wave's raiders (a dart
+    pack's lead, the pack still arriving together), and "ELITE STRAFER" (its
+    role) shows as it arrives. Only the elite twist's wave is called an
+    ELITE wave.
+  - The Encounters tab gives a raider's entry an **Elite** badge with a count
+    once you shoot down one of its elites, with what its elites (and its
+    aces) carry and a tip; its Found line says elites join from sector 4. The count is saved
+    beside your defeats, and Reset progress keeps it. The flares' shop text
+    says elites throw flares too.
 - **Hazards:** every wild surface now has weather of its own, each told
   before it acts.
   - A desert has sandstorms: walls of dust drifting across the map. Inside one

@@ -145,3 +145,8 @@ it), and add new deferred findings here in the PR that defers them.
 - An elite's flare throw plays the player's flares sound at full volume wherever the elite is; like the ace's repair and overdrive, it should fall off with distance.
 - In stepKitModule the module is still named `sup` (from the support item it replaced); rename it `mod`. `missileOn` checks `!o.lured` though a lured missile's target is no longer the elite, so the check is redundant but harmless.
 - Test gaps: no test that a stunned EMP elite holds its answer, or that an elite's throw sheds no leech latched on the player.
+
+## Elites 3 (lone elites) review
+- Kits are drawn in wave order from one `kits` stream, so a lone elite in an early wave changes the twist wave's and the ace's kits for the same seed. Reproducible within a build; a fork per group would make each kit independent.
+- `.enc-elite` uses a literal white (#ffffff, rgba) rather than a CSS variable; it is meant to stay apart from the bosses' gold.
+- The arrival message replaces the wave's toast when a lone elite spawns in its wave's first step; the wave number stays in the phase line.

@@ -279,3 +279,24 @@ What changes against the design above:
   - Repair patches the hull once it is down to half.
 - **Flares on the hull:** the HUD kit line's pips are the tell. *(Builder's call:)* no hull pods; the strobes already
   mark the elite.
+
+## Amendment: delivery 3, the builder's calls (2026-11-23)
+
+- **Its own stream.** The lone elite is drawn from the sector seed's own `elites` fork, as kits are from `kits`, so a
+  wave's groups never shift: the pick only marks one group's `lead`, the first of it to spawn, so a dart pack still
+  arrives together. The kits drawn after it do shift (kits are drawn in wave order), which keeps a run reproducible
+  within a build. It is never the bounty's ace, though the two may share a wave.
+- **The odds** are per wave, rolled for every wave from sector 4, the elite twist's wave included (its roll is spent
+  and ignored, so the other waves' draws do not depend on the twist).
+- **The record** counts every kitted ship you shoot down, aces too, since an ace is an elite (see above). It keeps the
+  Ships section's ids, which are exactly the kit roles.
+- **The tip** sits under the badge, in an Elites part of the entry, beside what its elites carry: one tip for every kit
+  role, with a line more for those whose elites may carry an EMP. Each role's own tip is unchanged.
+- **The arrival message** replaces the wave's when both come in one step. The wave number stays in the phase line.
+- **The aces' wider kit:** an entry of one of the bounty's ace roles adds what its ace may carry beyond its elites'
+  (the widened secondaries and the shield), and its tip names the EMP if its ace may carry one.
+- **The damage budget, and the rail slug:** the lone-elite test (a still player, 60 s, six kits a role) found a rail
+  gunboat dealing about nine times a plain gunboat's damage: its slug, unspread, never missed, while a role's bolts
+  scatter. Delivery 1's call that the slug flies true is reversed: it scatters as every enemy shot does, and the glint
+  stays its tell. With that, every kit role stays within 1.75 times its role (the dart's and sniper's mines bring them
+  closest, against a player who never moves).

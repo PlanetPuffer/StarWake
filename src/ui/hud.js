@@ -17,6 +17,7 @@ import { MODULE_KEYS, STEER_DEAD_ZONE } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
+import { encounterFacts } from '../sim/encounterfacts.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
@@ -281,6 +282,9 @@ export function waveText(ev) {
   const n = `WAVE ${ev.index + 1}/${ev.total}`;
   return ev.ambush ? `AMBUSH · ${n}` : ev.elite ? `ELITE ${n}` : n;
 }
+
+/** The message as a lone elite arrives (an eliteArrive event): ELITE and its role's name. */
+export const eliteText = (ev) => `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`;
 
 /** The message as a bounty's ace falls (a bounty event). */
 export const bountyText = (ev) => `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`;

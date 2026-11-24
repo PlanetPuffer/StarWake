@@ -47,7 +47,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
-  'glint', 'lockWarn', 'empWind', 'kitModule',
+  'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -426,7 +426,9 @@ export function createSim({
   }
 
   const waves = sector && stage !== 'orbit'
-    ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, { planet: sector.planet === true, twist, kitRng: createRng(seed).fork('kits') })
+    ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
+      planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
+    })
     : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
@@ -445,6 +447,8 @@ export function createSim({
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
+    elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)
+    waves,        // the sector's waves as planned (see planWaves); read only
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     lastSeen: startPoint.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
     kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
@@ -1233,6 +1237,7 @@ export function createSim({
     if (byPlayer) {
       sim.kills++;
       defeat(ship.role);
+      if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
       scoreKill(ship);
       if (ship.kit) addPickup('credits', ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
       else dropFrom(ship);
@@ -1711,12 +1716,13 @@ export function createSim({
 
   /**
    * An enemy's shot from its next gun, along `aim` (a turret's) or else its nose, spread a little: a bolt, or with
-   * `shot` (its kit primary's) that gun's bolt, slug or pellets. A rail slug goes unspread: its glint is the warning.
+   * `shot` (its kit primary's) that gun's bolt, slug or pellets. A rail slug spreads as a bolt does (unspread, it never
+   * missed); its glint is the warning.
    */
   function fireEnemy(ship, aim, shot = null) {
     const f = ship.flight;
     nextMuzzle(ship, _v);
-    const spread = shot?.kind === 'slug' ? 0 : tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1);
+    const spread = tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1);
     spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
     if (!shot) {
       _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
@@ -2508,7 +2514,7 @@ export function createSim({
     queue = waves[index].map((g) => ({ ...g }));
     const ambush = index === 0 && twist === 'ambush';
     if (ambush) sim.firstContact = false;
-    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: queue.some((g) => g.elite) });
+    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: twist === 'elite' && index === waves.length - 1 });
   }
 
   function clearWave() {
@@ -2575,15 +2581,20 @@ export function createSim({
       const ahead = ambush ? findFlank(ambushSide *= -1) : sim.firstContact ? findSpawnAhead() : null;
       sim.firstContact = false;
       const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion);
+      const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
       for (const e of group) {
         e.wave = sim.waveIndex;
-        if (next.elite) toughen(e, ELITE_HULL);
-        e.elite = next.elite === true;
+        e.elite = next.elite === true || e === lead;
+        if (e.elite) toughen(e, ELITE_HULL);
         if (next.ace) {
           toughen(e, ACE_HULL);
           e.ace = aceRng.pick(ACE_NAMES);
         }
-        if (next.kit) armKit(e, next.kit);
+        if (next.kit && (!next.lead || e === lead)) armKit(e, next.kit);
+      }
+      if (lead) {
+        next.lead = false; // the rest of the group, if it waits for room, flies plain
+        emit({ type: 'eliteArrive', role: next.role });
       }
       next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
       if (next.count <= 0) queue.shift();

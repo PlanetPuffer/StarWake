@@ -83,6 +83,23 @@ export function encounterTiles(defeated) {
   }));
 }
 
+/** An entry's Found line (`f` from encounterFacts): its places, from which sector (a boss's names its own), and its elites'. */
+export function foundLine(f) {
+  const from = f.found.from > 1 && f.section !== 'Bosses' ? ` · from sector ${f.found.from}` : '';
+  return `${f.found.places.join(' · ')}${from}${f.elite ? ` · Elites from sector ${f.elite.from}` : ''}`;
+}
+
+/**
+ * The Elite badge on a kit role's entry (`f` from encounterFacts), once `elites` (the record of kitted ships shot
+ * down, aces too) holds one of it: the badge with the count, what its elites (and aces) carry and a tip. Null before
+ * that, or for any other.
+ */
+export function eliteBadge(f, elites) {
+  const count = f.elite ? timesDefeated(elites, f.id) : 0;
+  if (!count) return null;
+  return { badge: `Elite ×${count}`, carries: [`Its elites carry ${f.elite.carries}.`, f.elite.aces].filter(Boolean).join(' '), tip: f.elite.tip };
+}
+
 /** The Encounters tab's header: how many of the encounters you have defeated. */
 export const encounterHeader = (defeated) => `${ENCOUNTER_IDS.filter((id) => timesDefeated(defeated, id)).length} / ${ENCOUNTER_IDS.length} defeated`;
 

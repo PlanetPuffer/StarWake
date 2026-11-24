@@ -23,13 +23,16 @@ export function addDefeats(a, b) {
   return sum;
 }
 
-/** A defeat record from whatever was saved: only known ids with a whole count above 0. */
-export function mergeDefeats(saved) {
+/** A defeat record from whatever was saved: only `ids` (the known ones) with a whole count above 0. */
+export function mergeDefeats(saved, ids = ENCOUNTER_IDS) {
   const out = {};
   if (saved === null || typeof saved !== 'object' || Array.isArray(saved)) return out;
-  for (const id of ENCOUNTER_IDS) {
+  for (const id of ids) {
     const n = Object.hasOwn(saved, id) ? saved[id] : undefined;
     if (Number.isSafeInteger(n) && n > 0) out[id] = n;
   }
   return out;
 }
+
+/** The elites record (kitted ships shot down, by role) from whatever was saved: only the Ships, cleaned as defeats are. */
+export const mergeElites = (saved) => mergeDefeats(saved, ENCOUNTER_SECTIONS[0].ids);

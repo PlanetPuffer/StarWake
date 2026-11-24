@@ -7,7 +7,7 @@ import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.j
 import { cleanAmount, isRecord } from './progress.js';
 import { addDefeats } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
-import { planKit } from './kits.js';
+import { KITS, planKit } from './kits.js';
 
 const MAX_WAVE = 18;
 /** Darts fly in packs of this many. */
@@ -130,8 +130,24 @@ export function pickRole(rng, mix) {
 
 /** An elite wave is this share of the wave it replaces (see twists.js). */
 export const ELITE_SHARE = 0.6;
+/** From this sector a space wave may hold one lone elite… */
+export const ELITE_FROM = 4;
+/** …with these odds: 15% at sector 4, 15% more each sector after, up to 60% from sector 7. */
+export const eliteOdds = (s) => (s < ELITE_FROM ? 0 : Math.min(60, 15 * (s - ELITE_FROM + 1)) / 100);
+
+/**
+ * `groups` with one of its kit-role groups (not the ace) given a lone elite, drawn from `rng`: the group's `lead`, the
+ * first of it to spawn, is the elite, so a dart pack still arrives together. Unchanged when it has none.
+ */
+function withLoneElite(rng, groups) {
+  const kin = groups.filter((g) => Object.hasOwn(KITS, g.role) && !g.ace);
+  if (kin.length === 0) return groups;
+  const pick = rng.pick(kin);
+  return groups.map((g) => (g === pick ? { ...g, lead: true } : g));
+}
+
 /** A bounty's ace is the first of these the sector's mix holds: the toughest raider about. */
-const ACE_ROLES = ['gunboat', 'frigate', 'sniper', 'strafer'];
+export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer']);
 
 /** One wave of `size` from `mix`: a dart pack of up to three, or one of any other role. */
 function planWave(rng, mix, size) {
@@ -153,15 +169,18 @@ function planWave(rng, mix, size) {
  * Every wave of sector `s` (in `environment`, a `planet` sector or not) as its groups in spawn order: a dart pack
  * of up to three, or one of any other role. A role past its WAVE_CAP, or heavier than what is left of the wave,
  * becomes a dart pack. The sector's `twist` changes it: an elite wave is the last one, ELITE_SHARE of its size with
- * every group `elite`; a bounty's ace (`ace`, one of ACE_ROLES) joins the middle wave. With `kitRng` (its own fork, so
- * the waves do not shift) each elite group and the ace carry a `kit` from the roster (see kits.js), where the role has one.
+ * every group `elite`; a bounty's ace (`ace`, one of ACE_ROLES) joins the middle wave. With `eliteRng` (its own
+ * fork, so the waves' rosters do not shift), from ELITE_FROM each other wave holds a lone elite with eliteOdds(s): one
+ * group's `lead`. With `kitRng` (its own fork too) each elite group, a lead and the ace carry a `kit` from the roster
+ * (see kits.js), where the role has one.
  */
-export function planWaves(rng, s, environment = null, { planet = false, twist = null, kitRng = null } = {}) {
+export function planWaves(rng, s, environment = null, { planet = false, twist = null, eliteRng = null, kitRng = null } = {}) {
   const mix = roleMix(s, environment);
   const total = waveCount(s, { planet });
   const waves = [];
+  const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
   for (let w = 0; w < total; w++) {
-    const elite = twist === 'elite' && w === total - 1;
+    const elite = w === eliteWave;
     const groups = planWave(rng, mix, elite ? Math.round(ELITE_SHARE * waveSize(s, w)) : waveSize(s, w));
     waves.push(elite ? groups.map((g) => ({ ...g, elite: true })) : groups);
   }
@@ -169,9 +188,14 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
     const role = ACE_ROLES.find((r) => mix.some(([m, p]) => m === r && p > 0));
     waves[Math.floor(total / 2)].push({ role, count: 1, ace: true });
   }
+  if (eliteRng && s >= ELITE_FROM) {
+    for (let w = 0; w < total; w++) {
+      if (eliteRng.chance(eliteOdds(s)) && w !== eliteWave) waves[w] = withLoneElite(eliteRng, waves[w]);
+    }
+  }
   if (kitRng) {
     for (const g of waves.flat()) {
-      const kit = g.elite || g.ace ? planKit(kitRng, g.role, g.ace === true) : null;
+      const kit = g.elite || g.ace || g.lead ? planKit(kitRng, g.role, g.ace === true) : null; // a lead's kit is its alone
       if (kit) g.kit = kit;
     }
   }
@@ -186,6 +210,7 @@ export function createRun(seed) {
     seed, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false,
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
+    elites: {},   // of those, the kitted ships, by role
     planet: false, // this sector centres on a planet
     leg: 'space',  // the part of a planet sector being flown: space (to the descent), surface, orbit (the boss)
     carry: null,   // what crosses from one leg to the next (see foldLeg)
@@ -229,6 +254,7 @@ export function advanceRun(run, sim, card) {
     score: sim.score,
     kills: run.kills + sim.kills,
     defeated: addDefeats(run.defeated, sim.defeated),
+    elites: addDefeats(run.elites, sim.elites),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     chips: run.chips + sim.chips,
     hull: Math.min(hullMax, hull + WARP_REPAIR * hullMax),
@@ -250,6 +276,7 @@ export function foldLeg(run, sim, leg) {
     score: sim.score,
     kills: run.kills + sim.kills,
     defeated: addDefeats(run.defeated, sim.defeated),
+    elites: addDefeats(run.elites, sim.elites),
     chips: run.chips + sim.chips,
     twistCredits: run.twistCredits + sim.bounty, // a bounty is kept like chips
     hull: dmg.hull,
@@ -303,7 +330,11 @@ export function endRun(run, sim, progress) {
   const best = newBest ? score : progress.best;
   return {
     run: { ...run, over: true },
-    progress: { ...progress, credits: progress.credits + credits, best, defeated: addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated)) },
+    progress: {
+      ...progress, credits: progress.credits + credits, best,
+      defeated: addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated)),
+      elites: addDefeats(progress.elites, addDefeats(run.elites, sim.elites)),
+    },
     summary: {
       score, best, newBest, sector: run.sector, sectorsCleared, kills: run.kills + sim.kills, credits,
       fromScore, fromSectors, fromChips, fromTwists, assisted: run.assisted,

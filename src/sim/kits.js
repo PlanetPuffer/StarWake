@@ -43,11 +43,14 @@ export function planKit(rng, role, ace = false) {
   if (!Object.hasOwn(KITS, role)) return null;
   const row = KITS[role];
   const primary = row.primary.length ? rng.pick(row.primary) : null;
-  const secondary = rng.pick(ace ? [...new Set([...row.secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries])] : row.secondaries);
+  const secondary = rng.pick(ace ? aceSecondaries(role) : row.secondaries);
   const module = rng.pick(primary ? KIT_MODULES : KIT_MODULES.filter((id) => id !== 'overdrive'));
   const shield = ace ? rng.pick(ACE_SHIELDS) : null;
   return { primary, secondaries: [secondary], module, shield, level: ace ? ACE_LEVEL : ELITE_LEVEL };
 }
+
+/** The secondaries an ace of kit role `role` may carry: its own row's, widened with the strafer's and the gunboat's. */
+export const aceSecondaries = (role) => [...new Set([...KITS[role].secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries])];
 
 /**
  * A kit primary's shot this step: the roster gun's (primaryShot), each projectile dealing KIT_DPS times `roleDps` (the
