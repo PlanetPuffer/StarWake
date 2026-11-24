@@ -223,3 +223,15 @@ test('a gust shoves the player along the wind and does no harm', () => {
   assert.ok(Math.abs(gust.dx - calm.dx) < 1, 'the gust moved the ship across the wind');
   assert.equal(gust.hurt, 0);
 });
+
+test("inside a storm the fog closes in over half a second, and clears as fast", async () => {
+  const { STORM_FOG, closeFog } = await import('../src/render/hazards.js');
+  assert.deepEqual(STORM_FOG, [20, 160]);
+  let k = 0;
+  for (let i = 0; i < 15; i++) k = closeFog(k, true, DT);
+  assert.ok(k > 0.4 && k < 0.6, `closed ${k.toFixed(2)} in a quarter second`);
+  for (let i = 0; i < 30; i++) k = closeFog(k, true, DT);
+  assert.equal(k, 1);
+  for (let i = 0; i < 31; i++) k = closeFog(k, false, DT);
+  assert.equal(k, 0);
+});

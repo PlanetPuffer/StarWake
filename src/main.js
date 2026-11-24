@@ -258,6 +258,8 @@ function route(ev) {
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(); break; // a minelayer's are seen, not heard
     case 'mineArm': audio.mineArm(falloff(ev.pos)); break;
     case 'emp': audio.emp(); break;
+    case 'geyser': audio.explosion(0.7, falloff(ev.pos)); break;
+    case 'gustTell': audio.heatRoar(); break; // the wind rising
     case 'cloak':
       audio.cloak(ev.on);
       hud.message(ev.on ? 'CLOAKED' : 'VISIBLE', 1.2);

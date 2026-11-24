@@ -484,6 +484,17 @@ All notable changes to Starwake are recorded here. The format follows
     drifting in). The HUD tags the twist under the wave line and says what it
     does on arrival; the run summary has a From twists line.
   - Debug key `T` rebuilds the sector with the next twist.
+- **Hazards:** three surfaces now have weather of their own, each told before
+  it acts.
+  - A desert has sandstorms: walls of dust drifting across the map. Inside one
+    the fog closes in and nothing sees you: the enemies lose your aim and make
+    for where they last saw you, and no target is made into or out of a storm.
+    They do no damage.
+  - Lava has fire vents: a crack glows for 2 s, then a column of fire stands
+    for 1.5 s, hurting any ship in it, enemies too (untyped: no matchup changes
+    it).
+  - Ice has wind: a gust rises for 1.5 s with snow streaks and a roar, then
+    shoves your ship sideways for 1.2 s. It does no damage.
 - **The city world:** a sixth planet type. From sector 5 a planet sector's
   planet may be a city, lit along its night side when seen from space.
   - Its ground is paved plains cut by avenues, with blocks of round towers

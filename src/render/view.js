@@ -24,6 +24,7 @@ import { createSurfaceWorld } from './surface.js';
 import { createSites } from './sites.js';
 import { createLandmark } from './landmarks.js';
 import { createDomes } from './domes.js';
+import { createHazards } from './hazards.js';
 import { createWarpTunnel } from './warptunnel.js';
 
 const BOOST_SMOOTH = 6;
@@ -157,6 +158,7 @@ export function createView(sim, gfx) {
   const sites = sim.terrain ? createSites(sim, root) : null;
   const landmark = sim.landmark ? createLandmark(sim, root) : null;
   const domes = sim.domes.length ? createDomes(sim, root) : null;
+  const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
   const effects = createEffects(root);
   const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const drone = createDroneView(root);
@@ -352,6 +354,7 @@ export function createView(sim, gfx) {
       ordnance.sync(sim.ordnance, time);
       gate.update(time);
       domes?.update(dt, time);
+      hazards?.update(dt, time, camera);
       pickups.sync(sim.pickups, time);
       ordnance.update(dt, camera);
       effects.update(dt, gfx.renderer.domElement.height, camera);
@@ -365,6 +368,7 @@ export function createView(sim, gfx) {
       sites?.dispose();
       landmark?.dispose();
       domes?.dispose();
+      hazards?.dispose();
       ordnance.dispose();
       lines.dispose();
       drone.dispose();

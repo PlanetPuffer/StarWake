@@ -2,6 +2,7 @@
 // whoever is inside one; lava's vents tell with a glow, then throw up a column of fire; ice's wind tells with a
 // rising wind, then gusts, shoving the ship sideways. Planned from the seed and stepped here; what they do to ships
 // is the sim's (world.js), and every one is told before it acts.
+import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 
 export const HAZARD_OF = Object.freeze({ desert: 'storm', lava: 'geyser', ice: 'gust' });
@@ -78,7 +79,7 @@ export function stepHazards(h, terrain, rng, dt) {
   for (const v of h.vents) {
     v.timer -= dt;
     while (v.timer <= 0) {
-      const pos = { x: v.x, y: v.y, z: v.z };
+      const pos = new Vector3(v.x, v.y, v.z);
       if (v.phase === 'idle') { v.phase = 'tell'; v.timer += GEYSER_TELL; events.push({ type: 'geyserTell', pos }); }
       else if (v.phase === 'tell') { v.phase = 'burn'; v.timer += GEYSER_BURN; events.push({ type: 'geyser', pos }); }
       else { v.phase = 'idle'; v.timer += rng.range(...VENT_IDLE); }
