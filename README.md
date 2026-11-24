@@ -68,11 +68,13 @@ sectors that get harder until your ship is destroyed. There is no respawn.
 - From sector 2 about half the cards carry a **twist**, named on the card with
   what it pays, so you can take it or steer round it. An **ion storm** halves
   your shield recharge (+40% credits if you clear the sector); an **elite
-  wave** makes the last wave fewer enemies with twice the hull and quicker
-  guns (+35%); an **ambush** skips the quiet arrival and brings the first wave
-  in from both sides at once (+25%); a **bounty** sends a named ace with four
-  times the hull, marked in red, that pays 100 credits plus 100 per sector
-  when you shoot it down; a **salvage field** doubles the drops and drifts
+  wave** makes the last wave fewer enemies with twice the hull, each fighting
+  with a kit from your own roster, a primary and a secondary fired with a tell
+  (LOCK blinks under the reticle while one locks onto you) (+35%); an
+  **ambush** skips the quiet arrival and brings the first wave in from both
+  sides at once (+25%); a **bounty** sends a named ace with four times the hull
+  and two kit secondaries, marked in red, that pays 100 credits plus 100 per
+  sector when you shoot it down; a **salvage field** doubles the drops and drifts
   salvage in toward you. The twist is tagged under the wave line, and the run
   summary shows what twists paid.
 - From sector 2 the field brings its **creatures**: mimic rocks hide among a

@@ -235,6 +235,8 @@ export function createView(sim, gfx) {
       case 'burst': ordnance.burst(ev.pos, ev.radius); break;
       case 'mineArm': case 'scramble': effects.sparks(ev.pos, false); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
+      case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
+      case 'empWind': ordnance.jellyRing(ev.pos, ev.radius, ev.radius / ev.wind); break; // an elite's EMP, filling its reach
       case 'domeHit': domes?.hit(ev); break;
       case 'domeDown': domes?.down(ev); break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;

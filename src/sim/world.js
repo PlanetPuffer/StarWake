@@ -1533,7 +1533,7 @@ export function createSim({
               kit.empWind = EMP_WIND;
               kit.cool = EMP_WIND + KIT_GAP;
               if (!kit.ace) sim.kitGap = EMP_WIND + KIT_GAP;
-              emit({ type: 'empWind', id: e.id, pos: e.flight.position.clone(), radius: s.stats.radius });
+              emit({ type: 'empWind', id: e.id, pos: e.flight.position.clone(), radius: s.stats.radius, wind: EMP_WIND });
             }
           }
         } else if (s.id === 'flak') held = able && free && s.charges > 0 && inSight(e, FLAK_RANGE, FLAK_CONE);
