@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, statsFor } from '../src/sim/arsenal.js';
+import { ITEMS, LEVELLED_IDS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, statsFor } from '../src/sim/arsenal.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { STRUCTURES } from '../src/gen/sites.js';
 
@@ -61,7 +61,7 @@ test('the id lists hold every item of their kind once, in catalogue order', () =
 });
 
 test('levels in between move monotonically from level 1 to level 5', () => {
-  for (const id of Object.keys(ITEMS)) {
+  for (const id of LEVELLED_IDS) {
     for (const k of Object.keys(ITEMS[id].l1)) {
       const vals = [1, 2, 3, 4, 5].map((lv) => statsFor(id, lv)[k]);
       const up = vals[4] >= vals[0];

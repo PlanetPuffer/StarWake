@@ -1,11 +1,14 @@
 // The loadout: the primary, which secondaries and modules sit in which slots, the
-// shield, every item's level, and how many secondary and module slots are open.
+// shield, every item's level, how many secondary and module slots are open, and the
+// consumable kinds you carry into a run.
 // A saved loadout may come from an older build or be garbage, so mergeLoadout
 // repairs it field by field and slot by slot rather than throwing it all away.
-import { MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
+import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 
 export const MAX_SECONDARY_SLOTS = 3;
 export const MAX_MODULE_SLOTS = 2;
+/** The consumable kinds a ship carries (see progress.js shipStats): one kind slot each in the loadout. */
+export const MAX_CONSUMABLE_KINDS = 3;
 
 const item = (id) => Object.freeze({ id, level: MIN_LEVEL });
 
@@ -16,6 +19,7 @@ export const DEFAULT_LOADOUT = Object.freeze({
   shield: item('standard'),
   moduleSlots: 1,
   modules: Object.freeze([item('cloak'), null]),
+  consumables: Object.freeze([null, null, null]),
 });
 
 /** A level is a number, floored and clamped to 1–5; anything else is level 1. */
@@ -48,11 +52,22 @@ function cleanSlots(entries, ids, count, first = null) {
   return out;
 }
 
+/** MAX_CONSUMABLE_KINDS kind slots from `ids`: each a consumable's id or null, a kind already in an earlier slot leaving later ones null. */
+function cleanKinds(ids) {
+  const src = Array.isArray(ids) ? ids : [];
+  const out = [];
+  for (let i = 0; i < MAX_CONSUMABLE_KINDS; i++) {
+    const id = CONSUMABLE_IDS.includes(src[i]) && !out.includes(src[i]) ? src[i] : null;
+    out.push(id);
+  }
+  return out;
+}
+
 /**
  * A fresh, valid loadout from whatever was saved. The primary and shield fall back to the defaults. Secondary
  * slot 0 is never empty (it falls back to the seeker); module slots may all be empty, but a saved loadout with no
  * module list at all (one from before modules) gets the default modules. Slot counts are whole numbers in range,
- * else 1.
+ * else 1. The consumable kinds are kept slot by slot (see cleanKinds); one from before consumables carries none.
  */
 export function mergeLoadout(saved) {
   const src = saved !== null && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
@@ -64,5 +79,6 @@ export function mergeLoadout(saved) {
     shield: cleanItem(src.shield, SHIELD_IDS) ?? { ...d.shield },
     moduleSlots: cleanCount(src.moduleSlots, MAX_MODULE_SLOTS, d.moduleSlots),
     modules: cleanSlots(Array.isArray(src.modules) ? src.modules : d.modules, MODULE_IDS, MAX_MODULE_SLOTS),
+    consumables: cleanKinds(src.consumables),
   };
 }

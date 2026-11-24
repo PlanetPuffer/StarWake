@@ -5,7 +5,10 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { BASE_SHIP, SHIPS, armedLoadout, startingProgress } from '../src/sim/progress.js';
 
 // Everything but the secondaries, as a loadout with nothing else saved gets it.
-const REST = { primary: { id: 'pulse', level: 1 }, shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null] };
+const REST = {
+  primary: { id: 'pulse', level: 1 }, shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null],
+  consumables: [null, null, null],
+};
 const DEFAULT = { ...REST, secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, null, null] };
 
 test('nothing saved gives a mutable copy of the default', () => {

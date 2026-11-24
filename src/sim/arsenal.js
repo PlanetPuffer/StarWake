@@ -1,8 +1,8 @@
 // The arsenal catalogue: every equippable item (primary, secondary, shield or
 // module), how a secondary's trigger is used, and its numbers at upgrade levels 1 and 5. Levels in between interpolate
-// linearly; counts round to whole numbers. Pure data — the runtime lives in
-// guns.js (primaries), weapons.js (secondaries), modules.js (shields and modules)
-// and the world.
+// linearly; counts round to whole numbers. Consumables are single-use and have no levels: only their `base` numbers.
+// Pure data — the runtime lives in guns.js (primaries), weapons.js (secondaries), modules.js (shields and modules)
+// and the world (modules' and consumables' effects).
 
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 5;
@@ -147,6 +147,26 @@ export const ITEMS = {
     l1: { count: 6, cooldown: 18, burn: 4, lure: 250 },
     l5: { count: 12, cooldown: 10, burn: 6, lure: 350 },
   },
+  repairkit: {
+    kind: 'consumable', name: 'Repair kit',
+    blurb: 'Restores 40% of your maximum hull at once.',
+    base: { heal: 0.4 }, // of the maximum hull
+  },
+  shieldcell: {
+    kind: 'consumable', name: 'Shield cell',
+    blurb: 'Refills your shield at once, even in an ion storm.',
+    base: {},
+  },
+  overcharge: {
+    kind: 'consumable', name: 'Overcharge cell',
+    blurb: 'Your primary does double damage for 8 seconds, on top of overdrive.',
+    base: { damageMul: 2, duration: 8 },
+  },
+  scanner: {
+    kind: 'consumable', name: 'Scanner pulse',
+    blurb: 'Marks every enemy for 10 seconds, hidden ones included: it shows where to look, and you still shoot them out.',
+    base: { duration: 10 },
+  },
 };
 
 const idsOf = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
@@ -154,17 +174,23 @@ export const PRIMARY_IDS = idsOf('primary');
 export const SECONDARY_IDS = idsOf('secondary');
 export const SHIELD_IDS = idsOf('shield');
 export const MODULE_IDS = idsOf('module');
+export const CONSUMABLE_IDS = idsOf('consumable');
+/** Every item owned at a level (all but the consumables), in catalogue order. */
+export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable');
 
 const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count']);
 
-/** An item's numbers at `level` (clamped to 1–5 and rounded down to a whole level). Throws on an unknown id. */
+/**
+ * An item's numbers at `level` (clamped to 1–5 and rounded down to a whole level); a consumable's are its `base` at
+ * any level. Throws on an unknown id.
+ */
 export function statsFor(id, level) {
   const item = ITEMS[id];
   if (!item) throw new Error(`unknown item: ${id}`);
   const lv = Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.floor(Number(level)) || MIN_LEVEL));
   const t = (lv - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL);
   const out = { ...item.base };
-  for (const [k, a] of Object.entries(item.l1)) {
+  for (const [k, a] of Object.entries(item.l1 ?? {})) {
     const v = a + (item.l5[k] - a) * t;
     out[k] = COUNTS.has(k) ? Math.round(v) : v;
   }
