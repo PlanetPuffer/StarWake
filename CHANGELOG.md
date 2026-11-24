@@ -488,8 +488,10 @@ All notable changes to Starwake are recorded here. The format follows
   before it acts.
   - A desert has sandstorms: walls of dust drifting across the map. Inside one
     the fog closes in and nothing sees you: the enemies lose your aim and make
-    for where they last saw you, and no target is made into or out of a storm.
-    An enemy inside one can't see out to fire at you. They do no damage.
+    for where they last saw you, and no target is made into or out of a storm:
+    a seeker's lock and a swarm's paint are both lost to one. An enemy inside
+    one can't see out to fire at you. A storm's top is level, 600 over the
+    ground at its centre. They do no damage.
   - Lava has fire vents: a crack glows for 2 s, then a column of fire stands
     for 1.5 s, hurting any ship in it, enemies too (untyped: no matchup changes
     it). The vents open clear of the sites, the landmark and the props.
@@ -497,10 +499,13 @@ All notable changes to Starwake are recorded here. The format follows
     shoves your ship sideways for 1.2 s. It does no damage.
   - The ocean has waterspouts: four twisting funnels wander the sea, never onto
     land. Touching one throws your ship up and spins it aside, and hurts it a
-    little (10), once a touch. Enemies are thrown too.
+    little (10), once a touch. Enemies are thrown too. Far spouts fade into
+    the fog with the sea.
   - A rocky world has rockfall: every 5 to 9 s a steep cliff near you puffs
     dust and drops pebbles for 1.5 s, then looses three boulders down its face.
     A boulder that meets a ship hurts it (22) and knocks it along its fall.
+    Boulders tumble down the face for up to 8 s, then shrink away where they
+    stop; a shrinking boulder hits only as big as it is drawn.
 - **The city world:** a sixth planet type. From sector 5 a planet sector's
   planet may be a city, lit along its night side when seen from space.
   - Its ground is paved plains cut by avenues, with blocks of round towers

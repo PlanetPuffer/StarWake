@@ -33,7 +33,7 @@ import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
-import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
+import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
@@ -2426,9 +2426,13 @@ export function createSim({
       resetSecondary(list[pick]); // a trigger still down for the old weapon must be let go before the new one fires
       player.selected = pick;
     }
+    const stormedNow = stormy(player.flight.position); // where the player is now, as the aim and the swarm ask
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
       const held = player.alive && i === player.selected && controls.secondary === true;
+      for (let k = s.painted.length - 1; k >= 0; k--) { // a storm wipes a paint, as it drops a lock (aimAtTarget)
+        if (stormedNow || stormy(s.painted[k].flight.position)) s.painted.splice(k, 1);
+      }
       const lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length;
       const candidates = held && s.use === 'paint' ? swarmCandidates(controls.aimDir, s.stats.cone) : NONE;
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
@@ -2774,33 +2778,37 @@ export function createSim({
    */
   function weather(dt) {
     const h = sim.hazards;
-    for (const ship of [player, ...sim.enemies]) {
-      const p = ship.flight.position, pad = ship.radius * COLLIDE_SCALE;
-      if (!ship.alive) continue;
-      if (inFire(h, p.x, p.y, p.z, pad)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), false);
-      const spout = inSpout(h, p.x, p.y, p.z, pad);
-      if (spout && sim.time >= ship.spoutAgain) {
-        ship.spoutAgain = sim.time + SPOUT_AGAIN;
-        const v = ship.flight.velocity, ax = p.x - spout.x, az = p.z - spout.z, d = Math.hypot(ax, az) || 1;
-        v.y = Math.max(v.y, 0) + SPOUT_LIFT;
-        v.x += (-az / d) * SPOUT_LIFT / 2; // spun round the funnel
-        v.z += (ax / d) * SPOUT_LIFT / 2;
-        hurt(ship, SPOUT_HURT, p, _w.set(0, -1, 0), false); // heard as a hit
-        emit({ type: 'spout', pos: p.clone() });
-      }
-      for (let i = h.boulders.length - 1; i >= 0; i--) {
-        const b = h.boulders[i];
-        if (b.pos.distanceTo(p) >= BOULDER.radius + pad) continue;
-        _w.copy(b.vel).normalize();
-        ship.flight.velocity.addScaledVector(_w, BOULDER.knock);
-        hurt(ship, BOULDER.hurt, b.pos.clone(), _w.negate(), false); // shown from where it came
-        emit({ type: 'rockLand', pos: b.pos.clone() });
-        h.boulders.splice(i, 1);
-      }
-    }
+    weatherOn(player, h, dt);
+    for (const e of sim.enemies) weatherOn(e, h, dt);
     if (h.gust?.phase === 'blow' && player.alive) {
       player.flight.velocity.x += h.gust.dir[0] * GUST_PUSH * dt;
       player.flight.velocity.z += h.gust.dir[1] * GUST_PUSH * dt;
+    }
+  }
+
+  /** What the hazard `h` does to `ship` this step (see weather). */
+  function weatherOn(ship, h, dt) {
+    if (!ship.alive) return;
+    const p = ship.flight.position, pad = ship.radius * COLLIDE_SCALE;
+    if (inFire(h, p.x, p.y, p.z, pad)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), false);
+    const spout = inSpout(h, p.x, p.y, p.z, pad);
+    if (spout && sim.time >= ship.spoutAgain) {
+      ship.spoutAgain = sim.time + SPOUT_AGAIN;
+      const v = ship.flight.velocity, ax = p.x - spout.x, az = p.z - spout.z, d = Math.hypot(ax, az) || 1;
+      v.y = Math.max(v.y, 0) + SPOUT_LIFT;
+      v.x += (-az / d) * SPOUT_LIFT / 2; // spun round the funnel
+      v.z += (ax / d) * SPOUT_LIFT / 2;
+      hurt(ship, SPOUT_HURT, p, _w.set(0, -1, 0), false); // heard as a hit
+      emit({ type: 'spout', pos: p.clone() });
+    }
+    for (let i = h.boulders.length - 1; i >= 0; i--) {
+      const b = h.boulders[i];
+      if (b.pos.distanceTo(p) >= boulderRadius(b.life) + pad) continue;
+      _w.copy(b.vel).normalize();
+      ship.flight.velocity.addScaledVector(_w, BOULDER.knock);
+      hurt(ship, BOULDER.hurt, b.pos.clone(), _w.negate(), false); // shown from where it came
+      emit({ type: 'rockLand', pos: b.pos.clone() });
+      h.boulders.splice(i, 1);
     }
   }
 

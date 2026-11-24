@@ -346,11 +346,12 @@ test('no rockfall without a player to fall near', () => {
 test('a boulder falls, tumbles down what it meets, and is gone once it comes to rest on the ground', () => {
   const terrain = ground('rocky'), h = planHazards(terrain, 1, 'rocky', { start: START });
   const g = terrain.surfaceAt(300, 300);
-  h.boulders.push({ pos: { x: 300, y: g + 60, z: 300 }, vel: { x: 0, y: 0, z: 0 }, life: 8 });
+  h.boulders.push({ pos: new Vector3(300, g + 60, 300), vel: new Vector3(0, 0, 0), life: 8 });
   const rng = createRng(1).fork('hazard steps');
   let landed = null;
   for (let i = 0; i < 600 && !landed; i++) landed = stepHazards(h, terrain, rng, DT, null).find((e) => e.type === 'rockLand');
   assert.ok(landed, 'it never landed');
+  for (let i = 0; i < 60; i++) stepHazards(h, terrain, rng, DT, null); // it fades where it rests
   assert.equal(h.boulders.length, 0);
   const under = terrain.surfaceAt(landed.pos.x, landed.pos.z);
   assert.ok(Math.abs(landed.pos.y - (under + BOULDER.radius)) < 3, `came to rest at ${landed.pos.y}, ground ${under}`);
@@ -462,4 +463,141 @@ test('waterspouts keep out of the sites and the landmark as they wander', () => 
       }
     }
   }
+});
+
+// The reviews' leftovers.
+const { forwardOf } = await import('../src/sim/flight.js');
+const { inStorm } = await import('../src/sim/hazards.js');
+const ahead = (sim, dist) => forwardOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(dist).add(sim.player.flight.position);
+
+/** A desert sim (flying `loadout`, if given) with the player held high over open ground, its storms sent far off; the player's spot. */
+function clearDesert(loadout = undefined) {
+  const sim = createSim({ seed: 1, surface: { biome: 'desert' }, loadout });
+  for (const o of sim.hazards.storms) Object.assign(o, { x: 1500, z: 1500, vx: 0, vz: 0, radius: 180 });
+  const at = sim.player.flight.position.clone();
+  at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;
+  return { sim, at };
+}
+
+/** A clear desert's player armed with a swarm, a dart held 150 ahead; `paint(seconds)` holds the trigger, returning the paint events. */
+async function swarmAtDart() {
+  const { mergeLoadout } = await import('../src/sim/loadout.js');
+  const { sim, at } = clearDesert(mergeLoadout({ secondaries: [{ id: 'swarm', level: 1 }] }));
+  const s = sim.player.secondaries[sim.player.selected];
+  assert.equal(s.use, 'paint');
+  const dart = sim.spawnEnemy('dart', at.clone().add(new Vector3(0, 0, -150)));
+  const paint = (seconds) => {
+    const events = [];
+    for (let i = 0; i < Math.round(seconds / DT); i++) {
+      dart.flight.position.copy(at).add(new Vector3(0, 0, -150));
+      dart.flight.velocity.set(0, 0, 0);
+      events.push(...hold(sim, DT, at, { secondary: true }).filter((e) => e.type === 'paint'));
+    }
+    return events;
+  };
+  return { sim, at, s, dart, paint };
+}
+
+test('a swarm paints nothing out of a storm', async () => {
+  const { sim, at, s, paint } = await swarmAtDart();
+  stormAt(sim, at.x, at.z + 60);
+  sim.hazards.storms[0].radius = 100; // the player in it, the dart 210 off in clear air
+  assert.equal(paint(2).length, 0, 'painted from inside a storm');
+  assert.equal(s.painted.length, 0);
+});
+
+test('a swarm paints nothing in a storm', async () => {
+  const { sim, at, s, dart, paint } = await swarmAtDart();
+  stormAt(sim, dart.flight.position.x, dart.flight.position.z - 60);
+  sim.hazards.storms[0].radius = 100; // the dart in it, the player 210 off in clear air
+  assert.equal(paint(2).length, 0, 'painted into a storm');
+  assert.equal(s.painted.length, 0);
+});
+
+test('a paint made in clear air is wiped when a storm covers its enemy, or the player', async () => {
+  for (const cover of ['dart', 'player']) {
+    const { sim, at, s, dart, paint } = await swarmAtDart();
+    for (let i = 0; i < 60 && !s.painted.includes(dart); i++) paint(DT);
+    assert.ok(s.painted.includes(dart), 'the dart was never painted in clear air');
+    const c = cover === 'dart' ? dart.flight.position.clone().add(new Vector3(0, 0, -60)) : at.clone().add(new Vector3(0, 0, 60));
+    stormAt(sim, c.x, c.z);
+    sim.hazards.storms[0].radius = 100;
+    sim.player.flight.position.copy(at);
+    assert.equal(paint(DT).length, 0);
+    assert.ok(!s.painted.includes(dart), `the paint stayed with the ${cover} in a storm`);
+  }
+});
+
+test('a leech cannot find a player in a sandstorm to latch on', () => {
+  const latch = (stormed) => {
+    const { sim, at } = clearDesert();
+    sim.player.flight.position.copy(at);
+    if (stormed) stormAt(sim, at.x, at.z);
+    sim.spawnEnemy('leech', ahead(sim, 12));
+    return hold(sim, 2, at).filter((e) => e.type === 'leechLatch').length;
+  };
+  assert.equal(latch(false), 1, 'the leech never latched in clear air');
+  assert.equal(latch(true), 0, 'the leech latched onto a player in a storm');
+});
+
+test("a storm's top is level across it, where it is drawn: its centre's ground plus STORM_TOP", () => {
+  const terrain = ground('desert'), h = planHazards(terrain, 1, 'desert', { start: START });
+  const st = h.storms[0];
+  let spot = null;
+  for (let a = 0; a < Math.PI * 2 && !spot; a += 0.1) for (let r = 20; r < st.radius - 5 && !spot; r += 10) {
+    const x = st.x + Math.cos(a) * r, z = st.z + Math.sin(a) * r;
+    if (Math.abs(terrain.surfaceAt(x, z) - terrain.surfaceAt(st.x, st.z)) > 4) spot = { x, z };
+  }
+  assert.ok(spot, 'no ground under the storm off its centre level');
+  const top = terrain.surfaceAt(st.x, st.z) + STORM_TOP;
+  assert.ok(inStorm(h, terrain, spot.x, top - 1, spot.z), 'not in the storm under its top');
+  assert.ok(!inStorm(h, terrain, spot.x, top + 1, spot.z), 'in the storm over its top');
+});
+
+test('a geyser kill scores nothing: no points for the fire', () => {
+  const sim = createSim({ seed: 1, surface: { biome: 'lava' } });
+  const v = sim.hazards.vents[0];
+  for (const o of sim.hazards.vents) Object.assign(o, { phase: 'idle', timer: 1e9 });
+  Object.assign(v, { phase: 'burn', timer: 1e9 });
+  const dart = sim.spawnEnemy('dart', new Vector3(v.x, v.y + 80, v.z)), score = sim.score;
+  for (let i = 0; i < Math.round(20 / DT) && dart.alive; i++) {
+    dart.flight.position.set(v.x, v.y + 80, v.z);
+    dart.flight.velocity.set(0, 0, 0);
+    hold(sim, DT, new Vector3(v.x + 1000, v.y + 200, v.z));
+  }
+  assert.ok(!dart.alive, 'the fire never killed the dart');
+  assert.equal(sim.score, score);
+});
+
+test('a boulder shrinks away over its last moments, in the sim as drawn, and one at rest fades too', async () => {
+  const { boulderRadius } = await import('../src/sim/hazards.js');
+  assert.equal(boulderRadius(8), BOULDER.radius);
+  assert.equal(boulderRadius(1), BOULDER.radius);
+  assert.ok(boulderRadius(0.2) < BOULDER.radius && boulderRadius(0.2) > 0);
+  assert.equal(boulderRadius(0), 0);
+  // A boulder at its last moments misses a ship it would have met whole.
+  const sim = createSim({ seed: 1, surface: { biome: 'rocky' } });
+  sim.hazards.rock.timer = 1e9;
+  const at = sim.player.flight.position.clone();
+  at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;
+  sim.hazards.boulders.push({ pos: at.clone().add(new Vector3(0, 0, -(BOULDER.radius + 1))), vel: new Vector3(0, 0, 0), life: 0.1 });
+  const full = hp(sim.player);
+  hold(sim, DT, at);
+  assert.equal(hp(sim.player), full, 'a shrunken boulder hit at its full size');
+  // One that comes to rest on flat ground stays a moment, fading, before it is gone.
+  const terrain = ground('rocky'), h = planHazards(terrain, 1, 'rocky', { start: START });
+  let flat = null;
+  for (let x = -1500; x < 1500 && !flat; x += 25) for (let z = -1500; z < 1500 && !flat; z += 25) {
+    const e = 6, g = Math.hypot(terrain.surfaceAt(x + e, z) - terrain.surfaceAt(x - e, z), terrain.surfaceAt(x, z + e) - terrain.surfaceAt(x, z - e)) / (2 * e);
+    if (g < 0.2 && terrain.liquidAt(x, z) === null) flat = { x, z };
+  }
+  assert.ok(flat, 'no flat ground');
+  h.boulders.push({ pos: new Vector3(flat.x, terrain.surfaceAt(flat.x, flat.z) + BOULDER.radius + 0.5, flat.z), vel: new Vector3(0, 0, 0), life: 8 });
+  const rng = createRng(1).fork('hazard steps');
+  let landed = null, steps = 0;
+  for (; steps < 60 && !landed; steps++) landed = stepHazards(h, terrain, rng, DT, null).find((e) => e.type === 'rockLand');
+  assert.ok(landed, 'it never came to rest');
+  assert.equal(h.boulders.length, 1, 'gone whole the moment it came to rest');
+  for (let i = 0; i < 60; i++) stepHazards(h, terrain, rng, DT, null);
+  assert.equal(h.boulders.length, 0, 'it never faded away');
 });

@@ -4,7 +4,8 @@
 // waterspouts as twisting funnels over a ring of spray, and a rocky world's rockfall as a dust puff and pebbles at
 // a cliff's top, then tumbling boulders.
 import * as THREE from 'three';
-import { BOULDER, GEYSER, GEYSER_TELL, ROCK_TELL, SPOUT, SPOUT_PROFILE, STORM_TOP, gustStrength, inStorm } from '../sim/hazards.js';
+import { GEYSER, GEYSER_TELL, ROCK_TELL, SPOUT, SPOUT_PROFILE, STORM_TOP, boulderRadius, gustStrength, inStorm } from '../sim/hazards.js';
+import { radialFog } from './fog.js';
 
 export const STORM_FOG = [20, 160]; // the fog's near and far inside a storm…
 const FOG_RATE = 2;                 // …closing in and clearing at this rate (a second's share per second)
@@ -51,6 +52,7 @@ const dustShader = {
 const P = SPOUT_PROFILE, f = (v) => v.toFixed(4);
 const spoutShader = {
   vertexShader: /* glsl */ `
+    #include <fog_pars_vertex>
     uniform float uTime;
     varying vec2 vUv;
     void main() {
@@ -58,10 +60,13 @@ const spoutShader = {
       float y = position.y;
       float r = ${f(P.waist)} + ${f(P.foot)} * (1.0 - smoothstep(0.0, ${f(P.footTo)}, y)) + ${f(P.flare)} * smoothstep(${f(P.flareFrom)}, 1.0, y);
       vec3 p = vec3(position.x * r + 0.06 * y * sin(y * 5.0 + uTime * 1.3), y, position.z * r + 0.06 * y * cos(y * 4.0 + uTime));
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
     }
   `,
   fragmentShader: /* glsl */ `
+    #include <fog_pars_fragment>
     uniform vec3 uColor;
     uniform float uTime;
     varying vec2 vUv;
@@ -69,6 +74,7 @@ const spoutShader = {
       float stripe = 0.5 + 0.5 * sin(vUv.x * 25.13 + vUv.y * 30.0 - uTime * 7.0);
       float a = (0.3 + 0.35 * stripe) * (1.0 - smoothstep(0.8, 1.0, vUv.y));
       gl_FragColor = vec4(uColor, a);
+      #include <fog_fragment>
     }
   `,
 };
@@ -113,10 +119,10 @@ export function createHazards(sim, root, scene) {
   const sprayGeo = keep(new THREE.RingGeometry(0.6, 2, 32).rotateX(-Math.PI / 2));
   const sprayMat = keep(new THREE.MeshBasicMaterial({ color: SPRAY, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
   const spouts = h.spouts.map((p) => {
-    const material = keep(new THREE.ShaderMaterial({
-      ...spoutShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-      uniforms: { uColor: { value: FUNNEL }, uTime: { value: 0 } },
-    }));
+    const material = keep(radialFog(new THREE.ShaderMaterial({ // the surface's fog, by distance, as the sea under it wears
+      ...spoutShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
+      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uColor: { value: FUNNEL }, uTime: { value: 0 } },
+    })));
     const funnel = new THREE.Mesh(funnelGeo, material), spray = new THREE.Mesh(sprayGeo, sprayMat);
     funnel.scale.set(SPOUT.radius, SPOUT.height, SPOUT.radius);
     funnel.frustumCulled = false; // the shader sways it past its box
@@ -201,7 +207,7 @@ export function createHazards(sim, root, scene) {
       for (let i = 0; i < boulders.count; i++) {
         const b = h.boulders[i];
         _q.setFromEuler(_e.set(time * 2.1 + i, time * 1.3 + i * 2, 0));
-        boulders.setMatrixAt(i, _m.compose(_p.set(b.pos.x, b.pos.y, b.pos.z), _q, _s.setScalar(BOULDER.radius)));
+        boulders.setMatrixAt(i, _m.compose(_p.set(b.pos.x, b.pos.y, b.pos.z), _q, _s.setScalar(boulderRadius(b.life))));
       }
       if (boulders.count) boulders.instanceMatrix.needsUpdate = true;
       const strength = gustStrength(h);
