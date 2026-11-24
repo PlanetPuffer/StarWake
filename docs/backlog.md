@@ -55,9 +55,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The steer hint's fixed `top: calc(50% + 48px)` overlaps the pulsing ring once the window's shorter side passes
   1600 px; offset it from the ring's radius.
-- Weak tests: the water test pins `uFine`/`uTime` values but not that the shader reads them; `createSurfaceWorld`'s wiring
-  (`water.setQuality`/`setTime`, `detail.setTime`, lava's material) is untested; `noticeClock` has no
-  notice → '' → same notice case.
+- Weak tests: the water test pins `uFine`/`uTime` values but not that the shader reads them;
+  `createSurfaceWorld`'s wiring (`water.setQuality`/`setTime`, `detail.setTime`, lava's material) is untested;
+  `noticeClock` has no notice → '' → same notice case.
 
 ## Encounters (PR #37)
 
