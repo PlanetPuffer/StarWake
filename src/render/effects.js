@@ -75,6 +75,7 @@ const STRONG = [new THREE.Color(2.2, 2.1, 1.6), new THREE.Color(1.8, 1.3, 0.5)];
 const DULL = [new THREE.Color(0.45, 0.45, 0.47)];                             // a weak hit's grey ones…
 const GREYS = [new THREE.Color(0.3, 0.3, 0.32)];                              // …and its wisp of smoke
 const SHIELD_SPARKS = [SHIELD_SPARK];
+const REPAIR_SPARKS = [new THREE.Color(0.4, 2.0, 0.6), new THREE.Color(0.8, 1.8, 0.9)]; // an ace's repair at work
 
 // White hot, yellow, orange, red, then nearly black: every channel only falls as the particle ages, so it
 // never brightens while it cools.
@@ -393,6 +394,10 @@ export function createEffects(scene) {
       if (effect === 'weak') return dud(p);
       if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
       burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
+    },
+    /** A few green sparks off a hull under repair (an ace's repair item, while it runs). */
+    repairSparks(p) {
+      burst(light, p, 4, 14, REPAIR_SPARKS, 0.6, 0.3, 1.5);
     },
     /** A shot striking a hull: a white flash, orange sparks and a puff of dark smoke (strong or weak as `sparks`). */
     hullHit(p, effect = null) {

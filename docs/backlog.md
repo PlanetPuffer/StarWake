@@ -133,5 +133,5 @@ it), and add new deferred findings here in the PR that defers them.
 - A boulder's knock is mostly downward, so a low ship it hits may then take crash damage on top of the hit. A design call.
 
 ## Elites 1a (kits) review
-- An elite EMP's wind-up ring is drawn where the elite was when it began, and keeps growing if the elite dies mid-wind; the pulse comes from where it is a second later. 1b's hull tell (strobes, rim pulse) replaces the ring; until then, follow the elite or drop the ring with it.
+- An elite EMP's wind-up ring is drawn where the elite was when it began, and keeps growing if the elite dies mid-wind; the pulse comes from where it is a second later. The ring is the EMP's tell and stays: draw it on the elite, and drop it if the elite dies mid-wind.
 - Test gaps: no test of a kit swarm (paint, LOCK, release after one paint interval) or of a lock held while waiting on KIT_GAP; the DPS rule is tested on kitShot, not measured on the world's spawned bolts; the EMP test's "the player still steers" would pass even with a player stun.

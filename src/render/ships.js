@@ -19,6 +19,14 @@ const SURFACE = {        // per finish: the painted materials' roughness, metaln
 };
 const FLESH = { roughness: 0.42, metalness: 0, emissiveIntensity: 0.45 }; // a creature's skin: smooth and wet, no panels, faintly lit from within
 export const RIM_STRENGTH = 0.35; // an enemy's rim at the hull's very edge, as a share of its type colour
+// An elite's or ace's tell: white wingtip strobes, and its rim pulsing brighter (or flickering, a nova about to burst).
+export const STROBE_EVERY = 1;     // each strobe flashes once this often (s), the right half a beat after the left…
+export const STROBE_ON = 0.08;     // …for this long
+const STROBE_SIZE = 0.45;          // a strobe's glow, as a share of the ship's radius
+const RIM_PULSE = 0.8;             // the rim pulses up to this much over its own…
+const RIM_RATE = 0.6;              // …this many times a second
+const FLICKER_RATE = 7;            // a flickering rim drops out this many times a second…
+const FLICKER_LOW = 0.2;           // …to this share of its own
 
 /**
  * The rim (an enemy's palette `rim`): light of the type colour added toward the hull's edge, where it turns away from
@@ -38,7 +46,8 @@ function paintedMaterial(finish, color, rim) {
     ? new THREE.MeshStandardMaterial({ color, emissive: color, ...FLESH })
     : new THREE.MeshStandardMaterial({ color, map: hullTexture(finish), bumpMap: hullTexture(finish), ...SURFACE[finish] });
   if (rim !== undefined) {
-    material.userData.rim = { value: new THREE.Color(rim).multiplyScalar(RIM_STRENGTH) };
+    material.userData.rimBase = new THREE.Color(rim).multiplyScalar(RIM_STRENGTH);
+    material.userData.rim = { value: material.userData.rimBase.clone() };
     material.onBeforeCompile = rimPatch;
   }
   return material;
@@ -225,7 +234,8 @@ function materialsFor(palette) {
   };
 }
 
-export function buildShipMesh(plan, palette) {
+/** A ship's mesh; an `elite` (or ace) also carries its wingtip strobes, driven by `userData.setElite`. */
+export function buildShipMesh(plan, palette, { elite = false } = {}) {
   const group = new THREE.Group();
   const materials = materialsFor(palette);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
@@ -255,6 +265,20 @@ export function buildShipMesh(plan, palette) {
     return { sprite, flame };
   });
 
+  const strobes = elite ? [-1, 1].map((side) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture(), color: new THREE.Color(1, 1, 1).multiplyScalar(GLOW_BOOST),
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false,
+    }));
+    sprite.name = 'strobe';
+    sprite.position.set(side * plan.radius * 0.9, 0, 0);
+    sprite.scale.setScalar(plan.radius * STROBE_SIZE);
+    sprite.visible = false;
+    group.add(sprite);
+    return sprite;
+  }) : [];
+  const rims = Object.values(materials).filter((m) => m.userData.rimBase);
+
   const engineSize = plan.radius * 0.38;
   group.userData = {
     /** throttle 0..1, boost 0..1 */
@@ -281,6 +305,22 @@ export function buildShipMesh(plan, palette) {
     setHeat(level) {
       materials.heat.emissiveIntensity = level * 2;
     },
+    /**
+     * An elite's tell at `time` (s): each strobe flashes STROBE_ON every STROBE_EVERY, the right half a beat after
+     * the left, and the rim pulses up to RIM_PULSE over its own; `flicker` (a nova ace's shield nearly down) makes the
+     * rim drop out instead.
+     */
+    setElite(time, flicker = false) {
+      const beat = ((time % STROBE_EVERY) + STROBE_EVERY) % STROBE_EVERY;
+      if (strobes.length) {
+        strobes[0].visible = beat < STROBE_ON;
+        strobes[1].visible = beat >= STROBE_EVERY / 2 && beat < STROBE_EVERY / 2 + STROBE_ON;
+      }
+      const k = flicker
+        ? (Math.sin(time * FLICKER_RATE * 2 * Math.PI) > 0 ? 1 + RIM_PULSE : FLICKER_LOW)
+        : 1 + RIM_PULSE * (0.5 + 0.5 * Math.sin(time * RIM_RATE * 2 * Math.PI));
+      for (const m of rims) m.userData.rim.value.copy(m.userData.rimBase).multiplyScalar(k);
+    },
     /** Draw the hull at `opacity` (1: solid, as built). Below 1 it is see-through and the engines are dark. */
     setCloak(opacity) {
       const see = opacity < 1;
@@ -303,6 +343,7 @@ export function buildShipMesh(plan, palette) {
         flame.geometry.dispose();
         flame.material.dispose();
       }
+      for (const s of strobes) s.material.dispose();
     },
   };
   group.userData.setEngines(0.5, 0);

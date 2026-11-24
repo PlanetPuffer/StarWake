@@ -72,11 +72,14 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   with a kit from your own roster, a primary and a secondary fired with a tell
   (LOCK blinks under the reticle while one locks onto you) (+35%); an
   **ambush** skips the quiet arrival and brings the first wave in from both
-  sides at once (+25%); a **bounty** sends a named ace with four times the hull
-  and two kit secondaries, marked in red, that pays 100 credits plus 100 per
-  sector when you shoot it down; a **salvage field** doubles the drops and drifts
-  salvage in toward you. The twist is tagged under the wave line, and the run
-  summary shows what twists paid.
+  sides at once (+25%); a **bounty** sends a named ace with four times the hull,
+  two kit secondaries and a support item (repair, overdrive, a bulwark or a
+  nova shield), marked in red, that pays 100 credits plus 100 per sector when
+  you shoot it down. Elites and aces wear white wingtip strobes, their kit is
+  named under the target bracket, a red chevron marks one locking onto you,
+  and each drops a credit chip and scores double (an ace triple); a **salvage
+  field** doubles the drops and drifts salvage in toward you. The twist is
+  tagged under the wave line, and the run summary shows what twists paid.
 - From sector 2 the field brings its **creatures**: mimic rocks hide among a
   belt's rocks and wake when you come close; nebulas are full of spore
   jellies, whose shock rings knock you about, and leeches, which latch onto

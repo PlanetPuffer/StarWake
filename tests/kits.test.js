@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KITS, planKit } from '../src/sim/kits.js';
+import { ACE_SUPPORT, KITS, planKit } from '../src/sim/kits.js';
 import { planWaves } from '../src/sim/run.js';
 import { createRng } from '../src/core/rng.js';
 
@@ -56,4 +56,26 @@ test('kits ride on the elite and ace groups, from their own fork: the waves them
       assert.ok(kitted.flat().some((g) => g.kit), `${twist} ${s}: no kit at all`);
     }
   }
+});
+
+test("an ace also draws a support item, after its secondaries; an elite carries none", () => {
+  assert.deepEqual(ACE_SUPPORT, ['repair', 'overdrive', 'bulwark', 'nova']);
+  const rng = createRng(11), seen = new Set();
+  for (let i = 0; i < 300; i++) {
+    for (const role of Object.keys(KITS)) {
+      assert.equal(planKit(rng, role).support, null, `${role}: an elite's support`);
+      const ace = planKit(rng, role, true);
+      assert.ok(ACE_SUPPORT.includes(ace.support), `${role}: ${ace.support}`);
+      if (!KITS[role].primary.length) assert.notEqual(ace.support, 'overdrive', `${role} has no primary to drive`);
+      seen.add(ace.support);
+    }
+  }
+  assert.equal(seen.size, ACE_SUPPORT.length, 'every item is drawn');
+  // drawn last: the primary and secondaries are the draws they were without it
+  const a = createRng(5), b = createRng(5);
+  const ace = planKit(a, 'gunboat', true);
+  const primary = b.pick(KITS.gunboat.primary);
+  const pool = [...new Set([...KITS.gunboat.secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries])];
+  const first = b.pick(pool);
+  assert.deepEqual([ace.primary, ace.secondaries[0]], [primary, first]);
 });

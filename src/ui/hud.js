@@ -228,6 +228,39 @@ export function lockWarning(sim) {
   return sim.lockingPlayer.length > 0 ? 'LOCK' : '';
 }
 
+/** How far kit secondary `s`'s hold on the player has come, 0 to 1: a lock's time, or a paint's (ready at 1). */
+function holdProgress(s) {
+  if (s.phase === 'locked') return 1;
+  if (s.phase === 'locking') return s.lockT / s.stats.lockTime;
+  if (s.phase === 'painting' && s.painted.length > 0) return 1 - Math.max(0, s.paintT) / s.stats.paintInterval;
+  return 0;
+}
+
+/**
+ * The enemy lock on the player for the chevron and its tone: `{ ship, progress }`, the first live ship locking or
+ * painting the player (`sim.lockingPlayer`) and how far the furthest hold on it has come (0 to 1); null with none.
+ */
+export function enemyLock(sim) {
+  let ship = null, progress = 0;
+  for (const e of sim.lockingPlayer) {
+    if (!e.alive) continue;
+    ship ??= e;
+    for (const s of e.kit.secondaries) progress = Math.max(progress, holdProgress(s));
+  }
+  return ship ? { ship, progress } : null;
+}
+
+/**
+ * The line under a kitted target's bracket: its rank (ELITE, or ACE) and its kit by name, the primary first and the
+ * ace's support item last. '' for a ship without a kit.
+ */
+export function kitLine(ship) {
+  const kit = ship?.kit;
+  if (!kit) return '';
+  const items = [kit.primary?.id, ...kit.secondaries.map((s) => s.id), kit.support?.id].filter(Boolean);
+  return [ship.ace ? 'ACE' : 'ELITE', ...items.map((id) => ITEMS[id].name.toUpperCase())].join(' · ');
+}
+
 /** What a twist does, said once under the arrival line; an ambush says itself with its wave instead ('' then, or with none). */
 export function twistNote(twist) {
   switch (twist) {
@@ -353,6 +386,7 @@ export function createHud(root) {
   const sight = svg('path', { class: 'sight', d: 'M-14 0h8M6 0h8M0 -14v8M0 6v8' }, overlay);
   const lead = svg('rect', { class: 'lead', width: 12, height: 12, transform: 'rotate(45)' }, overlay);
   const bracket = svg('rect', { class: 'bracket' }, overlay);
+  const kitText = svg('text', { class: 'kit-line' }, overlay);
   const lockMark = svg('polygon', { class: 'lock', points: DIAMOND }, overlay);
   const paintMarks = Array.from({ length: MAX_PAINTS }, () => svg('polygon', { class: 'paint', points: DIAMOND }, overlay));
   const chargeRing = svg('circle', { class: 'charge', r: CHARGE_RING }, overlay);
@@ -377,6 +411,9 @@ export function createHud(root) {
   svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, aceMark);
   const aceLabel = svg('text', { y: 28 }, aceMark);
   const aceArrow = svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay);
+  // An enemy seeker or swarm locking you: a red chevron over it in view, a red edge arrow out of it.
+  const lockChevron = svg('polygon', { class: 'lock-chevron', points: '-10,-6 0,4 10,-6 10,0 0,10 -10,0' }, overlay);
+  const lockArrow = svg('polygon', { class: 'arrow arrow-lock', points: '0,-11 8,8 0,4 -8,8' }, overlay);
 
   const flash = {
     left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
@@ -682,6 +719,14 @@ export function createHud(root) {
         aceLabel.textContent = ace.ace;
       } else if (ace) edgeArrow(aceArrow, as, cx, cy);
 
+      const locker = p.alive ? enemyLock(sim)?.ship : undefined;
+      const ls = locker ? projectToScreen(view.poseOf(locker).position, camera, width, height) : null;
+      const lockSeen = locker && onScreen(ls, width, height);
+      lockChevron.style.display = lockSeen ? '' : 'none';
+      lockArrow.style.display = locker && !lockSeen ? '' : 'none';
+      if (lockSeen) lockChevron.setAttribute('transform', `translate(${ls.x},${ls.y - 22 - bracketSize(view.poseOf(locker).position.distanceTo(camera.position)) / 2})`);
+      else if (locker) edgeArrow(lockArrow, ls, cx, cy);
+
       const target = p.alive && p.target?.alive ? p.target : null;
       const targetAt = target ? view.poseOf(target).position : null;
       if (p.alive) {
@@ -699,6 +744,9 @@ export function createHud(root) {
         bracket.setAttribute('x', s.x - size / 2); bracket.setAttribute('y', s.y - size / 2);
         bracket.setAttribute('width', size); bracket.setAttribute('height', size);
         bracket.style.display = '';
+        kitText.textContent = kitLine(target);
+        kitText.setAttribute('x', s.x); kitText.setAttribute('y', s.y + size / 2 + 14);
+        kitText.style.display = '';
         const aim = leadTarget(me.position, targetAt, rel, p.primary.shot.speed, w); // as the sim aims the guns
         if (aim) {
           const l = projectToScreen(aim, camera, width, height);
@@ -707,6 +755,7 @@ export function createHud(root) {
         } else lead.style.display = 'none';
       } else {
         bracket.style.display = 'none';
+        kitText.style.display = 'none';
         lead.style.display = 'none';
       }
 
