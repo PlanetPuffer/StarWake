@@ -130,6 +130,8 @@ test('no WebGL leaves a working, empty preview', () => {
 
 const { encounterDesigns, encounterModel } = await import('../src/render/encountermodel.js');
 const { ENCOUNTER_IDS } = await import('../src/sim/encounters.js');
+const { RIM_STRENGTH } = await import('../src/render/ships.js');
+const { typeColor } = await import('../src/gen/palettes.js');
 
 test('every entry has a model, centred, inside the radius it gives', () => {
   for (const id of ENCOUNTER_IDS) {
@@ -157,15 +159,22 @@ test("a role's designs come in turn, and a boss comes whole", () => {
   assert.equal(encounterModel('carrier', 0).object.userData.parts, 6);
 });
 
-test("an entry's model wears its type's colour, as the sim's enemy does", async () => {
-  const { RIM_STRENGTH } = await import('../src/render/ships.js');
-  const { typeColor } = await import('../src/gen/palettes.js');
-  for (const id of ['dart', 'jelly']) {
+test("an entry's model wears its type's colour, as the sim's enemy does: its glow, and its rim", () => {
+  const hue = (c) => new THREE.Vector3(c.r, c.g, c.b).normalize(); // the glow's brightness follows its engines
+  for (const id of ENCOUNTER_IDS.filter((id) => typeColor(id))) {
+    const type = new THREE.Color(typeColor(id).hex);
     const object = encounterModel(id, 0).object;
-    const rims = [];
-    object.traverse((o) => { if (o.material?.userData.rim) rims.push(o.material.userData.rim.value); });
-    assert.ok(rims.length > 0, `${id}: no rim`);
-    const want = new THREE.Color(typeColor(id).hex).multiplyScalar(RIM_STRENGTH);
+    const glows = [], rims = [];
+    object.traverse((o) => {
+      if (o.material?.isMeshBasicMaterial && o.material.toneMapped === false) glows.push(o.material.color);
+      if (o.material?.userData.rim) rims.push(o.material.userData.rim.value);
+    });
+    assert.ok(glows.length > 0, `${id}: no glow`);
+    for (const g of glows) {
+      assert.ok(hue(g).distanceTo(hue(type)) < 1e-6, `${id}: glow ${g.getHexString()}, not its type's`);
+    }
+    if (id !== 'mimic') assert.ok(rims.length > 0, `${id}: no rim`); // a mimic is all rock, which wears none
+    const want = type.clone().multiplyScalar(RIM_STRENGTH);
     for (const rim of rims) assert.ok(rim.equals(want), `${id}: rim ${rim.getHexString()}, not its type's`);
     disposeTree(object);
   }
