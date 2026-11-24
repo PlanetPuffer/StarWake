@@ -1,5 +1,5 @@
 // The sea's surface: rippled by a few layers of scrolling noise, deep blue looking down and the sky's colour at a
-// grazing angle, a glint of the sun on it, and the radial fog, measured per pixel as every surface material is.
+// grazing angle, a glint of the sun on it, and the radial fog, measured per pixel as the ground's is (see fog.js).
 import * as THREE from 'three';
 import { radialFog } from './fog.js';
 
