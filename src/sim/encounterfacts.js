@@ -144,8 +144,8 @@ const ENTRIES = {
     tip: 'Its hull is armoured while a bay stands. Take out the bays: each one tears into the hull.',
   },
   dreadnought: {
-    name: 'Dreadnought', description: 'A capital ship that circles you, then charges and sweeps a wide beam across your path.',
-    tip: 'Its hull is armoured while a vent stands. Destroy the vents: each one tears into the hull.',
+    name: 'Dreadnought', description: 'A capital ship that circles you, then charges and sweeps a wide beam across your path, the beam turning to follow you as it goes. Batteries on its flanks fire volleys at you while you are off its side. Hurt, it launches salvos of homing missiles; nearly broken, its beam sweeps wider and twice, and its guns fire faster.',
+    tip: 'Its hull is armoured while a vent stands. Destroy the vents: each one tears into the hull. When the beam charges, boost across its line: it turns after you slower than you boost. Flare its missiles, and stay off its flanks, or break its batteries.',
   },
   leviathan: {
     name: 'Leviathan', description: 'A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it.',
@@ -167,6 +167,7 @@ const ENTRIES = {
   pylon: { name: 'Shield pylon', description: "Keeps the ringfort's core shield refilling. Destroying it tears into the core." },
   hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters. Destroying it tears into the hull." },
   vent: { name: 'Vent', description: "A weak point on the dreadnought's hull. Destroying it tears into the hull." },
+  broadside: { name: 'Broadside battery', description: "A gun casemate low on the dreadnought's flank. It fires volleys at you while you are off its side of the ship. Destroying it silences it, but does not tear into the hull." },
   coil: { name: 'Body', description: "The leviathan's trailing segments. They never break, but half of every hit passes to the head." },
   node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
 };

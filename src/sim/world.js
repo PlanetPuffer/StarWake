@@ -95,7 +95,7 @@ export const GATE_CLEAR = 60;
 /** Scoring: points per kill times the combo, which rises by one per kill inside the window, up to ×8. */
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300,
-  carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250,
+  carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150,
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
@@ -2492,20 +2492,21 @@ export function createSim({
   }
 
   /**
-   * An enemy's shot from its next gun, along `aim` (a turret's) or else its nose, spread a little: a bolt, or with
-   * `shot` (its kit primary's) that gun's bolt, slug or pellets (see fireKit). A rail slug spreads as a bolt does
-   * (unspread, it never missed); its glint is the warning.
+   * An enemy's shot from its next gun, along `aim` (a turret's) or else its nose, spread a little: a bolt (at its
+   * role's `boltSpeed` and `spread` where it has them), or with `shot` (its kit primary's) that gun's bolt, slug or
+   * pellets (see fireKit). A rail slug spreads as a bolt does (unspread, it never missed); its glint is the warning.
    */
   function fireEnemy(ship, aim, shot = null) {
     const f = ship.flight;
     nextMuzzle(ship, _v);
-    const spread = tuning.enemySpread * (ship.grounded && sim.calls ? RADAR_SPREAD : 1);
+    const stats = ROLE_STATS[ship.role];
+    const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1);
     spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
     if (shot) {
       fireKit(ship, _v, _n, shot);
       return;
     }
-    _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
+    _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
     if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS, source: ship.id })) {
       emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
     }

@@ -26,9 +26,10 @@ const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a p
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
+const VOLLEY_TELL = 0.5; // a dreadnought's battery's eye flares over the last half second before each volley
 
 /**
- * How each creature and lit ground target moves and glows, per frame: `t` is the time, offset per ship so they do
+ * How each creature, lit ground target and lit boss part moves and glows, per frame: `t` is the time, offset per ship so they do
  * not beat together.
  */
 const LOOKS = {
@@ -48,6 +49,10 @@ const LOOKS = {
   },
   coil(ship, mesh, t) {
     mesh.userData.setGlow(0.08 + 0.06 * Math.sin(t * 2 - ship.mount.dist * 0.05)); // a slow wave of light down the body
+  },
+  broadside(ship, mesh, t) { // its eye flares over the last VOLLEY_TELL before each volley, and through it
+    const { volley, timer } = ship.ai;
+    mesh.userData.setGlow(volley > 0 ? 1 : timer < VOLLEY_TELL ? 0.6 + 0.3 * Math.sin(t * 24) : 0.2);
   },
   node(ship, mesh, t) {
     mesh.userData.setGlow(0.6 + 0.4 * Math.sin(t * 3));

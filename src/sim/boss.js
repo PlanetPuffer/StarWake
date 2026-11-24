@@ -12,15 +12,15 @@ export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the dama
 export const GUARD_TEAR = 0.12;    // a guard destroyed tears this share of its boss's maximum hull off it
 export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many of its fighters fly
 export const BEAM_CHARGE = 2;      // a dreadnought charges its beam this long, its line showing…
-export const BEAM_SWEEP = 3;       // …then the beam swings across its arc in this long…
-export const BEAM_ARC = (80 * Math.PI) / 180; // …this wide, centred on where the player was when the charge began
+export const BEAM_SWEEP = 3;       // …then the beam swings across its arc (its phase's `arc` wide) in this long…
+export const BEAM_TRACK = 60;      // …the arc's centre, from the charge on, turning after the player no faster than this across the line
 export const BEAM_RANGE = 1100;    // the beam reaches this far (it charges only at a player inside it)
 export const BEAM_DAMAGE = 45;     // a pass that touches the player hurts this much once (times the sector's damage scale)
 export const BEAM_WIDTH = 4;       // inside this of the beam's line
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it
  * keeps from the player. The carrier's: seconds between a bay's launches. The dreadnought's: seconds between
- * sweeps and passes per sweep. The leviathan's: seconds between charges and the spores its tail sheds as one
+ * sweeps, passes per sweep, the arc's width (radians) and seconds between missile salvos (Infinity: none). The leviathan's: seconds between charges and the spores its tail sheds as one
  * starts (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how fast its rings turn
  * (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none); its range is how far
  * off it lets the player be before it drifts after them. The ovarch's: seconds between the shoals it births, between
@@ -34,9 +34,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, launch: 4, fire: 0.5, range: 300 }),
   ]),
   dreadnought: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 6, passes: 1, fire: 1, range: 480 }),
-    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, fire: 0.7, range: 480 }),
-    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, fire: 0.5, range: 360 }),
+    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, salvo: Infinity, fire: 1, range: 480 }),
+    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, salvo: 15, fire: 0.7, range: 480 }),
+    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, salvo: 12, fire: 0.5, range: 360 }),
   ]),
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, fire: 1, range: 220 }),
@@ -54,7 +54,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, spray: 6, shed: 'plate', fire: 1, range: 260 }),
   ]),
 });
-const SEAT = { turret: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -168,10 +168,11 @@ export function boxContact(ship, box, p, normal) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'broadside', 'node', 'ring', 'pylon', 'plate', 'gland']); // parts whose top (+Y) faces along their mount's normal
+const AIMS = new Set(['turret', 'broadside']); // parts that turn to face their aim
 
 /**
- * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
+ * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a battery's, a node's,
  * a ring's (its axis), a pylon's, a plate's or a gland's top (+Y), or a hangar bay's or a vent's face (-Z), to face
  * along the normal. A node rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
  * (`coil`) lies `dist` back along the host's trail. A ring is turned `spin` about its axis past its rest, and the
@@ -189,7 +190,8 @@ export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], 
 }
 
 /**
- * Pin a mounted ship to its host: seated on its mount, moving with the host, and (a turret with an aim) facing it.
+ * Pin a mounted ship to its host: seated on its mount, moving with the host, and (a turret or a dreadnought's battery
+ * with an aim) facing it.
  * A body segment lies on its host's trail, facing up it; a node is seated on its segment, and a turret on its ring
  * (each pinned after the part it rides); a ring is turned about its axis by its spin.
  */
@@ -207,7 +209,7 @@ export function pin(part) {
   f.position.copy(m.offset).applyQuaternion(h.quaternion).add(h.position).addScaledVector(m.up, part.radius * SEAT[m.kind]);
   f.velocity.copy(h.velocity);
   const aim = part.ai.aim;
-  if (m.kind === 'turret' && aim && aim.lengthSq() > 0) f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, _v.copy(f.position).add(aim), m.up));
+  if (AIMS.has(m.kind) && aim && aim.lengthSq() > 0) f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, _v.copy(f.position).add(aim), m.up));
   else {
     f.quaternion.copy(h.quaternion).multiply(m.rest);
     if (m.spin) f.quaternion.multiply(_t.setFromAxisAngle(Y, m.spin));

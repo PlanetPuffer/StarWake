@@ -168,7 +168,7 @@ test("an entry names its type's colour; ground targets have none", async () => {
 test('a boss lists its parts, each with its own weaknesses', () => {
   const parts = (id) => encounterFacts(id).parts.map((p) => p.role);
   assert.deepEqual(parts('carrier'), ['turret', 'hangar']);
-  assert.deepEqual(parts('dreadnought'), ['turret', 'vent']);
+  assert.deepEqual(parts('dreadnought'), ['turret', 'vent', 'broadside']);
   assert.deepEqual(parts('leviathan'), ['coil', 'node']);
   assert.deepEqual(parts('ringfort'), ['ring', 'pylon', 'turret']);
   assert.deepEqual(parts('ovarch'), ['plate', 'gland']);
@@ -181,4 +181,17 @@ test('a boss lists its parts, each with its own weaknesses', () => {
   assert.equal(encounterFacts('ringfort').color, encounterFacts('leviathan').color, 'gold, as the other bosses');
   assert.equal(encounterFacts('ovarch').color, encounterFacts('leviathan').color);
   assert.deepEqual(encounterFacts('dart').parts, []);
+});
+
+test("the dreadnought's entry tells of its tracking beam, its batteries and its salvos, and how to meet each", () => {
+  const { description, tip } = encounterFacts('dreadnought');
+  assert.match(description, /follow you/i);
+  assert.match(description, /batter/i);
+  assert.match(description, /missile/i);
+  assert.match(tip, /boost/i);
+  assert.match(tip, /flare/i);
+  assert.match(tip, /vent/i);
+  const battery = encounterFacts('dreadnought').parts.find((p) => p.role === 'broadside');
+  assert.equal(battery.name, 'Broadside battery');
+  assert.match(battery.description, /flank/i);
 });

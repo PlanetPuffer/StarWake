@@ -609,3 +609,43 @@ The designer's calls, approved with the document on 2026-11-24:
 16. **The harness** for both: their first sectors (the ringfort 4, the ovarch 6); the ovarch's strafer at its 260 and
     a far strafer at 500; the bands above.
 17. **Semver:** minor, in PRs 3 and 4 too.
+
+## Built: PR 1
+
+- **The harness**, at sector 1's damage scale, 60 s a phase over six seeds (damage taken, hull lost, beam hits of
+  passes, bolt and missile hits, each a minute):
+
+  | pilot, phase | before: taken | hull | beam | bolts | after: taken | hull | beam | bolts | missiles |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | strafer 1 | 29 | 0 | 0.3/5 | 2.3 | 254 | 46 | 3.5/5 | 16.0 | 0 |
+  | strafer 2 | 18 | 0 | 0/6 | 3.0 | 551 | 269 | 4.2/6 | 24.5 | 12 |
+  | strafer 3 | 23 | 0 | 0/10 | 3.8 | 718 | 457 | 5.7/10 | 32.2 | 15 |
+  | ace 1 | ≈0 | 0 | 0/5 | ≈0 | 14 | 0 | 0/5 | 2.3 | 0 |
+  | ace 2 | ≈1 | 0 | 0/6 | ≈0 | 47 | 0 | 0/6 | 2.3 | 1.8 |
+  | ace 3 | ≈1 | 0 | 0/10 | ≈0 | 28 | 0 | 0/10 | 4.7 | 0 |
+
+  With its batteries destroyed the strafer takes 2.5 bolts a minute in phase 1 (16.0 with them standing). Before,
+  the code failed the beam, strafer-hull, batteries and missiles bands; every band passes now.
+- **What it settled on, against the "about" numbers:**
+  - `BEAM_TRACK` is **60**, not 55. At 55 the beam landed on 46% of the strafer's passes in phase 1, under its band.
+    A stock Wayfarer cruising straight across the line now only ties the beam, so the way out is to boost (150), and
+    the tip says so; the ace, boosting, is never touched.
+  - **Volleys of 3 bolts, resting 3 s** (about 4 and 2 in the design), and **salvos every 15 s and 12 s** (about 9
+    and 7). At the design's numbers the strafer lost 112, 502 and 770 hull a minute, so a pilot who never dodges
+    died in the first half of phase 2 at sector 1. It still loses 46, 269 and 457: a pilot who never dodges or
+    flares now dies in the fight's later phases, and the ace loses none.
+  - **The batteries' bolts fly at 420 and spread 1°** (an enemy bolt: 260 and 4°), as the role's own `boltSpeed`
+    and `spread` in `ROLE_STATS`, which `fireEnemy` reads. At the enemy bolt's numbers a volley at 400 landed about
+    1.3% of its bolts, under the batteries' band whatever the volley's size.
+  - **The batteries' designs** are a casemate (a wedge-fronted block, three barrels abreast) and a sponson (a drum
+    on a collar, two long barrels one over the other), one design function with two looks; all four on a hull share
+    one. They sit at 0.3 and 0.55 of the hull from the prow, 0.25 under the flank's middle, appended after the vents
+    so the turrets' and vents' looks are drawn as before (the first 16 looks' designs and radii are pinned).
+  - **The tubes** are the plan's `guns`, three on the spine at −0.22, −0.17 and −0.12 of its length from the middle,
+    each under a dark hatch; the dreadnought fires no bolts of its own, so `launchEnemyMissiles` fires a missile
+    from each.
+  - **A salvo due as a charge starts goes the step after**, so the beam's tell is never hidden under a launch.
+  - **Its look and words:** a battery's eye flares over the half second before each volley and stays lit through
+    it. The phase-2 note is "MISSILES ARMED" (it was "BEAM OVERCHARGED", from before the salvos). The entry tells of
+    the tracking beam, the batteries and the salvos, and the tip of boosting, flaring and its flanks; the batteries
+    have their own part entry, and the variants are 16 (the batteries' two designs double them).
