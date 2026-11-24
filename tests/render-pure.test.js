@@ -54,6 +54,17 @@ test('the cloak shimmer stays faint', async () => {
   assert.ok(hi - lo > 0.05, 'it shimmers');
 });
 
+test('each kind of pickup has its own colour: a hull patch, a credit chip and a consumable', async () => {
+  const { createPickups } = await import('../src/render/pickups.js');
+  const { Vector3 } = await import('three');
+  const colours = ['hull', 'credits', 'consumable'].map((kind) => {
+    const pickups = createPickups(1);
+    pickups.sync([{ alive: true, kind, item: kind === 'consumable' ? 'scanner' : null, life: 20, pos: new Vector3() }], 0);
+    return pickups.object.children[0].userData.core.material.color.getHexString();
+  });
+  assert.equal(new Set(colours).size, 3, colours.join(' '));
+});
+
 test('pickups blink only in their last 4 seconds', async () => {
   const { pickupAlpha } = await import('../src/render/pickups.js');
   assert.equal(pickupAlpha(20), 1);

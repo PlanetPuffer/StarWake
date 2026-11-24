@@ -30,8 +30,8 @@ import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './w
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
-import { cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
-import { ITEMS, statsFor } from './arsenal.js';
+import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
+import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
@@ -49,7 +49,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
-  'consumable', 'consumableRefused',
+  'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
@@ -119,11 +119,15 @@ export const MAX_PICKUPS = 12;
 // Twists (see twists.js), in a sector's space legs.
 export const ION_REGEN = 0.5;     // an ion storm: the shield recharges at this share of its rate
 export const DERELICT_HULL = 3;   // a derelict's drop is a hull patch one time in this many, else a credit chip
-export const SALVAGE_DROPS = 2;   // a salvage field: kills drop this many times as often…
+export const SALVAGE_DROPS = 2;   // a salvage field: kills drop this many times as often, as do consumables from elites and derelicts…
 export const SALVAGE_EVERY = 6;   // …and a piece of salvage drifts in this often (seconds) through the waves…
 const SALVAGE_NEAR = 70;          // …this far from the ship…
 const SALVAGE_FAR = 120;
 const SALVAGE_DRIFT = 20;         // …closing on it at this speed
+// Consumable drops, each decided and its kind drawn (evenly from the list) on the sector's own `supply drops` stream:
+export const ELITE_SUPPLY = 1 / 3;    // an elite or an ace leaves one this often beside its chip…
+export const DERELICT_SUPPLY = 3 / 8; // …a derelict's drop that would be a chip is one this often (a quarter of them)…
+export const SALVAGE_SUPPLY = 1 / 6;  // …and a piece of drifting salvage is one this often
 const AMBUSH_GAP = 0.4;           // an ambush: its first wave's groups arrive this far apart, from either side
 export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull and shield
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
@@ -509,6 +513,7 @@ export function createSim({
     : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
+  const supplyRng = createRng(seed).fork('supply drops'); // consumable drops, drawn after the drops they join, so they shift none
   const aceRng = createRng(seed).fork('ace');
   let salvageTimer = SALVAGE_EVERY;
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
@@ -525,6 +530,7 @@ export function createSim({
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)
+    stowed: {},   // { [id]: count } consumables collected with no room in the carry, for the stock when the run banks
     waves,        // the sector's waves as planned (see planWaves); read only
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     lastSeen: startPoint.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
@@ -572,7 +578,7 @@ export function createSim({
       const started = sim.phase === 'arrive' ? -1 : sim.waveIndex;
       return queue.some((g) => g.ace) || waves.some((w, i) => i > started && w.some((g) => g.ace));
     },
-    pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', pos: new Vector3(), vel: new Vector3(), life: 0, alive: false, salvage: false })),
+    pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', item: null, pos: new Vector3(), vel: new Vector3(), life: 0, alive: false, salvage: false })),
     spawnTimer: 0,
     calls: null, // the role standing that calls reinforcements (a relay, a radar dish), or null: see refreshCalls
     callTimer: RELAY_PACK_EVERY, // in the boss stage, until a standing caller's next dart pack
@@ -1523,7 +1529,7 @@ export function createSim({
       defeat(ship.role);
       if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
       scoreKill(ship);
-      if (ship.kit) addPickup('credits', ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
+      if (ship.kit) kitDrops(ship);
       else dropFrom(ship);
       if (ship.ace) {
         const credits = bountyFor(sim.sector);
@@ -1697,26 +1703,72 @@ export function createSim({
     emit({ type: 'kill', role: ship.role, points, combo: sim.combo, pos: ship.flight.position.clone() });
   }
 
+  /** How many times as often things drop here: SALVAGE_DROPS in a salvage field, else once. */
+  const salvaged = () => (twist === 'salvage' ? SALVAGE_DROPS : 1);
+
   /** A player kill may leave a hull patch or a credit chip where it died (more often in a salvage field), if the pool has room. */
   function dropFrom(ship) {
-    const roll = dropRng.next() / (twist === 'salvage' ? SALVAGE_DROPS : 1);
+    const roll = dropRng.next() / salvaged();
     const kind = roll < DROP_HULL ? 'hull' : roll < DROP_HULL + DROP_CHIP ? 'credits' : null;
     if (kind) addPickup(kind, ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
   }
 
-  /** A pickup of `kind` at `pos` moving at `vel`, if the pool has room; `salvage` when a salvage field sent it. */
-  function addPickup(kind, pos, vel, salvage) {
+  /** A consumable kind, any of the list evenly. */
+  const supplyKind = () => supplyRng.pick(CONSUMABLE_IDS);
+  /** A consumable kind `odds` of the time, else null. */
+  const supplied = (odds) => (supplyRng.chance(odds) ? supplyKind() : null);
+
+  /**
+   * An elite or an ace killed by the player always leaves a credit chip, and ELITE_SUPPLY of the time (more often in a
+   * salvage field) a consumable beside it, a radius above.
+   */
+  function kitDrops(ship) {
+    const vel = ship.flight.velocity.clone().multiplyScalar(DROP_CARRY);
+    addPickup('credits', ship.flight.position, vel, false);
+    const item = supplied(ELITE_SUPPLY * salvaged());
+    if (item) addPickup('consumable', _v.set(0, ship.radius, 0).add(ship.flight.position), vel, false, item);
+  }
+
+  /**
+   * A pickup of `kind` at `pos` moving at `vel`, if the pool has room; `salvage` when a salvage field sent it; `item`
+   * the consumable's id when `kind` is 'consumable', else null.
+   */
+  function addPickup(kind, pos, vel, salvage, item = null) {
     const p = sim.pickups.find((x) => !x.alive);
     if (!p) return;
-    Object.assign(p, { id: nextPickupId++, kind, life: DROP_LIFE, alive: true, salvage });
+    Object.assign(p, { id: nextPickupId++, kind, item, life: DROP_LIFE, alive: true, salvage });
     p.pos.copy(pos);
     p.vel.copy(vel);
-    emit({ type: 'drop', kind, pos: p.pos.clone(), salvage });
+    emit({ type: 'drop', kind, item, pos: p.pos.clone(), salvage });
+  }
+
+  /**
+   * One consumable of `id` for the player: into the carry when it has room under the ship's caps (see consumables.js
+   * carryRefusal), a kind not carried at the end; otherwise stowed, for the stock when the run banks. A drop is never
+   * wasted. True when it was stowed.
+   */
+  function supply(id) {
+    if (carryRefusal(player.consumables, id, ship.carry)) {
+      sim.stowed[id] = (sim.stowed[id] ?? 0) + 1;
+      return true;
+    }
+    addOne(player.consumables, id);
+    return false;
+  }
+
+  /**
+   * A consumable of `id` delivered straight to the player (see supply), with no pickup to chase, since a guaranteed
+   * drop must never fade in a hard fight: the sector boss's (and, once the allies design lands, a saved freighter's).
+   */
+  function deliver(id) {
+    emit({ type: 'supply', id, stowed: supply(id) });
   }
 
   /**
    * In a salvage field, through the waves and the breathers, a hull patch or a credit chip drifts in toward the ship
-   * every SALVAGE_EVERY, from a clear spot (isClearSpawn); with none found in a dozen tries, none comes that time.
+   * every SALVAGE_EVERY, from a clear spot (isClearSpawn); with none found in a dozen tries, none comes that time. One
+   * piece in SALVAGE_SUPPLY is a consumable in its place (its hull-or-chip roll still made, so the salvage stream never
+   * shifts).
    */
   function driftSalvage(dt) {
     if (!player.alive || (sim.phase !== 'wave' && sim.phase !== 'breather')) return;
@@ -1729,7 +1781,9 @@ export function createSim({
       dir.normalize();
       const at = player.flight.position.clone().addScaledVector(dir, salvageRng.range(SALVAGE_NEAR, SALVAGE_FAR));
       if (!isClearSpawn(at)) continue;
-      addPickup(salvageRng.chance(0.5) ? 'hull' : 'credits', at, dir.multiplyScalar(-SALVAGE_DRIFT), true);
+      const kind = salvageRng.chance(0.5) ? 'hull' : 'credits';
+      const item = supplied(SALVAGE_SUPPLY);
+      addPickup(item ? 'consumable' : kind, at, dir.multiplyScalar(-SALVAGE_DRIFT), true, item);
       return;
     }
   }
@@ -1759,8 +1813,13 @@ export function createSim({
     }
   }
 
+  /** A pickup touched: a hull patch mends, a chip pays, a consumable is supplied (into the carry, or stowed). */
   function collect(p) {
     p.alive = false;
+    if (p.kind === 'consumable') {
+      emit({ type: 'pickup', kind: p.kind, item: p.item, stowed: supply(p.item) });
+      return;
+    }
     const d = player.dmg;
     if (p.kind === 'hull') d.hull = Math.min(d.hullMax, d.hull + HULL_PATCH * d.hullMax);
     else sim.chips += CHIP_CREDITS;
@@ -2882,14 +2941,19 @@ export function createSim({
   /**
    * A rock over radius 5 splits into 2–3 half-size pieces; smaller ones crumble. Pieces fill broken rocks' slots first.
    * A derelict satellite breaks with no pieces, its slot never refilled, and leaves one drop when the player (`byPlayer`)
-   * broke it: a hull patch one time in DERELICT_HULL, else a credit chip.
+   * broke it: a hull patch one time in DERELICT_HULL, else a credit chip, which DERELICT_SUPPLY of the time (more often
+   * in a salvage field) is a consumable instead.
    */
   function shatter(a, byPlayer = false) {
     a.alive = false;
     emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius, satellite: Boolean(a.satellite) });
     if (a.satellite) {
       if (byPlayer) defeat('derelict');
-      if (byPlayer) addPickup(derelictRng.chance(1 / DERELICT_HULL) ? 'hull' : 'credits', a.pos, sim.zero, false);
+      if (byPlayer) {
+        const hull = derelictRng.chance(1 / DERELICT_HULL);
+        const item = hull ? null : supplied(DERELICT_SUPPLY * salvaged());
+        addPickup(hull ? 'hull' : item ? 'consumable' : 'credits', a.pos, sim.zero, false, item);
+      }
       rebuildObstacleGrid();
       return;
     }
@@ -3075,6 +3139,7 @@ export function createSim({
       if (stageBoss) {
         if (stageBoss.alive) return;
         payClear(BOSS_BONUS * sim.sector, stageBoss.role);
+        deliver(supplyKind());
         openGate();
       } else if (sim.phaseTimer <= 0) stageBoss = sim.spawnBoss(undefined, sector.boss); // null while another boss flies or there is no room: it tries again next step
       return;

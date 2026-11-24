@@ -94,10 +94,11 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   waves from sector 7), named as it arrives; from sector 7 a wave with one
   may bring a second (up to 60% of them from sector 10). Elites and aces wear
   white wingtip strobes, their kit is named under the target bracket, a red
-  chevron marks one locking onto you, and each drops a credit chip and scores
-  double (an ace triple); a **salvage field** doubles the drops and drifts
-  salvage in toward you. The twist is tagged under the wave line, and the run
-  summary shows what twists paid.
+  chevron marks one locking onto you, and each drops a credit chip (and 1 time
+  in 3 a consumable) and scores double (an ace triple); a **salvage field**
+  doubles the drops, consumables included, and drifts salvage in toward you
+  (one piece in six a consumable). The twist is tagged under the wave line,
+  and the run summary shows what twists paid.
 - From sector 2 the field brings its **creatures**: mimic rocks hide among a
   belt's rocks and wake when you come close; nebulas are full of spore
   jellies, whose shock rings knock you about, and leeches, which latch onto
@@ -116,7 +117,11 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   took no damage. Kills sometimes drop a hull patch or a credit chip, which
   drift to you when you fly close. **Derelict satellites** drift among the
   scenery of every space sector (most in a wreck field, twice as many in a
-  salvage field): shoot one open for a hull patch or a credit chip.
+  salvage field): shoot one open for a hull patch, a credit chip or, about one
+  time in four, a consumable (a violet gem). A consumable you pick up joins
+  your carry if it has room, or goes to your stock when the run ends. Every
+  boss delivers one as it falls, straight into your carry (or, with no room,
+  your stock).
 - From sector 3 a sector may hold a **hostile satellite**, outside the waves:
   a **relay** (`RELAY ACTIVE`) speeds the enemy's reinforcements until you
   kill it, and from sector 5 a **mine tender** keeps a shell of mines round

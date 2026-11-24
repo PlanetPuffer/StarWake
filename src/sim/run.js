@@ -288,6 +288,7 @@ export function createRun(seed, consumables = NONE) {
     consumables: copyCarry(consumables), // carried now, `[{ id, count }]`, a kind only while one is left
     pick: 0,       // the selected one, an index into `consumables`
     took: Object.fromEntries(consumables.map(({ id, count }) => [id, count])), // what the run took from the stock at launch
+    stowed: {},    // consumables collected with no room in the carry, `{ [id]: count }`, for the stock when the run banks
     spent: 0,      // credits paid in the warp shop, taken from what the run earns when it banks (see runCredits)
   };
 }
@@ -300,8 +301,8 @@ const twistPaid = (run, sim) => sim.bounty + (sim.cleared ? twistReward(run.twis
 
 /**
  * The run after warping out of `sim`'s sector by `card` (one of routeCards(run)): the card's sector (a planet sector
- * or not, from its space leg) with its boss and twist, and the score, kills, defeats, hull and consumables carried on;
- * what the sector's twist paid is banked. A running overcharge or scan ends at the warp.
+ * or not, from its space leg) with its boss and twist, and the score, kills, defeats, hull and consumables carried on
+ * (and those stowed, see endRun); what the sector's twist paid is banked. A running overcharge or scan ends at the warp.
  */
 export function advanceRun(run, sim, card) {
   const { hull, hullMax } = sim.player.dmg;
@@ -325,6 +326,7 @@ export function advanceRun(run, sim, card) {
     elites: addDefeats(run.elites, sim.elites),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     chips: run.chips + sim.chips,
+    stowed: addDefeats(run.stowed, sim.stowed),
     hull: Math.min(hullMax, hull + WARP_REPAIR * hullMax),
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -334,10 +336,10 @@ export function advanceRun(run, sim, card) {
 
 /**
  * The run after a leg of a planet sector (`sim`), going on to `leg`: the score, the hull (unrepaired), the selected
- * secondary and the consumables carried as across a warp, the leg's kills, defeats and chips banked, and in `carry`
- * for the next leg's sim the shield, boost, combo and flawless state, the sector's loadout as it was armed and left
- * (each secondary's charges and recharge, each module running or cooling down, the nova), and the seconds left of a
- * running overcharge and scan.
+ * secondary and the consumables carried as across a warp, the leg's kills, defeats, chips and stowed consumables
+ * banked, and in `carry` for the next leg's sim the shield, boost, combo and flawless state, the sector's loadout as it
+ * was armed and left (each secondary's charges and recharge, each module running or cooling down, the nova), and the
+ * seconds left of a running overcharge and scan.
  */
 export function foldLeg(run, sim, leg) {
   const { dmg, flight, secondaries, modules, novaArmed, overcharge } = sim.player;
@@ -349,6 +351,7 @@ export function foldLeg(run, sim, leg) {
     defeated: addDefeats(run.defeated, sim.defeated),
     elites: addDefeats(run.elites, sim.elites),
     chips: run.chips + sim.chips,
+    stowed: addDefeats(run.stowed, sim.stowed),
     twistCredits: run.twistCredits + sim.bounty, // a bounty is kept like chips
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
@@ -389,10 +392,11 @@ export function sectorOptions(run, { biome = null } = {}) {
 
 /**
  * The stock after a run that took `took` (`{ [id]: count }`) at launch and is left carrying `left` (`[{ id, count }]`):
- * what was used is spent, what is left goes back (a kind bought or picked up mid-run included), a kind at 0 is dropped.
+ * what was used is spent, what is left goes back (a kind bought or picked up mid-run included), and so does what was
+ * `stowed` (`{ [id]: count }`, collected with no room in the carry); a kind at 0 is dropped.
  */
-function bankStock(stock, took, left) {
-  const next = { ...stock };
+function bankStock(stock, took, left, stowed) {
+  const next = addDefeats(stock, stowed);
   for (const [id, count] of Object.entries(took)) next[id] -= count;
   for (const { id, count } of left) next[id] = (next[id] ?? 0) + count;
   return Object.fromEntries(Object.entries(next).filter(([, count]) => count > 0));
@@ -425,8 +429,8 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
 /**
  * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
  * earned); the best score rises unless the run was assisted; what the run defeated is added to the record; the
- * consumables it is left carrying go back to the stock, dying included (see bankStock). Null when the run was already
- * banked.
+ * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock). Null when the
+ * run was already banked.
  */
 export function endRun(run, sim, progress) {
   if (run.over) return null;
@@ -438,7 +442,8 @@ export function endRun(run, sim, progress) {
   return {
     run: { ...run, over: true },
     progress: {
-      ...progress, credits: progress.credits + credits, best, stock: bankStock(progress.stock, run.took, sim.player.consumables),
+      ...progress, credits: progress.credits + credits, best,
+      stock: bankStock(progress.stock, run.took, sim.player.consumables, addDefeats(run.stowed, sim.stowed)),
       defeated: addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated)),
       elites: addDefeats(progress.elites, addDefeats(run.elites, sim.elites)),
     },

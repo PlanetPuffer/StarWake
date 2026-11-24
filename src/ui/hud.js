@@ -204,6 +204,9 @@ export function consumableText(ev) {
   return `${name} · ${Math.round(ev.amount)} S`;
 }
 
+/** The message for one consumable of `id` dropped or delivered to you, and whether it was `stowed` for the stock. */
+export const supplyText = (id, stowed) => `+1 ${ITEMS[id].name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
+
 /**
  * How a running scan marks enemy `e`: 'shown', 'hidden' (a dormant mimic or a veiled veilwing: dashed, still not a
  * target), or null for none of its own: a boss's part rides a boss already marked, and a surface's objective has its

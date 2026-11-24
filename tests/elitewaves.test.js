@@ -219,7 +219,7 @@ test('the run and the save carry the elites record', () => {
 
 function fakeSim() {
   return {
-    score: 0, kills: 0, defeated: {}, chips: 0, bounty: 0, cleared: false,
+    score: 0, kills: 0, defeated: {}, chips: 0, bounty: 0, cleared: false, stowed: {},
     player: {
       dmg: { hull: 50, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], modules: [], selected: 0, novaArmed: false,
       consumables: [], pick: 0, overcharge: 0,
