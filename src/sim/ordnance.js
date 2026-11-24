@@ -10,6 +10,19 @@ export const MINE_DRAG = 0.5; // a dropped mine (or an egg) keeps this share of 
 const _want = new Vector3();
 const _dir = new Vector3();
 const _axis = new Vector3();
+const _line = new Vector3();
+
+/**
+ * Seconds until something at `pos` moving at `vel` reaches a target at `at` moving at `atVel`: the distance over the
+ * closing speed (their relative velocity along the line between them). Infinity when it is not closing.
+ */
+export function timeToImpact(pos, vel, at, atVel) {
+  _line.copy(at).sub(pos);
+  const d = _line.length();
+  if (d === 0) return 0;
+  const closing = (vel.x - atVel.x) * _line.x / d + (vel.y - atVel.y) * _line.y / d + (vel.z - atVel.z) * _line.z / d;
+  return closing > 0 ? d / closing : Infinity;
+}
 
 export function createOrdnance(max = 160) {
   const slots = Array.from({ length: max }, (_, index) => ({
@@ -110,6 +123,12 @@ export function createOrdnance(max = 160) {
     },
     forEachActive(fn) {
       for (const s of slots) if (s.active) fn(s);
+    },
+    /** `out`, cleared, then filled with the live missiles homing on `ship`: its own target, by the id `home` checks. */
+    homingOn(ship, out) {
+      out.length = 0;
+      for (const s of slots) if (s.active && s.kind === 'missile' && s.target === ship && s.targetId === ship.id) out.push(s);
+      return out;
     },
     /** Live slots of `kind` (and of `owner`, when given). */
     countKind(kind, owner) {

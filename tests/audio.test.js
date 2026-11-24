@@ -26,6 +26,8 @@ function exercise(audio) {
     audio.lockTick(0.5);
     audio.lockTone();
     audio.lockWarn(0.5);
+    audio.missileWarn(false);
+    audio.missileWarn(true);
     audio.paint();
     audio.missile(6);
     audio.setCharge(0.8);

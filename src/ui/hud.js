@@ -10,7 +10,8 @@
 // cooldown sweep and the seconds left; the screen edge goes cool blue while cloaked.
 // Consumables get a row beside the modules: an icon per kind carried with its count,
 // the selected one keyed F (R switches). A scanner pulse sweeps a ring out and marks
-// every enemy while it runs, hidden ones dashed.
+// every enemy while it runs, hidden ones dashed. An enemy lock on you blinks LOCK with a chevron on the locker; a
+// missile homing on you blinks MISSILE with its time to impact, a diamond on it and an edge arrow, until it is gone.
 import * as THREE from 'three';
 import { ROLE_STATS, SHOAL_SIZE, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
@@ -22,6 +23,7 @@ import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
+import { timeToImpact } from '../sim/ordnance.js';
 
 /** An enemy whose edge arrow warns of danger: one charging, aiming, lunging, about to rake or opening to fire. */
 export function dangerous(e) {
@@ -297,6 +299,37 @@ export function lockWarning(sim) {
   return sim.lockingPlayer.length > 0 ? 'LOCK' : '';
 }
 
+/** Seconds to impact inside which a missile homing on the player is urgent: its marker and the warning quicken. */
+export const MISSILE_URGENT = 1;
+/** The most missiles homing on the player that get a marker or an edge arrow, the soonest first. */
+export const MISSILE_MARKS = 8;
+
+const homing = [];
+/**
+ * The missiles homing on the player now, the soonest first: `{ missile, eta, urgent }`, `eta` the seconds to impact
+ * (Infinity while it is not closing). None once the player is gone. A missile a flare took, one that lost the player,
+ * and one homing on another ship are not homing on the player.
+ */
+export function incomingMissiles(sim) {
+  const p = sim.player;
+  if (!p.alive) return [];
+  const f = p.flight;
+  return sim.ordnance.homingOn(p, homing)
+    .map((missile) => {
+      const eta = timeToImpact(missile.pos, missile.vel, f.position, f.velocity);
+      return { missile, eta, urgent: eta <= MISSILE_URGENT };
+    })
+    .sort((a, b) => a.eta - b.eta);
+}
+
+/** The missile warning under LOCK for `incoming` (see incomingMissiles): MISSILE, ×n with several, the soonest one's time to impact; '' with none. */
+export function missileWarning(incoming) {
+  if (incoming.length === 0) return '';
+  const count = incoming.length > 1 ? ` ×${incoming.length}` : '';
+  const eta = incoming[0].eta;
+  return `MISSILE${count}${eta === Infinity ? '' : ` ${eta.toFixed(1)}s`}`;
+}
+
 /** How far kit secondary `s`'s hold on the player has come, 0 to 1: a lock's time, or a paint's (ready at 1). */
 function holdProgress(s) {
   if (s.phase === 'locked') return 1;
@@ -495,6 +528,11 @@ export function createHud(root) {
   // An enemy seeker or swarm locking you: a red chevron over it in view, a red edge arrow out of it.
   const lockChevron = svg('polygon', { class: 'lock-chevron', points: '-10,-6 0,4 10,-6 10,0 0,10 -10,0' }, overlay);
   const lockArrow = svg('polygon', { class: 'arrow arrow-lock', points: '0,-11 8,8 0,4 -8,8' }, overlay);
+  // Each missile homing on you: a red diamond round it in view, a red edge arrow out of it; urgent in its last second.
+  const missileMarks = Array.from({ length: MISSILE_MARKS }, () => ({
+    mark: svg('polygon', { class: 'missile-mark', points: '0,-12 12,0 0,12 -12,0' }, overlay),
+    arrow: svg('polygon', { class: 'arrow arrow-missile', points: '0,-11 8,8 0,4 -8,8' }, overlay),
+  }));
 
   const flash = {
     left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
@@ -540,6 +578,7 @@ export function createHud(root) {
   const noticeEl = el('div', 'lock-notice', root);
   const hintEl = el('div', 'steer-hint', root);
   const lockWarnEl = el('div', 'lock-warn', root);
+  const missileWarnEl = el('div', 'missile-warn', root);
   const cloakTint = el('div', 'cloak-tint', root);
   const scanRing = el('div', 'scan-ring', root); // a scanner pulse's sweep, replayed on each use
   const ionStatic = el('div', 'ion-static', root);
@@ -729,6 +768,9 @@ export function createHud(root) {
       comboFill.style.transform = `scaleX(${(sim.comboTimer / COMBO_WINDOW).toFixed(3)})`;
       lowEl.classList.toggle('on', sim.low?.on === true);
       lockWarnEl.textContent = lockWarning(sim);
+      const incoming = incomingMissiles(sim);
+      missileWarnEl.textContent = missileWarning(incoming);
+      missileWarnEl.classList.toggle('urgent', incoming[0]?.urgent === true);
       fpsEl.textContent = `${Math.round(fps)} FPS`;
       const bar = bossBar(sim);
       bossEl.hidden = bar === null;
@@ -857,6 +899,19 @@ export function createHud(root) {
       lockArrow.style.display = locker && !lockSeen ? '' : 'none';
       if (lockSeen) lockChevron.setAttribute('transform', `translate(${ls.x},${ls.y - 22 - bracketSize(view.poseOf(locker).position.distanceTo(camera.position)) / 2})`);
       else if (locker) edgeArrow(lockArrow, ls, cx, cy);
+
+      missileMarks.forEach(({ mark, arrow }, i) => {
+        const m = incoming[i];
+        const ms = m ? projectToScreen(m.missile.pos, camera, width, height) : null;
+        const seen = m && onScreen(ms, width, height);
+        mark.style.display = seen ? '' : 'none';
+        arrow.style.display = m && !seen ? '' : 'none';
+        if (!m) return;
+        mark.classList.toggle('urgent', m.urgent);
+        arrow.classList.toggle('urgent', m.urgent);
+        if (seen) mark.setAttribute('transform', `translate(${ms.x},${ms.y})${m.urgent ? ' scale(1.4)' : ''}`);
+        else edgeArrow(arrow, ms, cx, cy);
+      });
 
       const target = p.alive && p.target?.alive ? p.target : null;
       const targetAt = target ? view.poseOf(target).position : null;

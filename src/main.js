@@ -30,7 +30,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -259,10 +259,7 @@ function route(ev) {
       break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
-    case 'missile':
-      audio.missile(ev.count);
-      if (ev.owner === 'enemy') hud.message('INCOMING MISSILE', 1.5);
-      break;
+    case 'missile': audio.missile(ev.count); break; // one homing on you is warned of for its whole flight (hud.js)
     case 'snipe': audio.lockTone(); break;
     case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
     case 'breach': audio.breach(falloff(ev.pos)); break;
@@ -327,6 +324,8 @@ function frame(dt, alpha, interval = null) {
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   const locked = p.alive ? enemyLock(sim) : null;
   if (locked) audio.lockWarn(locked.progress);
+  const incoming = incomingMissiles(sim);
+  if (incoming.length > 0) audio.missileWarn(incoming[0].urgent);
   hud.update(sim, view, gfx.camera, fps, dt, input);
   hud.setEntry(wash);
   if (probe) recordFrame(interval, performance.now() - t0, events);

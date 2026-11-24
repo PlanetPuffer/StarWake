@@ -4,6 +4,10 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Owner requests
+- Mines "look too close to perks to pickup": redraw the mines, the enemy minelayer's and the player's own (they share
+  one shape in `render/ordnance.js`, coloured by owner), so they never read as a pickup or a drop. A later PR.
+
 ## Planets, part 2 (formations)
 
 - Pop-in margin is used up: a chunk is built when its centre is within `VIEW` = 1900 (render/surface.js), the fog ends
