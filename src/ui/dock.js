@@ -1,11 +1,13 @@
 // The dock: one screen between runs, and over the pause screen mid-run, with a tab per job. Shop (amber) sells
-// ships, upgrades, items and slots, with your ship turning beside the cards. Loadout (cyan) draws your ship from
-// above as a blueprint, with a label on each open slot's hardware, and the chosen slot's cards and numbers under it.
+// ships, upgrades, items, consumables and slots, with your ship turning beside the cards. Loadout (cyan) draws your
+// ship from above as a blueprint, with a label on each open slot's hardware, the consumable kinds you carry under it
+// (fixed mid-run), and the chosen slot's cards and numbers under those.
 // Encounters (violet) lists every enemy and structure, ??? until you have destroyed one, then what it is, how to
 // beat it and where it is found, with its model turning beside the list.
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
-import { ITEMS } from '../sim/arsenal.js';
+import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
+import { NEXT_KEY, USE_KEY } from '../input/input.js';
 import { SHIPS, armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { ENCOUNTER_IDS } from '../sim/encounters.js';
@@ -14,7 +16,7 @@ import { playerLook } from '../gen/playerlook.js';
 import { createPreview } from '../render/preview.js';
 import { encounterDesigns, encounterModel } from '../render/encountermodel.js';
 import { hangarSections } from './hangar.js';
-import { SLOTTED, editLoadout, loadoutRows } from './loadout.js';
+import { SLOTTED, consumableSlots, editLoadout, loadoutRows } from './loadout.js';
 import { SLOT_GROUPS, blueprintSlots, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
@@ -63,6 +65,7 @@ function button(parent, cls, text, data, { pressed = null, disabled = false } = 
  */
 export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunch, onResume, onLoadout }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
+  let carrying = null; // mid-run, the run's consumables as carried now (see consumables.js)
   let selected = { group: 'primary', index: 0 }; // the Loadout tab's chosen slot
   let cards = new Map(); // the shop's cards by key, as last drawn
   let preview = null;    // made on first open, so there is a WebGL context only once the dock is used
@@ -173,6 +176,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
         const b = button(top, 'hcard-buy', c.label, { act: c.action ?? 'none', key: c.key });
         b.disabled = c.action === null || (c.action === 'buy' && !c.affordable);
         if (c.maxLevel !== null) el('span', 'card-level', cardEl, c.level === null ? 'Locked' : `Level ${c.level}/${c.maxLevel}`);
+        if (c.held !== undefined) el('span', 'card-level', cardEl, `Held: ${c.held}`);
         el('span', 'card-blurb', cardEl, c.blurb);
         if (c.matchup) el('span', 'card-matchup', cardEl, c.matchup);
       }
@@ -312,10 +316,43 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     }
   }
 
+  /** The Consumables row under the blueprint: a button per kind slot, which mid-run only shows what the run carries. */
+  function drawKinds(kinds) {
+    const sectionEl = el('section', 'dock-section', body);
+    el('h3', null, sectionEl, midRun ? 'Consumables · carried this run' : `Consumables · ${USE_KEY.slice(3)} uses, ${NEXT_KEY.slice(3)} switches`);
+    const grid = el('div', 'dock-cards', sectionEl);
+    for (const k of kinds) {
+      const on = selected.group === 'consumable' && selected.index === k.slot;
+      const b = button(grid, 'card', '', { act: 'slot', group: 'consumable', index: String(k.slot) }, { pressed: on, disabled: midRun });
+      el('span', 'card-name', b, k.name);
+      if (k.note) el('span', 'card-level', b, k.note);
+    }
+  }
+
+  /** The chosen kind slot: a card per consumable with how many you hold (one in another kind slot is disabled), and Empty. */
+  function drawKind(kind) {
+    const sectionEl = el('section', 'dock-section dock-slot', body);
+    el('h3', null, sectionEl, `Consumable ${kind.slot + 1}`);
+    const grid = el('div', 'dock-cards', sectionEl);
+    for (const id of CONSUMABLE_IDS) {
+      const elsewhere = draft.consumables.findIndex((c, i) => i !== kind.slot && c === id);
+      const card = button(grid, 'card', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id }, { pressed: kind.id === id, disabled: elsewhere >= 0 });
+      el('span', 'card-name', card, ITEMS[id].name);
+      el('span', 'card-level', card, `Held ${progress.stock[id] ?? 0}`);
+      el('span', 'card-blurb', card, elsewhere >= 0 ? `In consumable ${elsewhere + 1}` : ITEMS[id].blurb);
+    }
+    const empty = button(grid, 'card card-empty', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id: '' }, { pressed: kind.id === null });
+    el('span', 'card-name', empty, 'Empty');
+  }
+
   function drawLoadout() {
     const ship = shipStats(progress);
     const rows = loadoutRows(draft, tuning, ship);
-    if (!rows.some((r) => r.group === selected.group && r.slot === selected.index)) selected = { group: 'primary', index: 0 };
+    const kinds = consumableSlots(draft, progress, ship, midRun ? carrying : null);
+    const valid = selected.group === 'consumable'
+      ? !midRun && selected.index < kinds.length
+      : rows.some((r) => r.group === selected.group && r.slot === selected.index);
+    if (!valid) selected = { group: 'primary', index: 0 };
     el('p', 'dock-note', body, midRun
       ? 'Pick a slot on your ship to change what is in it. Changes apply at the next sector.'
       : 'Pick a slot on your ship to change what is in it: the items you own. Unlock and level them up in the Shop.');
@@ -329,7 +366,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       el('span', 'pin-name', b, s.name);
       return { ...s, on, button: b };
     });
-    drawSlot(rows.find((r) => r.group === selected.group && r.slot === selected.index));
+    drawKinds(kinds);
+    if (selected.group === 'consumable') drawKind(kinds[selected.index]);
+    else drawSlot(rows.find((r) => r.group === selected.group && r.slot === selected.index));
   }
 
   /**
@@ -490,11 +529,15 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
 
   return {
     get isOpen() { return !root.hidden; },
-    /** Show the dock on `tab` for `p` (the player's progress) with `loadout`; `midRun` from the pause screen. */
-    open({ progress: p, loadout, midRun: m, tab: t }) {
+    /**
+     * Show the dock on `tab` for `p` (the player's progress) with `loadout`; `midRun` from the pause screen, with what
+     * the run carries now (`carrying`).
+     */
+    open({ progress: p, loadout, midRun: m, tab: t, carrying: c = null }) {
       progress = p;
       draft = armedLoadout(p, loadout);
       midRun = m;
+      carrying = c;
       tab = t;
       confirming = false;
       selected = { group: 'primary', index: 0 };

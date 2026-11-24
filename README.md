@@ -36,7 +36,9 @@ Then open <http://localhost:5173> and click to start.
 | Left click | Fire the primary weapon |
 | Right click | Secondary weapon: hold to lock, paint or charge, release to fire (flak, mines and the EMP fire on the click) |
 | 1 / 2 / 3, wheel | Pick a secondary slot by number (a slot not yet bought, or empty, says so), or cycle through them |
-| E / F | Start the module in slot 1 / 2 (cloak, repair, overdrive, wingman drone or flares) |
+| Q / E | Start the module in slot 1 / 2 (cloak, repair, overdrive, wingman drone or flares) |
+| F | Use the selected consumable (a use that would change nothing, such as a repair kit at full hull, is refused and spends nothing) |
+| R | Select the next consumable you carry |
 | W / S | Throttle up / down |
 | A / D | Roll |
 | Space | Boost |
@@ -119,11 +121,22 @@ Between runs you are in the dock, with your ship beside it as it will launch.
 On its **Shop** tab, credits buy the **Interceptor** (fast, thin hull) and the
 **Gunship** (slow, tough), three upgrade tracks (Hull, Engines, Boost, five
 levels each), every weapon, shield and module, their levels, and the second and
-third secondary slots and the second module slot. Its **Loadout** tab (also on
-the pause screen) shows your ship as a blueprint with a label on each slot:
-pick one to choose what it carries from what you own. What you equip shows on
-the ship, in flight too. Changes apply at launch, or at the next sector once
-you are flying. Its **Encounters** tab lists every enemy and breakable
+third secondary slots and the second module slot. It also sells
+**consumables**, single-use and bought one at a time into your stock: the
+**repair kit** (150: 40% of your hull at once), the **shield cell** (100: the
+shield full at once, ion storm or not), the **overcharge cell** (150: your
+primary's damage doubled for 8 s, on top of overdrive) and the **scanner pulse**
+(120: every enemy marked for 10 s, at any range, a dormant mimic or veiled
+veilwing with a dashed marker, though you still have to shoot it out). Its
+**Loadout** tab (also on the pause screen) shows your ship as a blueprint with a
+label on each slot: pick one to choose what it carries from what you own. What
+you equip shows on the ship, in flight too. Changes apply at launch, or at the
+next sector once you are flying. Under the blueprint, **Consumables** picks the
+three kinds a run carries: each launch takes up to 3 of each from your stock,
+and whatever is left when the run ends goes back to it, even if you were
+destroyed. On the HUD they sit beside the modules, the selected one keyed F;
+using the last of a kind frees its place. Mid-run the row only shows what you
+carry. Its **Encounters** tab lists every enemy and breakable
 structure, each ??? until you have destroyed one, then what it is, the colour
 of its lights (each enemy type has one, by what it does), its weaknesses and
 where it is found, in five sections (ships, creatures, satellites, ground and
@@ -182,7 +195,8 @@ enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in n
 `N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next
 environment type, `T` rebuild this sector with the next twist (then none), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
-`Shift+C` +1,000 credits (also in the hangar). Using any of
+`Shift+C` +1,000 credits (also in the hangar), `Shift+R` fill the consumables
+carry (what is left banks with the run). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), marks the run assisted: it can't set a
 best score, and the summary says so. `P` toggles a frame probe under the FPS

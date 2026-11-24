@@ -1,10 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summaryRows } from '../src/ui/screens.js';
+import { controlKeys, summaryRows } from '../src/ui/screens.js';
 
 const summary = (over = {}) => ({
   score: 4340, best: 9000, newBest: false, sector: 3, sectorsCleared: 2, kills: 14, credits: 654,
   fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, assisted: false, ...over,
+});
+
+test("the controls list names the module keys of every slot a ship has, and the consumables' keys", () => {
+  assert.deepEqual(controlKeys(), { modules: 'Q / E', consumables: 'F / R' });
 });
 
 test('the run summary lists the score, best, sectors, kills and the credits with their breakdown', () => {

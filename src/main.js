@@ -17,7 +17,8 @@ import { nextEnvironment, seedFor } from './gen/scene.js';
 import { BIOMES } from './gen/terrain.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { mergeLoadout } from './sim/loadout.js';
-import { armedLoadout, buy, chooseShip, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
+import { armedLoadout, buy, chooseShip, launchCarry, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
+import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addDefeats } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, sectorOptions } from './sim/run.js';
 import { forwardOf } from './sim/flight.js';
@@ -28,7 +29,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, eliteText, createHud, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, eliteText, createHud, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -67,6 +68,7 @@ const DEBUG_KEYS = [
   ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
+  ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
   ['P', 'Frame probe on / off: the worst recent frame, split by part'],
   ['M', 'Sound on / off'],
   ['`', 'Open / close this panel'],
@@ -278,6 +280,14 @@ function route(ev) {
       if (ev.item === 'repair') audio.repair();
       else audio.overdrive();
       break;
+    case 'consumable':
+      hud.message(consumableText(ev), 1.6);
+      hud.consumableUsed(ev.id);
+      if (ev.id === 'repairkit') audio.repair();
+      else if (ev.id === 'overcharge') audio.overdrive();
+      else audio.pickup(ev.id);
+      break;
+    case 'consumableRefused': hud.message(consumableText(ev), 1.2); break;
     case 'module':
       if (!ev.on) break;
       if (ev.id === 'repair') audio.repair();
@@ -390,9 +400,10 @@ function openHangar() {
   dock.open({ progress, loadout, midRun: false, tab: 'shop' });
 }
 
+/** Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks). */
 function launch() {
   dock.close();
-  run = createRun(randomSeed());
+  run = createRun(randomSeed(), launchCarry(progress, loadout));
   buildSector();
   play();
 }
@@ -522,6 +533,16 @@ function debugTwist() {
   if (!run.twist) hud.message('NO TWIST', 1.5);
 }
 
+/** Debug: fill the carry with the first kinds the ship can carry, the most of each, the first selected. Marks the run assisted. */
+function debugFill() {
+  if (!sim.player.alive) return;
+  run.assisted = true;
+  const { kinds, each } = shipStats(progress).carry;
+  sim.player.consumables = CONSUMABLE_IDS.slice(0, kinds).map((id) => ({ id, count: each }));
+  sim.player.pick = 0;
+  hud.message('CONSUMABLES FILLED', 1.2);
+}
+
 /** Debug keys. Any that changes the fight marks the run assisted, so it sets no best score. */
 function debugKey(e) {
   if (e.shiftKey && e.code === 'KeyC') {
@@ -540,6 +561,10 @@ function debugKey(e) {
   if (e.shiftKey && SPAWN_KEYS[e.code]) {
     run.assisted = true;
     spawnAhead(SPAWN_KEYS[e.code]);
+    return;
+  }
+  if (e.shiftKey && e.code === 'KeyR') {
+    debugFill();
     return;
   }
   if (e.shiftKey && BOSS_KEYS[e.code]) {
@@ -645,7 +670,7 @@ function openLoadout() {
   screens.hide();
   const defeated = addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated));
   const elites = addDefeats(progress.elites, addDefeats(run.elites, sim.elites));
-  dock.open({ progress: { ...progress, defeated, elites }, loadout, midRun: true, tab: 'loadout' });
+  dock.open({ progress: { ...progress, defeated, elites }, loadout, midRun: true, tab: 'loadout', carrying: sim.player.consumables });
 }
 screens.setQuality(gfx.quality);
 screens.setMuted(audio.muted);

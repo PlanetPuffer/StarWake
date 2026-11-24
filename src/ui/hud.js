@@ -6,15 +6,18 @@
 // as a small dot (with the dead zone's ring until steering starts), and says briefly why the mouse isn't held.
 // Secondaries get a panel (charges and recharge per slot), a lock diamond that
 // closes onto the seeker's target, paint marks for the swarm and a charge ring
-// for the lance. Modules (E/F) get a row above it: an icon per module with its
+// for the lance. Modules (Q/E) get a row above it: an icon per module with its
 // cooldown sweep and the seconds left; the screen edge goes cool blue while cloaked.
+// Consumables get a row beside the modules: an icon per kind carried with its count,
+// the selected one keyed F (R switches). A scanner pulse sweeps a ring out and marks
+// every enemy while it runs, hidden ones dashed.
 import * as THREE from 'three';
 import { ROLE_STATS, SHOAL_SIZE, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { BOSS_PHASES } from '../sim/boss.js';
-import { MODULE_KEYS, STEER_DEAD_ZONE } from '../input/input.js';
+import { MODULE_KEYS, NEXT_KEY, STEER_DEAD_ZONE, USE_KEY } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
@@ -169,6 +172,47 @@ export const MODULE_ICONS = {
   drone: 'M2 13 L6 3 L10 13 L6 10.5 Z M12.5 2 L15 4.5 L12.5 7 L10 4.5 Z',
   flares: 'M4 1 L8 6 L12 1 L8 3.5 Z M1.2 11 A1.8 1.8 0 1 0 4.8 11 A1.8 1.8 0 1 0 1.2 11 Z M6.2 13.5 A1.8 1.8 0 1 0 9.8 13.5 A1.8 1.8 0 1 0 6.2 13.5 Z M11.2 11 A1.8 1.8 0 1 0 14.8 11 A1.8 1.8 0 1 0 11.2 11 Z',
 };
+
+/** One row per consumable kind carried, in carry order: its id, name, count and whether F uses it. */
+export function consumableRows(player) {
+  return player.consumables.map((c, i) => ({ id: c.id, name: ITEMS[c.id].name.toUpperCase(), count: c.count, selected: i === player.pick }));
+}
+
+/** What the consumables row is built from; it is rebuilt only when this changes (counts and the selection are drawn every frame). */
+export function consumableLayout(rows) {
+  return rows.map((r) => r.id).join('|');
+}
+
+// 16-unit icons, one per consumable: a case with a cross (repair kit), a shield (shield cell), a cell with a bolt
+// (overcharge cell), rings round a dot (scanner pulse). Drawn even-odd, so the inner shapes are cut out.
+export const CONSUMABLE_ICONS = {
+  repairkit: 'M2 4h12v10H2Z M7 6h2v2.5h2.5v2H9V13H7v-2.5H4.5v-2H7Z M6 2h4v2H6Z',
+  shieldcell: 'M8 1 L14 3.5 V8 Q14 13 8 15 Q2 13 2 8 V3.5 Z M8 4 L11 5.2 V8 Q11 11 8 12 Z',
+  overcharge: 'M2 4h10v8H2Z M12 6.5h2v3h-2Z M7.5 5 L4.5 8.5 H6.5 L5.5 11 L9 7.5 H7 Z',
+  scanner: 'M8 1 A7 7 0 1 0 8 15 A7 7 0 1 0 8 1 Z M8 3 A5 5 0 1 0 8 13 A5 5 0 1 0 8 3 Z M8 5 A3 3 0 1 0 8 11 A3 3 0 1 0 8 5 Z M8 6.6 A1.4 1.4 0 1 0 8 9.4 A1.4 1.4 0 1 0 8 6.6 Z',
+};
+
+/** What a refused use (`consumableRefused`'s reason) says. */
+const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'SHIELD FULL', overcharge: 'OVERCHARGE RUNNING', scan: 'SCAN RUNNING' };
+
+/** The message a consumable's use or refusal shows: what it gave (hull, shield, or the seconds it runs), or why not. */
+export function consumableText(ev) {
+  if (ev.type === 'consumableRefused') return REFUSALS[ev.reason];
+  const name = ITEMS[ev.id].name.toUpperCase();
+  if (ev.id === 'repairkit') return `${name} · +${Math.round(ev.amount)} HULL`;
+  if (ev.id === 'shieldcell') return `${name} · +${Math.round(ev.amount)} SHIELD`;
+  return `${name} · ${Math.round(ev.amount)} S`;
+}
+
+/**
+ * How a running scan marks enemy `e`: 'shown', 'hidden' (a dormant mimic or a veiled veilwing: dashed, still not a
+ * target), or null for none of its own: a boss's part rides a boss already marked, and a surface's objective has its
+ * own marker.
+ */
+export function scanMark(e) {
+  if (!e.alive || e.mount || e.objective) return null;
+  return e.hidden ? 'hidden' : 'shown';
+}
 
 const ACE_LABEL_Y = 28; // an ace's name sits this far under its marker (and its kit line under that)
 
@@ -421,6 +465,8 @@ export function createHud(root) {
   const paintMarks = Array.from({ length: MAX_PAINTS }, () => svg('polygon', { class: 'paint', points: DIAMOND }, overlay));
   const chargeRing = svg('circle', { class: 'charge', r: CHARGE_RING }, overlay);
   const arrows = Array.from({ length: ARROWS }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
+  // A running scan: a ring on every enemy in view (dashed on a hidden one), as many as there are arrows.
+  const scanMarks = Array.from({ length: ARROWS }, () => svg('circle', { class: 'scan-mark', r: 12 }, overlay));
   const gateMark = svg('g', { class: 'gate-mark' }, overlay);
   svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
   const gateLabel = svg('text', { y: 26 }, gateMark);
@@ -490,13 +536,16 @@ export function createHud(root) {
   const hintEl = el('div', 'steer-hint', root);
   const lockWarnEl = el('div', 'lock-warn', root);
   const cloakTint = el('div', 'cloak-tint', root);
+  const scanRing = el('div', 'scan-ring', root); // a scanner pulse's sweep, replayed on each use
   const ionStatic = el('div', 'ion-static', root);
   const notice = noticeClock(NOTICE_SECONDS);
   let msgTimer = 0;
 
-  // Bottom right: the module row above the secondary panel. Rows are rebuilt only when the equipped set changes.
+  // Bottom right: the consumables beside the modules, above the secondary panel. Rows are rebuilt only when the set changes.
   const bay = el('div', 'bay', root);
-  const moduleBar = el('div', 'modules', bay);
+  const kitRow = el('div', 'kit-row', bay);
+  const supplyBar = el('div', 'supplies', kitRow);
+  const moduleBar = el('div', 'modules', kitRow);
   const panel = el('div', 'secondaries', bay);
   let shownLayout = '';
   let panelRows = [];
@@ -548,6 +597,32 @@ export function createHud(root) {
       ui.cell.dataset.state = r.state;
       ui.dial.style.setProperty('--sweep', r.sweep.toFixed(3));
       ui.time.textContent = r.state === 'ready' ? '' : moduleTime(r.left);
+    });
+  }
+
+  let shownSupplies = '';
+  let supplyUi = [];
+  function updateSupplies(player) {
+    const rows = consumableRows(player);
+    const layout = consumableLayout(rows);
+    if (layout !== shownSupplies) {
+      shownSupplies = layout;
+      supplyBar.replaceChildren();
+      supplyUi = rows.map((r) => {
+        const cell = el('div', 'supply', supplyBar);
+        cell.title = r.name;
+        const dial = el('span', 'supply-dial', cell);
+        const icon = svg('svg', { class: 'supply-icon', viewBox: '0 0 16 16' }, dial);
+        svg('path', { d: CONSUMABLE_ICONS[r.id] }, icon);
+        return { cell, count: el('span', 'supply-count', cell) };
+      });
+      if (rows.length > 1) el('span', 'supply-next', supplyBar, NEXT_KEY.slice(3)); // R switches, when there is a choice
+    }
+    rows.forEach((r, i) => {
+      const ui = supplyUi[i];
+      ui.cell.classList.toggle('selected', r.selected);
+      ui.cell.dataset.key = r.selected ? USE_KEY.slice(3) : '';
+      ui.count.textContent = `×${r.count}`;
     });
   }
 
@@ -607,6 +682,14 @@ export function createHud(root) {
     /** The atmosphere wash over the screen: heat at the edges, cloud in the middle, `level` 0 (none) to 1 (covered). */
     setEntry(level) {
       entry.style.opacity = level.toFixed(3);
+    },
+    /** A consumable was used: the consumables row flashes, and a scanner pulse sweeps its ring out from the ship. */
+    consumableUsed(id) {
+      for (const [target, cls] of [[supplyBar, 'flash'], ...(id === 'scanner' ? [[scanRing, 'sweep']] : [])]) {
+        target.classList.remove(cls);
+        void target.offsetWidth; // restart the animation
+        target.classList.add(cls);
+      }
     },
     /** The jump to the next sector: the screen flashes cyan-white and fades back over WARP_FADE. */
     warpFlash() {
@@ -677,24 +760,36 @@ export function createHud(root) {
       // One arrow per enemy that flies on its own (a boss's parts ride on it; ground targets have their own markers)
       // and has shown itself (a dormant mimic has not), as many as the pool holds: MAX_ENEMIES and the sector's
       // hostile satellite, which counts outside them, and the fins beyond the room their shoals take (a jelly's brood
-      // can take the field past that).
+      // can take the field past that). While a scan runs, every enemy it marks (see scanMark) gets an arrow at any
+      // range, ground guns and hidden ones too, and a ring while it is in view.
       const me = view.poseOf(p);
-      let shown = 0;
+      const scanning = sim.scan > 0 && p.alive;
+      let shown = 0, scanned = 0;
       for (const e of sim.enemies) {
-        if (e.mount || e.grounded || e.hidden || shown >= arrows.length) continue;
+        const scan = scanning ? scanMark(e) : null;
+        if ((!scan && (e.mount || e.grounded || e.hidden)) || shown >= arrows.length) continue;
         const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
-        if (!onScreen(s, width, height) && at.distanceTo(me.position) < arrowRange(e) && p.alive) {
+        const seen = onScreen(s, width, height);
+        if (!seen && (scan || at.distanceTo(me.position) < arrowRange(e)) && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
           arrow.classList.toggle('arrow-danger', dangerous(e));
           arrow.classList.toggle('arrow-boss', e === sim.boss);
+          arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
           arrow.style.display = 'none';
         }
+        if (scan && seen) {
+          const ring = scanMarks[scanned++];
+          ring.setAttribute('cx', s.x); ring.setAttribute('cy', s.y);
+          ring.classList.toggle('hidden', scan === 'hidden');
+          ring.style.display = '';
+        }
       }
       for (let i = shown; i < arrows.length; i++) arrows[i].style.display = 'none';
+      for (let i = scanned; i < scanMarks.length; i++) scanMarks[i].style.display = 'none';
 
       // The open gate: a marker with its distance while it is in view, an edge arrow while it is not.
       const gateOn = sim.phase === 'gate' && p.alive;
@@ -792,6 +887,7 @@ export function createHud(root) {
 
       updatePanel(p);
       updateModules(p);
+      updateSupplies(p);
       cloakTint.classList.toggle('on', p.cloaked);
       ionStatic.classList.toggle('on', sim.twist === 'ion' && p.alive);
       updateCues(p, view, camera, width, height, cx, cy);

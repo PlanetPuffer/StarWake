@@ -1,6 +1,18 @@
 // Title, pause and run-summary screens. The markup lives in the page template so the title
 // shows while Three.js is still loading; this wires it up.
 import { scoreText } from './hud.js';
+import { MODULE_KEYS, NEXT_KEY, USE_KEY } from '../input/input.js';
+import { MAX_MODULE_SLOTS } from '../sim/loadout.js';
+
+const keyName = (code) => code.slice(3);
+
+/** The keys the controls list names from input.js: the module slots a ship can have, and the consumables' use and switch. */
+export function controlKeys() {
+  return {
+    modules: MODULE_KEYS.slice(0, MAX_MODULE_SLOTS).map(keyName).join(' / '),
+    consumables: `${keyName(USE_KEY)} / ${keyName(NEXT_KEY)}`,
+  };
+}
 
 /** The run summary's rows, label and value, in the order the screen lists them. */
 export function summaryRows(s) {
@@ -24,6 +36,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onMute, onLo
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
+  for (const [group, text] of Object.entries(controlKeys())) keys.querySelector(`[data-keys="${group}"]`).textContent = text;
   const action = root.querySelector('#screen-action');
   const buttons = root.querySelector('.screen-buttons');
   const extra = root.querySelector('.screen-extra');

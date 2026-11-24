@@ -154,6 +154,39 @@ test('editLoadout handles every group', async () => {
   assert.deepEqual(start, mergeLoadout(null), 'the loadout passed in is not changed');
 });
 
+test('editLoadout picks a consumable kind for a kind slot, or none, each kind once', async () => {
+  const { editLoadout } = await import('../src/ui/loadout.js');
+  const start = mergeLoadout(null);
+  let l = editLoadout(start, { group: 'consumable', slot: 1, id: 'scanner' });
+  assert.deepEqual(l.consumables, [null, 'scanner', null]);
+  l = editLoadout(l, { group: 'consumable', slot: 0, id: 'repairkit' });
+  assert.deepEqual(l.consumables, ['repairkit', 'scanner', null]);
+  assert.deepEqual(editLoadout(l, { group: 'consumable', slot: 2, id: 'repairkit' }).consumables, ['repairkit', 'scanner', null], 'a kind already carried is not carried twice');
+  assert.deepEqual(editLoadout(l, { group: 'consumable', slot: 1, id: '' }).consumables, ['repairkit', null, null], 'the Empty card');
+  assert.deepEqual([l.primary, l.modules, l.secondaries], [start.primary, start.modules, start.secondaries], 'the rest is untouched');
+  assert.deepEqual(start.consumables, [null, null, null], 'the loadout passed in is not changed');
+});
+
+test("the Consumables row: between runs each kind slot's kind with what you hold and what a run takes; mid-run what is carried", async () => {
+  const { consumableSlots } = await import('../src/ui/loadout.js');
+  const { shipStats } = await import('../src/sim/progress.js');
+  const progress = { ...startingProgress(1), stock: { repairkit: 5, scanner: 1 } };
+  const ship = shipStats(progress);
+  const l = mergeLoadout({ consumables: ['repairkit', 'overcharge', 'scanner'] });
+  assert.deepEqual(consumableSlots(l, progress, ship), [
+    { slot: 0, id: 'repairkit', name: 'Repair kit', note: 'Held 5 · carry 3' },
+    { slot: 1, id: 'overcharge', name: 'Overcharge cell', note: 'None held' },
+    { slot: 2, id: 'scanner', name: 'Scanner pulse', note: 'Held 1 · carry 1' },
+  ]);
+  assert.deepEqual(consumableSlots(mergeLoadout(null), progress, ship).map((s) => [s.id, s.name, s.note]), [[null, 'Empty', ''], [null, 'Empty', ''], [null, 'Empty', '']]);
+  const carrying = [{ id: 'scanner', count: 2 }];
+  assert.deepEqual(consumableSlots(l, progress, ship, carrying), [
+    { slot: 0, id: 'scanner', name: 'Scanner pulse', note: 'Carrying 2' },
+    { slot: 1, id: null, name: 'Empty', note: '' },
+    { slot: 2, id: null, name: 'Empty', note: '' },
+  ], 'mid-run the row shows the run carry, whatever the loadout says');
+});
+
 test("the loadout panel's draft never holds more than you own", async () => {
   const { editLoadout } = await import('../src/ui/loadout.js');
   const progress = startingProgress(1);

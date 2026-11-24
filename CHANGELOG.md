@@ -6,6 +6,12 @@ All notable changes to Starwake are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The module keys moved to Q and E** (they were E and F), so F can use a
+  consumable and R switch between them. A third module slot, when a ship has
+  one, will be on C.
+
 ### Added
 
 - The sector run and the hangar, the game's core loop: title → hangar → a run
@@ -383,7 +389,7 @@ All notable changes to Starwake are recorded here. The format follows
   - Each weapon's card in the hangar and the loadout says what it is strong
     and weak against, for example "Strong vs armour, creatures · Weak vs
     shields".
-- **Flares**, a new module (450 credits in the hangar): press E or F to throw
+- **Flares**, a new module (450 credits in the hangar): press Q or E to throw
   a fan of flares out behind you and to the sides.
   - Enemy homing missiles within a flare's lure radius turn to chase the
     nearest flare. A lured missile ignores you, so one coming from ahead
@@ -421,7 +427,7 @@ All notable changes to Starwake are recorded here. The format follows
     the spine, slot 3 under the belly. A seeker, a swarm pod or a mine rack
     each looks different.
   - The shield shows as emitters (standard, rapid), armour plates (bulwark)
-    or a glowing collar (nova). Modules sit on the left (E) and right (F).
+    or a glowing collar (nova). Modules sit on the left (Q) and right (E).
   - The drone rides docked on its cradle and is gone while it is out.
     Overdrive's fins glow hot while it runs.
   - An open slot with nothing in it shows a bare mount; a slot you have not
@@ -779,6 +785,28 @@ All notable changes to Starwake are recorded here. The format follows
   - Hull 1500. Points: the ovarch 3500, a plate 150, a gland 250. The
     Encounters tab's Bosses section gains it; the header counts 35.
   - Debug: Shift+[ brings in an ovarch.
+- **Consumables** (the first part): single-use items you carry into a run.
+  - Four to start, sold in the hangar's new Consumables section one at a
+    time into your stock: the **repair kit** (150, 40% of the hull at once),
+    the **shield cell** (100, the shield full at once, even in an ion storm),
+    the **overcharge cell** (150, the primary's damage doubled for 8 s,
+    multiplying with overdrive) and the **scanner pulse** (120, every enemy
+    marked for 10 s at any range, a hidden mimic or veilwing dashed; they stay
+    untargetable until you shoot them out).
+  - **F** uses the selected one, once a press; **R** selects the next. A use
+    that would change nothing (full hull, full shield, one already running,
+    nothing carried) is refused with a message and spends nothing.
+  - The Loadout tab picks the three kinds a run carries; a launch takes up to
+    3 of each you hold. They cross warps and planet legs; a running overcharge
+    or scan goes on across a descent and ends at a warp. Using the last of a
+    kind frees its place. Whatever is left when the run banks goes back to
+    your stock, dying included; nothing is saved until then, so old saves load
+    with an empty stock.
+  - The HUD shows them beside the modules: an icon per kind with its count,
+    the selected one keyed F, an R when there is a choice. A use flashes them
+    and says what it did ("REPAIR KIT · +40 HULL"); a scanner pulse sweeps a
+    ring out, and an overcharge makes the ship's lights pulse.
+  - Debug key `Shift+R` fills the carry (an assisted run).
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.
@@ -882,7 +910,7 @@ All notable changes to Starwake are recorded here. The format follows
     out a shockwave that hurts nearby enemies when it breaks, ready again
     once the shield is full). The tuning panel gains a shield regen slider;
     every shield scales from it and from the shield slider.
-  - Four modules on `E` and `F`, with up to two module slots. Each has five
+  - Four modules on `Q` and `E`, with up to two module slots. Each has five
     levels and a cooldown that starts when its effect ends:
     - Cloak: enemies lose you, stop firing and hunt where they last saw
       you. Firing any weapon breaks it. A cloaked ship shows as a faint
