@@ -54,6 +54,10 @@ const ROCK_LIFE = 8;           // …for at most this long, tumbling on down a f
 const ROCK_ROLL = 0.97;        // …keeping this share of their run each step they touch it…
 const ROCK_REST = 8;           // …and coming to rest where the ground eases (ROCK_LIP) once slower than this (u/s)
 export const BOULDER = Object.freeze({ radius: 5, hurt: 22, knock: 70 });
+const BOULDER_FADE = 0.4;      // a boulder shrinks away over its last this many seconds, and stays this long once at rest
+
+/** A boulder's radius with `life` seconds left: whole, then shrinking away over BOULDER_FADE. What hits is what is drawn. */
+export const boulderRadius = (life) => BOULDER.radius * Math.min(1, Math.max(0, life / BOULDER_FADE));
 const TRIES = 400;
 
 /**
@@ -226,6 +230,11 @@ export function stepHazards(h, terrain, rng, dt, focus = null) {
   }
   for (let i = h.boulders.length - 1; i >= 0; i--) {
     const b = h.boulders[i];
+    if (b.resting) { // fading where it came to rest
+      b.life -= dt;
+      if (b.life <= 0) h.boulders.splice(i, 1);
+      continue;
+    }
     b.vel.y -= ROCK_G * dt;
     b.pos.x += b.vel.x * dt;
     b.pos.y += b.vel.y * dt;
@@ -244,7 +253,12 @@ export function stepHazards(h, terrain, rng, dt, focus = null) {
       continue;
     }
     events.push({ type: 'rockLand', pos: new Vector3(b.pos.x, b.pos.y, b.pos.z) });
-    h.boulders.splice(i, 1);
+    if (b.life <= 0) h.boulders.splice(i, 1);
+    else { // at rest: it stays a moment, fading
+      b.resting = true;
+      b.vel.set(0, 0, 0);
+      b.life = Math.min(b.life, BOULDER_FADE);
+    }
   }
   const g = h.gust;
   if (g) {

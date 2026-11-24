@@ -33,7 +33,7 @@ import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
-import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
+import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
@@ -2426,11 +2426,12 @@ export function createSim({
       resetSecondary(list[pick]); // a trigger still down for the old weapon must be let go before the new one fires
       player.selected = pick;
     }
+    const stormedNow = stormy(player.flight.position); // where the player is now, as the aim and the swarm ask
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
       const held = player.alive && i === player.selected && controls.secondary === true;
       for (let k = s.painted.length - 1; k >= 0; k--) { // a storm wipes a paint, as it drops a lock (aimAtTarget)
-        if (player.stormed || stormy(s.painted[k].flight.position)) s.painted.splice(k, 1);
+        if (stormedNow || stormy(s.painted[k].flight.position)) s.painted.splice(k, 1);
       }
       const lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length;
       const candidates = held && s.use === 'paint' ? swarmCandidates(controls.aimDir, s.stats.cone) : NONE;
@@ -2802,7 +2803,7 @@ export function createSim({
     }
     for (let i = h.boulders.length - 1; i >= 0; i--) {
       const b = h.boulders[i];
-      if (b.pos.distanceTo(p) >= BOULDER.radius + pad) continue;
+      if (b.pos.distanceTo(p) >= boulderRadius(b.life) + pad) continue;
       _w.copy(b.vel).normalize();
       ship.flight.velocity.addScaledVector(_w, BOULDER.knock);
       hurt(ship, BOULDER.hurt, b.pos.clone(), _w.negate(), false); // shown from where it came
