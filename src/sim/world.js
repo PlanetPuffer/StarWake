@@ -2785,7 +2785,7 @@ export function createSim({
         v.y = Math.max(v.y, 0) + SPOUT_LIFT;
         v.x += (-az / d) * SPOUT_LIFT / 2; // spun round the funnel
         v.z += (ax / d) * SPOUT_LIFT / 2;
-        hurt(ship, SPOUT_HURT, null, _w.set(0, -1, 0), false);
+        hurt(ship, SPOUT_HURT, p, _w.set(0, -1, 0), false); // heard as a hit
         emit({ type: 'spout', pos: p.clone() });
       }
       for (let i = h.boulders.length - 1; i >= 0; i--) {

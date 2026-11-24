@@ -484,8 +484,8 @@ All notable changes to Starwake are recorded here. The format follows
     drifting in). The HUD tags the twist under the wave line and says what it
     does on arrival; the run summary has a From twists line.
   - Debug key `T` rebuilds the sector with the next twist.
-- **Hazards:** three surfaces now have weather of their own, each told before
-  it acts.
+- **Hazards:** every wild surface now has weather of its own, each told
+  before it acts.
   - A desert has sandstorms: walls of dust drifting across the map. Inside one
     the fog closes in and nothing sees you: the enemies lose your aim and make
     for where they last saw you, and no target is made into or out of a storm.
@@ -495,6 +495,12 @@ All notable changes to Starwake are recorded here. The format follows
     it). The vents open clear of the sites, the landmark and the props.
   - Ice has wind: a gust rises for 1.5 s with snow streaks and rising wind, then
     shoves your ship sideways for 1.2 s. It does no damage.
+  - The ocean has waterspouts: four twisting funnels wander the sea, never onto
+    land. Touching one throws your ship up and spins it aside, and hurts it a
+    little (10), once a touch. Enemies are thrown too.
+  - A rocky world has rockfall: every 5 to 9 s a steep cliff near you puffs
+    dust and drops pebbles for 1.5 s, then looses three boulders down its face.
+    A boulder that meets a ship hurts it (22) and knocks it along its fall.
 - **The city world:** a sixth planet type. From sector 5 a planet sector's
   planet may be a city, lit along its night side when seen from space.
   - Its ground is paved plains cut by avenues, with blocks of round towers
