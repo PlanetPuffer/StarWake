@@ -281,6 +281,31 @@ test('a bounty puts a named ace in the middle wave, and pays when it falls', () 
   assert.equal(other.bounty, 0, 'an ace not shot down by the player pays nothing');
 });
 
+test('salvage drifts in only where it is clear: never inside a rock', () => {
+  const sim = twistSim('salvage');
+  const ship = sim.player.flight.position.clone();
+  // Eight unbreakable rocks 100 off the ship toward the corners of a cube about it, covering much of where salvage
+  // comes from; every other rock sent far off.
+  const around = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => new Vector3(x, y, z).normalize())));
+  const rocks = sim.asteroids.slice(0, around.length);
+  rocks.forEach((r, i) => Object.assign(r, { radius: 45, hp: Infinity, hpMax: Infinity, alive: true }).pos.copy(ship).addScaledVector(around[i], 100));
+  for (const r of sim.asteroids.slice(around.length)) r.pos.multiplyScalar(50);
+  sim.obstacleGrid.clear();
+  for (const r of sim.asteroids) if (r.alive) sim.obstacleGrid.insert(r, r.pos, r.radius);
+  let seen = 0;
+  for (let i = 0; i < 60 / DT; i++) {
+    sim.player.flight.position.copy(ship); // held among the rocks
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    for (const d of ofType(sim.drainEvents(), 'drop')) {
+      if (!d.salvage) continue;
+      seen++;
+      for (const r of rocks) assert.ok(r.pos.distanceTo(d.pos) >= r.radius, 'salvage drifted in inside a rock');
+    }
+  }
+  assert.ok(seen >= 3, `${seen} pieces of salvage in 60 s`);
+});
+
 test("salvage drifts all the way in: an idle ship collects every piece before it fades", () => {
   const sim = twistSim('salvage');
   sim.invincible = true;

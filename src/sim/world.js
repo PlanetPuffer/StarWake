@@ -1349,17 +1349,24 @@ export function createSim({
     emit({ type: 'drop', kind, pos: p.pos.clone(), salvage });
   }
 
-  /** In a salvage field, through the waves and the breathers, a hull patch or a credit chip drifts in toward the ship every SALVAGE_EVERY. */
+  /**
+   * In a salvage field, through the waves and the breathers, a hull patch or a credit chip drifts in toward the ship
+   * every SALVAGE_EVERY, from a clear spot (isClearSpawn); with none found in a dozen tries, none comes that time.
+   */
   function driftSalvage(dt) {
     if (!player.alive || (sim.phase !== 'wave' && sim.phase !== 'breather')) return;
     salvageTimer -= dt;
     if (salvageTimer > 0) return;
     salvageTimer = SALVAGE_EVERY;
-    const dir = new Vector3(salvageRng.range(-1, 1), salvageRng.range(-1, 1), salvageRng.range(-1, 1));
-    if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0);
-    dir.normalize();
-    const at = player.flight.position.clone().addScaledVector(dir, salvageRng.range(SALVAGE_NEAR, SALVAGE_FAR));
-    addPickup(salvageRng.chance(0.5) ? 'hull' : 'credits', at, dir.multiplyScalar(-SALVAGE_DRIFT), true);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const dir = new Vector3(salvageRng.range(-1, 1), salvageRng.range(-1, 1), salvageRng.range(-1, 1));
+      if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0);
+      dir.normalize();
+      const at = player.flight.position.clone().addScaledVector(dir, salvageRng.range(SALVAGE_NEAR, SALVAGE_FAR));
+      if (!isClearSpawn(at)) continue;
+      addPickup(salvageRng.chance(0.5) ? 'hull' : 'credits', at, dir.multiplyScalar(-SALVAGE_DRIFT), true);
+      return;
+    }
   }
 
   /**
