@@ -36,7 +36,8 @@ test("a reward multiplies the sector's credits", () => {
   // Whole: 35% of 180 is 63 (0.35 * 180 in floating point is 62.99…, which floored to 62).
   assert.equal(twistReward('elite', 180), 63);
   for (const id of TWIST_IDS) for (let credits = 0; credits <= 2000; credits++) { // an exact share pays exactly
-    if ((TWISTS[id].reward * credits) % 100 === 0) assert.equal(twistReward(id, credits) * 100, TWISTS[id].reward * credits);
+    const share = TWISTS[id].reward * credits;
+    if (share % 100 === 0) assert.equal(twistReward(id, credits) * 100, share);
   }
   assert.equal(twistReward(null, 600), 0);
   assert.equal(bountyFor(3), 400);
@@ -77,12 +78,12 @@ test("a run carries the sector's twist into the sim's sector", () => {
 test("advanceRun pays a cleared sector's twist reward once, from the whole sector", () => {
   const run = { ...createRun(4), sector: 3, twist: 'ion', sectorScore: 1000, score: 1000 };
   const next = advanceRun(run, left(), card);
-  assert.equal(next.twistCredits, Math.floor(0.4 * (300 + 100)));
+  assert.equal(next.twistCredits, 160 /* 40% of 300 score credits + 100 for the clear */);
   assert.equal(next.sectorScore, 4000);
   assert.equal(advanceRun(run, left({ cleared: false }), card).twistCredits, 0, 'an uncleared sector pays no reward');
   const planet = foldLeg({ ...run, planet: true }, left({ score: 2500 }), 'surface');
   assert.equal(planet.twistCredits, 0, 'a leg pays no reward');
-  assert.equal(advanceRun(planet, left(), card).twistCredits, Math.floor(0.4 * (300 + 100)), 'the reward counts every leg');
+  assert.equal(advanceRun(planet, left(), card).twistCredits, 160, 'the reward counts every leg');
 });
 
 test('a bounty is kept whatever happens next', () => {
