@@ -485,15 +485,15 @@ export function createSim({
       events = [];
       return out;
     },
+    /** Arm enemy `e` with a planned kit (planKit's), as an elite or ace spawning with one is. */
+    armKit(e, kit) {
+      armKit(e, kit);
+    },
     /**
      * Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player),
      * unless MAX_ENEMIES already fly. `look` seeds its design and livery: one number from the sim's stream unless
      * given, so a design never shifts the sim's later draws.
      */
-    /** Arm enemy `e` with a planned kit (planKit's), as an elite or ace spawning with one is. */
-    armKit(e, kit) {
-      armKit(e, kit);
-    },
     spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff)) {
       if (freeEnemies() >= MAX_ENEMIES) return null;
       const pos = position ?? findSpawnPoint();
@@ -1478,10 +1478,20 @@ export function createSim({
       secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, kitSecondaryStats(id, kit.level, ace, sim.difficulty.damage))),
       ace, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
     };
+    enemyShot(e); // its primary's shot filled now: the AI leads with its speed (see boltSpeed in ai.js)
   }
 
-  /** `e`'s kit item for its act (ACT_ITEMS) that has a charge to fire, or null. */
-  const actItem = (e) => e.kit?.secondaries.find((s) => ACT_ITEMS[e.role]?.includes(s.id) && s.charges > 0) ?? null;
+  /** May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the elites' shared one unless an ace. */
+  const kitFree = (e) => e.kit.cool <= 0 && (e.kit.ace || sim.kitGap <= 0);
+
+  /** `e` fired a kit secondary: it waits KIT_GAP, and so (unless it is an ace) do the other elites. */
+  function kitFired(e, wait = KIT_GAP) {
+    e.kit.cool = wait;
+    if (!e.kit.ace) sim.kitGap = wait;
+  }
+
+  /** `e`'s kit item for its act (ACT_ITEMS) with a charge, when it may fire one now (kitFree), or null. */
+  const actItem = (e) => (e.kit && kitFree(e) ? e.kit.secondaries.find((s) => ACT_ITEMS[e.role]?.includes(s.id) && s.charges > 0) ?? null : null);
 
   /** The player is within `range` of `e` and inside `cone` degrees of its nose (of its tail, `back`). */
   function inSight(e, range, cone, back = false) {
@@ -1517,7 +1527,7 @@ export function createSim({
           stepSecondary(s, { held: false, target: null, candidates: NONE }, dt); // it recharges; its act fires it
           continue;
         }
-        const free = kit.cool <= 0 && (kit.ace || sim.kitGap <= 0);
+        const free = kitFree(e);
         let held = false;
         if (s.use === 'lock' || s.use === 'paint') {
           const rule = able && inSight(e, SEEK_RANGE, SEEK_CONE);
@@ -1525,14 +1535,14 @@ export function createSim({
           const ready = s.phase === 'locked' || (s.phase === 'painting' && s.painted.length > 0 && s.paintT <= 0);
           held = rule && (s.phase !== 'idle' || (free && s.charges > 0)) && !(ready && free);
         } else if (s.id === 'emp') {
+          if (kit.empWind > 0 && !able) kit.empWind = 0; // stunned, or the player unseen: called off, its charge kept
           if (kit.empWind > 0) held = (kit.empWind -= dt) <= 0;
           else {
             kit.empNear = able && shipGap(player, e.flight.position, 0) <= EMP_IN * s.stats.radius ? kit.empNear + dt : 0;
             if (kit.empNear >= EMP_DWELL && free && s.charges > 0) {
               kit.empNear = 0;
               kit.empWind = EMP_WIND;
-              kit.cool = EMP_WIND + KIT_GAP;
-              if (!kit.ace) sim.kitGap = EMP_WIND + KIT_GAP;
+              kitFired(e, EMP_WIND + KIT_GAP); // no other item within KIT_GAP of the pulse
               emit({ type: 'empWind', id: e.id, pos: e.flight.position.clone(), radius: s.stats.radius, wind: EMP_WIND });
             }
           }
@@ -1544,10 +1554,7 @@ export function createSim({
         if (s.phase !== 'idle' && sim.lockingPlayer.at(-1) !== e) sim.lockingPlayer.push(e);
         if (shot && fireSecondary(e, s.stats, shot)) {
           spendCharge(s);
-          if (s.id !== 'emp') {
-            kit.cool = KIT_GAP;
-            if (!kit.ace) sim.kitGap = KIT_GAP;
-          }
+          if (s.id !== 'emp') kitFired(e); // an EMP's gap ran from its wind-up
         }
       }
     }
@@ -1588,12 +1595,13 @@ export function createSim({
 
   /**
    * An enemy's shot from its next gun, along `aim` (a turret's) or else its nose, spread a little: a bolt, or with
-   * `shot` (its kit primary's) that gun's bolt, slug or pellets.
+   * `shot` (its kit primary's) that gun's bolt, slug or pellets. A rail slug goes unspread: its glint is the warning.
    */
   function fireEnemy(ship, aim, shot = null) {
     const f = ship.flight;
     nextMuzzle(ship, _v);
-    spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1), rng, _n);
+    const spread = shot?.kind === 'slug' ? 0 : tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1);
+    spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
     if (!shot) {
       _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
       if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
@@ -1639,8 +1647,9 @@ export function createSim({
   function fireSnipe(ship) {
     const lance = actItem(ship);
     if (lance) {
-      fireLance(ship, lance.stats, kindOf('lance'), ship.ai.aim);
+      fireLance(ship, { ...lance.stats, range: SNIPE_RANGE }, kindOf('lance'), ship.ai.aim); // no farther than its aim line
       spendCharge(lance);
+      kitFired(ship);
       return;
     }
     traceAim(ship);
@@ -1687,7 +1696,10 @@ export function createSim({
     const item = actItem(ship);
     if (item && player.alive) { // a frigate's kit: one roster seeker, or a swarm's pair, at the player
       const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: player };
-      if (fireSecondary(ship, item.stats, shot)) spendCharge(item);
+      if (fireSecondary(ship, item.stats, shot)) {
+        spendCharge(item);
+        kitFired(ship);
+      }
       return;
     }
     const guns = ship.plan.guns.length;
@@ -3052,6 +3064,7 @@ export function createSim({
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = enemyShot(e);
+      if (kit?.glint > 0 && (e.stun > 0 || player.unseen)) kit.glint = 0; // called off: stunned, or the player unseen
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, c.aim, gun); // a rail slug, its glint over
       if (trigger(e, c.fire && e.plan.guns.length > 0, gun ? gun.period : fireInterval(e), dt)) {
         if (kit?.primary?.id === 'rail') {

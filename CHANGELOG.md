@@ -481,9 +481,10 @@ All notable changes to Starwake are recorded here. The format follows
     with twice the hull and a kit from your roster, +35%), an ambush (the
     first wave is already there, coming from both sides, +25%), a bounty (a
     named ace with four times the hull and a kit, marked in red, paying
-    100 + 100 × the sector's number when you shoot it down) or a salvage field (twice the drops, and salvage
-    drifting in). The HUD tags the twist under the wave line and says what it
-    does on arrival; the run summary has a From twists line.
+    100 + 100 × the sector's number when you shoot it down) or a salvage field
+    (twice the drops, and salvage drifting in). The HUD tags the twist under
+    the wave line and says what it does on arrival; the run summary has a From
+    twists line.
   - Debug key `T` rebuilds the sector with the next twist.
 - **Kits:** an elite wave's raiders and a bounty's ace fight with your own
   weapons. Each carries a kit drawn for its role: a dart, strafer or gunboat
@@ -495,8 +496,8 @@ All notable changes to Starwake are recorded here. The format follows
     your reticle while it does; flak fires when you are dead ahead, a mine
     drops when you are close behind; an EMP's ring grows for a second once you
     have stayed close, then strips your shield, wipes your shots in its reach
-    and drops your lock or charge, though it never stops your controls. A rail
-    elite glints before each slug.
+    and drops your lock or charge, though it never stops your controls. A
+    rail elite glints before each slug, which flies true.
   - A sniper's lance fires on its snipe, and a frigate's seeker or swarm on its
     launch, in place of their own while they have a charge.
   - Nothing locks or fires at you while you are cloaked or in a storm, and

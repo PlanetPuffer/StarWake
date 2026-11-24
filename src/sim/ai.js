@@ -208,6 +208,9 @@ const _rel = new Vector3();
 const _way = new Vector3();
 const _near = [];
 
+/** How fast `ship`'s shots fly: its kit primary's (see kits.js), or an enemy bolt's. */
+const boltSpeed = (ship, sim) => ship.kit?.primary?.shot.speed ?? sim.tuning.enemyBoltSpeed;
+
 /** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
 export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
   const dx = targetPos.x - shooterPos.x, dy = targetPos.y - shooterPos.y, dz = targetPos.z - shooterPos.z;
@@ -344,7 +347,7 @@ function dart(ship, sim, dt) {
     return { ...steer(ship, sim, to.normalize(), 1.5), throttle, boost: false, fire: false };
   }
   _rel.copy(t.velocity).sub(f.velocity);
-  if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
+  if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
   const dir = _aim.sub(f.position).normalize();
   const angle = forwardOf(f.quaternion, _fwd).angleTo(dir);
   _desired.copy(dir);
@@ -380,7 +383,7 @@ function strafer(ship, sim, dt) {
   }
   ai.timer -= dt;
   _rel.copy(t.velocity).sub(f.velocity);
-  if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
+  if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
   const dir = _aim.sub(f.position).normalize();
   const aligned = forwardOf(f.quaternion, _fwd).angleTo(dir) < STRAFER_FIRE_CONE && dist < 300;
   if (aligned || ai.burst > 0) ai.burst += dt;
@@ -560,7 +563,7 @@ function gunboat(ship, sim) {
   const dist = t.position.distanceTo(f.position);
   if (!visible(sim, ship) || dist > GUNBOAT_RANGE) return c;
   _rel.copy(t.velocity).sub(f.velocity);
-  if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
+  if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
   return { ...c, fire: true, aim: ai.turret.copy(_aim).sub(f.position).normalize() }; // its own vector: controls outlive this call
 }
 
@@ -680,7 +683,7 @@ function gun(ship, sim, up, range, minDot) {
   const d = _rel.length();
   if (d > range || _rel.dot(up) <= minDot * d) return HOLD;
   _rel.copy(t.velocity).sub(f.velocity);
-  if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
+  if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
   return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(f.position).normalize() };
 }
 

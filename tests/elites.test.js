@@ -7,7 +7,7 @@ import { createPrimary } from '../src/sim/guns.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { createSim } from '../src/sim/world.js';
+import { KIT_GAP, createSim } from '../src/sim/world.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { DT, arena, controls, run } from './simkit.js';
 
@@ -301,4 +301,98 @@ test('a frigate with a seeker kit launches one roster missile on its launch', ()
   assert.equal(missiles.length, 1);
   near(missiles[0].damage, 45 * ENEMY_SCALE.seeker * sim.difficulty.damage);
   assert.equal(f.e.kit.secondaries[0].charges, 0);
+});
+
+// ---- Review fixes: what calls a kit off, and the acts taking their turn ----
+
+/** A shielder's EMP wound up, then `cut(sim, e)` run 0.4 s into the wind; the events from then for 2 s. */
+function cutWind(loadout, cut) {
+  const sim = arena(loadout);
+  const s = kitted(sim, 'shielder', 80, ['emp']);
+  const before = stamped(sim, 0.9, s.hold);
+  assert.equal(ofType(before, 'empWind').length, 1, 'it never wound up');
+  cut(sim, s.e);
+  return { sim, e: s.e, after: stamped(sim, 2, s.hold) };
+}
+
+test('an EMP wind-up is called off when the elite is stunned or the player cloaks, and its charge kept', () => {
+  const stunned = cutWind({}, (sim, e) => { e.stun = 3; });
+  assert.equal(ofType(stunned.after, 'emp', 'enemy').length, 0, 'a stunned elite still pulsed');
+  assert.ok(stunned.sim.player.dmg.shield > 0);
+  assert.equal(stunned.e.kit.secondaries[0].charges, 1);
+  const cloak = { modules: [{ id: 'cloak', level: 5 }] };
+  const cloaked = cutWind(cloak, (sim) => {
+    run(sim, DT, () => controls(sim));
+    run(sim, DT, () => controls(sim, { modules: [true, false] }));
+    assert.equal(sim.player.unseen, true);
+  });
+  assert.equal(ofType(cloaked.after, 'emp', 'enemy').length, 0, 'it pulsed at a cloaked player');
+  assert.ok(cloaked.sim.player.dmg.shield > 0);
+});
+
+test("a sniper's or frigate's kit item waits its turn too: inside the gap the act fires the role's own weapon", () => {
+  const sim = arena();
+  sim.invincible = false;
+  const s = kitted(sim, 'sniper', 400, ['lance']);
+  const d = sim.player.dmg, hp = () => d.shield + d.hull, start = hp();
+  let beam = null;
+  for (let i = 0; i < 10 / DT && !beam; i++) {
+    s.hold();
+    sim.kitGap = 5; // another elite has just fired
+    sim.step(DT, controls(sim));
+    beam = sim.drainEvents().find((ev) => ev.type === 'beam' && ev.owner === 'enemy') ?? null;
+  }
+  assert.ok(beam, 'it never sniped');
+  near(start - hp(), 30 * sim.difficulty.damage, 'not its own beam');
+  assert.equal(s.e.kit.secondaries[0].charges, 1, 'the lance kept its charge');
+
+  const own = arena();
+  const f = kitted(own, 'frigate', 400, ['seeker']);
+  let launch = null;
+  for (let i = 0; i < 8 / DT && !launch; i++) {
+    f.hold();
+    own.step(DT, controls(own));
+    launch = own.drainEvents().find((ev) => ev.type === 'missile' && ev.owner === 'enemy') ?? null;
+  }
+  assert.ok(launch && launch.count === 1, 'the kit missile');
+  assert.ok(own.kitGap > KIT_GAP - 2 * DT, `the act's kit item opens the gap: ${own.kitGap}`);
+});
+
+test('a kitted gunner leads its target for its own gun: a rail elite hits a player crossing its line', () => {
+  const sim = arena();
+  sim.invincible = false;
+  sim.player.dmg.hullMax = sim.player.dmg.hull = 1e6;
+  const p = sim.player.flight;
+  const fwd = forwardOf(p.quaternion, new Vector3()), right = rightOf(p.quaternion, new Vector3());
+  const origin = p.position.clone();
+  const boat = sim.spawnEnemy('gunboat', origin.clone().addScaledVector(fwd, 350));
+  sim.armKit(boat, { primary: 'rail', secondaries: [], level: 1 });
+  const d = sim.player.dmg, hp = () => d.shield + d.hull, start = hp();
+  for (let i = 0; i < Math.round(8 / DT); i++) {
+    const swing = Math.sin(i * DT * 0.5) * 150; // to and fro across its line, at up to 75 a second
+    p.position.copy(origin).addScaledVector(right, swing);
+    p.velocity.copy(right).multiplyScalar(Math.cos(i * DT * 0.5) * 75);
+    boat.flight.position.copy(origin).addScaledVector(fwd, 350);
+    boat.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+  }
+  assert.ok(start - hp() > 0, 'no slug ever hit the crossing player');
+});
+
+test('a glint is called off with the slug when the elite is stunned in it', () => {
+  const sim = arena();
+  const p = sim.player.flight;
+  const boat = sim.spawnEnemy('gunboat', p.position.clone().addScaledVector(forwardOf(p.quaternion, new Vector3()), 250));
+  sim.armKit(boat, { primary: 'rail', secondaries: [], level: 1 });
+  let glinted = false, slugs = 0;
+  for (let i = 0; i < Math.round(4 / DT); i++) {
+    sim.step(DT, controls(sim));
+    for (const ev of sim.drainEvents()) {
+      if (ev.type === 'glint' && ev.id === boat.id && !glinted) { glinted = true; boat.stun = 10; }
+      if (ev.type === 'shot' && ev.id === boat.id) slugs++;
+    }
+  }
+  assert.ok(glinted, 'it never glinted');
+  assert.equal(slugs, 0, 'a stunned elite fired its slug');
 });
