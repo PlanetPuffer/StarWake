@@ -503,3 +503,41 @@ test("desert's stacks and arches are layered in colour", async () => {
   for (let i = 0; i < col.count; i++) lum.push(0.2126 * col.getX(i) + 0.7152 * col.getY(i) + 0.0722 * col.getZ(i));
   assert.ok(Math.max(...lum) - Math.min(...lum) > 0.08, `a hoodoo's colours span ${(Math.max(...lum) - Math.min(...lum)).toFixed(3)}`);
 });
+
+test("a city's buildings are drawn where their spheres are: a tier per cylinder, the drawn box the solid box", async () => {
+  const THREE = await import('three');
+  const { buildingsGeometry, BUILDING_SHAPES } = await import('../src/render/buildings.js');
+  const { createCity } = await import('../src/gen/city.js');
+  const { createTerrain, planSurface } = await import('../src/gen/terrain.js');
+  const city = createCity(createTerrain(planSurface(7, 'city')), 7, []);
+  const buildings = [[0, 0], [1, -2], [-3, 2]].flatMap(([i, j]) => city.chunk(i, j));
+  assert.deepEqual([...new Set(buildings.map((p) => p.shape))].sort(), [...BUILDING_SHAPES].sort());
+  for (const p of buildings) {
+    const geo = buildingsGeometry([p]), pos = geo.attributes.position;
+    for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${p.kind}: ${name}`);
+    const drawn = new THREE.Box3().setFromBufferAttribute(pos), solid = new THREE.Box3();
+    for (const s of p.spheres) solid.union(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...s.pos), new THREE.Vector3().setScalar(2 * s.radius)));
+    solid.min.y = Math.max(solid.min.y, p.y); // under its foot the spheres are in the ground
+    if (p.shape === 'dome') { // a dome's sphere is widest under the ground: over it, the cap is as wide as its foot
+      const foot = Math.sqrt(p.size ** 2 - (p.size - p.height) ** 2);
+      solid.min.set(p.x - foot, solid.min.y, p.z - foot);
+      solid.max.set(p.x + foot, solid.max.y, p.z + foot);
+    }
+    for (const k of ['x', 'y', 'z']) {
+      assert.ok(Math.abs(drawn.min[k] - solid.min[k]) <= 2.5 && Math.abs(drawn.max[k] - solid.max[k]) <= 2.5,
+        `a ${p.kind}'s drawn ${k} ${drawn.min[k].toFixed(1)}..${drawn.max[k].toFixed(1)} against its solid ${solid.min[k].toFixed(1)}..${solid.max[k].toFixed(1)}`);
+    }
+  }
+  assert.equal(buildingsGeometry([]), null);
+});
+
+test('only a city has streets in its ground, on its blocks and as wide as its avenues', async () => {
+  const { detailUniforms } = await import('../src/render/grounddetail.js');
+  const { AVENUE, CITY_BLOCK } = await import('../src/gen/city.js');
+  const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
+  for (const biome of BIOMES) {
+    const u = detailUniforms(createTerrain(planSurface(3, biome))).uStreet.value;
+    if (biome === 'city') assert.deepEqual([u.x, u.y, u.z], [CITY_BLOCK, AVENUE, 1]);
+    else assert.equal(u.z, 0, biome);
+  }
+});

@@ -7,6 +7,7 @@ import { cloudTexture } from './textures.js';
 import { groundDetail } from './grounddetail.js';
 import { PROP_CHUNK, createProps } from '../gen/props.js';
 import { propsGeometry } from './props.js';
+import { BUILDING_SHAPES, buildingsGeometry, withWindows } from './buildings.js';
 import { createWater } from './water.js';
 import { radialFog } from './fog.js';
 
@@ -141,6 +142,7 @@ export function createSurfaceWorld(sim, root, scene) {
 
   const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain);
   const ground = detail.material;
+  const buildingMaterial = withWindows(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   const props = createProps(terrain, sim.seed, sim.clearings);
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
@@ -170,8 +172,11 @@ export function createSurfaceWorld(sim, root, scene) {
       const key = chunkKey(i, j);
       if (chunks.has(key)) continue;
       const meshes = [new THREE.Mesh(buildChunk(terrain, i, j, colors), ground)];
-      const drawn = propsGeometry(props.chunk(i, j), colors);
+      const all = props.chunk(i, j);
+      const drawn = propsGeometry(all.filter((p) => !BUILDING_SHAPES.has(p.shape)), colors);
       if (drawn) meshes.push(new THREE.Mesh(drawn, ground));
+      const city = buildingsGeometry(all.filter((p) => BUILDING_SHAPES.has(p.shape)));
+      if (city) meshes.push(new THREE.Mesh(city, buildingMaterial));
       root.add(...meshes);
       chunks.set(key, meshes);
       built++;
@@ -239,6 +244,7 @@ export function createSurfaceWorld(sim, root, scene) {
       for (const meshes of chunks.values()) for (const mesh of meshes) mesh.geometry.dispose();
       chunks.clear();
       ground.dispose();
+      buildingMaterial.dispose();
       scene.fog = null;
     },
   };

@@ -1,15 +1,17 @@
 // The ground's detail, drawn per pixel over its per-vertex biome colours: grain, colour patches, rock strata on
 // steep faces, sand ripples across the wind, snow on high level ground, a wet shore with shallows and foam at the sea,
-// and glowing cracks near lava.
+// glowing cracks near lava, and a city's streets.
 // One shader for every biome: a biome's look is its uniforms, and a part with no strength draws nothing.
 import * as THREE from 'three';
+import { AVENUE, CITY_BLOCK } from '../gen/city.js';
 
 /**
  * Per biome: grain (± brightness), colour patches (scale in units, the shade they turn toward as a multiplier of
  * the ground's colour, how far), and the parts its ground has, each null where it has none: strata (band spacing,
  * contrast) on steep faces, ripples (spacing, strength) on level ground, snow (its line above the mean ground,
  * strength), shore (band over the liquid, darkening), sea (the seabed's colour just under the water and deep under
- * it, that depth, the foam's strength at the waterline), crust (crack scale, width, glow).
+ * it, that depth, the foam's strength at the waterline), crust (crack scale, width, glow), streets (the block they
+ * run round and their width: asphalt centred on every multiple of the block, a dashed line down the middle).
  */
 export const GROUND_DETAIL = Object.freeze({
   rocky: {
@@ -35,7 +37,7 @@ export const GROUND_DETAIL = Object.freeze({
   },
   city: {
     grain: 0.15, patch: { scale: 200, shade: [0.92, 0.92, 0.96], strength: 0.5 },
-    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: null,
+    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: null, streets: { block: CITY_BLOCK, width: AVENUE },
   },
 });
 
@@ -43,7 +45,7 @@ export const GROUND_DETAIL = Object.freeze({
 export function detailUniforms(terrain) {
   const { plan } = terrain;
   const d = GROUND_DETAIL[plan.biome];
-  const { strata, ripples, snow, crust } = d;
+  const { strata, ripples, snow, crust, streets } = d;
   const shore = plan.liquid && d.shore, sea = plan.liquid && d.sea;
   return {
     uFine: { value: 1 },
@@ -56,6 +58,7 @@ export function detailUniforms(terrain) {
     uShore: { value: new THREE.Vector3(plan.liquid?.level ?? 0, shore ? shore.band : 1, shore ? shore.darken : 0) },
     uCrust: { value: new THREE.Vector4(crust?.scale ?? 1, crust?.width ?? 0, crust?.glow ?? 0, plan.liquid?.level ?? 0) },
     uSea: { value: new THREE.Vector4(plan.liquid?.level ?? 0, sea ? sea.depth : 1, sea ? sea.foam : 0, 0) },
+    uStreet: { value: new THREE.Vector3(streets?.block ?? 1, streets?.width ?? 0, streets ? 1 : 0) },
     uSeaShallow: { value: new THREE.Color(...(d.sea?.shallow ?? [0, 0, 0])) },
     uSeaDeep: { value: new THREE.Color(...(d.sea?.deep ?? [0, 0, 0])) },
     uTime: { value: 0 },
@@ -86,6 +89,7 @@ uniform vec4 uCrust;
 uniform vec4 uSea;
 uniform vec3 uSeaShallow;
 uniform vec3 uSeaDeep;
+uniform vec3 uStreet;
 uniform float uTime;
 
 // Cheap 3D value noise in [0, 1]: eight hashed corners, smoothly blended.
@@ -148,6 +152,16 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     float crack = (1.0 - smoothstep(0.0, width, abs(dnoise(p / uCrust.x) - 0.5))) * uCrust.y / width;
     col = mix(col, col * 0.4, crack);
     crackGlow = vec3(1.0, 0.42, 0.12) * uCrust.z * crack * (1.0 - smoothstep(uCrust.w, uCrust.w + 40.0, p.y));
+  }
+  if (uStreet.z > 0.0) {
+    // Asphalt within half an avenue of every block line, its edges softened to the pixel, and a dashed centre line.
+    vec2 off = abs(p.xz - uStreet.x * floor(p.xz / uStreet.x + 0.5));
+    float edge = max(footprint, 0.5);
+    vec2 road = 1.0 - smoothstep(uStreet.y * 0.5 - edge, uStreet.y * 0.5 + edge, off);
+    float asphalt = max(road.x, road.y);
+    col = mix(col, vec3(0.2, 0.2, 0.22) * (0.9 + 0.2 * dnoise(p * 0.3)), asphalt);
+    vec2 dash = step(0.5, fract(p.zx / 12.0)) * (1.0 - smoothstep(0.35, 0.35 + edge, off)) * (1.0 - vec2(road.y, road.x));
+    col = mix(col, vec3(0.85, 0.8, 0.55), max(dash.x, dash.y) * fade(6.0));
   }
   float grain = (dnoise(p / 12.0) - 0.5) * fade(12.0);
   if (uFine > 0.5) grain += (dnoise(p / 2.0) - 0.5) * fade(2.0);
