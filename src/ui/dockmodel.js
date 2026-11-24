@@ -91,11 +91,13 @@ export function foundLine(f) {
 
 /**
  * The Elite badge on a kit role's entry (`f` from encounterFacts), once `elites` (the record of kitted ships shot
- * down) holds one of it: the badge with the count, what its elites carry and a tip. Null before that, or for any other.
+ * down, aces too) holds one of it: the badge with the count, what its elites (and aces) carry and a tip. Null before
+ * that, or for any other.
  */
 export function eliteBadge(f, elites) {
   const count = f.elite ? timesDefeated(elites, f.id) : 0;
-  return count ? { badge: `Elite ×${count}`, carries: `Its elites carry ${f.elite.carries}.`, tip: f.elite.tip } : null;
+  if (!count) return null;
+  return { badge: `Elite ×${count}`, carries: [`Its elites carry ${f.elite.carries}.`, f.elite.aces].filter(Boolean).join(' '), tip: f.elite.tip };
 }
 
 /** The Encounters tab's header: how many of the encounters you have defeated. */

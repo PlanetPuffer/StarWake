@@ -136,19 +136,18 @@ export const ELITE_FROM = 4;
 export const eliteOdds = (s) => (s < ELITE_FROM ? 0 : Math.min(60, 15 * (s - ELITE_FROM + 1)) / 100);
 
 /**
- * `groups` with one of its kit-role groups (not the ace) made a lone elite, drawn from `rng`: a pack gives up one of
- * its ships, which flies first; unchanged when it has none.
+ * `groups` with one of its kit-role groups (not the ace) given a lone elite, drawn from `rng`: the group's `lead`, the
+ * first of it to spawn, is the elite, so a dart pack still arrives together. Unchanged when it has none.
  */
 function withLoneElite(rng, groups) {
   const kin = groups.filter((g) => Object.hasOwn(KITS, g.role) && !g.ace);
   if (kin.length === 0) return groups;
   const pick = rng.pick(kin);
-  return groups.flatMap((g) => (g !== pick ? [g]
-    : [{ ...g, count: 1, elite: true }, ...(g.count > 1 ? [{ ...g, count: g.count - 1 }] : [])]));
+  return groups.map((g) => (g === pick ? { ...g, lead: true } : g));
 }
 
 /** A bounty's ace is the first of these the sector's mix holds: the toughest raider about. */
-const ACE_ROLES = ['gunboat', 'frigate', 'sniper', 'strafer'];
+export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer']);
 
 /** One wave of `size` from `mix`: a dart pack of up to three, or one of any other role. */
 function planWave(rng, mix, size) {
@@ -171,16 +170,17 @@ function planWave(rng, mix, size) {
  * of up to three, or one of any other role. A role past its WAVE_CAP, or heavier than what is left of the wave,
  * becomes a dart pack. The sector's `twist` changes it: an elite wave is the last one, ELITE_SHARE of its size with
  * every group `elite`; a bounty's ace (`ace`, one of ACE_ROLES) joins the middle wave. With `eliteRng` (its own
- * fork, so the waves' rosters do not shift), from ELITE_FROM each other wave holds a lone elite with eliteOdds(s). With
- * `kitRng` (its own fork too) each elite group and the ace carry a `kit` from the roster (see kits.js), where the role
- * has one.
+ * fork, so the waves' rosters do not shift), from ELITE_FROM each other wave holds a lone elite with eliteOdds(s): one
+ * group's `lead`. With `kitRng` (its own fork too) each elite group, a lead and the ace carry a `kit` from the roster
+ * (see kits.js), where the role has one.
  */
 export function planWaves(rng, s, environment = null, { planet = false, twist = null, eliteRng = null, kitRng = null } = {}) {
   const mix = roleMix(s, environment);
   const total = waveCount(s, { planet });
   const waves = [];
+  const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
   for (let w = 0; w < total; w++) {
-    const elite = twist === 'elite' && w === total - 1;
+    const elite = w === eliteWave;
     const groups = planWave(rng, mix, elite ? Math.round(ELITE_SHARE * waveSize(s, w)) : waveSize(s, w));
     waves.push(elite ? groups.map((g) => ({ ...g, elite: true })) : groups);
   }
@@ -190,13 +190,12 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
   }
   if (eliteRng && s >= ELITE_FROM) {
     for (let w = 0; w < total; w++) {
-      const twistWave = twist === 'elite' && w === total - 1; // all elites already
-      if (eliteRng.chance(eliteOdds(s)) && !twistWave) waves[w] = withLoneElite(eliteRng, waves[w]);
+      if (eliteRng.chance(eliteOdds(s)) && w !== eliteWave) waves[w] = withLoneElite(eliteRng, waves[w]);
     }
   }
   if (kitRng) {
     for (const g of waves.flat()) {
-      const kit = g.elite || g.ace ? planKit(kitRng, g.role, g.ace === true) : null;
+      const kit = g.elite || g.ace || g.lead ? planKit(kitRng, g.role, g.ace === true) : null; // a lead's kit is its alone
       if (kit) g.kit = kit;
     }
   }

@@ -359,7 +359,7 @@ test("a sniper's or frigate's kit item waits its turn too: inside the gap the ac
 });
 
 test('a kitted gunner leads its target for its own gun: a rail elite hits a player crossing its line', () => {
-  const sim = arena();
+  const sim = arena({}, { enemySpread: 0 }); // no spread, so only the lead decides a hit
   sim.invincible = false;
   sim.player.dmg.hullMax = sim.player.dmg.hull = 1e6;
   const p = sim.player.flight;

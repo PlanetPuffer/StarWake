@@ -1716,12 +1716,13 @@ export function createSim({
 
   /**
    * An enemy's shot from its next gun, along `aim` (a turret's) or else its nose, spread a little: a bolt, or with
-   * `shot` (its kit primary's) that gun's bolt, slug or pellets. A rail slug goes unspread: its glint is the warning.
+   * `shot` (its kit primary's) that gun's bolt, slug or pellets. A rail slug spreads as a bolt does (unspread, it never
+   * missed); its glint is the warning.
    */
   function fireEnemy(ship, aim, shot = null) {
     const f = ship.flight;
     nextMuzzle(ship, _v);
-    const spread = shot?.kind === 'slug' ? 0 : tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1);
+    const spread = tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1);
     spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
     if (!shot) {
       _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
@@ -2513,12 +2514,7 @@ export function createSim({
     queue = waves[index].map((g) => ({ ...g }));
     const ambush = index === 0 && twist === 'ambush';
     if (ambush) sim.firstContact = false;
-    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: twistWave(index) });
-  }
-
-  /** Wave `index` is the elite twist's, every group of it elite (a lone elite in any other wave makes it none). */
-  function twistWave(index) {
-    return twist === 'elite' && index === waves.length - 1;
+    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: twist === 'elite' && index === waves.length - 1 });
   }
 
   function clearWave() {
@@ -2585,17 +2581,21 @@ export function createSim({
       const ahead = ambush ? findFlank(ambushSide *= -1) : sim.firstContact ? findSpawnAhead() : null;
       sim.firstContact = false;
       const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion);
+      const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
       for (const e of group) {
         e.wave = sim.waveIndex;
-        if (next.elite) toughen(e, ELITE_HULL);
-        e.elite = next.elite === true;
+        e.elite = next.elite === true || e === lead;
+        if (e.elite) toughen(e, ELITE_HULL);
         if (next.ace) {
           toughen(e, ACE_HULL);
           e.ace = aceRng.pick(ACE_NAMES);
         }
-        if (next.kit) armKit(e, next.kit);
+        if (next.kit && (!next.lead || e === lead)) armKit(e, next.kit);
       }
-      if (group.length > 0 && next.elite && !twistWave(sim.waveIndex)) emit({ type: 'eliteArrive', role: next.role }); // a lone elite
+      if (lead) {
+        next.lead = false; // the rest of the group, if it waits for room, flies plain
+        emit({ type: 'eliteArrive', role: next.role });
+      }
       next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
       if (next.count <= 0) queue.shift();
     }

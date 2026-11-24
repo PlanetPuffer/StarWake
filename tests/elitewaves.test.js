@@ -17,26 +17,26 @@ import { eliteBadge, foundLine } from '../src/ui/dockmodel.js';
 import { DT, arena, controls } from './simkit.js';
 
 const ENVS = ENVIRONMENTS;
-const lone = (waves) => waves.map((w) => w.filter((g) => g.elite));
-/** A wave's roster by role, whatever its groups: so a split dart pack counts as the pack it was. */
-const roster = (wave) => wave.reduce((r, g) => ({ ...r, [g.role]: (r[g.role] ?? 0) + g.count }), {});
+const lone = (waves) => waves.map((w) => w.filter((g) => g.lead));
+/** The waves with their lone elites' marks taken off. */
+const unmarked = (waves) => waves.map((w) => w.map(({ lead, ...g }) => g));
 
 test('the odds of a lone elite: none before sector 4, then 15% a sector more up to 60%', () => {
   assert.equal(ELITE_FROM, 4);
   assert.deepEqual([1, 3, 4, 5, 6, 7, 9, 12].map(eliteOdds), [0, 0, 0.15, 0.3, 0.45, 0.6, 0.6, 0.6]);
 });
 
-test('from sector 4 a space wave holds one lone elite at most, a single ship of a kit role; the roster is unchanged', () => {
+test('from sector 4 a space wave holds one lone elite at most, the lead of a kit role\'s group; the groups are unchanged', () => {
   for (let seed = 0; seed < 60; seed++) {
     for (const s of [4, 6, 9]) {
       for (const env of ENVS) {
         const plain = planWaves(createRng(seed), s, env);
         const waves = planWaves(createRng(seed), s, env, { eliteRng: createRng(seed + 1000) });
-        assert.deepEqual(waves.map(roster), plain.map(roster), `${seed} ${s} ${env}: the roster changed`);
+        assert.deepEqual(unmarked(waves), plain, `${seed} ${s} ${env}: the groups changed`);
         for (const elites of lone(waves)) {
           assert.ok(elites.length <= 1, `${seed} ${s} ${env}: two elites in a wave`);
           for (const g of elites) {
-            assert.equal(g.count, 1, 'an elite flies alone');
+            assert.ok(!g.elite && !g.ace);
             assert.ok(Object.hasOwn(KITS, g.role), `${g.role} has no kit`);
           }
         }
@@ -47,23 +47,17 @@ test('from sector 4 a space wave holds one lone elite at most, a single ship of 
 
 test('below sector 4, and with no elite stream, no wave holds an elite', () => {
   for (let seed = 0; seed < 40; seed++) {
-    for (const s of [1, 2, 3]) assert.ok(planWaves(createRng(seed), s, 'belt', { eliteRng: createRng(seed) }).flat().every((g) => !g.elite));
-    assert.ok(planWaves(createRng(seed), 8, 'belt').flat().every((g) => !g.elite));
+    for (const s of [1, 2, 3]) assert.ok(planWaves(createRng(seed), s, 'belt', { eliteRng: createRng(seed) }).flat().every((g) => !g.elite && !g.lead));
+    assert.ok(planWaves(createRng(seed), 8, 'belt').flat().every((g) => !g.elite && !g.lead));
   }
 });
 
-test('a dart pack gives up one of its darts to be the elite', () => {
-  let split = 0;
-  for (let seed = 0; seed < 200 && split === 0; seed++) {
-    for (const w of planWaves(createRng(seed), 8, 'belt', { eliteRng: createRng(seed) })) {
-      const i = w.findIndex((g) => g.elite && g.role === 'dart');
-      if (i < 0 || w[i + 1]?.role !== 'dart') continue;
-      assert.equal(w[i].count, 1);
-      assert.ok(!w[i + 1].elite && w[i + 1].count >= 1);
-      split++;
-    }
+test('a dart pack can carry the lone elite, kept whole', () => {
+  const packs = [];
+  for (let seed = 0; seed < 200; seed++) {
+    for (const w of planWaves(createRng(seed), 8, 'belt', { eliteRng: createRng(seed) })) packs.push(...w.filter((g) => g.lead && g.role === 'dart'));
   }
-  assert.ok(split > 0, 'no dart pack split');
+  assert.ok(packs.some((g) => g.count > 1), 'no pack led by an elite');
 });
 
 test('the share of waves with an elite follows the odds', () => {
@@ -72,7 +66,7 @@ test('the share of waves with an elite follows the odds', () => {
     for (let seed = 0; seed < 400; seed++) {
       for (const w of planWaves(createRng(seed), s, 'belt', { eliteRng: createRng(seed + 7) })) {
         waves++;
-        if (w.some((g) => g.elite)) withElite++;
+        if (w.some((g) => g.lead)) withElite++;
       }
     }
     const share = withElite / waves;
@@ -86,7 +80,8 @@ test("the elite twist's wave stays all elites and gains no lone one; the other w
     const plain = planWaves(createRng(seed), 7, 'belt', { twist: 'elite' });
     const waves = planWaves(createRng(seed), 7, 'belt', { twist: 'elite', eliteRng: createRng(seed) });
     assert.deepEqual(waves.at(-1), plain.at(-1));
-    others += waves.slice(0, -1).filter((w) => w.some((g) => g.elite)).length;
+    assert.ok(waves.at(-1).every((g) => !g.lead), 'a lone elite in the twist wave');
+    others += waves.slice(0, -1).filter((w) => w.some((g) => g.lead)).length;
   }
   assert.ok(others > 0);
 });
@@ -95,19 +90,19 @@ test('a lone elite carries a kit at the elite level, and never takes the bounty 
   for (let seed = 0; seed < 80; seed++) {
     const waves = planWaves(createRng(seed), 7, 'belt', { twist: 'bounty', eliteRng: createRng(seed), kitRng: createRng(seed + 5) });
     for (const g of waves.flat()) {
-      if (g.elite) assert.equal(g.kit?.level, 1);
-      assert.ok(!(g.elite && g.ace), 'an ace made an elite');
+      if (g.lead) assert.equal(g.kit?.level, 1);
+      assert.ok(!(g.lead && g.ace), 'an ace made an elite');
     }
   }
 });
 
 // ---- In the sim ----
 
-/** A sector-`s` sim (invincible) in the belt whose wave `w` holds a lone elite, with that wave's elite group. */
-function loneSim(s = 7, w = 0) {
-  for (let seed = 1; seed < 500; seed++) {
+/** A sector-`s` sim (invincible) in the belt whose wave `w` holds a lone elite (in a group `which` takes), with its group. */
+function loneSim(s = 7, w = 0, which = () => true) {
+  for (let seed = 1; seed < 800; seed++) {
     const sim = createSim({ seed, environment: 'belt', sector: { number: s, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null } });
-    const g = sim.waves[w].find((x) => x.elite);
+    const g = sim.waves[w].find((x) => x.lead && which(x));
     if (g) { sim.invincible = true; return { sim, g }; }
   }
   throw new Error('no seed');
@@ -134,6 +129,17 @@ test('a lone elite arrives as an elite with its kit, says so by role, and its wa
   const e = sim.enemies.find((x) => x.alive && x.elite);
   assert.equal(e.role, g.role);
   assert.ok(e.kit, 'it flies with no kit');
+});
+
+test('a dart pack led by a lone elite arrives together: one elite with a kit, its packmates plain', () => {
+  const { sim } = loneSim(7, 0, (g) => g.role === 'dart' && g.count === 3);
+  toSpawned(sim, 0);
+  const pack = sim.enemies.filter((e) => e.alive && e.role === 'dart' && e.wave === 0);
+  const spawnedWith = pack.filter((e) => e.flight.position.distanceTo(pack.find((x) => x.elite).flight.position) < 200);
+  assert.equal(pack.filter((e) => e.elite).length, 1);
+  assert.ok(pack.find((e) => e.elite).kit);
+  assert.ok(pack.filter((e) => !e.elite).every((e) => !e.kit && !e.elite));
+  assert.equal(spawnedWith.length, 3, 'the pack came apart');
 });
 
 test("the elite twist's wave says ELITE, with no arrival message per ship", () => {
@@ -219,6 +225,14 @@ test("a kit role's entry names what its elites carry and from which sector; any 
   }
   assert.ok(/pulse/i.test(encounterFacts('dart').elite.carries));
   assert.ok(/lance/i.test(encounterFacts('sniper').elite.carries));
+  assert.match(encounterFacts('strafer').elite.carries, /EMP burst/, 'EMP lower-cased');
+  const frigate = encounterFacts('frigate').elite;
+  assert.doesNotMatch(frigate.carries, /EMP/);
+  assert.match(frigate.aces, /bulwark shield or nova shield/);
+  assert.match(frigate.aces, /EMP burst/, "a frigate ace's wider pick is not named");
+  assert.match(frigate.tip, /Its EMP/, 'a frigate ace may carry an EMP, and the tip says nothing');
+  assert.equal(encounterFacts('dart').elite.aces, null, 'a dart is never an ace');
+  assert.equal(eliteBadge(encounterFacts('dart'), { dart: 1 }).carries, `Its elites carry ${encounterFacts('dart').elite.carries}.`);
   for (const id of ['leech', 'flak', 'carrier']) assert.equal(encounterFacts(id).elite, null, id);
 });
 
@@ -228,7 +242,7 @@ test("the Elite badge shows on a kit role's entry once one of its elites is down
   assert.equal(eliteBadge(f, { strafer: 3 }), null);
   const b = eliteBadge(f, { gunboat: 3 });
   assert.equal(b.badge, 'Elite ×3');
-  assert.equal(b.carries, `Its elites carry ${f.elite.carries}.`);
+  assert.equal(b.carries, `Its elites carry ${f.elite.carries}. ${f.elite.aces}`);
   assert.equal(b.tip, f.elite.tip);
   assert.equal(eliteBadge(encounterFacts('leech'), { leech: 2 }), null, 'a creature has no elites');
 });
@@ -238,4 +252,32 @@ test('the Found line names where elites join a kit role', () => {
   assert.doesNotMatch(foundLine(encounterFacts('jelly')), /Elites/);
   assert.equal(foundLine(encounterFacts('carrier')), 'The boss of any sector, drawn for each run');
   assert.equal(foundLine(encounterFacts('jelly')), 'Star corona · Nebula · from sector 2');
+});
+
+/** The damage per second `role` deals to a still player with a huge hull over `seconds` (60: a secondary has time to recharge; kitted with `kit`, if any). */
+function dealtBy(role, kit, seed, seconds = 60) {
+  const sim = arena({}, {}, seed);
+  sim.invincible = false;
+  const d = sim.player.dmg;
+  d.hull = d.hullMax = 1e7;
+  d.shield = d.shieldMax = 0;
+  const f = sim.player.flight;
+  const e = sim.spawnEnemy(role, f.position.clone().addScaledVector(forwardOf(f.quaternion, new Vector3()), 300));
+  if (kit) { e.elite = true; sim.armKit(e, kit); }
+  e.dmg.hull = e.dmg.hullMax = 1e7; // it fights the whole time
+  for (let i = 0; i < Math.round(seconds / DT); i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  return (1e7 - d.hull) / seconds;
+}
+
+test("a lone elite's damage per second stays within the budget of about 1.5 times its role's (a rail slug misses as bolts do)", () => {
+  const seeds = [1, 2, 3, 4, 5, 6];
+  const mean = (f) => seeds.reduce((t, s) => t + f(s), 0) / seeds.length;
+  const rail = { primary: 'rail', secondaries: [], module: 'repair', shield: null, level: 1 };
+  const plainBoat = mean((s) => dealtBy('gunboat', null, s));
+  assert.ok(mean((s) => dealtBy('gunboat', rail, s)) <= 1.5 * plainBoat, 'a rail gunboat out of budget');
+  for (const role of ['dart', 'strafer', 'gunboat', 'sniper', 'frigate']) {
+    const plain = mean((s) => dealtBy(role, null, s));
+    const kitted = mean((s) => dealtBy(role, planKit(createRng(s * 13 + 1), role), s));
+    assert.ok(kitted <= 1.75 * plain, `${role}: ${kitted.toFixed(2)} against ${plain.toFixed(2)}`);
+  }
 });

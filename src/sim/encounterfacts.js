@@ -10,9 +10,9 @@ import { ROLE_STATS } from './ai.js';
 import { bossParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { ELITE_FROM, PLANET_FROM, bossPool, roleMix } from './run.js';
+import { ACE_ROLES, ELITE_FROM, PLANET_FROM, bossPool, roleMix } from './run.js';
 import { ITEMS } from './arsenal.js';
-import { KITS, KIT_MODULES } from './kits.js';
+import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
 import { POINTS } from './world.js';
 
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
@@ -186,9 +186,9 @@ function foundOf(id, section) {
   return { from, places: [...envs.map((e) => ENVIRONMENT_NAMES[e]), ...(id === 'mimic' ? ['Lying dormant on planet surfaces'] : [])] };
 }
 
-/** `ids` by item name, lower case, as "a, b or c". */
+/** `ids` by item name, lower case but for a name in capitals (EMP), as "a, b or c". */
 function orList(ids) {
-  const names = ids.map((id) => ITEMS[id].name.toLowerCase());
+  const names = ids.map((id) => ITEMS[id].name.split(' ').map((w) => (w === w.toUpperCase() ? w : w.toLowerCase())).join(' '));
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0];
 }
 
@@ -197,14 +197,18 @@ const EMP_TIP = ' Its EMP wipes a missile closing on it while you are outside it
 
 /**
  * What a kit role's elites are, null for any other: from which sector a lone one joins a wave, what they may carry
- * (read from KITS: the primary, the secondary, then the module; overdrive only with a primary) and a tip.
+ * (read from KITS: the primary, the secondary, then the module; overdrive only with a primary), what more its ace may
+ * carry (for one of ACE_ROLES; else null), and a tip.
  */
 function eliteOf(id) {
   if (!Object.hasOwn(KITS, id)) return null;
   const { primary, secondaries } = KITS[id];
   const modules = KIT_MODULES.filter((m) => m !== 'overdrive' || primary.length > 0);
   const carries = [primary, secondaries, modules].filter((ids) => ids.length > 0).map(orList).join('; ');
-  return { from: ELITE_FROM, carries, tip: ELITE_TIP + (secondaries.includes('emp') ? EMP_TIP : '') };
+  const wider = ACE_ROLES.includes(id) ? aceSecondaries(id).filter((s) => !secondaries.includes(s)) : null;
+  const aces = wider ? `An ace also carries a ${orList(ACE_SHIELDS)}${wider.length ? `, and may carry ${orList(wider)}` : ''}.` : null;
+  const emp = secondaries.includes('emp') || Boolean(wider?.includes('emp'));
+  return { from: ELITE_FROM, carries, aces, tip: ELITE_TIP + (emp ? EMP_TIP : '') };
 }
 
 /** A boss's kinds of part, in the order the sim adds them (see bossparts.js); each with what it is and its weaknesses. */
