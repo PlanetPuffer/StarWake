@@ -210,3 +210,9 @@ it), and add new deferred findings here in the PR that defers them.
   the test's product check is worked out from the variants under test (only the hard-coded counts are outside it).
 - `variantsOf` (dock.js) rebuilds the list up to three times a render, each re-running `planShip` for a role's
   designs; cache it per entry and elite count.
+
+## Consumables, part 2
+- The warp shop's strip is not yet checked in the browser: its look, the layout either side of the 1100 px stacking point, and Tab and Enter through the offers (a held Enter is stopped from repeating by a `keydown` listener in `route.js`, which no test reaches: the route screen's DOM has no test harness).
+- A purchase that fills a kind disables its button, and keyboard focus drops to the page; a Tab-and-Enter buyer has to Tab back in. Moving focus to the next enabled offer (or using `aria-disabled` so the button keeps focus) would fix it.
+- "A purchase never shifts the route cards" holds by construction (each draw hashes its own label, and `routeCards` reads neither `spent` nor the carry); nothing pins `routeCards`' output for a fixed seed, so a change to it would go unnoticed by these tests. A golden test of a few seeds' cards would pin it.
+- `offerText` gives an `'unknown'` refusal no words, leaving its button enabled; the strip only shows the warp's own offers, so it never sees one.

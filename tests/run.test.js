@@ -275,7 +275,7 @@ test('advanceRun carries score, kills and hull with the 20% repair, counts only 
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false, defeated: {}, elites: {}, planet: false, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, sectorScore: 0, twistCredits: 0,
-    consumables: [], pick: 0, took: {},
+    consumables: [], pick: 0, took: {}, spent: 0,
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
@@ -303,7 +303,7 @@ test('endRun pays score ÷ 10 + 100 per cleared sector + chips, and sets the bes
   assert.equal(r.summary.credits, 345 + 200 + 75);
   assert.deepEqual(r.summary, {
     score: 3456, best: 3456, newBest: true, sector: 3, sectorsCleared: 2, kills: 12, credits: 620,
-    fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, assisted: false,
+    fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, spent: 0, assisted: false,
   });
   assert.equal(r.progress.credits, 720);
   assert.equal(r.progress.best, 3456);
@@ -338,7 +338,7 @@ test('a saved run summary is repaired field by field, or dropped when it is not 
   for (const junk of [null, undefined, 'run', 42, []]) assert.equal(mergeSummary(junk), null);
   assert.deepEqual(mergeSummary({ score: -5, best: 'lots', newBest: 'yes', sector: 0, kills: 3.7, credits: NaN, assisted: 1 }), {
     score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
-    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, assisted: false,
+    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, spent: 0, assisted: false,
   });
 });
 

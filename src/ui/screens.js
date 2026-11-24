@@ -1,6 +1,6 @@
 // Title, pause and run-summary screens. The markup lives in the page template so the title
 // shows while Three.js is still loading; this wires it up.
-import { scoreText } from './hud.js';
+import { scoreText, signedText } from './hud.js';
 import { MODULE_KEYS, NEXT_KEY, USE_KEY } from '../input/input.js';
 import { MAX_MODULE_SLOTS } from '../sim/loadout.js';
 
@@ -14,20 +14,23 @@ export function controlKeys() {
   };
 }
 
-/** The run summary's rows, label and value, in the order the screen lists them. */
+/**
+ * The run summary's rows, label and value, in the order the screen lists them: the credits are the net, what the run
+ * earned less what the warp shop was paid, so they may be below 0.
+ */
 export function summaryRows(s) {
-  const plus = (n) => `+${scoreText(n)}`;
   const rows = [
     ['Score', s.newBest ? `${scoreText(s.score)} · NEW BEST` : scoreText(s.score)],
     ['Best', scoreText(s.best)],
     ['Sectors cleared', String(s.sectorsCleared)],
     ['Kills', String(s.kills)],
-    ['Credits earned', plus(s.credits)],
-    ['From score', plus(s.fromScore)],
-    ['From sectors', plus(s.fromSectors)],
-    ['From chips', plus(s.fromChips)],
+    ['Credits earned', signedText(s.credits)],
+    ['From score', signedText(s.fromScore)],
+    ['From sectors', signedText(s.fromSectors)],
+    ['From chips', signedText(s.fromChips)],
   ];
-  if (s.fromTwists > 0) rows.push(['From twists', plus(s.fromTwists)]);
+  if (s.fromTwists > 0) rows.push(['From twists', signedText(s.fromTwists)]);
+  if (s.spent > 0) rows.push(['Warp shop', signedText(-s.spent)]);
   if (s.assisted) rows.push(['Assisted run', 'no best score']);
   return rows;
 }

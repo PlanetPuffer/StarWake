@@ -825,6 +825,21 @@ All notable changes to Starwake are recorded here. The format follows
     and says what it did ("REPAIR KIT · +40 HULL"); a scanner pulse sweeps a
     ring out, and an overcharge makes the ship's lights pulse.
   - Debug key `Shift+R` fills the carry (an assisted run).
+- **The warp shop** (consumables, the second part): the route screen shows a
+  strip beside the cards offering three consumables at each warp, at 1.25×
+  the hangar's price rounded up to 5 (repair kit and overcharge cell 190,
+  shield cell 125, scanner pulse 150). The offers change from warp to warp and
+  replay with the run's seed; the route cards are drawn as before.
+  - **One wallet:** it spends your banked credits plus what this run has
+    earned so far (score ÷ 10, sectors cleared, chips and twists, the sector
+    just flown included), shown as "CREDITS 3,240 · BANK 2,100 + THIS RUN
+    1,140". The bank pays only when the run banks, and never falls below 0.
+  - A click buys one, straight into your carry: again while it is under its
+    cap of 3, or a new kind while you have a free kind slot. Bought ones left
+    over when the run banks go to your stock. The shop has no number keys, so
+    picking a card never buys; Tab and Enter reach it.
+  - The run summary gains a "Warp shop" line with what you paid; the credits
+    earned are what is left, below 0 when you spent banked credits.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

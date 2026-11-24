@@ -420,6 +420,8 @@ export function bossBar(sim) {
 
 /** A score as the HUD and the screens print it, grouped in thousands. */
 export const scoreText = (n) => n.toLocaleString('en-US');
+/** An amount with its sign: +1,140, or −300 with a true minus. */
+export const signedText = (n) => `${n < 0 ? '−' : '+'}${scoreText(Math.abs(n))}`;
 
 /** The combo multiplier, shown only once it is above ×1. */
 export const comboText = (sim) => (sim.combo > 1 ? `×${sim.combo}` : '');

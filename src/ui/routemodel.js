@@ -1,8 +1,10 @@
-// The route screen's words and its one rule, apart from the page: what each card says, and that no card can be
-// chosen until the cards have faded in (so a click or key held over from the gate picks nothing).
+// The route screen's words and its one rule, apart from the page: what each card and the warp shop say, and that
+// no card can be chosen and nothing bought until the cards have faded in (so a click or key held over from the gate
+// does nothing).
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
-import { BOSS_NAMES } from './hud.js';
+import { BOSS_NAMES, scoreText, signedText } from './hud.js';
 import { TWISTS, bountyFor } from '../sim/twists.js';
+import { ITEMS } from '../sim/arsenal.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
@@ -30,16 +32,41 @@ export function cardLines(card, sector) {
 }
 
 /**
- * The choice between `cards`: `tick(dt)` with the time on the screen, and `choose(i)` the card picked, or null before
- * ROUTE_DELAY has passed, for no such card, or once a card has been chosen.
+ * The warp shop's wallet line (see warpshop.js walletOf): the total, then the bank and what this run has earned, with a
+ * minus once the run has spent more than it earned.
+ */
+export function walletText({ bank, run, total }) {
+  return `CREDITS ${scoreText(total)} · BANK ${scoreText(bank)} + THIS RUN ${run < 0 ? signedText(run) : scoreText(run)}`;
+}
+
+/** Why an offer can't be bought, as its button says it (see warpshop.js offerRefusal). */
+const REFUSALS = { credits: 'NOT ENOUGH CREDITS', full: 'CARRY FULL', slots: 'NO FREE SLOT' };
+
+/**
+ * An offer's words (see warpshop.js warpShop): its `name`, its `price`, how many you carry (`held`, null for none)
+ * and why it can't be bought now (`refusal`, null when it can).
+ */
+export function offerText({ id, price, held, reason }) {
+  return {
+    name: ITEMS[id].name.toUpperCase(), price: scoreText(price), held: held > 0 ? `CARRYING ${held}` : null,
+    refusal: reason ? REFUSALS[reason] ?? null : null,
+  };
+}
+
+/**
+ * The choice between `cards`: `tick(dt)` with the time on the screen; `open()` while the screen takes a choice or a
+ * purchase, from ROUTE_DELAY until a card is chosen; `choose(i)` the card picked, or null while it is not open or for
+ * no such card.
  */
 export function createRouteState(cards) {
   let shown = 0;
   let chosen = false;
+  const open = () => !chosen && shown >= ROUTE_DELAY;
   return {
     tick(dt) { shown += dt; },
+    open,
     choose(i) {
-      if (chosen || shown < ROUTE_DELAY || !cards[i]) return null;
+      if (!open() || !cards[i]) return null;
       chosen = true;
       return cards[i];
     },

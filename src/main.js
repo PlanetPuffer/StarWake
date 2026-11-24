@@ -21,6 +21,7 @@ import { armedLoadout, buy, chooseShip, launchCarry, mergeProgress, resetProgres
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addDefeats } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, sectorOptions } from './sim/run.js';
+import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf } from './sim/flight.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
@@ -438,7 +439,20 @@ function enterRoute() {
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
-  routeScreen.show(routeCards(run), run.sector + 1);
+  routeScreen.show(routeCards(run), run.sector + 1, warpShop(run, sim, progress));
+}
+
+/**
+ * Buy one in the warp shop: the run pays (when it banks) and the carry gains it at once. The run is not yet advanced
+ * and the sim is frozen in the warp, so the carry goes on the sim's player, where advanceRun and endRun read it.
+ */
+function buyInWarp(id) {
+  const r = buyOffer(run, sim, progress, id);
+  if (!r.ok) return;
+  run = r.run;
+  sim.player.consumables = r.consumables;
+  audio.pickup('consumable');
+  routeScreen.setShop(warpShop(run, sim, progress));
 }
 
 /** A card is chosen: the run goes the way it names. */
@@ -602,7 +616,7 @@ function debugKey(e) {
   }
 }
 
-const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute });
+const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });
 
 const screens = createScreens(document.getElementById('screen'), {
   onStart: openHangar,

@@ -71,7 +71,12 @@ sectors that get harder until your ship is destroyed. There is no respawn.
 - Through the gate you are in the **warp tunnel**, and the **route screen**
   offers the next sector's cards: each names its environment, its planet if it
   is a planet sector, and its boss. Click one or press its number; the screen
-  waits, so take a break there. A **planet sector** says so on arrival and
+  waits, so take a break there. Beside the cards the **warp shop** offers
+  three consumables at 1.25× the hangar's price: click one (or Tab to it and
+  press Enter) to buy it straight into your carry, under its cap of 3 or into
+  a free kind slot. It spends one wallet, your banked credits plus what this
+  run has earned so far; the bank pays when the run ends, and what you bought
+  but didn't use goes to your stock. A **planet sector** says so on arrival and
   marks its planet from the start, dimmed until its one wave is down; then
   dive into the atmosphere to fight on the surface.
 - From sector 2 about half the cards carry a **twist**, named on the card with
