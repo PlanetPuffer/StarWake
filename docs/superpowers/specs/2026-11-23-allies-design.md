@@ -1,44 +1,58 @@
 # Allies: wingmen you call, a patrol you meet, a freighter you save
 
-Designed 2026-11-23, after the routes and planets designs. Nothing here has been put to the owner yet: every choice
-is the designer's and is marked *(My call)*. They are gathered at the end, under "Calls for the owner to check".
+Designed 2026-11-23, after the routes and planets designs. Revised 2026-11-24 with the owner's review: allies on
+planet surfaces, wingmen that fight on their own, elite allies, wingmen in every player ship, a redrawn Wingman
+drone, and the beacon as a consumable (see `2026-11-24-consumables-design.md`). **Approved by the owner on
+2026-11-24**, with the designer's calls.
+
+Each choice is marked *(Owner)* when the owner made it and *(My call)* when the designer did. The designer's calls
+the owner has not yet seen are gathered at the end, under "Calls for the owner to check".
 
 ## Intent
 
 The owner's words:
 - "we need some kind of game design for friendly ships (when they appear, whether its by chance, or we can call them
   (as a single use?)"
+- On how wingmen behave: "We don't want it to act as another drone."
 
 The why: today every ship in a sector except yours is hostile. The nearest thing to an ally is the Wingman drone
 module (`ITEMS.drone`, `stepDrone` in `src/sim/world.js`, `src/render/drone.js`): a glowing octahedron eased onto a
 fixed station beside you that fires at `player.target`. Nothing can hit it and nothing fights it. Allies should be
-ships: they fly, they draw fire and they can be lost. They come both ways the owner named, called and by chance.
-*(My call: both ways.)*
+ships: they fly, they draw fire and they can be lost. They should also fight like pilots with minds of their own, not
+like a second drone on your wing. They come both ways the owner named, called and by chance. *(My call: both ways.)*
 
 ## Goals
 
-1. **Called:** a single-use **wing beacon**, bought in the hangar. In a run, press Q and two wingmen warp in for about
-   40 s, or until they are shot down.
-2. **By chance, on the route:** an **Allied patrol** twist. Two wingmen fly with you for the whole sector, and the
-   twist's reward is a cut, not a bonus.
+1. **Called:** the **wing beacon**, a consumable (consumables design). Select it with R and press F, and two wingmen
+   warp in for about 40 s, or until they are shot down. It works in space and on a planet's surface. *(Owner)*
+2. **By chance, on the route:** an **Allied patrol** twist. Two wingmen fly with you for the whole sector, down to the
+   surface too, and the twist's reward is a cut, not a bonus.
 3. **By chance, mid-sector:** a **Distress call**. An allied freighter drops out of warp under attack. Keep it alive
    until it jumps, and it pays a bonus.
-4. **You direct them by targeting.** Wingmen attack what you target and break off to clear your tail. No orders menu.
-5. **Readable at a glance.** Allies have their own colour, their own HUD markers and a small roster of their hull.
-6. **Help, never carry.** Allies make a fight easier, and your own guns still win it.
+4. **They fight on their own.** A wingman turns on whoever shot it, roams the fight hunting enemies, and only flies
+   with you when nothing is left to fight. Your target is a nudge, not an order: a hunting wingman favours the enemy
+   the HUD brackets over others nearby. Each wingman has its own temperament, so no two act alike. *(Owner)*
+5. **Sometimes an elite.** An arrival is sometimes one elite wingman in place of two, carrying a kit from your own
+   roster. *(Owner)*
+6. **Readable at a glance.** Allies have their own colour, their own HUD markers and a small roster of their hull.
+7. **Help, never carry.** Allies make a fight easier, and your own guns still win it.
 
 ## Non-goals
 
-- **Orders, formations to pick, or ally upgrades.** Targeting is the only control. *(My call)*
+- **Orders, formations to pick, or ally upgrades.** There is no orders menu; your target only nudges a hunting
+  wingman. *(My call)*
 - **Allies that last between runs:** no crew, no levels, no names kept from run to run. *(My call)*
-- **Allies on a planet's surface.** They fly the space legs only (see Constraints). *(My call)*
-- **Changing the Wingman drone module.** It stays as it is (see the calls at the end). *(My call)*
-- **Allies picking up drops.** Hull patches and chips are yours alone.
+- **Changing what the Wingman drone does.** Its behaviour stays exactly as it is; only its look is redrawn (see
+  "The Wingman drone, redrawn"). *(Owner)*
+- **Allies picking up drops.** Hull patches, chips and consumables are yours alone.
+- **Wingmen attacking ground targets.** On a surface they fight the flyers; the ground targets stay yours, so the
+  surface objective stays your job. *(My call)*
 
 ## Anti-goals: failures even if everything works
 
 - **A wing that wins the fight for you.** If a sector can be cleared by circling while the wing works, they are too
   strong.
+- **A wing that acts as one more drone:** glued to a station beside you, firing at whatever you target. *(Owner)*
 - **Mistaking an ally for an enemy,** or the other way round, in a furball or at the edge of the screen.
 - **Friendly fire.** Your shots never hurt an ally, and theirs never hurt you.
 - **A wing that hides the enemy.** Allies never crowd your view or the HUD.
@@ -47,14 +61,15 @@ ships: they fly, they draw fire and they can be lost. They come both ways the ow
 
 ## Constraints
 
-- **Everything comes from the seed:** the wingmen's ships, liveries and callsigns, the patrol and the distress call,
-  each from its own `createRng(seed).fork(...)` stream, so the existing streams (`waves`, `drops`, `ace`…) are not
-  shifted. A beacon press is player input like any other.
+- **Everything comes from the seed:** the wingmen's ships, liveries, callsigns and temperaments, the elite rolls, the
+  patrol and the distress call, each from its own `createRng(seed).fork(...)` stream, so the existing streams
+  (`waves`, `drops`, `ace`…) are not shifted. Elite allies' kits come from a fork of their own, `wing kits`, so a kit
+  never shifts a plain wingman's draws. *(My call)* A beacon press is player input like any other.
 - **The sim stays node-testable.** The wing's behaviour is pure, in a new `src/sim/wing.js` beside `ai.js`, with no
-  DOM or WebGL. No import cycles (`tests/imports.test.js`): `ai.js` reads the wing as data and never imports `wing.js`.
-- **The surface:** twists already apply to space legs only (routes design). Allies follow the same rule, so no
-  ground-target or pull-up work is needed. *(My call)*
-- **Saved progress** gains a beacon count. `mergeProgress` repairs it like every other field; an old save holds 0.
+  DOM or WebGL. No import cycles (`tests/imports.test.js`): `wing.js` may import from `ai.js` (the pull-up, below),
+  and `ai.js` reads the wing as data and never imports `wing.js`.
+- **Saved progress** gains nothing of its own: the beacon is a consumable, so its count lives in the consumables
+  stock (consumables design), which `mergeProgress` repairs.
 - **Each PR has a CHANGELOG `[Unreleased]` entry,** and the README describes allies. This is new, backward-compatible
   behaviour: the next release is a **minor** bump.
 - **The naming clash:** `ai.js` already says "ally" for an enemy's fellow enemies (`ALLY_RANGE`, the shield drone's
@@ -72,18 +87,26 @@ ships: they fly, they draw fire and they can be lost. They come both ways the ow
   - C. Drone-style escorts, eased onto stations and never hit. Cheapest, but they can't draw fire or be shot down,
     which is half of what makes them allies.
 - **How you call them:**
-  - **A. A consumable beacon on its own key, picked.** It costs no module slot, so it never competes with E and F.
-    *(My call)*
+  - **A. A consumable, used with the consumables key, picked.** *(Owner, in the consumables design)* It costs no
+    module slot and shares one key, F, with every other consumable.
   - B. A module with a cooldown. That is the Wingman drone again, and it takes a slot.
   - C. Route cards only. Calling them was half the owner's ask.
+- **How a wingman picks what to do:**
+  - **A. Its own fight first, then hunting with your target as a nudge, then your wing, each with a temperament,
+    picked.** *(Owner)* They read as pilots, and no two act alike.
+  - B. An engage order led by you: clear your tail, then your target, then its own attacker, then formation. It works,
+    but it is a drone with more hull: it acts only as your extension.
+  - C. A fixed formation that fires at what crosses its nose. Cheapest, and the least alive.
 
 ## The design
 
 ### Wingmen
 
-- **Their ships:** drawn by `planShip` from one of the three player designs (wayfarer, interceptor, gunship) with the
-  stock guns (`loadout` null), picked from the wing's stream, so allies read as your kind of ship, never a raider.
-  *(My call)*
+- **Their ships** *(Owner)*: drawn **evenly at random from every player ship type** in `SHIP_IDS` / `SHIPS`
+  (`src/sim/progress.js`), from the wing's stream, with no weighting toward the newest. Today that is the Wayfarer,
+  Interceptor and Gunship; the ships design's Tender, Nightjar and Mattock join on their own once they are in
+  `SHIP_IDS`. A plain wingman flies its ship's stock guns: `planShip(rng, shipId)` with no loadout, which gives a
+  player design the pulse blasters' muzzles. An elite carries its kit (below).
 - **Their livery:** a new `ally` faction in `src/gen/palettes.js`, painted worn like yours, its glow and hull rim the
   **ally colour**, a deep azure (about `0x3d8bff`). *(My call)* The code already makes blue your side's colour: your
   glow is a pale cyan (`0x8fe8ff`–`0x9fd8ff`), so is the drone's (`0x8ff0ff`), and the readable-enemies design keeps
@@ -95,26 +118,109 @@ ships: they fly, they draw fire and they can be lost. They come both ways the ow
   *(My call)*
 - **Toughness:** a hull of about 80 and a shield of about 40 with a standard shield's regen. Their hull and damage
   rise with the sector at half the rate of the enemies' `difficulty`, so they fade from strong to supporting as a run
-  goes on. *(My call)*
-- **Their flight:** a real flight state (`createFlightState`) with your tuning's flight numbers times their ship's
-  `SHIPS` multipliers. Their boost never runs out, so they can always catch up, and they avoid rocks and bodies with
-  the enemies' `avoidance`. *(My call)*
-- **Formation:** loose, not the drone's rigid station. There are two stations, about 30 left and right of you, 6 up
-  and 25 back; a third and fourth wingman (a beacon in a patrol sector) fly further out at about 55. Each flies to a
-  point led ahead of its station, so it banks and lags like a ship rather than snapping. Allies never bump you or each
-  other; within about 15 they push apart, as `separation` does for enemies. *(My call)*
-- **Engaging:** each wingman re-picks about every 0.5 s, keeping its choice unless a higher one appears:
-  1. **Break:** the nearest enemy that is attacking you from within about 250, in your rear 120° ("on your tail");
-  2. **Your target:** `player.target`, the enemy the HUD brackets, which is how you direct them;
-  3. **Its own attacker:** an enemy attacking this wingman, within about 300;
-  4. **Formation:** hold station, firing only at an enemy that crosses a narrow cone ahead.
+  goes on. *(My call)* The ship's own multipliers do not change a wingman's hull: a Gunship wingman is as tough as a
+  Nightjar one, so the draw changes the look and the flight, not the strength. *(My call)*
+- **Their flight:** a real flight state (`createFlightState`) with the tuning's stock flight numbers times their ship's
+  `SHIPS` speed, turn and boost multipliers. Your Engines and Boost upgrades don't carry over, so the wing grows only
+  with the sector, at the half rate below. *(My call)* Their boost never runs out, so they can always catch up, and they avoid
+  rocks and bodies with the enemies' `avoidance`. They never bump you or each other: within about 15 they push apart,
+  as `separation` does for enemies. *(My call)*
+- **Their guns:** bolts with the drone's firing logic (`trigger`, `leadTarget`): about 4 a second, 6 damage, a reach
+  of 450 and a 6° fire cone, with `damageKind` energy so matchups apply. Their bolts are owner `'wing'`. *(My call)*
 
-  *(My call: the order, and defending you before your target.)*
-- **Leash and guns:** a wingman more than about 900 from you breaks off and rejoins; it never attacks a dormant mimic.
-  It fires bolts with the drone's firing logic (`trigger`, `leadTarget`): about 4 a second, 6 damage, a reach of 450
-  and a 6° fire cone, with `damageKind` energy so matchups apply. Their bolts are owner `'wing'`. *(My call)*
+### How a wingman fights *(Owner)*
+
+A wingman re-picks what it is doing every so often (its temperament's re-pick time) and takes the first of these
+that applies. It keeps its current choice unless a better one clearly beats it, so it never flickers.
+
+1. **Its own attacker.** The enemy that last hurt this wingman, within the last ~3 s, while it is alive, targetable
+   and within ~600: the wingman turns to fight it. For this, enemy shots carry their shooter's id (`source`), as a
+   mortar's mines already do (`ordnance.js`); bolts, missiles and blasts gain it. *(My call: the 3 s and 600.)*
+2. **Hunting.** It roams the fight looking for enemies. It picks the targetable enemy nearest to it within its
+   temperament's roam distance of you. **Your target is a nudge:** the enemy the HUD brackets (`player.target`)
+   counts as if it were about 0.6× as far away, so a hunting wingman favours it over others nearby, but a wingman far
+   from it fights what is near. *(Owner: the nudge; My call: the 0.6.)* Two more weights, so a wing spreads out *(My
+   call)*: an enemy another wingman is already on counts as 1.25× as far, and a bounty's ace is skipped unless it is
+   your target or it shot this wingman (an ace's bounty is the player's prize; see Scoring).
+3. **Flying with you.** Only with nothing to fight, it flies to a loose spot about 40–90 from you: ahead, left,
+   right, behind or above, led a little so it banks and lags like a ship. It holds the spot for its linger time,
+   then re-picks one. While it flies with you it fires only at an enemy that crosses its narrow nose cone. The owner
+   knows a wingman behind you is hard to see; its edge arrow and the roster still show it. *(Owner)*
+
+There is no "break to clear your tail" rule and no "your target first" rule. *(Owner)*
+
+**Temperament** *(Owner)*: each wingman gets one, drawn once from the wing's stream when it arrives. Ranges are
+intent; the builder tunes them. *(My call: the ranges.)*
+
+| Trait | Range | What it changes |
+|---|---|---|
+| Roam | 500–1000 | How far from you it will hunt; past roam + 300 it drops its fight and comes back |
+| Re-pick | 0.4–1.0 s | How soon it reconsiders its target or its spot |
+| Linger | 3–8 s | How long it holds a spot on your wing before picking another |
+| Spot | ahead, left, right, behind or above | The spot it picks half the time when it flies with you |
+
+Within one wing the spots are drawn without repeats, so two wingmen never share a favourite. *(My call)*
+
+**Limits** that hold whatever the temperament:
+- **It never attacks a hidden enemy:** a dormant mimic, a veiled veilwing, or anything else `targetable` (`ai.js`)
+  refuses. A scanner pulse (consumables design) marks hidden enemies for you; it does not make them fair game for
+  the wing. *(My call)*
 - **When you cloak,** they fight on. The enemies lose you and turn on them (below), so the cloak and the wing work
   together. *(My call)*
+
+### On planet surfaces *(Owner)*
+
+- **Allies fly on surfaces too.** A beacon works on a surface, and an Allied patrol comes down with you.
+- **Their flight there:** `stepAtmosphere` in place of `stepFlight`, with the same pull-up enemies use (`pullUp` in
+  `src/sim/ai.js`), so a wingman climbs before terrain and never slows below its stall margin. Today `pullUp(ship,
+  sim, c)` reads an enemy's flight numbers from `ROLE_STATS[ship.role]` and its goal from `goalOf` (the player or a
+  lured creature's flare). It is generalised to take the ship's flight numbers and its goal from the caller, and
+  exported, so `wing.js` calls it with a wingman's own numbers and its goal: the enemy it fights, or its spot on your
+  wing. The enemies' calls keep today's results; the existing low-flight and pull-up tests prove it. *(My call: the
+  shape of the change.)*
+- **What they fight there:** the flyers only (see Non-goals). Enemy ground defences still hurt them with their shots,
+  but never pick them as a quarry: ground targets stay on you, as the quarry rules below say.
+- **Across a descent and a climb-out:** the wing out at the time goes with you. `foldLeg`'s `carry` holds each
+  wingman (its ship, callsign, temperament, hull, shield, kit, and for a beacon wing its seconds left), and they
+  arrive beside you on the next leg. A beacon wing's timer runs on across legs. *(My call)*
+- **The Distress call's freighter stays a space event.** It already comes only in sectors that are not planet
+  sectors. *(My call)*
+
+### Elite allies *(Owner)*
+
+- **Odds:** each time allies arrive (a beacon wing, or a patrol on arrival), the arrival is elite with odds of 1 in 4
+  in sector 1, rising to about 1 in 2 by sector 6: `min(0.5, 0.25 + 0.05 × (sector − 1))`, rolled from the wing's
+  stream. *(Owner: the odds; My call: the formula.)*
+- **Count:** one elite replaces two plain wingmen. An elite arrival brings half the wingmen, rounded up, never fewer
+  than one: a beacon's two become one elite, and so does a patrol's. Each arrival rolls on its own, so a beacon fired
+  on a patrol leg, when both arrivals are elite, gives 2 elites instead of 4 wingmen. *(Owner: the rule; My call:
+  reading "a beacon on a patrol leg gives 2 elites instead of 4" as both arrivals rolling elite.)*
+- **Kit:** a random **primary, secondary, module and shield** from the player's own `ITEMS`, at a random level,
+  drawn with the enemy elites' kit picker (`planKit` in `src/sim/kits.js`). *(Owner)* The picker gains an ally pool
+  in place of the role rows *(My call)*:
+  - primary: any of `PRIMARY_IDS`; secondary: any of `SECONDARY_IDS`; shield: any of `SHIELD_IDS`;
+  - module: any of `MODULE_IDS` except the cloak and the Wingman drone, as `KIT_MODULES` leaves them out for enemies
+    (a cloaked ally just leaves the fight, and a drone of a drone is clutter);
+  - one level for the whole kit, 1 to 5 evenly, as a kit carries one `level` today.
+- **How it fights its kit:** through the shooter-agnostic firing code the elites design delivered, with owner
+  `'wing'`. Each secondary fires by the mirror of the enemy rules in the elites design (its table under "Enemy
+  secondaries"), with the wingman's current enemy in your place: a seeker locks while that enemy sits in its nose
+  cone within ~600, flak fires when it is ahead within ~400, and so on. Flares go when an enemy missile closes on it,
+  repair at half hull, overdrive while it has an enemy in reach, and an EMP when its enemy sits inside the pulse.
+  *(My call)*
+- **Its numbers:** its primary through `kitShot`, at `KIT_DPS` times a plain wingman's bolt damage per second; its
+  secondaries at their level, scaled as `kitSecondaryStats` scales an enemy's, with the wing's damage growth in
+  place of the enemies' difficulty, and one charge. Its shield is the item's capacity, regen and delay at its level,
+  times 0.8 (a plain wingman's 40 against a standard shield's 50). *(My call; the builder tunes them.)*
+- **Toughness:** hull 1.5× a plain wingman's, about 120 against 80. *(Owner)*
+- **Look:** its own elite tell, in the ally colour: azure wingtip strobes and an azure rim that slowly pulses
+  brighter, the mirror of the enemy elites' white strobes and pulsing type-colour rim. *(Owner: an elite tell in
+  the ally colour; My call: its shape.)* Its ship carries its kit's hardware, built by `hardwareParts` from the kit as
+  a loadout, as yours shows what you fit. *(My call)*
+- **On the HUD:** its kit is named as an enemy elite's is: "ELITE · RAIL · SWARM · REPAIR · BULWARK" on its roster
+  line, and under its chevron marker while it is within about 400. *(Owner: named as for enemy elites; My call:
+  where.)*
+- **Scoring:** as any ally's (below).
 
 ### Friend and foe in the sim
 
@@ -124,11 +230,12 @@ ships: they fly, they draw fire and they can be lost. They come both ways the ow
 - **What an enemy attacks:** today every behaviour flies at `target(sim)`, which is you. That becomes a **quarry** per
   enemy, re-picked about every 1.5 s: the nearest of you and the live allies, with your distance counted at about
   0.6×, so enemies prefer you but the ones near a wingman turn on it. While you are cloaked, you are not a candidate.
+  The consumables design's **decoy** is one more candidate in the same quarry, built on it rather than beside it.
 - **Which roles take a quarry:** darts, strafers, rammers, gunboats and frigates (whose missiles home on the quarry).
   The rest stay on you, because their mechanics are built around your ship: snipers (the beam's line test),
-  minelayers (they cross your path), leeches (the latch drains your shield), jellies, spores, mimics, the bosses and
-  their parts, and ground targets. *(My call: adjusted from "enemies target allies too"; the builder may widen it once
-  it works.)*
+  minelayers (they cross your path), leeches (the latch drains your shield), jellies, spores, mimics, the newer
+  creatures, the bosses and their parts, hostile satellites and ground targets. *(My call: adjusted from "enemies
+  target allies too"; the builder may widen it once it works.)*
 
 ### Scoring and balance
 
@@ -137,24 +244,24 @@ ships: they fly, they draw fire and they can be lost. They come both ways the ow
   *(My call)*
 - **A boss an ally finishes** still clears the sector: the gate opens and the clear bonus pays in full; only the
   boss's kill points are reduced. *(My call)*
-- **A bounty's ace an ally finishes** pays half the bounty, and wingmen never pick the ace unless you target it.
-  *(My call)*
+- **A bounty's ace an ally finishes** pays half the bounty. *(My call)*
 - **Not assisted:** `run.assisted` stays a debug-key flag (`src/main.js`), so a run with allies sets a best score like
   any other. *(My call)*
 
 ### The wing beacon (called)
 
-- **Buying:** a new Supplies section in the shop (`hangarSections` in `src/ui/hangar.js`) sells the Wing beacon at
-  about 250 credits. You hold **at most 2**, and the shop stays closed mid-run. *(My call)*
-- **Into a run:** a run takes every beacon you hold, and the run record carries the count across warps and legs.
-  Firing one spends it; when the run ends (or banks on closing the page), unused beacons go back to your stock, so
-  you never lose one you didn't fire. *(My call)*
-- **Firing:** press **Q**, which is free today (`MODULE_KEYS` are E and F; digits pick secondaries). It works in a
-  space leg, in the arrive, wave, breather and boss phases. With no beacon, a beacon wing still out, or on a surface,
-  a press only gives a short message ("NO BEACON", "WING ALREADY OUT", "NO SIGNAL IN ATMOSPHERE"). *(My call)*
-- **The wing:** two wingmen warp in with a flash about 60 behind you: "WING ON STATION · 40 S". With 5 s left,
-  "WING BREAKING OFF"; at 0 the survivors warp out. A descent ends the wing (they can't follow you down), and so does
-  a warp at the gate; the beacon stays spent. *(My call)*
+- **A consumable** *(Owner)*: the beacon is one of the consumables in the consumables design, at 250 credits in the
+  hangar's Consumables section and 1.25× that (315) in the warp shop. It follows that design's rules: carried within its limits
+  (three kinds, at most 3 of each), its count kept in the consumables stock between runs, unused ones going back to
+  the stock when the run banks. The old beacon rules (its own Q key, at most 2 held, a saved beacon count of its own,
+  bought only between runs) are gone.
+- **Using it:** select it with R and press F *(Owner)*. It works in a space leg or on a surface, in the arrive, wave,
+  breather and boss phases. While a beacon wing is out, a press only says "WING ALREADY OUT" and spends nothing, as
+  every consumable that would do nothing is refused (consumables design). *(My call)*
+- **The wing:** two wingmen warp in with a flash about 60 behind you (on a surface, they drop in from above and
+  behind you): "WING ON STATION · 40 S". With 5 s left, "WING BREAKING OFF"; at 0 the survivors warp out. A descent or
+  a climb-out takes them with you (above); a warp at the gate ends the wing, and the beacon stays spent. *(My call)*
+- **Sometimes one elite** in place of the two (Elite allies).
 
 ### The Allied patrol twist (by chance, on the route)
 
@@ -163,10 +270,12 @@ ships: they fly, they draw fire and they can be lost. They come both ways the ow
   pure help and no cost would win every time; routes design, Anti-goals). *(My call: negative, not zero, at 30%.)* As
   with every twist reward, it applies only if the sector is cleared. `twistReward` rounds it toward zero, and the
   card's reward line reads "−30%".
-- **In play:** two wingmen are on station from arrival ("ALLIED PATROL · TWO WINGMEN FLY WITH YOU", and a HUD tag)
-  and fly the whole sector; one shot down is gone for the sector. In a planet sector they hold orbit through the
-  surface leg ("THE PATROL HOLDS ORBIT") and rejoin for the orbit leg with the hull they had, carried in `foldLeg`'s
-  `carry`. A beacon fired in a patrol sector adds its two, up to four wingmen.
+- **In play:** two wingmen (or one elite) are with you from arrival ("ALLIED PATROL · TWO WINGMEN FLY WITH YOU", and a
+  HUD tag) and fly the whole sector; one shot down is gone for the sector. A beacon fired in a patrol sector adds its
+  own arrival, up to four wingmen.
+- **In a planet sector** the patrol comes down with you and climbs out with you, with the hull it had, carried in
+  `foldLeg`'s `carry` *(Owner)*. Twists otherwise play out in space legs only (routes design); the patrol is the one
+  twist that follows you down, because it is a wing, not a condition of the sector.
 - **The seed:** adding an id to `TWIST_IDS` changes which twist a seed draws. Runs are not saved mid-route, so nothing
   stored breaks, but a known seed's route changes once this ships.
 
@@ -175,80 +284,128 @@ ships: they fly, they draw fire and they can be lost. They come both ways the ow
 - **When:** in sectors that are not planet sectors, from sector 2, with odds of 1 in 4, decided from the sector seed
   (`fork('distress')`). It comes at the start of a wave drawn from the same stream, never the first. *(My call)*
 - **What happens:** "DISTRESS CALL · PROTECT THE FREIGHTER". An allied freighter drops out of warp about 350 from you,
-  off to one side. A raid group of two to four from the sector's mix arrives with it. The group belongs to the wave,
-  and its quarry is held on the freighter until the freighter jumps or dies. The wave's other enemies may choose it
-  as they would a wingman.
+  off to one side. A raid group of two to four arrives with it, drawn from the sector's mix **among the roles that take
+  a quarry** (below), with the mix's odds renormalised over them, and darts when the mix has none, so every raider
+  can actually go for the freighter. *(My call)* The group belongs to the wave, and its quarry is held on the
+  freighter until the freighter jumps or dies. The wave's other enemies may choose it as they would a wingman.
+- **With a twist:** a distress call may come in a sector with any twist. An ion storm slows every shield on your side,
+  the freighter's and the wingmen's too; with an Allied patrol, the freighter's bonus is paid in full and the patrol's
+  cut applies only to the sector's own credits, as twist rewards do today. *(My call)*
 - **The freighter:** a new `freighter` design in `src/gen/shipplan.js`'s `DESIGNS`, in the ally livery: a long cargo
   spine, clamped pods and heavy engines, about radius 10. It is slow (top speed about 25), has no guns, and flies a
   straight line away from the fight. Its hull is about 500 and its shield about 100, scaled as the wingmen's are.
   *(My call)*
 - **It jumps after about 40 s** ("FREIGHTER SAFE"), with a countdown on the roster. It pays **about 50 + 50 × the
-  sector in credits**, half a bounty (`bountyFor`), kept like chips (banked even if you die later), and drops a hull
-  patch as it goes. It never touches score, as twist rewards don't. If you warp out first, it counts as safe.
-  *(My call)*
+  sector in credits**, half a bounty (`bountyFor`), kept like chips (banked even if you die later). It drops a hull
+  patch as it goes, and its consumable goes straight into your carry with no pickup, as a boss's does (consumables
+  design, Drops), so a warp-out before the jump still pays it. It never touches score, as twist rewards don't. If
+  you warp out first, it counts as safe. *(My call; the consumable is the owner's, in the consumables design.)*
 - **If it dies:** "FREIGHTER LOST". Nothing is lost but the bonus.
+- **Wingmen and the freighter:** a wingman's own attacker comes first as always; while the freighter is under
+  attack, an enemy shooting it counts as if it were about 0.8× as far away for a hunting wingman. *(My call)*
 
 ### Readability
 
-- **Markers in view:** each wingman has a small open chevron above it in the ally colour, with its callsign; the
-  freighter has a bracket box with its hull. These shapes are unlike the enemy target bracket, the ace marker and the
-  ground-target markers. *(My call)*
+- **Markers in view:** each wingman has a small open chevron above it in the ally colour, with its callsign; an
+  elite's chevron is doubled. The freighter has a bracket box with its hull. These shapes are unlike the enemy target
+  bracket, the ace marker and the ground-target markers. *(My call)*
 - **Off screen:** an ally edge arrow in the ally colour within about 1500, and the freighter's at any range. The enemy
   edge arrows in `src/ui/hud.js` don't change, and never show allies, since allies are not in `sim.enemies`.
-- **The roster:** a small panel at the left edge with a line per ally: its callsign, a hull-and-shield bar, and the
-  beacon wing's seconds left or the freighter's seconds to its jump. It is hidden with no allies. Beside the module
-  row sits a beacon icon with the count, keyed Q. Their bolts are tinted in the ally colour. *(My call)*
+- **The roster:** a small panel at the left edge with a line per ally: its callsign, a hull-and-shield bar, an
+  elite's kit line, and the beacon wing's seconds left or the freighter's seconds to its jump. It is hidden with no
+  allies. Their bolts are tinted in the ally colour. The beacon's count shows in the consumables panel (consumables
+  design), not beside the modules. *(My call)*
+
+### The Wingman drone, redrawn *(Owner)*
+
+- **Today:** `src/render/drone.js` draws a spinning octahedron of radius 0.9 with a pulsing halo, in `DRONE_COLOR`
+  (`0x8ff0ff`).
+- **Redrawn as a small craft** *(My call: the shape)*: a compact dart about 2.4 long, radius about 1.2, so it stays
+  smaller than any ship (the smallest player ship, the Nightjar, is 2.2–2.6): a short fuselage with a lit sensor eye
+  at the nose, two stub wings, one engine with a small flame. A dark hull with `DRONE_COLOR` glow lines and engine,
+  unrimmed like your own ship, so it reads as yours and not as an ally (azure, rimmed) or an enemy. It is built from
+  the ship kit's parts and shapes (`part` and the shapes in `src/gen/shipplan.js`) as one fixed design that draws no
+  rng, and its halo stays, smaller.
+- **Its heading** is the view's job: it faces along its motion and turns toward the target as it fires, worked out
+  from `drone.prev`, `drone.pos` and `player.target`. The sim's drone has no heading today, and gains none.
+- **The hangar's cradle** (the hangar-dock design's hardware table: "the drone docked in a cradle") docks the same
+  craft, so the dock and the flight agree.
+- **Its behaviour stays** *(Owner)*: `stepDrone`, its fixed station, its bolts at your target, owner `'player'`, its
+  kills scoring in full. Nothing in `src/sim/` changes.
 
 ## Delivery
 
-Each PR is playable on its own and merged when done. *(My call: the order.)*
+Each PR is playable on its own and merged when done. Each gets its own plan when its turn comes. *(My call: the
+order.)* Allies come after the difficulty curve (`2026-11-24-difficulty-curve-design.md`) and after consumables PR 1,
+which the beacon needs.
 
-1. **Wingmen and the beacon:** `wing.js`, `sim.wing`, owner `'wing'`, `foesOf` and the enemies' quarry, ally
-   scoring; the `ally` livery, rendering through the ships view's spawn events, markers and the roster; the beacon in
-   progress, the shop and the Q key. Tests: formation, the engage order, no friendly fire, quarry odds, scoring and
-   progress repair.
-2. **The Allied patrol twist:** the twist and its negative reward line, arrival, the HUD tag, the hull across legs.
-3. **The Distress call:** the freighter design, the event planned from the seed, the raid group, the jump, and its
-   reward banked in `run.js` as a bounty is. Each PR gets its own plan when its turn comes.
+1. **Wingmen and the beacon:** `wing.js`, `sim.wing`, owner `'wing'`, `foesOf`, the enemies' quarry and shots'
+   `source`, the fighting rules and temperaments, ally scoring; flight on surfaces through the generalised pull-up,
+   and the wing carried across legs; the `ally` livery, rendering through the ships view's spawn events, markers and
+   the roster; the beacon as a consumable. Tests: no friendly fire; a wingman turns on its attacker; the nudge
+   (a hunting wingman picks your target over an equal one, and the nearer one over a far target); flying with you
+   only with no enemy in roam; two wingmen's temperaments differ; quarry odds; a wingman over terrain clears it; the
+   enemies' pull-up unchanged; scoring.
+2. **Elite allies:** the odds and the count, the ally kit pool in the picker, the fire rules, the tell, the kit's
+   hardware and the HUD kit line. Tests: the odds per sector, the halving, a kit always has all four pieces and never
+   the cloak or the drone.
+3. **The Allied patrol twist:** the twist and its negative reward line, arrival, the HUD tag, the hull across legs,
+   and coming down with you.
+4. **The Distress call:** the freighter design, the event planned from the seed, the raid group, the jump, and its
+   reward banked in `run.js` as a bounty is.
+5. **The Wingman drone, redrawn:** render-only, so it can go in any time.
+
+The consumables design's decoy (its PR 4) builds on PR 1's quarry.
 
 ## Left to the builder
 
-- Every number above (hull, damage, ranges, the 0.6× quarry weight, prices, odds, timers), tuned in play against
-  "help, never carry".
-- How the wingmen's flight leads their stations, and the hysteresis that keeps them from flickering between choices.
-- How beacons cross the run record and the sim's sector options.
+- Every number above (hull, damage, ranges, the temperament ranges, the 0.6× weights, odds, timers), tuned in play
+  against "help, never carry".
+- How a wingman leads its spot, and the hysteresis that keeps it from flickering between choices.
+- How the wing crosses legs in the carry, and how the beacon reaches the sim through the consumables.
 - The roster's placement and look, matching the HUD.
-- The freighter's construction and its line out of the fight.
-- A debug key to spawn a wing or a freighter (marking the run assisted, as the spawn keys do).
+- The freighter's construction and its line out of the fight; the drone craft's exact parts.
+- A debug key to spawn a wing, an elite wing or a freighter (marking the run assisted, as the spawn keys do).
 - Anything marked *(My call)*, changed with a ledgered reason.
 
 ## Calls for the owner to check
 
-None of these has been put to you; each is the designer's call.
+Decided by the owner on 2026-11-24 and not repeated here: allies on surfaces; the fighting order (its attacker,
+hunting with your target as a nudge, flying with you) with a temperament each; elite allies' odds, count, kit,
+toughness and tell; their ships from every player ship, evenly; the drone redrawn with its behaviour kept; the beacon
+as a consumable on F.
+
+Still the designer's calls:
 
 1. **Both ways:** allies are called (the beacon) and come by chance (the patrol and the distress call).
-2. **The beacon:** a consumable at about 250 credits, at most 2 held, bought only between runs; unused ones return to
-   your stock; the **Q** key, no module slot; two wingmen for about 40 s; space legs only, one beacon wing at a time;
-   the wing ends at a descent or a warp.
-3. **The patrol twist:** a reward of **−30%** (not zero); the wing lasts the sector and holds orbit through a surface
-   leg; up to 4 wingmen with a beacon; the new id changes known seeds' routes.
+2. **The beacon wing:** about 40 s; one beacon wing at a time; it follows you down to a surface and back with its
+   timer running; a warp ends it.
+3. **The patrol twist:** a reward of **−30%** (not zero); the wing lasts the sector; up to 4 wingmen with a beacon;
+   the new id changes known seeds' routes.
 4. **The distress call:** non-planet sectors from sector 2 at 1 in 4; a 40 s window; 50 + 50 × the sector in
-   credits, kept like chips, plus a hull patch; safe if you warp first; nothing lost if it dies.
-5. **Wingman behaviour:** the engage order (your tail, your target, their attacker, formation); a loose formation;
-   they fight on while you cloak; they never bump you; endless boost.
-6. **Which enemies attack allies:** darts, strafers, rammers, gunboats and frigates only, preferring you at a 0.6×
+   credits, kept like chips, plus a hull patch and a consumable straight to the carry; safe if you warp first;
+   nothing lost if it dies; its raid group only from the roles that take a quarry; it may come with any twist.
+5. **The fighting rules' numbers:** 3 s and 600 for its attacker; the 0.6× nudge; enemies another wingman is on count
+   1.25× as far; the ace skipped unless it is your target; the temperament ranges; spots never repeated within a
+   wing; they fight on while you cloak; they never attack a hidden enemy, even one your scanner marks.
+6. **On surfaces:** wingmen fight flyers only and leave ground targets to you.
+7. **Which enemies attack allies:** darts, strafers, rammers, gunboats and frigates only, preferring you at a 0.6×
    distance weight; everything else stays on you.
-7. **Scoring:** an ally's kill pays a quarter of its points, with no combo and no kill or Encounters credit; drops
+8. **Scoring:** an ally's kill pays a quarter of its points, with no combo and no kill or Encounters credit; drops
    still fall; a boss's clear bonus pays in full; an ace an ally kills pays half its bounty; a run with allies still
    sets a best score.
-8. **The look:** player ship designs with stock guns in a worn **deep azure (~`0x3d8bff`)** livery with a rim;
-   callsigns; the freighter as a new ship design.
-9. **Toughness:** a hull of about 80 and a shield of about 40, rising with the sector at half the enemies' rate.
-10. **The HUD:** chevron markers with callsigns, ally edge arrows, the roster panel, a beacon count by the modules, and
-    bolts tinted in the ally colour.
-11. **Scope:** no allies on planet surfaces, no orders, no ally upgrades, nothing kept between runs.
-12. **The Wingman drone stays as it is.** Two flags on it: its bolts are owner `'player'`, so its kills score in full,
-    which is inconsistent with the quarter for allies; and its name, "Wingman drone", now sits beside "wingmen".
-    Renaming it or reducing its score would be its own change.
-13. **Code naming:** the player's side is `wing` in code, because `ai.js` already uses "ally" for enemies.
-14. **Delivery order:** wingmen and the beacon, then the patrol, then the distress call.
+9. **The look:** player ship designs in a worn **deep azure (~`0x3d8bff`)** livery with a rim; callsigns; the
+   freighter as a new ship design; a wingman's hull does not follow its ship's multipliers, and it flies the stock
+   flight numbers, not your upgraded ones.
+10. **Toughness:** a hull of about 80 and a shield of about 40, rising with the sector at half the enemies' rate.
+11. **Elite allies, the details:** the odds formula; "2 instead of 4" read as both arrivals rolling elite; the ally
+    kit pool without the cloak and the drone; one level per kit, 1–5 evenly; the fire rules mirrored from the enemy
+    elites'; its numbers; its kit shown as hardware; its kit line on the roster and under its chevron.
+12. **The HUD:** chevron markers with callsigns, ally edge arrows, the roster panel, bolts tinted in the ally colour.
+13. **The drone's new shape:** a small dark dart with cyan glow lines, unrimmed, about radius 1.2. Two flags on it
+    stand: its bolts are owner `'player'`, so its kills score in full, which is inconsistent with the quarter for
+    allies; and its name, "Wingman drone", sits beside "wingmen". Renaming it or reducing its score would be its own
+    change.
+14. **Code naming:** the player's side is `wing` in code, because `ai.js` already uses "ally" for enemies.
+15. **Delivery order:** wingmen and the beacon, elite allies, the patrol, the distress call, and the drone redraw at
+    any time.
