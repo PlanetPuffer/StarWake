@@ -32,17 +32,22 @@ const tower = (x, z, tiers) => ({
 });
 
 /**
- * Tiers for a tower `r0` round and about `tall` high: 2 to 4, each 0.6–0.85 as wide as the last and shorter, and none
- * shorter than it is wide (its spheres would rise past its top), so a short tower is a little taller than asked.
+ * Tiers for a tower `r0` round and `tall` high: up to 4, each 0.6–0.85 as wide as the one under it and 0.45–0.8 as
+ * tall, and none shorter than it is wide (its spheres would rise past its top): a tower too short for its tiers has
+ * fewer, down to one as wide as it is tall at most.
  */
 function tiers(r, r0, tall) {
-  const n = r.int(2, 4), shares = Array.from({ length: n }, (_, k) => r.range(1, 1.6) / (k + 1));
-  const sum = shares.reduce((a, b) => a + b, 0);
-  let radius = r0;
-  return shares.map((s, k) => {
-    if (k > 0) radius *= r.range(0.6, 0.85);
-    return [radius, Math.max(radius, (tall * s) / sum)];
-  });
+  const want = r.int(2, 4), shares = [1], radii = [r0];
+  for (let k = 1; k < want; k++) {
+    shares.push(shares[k - 1] * r.range(0.45, 0.8));
+    radii.push(radii[k - 1] * r.range(0.6, 0.85));
+  }
+  for (let n = want; n > 1; n--) {
+    const sum = shares.slice(0, n).reduce((a, b) => a + b, 0);
+    const out = radii.slice(0, n).map((radius, k) => [radius, (tall * shares[k]) / sum]);
+    if (out.every(([radius, th]) => th >= radius)) return out;
+  }
+  return [[Math.min(r0, tall), tall]];
 }
 
 /**
@@ -73,7 +78,7 @@ function propose(r, bx, bz) {
       const depth = r.range(20, two ? 26 : 30), size = r.range(35, LOT - 2), off = side * (LOT - depth / 2 - r.range(0, 6));
       out.push({
         kind: 'slab block', shape: 'block', x: cx - Math.sin(yaw) * off, z: cz + Math.cos(yaw) * off,
-        size, depth, height: r.range(30, 70), yaw,
+        size, depth, height: r.range(30, 80), yaw,
       });
     }
   } else if (use === 'civic') {

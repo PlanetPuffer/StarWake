@@ -16,24 +16,24 @@ import { AVENUE, CITY_BLOCK } from '../gen/city.js';
 export const GROUND_DETAIL = Object.freeze({
   rocky: {
     grain: 0.3, patch: { scale: 150, shade: [0.75, 0.68, 0.6], strength: 0.8 },
-    strata: { spacing: 16, contrast: 0.25 }, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, sea: null, crust: null,
+    strata: { spacing: 16, contrast: 0.25 }, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, sea: null, crust: null, streets: null,
   },
   ice: {
     grain: 0.25, patch: { scale: 180, shade: [0.9, 0.95, 1.08], strength: 0.8 },
-    strata: null, ripples: null, snow: { above: 20, strength: 0.6 }, shore: null, sea: null, crust: null,
+    strata: null, ripples: null, snow: { above: 20, strength: 0.6 }, shore: null, sea: null, crust: null, streets: null,
   },
   desert: {
     grain: 0.25, patch: { scale: 160, shade: [1.06, 0.9, 0.8], strength: 0.8 },
-    strata: { spacing: 6, contrast: 0.3 }, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, sea: null, crust: null,
+    strata: { spacing: 6, contrast: 0.3 }, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, sea: null, crust: null, streets: null,
   },
   lava: {
     grain: 0.3, patch: { scale: 120, shade: [0.8, 0.75, 0.75], strength: 0.8 },
-    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.06, glow: 1.1 },
+    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.06, glow: 1.1 }, streets: null,
   },
   ocean: {
     grain: 0.25, patch: { scale: 150, shade: [0.85, 0.95, 0.8], strength: 0.8 },
     strata: null, ripples: null, snow: null, shore: { band: 6, darken: 0.35 },
-    sea: { shallow: [0.25, 0.75, 0.72], deep: [0.05, 0.22, 0.38], depth: 18, foam: 0.8 }, crust: null,
+    sea: { shallow: [0.25, 0.75, 0.72], deep: [0.05, 0.22, 0.38], depth: 18, foam: 0.8 }, crust: null, streets: null,
   },
   city: {
     grain: 0.15, patch: { scale: 200, shade: [0.92, 0.92, 0.96], strength: 0.5 },

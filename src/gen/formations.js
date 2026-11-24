@@ -17,6 +17,8 @@ export const FORMATION_REACH = 120; // every piece's base is within this of its 
 export const FORMATION_GAP = 480;   // …and anchors at least this far apart (see props.js)
 
 const SPACING = 1.2;      // spheres in a chain are at most this many times their radius apart
+/** The narrowest a chain of spheres is between two of them, as a share of their radius: what a wall may fill. */
+export const NECK = Math.sqrt(1 - (SPACING / 2) ** 2);
 export const ARCH_LEG = 0.15; // a great arch's legs are this share of its span in radius (0.3 of it across)
 export const CONE_TOP = 0.22; // a cinder cone's flat top is this share of its base's radius (its crater)
 const COAST = [20, 40, 60]; // rings round a point searched for the other side of the shore

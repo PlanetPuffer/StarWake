@@ -1,7 +1,7 @@
 // Formations: the big scenery on a wild surface, in designed groups placed by the ground (a city's are its buildings: city.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WILDS as BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
+import { WILDS, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { PROP_CHUNK, createProps, fieldChunks } from '../src/gen/props.js';
 import { FORMATIONS, FORMATION_REACH, groundSuit } from '../src/gen/formations.js';
 import { createRng } from '../src/core/rng.js';
@@ -34,7 +34,7 @@ const SATELLITES = {
 };
 
 test('every biome lands 15 to 35 formations per map', () => {
-  for (const biome of BIOMES) {
+  for (const biome of WILDS) {
     for (const seed of [7, 8, 9]) {
       const n = formationsOf(all(createProps(terrain(biome, seed), seed, []))).filter((f) => inArena(f.anchor)).length;
       assert.ok(n >= 15 && n <= 35, `${biome} seed ${seed}: ${n} formations`);
@@ -43,7 +43,7 @@ test('every biome lands 15 to 35 formations per map', () => {
 });
 
 test('formations leave open ground: at least a third of 600-unit windows hold no big prop', () => {
-  for (const biome of BIOMES) {
+  for (const biome of WILDS) {
     for (const seed of [7, 8]) {
       const bigs = all(createProps(terrain(biome, seed), seed, [])).filter((p) => p.big);
       let open = 0, windows = 0;
@@ -59,7 +59,7 @@ test('formations leave open ground: at least a third of 600-unit windows hold no
 });
 
 test('a formation is one anchor, satellites lower than it, and rubble at its foot', () => {
-  for (const biome of BIOMES) {
+  for (const biome of WILDS) {
     for (const f of formationsOf(all(createProps(terrain(biome), 7, [])))) {
       assert.ok(f.anchor, `${biome}: a formation with no anchor`);
       assert.ok(FORMATIONS[biome].includes(f.anchor.group) || f.anchor.group === 'great arch', `${biome}: group ${f.anchor.group}`);
@@ -76,7 +76,7 @@ test('a formation is one anchor, satellites lower than it, and rubble at its foo
 
 test("a formation's pieces stay within its reach of the anchor", () => {
   assert.ok(FORMATION_REACH < PROP_CHUNK / 2);
-  for (const biome of BIOMES) {
+  for (const biome of WILDS) {
     for (const f of formationsOf(all(createProps(terrain(biome), 8, [])))) {
       for (const p of f.pieces) assert.ok(Math.hypot(p.x - f.anchor.x, p.z - f.anchor.z) <= FORMATION_REACH, `${biome}: a ${p.kind} out of reach`);
     }
@@ -84,7 +84,7 @@ test("a formation's pieces stay within its reach of the anchor", () => {
 });
 
 test('formations stand where the ground suggests', () => {
-  for (const biome of BIOMES.filter((b) => b !== 'ocean')) {
+  for (const biome of WILDS.filter((b) => b !== 'ocean')) {
     const t = terrain(biome);
     const anchors = formationsOf(all(createProps(t, 7, []))).map((f) => f.anchor).filter(inArena);
     const rng = createRng(99);
@@ -120,11 +120,11 @@ test('the great arch: at most two a map, often none, thick-legged', () => {
   }
   assert.ok(counts.every((n) => n <= 2), counts.join(' '));
   assert.ok(counts.includes(0) && counts.some((n) => n >= 1), counts.join(' '));
-  for (const biome of BIOMES.filter((b) => b !== 'desert')) assert.ok(!all(createProps(terrain(biome), 7, [])).some((p) => p.shape === 'arch'), biome);
+  for (const biome of WILDS.filter((b) => b !== 'desert')) assert.ok(!all(createProps(terrain(biome), 7, [])).some((p) => p.shape === 'arch'), biome);
 });
 
 test("no piece of a formation stands inside another's footprint", () => {
-  for (const biome of BIOMES) {
+  for (const biome of WILDS) {
     for (const seed of [1, 2, 3, 4]) {
       for (const f of formationsOf(all(createProps(terrain(biome, seed), seed, [])))) {
         f.pieces.forEach((a, k) => f.pieces.slice(k + 1).forEach((b) => {
@@ -137,14 +137,14 @@ test("no piece of a formation stands inside another's footprint", () => {
 });
 
 test('no two pieces share proportions', () => {
-  for (const biome of BIOMES) {
+  for (const biome of WILDS) {
     const keys = all(createProps(terrain(biome), 7, [])).filter((p) => p.big).map((p) => `${p.shape} ${p.size.toFixed(2)} ${p.height.toFixed(2)}`);
     assert.equal(new Set(keys).size, keys.length, biome);
   }
 });
 
 test("a map's solid spheres stay within budget", () => {
-  for (const biome of BIOMES) {
+  for (const biome of WILDS) {
     for (const seed of [7, 8]) {
       const n = all(createProps(terrain(biome, seed), seed, [])).filter((p) => p.big).reduce((s, p) => s + p.spheres.length, 0);
       assert.ok(n <= 5000, `${biome} seed ${seed}: ${n} spheres`);

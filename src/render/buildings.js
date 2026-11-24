@@ -1,10 +1,12 @@
 // A city's buildings on screen: a chunk's towers, slab blocks and civic domes merged into one flat-shaded,
-// vertex-coloured geometry, each built from its own fields and placed as its spheres are (see gen/city.js), so the
-// drawn shape is what the sim meets. They wear their own material: the surface's fog, and windows drawn per pixel on
-// every facade, a share of them lit.
+// vertex-coloured geometry, each built from its own fields and placed as its spheres are (see gen/city.js). A tower
+// and a dome are drawn inside their spheres, so what is seen is what the sim meets; a slab block's flat walls and roof
+// stand out of its grid of spheres by up to half its depth's radius (see tests/render-pure.test.js). They wear their
+// own material: the surface's fog, and windows drawn per pixel on every facade, a share of them lit.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './props.js';
+import { NECK } from '../gen/formations.js';
 
 /** The shapes that are buildings, drawn here rather than as scenery (render/props.js). */
 export const BUILDING_SHAPES = new Set(['tower', 'block', 'dome']);
@@ -15,13 +17,23 @@ const SEGMENT = 8;        // a slab block's long sides are cut every this many u
 const CLADDING = [0x9a9c9e, 0x7c8590, 0xb0a898, 0x5e6670, 0x8a9aa8, 0xa49a8c];
 const ROOF = 0.8;         // a roof is this share of its building's colour
 
-/** A tower: a cylinder per tier, stacked, each its own radius. */
+const SHOULDER = Math.sqrt(1 - NECK * NECK); // a tier's wall stops this share of its radius over its top sphere's centre
+const CAP = Math.asin(NECK);                    // …where its roof, a cap of that sphere, begins
+
+/**
+ * A tower: per tier, a wall as wide as its chain of spheres is at its narrowest, from down in the roof of the tier
+ * under it, and a roof that is the cap of its top sphere, so the whole tier stands inside its spheres.
+ */
 function towerParts(p) {
-  let h = 0;
-  return p.tiers.map(([r, th]) => {
-    const geo = new THREE.CylinderGeometry(r, r, th, SIDES, 1).translate(p.x, p.y + h + th / 2, p.z);
+  let h = 0, under = 0; // where this tier starts, and how far down the roof under it reaches
+  return p.tiers.flatMap(([r, th]) => {
+    const top = p.y + h + th - r; // its top sphere's centre
+    const from = p.y + h - under, to = top + SHOULDER * r;
+    const wall = new THREE.CylinderGeometry(NECK * r, NECK * r, to - from, SIDES, 1).translate(p.x, (from + to) / 2, p.z);
+    const roof = new THREE.SphereGeometry(r, SIDES, 3, 0, Math.PI * 2, 0, CAP).translate(p.x, top, p.z);
     h += th;
-    return geo;
+    under = (1 - SHOULDER) * r;
+    return [wall, roof];
   });
 }
 

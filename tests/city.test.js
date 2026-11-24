@@ -75,7 +75,11 @@ test("a tower's spheres follow its tiers: they reach its top, and none pokes out
       for (const s of inTier) assert.ok(s.radius <= r + 1 && Math.hypot(s.pos[0] - p.x, s.pos[2] - p.z) < 1e-6, 'a sphere wider than its tier');
       h += th;
     }
-    for (let k = 1; k < p.tiers.length; k++) assert.ok(p.tiers[k][0] < p.tiers[k - 1][0], 'a tier wider than the one under it');
+    for (let k = 1; k < p.tiers.length; k++) {
+      assert.ok(p.tiers[k][0] < p.tiers[k - 1][0], 'a tier wider than the one under it');
+      assert.ok(p.tiers[k][1] < p.tiers[k - 1][1], 'a tier taller than the one under it');
+    }
+    for (const [r, th] of p.tiers) assert.ok(th >= r - 1e-9, 'a tier shorter than it is wide');
   }
 });
 

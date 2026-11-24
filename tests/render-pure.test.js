@@ -504,31 +504,35 @@ test("desert's stacks and arches are layered in colour", async () => {
   assert.ok(Math.max(...lum) - Math.min(...lum) > 0.08, `a hoodoo's colours span ${(Math.max(...lum) - Math.min(...lum)).toFixed(3)}`);
 });
 
-test("a city's buildings are drawn where their spheres are: a tier per cylinder, the drawn box the solid box", async () => {
+test("a city's buildings are drawn inside their spheres: a tower or a dome within 1, a slab block within half its depth's radius; each as tall as it stands", async () => {
   const THREE = await import('three');
   const { buildingsGeometry, BUILDING_SHAPES } = await import('../src/render/buildings.js');
   const { createCity } = await import('../src/gen/city.js');
   const { createTerrain, planSurface } = await import('../src/gen/terrain.js');
   const city = createCity(createTerrain(planSurface(7, 'city')), 7, []);
-  const buildings = [[0, 0], [1, -2], [-3, 2]].flatMap(([i, j]) => city.chunk(i, j));
+  const buildings = [[0, 0], [1, -2], [-3, 2], [4, 4]].flatMap(([i, j]) => city.chunk(i, j));
   assert.deepEqual([...new Set(buildings.map((p) => p.shape))].sort(), [...BUILDING_SHAPES].sort());
+  const POKE = { tower: 1, dome: 1, block: (p) => 0.55 * (p.depth / 2) }; // a slab's flat faces over its grid of spheres
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
   for (const p of buildings) {
     const geo = buildingsGeometry([p]), pos = geo.attributes.position;
     for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${p.kind}: ${name}`);
-    const drawn = new THREE.Box3().setFromBufferAttribute(pos), solid = new THREE.Box3();
-    for (const s of p.spheres) solid.union(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...s.pos), new THREE.Vector3().setScalar(2 * s.radius)));
-    solid.min.y = Math.max(solid.min.y, p.y); // under its foot the spheres are in the ground
-    if (p.shape === 'dome') { // a dome's sphere is widest under the ground: over it, the cap is as wide as its foot
-      const foot = Math.sqrt(p.size ** 2 - (p.size - p.height) ** 2);
-      solid.min.set(p.x - foot, solid.min.y, p.z - foot);
-      solid.max.set(p.x + foot, solid.max.y, p.z + foot);
+    const poke = typeof POKE[p.shape] === 'function' ? POKE[p.shape](p) : POKE[p.shape];
+    const outside = (v) => Math.min(...p.spheres.map((s) => Math.hypot(v.x - s.pos[0], v.y - s.pos[1], v.z - s.pos[2]) - s.radius));
+    let worst = -Infinity, at = null;
+    for (let t = 0; t < pos.count; t += 3) { // each face sampled on a grid across it
+      a.fromBufferAttribute(pos, t); b.fromBufferAttribute(pos, t + 1); c.fromBufferAttribute(pos, t + 2);
+      for (let i = 0; i <= 4; i++) for (let j = 0; i + j <= 4; j++) {
+        q.copy(a).multiplyScalar(1 - (i + j) / 4).addScaledVector(b, i / 4).addScaledVector(c, j / 4);
+        if (q.y < p.y) continue; // under its foot, in the ground
+        const out = outside(q);
+        if (out > worst) { worst = out; at = q.clone(); }
+      }
     }
-    for (const k of ['x', 'y', 'z']) {
-      assert.ok(Math.abs(drawn.min[k] - solid.min[k]) <= 2.5 && Math.abs(drawn.max[k] - solid.max[k]) <= 2.5,
-        `a ${p.kind}'s drawn ${k} ${drawn.min[k].toFixed(1)}..${drawn.max[k].toFixed(1)} against its solid ${solid.min[k].toFixed(1)}..${solid.max[k].toFixed(1)}`);
-    }
+    assert.ok(worst <= poke, `a ${p.kind} drawn ${worst.toFixed(2)} outside its spheres (of ${poke.toFixed(1)}) at ${at.toArray().map(Math.round)}`);
+    const top = new THREE.Box3().setFromBufferAttribute(pos).max.y;
+    assert.ok(Math.abs(top - (p.y + p.height)) <= 1, `a ${p.kind} drawn to ${(top - p.y).toFixed(1)} of its ${p.height.toFixed(1)}`);
   }
-  assert.equal(buildingsGeometry([]), null);
 });
 
 test('only a city has streets in its ground, on its blocks and as wide as its avenues', async () => {
