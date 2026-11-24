@@ -20,7 +20,7 @@ export const ATTACKER_TIME = 3;       // a wingman turns on the enemy that hurt 
 const ATTACKER_RANGE = 600;    // …while it is this close
 const NUDGE = 0.6;             // your target counts as this much as far away for a hunting wingman
 export const CROWD = 1.25;            // an enemy another wingman is on counts as this much farther
-export const RESCUE = 0.8;            // an enemy on a distress call's freighter counts as this much as far
+const RESCUE = 0.8;            // an enemy on a distress call's freighter counts as this much as far
 export const LEASH = 300;             // past its roam plus this from you, a wingman drops its fight and comes back
 export const SWITCH = 0.7;            // a hunting wingman changes enemy only for one this much nearer (its weighted distance)
 /** Temperament ranges: roam (how far from you it hunts), re-pick (how soon it reconsiders), linger (on a spot). */

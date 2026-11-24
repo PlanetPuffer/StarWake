@@ -519,14 +519,16 @@ the roles that take a quarry; it may come with any twist, and an ion storm slows
 - *(My call, while building)* **The jump:** "FREIGHTER SAFE · +N CREDITS" with a warp flash, a hull patch where it
   was, then its consumable's line ("+1 SCANNER", or "· TO STOCK" with no room) 2.2 s later. The `supply` event now
   names its source (`from: 'boss'` or `'freighter'`), so `main.js` times each. A warp before its jump pays the same,
-  just before the warp. Lost, it explodes ("FREIGHTER LOST") and pays nothing.
+  just before the warp. Lost, it explodes ("FREIGHTER LOST") and pays nothing. Its clock stops once you are
+  destroyed: it never jumps, or pays, for a dead pilot. One freighter at a time: a call while one is out is lost.
 - *(My call, while building)* **On the HUD:** an open azure box of four corners with its hull bar under it, an azure
   edge arrow at any range, a roster line after the wingmen (FREIGHTER, its hull and shield, its seconds to the jump),
   and on the radar a square in the ally colour, kept at any range (held in at the rim, faded) as the boss is.
 - *(My call, while building)* The freighter is not added to the encounters: they list what you destroy, and the
   design names no entry for it. The encounters show builds bare sims with no sector, so it plans no call.
 - *(My call, while building)* The debug key is `Shift+G`: a call now (its own `distress debug` stream, the raid
-  belonging to the wave in flight, or to none between waves), marking the run assisted. G is the free letter; F is the consumables key.
+  belonging to the wave in flight, or to none between waves), marking the run assisted. Like a planned call it comes
+  only to a sector's space, never to a planet's legs. G is the free letter; F is the consumables key.
 
 ### PR 5: the Wingman drone, redrawn
 

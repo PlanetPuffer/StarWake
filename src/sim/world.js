@@ -530,8 +530,10 @@ export function createSim({
   const supplyRng = createRng(seed).fork('supply drops'); // consumable drops, drawn after the drops they join, so they shift none
   const aceRng = createRng(seed).fork('ace');
   const wingRng = createRng(seed).fork('wing'); // the wing's arrivals and its pilots' choices, so a wing shifts no other draw
-  // A space sector's distress call (see distress.js), planned whole from its own stream, so it shifts no other draw.
-  const distress = sector && !terrain && stage === null
+  // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
+  // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
+  const callable = Boolean(sector) && !terrain && stage === null;
+  const distress = callable
     ? planDistress(createRng(seed).fork('distress'), sector.number, plan.environment, { planet: sector.planet === true })
     : null;
   let salvageTimer = SALVAGE_EVERY;
@@ -746,10 +748,10 @@ export function createSim({
     callWing: () => beaconWing(statsFor('beacon').duration),
     /**
      * A distress call now, its freighter and raid drawn from a stream of their own (debug): in a sector's space, with
-     * no freighter out. Returns the freighter, or null.
+     * no freighter out (see arriveDistress). Returns the freighter, or null.
      */
     callDistress() {
-      if (!sector || terrain || sim.freighter || !player.alive) return null;
+      if (!callable || !player.alive) return null;
       const call = planCall(createRng(seed).fork('distress debug'), sector.number, plan.environment);
       return arriveDistress(call, sim.phase === 'wave' ? sim.waveIndex : null);
     },
@@ -1471,9 +1473,11 @@ export function createSim({
   /**
    * A distress call (`call`, see distress.js planCall) comes: the freighter drops out of warp off your side, flying
    * away from the fight, and its raid RAID_BEHIND on its tail facing it, its groups spread RAID_SPREAD apart across its
-   * wake, each held on it as its quarry. The raid belongs to wave `wave` (null for none: debug). Returns the freighter.
+   * wake, each held on it as its quarry. The raid belongs to wave `wave` (null for none: debug). There is one freighter
+   * at a time: with one out, the call is lost. Returns the freighter, or null.
    */
   function arriveDistress(call, wave) {
+    if (sim.freighter?.alive) return null;
     const { position, course } = freighterSpot(call.side);
     const look = createRng(call.look);
     const shipPlan = planShip(look, 'freighter');
@@ -1487,7 +1491,6 @@ export function createSim({
     f.flight.velocity.copy(course).multiplyScalar(FREIGHTER_FLIGHT.maxSpeed);
     Object.assign(f, {
       wing: true, freighter: true, course, left: JUMP_TIME, supply: call.supply,
-      attacker: -1, attackedAt: -Infinity, // the enemy that last hurt it (its id), and when (see hurt)
     });
     sim.freighter = f;
     emit({ type: 'spawn', ship: f });
@@ -1505,13 +1508,14 @@ export function createSim({
     return f;
   }
 
-  /** The freighter flies its course; its time up, it jumps clear. */
+  /** The freighter flies its course; its time up, it jumps clear. Its clock stops once you are destroyed: it never jumps for a dead pilot. */
   function stepFreighter(dt) {
     const f = sim.freighter;
     if (!f?.alive) return;
     stepFlight(f.flight, freighterControls(f, sim), FREIGHTER_FLIGHT, dt);
     pull(f.flight, dt);
     keepInside(f, dt);
+    if (!player.alive) return;
     f.left = Math.max(0, f.left - dt);
     if (f.left === 0) freighterSafe(f);
   }
@@ -1941,7 +1945,7 @@ export function createSim({
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       afterPlayerDamage(r);
     } else if (r.shieldBroken && ship.kit?.novaArmed) enemyNova(ship);
-    if (ship.wing && source >= 0) {
+    if (ship.role === 'wingman' && source >= 0) {
       ship.attacker = source;
       ship.attackedAt = sim.time;
     }
@@ -3956,8 +3960,8 @@ export function createSim({
   }
 
   /**
-   * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, an enemy's the player and
-   * the wing). Missiles
+   * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, an enemy's the player, the
+   * wing and the freighter). Missiles
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
    * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props, structures and big
    * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure or a

@@ -390,6 +390,58 @@ test('a warp before its jump counts as safe', () => {
   assert.ok(ev.findIndex((e) => e.type === 'freighterSafe') < ev.findIndex((e) => e.type === 'warp'), 'paid before the warp');
 });
 
+test('once you are destroyed its clock stops: it never jumps for a dead pilot, so pays and gives nothing', () => {
+  const { sim } = distressed();
+  deep(sim.freighter).left = 0.5;
+  sim.killAllEnemies();
+  sim.invincible = false;
+  sim.player.dmg.shield = 0;
+  boltDown(sim, sim.player, 'enemy', { damage: 1e9 });
+  const ev = run(sim, 3, () => controls(sim));
+  assert.equal(typed(ev, 'playerDestroyed').length, 1);
+  assert.deepEqual([typed(ev, 'freighterSafe').length, typed(ev, 'supply').length, sim.rescue], [0, 0, 0]);
+});
+
+test('one freighter at a time: a call while one is out is lost, the debug call and the planned one alike', () => {
+  const { seed, plan } = distressSeed(3);
+  const sim = createSim({ seed, sector: sectorOf(3) });
+  sim.invincible = true;
+  run(sim, 0.1, () => controls(sim));
+  const first = deep(sim.callDistress());
+  assert.ok(first, 'the debug call comes in the first wave');
+  assert.equal(sim.callDistress(), null, 'a second is refused');
+  first.left = Infinity; // out until the planned wave
+  let ev = [];
+  while (!typed(ev, 'waveStart').some((w) => w.index === plan.wave)) {
+    if (sim.phase === 'wave') sim.skipWave();
+    ev = run(sim, 1, () => controls(sim));
+  }
+  assert.equal(typed(ev, 'distress').length, 0, 'the planned call is lost');
+  assert.equal(sim.freighter, first);
+  assert.equal(first.alive, true);
+});
+
+test("no debug call in a planet sector's legs: the freighter never crosses one", () => {
+  const sim = createSim({ seed: 3, environment: 'belt', sector: { ...sectorOf(6), planet: true, stage: 'space' } });
+  run(sim, 0.1, () => controls(sim));
+  assert.equal(sim.callDistress(), null);
+});
+
+test('the wave does not clear while its raid flies', () => {
+  const { sim } = distressed();
+  deep(sim.freighter);
+  const raid = new Set(raiders(sim));
+  let ev = run(sim, 30, () => { // the rest of the wave comes, and goes as it comes
+    for (const e of sim.enemies) if (!raid.has(e)) e.alive = false;
+    return controls(sim);
+  });
+  assert.ok([...raid].some((e) => e.alive), 'the raid still flies');
+  assert.equal(typed(ev, 'waveClear').length, 0, 'held by the raid');
+  sim.killAllEnemies();
+  ev = run(sim, 1, () => controls(sim));
+  assert.equal(typed(ev, 'waveClear').length, 1, 'clear once it is gone');
+});
+
 // ---- Banked by the run, as a bounty is ----
 
 test('its credits are banked by the run: across a warp, a leg, the end, and a death after the jump', () => {
