@@ -84,7 +84,7 @@ const ENTRIES = {
     tip: 'Its mouth flashes as each mine leaves it. Climb over the mines or shoot them before you pass.',
   },
   pointdef: {
-    name: 'Point defense', description: 'A small turret that shoots down your missiles and mines. It never fires at you.',
+    name: 'Point defense', description: 'A small turret that turns to your missiles and mines, then shoots them down. It never fires at you.',
     tip: 'Kill it with guns, the lance or the flak cannon before you send missiles in.',
   },
   radar: {

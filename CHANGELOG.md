@@ -493,8 +493,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Mine mortar (from sector 5): lobs mines that hang over its site.
   - Beam tower (from sector 6): tracks you with an aiming line, which blinks as
     it locks, then fires a heavy beam. Rock, ground and buildings block it.
-  - Point defense (from sector 7): shoots down your missiles and mines, and
-    never fires at you.
+  - Point defense (from sector 7): turns to your missiles and mines, then
+    shoots them down. It never fires at you.
   - Sites stand them as optional guards from those sectors. Missile batteries
     and beam towers can also be required targets. Each has an Encounters entry.
 - **Formations:** the big scenery on planet surfaces stands in designed groups
