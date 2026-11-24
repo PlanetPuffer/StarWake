@@ -231,21 +231,16 @@ test('the Encounters tab has a Satellites section after Creatures, holding the d
   assert.equal(sim.defeated.derelict, 1);
 });
 
-test("the derelict's Encounters variants are its three designs, each modelled", async () => {
-  const { encounterModel } = await import('../src/render/encountermodel.js');
-  const { encounterVariants } = await import('../src/sim/encountervariants.js');
-  const variants = encounterVariants('derelict', {});
-  assert.deepEqual(variants.map((v) => encounterModel('derelict', v).object.userData.design), ['bus', 'dish', 'boom']);
-  assert.ok(encounterModel('derelict', variants[0]).radius > 0);
-});
-
-test("the derelict's entry quotes a middling one, radius 14 (the middle of 8 to 20), and its model is drawn that size", async () => {
+test("the derelict's entry quotes a middling one, radius 14 (the middle of 8 to 20), and its show stages one that size", async () => {
   const { encounterFacts } = await import('../src/sim/encounterfacts.js');
-  const { encounterModel } = await import('../src/render/encountermodel.js');
   const { encounterVariants } = await import('../src/sim/encountervariants.js');
+  const { stageShow } = await import('../src/sim/show.js');
+  const { BASE_SHIP } = await import('../src/sim/progress.js');
+  const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
+  const { DEFAULT_LOADOUT } = await import('../src/sim/loadout.js');
   assert.equal(encounterFacts('derelict').hull, Math.round(rockHp(14)));
-  for (const v of encounterVariants('derelict', {})) {
-    const { radius } = encounterModel('derelict', v);
-    assert.ok(radius > 10 && radius < 17, `${v.design}: radius ${radius.toFixed(2)}`); // its box's sphere: 12 to a little past 14 by design
+  for (const variant of encounterVariants('derelict', {})) {
+    const { staged } = stageShow({ id: 'derelict', variant, ship: BASE_SHIP, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+    assert.deepEqual(staged.rocks.map((r) => r.radius), [14], variant.design);
   }
 });

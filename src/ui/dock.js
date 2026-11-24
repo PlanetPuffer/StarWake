@@ -3,8 +3,9 @@
 // ship from above as a blueprint, with a label on each open slot's hardware, the consumable kinds you carry under it
 // (fixed mid-run), and the chosen slot's cards and numbers under those.
 // Encounters (violet) lists every enemy and structure, ??? until you have destroyed one. The side pane shows the
-// chosen one's model turning, arrows under it to step through its variants, and its card below them: what it is,
-// how to beat it and where it is found.
+// chosen one in action (its show: a tiny fight of the game's own sim against your ship, see render/show.js), arrows
+// under it to step through its variants (and a boss's phases), and its card below them: what it is, how to beat it
+// and where it is found.
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
 import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
@@ -15,11 +16,11 @@ import { ENCOUNTER_IDS } from '../sim/encounters.js';
 import { CLASS_NAMES, encounterFacts } from '../sim/encounterfacts.js';
 import { playerLook } from '../gen/playerlook.js';
 import { createPreview } from '../render/preview.js';
-import { encounterModel } from '../render/encountermodel.js';
+import { createShowView } from '../render/show.js';
 import { encounterVariants } from '../sim/encountervariants.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, consumableSlots, editLoadout, loadoutRows } from './loadout.js';
-import { SLOT_GROUPS, blueprintSlots, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, stepVariant, variantBar } from './dockmodel.js';
+import { SLOT_GROUPS, blueprintSlots, bossPhases, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, stepVariant, variantBar } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
 const PIN_GAP = 40;    // px between the centres of labels stacked on one side of the blueprint
@@ -75,6 +76,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   let pins = [];         // the blueprint's labels: blueprintSlots entries with their buttons
   let entry = null;      // the Encounters tab's chosen entry (one you have defeated), or null
   let variant = 0;       // which of its variants (encounterVariants) the preview shows
+  let phase = 1;         // which of a boss's phases its show is staged in
   let cardEntry = null;  // the entry whose card the pane last drew, so a new one's card starts at its top
 
   // The frame is built once; the tabs, body and foot are redrawn on each change, keeping scroll and focus.
@@ -93,6 +95,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   const caption = el('div', 'dock-pane-caption', pane);
   const bar = el('div', 'enc-bar', pane);       // Encounters: the arrows, and the variant shown
   bar.setAttribute('aria-live', 'polite');
+  const phases = el('div', 'enc-phases', pane); // Encounters: a boss's phase stepper (empty for anything else)
   const cardBox = el('div', 'enc-card', pane);  // Encounters: the chosen entry's card, scrolling on its own
   const foot = el('div', 'dock-foot', box);
   const sizes = new ResizeObserver(() => fit());
@@ -148,13 +151,16 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   /** The chosen entry's variants (none with no entry). */
   const variantsOf = () => (entry ? encounterVariants(entry, progress.elites) : []);
 
-  /** The chosen entry's model at its current variant (or nothing), rebuilt only when it changed. */
-  function updateModel() {
-    const id = entry, shown = variantsOf()[variant];
-    const key = JSON.stringify(['entry', id, shown?.key ?? null]);
+  /**
+   * The chosen entry's show at its current variant and phase (or nothing), against your ship as it would launch:
+   * staged afresh only when one of those, the ship or the loadout changed.
+   */
+  function updateShow() {
+    const id = entry, shown = variantsOf()[variant], ship = shipStats(progress);
+    const key = JSON.stringify(['show', id, shown?.key ?? null, phase, ship, draft]);
     if (key === shownKey) return;
     shownKey = key;
-    if (shown) preview.showModel(() => encounterModel(id, shown));
+    if (shown) preview.play(() => createShowView({ id, variant: shown, phase, ship, loadout: draft, tuning }));
     else preview.clear();
   }
 
@@ -172,6 +178,15 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     if (variants.length > 1) arrow('‹', '-1', 'Previous variant');
     el('span', 'enc-variant', bar, entry ? variantBar(encounterFacts(entry).name, variants, variant) : 'Nothing destroyed yet');
     if (variants.length > 1) arrow('›', '1', 'Next variant');
+  }
+
+  /** Under the bar, for a boss: a button per phase its show can be staged in, the one shown pressed. */
+  function drawPhases() {
+    phases.replaceChildren();
+    const list = entry ? bossPhases(entry) : [];
+    if (!list.length) return;
+    el('span', 'enc-phases-label', phases, 'Phase');
+    for (const n of list) button(phases, 'enc-phase', String(n), { act: 'phase', phase: String(n) }, { pressed: n === phase }).setAttribute('aria-label', `Phase ${n}`);
   }
 
   function drawShop() {
@@ -312,6 +327,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       }
     }
     drawBar();
+    drawPhases();
     const cardScroll = cardBox.scrollTop;
     cardBox.replaceChildren();
     if (entry) drawEntry(encounterFacts(entry));
@@ -436,7 +452,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   const TABS = {
     shop: { draw: drawShop, pane: true, view: 'turn', update: updateLook },
     loadout: { draw: drawLoadout, pane: false, view: 'blueprint', update: updateLook },
-    encounters: { draw: drawEncounters, pane: true, view: 'turn', update: updateModel },
+    encounters: { draw: drawEncounters, pane: true, view: 'turn', update: updateShow },
   };
 
   /** Put the preview in this tab's box, turning in the side pane or drawn in the Loadout tab's blueprint. */
@@ -459,6 +475,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     if (!entry || defeatedCount(entry) === 0) {
       entry = ENCOUNTER_IDS.find((id) => defeatedCount(id) > 0) ?? null;
       variant = 0;
+      phase = 1;
     }
     if (variant >= variantsOf().length) variant = 0;
   }
@@ -504,10 +521,15 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       case 'entry':
         entry = d.id;
         variant = 0;
+        phase = 1;
         render(); // its card is drawn in the pane, so the tiles stay where they are
         break;
       case 'variant':
         variant = stepVariant(variant, variantsOf().length, Number(d.dir));
+        render();
+        break;
+      case 'phase':
+        phase = Number(d.phase);
         render();
         break;
       case 'pick':
@@ -574,6 +596,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     close() {
       root.hidden = true;
       preview?.stop();
+      preview?.clear(); // a show is disposed of, not left waiting; the next open draws afresh
+      shownKey = '';
       sizes.disconnect();
     },
   };

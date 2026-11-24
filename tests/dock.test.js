@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playerLook } from '../src/gen/playerlook.js';
 import { isHardware, splitHardware } from '../src/gen/hardware.js';
-import { blueprintSlots, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, slotAnchors, stepVariant, variantBar } from '../src/ui/dockmodel.js';
-import { ENCOUNTER_IDS } from '../src/sim/encounters.js';
+import { blueprintSlots, bossPhases, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, slotAnchors, stepVariant, variantBar } from '../src/ui/dockmodel.js';
+import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { createSim } from '../src/sim/world.js';
 import { armedLoadout, shipStats, startingProgress } from '../src/sim/progress.js';
@@ -146,4 +146,10 @@ test('the arrows wrap round the variants', () => {
   assert.equal(stepVariant(2, 3, 1), 0);
   assert.equal(stepVariant(0, 3, -1), 2);
   assert.equal(stepVariant(0, 1, 1), 0);
+});
+
+test('a boss has a phase stepper of its three phases; nothing else has one', () => {
+  const bosses = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
+  assert.ok(bosses.length >= 5);
+  for (const id of ENCOUNTER_IDS) assert.deepEqual(bossPhases(id), bosses.includes(id) ? [1, 2, 3] : [], id);
 });

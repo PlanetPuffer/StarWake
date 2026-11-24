@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { bossParts, partPoses } from '../src/sim/bossparts.js';
+import { bossParts } from '../src/sim/bossparts.js';
 import {
   ACID_CONE, ACID_DAMAGE, ACID_REACH, ARRIVE_TIME, BOSS_DELAY, BREATHER, EGG_CLUTCH, EGG_HATCH, EGG_MAX, EGG_SPORES, MAX_ENEMIES, POINTS, createSim,
 } from '../src/sim/world.js';
@@ -48,13 +48,12 @@ test('an ovarch plan: a swollen body with a maw before and a sac behind, four pl
   assert.deepEqual([...designs].sort(), ['slung', 'trailing']);
 });
 
-test("an ovarch's parts: its plates, then its glands, each kind sharing a design; at rest each gland sits where the sim seats it", () => {
+test("an ovarch's parts: its plates, then its glands, each kind sharing a design", () => {
   const host = planShip(createRng(4), 'ovarch');
   const parts = bossParts(host, 4);
   assert.deepEqual(parts.map((p) => p.role), [...Array(4).fill('plate'), ...Array(4).fill('gland')]);
   assert.deepEqual(parts.slice(4).map((p) => p.mount.under), [0, 1, 2, 3]);
   assert.ok(parts.slice(0, 4).every((p) => p.plan.design === parts[0].plan.design));
-  assert.equal(partPoses(host, parts).length, 8);
 });
 
 // ---------- the fight ----------

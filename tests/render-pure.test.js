@@ -245,6 +245,34 @@ test('chunksAround covers the radius once each, nearest first', async () => {
   assert.deepEqual(chunks[0], [Math.floor(x / size), Math.floor(z / size)]);
 });
 
+test("a ground patch is the surface's own chunks, on the terrain, covering its disc and no more", async () => {
+  const { groundPatch } = await import('../src/render/surface.js');
+  const { createSim } = await import('../src/sim/world.js');
+  const { terrain } = createSim({ seed: 3, surface: { biome: 'ice' } });
+  const x = 40, z = -25, radius = 270;
+  const chunks = groundPatch(terrain, x, z, radius);
+  assert.ok(chunks.length > 0);
+  const boxes = chunks.map((g) => {
+    g.computeBoundingBox();
+    return g.boundingBox;
+  });
+  for (const g of chunks) {
+    const pos = g.attributes.position;
+    for (let k = 0; k < pos.count; k += 37) {
+      assert.ok(Math.abs(pos.getY(k) - terrain.heightAt(pos.getX(k), pos.getZ(k))) < 1e-3, 'a vertex off the terrain');
+    }
+    assert.ok(g.attributes.color && g.attributes.normal, 'not coloured and lit as the surface is');
+  }
+  for (let a = 0; a < 24; a++) for (const r of [0, radius * 0.5, radius * 0.99]) {
+    const px = x + r * Math.cos((a / 24) * 2 * Math.PI), pz = z + r * Math.sin((a / 24) * 2 * Math.PI);
+    assert.ok(boxes.some((b) => px >= b.min.x && px <= b.max.x && pz >= b.min.z && pz <= b.max.z), `${px.toFixed(0)}, ${pz.toFixed(0)} uncovered`);
+  }
+  for (const b of boxes) {
+    const nx = Math.max(b.min.x, Math.min(x, b.max.x)), nz = Math.max(b.min.z, Math.min(z, b.max.z));
+    assert.ok(Math.hypot(nx - x, nz - z) < radius, 'a chunk wholly outside the disc');
+  }
+});
+
 test('radial fog fogs by distance from the camera, measured per pixel rather than interpolated', async () => {
   // A distance is not linear across a triangle: from a big one's far corners it would fog its near pixels too.
   const { radialFog } = await import('../src/render/fog.js');

@@ -6,6 +6,7 @@ import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../sim/encounters.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { KINDS } from '../sim/matchups.js';
+import { BOSS_PHASES } from '../sim/boss.js';
 
 const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 
@@ -108,6 +109,9 @@ export const variantBar = (name, variants, index) => (variants.length > 1 ? `${n
 
 /** The variant an arrow steps to from `index`, `dir` (1 or -1) along `count` of them, wrapping round. */
 export const stepVariant = (index, count, dir) => (((index + dir) % count) + count) % count;
+
+/** The phases the Encounters tab's stepper offers for `id`'s show: a boss's, numbered from 1; none for anything else. */
+export const bossPhases = (id) => (Object.hasOwn(BOSS_PHASES, id) ? BOSS_PHASES[id].map((_, i) => i + 1) : []);
 
 /** The Encounters tab's header: how many of the encounters you have defeated. */
 export const encounterHeader = (defeated) => `${ENCOUNTER_IDS.filter((id) => timesDefeated(defeated, id)).length} / ${ENCOUNTER_IDS.length} defeated`;

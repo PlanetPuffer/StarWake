@@ -85,6 +85,31 @@ function buildChunk(terrain, i, j, colors) {
   return geo;
 }
 
+/** The ground's colours on a surface planned as `plan` (the terrain's): low, high and steep, and lava's glow. */
+function groundColors(plan) {
+  return {
+    low: new THREE.Color(plan.ground[0]), high: new THREE.Color(plan.ground[1]), steep: new THREE.Color(plan.ground[2]),
+    glow: new THREE.Color(0xff6a20),
+  };
+}
+
+/**
+ * A patch of `terrain`'s ground round (x, z): the geometries of every chunk that reaches within `radius` of it, built
+ * and coloured as the surface builds its own (the encounters show stands a ground target on one).
+ */
+export function groundPatch(terrain, x, z, radius) {
+  const colors = groundColors(terrain.plan);
+  const out = [];
+  const lo = (v) => Math.floor((v - radius) / CHUNK), hi = (v) => Math.floor((v + radius) / CHUNK);
+  for (let i = lo(x); i <= hi(x); i++) {
+    for (let j = lo(z); j <= hi(z); j++) {
+      const nx = Math.max(i * CHUNK, Math.min(x, (i + 1) * CHUNK)), nz = Math.max(j * CHUNK, Math.min(z, (j + 1) * CHUNK));
+      if (Math.hypot(nx - x, nz - z) < radius) out.push(buildChunk(terrain, i, j, colors));
+    }
+  }
+  return out;
+}
+
 const SKY_VERTEX = /* glsl */ `
   varying vec3 vDir;
   void main() {
@@ -112,10 +137,7 @@ const SKY_FRAGMENT = /* glsl */ `
 export function createSurfaceWorld(sim, root, scene) {
   const { terrain } = sim;
   const { plan } = terrain;
-  const colors = {
-    low: new THREE.Color(plan.ground[0]), high: new THREE.Color(plan.ground[1]), steep: new THREE.Color(plan.ground[2]),
-    glow: new THREE.Color(0xff6a20),
-  };
+  const colors = groundColors(plan);
   const horizon = new THREE.Color(plan.sky.horizon).multiplyScalar(SKY_LIGHT), zenith = new THREE.Color(plan.sky.zenith).multiplyScalar(SKY_LIGHT);
   const sunColor = new THREE.Color(sim.plan.star.color).lerp(new THREE.Color(0xffffff), 0.5); // the air pales the star's colour
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - plan.sunElevation, plan.sunAzimuth);
