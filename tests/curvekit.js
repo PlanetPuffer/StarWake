@@ -21,8 +21,8 @@ import {
 export const REFERENCE_SECTOR = 3;
 /** Seeds averaged per sector and environment. */
 export const SEEDS = 120;
-/** A sector planned with no mix shift (see run.js mixShift): the creatures' shares, odds and caps of sector 6. */
-export const NO_SHIFT = Object.freeze({ creatures: 1, secondElite: 0, capRise: 0 });
+/** A sector planned with no mix shift (see run.js mixShift): the creatures' shares and the elites' odds as they were. */
+export const NO_SHIFT = Object.freeze({ creatures: 1, secondElite: 0 });
 
 /** A lone elite deals up to this many times its role's damage: the elites design's kit budget. */
 const ELITE_THREAT = 1.75;

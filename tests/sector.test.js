@@ -72,7 +72,7 @@ test('a sector arrives quietly, then sends wave 1 of 2', () => {
 test('at most 8 enemies fly at once; the rest of the wave arrives as room frees', () => {
   const sim = sectorSim(9);
   const size = waveSize(9, 0);
-  assert.equal(size, 14);
+  assert.equal(size, 10, "sector 6's first wave, more than the field holds");
   const ev = run(sim, ARRIVE_TIME + 25, hold(sim));
   assert.equal(sim.enemies.length, MAX_ENEMIES, 'the wave fills the field to the cap');
   const wave0 = new Set(ofType(ev, 'spawn').filter((e) => e.ship.wave === 0).map((e) => e.ship.id));

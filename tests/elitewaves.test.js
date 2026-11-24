@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
-import { ELITE_FROM, advanceRun, createRun, eliteOdds, endRun, foldLeg, planWaves } from '../src/sim/run.js';
+import { CURVE_TOP, ELITE_FROM, advanceRun, createRun, eliteOdds, endRun, foldLeg, mixShift, planWaves } from '../src/sim/run.js';
 import { KITS, planKit } from '../src/sim/kits.js';
 import { Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
@@ -26,15 +26,15 @@ test('the odds of a lone elite: none before sector 4, then 15% a sector more up 
   assert.deepEqual([1, 3, 4, 5, 6, 7, 9, 12].map(eliteOdds), [0, 0, 0.15, 0.3, 0.45, 0.6, 0.6, 0.6]);
 });
 
-test('from sector 4 a space wave holds one lone elite at most, the lead of a kit role\'s group; the groups are unchanged', () => {
+test('from sector 4 a space wave holds one lone elite at most (two past CURVE_TOP), each the lead of a kit role\'s group; the groups are unchanged', () => {
   for (let seed = 0; seed < 60; seed++) {
-    for (const s of [4, 6, 9]) {
+    for (const s of [4, 6, 7, 9, 12]) {
       for (const env of ENVS) {
         const plain = planWaves(createRng(seed), s, env);
         const waves = planWaves(createRng(seed), s, env, { eliteRng: createRng(seed + 1000) });
         assert.deepEqual(unmarked(waves), plain, `${seed} ${s} ${env}: the groups changed`);
         for (const elites of lone(waves)) {
-          assert.ok(elites.length <= 1, `${seed} ${s} ${env}: two elites in a wave`);
+          assert.ok(elites.length <= (s > CURVE_TOP ? 2 : 1), `${seed} ${s} ${env}: ${elites.length} elites in a wave`);
           for (const g of elites) {
             assert.ok(!g.elite && !g.ace);
             assert.ok(Object.hasOwn(KITS, g.role), `${g.role} has no kit`);
@@ -71,6 +71,22 @@ test('the share of waves with an elite follows the odds', () => {
     }
     const share = withElite / waves;
     assert.ok(Math.abs(share - eliteOdds(s)) < 0.06, `sector ${s}: ${share}`);
+  }
+});
+
+test('past CURVE_TOP a wave with a lone elite may hold a second, with mixShift\'s odds; none to CURVE_TOP', () => {
+  assert.deepEqual([6, 7, 8, 10, 12, 20].map((s) => mixShift(s).secondElite), [0, 0.15, 0.3, 0.6, 0.6, 0.6]);
+  for (const s of [CURVE_TOP, 8, 12]) {
+    let led = 0, two = 0;
+    for (let seed = 0; seed < 400; seed++) {
+      for (const w of planWaves(createRng(seed), s, 'belt', { eliteRng: createRng(seed + 7) })) {
+        const n = w.filter((g) => g.lead).length;
+        if (n > 0) led++;
+        if (n === 2) two++;
+      }
+    }
+    const share = two / led;
+    assert.ok(Math.abs(share - mixShift(s).secondElite) < 0.06, `sector ${s}: ${share} of led waves hold two`);
   }
 });
 
