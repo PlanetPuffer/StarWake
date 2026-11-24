@@ -577,8 +577,9 @@ export function createHud(root) {
   const msg = el('div', 'message', root);
   const noticeEl = el('div', 'lock-notice', root);
   const hintEl = el('div', 'steer-hint', root);
-  const lockWarnEl = el('div', 'lock-warn', root);
-  const missileWarnEl = el('div', 'missile-warn', root);
+  const warnings = el('div', 'warnings', root); // under the reticle: LOCK, and MISSILE under it
+  const lockWarnEl = el('div', 'lock-warn', warnings);
+  const missileWarnEl = el('div', 'missile-warn', warnings);
   const cloakTint = el('div', 'cloak-tint', root);
   const scanRing = el('div', 'scan-ring', root); // a scanner pulse's sweep, replayed on each use
   const ionStatic = el('div', 'ion-static', root);
