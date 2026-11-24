@@ -33,7 +33,7 @@ import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
-import { GEYSER, GUST_PUSH, inFire, inStorm, planHazards, stepHazards } from './hazards.js';
+import { GEYSER, GUST_PUSH, VENT_CLEAR, inFire, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
@@ -415,8 +415,8 @@ export function createSim({
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
-    lastSeen: new Vector3(), // where the enemies last saw the player (they fly here while the player is unseen)
-    hazards: terrain ? planHazards(terrain, seed, surface.biome, { x: 0, z: 0 }) : null, // see sim/hazards.js
+    lastSeen: startPoint.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
+    hazards: null, // see sim/hazards.js; planned with the ground (placeHazards)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
@@ -581,6 +581,7 @@ export function createSim({
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
   if (ground) placeGround(groundRng);
+  if (terrain) placeHazards();
   if (terrain) placeProps();
   if (stage === 'orbit') enterOrbit();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
@@ -719,6 +720,15 @@ export function createSim({
   }
 
   /**
+   * A surface's hazard, its vents clear of everything placed so far (the start, the landmark, the sites and ground
+   * spots: the clearings), each a clearing of its own the props keep out of.
+   */
+  function placeHazards() {
+    sim.hazards = planHazards(terrain, seed, surface.biome, { start: { x: 0, z: 0 }, clear: sim.clearings });
+    for (const v of sim.hazards?.vents ?? []) sim.clearings.push({ x: v.x, z: v.z, r: VENT_CLEAR });
+  }
+
+  /**
    * A surface's big props, from the seed and kept out of its clearings (so placed after the ground spots), each
    * sphere an unbreakable rock in the obstacle grid: bolts, beams, ships and fliers meet them as they meet a hulk.
    */
@@ -799,7 +809,6 @@ export function createSim({
     const { moduleSlots, modules } = sim.loadout;
     player.modules = modules.slice(0, moduleSlots).flatMap((m, slot) => (m ? [createModule(m.id, m.level, slot)] : []));
     player.cloaked = false;
-    player.stormed = false;
   }
 
   /** Drop holds and make every trigger and module key be let go before it counts again (a pause, death). */

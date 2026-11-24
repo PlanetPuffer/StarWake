@@ -2,7 +2,7 @@
 // fog closing in while the camera is inside one), lava's vents as cracks that glow through their tell and then a
 // column of fire, and ice's wind as snow streaks blowing past the camera while it rises and gusts.
 import * as THREE from 'three';
-import { GEYSER, GEYSER_TELL, GUST_TELL, STORM_TOP, inStorm } from '../sim/hazards.js';
+import { GEYSER, GEYSER_TELL, STORM_TOP, gustStrength, inStorm } from '../sim/hazards.js';
 
 export const STORM_FOG = [20, 160]; // the fog's near and far inside a storm…
 const FOG_RATE = 2;                 // …closing in and clearing at this rate (a second's share per second)
@@ -80,7 +80,6 @@ export function createHazards(sim, root, scene) {
   const streakMat = keep(new THREE.LineBasicMaterial({ color: new THREE.Color(1.8, 1.9, 2.1), transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
   const streaks = new THREE.LineSegments(streakGeo, streakMat);
   streaks.frustumCulled = false;
-  streaks.visible = h.gust !== null;
   root.add(streaks);
   let blown = 0;
 
@@ -106,8 +105,10 @@ export function createHazards(sim, root, scene) {
           fire.scale.set(1 + 0.12 * Math.sin(time * 23 + v.z), 1, 1 + 0.12 * Math.cos(time * 19 + v.x));
         }
       }
-      if (h.gust) {
-        const g = h.gust, strength = g.phase === 'blow' ? 1 : g.phase === 'tell' ? 1 - g.timer / GUST_TELL : 0;
+      const strength = gustStrength(h);
+      streaks.visible = strength > 0; // nothing drawn while the air is still
+      if (streaks.visible) {
+        const g = h.gust;
         streakMat.opacity = 0.9 * strength;
         blown += dt * STREAK_SPEED * Math.max(0.3, strength);
         const [dx, dz] = g.dir, c = camera.position;
@@ -116,7 +117,9 @@ export function createHazards(sim, root, scene) {
           const along = (wrap(seeds[i * 3] + blown / (2 * STREAK_BOX)) - 0.5) * 2 * STREAK_BOX;
           const side = (seeds[i * 3 + 1] - 0.5) * 2 * STREAK_BOX, up = (seeds[i * 3 + 2] - 0.5) * STREAK_BOX;
           const x = c.x + dx * along - dz * side, z = c.z + dz * along + dx * side, y = c.y + up;
-          streakPos.set([x, y, z, x + dx * STREAK_LENGTH, y, z + dz * STREAK_LENGTH], i * 6);
+          const k = i * 6;
+          streakPos[k] = x; streakPos[k + 1] = y; streakPos[k + 2] = z;
+          streakPos[k + 3] = x + dx * STREAK_LENGTH; streakPos[k + 4] = y; streakPos[k + 5] = z + dz * STREAK_LENGTH;
         }
         streakGeo.attributes.position.needsUpdate = true;
       }
@@ -125,7 +128,6 @@ export function createHazards(sim, root, scene) {
       for (const { mesh } of storms) root.remove(mesh);
       for (const { crack, fire } of vents) root.remove(crack, fire);
       root.remove(streaks);
-      if (fog) [fog.near, fog.far] = clear;
       for (const d of disposables) d.dispose();
     },
   };

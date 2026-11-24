@@ -21,6 +21,7 @@ import { armedLoadout, buy, chooseShip, mergeProgress, resetProgress, shipStats 
 import { addDefeats } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, sectorOptions } from './sim/run.js';
 import { forwardOf } from './sim/flight.js';
+import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createLoop } from './platform/loop.js';
@@ -259,7 +260,6 @@ function route(ev) {
     case 'mineArm': audio.mineArm(falloff(ev.pos)); break;
     case 'emp': audio.emp(); break;
     case 'geyser': audio.explosion(0.7, falloff(ev.pos)); break;
-    case 'gustTell': audio.heatRoar(); break; // the wind rising
     case 'cloak':
       audio.cloak(ev.on);
       hud.message(ev.on ? 'CLOAKED' : 'VISIBLE', 1.2);
@@ -288,7 +288,7 @@ function frame(dt, alpha, interval = null) {
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
   audio.setEngine(p.alive ? p.flight.throttle : 0, boosting);
-  audio.setWind(sim.terrain && p.alive ? Math.min(1, p.flight.velocity.length() / sim.playerParams.boostSpeed) : 0);
+  audio.setWind(sim.terrain && p.alive ? Math.max(Math.min(1, p.flight.velocity.length() / sim.playerParams.boostSpeed), gustStrength(sim.hazards)) : 0); // its gusts rise on the same wind
   audio.setIntensity(intensityFor(sim.phase));
   const sec = p.alive ? p.secondaries[p.selected] : null;
   audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);

@@ -489,11 +489,11 @@ All notable changes to Starwake are recorded here. The format follows
   - A desert has sandstorms: walls of dust drifting across the map. Inside one
     the fog closes in and nothing sees you: the enemies lose your aim and make
     for where they last saw you, and no target is made into or out of a storm.
-    They do no damage.
+    An enemy inside one can't see out to fire at you. They do no damage.
   - Lava has fire vents: a crack glows for 2 s, then a column of fire stands
     for 1.5 s, hurting any ship in it, enemies too (untyped: no matchup changes
-    it).
-  - Ice has wind: a gust rises for 1.5 s with snow streaks and a roar, then
+    it). The vents open clear of the sites, the landmark and the props.
+  - Ice has wind: a gust rises for 1.5 s with snow streaks and rising wind, then
     shoves your ship sideways for 1.2 s. It does no damage.
 - **The city world:** a sixth planet type. From sector 5 a planet sector's
   planet may be a city, lit along its night side when seen from space.

@@ -11,6 +11,7 @@
 // hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`, a hive's `brood`).
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
+import { inStorm } from './hazards.js';
 import { BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
 
 // `class`: what a role is to the player's weapons (see matchups.js). `big`: a penetration missile's breach on it
@@ -291,8 +292,14 @@ export function target(sim) {
   return p.unseen ? { position: sim.lastSeen, velocity: sim.zero } : p.flight;
 }
 
-/** The enemies can see the player: alive and not unseen. Only then do they fire, charge or boost at them. */
-const visible = (sim) => sim.player.alive && !sim.player.unseen;
+/**
+ * `ship` can see the player: the player alive and not unseen, and `ship` not in a sandstorm itself (nothing sees
+ * into or out of one). Only then does it fire, charge or boost at them.
+ */
+const visible = (sim, ship) => {
+  const p = ship.flight.position;
+  return sim.player.alive && !sim.player.unseen && !inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z);
+};
 
 function steer(ship, sim, seekDir, avoidWeight) {
   _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid), avoidWeight);
@@ -343,7 +350,7 @@ function dart(ship, sim, dt) {
   _desired.copy(dir);
   separation(ship, sim, _desired);
   const c = steer(ship, sim, _desired.normalize(), 1.5);
-  return { ...c, throttle, boost: false, fire: visible(sim) && angle < DART_FIRE_CONE && dist < DART_FIRE_RANGE };
+  return { ...c, throttle, boost: false, fire: visible(sim, ship) && angle < DART_FIRE_CONE && dist < DART_FIRE_RANGE };
 }
 
 function strafer(ship, sim, dt) {
@@ -381,7 +388,7 @@ function strafer(ship, sim, dt) {
     ai.mode = 'orbit';
     ai.timer = sim.rng.range(3, 5);
   }
-  const firing = visible(sim) && ai.burst > 0 && ai.burst < STRAFER_BURST_TIME;
+  const firing = visible(sim, ship) && ai.burst > 0 && ai.burst < STRAFER_BURST_TIME;
   const throttle = throttleFor(f, params, Math.max(STRAFER_CRUISE, playerSpeed + STRAFER_MARGIN));
   return { ...steer(ship, sim, dir, 1.5), throttle, boost: false, fire: firing };
 }
@@ -393,8 +400,8 @@ function rammer(ship, sim) {
   _aim.copy(t.velocity).multiplyScalar(lead).add(t.position);
   const dir = _aim.sub(f.position).normalize();
   const angle = forwardOf(f.quaternion, _fwd).angleTo(dir);
-  ship.ai.charge = visible(sim) ? Math.max(0, Math.min(1, 1 - dist / 250)) : 0;
-  return { ...steer(ship, sim, dir, 0.8), throttle: 1, boost: visible(sim) && angle < RAMMER_BOOST_CONE && dist < 300, fire: false };
+  ship.ai.charge = visible(sim, ship) ? Math.max(0, Math.min(1, 1 - dist / 250)) : 0;
+  return { ...steer(ship, sim, dir, 0.8), throttle: 1, boost: visible(sim, ship) && angle < RAMMER_BOOST_CONE && dist < 300, fire: false };
 }
 
 /** The player's forward and right, from their velocity (or `fallback` when they sit still), into _fwd and _right. */
@@ -442,7 +449,7 @@ function sniper(ship, sim, dt) {
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
   if (ai.mode === 'aim') {
-    if (!visible(sim)) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; ai.timer = 1; }
+    if (!visible(sim, ship)) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; ai.timer = 1; }
     else {
       ai.charge = Math.min(1, ai.charge + dt / AIM_TIME);
       ai.locked = ai.charge > 1 - LOCK_TIME / AIM_TIME;
@@ -458,7 +465,7 @@ function sniper(ship, sim, dt) {
     }
   }
   ai.timer -= dt;
-  if (ai.timer <= 0 && visible(sim) && dist < SNIPER_REACH) {
+  if (ai.timer <= 0 && visible(sim, ship) && dist < SNIPER_REACH) {
     ai.mode = 'aim';
     ai.charge = 0;
     ai.aim.copy(_b).divideScalar(Math.max(dist, 1e-6));
@@ -511,7 +518,7 @@ function frigate(ship, sim, dt) {
   _way.copy(f.position).addScaledVector(_desired.normalize(), 200);
   const c = flyTo(ship, sim, _way, params, 2);
   ai.timer -= dt;
-  if (ai.timer > 0 || !visible(sim) || dist > FRIGATE_REACH) return c;
+  if (ai.timer > 0 || !visible(sim, ship) || dist > FRIGATE_REACH) return c;
   ai.timer = sim.rng.range(...FRIGATE_RELOAD);
   return { ...c, act: 'launch' };
 }
@@ -551,7 +558,7 @@ function gunboat(ship, sim) {
   _way.copy(t.position).addScaledVector(_right, GUNBOAT_SIDE * ai.side);
   const c = flyTo(ship, sim, _way, ROLE_STATS.gunboat.flight, 2);
   const dist = t.position.distanceTo(f.position);
-  if (!visible(sim) || dist > GUNBOAT_RANGE) return c;
+  if (!visible(sim, ship) || dist > GUNBOAT_RANGE) return c;
   _rel.copy(t.velocity).sub(f.velocity);
   if (!leadTarget(f.position, t.position, _rel, sim.tuning.enemyBoltSpeed, _aim)) _aim.copy(t.position);
   return { ...c, fire: true, aim: ai.turret.copy(_aim).sub(f.position).normalize() }; // its own vector: controls outlive this call
@@ -589,7 +596,7 @@ function leviathan(ship, sim, dt) {
   ai.clock += dt;
   if (ai.mode === 'charge') {
     ai.timer -= dt;
-    if (ai.timer > 0 && visible(sim)) {
+    if (ai.timer > 0 && visible(sim, ship)) {
       const go = seek(ship, sim, 0);
       go.boost = forwardOf(ship.flight.quaternion, _fwd).angleTo(_desired) < STRIKE_CONE;
       return go;
@@ -599,7 +606,7 @@ function leviathan(ship, sim, dt) {
   }
   const c = circle(ship, sim, WEAVE_WIDTH * Math.sin((ai.clock * 2 * Math.PI) / WEAVE_PERIOD));
   ai.timer -= dt;
-  if (ai.timer > 0 || !visible(sim) || ship.flight.position.distanceTo(sim.player.flight.position) > STRIKE_REACH) return c;
+  if (ai.timer > 0 || !visible(sim, ship) || ship.flight.position.distanceTo(sim.player.flight.position) > STRIKE_REACH) return c;
   ai.mode = 'charge';
   ai.timer = STRIKE_TIME;
   return { ...c, act: 'strike' };
@@ -616,7 +623,7 @@ function dreadnought(ship, sim, dt) {
   const ai = ship.ai, c = circle(ship, sim);
   if (ai.mode === 'idle') {
     ai.timer -= dt;
-    if (ai.timer > 0 || !visible(sim)) return c;
+    if (ai.timer > 0 || !visible(sim, ship)) return c;
     _rel.copy(sim.player.flight.position).sub(emitterOf(ship, _aim));
     const d = _rel.length();
     if (d > BEAM_RANGE || d < 1e-6) return c;
@@ -668,7 +675,7 @@ const flak = (ship, sim) => gun(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE);
  */
 function gun(ship, sim, up, range, minDot) {
   const f = ship.flight, t = target(sim);
-  if (!visible(sim)) return HOLD;
+  if (!visible(sim, ship)) return HOLD;
   _rel.copy(t.position).sub(f.position);
   const d = _rel.length();
   if (d > range || _rel.dot(up) <= minDot * d) return HOLD;
@@ -696,7 +703,7 @@ function hangar(ship, sim, dt) {
  */
 function hive(ship, sim, dt) {
   const ai = ship.ai;
-  if (!visible(sim) || target(sim).position.distanceTo(ship.flight.position) > HIVE_REACH) return HOLD;
+  if (!visible(sim, ship) || target(sim).position.distanceTo(ship.flight.position) > HIVE_REACH) return HOLD;
   let mine = 0;
   for (const e of sim.enemies) if (e.alive && e.parent === ship.id) mine++;
   if (mine >= HIVE_SPORES) return HOLD;
@@ -739,7 +746,7 @@ function jelly(ship, sim, dt) {
   const d = _a.length();
   if (d < 1e-6) _a.set(0, 0, 1);
   const move = flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a.normalize(), JELLY_STAND), ROLE_STATS.jelly.flight);
-  if (ai.timer > 0 || !visible(sim) || d > JELLY_REACH) return move;
+  if (ai.timer > 0 || !visible(sim, ship) || d > JELLY_REACH) return move;
   ai.timer = JELLY_PULSE;
   return { ...move, act: 'pulse' };
 }
@@ -753,11 +760,11 @@ function mimic(ship, sim, dt) {
   if (ai.mode === 'dormant') return HOLD;
   ai.timer -= dt;
   if (ai.mode === 'lunge') {
-    if (ai.timer > 0 && visible(sim)) return lunge(ship, sim);
+    if (ai.timer > 0 && visible(sim, ship)) return lunge(ship, sim);
     ai.mode = 'circle';
     ai.timer = MIMIC_GAP;
   }
-  if (ai.timer <= 0 && visible(sim)) {
+  if (ai.timer <= 0 && visible(sim, ship)) {
     ai.mode = 'lunge';
     ai.timer = LUNGE_TIME;
     return lunge(ship, sim);
@@ -791,7 +798,7 @@ function lunge(ship, sim) {
  */
 function battery(ship, sim, dt) {
   const ai = ship.ai;
-  if (!visible(sim) || target(sim).position.distanceTo(ship.flight.position) > BATTERY_RANGE) {
+  if (!visible(sim, ship) || target(sim).position.distanceTo(ship.flight.position) > BATTERY_RANGE) {
     ai.timer = Math.max(ai.timer, SALVO_TELL);
     return HOLD;
   }
@@ -809,7 +816,7 @@ function battery(ship, sim, dt) {
 function mortar(ship, sim, dt) {
   const ai = ship.ai;
   ai.flash = Math.max(0, ai.flash - dt);
-  if (!visible(sim) || target(sim).position.distanceTo(ship.flight.position) > MORTAR_REACH) return HOLD;
+  if (!visible(sim, ship) || target(sim).position.distanceTo(ship.flight.position) > MORTAR_REACH) return HOLD;
   ai.timer = Math.max(0, ai.timer - dt);
   if (ai.timer > 0) return HOLD;
   let mine = 0;
@@ -837,7 +844,7 @@ function beamtower(ship, sim, dt) {
   _b.copy(target(sim).position).sub(ship.flight.position);
   const d = _b.length();
   if (ai.mode === 'aim') {
-    if (!visible(sim)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }
+    if (!visible(sim, ship)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }
     ai.charge = Math.min(1, ai.charge + dt / TOWER_AIM);
     ai.locked = ai.charge > 1 - TOWER_LOCK / TOWER_AIM;
     if (!ai.locked && d > 1e-6) ai.aim.lerp(_b.divideScalar(d), 1 - Math.exp(-TOWER_TRACK * dt)).normalize();
@@ -849,7 +856,7 @@ function beamtower(ship, sim, dt) {
     ai.timer = TOWER_BURN;
     return { ...HOLD, act: 'lance' };
   }
-  if (ai.timer > 0 || !visible(sim) || d > TOWER_RANGE || d < 1e-6) return HOLD;
+  if (ai.timer > 0 || !visible(sim, ship) || d > TOWER_RANGE || d < 1e-6) return HOLD;
   ai.mode = 'aim';
   ai.charge = 0;
   ai.aim.copy(_b).divideScalar(d);

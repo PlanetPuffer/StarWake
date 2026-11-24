@@ -8,7 +8,7 @@ import { GEYSER_BURN, GEYSER_TELL, GUST_TELL, GUST_TIME, HAZARD_OF, planHazards,
 
 const START = { x: 0, z: 0 };
 const ground = (biome, seed = 1) => createTerrain(planSurface(seed, biome));
-const plan = (biome, seed = 1) => planHazards(ground(biome, seed), seed, biome, START);
+const plan = (biome, seed = 1) => planHazards(ground(biome, seed), seed, biome, { start: START });
 const DT = 1 / 60;
 
 /** Steps `h` for `seconds`, the events with the time each came at. */
@@ -41,7 +41,7 @@ test('the same seed plans the same hazards; another seed differs', () => {
 });
 
 test('three sandstorms 180 to 260 across drift inside the arena', () => {
-  const terrain = ground('desert'), h = planHazards(terrain, 1, 'desert', START);
+  const terrain = ground('desert'), h = planHazards(terrain, 1, 'desert', { start: START });
   assert.equal(h.storms.length, 3);
   const at = h.storms.map((s) => ({ x: s.x, z: s.z }));
   for (const s of h.storms) {
@@ -59,7 +59,7 @@ test('three sandstorms 180 to 260 across drift inside the arena', () => {
 test('six vents on dry ground away from the start, each told for 2 s before it burns for 1.5 s', () => {
   assert.equal(GEYSER_TELL, 2);
   assert.equal(GEYSER_BURN, 1.5);
-  const terrain = ground('lava'), h = planHazards(terrain, 1, 'lava', START);
+  const terrain = ground('lava'), h = planHazards(terrain, 1, 'lava', { start: START });
   assert.equal(h.vents.length, 6);
   for (const v of h.vents) {
     assert.equal(terrain.liquidAt(v.x, v.z), null, 'a vent in the lava');
@@ -82,7 +82,7 @@ test('six vents on dry ground away from the start, each told for 2 s before it b
 test('a gust is told 1.5 s before it blows, and blows for 1.2 s, across the ground', () => {
   assert.equal(GUST_TELL, 1.5);
   assert.equal(GUST_TIME, 1.2);
-  const terrain = ground('ice'), h = planHazards(terrain, 1, 'ice', START);
+  const terrain = ground('ice'), h = planHazards(terrain, 1, 'ice', { start: START });
   assert.equal(h.gust.phase, 'idle');
   assert.ok(h.gust.timer >= 8 && h.gust.timer <= 14);
   const events = steps(h, terrain, 90), tells = events.filter((e) => e.type === 'gustTell'), gusts = events.filter((e) => e.type === 'gust');
@@ -92,7 +92,7 @@ test('a gust is told 1.5 s before it blows, and blows for 1.2 s, across the grou
     assert.ok(Math.abs(Math.hypot(...g.dir) - 1) < 1e-9, 'a gust not level or not a unit');
     assert.deepEqual(g.dir, tells[i].dir, 'a gust blew another way than told');
   }
-  const g = planHazards(terrain, 1, 'ice', START), rng = createRng(1), runs = [];
+  const g = planHazards(terrain, 1, 'ice', { start: START }), rng = createRng(1), runs = [];
   let run = 0;
   for (let i = 0; i < Math.round(60 / DT); i++) {
     stepHazards(g, terrain, rng, DT);
@@ -234,4 +234,40 @@ test("inside a storm the fog closes in over half a second, and clears as fast", 
   assert.equal(k, 1);
   for (let i = 0; i < 31; i++) k = closeFog(k, false, DT);
   assert.equal(k, 0);
+});
+
+test('an enemy in a sandstorm cannot see out of it: a gun under a storm holds fire at a player in clear air', () => {
+  const fired = (storm) => {
+    const sim = createSim({ seed: 1, surface: { biome: 'desert' } });
+    sim.invincible = true;
+    const start = sim.player.flight.position;
+    const gx = start.x, gz = start.z - 500;
+    const gun = sim.spawnGround('flak', gx, gz, 7, { objective: false });
+    stormAt(sim, storm ? gx : gx + 3000, gz);
+    sim.hazards.storms[0].radius = 120; // over the gun, not the player
+    const at = new Vector3(gx + 250, gun.flight.position.y + 400, gz);
+    return hold(sim, 4, at).filter((e) => e.type === 'flakFire' || (e.type === 'shot' && e.owner === 'enemy')).length;
+  };
+  assert.ok(fired(false) > 0, 'the gun never fired in clear air');
+  assert.equal(fired(true), 0, 'a gun fired out of a storm');
+});
+
+test('vents stand clear of the sites, the landmark and every solid, and the props keep clear of them', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const sim = createSim({ seed, environment: 'belt', surface: { biome: 'lava' }, sector: { number: 6, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+    for (const v of sim.hazards.vents) {
+      for (const s of sim.sites) assert.ok(Math.hypot(v.x - s.x, v.z - s.z) >= s.pad.radius + GEYSER.radius, `seed ${seed}: a vent on a site`);
+      const near = sim.obstacleGrid.query(new Vector3(v.x, v.y + GEYSER.height / 2, v.z), GEYSER.height, []);
+      for (const o of near) {
+        if (!o.alive || o.pos.y + o.radius < v.y || o.pos.y - o.radius > v.y + GEYSER.height) continue;
+        assert.ok(Math.hypot(v.x - o.pos.x, v.z - o.pos.z) >= o.radius + GEYSER.radius, `seed ${seed}: a solid in a vent's column`);
+      }
+      for (const e of sim.enemies) assert.ok(Math.hypot(v.x - e.flight.position.x, v.z - e.flight.position.z) >= GEYSER.radius + e.radius, `seed ${seed}: a ${e.role} on a vent`);
+    }
+  }
+});
+
+test('the enemies first look for the player at the start, not at the world origin', () => {
+  const sim = createSim({ seed: 1, surface: { biome: 'desert' } });
+  assert.ok(sim.lastSeen.distanceTo(sim.startPoint) < 1e-9);
 });

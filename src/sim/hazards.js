@@ -15,8 +15,9 @@ export const STORM_TOP = 600;  // a storm stands this high over the ground
 
 const VENTS = 6;
 const VENT_FIELD = 1500;       // vents stand inside this each way…
-const VENT_START = 300;        // …this far from the start…
-const VENT_GAP = 120;          // …and from each other
+const VENT_START = 300;        // …this far from the start, clear of what already stands…
+const VENT_GAP = 120;          // …and this far from each other
+export const VENT_CLEAR = 40;  // what is placed after them (the props) keeps this far from a vent
 const VENT_IDLE = [6, 12];     // seconds a vent rests between burns
 export const GEYSER_TELL = 2;  // its crack glows this long…
 export const GEYSER_BURN = 1.5; // …before its fire burns this long
@@ -29,11 +30,11 @@ export const GUST_PUSH = 90;   // …pushing the ship this hard (u/s²)
 const TRIES = 400;
 
 /**
- * The hazard of a surface `terrain` of `biome` for `seed`, kept `VENT_START` from `start` ({ x, z }), or null for a
- * world without one: `{ kind, storms: [{ x, z, radius, vx, vz }], vents: [{ x, z, y, timer, phase }], gust }`, the
+ * The hazard of a surface `terrain` of `biome` for `seed`, its vents kept VENT_START from `start` ({ x, z }) and their
+ * columns out of each circle of `clear` ([{ x, z, r }]: the sites, the landmark), or null for a world without one: `{ kind, storms: [{ x, z, radius, vx, vz }], vents: [{ x, z, y, timer, phase }], gust }`, the
  * gust `{ timer, phase, dir: [x, z] }` or null.
  */
-export function planHazards(terrain, seed, biome, start) {
+export function planHazards(terrain, seed, biome, { start, clear = [] }) {
   const kind = HAZARD_OF[biome];
   if (!kind) return null;
   const r = createRng(seed).fork('hazards');
@@ -47,12 +48,18 @@ export function planHazards(terrain, seed, biome, start) {
     for (let t = 0; h.vents.length < VENTS && t < TRIES; t++) {
       const x = r.range(-VENT_FIELD, VENT_FIELD), z = r.range(-VENT_FIELD, VENT_FIELD);
       if (Math.hypot(x - start.x, z - start.z) < VENT_START || terrain.liquidAt(x, z) !== null) continue;
-      if (h.vents.some((v) => Math.hypot(x - v.x, z - v.z) < VENT_GAP)) continue;
+      if (h.vents.some((v) => Math.hypot(x - v.x, z - v.z) < VENT_GAP) || clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + GEYSER.radius)) continue;
       h.vents.push({ x, z, y: terrain.surfaceAt(x, z), timer: r.range(...VENT_IDLE), phase: 'idle' });
     }
   } else h.gust = { timer: r.range(...GUST_IDLE), phase: 'idle', dir: [1, 0] };
   return h;
 }
+
+/** How hard the wind of `h` blows, 0 to 1: rising over its tell, full while it gusts. */
+export const gustStrength = (h) => {
+  const g = h?.gust;
+  return !g ? 0 : g.phase === 'blow' ? 1 : g.phase === 'tell' ? 1 - g.timer / GUST_TELL : 0;
+};
 
 /** Whether (x, z) at height `y` is inside a storm of `h` (null: no hazard). */
 export const inStorm = (h, terrain, x, y, z) =>
