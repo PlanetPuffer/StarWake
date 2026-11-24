@@ -4,6 +4,11 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Planets, part 3 (ground defenses)
+
+- The radar dish turns its whole mesh (render/view.js LOOKS.radar), its square plinth included; only the dish should
+  turn. Give the dish its own node in the design, or turn only its parts.
+
 ## Planets, part 2 (formations)
 
 - Pop-in margin is used up: a chunk is built when its centre is within `VIEW` = 1900 (render/surface.js), the fog ends

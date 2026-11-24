@@ -2,7 +2,8 @@
 // is (before the pads level it), so the sim and the view always agree. Each site is a pad of levelled ground with
 // its targets side by side across an open approach, and round them, in a ring past their reach, the pieces: the
 // structures that pay points when shot down (fuel tanks, spore pods, masts, silos) and the cover that soaks shots
-// (walls, bunkers, bone spires), and from sector 4 a few optional flak guns.
+// (walls, bunkers, bone spires), and the optional guards: flak guns from sector 4, the other ground defenses from
+// theirs (GUARD_FROM).
 import { createRng } from '../core/rng.js';
 import { CHAIN_COVER, chainSteps } from './geom.js';
 
@@ -27,7 +28,11 @@ const WALL_RING = 95;          // which stand on this ring…
 const WALL_GAP = 6;            // …this far apart along it
 const APPROACH_HALF = (35 * Math.PI) / 180; // nothing stands within this of the approach, seen from the centre
 const APPROACH_PROBE = 150;    // the approach is the way the ground is lowest this far out
-const FLAK_RADIUS = 8;         // an optional flak gun's footprint
+const GUARD_RADIUS = 8;        // an optional guard's footprint
+const MAX_GUARDS = 3;          // a site stands at most this many guards
+
+/** The sector each ground defense first stands guard at sites from. */
+export const GUARD_FROM = Object.freeze({ battery: 3, flak: 4, radar: 4, mortar: 5, beamtower: 6, pointdef: 7 });
 const SPACING = 4;             // pieces keep at least this between their footprints
 const TRIES = 40;              // tries to stand each piece before going without it
 const COARSE = [2, 16];        // a candidate's ground is sampled on this many rings of this many points…
@@ -60,8 +65,8 @@ const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))
 
 /**
  * The sites of a surface: `terrain` unlevelled, `roles` the required targets (dealt round 2 sites for up to 4,
- * else 3), `sector` the sector number (for the optional flak), `start` the player's start ({ x, z }). Each site is
- * `{ kind, x, z, pad, approach, targets: [{ role, x, z }], pieces: [{ kind, x, z, yaw }], flak: [{ x, z }] }`, the
+ * else 3), `sector` the sector number (for the optional guards, see GUARD_FROM), `start` the player's start ({ x, z }). Each site is
+ * `{ kind, x, z, pad, approach, targets: [{ role, x, z }], pieces: [{ kind, x, z, yaw }], guards: [{ role, x, z }] }`, the
  * pad `{ x, z, radius, rim, level }` for createTerrain. Fewer sites when the ground has no room for more, and then
  * only the roles they have room for (PER_SITE each).
  */
@@ -78,13 +83,13 @@ export function planSites(terrain, seed, { roles, sector, start }) {
   return spots.map((spot, i) => {
     const kind = siteKind(dealt[i], biome);
     const approach = lowestWay(terrain, spot.x, spot.z);
-    const site = { kind, x: spot.x, z: spot.z, pad: { x: spot.x, z: spot.z, radius: PAD_RADIUS, rim: PAD_RIM, level: spot.level }, approach, targets: [], pieces: [], flak: [] };
+    const site = { kind, x: spot.x, z: spot.z, pad: { x: spot.x, z: spot.z, radius: PAD_RADIUS, rim: PAD_RIM, level: spot.level }, approach, targets: [], pieces: [], guards: [] };
     const across = approach + Math.PI / 2;
     dealt[i].forEach((role, k) => {
       const off = (k - (dealt[i].length - 1) / 2) * TARGET_GAP;
       site.targets.push({ role, x: spot.x + Math.cos(across) * off, z: spot.z + Math.sin(across) * off });
     });
-    layOut(site, r, sector);
+    layOut(site, r, sector, createRng(seed).fork(`guards ${i}`));
     return site;
   });
 }
@@ -169,8 +174,11 @@ function lowestWay(terrain, x, z) {
   return best;
 }
 
-/** Stand `site`'s walls, pieces and optional flak, out of its approach and clear of each other. */
-function layOut(site, r, sector) {
+/**
+ * Stand `site`'s walls, pieces and optional guards, out of its approach and clear of each other: its flak by the
+ * sector, then up to one other unlocked defense (two from sector 6), drawn from `g` so the rest stand as without them.
+ */
+function layOut(site, r, sector, g) {
   const layout = LAYOUTS[site.kind], placed = [];
   const fits = (x, z, radius) => {
     const d = Math.hypot(x - site.x, z - site.z);
@@ -180,7 +188,7 @@ function layOut(site, r, sector) {
   };
   const stand = (kind, x, z, yaw, radius) => {
     placed.push({ x, z, radius });
-    if (kind === 'flak') site.flak.push({ x, z });
+    if (Object.hasOwn(GUARD_FROM, kind)) site.guards.push({ role: kind, x, z });
     else site.pieces.push({ kind, x, z, yaw });
   };
   if (layout.walls) {
@@ -205,9 +213,9 @@ function layOut(site, r, sector) {
       break;
     }
   }
-  const flak = sector < 4 ? 0 : sector < 9 ? 1 : 2;
+  const flak = sector < GUARD_FROM.flak ? 0 : sector < 9 ? 1 : 2;
   for (const [kind, n] of [...layout.pieces, ['flak', flak]]) {
-    const radius = kind === 'flak' ? FLAK_RADIUS : STRUCTURES[kind].radius;
+    const radius = kind === 'flak' ? GUARD_RADIUS : STRUCTURES[kind].radius;
     for (let i = 0; i < n; i++) {
       for (let t = 0; t < TRIES; t++) {
         const a = r.range(0, Math.PI * 2), d = r.range(RING_IN + radius, RING_OUT - radius);
@@ -216,6 +224,18 @@ function layOut(site, r, sector) {
         stand(kind, x, z, r.range(0, Math.PI * 2), radius);
         break;
       }
+    }
+  }
+  const open = Object.keys(GUARD_FROM).filter((role) => role !== 'flak' && GUARD_FROM[role] <= sector);
+  const extra = Math.min(open.length, MAX_GUARDS - flak, sector < 6 ? 1 : 2);
+  for (let i = 0; i < extra; i++) {
+    const role = open.splice(g.int(0, open.length - 1), 1)[0];
+    for (let t = 0; t < TRIES; t++) {
+      const a = g.range(0, Math.PI * 2), d = g.range(RING_IN + GUARD_RADIUS, RING_OUT - GUARD_RADIUS);
+      const x = site.x + Math.cos(a) * d, z = site.z + Math.sin(a) * d;
+      if (!fits(x, z, GUARD_RADIUS)) continue;
+      stand(role, x, z, 0, GUARD_RADIUS);
+      break;
     }
   }
 }

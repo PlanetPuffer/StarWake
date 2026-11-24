@@ -36,10 +36,10 @@ test('a surface in a run has 4 to 6 ground targets by sector, on dry, level grou
   }
 });
 
-test('the targets mix generators and flak guns, with a hive only where the sector has creatures', () => {
+test('the targets mix generators and flak guns, with a hive only where the sector has creatures, and a missile battery from sector 3', () => {
   const roles = (sim) => new Set(targetsOf(sim).map((t) => t.role));
   assert.deepEqual(roles(surfaceRun('rocky', 1, 1, 'nebula')), new Set(['generator', 'flak']), 'no creatures in sector 1');
-  assert.deepEqual(roles(surfaceRun('rocky', 4, 1, 'nebula')), new Set(['generator', 'flak', 'hive']));
+  assert.deepEqual(roles(surfaceRun('rocky', 4, 1, 'nebula')), new Set(['generator', 'flak', 'hive', 'battery']));
   const fields = ['belt', 'nebula', 'wrecks', 'ringed', 'corona'];
   for (const environment of fields) assert.ok(roles(surfaceRun('ice', 4, 2, environment)).has('hive'), environment);
 });

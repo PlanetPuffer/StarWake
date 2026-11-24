@@ -244,7 +244,7 @@ function route(ev) {
     case 'flares': audio.flares(); break;
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
-    case 'flakFire': audio.flak(); break;
+    case 'flakFire': case 'intercept': audio.flak(); break;
     case 'burst':
       audio.explosion(ev.radius / 15, falloff(ev.pos));
       if (ev.kind === 'nova') hud.message('NOVA', 1);

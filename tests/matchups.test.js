@@ -28,7 +28,7 @@ test('every role has a class, and every breakable structure', () => {
     light: ['dart', 'strafer', 'sniper', 'minelayer', 'frigate', 'shielder', 'rammer'],
     armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent'],
     creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'leviathan', 'coil', 'node'],
-    structure: ['generator', 'flak'],
+    structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar'],
   };
   const named = Object.values(want).flat();
   assert.deepEqual([...named].sort(), Object.keys(ROLE_STATS).sort(), 'the table covers every role');
@@ -61,7 +61,7 @@ test("each kind's line says what it is strong and weak against", () => {
 });
 
 test('the starting loadout meets nothing below ×1 on a required target, a boss or its parts', () => {
-  const required = ['generator', 'flak', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node'];
+  const required = ['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node'];
   for (const kind of [kindOf('pulse'), kindOf('seeker')]) {
     assert.ok(multiplier(kind, 'shield') >= 1, `${kind} vs shield`);
     for (const role of required) assert.ok(multiplier(kind, classOf(role)) >= 1, `${kind} vs ${role}`);
@@ -69,7 +69,7 @@ test('the starting loadout meets nothing below ×1 on a required target, a boss 
 });
 
 test('the report: raw damage to kill each role, today and by kind, and the starter never needs more', (t) => {
-  const required = new Set(['generator', 'flak', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node']);
+  const required = new Set(['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node']);
   const toKill = (role, kind) => {
     const { shield, hull } = ROLE_STATS[role];
     return shield / multiplier(kind, 'shield') + hull / multiplier(kind, classOf(role));

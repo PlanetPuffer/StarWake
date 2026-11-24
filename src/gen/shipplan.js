@@ -16,6 +16,7 @@ export const ROLE_RADIUS = {
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
   leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
   generator: [7, 9], flak: [4.5, 5.5], hive: [8, 10],
+  battery: [4.5, 5.5], beamtower: [5, 6], mortar: [4, 5], pointdef: [3.5, 4.2], radar: [5, 6],
 };
 
 /** Half width and half height of a box, chamfer or cylinder part at ship z, after its taper. */
@@ -1018,6 +1019,98 @@ function hiveDesign(r) {
   return { design: mound ? 'mound' : 'spire', parts, engines: [], guns: [], foot };
 }
 
+const UPRIGHT = [Math.PI / 2, 0, 0]; // a cylinder, cone, ring or disc stood upright
+
+/**
+ * A missile battery: a squat housing on a ring, its launcher (three rails side by side, each with a glowing strip
+ * that lights before a salvo) tipped up toward the sky. Its guns are the rails' mouths.
+ */
+function batteryDesign(r) {
+  const tilt = r.range(0.45, 0.7), lift = Math.sin(tilt), reach = Math.cos(tilt);
+  const parts = [
+    part('base', 'ring', [3.4, 3.4, 0.35], [0, 0.18, 0], { rot: UPRIGHT, material: 'dark' }),
+    part('housing', 'chamfer', [2.8, 1.2, 2.6], [0, 0.7, 0.2], { taper: [0.9, 0.9] }),
+    eye(0.4, [0, 1.1, -1.12]),
+  ];
+  const guns = [];
+  for (const x of [-0.75, 0, 0.75]) {
+    const y = 1.9, z = -0.2;
+    parts.push(part('rail', 'box', [0.55, 0.4, 2.8], [x, y, z], { rot: [tilt, 0, 0], material: 'dark' }));
+    parts.push(part('rail', 'box', [0.2, 0.06, 2.4], [x, y + 0.24 * reach, z + 0.24 * lift], { rot: [tilt, 0, 0], material: 'glow' }));
+    guns.push([x, y + 1.4 * lift, z - 1.4 * reach]);
+  }
+  parts.push(part('strut', 'chamfer', [0.4, 1.2, 0.4], [1.2, 1.4, 0.3], { mirror: true, material: 'dark' }));
+  const foot = sink(parts, guns, 0.9);
+  return { design: 'battery', parts, engines: [], guns, foot };
+}
+
+/**
+ * A beam tower: a tall tapering mast on a buttressed plinth, collars up it, and at its top a lens in a ring (the
+ * beam's emitter, its one gun) under a cap.
+ */
+function beamTowerDesign(r) {
+  const tall = r.range(7, 8.5);
+  const parts = [
+    part('base', 'chamfer', [3, 0.9, 3], [0, 0.45, 0], { material: 'dark' }),
+    part('buttress', 'chamfer', [0.35, 1.6, 1.2], [1.2, 1.3, 0], { mirror: true }),
+    part('mast', 'cylinder', [1.1, 1.1, tall], [0, 0.9 + tall / 2, 0], { rot: UPRIGHT, taper: [0.5, 0.5] }),
+  ];
+  for (let k = 0; k < 3; k++) parts.push(part('collar', 'ring', [1.2 - k * 0.15, 1.2 - k * 0.15, 0.18], [0, 2 + k * tall * 0.25, 0], { rot: UPRIGHT, material: 'dark' }));
+  const top = 0.9 + tall;
+  parts.push(part('head', 'sphere', [1.4, 1.2, 1.4], [0, top + 0.4, 0]));
+  parts.push(part('lens', 'ring', [1.1, 1.1, 0.2], [0, top + 0.4, -0.62], { material: 'accent' }));
+  parts.push(spot(0.6, [0, top + 0.4, -0.66]));
+  const guns = [[0, top + 0.4, -0.8]];
+  const foot = sink(parts, guns, 0.9);
+  return { design: 'tower', parts, engines: [], guns, foot };
+}
+
+/** A mine mortar: a low drum on a ring with a wide tube standing up out of it, a glowing band round its mouth. */
+function mortarDesign(r) {
+  const tube = r.range(1.9, 2.4);
+  const parts = [
+    part('base', 'ring', [3.6, 3.6, 0.35], [0, 0.18, 0], { rot: UPRIGHT, material: 'dark' }),
+    part('drum', 'cylinder', [3, 3, 1.2], [0, 0.6, 0], { rot: UPRIGHT }),
+    part('tube', 'cylinder', [1.4, 1.4, tube], [0, 1.2 + tube / 2, 0], { rot: UPRIGHT, material: 'dark' }),
+    part('mouth', 'ring', [1.6, 1.6, 0.22], [0, 1.2 + tube, 0], { rot: UPRIGHT, material: 'glow' }),
+    part('box', 'chamfer', [0.7, 0.6, 0.9], [1.5, 0.9, 0.4], { mirror: true, material: 'dark' }),
+    eye(0.36, [0, 0.9, -1.5]),
+  ];
+  const guns = [[0, 1.3 + tube, 0]];
+  const foot = sink(parts, guns, 0.6);
+  return { design: 'mortar', parts, engines: [], guns, foot };
+}
+
+/** Point defense: a small round turret on a post, one long thin barrel and a wide sensor eye. */
+function pointDefenseDesign(r) {
+  const len = r.range(2.2, 2.8);
+  const parts = [
+    part('base', 'ring', [2.4, 2.4, 0.3], [0, 0.15, 0], { rot: UPRIGHT, material: 'dark' }),
+    part('post', 'cylinder', [0.9, 0.9, 1.4], [0, 0.85, 0], { rot: UPRIGHT, material: 'dark' }),
+    part('turret', 'sphere', [1.6, 1.1, 1.6], [0, 1.75, 0]),
+    eye(0.6, [0, 1.95, -0.72]),
+  ];
+  const guns = [cannon(parts, [0, 1.65, -0.9], len, 0.08, { mirror: false, rings: 2 })];
+  const foot = sink(parts, guns, 0.8);
+  return { design: 'pointdef', parts, engines: [], guns, foot };
+}
+
+/** A radar dish: a wide dish on a yoke over a mast, a feed horn on struts before it, on a plinth. No guns. */
+function radarDesign(r) {
+  const dish = r.range(4.2, 5);
+  const parts = [
+    part('base', 'chamfer', [2.6, 0.8, 2.6], [0, 0.4, 0], { material: 'dark' }),
+    part('mast', 'cylinder', [0.6, 0.6, 2.4], [0, 2, 0], { rot: UPRIGHT, material: 'dark' }),
+    part('yoke', 'box', [1.6, 0.3, 0.3], [0, 3.2, 0], { material: 'dark' }),
+    part('dish', 'ring', [dish, dish, 0.3], [0, 4.6, 0], { rot: [0.35, 0, 0] }),
+    part('dish', 'disc', [dish * 0.85, dish * 0.85, 0.01], [0, 4.6, 0.05], { rot: [0.35, 0, 0], material: 'accent' }),
+    part('strut', 'box', [0.08, 0.08, 1.8], [0.5, 4.9, -0.9], { mirror: true, rot: [0.35, 0, 0], material: 'dark' }),
+    spot(0.45, [0, 5.2, -1.7]),
+  ];
+  const foot = sink(parts, [], 1.0);
+  return { design: 'dish', parts, engines: [], guns: [], foot };
+}
+
 /** The designs a role picks from (for tests). */
 export const designsOf = (role) => DESIGNS[role];
 
@@ -1032,6 +1125,7 @@ const DESIGNS = {
   leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
+  battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];

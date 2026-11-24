@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { Vector3 } from 'three';
-import { PAD_RADIUS, STRUCTURES, planSites, structureSpheres } from '../src/gen/sites.js';
+import { GUARD_FROM, PAD_RADIUS, STRUCTURES, planSites, structureSpheres } from '../src/gen/sites.js';
 import { COMBO_WINDOW } from '../src/sim/world.js';
 import { DT, controls, flatDist, high, inRun, settle, shoot, topOf } from './simkit.js';
 
@@ -15,7 +15,7 @@ const ROLES = {
 };
 const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 // Everything standing in a site but its walls, as circles; the walls stand on their own ring outside these.
-const every = (site) => [...site.pieces.filter((p) => p.kind !== 'wall').map((p) => ({ ...p, r: STRUCTURES[p.kind].radius })), ...site.flak.map((f) => ({ ...f, r: 8 }))];
+const every = (site) => [...site.pieces.filter((p) => p.kind !== 'wall').map((p) => ({ ...p, r: STRUCTURES[p.kind].radius })), ...site.guards.map((g) => ({ ...g, r: 8 }))];
 const walls = (site) => site.pieces.filter((p) => p.kind === 'wall');
 
 test('the same terrain, seed and roles give the same sites', () => {
@@ -103,7 +103,34 @@ test('a site is a nest round hives, a camp round generators on rock, sand or lav
 test('optional flak: none before sector 4, one a site from sector 4, two from sector 9', () => {
   const t = raw('ice', 5);
   for (const [sector, each] of [[2, 0], [3, 0], [4, 1], [8, 1], [9, 2], [14, 2]]) {
-    for (const s of planSites(t, 5, { roles: ROLES[5], sector, start: { x: 0, z: 0 } })) assert.equal(s.flak.length, each, `sector ${sector}`);
+    for (const s of planSites(t, 5, { roles: ROLES[5], sector, start: { x: 0, z: 0 } })) assert.equal(s.guards.filter((g) => g.role === 'flak').length, each, `sector ${sector}`);
+  }
+});
+
+test('sites stand guards only from their sectors, at most three a site, and every defense by sector 7', () => {
+  const t = raw('ice', 5), seen = new Set();
+  for (let seed = 1; seed <= 20; seed++) {
+    for (const sector of [2, 3, 5, 7, 10]) {
+      for (const s of planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } })) {
+        assert.ok(s.guards.length <= 3, `seed ${seed} sector ${sector}: ${s.guards.length} guards`);
+        for (const g of s.guards) assert.ok(GUARD_FROM[g.role] <= sector, `a ${g.role} at sector ${sector}`);
+        if (sector === 2) assert.equal(s.guards.length, 0);
+        if (sector === 3) assert.ok(s.guards.every((g) => g.role === 'battery'));
+        if (sector === 7) for (const g of s.guards) seen.add(g.role);
+      }
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['battery', 'beamtower', 'flak', 'mortar', 'pointdef', 'radar']);
+});
+
+test('guards never displace targets, pieces or flak', () => {
+  const t = raw('ice', 5);
+  for (let seed = 1; seed <= 6; seed++) {
+    const plan = (sector) => planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } });
+    const early = plan(4), late = plan(7);
+    assert.deepEqual(late.map((s) => s.targets), early.map((s) => s.targets));
+    assert.deepEqual(late.map((s) => s.pieces), early.map((s) => s.pieces));
+    assert.deepEqual(late.map((s) => s.guards.filter((g) => g.role === 'flak')), early.map((s) => s.guards.filter((g) => g.role === 'flak')));
   }
 });
 
@@ -137,7 +164,7 @@ test('ground with room for one site holds only the targets one site can: three, 
 
 // ---- Structures in the sim ----
 
-test('in a run, every required target stands at its site and counts, and the optional flak around them do not', () => {
+test('in a run, every required target stands at its site and counts, and the optional guards around them do not', () => {
   for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 4], ['desert', 5]]) {
     const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;
     const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective);
@@ -147,8 +174,10 @@ test('in a run, every required target stands at its site and counts, and the opt
     for (const t of sim.sites.flatMap((s) => s.targets)) {
       assert.ok(required.some((e) => e.role === t.role && flatDist(e.flight.position, t) < 1e-6), `${where}: no ${t.role} at its spot`);
     }
-    assert.equal(optional.length, 6, `${where}: two optional flak a site from sector 9`);
-    assert.ok(optional.every((e) => e.role === 'flak'), where);
+    const guards = sim.sites.flatMap((s) => s.guards);
+    assert.equal(optional.length, guards.length, where);
+    assert.equal(optional.filter((e) => e.role === 'flak').length, 6, `${where}: two optional flak a site from sector 9`);
+    for (const g of guards) assert.ok(optional.some((e) => e.role === g.role && flatDist(e.flight.position, g) < 1e-6), `${where}: no ${g.role} at its spot`);
   }
 });
 

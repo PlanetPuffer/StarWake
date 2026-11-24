@@ -89,6 +89,12 @@ export const ROLE_STATS = {
   // Ground targets never fly (the world sets them on the ground).
   generator: { class: 'structure', big: true, hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   flak: { class: 'structure', big: true, hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS },
+  // The ground defenses: each acts through `act` (see the world), so none fires bolts.
+  battery: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  beamtower: { class: 'structure', big: true, hull: 150, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  mortar: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  pointdef: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  radar: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   hive: { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, flight: FLIGHT_DEFAULTS },
 };
 
@@ -121,6 +127,19 @@ const STRIKE_TIME = 4;         // …for at most this long
 const TURRET_RANGE = 500;
 const FLAK_RANGE = 650;        // a flak gun fires at a player this close…
 const FLAK_CONE = Math.cos((70 * Math.PI) / 180); // …and within 70° of straight up from it
+const BATTERY_RANGE = 600;     // a missile battery fires a salvo at a player this close…
+const SALVO_GAP = [5.5, 6.5];  // …this often (its timer runs only while it could fire)
+export const SALVO_TELL = 1;   // its rails glow over the last this many seconds before a salvo, and every salvo has them all
+const MORTAR_REACH = 700;      // a mine mortar lobs at a player this close…
+export const MORTAR_GAP = 3;   // …this often…
+export const MORTAR_MINES = 6; // …while fewer than this many of its own mines are live
+export const MORTAR_FLASH = 0.4; // its mouth flashes this long as a mine leaves it
+export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
+export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
+const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last
+const TOWER_LOCK = 0.3;        // this long, locked (it stops following: the moment to cross its line),
+export const TOWER_BURN = 0.6; // then fires along its aim, held still, for this long,
+const TOWER_REST = [4, 5];     // and rests this long before it may aim again
 const HIVE_GAP = 5;            // a hive sends a spore this often…
 const HIVE_REACH = 800;        // …at a player this close…
 export const HIVE_SPORES = 4;  // …while fewer than this many of its spores are alive
@@ -765,6 +784,87 @@ function lunge(ship, sim) {
   return go;
 }
 
+/**
+ * A missile battery fires a salvo (`act: 'launch'`, one missile from each of its rails) every SALVO_GAP at a player
+ * within BATTERY_RANGE. Its timer runs only while it could fire, and while it cannot it is held back to a full
+ * SALVO_TELL, so its rails' glow (see the view) always means a salvo is coming, and every salvo has its whole tell.
+ */
+function battery(ship, sim, dt) {
+  const ai = ship.ai;
+  if (!visible(sim) || target(sim).position.distanceTo(ship.flight.position) > BATTERY_RANGE) {
+    ai.timer = Math.max(ai.timer, SALVO_TELL);
+    return HOLD;
+  }
+  ai.timer -= dt;
+  if (ai.timer > 0) return HOLD;
+  ai.timer = sim.rng.range(...SALVO_GAP);
+  return { ...HOLD, act: 'launch' };
+}
+
+/**
+ * A mine mortar lobs a mine (`act: 'lob'`) every MORTAR_GAP at a player within MORTAR_REACH, while fewer than
+ * MORTAR_MINES of its own are live; with that many its next lob waits ready. Its `flash` (set by the world as a mine
+ * leaves it) dies away over MORTAR_FLASH.
+ */
+function mortar(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.flash = Math.max(0, ai.flash - dt);
+  if (!visible(sim) || target(sim).position.distanceTo(ship.flight.position) > MORTAR_REACH) return HOLD;
+  ai.timer = Math.max(0, ai.timer - dt);
+  if (ai.timer > 0) return HOLD;
+  let mine = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === ship.id) mine++; });
+  if (mine >= MORTAR_MINES) return HOLD;
+  ai.timer = MORTAR_GAP;
+  return { ...HOLD, act: 'lob' };
+}
+
+/**
+ * A beam tower: resting, it waits out its timer; then at a visible player within TOWER_RANGE it aims (`act: 'cue'`
+ * as it starts) for TOWER_AIM, its aim following them with a lag until it locks for the last TOWER_LOCK, and fires
+ * (`act: 'lance'` as it starts; `mode` 'fire': the world burns along the held aim) for TOWER_BURN. Losing sight of
+ * them while it aims, it rests a moment and starts again.
+ */
+function beamtower(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.timer -= dt;
+  if (ai.mode === 'fire') {
+    if (ai.timer > 0) return HOLD;
+    ai.mode = 'idle';
+    ai.timer = sim.rng.range(...TOWER_REST);
+    return HOLD;
+  }
+  _b.copy(target(sim).position).sub(ship.flight.position);
+  const d = _b.length();
+  if (ai.mode === 'aim') {
+    if (!visible(sim)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }
+    ai.charge = Math.min(1, ai.charge + dt / TOWER_AIM);
+    ai.locked = ai.charge > 1 - TOWER_LOCK / TOWER_AIM;
+    if (!ai.locked && d > 1e-6) ai.aim.lerp(_b.divideScalar(d), 1 - Math.exp(-TOWER_TRACK * dt)).normalize();
+    if (ai.charge < 1) return HOLD;
+    ai.mode = 'fire';
+    ai.charge = 0;
+    ai.locked = false;
+    ai.burned = false;
+    ai.timer = TOWER_BURN;
+    return { ...HOLD, act: 'lance' };
+  }
+  if (ai.timer > 0 || !visible(sim) || d > TOWER_RANGE || d < 1e-6) return HOLD;
+  ai.mode = 'aim';
+  ai.charge = 0;
+  ai.aim.copy(_b).divideScalar(d);
+  return { ...HOLD, act: 'cue' };
+}
+
+/**
+ * Point defense watches for a shot of the player's every step (`act: 'intercept'`): the world turns it to the nearest,
+ * and brings that down once its timer has run out and it has been turned to it long enough, then resets the timer.
+ */
+function pointdef(ship, sim, dt) {
+  ship.ai.timer = Math.max(0, ship.ai.timer - dt);
+  return { ...HOLD, act: 'intercept' };
+}
+
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
   if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
@@ -784,6 +884,10 @@ export function createAiState(role, rng) {
   if (role === 'leviathan') return { axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD) };
   if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
+  if (role === 'battery') return { timer: rng.range(2, 4) };
+  if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };
+  if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1) };
+  if (role === 'pointdef') return { timer: 0, track: null, target: null, since: 0 }; // turned along `track` to `target` since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3(), lure: null, lureId: 0 };
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
@@ -797,12 +901,14 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   leech, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic,
   generator: () => HOLD, flak, hive,
+  battery, beamtower, mortar, pointdef, radar: () => HOLD,
 };
 
 /** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge ends. */
 const INTERRUPTS = {
   sniper(ai) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; },
   mimic(ai) { if (ai.mode === 'lunge') { ai.mode = 'circle'; ai.timer = MIMIC_GAP; } },
+  beamtower(ai) { if (ai.mode !== 'idle') { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; } },
 };
 
 /** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire. */
