@@ -2,8 +2,12 @@
 // bands"): every sector to 15 against a stock and a maxed Wayfarer, each a multiple of a stock Wayfarer in sector 3.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { difficulty, waveCount, waveSize } from '../src/sim/run.js';
-import { MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, bossSoak, cost, sectorWaves } from './curvekit.js';
+import { createRng } from '../src/core/rng.js';
+import { ENVIRONMENTS } from '../src/gen/scene.js';
+import { SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL } from '../src/sim/ai.js';
+import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
+import { FIN_NIP } from '../src/sim/world.js';
+import { MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, bossSoak, cost, groupCost, sectorWaves } from './curvekit.js';
 
 const LAST = 15;
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
@@ -31,6 +35,27 @@ test('sectors 1–6 are unchanged: wave sizes and the hull and damage multiplier
     for (let w = 0; w < waveCount(s); w++) assert.equal(waveSize(s, w), Math.min(18, Math.round(4 + 1.2 * (s - 1) + 1.5 * w)), `sector ${s} wave ${w}`);
     assert.deepEqual(difficulty(s), { hull: Math.min(2.5, 1 + 0.12 * (s - 1)), damage: Math.min(2, 1 + 0.06 * (s - 1)) }, `sector ${s}`);
   }
+});
+
+/** FNV-1a of sector `s`'s plans (waves, lone elites and kits) over a few seeds, every environment and twist. */
+function planDigest(s) {
+  let h = 0x811c9dc5;
+  for (const env of [null, ...ENVIRONMENTS]) for (const twist of [null, 'elite', 'bounty']) for (let seed = 0; seed < 12; seed++) {
+    const plan = planWaves(createRng(seed).fork('waves'), s, env, { twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits') });
+    for (const c of JSON.stringify(plan)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  }
+  return h.toString(16);
+}
+
+test('sectors 1–6 are unchanged: every plan, its lone elites and its kits as before the curve (digests from that build)', () => {
+  assert.deepEqual(sectors.slice(0, 6).map(planDigest), ['dc5ef0d5', '3e7046d3', '65dce1de', '9cc1ee55', '3dedaf49', '767c1860']);
+});
+
+test('the model counts each ship\'s threat once: a shoal by its fins\' nips, a dart pack by its darts', () => {
+  const shoal = groupCost({ role: 'needlefin', count: 1 });
+  assert.ok(Math.abs(shoal.threat - ((SHOAL_SIZE * FIN_NIP) / (SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN)) * 0.5) < 1e-9, `a shoal deals ${shoal.threat}/s`);
+  assert.ok(Math.abs(groupCost({ role: 'dart', count: 3 }).threat - 3 * groupCost({ role: 'dart', count: 1 }).threat) < 1e-9);
+  assert.equal(shoal.slots, 2);
 });
 
 test('a maxed Wayfarer can clear every sector to 12: attrition at most 1.5× the reference, kill time at most 1.8×', () => {

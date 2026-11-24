@@ -961,5 +961,6 @@ All notable changes to Starwake are recorded here. The format follows
   damage holds at sector 6's 1.3×. Later sectors get harder through their mix
   instead: from sector 7 a wave with a lone elite may bring a second (15% more
   of them a sector, up to 60% from sector 10), and each field's creatures grow
-  a twentieth of their share a sector, up to half again from sector 16, taking
-  the place of darts and strafers. A given seed's sectors past 6 change.
+  a twentieth of their share a sector in space, up to half again from sector
+  16, taking the place of darts and strafers (a planet's surface keeps sector
+  6's mix). A given seed's sectors past 6 change.

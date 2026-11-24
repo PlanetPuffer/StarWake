@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CURVE_TOP, OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, mixShift, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary,
+  CURVE_TOP, OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, mixShift, roleMix, surfaceMix, planWaves, createRun, advanceRun, endRun, mergeSummary,
   WAVE_WEIGHT, foldLeg, sectorOptions,
 } from '../src/sim/run.js';
 import { environmentOf, planSector } from '../src/gen/scene.js';
@@ -217,6 +217,23 @@ test('a wave holds at most 2 mimics, 2 jellies and 3 leeches, and nebula waves m
     }
   }
   for (const role of Object.keys(caps)) assert.ok(seen[role], `${role} never comes`);
+});
+
+test('a surface\'s mix takes no mix shift: a city drops the creatures and the raiders keep sector 6\'s shares', () => {
+  const HEAVIES = ['rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat'];
+  const shares = (mix) => {
+    const sum = mix.reduce((n, [, p]) => n + p, 0);
+    return Object.fromEntries(mix.map(([role, p]) => [role, p / sum]));
+  };
+  for (const env of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
+    for (const s of [7, 12, 16]) {
+      const city = shares(surfaceMix(s, env, 'city'));
+      assert.deepEqual(Object.keys(city), roleMix(s).map(([role]) => role), `${env} sector ${s}: a creature in a city`);
+      for (const r of HEAVIES) assert.ok(near(city[r], shares(surfaceMix(CURVE_TOP, env, 'city'))[r]), `${env} sector ${s}: the city's ${r}s grew`);
+      assert.deepEqual(surfaceMix(s, env, 'ocean'), roleMix(s, env, 1), `${env} sector ${s}: the surface took the shift`);
+    }
+    for (let s = 1; s <= CURVE_TOP; s++) assert.deepEqual(surfaceMix(s, env, 'ocean'), roleMix(s, env), `${env} sector ${s}`);
+  }
 });
 
 test('past sector 6 the creatures\' shares grow a twentieth of themselves a sector, to 1.5×, out of the darts\' and strafers\' alone', () => {

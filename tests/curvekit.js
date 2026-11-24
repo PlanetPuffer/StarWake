@@ -36,7 +36,7 @@ const at = (damage, every, lands) => (damage / every) * LANDS[lands];
  * so written here: SNIPE_DAMAGE 30, RAMMER_BLAST_DAMAGE 40, ENEMY_MINE 22, ENEMY_MISSILE 18, LEECH_DRAIN 10,
  * RING_DAMAGE 12, JELLY_PULSE 4, SPORE_DAMAGE 8, BITE_DAMAGE 16, and the cycles' timers.
  */
-export const THREAT = Object.freeze({
+const THREAT = Object.freeze({
   dart: at(BOLT * (2 / ROLE_STATS.dart.fireInterval), 2 + 4, 'bolt'),      // attacks 2 s (REARM_TIME), breaks off about 4
   strafer: at(BOLT * 4, 1.5 + 4, 'bolt'),                                  // a burst of four on a run, then 3–5 s on its ring
   gunboat: at(BOLT, ROLE_STATS.gunboat.fireInterval, 'bolt'),              // its turret, held on the player
@@ -48,7 +48,7 @@ export const THREAT = Object.freeze({
   leech: at(10, 1, 'latch'),                                               // its drain while latched
   jelly: at(12, 4, 'ring'),                                                // a shock ring each pulse
   spore: at(8, 6, 'contact'),                                              // pops once, about halfway through its life
-  needlefin: at(SHOAL_SIZE * FIN_NIP, SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN, 'contact'), // a shoal's run, every fin's nip
+  needlefin: at(FIN_NIP, SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN, 'contact'), // one fin's nip on each of its shoal's runs
   veilwing: at(RAKE_DAMAGE, VEIL_EVERY + VEIL_TELL + 2.5, 'contact'),     // a rake a pass (RAKE_TIME 2.5)
   barbshell: at(BARB_COUNT * BARB_DAMAGE, SHELL_EVERY + SHELL_TELL + SHELL_OPEN, 'barb'), // a volley each time it opens
   mimic: at(16, MIMIC_GAP + 2.5, 'contact'),                               // a bite a lunge (LUNGE_TIME 2.5)
@@ -84,6 +84,19 @@ function shipsOf(g) {
 const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / FINS_PER_SLOT) : count);
 
 /**
+ * What a planned group `g` puts on the field, against the player's damage `kind`: `soak` (at hull multiplier 1),
+ * `threat` (damage per second before the damage multiplier) and `slots` (its room under MAX_ENEMIES, its brood's too).
+ */
+export function groupCost(g, kind = STOCK.kind) {
+  let work = 0, threat = 0;
+  for (const [role, n, elite] of shipsOf(g)) {
+    work += n * soak(role, elite ? ELITE_HULL : 1, kind);
+    threat += n * THREAT[role] * (elite ? ELITE_THREAT : 1);
+  }
+  return { soak: work, threat, slots: slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
+}
+
+/**
  * Sector `s`'s waves over SEEDS seeds in every environment (no twist, space sectors), as the world plans them (the
  * `waves` and `elites` forks): `waves`, each `{ soak, slots }` against `kind` (soak at hull multiplier 1), and
  * `perSlot`, the average threat of one field slot before the damage multiplier. `shift` plans it without the sector's
@@ -98,12 +111,10 @@ export function sectorWaves(s, { kind = STOCK.kind, shift } = {}) {
       for (const groups of plan) {
         let work = 0, room = 0;
         for (const g of groups) {
-          for (const [role, n, elite] of shipsOf(g)) {
-            if (n === 0) continue;
-            work += n * soak(role, elite ? ELITE_HULL : 1, kind);
-            threat += n * THREAT[role] * (elite ? ELITE_THREAT : 1);
-          }
-          room += slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0);
+          const c = groupCost(g, kind);
+          work += c.soak;
+          threat += c.threat;
+          room += c.slots;
         }
         waves.push({ soak: work, slots: room });
         slots += room;

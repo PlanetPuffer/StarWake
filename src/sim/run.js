@@ -149,6 +149,14 @@ export function roleMix(s, environment = null, growth = mixShift(s).creatures) {
   ];
 }
 
+const CREATURE_ROLES = new Set(Object.values(CREATURES).flatMap((list) => list.map(([role]) => role)));
+/**
+ * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
+ * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
+ * of its creatures in a city, which has nothing alive (so there they sum to less than 1).
+ */
+export const surfaceMix = (s, environment, biome) => roleMix(s, environment, 1).filter(([role]) => biome !== 'city' || !CREATURE_ROLES.has(role));
+
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
 const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
 

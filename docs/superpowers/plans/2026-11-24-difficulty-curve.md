@@ -8,6 +8,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-24-difficulty-curve-design.md`: The curve, The harness (the model and the bands), What the model says, Delivery, Left to the builder.
 
+**As built** (this plan is as written before the harness ran; the spec's Built section has the rulings): damage holds at sector 6 rather than its step halving, and `DAMAGE_CAP` goes; creatures grow 0.05 a sector, not 0.1; the creature caps do not rise, so there is no `capRise` and `planWave` and `extraGroup` are unchanged; surfaces take no mix shift (`surfaceMix`); "no wall" is checked from sector 7.
+
 ## Global Constraints
 
 - Sectors 1–6: `waveSize`, `difficulty`, `roleMix`, the wave caps and every seed's waves exactly as today.
