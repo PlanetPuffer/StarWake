@@ -95,6 +95,11 @@ export const ROLE_STATS = {
     class: 'creature', hull: 140, shield: 0, fireInterval: Infinity, veiled: true, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 15, accel: 45, boostSpeed: 150, boostMax: 1000, boostMinStart: 1, pitchRate: 1.6, yawRate: 1.5, rollRate: 2.2, alignRate: 2.2 },
   },
+  // A barbshell clamps to a hulk or a big rock (see the world); loose, it drifts slowly, turning its mouth.
+  barbshell: {
+    class: 'creature', hull: 120, shield: 0, fireInterval: Infinity, creature: true,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 8, minSpeed: 0, accel: 4, boostSpeed: 8, boostMax: 1000, boostMinStart: 1, pitchRate: 0.6, yawRate: 0.6, rollRate: 0.8, alignRate: 1 },
+  },
   mimic: {
     class: 'creature', hull: 110, shield: 0, fireInterval: Infinity, disguised: true, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
@@ -164,6 +169,11 @@ export const VEIL_EVERY = 8;     // a veilwing glides this long from the end of 
 export const VEIL_TELL = 0.7;    // …shows itself fully this long, its markings flaring…
 const RAKE_TIME = 2.5;           // …then rakes across the player for this long,
 export const VEIL_AFTER = 3;     // …staying shown this long after
+export const SHELL_EVERY = 5;   // a barbshell stays shut this long after it shuts…
+export const SHELL_TELL = 1;    // …then, with the player in sight (SHELL_RANGE, on its open side), opens this long, glowing…
+export const SHELL_OPEN = 2;    // …looses its volley and stays open this long
+export const SHELL_RANGE = 500;
+const LOOSE_NEAR = 200;          // a loose barbshell drifts at the player until this close
 export const VEIL_EXPOSE = 6;    // unveiled by the EMP, a hit or coming close, it stays shown this long
 const VEIL_REAR = 150;           // it glides to its place this far from the player, behind them…
 const VEIL_SIDE = 60;            // …leaning to its side as 60 is to 150 (about 139 back and 56 aside)
@@ -985,6 +995,38 @@ export const targetable = (ship) => ship.alive && !ship.hidden;
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';
 
+/** A barbshell held on its perch (see the world): it has one, and it stands. One whose rock broke is loose. */
+export const clamped = (ship) => ship.role === 'barbshell' && ship.ai.perch?.alive === true;
+
+/**
+ * A barbshell stays shut for SHELL_EVERY; then, once it sees the player within SHELL_RANGE on its open side (before its
+ * mouth), it opens for SHELL_TELL, looses its volley (`act: 'volley'`, see the world) and stays open for SHELL_OPEN.
+ * Held on its perch, or loose, drifting at the player until LOOSE_NEAR, turning its mouth onto them.
+ */
+function barbshell(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.timer = Math.max(0, ai.timer - dt);
+  let act = null;
+  if (ai.timer === 0) {
+    if (ai.mode === 'tell') { ai.mode = 'open'; ai.timer = SHELL_OPEN; act = 'volley'; }
+    else if (ai.mode === 'open') { ai.mode = 'shut'; ai.timer = SHELL_EVERY; }
+    else if (sees(ship, sim)) { ai.mode = 'tell'; ai.timer = SHELL_TELL; }
+  }
+  let c = HOLD;
+  if (!clamped(ship)) {
+    c = seek(ship, sim, 0.3);
+    if (ship.flight.position.distanceTo(target(sim).position) < LOOSE_NEAR) c = { ...c, throttle: -1 };
+  }
+  return act ? { ...c, act } : c;
+}
+
+/** A barbshell sees the player: visible, within SHELL_RANGE, and before its mouth. */
+function sees(ship, sim) {
+  if (!visible(sim, ship)) return false;
+  _a.copy(sim.player.flight.position).sub(ship.flight.position);
+  return _a.length() < SHELL_RANGE && _a.dot(forwardOf(ship.flight.quaternion, _b)) > 0;
+}
+
 /**
  * A mine tender lays a mine (`act: 'tend'`) every TENDER_EVERY wherever the player is, while fewer than TENDER_MINES of
  * its own are live; with that many its next one waits ready. It never moves or fires.
@@ -1077,6 +1119,7 @@ export function createAiState(role, rng) {
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
   if (role === 'spore') return { life: SPORE_LIFE, lure: null, lureId: 0 };
   if (role === 'mimic') return { mode: 'dormant', timer: MIMIC_SLEEP, axis: randomUnit(rng, new Vector3()) };
+  if (role === 'barbshell') return { mode: 'shut', timer: SHELL_EVERY, perch: null };
   if (role === 'veilwing') return { mode: 'glide', timer: VEIL_EVERY, shown: 0, side: rng.chance(0.5) ? 1 : -1, past: false, struck: false };
   return { charge: 0 };
 }
@@ -1084,7 +1127,7 @@ export function createAiState(role, rng) {
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
-  leech, needlefin, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic, veilwing,
+  leech, needlefin, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic, veilwing, barbshell,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
@@ -1094,11 +1137,15 @@ const BEHAVIOURS = {
   tender,
 };
 
-/** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge and a veilwing's tell or rake end. */
+/**
+ * What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge and a veilwing's
+ * tell or rake end; a barbshell opening loses its volley and stays open.
+ */
 const INTERRUPTS = {
   sniper(ai) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; },
   mimic(ai) { if (ai.mode === 'lunge') { ai.mode = 'circle'; ai.timer = MIMIC_GAP; } },
   veilwing(ai) { if (ai.mode !== 'glide') endRake(ai); },
+  barbshell(ai) { if (ai.mode === 'tell') { ai.mode = 'open'; ai.timer = SHELL_OPEN; } }, // its volley spoilt, it gapes
   beamtower(ai) { if (ai.mode !== 'idle') { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; } },
 };
 

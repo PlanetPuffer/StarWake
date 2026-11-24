@@ -9,7 +9,7 @@ import { createSatellites } from './satellites.js';
 import { createFins } from './needlefins.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
-import { buildShipMesh, cloakOpacity, rimSwatches, veilOpacity } from './ships.js';
+import { buildShipMesh, cloakOpacity, rimSwatches, shellOpen, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
@@ -37,6 +37,7 @@ const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a p
 
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
+const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
 
 /**
  * How each creature and lit ground target moves and glows, per frame: `t` is the time, offset per ship so they do
@@ -71,6 +72,11 @@ const LOOKS = {
     mesh.userData.setCloak(veilOpacity(ship, t)); // veiled, a shimmer and its rim
     const { mode } = ship.ai;
     mesh.userData.setGlow(mode === 'tell' ? 0.8 + 0.2 * Math.sin(t * 24) : mode === 'rake' ? 0.6 : 0.12); // its markings flare before a rake
+  },
+  barbshell(ship, mesh, t) {
+    const open = shellOpen(ship);
+    mesh.userData.setLid(open * LID_OPEN); // its upper valve swings up on its hinge…
+    mesh.userData.setGlow(ship.ai.mode === 'tell' ? 0.8 + 0.2 * Math.sin(t * 20) : 0.35 * open, 0.1); // …glowing within as it opens
   },
   generator(ship, mesh, t) {
     mesh.userData.setGlow(0.15 + 0.15 * Math.sin(t * 2.2)); // the core's slow pulse

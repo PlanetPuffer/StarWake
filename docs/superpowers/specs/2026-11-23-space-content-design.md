@@ -378,6 +378,43 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
 - Its shimmer is the player's cloak (the flickering opacity, with the hull's rim), not a new fresnel material: no
   new shader program. The markings are the hull's glow parts, flared through the tell.
 
+### PR 3c: the barbshell
+
+- Numbers as above; none moved in the build.
+- *(My call)* "Every ~5 s" is read as 3a and 3b read theirs: it stays shut SHELL_EVERY (5 s) after it shuts, then opens
+  once it sees you. With you in sight a volley comes about every 8 s (5 s shut, the 1 s tell, 2 s open), and it is
+  open 3 s of each 8: the tell counts as open ("it opens ... before the volley"), so it takes full damage then too.
+- *(My call)* Its open side is the half of space before its mouth (the ship's nose), which faces out from its perch. It
+  opens only seeing you (as a beam tower: not while you are cloaked or in a sandstorm) within 500 there.
+- *(My call)* Its perch is a hulk's sphere or a rock of radius 16 or more ("the larger rocks"; never a derelict),
+  200–650 from you to its surface, so it starts inside 500 or near it and inside the edge arrows' reach. Its mouth
+  faces out toward you, leant off at random (never more than about 73° off you), and it sits a quarter of its radius
+  off the collision surface, clear of every other obstacle and barbshell. A hulk's collision spheres stand a tenth of
+  their radius over its drawn hull, so a barbshell on a hulk sits a little off the plating, as everything that meets a
+  hulk meets its spheres; tufts of byssus thread trail from its back toward it. With no perch in reach it spawns loose
+  at a spawn point. The director never sends one from ahead or from a flank: it finds its own perch. The pick draws
+  from the main stream, so a sector's later draws shift once one has spawned.
+- *(My call)* Clamped, it is held where it sits (`anchored`); a rock's drawn spin does not carry it round. Loose (its
+  rock broken, or spawned with none), it flies at up to 8 a second, turning its mouth onto you and drifting at you
+  until 200 off, so a loose one always comes back into range.
+- *(My call)* The shell takes 25% of any damage while it is shut and unbreached, the world's (a star's heat) as well
+  as yours, and your hit reads weak. A barbshell is small, so a breach holds for good: one penetration hit opens its
+  shell for the rest of its life.
+- *(My call)* A volley is five barbs 6° apart, fanned across your path (your velocity off its aim, else its own side)
+  about its aim at where you will be, at 120 a second for 5 s (600, past its 500), 8 each times the damage scale.
+  Aimed behind its mouth, it looses them straight out. Barbs are a projectile kind of their own, `barb` (fat, short
+  and pink-red), drawn in the bolt instancing; the EMP wipes them in its reach as it does every enemy bolt.
+- *(My call)* A stun as it opens spoils the volley and leaves it open SHELL_OPEN once the stun ends: an EMP makes it
+  gape. A stun while it is shut or open changes nothing.
+- *(My call)* "Its edge arrow means it can always be found" is read as an arrow at any range, not ARROW_RANGE's 800:
+  it may sit where you have left it, holding its wave. The arrow turns to danger through its tell.
+- *(My call)* A surface never sends one (the surface's fliers leave it out, as they leave the mimic): there is no hulk
+  or rock to clamp to.
+- Its upper valve is a new kind of part, `hinged`, drawn on a lid group that swings about the sideways axis through
+  the plan's `hinge` (as a `turns` part rides the radar's head). It swings 0.7 rad open over the tell's first 0.3 s
+  and stays open until it shuts; its flesh and the eyes along its lips glow up through the tell. The lid's material
+  is one more draw for the ship.
+
 ## Calls for the owner to check
 
 None of these has been put to the owner.

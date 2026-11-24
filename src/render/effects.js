@@ -23,7 +23,9 @@ const SHAPES = {
   bolt: [1, 1, 7],
   pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
+  barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
 };
+const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
 
 /**
@@ -39,9 +41,10 @@ const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG) },
+  barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB) },
 };
 
-/** How a projectile of `kind` (bolt, pellet or slug) fired by `owner` is drawn: its scale and colour, shared, never built per bolt. */
+/** How a projectile of `kind` (bolt, pellet, slug or barb) fired by `owner` is drawn: its scale and colour, shared, never built per bolt. */
 export function boltShape(kind, owner) {
   return (LOOKS[kind] ?? LOOKS.bolt)[owner === 'player' ? 'player' : 'enemy'];
 }

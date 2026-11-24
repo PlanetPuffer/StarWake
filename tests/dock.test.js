@@ -69,7 +69,7 @@ test('a locked tile gives nothing away', () => {
   const sections = encounterTiles({});
   assert.deepEqual(sections.map((s) => s.title), ['Ships', 'Creatures', 'Satellites', 'Ground', 'Bosses']);
   const tiles = sections.flatMap((s) => s.tiles);
-  assert.equal(tiles.length, 32);
+  assert.equal(tiles.length, 33);
   for (const t of tiles) assert.deepEqual(t, { id: t.id, locked: true, label: '???' });
   const text = JSON.stringify(sections);
   for (const id of ENCOUNTER_IDS) assert.ok(!text.includes(encounterFacts(id).name), `${id}'s name shows while locked`);
@@ -83,9 +83,9 @@ test('a defeated tile shows its name and how many were destroyed', () => {
 });
 
 test('the header counts what is defeated', () => {
-  assert.equal(encounterHeader({}), '0 / 32 defeated');
-  assert.equal(encounterHeader({ dart: 3, silo: 1, turret: 4, wyvern: 2 }), '2 / 32 defeated');
-  assert.equal(encounterHeader(Object.fromEntries(ENCOUNTER_IDS.map((id) => [id, 1]))), '32 / 32 defeated');
+  assert.equal(encounterHeader({}), '0 / 33 defeated');
+  assert.equal(encounterHeader({ dart: 3, silo: 1, turret: 4, wyvern: 2 }), '2 / 33 defeated');
+  assert.equal(encounterHeader(Object.fromEntries(ENCOUNTER_IDS.map((id) => [id, 1]))), '33 / 33 defeated');
 });
 
 test('every open slot has an anchor on its own hardware', () => {

@@ -102,9 +102,9 @@ const MIXES = [
  */
 const CREATURES_FROM = 2;
 const CREATURES = {
-  belt: [['mimic', 0.1]],
+  belt: [['mimic', 0.1], ['barbshell', 0.08, 3]],
   nebula: [['jelly', 0.25], ['leech', 0.15], ['veilwing', 0.1, 4]],
-  wrecks: [['leech', 0.2], ['mimic', 0.1]],
+  wrecks: [['leech', 0.2], ['mimic', 0.1], ['barbshell', 0.12, 3]],
   ringed: [['leech', 0.08], ['needlefin', 0.12]],
   corona: [['jelly', 0.08], ['needlefin', 0.08], ['veilwing', 0.06, 4]],
 };
@@ -118,7 +118,7 @@ export function roleMix(s, environment = null) {
 }
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
-const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1 };
+const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
 
 /** What a role counts for toward a wave's size (1 unless listed). */
 export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, needlefin: 3 }); // a needlefin group is a whole shoal

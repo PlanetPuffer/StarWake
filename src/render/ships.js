@@ -9,6 +9,7 @@ import { glowTexture, hullTexture } from './textures.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_COLOR } from './drone.js';
 import { ENEMY_FINISHES } from '../gen/palettes.js';
+import { SHELL_TELL } from '../sim/ai.js';
 
 const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
 const HEAT_COLOR = new THREE.Color(0xff3a1a); // the overdrive fins' glow while it runs
@@ -74,6 +75,15 @@ export function rimSwatches() {
 /** A cloaked ship's opacity at `time`: a faint, uneven flicker between 0.08 and 0.2. */
 export function cloakOpacity(time) {
   return 0.14 + 0.06 * Math.sin(time * 11.3) * Math.sin(time * 3.7);
+}
+
+const LID_SWING = 0.3; // a barbshell's lid swings open over the first this-long of its tell
+
+/** How far open a barbshell is drawn, 0 (shut) to 1: swinging open over LID_SWING as its tell starts, open after its volley. */
+export function shellOpen(ship) {
+  const { mode, timer } = ship.ai;
+  if (mode === 'open') return 1;
+  return mode === 'tell' ? Math.min(1, (SHELL_TELL - timer) / LID_SWING) : 0;
 }
 
 /** A veilwing's opacity at `time`: the cloak's shimmer while it is veiled, solid once it shows itself. */
@@ -205,10 +215,14 @@ export function partGeometries(part) {
   return out;
 }
 
-/** The ship's parts merged into one geometry per material, keyed by it; a turning part's under `<material>@turn`. */
+/**
+ * The ship's parts merged into one geometry per material, keyed by it; a turning part's under `<material>@turn`, a
+ * hinged one's under `<material>@lid`.
+ */
 export function shipGeometries(plan) {
   const byMaterial = {};
-  for (const part of plan.parts) (byMaterial[part.turns ? `${part.material}@turn` : part.material] ??= []).push(...partGeometries(part));
+  const keyOf = (part) => (part.turns ? `${part.material}@turn` : part.hinged ? `${part.material}@lid` : part.material);
+  for (const part of plan.parts) (byMaterial[keyOf(part)] ??= []).push(...partGeometries(part));
   const out = {};
   for (const [material, list] of Object.entries(byMaterial)) {
     out[material] = mergeGeometries(list);
@@ -244,12 +258,18 @@ export function buildShipMesh(plan, palette, { elite = false } = {}) {
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
   const meshes = {};
   const head = new THREE.Group(); // the parts that turn (a radar's dish), about the ship's upright axis
+  const lid = new THREE.Group(); // the hinged parts (a barbshell's upper valve), about the sideways axis through its hinge
+  lid.name = 'lid';
+  if (plan.hinge) lid.position.fromArray(plan.hinge);
   const geometries = Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
-    const [material, onHead] = key.split('@');
-    (onHead ? head : group).add(meshes[key] = new THREE.Mesh(geometry, materials[material]));
+    const [material, on] = key.split('@');
+    const mesh = meshes[key] = new THREE.Mesh(geometry, materials[material]);
+    if (on === 'lid') mesh.position.copy(lid.position).negate(); // drawn where it was planned while the lid is shut
+    (on === 'turn' ? head : on === 'lid' ? lid : group).add(mesh);
     return geometry;
   });
   if (head.children.length) group.add(head);
+  if (lid.children.length) group.add(lid);
 
   const glowColor = new THREE.Color(palette.glow);
   const engines = plan.engines.map((e) => {
@@ -299,6 +319,10 @@ export function buildShipMesh(plan, palette, { elite = false } = {}) {
     /** Turn the ship's turning head (a radar's dish) to `angle` about its upright axis. */
     setTurn(angle) {
       head.rotation.y = angle;
+    },
+    /** Swing the ship's lid (a barbshell's upper valve) `angle` open on its hinge: its front lifts. */
+    setLid(angle) {
+      lid.rotation.x = angle;
     },
     /** Show the drone in its cradle (`docked`), or the empty cradle while it is out. */
     setDocked(docked) {

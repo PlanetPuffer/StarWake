@@ -71,6 +71,10 @@ const ENTRIES = {
     name: 'Veilwing', description: 'A broad glider whose skin bends the light: veiled, it is only a shimmer, and nothing can target it. It glides round behind you, shows itself, rakes across you and veils again.',
     tip: 'Its markings flare just before it rakes. The EMP unveils and stuns it, and coming close or any hit or blast shows it for a while.',
   },
+  barbshell: {
+    name: 'Barbshell', description: 'A shell creature clamped to a hulk or a big rock. Shut, its shell turns most of every hit. Come before it and it opens, glowing within, looses a fan of slow barbs and stays open a moment. If its rock breaks it drifts loose, still fighting.',
+    tip: 'Hit it while it is open, kinetic best. A penetration missile\'s breach lets your fire through the closed shell, and flares set its barbs off.',
+  },
   needlefin: {
     name: 'Needlefin', description: 'Small, quick, silver-finned creatures that fly as one shoal of six. The shoal circles you, bunches into a ball, then streams through you in a line: each fin that touches you nips and flies on.',
     tip: 'The ball tightens and its fins glint together just before the run. Scatter or flak into the ball, or throw flares: each flare lures and burns a fin.',

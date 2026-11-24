@@ -98,11 +98,11 @@ test('a lone elite carries a kit at the elite level, and never takes the bounty 
 
 // ---- In the sim ----
 
-/** A sector-`s` sim (invincible) in the belt whose wave `w` holds a lone elite (in a group `which` takes), with its group. */
+/** A sector-`s` sim (invincible) in the belt whose wave `w` holds a lone elite (in a group `which(group, wave)` takes), with its group. */
 function loneSim(s = 7, w = 0, which = () => true) {
   for (let seed = 1; seed < 800; seed++) {
     const sim = createSim({ seed, environment: 'belt', sector: { number: s, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: null } });
-    const g = sim.waves[w].find((x) => x.lead && which(x));
+    const g = sim.waves[w].find((x) => x.lead && which(x, sim.waves[w]));
     if (g) { sim.invincible = true; return { sim, g }; }
   }
   throw new Error('no seed');
@@ -132,7 +132,8 @@ test('a lone elite arrives as an elite with its kit, says so by role, and its wa
 });
 
 test('a dart pack led by a lone elite arrives together: one elite with a kit, its packmates plain', () => {
-  const { sim } = loneSim(7, 0, (g) => g.role === 'dart' && g.count === 3);
+  const firstPack = (g, wave) => g.role === 'dart' && g.count === 3 && wave.find((x) => x.role === 'dart') === g; // no other darts yet
+  const { sim } = loneSim(7, 0, firstPack);
   toSpawned(sim, 0);
   const pack = sim.enemies.filter((e) => e.alive && e.role === 'dart' && e.wave === 0);
   const spawnedWith = pack.filter((e) => e.flight.position.distanceTo(pack.find((x) => x.elite).flight.position) < 200);

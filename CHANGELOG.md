@@ -694,6 +694,23 @@ All notable changes to Starwake are recorded here. The format follows
     danger through its tell and rake.
   - It has a hull of 140 and pays 260 points. The Encounters tab's Creatures
     section gains it; the header counts 32.
+- **Barbshells** (the third new creature): a red shell clamped to a hulk in a
+  wreck field or to one of a belt's big rocks.
+  - From sector 3, in wreck fields (12% of the mix) and belts (8%), at most
+    two a wave. A surface never sends one: it has nothing to clamp to.
+  - Shut, its shell takes a quarter of every hit (your hits read weak). With
+    you within 500 before its mouth it opens, glowing within, for 1 s, looses
+    a fan of five slow barbs across your path (8 each, times the damage
+    scale), stays open 2 s and shuts for 5. Open, it takes every hit whole:
+    kinetic is best. A penetration missile's breach lets your fire through the
+    closed shell.
+  - Barbs are enemy shots: a flare sets them off. An EMP as it opens spoils
+    its volley and leaves it gaping.
+  - If its rock breaks it drifts loose, turning its mouth onto you and still
+    firing. Its edge arrow shows at any range, and turns to danger as it
+    opens.
+  - It has a hull of 120 and pays 220 points. The Encounters tab's Creatures
+    section gains it; the header counts 33.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.
