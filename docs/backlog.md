@@ -25,9 +25,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Routes, part 2 (twists)
 
-- `twistReward` floors `0.35 * credits` in floating point, so some amounts pay one credit short (180 pays 62, not 63).
-  Store rewards as whole percents and compute `Math.floor(pct * credits / 100)`; that also drops the
-  `Math.round(reward * 100)` in hud.js and routemodel.js.
 - The bounty tag goes stale: on a planet sector's orbit leg (the ace flew in the space leg) it reads `BOUNTY` again, and
   after an ace killed by something other than you it reads `BOUNTY` for the rest of the sector. Show it only while the
   ace is still due, carrying "paid or gone" across legs.

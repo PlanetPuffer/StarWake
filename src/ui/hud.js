@@ -198,7 +198,7 @@ export function arrivalText(sim) {
 ${note}` : line;
 }
 
-const pct = (twist) => `+${Math.round(TWISTS[twist].reward * 100)}%`;
+const pct = (twist) => `+${TWISTS[twist].reward}%`;
 
 /** A bounty sector's ace while it flies; undefined before it comes and once it is down. */
 const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);

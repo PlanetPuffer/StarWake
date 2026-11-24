@@ -475,7 +475,8 @@ All notable changes to Starwake are recorded here. The format follows
     is marked from the start, dimmed and labelled `OPENS AFTER THE WAVE` until
     the wave is down.
   - From sector 2 about half the cards carry a twist, named on the card with
-    its reward: an ion storm (shields recharge at half rate, +40% credits if
+    its reward (a share of the sector's credits, rounded down to a whole
+    credit): an ion storm (shields recharge at half rate, +40% credits if
     the sector is cleared), an elite wave (the last wave is 60% of its size
     with twice the hull and quicker fire, +35%), an ambush (the first wave is
     already there, coming from both sides, +25%), a bounty (a named ace with

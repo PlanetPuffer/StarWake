@@ -11,7 +11,7 @@ export const ROUTE_DELAY = 1.5;
 function rewardText(twist, sector) {
   if (twist === 'bounty') return `REWARD · ${bountyFor(sector)} CREDIT BOUNTY`;
   const { reward } = TWISTS[twist];
-  return reward > 0 ? `REWARD · +${Math.round(reward * 100)}% CREDITS` : null;
+  return reward > 0 ? `REWARD · +${reward}% CREDITS` : null;
 }
 
 /**
