@@ -6,7 +6,7 @@ import { createRng, hashSeed } from '../core/rng.js';
 import { CONSUMABLE_IDS } from './arsenal.js';
 import { PRICES, shipStats } from './progress.js';
 import { runCredits } from './run.js';
-import { copyCarry } from './consumables.js';
+import { addOne, carryRefusal, copyCarry } from './consumables.js';
 
 /** The warp shop's prices are the hangar's times this… */
 const WARP_MARKUP = 1.25;
@@ -53,17 +53,15 @@ export function walletOf(run, sim, progress) {
 
 /**
  * Why one of `id` can't be bought now, or null when it can: 'unknown' when this warp doesn't offer it, 'full' when
- * the kind is carried at the ship's cap of each, 'slots' when it is not carried and every kind slot is taken, and
+ * the kind is carried at the ship's cap of each, 'slots' when it is not carried and every kind slot is taken (see
+ * consumables.js carryRefusal), and
  * 'credits' when its price is above the wallet. The carry is checked first, since no credits would get past it.
  */
 export function offerRefusal(run, sim, progress, id) {
   const offer = warpOffers(run).find((o) => o.id === id);
   if (!offer) return 'unknown';
-  const { kinds, each } = shipStats(progress).carry;
-  const carry = sim.player.consumables;
-  const held = carry.find((c) => c.id === id);
-  if (held ? held.count >= each : carry.length >= kinds) return held ? 'full' : 'slots';
-  return offer.price > walletOf(run, sim, progress).total ? 'credits' : null;
+  return carryRefusal(sim.player.consumables, id, shipStats(progress).carry)
+    ?? (offer.price > walletOf(run, sim, progress).total ? 'credits' : null);
 }
 
 /**
@@ -88,8 +86,6 @@ export function buyOffer(run, sim, progress, id) {
   const reason = offerRefusal(run, sim, progress, id);
   if (reason) return { ok: false, reason };
   const consumables = copyCarry(sim.player.consumables);
-  const held = consumables.find((c) => c.id === id);
-  if (held) held.count++;
-  else consumables.push({ id, count: 1 });
+  addOne(consumables, id);
   return { ok: true, run: { ...run, spent: run.spent + warpPrice(id) }, consumables };
 }

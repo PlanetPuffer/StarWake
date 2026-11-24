@@ -1,7 +1,7 @@
 // The consumables on the HUD: the panel, the messages a use and a refusal show, and what a scan marks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONSUMABLE_ICONS, consumableLayout, consumableRows, consumableText, scanMark } from '../src/ui/hud.js';
+import { CONSUMABLE_ICONS, consumableLayout, consumableRows, consumableText, scanMark, supplyText } from '../src/ui/hud.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
 
 test('the panel: one row per kind carried with its count, the selected one keyed F; R shows only with a choice', () => {
@@ -46,4 +46,9 @@ test("a scan marks every free enemy, a hidden one dashed; a boss's parts and the
   assert.equal(scanMark(e({ mount: {}, hidden: true })), null, "a part hidden in a boss stays hidden");
   assert.equal(scanMark(e({ grounded: true, objective: true })), null, 'an objective has its own marker');
   assert.equal(scanMark(e({ alive: false })), null);
+});
+
+test('a consumable dropped or delivered says which, and when the carry had no room that it went to the stock', () => {
+  assert.equal(supplyText('repairkit', false), '+1 REPAIR KIT');
+  assert.equal(supplyText('scanner', true), '+1 SCANNER PULSE · TO STOCK');
 });

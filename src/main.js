@@ -30,7 +30,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, eliteText, createHud, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -51,6 +51,7 @@ const BOSS_PHASE_NOTES = {
 const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan', Equal: 'ringfort', BracketLeft: 'ovarch' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
+const SUPPLY_NOTE_DELAY = 1.4; // the boss's consumable is announced between the two
 const DOME_NOTE_DELAY = 2;   // a dome's message follows its generator's target-down one
 const CHEAT_CREDITS = 1000;
 const SKY_UP = new Vector3(0, 1, 0);
@@ -247,8 +248,12 @@ function route(ev) {
       enterRoute();
       break;
     case 'pickup':
-      hud.message(ev.kind === 'hull' ? 'HULL PATCHED' : `+${CHIP_CREDITS} CREDITS`, 1.2);
+      hud.message(ev.kind === 'consumable' ? supplyText(ev.item, ev.stowed) : ev.kind === 'hull' ? 'HULL PATCHED' : `+${CHIP_CREDITS} CREDITS`, 1.2);
       audio.pickup(ev.kind);
+      break;
+    case 'supply': // the boss's, as the sector clears: after its line, before the gate's
+      after(SUPPLY_NOTE_DELAY, () => hud.message(supplyText(ev.id, ev.stowed), GATE_NOTE_DELAY - SUPPLY_NOTE_DELAY));
+      audio.pickup('consumable');
       break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;

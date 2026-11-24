@@ -104,7 +104,7 @@ test("the sim's rock list carries the sector's derelicts, each a rock with its d
   assert.equal(derelicts(salvage).length, planSector(9, 'belt', { salvage: true }).satellites.length);
 });
 
-test('your fire breaks a derelict into one drop, a hull patch about one time in three, else a credit chip: no pieces, no score', () => {
+test('your fire breaks a derelict into one drop, a hull patch about one time in three, else a credit chip or a consumable: no pieces, no score', () => {
   let hull = 0, chips = 0;
   for (let seed = 1; seed <= 50; seed++) {
     const sim = createSim({ seed, environment: 'wrecks' });
@@ -119,7 +119,7 @@ test('your fire breaks a derelict into one drop, a hull patch about one time in 
       const drops = events.filter((ev) => ev.type === 'drop');
       assert.equal(drops.length, 1, 'not one drop');
       if (drops[0].kind === 'hull') hull++;
-      else { assert.equal(drops[0].kind, 'credits'); chips++; }
+      else { assert.ok(['credits', 'consumable'].includes(drops[0].kind), drops[0].kind); chips++; } // see supplydrops.test.js
       assert.equal(sim.score, score);
       assert.equal(sim.combo, combo);
     }

@@ -6,7 +6,7 @@ import { startingProgress } from '../src/sim/progress.js';
 
 /** A stand-in for a sector's sim: only the fields the run reads. */
 const sectorSim = (over = {}) => ({
-  score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, defeated: {}, elites: {}, plan: { environment: 'belt' },
+  score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
   combo: 1, comboTimer: 0, flawless: true, loadout: null, scan: 0,
   player: {
     alive: true, dmg: { hull: 30, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], modules: [], selected: 0,

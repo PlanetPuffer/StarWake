@@ -502,18 +502,20 @@ function killAs(rank, role = 'dart', n = 12, seed = 5) {
       if (ev.type === 'kill' && ev.role === role) points.push(ev.points);
       if (ev.type === 'drop') drops.push(ev.kind);
     }
+    for (const p of sim.pickups) p.alive = false; // each kill's drops on their own, so the pool never fills
   }
   return { points, drops };
 }
 
-test('an elite always drops a credit chip and scores ELITE_POINTS times its role; an ace ACE_POINTS times', () => {
+test('an elite always drops a credit chip (and sometimes a consumable) and scores ELITE_POINTS times its role; an ace ACE_POINTS times', () => {
   assert.equal(ELITE_POINTS, 2);
   assert.equal(ACE_POINTS, 3);
   const elite = killAs('elite'), ace = killAs('ace');
   assert.deepEqual(elite.points, Array(12).fill(2 * POINTS.dart));
-  assert.deepEqual(elite.drops, Array(12).fill('credits'));
+  const chips = (drops) => drops.filter((kind) => kind !== 'consumable'); // see supplydrops.test.js
+  assert.deepEqual(chips(elite.drops), Array(12).fill('credits'));
   assert.deepEqual(ace.points, Array(12).fill(3 * POINTS.dart));
-  assert.deepEqual(ace.drops, Array(12).fill('credits'));
+  assert.deepEqual(chips(ace.drops), Array(12).fill('credits'));
 });
 
 test('a plain kill still scores its points once and only sometimes drops', () => {

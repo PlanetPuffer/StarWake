@@ -389,3 +389,27 @@ Still the designer's calls:
   carry says "CARRYING 2". Nothing can be bought until the cards have faded in, nor once a card is chosen (the route
   state's `open`). A purchase plays the pickup blip.
 - *(My call, while building)* The strip sits right of the cards, 250 px wide, and drops below them under 1100 px (three cards and the strip need 1072). An offer the carry has no room for says so ahead of the credits, since no credits would get past it; a held Enter buys one, not one a repeat.
+
+### PR 3: drops
+
+- Numbers as above; none moved in the build. The odds are `ELITE_SUPPLY` (1/3), `DERELICT_SUPPLY` (3/8) and
+  `SALVAGE_SUPPLY` (1/6) in `world.js`, the first two times `SALVAGE_DROPS` in a salvage field. Every roll and every
+  kind comes from `createRng(seed).fork('supply drops')`, drawn only after the roll it joins (the derelict's hull
+  patch, the salvage piece's hull-or-chip), so `drops`, `derelict drops` and `salvage` draw exactly as before. A test
+  pins a seed's drops from before this PR.
+- *(My call, while building)* **The pickup** is `kind: 'consumable'` with the consumable's id in `item`, a violet gem
+  beside the green hull patch and the gold chip. An elite's or an ace's sits a ship's radius above its chip, so the two
+  don't overlap. The pickup pool's cap (`MAX_PICKUPS`) holds for it as for any drop: with the pool full a drop is
+  lost, but its roll is still made, so the stream never shifts.
+- *(My call, while building)* **No room in the carry** (its kind at the cap of each, or not carried with every kind
+  slot taken, the check the warp shop makes, now `carryRefusal` in `consumables.js`) **stows it:** `sim.stowed`, then
+  `run.stowed` across warps and legs, as the chips are kept, and the stock gains it when the run banks, dying included.
+  A kind with room joins the carry at the end, the selection unchanged, as a purchase does.
+- *(My call, while building)* **The boss's delivery** comes when the sector's own boss falls and clears the sector, in
+  space or on a planet's orbit leg, right after the clear is paid; a debug boss clears nothing and delivers nothing.
+  It is one `supply` event, its message shown between the clear's line and the gate's: "+1 REPAIR KIT", or
+  "+1 REPAIR KIT · TO STOCK" with no room. A pickup with no room says the same.
+- **The freighter's seam:** the world's `deliver(id)` is how a consumable reaches you with no pickup. The allies
+  design's saved freighter calls it when it lands; nothing is written for it now.
+- *(My call, while building)* A salvage piece's roll is made only when the piece is sent (a clear spot found), as its
+  hull-or-chip roll is.

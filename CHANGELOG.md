@@ -840,6 +840,22 @@ All notable changes to Starwake are recorded here. The format follows
     picking a card never buys; Tab and Enter reach it.
   - The run summary gains a "Warp shop" line with what you paid; the credits
     earned are what is left, below 0 when you spent banked credits.
+- **Consumable drops** (consumables, the third part): the fight drops them.
+  - An elite or an ace drops one 1 time in 3, beside the credit chip it
+    always drops. A derelict satellite whose drop would have been a chip drops
+    one instead 3 times in 8, so a quarter of derelicts drop one; a hull patch
+    is still one time in three. In a salvage field these odds double (2 in 3,
+    and half of all derelicts), and one drifting piece of salvage in six is a
+    consumable. Any of the list may drop, evenly.
+  - A dropped one is a violet gem, pulled in and fading like the other drops.
+    Picked up, it joins your carry under its cap or in a free kind slot;
+    with no room it goes to your stock when the run banks, dying included
+    ("+1 SCANNER PULSE · TO STOCK"). A drop is never wasted.
+  - Every sector's boss delivers one straight into your carry as it falls,
+    announced after the sector clear ("+1 REPAIR KIT"), with no pickup to
+    chase.
+  - A given seed's hull patches and chips drop where and as before, but for
+    the chips and salvage that became consumables.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

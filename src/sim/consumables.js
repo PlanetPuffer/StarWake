@@ -21,3 +21,21 @@ export function spendOne(carry, pick) {
   carry.splice(pick, 1);
   return carry.length === 0 ? 0 : pick % carry.length;
 }
+
+/**
+ * Why one more of `id` has no room in `carry` under `caps` (`{ kinds, each }`, see progress.js shipStats), or null when
+ * it has: 'full' when the kind is carried at the cap of each, 'slots' when it is not carried and every kind slot is
+ * taken.
+ */
+export function carryRefusal(carry, id, { kinds, each }) {
+  const held = carry.find((c) => c.id === id);
+  if (held) return held.count >= each ? 'full' : null;
+  return carry.length >= kinds ? 'slots' : null;
+}
+
+/** One more of `id` in `carry` (changed in place; check carryRefusal first): a kind not carried joins at the end. */
+export function addOne(carry, id) {
+  const held = carry.find((c) => c.id === id);
+  if (held) held.count++;
+  else carry.push({ id, count: 1 });
+}
