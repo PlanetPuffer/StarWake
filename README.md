@@ -53,7 +53,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
 
 - A run opens in an asteroid belt, a ringed giant or a wreck field. Each
   sector opens with its name, then sends waves of enemies (2 in sector 1,
-  3 in sectors 2–3, 4 after that). When the last wave is down, the boss
+  3 in sectors 2–3, 4 after that). Waves grow and toughen to sector 6;
+  after it they stop growing, toughen more slowly, and bring more elites and
+  more of the field's creatures instead. When the last wave is down, the boss
   arrives, drawn for each sector: the **carrier** (kill its two hangar bays to
   strip its armour and stop its fighters, and mind its turrets) or the
   **dreadnought** (it charges, then sweeps a beam across you, so get behind a
@@ -84,7 +86,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   a stronger kit and a bulwark or nova shield, marked in red, that pays 100
   credits plus 100 per sector when you shoot it down. From sector 4 any
   wave may also bring one lone elite (more often each sector, up to 60% of
-  waves from sector 7), named as it arrives. Elites and aces wear
+  waves from sector 7), named as it arrives; from sector 7 a wave with one
+  may bring a second (up to 60% of them from sector 10). Elites and aces wear
   white wingtip strobes, their kit is named under the target bracket, a red
   chevron marks one locking onto you, and each drops a credit chip and scores
   double (an ace triple); a **salvage field** doubles the drops and drifts

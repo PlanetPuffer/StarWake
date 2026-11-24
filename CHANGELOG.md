@@ -951,3 +951,15 @@ All notable changes to Starwake are recorded here. The format follows
     environment type, `M` mute.
   - Settings (tuning, quality, mute, loadout, progress) are remembered in the browser
     when storage is available.
+
+### Changed
+
+- The difficulty curve past sector 6, so a fully upgraded ship can clear the
+  later sectors. Sectors 1–6 play exactly as before. From sector 6 a sector's
+  four waves stay at 10, 12, 13 and 15 enemies; enemy hull grows 6% a sector
+  after it instead of 12% (reaching its 2.5× cap at sector 21), and enemy
+  damage holds at sector 6's 1.3×. Later sectors get harder through their mix
+  instead: from sector 7 a wave with a lone elite may bring a second (15% more
+  of them a sector, up to 60% from sector 10), and each field's creatures grow
+  a twentieth of their share a sector, up to half again from sector 16, taking
+  the place of darts and strafers. A given seed's sectors past 6 change.
