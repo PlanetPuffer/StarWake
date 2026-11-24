@@ -213,7 +213,7 @@ test('the Encounters tab has a Satellites section after Creatures, holding the d
   const { encounterFacts } = await import('../src/sim/encounterfacts.js');
   const titles = ENCOUNTER_SECTIONS.map((s) => s.title);
   assert.equal(titles.indexOf('Satellites'), titles.indexOf('Creatures') + 1);
-  assert.deepEqual(ENCOUNTER_SECTIONS.find((s) => s.title === 'Satellites').ids, ['derelict']);
+  assert.equal(ENCOUNTER_SECTIONS.find((s) => s.title === 'Satellites').ids[0], 'derelict');
   const f = encounterFacts('derelict');
   assert.equal(f.section, 'Satellites');
   assert.equal(f.class, 'structure');

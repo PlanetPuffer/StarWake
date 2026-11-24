@@ -13,7 +13,7 @@ import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
-import { SALVO_TELL } from '../sim/ai.js';
+import { RELAY_FLASH, SALVO_TELL, TENDER_TELL } from '../sim/ai.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
 import { createOrdnanceView } from './ordnance.js';
@@ -93,6 +93,13 @@ const LOOKS = {
   radar(ship, mesh, t) {
     mesh.userData.setTurn(t * DISH_TURN); // the dish turns on its mast; the plinth stands
     mesh.userData.setGlow(0.2 + 0.1 * Math.sin(t * 3));
+  },
+  relay(ship, mesh, t) {
+    mesh.userData.setTurn(t * DISH_TURN); // the dish turns; its emitters flash each time it calls
+    mesh.userData.setGlow(0.25 + 0.75 * Math.min(1, ship.ai.flash / RELAY_FLASH));
+  },
+  tender(ship, mesh) {
+    mesh.userData.setGlow(ship.ai.timer < TENDER_TELL ? 0.95 : 0.15); // its rack light, lit before each mine leaves
   },
 };
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii

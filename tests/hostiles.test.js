@@ -232,3 +232,28 @@ test("the sim places its sector's hostile satellite clear, a set range from the 
   const planet = createSim({ seed: 3, environment: 'belt', sector: { number: 6, boss: 'carrier', hull: null, score: 0, slot: 0, twist: null, planet: true, stage: 'space' } });
   assert.equal(planet.enemies.filter((e) => ROLE_STATS[e.role].moored).length, 0, 'none in a planet sector');
 });
+
+test('the relay and the tender: green and orange, entries in the Satellites section, and a line as each falls', async () => {
+  const { typeColor } = await import('../src/gen/palettes.js');
+  const { ENCOUNTER_SECTIONS } = await import('../src/sim/encounters.js');
+  const { encounterFacts } = await import('../src/sim/encounterfacts.js');
+  const { HOSTILE_DOWN } = await import('../src/ui/hud.js');
+  assert.equal(typeColor('relay').name, 'Green');
+  assert.equal(typeColor('tender').name, 'Orange');
+  assert.deepEqual(ENCOUNTER_SECTIONS.find((s) => s.title === 'Satellites').ids, ['derelict', 'relay', 'tender']);
+  const relay = encounterFacts('relay'), tender = encounterFacts('tender');
+  assert.deepEqual([relay.hull, relay.shield, relay.points, relay.found.from], [200, 60, 300, 3]);
+  assert.deepEqual([tender.hull, tender.shield, tender.points, tender.found.from], [160, 30, 250, 5]);
+  assert.match(relay.tip, /RELAY ACTIVE/);
+  assert.match(tender.found.places[0], /asteroid belt and wreck field/);
+  assert.deepEqual(HOSTILE_DOWN, { relay: 'RELAY DOWN · REINFORCEMENTS CUT', tender: 'MINE TENDER DOWN' });
+  const sim = sectorSim(5);
+  const e = sim.spawnEnemy('relay', new Vector3(0, 0, -300));
+  sim.drainEvents();
+  e.dmg.hull = 0.01;
+  e.dmg.shield = 0;
+  sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, e.radius + 4, 0)), vel: new Vector3(0, -400, 0), damage: 5, owner: 'player', life: 1, radius: 0.6 });
+  hold(sim, 0.2);
+  assert.equal(e.alive, false);
+  assert.equal(sim.defeated.relay, 1);
+});

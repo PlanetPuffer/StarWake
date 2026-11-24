@@ -28,7 +28,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, eliteText, createHud, DOME_DOWN_TEXT, enemyLock, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, eliteText, createHud, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -163,7 +163,10 @@ function route(ev) {
       else audio.blaster();
       break;
     case 'hit': audio.hit(ev.shield, falloff(ev.pos), ev.effect); break;
-    case 'explode': audio.explosion(ev.size, falloff(ev.pos)); break;
+    case 'explode':
+      audio.explosion(ev.size, falloff(ev.pos));
+      if (Object.hasOwn(HOSTILE_DOWN, ev.role)) hud.message(HOSTILE_DOWN[ev.role], 2.5);
+      break;
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
     case 'shieldDown':
