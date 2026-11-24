@@ -72,11 +72,12 @@ test("a boss's variants are every combination of its designs, once each, a step 
     }
     counts[id] = variants.length;
   }
-  assert.deepEqual(counts, { carrier: 8, dreadnought: 8, leviathan: 8, ringfort: 16 });
+  assert.deepEqual(counts, { carrier: 8, dreadnought: 8, leviathan: 8, ringfort: 16, ovarch: 8 });
   assert.equal(encounterVariants('carrier', {})[0].label.split(' · ').length, 3);
   assert.match(encounterVariants('carrier', {})[0].label, /^[A-Z][a-z]+ hull · [a-z]+ turrets · [a-z]+ bays$/);
   assert.match(encounterVariants('leviathan', {})[0].label, /^[A-Z][a-z]+ head · [a-z]+ body · [a-z]+ nodes$/);
   assert.match(encounterVariants('ringfort', {})[0].label, /^[A-Z][a-z]+ hub · /);
+  assert.match(encounterVariants('ovarch', {})[0].label, /^(Slung|Trailing) sac · [a-z]+ plates · [a-z]+ glands$/);
 });
 
 test("the derelict's variants are its satellite designs; a structure has one", () => {

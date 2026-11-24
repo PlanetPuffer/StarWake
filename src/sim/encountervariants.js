@@ -13,8 +13,11 @@ const BOSS_SCAN = 512; // looks tried at most for a boss's combinations; every b
 const SHIPS = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids);
 const BOSSES = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids);
 
-/** What a boss's host is called in its label (a hull unless named here), and each kind of part. */
-const HOST_NOUNS = { leviathan: 'head', ringfort: 'hub' };
+/**
+ * What a boss's host is called in its label (a hull unless named here: an ovarch's design is where its egg sac
+ * hangs), and each kind of part.
+ */
+const HOST_NOUNS = { leviathan: 'head', ringfort: 'hub', ovarch: 'sac' };
 const PART_NOUNS = { turret: 'turrets', hangar: 'bays', vent: 'vents', coil: 'body', node: 'nodes', ring: 'rings', pylon: 'pylons' };
 
 const capital = (s) => s[0].toUpperCase() + s.slice(1);

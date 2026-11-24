@@ -38,6 +38,7 @@ function shipModel(role, look, elite) {
     mesh.position.fromArray(position);
     mesh.quaternion.fromArray(quaternion);
   });
+  // Read back from the parts just built, not taken from the variant, so the tests can check the model is the label.
   const kinds = [...new Set(parts.map((p) => p.role))];
   const design = kinds.length ? [plan.design, ...kinds.map((k) => parts.find((p) => p.role === k).plan.design)] : plan.design;
   return { group, design, parts: parts.length, animate: elite ? (t) => host.userData.setElite(t) : undefined };

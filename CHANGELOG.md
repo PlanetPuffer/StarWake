@@ -464,12 +464,12 @@ All notable changes to Starwake are recorded here. The format follows
   - Each is a ??? tile until you have destroyed one: a player kill, or a
     structure brought down. A boss counts when the boss itself dies. The
     header reads how many of the 22 you have defeated.
-  - A defeated entry shows its model turning, how many you have destroyed, its class and traits, what it is
-    and how it fights, its weaknesses layer by layer (each kind of damage's
-    multiplier, from the same table the game uses, with the weapons that deal
-    each kind), its base hull, shield and points, where it is found and from
-    which sector, and a tip. A boss's entry also lists its parts and their
-    weaknesses.
+  - A defeated entry shows its model turning, how many you have destroyed,
+    its class and traits, what it is and how it fights, its weaknesses layer
+    by layer (each kind of damage's multiplier, from the same table the game
+    uses, with the weapons that deal each kind), its base hull, shield and
+    points, where it is found and from which sector, and a tip. A boss's entry
+    also lists its parts and their weaknesses.
   - The model and the entry sit side by side: the side pane shows the model,
     a bar under it, and the entry's card below, scrolling on its own, so
     picking a tile never moves the list. On a narrow window the model, the

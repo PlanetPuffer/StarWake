@@ -70,8 +70,7 @@ it), and add new deferred findings here in the PR that defers them.
   `aria-label`), a defeated tile reads "Dart×12" (add an `aria-label`), choosing a tile announces nothing (polite
   live region or `aria-controls`), the ×1 hits and "???" are low contrast, and "strong" green is a literal
   (`--strong` token).
-- The design stepper and its caption keep cycling while the preview cannot draw (no WebGL, context lost); the
-  pane note says "Ship view unavailable" on an enemy's entry.
+- With no WebGL or a lost context, the pane note says "Ship view unavailable" on an enemy's entry.
 - Mid-run, main.js hands the dock a made-up progress record (`{ ...progress, defeated: … }`); pass the run's
   defeats as their own `open()` option.
 - Stale words: main.js's dock comment (Shop and Loadout only, Loadout mid-run), the README's "Loadout tab (also on
@@ -196,3 +195,18 @@ it), and add new deferred findings here in the PR that defers them.
 - Balance, for the owner: the step into sector 6 is 29% for a maxed ship (a bigger fourth wave and the first lone elite at 45%), in the sectors the curve leaves as they are, beside the steep step at sector 4 the design already notes.
 - Balance, for the owner: past sector 16 a nebula's mix has no darts or strafers (creatures at 1.5× fill their room); darts come only from picks past a creature's wave cap.
 - The second elite's roll is drawn whenever the first roll lands, even when the wave has no kit-role group for the first to lead (then neither can lead, so the outcome is right, but the draw is spent). Roll it only when the first marked a group, if the stream's shape ever matters.
+
+## Encounters, part 1
+
+- No test drives the dock's DOM, so neither scroll rule is guarded: the body's scroll kept on a tile click, and the
+  card's box back at its top only for a new entry (both checked in the browser only). The spec's PR 1 asks for the
+  first; it needs a small DOM stand-in for dock.js that the tests do not have yet.
+- The variant bar is one polite live region holding the arrows, rebuilt on every render (tile clicks, preview
+  redraws), so a screen reader may announce it again each time. Keep one live span for the label and set its text
+  only when it changes.
+- `bossCombos` files designs by position, from the kinds of the last look it scanned: a hull design that mounted
+  other part kinds, or in another order, would put designs in the wrong slots without an error. It stops early once
+  every combination of the designs seen after 32 looks has one, so a design first seen later would be missed; and
+  the test's product check is worked out from the variants under test (only the hard-coded counts are outside it).
+- `variantsOf` (dock.js) rebuilds the list up to three times a render, each re-running `planShip` for a role's
+  designs; cache it per entry and elite count.
