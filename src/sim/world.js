@@ -453,6 +453,7 @@ export function createSim({
     flawless: true,     // the hull has taken no damage in this sector
     chips: 0,           // credits from chips collected in this sector
     bounty: 0,          // credits paid for an ace shot down in this leg (see twists.js)
+    aceDue: waves.some((w) => w.some((g) => g.ace)), // a bounty's ace is yet to come in this leg
     pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', pos: new Vector3(), vel: new Vector3(), life: 0, alive: false, salvage: false })),
     spawnTimer: 0,
     radar: false, // a radar dish stands: surface groups come sooner and ground guns aim truer
@@ -2301,6 +2302,7 @@ export function createSim({
         if (next.ace) {
           toughen(e, ACE_HULL);
           e.ace = aceRng.pick(ACE_NAMES);
+          sim.aceDue = false;
         }
       }
       next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
