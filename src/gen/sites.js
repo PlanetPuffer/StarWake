@@ -61,7 +61,7 @@ export const LAYOUTS = {
   camp: { walls: false, pieces: [['silo', 2], ['mast', 3], ['bunker', 1]], rows: [['tank', 4]] },
   nest: { walls: false, pieces: [['spire', 6]], rows: [['pod', 3], ['pod', 2]] },
 };
-const ROW_GAP = 12; // a row's tanks (or a cluster's pods) stand this far apart, close enough for one to set off the next
+export const ROW_GAP = 12; // a row's tanks (or a cluster's pods) stand this far apart, close enough for one to set off the next
 
 const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 

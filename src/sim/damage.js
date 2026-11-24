@@ -1,9 +1,20 @@
-// Shields soak damage first and recharge after a quiet period; hull does not recharge.
+// Shields soak damage first and recharge after a quiet period; hull does not recharge. A hull `floor` (a share of
+// the hull, 0 by default) is as low as damage ever takes it: a floored ship takes every hit and never dies of one.
 
 const NO_MATCHUP = Object.freeze({ shield: 1, hull: 1 });
 
-export function createDamageable({ hull, shield = 0, regenDelay = 3, regenRate = 25 }) {
-  return { hull, hullMax: hull, shield, shieldMax: shield, regenDelay, regenRate, regenTimer: 0, dead: false };
+export function createDamageable({ hull, shield = 0, regenDelay = 3, regenRate = 25, floor = 0 }) {
+  return { hull, hullMax: hull, shield, shieldMax: shield, regenDelay, regenRate, regenTimer: 0, floor, dead: false };
+}
+
+/**
+ * `amount` off `d`'s hull, never past its floor; returns what came off. At none left (only with no floor), `d` is dead.
+ */
+export function loseHull(d, amount) {
+  const lost = Math.min(Math.max(0, d.hull - d.floor * d.hullMax), amount);
+  d.hull -= lost;
+  if (d.hull <= 0) d.dead = true;
+  return lost;
 }
 
 /**
@@ -17,12 +28,9 @@ export function applyDamage(d, amount, mult = NO_MATCHUP) {
   const shieldDamage = Math.min(d.shield, scaled);
   d.shield -= shieldDamage;
   const rest = scaled > shieldDamage ? amount - shieldDamage / mult.shield : 0; // none when the shield soaked it whole
-  const hullDamage = Math.min(d.hull, rest * mult.hull);
-  d.hull -= hullDamage;
+  const hullDamage = loseHull(d, rest * mult.hull);
   d.regenTimer = Math.max(d.regenTimer, d.regenDelay); // a hit restarts the wait, but never cuts short a longer hold (an EMP)
-  const destroyed = d.hull <= 0;
-  if (destroyed) d.dead = true;
-  return { shieldDamage, hullDamage, destroyed, shieldBroken: hadShield && d.shield <= 0 };
+  return { shieldDamage, hullDamage, destroyed: d.dead, shieldBroken: hadShield && d.shield <= 0 };
 }
 
 export function stepDamageable(d, dt) {

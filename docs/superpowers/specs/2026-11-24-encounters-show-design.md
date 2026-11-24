@@ -426,3 +426,76 @@ designs and met elites as variants; the card beside the model with no scroll jum
     3). *If wrong:* nothing visible; it only keeps the boss in its phase and alive.
 21. **The show is silent,** and **deaths are left out** under the owner's rule; both noted for later above. *If
     wrong:* a later addition, not a rework.
+
+## Built: PR 2
+
+The show's sim, in node only. `src/sim/show.js` (`stageShow`, `OPENING`, `SHOW_LOOP`, `SHOW_GAP`, `FLOOR`),
+`src/sim/showpilot.js` (`showControls`) and the sim's seams; tests in `tests/showsim.test.js` and
+`tests/show.test.js`. Every new option is off by default, and the existing suite passes unchanged.
+
+**New rulings** *(My call, while building)*:
+- **Two seams beyond the list above.** `sim.makeElite(e)` is the director's lone-elite step (`elite`, and
+  `ELITE_HULL` times the hull and shield), now used by the director too, so the show's elite is the one in flight;
+  its kit is still armed by `sim.armKit`. `sim.updateBossPhase()` runs the sim's own phase change, which the show
+  calls after putting the hull at the top of the band. Setting `boss.phase` directly, as written above, would have
+  skipped what a phase sheds as it begins: the ovarch's plates in phase 3.
+- **The floor is the damageable's,** so it holds on every path that takes hull: `applyDamage` and the guard's tear
+  (`tearHull`) both go through `loseHull`. The show sets `dmg.floor` on what it staged after spawning; nothing else
+  ever sets it.
+- **A structure is floored unless it goes up:** mast and silo, whose `STRUCTURES` entry has no blast, at 25%; a tank
+  or pod row is free to chain, since that is its act.
+- **`placeStructure` joins the site whose pad it stands on, else opens its own** at the ground's height there, paved
+  as the first `LAYOUTS` kind that stands that structure (an outpost for a tank, mast or silo; a nest for a pod). A
+  row of three shares one site, so no pads are drawn over each other; the show places it from its middle out, so the
+  site opens on the bare surface's levelled centre. It stands on the ground as it is.
+- **A bare field's rocks** tumble about the up axis at 0.1 rad/s (inside a derelict's own 0.04–0.2), as variant 0. A
+  bare sim with a sector is refused.
+- **The ground is ice:** dry, and gentle enough to pass low over. Over the rocky biome the stand-in scraped its
+  floor on the hills within 4 s.
+- **Where things stand:** the stand-in at the origin heading -Z in space; over the ground 420 out and 90 up, heading
+  in. Fliers 300 ahead (a mimic then wakes at its 130 just after the opening, at about 3 s; at 220 it woke at 1.6 s);
+  a relay or tender the same way, by `spawnGroup`, whose lone path is the `spawnEnemy` the table above names, moored
+  where it spawns; a derelict of the middling radius 160 ahead; the barbshell's rock 40 in radius,
+  340 ahead (inside `PERCH_RANGE`); the shield drone with a dart pack of the first dart design, 25 behind it; a brood
+  of spores in a ring 8 apart.
+- **The barbshell's rock can break** under the stand-in's misses (at about 23 s), and the barbshell goes loose, as it
+  does in flight. Kept: it is the sim's real reaction, and the show restarts at 40 s.
+- **The pilot keeps no memory:** its velocity says whether it is on its way in or out, so asking it twice changes
+  nothing. A flier is kept 60–120 past its radius (a boss's target 60–220): inside the near end on the way in it
+  breaks off sideways, on the way out it flies on to the far end, then turns back in. A ground target is passed over:
+  in at it firing, past it inside 120 and out to 420 climbing back to 90 over the ground. Over a surface it climbs
+  when under 25 over the ground under it or along its course 1–2 s on. It fires its primary within 450 and 0.97 (a
+  cosine) of its nose after the opening, holds its secondary for 1.6 s of every 5 s, and presses a wanted module every
+  0.5 s. `OPENING` lives in `showpilot.js`, since the pilot is what holds fire; `show.js` exports it too.
+- **`ended`** is `SHOW_LOOP` after staging, or `SHOW_GAP` after every ship, structure and rock staged at the start is
+  gone.
+- **The lent-weapon table** is `LENDS[id] = { answers, lend }`: point defense answers seekers, swarms, penetrators
+  and mines, and lends a level 1 seeker. It asks of the secondary the stand-in fires, not the loadout: the pilot
+  never selects, so it fires the first armed one, and a seeker in a second slot behind a lance would never fly. Then
+  the seeker goes in the first slot.
+- **What the tests count as an act,** always the encounter's own (its role's ships, or a boss's parts; never a
+  shield drone's darts or a launched fighter): an event of its weapons, launches and contacts (the list in
+  `tests/show.test.js`) sent by its id or starting at it; a launch, a spawn whose parent it is (a hive's spores); it
+  showing itself (a veilwing unveiling); a needlefin shoal's run and a shield drone's ward, which have no event of
+  their own; for an encounter with no weapon (generator, radar, relay, mast, silo), the stand-in's hits on it; for one
+  whose act is to die (rammer, spore, tank, pod, derelict), its death. A hit on the stand-in is not counted: it may be
+  the ground's or a rock's.
+
+**Every `destroy(` in `world.js`, and what stops it** (lines as this PR leaves it):
+
+| Where | What | In the show |
+|---|---|---|
+| `skipWave` (703), `raze` (1285) | the debug keys | never called |
+| `burnOnLure` (1110) | a lured fin, leech or spore burning on a flare | an act: not floored (no hull damage) |
+| `tearHull` (1595) | a guard's tear on its boss | the boss's floor stops it (guards are floored too) |
+| `updatePhase` (1606) | what a new phase sheds | at staging only (the ovarch's plates in phase 3); a floored boss keeps its phase |
+| `bossDown` (1614) | the parts go with their boss | never: the boss's floor holds |
+| `hurt` (1661) | every hit, blast, crash and the star's heat | the floor stops it |
+| `drain` (1675) | a latched leech's drain | the stand-in's floor stops it |
+| `stepCreatures` (2407, 2409) | a spore popping on the hull or withering | an act |
+| `detonateRammers` (3001) | a rammer's blast | an act |
+
+Besides `destroy(`: `shatter` breaks a rock or derelict (the derelict's act; the barbshell's rock, above), and
+`structureDown` comes only at no hp left, which the floor stops for a mast or silo and which is a row's act.
+
+**Measured** (node, this machine): a show's step costs 0.01–0.05 ms, the carrier's the most.

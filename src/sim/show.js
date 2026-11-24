@@ -1,0 +1,132 @@
+// The encounters show's sim (see docs/superpowers/specs/2026-11-24-encounters-show-design.md): a tiny fight of the
+// game's own sim in which one encounter variant meets a stand-in (your ship and loadout), each with its real
+// behaviour, and neither can die except where dying is the act. Each section is staged the way the sim already
+// brings it in, at the variant's look, so nothing here is per enemy. Pure: no drawing; its sim, seed and events are
+// its own, and it is handed the ship, loadout and tuning by value, never progress or the run.
+import { Vector3 } from 'three';
+import { createRng, hashSeed } from '../core/rng.js';
+import { BROOD, createSim } from './world.js';
+import { ENCOUNTER_SECTIONS } from './encounters.js';
+import { designLooks } from './encountervariants.js';
+import { BOSS_PHASES } from './boss.js';
+import { planKit } from './kits.js';
+import { ROW_GAP, STRUCTURES } from '../gen/sites.js';
+import { SATELLITE_MIDDLE } from '../gen/satellites.js';
+import { OPENING, showControls } from './showpilot.js';
+
+export { OPENING };
+export const SHOW_LOOP = 40;   // a show restarts from its seed this often…
+export const SHOW_GAP = 2;     // …or this long after an act that ends it (every staged thing gone)
+export const FLOOR = 0.25;     // the stand-in's and the encounter's hull floor, and a standing structure's
+const BAND_FLOOR = 0.02;       // a boss's floor sits this share of its hull over its next band's line…
+const LAST_FLOOR = 0.05;       // …and in its last phase, at this
+const SPACE = 'belt';          // where the show's space entries fly…
+const GROUND = 'ice';          // …and the ground its ground entries stand on: dry, and gentle enough to pass low over
+const AHEAD = 300;             // a flier or hostile satellite is staged this far ahead of the stand-in (a mimic
+                               // wakes once it closes, just after the opening)…
+const DERELICT_AT = 160;       // …a derelict this far…
+const PERCH = [340, 40];       // …and the barbshell's rock this far, this big (PERCH_ROCK and PERCH_RANGE in the world)
+const ROW = 3;                 // a tank or pod row: this many, ROW_GAP apart (LAYOUTS' rows)
+const RUN_IN = [90, 420];      // over a ground entry the stand-in starts this high and this far out, heading in
+const BROOD_SPREAD = 8;        // a brood of spores is staged this far apart, as freshly burst
+const ESCORT_GAP = 25;         // a shield drone stands this far behind the dart pack it wards
+
+/**
+ * The weapons the show lends where an encounter answers only one the loadout may lack: point defense brings down
+ * missiles and mines, so with none armed the first secondary slot carries a stock seeker.
+ */
+const LENDS = Object.freeze({
+  pointdef: { answers: ['seeker', 'swarm', 'penetrator', 'mines'], lend: Object.freeze({ id: 'seeker', level: 1 }) },
+});
+
+const SECTION = new Map(ENCOUNTER_SECTIONS.flatMap((s) => s.ids.map((id) => [id, s.title])));
+
+/**
+ * `loadout` with `id`'s lent weapon in its first secondary slot unless the secondary the stand-in fires (its selected
+ * one: the first armed, since the pilot never selects another) is one `id` answers.
+ */
+function lend(id, loadout) {
+  const rule = LENDS[id];
+  const fired = loadout.secondaries.slice(0, loadout.secondarySlots).find(Boolean);
+  if (!rule || (fired && rule.answers.includes(fired.id))) return loadout;
+  return { ...loadout, secondarySlots: Math.max(1, loadout.secondarySlots), secondaries: [rule.lend, ...loadout.secondaries.slice(1)] };
+}
+
+/**
+ * The ships of `id`'s variant staged in `sim`: its usual group (a hostile satellite alone, moored where it spawns),
+ * with what it needs beside it, its lead kitted if elite.
+ */
+function stageGroup(sim, id, variant) {
+  const at = new Vector3(0, 0, -AHEAD);
+  let group;
+  if (id === 'spore') {
+    group = Array.from({ length: BROOD }, (_, k) => new Vector3(Math.cos((2 * Math.PI * k) / BROOD), Math.sin((2 * Math.PI * k) / BROOD), 0))
+      .flatMap((o) => sim.spawnGroup('spore', at.clone().addScaledVector(o, BROOD_SPREAD), Infinity, undefined, variant.look));
+  } else if (id === 'barbshell') group = sim.spawnGroup(id, undefined, Infinity, undefined, variant.look); // it finds its own perch
+  else group = sim.spawnGroup(id, at, Infinity, undefined, variant.look);
+  if (id === 'shielder') sim.spawnGroup('dart', at.clone().add(new Vector3(0, 0, ESCORT_GAP)), Infinity, undefined, designLooks('dart')[0]);
+  if (variant.elite) {
+    sim.makeElite(group[0]);
+    sim.armKit(group[0], planKit(createRng(hashSeed('encounter show', id, variant.key)).fork('kit'), id));
+  }
+}
+
+/** Boss `id` at its variant's look, in `phase`: its hull at the top of that phase's band, floored just above the next. */
+function stageBoss(sim, id, variant, phase) {
+  const boss = sim.spawnBoss(undefined, id, variant.look);
+  const bands = BOSS_PHASES[id], d = boss.dmg;
+  d.hull = bands[phase - 1].at * d.hullMax;
+  sim.updateBossPhase(); // through the sim's own phase change, so what the phase sheds is shed
+  return phase < bands.length ? bands[phase].at + BAND_FLOOR : LAST_FLOOR;
+}
+
+/**
+ * Stage encounter `id`'s `variant` (see encountervariants.js) in `phase` (a boss's, 1–3) against the stand-in:
+ * `ship` (progress.js shipStats), `loadout` (the dock's draft) and `tuning`, all taken by value. Returns
+ * `{ sim, staged, step(dt), ended }`: `staged` the ships (a boss's parts among them), structures and rocks it put in
+ * at the start; `step` moves the show one step with the pilot's controls; `ended` once SHOW_LOOP is up, or SHOW_GAP
+ * after every staged thing is gone. The sim's events are left for whoever draws the show to drain.
+ */
+export function stageShow({ id, variant, phase = 1, ship, loadout, tuning }) {
+  const section = SECTION.get(id);
+  if (!section) throw new Error(`unknown encounter '${id}'`);
+  const onGround = section === 'Ground';
+  const rocks = id === 'derelict' ? [{ pos: [0, 0, -DERELICT_AT], radius: SATELLITE_MIDDLE, satellite: variant.design }]
+    : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];
+  const sim = createSim({
+    seed: hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship,
+    ...(onGround ? { surface: { biome: GROUND } } : { environment: SPACE }), bare: { rocks },
+  });
+  let bossFloor = null;
+  if (onGround) {
+    const level = sim.terrain.surfaceAt(0, 0);
+    sim.player.flight.position.set(0, level + RUN_IN[0], RUN_IN[1]);
+    if (Object.hasOwn(STRUCTURES, id)) {
+      // What goes up stands in a row, to go up in its chain, placed from its middle out so its site opens on the
+      // levelled centre.
+      const n = STRUCTURES[id].blast ? ROW : 1;
+      const along = Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * ROW_GAP).sort((a, b) => Math.abs(a) - Math.abs(b));
+      for (const x of along) sim.placeStructure(id, x, 0, 0);
+    } else sim.spawnGround(id, 0, 0, variant.look, { objective: false });
+  } else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
+  else if (id !== 'derelict') stageGroup(sim, id, variant);
+
+  const staged = { ships: sim.enemies.filter((e) => e.alive), structures: [...sim.structures], rocks: [...sim.asteroids] };
+  sim.player.dmg.floor = FLOOR;
+  for (const e of staged.ships) e.dmg.floor = e === sim.boss ? bossFloor : FLOOR;
+  for (const s of staged.structures) if (!STRUCTURES[s.kind].blast) s.floor = FLOOR; // a tank or pod going up is its act
+
+  const gone = () => staged.ships.every((e) => !e.alive) && staged.structures.every((s) => !s.alive) && staged.rocks.every((r) => !r.alive);
+  let goneAt = null;
+  const show = {
+    sim, staged,
+    step(dt) {
+      sim.step(dt, showControls(show));
+      if (goneAt === null && gone()) goneAt = sim.time;
+    },
+    get ended() {
+      return sim.time >= SHOW_LOOP - 1e-9 || (goneAt !== null && sim.time >= goneAt + SHOW_GAP - 1e-9);
+    },
+  };
+  return show;
+}
