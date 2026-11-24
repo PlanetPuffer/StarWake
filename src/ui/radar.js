@@ -10,19 +10,19 @@ const RIM = 90; // the disc's radius in its 200-unit view box; pinned blips sit 
 const circle = (r) => `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 /** Each shape's path round its centre (drawn even-odd, so a ring's inside is cut out) and how far it reaches up and down. */
 const SHAPES = {
-  dot: [circle(3.2), 3.2],
-  ring: [`${circle(2.6)}M-6.5 0a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0ZM-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z`, 6.5],
-  square: ['M-3.5 -3.5h7v7h-7Z', 3.5],
-  diamond: ['M0 -8L8 0L0 8L-8 0Z', 8],
-  homing: [circle(3.4), 3.4],
-  missile: [circle(1.8), 1.8],
-  plus: ['M-1 -4h2v3h3v2h-3v3h-2v-3h-3v-2h3Z', 4],
+  dot: [circle(4.5), 4.5],
+  ring: [`${circle(3.6)}${circle(9)}${circle(7)}`, 9],
+  square: ['M-5 -5h10v10h-10Z', 5],
+  diamond: ['M0 -11L11 0L0 11L-11 0Z', 11],
+  homing: [circle(4.8), 4.8],
+  missile: [circle(2.6), 2.6],
+  plus: ['M-1.4 -5.5h2.8v4.1h4.1v2.8h-4.1v4.1h-2.8v-4.1h-4.1v-2.8h4.1Z', 5.5],
 };
 const SHAPE_INDEX = Object.fromEntries(Object.keys(SHAPES).map((shape, i) => [shape, i]));
 /** Each shape's path with its height tick (1 a bar above it, −1 below, 0 none), at pathKey(shape, tick). */
 const pathKey = (shape, tick) => SHAPE_INDEX[shape] * 3 + tick + 1;
 const PATHS = Object.values(SHAPES).flatMap(([d, reach]) => [-1, 0, 1].map((tick) =>
-  d + (tick === 0 ? '' : `M-0.9 ${tick > 0 ? -(reach + 6) : reach + 2}h1.8v4h-1.8Z`)));
+  d + (tick === 0 ? '' : `M-1.2 ${tick > 0 ? -(reach + 8) : reach + 2.5}h2.4v5.5h-2.4Z`)));
 /** A blip's classes by its look's bits: 1 homing (blinking red), 2 pinned (faded), 4 hollow (a hidden thing a scan shows). */
 const LOOKS = Array.from({ length: 8 }, (_, bits) => ['blip', bits & 1 && 'homing', bits & 2 && 'pinned', bits & 4 && 'hollow'].filter(Boolean).join(' '));
 
@@ -43,7 +43,7 @@ export function createRadar(parent) {
   node('circle', { class: 'radar-disc', r: RIM }, root);
   node('circle', { class: 'radar-ring', r: RIM / 2 }, root);
   node('path', { class: 'radar-ring', d: `M0 ${-RIM}V${RIM}M${-RIM} 0H${RIM}` }, root);
-  node('path', { class: 'radar-ship', d: 'M0 -6L4.5 5L0 2.5L-4.5 5Z' }, root);
+  node('path', { class: 'radar-ship', d: 'M0 -8L6 6.5L0 3.5L-6 6.5Z' }, root);
   const slots = Array.from({ length: RADAR_BLIPS }, () => ({
     path: node('path', { class: 'blip', style: 'display:none' }, root), key: -1, color: null, look: -1, shown: false,
   }));
