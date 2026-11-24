@@ -687,9 +687,11 @@ All notable changes to Starwake are recorded here. The format follows
     rake shows itself, its markings flaring for 0.7 s, then rakes across you
     once for 22 and a shove (times the damage scale). It veils again 3 s
     later.
-  - The EMP unveils and stuns it; coming within 90, or any hit or blast
-    (flak, mines, the nova), shows it too. Shown so, it stays targetable for
-    6 s. A veilwing you have locked drops off the lock as it veils.
+  - The EMP unveils and stuns it; coming within 90, or any hit or blast of
+    yours (flak, mines, the nova), shows it too, but a star's heat does not.
+    Shown so, it stays targetable for 6 s. As it veils it drops off your
+    lock, your swarm's paint and your missiles. Its edge arrow turns to
+    danger through its tell and rake.
   - It has a hull of 140 and pays 260 points. The Encounters tab's Creatures
     section gains it; the header counts 32.
 - Look refresh, the weapons:

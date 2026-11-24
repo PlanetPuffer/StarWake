@@ -20,6 +20,13 @@ import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 
+/** An enemy whose edge arrow warns of danger: one charging, aiming, lunging or about to rake. */
+export function dangerous(e) {
+  const { mode } = e.ai;
+  return e.role === 'rammer' || (e.role === 'sniper' && mode === 'aim') || (e.role === 'dreadnought' && mode !== 'idle')
+    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide');
+}
+
 /**
  * Edge arrows in the pool: one for every flier the field can hold, MAX_ENEMIES of room, the fins of MAX_SHOALS full
  * shoals beyond the room they take, and the hostile satellite.
@@ -676,7 +683,7 @@ export function createHud(root) {
         if (!onScreen(s, width, height) && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
-          arrow.classList.toggle('arrow-danger', e.role === 'rammer' || (e.role === 'sniper' && e.ai.mode === 'aim') || (e.role === 'dreadnought' && e.ai.mode !== 'idle') || (e.role === 'mimic' && e.ai.mode === 'lunge') || (e.role === 'leviathan' && e.ai.mode === 'charge'));
+          arrow.classList.toggle('arrow-danger', dangerous(e));
           arrow.classList.toggle('arrow-boss', e === sim.boss);
         } else {
           arrow.style.display = 'none';

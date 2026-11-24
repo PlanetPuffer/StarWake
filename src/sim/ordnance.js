@@ -3,7 +3,7 @@
 // The pool only moves them (homing, drag, arming, burning out); the world does
 // fusing and damage.
 import { Vector3 } from 'three';
-import { leadTarget } from './ai.js';
+import { leadTarget, targetable } from './ai.js';
 
 export const MINE_DRAG = 0.5; // a dropped mine keeps this share of its speed each second
 
@@ -23,12 +23,12 @@ export function createOrdnance(max = 160) {
   }));
   const free = slots.slice().reverse();
 
-  /** A missile whose target is still the same live ship turns toward its intercept point by at most turnRate·dt. */
+  /** A missile whose target is still the same live ship, not hiding, turns toward its intercept point by at most turnRate·dt. */
   function home(s, dt) {
     const t = s.target;
     if (!t) return;
-    if (!t.alive || t.id !== s.targetId) {
-      s.target = null; // lost for good: a recycled or dead ship is never chased
+    if (!targetable(t) || t.id !== s.targetId) {
+      s.target = null; // lost for good: a recycled, dead or hidden ship is never chased
       return;
     }
     if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want)) _want.copy(t.flight.position);

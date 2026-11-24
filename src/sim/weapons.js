@@ -3,6 +3,7 @@
 // It decides when a weapon fires and at what; the world carries the shot out
 // and, only if it could, spends the charge.
 import { ITEMS, statsFor } from './arsenal.js';
+import { targetable } from './ai.js';
 
 const HOLD_PHASE = { lock: 'locking', paint: 'painting', charge: 'charging' };
 
@@ -44,8 +45,8 @@ function recharge(s, dt) {
 
 function holdStep(s, target, candidates, dt) {
   if (s.use === 'lock') {
-    const t = target?.alive ? target : null;
-    if (t !== s.lockTarget) { // a new target, or the old one died: start over
+    const t = target && targetable(target) ? target : null;
+    if (t !== s.lockTarget) { // a new target, or the old one died or hid: start over
       s.lockTarget = t;
       s.lockT = 0;
       s.phase = 'locking';
@@ -55,10 +56,10 @@ function holdStep(s, target, candidates, dt) {
       if (s.lockT >= s.stats.lockTime) s.phase = 'locked';
     }
   } else if (s.use === 'paint') {
-    for (let i = s.painted.length - 1; i >= 0; i--) if (!s.painted[i].alive) s.painted.splice(i, 1);
+    for (let i = s.painted.length - 1; i >= 0; i--) if (!targetable(s.painted[i])) s.painted.splice(i, 1);
     s.paintT -= dt;
     if (s.paintT <= 0) {
-      const next = s.painted.length < s.stats.targets ? candidates.find((e) => e.alive && !s.painted.includes(e)) : null;
+      const next = s.painted.length < s.stats.targets ? candidates.find((e) => targetable(e) && !s.painted.includes(e)) : null;
       if (next) {
         s.painted.push(next);
         s.paintT += s.stats.paintInterval;
@@ -70,9 +71,9 @@ function holdStep(s, target, candidates, dt) {
 }
 
 function releaseResult(s) {
-  if (s.use === 'lock') return { fire: s.id, target: s.phase === 'locked' && s.lockTarget.alive ? s.lockTarget : null };
+  if (s.use === 'lock') return { fire: s.id, target: s.phase === 'locked' && targetable(s.lockTarget) ? s.lockTarget : null };
   if (s.use === 'paint') {
-    const targets = s.painted.filter((e) => e.alive);
+    const targets = s.painted.filter(targetable);
     return targets.length > 0 ? { fire: s.id, targets } : null;
   }
   return s.chargeT >= s.stats.chargeTime ? { fire: s.id } : null;

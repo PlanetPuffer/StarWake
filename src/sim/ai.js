@@ -165,8 +165,8 @@ export const VEIL_TELL = 0.7;    // …shows itself fully this long, its marking
 const RAKE_TIME = 2.5;           // …then rakes across the player for this long,
 export const VEIL_AFTER = 3;     // …staying shown this long after
 export const VEIL_EXPOSE = 6;    // unveiled by the EMP, a hit or coming close, it stays shown this long
-const VEIL_REAR = 150;           // it glides to a point this far behind the player…
-const VEIL_SIDE = 60;            // …and this far to its side
+const VEIL_REAR = 150;           // it glides to its place this far from the player, behind them…
+const VEIL_SIDE = 60;            // …leaning to its side as 60 is to 150 (about 139 back and 56 aside)
 export const RELAY_FLASH = 0.5;  // a relay's emitters flash this long each time it calls
 export const TENDER_EVERY = 6;   // a mine tender lays a mine this often…
 export const TENDER_MINES = 8;   // …while fewer than this many of its own are live…
@@ -978,6 +978,9 @@ function endRake(ai) {
   ai.timer = VEIL_EVERY;
   ai.shown = Math.max(ai.shown, VEIL_AFTER);
 }
+
+/** A ship the player's guns, locks, paint and missiles may take as their target: alive and not hiding. */
+export const targetable = (ship) => ship.alive && !ship.hidden;
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';

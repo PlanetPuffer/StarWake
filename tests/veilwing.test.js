@@ -1,12 +1,12 @@
 // The veilwing: a broad glider that flies veiled to your rear quarter, shows itself, rakes across you and veils again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { ROLE_STATS, VEIL_AFTER, VEIL_EVERY, VEIL_EXPOSE, VEIL_TELL } from '../src/sim/ai.js';
 import { planWaves, roleMix } from '../src/sim/run.js';
-import { POINTS, RAKE_DAMAGE, VEIL_NEAR } from '../src/sim/world.js';
+import { POINTS, RAKE_DAMAGE, VEIL_NEAR, createSim } from '../src/sim/world.js';
 import { DT, arena, controls, placeAhead } from './simkit.js';
 
 const share = (mix, role) => mix.find(([r]) => r === role)?.[1] ?? 0;
@@ -26,9 +26,9 @@ const health = (sim) => sim.player.dmg.shield + sim.player.dmg.hull;
 const ahead = (sim, d) => forwardOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(d).add(sim.player.flight.position);
 
 /** Step `seconds`, the player still, calling `each(t)` before each step; returns every event. */
-function hold(sim, seconds, each = () => {}, extra = {}) {
+function hold(sim, seconds, each = () => {}, extra = {}, until = () => false) {
   const events = [];
-  for (let t = 0; t < seconds - 1e-9; t += DT) {
+  for (let t = 0; t < seconds - 1e-9 && !until(); t += DT) {
     sim.player.flight.velocity.set(0, 0, 0);
     each(t);
     sim.step(DT, controls(sim, extra));
@@ -185,10 +185,14 @@ test('an EMP that reaches it unveils and stuns it for 6 s', () => {
 test('a stun ends a tell, and the next strike still comes', () => {
   const sim = quiet();
   const v = sim.spawnEnemy('veilwing', ahead(sim, 300));
-  hold(sim, 12, () => { if (v.ai.mode === 'tell') { v.stun = 1; } });
+  hold(sim, 12, () => {}, {}, () => v.ai.mode === 'tell');
+  assert.equal(v.ai.mode, 'tell');
+  v.stun = 1;
+  hold(sim, DT);
+  assert.equal(v.ai.mode, 'glide', 'the stun left it in its tell');
   let tells = 0;
   let mode = v.ai.mode;
-  hold(sim, 14, () => {
+  hold(sim, 12, () => {
     if (mode !== 'tell' && v.ai.mode === 'tell') tells++;
     mode = v.ai.mode;
   });
@@ -223,4 +227,97 @@ test("a veilwing's wings span twice its body's length; it is amber, a Creature, 
     assert.ok(veilOpacity({ hidden: true }, t) < 0.25, 'a veiled veilwing drawn solid');
     assert.equal(veilOpacity({ hidden: false }, t), 1, 'a shown veilwing drawn see-through');
   }
+});
+
+test('a rake hurts by the damage scale', () => {
+  const sim = quiet();
+  sim.difficulty = { ...sim.difficulty, damage: 1.5 };
+  const v = sim.spawnEnemy('veilwing', ahead(sim, 300));
+  Object.assign(v.ai, { mode: 'rake', timer: 2, past: false, struck: false });
+  const before = health(sim);
+  hold(sim, DT * 2, () => placeAhead(sim, v, sim.player.radius + v.radius + 1));
+  assert.ok(Math.abs(before - health(sim) - RAKE_DAMAGE * 1.5) < 1e-6, `a rake took ${before - health(sim)}`);
+});
+
+test('as it veils, your swarm lets it go: no paint on it, no missiles at it, and those on their way lose it', () => {
+  const sim = quiet({ secondarySlots: 1, secondaries: [{ id: 'swarm', level: 1 }] });
+  const v = sim.spawnEnemy('veilwing', ahead(sim, 200));
+  const swarm = sim.player.secondaries[0];
+  v.ai.shown = 1;
+  hold(sim, 0.5, pinned(sim, v, 200), { secondary: true });
+  assert.ok(swarm.painted.includes(v), 'never painted');
+  hold(sim, 1, pinned(sim, v, 200), { secondary: true });
+  assert.equal(v.hidden, true);
+  assert.ok(!swarm.painted.includes(v), 'still painted, veiled');
+  hold(sim, DT, pinned(sim, v, 200));
+  let homing = 0;
+  sim.ordnance.forEachActive((o) => { if (o.target === v) homing++; });
+  assert.equal(homing, 0, 'missiles sent at it veiled');
+
+  v.ai.shown = 2;
+  hold(sim, 1, pinned(sim, v, 600), { secondary: true });
+  hold(sim, DT, pinned(sim, v, 600));
+  sim.ordnance.forEachActive((o) => { if (o.target === v) homing++; });
+  assert.ok(homing > 0, 'no missiles went at it shown');
+  v.ai.shown = 0;
+  hold(sim, DT * 2, pinned(sim, v, 600));
+  assert.equal(v.hidden, true);
+  let still = 0;
+  sim.ordnance.forEachActive((o) => { if (o.target === v) still++; });
+  assert.equal(still, 0, 'a missile kept homing on it veiled');
+});
+
+test('a veilwing veiling drops off the lock the step it veils', () => {
+  const sim = quiet();
+  const v = sim.spawnEnemy('veilwing', ahead(sim, 200));
+  v.ai.shown = 0.5;
+  hold(sim, 0.3, pinned(sim, v, 200));
+  assert.equal(sim.player.target, v);
+  hold(sim, 0.5, pinned(sim, v, 200), {}, () => v.hidden);
+  assert.equal(v.hidden, true);
+  assert.equal(sim.player.target, null, 'locked the step it veiled');
+});
+
+test("only your hits and blasts show it: a star's heat burns it veiled", () => {
+  const sim = quiet();
+  const star = sim.bodies.find((b) => b.kind === 'star');
+  const v = sim.spawnEnemy('veilwing', star.pos.clone().add(new Vector3(star.radius * 1.4, 0, 0)));
+  const where = v.flight.position.clone();
+  hold(sim, 3, () => { v.flight.position.copy(where); v.flight.velocity.set(0, 0, 0); if (v.ai.mode === 'glide') v.ai.timer = 100; });
+  assert.ok(v.dmg.hull < v.dmg.hullMax, 'the heat missed it');
+  assert.equal(v.hidden, true, 'the heat showed it');
+});
+
+test('its edge arrow warns of danger through its tell and rake', async () => {
+  const { dangerous } = await import('../src/ui/hud.js');
+  assert.equal(dangerous({ role: 'veilwing', ai: { mode: 'tell' } }), true);
+  assert.equal(dangerous({ role: 'veilwing', ai: { mode: 'rake' } }), true);
+  assert.equal(dangerous({ role: 'veilwing', ai: { mode: 'glide' } }), false);
+  assert.equal(dangerous({ role: 'mimic', ai: { mode: 'lunge' } }), true);
+  assert.equal(dangerous({ role: 'dart', ai: {} }), false);
+});
+
+test('veiled over a surface it pulls up: a veilwing behind a player 25 over desert mesas lives', () => {
+  const EAST = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2);
+  const sim = createSim({ seed: 5, surface: { biome: 'desert' } });
+  sim.invincible = true;
+  const at = (x) => {
+    const f = sim.player.flight;
+    f.position.set(x, sim.terrain.surfaceAt(x, 0) + 25, 0);
+    f.quaternion.copy(EAST);
+    f.velocity.set(70, 0, 0);
+  };
+  at(-1200);
+  const v = sim.spawnEnemy('veilwing', new Vector3(-1400, sim.terrain.surfaceAt(-1400, 0) + 40, 0), EAST);
+  let veiled = 0, steps = 0;
+  for (let i = 0; i < Math.round(30 / DT); i++) {
+    at(-1200 + 70 * i * DT);
+    if (v.ai.mode === 'glide') v.ai.timer = 100;
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    steps++;
+    if (v.hidden) veiled++;
+  }
+  assert.equal(v.alive, true, 'it flew into the ground');
+  assert.ok(veiled > steps / 2, `veiled ${veiled} of ${steps} steps`);
 });
