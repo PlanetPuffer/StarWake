@@ -285,6 +285,21 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
 - Debug keys for the new bosses and satellites (the number row is full).
 - Every number marked *(My call)*, tuned in play with the change recorded here.
 
+## Built
+
+### PR 1: derelict satellites
+
+- Numbers as above; none moved in the build.
+- Derelicts ride the rock list: after the rocks, with `satellite` set to their design and no `variant`. They are
+  planned in `gen/satellites.js` from the `satellites` fork, so a sector's rocks, hulks and the rest are unchanged.
+- *(My call, while building)* A derelict meets the player's weapons as the matchup table's `structure` class
+  (explosive ×1.5 and so on); a rock still takes raw damage. Its entry quotes the hull at radius 7, the middle of
+  4–10.
+- *(My call, while building)* Its drop comes from a fork of its own, `derelict drops`, so breaking one shifts no
+  kill's drop.
+- *(My call, while building)* The blinking lights draw as a fourth InstancedMesh beside the three designs: four draw
+  calls in all, not three.
+
 ## Calls for the owner to check
 
 None of these has been put to the owner.

@@ -92,7 +92,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
 - Kills score by type, times a **combo** that rises with each kill inside
   3 seconds, up to ×8. Clearing a sector pays a bonus, and more when the hull
   took no damage. Kills sometimes drop a hull patch or a credit chip, which
-  drift to you when you fly close.
+  drift to you when you fly close. **Derelict satellites** drift among the
+  scenery of every space sector (most in a wreck field, twice as many in a
+  salvage field): shoot one open for a hull patch or a credit chip.
 - When the run ends (destroyed, or **End run** on the pause screen), the
   summary shows your score, your best, and the credits earned: a tenth of the
   score, 100 per sector cleared, and the chips you picked up.
@@ -108,8 +110,9 @@ the ship, in flight too. Changes apply at launch, or at the next sector once
 you are flying. Its **Encounters** tab lists every enemy and breakable
 structure, each ??? until you have destroyed one, then what it is, the colour
 of its lights (each enemy type has one, by what it does), its weaknesses and
-where it is found; a raider's entry gains an Elite badge once you shoot down
-one of its elites. **Reset progress** asks before it clears
+where it is found, in five sections (ships, creatures, satellites, ground and
+bosses); a raider's entry gains an Elite badge once you shoot down one of its
+elites. **Reset progress** asks before it clears
 everything but your encounters. Progress and the loadout are saved in the
 browser.
 
