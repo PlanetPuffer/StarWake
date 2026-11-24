@@ -33,7 +33,7 @@ import { createModule, endModule, shieldFor, stepModule } from './modules.js';
 import { ITEMS } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
-import { GEYSER, GUST_PUSH, VENT_CLEAR, inFire, inStorm, planHazards, stepHazards } from './hazards.js';
+import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, difficulty, pickRole, planWaves, roleMix } from './run.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
@@ -48,7 +48,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
-  'geyserTell', 'geyser', 'gustTell', 'gust',
+  'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
 ];
 export { BOUNDARY_RADIUS };
@@ -387,6 +387,7 @@ export function createSim({
       ai: role === 'player' ? null : createAiState(role, rng),
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       stun: 0, // seconds an EMP leaves the ship drifting
+      spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss)
       mount: null, // a boss's part: where it is pinned (see boss.js)
@@ -2766,12 +2767,36 @@ export function createSim({
   /** Whether `p` is inside a sandstorm. */
   const stormy = (p) => inStorm(sim.hazards, terrain, p.x, p.y, p.z);
 
-  /** A burning vent's fire hurts every ship in its column (untyped: no matchup multiplies it); a gust shoves the player. */
+  /**
+   * What the surface's hazard does to ships this step: a vent's fire burns every ship in it; a spout throws up and
+   * hurts a ship touching it, once a touch (SPOUT_AGAIN); a falling boulder hurts and knocks the first ship it meets,
+   * and breaks; a gust shoves the player. All untyped.
+   */
   function weather(dt) {
     const h = sim.hazards;
     for (const ship of [player, ...sim.enemies]) {
-      const p = ship.flight.position;
-      if (ship.alive && inFire(h, p.x, p.y, p.z, ship.radius * COLLIDE_SCALE)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), false);
+      const p = ship.flight.position, pad = ship.radius * COLLIDE_SCALE;
+      if (!ship.alive) continue;
+      if (inFire(h, p.x, p.y, p.z, pad)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), false);
+      const spout = inSpout(h, p.x, p.y, p.z, pad);
+      if (spout && sim.time >= ship.spoutAgain) {
+        ship.spoutAgain = sim.time + SPOUT_AGAIN;
+        const v = ship.flight.velocity, ax = p.x - spout.x, az = p.z - spout.z, d = Math.hypot(ax, az) || 1;
+        v.y = Math.max(v.y, 0) + SPOUT_LIFT;
+        v.x += (-az / d) * SPOUT_LIFT / 2; // spun round the funnel
+        v.z += (ax / d) * SPOUT_LIFT / 2;
+        hurt(ship, SPOUT_HURT, p, _w.set(0, -1, 0), false); // heard as a hit
+        emit({ type: 'spout', pos: p.clone() });
+      }
+      for (let i = h.boulders.length - 1; i >= 0; i--) {
+        const b = h.boulders[i];
+        if (b.pos.distanceTo(p) >= BOULDER.radius + pad) continue;
+        _w.copy(b.vel).normalize();
+        ship.flight.velocity.addScaledVector(_w, BOULDER.knock);
+        hurt(ship, BOULDER.hurt, b.pos.clone(), _w.negate(), false); // shown from where it came
+        emit({ type: 'rockLand', pos: b.pos.clone() });
+        h.boulders.splice(i, 1);
+      }
     }
     if (h.gust?.phase === 'blow' && player.alive) {
       player.flight.velocity.x += h.gust.dir[0] * GUST_PUSH * dt;
@@ -2790,7 +2815,7 @@ export function createSim({
     }
 
     if (sim.boss) countFighters(sim.boss);
-    if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt)) emit(ev);
+    if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
     player.stormed = stormy(player.flight.position);
     lureCreatures();
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));

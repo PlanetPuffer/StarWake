@@ -165,3 +165,8 @@ it), and add new deferred findings here in the PR that defers them.
 - Untested: the swarm candidates' storm filter, the leech latch reading `unseen`, a geyser burning a grounded enemy, and a geyser kill scoring nothing.
 - A storm's drawn top sits at the ground under its centre plus STORM_TOP; the sim's at the ground under the ship. They differ by the relief under the storm.
 - `weather()` builds `[player, ...enemies]` every step on every hazard world, even where no vent burns.
+
+## Waterspouts and rockfall (PR 5b review)
+- A boulder still tumbling when its 8 s run out vanishes where it is: on the rough rocky ground most run the full time. Let it come to rest, or fade it out.
+- The spout funnel's material sets `fog: false` (the default for a ShaderMaterial), so a far spout stays crisp where the world around it fades into fog.
+- A boulder's knock is mostly downward, so a low ship it hits may then take crash damage on top of the hit. A design call.
