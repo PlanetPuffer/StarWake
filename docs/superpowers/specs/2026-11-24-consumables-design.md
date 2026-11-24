@@ -2,7 +2,7 @@
 
 Designed 2026-11-24, from the owner's review of the allies design. The owner made the main decisions in that
 conversation; each is marked *(Owner)*. The designer's calls are marked *(My call)* and gathered at the end, under
-"Calls for the owner to check".
+"Calls for the owner to check". **Approved by the owner on 2026-11-24**, with those calls.
 
 ## Intent
 

@@ -2,7 +2,8 @@
 
 Drafted 2026-11-23, after the routes and planets designs. Revised 2026-11-24 with the owner's review: fire rate, range
 and damage on every ship, each with its own upgrade track; stronger Nightjar and Tender; a ship sheet in the hangar;
-and the keys of the consumables design (`2026-11-24-consumables-design.md`). Three PRs, in order.
+and the keys of the consumables design (`2026-11-24-consumables-design.md`). Three PRs, in order. **Approved by
+the owner on 2026-11-24**, with the designer's calls.
 
 Each choice is marked *(Owner)* when the owner made it and *(My call)* when the designer did. The designer's calls the
 owner has not yet seen are gathered in the last section.

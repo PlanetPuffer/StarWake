@@ -2,7 +2,8 @@
 
 Designed 2026-11-23, after the routes and planets designs. Revised 2026-11-24 with the owner's review: allies on
 planet surfaces, wingmen that fight on their own, elite allies, wingmen in every player ship, a redrawn Wingman
-drone, and the beacon as a consumable (see `2026-11-24-consumables-design.md`).
+drone, and the beacon as a consumable (see `2026-11-24-consumables-design.md`). **Approved by the owner on
+2026-11-24**, with the designer's calls.
 
 Each choice is marked *(Owner)* when the owner made it and *(My call)* when the designer did. The designer's calls
 the owner has not yet seen are gathered at the end, under "Calls for the owner to check".
