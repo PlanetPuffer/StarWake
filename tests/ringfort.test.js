@@ -4,9 +4,9 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
-import { ARRIVE_TIME, BOSS_DELAY, BREATHER, FORT_MINES, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
+import { ARRIVE_TIME, BOSS_DELAY, BREATHER, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, boxContact, createMount, hullGap, hullOf, phaseOf, pin, shipHit } from '../src/sim/boss.js';
-import { FORT_TURN, ROLE_STATS, aiControls, targetable } from '../src/sim/ai.js';
+import { FORT_MINES, FORT_PULSE, FORT_TELL, FORT_TURN, ROLE_STATS, aiControls, targetable } from '../src/sim/ai.js';
 import { bossPool } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls } from './simkit.js';
@@ -131,8 +131,8 @@ test("a boss's parts may carry parts of their own: a ringfort's rings carry its 
 // ---------- the fight ----------
 
 /** A quiet arena with a ringfort 300 ahead of the player; the player mortal with a deep hull. */
-function fortArena({ seed = 5, at = new Vector3(0, 0, -300) } = {}) {
-  const sim = arena({}, {}, seed);
+function fortArena({ seed = 5, at = new Vector3(0, 0, -300), loadout = {}, tuning = {} } = {}) {
+  const sim = arena(loadout, tuning, seed);
   const boss = sim.spawnBoss(at, 'ringfort');
   sim.invincible = false;
   const d = sim.player.dmg;
@@ -215,9 +215,9 @@ test('the gaps line up 9 s in, then every 18 s in phase 1, opening a blind lane 
 });
 
 /** Fire a player bolt of `damage` from `from` at `at`, and let it land; returns the events. */
-function shootAt(sim, from, at, damage) {
+function shootAt(sim, from, at, damage, pierce = 1) {
   const dir = at.clone().sub(from).normalize();
-  sim.projectiles.spawn({ pos: from.clone(), vel: dir.multiplyScalar(800), damage, owner: 'player', life: 1, radius: 0.6 });
+  sim.projectiles.spawn({ pos: from.clone(), vel: dir.multiplyScalar(800), damage, owner: 'player', life: 1, radius: 0.6, pierce });
   return steps(sim, 12 * DT);
 }
 
@@ -227,17 +227,24 @@ function onBand(ring, angle = 0) {
   return { at, up: new Vector3(0, 1, 0).applyQuaternion(ring.flight.quaternion) };
 }
 
-test('a ring stops a shot, takes nothing and passes nothing to the core; it is never a target', () => {
+/** A point outside a ring's band, `out` past it along the line from the core through the band at its turn `angle`. */
+function pastBand(boss, ring, angle, out) {
+  const { at } = onBand(ring, angle), dir = at.clone().sub(boss.flight.position).normalize();
+  return { at, dir, from: at.clone().addScaledVector(dir, out) };
+}
+
+test('a ring stops a shot fired at the core through it, takes nothing and passes nothing on; it is never a target', () => {
   const { sim, boss, rings } = fortArena();
   boss.ai.timer = Infinity;
-  const outer = rings[1], { at, up } = onBand(outer);
-  const before = total(boss.dmg), ring = total(outer.dmg);
-  const events = shootAt(sim, at.clone().addScaledVector(up, 40), at, 100);
+  const { from } = pastBand(boss, rings[0], Math.PI, 40);
+  const before = total(boss.dmg), ring = rings.map((r) => total(r.dmg));
+  const events = shootAt(sim, from, boss.flight.position, 100);
   assert.equal(total(boss.dmg), before, 'the core took nothing');
-  assert.equal(total(outer.dmg), ring, 'nor the ring');
-  assert.ok(outer.alive);
-  const hits = ofType(events, 'hit').filter((e) => e.targetId === outer.id);
-  assert.equal(hits.length, 1, 'the ring took the hit');
+  assert.deepEqual(rings.map((r) => total(r.dmg)), ring, 'nor the rings');
+  assert.ok(rings.every((r) => r.alive));
+  const hits = ofType(events, 'hit');
+  assert.equal(hits.length, 1, 'one hit');
+  assert.ok(rings.some((r) => r.id === hits[0].targetId), 'on a ring');
   assert.equal(hits[0].effect, 'weak');
   let mine = 0;
   sim.projectiles.forEachActive((b) => { if (b.owner === 'player') mine++; });
@@ -246,14 +253,76 @@ test('a ring stops a shot, takes nothing and passes nothing to the core; it is n
   assert.equal(targetable(boss), true);
 });
 
-test('a blast on a ring hurts nothing through it', () => {
+test('a piercing slug and the lance stop at a ring too, short of the core', () => {
+  {
+    const { sim, boss, rings } = fortArena();
+    boss.ai.timer = Infinity;
+    const before = total(boss.dmg);
+    shootAt(sim, pastBand(boss, rings[0], Math.PI, 40).from, boss.flight.position, 100, 5);
+    assert.equal(total(boss.dmg), before, 'the slug stopped at the ring');
+  }
+  const { sim, boss, rings } = fortArena({ loadout: { secondaries: [{ id: 'lance', level: 1 }, null, null] }, tuning: { aimAssist: 0 } });
+  boss.ai.timer = Infinity;
+  const { dir, from } = pastBand(boss, rings[0], Math.PI, 100), p = sim.player.flight;
+  const hold = (extra) => {
+    p.position.copy(from);
+    p.velocity.set(0, 0, 0);
+    p.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), dir.clone().negate());
+    return controls(sim, extra);
+  };
+  const before = total(boss.dmg);
+  const events = [...steps(sim, 1.3, () => hold({ secondary: true })), ...steps(sim, 2 * DT, () => hold())];
+  const beam = ofType(events, 'beam').find((e) => e.owner === 'player');
+  assert.ok(beam, 'the lance fired');
+  assert.equal(total(boss.dmg), before, 'the core took nothing');
+  assert.ok(beam.to.distanceTo(boss.flight.position) > rings[0].radius * 0.7, `the beam ended at a ring, ${beam.to.distanceTo(boss.flight.position).toFixed(1)} from the core`);
+});
+
+test('a blast on a ring takes nothing from it, and sparks where it met the band', () => {
   const { sim, boss, rings } = fortArena();
   boss.ai.timer = Infinity;
   const { at } = onBand(rings[1], Math.PI);
-  const before = total(boss.dmg);
+  const ring = total(rings[1].dmg);
   sim.ordnance.spawn({ kind: 'flak', pos: at, vel: new Vector3(0, 0, -1), damage: 30, blast: 6, fuse: 0, life: 0.001, owner: 'player' });
-  steps(sim, 3 * DT);
-  assert.equal(total(boss.dmg), before);
+  const hits = ofType(steps(sim, 3 * DT), 'hit').filter((e) => e.targetId === rings[1].id);
+  assert.equal(total(rings[1].dmg), ring);
+  assert.equal(hits.length, 1);
+  assert.ok(hits[0].pos.distanceTo(at) < 6, `the spark ${hits[0].pos.distanceTo(at).toFixed(1)} from the blast, not at the core`);
+});
+
+test("inside its radius the core pulses, a shock ring every FORT_PULSE, its belt flaring first; from outside it never does", () => {
+  const spots = { 'above the core': (r) => new Vector3(0, 0.75 * r, 0), 'inside the inner ring': (r) => new Vector3(0.45 * r, 0, 0) };
+  for (const [label, spot] of Object.entries(spots)) {
+    const { sim, boss } = fortArena();
+    boss.ai.timer = Infinity;
+    const p = sim.player.flight, before = sim.player.dmg.hull;
+    let tell = false;
+    const events = steps(sim, 2 * FORT_PULSE + 0.5, () => {
+      p.position.copy(spot(boss.radius).applyQuaternion(boss.flight.quaternion).add(boss.flight.position));
+      p.velocity.set(0, 0, 0);
+      if (boss.ai.pulse < FORT_TELL) tell = true;
+      return controls(sim);
+    });
+    assert.equal(ofType(events, 'shockRing').filter((e) => e.id === boss.id).length, 2, label);
+    assert.ok(tell, `${label}: its belt flared first`);
+    assert.ok(sim.player.dmg.hull < before, `${label}: it hurt`);
+  }
+  const { sim, boss } = fortArena(); // the player 300 off
+  boss.ai.timer = Infinity;
+  const events = steps(sim, 2 * FORT_PULSE + 0.5);
+  assert.equal(ofType(events, 'shockRing').length, 0, 'none from outside');
+  assert.ok(boss.ai.pulse > FORT_TELL, 'nor a flare');
+});
+
+test("a ringfort's rings break the rocks they pass through", () => {
+  const { sim, boss, rings } = fortArena();
+  boss.ai.timer = Infinity;
+  const rock = sim.asteroids.find((a) => a.alive && a.hp !== Infinity && a.radius < 6);
+  rock.pos.copy(onBand(rings[1], Math.PI).at);
+  sim.obstacleGrid.clear();
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+  sim.step(DT, controls(sim));
+  assert.equal(rock.alive, false);
 });
 
 /** A direction off both rings' planes, whichever the design. */
@@ -329,6 +398,25 @@ test("in phase 3 the core sows a shell of the tender's mines every 8 s, never mo
     const d = o.pos.distanceTo(boss.flight.position);
     assert.ok(d > FORT_SHELL[0] - 2 && d < FORT_SHELL[1] + 2, `a mine at rest ${d.toFixed(0)} out`);
   });
+});
+
+test('at its cap the core holds its next shell, flaring only before one it will sow', () => {
+  const { sim, boss } = fortArena();
+  sim.invincible = true;
+  const mines = () => { let n = 0; sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id) n++; }); return n; };
+  const still = () => { sim.player.flight.velocity.set(0, 0, 0); return controls(sim); };
+  boss.phase = 3;
+  boss.ai.timer = FORT_TELL; // its glow before its next shell about to start
+  for (let k = 0; k < FORT_MINES; k++) {
+    sim.ordnance.spawn({ kind: 'mine', pos: boss.flight.position.clone().add(new Vector3(0, 200 + 5 * k, 0)), vel: new Vector3(), damage: 1, blast: 1, fuse: 1, arm: 99, life: 6, owner: 'enemy', source: boss.id });
+  }
+  let flared = 0;
+  steps(sim, 5.5, () => { if (boss.ai.timer < FORT_TELL) flared++; return still(); });
+  assert.equal(flared, 0, 'no flare while it cannot sow');
+  assert.equal(mines(), FORT_MINES);
+  steps(sim, 0.6 + FORT_TELL + 0.2, () => { if (boss.ai.timer < FORT_TELL) flared++; return still(); });
+  assert.equal(mines(), FORT_SOW, 'its old mines gone, it sowed');
+  assert.ok(flared > 0, 'and flared first');
 });
 
 test('it holds station: within 500 it slows to a stop and turns slowly; beyond, it drifts after the player', () => {

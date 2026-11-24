@@ -439,9 +439,12 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   fewer than 12 of its own are live; each rests 100–170 out (outside its rings) and lives 60 s, and they stay laid when
   it dies. The core's belt flares for the last 1 s before each sowing. The draws take their own fork ('ringfort'). The
   tender's mine and the fort's go through one `sendMine`.
-- *(My call)* A ring stops every shot and blast and takes nothing: a hit on it emits a weak hit and goes no further
-  (`relay: 0`). Rings are never targeted (`untargeted`), grind the rocks they meet as the leviathan's body does, and
-  push ships out of their boxes. The Encounters tab lists a ring with no weaknesses.
+- *(My call)* A ring stops every shot and takes nothing: a hit on it emits a weak hit and goes no further (`relay: 0`).
+  It ends a rail slug that would pierce on, and the lance stops at it as at a hulk. A blast's splash is not stopped
+  (no ship or rock stops splash in this game), so flak or a mine on a band can still reach the core or a pylon near
+  it. Rings are never targeted (`untargeted`), grind the rocks they meet as the leviathan's body does, and push ships
+  out of their boxes. The Encounters tab lists a ring with no weaknesses. A blast's hit now lands where the blast met
+  the ship (its gap from the blast, toward the ship's centre), not at the centre: a ring's is no longer at the fort's.
 - How the rings turn: a ring is mounted on the core with a `spin` and a `turn` (±1); the world adds
   `turn × phase spin × dt` to the spin each step, before the parts are pinned, and `pin` turns the part about its
   mount's upright by its spin. A turret is mounted `on` its ring: `bossParts` now nests (a part's own plan mounts
@@ -452,9 +455,14 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   damageable.
 - Two pylon designs, a coil and a lantern; two ring designs, ribbed and plated.
 - Debug key `Shift+=` brings in a ringfort (`Shift+9`, `0` and `−` bring the other three).
-- Not covered: a ship parked between the core and the inner ring sits where no turret's cone reaches (they face
-  out). The core's own spokes and the inner ring are in the way of anything flying in, and the mines still come in
-  phase 3; left for play to judge.
+- *(My call)* The turrets' cones face out, so inside the fort (between the core and the inner ring, or over and under
+  the core) no turret reaches, in any phase; the review found the whole fight could be flown from there. So the core
+  guards its inside: while it sees the player within its radius it pulses every 3 s (`FORT_PULSE`) they stay, the
+  first 3 s after they come in, its belt glowing for the last 1 s first. A pulse is the jelly's shock ring (12 times
+  the damage scale, a shove outward, out to 110), which throws the player back out into the cones. Parked and held
+  there, a player loses 12 every 3 s.
+- *(My call)* At its cap of 12 mines, the core holds its next shell 1 s off, so its glow comes only before a shell it
+  will sow; it sows that 1 s after one of its mines goes.
 
 ## Calls for the owner to check
 

@@ -192,7 +192,9 @@ export const TENDER_MINES = 8;   // …while fewer than this many of its own are
 export const TENDER_TELL = 1;    // …its rack light lit over the last this many seconds before each one leaves
 export const FORT_TURN = (3 * Math.PI) / 180; // a ringfort holding station turns this fast (radians a second)…
 const FORT_FIRST_SOW = 2;        // …and in the phase that sows, its core sows its first shell this long into it…
-export const FORT_TELL = 1;      // …glowing over the last this many seconds before each
+export const FORT_TELL = 1;      // …glowing over the last this many seconds before each…
+export const FORT_MINES = 12;    // …while fewer than this many of its own are live
+export const FORT_PULSE = 3;     // with the player inside its radius, its core sends a jelly's shock ring this often (glowing over the last FORT_TELL first)
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
 const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last
@@ -736,15 +738,30 @@ const turret = (ship, sim) => gun(ship, sim, ship.mount.up, TURRET_RANGE, ship.m
 /**
  * A ringfort holds station. While the player is beyond its phase's range it drifts after them, its nose on them;
  * otherwise it slows to a stop, turning FORT_TURN a second about its upright axis, so the line its rings' gaps open
- * along comes round. In a phase that sows (the third) its core sows a shell of mines (`act: 'sow'`) every `sow`
- * seconds, the first FORT_FIRST_SOW into the phase.
+ * along comes round. While it sees the player inside its radius (inside its rings, where no turret faces) its core
+ * pulses (`act: 'pulse'`, a jelly's shock ring) every FORT_PULSE they stay, the first FORT_PULSE after they come in.
+ * In a phase that sows (the third) its core sows a shell of mines (`act: 'sow'`) every `sow` seconds, the first
+ * FORT_FIRST_SOW into the phase; while FORT_MINES of its own are live its next shell waits FORT_TELL off, so its glow
+ * comes only before a shell it will sow.
  */
 function ringfort(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, params = ROLE_STATS.ringfort.flight, phase = phaseOf(ship), t = target(sim);
-  const c = t.position.distanceTo(f.position) > phase.range
+  const d = t.position.distanceTo(f.position);
+  const c = d > phase.range
     ? flyTo(ship, sim, t.position, params, 0.5)
     : { ...HOLD, yaw: FORT_TURN / params.yawRate, throttle: throttleFor(f, params, 0) };
+  if (d > ship.radius || !visible(sim, ship)) ai.pulse = FORT_PULSE;
+  else if ((ai.pulse -= dt) <= 0) {
+    ai.pulse = FORT_PULSE;
+    return { ...c, act: 'pulse' };
+  }
   if (!Number.isFinite(phase.sow)) return c;
+  let mine = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === ship.id) mine++; });
+  if (mine >= FORT_MINES) {
+    ai.timer = Math.max(ai.timer, FORT_TELL);
+    return c;
+  }
   ai.timer -= dt;
   if (ai.timer > 0) return c;
   ai.timer = phase.sow;
@@ -1138,7 +1155,7 @@ export function createAiState(role, rng) {
     };
   }
   if (role === 'leviathan') return { axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD) };
-  if (role === 'ringfort') return { timer: FORT_FIRST_SOW };
+  if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE };
   if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };

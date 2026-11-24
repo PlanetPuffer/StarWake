@@ -165,3 +165,8 @@ it), and add new deferred findings here in the PR that defers them.
 - Balance, for the owner: a shoal killed inside the combo window pays 30 × (1+…+6) = 630 rather than 180, and lifts the combo for the next kill; six fins make six drop rolls (about 1.3 expected drops against a ship's 0.22).
 - Pre-existing: `extraGroup` checks `WAVE_CAP` against the wave's remaining queue, so a relay's call can add a second shoal to a wave whose shoal has already spawned (`MAX_SHOALS` still bounds it).
 - A moving player is not yet tested against a run (the run test holds the player still); the fin model, the glint and how hard a run is to dodge are not yet checked in play.
+
+## Space 4 (ringfort) review
+- Balance, for the owner: the core's pulse (12 every 3 s, and a shove) is what keeps the inside of the rings from being a safe place to fight from; whether it throws a player out hard enough, or punishes one flying the lane in too close, is not yet judged in play.
+- A blast's splash is not stopped by a ring (no ship stops splash), so flak or a mine on a band can still reach the core or a pylon near it; the rings stop bolts, slugs and the lance only. Say so in play notes if it reads wrong.
+- The ringfort's models (core, rings, pylons, the pylon beams), the rings' turning, the tells and the frame rate with 14 ships and 12 mines are not yet checked in play or on the perf overlay.

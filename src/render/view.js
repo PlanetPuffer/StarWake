@@ -65,9 +65,9 @@ const LOOKS = {
   node(ship, mesh, t) {
     mesh.userData.setGlow(0.6 + 0.4 * Math.sin(t * 3));
   },
-  ringfort(ship, mesh, t) { // its belt hums; in the phase that sows, it flares over the last FORT_TELL before each shell
-    const sows = Number.isFinite(phaseOf(ship).sow);
-    mesh.userData.setGlow(sows && ship.ai.timer < FORT_TELL ? 0.8 + 0.2 * Math.sin(t * 20) : 0.3 + 0.1 * Math.sin(t * 1.5));
+  ringfort(ship, mesh, t) { // its belt hums, flaring over the last FORT_TELL before each pulse and (in the phase that sows) each shell
+    const { timer, pulse } = ship.ai, sows = Number.isFinite(phaseOf(ship).sow);
+    mesh.userData.setGlow(pulse < FORT_TELL || (sows && timer < FORT_TELL) ? 0.8 + 0.2 * Math.sin(t * 20) : 0.3 + 0.1 * Math.sin(t * 1.5));
   },
   ring(ship, mesh, t) {
     mesh.userData.setGlow(0.45 + 0.1 * Math.sin(t * 2)); // the lit three quarters' strips; its gap stays dark

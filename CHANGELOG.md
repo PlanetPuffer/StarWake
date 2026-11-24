@@ -720,9 +720,13 @@ All notable changes to Starwake are recorded here. The format follows
     9 s into the fight and every 18 s after, opening a blind lane to the core.
   - Four turrets ride each ring, each firing within 60° of a line tipped 45°
     toward one face of the ring or the other.
-  - A ring stops every shot and blast and takes nothing (your hits read
-    weak); it is never targeted, pushes you out and breaks the rocks it
+  - A ring stops every shot, a rail slug and the lance too, and takes
+    nothing (your hits read weak); a blast's splash still reaches what is
+    near it. It is never targeted, pushes you out and breaks the rocks it
     meets.
+  - Inside its radius, where no turret faces, its core pulses every 3 s
+    while you stay, glowing for a second first: a jelly's shock ring, 12
+    (times the damage scale) and a shove outward.
   - **Shield pylons.** Three pylons (hull 150, shield 50) stand between the
     rings, each beaming to the core. While any stands, the core takes 40% of
     the damage and its shield (200) refills; each one destroyed takes 12% of
@@ -738,6 +742,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Hull 1500. Points: the ringfort 3000, a pylon 250. The Encounters tab's
     Bosses section gains it (a ring lists no weaknesses); the header counts 34.
   - Debug: Shift+= brings in a ringfort.
+  - Fixed: a blast's hit on a ship sparked and sounded at the ship's centre;
+    it now lands where the blast met it.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

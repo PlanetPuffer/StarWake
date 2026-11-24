@@ -22,7 +22,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { aiControls, clamped, createAiState, createShoal, dormant, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS } from './ai.js';
+import { FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { createFlares } from './flares.js';
@@ -211,10 +211,8 @@ const MORTAR_ARM = 1.5;        // arming once it has risen this long
 /** A mine tender's mine comes to rest this far from it, in any direction… */
 export const TENDER_SHELL = Object.freeze([90, 150]);
 const TENDER_MINE_LIFE = 60;   // …and lives this long, so its shell fills to TENDER_MINES before the first goes
-/** A ringfort's core sows this many of the tender's mines at a time… */
+/** A ringfort's core sows this many of the tender's mines at a time (while fewer than FORT_MINES of its own are live)… */
 export const FORT_SOW = 6;
-/** …while fewer than this many of its own are live… */
-export const FORT_MINES = 12;
 /** …each coming to rest this far from it, outside its rings. */
 export const FORT_SHELL = Object.freeze([100, 170]);
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
@@ -2142,16 +2140,16 @@ export function createSim({
     },
   };
 
-  /**
-   * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
-   * leech, a dormant mimic, a clamped barbshell.
-   */
   /** An enemy's shield refills, but one with a `shieldFrom` (a ringfort's) only while one of those parts stands. */
   const refills = (e) => {
     const from = ROLE_STATS[e.role].shieldFrom;
     return !from || e.parts.some((p) => p.alive && p.role === from);
   };
 
+  /**
+   * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
+   * leech, a dormant mimic, a clamped barbshell.
+   */
   const anchored = (e) => e.mount !== null || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || (e.role === 'leech' && e.ai.mode === 'latched');
 
   /**
@@ -2742,7 +2740,7 @@ export function createSim({
         if (b.hits.includes(bodyOf(ship).id)) continue; // a nearer segment of this body took the hit
         b.hits.push(bodyOf(ship).id);
         hurt(ship, b.damage, _v, _w, b.owner === 'player', b.damageKind);
-        if (--b.pierce <= 0) {
+        if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
           sim.projectiles.kill(b);
           _hitShips.fill(null, 0, n);
           return;
@@ -3087,9 +3085,9 @@ export function createSim({
 
   /**
    * The lance: an instant beam from `shooter`'s nose, or along `dir`. The player's runs straight at its target when it
-   * sits inside the aim-assist cone, to its full range or to a hulk, prop, cover, planet or star, hurting every ship,
-   * rock and structure it crosses (each once). An enemy's hurts the player and, like a sniper's beam, stops at the
-   * first rock too, cutting nothing.
+   * sits inside the aim-assist cone, to its full range or to a hulk, prop, cover, planet, star or a ringfort's ring,
+   * hurting every ship, rock and structure it crosses (each once). An enemy's hurts the player and, like a sniper's
+   * beam, stops at the first rock too, cutting nothing.
    */
   function fireLance(shooter, st, kind, dir = null) {
     const f = shooter.flight, owner = ownerOf(shooter), mine = owner === 'player';
@@ -3118,6 +3116,10 @@ export function createSim({
     }
     if (terrain) {
       const h = groundHit(_from, _to);
+      if (h !== null) reach = Math.min(reach, h);
+    }
+    for (const e of foesOf(owner)) {
+      const h = e.alive && wall(e) ? shipHit(e, _from, _to, st.beamRadius, HIT_SCALE) : null;
       if (h !== null) reach = Math.min(reach, h);
     }
     const stop = domeStop(_from, _to);
@@ -3223,20 +3225,27 @@ export function createSim({
     blastShips(foesOf(owner), center, radius, damage, owner === 'player', kind);
   }
 
-  /** A blast's damage to `ships` in its radius, falling off linearly from full at the centre to half at the edge. */
+  /**
+   * A blast's damage to `ships` in its radius, falling off linearly from full at the centre to half at the edge, each
+   * hit landing where the blast met the ship: its gap from the centre, toward the ship's own.
+   */
   function blastShips(ships, center, radius, damage, byPlayer, kind = null) {
     const hits = [];
     for (const e of ships) {
       if (!e.alive) continue;
       const d = Math.max(0, shipGap(e, center, HIT_SCALE));
       if (d >= radius || (byPlayer && domeStop(center, e.flight.position))) continue; // the player's splash stops at a dome
-      hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at: e.flight.position.clone(), from: center.clone().sub(e.flight.position).normalize() });
+      const toward = e.flight.position.clone().sub(center), far = toward.length();
+      const at = far > 1e-9 ? center.clone().addScaledVector(toward, Math.min(d, far) / far) : center.clone();
+      hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at, from: toward.negate().normalize() });
     }
     strike(hits, byPlayer, kind);
   }
 
   /** The ship a hit on `e` lands on: a leviathan's segment is its head's body. */
   const bodyOf = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : e);
+  /** A part that stops what meets it, passing nothing on: a ringfort's ring (`relay` 0). */
+  const wall = (e) => ROLE_STATS[e.role]?.relay === 0;
 
   /**
    * Hurt the ships one sweep reached (a blast, a beam: `{ ship, amount, at, from }` each), each body once: a

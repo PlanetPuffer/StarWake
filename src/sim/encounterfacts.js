@@ -152,12 +152,12 @@ const ENTRIES = {
     tip: 'Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes half to the head.',
   },
   ringfort: {
-    name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Hurt, its rings turn faster; nearly broken, they lock and its core sows mines.',
+    name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Come inside its rings and its core pulses you back out. Hurt, its rings turn faster; nearly broken, they lock and its core sows mines.',
     tip: 'Its core is armoured, and its shield refills, while a pylon stands. Take the pylons first, then wait for the lane and fly down it.',
   },
   // A boss's parts, described in its entry.
   turret: { name: 'Turret', description: "A gun on the hull, or on a ringfort's ring. It fires at you while you are on its side of the ship, or before it on a ring." },
-  ring: { name: 'Ring', description: "One of the ringfort's turning rings. Nothing breaks it: it stops every shot and blast, and passes nothing on." },
+  ring: { name: 'Ring', description: "One of the ringfort's turning rings. Nothing breaks it: it stops every shot, the lance too, and passes nothing on, though a blast's splash still reaches past it." },
   pylon: { name: 'Shield pylon', description: "Keeps the ringfort's core shield refilling. Destroying it tears into the core." },
   hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters. Destroying it tears into the hull." },
   vent: { name: 'Vent', description: "A weak point on the dreadnought's hull. Destroying it tears into the hull." },
