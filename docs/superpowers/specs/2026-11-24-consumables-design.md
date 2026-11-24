@@ -388,4 +388,4 @@ Still the designer's calls:
   bought is disabled and says why: "NOT ENOUGH CREDITS", "CARRY FULL" (its kind at the cap) or "NO FREE SLOT". One you
   carry says "CARRYING 2". Nothing can be bought until the cards have faded in, nor once a card is chosen (the route
   state's `open`). A purchase plays the pickup blip.
-- *(My call, while building)* The strip sits right of the cards, 250 px wide, and drops below them under 900 px.
+- *(My call, while building)* The strip sits right of the cards, 250 px wide, and drops below them under 1100 px (three cards and the strip need 1072). An offer the carry has no room for says so ahead of the credits, since no credits would get past it; a held Enter buys one, not one a repeat.

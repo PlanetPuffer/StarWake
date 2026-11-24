@@ -37,11 +37,15 @@ test('what was spent rides the run across warps and legs', () => {
 });
 
 test('the wallet runs on across a warp: the same before advancing and after, on the next sector', () => {
-  const run = { ...createRun(8), sectorsCleared: 1, chips: 75, twistCredits: 20, spent: 315 };
-  const left = leaving(run, { score: 5432, chips: 50, cleared: true, bounty: 30 });
-  const next = advanceRun(run, left, routeCards(run)[0]);
-  const arrived = sectorSim({ score: next.score, chips: 0, cleared: false, bounty: 0 }); // the next sector's fresh sim
-  assert.equal(runCredits(next, arrived), runCredits(run, left));
+  for (const twist of [null, 'ion', 'bounty']) {
+    const run = { ...createRun(8), sector: 3, score: 3000, sectorScore: 3000, sectorsCleared: 2, chips: 75, twistCredits: 20, spent: 315, twist };
+    const left = leaving(run, { score: 5432, chips: 50, cleared: true, bounty: twist === 'bounty' ? 300 : 0 });
+    const next = advanceRun(run, left, routeCards(run)[0]);
+    const arrived = sectorSim({ score: next.score, chips: 0, cleared: false, bounty: 0 }); // the next sector's fresh sim
+    assert.equal(runCredits(next, arrived), runCredits(run, left), `twist ${twist}`);
+  }
+  const ion = { ...createRun(8), sector: 3, score: 3000, sectorScore: 3000, twist: 'ion' };
+  assert.ok(runCredits(ion, leaving(ion, { score: 5432, cleared: true })) > runCredits({ ...ion, twist: null }, leaving(ion, { score: 5432, cleared: true })), "the ion storm's reward is in it");
 });
 
 test('banking pays the bank what the run earned less what it spent; spending more than the run earned comes from the bank', () => {

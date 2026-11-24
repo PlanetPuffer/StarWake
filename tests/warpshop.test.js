@@ -105,18 +105,22 @@ test('the shop refuses what the wallet cannot pay, a kind at its cap, a kind wit
   const offers = warpOffers(run).map((o) => o.id);
   const [a, b, c] = offers;
   const missing = CONSUMABLE_IDS.find((id) => !offers.includes(id));
-  const poor = warping(run, { score: 0, chips: 0, cleared: false });
-  const earned = runCredits(run, poor); // the sectors behind still pay
-  assert.ok(earned > 0 && earned < warpPrice(a));
-  assert.equal(offerRefusal(run, poor, bank(warpPrice(a) - earned - 1), a), 'credits');
-  assert.equal(offerRefusal(run, poor, bank(warpPrice(a) - earned), a), null, 'the whole wallet can be spent');
+  const start = createRun(6); // in sector 1's warp, before anything is earned
+  const [first] = warpOffers(start);
+  const poor = warping(start, { score: 0, chips: 0, cleared: false });
+  assert.equal(runCredits(start, poor), 0);
+  assert.equal(offerRefusal(start, poor, bank(first.price - 1), first.id), 'credits');
+  assert.equal(offerRefusal(start, poor, bank(first.price), first.id), null, 'the whole wallet can be spent');
+  assert.deepEqual(buyOffer(start, poor, bank(first.price - 1), first.id), { ok: false, reason: 'credits' });
+  assert.equal(offerRefusal(start, warping(start, { score: 0, chips: 0, cleared: false }, [{ id: first.id, count: 3 }]), bank(0), first.id), 'full', 'a full kind says so, whatever the wallet');
+  const others = CONSUMABLE_IDS.filter((id) => id !== first.id).slice(0, 3).map((id) => ({ id, count: 1 }));
+  assert.equal(offerRefusal(start, warping(start, { score: 0, chips: 0, cleared: false }, others), bank(0), first.id), 'slots', 'no free slot says so, whatever the wallet');
   assert.equal(offerRefusal(run, warping(run, {}, [{ id: a, count: 3 }]), bank(5000), a), 'full');
   const three = [{ id: b, count: 1 }, { id: c, count: 1 }, { id: missing, count: 1 }];
   assert.equal(offerRefusal(run, warping(run, {}, three), bank(5000), a), 'slots');
   assert.equal(offerRefusal(run, warping(run, {}, three), bank(5000), b), null, 'a kind carried still counts up');
   assert.equal(offerRefusal(run, warping(run), bank(5000), missing), 'unknown');
   assert.equal(offerRefusal(run, warping(run), bank(5000), 'pulse'), 'unknown');
-  assert.deepEqual(buyOffer(run, poor, bank(warpPrice(a) - earned - 1), a), { ok: false, reason: 'credits' });
 });
 
 test("the strip's model: the wallet and each offer with what you hold and why it can't be bought", () => {

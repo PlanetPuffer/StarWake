@@ -81,6 +81,10 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
       button.addEventListener('click', () => {
         if (state?.open()) onBuy(offer.id);
       });
+      // A held Enter repeats, and each repeat would click (buy) again: one press buys one.
+      button.addEventListener('keydown', (e) => {
+        if (e.repeat) e.preventDefault();
+      });
       return { id: offer.id, button, price, held, refusal };
     });
     el('p', 'route-shop-hint', strip, 'CLICK TO BUY ONE · INTO YOUR CARRY');

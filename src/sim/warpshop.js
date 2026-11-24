@@ -9,7 +9,7 @@ import { runCredits } from './run.js';
 import { copyCarry } from './consumables.js';
 
 /** The warp shop's prices are the hangar's times this… */
-export const WARP_MARKUP = 1.25;
+const WARP_MARKUP = 1.25;
 const PRICE_STEP = 5; // …rounded up to a multiple of this
 const OFFERS = 3;     // a warp offers this many kinds…
 const FULL_LIST = 6;  // …and once the list has this many, one more…
@@ -52,19 +52,18 @@ export function walletOf(run, sim, progress) {
 }
 
 /**
- * Why one of `id` can't be bought now, or null when it can: 'unknown' when this warp doesn't offer it, 'credits'
- * when its price is above the wallet, 'full' when the kind is carried at the ship's cap of each, 'slots' when it is
- * not carried and every kind slot is taken.
+ * Why one of `id` can't be bought now, or null when it can: 'unknown' when this warp doesn't offer it, 'full' when
+ * the kind is carried at the ship's cap of each, 'slots' when it is not carried and every kind slot is taken, and
+ * 'credits' when its price is above the wallet. The carry is checked first, since no credits would get past it.
  */
 export function offerRefusal(run, sim, progress, id) {
   const offer = warpOffers(run).find((o) => o.id === id);
   if (!offer) return 'unknown';
-  if (offer.price > walletOf(run, sim, progress).total) return 'credits';
   const { kinds, each } = shipStats(progress).carry;
   const carry = sim.player.consumables;
   const held = carry.find((c) => c.id === id);
-  if (held) return held.count >= each ? 'full' : null;
-  return carry.length >= kinds ? 'slots' : null;
+  if (held ? held.count >= each : carry.length >= kinds) return held ? 'full' : 'slots';
+  return offer.price > walletOf(run, sim, progress).total ? 'credits' : null;
 }
 
 /**
