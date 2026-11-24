@@ -409,6 +409,9 @@ Still the designer's calls:
 14. **Code naming:** the player's side is `wing` in code, because `ai.js` already uses "ally" for enemies.
 15. **Delivery order:** wingmen and the beacon, elite allies, the patrol, the distress call, and the drone redraw at
     any time.
+16. **The drone's station** (found building PR 5): at rest it sits just outside the chase camera's view, so the
+    redrawn craft shows mostly in turns. Pulling its station in (say 5 right, 2 up, 2 back) would keep it on screen.
+    That is a sim change, so it was left as it is.
 
 ## Built
 
@@ -449,3 +452,41 @@ Numbers as above unless named here.
   assisted.
 - *(My call, while building)* **The roster** sits at the left edge, centred, in the ally colour: a callsign, a hull
   bar under a thin shield line, and a beacon wingman's seconds left.
+
+### PR 5: the Wingman drone, redrawn
+
+- The craft is plain data in `src/gen/droneplan.js`: `planDrone()`, one fixed design from the ship kit's `part`
+  that draws no rng, drawn by `buildShipMesh` like any ship. It has a tapered hull with the sensor eye at its nose, a
+  dark spine, two swept stub wings, two small tail fins leaning out, one engine can with a lit nozzle, and glow lines
+  along the spine and both wings' leading edges.
+- *(My call, while building)* **Radius 1.2, but 2.29 long, not 2.4.** The craft is sized as `planShip` sizes a ship: by
+  how far each part reaches, counting its largest half-size from its centre. That measure would put a 2.4-long dart
+  at about 1.25. I kept the radius, which is what keeps it under every ship, and let the length give. Span 1.9.
+- *(My call, while building)* **Its livery** (`DRONE_PALETTE`): a worn dark gunmetal hull (`0x48505a`), darker trim, and
+  its lights in `DRONE_GLOW` (`0x8ff0ff`, the old `DRONE_COLOR`). It is unrimmed, and its engine glare is 0.45. It
+  uses three of the kit's materials (body, dark, glow) and no accent, so it draws in **6 calls**: the hull, the trim
+  and the glow lines (one merged mesh each), the engine sprite, the flame, and the halo. The octahedron took 2.
+- *(My call, while building)* **The halo** is 2 × the radius across (2.4) and dimmer (0.5 of the glow, not 0.7). At the
+  octahedron's 6.3 across it fogged the dark hull in cyan up close.
+- *(My call, while building)* **Its heading.** It faces along its motion. It turns onto your target while it may fire
+  on it, under `stepDrone`'s own conditions: a live target within its module's range, and you uncloaked. With no
+  motion and nothing to aim at, it holds its heading. It launches facing yours and turns at a rate of 6/s, the shortest
+  way onto its heading. It then rolls toward your up, in proportion to how far your up stands across that heading, so
+  it banks with you but never flips as its heading passes over your up (a `lookAt` with your up did, found in review). `droneHeading` in `src/render/drone.js` restates the fire conditions, because the sim keeps no heading and
+  must not change.
+- *(My call, while building)* **Its thrust** is read from its own speed against the stock flight numbers
+  (`FLIGHT_DEFAULTS`: full throttle at 60, full boost at 150), not your upgraded ones.
+- **The cradle** docks the same craft, scaled to 0.46 long (its plate is 0.5), on two arms (`dockArms`): each is a post
+  from the plate up to a docked wing's underside, under the middle of that wing.
+  Because a cradle sits off the ship's centre line, each mirrored part is spelled out on both sides of the craft
+  (`dockedDrone()`). Its parts are on two materials, `droneHull` and `droneGlow`, which replace the ship's `drone`
+  material, and `setDocked` hides or shows both. A ship carrying the drone draws one more call than before. The
+  hardware placer now scales a plate's outline with the item unit, as it already scaled sizes.
+- `DRONE_COLOR` moved out of `render/drone.js` into `gen/droneplan.js` as `DRONE_GLOW`. `render/drone.js` now builds
+  through `render/ships.js`, which read the colour from it, and that would have been an import cycle.
+- Nothing in `src/sim/` changed. A pinned trace of the sim's drone (its flight and fire over a turning chase, taken
+  on main before the change) still matches.
+- Found in the browser: the drone's station (7 right, 3 up, 6 back) sits outside the chase camera's view at rest,
+  at about 1.4 of the depth across against a half-width of 0.93 at 4:3 and 1.25 at 16:9. You see it as it lags in a
+  turn, or in a window wider than about 2:1. That is its behaviour, which this PR keeps. Moving the station in would
+  be a sim change of its own (see "Calls for the owner to check", 16).
