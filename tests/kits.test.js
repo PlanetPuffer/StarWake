@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACE_SUPPORT, KITS, planKit } from '../src/sim/kits.js';
+import { ACE_SHIELDS, KITS, KIT_MODULES, planKit } from '../src/sim/kits.js';
 import { planWaves } from '../src/sim/run.js';
 import { createRng } from '../src/core/rng.js';
 
@@ -18,7 +18,7 @@ test("the kits: each kit role's roster primary and secondaries", () => {
   assert.ok(Object.isFrozen(KITS) && Object.values(KITS).every(Object.isFrozen));
 });
 
-test("an elite's kit is one secondary from its row at level 1; an ace's two from a wider row at level 3", () => {
+test("a kit is one primary (a gun role's), one secondary and one module: an elite's at level 1, an ace's from a wider row at level 3", () => {
   assert.deepEqual(planKit(createRng(9), 'strafer'), planKit(createRng(9), 'strafer'), 'not seeded');
   const rng = createRng(4);
   const wide = (role) => new Set([...KITS[role].secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries]);
@@ -32,9 +32,12 @@ test("an elite's kit is one secondary from its row at level 1; an ace's two from
       if (elite.primary) assert.ok(KITS[role].primary.includes(elite.primary));
       const ace = planKit(rng, role, true);
       assert.equal(ace.level, 3);
-      assert.equal(ace.secondaries.length, 2);
-      assert.notEqual(ace.secondaries[0], ace.secondaries[1]);
-      for (const s of ace.secondaries) assert.ok(wide(role).has(s), `${role} ace: ${s}`);
+      assert.equal(ace.secondaries.length, 1, 'one secondary at any time');
+      assert.ok(wide(role).has(ace.secondaries[0]), `${role} ace: ${ace.secondaries}`);
+      for (const kit of [elite, ace]) {
+        assert.ok(KIT_MODULES.includes(kit.module), `${role}: ${kit.module}`);
+        if (!kit.primary) assert.notEqual(kit.module, 'overdrive', `${role} has no primary to drive`);
+      }
     }
   }
   assert.equal(planKit(rng, 'jelly'), null, 'a creature carries no kit');
@@ -58,25 +61,33 @@ test('kits ride on the elite and ace groups, from their own fork: the waves them
   }
 });
 
-test("an ace also draws a support item, after its secondaries; an elite carries none", () => {
-  assert.deepEqual(ACE_SUPPORT, ['repair', 'overdrive', 'bulwark', 'nova']);
-  const rng = createRng(11), seen = new Set();
+test("an ace also carries a shield, a bulwark or a nova; an elite carries none; every module and shield is drawn", () => {
+  assert.deepEqual(KIT_MODULES, ['flares', 'repair', 'overdrive']);
+  assert.deepEqual(ACE_SHIELDS, ['bulwark', 'nova']);
+  const rng = createRng(11), modules = new Set(), shields = new Set();
   for (let i = 0; i < 300; i++) {
     for (const role of Object.keys(KITS)) {
-      assert.equal(planKit(rng, role).support, null, `${role}: an elite's support`);
-      const ace = planKit(rng, role, true);
-      assert.ok(ACE_SUPPORT.includes(ace.support), `${role}: ${ace.support}`);
-      if (!KITS[role].primary.length) assert.notEqual(ace.support, 'overdrive', `${role} has no primary to drive`);
-      seen.add(ace.support);
+      const elite = planKit(rng, role), ace = planKit(rng, role, true);
+      assert.equal(elite.shield, null, `${role}: an elite's shield`);
+      assert.ok(ACE_SHIELDS.includes(ace.shield), `${role}: ${ace.shield}`);
+      modules.add(elite.module).add(ace.module);
+      shields.add(ace.shield);
     }
   }
-  assert.equal(seen.size, ACE_SUPPORT.length, 'every item is drawn');
-  // drawn last: the primary and secondaries are the draws they were without it
+  assert.equal(modules.size, KIT_MODULES.length);
+  assert.equal(shields.size, ACE_SHIELDS.length);
+});
+
+test('a kit is drawn primary, secondary, module, then an ace\'s shield', () => {
   const a = createRng(5), b = createRng(5);
   const ace = planKit(a, 'gunboat', true);
   const primary = b.pick(KITS.gunboat.primary);
-  const pool = [...new Set([...KITS.gunboat.secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries])];
-  const first = b.pick(pool);
-  const second = b.pick(pool.filter((id) => id !== first));
-  assert.deepEqual([ace.primary, ...ace.secondaries], [primary, first, second]);
+  const secondary = b.pick([...new Set([...KITS.gunboat.secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries])]);
+  const module = b.pick(KIT_MODULES);
+  const shield = b.pick(ACE_SHIELDS);
+  assert.deepEqual(ace, { primary, secondaries: [secondary], module, shield, level: 3 });
+  const c = createRng(6), d = createRng(6);
+  const elite = planKit(c, 'frigate');
+  const s = d.pick(KITS.frigate.secondaries);
+  assert.deepEqual(elite, { primary: null, secondaries: [s], module: d.pick(KIT_MODULES.filter((id) => id !== 'overdrive')), shield: null, level: 1 });
 });

@@ -296,11 +296,13 @@ test('the lock warning: LOCK while an enemy locks or paints the player, nothing 
 
 test("the kit line names a kitted target's rank and kit; a plain ship has none", () => {
   const sec = (id) => ({ id });
-  assert.equal(kitLine({ elite: true, kit: { primary: { id: 'scatter' }, secondaries: [sec('seeker')], support: null } }), 'ELITE · SCATTER GUN · SEEKER MISSILE');
-  assert.equal(kitLine({ elite: true, kit: { primary: null, secondaries: [sec('lance')], support: null } }), 'ELITE · LANCE');
+  const mod = (id, throws = 0) => ({ id, throws });
+  assert.equal(kitLine({ elite: true, kit: { primary: { id: 'scatter' }, secondaries: [sec('seeker')], module: mod('repair'), shield: null } }), 'ELITE · SCATTER GUN · SEEKER MISSILE · REPAIR');
+  assert.equal(kitLine({ elite: true, kit: { primary: null, secondaries: [sec('lance')], module: mod('flares', 2), shield: null } }), 'ELITE · LANCE · FLARES ●●');
+  assert.equal(kitLine({ elite: true, kit: { primary: null, secondaries: [sec('lance')], module: mod('flares', 0), shield: null } }), 'ELITE · LANCE · FLARES', 'no throws left: no pips');
   assert.equal(
-    kitLine({ ace: 'VEX', kit: { primary: { id: 'rail' }, secondaries: [sec('swarm'), sec('flak')], support: { id: 'nova' } } }),
-    'ACE · RAIL DRIVER · SWARM POD · FLAK CANNON · NOVA SHIELD',
+    kitLine({ ace: 'VEX', kit: { primary: { id: 'rail' }, secondaries: [sec('swarm')], module: mod('overdrive'), shield: 'nova' } }),
+    'ACE · RAIL DRIVER · SWARM POD · OVERDRIVE · NOVA SHIELD',
   );
   assert.equal(kitLine({ kit: null }), '');
   assert.equal(kitLine(null), '');

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ENEMY_SCALE, KITS, KIT_DPS, kitSecondaryStats, kitShot } from '../src/sim/kits.js';
+import { ENEMY_SCALE, KITS, KIT_DPS, KIT_MODULES, kitSecondaryStats, kitShot } from '../src/sim/kits.js';
 import { createPrimary } from '../src/sim/guns.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
@@ -397,12 +397,16 @@ test('a glint is called off with the slug when the elite is stunned in it', () =
   assert.equal(slugs, 0, 'a stunned elite fired its slug');
 });
 
-// ---- The ace's support item ----
+// ---- The kit's module, and an ace's shield ----
 
-/** A `role` ace `ahead` of the player, held at rest facing it, armed with `support` (and `primary`), at level 3. */
-function aceWith(sim, role, ahead, support, primary = null) {
+/**
+ * A `role` ace `ahead` of the player, held at rest facing it, armed at level 3 with `item`: its module (one of
+ * KIT_MODULES), or else its shield; and `primary`.
+ */
+function aceWith(sim, role, ahead, item, primary = null) {
   const s = kitted(sim, role, ahead, [], { ace: true });
-  sim.armKit(s.e, { primary, secondaries: [], support, level: 3 });
+  const module = KIT_MODULES.includes(item) ? item : null;
+  sim.armKit(s.e, { primary, secondaries: [], module, shield: module ? null : item, level: 3 });
   return s;
 }
 
@@ -413,7 +417,7 @@ test('a repair ace heals a share of its hull once it is down to half, then waits
   d.hull = 0.4 * d.hullMax;
   const events = stamped(sim, st.duration + 0.2, s.hold);
   near(d.hull / d.hullMax, 0.4 + st.amount / TUNING_DEFAULTS.playerHull, 'it healed its share');
-  assert.equal(ofType(events, 'support').filter((ev) => ev.id === s.e.id && ev.item === 'repair' && ev.on).length, 1);
+  assert.equal(ofType(events, 'kitModule').filter((ev) => ev.id === s.e.id && ev.item === 'repair' && ev.on).length, 1);
   d.hull = 0.4 * d.hullMax;
   stamped(sim, 5, s.hold);
   near(d.hull / d.hullMax, 0.4, 'it healed again inside its cooldown');
@@ -440,12 +444,12 @@ test("an overdrive ace fires its primary faster with the player in its sights; e
     }
     return { shots, damage, e: s.e };
   };
-  const plain = fire('bulwark'), driven = fire('overdrive');
+  const plain = fire('repair'), driven = fire('overdrive'); // a repair at full hull never runs
   assert.ok(plain.shots > 10, 'it never fired: ' + plain.shots);
   const ratio = driven.shots / plain.shots;
   assert.ok(ratio > 1.45 && ratio < 1.75, 'rate ratio ' + ratio);
   near(driven.damage, plain.damage, 'its shots hit harder');
-  assert.ok(driven.e.kit.support.active > 0, 'it is no longer running');
+  assert.ok(driven.e.kit.module.active > 0, 'it is no longer running');
 });
 
 test("a bulwark ace's shield holds more and waits long to come back", () => {
@@ -538,13 +542,13 @@ test('a rail ace under overdrive still fires a slug after each glint: a glint is
 test('an overdrive runs its duration and ends; it never starts with the player out of its sights', () => {
   const sim = arena();
   const s = aceWith(sim, 'gunboat', 250, 'overdrive', 'pulse');
-  const events = stamped(sim, statsFor('overdrive', 3).duration + 0.5, s.hold).filter((ev) => ev.type === 'support' && ev.id === s.e.id);
+  const events = stamped(sim, statsFor('overdrive', 3).duration + 0.5, s.hold).filter((ev) => ev.type === 'kitModule' && ev.id === s.e.id);
   assert.deepEqual(events.map((ev) => ev.on), [true, false]);
   near(events[1].at - events[0].at, statsFor('overdrive', 3).duration + DT, 'not its duration'); // it starts a step after it is armed, and ends a step after
   const away = arena();
   const a = kitted(away, 'gunboat', 250, [], { ace: true, off: 180 });
-  away.armKit(a.e, { primary: 'pulse', secondaries: [], support: 'overdrive', level: 3 });
-  assert.equal(stamped(away, 2, a.hold).filter((ev) => ev.type === 'support').length, 0, 'it drove with the player behind it');
+  away.armKit(a.e, { primary: 'pulse', secondaries: [], module: 'overdrive', shield: null, level: 3 });
+  assert.equal(stamped(away, 2, a.hold).filter((ev) => ev.type === 'kitModule').length, 0, 'it drove with the player behind it');
 });
 
 test('an elite without a kit (a creature in the elite wave) pays as any ship of its role: x2 hull only', () => {
