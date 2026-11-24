@@ -478,7 +478,8 @@ All notable changes to Starwake are recorded here. The format follows
     its reward: an ion storm (shields recharge at half rate, +40% credits if
     the sector is cleared), an elite wave (the last wave is 60% of its size
     with twice the hull and quicker fire, +35%), an ambush (the first wave is
-    already there, coming from both sides, +25%), a bounty (a named ace with
+    already there, coming from both sides, +25%; each share is of the sector's
+    credits, rounded down to a whole credit), a bounty (a named ace with
     four times the hull, marked in red, paying 100 + 100 × the sector's number
     when you shoot it down) or a salvage field (twice the drops, and salvage
     drifting in). The HUD tags the twist under the wave line and says what it
