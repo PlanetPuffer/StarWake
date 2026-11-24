@@ -236,3 +236,76 @@ The designer's calls, approved with the document on 2026-11-24:
    taken from the darts and strafers only, with creature wave caps one higher from sector 9.
 8. **The headroom from other designs** is not counted in the bands.
 9. **Semver:** a patch, flagged in the release notes.
+
+## Built
+
+Built 2026-11-24 in one PR, as Delivery says. The harness is `tests/curve.test.js`, its model `tests/curvekit.js`.
+Every ruling below is *(My call, while building)*, settled by the harness.
+
+**What changed from the design's numbers:**
+
+- **Damage holds at sector 6's 1.3×, rather than its step halving.** With the owner's two levers and the damage step
+  halved, and no mix shift at all, sector 12's maxed attrition is already 1.55× the reference and the step from
+  sector 6 to 7 is 8.9% (the first lone elite's odds still rise from 45% to 60% there): over two bands before the mix
+  adds anything. With damage held, sector 12 is 1.36× without the mix, which leaves it its room. `DAMAGE_CAP` (2×)
+  is deleted: damage now peaks at 1.3×, so it could never bind.
+  - **For the owner:** this changes one clause of an *(Owner)* line. "How deep a maxed run should go" says the curve
+    keeps rising to its caps, "hull at sector 21, damage at 18". The hull still rises to its cap at sector 21, so a
+    run still ends, but damage no longer rises past sector 6 at all. Keeping a damage rise past 6 and the bands
+    together would mean dropping the second elite, which the owner chose.
+- **Creatures grow a twentieth of their share a sector, not a tenth,** still up to 1.5× (reached at sector 16, not
+  11). At a tenth, with the second elite, sector 12's maxed kill time is 1.82×, over its 1.8× band.
+- **The creature wave caps do not rise at sector 9.** Measured while building, the rise did what the design feared
+  the growth would not: at sector 9 it added about 5% work at once and took about 1% off the threat, a step of about
+  10% (a wall, over the 8% band), and with it sector 12's kill time was about 1.9×. The growth works without it.
+  `WAVE_CAP` is unchanged.
+- **The mix shift lengthens a sector more than it sharpens it, the reverse of the design's aim** ("threat more than
+  hull"). At sector 12 it adds 7.9% to the waves' work and 1.0% to a full field's threat, 9.1% to attrition in all:
+  the creatures that take the darts' and strafers' room are tougher to the pulse blasters (more hull, no light-ship
+  weakness) but deal about the same damage a slot. Past sector 6 the field's threat is nearly flat (1.24× to 1.26×
+  the reference); the later rise is the fights growing longer, and the kill-time band (1.78× at sector 12) is what
+  bounds it. The second elite is the part that adds threat.
+- **The second lone elite's odds are the design's,** `min(0.6, 0.15 (s − 6))`, rolled on the `elites` fork just
+  after a wave's first roll lands, and only then: a wave holds a second only when it holds a first, never on the
+  elite twist's wave, never the same group and never the ace. No draw is added to sectors 1–6.
+- **Surfaces take no mix shift** (`surfaceMix` in run.js). A planet surface drops the creatures that cannot come
+  there (all of them in a city; the mimics and barbshells from the fliers) and spreads their share over the rest, so
+  a shift that grows creatures out of the darts' and strafers' room would have grown the heavies there instead (in a
+  nebula city, all darts and strafers gone by sector 16). A surface keeps its field's mix as it is at sector 6.
+- **"No wall" is read from sector 7:** each step out of sector 6, against the sector before. The step into sector 6
+  (29.1% for a maxed ship: a bigger fourth wave, the first lone elite at 45%) is in the sectors the design leaves as
+  they are, so it is noted for the owner beside the step at sector 4, not changed.
+
+**The harness's model** (Left to the builder):
+
+- **Work** is each ship's hull and shield against the pulse blasters' own matchups (`multiplier`: energy 1.5× on
+  shields, 1.25× on light ships), so trading darts and strafers for creatures counts what it really costs the gun.
+  A jelly's brood (`BROOD` spores, now exported from the world) counts in its wave, as its own ships.
+- **Threat** is a table of each role's damage per second on the field, one cycle of its attack over the cycle's
+  length, times the share that lands on a moving player (bolts 25%, a sniper's beam 50%, missiles 40%, mines 15%, a
+  rammer's blast 30%, a latched leech 30%, contact and bites 50%, a jelly's ring 60%, barbs 20%), counted once a
+  ship (a needlefin by its own nip). A lone elite deals 1.75× its role's. The constants the sim does not export are
+  copied into the table with their names.
+- **Attrition** sums, for each wave, its kill time times the threat of the field it keeps (its ships against
+  `MAX_ENEMIES`, a shoal by its fins), over the player's hull and shield.
+- **Seeds:** 120 per sector in each of the five environments, through the world's own `waves` and `elites` forks;
+  the whole file runs in about half a second. Bosses are averaged over their pool and six looks each, and printed,
+  not banded.
+- `planWaves` takes the sector's mix shift as an option (`shift`, by default `mixShift(s)`), so the harness can
+  plan a sector without it for the "mix earns its place" band.
+
+**The numbers,** as multiples of a stock Wayfarer in sector 3 (before → after):
+
+| Sector | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Maxed attrition | 1.08 | 1.33 → 1.16 | 1.57 → 1.23 | 1.90 → 1.29 | 2.17 → 1.36 | 2.47 → 1.42 | 2.74 → 1.48 | 3.02 → 1.53 | 3.21 → 1.59 | 3.31 → 1.65 |
+| Maxed kill time | 1.32 | 1.54 → 1.41 | 1.74 → 1.48 | 2.02 → 1.55 | 2.23 → 1.63 | 2.44 → 1.70 | 2.60 → 1.78 | 2.77 → 1.84 | 2.84 → 1.91 | 2.84 → 1.98 |
+| Stock attrition | 4.15 | 5.10 → 4.45 | 6.03 → 4.71 | 7.28 → 4.96 | 8.34 → 5.23 | 9.50 → 5.44 | 10.53 → 5.68 | 11.61 → 5.89 | 12.31 → 6.10 | 12.73 → 6.32 |
+
+Sectors 1–6 are unchanged: checked against the old `run.js` over 43,200 plans (every environment, twist and planet
+sector, with the elite and kit streams), and pinned in the harness by digests of their plans taken from the old
+build. The largest step past sector 6 is 7.4% (6 to 7); the mix shift adds 9.1% to sector 12's attrition; a stock
+ship in sector 8 is at 4.71×.
+
+**Not done in this build:** the wall-clock check in play (sectors 6, 9 and 12 in a maxed Wayfarer, 2–4 minutes
+each) was not run; it is the owner's to make.

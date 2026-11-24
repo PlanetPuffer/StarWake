@@ -187,3 +187,12 @@ it), and add new deferred findings here in the PR that defers them.
 - The sim never caps the carry: only `launchCarry` does, and with three kind slots the kinds cap is never tested. The drops PR (a pickup joining the carry, or the stock when it is full) must cap kinds and counts in the sim, from `shipStats` carry.
 - `MODULE_KEYS` holds C, but nothing reads slot 3 yet; `Shift+C` (debug credits) sets `controls.modules[2]`. When the Tender's third module slot lands (ships design PR 2), C must not count while Shift is down.
 - The HUD's consumables panel, the scan's rings and dashed arrows, the sweep ring and the overcharge glow are not yet checked in play or in the browser.
+
+## Difficulty curve
+- Not yet checked in play: the design's wall-clock check (sectors 6, 9 and 12 in a maxed Wayfarer, 2–4 minutes each, boss included).
+- The harness's threat table copies the sim's unexported constants (SNIPE_DAMAGE, RAMMER_BLAST_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, LEECH_DRAIN, RING_DAMAGE, JELLY_PULSE, SPORE_DAMAGE, BITE_DAMAGE and the AI's cycle timers), so a retune of one of them does not reach it. Export them, or read them from one table the sim and the harness share.
+- `roleMix` has nothing to stop a share going negative: the nebula's darts and strafers reach exactly 0 at `CREATURE_TOP` 1.5, so any higher top would make them negative. Bound the growth by the room the darts and strafers have, or assert it at load.
+- The mix shift adds work more than threat (sector 12: +7.9% work, +1.0% threat), the reverse of the design's aim; the threat of a full field is nearly flat past sector 6. If play finds later sectors long rather than sharp, the lever is the mix's threat (the second elite, or creatures with more bite), not more hull.
+- Balance, for the owner: the step into sector 6 is 29% for a maxed ship (a bigger fourth wave and the first lone elite at 45%), in the sectors the curve leaves as they are, beside the steep step at sector 4 the design already notes.
+- Balance, for the owner: past sector 16 a nebula's mix has no darts or strafers (creatures at 1.5× fill their room); darts come only from picks past a creature's wave cap.
+- The second elite's roll is drawn whenever the first roll lands, even when the wave has no kit-role group for the first to lead (then neither can lead, so the outcome is right, but the draw is spent). Roll it only when the first marked a group, if the stream's shape ever matters.

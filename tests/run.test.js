@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, roleMix, planWaves, createRun, advanceRun, endRun, mergeSummary,
+  CURVE_TOP, OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, mixShift, roleMix, surfaceMix, planWaves, createRun, advanceRun, endRun, mergeSummary,
   WAVE_WEIGHT, foldLeg, sectorOptions,
 } from '../src/sim/run.js';
 import { environmentOf, planSector } from '../src/gen/scene.js';
@@ -129,7 +129,9 @@ test('wave counts and sizes follow the spec', () => {
   assert.equal(waveSize(1, 1), 6);
   assert.equal(waveSize(2, 2), 8); // 4 + 1.2 + 3 = 8.2
   assert.equal(waveSize(3, 1), 8); // 4 + 2.4 + 1.5 = 7.9
-  assert.equal(waveSize(20, 3), 18, 'capped at 18');
+  assert.equal(CURVE_TOP, 6);
+  assert.deepEqual([0, 1, 2, 3].map((w) => waveSize(6, w)), [10, 12, 13, 15]);
+  for (const s of [7, 9, 12, 20, 40]) assert.deepEqual([0, 1, 2, 3].map((w) => waveSize(s, w)), [10, 12, 13, 15], `sector ${s}: sector 6's sizes`);
 });
 
 test('wave plans', () => {
@@ -217,13 +219,54 @@ test('a wave holds at most 2 mimics, 2 jellies and 3 leeches, and nebula waves m
   for (const role of Object.keys(caps)) assert.ok(seen[role], `${role} never comes`);
 });
 
-test('difficulty grows linearly and caps', () => {
+test('a surface\'s mix takes no mix shift: a city drops the creatures and the raiders keep sector 6\'s shares', () => {
+  const HEAVIES = ['rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat'];
+  const shares = (mix) => {
+    const sum = mix.reduce((n, [, p]) => n + p, 0);
+    return Object.fromEntries(mix.map(([role, p]) => [role, p / sum]));
+  };
+  for (const env of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
+    for (const s of [7, 12, 16]) {
+      const city = shares(surfaceMix(s, env, 'city'));
+      assert.deepEqual(Object.keys(city), roleMix(s).map(([role]) => role), `${env} sector ${s}: a creature in a city`);
+      for (const r of HEAVIES) assert.ok(near(city[r], shares(surfaceMix(CURVE_TOP, env, 'city'))[r]), `${env} sector ${s}: the city's ${r}s grew`);
+      assert.deepEqual(surfaceMix(s, env, 'ocean'), roleMix(s, env, 1), `${env} sector ${s}: the surface took the shift`);
+    }
+    for (let s = 1; s <= CURVE_TOP; s++) assert.deepEqual(surfaceMix(s, env, 'ocean'), roleMix(s, env), `${env} sector ${s}`);
+  }
+});
+
+test('past sector 6 the creatures\' shares grow a twentieth of themselves a sector, to 1.5×, out of the darts\' and strafers\' alone', () => {
+  for (let s = 1; s <= CURVE_TOP; s++) assert.deepEqual(mixShift(s), { creatures: 1, secondElite: 0 }, `sector ${s} shifts nothing`);
+  for (const [s, g] of [[7, 1.05], [8, 1.1], [12, 1.3], [16, 1.5], [30, 1.5]]) assert.ok(near(mixShift(s).creatures, g), `sector ${s}: ${mixShift(s).creatures}`);
+  const odds = (s, env) => Object.fromEntries(roleMix(s, env));
+  const HEAVIES = ['rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat'];
+  for (const env of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
+    const top = odds(CURVE_TOP, env);
+    const creatures = Object.keys(top).filter((r) => r !== 'dart' && r !== 'strafer' && !HEAVIES.includes(r));
+    assert.ok(creatures.length > 0, env);
+    for (const s of [7, 9, 12, 16, 20]) {
+      const mix = odds(s, env);
+      assert.ok(Math.abs(Object.values(mix).reduce((n, p) => n + p, 0) - 1) < 1e-9, `${env} sector ${s} odds sum to 1`);
+      assert.ok(Object.values(mix).every((p) => p >= 0), `${env} sector ${s}: a negative share`);
+      for (const r of HEAVIES) assert.ok(near(mix[r], top[r]), `${env} sector ${s}: the ${r}s gave room`);
+      for (const r of creatures) assert.ok(near(mix[r], top[r] * mixShift(s).creatures), `${env} sector ${s}: ${r}`);
+      assert.ok(near(mix.dart / mix.strafer, top.dart / top.strafer) || mix.strafer === 0, `${env} sector ${s}: darts and strafers give room alike`);
+    }
+  }
+  assert.deepEqual(roleMix(12), roleMix(6), 'no field: no creatures to grow');
+});
+
+test('difficulty: the hull grows 12% a sector to sector 6 and 6% after it, to 2.5×; the damage 6% a sector to sector 6, then holds', () => {
   assert.deepEqual(difficulty(1), { hull: 1, damage: 1 });
   const d2 = difficulty(2);
   assert.ok(near(d2.hull, 1.12) && near(d2.damage, 1.06), JSON.stringify(d2));
-  assert.equal(difficulty(14).hull, 2.5);
+  assert.ok(near(difficulty(6).hull, 1.6) && near(difficulty(6).damage, 1.3));
+  assert.ok(near(difficulty(8).hull, 1.72) && near(difficulty(12).hull, 1.96));
+  assert.ok(near(difficulty(20).hull, 2.44));
+  assert.equal(difficulty(22).hull, 2.5);
   assert.equal(difficulty(40).hull, 2.5);
-  assert.equal(difficulty(20).damage, 2);
+  for (const s of [7, 12, 20, 40]) assert.ok(near(difficulty(s).damage, 1.3), `sector ${s}: ${difficulty(s).damage}`);
 });
 
 test('advanceRun carries score, kills and hull with the 20% repair, counts only cleared sectors, and flies the chosen card', () => {

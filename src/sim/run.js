@@ -10,15 +10,19 @@ import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
 
-const MAX_WAVE = 18;
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
 export const PLANET_FROM = 3;      // planet sectors start at this sector…
 const PLANET_ODDS = 1 / 3;  // …each one with these odds, never two in a row
-const HULL_STEP = 0.12;
-const HULL_CAP = 2.5;
-const DAMAGE_STEP = 0.06;
-const DAMAGE_CAP = 2;
+/**
+ * The top of the curve: past this sector waves stop growing, enemies' damage stops and their hull grows more slowly;
+ * their mix carries the rise (see mixShift).
+ */
+export const CURVE_TOP = 6;
+const HULL_STEP = 0.12;    // the enemies' hull grows this much a sector to CURVE_TOP…
+const HULL_LATE = 0.06;    // …and this much after it…
+const HULL_CAP = 2.5;      // …up to this
+const DAMAGE_STEP = 0.06;  // their damage grows this much a sector to CURVE_TOP
 const WARP_REPAIR = 0.2; // of the maximum hull
 const SECTOR_CREDITS = 100;
 const NONE = Object.freeze([]);
@@ -78,13 +82,13 @@ export function routeCards(run) {
 /** 2 waves in sector 1, 3 in sectors 2–3, 4 from sector 4; one before the descent in a planet sector. */
 export const waveCount = (s, { planet = false } = {}) => (planet ? 1 : s === 1 ? 2 : s <= 3 ? 3 : 4);
 
-/** Enemies in wave `w` (0-based) of sector `s`. */
-export const waveSize = (s, w) => Math.min(MAX_WAVE, Math.round(4 + 1.2 * (s - 1) + 1.5 * w));
+/** Enemies in wave `w` (0-based) of sector `s`: from CURVE_TOP on, the same as there. */
+export const waveSize = (s, w) => Math.round(4 + 1.2 * (Math.min(s, CURVE_TOP) - 1) + 1.5 * w);
 
 /** Enemy hull and bolt-damage multipliers for sector `s`. */
 export const difficulty = (s) => ({
-  hull: Math.min(HULL_CAP, 1 + HULL_STEP * (s - 1)),
-  damage: Math.min(DAMAGE_CAP, 1 + DAMAGE_STEP * (s - 1)),
+  hull: Math.min(HULL_CAP, 1 + HULL_STEP * (Math.min(s, CURVE_TOP) - 1) + HULL_LATE * Math.max(0, s - CURVE_TOP)),
+  damage: 1 + DAMAGE_STEP * (Math.min(s, CURVE_TOP) - 1),
 });
 
 /**
@@ -110,13 +114,48 @@ const CREATURES = {
   corona: [['jelly', 0.08], ['needlefin', 0.08], ['veilwing', 0.06, 4]],
 };
 
-/** Sector `s`'s role odds in `environment`: the raiders', shrunk to make room for the field's creatures (each from its sector). */
-export function roleMix(s, environment = null) {
-  const raiders = MIXES[Math.min(s, MIXES.length) - 1];
-  const creatures = environment ? CREATURES[environment].filter(([, , from = CREATURES_FROM]) => s >= from).map(([role, p]) => [role, p]) : NONE;
-  const share = 1 - creatures.reduce((n, [, p]) => n + p, 0);
-  return [...raiders.map(([role, p]) => [role, p * share]), ...creatures];
+/** Past CURVE_TOP a sector's mix carries its rise: the creatures' shares grow this much of themselves a sector… */
+const CREATURE_STEP = 0.05;
+const CREATURE_TOP = 1.5;  // …up to this many times their own, the room coming from the darts and strafers alone;
+const SECOND_STEP = 0.15;  // and a wave holding a lone elite may hold a second, with odds this much a sector past
+const SECOND_TOP = 0.6;    // CURVE_TOP, up to these
+/** The raiders that give the creatures' growth its room. */
+const GIVES_ROOM = new Set(['dart', 'strafer']);
+
+/**
+ * Sector `s`'s mix shift: `creatures`, what its creatures' shares are multiplied by, and `secondElite`, the odds of a
+ * second lone elite in a wave that holds one. 1 and 0 to CURVE_TOP.
+ */
+export function mixShift(s) {
+  const past = Math.max(0, s - CURVE_TOP);
+  return { creatures: Math.min(CREATURE_TOP, 1 + CREATURE_STEP * past), secondElite: Math.min(SECOND_TOP, SECOND_STEP * past) };
 }
+
+/**
+ * Sector `s`'s role odds in `environment`: the raiders', shrunk to make room for the field's creatures (each from its
+ * sector), whose shares are multiplied by `growth` (mixShift's `creatures`), what they grow by coming out of the
+ * darts' and strafers' shares alone.
+ */
+export function roleMix(s, environment = null, growth = mixShift(s).creatures) {
+  const raiders = MIXES[Math.min(s, MIXES.length) - 1];
+  const found = environment ? CREATURES[environment].filter(([, , from = CREATURES_FROM]) => s >= from) : NONE;
+  const base = found.reduce((n, [, p]) => n + p, 0);
+  const share = 1 - base;
+  const light = share * raiders.reduce((n, [role, p]) => n + (GIVES_ROOM.has(role) ? p : 0), 0);
+  const keep = 1 - ((growth - 1) * base) / light; // of the darts' and strafers' shares
+  return [
+    ...raiders.map(([role, p]) => [role, p * share * (GIVES_ROOM.has(role) ? keep : 1)]),
+    ...found.map(([role, p]) => [role, p * growth]),
+  ];
+}
+
+const CREATURE_ROLES = new Set(Object.values(CREATURES).flatMap((list) => list.map(([role]) => role)));
+/**
+ * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
+ * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
+ * of its creatures in a city, which has nothing alive (so there they sum to less than 1).
+ */
+export const surfaceMix = (s, environment, biome) => roleMix(s, environment, 1).filter(([role]) => biome !== 'city' || !CREATURE_ROLES.has(role));
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
 const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
@@ -141,11 +180,12 @@ export const ELITE_FROM = 4;
 export const eliteOdds = (s) => (s < ELITE_FROM ? 0 : Math.min(60, 15 * (s - ELITE_FROM + 1)) / 100);
 
 /**
- * `groups` with one of its kit-role groups (not the ace) given a lone elite, drawn from `rng`: the group's `lead`, the
- * first of it to spawn, is the elite, so a dart pack still arrives together. Unchanged when it has none.
+ * `groups` with one of its kit-role groups (not the ace, nor one already led by an elite) given a lone elite, drawn
+ * from `rng`: the group's `lead`, the first of it to spawn, is the elite, so a dart pack still arrives together.
+ * Unchanged when it has none.
  */
 function withLoneElite(rng, groups) {
-  const kin = groups.filter((g) => Object.hasOwn(KITS, g.role) && !g.ace);
+  const kin = groups.filter((g) => Object.hasOwn(KITS, g.role) && !g.ace && !g.lead);
   if (kin.length === 0) return groups;
   const pick = rng.pick(kin);
   return groups.map((g) => (g === pick ? { ...g, lead: true } : g));
@@ -187,11 +227,12 @@ export function extraGroup(rng, mix, groups) {
  * becomes a dart pack. The sector's `twist` changes it: an elite wave is the last one, ELITE_SHARE of its size with
  * every group `elite`; a bounty's ace (`ace`, one of ACE_ROLES) joins the middle wave. With `eliteRng` (its own
  * fork, so the waves' rosters do not shift), from ELITE_FROM each other wave holds a lone elite with eliteOdds(s): one
- * group's `lead`. With `kitRng` (its own fork too) each elite group, a lead and the ace carry a `kit` from the roster
- * (see kits.js), where the role has one.
+ * group's `lead`; past CURVE_TOP a wave that holds one holds a second with the `shift`'s odds, drawn just after it.
+ * With `kitRng` (its own fork too) each elite group, a lead and the ace carry a `kit` from the roster (see kits.js),
+ * where the role has one. `shift` is the sector's mix shift (see mixShift).
  */
-export function planWaves(rng, s, environment = null, { planet = false, twist = null, eliteRng = null, kitRng = null } = {}) {
-  const mix = roleMix(s, environment);
+export function planWaves(rng, s, environment = null, { planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s) } = {}) {
+  const mix = roleMix(s, environment, shift.creatures);
   const total = waveCount(s, { planet });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
@@ -206,7 +247,9 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
   }
   if (eliteRng && s >= ELITE_FROM) {
     for (let w = 0; w < total; w++) {
-      if (eliteRng.chance(eliteOdds(s)) && w !== eliteWave) waves[w] = withLoneElite(eliteRng, waves[w]);
+      if (!eliteRng.chance(eliteOdds(s)) || w === eliteWave) continue;
+      waves[w] = withLoneElite(eliteRng, waves[w]);
+      if (shift.secondElite > 0 && eliteRng.chance(shift.secondElite)) waves[w] = withLoneElite(eliteRng, waves[w]);
     }
   }
   if (kitRng) {
