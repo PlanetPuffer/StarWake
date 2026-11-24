@@ -100,9 +100,9 @@ export const gustStrength = (h) => {
   return !g ? 0 : g.phase === 'blow' ? 1 : g.phase === 'tell' ? 1 - g.timer / GUST_TELL : 0;
 };
 
-/** Whether (x, z) at height `y` is inside a storm of `h` (null: no hazard). */
+/** Whether (x, z) at height `y` is inside a storm of `h` (null: no hazard): its top is level, STORM_TOP over the ground at its centre. */
 export const inStorm = (h, terrain, x, y, z) =>
-  h !== null && h.storms.some((s) => Math.hypot(x - s.x, z - s.z) < s.radius && y < terrain.surfaceAt(x, z) + STORM_TOP);
+  h !== null && h.storms.some((s) => Math.hypot(x - s.x, z - s.z) < s.radius && y < terrain.surfaceAt(s.x, s.z) + STORM_TOP);
 
 /** Whether a burning vent's column of `h` holds (x, y, z), to `pad` past its radius. */
 export const inFire = (h, x, y, z, pad = 0) =>

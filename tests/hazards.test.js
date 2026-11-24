@@ -463,3 +463,88 @@ test('waterspouts keep out of the sites and the landmark as they wander', () => 
     }
   }
 });
+
+// The reviews' leftovers.
+const { forwardOf } = await import('../src/sim/flight.js');
+const { boulderScale } = await import('../src/render/hazards.js');
+const { inStorm } = await import('../src/sim/hazards.js');
+const ahead = (sim, dist) => forwardOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(dist).add(sim.player.flight.position);
+
+/** A desert sim with the player held high over open ground, its storms sent far off; the player's spot. */
+function clearDesert() {
+  const sim = createSim({ seed: 1, surface: { biome: 'desert' } });
+  for (const o of sim.hazards.storms) Object.assign(o, { x: 1500, z: 1500, vx: 0, vz: 0, radius: 180 });
+  const at = sim.player.flight.position.clone();
+  at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;
+  return { sim, at };
+}
+
+test('a swarm paints nothing out of or into a storm, and a paint made before a storm covers its enemy is wiped', async () => {
+  const { mergeLoadout } = await import('../src/sim/loadout.js');
+  const sim = createSim({ seed: 1, surface: { biome: 'desert' }, loadout: mergeLoadout({ secondaries: [{ id: 'swarm', level: 1 }] }) });
+  for (const o of sim.hazards.storms) Object.assign(o, { x: 1500, z: 1500, vx: 0, vz: 0, radius: 180 });
+  const at = sim.player.flight.position.clone();
+  at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;
+  const s = sim.player.secondaries[sim.player.selected];
+  assert.equal(s.use, 'paint');
+  const dart = sim.spawnEnemy('dart', at.clone().add(new Vector3(0, 0, -150)));
+  const pin = () => { dart.flight.position.copy(at).add(new Vector3(0, 0, -150)); dart.flight.velocity.set(0, 0, 0); };
+  for (let i = 0; i < 60 && !s.painted.includes(dart); i++) { pin(); hold(sim, DT, at, { secondary: true }); }
+  assert.ok(s.painted.includes(dart), 'the dart was never painted in clear air');
+  stormAt(sim, dart.flight.position.x, dart.flight.position.z - 60); // the storm covers the dart, not the player
+  sim.hazards.storms[0].radius = 100;
+  pin();
+  hold(sim, DT, at, { secondary: true });
+  assert.ok(!s.painted.includes(dart), 'the paint stayed on an enemy in a storm');
+  stormAt(sim, at.x, at.z); // now the player is in it
+  for (let i = 0; i < 60; i++) { pin(); hold(sim, DT, at, { secondary: true }); }
+  assert.equal(s.painted.length, 0, 'painted from inside a storm');
+});
+
+test('a leech cannot find a player in a sandstorm to latch on', () => {
+  const latch = (stormed) => {
+    const { sim, at } = clearDesert();
+    sim.player.flight.position.copy(at);
+    if (stormed) stormAt(sim, at.x, at.z);
+    sim.spawnEnemy('leech', ahead(sim, 12));
+    return hold(sim, 2, at).filter((e) => e.type === 'leechLatch').length;
+  };
+  assert.equal(latch(false), 1, 'the leech never latched in clear air');
+  assert.equal(latch(true), 0, 'the leech latched onto a player in a storm');
+});
+
+test("a storm's top is level across it, where it is drawn: its centre's ground plus STORM_TOP", () => {
+  const terrain = ground('desert'), h = planHazards(terrain, 1, 'desert', { start: START });
+  const st = h.storms[0];
+  let spot = null;
+  for (let a = 0; a < Math.PI * 2 && !spot; a += 0.1) for (let r = 20; r < st.radius - 5 && !spot; r += 10) {
+    const x = st.x + Math.cos(a) * r, z = st.z + Math.sin(a) * r;
+    if (Math.abs(terrain.surfaceAt(x, z) - terrain.surfaceAt(st.x, st.z)) > 4) spot = { x, z };
+  }
+  assert.ok(spot, 'no ground under the storm off its centre level');
+  const top = terrain.surfaceAt(st.x, st.z) + STORM_TOP;
+  assert.ok(inStorm(h, terrain, spot.x, top - 1, spot.z), 'not in the storm under its top');
+  assert.ok(!inStorm(h, terrain, spot.x, top + 1, spot.z), 'in the storm over its top');
+});
+
+test('a geyser kill scores nothing: no points for the fire', () => {
+  const sim = createSim({ seed: 1, surface: { biome: 'lava' } });
+  const v = sim.hazards.vents[0];
+  for (const o of sim.hazards.vents) Object.assign(o, { phase: 'idle', timer: 1e9 });
+  Object.assign(v, { phase: 'burn', timer: 1e9 });
+  const dart = sim.spawnEnemy('dart', new Vector3(v.x, v.y + 80, v.z)), score = sim.score;
+  for (let i = 0; i < Math.round(20 / DT) && dart.alive; i++) {
+    dart.flight.position.set(v.x, v.y + 80, v.z);
+    dart.flight.velocity.set(0, 0, 0);
+    hold(sim, DT, new Vector3(v.x + 1000, v.y + 200, v.z));
+  }
+  assert.ok(!dart.alive, 'the fire never killed the dart');
+  assert.equal(sim.score, score);
+});
+
+test('a boulder shrinks away over its last moments rather than vanishing whole', () => {
+  assert.equal(boulderScale(8), BOULDER.radius);
+  assert.equal(boulderScale(1), BOULDER.radius);
+  assert.ok(boulderScale(0.2) < BOULDER.radius && boulderScale(0.2) > 0);
+  assert.equal(boulderScale(0), 0);
+});
