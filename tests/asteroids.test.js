@@ -42,7 +42,7 @@ test('a damaged rock is drawn darker than a whole one, and leans to charcoal at 
   const sim = createSim({ seed: 1 });
   const view = createAsteroids(sim);
   view.update(0);
-  const rock = sim.asteroids.reduce((a, b) => (b.radius > a.radius ? b : a));
+  const rock = sim.asteroids.filter((a) => !a.satellite).reduce((a, b) => (b.radius > a.radius ? b : a)); // a derelict is drawn apart
   const at = instanceAt(view, rock.pos, rock.radius);
   assert.ok(at, 'rock not drawn');
   const whole = new Color(), half = new Color(), spent = new Color();

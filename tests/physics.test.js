@@ -134,7 +134,7 @@ test('a knock and its tumble run out completely', () => {
 
 // ---------- in the sim ----------
 
-const largestRock = (sim) => sim.asteroids.reduce((a, b) => (b.radius > a.radius ? b : a));
+const largestRock = (sim) => sim.asteroids.filter((a) => !a.satellite).reduce((a, b) => (b.radius > a.radius ? b : a)); // not a derelict
 
 /** The player `gap` units off the surface of a sphere, moving at it at `speed` along `dir`, nose on its velocity. */
 function approach(sim, center, radius, dir, speed, gap = 1) {
