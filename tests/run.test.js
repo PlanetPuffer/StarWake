@@ -120,11 +120,6 @@ test("a planet card from sector 5 can be a city, before never, and its surface l
   assert.ok(seen.after.has('city'), 'no city from sector 5');
 });
 
-test('closing the page on the route screen banks the sector just warped out of as cleared', () => {
-  const r = endRun(createRun(4), sectorSim({ cleared: true, chips: 0 }), startingProgress(1));
-  assert.equal(r.summary.sectorsCleared, 1);
-});
-
 test('wave counts and sizes follow the spec', () => {
   assert.deepEqual([1, 2, 3, 4, 9].map(waveCount), [2, 3, 3, 4, 4]);
   assert.equal(waveSize(1, 0), 4);

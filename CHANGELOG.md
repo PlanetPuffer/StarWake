@@ -130,9 +130,9 @@ All notable changes to Starwake are recorded here. The format follows
   - Debug: Shift+4 to Shift+8 spawn a sniper, minelayer, frigate, shield drone
     or gunboat ahead.
 - **The carrier mothership, the first boss.** Each sector's boss is drawn for
-  the run (see **Routes**). After the last wave, `WARNING · CARRIER INBOUND` sounds a klaxon, and four
-  seconds later a capital ship about 80 units long arrives ahead of you. The
-  warp gate opens only when it dies.
+  the run (see **Routes**). After the last wave, `WARNING · CARRIER INBOUND`
+  sounds a klaxon, and four seconds later a capital ship about 80 units long
+  arrives ahead of you. The warp gate opens only when it dies.
   - **Its parts fight on their own and can be destroyed separately.**
     - Four turrets, two on top and two on the belly, fire at you. A turret
       only covers its own side of the hull, so flying level with the hull's
