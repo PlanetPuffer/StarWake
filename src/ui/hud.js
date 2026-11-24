@@ -9,9 +9,9 @@
 // for the lance. Modules (E/F) get a row above it: an icon per module with its
 // cooldown sweep and the seconds left; the screen edge goes cool blue while cloaked.
 import * as THREE from 'three';
-import { ROLE_STATS, leadTarget } from '../sim/ai.js';
+import { ROLE_STATS, SHOAL_SIZE, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
-import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
+import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE } from '../input/input.js';
@@ -19,6 +19,12 @@ import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
+
+/**
+ * Edge arrows in the pool: one for every flier the field can hold, MAX_ENEMIES of room, the fins of MAX_SHOALS full
+ * shoals beyond the room they take, and the hostile satellite.
+ */
+export const ARROWS = MAX_ENEMIES + MAX_SHOALS * (SHOAL_SIZE - SHOAL_SIZE / FINS_PER_SLOT) + MAX_HOSTILES;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
@@ -402,7 +408,7 @@ export function createHud(root) {
   const lockMark = svg('polygon', { class: 'lock', points: DIAMOND }, overlay);
   const paintMarks = Array.from({ length: MAX_PAINTS }, () => svg('polygon', { class: 'paint', points: DIAMOND }, overlay));
   const chargeRing = svg('circle', { class: 'charge', r: CHARGE_RING }, overlay);
-  const arrows = Array.from({ length: MAX_ENEMIES + MAX_HOSTILES }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
+  const arrows = Array.from({ length: ARROWS }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
   const gateMark = svg('g', { class: 'gate-mark' }, overlay);
   svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
   const gateLabel = svg('text', { y: 26 }, gateMark);
@@ -658,7 +664,8 @@ export function createHud(root) {
 
       // One arrow per enemy that flies on its own (a boss's parts ride on it; ground targets have their own markers)
       // and has shown itself (a dormant mimic has not), as many as the pool holds: MAX_ENEMIES and the sector's
-      // hostile satellite, which counts outside them (a jelly's brood can take the field past that).
+      // hostile satellite, which counts outside them, and the fins beyond the room their shoals take (a jelly's brood
+      // can take the field past that).
       const me = view.poseOf(p);
       let shown = 0;
       for (const e of sim.enemies) {

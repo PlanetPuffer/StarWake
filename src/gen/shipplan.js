@@ -13,7 +13,7 @@ export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6],
-  leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
+  leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4],
   leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
@@ -1151,6 +1151,18 @@ function tenderDesign(r) {
   return { design: 'tender', parts, engines: [], guns: [] };
 }
 
+/** A needlefin: a slim silver body, a tall dorsal fin and two swept side fins. (A shoal's fins draw instanced from it; see render/needlefins.js.) */
+function needlefinDesign(r) {
+  const L = r.range(2.6, 3.0);
+  const parts = [
+    part('body', 'chamfer', [0.45, 0.5, L], [0, 0, 0], { taper: [0.3, 0.4] }),
+    part('fin', 'box', [0.04, 0.7, L * 0.45], [0, 0.45, 0.1], { material: 'accent' }),
+    part('fin', 'box', [0.7, 0.04, L * 0.35], [0.4, -0.05, 0.25], { mirror: true, rot: [0, 0.5, 0], material: 'accent' }),
+    eye(0.12, [0, 0.08, -L / 2 - 0.01]),
+  ];
+  return { design: 'needlefin', parts, engines: [], guns: [] };
+}
+
 /** The designs a role picks from (for tests). */
 export const designsOf = (role) => DESIGNS[role];
 
@@ -1162,7 +1174,7 @@ const DESIGNS = {
   sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   dreadnought: [dreadnoughtDesign], vent: [ventDesign],
-  leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign],
+  leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],

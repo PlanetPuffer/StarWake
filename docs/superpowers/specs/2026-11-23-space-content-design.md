@@ -328,6 +328,32 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   again from its spawn event), the second copy frozen. Ground targets had it before this; the spawn events are now
   the one source. A tender's first lay timer draws from the main stream, so a tender sector's later draws shift.
 
+### PR 3a: the needlefin shoal
+
+- *(My call)* PR 3 ships as three PRs, one creature each (3a the needlefin shoal, 3b the veilwing, 3c the barbshell),
+  so each is reviewed on its own.
+- Numbers as above; none moved in the build.
+- *(My call)* A shoal is one wave group (count 1, wave weight 3, wave cap 1) that the world spawns as SHOAL_SIZE fins
+  sharing one `ai.shoal`. Fins take a ship's room toward MAX_ENEMIES for every three of them, rounded up (a shoal,
+  two; a lone fin left, one), counted whole so the room checks stay exact. A shoal spawns whole or not at all, not
+  while MAX_SHOALS (2) live, and the directors hold one until two ships' room is free. The HUD's edge-arrow pool
+  grows to match (MAX_ENEMIES, the fins of two shoals beyond their room, and the hostile satellite: 17).
+- *(My call)* The shoal's clock runs once a step, from whichever fin flying with it comes first. The cycle is 5 s
+  circling, 0.8 s bunching and a 2.5 s run, about 8.3 s in all ("every ~5 s" read as the circling between runs). The
+  ball is the shoal's own place on its ring, every fin on it, so it draws tight while it turns. On a run each fin
+  leaves the ball 0.12 s after the one before and boosts at the player, steering its path (not its nose) onto them,
+  then flies straight on once within 30 and past; a still player takes a nip from most fins. A shoal of one still
+  bunches and runs.
+- *(My call)* A fin nips at most once a run (within 1.5 of the hull), so a fin that stays on you cannot grind; a fin
+  lured off by a flare never nips.
+- *(My call)* An environment's creature entry may carry the sector it joins from (CREATURES_FROM, 2, when it has
+  none), for 3b and 3c; no share moved.
+- The fins draw as one InstancedMesh of MAX_SHOALS × SHOAL_SIZE, its geometry the needlefin's plan at radius 1 (the
+  model the Encounters tab shows), so a fin fills its collision sphere as a ship does; a bunching fin is drawn
+  brighter (the glint). A fin's view entry holds only its pose.
+- A shoal's spawn offsets and turning axis draw from the main stream, so a sector's later draws shift once a shoal
+  has spawned in it.
+
 ## Calls for the owner to check
 
 None of these has been put to the owner.

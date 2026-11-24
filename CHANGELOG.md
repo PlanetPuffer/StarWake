@@ -663,6 +663,21 @@ All notable changes to Starwake are recorded here. The format follows
   - Fixed: a ship placed as a sector or surface is built (a ground target, a
     hostile satellite) was drawn twice, the second copy frozen where it
     stood and impossible to hit. Each is drawn once now.
+- **Needlefin shoals** (the first of the space content's three new
+  creatures): six small, quick, silver-and-amber fins that fly as one body.
+  - From sector 2, round ringed giants (12% of the mix) and in star coronas
+    (8%). A wave holds at most one shoal, and at most two are alive at once.
+    A shoal arrives whole or not at all, and takes the room of two ships.
+  - The shoal circles you about 150 out. After 5 s of circling it bunches
+    into a tight ball, its fins glinting together for 0.8 s, then streams at
+    you in a line, one fin after another, and flies on past for the rest of
+    2.5 s before circling again. Each fin that touches you on a run nips once
+    (4, times the damage scale).
+  - Each fin has a hull of 8 and pays 30 points. The scatter gun, flak and
+    the nova break the ball. Flares lure fins off, as with leeches and spores,
+    and each flare burns one fin.
+  - The Encounters tab's Creatures section gains the needlefin; the header
+    counts 31.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

@@ -159,3 +159,9 @@ it), and add new deferred findings here in the PR that defers them.
 - Test gap: nothing pins that a sector without a hostile satellite plays exactly as before (checked by hand against main over 147 sectors: identical). A golden run per environment would catch a later draw moved onto the main stream.
 - `sim.calls` is read at the start of a step, so a relay killed mid-step still counts for the rest of that step; and `RELAY ACTIVE · REINFORCEMENTS` stays up through the gate phase, when it can no longer call anything.
 - The relay and tender models and their animations are not yet checked in play.
+
+## Space 3a (needlefin shoal) review
+- `sim.spawnEnemy('needlefin')` makes a fin with no shoal (`ai.shoal` null), which crashes its behaviour; only `spawnGroup` makes shoals, and nothing calls it that way today. A fin made outside a shoal should be refused or made a shoal of one.
+- Balance, for the owner: a shoal killed inside the combo window pays 30 × (1+…+6) = 630 rather than 180, and lifts the combo for the next kill; six fins make six drop rolls (about 1.3 expected drops against a ship's 0.22).
+- Pre-existing: `extraGroup` checks `WAVE_CAP` against the wave's remaining queue, so a relay's call can add a second shoal to a wave whose shoal has already spawned (`MAX_SHOALS` still bounds it).
+- A moving player is not yet tested against a run (the run test holds the player still); the fin model, the glint and how hard a run is to dodge are not yet checked in play.

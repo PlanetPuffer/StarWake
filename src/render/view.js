@@ -6,6 +6,7 @@ import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
 import { createAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
+import { createFins } from './needlefins.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
 import { buildShipMesh, cloakOpacity, rimSwatches } from './ships.js';
@@ -206,7 +207,16 @@ export function createView(sim, gfx) {
   }
 
   const ships = new Map();
+  const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
+  root.add(fins.object);
+  const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
   function addShip(ship) {
+    if (ship.role === 'needlefin') {
+      const pose = new THREE.Object3D();
+      Object.assign(pose.userData, FIN_LOOKS);
+      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone() });
+      return;
+    }
     const mesh = buildShipMesh(ship.plan, ship.palette, { elite: Boolean(ship.kit) }); // a kitted elite or ace
     root.add(mesh);
     ships.set(ship.id, {
@@ -348,6 +358,7 @@ export function createView(sim, gfx) {
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
       }
+      fins.update(ships.values());
 
       const player = sim.player;
       const p = ships.get(player.id);
@@ -399,6 +410,7 @@ export function createView(sim, gfx) {
     },
     dispose() {
       for (const id of [...ships.keys()]) removeShip(id);
+      fins.dispose();
       world.dispose();
       sites?.dispose();
       landmark?.dispose();
