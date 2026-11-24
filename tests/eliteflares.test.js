@@ -156,3 +156,62 @@ test('with you inside its reach, an EMP elite fires only after its wind-up, miss
   const events = stamped(sim, 0.4, hold);
   assert.equal(events.filter((ev) => ev.type === 'emp' && ev.owner === 'enemy').length, 0, 'it pulsed with no wind-up');
 });
+
+test('your own flares never take your missile', () => {
+  const sim = arena();
+  const { e, hold } = elite(sim, 'frigate', 400, { module: 'repair' });
+  const mid = sim.player.flight.position.clone().lerp(e.flight.position, 0.5);
+  sim.flares.spawn({ pos: mid, vel: new Vector3(), life: 10, lure: 400, owner: 'player' });
+  const mine = missileAt(sim, e, 300);
+  stamped(sim, DT, hold);
+  assert.equal(mine.lured, false);
+  assert.equal(mine.target, e, 'your flare took your missile');
+});
+
+test("an elite's flares never take its own side's missile", () => {
+  const sim = arena();
+  const { e, hold } = elite(sim, 'frigate', 400, { module: 'repair' });
+  const theirs = sim.ordnance.spawn({
+    kind: 'missile', pos: e.flight.position.clone(), vel: new Vector3(0, 0, 0), damage: 1, life: 6, turnRate: 2.5, speed: 140,
+    target: sim.player, targetId: sim.player.id, owner: 'enemy', damageKind: 'explosive', breachFactor: 0, breachTime: 0,
+  });
+  sim.flares.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(), life: 10, lure: 400, owner: 'enemy' });
+  stamped(sim, DT, hold);
+  assert.equal(theirs.lured, false, "an elite's flare took its own side's missile");
+  assert.equal(theirs.target, sim.player);
+});
+
+test("an elite's reaction starts over when the missile closing on it is gone", () => {
+  const sim = arena();
+  const { e, hold } = elite(sim, 'frigate', 400);
+  const m = missileAt(sim, e, 150);
+  stamped(sim, 0.2, hold); // most of its reaction
+  sim.ordnance.kill(m);
+  stamped(sim, DT, hold);
+  missileAt(sim, e, 150);
+  const events = stamped(sim, 0.6, hold);
+  const thrown = throwsOf(events, e);
+  assert.equal(thrown.length, 1);
+  assert.ok(thrown[0].at >= 0.3 - 1e-9, `it threw ${thrown[0].at} s in, on the old reaction`);
+});
+
+test('at the reserve an elite may still throw, one slot past it may not; your biggest throw always fits after', () => {
+  const fill = (n) => {
+    const sim = arena({ moduleSlots: 1, modules: [{ id: 'flares', level: 5 }, null] });
+    const { e, hold } = elite(sim, 'frigate', 400);
+    for (let i = 0; i < n; i++) sim.flares.spawn({ pos: new Vector3(0, 9000, 0), vel: new Vector3(), life: 60, lure: 0, owner: 'enemy' });
+    missileAt(sim, e, 150);
+    return { sim, threw: throwsOf(stamped(sim, 0.6, hold), e).length };
+  };
+  const room = fill(0).sim.flares.max - statsFor('flares', 5).count - 3; // the most it may stand on and still throw 3
+  assert.equal(fill(room).threw, 1, 'refused at the reserve');
+  assert.equal(fill(room + 1).threw, 0, 'it threw into the reserve');
+  const { sim } = fill(room);
+  const yours = stamped(sim, DT, () => {}, { modules: [true, false] }).filter((ev) => ev.type === 'flares' && ev.owner === 'player');
+  assert.equal(yours[0]?.count, statsFor('flares', 5).count, 'your throw did not fit');
+});
+
+test("an elite's module events are known event types", async () => {
+  const { EVENT_TYPES } = await import('../src/sim/world.js');
+  for (const type of ['kitModule', 'flares', 'flareOut', 'emp']) assert.ok(EVENT_TYPES.includes(type), type);
+});

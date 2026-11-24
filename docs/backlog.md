@@ -140,3 +140,8 @@ it), and add new deferred findings here in the PR that defers them.
 - An ace's repair and overdrive play the player's own module sounds at full volume wherever the ace is; they should fall off with distance (audio.repair/overdrive take no gain yet).
 - The player's EMP strips a nova ace's shield with no burst (as an enemy EMP does the player's nova); the nova stays armed and bursts when its regrown shield next breaks. Untested, as is the player's nova breaking it.
 - Test gaps: no test of a kill mid-repair or of an overdrive while stunned; lockWarn is only exercised silent (its tone and throttle untested, and it is not in the "every sound distinct" test); the view's eliteLook (the overdrive glow ending, the nova flicker) has no test.
+
+## Elites 2 (modules and flares) review
+- An elite's flare throw plays the player's flares sound at full volume wherever the elite is; like the ace's repair and overdrive, it should fall off with distance.
+- In stepKitModule the module is still named `sup` (from the support item it replaced); rename it `mod`. `missileOn` checks `!o.lured` though a lured missile's target is no longer the elite, so the check is redundant but harmless.
+- Test gaps: no test that a stunned EMP elite holds its answer, or that an elite's throw sheds no leech latched on the player.

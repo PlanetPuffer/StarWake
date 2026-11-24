@@ -47,7 +47,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
-  'glint', 'lockWarn', 'empWind',
+  'glint', 'lockWarn', 'empWind', 'kitModule',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -131,7 +131,7 @@ const FLARE_COUNT = 3;            // an elite's throw is this many flares…
 const FLARE_GAP = 8;              // …at least this far apart (a flare burns 4–6 s)…
 const FLARE_WARN = 1.2;           // …once one of the player's homing missiles is this many seconds from it…
 const FLARE_REACT = 0.3;          // …and has been for this long
-const FLARE_RESERVE = 12;         // an elite's throw leaves this many flare slots free: the player's biggest throw
+const FLARE_RESERVE = ITEMS.flares.l5.count; // an elite's throw leaves this many flare slots free: the player's biggest throw
 /** Each role's kit items its own act fires (the sniper's snipe, the frigate's launch), not stepEnemyKits. */
 const ACT_ITEMS = Object.freeze({ sniper: ['lance'], frigate: ['seeker', 'swarm'] });
 /** The aces a bounty is put on. */
@@ -914,7 +914,7 @@ export function createSim({
 
   /**
    * A flare is gone: `soaked` when a shot went off on it, else it burnt out. The missiles it lured are spent with it:
-   * each pops harmlessly where it is, so none comes back for the player.
+   * each pops harmlessly where it is, so none comes back for the side it was thrown against.
    */
   function flareOut(fl, soaked) {
     emit({ type: 'flareOut', pos: fl.flight.position.clone(), soaked });
@@ -3039,7 +3039,8 @@ export function createSim({
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
    * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props, structures and big
    * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure. A
-   * missile a flare lured has no foe left: it goes off on its flare (see soakOrdnance) or with it.
+   * missile a flare lured has no foe left: an enemy one goes off on the player's flare (see soakOrdnance) or with it,
+   * the player's goes with the elite's flare that took it.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
