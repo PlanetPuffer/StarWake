@@ -530,3 +530,105 @@ test('an egg hatching in the step its mother dies hatches nothing', () => {
   assert.equal(boss.alive, false);
   assert.equal(spores(sim, boss).length, 0);
 });
+
+test('a slug that breaks a plate lands on the plate alone: the gland it bares is not hit by the same shot', () => {
+  const { sim, boss, plates, glands } = ovarchArena();
+  quiet(boss);
+  const [plate, gland] = [plates[2], glands[2]];
+  plate.dmg.hull = 5;
+  const g0 = gland.dmg.hull;
+  shootAt(sim, above(gland, 40), gland.flight.position, 10, 5);
+  assert.equal(plate.alive, false, 'the plate breaks');
+  assert.equal(gland.hidden, false, 'and bares its gland');
+  assert.equal(gland.dmg.hull, g0, 'which that shot does not reach');
+});
+
+test('with no room for a shoal its brood waits, sac unswollen, and its clutches keep their time; the shoal comes SAC_TELL after room does', () => {
+  const { sim, boss } = ovarchArena();
+  sim.invincible = true;
+  boss.ai.spray = Infinity;
+  boss.phase = 2;
+  const darts = [];
+  for (let k = 0; k < MAX_ENEMIES - 1; k++) { const d = sim.spawnEnemy('dart', new Vector3(600 + 30 * k, 0, 0)); d.stun = 1000; darts.push(d); }
+  let swelling = 0;
+  const events = steps(sim, 12, () => { if (boss.ai.brood < SAC_TELL) swelling++; return still(sim)(); });
+  assert.equal(ofType(events, 'birth').length, 0);
+  assert.equal(swelling, 0, 'no tell for a shoal it cannot birth');
+  assert.equal(ofType(events, 'clutch').length, 2, 'its clutches at CLUTCH_FIRST and 8 s after');
+  boss.ai.clutch = Infinity;
+  sim.ordnance.forEachActive((o) => sim.ordnance.kill(o)); // its eggs would hatch into the room the darts leave
+  for (const d of darts) d.alive = false;
+  let ev = steps(sim, SAC_TELL - 0.1, still(sim));
+  assert.equal(ofType(ev, 'birth').length, 0, 'its sac swells first');
+  ev = steps(sim, 0.2, still(sim));
+  assert.equal(ofType(ev, 'birth').length, 1);
+});
+
+test('an egg hatches 100–170 from where it was lobbed, the whole span', () => {
+  const ds = [];
+  for (let seed = 1; seed <= 8; seed++) {
+    const { sim, boss } = ovarchArena({ seed });
+    sim.invincible = true;
+    boss.ai.brood = boss.ai.spray = Infinity;
+    boss.phase = 2;
+    boss.ai.clutch = DT / 2;
+    const from = new Vector3().copy(ofType(steps(sim, DT, still(sim)), 'clutch')[0].pos);
+    steps(sim, EGG_HATCH - 2 * DT, still(sim));
+    const eggs = eggsOf(sim, boss);
+    assert.equal(eggs.length, EGG_CLUTCH);
+    for (const o of eggs) ds.push(o.pos.distanceTo(from));
+  }
+  assert.ok(Math.min(...ds) >= 99 && Math.max(...ds) <= 171, `hatching ${Math.min(...ds).toFixed(1)}–${Math.max(...ds).toFixed(1)} out`);
+  assert.ok(Math.min(...ds) < 115 && Math.max(...ds) > 155, 'over the whole span');
+});
+
+test('its hit boxes fill its drawn body: little of its skin stands more than 1 outside them', () => {
+  let worst = 0, over = 0, n = 0;
+  for (let seed = 0; seed < 6; seed++) {
+    const sim = arena({}, {}, seed);
+    const boss = sim.spawnBoss(new Vector3(0, 0, -600), 'ovarch');
+    const [hx, hy, hz] = boss.plan.parts.find((p) => p.kind === 'hull').size.map((v) => v / 2);
+    for (let i = 0; i < 30; i++) for (let j = 0; j < 60; j++) {
+      const th = Math.acos(1 - (2 * (i + 0.5)) / 30), ph = (j / 60) * Math.PI * 2;
+      const skin = new Vector3(hx * Math.sin(th) * Math.cos(ph), hy * Math.sin(th) * Math.sin(ph), hz * Math.cos(th));
+      const gap = hullGap(boss, skin.applyQuaternion(boss.flight.quaternion).add(boss.flight.position));
+      worst = Math.max(worst, gap);
+      if (gap > 1) over++;
+      n++;
+    }
+  }
+  assert.ok(over / n < 0.1, `${Math.round((100 * over) / n)}% of its skin more than 1 outside`);
+  assert.ok(worst < 2.5, `as much as ${worst.toFixed(2)} outside`);
+});
+
+test('in phase 3 its first spray comes ACID_FIRST in, its maw lit for ACID_TELL first', () => {
+  const { sim, boss } = ovarchArena();
+  sim.invincible = true;
+  boss.ai.brood = boss.ai.clutch = Infinity;
+  for (const p of boss.parts) if (p.role === 'plate') p.alive = false;
+  boss.dmg.hull = boss.dmg.hullMax * 0.31;
+  shootAt(sim, nose(boss).multiplyScalar(-1).multiplyScalar(120).add(boss.flight.position), boss.flight.position, boss.dmg.hullMax * 0.05);
+  assert.equal(boss.phase, 3);
+  const start = sim.time;
+  let lit = null;
+  const events = timeline(sim, ACID_FIRST + 0.2, () => { if (lit === null && boss.ai.spray < ACID_TELL) lit = sim.time; return still(sim)(); });
+  const acid = ofType(events, 'acid');
+  assert.equal(acid.length, 1);
+  assert.ok(Math.abs(acid[0].t - start - ACID_FIRST) < 0.25, `the first ${acid[0].t - start} s in`);
+  assert.ok(Math.abs(acid[0].t - lit - ACID_TELL) < 0.05, `lit ${acid[0].t - lit} s first`);
+});
+
+test('an egg drifts through ships and flares, fusing on nothing; the EMP clears it unhatched', () => {
+  const sim = arena({ secondarySlots: 1, secondaries: [{ id: 'emp', level: 1 }] });
+  const boss = sim.spawnBoss(new Vector3(0, 0, -300), 'ovarch');
+  quiet(boss);
+  const p = sim.player.flight.position;
+  const hull = sim.player.dmg.hull;
+  const egg = sim.ordnance.spawn({ kind: 'egg', pos: p.clone().add(new Vector3(0, 0, -4)), vel: new Vector3(0, 0, 40), life: 10, owner: 'enemy', source: boss.id });
+  steps(sim, 0.3, still(sim));
+  assert.equal(egg.active, true, 'it passes through the player');
+  assert.equal(sim.player.dmg.hull, hull);
+  steps(sim, DT, () => controls(sim, { secondary: true }));
+  assert.equal(egg.active, false, 'the EMP clears it');
+  assert.equal(spores(sim, boss).length, 0);
+});

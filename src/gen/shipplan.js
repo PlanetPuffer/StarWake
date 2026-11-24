@@ -1256,15 +1256,22 @@ function pylonDesign(r) {
 // ---------- the ovarch and its parts ----------
 
 const OVARCH_PLATES = [[0, 1, -0.45], [0, 1, 0.45], [1, 0.15, 0], [-1, 0.15, 0]]; // its plates: on its back fore and aft, and on each flank
-const INSCRIBED = [0.85, 0.37, 0.37]; // a box this share of an ellipsoid's half-axes (long along one, short along the others) lies inside it
+/** The distinct orderings of a triple. */
+const permutations = ([x, y, z]) => [...new Map([[x, y, z], [x, z, y], [y, x, z], [y, z, x], [z, x, y], [z, y, x]].map((p) => [p.join(), p])).values()];
+/**
+ * An ovarch's body boxes, as shares of its half-axes: each shape's corner lies on its skin, and each is taken in every
+ * ordering of its axes (13 boxes), then grown by BODY_FILL, so together they fill the body, reaching a little past its
+ * skin where they meet it, as a box hull does over any curved hull.
+ */
+const BODY_BOXES = [[0.85, 0.37, 0.37], [0.69, 0.69, 0.2], [Math.sqrt(1 / 3), Math.sqrt(1 / 3), Math.sqrt(1 / 3)], [0.78, 0.5, 0.3]];
+const BODY_FILL = 1.08;
 
 /**
  * An ovarch: a swollen body (an ellipsoid) with jaws parted on a glowing maw before it (its gun point), eyes, a row of
  * spines down its back, tendrils trailing, and a glowing egg sac that `swells`: slung under its rear, or trailing
  * behind it. Its mounts are four carapace plates, on its back fore and aft and on each flank, each where the line out
  * from its centre meets its body and facing out of it there, then a gland `under` each plate at the same place. Its
- * hit shape is boxes lying inside its body and its sac (three long ones crossed and a cube, as INSCRIBED), so its
- * plates and glands stand out of it.
+ * hit shape is boxes filling its body (BODY_BOXES) and one inside its sac; its plates and glands stand out of them.
  */
 function ovarchDesign(r) {
   const slung = r.chance(0.5);
@@ -1289,9 +1296,8 @@ function ovarchDesign(r) {
     return { kind: 'plate', pos, normal: n.map((v) => v / len) };
   });
   mounts.push(...mounts.map((m, k) => ({ kind: 'gland', pos: m.pos, normal: m.normal, under: k })));
-  const [l, s1, s2] = INSCRIBED, cube = Math.sqrt(1 / 3);
-  const boxes = [[l, s1, s2], [s1, l, s2], [s1, s2, l], [cube, cube, cube]].map(([x, y, z]) => [0, 0, 0, a * x, b * y, c * z]);
-  boxes.push([...sac, ...sacHalf.map((h) => h * cube)]);
+  const boxes = BODY_BOXES.flatMap(permutations).map(([x, y, z]) => [0, 0, 0, a * x * BODY_FILL, b * y * BODY_FILL, c * z * BODY_FILL]);
+  boxes.push([...sac, ...sacHalf.map((h) => h * Math.sqrt(1 / 3))]);
   return { design: slung ? 'slung' : 'trailing', parts, engines: [], guns: [[0, 0, -c - 0.2]], boxes, mounts, sac };
 }
 

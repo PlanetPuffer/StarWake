@@ -768,13 +768,14 @@ All notable changes to Starwake are recorded here. The format follows
     from 60% hull, 8 s from 30%), never while a shoal of its own still flies.
     Its shoals stay when it dies and never hold the gate.
   - At 60% (`OVARCH · CLUTCH SWELLING`) it lobs three glowing eggs every 8 s,
-    at most six at once; each comes to rest 100–170 toward you and hatches
-    into two spores 3 s after it was lobbed. Shoot an egg (or EMP it) before
+    at most six at once; each flies 100–170 toward you and hatches into two
+    spores 3 s after it was lobbed. Shoot an egg (or EMP it) before
     it hatches. Its eggs die with it.
   - At 30% (`OVARCH · CARAPACE SHED`) it sheds every plate left, baring all
     its glands, and every 6 s sprays acid from its maw: its maw lights for
-    1.2 s while it holds its aim, then a 20° cone out to 300 hurts you for 20
-    (times the damage scale). Get behind it when the maw lights.
+    1.2 s while it holds its aim, then hurts you for 20 within 20° of its nose
+    and 300 of its maw (times the damage scale). Get behind it when the maw
+    lights.
   - Hull 1500. Points: the ovarch 3500, a plate 150, a gland 250. The
     Encounters tab's Bosses section gains it; the header counts 35.
   - Debug: Shift+[ brings in an ovarch.

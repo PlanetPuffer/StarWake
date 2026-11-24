@@ -5,8 +5,8 @@
 // (turrets fire at you from their side of the hull): a carrier's hangar bays launch fighters, and a dreadnought
 // sweeps a beam across you; an ovarch hangs off you, its maw to you, birthing its brood. The creatures: Leeches fly
 // at you to latch on, Spore jellies drift near and pulse, Spores home in, and Mimic rocks sit still until they wake,
-// then circle and lunge. On a planet's surface the ground
-// targets stand still: a flak gun fires up at you, a hive sends spores, a shield generator only waits to be destroyed.
+// then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
+// sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
 // hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`, a hive's `brood`, an ovarch's `birth`,
@@ -791,8 +791,8 @@ function ringfort(ship, sim, dt) {
  *   ACID_TELL before each its maw is lit and it holds its aim, neither turning nor moving, so a player crossing it can
  *   slip out of the spray.
  * - `birth`: a needlefin shoal from its sac every `brood` seconds, the first BROOD_FIRST after it arrives. While a
- *   shoal of its own flies its clock runs no lower than SAC_TELL, so its sac swells only before a shoal it will birth
- *   (the world puts the clock back to 0 while there is no room for the shoal: it bursts as soon as there is).
+ *   shoal of its own flies, or there is no room for one (`sim.roomForShoal`), its clock runs no lower than SAC_TELL,
+ *   so its sac swells only before a shoal it will birth.
  * - `clutch`: in a phase that lobs eggs, a clutch every `clutch` seconds, the first CLUTCH_FIRST into the phase.
  */
 function ovarch(ship, sim, dt) {
@@ -800,7 +800,7 @@ function ovarch(ship, sim, dt) {
   const sprays = Number.isFinite(phase.spray), clutches = Number.isFinite(phase.clutch);
   const own = sim.enemies.some((e) => e.alive && e.role === 'needlefin' && e.parent === ship.id);
   if (sprays) ai.spray -= dt;
-  ai.brood = own ? Math.max(ai.brood - dt, SAC_TELL) : ai.brood - dt;
+  ai.brood = own || !sim.roomForShoal() ? Math.max(ai.brood - dt, SAC_TELL) : ai.brood - dt;
   if (clutches) ai.clutch -= dt;
   let c;
   if (sprays && ai.spray < ACID_TELL) c = { ...HOLD, throttle: throttleFor(f, params, 0) };

@@ -172,8 +172,8 @@ const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland']); 
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
- * a ring's (its axis), a pylon's, a plate's or a gland's top (+Y), or a hangar bay's or a vent's face (-Z), to face along the normal. A node
- * rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
+ * a ring's (its axis), a pylon's, a plate's or a gland's top (+Y), or a hangar bay's or a vent's face (-Z), to face
+ * along the normal. A node rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
  * (`coil`) lies `dist` back along the host's trail. A ring is turned `spin` about its axis past its rest, and the
  * world turns it on by its host's phase in the way of `turn` (1 or -1; 0 holds it). A turret fires at a player
  * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull). An ovarch's

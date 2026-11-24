@@ -220,7 +220,7 @@ const BROOD_CLEAR = 8;
 /** An ovarch lobs this many eggs a clutch, while fewer than EGG_MAX of its own are in flight… */
 export const EGG_CLUTCH = 3;
 export const EGG_MAX = 6;
-/** …each from where its shoals burst, to rest this far off toward the player, within EGG_SPREAD of the line to them… */
+/** …each from where its shoals burst, to hatch this far off toward the player, within EGG_SPREAD of the line to them… */
 const EGG_REACH = Object.freeze([100, 170]);
 const EGG_SPREAD = (25 * Math.PI) / 180;
 /** …hatching this long after it is lobbed, unless shot first, into this many spores (those there is room for). */
@@ -564,6 +564,10 @@ export function createSim({
       const out = events;
       events = [];
       return out;
+    },
+    /** Whether a whole needlefin shoal would spawn now (see roomForShoal). */
+    roomForShoal() {
+      return roomForShoal();
     },
     /** Arm enemy `e` with a planned kit (planKit's), as an elite or ace spawning with one is. */
     armKit(e, kit) {
@@ -1342,13 +1346,15 @@ export function createSim({
     return n + Math.ceil(fins / FINS_PER_SLOT);
   }
 
-  /**
-   * A needlefin shoal of SHOAL_SIZE fins of one look round `at` (a spawn point if none), whole or not at all: only with
-   * room for it under MAX_ENEMIES and fewer than MAX_SHOALS live.
-   */
-  function spawnShoal(at, quaternion, look) {
+  /** Room for a whole needlefin shoal: under MAX_ENEMIES, with fewer than MAX_SHOALS live. */
+  function roomForShoal() {
     const shoals = new Set(sim.enemies.filter((e) => e.alive && e.role === 'needlefin').map((e) => e.ai.shoal));
-    if (shoals.size >= MAX_SHOALS || MAX_ENEMIES - freeEnemies() < roomFor('needlefin', 1)) return [];
+    return shoals.size < MAX_SHOALS && MAX_ENEMIES - freeEnemies() >= roomFor('needlefin', 1);
+  }
+
+  /** A needlefin shoal of SHOAL_SIZE fins of one look round `at` (a spawn point if none), whole or not at all (see roomForShoal). */
+  function spawnShoal(at, quaternion, look) {
+    if (!roomForShoal()) return [];
     const center = at ?? findSpawnPoint();
     if (!center) return [];
     const fins = [];
@@ -2101,23 +2107,20 @@ export function createSim({
 
   /**
    * An ovarch births a needlefin shoal (see spawnShoal) at its vent, its fighters' look, marked as its own (`parent`)
-   * and outside any wave. With no room for it yet its clock goes back to 0, so it bursts as soon as there is.
+   * and outside any wave. (It waits for room before its tell: see the ovarch in ai.js.)
    */
   function birth(ship) {
     const at = ventOf(ship, new Vector3());
     const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook);
-    if (fins.length === 0) {
-      ship.ai.brood = 0;
-      return;
-    }
+    if (fins.length === 0) return;
     for (const f of fins) f.parent = ship.id;
     emit({ type: 'birth', id: ship.id, pos: at });
   }
 
   /**
-   * An ovarch lobs a clutch of EGG_CLUTCH eggs (those that keep it under EGG_MAX in flight) from its vent, each to rest
-   * EGG_REACH off within EGG_SPREAD of the line to the player (or the way it faces, with none), launched at the speed
-   * the mines' drag brings to rest there, all from its own stream. Each hatches EGG_HATCH later (see hatchEgg).
+   * An ovarch lobs a clutch of EGG_CLUTCH eggs (those that keep it under EGG_MAX in flight) from its vent, each to hatch
+   * EGG_REACH off within EGG_SPREAD of the line to the player (or the way it faces, with none), all from its own
+   * stream: launched at the speed the mines' drag slows to reach there EGG_HATCH later, as it hatches (see hatchEgg).
    */
   function layClutch(ship) {
     let live = 0;
@@ -2130,7 +2133,7 @@ export function createSim({
       randomUnit(ovarchRng, off).cross(aim);
       if (off.lengthSq() < 1e-9) off.set(aim.y, -aim.x, 0);
       const dir = aim.clone().applyAxisAngle(off.normalize(), ovarchRng.range(0, EGG_SPREAD));
-      const vel = dir.multiplyScalar(ovarchRng.range(...EGG_REACH) * -Math.log(MINE_DRAG));
+      const vel = dir.multiplyScalar((ovarchRng.range(...EGG_REACH) * -Math.log(MINE_DRAG)) / (1 - MINE_DRAG ** EGG_HATCH));
       if (!sim.ordnance.spawn({ kind: 'egg', pos: from, vel, life: EGG_HATCH, owner: 'enemy', source: ship.id })) break;
       laid++;
     }
@@ -2139,12 +2142,12 @@ export function createSim({
 
   /**
    * An egg left unshot hatches: EGG_SPORES spores burst from it, as many as there is room for under MAX_ENEMIES, its
-   * mother's, and only if she lives through the step (an egg never outlives her: see bossDown).
+   * mother's (its `source`), and only if she lives through the step (an egg never outlives her: see bossDown).
    */
   function hatchEgg(o) {
-    const room = MAX_ENEMIES - freeEnemies() - broods.reduce((n, b) => n + b.count, 0);
-    const count = Math.min(EGG_SPORES, room);
-    if (count > 0) broods.push({ ship: sim.boss, role: 'spore', count, sent: true, at: o.pos.clone() });
+    const mother = sim.enemies.find((e) => e.id === o.source && e.alive);
+    const count = Math.min(EGG_SPORES, MAX_ENEMIES - freeEnemies() - broods.reduce((n, b) => n + b.count, 0));
+    if (mother && count > 0) broods.push({ ship: mother, role: 'spore', count, sent: true, at: o.pos.clone() });
   }
 
   /**
@@ -2396,12 +2399,11 @@ export function createSim({
 
   /**
    * Each brood since the last hatch bursts out of its ship, thrown outward (up out of its top and nose first, from a
-   * hive), part
-   * of its wave (not held back by MAX_ENEMIES) and marked as its ship's (`parent`): a jelly's where it died, a
-   * charging leviathan's from its tail, a hive's spore, an ovarch's from an egg (`at`, where the egg lay). Hatched
-   * after the step's damage, so
-   * the blast that killed a jelly never meets the spores it frees, and no loop over the enemies sees the list grow
-   * under it; a spore a ship `sent` hatches only if the ship lived through the step.
+   * hive), part of its wave (not held back by MAX_ENEMIES) and marked as its ship's (`parent`): a jelly's where it
+   * died, a charging leviathan's from its tail, a hive's spore, an ovarch's from an egg (`at`, where the egg lay).
+   * Hatched after the step's damage, so the blast that killed a jelly never meets the spores it frees, and no loop
+   * over the enemies sees the list grow under it; a spore a ship `sent` hatches only if the ship lived through the
+   * step.
    */
   function hatch() {
     for (const { ship, role, count, sent, at: egg = null } of broods) {
@@ -2836,7 +2838,7 @@ export function createSim({
       const targets = foesOf(b.owner);
       let n = 0;
       for (const ship of targets) {
-        if (!ship.alive || b.hits.includes(bodyOf(ship).id)) continue;
+        if (!ship.alive || b.hits.includes(oneBody(ship).id)) continue;
         const t = shipHit(ship, b.prev, b.pos, b.radius, HIT_SCALE);
         if (t === null || t >= stopT) continue;
         let i = n++;
@@ -2847,8 +2849,8 @@ export function createSim({
         const ship = _hitShips[i];
         _v.copy(b.prev).lerp(b.pos, _hitTs[i]);
         _w.copy(b.prev).sub(ship.flight.position).normalize();
-        if (b.hits.includes(bodyOf(ship).id)) continue; // a nearer segment of this body took the hit
-        b.hits.push(bodyOf(ship).id);
+        if (b.hits.includes(oneBody(ship).id)) continue; // a nearer part of this body took the hit
+        b.hits.push(oneBody(ship).id);
         hurt(ship, b.damage, _v, _w, b.owner === 'player', b.damageKind);
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
           sim.projectiles.kill(b);
@@ -3354,6 +3356,11 @@ export function createSim({
 
   /** The ship a hit on `e` lands on: a leviathan's segment is its head's body, and a covered gland its plate. */
   const bodyOf = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : covered(e) ? e.mount.under : e);
+  /**
+   * The body one shot meets at most once: a leviathan's head for its segments, and a gland's plate for the gland,
+   * standing or not (a slug that breaks a plate does not go on into the gland it bares).
+   */
+  const oneBody = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : e.mount?.under ?? e);
   /** A part that stops what meets it, passing nothing on: a ringfort's ring (`relay` 0). */
   const wall = (e) => ROLE_STATS[e.role]?.relay === 0;
 
@@ -3365,7 +3372,7 @@ export function createSim({
   function strike(hits, byPlayer, kind = null) {
     const best = new Map();
     for (const h of hits) {
-      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1), body = bodyOf(h.ship);
+      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1), body = oneBody(h.ship);
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
     for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, byPlayer, kind);

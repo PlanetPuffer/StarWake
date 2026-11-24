@@ -487,25 +487,31 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   every 6 s for 20 (times the damage scale), the 2 s and 1.2 s tells, the pool from sector 6: as the table says.
 - *(My call)* Its body is an ellipsoid, a little wider than tall and about half again as long, its sac slung under its
   rear or trailing behind (two designs). The plates sit where the line from its centre meets its body: on its back
-  fore and aft and on each flank, facing out of it there. It is hit as boxes lying inside its body and its sac, so its
-  plates and glands stand out of it; a gland's sphere lies inside its plate's.
+  fore and aft and on each flank, facing out of it there. It is hit as 13 boxes filling its body (each shape's corner
+  on its skin, in every ordering of its axes, grown 8%: under 10% of its skin stands more than 1 outside them, and
+  their corners reach about 1 past it) and one inside its sac; its plates and glands stand out of them. A gland's
+  sphere lies inside its plate's. The review found the first cut (four boxes inside the body) left 70% of its skin
+  more than 1 outside, up to 4.4, so bolts passed through flesh they seemed to hit.
 - *(My call)* A covered gland is `hidden` (never targeted, marked or locked), and whatever reaches it lands on its
-  plate instead: in `hurt`, so no weapon can hurt it from any side, and in the hit dedupe (`bodyOf`), so a shot that
-  meets both lands once. A rail slug that pierces on past a plate goes on into the body behind and hurts that (at its
-  armoured share), as a slug through any ship does. The plates are spheres: from straight ahead the body shades them
+  plate instead: in `hurt`, so no weapon can hurt it from any side. A gland and its plate are one body to a shot
+  (`oneBody`, the dedupe for bolts and blasts), standing or not: a shot that meets both lands once, and a slug that
+  breaks a plate does not go on into the gland it bares, even a step later. A rail slug that pierces on past a plate
+  goes on into the body behind and hurts that (at its armoured share), as a slug through any ship does. The plates are spheres: from straight ahead the body shades them
   only in part, so a frontal fight cracks plates slowly rather than never.
 - *(My call)* Phase 3's shed destroys every plate left, unscored (the player did not break them).
 - *(My call)* The brood: the first shoal 5 s after it arrives (`BROOD_FIRST`). Its clock never runs below the 2 s tell
   while a shoal of its own flies, so its sac swells only before a shoal it will birth, 2 s after the last of the old
   one dies. A shoal bursts out 8 past its radius along the line from its centre through its sac, in its fighters' look,
-  outside any wave. If there is no room for it (MAX_ENEMIES, or two shoals alive) the clock goes back to 0: it bursts
-  as soon as there is room, its sac swollen till then. Born behind it and flying past it, its own fins are pushed out
+  outside any wave. While there is no room for a shoal (MAX_ENEMIES, or two shoals alive: `roomForShoal`, the one
+  rule `spawnShoal` keeps) its clock holds before the tell in the same way, so the sac never swells for a shoal it
+  cannot birth and its clutches keep their time. Born behind it and flying past it, its own fins are pushed out
   of its body without crashing on it.
 - *(My call)* Eggs come in phase 2 only: the table's "Also" is per phase. The first clutch comes 2 s into the phase.
-  An egg leaves where its shoals burst, comes to rest (the mines' drag) 100–170 toward the player within 25° of the
-  line to them, and drifts, fusing on nothing. A player bolt within 2.5 bursts it and the EMP clears it, unhatched;
+  An egg leaves where its shoals burst and flies, slowed by the mines' drag, to hatch 100–170 toward the player within
+  25° of the line to them, fusing on nothing. A player bolt within 2.5 bursts it and the EMP clears it, unhatched;
   flares and collisions pass it by. An egg hatches only the spores there is room for under MAX_ENEMIES (the ovarch
-  takes one itself), and its eggs die with it, unhatched. Its eggs draw from their own fork ('ovarch').
+  takes one itself), its mother's by the egg's `source`, and its eggs die with it, unhatched (one hatching in the step
+  she dies hatches nothing). Its eggs draw from their own fork ('ovarch').
 - *(My call)* Acid: the first spray 3 s into phase 3. Through the 1.2 s tell it holds its aim (no turning, slowing to
   a stop) and its maw and eyes flare; then the spray goes along its nose, a 20° cone out to 300 from the maw (inside
   its 260 station: you get out of it by getting behind or beside it, not by backing off a little). It hurts a player in
