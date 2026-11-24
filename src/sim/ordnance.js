@@ -1,11 +1,11 @@
 // Preallocated pool for the heavier things secondaries fire: homing missiles, flak
-// shells and mines. Slots are reused; nothing is allocated per shot or per step.
+// shells, mines and an ovarch's eggs. Slots are reused; nothing is allocated per shot or per step.
 // The pool only moves them (homing, drag, arming, burning out); the world does
 // fusing and damage.
 import { Vector3 } from 'three';
 import { leadTarget, targetable } from './ai.js';
 
-export const MINE_DRAG = 0.5; // a dropped mine keeps this share of its speed each second
+export const MINE_DRAG = 0.5; // a dropped mine (or an egg) keeps this share of its speed each second
 
 const _want = new Vector3();
 const _dir = new Vector3();
@@ -100,7 +100,7 @@ export function createOrdnance(max = 160) {
           continue;
         }
         if (s.kind === 'missile') home(s, dt);
-        else if (s.kind === 'mine') s.vel.multiplyScalar(MINE_DRAG ** dt);
+        else if (s.kind === 'mine' || s.kind === 'egg') s.vel.multiplyScalar(MINE_DRAG ** dt);
         const arming = s.arm > 0;
         s.arm = Math.max(0, s.arm - dt);
         s.justArmed = arming && s.arm === 0; // true for the one step it arms on

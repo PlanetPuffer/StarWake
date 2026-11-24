@@ -468,7 +468,7 @@ test('its phases are announced as its hull falls', () => {
 
 test('the ringfort joins the boss pool from sector 4', () => {
   assert.ok(!bossPool(3).includes('ringfort'));
-  for (const s of [4, 6, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'ringfort']);
+  for (const s of [4, 6, 9]) assert.ok(bossPool(s).includes('ringfort'));
 });
 
 /** A run of sector `n` planned with `boss`, its waves skipped, up to the boss's arrival (invincible). */

@@ -3,7 +3,8 @@
 // scaled) unless it has a hull: the boxes of its plan's `boxes`, in its own frame, each perhaps turned about its upright
 // axis (a point or segment is taken into a box's frame to test it). A mounted ship (a turret, a hangar bay, a vent, a body segment or a node) does not fly:
 // each step it is pinned to its mount. A leviathan's segments are laid along its trail (the path its head flew),
-// and its nodes ride on them; a ringfort's rings turn about their axes round it, and its turrets ride on them.
+// and its nodes ride on them; a ringfort's rings turn about their axes round it, and its turrets ride on them; an
+// ovarch's glands lie under its plates.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
 
@@ -22,7 +23,9 @@ export const BEAM_WIDTH = 4;       // inside this of the beam's line
  * sweeps and passes per sweep. The leviathan's: seconds between charges and the spores its tail sheds as one
  * starts (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how fast its rings turn
  * (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none); its range is how far
- * off it lets the player be before it drifts after them.
+ * off it lets the player be before it drifts after them. The ovarch's: seconds between the shoals it births, between
+ * its clutches of eggs and between its sprays of acid (Infinity: none), and the part it `shed`s as the phase begins
+ * (its plates, in the third); its range is how far off it hangs.
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
@@ -45,8 +48,13 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.6, spin: (18 * Math.PI) / 180, sow: Infinity, fire: 0.7, range: 500 }),
     Object.freeze({ at: 0.3, spin: 0, sow: 8, fire: 0.5, range: 500 }),
   ]),
+  ovarch: Object.freeze([
+    Object.freeze({ at: 1, brood: 12, clutch: Infinity, spray: Infinity, fire: 1, range: 260 }),
+    Object.freeze({ at: 0.6, brood: 10, clutch: 8, spray: Infinity, fire: 1, range: 260 }),
+    Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, spray: 6, shed: 'plate', fire: 1, range: 260 }),
+  ]),
 });
-const SEAT = { turret: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -160,20 +168,21 @@ export function boxContact(ship, box, p, normal) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
- * a ring's (its axis) or a pylon's top (+Y), or a hangar bay's or a vent's face (-Z), to face along the normal. A node
+ * a ring's (its axis), a pylon's, a plate's or a gland's top (+Y), or a hangar bay's or a vent's face (-Z), to face along the normal. A node
  * rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
  * (`coil`) lies `dist` back along the host's trail. A ring is turned `spin` about its axis past its rest, and the
  * world turns it on by its host's phase in the way of `turn` (1 or -1; 0 holds it). A turret fires at a player
- * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull).
+ * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull). An ovarch's
+ * gland lies `under` its plate (the plate's ship): covered while the plate stands (see the world).
  */
-export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, dist = 0, spin = 0, turn = 0, cone = 0 }) {
+export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, dist = 0, spin = 0, turn = 0, cone = 0 }) {
   const n = new Vector3(...normal);
   return {
-    host, kind, on, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone,
+    host, kind, on, under, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone,
     rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n),
     up: new Vector3(), // the normal in the world, set by pin
   };

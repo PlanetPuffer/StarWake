@@ -12,7 +12,8 @@ import { SPACING, TRAIL_STEP, createMount, createTrail, pin } from './boss.js';
  * own plans, each riding its part (`mount.on` is the index of that part: a ringfort's turrets on its rings), then a
  * leviathan's body: its segments one after another down its trail, each SPACING of its own share of the head's radius
  * behind the one before (`mount: { kind: 'coil', dist }`), and a node on the back of each of its plan's `nodes`
- * (`mount.on` is the index of its segment in this list).
+ * (`mount.on` is the index of its segment in this list). An ovarch's gland names the plate it lies `under` by its index
+ * here too.
  */
 export function bossParts(hostPlan, look) {
   const looks = createRng(look).fork('parts');
@@ -42,6 +43,13 @@ export function trailLength(parts) {
   return last ? last.mount.dist + TRAIL_STEP : 0;
 }
 
+/** A part's mount (from bossParts) with the parts it names by index (`on`, `under`) as the ships in `ships`. */
+export const mountOn = (mount, ships) => ({
+  ...mount,
+  on: typeof mount.on === 'number' ? ships[mount.on] : null,
+  under: typeof mount.under === 'number' ? ships[mount.under] : null,
+});
+
 /**
  * Where each of `parts` (bossParts of `hostPlan`) sits on a host at rest at the origin, unturned, its body laid
  * straight behind: `[{ position, quaternion }]` as arrays. The sim's own seating (pin) places them.
@@ -53,7 +61,7 @@ export function partPoses(hostPlan, parts) {
   const seated = [];
   for (const p of parts) {
     const ship = { radius: p.plan.radius, flight: rest(), ai: {} };
-    ship.mount = createMount(host, typeof p.mount.on === 'number' ? { ...p.mount, on: seated[p.mount.on] } : p.mount);
+    ship.mount = createMount(host, mountOn(p.mount, seated));
     pin(ship);
     seated.push(ship);
   }
