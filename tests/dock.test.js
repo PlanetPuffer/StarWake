@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playerLook } from '../src/gen/playerlook.js';
 import { isHardware, splitHardware } from '../src/gen/hardware.js';
-import { blueprintSlots, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, slotAnchors } from '../src/ui/dockmodel.js';
+import { blueprintSlots, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, slotAnchors, stepVariant, variantBar } from '../src/ui/dockmodel.js';
 import { ENCOUNTER_IDS } from '../src/sim/encounters.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { createSim } from '../src/sim/world.js';
@@ -133,4 +133,17 @@ test('the Encounters tab names the weapons of each kind of damage, so a weakness
   assert.deepEqual(kinds.find((k) => k.kind === 'kinetic').weapons, ['Scatter gun', 'Rail driver', 'Penetration missile']);
   const dealing = Object.values(ITEMS).filter((item) => item.damageKind).map((item) => item.name).sort();
   assert.deepEqual(kinds.flatMap((k) => k.weapons).sort(), dealing);
+});
+
+test("the variant bar names the entry, the variant shown and where it is in the list", () => {
+  const variants = [{ label: 'Arrowhead' }, { label: 'Needle' }, { label: 'Crescent' }];
+  assert.equal(variantBar('Dart', variants, 1), 'Dart · Needle · 2 of 3');
+  assert.equal(variantBar('Silo', [{ label: 'Silo' }], 0), 'Silo', 'one variant: the name alone');
+});
+
+test('the arrows wrap round the variants', () => {
+  assert.equal(stepVariant(0, 3, 1), 1);
+  assert.equal(stepVariant(2, 3, 1), 0);
+  assert.equal(stepVariant(0, 3, -1), 2);
+  assert.equal(stepVariant(0, 1, 1), 0);
 });

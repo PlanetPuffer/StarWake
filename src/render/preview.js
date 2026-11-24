@@ -103,7 +103,8 @@ function blankPreview(canvas) {
 
 /**
  * The preview: `show(plan, palette)` sets the ship, `showModel(make)` any other model (`make()` builds it, centred:
- * `{ object, radius }`; the preview frees it when it is replaced), `clear()` nothing, `setView('turn' | 'blueprint')` how a ship is
+ * `{ object, radius }`; the preview frees it when it is replaced, and calls its `userData.animate(t)`, if it has
+ * one, each frame it turns), `clear()` nothing, `setView('turn' | 'blueprint')` how a ship is
  * drawn (a model always turns), `resize(w, h)`
  * its size in CSS pixels, `start()` / `stop()` its turning, and `project(points)` where points of the plan land on
  * the canvas, in CSS pixels ([x, y], or null when it cannot draw). `status` is 'ready', 'lost' (the context, until
@@ -169,6 +170,7 @@ export function createPreview({ onChange = () => {} } = {}) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (view === 'turn') pivot.rotation.y += TURN_SPEED * dt;
+    model?.userData.animate?.(now / 1000); // an elite's strobes
     draw();
   }
 
