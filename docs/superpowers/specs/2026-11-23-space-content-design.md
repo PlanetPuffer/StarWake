@@ -328,6 +328,24 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   again from its spawn event), the second copy frozen. Ground targets had it before this; the spawn events are now
   the one source. A tender's first lay timer draws from the main stream, so a tender sector's later draws shift.
 
+### PR 3a: the needlefin shoal
+
+- *(My call)* PR 3 ships as three PRs, one creature each (3a the needlefin shoal, 3b the veilwing, 3c the barbshell),
+  so each is reviewed on its own.
+- Numbers as above; none moved in the build.
+- *(My call)* A shoal is one wave group (count 1, wave weight 3, wave cap 1) that the world spawns as SHOAL_SIZE fins
+  sharing one `ai.shoal`. Each fin counts a third of a ship toward MAX_ENEMIES, so a shoal takes the room of two;
+  it spawns whole or not at all, and not while MAX_SHOALS (2) live.
+- *(My call)* The shoal's clock runs once a step, from whichever live fin flies first. The ball forms at the middle
+  of the live fins; a run aims 160 past where the player was as it began. A shoal of one still bunches and runs.
+- *(My call)* A fin nips at most once a run (within 1.5 of the hull), so a fin that stays on you cannot grind.
+- *(My call)* Each environment's creature entry now carries the sector it joins from; the needlefin's is 2, the
+  same as the others, so no other creature's shares moved.
+- The fins draw as one InstancedMesh of MAX_SHOALS × SHOAL_SIZE; a bunching fin is drawn brighter (the glint). A
+  fin's view entry holds only its pose.
+- A shoal's spawn offsets and turning axis draw from the main stream, so a sector's later draws shift once a shoal
+  has spawned in it.
+
 ## Calls for the owner to check
 
 None of these has been put to the owner.

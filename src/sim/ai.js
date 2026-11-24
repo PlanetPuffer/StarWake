@@ -85,6 +85,11 @@ export const ROLE_STATS = {
     class: 'creature', hull: 6, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 5, accel: 30, pitchRate: 1.6, yawRate: 1.6, rollRate: 2.0, alignRate: 2.0 },
   },
+  // A needlefin is one fin of a shoal (see the world's spawnGroup): its fins share one `ai.shoal`.
+  needlefin: {
+    class: 'creature', hull: 8, shield: 0, fireInterval: Infinity, creature: true,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 90, minSpeed: 20, accel: 90, boostSpeed: 170, boostMax: 1000, boostMinStart: 1, pitchRate: 3.2, yawRate: 3.2, rollRate: 4, alignRate: 4 },
+  },
   mimic: {
     class: 'creature', hull: 110, shield: 0, fireInterval: Infinity, disguised: true, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
@@ -141,6 +146,14 @@ const MORTAR_REACH = 700;      // a mine mortar lobs at a player this close…
 export const MORTAR_GAP = 3;   // …this often…
 export const MORTAR_MINES = 6; // …while fewer than this many of its own mines are live
 export const MORTAR_FLASH = 0.4; // its mouth flashes this long as a mine leaves it
+export const SHOAL_SIZE = 6;     // fins in a needlefin shoal…
+export const SHOAL_RANGE = 150;  // …which circles this far out…
+export const SHOAL_EVERY = 5;    // …and this often bunches into a ball…
+export const SHOAL_TELL = 0.8;   // …for this long, its fins glinting together, then runs through the player…
+export const SHOAL_RUN = 2.5;    // …for this long
+const SHOAL_TURN = 0.45;         // radians a second round the player as it circles
+const SHOAL_SPREAD = 14;         // a circling fin keeps this far from its place on the ring, by its slot
+const RUN_PAST = 160;            // a run aims this far beyond where the player was as it started
 export const RELAY_FLASH = 0.5;  // a relay's emitters flash this long each time it calls
 export const TENDER_EVERY = 6;   // a mine tender lays a mine this often…
 export const TENDER_MINES = 8;   // …while fewer than this many of its own are live…
@@ -843,6 +856,72 @@ function mortar(ship, sim, dt) {
   return { ...HOLD, act: 'lob' };
 }
 
+/** A new needlefin shoal of `fins` (its ships), circling round `axis`. Each fin's `ai.shoal` is it. */
+export function createShoal(fins, axis) {
+  const shoal = { fins, axis: axis.clone().normalize(), mode: 'circle', timer: SHOAL_EVERY, angle: 0, run: 0, at: -1, center: new Vector3(), from: new Vector3(), through: new Vector3() };
+  fins.forEach((f, i) => { f.ai.shoal = shoal; f.ai.slot = i; });
+  return shoal;
+}
+
+/**
+ * A shoal's clock, run once a step by whichever fin comes first: it circles for SHOAL_EVERY, bunches for SHOAL_TELL
+ * at the middle of its live fins, then runs SHOAL_RUN through where the player was as it started (`run` counts them).
+ */
+function stepShoal(shoal, sim, dt) {
+  if (shoal.at === sim.time) return;
+  shoal.at = sim.time;
+  shoal.angle += SHOAL_TURN * dt;
+  shoal.timer -= dt;
+  if (shoal.timer > 0) return;
+  if (shoal.mode === 'circle') {
+    const live = shoal.fins.filter((f) => f.alive);
+    shoal.center.set(0, 0, 0);
+    for (const f of live) shoal.center.addScaledVector(f.flight.position, 1 / live.length);
+    shoal.mode = 'bunch';
+    shoal.timer = SHOAL_TELL;
+  } else if (shoal.mode === 'bunch') {
+    shoal.from.copy(shoal.center);
+    shoal.through.copy(target(sim).position);
+    shoal.mode = 'run';
+    shoal.timer = SHOAL_RUN;
+    shoal.run++;
+  } else {
+    shoal.mode = 'circle';
+    shoal.timer = SHOAL_EVERY;
+  }
+}
+
+/**
+ * A needlefin flies with its shoal (see stepShoal): circling, to its place on a ring SHOAL_RANGE round the player
+ * (turning round the shoal's axis, each fin a little off by its slot); bunching, to the ball's middle, slowing;
+ * running, flat out through the player to RUN_PAST beyond. Lured by a flare it leaves the shoal for it.
+ */
+function needlefin(ship, sim, dt) {
+  const ai = ship.ai, s = ai.shoal, params = ROLE_STATS.needlefin.flight;
+  if (ai.lure) return toLure(ship, sim, 0.3);
+  stepShoal(s, sim, dt);
+  if (s.mode === 'run') {
+    _a.copy(s.through).sub(s.from);
+    if (_a.lengthSq() < 1e-6) _a.set(0, 0, -1);
+    const go = flyTo(ship, sim, _b.copy(s.through).addScaledVector(_a.normalize(), RUN_PAST), params, 0.3);
+    go.boost = true;
+    return go;
+  }
+  if (s.mode === 'bunch') {
+    const go = flyTo(ship, sim, s.center, params, 0.3);
+    go.throttle = 0;
+    return go;
+  }
+  _a.set(1, 0, 0);
+  if (Math.abs(_a.dot(s.axis)) > 0.9) _a.set(0, 1, 0);
+  _a.cross(s.axis).normalize();                // u: in the ring's plane
+  _b.crossVectors(s.axis, _a);                  // v: the other way in it
+  const a = s.angle, k = ai.slot;
+  const ring = _c.copy(_a).multiplyScalar(Math.cos(a) * SHOAL_RANGE).addScaledVector(_b, Math.sin(a) * SHOAL_RANGE);
+  ring.addScaledVector(s.axis, ((k % 3) - 1) * SHOAL_SPREAD).addScaledVector(_a, (Math.floor(k / 3) - 0.5) * SHOAL_SPREAD);
+  return flyTo(ship, sim, ring.add(target(sim).position), params, 0.6);
+}
+
 /**
  * A mine tender lays a mine (`act: 'tend'`) every TENDER_EVERY wherever the player is, while fewer than TENDER_MINES of
  * its own are live; with that many its next one waits ready. It never moves or fires.
@@ -926,6 +1005,7 @@ export function createAiState(role, rng) {
   if (role === 'battery') return { timer: rng.range(2, 4) };
   if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };
   if (role === 'relay') return { flash: 0 };
+  if (role === 'needlefin') return { shoal: null, slot: 0, nipped: -1, lure: null, lureId: 0 }; // the world joins it to its shoal
   if (role === 'tender') return { timer: rng.range(1, 2) };
   if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1) };
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: 0 }; // turned along `track` to `target` since `since`
@@ -940,7 +1020,7 @@ export function createAiState(role, rng) {
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
-  leech, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic,
+  leech, needlefin, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away

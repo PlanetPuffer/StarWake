@@ -22,7 +22,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
+import { aiControls, createAiState, createShoal, leadTarget, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { createFlares } from './flares.js';
@@ -67,6 +67,12 @@ export const RELAY_BREATHER = 1.5;
 export const RELAY_GAP = Object.freeze([0.6, 1]);
 /** …each wave brings one more group, and in the boss stage it calls a dart pack this often while there is room. */
 export const RELAY_PACK_EVERY = 20;
+/** A needlefin counts this share of a ship toward MAX_ENEMIES (a shoal of six, two), and at most this many shoals live. */
+export const FIN_SHARE = 1 / 3;
+export const MAX_SHOALS = 2;
+/** A fin touching the player on a run nips for this (times the damage scale), once a run. */
+export const FIN_NIP = 4;
+const FIN_GAP = 1.5;           // …touching: this close to the hull
 /** The warp gate opens this far from the player, with this radius, and this far clear of rocks and hulks. */
 export const GATE_AHEAD = 400;
 export const GATE_RADIUS = 30;
@@ -78,7 +84,7 @@ export const POINTS = Object.freeze({
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
-  relay: 300, tender: 250,
+  relay: 300, tender: 250, needlefin: 30,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -564,6 +570,7 @@ export function createSim({
       if (limit < 1) return [];
       const look = rng.int(0, 0xffffffff);
       const at = position ?? (ROLE_STATS[role].disguised ? findLurk() : undefined); // a disguised creature lurks ahead
+      if (role === 'needlefin') return spawnShoal(at, quaternion, look);
       const lead = sim.spawnEnemy(role, at, quaternion, look);
       if (!lead) return [];
       const group = [lead];
@@ -984,7 +991,7 @@ export function createSim({
   }
 
   /** The creatures a flare lures: spores, and leeches not latched on. */
-  const lurable = (e) => e.alive && (e.role === 'spore' || (e.role === 'leech' && e.ai.mode !== 'latched'));
+  const lurable = (e) => e.alive && (e.role === 'spore' || e.role === 'needlefin' || (e.role === 'leech' && e.ai.mode !== 'latched'));
   /** The flare creature `e` is lured to while it burns, or null (gone, or its slot reused by a later flare). */
   const lureOf = (e) => (e.ai.lure?.alive && e.ai.lure.id === e.ai.lureId ? e.ai.lure : null);
 
@@ -1230,8 +1237,26 @@ export function createSim({
   /** Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES. */
   function freeEnemies() {
     let n = 0;
-    for (const e of sim.enemies) if (!e.mount && !e.grounded && ROLE_STATS[e.role].moored !== true) n++;
+    for (const e of sim.enemies) if (!e.mount && !e.grounded && ROLE_STATS[e.role].moored !== true) n += e.role === 'needlefin' ? FIN_SHARE : 1;
     return n;
+  }
+
+  /**
+   * A needlefin shoal of SHOAL_SIZE fins of one look round `at` (a spawn point if none), whole or not at all: only with
+   * room for it under MAX_ENEMIES and fewer than MAX_SHOALS live.
+   */
+  function spawnShoal(at, quaternion, look) {
+    const shoals = new Set(sim.enemies.filter((e) => e.alive && e.role === 'needlefin').map((e) => e.ai.shoal));
+    if (shoals.size >= MAX_SHOALS || MAX_ENEMIES - freeEnemies() < SHOAL_SIZE * FIN_SHARE - 1e-9) return [];
+    const center = at ?? findSpawnPoint();
+    if (!center) return [];
+    const fins = [];
+    for (let i = 0; i < SHOAL_SIZE; i++) {
+      const p = center.clone().add(_v.set(((i % 3) - 1) * 6, rng.range(-3, 3), (Math.floor(i / 3) - 0.5) * 6));
+      fins.push(addEnemy('needlefin', p, quaternion, look));
+    }
+    createShoal(fins, randomUnit(rng, new Vector3()));
+    return fins;
   }
 
   /** `sim.calls`: the first standing enemy whose role `calls` reinforcements, or null. Several never stack. */
@@ -2025,6 +2050,12 @@ export function createSim({
           destroy(e, false);
           hurt(player, SPORE_DAMAGE * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), false);
         } else if (e.ai.life <= 0) destroy(e, false);
+      } else if (e.role === 'needlefin') {
+        const s = e.ai.shoal;
+        if (s.mode === 'run' && e.ai.nipped !== s.run && touching(FIN_GAP)) { // once a run, flying on
+          e.ai.nipped = s.run;
+          hurt(player, FIN_NIP * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), false);
+        }
       } else if (e.role === 'mimic') {
         if (e.hidden) {
           e.ai.timer -= dt;

@@ -67,6 +67,10 @@ const ENTRIES = {
     name: 'Mimic', description: 'Looks like a rock and lies still until you come close, then circles you and lunges.',
     tip: 'Before it lunges it slows and turns to face you: that is the moment to move.',
   },
+  needlefin: {
+    name: 'Needlefin', description: 'Small, quick, silver-finned creatures that fly as one shoal of six. The shoal circles you, bunches into a ball, then streams through you in a line: each fin that touches you nips and flies on.',
+    tip: 'The ball tightens and its fins glint together just before the run. Scatter or flak into the ball, or throw flares: each flare lures and burns a fin.',
+  },
   derelict: {
     name: 'Derelict satellite', description: 'A dead satellite tumbling through the sector, one white light still blinking. Shoot it open and it leaves a hull patch one time in three, else a credit chip. Its hull grows with its size.',
     tip: 'A short burst opens one. Fly through what it leaves, but the fight comes first: it pays no score.',

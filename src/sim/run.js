@@ -97,27 +97,29 @@ const MIXES = [
   [['dart', 0.3], ['strafer', 0.2], ['rammer', 0.1], ['minelayer', 0.08], ['sniper', 0.1], ['frigate', 0.08], ['shielder', 0.07], ['gunboat', 0.07]],
 ];
 /** The creatures each environment adds from sector 2 (the belt is the mimics' home; nebulas are mostly creatures). */
+// Each environment's creatures: [role, share, from], `from` the first sector it comes in (CREATURES_FROM if none).
+const CREATURES_FROM = 2;
 const CREATURES = {
   belt: [['mimic', 0.1]],
   nebula: [['jelly', 0.25], ['leech', 0.15]],
   wrecks: [['leech', 0.2], ['mimic', 0.1]],
-  ringed: [['leech', 0.08]],
-  corona: [['jelly', 0.08]],
+  ringed: [['leech', 0.08], ['needlefin', 0.12, 2]],
+  corona: [['jelly', 0.08], ['needlefin', 0.08, 2]],
 };
 
-/** Sector `s`'s role odds in `environment`: the raiders', shrunk to make room for the field's creatures from sector 2. */
+/** Sector `s`'s role odds in `environment`: the raiders', shrunk to make room for the field's creatures (each from its sector). */
 export function roleMix(s, environment = null) {
   const raiders = MIXES[Math.min(s, MIXES.length) - 1];
-  const creatures = s >= 2 && environment ? CREATURES[environment] : NONE;
+  const creatures = environment ? CREATURES[environment].filter(([, , from = CREATURES_FROM]) => s >= from).map(([role, p]) => [role, p]) : NONE;
   const share = 1 - creatures.reduce((n, [, p]) => n + p, 0);
   return [...raiders.map(([role, p]) => [role, p * share]), ...creatures];
 }
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
-const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3 };
+const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1 };
 
 /** What a role counts for toward a wave's size (1 unless listed). */
-export const WAVE_WEIGHT = Object.freeze({ gunboat: 2 });
+export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, needlefin: 3 }); // a needlefin group is a whole shoal
 
 export function pickRole(rng, mix) {
   let x = rng.next();
