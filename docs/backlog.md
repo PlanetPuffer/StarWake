@@ -170,3 +170,8 @@ it), and add new deferred findings here in the PR that defers them.
 - Balance, for the owner: the core's pulse (12 every 3 s, and a shove) is what keeps the inside of the rings from being a safe place to fight from; whether it throws a player out hard enough, or punishes one flying the lane in too close, is not yet judged in play.
 - A blast's splash is not stopped by a ring (no ship stops splash), so flak or a mine on a band can still reach the core or a pylon near it; the rings stop bolts, slugs and the lance only. Say so in play notes if it reads wrong.
 - The ringfort's models (core, rings, pylons, the pylon beams), the rings' turning, the tells and the frame rate with 14 ships and 12 mines are not yet checked in play or on the perf overlay.
+
+## Satellites doubled review
+- Pre-existing: the warp gate's room (`gateRoom` in sim/world.js) counts only what is in `obstacleGrid` (rocks, derelicts, hulks, props, sites) and the bodies, never a ship, so a relay or tender still standing when the gate opens can overlap it; at double size (radius up to 19) more easily. Count a standing moored enemy in `gateRoom`.
+- `isClearSpawn`'s 20 of room past a rock's collision radius covers its drawn bulge (`ROCK_EXTENT`, at most 0.15 × 45 = 6.75) only by margin; count the drawn reach directly if rocks ever grow past about 130 (the hull-clearance test in hostiles.test.js would catch it).
+- Derelicts and the hostile satellites at double size are not yet seen in play: how they read, and how long a radius-20 derelict (hull about 143) takes to open.

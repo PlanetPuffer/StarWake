@@ -20,8 +20,8 @@ export const ROLE_RADIUS = {
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
-  // The hostile satellites, anchored in space.
-  relay: [8, 9.5], tender: [7, 8.5],
+  // The hostile satellites, anchored in space (twice the size they first came at).
+  relay: [16, 19], tender: [14, 17],
 };
 
 /** Half width and half height of a box, chamfer or cylinder part at ship z, after its taper. */

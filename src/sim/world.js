@@ -1197,29 +1197,30 @@ export function createSim({
   }
 
   /**
-   * Clear of rocks, hulks and props; then on a surface, inside the square, under the ceiling and SPAWN_HEIGHT over
-   * the ground; in space, inside the arena and away from the planets and the star's heat.
+   * Room at `p` for something of radius `size` (0 for a flier, which the margins cover): clear of rocks, hulks and
+   * props; then on a surface, inside the square, under the ceiling and SPAWN_HEIGHT over the ground; in space, inside
+   * the arena and away from the planets and the star's heat.
    */
-  function isClearSpawn(p) {
+  function isClearSpawn(p, size = 0) {
     _near.length = 0;
-    obstacleGrid.query(p, 20, _near);
-    if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + 20)) return false;
-    if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + 20)) return false; // nor under a dome
-    if (terrain) return !outsideArena(p, 100) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT;
-    if (p.length() > BOUNDARY_RADIUS - 100) return false;
-    return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50);
+    obstacleGrid.query(p, size + 20, _near);
+    if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + size + 20)) return false;
+    if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + size + 20)) return false; // nor under a dome
+    if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT + size;
+    if (p.length() > BOUNDARY_RADIUS - 100 - size) return false;
+    return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
   }
 
   /**
    * The sector's hostile satellite, if it holds one (see hostiles.js; none on a surface or in a planet sector): placed
-   * clear, HOSTILE_RANGE from the start, all from the hostile satellites' stream.
+   * with room for its largest size, HOSTILE_RANGE from the start, all from the hostile satellites' stream.
    */
   function placeHostile() {
     const role = sector && !terrain ? planHostile(hostileRng, sector.number, plan.environment, sector.planet === true) : null;
     if (!role) return;
     for (let attempt = 0; attempt < 24; attempt++) {
       const p = randomUnit(hostileRng, new Vector3()).multiplyScalar(hostileRng.range(...HOSTILE_RANGE[role])).add(startPoint);
-      if (!isClearSpawn(p)) continue;
+      if (!isClearSpawn(p, ROLE_RADIUS[role][1])) continue;
       addEnemy(role, p, undefined, hostileRng.int(0, 0xffffffff));
       refreshCalls();
       return;

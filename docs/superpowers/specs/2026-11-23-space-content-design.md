@@ -84,7 +84,7 @@ fights you have not had yet.
 ### Derelict satellites (PR 1)
 
 - **What:** dead satellites of 3 designs *(My call)*: a box bus with folded panel wings, a dish on a truss, a long
-  boom with a cracked sphere. Radius 4–10. Dim hulls, one slow-blinking white light, no type colour: scenery.
+  boom with a cracked sphere. Radius 8–20 (4–10 as first built; see the owner change under Built). Dim hulls, one slow-blinking white light, no type colour: scenery.
 - **Placement**, per environment from the `satellites` fork, clear of rocks, hulks and the spawn *(My call)*:
 
   | Environment | Count | Where |
@@ -294,8 +294,8 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   planned in `gen/satellites.js` from the `satellites` fork, so a sector's rocks, hulks and the rest are unchanged.
 - *(My call, while building)* A derelict meets the player's weapons as the matchup table's `structure` class
   (explosive ×1.5 and so on), and the player's missiles, flak and mines reach it as they reach a structure; a rock
-  still takes raw damage, and still stops ordnance unhurt. Its entry quotes the hull at radius 7, the middle of
-  4–10.
+  still takes raw damage, and still stops ordnance unhurt. Its entry quotes the hull at radius 14, the middle of
+  8–20 (radius 7, the middle of 4–10, before the owner change below).
 - *(My call, while building)* Its drop comes from a fork of its own, `derelict drops`, so breaking one shifts no
   kill's drop.
 - *(My call, while building)* The blinking lights draw as a fourth InstancedMesh beside the three designs: four draw
@@ -463,6 +463,22 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   there, a player loses 12 every 3 s.
 - *(My call)* At its cap of 12 mines, the core holds its next shell 1 s off, so its glow comes only before a shell it
   will sow; it sows that 1 s after one of its mines goes.
+
+### Owner change: satellites doubled
+
+- The owner played them, found every satellite too small, and chose "double them all": derelicts radius 4–10 →
+  8–20, the relay 8–9.5 → 16–19 and the tender 7–8.5 → 14–17. A derelict's hull still follows `rockHp` at its
+  radius, so a bigger one takes longer to open (the owner was told). Its Encounters entry quotes, and its model
+  shows, radius 14 (`SATELLITE_MIDDLE`, the middle of `SATELLITE_RADIUS`).
+- Derelict placement needed no new numbers: its clearances (the field's edge, the spawn's 60, the rocks, hulks and
+  each other by `ROCK_EXTENT`, the star's heat) all count the derelict's own radius, and every environment still
+  places its full count. The sampler's draws round a hulk or rock (15 and 20 out from its surface, plus the spread)
+  are filtered by those clearances, so they stand.
+- Found while building: a hostile satellite's placement left 20 round the point for every spawn, room for a flier,
+  so at double size a relay could stand a few units inside a large rock's drawn shape (4 of 2,596 placements in a
+  probe). Placement now asks for room for the role's largest radius as well (`isClearSpawn(p, size)`; fliers pass
+  none and are unchanged). The stand-off ranges stand: a relay 500–750 (inside the lock's 800), a tender 250–450,
+  and the tender's shell of 90–150 rests well outside a radius-17 hull.
 
 ## Calls for the owner to check
 

@@ -39,7 +39,7 @@ function bot(sim) {
 
 const finite = (v3) => Number.isFinite(v3.x) && Number.isFinite(v3.y) && Number.isFinite(v3.z);
 const facing = (from, to) => new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, new Vector3(0, 1, 0)));
-const largestRock = (sim) => sim.asteroids.reduce((a, b) => (b.radius > a.radius ? b : a));
+const largestRock = (sim) => sim.asteroids.filter((a) => !a.satellite).reduce((a, b) => (b.radius > a.radius ? b : a)); // not a derelict
 
 /**
  * Shoot `rock` from above until it breaks and return the pieces it split into. Pieces overlap, so a smaller rock

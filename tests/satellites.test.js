@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ENVIRONMENTS, STAR_HEAT_RANGE, planSector } from '../src/gen/scene.js';
 import { CLEAR_RADIUS, FIELD_RADIUS, ROCK_EXTENT } from '../src/gen/field.js';
 import { hulkSpheres } from '../src/gen/hulks.js';
-import { SATELLITE_COUNTS, SATELLITE_DESIGNS } from '../src/gen/satellites.js';
+import { SATELLITE_COUNTS, SATELLITE_DESIGNS, SATELLITE_RADIUS } from '../src/gen/satellites.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const len = (a) => Math.hypot(...a);
@@ -13,6 +13,7 @@ test('three designs, and a count range for every environment', () => {
   assert.deepEqual(SATELLITE_DESIGNS, ['bus', 'dish', 'boom']);
   assert.deepEqual(SATELLITE_COUNTS, { wrecks: [6, 9], ringed: [4, 6], belt: [3, 5], nebula: [2, 4], corona: [2, 3] });
   assert.deepEqual(Object.keys(SATELLITE_COUNTS).sort(), [...ENVIRONMENTS].sort());
+  assert.deepEqual(SATELLITE_RADIUS, [8, 20], 'twice the size they first came at (4 to 10)');
 });
 
 test('each environment holds its count of derelicts (all of them, nearly always), twice that in a salvage field', () => {
@@ -33,14 +34,14 @@ test('each environment holds its count of derelicts (all of them, nearly always)
   }
 });
 
-test('every derelict is one of the designs, radius 4 to 10, inside the field and clear of the spawn, the rocks, the hulks and each other', () => {
+test('every derelict is one of the designs, radius 8 to 20, inside the field and clear of the spawn, the rocks, the hulks and each other', () => {
   for (const env of ENVIRONMENTS) {
     for (let seed = 1; seed <= 30; seed++) {
       const plan = planSector(seed, env, { salvage: true });
       const hulks = hulkSpheres(plan.wrecks);
       for (const [i, s] of plan.satellites.entries()) {
         assert.ok(SATELLITE_DESIGNS.includes(s.design));
-        assert.ok(s.radius >= 4 && s.radius <= 10, `${s.radius}`);
+        assert.ok(s.radius >= 8 && s.radius <= 20, `${s.radius}`);
         assert.ok(len(s.pos) <= FIELD_RADIUS && len(s.pos) - s.radius >= CLEAR_RADIUS, `${env} ${seed}: out of place`);
         for (const o of [...plan.asteroids, ...hulks, ...plan.satellites.slice(i + 1)]) {
           assert.ok(dist(o.pos, s.pos) >= (o.radius + s.radius) * ROCK_EXTENT, `${env} ${seed}: a derelict touches something`);
@@ -235,4 +236,14 @@ test("the derelict's Encounters model steps through its three designs", async ()
   assert.equal(encounterDesigns('derelict'), 3);
   assert.deepEqual([0, 1, 2, 3].map((k) => encounterModel('derelict', k).object.userData.design), ['bus', 'dish', 'boom', 'bus']);
   assert.ok(encounterModel('derelict', 0).radius > 0);
+});
+
+test("the derelict's entry quotes a middling one, radius 14 (the middle of 8 to 20), and its model is drawn that size", async () => {
+  const { encounterFacts } = await import('../src/sim/encounterfacts.js');
+  const { encounterModel } = await import('../src/render/encountermodel.js');
+  assert.equal(encounterFacts('derelict').hull, Math.round(rockHp(14)));
+  for (let k = 0; k < SATELLITE_DESIGNS.length; k++) {
+    const { radius } = encounterModel('derelict', k);
+    assert.ok(radius > 10 && radius < 17, `design ${k}: radius ${radius.toFixed(2)}`); // its box's sphere: 12 to a little past 14 by design
+  }
 });

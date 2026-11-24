@@ -7,7 +7,10 @@ import { add, basis, dist, gaussian, len, scale, unitVector } from './geom.js';
 export const SATELLITE_DESIGNS = Object.freeze(['bus', 'dish', 'boom']);
 /** How many derelicts each environment holds, [fewest, most] (twice as many in a salvage field). */
 export const SATELLITE_COUNTS = Object.freeze({ wrecks: [6, 9], ringed: [4, 6], belt: [3, 5], nebula: [2, 4], corona: [2, 3] });
-const RADIUS = [4, 10];
+/** A derelict's radius, [smallest, largest]; its hull grows with it (a rock's hit points at that radius). */
+export const SATELLITE_RADIUS = Object.freeze([8, 20]);
+/** A middling derelict's radius: the one its Encounters entry quotes and shows. */
+export const SATELLITE_MIDDLE = (SATELLITE_RADIUS[0] + SATELLITE_RADIUS[1]) / 2;
 const SPIN = [0.04, 0.2];   // radians a second: a slow tumble
 const RING_HALF = 30;       // how far off the ring plane a ringed giant's derelicts drift
 const ATTEMPTS = 40;
@@ -64,7 +67,7 @@ export function planSatellites(r, env, { rocks = [], hulks = [], normal = null, 
   const draw = sampler(r, env, { rocks, hulks, normal, clouds });
   const placed = [];
   for (let i = 0; i < count; i++) {
-    const radius = r.range(RADIUS[0], RADIUS[1]);
+    const radius = r.range(...SATELLITE_RADIUS);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const pos = draw();
       const l = len(pos);
