@@ -101,7 +101,7 @@ function salvageDrops() {
   return drops(events.filter((e) => e.type !== 'drop' || e.salvage));
 }
 
-// Pinned from the sim before consumables dropped (main at 55b9432).
+// Pinned from the sim before consumables dropped (main at 55b9432), in a plain sector and in a salvage field.
 const TODAY = {
   kills: [
     ['hull',0,0,-81.1], ['credits',0,0,-81.7], ['hull',0,0,-82.8], ['credits',0,0,-83.4], ['credits',0,0,-84],
@@ -135,20 +135,60 @@ const TODAY = {
     ['credits',75.7,-51.1,-257.1], ['credits',-62.5,-41.6,-171.9], ['credits',64.9,-23.9,133.3],
     ['credits',-63.7,79.3,336.1], ['credits',53.4,73.7,462.3], ['credits',79.8,-60,756.2],
   ],
+  salvageKills: [
+    ['credits',0,0,-80], ['hull',0,0,-81.1], ['credits',0,0,-81.7], ['hull',0,0,-82.8], ['credits',0,0,-83.4],
+    ['credits',0,0,-84], ['credits',0,0,-84.5], ['hull',0,0,-85.1], ['credits',0,0,-86.2], ['hull',0,0,-86.8],
+    ['credits',0,0,-87.4], ['hull',0,0,-87.9], ['credits',0,0,-88.5], ['hull',0,0,-89.1], ['credits',0,0,-89.6],
+    ['hull',0,0,-90.2], ['credits',0,0,-90.8], ['credits',0,0,-91.3], ['credits',0,0,-93], ['credits',0,0,-94.2],
+    ['credits',0,0,-94.7], ['credits',0,0,-95.3], ['credits',0,0,-96.4], ['credits',0,0,-97.6], ['hull',0,0,-98.7],
+    ['credits',0,0,-99.3], ['credits',0,0,-99.8], ['hull',0,0,-101], ['credits',0,0,-102.1], ['credits',0,0,-102.7],
+    ['credits',0,0,-103.2], ['credits',0,0,-104.4], ['credits',0,0,-106.1], ['credits',0,0,-106.6],
+    ['credits',0,0,-107.2], ['credits',0,0,-108.3], ['credits',0,0,-108.9], ['hull',0,0,-110], ['credits',0,0,-110.6],
+    ['credits',0,0,-111.2], ['hull',0,0,-112.3], ['hull',0,0,-112.9], ['credits',0,0,-113.4],
+  ],
+  salvageDerelicts: [
+    ['hull',559.6,151.6,-59.2], ['credits',411.9,-172.9,-370.3], ['hull',780.4,142.2,19.9],
+    ['credits',521.4,82.2,-430.9], ['credits',657.4,87.6,209.7], ['credits',-212.5,24.7,-336.7],
+    ['hull',-371.9,-60.1,-193.1], ['credits',242.6,-50.9,159], ['hull',592.3,139.1,4], ['hull',767.6,-8,-28.7],
+    ['credits',242.8,108.5,134.4], ['hull',272.6,70.1,28.5], ['credits',-320.1,4.2,-125.7],
+    ['hull',-560,-174.3,-58.7], ['hull',-227.4,-252.5,395.5], ['credits',-363.3,-179,528.9],
+    ['credits',-421.7,-246,298.9], ['credits',-307.4,-261.3,-86], ['credits',-304.3,-208.3,240.3],
+    ['credits',-299.6,153.7,-257.9], ['credits',-421.8,-316.1,191.2], ['credits',-529.6,27,131.5],
+    ['hull',-314.6,-340.4,495.2], ['hull',-472.2,-138.5,142.8], ['credits',-260.4,122.9,-429.7],
+    ['hull',-455.8,-168.3,176.1], ['credits',124.1,12.3,573.1], ['credits',-285.5,-300.7,431.9],
+    ['credits',-341.9,-0.9,-387.9], ['credits',-195,-249.9,483.8], ['credits',201.7,210.8,126],
+    ['hull',113.7,283.3,-405.6], ['credits',248.5,280.5,46.1], ['credits',60.4,30.4,234],
+    ['hull',-240.9,268.3,-380.3], ['credits',-429.4,-224,363.5], ['hull',165.1,58.8,481.8],
+    ['hull',-414.9,-119.3,249.9], ['hull',99.3,264.4,-72.2], ['hull',25.5,249.8,-116.7],
+    ['credits',-39.5,-22.1,-570.9], ['credits',-300.9,-198.8,449.9], ['credits',-402.9,-238.3,388.9],
+    ['credits',663.1,-141,353.6], ['credits',73.7,14.7,-227.3], ['credits',548.8,-38.8,336.1],
+    ['credits',-379.1,-145.2,302.2], ['credits',326.5,247.7,96.3], ['hull',467.4,114.9,-344.1],
+    ['hull',582.2,155.1,-46.8], ['hull',177.9,-377,290.5], ['credits',166.6,-114.2,331.6],
+    ['credits',-224.7,-351.4,-365.9], ['credits',-391.9,15.9,-28.1], ['credits',554.7,150.8,-250.9],
+    ['hull',-370.1,-552.5,-214.2], ['hull',-690.9,-311.7,-95.3], ['credits',-561.8,26.2,-64.7],
+    ['credits',113,-438.6,246.2], ['credits',108.1,-174.6,105.2], ['credits',514.9,-130.6,363.9],
+    ['credits',-497.2,-269.3,-237.9], ['credits',476.2,-194,105.9], ['hull',178.1,-137.9,-604.5],
+    ['credits',-500.4,-372.6,-351.8], ['credits',653.9,-276,463], ['credits',-344.6,-252.8,-318.4],
+    ['credits',575,-124.7,99.1], ['credits',31.6,-0.8,-490.3], ['hull',-519,-288,-376.8],
+    ['credits',648.4,-252.3,91.2], ['credits',347.6,-150.4,-633.4], ['credits',380.9,-12.2,-171.9],
+    ['credits',54.4,38.1,-502.9],
+  ],
 };
 
-test("a kill's drops are today's: every plain kill's and every elite's chip, where and as before", () => {
+test("a kill's drops are today's: every plain kill's and every elite's chip, where and as before, in a salvage field too", () => {
   assert.deepEqual(killDrops().filter(([kind]) => kind !== 'consumable'), TODAY.kills);
+  assert.deepEqual(killDrops('salvage').filter(([kind]) => kind !== 'consumable'), TODAY.salvageKills);
 });
 
-test("a derelict's drop is today's, but for a chip turned into a consumable", () => {
-  const now = derelictDrops();
-  assert.equal(now.length, TODAY.derelicts.length);
-  now.forEach(([kind, ...pos], i) => {
-    const [was, ...wasAt] = TODAY.derelicts[i];
-    assert.deepEqual(pos, wasAt);
-    assert.ok(kind === was || (kind === 'consumable' && was === 'credits'), `derelict ${i}: ${kind}, was ${was}`);
-  });
+test("a derelict's drop is today's, but for a chip turned into a consumable, in a salvage field too", () => {
+  for (const [now, today] of [[derelictDrops(), TODAY.derelicts], [derelictDrops('salvage'), TODAY.salvageDerelicts]]) {
+    assert.equal(now.length, today.length);
+    now.forEach(([kind, ...pos], i) => {
+      const [was, ...wasAt] = today[i];
+      assert.deepEqual(pos, wasAt);
+      assert.ok(kind === was || (kind === 'consumable' && was === 'credits'), `derelict ${i}: ${kind}, was ${was}`);
+    });
+  }
 });
 
 test('the salvage that drifts in is today\'s, where and when it was, but for a piece turned into a consumable', () => {

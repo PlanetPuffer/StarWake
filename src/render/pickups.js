@@ -1,6 +1,5 @@
 // Drops: small spinning, bobbing gems where the sim's pickups float — green hull patches, gold credit chips and violet
-// consumables —
-// each with a soft additive shell. They blink through their last seconds before they fade.
+// consumables — each with a soft additive shell. They blink through their last seconds before they fade.
 import * as THREE from 'three';
 
 const COLORS = { hull: new THREE.Color(0x6dff9a), credits: new THREE.Color(0xffd25a), consumable: new THREE.Color(0xb48cff) };

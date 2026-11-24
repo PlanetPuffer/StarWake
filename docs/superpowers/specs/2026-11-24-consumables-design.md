@@ -410,6 +410,8 @@ Still the designer's calls:
   It is one `supply` event, its message shown between the clear's line and the gate's: "+1 REPAIR KIT", or
   "+1 REPAIR KIT · TO STOCK" with no room. A pickup with no room says the same.
 - **The freighter's seam:** the world's `deliver(id)` is how a consumable reaches you with no pickup. The allies
-  design's saved freighter calls it when it lands; nothing is written for it now.
+  design's saved freighter calls it when it lands; nothing is written for it now. The `supply` event carries no
+  source, and `main.js` times its message for the boss (between the clear's line and the gate's), so the freighter's
+  PR gives its delivery its own timing.
 - *(My call, while building)* A salvage piece's roll is made only when the piece is sent (a clear spot found), as its
   hull-or-chip roll is.

@@ -851,11 +851,13 @@ All notable changes to Starwake are recorded here. The format follows
     Picked up, it joins your carry under its cap or in a free kind slot;
     with no room it goes to your stock when the run banks, dying included
     ("+1 SCANNER PULSE · TO STOCK"). A drop is never wasted.
-  - Every sector's boss delivers one straight into your carry as it falls,
-    announced after the sector clear ("+1 REPAIR KIT"), with no pickup to
-    chase.
-  - A given seed's hull patches and chips drop where and as before, but for
-    the chips and salvage that became consumables.
+  - Every sector's boss delivers one as it falls, announced after the sector
+    clear ("+1 REPAIR KIT"), with no pickup to chase: straight into your
+    carry, or to your stock when it has no room.
+  - A given seed's drops are rolled as before: every hull patch and chip
+    comes where it did, but for the chips and salvage that became
+    consumables. Consumables share the drop pool (12 at once), so in a crowded
+    fight a later drop can find it full where it once had room.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

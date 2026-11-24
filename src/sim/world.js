@@ -119,7 +119,7 @@ export const MAX_PICKUPS = 12;
 // Twists (see twists.js), in a sector's space legs.
 export const ION_REGEN = 0.5;     // an ion storm: the shield recharges at this share of its rate
 export const DERELICT_HULL = 3;   // a derelict's drop is a hull patch one time in this many, else a credit chip
-export const SALVAGE_DROPS = 2;   // a salvage field: kills drop this many times as often (and elites and derelicts consumables)…
+export const SALVAGE_DROPS = 2;   // a salvage field: kills drop this many times as often, as do consumables from elites and derelicts…
 export const SALVAGE_EVERY = 6;   // …and a piece of salvage drifts in this often (seconds) through the waves…
 const SALVAGE_NEAR = 70;          // …this far from the ship…
 const SALVAGE_FAR = 120;
@@ -578,7 +578,7 @@ export function createSim({
       const started = sim.phase === 'arrive' ? -1 : sim.waveIndex;
       return queue.some((g) => g.ace) || waves.some((w, i) => i > started && w.some((g) => g.ace));
     },
-    pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', pos: new Vector3(), vel: new Vector3(), life: 0, alive: false, salvage: false })),
+    pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', item: null, pos: new Vector3(), vel: new Vector3(), life: 0, alive: false, salvage: false })),
     spawnTimer: 0,
     calls: null, // the role standing that calls reinforcements (a relay, a radar dish), or null: see refreshCalls
     callTimer: RELAY_PACK_EVERY, // in the boss stage, until a standing caller's next dart pack
@@ -1758,7 +1758,7 @@ export function createSim({
 
   /**
    * A consumable of `id` delivered straight to the player (see supply), with no pickup to chase, since a guaranteed
-   * drop must never fade in a hard fight: the sector boss's. (The allies design's saved freighter delivers this way.)
+   * drop must never fade in a hard fight: the sector boss's (and, once the allies design lands, a saved freighter's).
    */
   function deliver(id) {
     emit({ type: 'supply', id, stowed: supply(id) });

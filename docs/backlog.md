@@ -124,7 +124,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Tests
 
-
 ## The city (PR 4a review)
 - Avenues run into the arcology's base and across site and district pads: neither is snapped to the block grid, so asphalt and its dashes run under them. Snap them to a block's lot, or have the streets shader skip a pad.
 
@@ -229,3 +228,8 @@ it), and add new deferred findings here in the PR that defers them.
   an event; an event for each would let the test read the event stream alone.
 - The beam tower takes the stand-in to its floor at about 16 s with its real beam. Nothing breaks (the floor holds),
   but its show spends its last 24 s at the floor; a shorter pass under the beam, or a loop sized per entry, would fix it.
+
+## Consumables, part 3
+- `run.js` sums the stowed consumables with `addDefeats` (encounters.js), documented as summing defeat records; it is a generic count sum, so renaming it (`addCounts`) and its callers would say what it is. Its own change, since it touches the encounters code.
+- The drops are not yet checked in the browser: the violet gem beside the others, the elite's consumable a radius above its chip, and the boss's "+1 …" line between the clear's and the gate's (the sector-clear line now shows 1.4 s of its 2.5 s before it).
+- Consumable pickups share the 12-slot pool (`MAX_PICKUPS`); in a crowded salvage-field fight a gem can take the slot a chip or hull patch would have had. If play shows it, give the pool a few more slots.

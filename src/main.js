@@ -251,9 +251,11 @@ function route(ev) {
       hud.message(ev.kind === 'consumable' ? supplyText(ev.item, ev.stowed) : ev.kind === 'hull' ? 'HULL PATCHED' : `+${CHIP_CREDITS} CREDITS`, 1.2);
       audio.pickup(ev.kind);
       break;
-    case 'supply': // the boss's, as the sector clears: after its line, before the gate's
-      after(SUPPLY_NOTE_DELAY, () => hud.message(supplyText(ev.id, ev.stowed), GATE_NOTE_DELAY - SUPPLY_NOTE_DELAY));
-      audio.pickup('consumable');
+    case 'supply': // only the boss's yet, as the sector clears: timed between the clear's line and the gate's
+      after(SUPPLY_NOTE_DELAY, () => {
+        hud.message(supplyText(ev.id, ev.stowed), GATE_NOTE_DELAY - SUPPLY_NOTE_DELAY);
+        audio.pickup('consumable');
+      });
       break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;

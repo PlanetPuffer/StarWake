@@ -336,10 +336,10 @@ export function advanceRun(run, sim, card) {
 
 /**
  * The run after a leg of a planet sector (`sim`), going on to `leg`: the score, the hull (unrepaired), the selected
- * secondary and the consumables carried as across a warp, the leg's kills, defeats, chips and stowed consumables banked, and in `carry`
- * for the next leg's sim the shield, boost, combo and flawless state, the sector's loadout as it was armed and left
- * (each secondary's charges and recharge, each module running or cooling down, the nova), and the seconds left of a
- * running overcharge and scan.
+ * secondary and the consumables carried as across a warp, the leg's kills, defeats, chips and stowed consumables
+ * banked, and in `carry` for the next leg's sim the shield, boost, combo and flawless state, the sector's loadout as it
+ * was armed and left (each secondary's charges and recharge, each module running or cooling down, the nova), and the
+ * seconds left of a running overcharge and scan.
  */
 export function foldLeg(run, sim, leg) {
   const { dmg, flight, secondaries, modules, novaArmed, overcharge } = sim.player;
@@ -429,8 +429,8 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
 /**
  * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
  * earned); the best score rises unless the run was assisted; what the run defeated is added to the record; the
- * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock). Null when the run was already
- * banked.
+ * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock). Null when the
+ * run was already banked.
  */
 export function endRun(run, sim, progress) {
   if (run.over) return null;
@@ -442,7 +442,8 @@ export function endRun(run, sim, progress) {
   return {
     run: { ...run, over: true },
     progress: {
-      ...progress, credits: progress.credits + credits, best, stock: bankStock(progress.stock, run.took, sim.player.consumables, addDefeats(run.stowed, sim.stowed)),
+      ...progress, credits: progress.credits + credits, best,
+      stock: bankStock(progress.stock, run.took, sim.player.consumables, addDefeats(run.stowed, sim.stowed)),
       defeated: addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated)),
       elites: addDefeats(progress.elites, addDefeats(run.elites, sim.elites)),
     },

@@ -54,8 +54,8 @@ export function walletOf(run, sim, progress) {
 /**
  * Why one of `id` can't be bought now, or null when it can: 'unknown' when this warp doesn't offer it, 'full' when
  * the kind is carried at the ship's cap of each, 'slots' when it is not carried and every kind slot is taken (see
- * consumables.js carryRefusal), and
- * 'credits' when its price is above the wallet. The carry is checked first, since no credits would get past it.
+ * consumables.js carryRefusal), and 'credits' when its price is above the wallet. The carry is checked first, since no
+ * credits would get past it.
  */
 export function offerRefusal(run, sim, progress, id) {
   const offer = warpOffers(run).find((o) => o.id === id);
