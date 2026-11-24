@@ -491,8 +491,9 @@ All notable changes to Starwake are recorded here. The format follows
 - **Kits:** an elite wave's raiders and a bounty's ace fight with your own
   weapons. Each carries a kit drawn for its role: a dart, strafer or gunboat
   trades its guns for a pulse blaster, scatter gun or rail driver, dealing
-  1.25 times its role's damage per second, and every kit holds a secondary from
-  your roster (an ace two, at a higher level, with two charges).
+  1.25 times its role's damage per second. Every kit holds one secondary and
+  one module from your roster, never more (an ace's at a higher level, its
+  secondary with two charges), and an ace also carries a shield.
   - Each secondary fires by a rule, with a tell: a seeker or swarm locks or
     paints you inside its cone, slower than you lock, and LOCK blinks under
     your reticle while it does; flak fires when you are dead ahead, a mine
@@ -505,16 +506,24 @@ All notable changes to Starwake are recorded here. The format follows
   - Nothing locks or fires at you while you are cloaked or in a storm, and
     elites take turns: one kit secondary every 1.5 s between them (an ace does
     not wait its turn).
-  - An ace also carries a support item. **Repair** heals over 3 s once it is
-    down to half its hull, with green sparks. **Overdrive** starts once you are
-    in its sights and fires its primary 1.6 times as fast for its run, its
-    guns glowing; a sniper
-    or frigate ace, with no primary, never carries one. The **bulwark** gives
-    it a bigger shield that is slow to come back. The **nova** bursts on you
-    when its shield breaks, and its rim flickers as the shield nears zero.
+  - The module is one of three. **Flares:** as one of your homing missiles
+    closes on it, the elite throws three flares that pull your missiles off
+    it, two throws (an ace three) at least 8 s apart, never recharged; a
+    stunned elite cannot throw, and your EMP douses its flares. Its flares
+    lure only your missiles and stop none of your other shots. **Repair**
+    heals over 3 s once it is down to half its hull, with green sparks.
+    **Overdrive** starts once you are in its sights and fires its primary 1.6
+    times as fast for its run, its guns glowing; a ship with no primary never
+    carries one.
+  - A kit EMP also answers your missiles: with one of them inside its reach
+    and you outside it, it pulses at once and wipes it.
+  - An ace's shield is a **bulwark**, bigger and slow to come back, or a
+    **nova**, which bursts on you when it breaks, its rim flickering as it
+    nears zero.
   - Elites and aces show it: white wingtip strobes and a rim that pulses
-    brighter. A kitted target's rank and kit are named under its bracket
-    (ELITE · SCATTER GUN · SEEKER MISSILE).
+    brighter. A kitted target's rank and kit are named under its bracket, a
+    pip for each flare throw left (ELITE · SCATTER GUN · SEEKER MISSILE ·
+    FLARES ●●).
   - A seeker or swarm locking you is marked with a red chevron over it, or an
     edge arrow when it is out of view. A warning beep quickens and climbs as
     its lock closes.
