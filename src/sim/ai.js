@@ -283,16 +283,16 @@ function randomUnit(rng, out) {
 
 /**
  * What the enemies fly at: the player while they can see them; where they last saw them while the player is
- * cloaked; otherwise (the player is dead) the start point, to loiter there.
+ * unseen (cloaked, or in a sandstorm); otherwise (the player is dead) the start point, to loiter there.
  */
 export function target(sim) {
   const p = sim.player;
   if (!p.alive) return { position: sim.startPoint, velocity: sim.zero };
-  return p.cloaked ? { position: sim.lastSeen, velocity: sim.zero } : p.flight;
+  return p.unseen ? { position: sim.lastSeen, velocity: sim.zero } : p.flight;
 }
 
-/** The enemies can see the player: alive and not cloaked. Only then do they fire, charge or boost at them. */
-const visible = (sim) => sim.player.alive && !sim.player.cloaked;
+/** The enemies can see the player: alive and not unseen. Only then do they fire, charge or boost at them. */
+const visible = (sim) => sim.player.alive && !sim.player.unseen;
 
 function steer(ship, sim, seekDir, avoidWeight) {
   _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid), avoidWeight);

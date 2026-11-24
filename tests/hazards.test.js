@@ -102,3 +102,124 @@ test('a gust is told 1.5 s before it blows, and blows for 1.2 s, across the grou
   assert.ok(runs.length >= 3);
   for (const r of runs) assert.ok(Math.abs(r - GUST_TIME) < DT + 1e-9, `a gust blew ${r.toFixed(3)} s`);
 });
+
+// In the sim.
+const { Vector3 } = await import('three');
+const { createSim } = await import('../src/sim/world.js');
+const { target } = await import('../src/sim/ai.js');
+const { controls } = await import('./simkit.js');
+const { GEYSER, STORM_TOP } = await import('../src/sim/hazards.js');
+const hp = (ship) => ship.dmg.shield + ship.dmg.hull;
+
+/** Steps `sim` for `seconds`, the player held at `at` (if given) looking along -z; the events. */
+function hold(sim, seconds, at = null, extra = {}) {
+  const events = [];
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    if (at) {
+      sim.player.flight.position.copy(at);
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.player.flight.quaternion.identity();
+    }
+    sim.step(DT, controls(sim, { aimDir: new Vector3(0, 0, -1), ...extra }));
+    events.push(...sim.drainEvents());
+  }
+  return events;
+}
+/** A storm of `sim`'s, standing still over (x, z). */
+function stormAt(sim, x, z) {
+  const s = sim.hazards.storms[0];
+  Object.assign(s, { x, z, vx: 0, vz: 0, radius: 200 });
+  for (const o of sim.hazards.storms.slice(1)) Object.assign(o, { x: 1500, z: 1500, vx: 0, vz: 0 });
+  return s;
+}
+
+test('in a sandstorm the player is unseen: the enemies hold fire and make for where they last saw them', () => {
+  const sim = createSim({ seed: 1, surface: { biome: 'desert' } });
+  sim.invincible = true;
+  const at = sim.player.flight.position.clone();
+  at.y = sim.terrain.surfaceAt(at.x, at.z) + 120;
+  const dart = sim.spawnEnemy('dart', at.clone().add(new Vector3(0, 0, -600)));
+  stormAt(sim, at.x + 3000, at.z); // away
+  const seen = hold(sim, 7, at);
+  assert.equal(sim.player.unseen, false);
+  assert.ok(seen.some((e) => e.type === 'shot' && e.owner === 'enemy'), 'the dart never fired at a seen player');
+  stormAt(sim, at.x, at.z);
+  hold(sim, DT, at);
+  const last = sim.lastSeen.clone();
+  const hidden = hold(sim, 7, at);
+  assert.equal(sim.player.unseen, true);
+  assert.ok(!hidden.some((e) => e.type === 'shot' && e.owner === 'enemy'), 'an enemy fired into the storm');
+  assert.ok(target(sim).position.distanceTo(last) < 1e-6, 'the enemies still make for the player');
+  assert.ok(dart.alive);
+  stormAt(sim, at.x + 3000, at.z);
+  hold(sim, DT, at);
+  assert.equal(sim.player.unseen, false, 'still unseen out of the storm');
+  const over = at.clone();
+  over.y = sim.terrain.surfaceAt(over.x, over.z) + STORM_TOP + 50;
+  stormAt(sim, at.x, at.z);
+  hold(sim, DT, over);
+  assert.equal(sim.player.unseen, false, 'unseen over the top of a storm');
+});
+
+test('no target is made into or out of a sandstorm', () => {
+  const sim = createSim({ seed: 1, surface: { biome: 'desert' } });
+  sim.invincible = true;
+  const at = sim.player.flight.position.clone();
+  at.y = sim.terrain.surfaceAt(at.x, at.z) + 120;
+  const ahead = at.clone().add(new Vector3(0, 0, -400));
+  const dart = sim.spawnEnemy('dart', ahead);
+  const step = (storm) => {
+    if (storm) stormAt(sim, storm.x, storm.z);
+    dart.flight.position.copy(ahead);
+    hold(sim, DT, at);
+    return sim.player.target;
+  };
+  assert.equal(step({ x: at.x + 3000, z: at.z }), dart, 'no target in clear air');
+  assert.equal(step({ x: ahead.x, z: ahead.z }), null, 'a target made into a storm');
+  assert.equal(step({ x: at.x, z: at.z + 150 }), null, 'a target made out of a storm'); // the player at its edge, inside
+  assert.equal(step({ x: at.x + 3000, z: at.z }), dart);
+});
+
+test("a geyser's fire hurts every ship in its column, untyped, and nothing over its top or while it only glows", () => {
+  const sim = createSim({ seed: 1, surface: { biome: 'lava' } });
+  const v = sim.hazards.vents[0];
+  for (const o of sim.hazards.vents) Object.assign(o, { phase: 'idle', timer: 1e9 });
+  Object.assign(v, { phase: 'tell', timer: 5 });
+  const inside = new Vector3(v.x, v.y + 60, v.z), full = hp(sim.player);
+  hold(sim, 1, inside);
+  assert.equal(hp(sim.player), full, 'a glowing vent burnt');
+  Object.assign(v, { phase: 'burn', timer: 5 });
+  hold(sim, 1, inside);
+  const took = full - hp(sim.player);
+  assert.ok(Math.abs(took - GEYSER.dps) < 3, `the fire took ${took.toFixed(1)} in a second`);
+  const before = hp(sim.player);
+  hold(sim, 1, new Vector3(v.x, v.y + GEYSER.height + 30, v.z));
+  assert.equal(hp(sim.player), before, 'the fire reached over its top');
+  const dart = sim.spawnEnemy('dart', new Vector3(v.x + 1000, v.y + 60, v.z));
+  const dartFull = hp(dart);
+  for (let i = 0; i < 30; i++) {
+    dart.flight.position.set(v.x, v.y + 80, v.z);
+    dart.flight.velocity.set(0, 0, 0);
+    hold(sim, DT, new Vector3(v.x + 1000, v.y + 200, v.z));
+  }
+  assert.ok(hp(dart) < dartFull, 'the fire spared an enemy');
+});
+
+test('a gust shoves the player along the wind and does no harm', () => {
+  const drift = (blow) => {
+    const sim = createSim({ seed: 1, surface: { biome: 'ice' } });
+    const g = sim.hazards.gust;
+    Object.assign(g, blow ? { phase: 'blow', timer: 1.2, dir: [0, 1] } : { phase: 'idle', timer: 1e9 });
+    const at = sim.player.flight.position.clone();
+    at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;
+    sim.player.flight.position.copy(at);
+    sim.player.flight.velocity.set(0, 0, 0);
+    const full = hp(sim.player);
+    hold(sim, 1);
+    return { dz: sim.player.flight.position.z - at.z, dx: sim.player.flight.position.x - at.x, hurt: full - hp(sim.player) };
+  };
+  const calm = drift(false), gust = drift(true);
+  assert.ok(gust.dz - calm.dz > 15, `the gust moved the ship ${(gust.dz - calm.dz).toFixed(1)}`);
+  assert.ok(Math.abs(gust.dx - calm.dx) < 1, 'the gust moved the ship across the wind');
+  assert.equal(gust.hurt, 0);
+});
