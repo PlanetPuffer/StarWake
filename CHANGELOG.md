@@ -711,6 +711,39 @@ All notable changes to Starwake are recorded here. The format follows
     opens.
   - It has a hull of 120 and pays 220 points. The Encounters tab's Creatures
     section gains it; the header counts 33.
+- **The ringfort, the fourth boss.** A gold station, from sector 4 (sectors
+  from 4 draw their boss from all four), announced by
+  `WARNING · RINGFORT INBOUND`.
+  - A core about 60 across with two rings round it, turning counter to each
+    other at 10°/s: the inner ring lies flat, the outer flat or crossed at
+    right angles. Each ring's dark quarter carries no guns; the gaps line up
+    9 s into the fight and every 18 s after, opening a blind lane to the core.
+  - Four turrets ride each ring, each firing within 60° of a line tipped 45°
+    toward one face of the ring or the other.
+  - A ring stops every shot, a rail slug and the lance too, and takes
+    nothing (your hits read weak); a blast's splash still reaches what is
+    near it. It is never targeted, pushes you out and breaks the rocks it
+    meets.
+  - Inside its radius, where no turret faces, its core pulses every 3 s
+    while you stay, glowing for a second first: a jelly's shock ring, 12
+    (times the damage scale) and a shove outward.
+  - **Shield pylons.** Three pylons (hull 150, shield 50) stand between the
+    rings, each beaming to the core. While any stands, the core takes 40% of
+    the damage and its shield (200) refills; each one destroyed takes 12% of
+    the core's hull.
+  - It holds station, turning 3°/s so the lane comes round, and drifts after
+    you at up to 12/s while you are more than 500 away.
+  - Phases: at 60% hull its rings turn at 18°/s and its turrets fire faster
+    (`RINGFORT · RINGS ACCELERATING`); at 30% the rings lock where they are,
+    the turrets fire faster still, and its core sows six of the mine tender's
+    mines every 8 s, glowing just before, each resting 100–170 out, at most 12
+    of its own at once (`RINGFORT · CORE BREACHED`). Its mines live 60 s and
+    stay laid when it dies.
+  - Hull 1500. Points: the ringfort 3000, a pylon 250. The Encounters tab's
+    Bosses section gains it (a ring lists no weaknesses); the header counts 34.
+  - Debug: Shift+= brings in a ringfort.
+  - Fixed: a blast's hit on a ship sparked and sounded at the ship's centre;
+    it now lands where the blast met it.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

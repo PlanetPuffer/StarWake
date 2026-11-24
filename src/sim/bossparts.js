@@ -7,17 +7,20 @@ import { SPACING, TRAIL_STEP, createMount, createTrail, pin } from './boss.js';
 
 /**
  * The parts of a boss planned as `hostPlan` with look `look`, in the order the sim adds them: `[{ role, plan,
- * mount }]`. First its plan's mounts (its parts of a kind share a design: its turrets, its bays, its vents), then a
+ * mount }]`. First its plan's mounts (its parts of a kind share a design: its turrets, its bays, its vents; a mount
+ * with a `size` is planned at that share of the host's radius: a ringfort's rings), then the mounts of those parts'
+ * own plans, each riding its part (`mount.on` is the index of that part: a ringfort's turrets on its rings), then a
  * leviathan's body: its segments one after another down its trail, each SPACING of its own share of the head's radius
  * behind the one before (`mount: { kind: 'coil', dist }`), and a node on the back of each of its plan's `nodes`
  * (`mount.on` is the index of its segment in this list).
  */
 export function bossParts(hostPlan, look) {
   const looks = createRng(look).fork('parts');
-  const mounts = hostPlan.mounts ?? [];
   const kindLook = {};
-  for (const m of mounts) kindLook[m.kind] ??= looks.int(0, 0xffffffff);
-  const parts = mounts.map((m) => ({ role: m.kind, plan: planShip(createRng(kindLook[m.kind]), m.kind), mount: m }));
+  const lookOf = (kind) => (kindLook[kind] ??= looks.int(0, 0xffffffff)); // drawn as each kind first comes
+  const partOf = (m) => ({ role: m.kind, plan: planShip(createRng(lookOf(m.kind)), m.kind, m.size ? m.size * hostPlan.radius : null), mount: m });
+  const parts = (hostPlan.mounts ?? []).map(partOf);
+  for (let i = 0, n = parts.length; i < n; i++) for (const m of parts[i].plan.mounts ?? []) parts.push(partOf({ ...m, on: i }));
   if (!hostPlan.body) return parts;
   const coilLook = looks.int(0, 0xffffffff), nodeLook = looks.int(0, 0xffffffff);
   const first = parts.length;

@@ -71,6 +71,15 @@ export const ROLE_STATS = {
   },
   coil: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, flight: FLIGHT_DEFAULTS },
   node: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  // The ringfort: a station that holds its ground, two rings turning round its core (the world turns them; a hit on a
+  // ring stops there, for it never breaks and passes nothing on, `relay` 0, and it is never a target), turrets riding
+  // them, and shield pylons (its guards) that keep its core's shield refilling (`shieldFrom`, at `regenRate`).
+  ringfort: {
+    class: 'structure', big: true, hull: 1500, shield: 200, fireInterval: Infinity, regenRate: 10, shieldFrom: 'pylon',
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 6, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
+  },
+  ring: { class: 'structure', hull: 1, shield: 0, fireInterval: Infinity, relay: 0, untargeted: true, flight: FLIGHT_DEFAULTS },
+  pylon: { class: 'structure', big: true, hull: 150, shield: 50, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
   // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
@@ -181,6 +190,11 @@ export const RELAY_FLASH = 0.5;  // a relay's emitters flash this long each time
 export const TENDER_EVERY = 6;   // a mine tender lays a mine this often…
 export const TENDER_MINES = 8;   // …while fewer than this many of its own are live…
 export const TENDER_TELL = 1;    // …its rack light lit over the last this many seconds before each one leaves
+export const FORT_TURN = (3 * Math.PI) / 180; // a ringfort holding station turns this fast (radians a second)…
+const FORT_FIRST_SOW = 2;        // …and in the phase that sows, its core sows its first shell this long into it…
+export const FORT_TELL = 1;      // …glowing over the last this many seconds before each…
+export const FORT_MINES = 12;    // …while fewer than this many of its own are live
+export const FORT_PULSE = 3;     // with the player inside its radius, its core sends a jelly's shock ring this often (glowing over the last FORT_TELL first)
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
 const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last
@@ -715,8 +729,44 @@ function dreadnought(ship, sim, dt) {
 /** Aim a dreadnought's beam `u` (-0.5 to 0.5) of the way across its arc. */
 const aimAcross = (ai, u) => ai.aim.copy(ai.center).applyAxisAngle(ai.arcAxis, u * BEAM_ARC);
 
-/** A turret fires at the player while they are on its side of the hull (above its mount). */
-const turret = (ship, sim) => gun(ship, sim, ship.mount.up, TURRET_RANGE, 0);
+/**
+ * A turret fires at the player while they are on its side of the hull (above its mount), or on a ringfort's ring
+ * within its mount's cone.
+ */
+const turret = (ship, sim) => gun(ship, sim, ship.mount.up, TURRET_RANGE, ship.mount.cone);
+
+/**
+ * A ringfort holds station. While the player is beyond its phase's range it drifts after them, its nose on them;
+ * otherwise it slows to a stop, turning FORT_TURN a second about its upright axis, so the line its rings' gaps open
+ * along comes round. While it sees the player inside its radius (inside its rings, where no turret faces) its core
+ * pulses (`act: 'pulse'`, a jelly's shock ring) every FORT_PULSE they stay, the first FORT_PULSE after they come in.
+ * In a phase that sows (the third) its core sows a shell of mines (`act: 'sow'`) every `sow` seconds, the first
+ * FORT_FIRST_SOW into the phase; while FORT_MINES of its own are live its next shell waits FORT_TELL off, so its glow
+ * comes only before a shell it will sow.
+ */
+function ringfort(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, params = ROLE_STATS.ringfort.flight, phase = phaseOf(ship), t = target(sim);
+  const d = t.position.distanceTo(f.position);
+  const c = d > phase.range
+    ? flyTo(ship, sim, t.position, params, 0.5)
+    : { ...HOLD, yaw: FORT_TURN / params.yawRate, throttle: throttleFor(f, params, 0) };
+  if (d > ship.radius || !visible(sim, ship)) ai.pulse = FORT_PULSE;
+  else if ((ai.pulse -= dt) <= 0) {
+    ai.pulse = FORT_PULSE;
+    return { ...c, act: 'pulse' };
+  }
+  if (!Number.isFinite(phase.sow)) return c;
+  let mine = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === ship.id) mine++; });
+  if (mine >= FORT_MINES) {
+    ai.timer = Math.max(ai.timer, FORT_TELL);
+    return c;
+  }
+  ai.timer -= dt;
+  if (ai.timer > 0) return c;
+  ai.timer = phase.sow;
+  return { ...c, act: 'sow' };
+}
 
 /** A flak gun fires at the player above it. */
 const flak = (ship, sim) => gun(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE);
@@ -990,7 +1040,7 @@ function endRake(ai) {
 }
 
 /** A ship the player's guns, locks, paint and missiles may take as their target: alive and not hiding. */
-export const targetable = (ship) => ship.alive && !ship.hidden;
+export const targetable = (ship) => ship.alive && !ship.hidden && !ROLE_STATS[ship.role]?.untargeted;
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';
@@ -1105,6 +1155,7 @@ export function createAiState(role, rng) {
     };
   }
   if (role === 'leviathan') return { axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD) };
+  if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE };
   if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
@@ -1127,6 +1178,7 @@ export function createAiState(role, rng) {
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
+  ringfort, ring: () => HOLD, pylon: () => HOLD,
   leech, needlefin, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic, veilwing, barbshell,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
