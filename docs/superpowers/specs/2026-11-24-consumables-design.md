@@ -264,7 +264,8 @@ score. A run that clears 2 sectors and dies in the third banks about 2,500–3,5
 - **A mid-game run** (clearing 3–5 sectors) banks about 4,000–9,000. Carrying a full set of 9 costs about 1,300 at
   base price, so about 15–30% of such a run.
 - **A veteran** who owns everything has nothing else to buy: today, maxing every track, item and slot and buying both
-  ships costs about 48,500 credits, and the ships design adds per-ship tracks on top. Consumables become the sink that
+  ships costs about 48,500 credits. The ships design makes the tracks per ship and adds three gun tracks, so maxing
+  all six ships comes to about 114,400 on top of the shared items. Consumables become the sink that
   keeps credits meaning something.
 - **Drops** bring roughly 1–3 a cleared sector: the boss's 1, about one in four of the 2–9 derelicts if you shoot them
   all, and a third of the 1–2 elites a wave may hold from sector 4. That roughly covers what a run uses once it is

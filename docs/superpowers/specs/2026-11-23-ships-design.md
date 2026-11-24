@@ -1,17 +1,19 @@
 # Ships: six hulls with roles, and progression that belongs to each
 
 Drafted 2026-11-23, after the routes and planets designs. Revised 2026-11-24 with the owner's review: fire rate, range
-and damage on every ship, stronger Nightjar and Tender, and the keys of the consumables design
-(`2026-11-24-consumables-design.md`). Three PRs, in order.
+and damage on every ship, each with its own upgrade track; stronger Nightjar and Tender; a ship sheet in the hangar;
+and the keys of the consumables design (`2026-11-24-consumables-design.md`). Three PRs, in order.
 
 Each choice is marked *(Owner)* when the owner made it and *(My call)* when the designer did. The designer's calls the
-owner has not yet seen are gathered in the last section, with one decision the owner is still making.
+owner has not yet seen are gathered in the last section.
 
 ## Intent
 
 The owner's words: "We need more per ship progression. And more selectable ships for user to pick from."
 
-On review, the owner found the Nightjar underpowered, and the support ship, the Tender, too.
+On review, the owner found the Nightjar underpowered, and the support ship, the Tender, too. On the gun numbers:
+"Make it 3 separate tracks, so user can spend money on new areas." On the hangar: "Can you ensure that the stats and
+specialty of the ships are highlighted when we are in the shop/loadout somewhere?"
 
 The why: today a ship is a set of multipliers on one shared career (`src/sim/progress.js`). `SHIPS` holds the
 Wayfarer, Interceptor and Gunship as speed, turn, boost, hull and shield factors; the three upgrade `TRACKS`, the
@@ -25,12 +27,14 @@ and flying one should grow that ship.
    not a bigger number; the Tender has two), its own slot layout and its own look.
 2. **Each ship's guns feel its own.** Fire rate, range and damage join the ship's numbers, scaling its primary.
    *(Owner)*
-3. **Progression per ship.** Each ship has its own Hull, Engines and Boost levels, one signature track only it has,
-   its own slots and its own loadout.
-4. **Mastery, earned by flying.** Sectors cleared and bosses downed in a ship raise its mastery. Each of its three
+3. **Progression per ship.** Each ship has its own Hull, Engines and Boost levels, its own **Fire rate, Range and
+   Damage** levels *(Owner)*, one signature track only it has, its own slots and its own loadout.
+4. **You can read a ship at a glance.** The hangar shows each ship's eight numbers against the fleet, its traits, and
+   what its upgrades add, both when you choose a ship and when you buy its upgrades. *(Owner)*
+5. **Mastery, earned by flying.** Sectors cleared and bosses downed in a ship raise its mastery. Each of its three
    ranks offers a choice of two perks, swappable in the hangar. Mastery is never sold.
-5. **New ships pace the game.** The new three cost credits and need a milestone: a boss downed.
-6. **No save loses anything.** Every credit a player spent is still on their ships after the update.
+6. **New ships pace the game.** The new three cost credits and need a milestone: a boss downed.
+7. **No save loses anything.** Every credit a player spent is still on their ships after the update.
 
 ## Non-goals
 
@@ -157,24 +161,56 @@ the three gun numbers. All numbers are intent; the builder tunes them.
 | Nightjar | **Baffles** | +0.5 s cloak duration |
 | Mattock | **Loaders** | −5% secondary recharge time |
 
-### Open: should the weapon stats be upgradeable? *(The owner is deciding)*
+### The gun tracks *(Owner: three separate tracks)*
 
-The gun numbers above are each ship's base. Whether you can raise them is still open. Three options:
+The owner's words: "Make it 3 separate tracks, so user can spend money on new areas." Each ship gets **Fire rate,
+Range and Damage** tracks of its own, beside Hull, Engines and Boost. They raise the ship's gun numbers above, so they
+scale the primary only, like the numbers they raise. *(Owner)*
 
-- **A. One Weapons track per ship (recommended).** Five levels, each +4% fire rate, +3% damage and +3% range, on the
-  same price ladder as Hull, Engines and Boost (150, 300, 550, 900: 1,900 a ship). At level 5 that is +16% rate, +12%
-  damage and +12% reach, about 1.30× the primary's damage per second. One more card per ship, one more line of
-  progression, and the ship's shape (a slow, heavy-hitting Gunship; a fast-firing Nightjar) is kept because every ship
-  grows by the same share.
-- **B. Three separate tracks:** Fire rate, Range and Damage, each five levels. Finer builds (a Gunship that buys only
-  damage), but three more cards per ship, three times the credits to max, and a "best track" that every player buys
-  first, which is the must-take choice the anti-goals warn about.
-- **C. Not upgradeable.** The numbers are the ship's identity only. The least to build, and the later sectors' headroom
-  then comes only from the difficulty curve, consumables and allies.
+| Track | Per level | At level 5 | Prices, level 2 → 5 | To max |
+|---|---|---|---|---|
+| **Fire rate** | +4% shots per second | +16% | 200, 400, 700, 1100 | 2,400 |
+| **Range** | +5% reach | +20% | 200, 400, 700, 1100 | 2,400 |
+| **Damage** | +4% damage per shot | +16% | 200, 400, 700, 1100 | 2,400 |
 
-**Why A:** it adds what the owner asked for (player headroom late in a run, see the difficulty-curve design) at the
-cost of one track, keeps each ship's character, and needs no new price list. If the owner picks A or B, the track(s)
-join PR 2 beside the signature tracks; an old save starts them at level 1.
+*(My call: the gains and the ladder.)*
+- **Levels 1–5,** as every track in the game is: level 1 is the stock level, with nothing bought. (The brief's "level
+  0 on old saves" is this level 1: an old save starts with no gun levels bought.)
+- **Their own ladder,** `PRICES.gunTrack`, a third above the Hull, Engines and Boost ladder (150, 300, 550, 900).
+  Damage per second is the strongest thing a credit buys, so it costs more than a step of hull.
+- **What they come to:** maxed Fire rate and Damage give about **1.35×** the primary's damage per second
+  (1.16 × 1.16), and Range +20% reach. Each ship keeps its shape, since every ship grows by the same share: a maxed
+  Gunship still hits harder and reaches shorter than a maxed Interceptor.
+- **No must-take track:** which one pays first depends on the primary. The scatter gun's 300 reach wants Range; the
+  rail's 1.4 shots a second want Fire rate; the pulse blasters want Damage or Fire rate about equally. *(My call)*
+- **Against the difficulty curve:** the difficulty-curve design's bands are measured without these tracks and stay
+  as they are. PR 2 runs that design's harness with a third player, a **maxed Wayfarer** with its gun tracks at 5
+  too, and its test holds that player's sector-12 attrition at no less than the harness's reference (a stock Wayfarer
+  in sector 3), against the curve as it shipped. The rough model puts it at about 1.05–1.15×, so the late sectors get
+  easier with the tracks but stay a fight. *(My call)*
+  - **The Wayfarer only,** as the harness's reference ship. The other ships trade hull for guns or the reverse (a
+    maxed Gunship sits well under the Wayfarer's attrition with or without gun tracks), and the balance guardrails
+    and playtests weigh them against the Wayfarer, not this floor.
+  - **If the test fails,** the gun tracks' gains come down (in `progress.js`), never the curve: PR 2 does not touch
+    `run.js`'s constants or the curve's bands.
+
+**What a ship costs to max** (every track, every slot, the unlock; items are shared and not counted):
+
+| Ship | Hull, Engines, Boost, signature | Gun tracks | Slots | Unlock | Total |
+|---|---|---|---|---|---|
+| Wayfarer | 7,600 | 7,200 | 3,000 | — | **17,800** |
+| Interceptor, Gunship | 7,600 | 7,200 | 3,000 | 1,200 | **19,000** |
+| Tender | 7,600 | 7,200 | 2,400 | 1,800 | **19,000** |
+| Nightjar | 7,600 | 7,200 | 1,600 | 2,200 | **18,600** |
+| Mattock | 7,600 | 7,200 | 3,600 | 2,600 | **21,000** |
+
+Against what a run banks (consumables design, "The economy, checked": a cleared sector pays about 700–1,000 in sector
+1 and 2,400–3,500 by sector 6, so a run clearing 3–5 sectors banks about 4,000–9,000):
+- **A first gun level** (200) is about a quarter of a sector-1 clear: something a new player can buy early.
+- **A ship's three gun tracks** (7,200) are one to two good runs.
+- **A whole ship** is two to four good runs, and all six about 114,400 credits, against about 37,400 for every shared
+  item's unlocks and levels. The gun tracks add 43,200 of that across the fleet: the new place to spend the owner
+  asked for.
 
 ### Looks
 
@@ -191,8 +227,8 @@ Each reads apart from the other five from the chase camera; `tests/hardware.test
 
 ### Progression per ship
 
-- **Tracks:** Hull, Engines, Boost and the ship's signature track (and a Weapons track if the owner picks option A),
-  each 1–5, per ship. Prices as `PRICES.track`.
+- **Tracks:** Hull, Engines, Boost, Fire rate, Range, Damage and the ship's signature track, each 1–5, per ship.
+  Prices as `PRICES.track`, and `PRICES.gunTrack` for the three gun tracks.
 - **Slots:** per ship, up to its cap. Prices as today, plus 2200 for a fourth secondary and 1800 for a third module.
 - **Loadouts:** each ship keeps its own fit, saved as `loadouts: { [shipId]: loadout }`, including the consumables it
   carries (consumables design) *(My call: a shared loadout across different slot layouts would hide picks in slots a
@@ -252,17 +288,78 @@ Each reads apart from the other five from the chase camera; `tests/hardware.test
 
 The Shop's **Ships** section becomes a strip of six ship cards at the top *(My call: no fourth tab and no new
 accent token)*. Selecting a card views that ship; **Fly this** still chooses it.
-- **The viewed ship's panel:** its role and trait, its eight numbers (the gun numbers beside the flight ones), its
-  mastery bar with rank and points, and its three ranks, each with its two perks as a toggle (unreached ranks greyed,
-  showing their mastery). Below, the Upgrades and Slots sections show **that ship's** tracks, signature track
-  included, and slots.
-- **The preview pane** shows the viewed ship with its own loadout, through `playerLook` as today.
-- **Locked ships** show their silhouette, milestone and price.
+- **The viewed ship's panel** (PR 3): its mastery bar with rank and points, and its three ranks, each with its two
+  perks as a toggle (unreached ranks greyed, showing their mastery). Below, the Upgrades and Slots sections show
+  **that ship's** tracks, signature track included, and slots.
+- **The preview pane** shows the viewed ship with its own loadout, through `playerLook` as today, with its ship sheet
+  under it (below).
+- **Locked ships** show their silhouette, milestone and price, and their ship sheet, so you can compare before you
+  buy.
 - **The Loadout tab** edits the flown ship's loadout, with its own slot count and consumable kinds; mid-run it works
   as today.
 - **Reset progress** clears ships, tracks, slots, loadouts and the consumables stock but keeps encounters **and
   mastery and perk choices** *(My call: both are earned, not bought)*; the prompt says "Encounters and mastery are
   kept."
+
+### The ship sheet *(Owner: the stats and specialty highlighted; My call: where and how)*
+
+Today the dock says almost nothing about a ship: a ship card in `hangarSections` (`src/ui/hangar.js`) carries its
+name, a one-line blurb and its button; a track card its name, level and blurb ("+15% maximum hull per level."); the
+preview pane (`src/ui/dock.js`) only the caption "Wayfarer · as it launches". Nothing shows a ship's numbers, how they
+compare with the rest of the fleet, or what its upgrades have added.
+
+**The model.** A pure `shipSheet(progress, shipId)` in `src/ui/dockmodel.js`, beside `loadoutRows`, node-tested, and
+drawn by the dock. It reads everything from `SHIPS` and `shipStats`, so the sheet and the flight can never disagree.
+It returns:
+- **The header:** the ship's name and role, its slot layout ("2 secondaries · 3 modules", with the most it can open),
+  and for the Tender "carries 4 kinds of 4".
+- **Its traits,** each a name and a one-line rule, the rule written as data on `SHIPS` beside the trait's numbers
+  ("SHADE · The cloak recharges in half the time; +50% damage for 2 s after it ends"). The Tender has two, Relay and
+  Quartermaster. Then its signature track, named with what it does ("Signature track: Workshop, −5% module cooldowns").
+- **Eight stat rows,** in this order: Hull, Shield, Speed, Turn, Boost, Fire rate, Range, Damage. Each row has:
+  - **base:** the ship's own multiplier;
+  - **now:** with the levels you have bought (and, from PR 3, the perks you have chosen);
+  - **most:** with every track that raises it at level 5;
+  - **fleet:** the fleet's lowest base, average base and highest "most", for the bar's scale and its tick;
+  - **which tracks raise it:** Hull from Hull; Speed and Turn from Engines; Boost from Boost (the Interceptor's Afterburner
+    raises boost top speed, which is not one of the eight, so it shows as its signature track); Shield from the Gunship's Plating only; the gun rows from their own tracks.
+
+**How it reads** *(My call)*:
+- **Each stat is a bar** scaled from 0 to the fleet's highest "most" for that stat, so the bars compare across ships.
+  - A solid part shows the base.
+  - A brighter part shows what your levels add now.
+  - An outline runs on to what level 5 would give.
+  - A small tick marks the fleet's average base, so "above the fleet" reads at a glance.
+- **Its value,** as a percentage of the stock Wayfarer ("Speed 115%"), sits at the end. It is drawn in the tab's
+  accent where the ship's base is above the fleet's average, and dimmed where it is below. A ship's specialty stands
+  out without a word: the Nightjar's Fire rate, the Gunship's Hull, the Interceptor's Range.
+- **The traits are the sheet's callouts,** set above the bars with an accent rule down their left edge, since a trait
+  is what a ship is for.
+
+**Where it shows:**
+- **The Shop tab:** in the side pane, under the turning ship, for the ship you are viewing. The pane stays beside the
+  body while the body scrolls, so the sheet is in view both while you pick a ship in the strip at the top and while
+  you buy its upgrades below.
+  - **Each track card** also says what its next level does to its stats: "Engines 3 → 4 · Speed 110% → 115% · Turn
+    110% → 115%".
+  - While a track card is hovered or focused, the sheet's rows it raises light the part of the bar the next level
+    would add.
+  - A locked ship's sheet shows its base and its "most", with no "now" beyond the base.
+- **The Loadout tab** has no side pane, so a compact band sits above the blueprint: the name and role, the traits as
+  chips (the rule on hover and focus, and as the chip's accessible name), and the eight bars in two rows of four,
+  without the outlines. It shows the flown ship, mid-run too.
+- **The ship cards in the strip** keep their names and blurbs; the sheet carries the numbers, so the strip stays
+  small.
+
+**Which PR:** the sheet comes with **PR 2**, when the eight numbers and the traits exist. PR 3 folds the chosen perks
+into "now" and adds the mastery panel beside it. PR 1, with three ships and no traits, shows none.
+
+**Tests:**
+- `shipSheet` gives eight rows for every ship in `SHIPS`, each bar within its scale.
+- "Now" equals `shipStats` for the flown ship.
+- A locked ship's "now" is its base.
+- Every ship has at least one trait with a rule.
+- A track card's effect line matches the next level's `shipStats`.
 
 ### Migration: how `mergeProgress` handles old saves
 
@@ -270,11 +367,12 @@ The new progress shape: `fleet: { [shipId]: { tracks, secondarySlots, moduleSlot
 its keys), `mastery: { [shipId]: { points, perks } }`, and as today `credits`, `best`, `shipSeed`, `ship`, `items`,
 `defeated` and `elites`, plus the consumables design's stock. `mergeProgress(saved, shipSeed)`:
 1. **A new-shape save** (`fleet` is a record): each known ship id with a record is kept. Its tracks are that ship's
-   own (four, or five with a Weapons track), each cleaned to 1–5 (missing: 1); its slots are whole numbers within its
+   own seven (Hull, Engines, Boost, Fire rate, Range, Damage and its signature track), each cleaned to 1–5
+   (missing: 1, so a save from PR 1 gains the gun tracks at level 1 when PR 2 lands); its slots are whole numbers within its
    cap (else its purchase count). The Wayfarer is always present.
 2. **An old save** (no `fleet` record): the owned ships are the Wayfarer plus `interceptor` and `gunship` where the
    old `ships` array lists them. **Each owned ship gets the old top-level `tracks`** (hull, engines, boost, cleaned
-   as today) and a signature track at 1, and **the old `secondarySlots` and `moduleSlots`**, cleaned as today. The
+   as today), its gun tracks and signature track at 1, and **the old `secondarySlots` and `moduleSlots`**, cleaned as today. The
    three old ships keep caps 3 and 2, so no bought slot is clamped. A save owning all three gains, never loses.
 3. `ship` is the saved one if owned, else the Wayfarer. `credits`, `best`, `shipSeed`, `items`, `defeated` and
    `elites` are repaired as today.
@@ -298,8 +396,10 @@ allies design (and so after consumables, which Quartermaster needs):
    the Shop's Upgrades and Slots following the viewed ship. Still three ships, no traits.
 2. **The new ships, traits and gun numbers.** The Tender, Nightjar and Mattock with their designs, hardpoints, slot
    caps, the C and 4 keys, milestones and locked Shop cards; traits and signature tracks for all six, with the new
-   Shade, Relay and Quartermaster; the gun numbers through `primaryShot`; the Weapons track if the owner picks A (or
-   B); the dominance test over all eleven numbers.
+   Shade, Relay and Quartermaster; the gun numbers through `primaryShot`; the Fire rate, Range and Damage tracks and
+   `PRICES.gunTrack`; the ship sheet in the Shop's pane and the Loadout's band, and the track cards' effect lines;
+   the dominance test over all eleven numbers; the gun-track check against the
+   difficulty-curve harness.
 3. **Mastery and perks.** Ranks, the perk data and rules (the revised Ambusher included), the ship panel with its bar
    and perk toggles, the run summary's mastery line, and Reset keeping mastery.
 
@@ -309,15 +409,14 @@ allies design (and so after consumables, which Quartermaster needs):
 - The three new designs' proportions, parts and hardpoint positions, within the descriptions.
 - Where each trait's and perk's rule sits in the sim, as long as it reads them from the ship record.
 - The ship strip's layout on a phone width, and how the perk toggle looks.
+- The ship sheet's sizes and how it shares the pane with the preview, within the description; its layout on a phone
+  width.
 - Anything marked *(My call)*, changed with a ledgered reason.
 
 ## Calls for the owner to check
 
-**Open, the owner's to decide:** whether the weapon stats are upgradeable: **A** one Weapons track per ship
-(recommended), **B** three tracks, or **C** none.
-
 Decided by the owner on 2026-11-24 and not repeated here: fire rate, range and damage on every ship with the table's
-numbers; Long reach on top of them; the Nightjar's shield 0.9 and Shade's damage window; the Tender's longer modules and
+numbers, each with its own upgrade track; the ship's stats and specialty shown in the hangar; Long reach on top of them; the Nightjar's shield 0.9 and Shade's damage window; the Tender's longer modules and
 Quartermaster; the keys of the consumables design.
 
 Still the designer's calls:
@@ -341,3 +440,8 @@ Still the designer's calls:
 15. Reset progress keeps mastery and perk choices, and clears the consumables stock.
 16. Ships live in a strip on the Shop tab rather than a fourth tab.
 17. Mastery is recorded from PR 1, before it is shown.
+18. **The gun tracks' numbers:** +4% fire rate, +5% range and +4% damage a level, on their own ladder (200, 400,
+    700, 1100), so about 1.35× a primary's damage per second at level 5 and 7,200 a ship to max.
+19. **The ship sheet:** in the Shop's side pane under the preview, and as a compact band above the Loadout blueprint;
+    eight bars against the fleet with base, now and level 5; values as a percentage of the stock Wayfarer; traits as
+    callouts; track cards that say what their next level does. It lands in PR 2.

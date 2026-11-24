@@ -1,8 +1,8 @@
 # The difficulty curve: later sectors that a full upgrade can clear
 
-Designed 2026-11-24, from the owner's review. The owner asked for this design; each choice is marked *(Owner)* when
-the owner made it and *(My call)* when the designer did. The designer's calls are gathered at the end, under "Calls
-for the owner to check". One small PR.
+Designed 2026-11-24, from the owner's review. **Approved by the owner as written on 2026-11-24.** Each choice is
+marked *(Owner)* when the owner made it and *(My call)* when the designer did; the designer's calls, gathered at the
+end, were approved with the document. One small PR.
 
 ## Intent
 
@@ -38,7 +38,7 @@ seeds and the five environments):
 
 1. **A fully upgraded player clears every sector in a few minutes.** *(Owner)* The bands hold this through sector
    12 and, more loosely, through sector 15. Past that the curve keeps rising slowly to its caps, so a run still ends
-   somewhere. *(My call: how deep; see the calls at the end.)*
+   somewhere. *(Owner: how deep)*
 2. **Wave sizes stop growing past about sector 6.** *(Owner)*
 3. **Hull growth halves after sector 6.** *(Owner)*
 4. **Later sectors still get harder, through their mix:** more elites and more creatures, not more of everything.
@@ -151,7 +151,7 @@ share, the threat table) mostly cancel out.
 The kill-time band is 1.8×, not tighter, because the owner's hull curve alone puts sector 12 at about 1.6× (the
 builder check counted it at 1.62× with broods and lone elites), and the hull still grows 6% a sector after 6. A
 tighter band would mean overruling the owner's hull rule; the in-play clock below is the real check on "a few
-minutes". *(My call)*
+minutes". *(Owner)*
 
 The test prints its table (sector, work, threat, kill time and attrition for both players), so the PR can show it.
 
@@ -185,12 +185,17 @@ attrition, since a boss is one target, not a full field), against a stock Wayfar
 ### More headroom, later
 
 The bands are measured without what other designs add, so each is headroom on top:
-- **The ships design's gun numbers,** and its Weapons track if the owner picks option A (about 1.30× a primary's
-  damage per second at level 5).
+- **The ships design's gun numbers and its three gun tracks** (Fire rate, Range, Damage): maxed, about 1.35× a
+  primary's damage per second. In the rough model that takes sector 12's maxed attrition from about 1.4–1.6× the
+  reference to about 1.05–1.15×.
 - **Consumables** (repair kits, shield cells, overcharge cells).
 - **Allies** (the beacon, the patrol).
 
 None of them is needed to clear a late sector once this lands. *(My call)*
+
+The bands here stay as they are when the gun tracks land. The ships design's PR 2 runs this harness with a third
+player (maxed, gun tracks included) to check, on its own terms, that a ship with everything bought still has a fight
+in the late sectors.
 
 ## Delivery
 
@@ -209,23 +214,22 @@ of allies *(My call)*.
 - How many seeds the harness averages over, kept fast enough for the test suite.
 - Anything marked *(My call)*, changed with a ledgered reason.
 
-## Calls for the owner to check
+## Calls the owner approved
 
 Decided by the owner and not repeated here: fix the curve, not add levels; wave sizes stop around sector 6; hull growth
 halves after sector 6; later sectors harder through more elites and creatures; a node harness against a maxed player;
 one small PR before allies.
 
-Still the designer's calls:
+The designer's calls, approved with the document on 2026-11-24:
 
 1. **"Harder levels" means the later sectors of a run.**
 2. **Sectors 1–6 don't change at all,** including the steep step at sector 4 for an unupgraded ship.
 3. **The reference** is a stock Wayfarer in sector 3, assumed fair today.
-4. **The bands:** attrition at most 1.5× the reference and kill time at most 1.8× through sector 12; 2× and 2.1×
+4. **The bands:** attrition at most 1.5× the reference and kill time at most 1.8× *(Owner)* through sector 12; 2× and 2.1×
    through sector 15; at most 8% a sector from 6; sector 12 harder than 6; the mix shift adding at least 5%; a stock
    ship in sector 8 at least 3×.
-   - **How deep a maxed run should go:** clearable through about sector 15, then the curve keeps rising to its caps
-   (hull at sector 21, damage at 18), so a run still ends. If you want a maxed player to go on indefinitely, the
-   growth has to stop at some sector instead, and the harness tests further.
+   - **How deep a maxed run should go** *(Owner)*: clearable through about sector 15, then the curve keeps rising to
+   its caps (hull at sector 21, damage at 18), so a run still ends.
 5. **2–4 minutes a sector** for a maxed ship, checked in play at sectors 6, 9 and 12.
 6. **The damage step halving after sector 6** as the third lever, if the harness needs it.
 7. **The mix shift's form:** a second lone elite from sector 7; creature shares growing a tenth a sector to 1.5×,
