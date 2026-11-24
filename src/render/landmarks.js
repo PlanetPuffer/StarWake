@@ -54,7 +54,8 @@ export function landmarkGeometry(landmark) {
     ...landmark.orbs.map((o) => paint(new THREE.IcosahedronGeometry(o.r, 1).translate(...o.c), colors[o.trim])),
     ...landmark.pads.flatMap((p) => [
       paint(new THREE.CylinderGeometry(p.r, p.r, PAD_THICK, PAD_SIDES).translate(...p.c), colors[0]),
-      paint(new THREE.RingGeometry(p.r * 0.62, p.r * 0.78, PAD_SIDES).rotateX(-Math.PI / 2).translate(p.c[0], p.c[1] + PAD_THICK / 2 + PAD_PAINT_LIFT, p.c[2]), colors[p.trim]),
+      paint(new THREE.RingGeometry(p.r * 0.62, p.r * 0.78, PAD_SIDES).rotateX(-Math.PI / 2)
+        .translate(p.c[0], p.c[1] + PAD_THICK / 2 + PAD_PAINT_LIFT, p.c[2]), colors[p.trim]),
     ]),
   ];
   const merged = mergeGeometries(parts);
