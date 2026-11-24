@@ -152,6 +152,7 @@ const TOWER_BEAM = 2;          // within its radius plus this of the line
 const PD_RANGE = 250;          // point defense brings down a shot of the player's this close, in clear sight…
 const DOME_CLEAR = 10;          // a city's buildings keep this far out of a dome…
 const PLAZA = 60;              // …and this far from a generator
+const DOME_SKIN = 0.5;          // what stops at a dome stops this far out of its surface, so its burst stays outside
 const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
@@ -1922,6 +1923,7 @@ export function createSim({
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
       if (sim.boss?.hull) pushOutOfHull(ship, sim.boss);
+      for (const dome of sim.domes) if (dome.up) pushOut(ship, dome.center, dome.radius); // pushed back, as at the edge: no crash
     }
     if (terrain) {
       touchGround(ship, dt);
@@ -2097,7 +2099,7 @@ export function createSim({
     sim.projectiles.forEachActive((b) => {
       // What stops the bolt this step, if anything: the nearest rock, hulk, prop, structure or body its segment
       // reaches, or for a player bolt an enemy missile or mine it shoots.
-      let stopT = Infinity, rock = null, shot = null, ground = false;
+      let stopT = Infinity, rock = null, shot = null, ground = false, dome = null;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
       _near.length = 0;
       obstacleGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
@@ -2121,6 +2123,8 @@ export function createSim({
           if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
         }
       }
+      const td = domeCrossing(b.prev, b.pos);
+      if (td !== null && td < stopT) { stopT = td; rock = null; shot = null; ground = false; dome = crossed; }
 
       // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
       // several; each is hurt once). Kept sorted as found: a step crosses few ships.
@@ -2151,6 +2155,10 @@ export function createSim({
       if (stopT === Infinity) return;
 
       sim.projectiles.kill(b);
+      if (dome) {
+        stopAtDome(dome, b.prev, b.pos, stopT, _v);
+        return;
+      }
       if (shot) {
         if (shot.kind === 'mine') burst(shot, shot.pos, 'mine');
         else {
@@ -2480,7 +2488,9 @@ export function createSim({
       const h = groundHit(_from, _to);
       if (h !== null) reach = Math.min(reach, h);
     }
-    _to.lerp(_from, 1 - reach);
+    const hd = domeCrossing(_from, _to), dome = hd !== null && hd < reach ? crossed : null;
+    if (dome) stopAtDome(dome, _from, _to, hd, _to);
+    else _to.lerp(_from, 1 - reach);
     const hits = [];
     for (const e of sim.enemies) {
       if (!e.alive) continue;
@@ -2560,7 +2570,7 @@ export function createSim({
   function blastShips(ships, center, radius, damage, byPlayer, kind = null) {
     const hits = [];
     for (const e of ships) {
-      if (!e.alive) continue;
+      if (!e.alive || domeCrossing(center, e.flight.position) !== null) continue; // splash stops at a dome
       const d = Math.max(0, shipGap(e, center, HIT_SCALE));
       if (d >= radius) continue;
       hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at: e.flight.position.clone(), from: center.clone().sub(e.flight.position).normalize() });
@@ -2600,6 +2610,30 @@ export function createSim({
   const expireOrdnance = (o) => {
     if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
   };
+
+  let crossed = null; // the dome the last domeCrossing met
+
+  /**
+   * Where (0–1) the segment from `a` to `b` first enters a standing dome from outside it, or null: one-way, so a
+   * segment that starts under a dome (fire going out) passes it. The dome it met is left in `crossed`.
+   */
+  function domeCrossing(a, b) {
+    let first = null;
+    crossed = null;
+    for (const dome of sim.domes) {
+      if (!dome.up || a.distanceTo(dome.center) < dome.radius) continue;
+      const t = segmentSphereHit(a, b, dome.center, dome.radius);
+      if (t !== null && (first === null || t < first)) { first = t; crossed = dome; }
+    }
+    return first;
+  }
+
+  /** The point just outside `dome` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there. */
+  function stopAtDome(dome, a, b, t, out) {
+    out.copy(a).lerp(b, t).sub(dome.center).setLength(dome.radius + DOME_SKIN).add(dome.center);
+    emit({ type: 'domeHit', center: dome.center.clone(), radius: dome.radius, pos: out.clone() });
+    return out;
+  }
 
   /**
    * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body or the
@@ -2662,10 +2696,11 @@ export function createSim({
         fuseMine(o);
         return;
       }
+      const td = domeCrossing(o.prev, o.pos), dome = crossed;
       for (const e of o.lured ? NONE : foesOf(o.owner)) {
         if (!e.alive) continue;
         const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
-        if (t === null) continue;
+        if (t === null || (td !== null && t >= td)) continue;
         _v.copy(o.prev).lerp(o.pos, t);
         if (o.kind === 'flak') {
           burst(o, _v, 'flak');
@@ -2679,6 +2714,15 @@ export function createSim({
         return;
       }
       const met = hitsTerrain(o.prev, o.pos, _v);
+      if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
+        stopAtDome(dome, o.prev, o.pos, td, _v); // it goes off at the dome
+        if (o.kind === 'flak') burst(o, _v, 'flak');
+        else {
+          emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
+          sim.ordnance.kill(o);
+        }
+        return;
+      }
       if (!met) return;
       if (o.kind === 'flak') burst(o, _v, 'flak');
       else {
