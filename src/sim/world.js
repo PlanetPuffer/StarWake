@@ -1522,15 +1522,9 @@ export function createSim({
     hurt(player, BEAM_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), false);
   }
 
-  /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the minelayers' live, the oldest of them goes. */
+  /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */
   function layEnemyMine(ship) {
-    let laid = 0, oldest = null;
-    sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'mine' || o.owner !== 'enemy' || o.source !== -1) return;
-      laid++;
-      if (!oldest || o.life < oldest.life) oldest = o;
-    });
-    if (laid >= ENEMY_MINES) sim.ordnance.kill(oldest);
+    roomForMine('enemy', ENEMY_MINES);
     const f = ship.flight;
     _from.copy(forwardOf(f.quaternion, _fwd)).multiplyScalar(-ship.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
@@ -2450,66 +2444,74 @@ export function createSim({
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (s.painted.length > paintedBefore) emit({ type: 'paint', targetId: s.painted[s.painted.length - 1].id });
-      if (shot && fireSecondary(s.stats, shot)) {
+      if (shot && fireSecondary(player, s.stats, shot)) {
         spendCharge(s);
         breakCloak();
       }
     }
   }
 
-  /** Carry out a secondary's shot; false when it couldn't (no room in the ordnance pool), so no charge is spent. */
-  function fireSecondary(st, shot) {
+  /** Whose a shot `shooter` fires is: the player's, or the enemies'. */
+  const ownerOf = (shooter) => (shooter === player ? 'player' : 'enemy');
+
+  /**
+   * `shooter` (the player, or an enemy with a kit) carries out a secondary's shot; false when it couldn't (no room in
+   * the ordnance pool), so no charge is spent.
+   */
+  function fireSecondary(shooter, st, shot) {
     const kind = kindOf(shot.fire);
     switch (shot.fire) {
-      case 'seeker': case 'penetrator': return launchMissiles(st, [shot.target], 1, 0, kind);
-      case 'swarm': return launchMissiles(st, shot.targets, st.perTarget, SWARM_SPREAD, kind);
-      case 'lance': fireLance(st, kind); return true;
-      case 'flak': return launchFlak(st, kind);
-      case 'mines': return dropMine(st, kind);
-      case 'emp': pulse(st); return true;
+      case 'seeker': case 'penetrator': return launchMissiles(shooter, st, [shot.target], 1, 0, kind);
+      case 'swarm': return launchMissiles(shooter, st, shot.targets, st.perTarget, SWARM_SPREAD, kind);
+      case 'lance': fireLance(shooter, st, kind); return true;
+      case 'flak': return launchFlak(shooter, st, kind);
+      case 'mines': return dropMine(shooter, st, kind);
+      case 'emp': pulse(shooter, st); return true;
       default: return false;
     }
   }
 
   /**
-   * `per` missiles at each of `targets` (null: fly straight), from the nose, fanned out by `spread` degrees, dealing
-   * `kind`; a penetration missile's (`st.breachFactor`) breach what they hit.
+   * `per` missiles at each of `targets` (null: fly straight), from `shooter`'s nose, fanned out by `spread` degrees,
+   * dealing `kind`; a penetration missile's (`st.breachFactor`) breach what they hit.
    */
-  function launchMissiles(st, targets, per, spread, kind) {
+  function launchMissiles(shooter, st, targets, per, spread, kind) {
     const n = targets.length * per;
     if (sim.ordnance.max - sim.ordnance.activeCount < n) return false;
-    const f = player.flight;
+    const f = shooter.flight, owner = ownerOf(shooter);
     forwardOf(f.quaternion, _fwd);
-    _from.copy(_fwd).multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position);
+    _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
     for (const t of targets) {
       for (let k = 0; k < per; k++) {
         const dir = spread > 0 ? spreadDirection(_fwd, spread, rng, _w) : _w.copy(_fwd);
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
-          turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner: 'player', damageKind: kind,
+          turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner, damageKind: kind,
           breachFactor: st.breachFactor ?? 0, breachTime: st.breachTime ?? 0,
         });
       }
     }
-    emit({ type: 'missile', pos: _from.clone(), count: n, homing: targets[0] !== null });
+    emit({ type: 'missile', pos: _from.clone(), count: n, homing: targets[0] !== null, owner });
     return true;
   }
 
   /**
-   * The lance: an instant beam from the nose (straight at the target when it sits inside the aim-assist cone)
-   * that runs its full range or to a hulk, prop, cover, planet or star, hurting every ship, rock and structure it
-   * crosses (each once).
+   * The lance: an instant beam from `shooter`'s nose, or along `dir`. The player's runs straight at its target when it
+   * sits inside the aim-assist cone, to its full range or to a hulk, prop, cover, planet or star, hurting every ship,
+   * rock and structure it crosses (each once). An enemy's hurts the player and, like a sniper's beam, stops at the
+   * first rock too, cutting nothing.
    */
-  function fireLance(st, kind) {
-    const f = player.flight;
-    forwardOf(f.quaternion, _fwd);
-    const t = player.target;
+  function fireLance(shooter, st, kind, dir = null) {
+    const f = shooter.flight, owner = ownerOf(shooter), mine = owner === 'player';
+    if (dir) _fwd.copy(dir);
+    else forwardOf(f.quaternion, _fwd);
+    const t = mine ? player.target : null;
     if (t) {
       _v.copy(t.flight.position).sub(f.position);
       const d = _v.length();
       if (d > 1e-6 && _fwd.angleTo(_v) <= Math.max(tuning.aimAssist * DEG, Math.atan2(t.radius * HIT_SCALE, d))) _fwd.copy(_v).divideScalar(d);
     }
-    _from.copy(_fwd).multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position);
+    _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
     _to.copy(_fwd).multiplyScalar(st.range).add(_from);
     let reach = 1;
     for (const b of bodies) {
@@ -2520,7 +2522,7 @@ export function createSim({
     _near.length = 0;
     obstacleGrid.query(_mid, st.range * 0.5, _near);
     for (const s of _near) {
-      if (s.hp !== Infinity) continue; // it burns through rocks and structures (below), and stops at what never breaks: hulks, props and cover
+      if (mine && s.hp !== Infinity) continue; // the player's burns through rocks and structures (below), and stops at what never breaks: hulks, props and cover
       const h = segmentSphereHit(_from, _to, s.pos, s.radius);
       if (h !== null) reach = Math.min(reach, h);
     }
@@ -2532,59 +2534,86 @@ export function createSim({
     if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to);
     else _to.lerp(_from, 1 - reach);
     const hits = [];
-    for (const e of sim.enemies) {
+    for (const e of foesOf(owner)) {
       if (!e.alive) continue;
       const h = shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
       if (h !== null) hits.push({ ship: e, amount: st.damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
     }
-    strike(hits, true, kind);
-    const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
-    for (const a of rocks) {
-      a.hp -= st.damage;
-      if (a.hp <= 0) shatter(a);
+    strike(hits, mine, kind);
+    const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner }; // before a tank going up reuses the scratch vectors
+    if (mine) {
+      const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
+      for (const a of rocks) {
+        a.hp -= st.damage;
+        if (a.hp <= 0) shatter(a);
+      }
+      const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null));
+      for (const s of burnt) markStructure(s, hurtStructure(s, st.damage, kind));
     }
-    const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(_from, _to, e.pos, e.radius + st.beamRadius) !== null));
-    const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'player' }; // before a tank going up reuses the scratch vectors
-    for (const s of burnt) markStructure(s, hurtStructure(s, st.damage, kind));
     emit(beam);
   }
 
-  function launchFlak(st, kind) {
-    const f = player.flight;
+  /** A flak shell from `shooter`'s nose. */
+  function launchFlak(shooter, st, kind) {
+    const f = shooter.flight, owner = ownerOf(shooter);
     forwardOf(f.quaternion, _fwd);
-    _from.copy(_fwd).multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position);
+    _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(_fwd).multiplyScalar(st.speed).add(f.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life: st.range / st.speed, owner: 'player', damageKind: kind });
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life: st.range / st.speed, owner, damageKind: kind });
     if (!shell) return false;
-    emit({ type: 'flakFire', pos: _from.clone() });
-    return true;
-  }
-
-  /** Drop a mine behind the ship. At the live limit the oldest one fizzles out to make room. */
-  function dropMine(st, kind) {
-    if (sim.ordnance.countKind('mine', 'player') >= st.maxLive) {
-      let oldest = null;
-      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'player' && (!oldest || o.life < oldest.life)) oldest = o; });
-      sim.ordnance.kill(oldest);
-    }
-    const f = player.flight;
-    forwardOf(f.quaternion, _fwd);
-    _from.copy(_fwd).multiplyScalar(-player.radius * LAUNCH_AHEAD).add(f.position);
-    _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
-    const mine = sim.ordnance.spawn({
-      kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner: 'player', damageKind: kind,
-    });
-    if (!mine) return false;
-    emit({ type: 'mineDrop', pos: _from.clone() });
+    emit({ type: 'flakFire', pos: _from.clone(), owner });
     return true;
   }
 
   /**
-   * EMP: enemies in the radius (any part of a boss's hull) lose their shields (back a regen delay after the
-   * stun) and drift, except the boss, which is too big to; their bolts vanish.
+   * Room for one more of `owner`'s dropped mines: at `max` live the oldest fizzles out. The enemies' dropped mines
+   * (a minelayer's and a kit's, not a mortar's lobbed ones) share one limit, ENEMY_MINES.
    */
-  function pulse(st) {
-    const c = player.flight.position;
+  function roomForMine(owner, max) {
+    let laid = 0, oldest = null;
+    sim.ordnance.forEachActive((o) => {
+      if (o.kind !== 'mine' || o.owner !== owner || o.source !== -1) return;
+      laid++;
+      if (!oldest || o.life < oldest.life) oldest = o;
+    });
+    if (laid >= max) sim.ordnance.kill(oldest);
+  }
+
+  /** Drop a mine behind `shooter`. At the live limit the oldest one fizzles out to make room. */
+  function dropMine(shooter, st, kind) {
+    const owner = ownerOf(shooter);
+    roomForMine(owner, owner === 'player' ? st.maxLive : ENEMY_MINES);
+    const f = shooter.flight;
+    forwardOf(f.quaternion, _fwd);
+    _from.copy(_fwd).multiplyScalar(-shooter.radius * LAUNCH_AHEAD).add(f.position);
+    _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
+    const mine = sim.ordnance.spawn({
+      kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner, damageKind: kind,
+    });
+    if (!mine) return false;
+    emit({ type: 'mineDrop', pos: _from.clone(), owner });
+    return true;
+  }
+
+  /**
+   * EMP from `shooter`. The player's: enemies in the radius (any part of a boss's hull) lose their shields (back a
+   * regen delay after the stun) and drift, except the boss, which is too big to; their bolts vanish. An enemy's: the
+   * player in it loses the shield (back a regen delay on), and its lock, paint or charge, and its shots in the radius
+   * vanish; it never stuns the player's controls.
+   */
+  function pulse(shooter, st) {
+    const c = shooter.flight.position;
+    if (shooter !== player) {
+      if (player.alive && shipGap(player, c, 0) <= st.radius) {
+        player.dmg.shield = 0;
+        player.dmg.regenTimer = Math.max(player.dmg.regenTimer, player.dmg.regenDelay);
+        cancelHolds();
+      }
+      sim.projectiles.forEachActive((b) => { if (b.owner === 'player' && b.pos.distanceTo(c) <= st.radius) sim.projectiles.kill(b); });
+      sim.ordnance.forEachActive((o) => { if (o.owner === 'player' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o); });
+      emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner: 'enemy' });
+      return;
+    }
     for (const e of sim.enemies) {
       if (!e.alive || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome
       if (e.hidden) wake(e);
@@ -2598,7 +2627,7 @@ export function createSim({
     sim.ordnance.forEachActive((o) => {
       if (o.owner === 'enemy' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o);
     });
-    emit({ type: 'emp', pos: c.clone(), radius: st.radius });
+    emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner: 'player' });
   }
 
   /** Blast damage (of `kind`) to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
