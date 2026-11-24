@@ -11,7 +11,7 @@ import { bossParts, partPoses } from '../sim/bossparts.js';
 import { buildShipMesh } from './ships.js';
 import { sitesGeometry } from './sites.js';
 import { satelliteGeometry } from './satellites.js';
-import { SATELLITE_DESIGNS } from '../gen/satellites.js';
+import { SATELLITE_DESIGNS, SATELLITE_MIDDLE } from '../gen/satellites.js';
 
 const SCAN = 32; // looks tried for a role's designs; every role's come up well within it
 const designCache = new Map();
@@ -60,7 +60,7 @@ function shipModel(role, look) {
 function derelictModel(step) {
   const design = SATELLITE_DESIGNS[step % SATELLITE_DESIGNS.length];
   const mesh = new THREE.Mesh(satelliteGeometry(design).geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.45, side: THREE.DoubleSide }));
-  mesh.scale.setScalar(7);
+  mesh.scale.setScalar(SATELLITE_MIDDLE);
   const group = new THREE.Group();
   group.add(mesh);
   return { group, design, parts: 0 };

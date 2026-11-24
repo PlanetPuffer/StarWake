@@ -271,3 +271,29 @@ test('every enemy a new sim starts with comes with exactly one spawn event, whic
   assert.deepEqual(started.slice(0, 2).map((sim) => sim.enemies[0].role), ['relay', 'tender']);
   assert.ok(started[2].enemies.some((e) => e.grounded));
 });
+
+test("a placed hostile satellite's hull stands clear of every rock's drawn reach and every hulk", async () => {
+  const { ROCK_EXTENT } = await import('../src/gen/field.js');
+  const { hulkSpheres } = await import('../src/gen/hulks.js');
+  let seen = 0;
+  const cases = [['belt', 1324], ['ringed', 387], ['ringed', 802], ['nebula', 667]]; // seeds that once put a relay in a rock
+  for (const env of ['belt', 'wrecks']) for (let seed = 1; seed <= 60; seed++) cases.push([env, seed]);
+  for (const [env, seed] of cases) {
+    const sim = createSim({ seed, environment: env, sector: { number: 6, boss: 'carrier', hull: null, score: 0, slot: 0, twist: null } });
+    const hulks = hulkSpheres(sim.plan.wrecks);
+    for (const e of sim.enemies.filter((x) => ROLE_STATS[x.role].moored)) {
+      seen++;
+      const at = e.flight.position.toArray();
+      const gap = (o, reach) => Math.hypot(o[0] - at[0], o[1] - at[1], o[2] - at[2]) - reach - e.radius;
+      for (const a of sim.asteroids) assert.ok(gap(a.pos.toArray(), a.radius * ROCK_EXTENT) > 0, `${env} ${seed}: a ${e.role} in a rock`);
+      for (const h of hulks) assert.ok(gap(h.pos, h.radius) > 0, `${env} ${seed}: a ${e.role} in a hulk`);
+    }
+  }
+  assert.ok(seen > 30, `${seen} placed`);
+});
+
+test("a tender's shell of mines comes to rest outside its hull", async () => {
+  const { TENDER_SHELL } = await import('../src/sim/world.js');
+  const { ROLE_RADIUS } = await import('../src/gen/shipplan.js');
+  assert.ok(TENDER_SHELL[0] > ROLE_RADIUS.tender[1] * 4, 'the nearest mine at rest sits well out from the largest tender');
+});

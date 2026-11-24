@@ -14,7 +14,7 @@ import { ACE_ROLES, ELITE_FROM, PLANET_FROM, bossPool, roleMix } from './run.js'
 import { ITEMS } from './arsenal.js';
 import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
 import { POINTS, rockHp } from './world.js';
-import { SATELLITE_COUNTS } from '../gen/satellites.js';
+import { SATELLITE_COUNTS, SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { HOSTILE_RANGE, RELAY_FROM, TENDER_FIELDS, TENDER_FROM } from './hostiles.js';
 
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
@@ -183,7 +183,7 @@ const LAST_SECTOR = 12; // how far ahead "where found" looks for an encounter's 
 
 /** What an enemy of role `id` (or a structure of that kind) is to the player's weapons, and what it pays. */
 function statsOf(id) {
-  if (id === 'derelict') return { class: 'structure', hull: Math.round(rockHp(DERELICT_SIZE)), shield: 0, explodes: false, points: 0 };
+  if (id === 'derelict') return { class: 'structure', hull: Math.round(rockHp(SATELLITE_MIDDLE)), shield: 0, explodes: false, points: 0 };
   if (Object.hasOwn(STRUCTURES, id)) {
     const s = STRUCTURES[id];
     return { class: s.class, hull: s.hp, shield: 0, explodes: s.blast !== null, points: s.points };
@@ -199,8 +199,6 @@ function statsOf(id) {
 const weaknessesOf = ({ shield, class: cls, relay }) => (relay === 0 ? [] : [...(shield > 0 ? ['shield'] : []), cls].map((layer) => ({ layer, hits: layerHits(layer) })));
 
 const sectorsWhere = (test) => Array.from({ length: LAST_SECTOR }, (_, i) => i + 1).filter(test);
-
-const DERELICT_SIZE = 7; // the radius a derelict's entry quotes its hull at (they run 4 to 10)
 
 /** Where an encounter in `section` is met, and from which sector. */
 function foundOf(id, section) {

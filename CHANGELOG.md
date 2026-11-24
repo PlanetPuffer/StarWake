@@ -626,7 +626,7 @@ All notable changes to Starwake are recorded here. The format follows
 - **Derelict satellites** (the first part of the space content): dead
   satellites tumble through every space sector, among the scenery.
   - Three designs (a foil box with folded panel wings, a dish on a truss, a
-    long boom with a cracked sphere), radius 4–10, each with one white light
+    long boom with a cracked sphere), radius 8–20, each with one white light
     that blinks slowly. In a star corona they are scorched nearly black.
   - How many, and where: 6–9 in a wreck field, near the hulks; 4–6 round a
     ringed giant, in the ring plane; 3–5 in an asteroid belt, among the rocks;
@@ -744,6 +744,13 @@ All notable changes to Starwake are recorded here. The format follows
   - Debug: Shift+= brings in a ringfort.
   - Fixed: a blast's hit on a ship sparked and sounded at the ship's centre;
     it now lands where the blast met it.
+- **Satellites twice the size.** Derelict satellites now run radius 8–20
+  (they were 4–10), and still take about as much to break as a rock their
+  size, so a big one takes longer to open; the Encounters entry quotes one of
+  radius 14. The relay is radius 16–19 and the mine tender 14–17 (they were
+  8–9.5 and 7–8.5); the tender's mines still rest 90–150 out.
+  - A hostile satellite is now placed with room for its whole hull, so the
+    bigger ones never stand inside a rock.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.
