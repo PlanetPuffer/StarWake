@@ -401,3 +401,53 @@ test("an enemy elite's EMP wipes your side's shots in it, the wing's too", () =>
   assert.ok(events.some((ev) => ev.type === 'emp' && ev.owner === 'enemy'), 'it pulsed');
   assert.ok(!mine.active, "the wing's mine is gone");
 });
+
+// ---- The look and the HUD ----
+
+test("an elite wingman's roster line names its kit, as an enemy elite's bracket does; a plain one's has none", async () => {
+  const { kitLine, rosterRows } = await import('../src/ui/hud.js');
+  const sim = arena();
+  const [w] = sim.callWing({ kit: KIT });
+  const [plain] = sim.callWing({ elite: false });
+  const rows = rosterRows(sim);
+  assert.equal(rows.find((r) => r.id === w.id).kit, kitLine(w));
+  assert.equal(kitLine(w), 'ELITE · SCATTER GUN · FLAK CANNON · REPAIR · BULWARK SHIELD');
+  assert.equal(rows.find((r) => r.id === plain?.id)?.kit ?? '', '');
+});
+
+test("an elite's chevron is doubled, with its kit under it within 400 of you; a plain wingman's is single, with none", async () => {
+  const { ALLY_KIT_RANGE, kitLine, wingLabel } = await import('../src/ui/hud.js');
+  const sim = arena();
+  const [w] = sim.callWing({ kit: KIT });
+  assert.equal(ALLY_KIT_RANGE, 400);
+  assert.deepEqual(wingLabel(w, 399), { callsign: w.callsign, elite: true, kit: kitLine(w) });
+  assert.deepEqual(wingLabel(w, 401), { callsign: w.callsign, elite: true, kit: '' });
+  const [plain] = arena().callWing({ elite: false });
+  assert.deepEqual(wingLabel(plain, 10), { callsign: plain.callsign, elite: false, kit: '' });
+});
+
+test("an elite wingman's tell is in the ally colour: azure strobes, where an enemy elite's are white", async () => {
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+  globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+  const { buildShipMesh, strobeColor } = await import('../src/render/ships.js');
+  const { ALLY_COLOR } = await import('../src/gen/palettes.js');
+  const sim = arena();
+  const [w] = sim.callWing({ kit: KIT });
+  assert.equal(strobeColor(w), ALLY_COLOR);
+  const e = sim.spawnEnemy('strafer', new Vector3(0, 0, -300));
+  sim.armKit(e, { primary: 'pulse', secondaries: ['flak'], module: 'repair', shield: null, level: 1 });
+  assert.equal(strobeColor(e), 0xffffff);
+  const mesh = buildShipMesh(w.plan, w.palette, { elite: true, strobe: strobeColor(w) });
+  const strobes = mesh.children.filter((c) => c.name === 'strobe');
+  assert.equal(strobes.length, 2);
+  for (const s of strobes) assert.ok(s.material.color.b > s.material.color.r * 2, 'azure');
+});
+
+test("the wing's mines and lance beam have a look of their own", async () => {
+  const { MINE_LOOKS, BEAM_LOOKS } = await import('../src/render/ordnance.js');
+  for (const looks of [MINE_LOOKS, BEAM_LOOKS]) {
+    assert.ok(looks.wing, 'a wing look');
+    assert.notEqual(looks.wing, looks.player);
+    assert.notEqual(looks.wing, looks.enemy);
+  }
+});

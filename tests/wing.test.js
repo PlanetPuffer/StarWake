@@ -71,7 +71,7 @@ function winged({ mortal = false, seed = 5, sector = null } = {}) {
   sim.invincible = !mortal;
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();
-  const wing = sim.callWing();
+  const wing = sim.callWing({ elite: false });
   return { sim, wing };
 }
 
@@ -138,7 +138,7 @@ test('your blasts and your nova never touch a wingman', () => {
   nova.invincible = false;
   nova.player.dmg.hull = nova.player.dmg.hullMax = 1e4;
   nova.player.dmg.shield = 1; // the next hit breaks it, and the shockwave goes off
-  const [v] = nova.callWing();
+  const [v] = nova.callWing({ elite: false });
   const me = nova.player.flight.position;
   const beside = () => hold(v, [me.x + 15, me.y, me.z]);
   beside();
@@ -273,18 +273,18 @@ test('two wingmen\'s temperaments differ, each inside its ranges, and a second a
     assert.notEqual(a.temper[key], b.temper[key], key);
     for (const w of [a, b]) assert.ok(w.temper[key] >= TEMPER[key][0] && w.temper[key] <= TEMPER[key][1], key);
   }
-  const more = sim.callWing();
+  const more = sim.callWing({ elite: false });
   assert.equal(sim.wing.length, 4);
   assert.equal(more.length, 2);
   assert.equal(new Set(sim.wing.map((w) => w.temper.spot)).size, 4);
   assert.equal(new Set(sim.wing.map((w) => w.callsign)).size, 4);
-  assert.equal(sim.callWing().length, 0, 'at most four out');
+  assert.equal(sim.callWing({ elite: false }).length, 0, 'at most four out');
 });
 
 test('calling a wing shifts no other draw: the sim\'s own stream goes on as without it', () => {
   const plain = createSim({ seed: 9, environment: 'belt' });
   const called = createSim({ seed: 9, environment: 'belt' });
-  called.callWing();
+  called.callWing({ elite: false });
   for (let i = 0; i < 5; i++) assert.equal(called.rng.next(), plain.rng.next());
 });
 
@@ -319,7 +319,7 @@ function fight(at, darts) {
   hold(sim.player, [0, 0, 0]);
   const es = darts.map((pos) => sittingDart(sim, pos));
   sim.step(DT, controls(sim));
-  const [w] = sim.callWing();
+  const [w] = sim.callWing({ elite: false });
   hold(w, at);
   return { sim, w, es };
 }
@@ -434,7 +434,7 @@ test('a wingman never hunts a hidden enemy, and leaves an ace that is neither yo
 test('a wingman diving on an enemy low over a surface clears the ground, and leaves the ground targets alone', () => {
   const sim = createSim({ seed: 4, surface: { biome: 'rocky' } });
   sim.invincible = true;
-  const wing = sim.callWing();
+  const wing = sim.callWing({ elite: false });
   const t = sim.terrain;
   const spot = [0, 0, -400];
   spot[1] = t.surfaceAt(0, -400) + 6;
@@ -485,7 +485,7 @@ test('a wingman flying your wing low over a surface keeps its clearance', () => 
 function hunted(role, enemyAt, wingAt) {
   const sim = arena();
   hold(sim.player, [0, 0, 0]);
-  const [w, other] = sim.callWing();
+  const [w, other] = sim.callWing({ elite: false });
   hold(other, [0, 0, 5000]);
   hold(w, wingAt);
   const e = sim.spawnEnemy(role, new Vector3(...enemyAt));
@@ -641,7 +641,7 @@ test('a wingman fighting a boss never flies into its hull', () => {
     const sim = atBoss(seed, role);
     const boss = sim.boss, n = new Vector3();
     assert.equal(boss?.role, role);
-    sim.callWing();
+    sim.callWing({ elite: false });
     let touches = 0, onBoss = 0;
     run(sim, 30, () => {
       for (const w of sim.wing) {
@@ -677,7 +677,7 @@ test('a wing out at a descent and a climb-out goes with you, with its hull, its 
   const run0 = { ...createRun(7), sector: 3, planet: true };
   const space = createSim(sectorOptions(run0));
   space.invincible = true;
-  const wing = space.callWing();
+  const wing = space.callWing({ elite: false });
   run(space, 3, () => controls(space));
   wing[0].dmg.hull = 31;
   const left = space.beacon.left;
@@ -700,7 +700,7 @@ test('a wing out at a descent and a climb-out goes with you, with its hull, its 
 test('a warp ends the wing, and the beacon stays spent', () => {
   const run0 = { ...createRun(7), sector: 2 };
   const sim = createSim(sectorOptions(run0));
-  sim.callWing();
+  sim.callWing({ elite: false });
   const next = createSim(sectorOptions(advanceRun(run0, sim, routeCards(run0)[0])));
   assert.deepEqual([next.wing.length, next.beacon], [0, null]);
 });
@@ -744,8 +744,8 @@ test('the roster: a line per wingman with its callsign, hull, shield and the bea
   wing[1].dmg.shield = wing[1].dmg.shieldMax / 4;
   sim.beacon.left = 12.3;
   assert.deepEqual(rosterRows(sim), [
-    { id: wing[0].id, callsign: wing[0].callsign, hull: 0.5, shield: 1, left: 13 },
-    { id: wing[1].id, callsign: wing[1].callsign, hull: 1, shield: 0.25, left: 13 },
+    { id: wing[0].id, callsign: wing[0].callsign, hull: 0.5, shield: 1, left: 13, kit: '' },
+    { id: wing[1].id, callsign: wing[1].callsign, hull: 1, shield: 0.25, left: 13, kit: '' },
   ]);
   assert.equal(rosterLayout(rosterRows(sim)), rosterLayout(rosterRows(sim)), 'the same wing, the same layout');
   wing[0].alive = false;

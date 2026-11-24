@@ -99,7 +99,7 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   in 3 a consumable) and scores double (an ace triple); a **salvage field**
   doubles the drops, consumables included, and drifts salvage in toward you
   (one piece in six a consumable); an **Allied patrol** sends two wingmen
-  (below) to fly the whole sector with you, down to its surface and back with
+  (or one elite; below) to fly the whole sector with you, down to its surface and back with
   the hull they had, and takes a cut for it (−30% credits if you clear the
   sector). The twist is tagged under the wave line,
   and the run summary shows what twists paid.
@@ -148,6 +148,14 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   out first counts as safe; if it is lost, you lose only the pay. It has an
   azure box and hull bar on the HUD, an edge arrow at any range, a roster
   line with its seconds to the jump, and a square on the radar.
+- Sometimes allies arrive as one **elite wingman** in place of two, a beacon's
+  or a patrol's (one time in four in sector 1, one in two from sector 6). It
+  carries a kit from your own roster (a primary, a secondary, a module and a
+  shield at one level, never the cloak or the drone), shows that hardware on
+  its ship, and fights it at the enemy it is on as enemy elites fight theirs
+  at you. It has 1.5 times a wingman's hull, azure wingtip strobes and a
+  pulsing azure rim, a doubled chevron, and its kit named on its roster line
+  and under its chevron close by.
 - From sector 3 a sector may hold a **hostile satellite**, outside the waves:
   a **relay** (`RELAY ACTIVE`) speeds the enemy's reinforcements until you
   kill it, and from sector 5 a **mine tender** keeps a shell of mines round
@@ -244,7 +252,7 @@ environment type, `T` rebuild this sector with the next twist (then none), `L` d
 (again: the next biome; climbing out goes on to the boss),
 `Shift+C` +1,000 credits (also in the hangar), `Shift+R` fill the consumables
 carry (what is left banks with the run), `Shift+B` call a beacon wing without
-spending a beacon, `Shift+G` bring a distress call now. Using any of
+spending a beacon, `Shift+V` an elite one, `Shift+G` bring a distress call now. Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), marks the run assisted: it can't set a
 best score, and the summary says so. `P` toggles a frame probe under the FPS

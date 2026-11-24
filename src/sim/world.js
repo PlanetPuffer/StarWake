@@ -1184,7 +1184,7 @@ export function createSim({
     return true;
   }
 
-  /** An enemy missile or mine that touches one of the player's flares goes off on it (a mine with its blast as usual), and the flare goes. */
+  /** An enemy missile or mine that touches one of your side's flares (yours or a wingman's) goes off on it (a mine with its blast as usual), and the flare goes. */
   function soakOrdnance() {
     if (sim.flares.activeCount === 0) return;
     sim.ordnance.forEachActive((o) => {
@@ -1200,7 +1200,7 @@ export function createSim({
     });
   }
 
-  /** An enemy bolt that touches one of the player's flares stops on it, and the flare goes. */
+  /** An enemy bolt that touches one of your side's flares (yours or a wingman's) stops on it, and the flare goes. */
   function soakBolts() {
     if (sim.flares.activeCount === 0) return;
     sim.projectiles.forEachActive((b) => {
@@ -4065,19 +4065,19 @@ export function createSim({
   }
 
   /**
-   * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, an enemy's the player, the
-   * wing and the freighter). Missiles
-   * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
-   * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props, structures and big
-   * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure or a
-   * derelict satellite. A
-   * missile a flare lured has no foe left: an enemy one goes off on the player's flare (see soakOrdnance) or with it,
-   * the player's goes with the elite's flare that took it.
+   * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, the wing's those off the
+   * ground, an enemy's the player, the wing and the freighter). Missiles hit the first foe they pass within its radius
+   * plus MISSILE_FUSE; flak shells burst beside the first foe they pass within their fuse; armed mines blow for a foe
+   * within their fuse. Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
+   * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
+   * side's (yours and the wing's) stops at a standing dome, as its bolts do. A missile a flare lured has no foe left:
+   * an enemy one goes off on your side's flare (see soakOrdnance) or with it, yours or the wing's with the enemy
+   * elite's flare that took it.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
       if (o.kind === 'egg') return; // an ovarch's egg drifts until it hatches or is shot
-      const stop = o.owner === 'player' ? domeStop(o.prev, o.pos) : null;
+      const stop = o.owner !== 'enemy' ? domeStop(o.prev, o.pos) : null; // your side's stops at a dome, yours and the wing's, as their bolts do
       if (o.kind === 'mine') {
         if (stop) { // it comes to rest on the dome
           o.pos.copy(o.prev).lerp(o.pos, stop.t).sub(stop.dome.center).setLength(stop.dome.radius + DOME_SKIN).add(stop.dome.center);

@@ -218,19 +218,23 @@ export function consumableText(ev) {
 
 /** How far off a wingman's edge arrow still shows: farther than an enemy's, since it roams the fight. */
 export const ALLY_ARROW_RANGE = 1500;
+/** An elite wingman this close to you names its kit under its chevron (its roster line always does). */
+export const ALLY_KIT_RANGE = 400;
 
 /** The roster's name for a distress call's freighter. */
 export const FREIGHTER_NAME = 'FREIGHTER';
 
 /**
  * The roster: one row per live wingman, in the wing's order, then a distress call's freighter: its id, callsign (the
- * freighter's FREIGHTER_NAME), hull and shield (shares of their maximums), and a beacon wingman's seconds left or the
- * freighter's seconds to its jump, rounded up (null for a wingman the beacon did not bring).
+ * freighter's FREIGHTER_NAME), hull and shield (shares of their maximums), a beacon wingman's seconds left or the
+ * freighter's seconds to its jump, rounded up (null for a wingman the beacon did not bring), and an elite's kit line
+ * (see kitLine; '' for a plain wingman and the freighter).
  */
 export function rosterRows(sim) {
   const left = sim.beacon ? Math.ceil(sim.beacon.left) : null;
   const row = (s, callsign, secs) => ({
     id: s.id, callsign, hull: s.dmg.hull / s.dmg.hullMax, shield: s.dmg.shieldMax > 0 ? s.dmg.shield / s.dmg.shieldMax : 0, left: secs,
+    kit: kitLine(s),
   });
   const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : null));
   const f = sim.freighter;
@@ -253,6 +257,12 @@ export function freighterBox(half) {
   const a = half.toFixed(1), b = (half * 0.55).toFixed(1); // each corner's arms run from `b` out to `a`
   return `M-${a},-${b} V-${a} H-${b} M${b},-${a} H${a} V-${b} M${a},${b} V${a} H${b} M-${b},${a} H-${a} V${b}`;
 }
+
+/**
+ * What wingman `w`'s chevron says `distance` from you: its callsign, whether it is an elite (its chevron doubled), and
+ * an elite's kit line within ALLY_KIT_RANGE ('' farther, and for a plain wingman).
+ */
+export const wingLabel = (w, distance) => ({ callsign: w.callsign, elite: Boolean(w.kit), kit: distance <= ALLY_KIT_RANGE ? kitLine(w) : '' });
 
 /** What the roster is built from; it is rebuilt only when this changes (its bars and seconds are drawn every frame). */
 export const rosterLayout = (rows) => rows.map((r) => r.id).join('|');
@@ -589,11 +599,16 @@ export function createHud(root) {
     mark: svg('polygon', { class: 'missile-mark', points: '0,-12 12,0 0,12 -12,0' }, overlay),
     arrow: svg('polygon', { class: 'arrow arrow-missile', points: '0,-11 8,8 0,4 -8,8' }, overlay),
   }));
-  // Each wingman: an open azure chevron over it with its callsign in view, an azure edge arrow out of it.
+  // Each wingman: an open azure chevron over it with its callsign in view (an elite's doubled, its kit under it close
+  // by), an azure edge arrow out of it.
   const wingMarks = Array.from({ length: MAX_WING }, () => {
     const mark = svg('g', { class: 'wing-mark' }, overlay);
     svg('polyline', { points: '-8,-4 0,4 8,-4' }, mark);
-    return { mark, label: svg('text', { y: -10 }, mark), arrow: svg('polygon', { class: 'arrow arrow-ally', points: '0,-9 7,7 0,3 -7,7' }, overlay) };
+    const second = svg('polyline', { points: '-8,-9 0,-1 8,-9' }, mark);
+    return {
+      mark, second, label: svg('text', { y: -10 }, mark), kit: svg('text', { class: 'wing-kit', y: 16 }, mark),
+      arrow: svg('polygon', { class: 'arrow arrow-ally', points: '0,-9 7,7 0,3 -7,7' }, overlay),
+    };
   });
   // A distress call's freighter: an open azure box with its hull bar in view, an azure edge arrow out of it at any range.
   const freighterMark = svg('g', { class: 'freighter-mark' }, overlay);
@@ -673,7 +688,10 @@ export function createHud(root) {
         const line = el('div', 'roster-line', roster);
         el('span', 'roster-name', line, r.callsign);
         const track = el('span', 'roster-track', line);
-        return { shield: el('i', 'roster-shield', track), hull: el('i', 'roster-hull', track), left: el('span', 'roster-left', line) };
+        return {
+          shield: el('i', 'roster-shield', track), hull: el('i', 'roster-hull', track), left: el('span', 'roster-left', line),
+          kit: r.kit ? el('div', 'roster-kit', roster) : null, // an elite's kit, on a line of its own under it
+        };
       });
     }
     rows.forEach((r, i) => {
@@ -681,6 +699,7 @@ export function createHud(root) {
       ui.hull.style.transform = `scaleX(${r.hull.toFixed(3)})`;
       ui.shield.style.transform = `scaleX(${r.shield.toFixed(3)})`;
       ui.left.textContent = r.left === null ? '' : `${r.left} S`;
+      if (ui.kit) ui.kit.textContent = r.kit; // read each frame: a flares module's pips count down
     });
   }
 
@@ -996,7 +1015,7 @@ export function createHud(root) {
       let winged = 0;
       for (const w of sim.wing) {
         if (!w.alive || !p.alive || winged >= wingMarks.length) continue;
-        const { mark, label, arrow } = wingMarks[winged++];
+        const { mark, second, label, kit, arrow } = wingMarks[winged++];
         const at = view.poseOf(w).position;
         const s = projectToScreen(at, camera, width, height);
         const seen = onScreen(s, width, height);
@@ -1004,7 +1023,11 @@ export function createHud(root) {
         arrow.style.display = !seen && at.distanceTo(me.position) < ALLY_ARROW_RANGE ? '' : 'none';
         if (seen) {
           mark.setAttribute('transform', `translate(${s.x},${s.y - 6 - bracketSize(at.distanceTo(camera.position)) / 2})`);
-          label.textContent = w.callsign;
+          const said = wingLabel(w, at.distanceTo(me.position));
+          label.textContent = said.callsign;
+          second.style.display = said.elite ? '' : 'none';
+          label.setAttribute('y', said.elite ? -15 : -10); // above the doubled chevron
+          kit.textContent = said.kit;
         } else if (arrow.style.display === '') edgeArrow(arrow, s, cx, cy);
       }
       for (let i = winged; i < wingMarks.length; i++) wingMarks[i].mark.style.display = wingMarks[i].arrow.style.display = 'none';

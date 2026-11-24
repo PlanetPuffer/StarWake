@@ -271,3 +271,15 @@ test('enemy fire passes a dome both ways, with no ripple', () => {
   const events = hold(sim, over(dome, 300), 1);
   assert.ok(!events.some((e) => e.type === 'domeHit' && flat(e.pos, dome.center) < 2), 'a dome stopped enemy fire');
 });
+
+test("a wingman's missile, like its bolts, stops at a standing dome", () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0], from = over(dome, 30);
+  sim.ordnance.spawn({ kind: 'missile', pos: from, vel: new Vector3(0, -300, 0), damage: 40, life: 2, owner: 'wing' });
+  const events = hold(sim, from.clone().add(new Vector3(0, 60, 0)), 1);
+  const burst = events.filter((e) => e.type === 'ordnanceHit');
+  assert.equal(burst.length, 1);
+  assert.ok(Math.abs(burst[0].pos.distanceTo(dome.center) - dome.radius) < 1, 'the missile burst off the surface');
+  assert.ok(events.some((e) => e.type === 'domeHit'));
+});
