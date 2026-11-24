@@ -249,7 +249,8 @@ test('a bounty puts a named ace in the middle wave, and pays when it falls', () 
   const sim = twistSim('bounty');
   assert.equal(sim.aceDue, true, 'the ace is due until it comes');
   assert.equal(twistSim(null).aceDue, false);
-  assert.equal(twistSim('bounty', { planet: true, stage: 'orbit' }).aceDue, false, 'the orbit leg has no waves, so no ace');
+  const orbit = twistSim('bounty', { planet: true, stage: 'orbit' });
+  assert.equal(orbit.aceDue, false, 'the orbit leg has no waves, so no ace');
   toWave(sim, mid);
   const comes = (s) => { // the ace is its wave's last group: clear the field each second until it has come
     for (let i = 0; i < 30 / DT; i++) {
@@ -264,6 +265,10 @@ test('a bounty puts a named ace in the middle wave, and pays when it falls', () 
   const ace = comes(sim);
   assert.ok(ace, 'the ace never came');
   assert.equal(sim.aceDue, false, 'it has come');
+  const skipped = twistSim('bounty');
+  toWave(skipped, mid);
+  skipped.skipWave(); // debug: the rest of the ace's wave never comes
+  assert.equal(skipped.aceDue, false, 'its wave skipped before it came');
   assert.ok(ACE_NAMES.includes(ace.ace), ace.ace);
   assert.equal(ace.dmg.hullMax, ACE_HULL * ROLE_STATS[ace.role].hull * difficulty(3).hull);
   for (const e of sim.enemies) if (e !== ace && e.wave === mid) e.alive = false;
