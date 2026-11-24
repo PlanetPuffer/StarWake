@@ -32,6 +32,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Routes, part 1
 
+- No test covers closing the page on the route screen: `finishRun` banking the cleared sector on `pagehide`
+  (src/main.js) is wiring the unit tests do not reach.
 - The sector built from a card is checked to carry the card's boss (`options.sector.boss`), not flown to its boss
   stage; the boss stage itself is covered by `stageSim(n, boss)` in the dreadnought and leviathan tests.
 - The `phaseLabel` and `createSim` doc comments were reflowed raggedly.
