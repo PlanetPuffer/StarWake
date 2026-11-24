@@ -388,11 +388,12 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   opens only seeing you (as a beam tower: not while you are cloaked or in a sandstorm) within 500 there.
 - *(My call)* Its perch is a hulk's sphere or a rock of radius 16 or more ("the larger rocks"; never a derelict),
   200–650 from you to its surface, so it starts inside 500 or near it and inside the edge arrows' reach. Its mouth
-  faces out toward you, leant off at random (never more than about 73° off you), and it sits a quarter of its radius
+  faces out toward you, leant off at random (never more than about 53° off you), and it sits a quarter of its radius
   off the collision surface, clear of every other obstacle and barbshell. A hulk's collision spheres stand a tenth of
   their radius over its drawn hull, so a barbshell on a hulk sits a little off the plating, as everything that meets a
   hulk meets its spheres; tufts of byssus thread trail from its back toward it. With no perch in reach it spawns loose
-  at a spawn point. The director never sends one from ahead or from a flank: it finds its own perch. The pick draws
+  at a spawn point. The director never sends one from ahead or from a flank: it finds its own perch, and a sector's
+  first contact (from ahead, crossing) passes to the group after it. The pick draws
   from the main stream, so a sector's later draws shift once one has spawned.
 - *(My call)* Clamped, it is held where it sits (`anchored`); a rock's drawn spin does not carry it round. Loose (its
   rock broken, or spawned with none), it flies at up to 8 a second, turning its mouth onto you and drifting at you
@@ -405,7 +406,8 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   Aimed behind its mouth, it looses them straight out. Barbs are a projectile kind of their own, `barb` (fat, short
   and pink-red), drawn in the bolt instancing; the EMP wipes them in its reach as it does every enemy bolt.
 - *(My call)* A stun as it opens spoils the volley and leaves it open SHELL_OPEN once the stun ends: an EMP makes it
-  gape. A stun while it is shut or open changes nothing.
+  gape. A stun while it is shut or open holds its timer, as a stun holds every role's: it stays as it is until the stun
+  ends.
 - *(My call)* "Its edge arrow means it can always be found" is read as an arrow at any range, not ARROW_RANGE's 800:
   it may sit where you have left it, holding its wave. The arrow turns to danger through its tell.
 - *(My call)* A surface never sends one (the surface's fliers leave it out, as they leave the mimic): there is no hulk

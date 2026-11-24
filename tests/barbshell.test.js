@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { forwardOf } from '../src/sim/flight.js';
+import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { ROLE_STATS, SHELL_EVERY, SHELL_OPEN, SHELL_RANGE, SHELL_TELL, clamped } from '../src/sim/ai.js';
 import { applyBreach } from '../src/sim/breach.js';
 import { planWaves, roleMix } from '../src/sim/run.js';
@@ -79,7 +79,7 @@ function hold(sim, seconds, each = () => {}, extra = {}, until = () => false) {
   return events;
 }
 
-/** A barbshell clamped to a rock of `radius` `d` ahead, its next volley put off unless `armed`. */
+/** A barbshell clamped to a rock of `radius` `d` ahead. */
 function shellAhead(sim, d = 300, radius = 24) {
   const rock = rockAhead(sim, d, radius);
   const [b] = sim.spawnGroup('barbshell');
@@ -141,6 +141,21 @@ test('a sector\'s barbshell comes clamped, even as its first group', () => {
   const b = sim.enemies.find((e) => e.role === 'barbshell');
   assert.ok(b, 'none came');
   assert.equal(clamped(b), true);
+});
+
+test('a barbshell drawn first leaves the sector\'s first contact to the group after it: that one still comes from ahead', () => {
+  for (const seed of [4, 5, 6, 7]) {
+    const sim = createSim({ seed, environment: 'wrecks', sector: { number: 6, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+    sim.invincible = true;
+    sim.waves[0].splice(0, Infinity, { role: 'barbshell', count: 1 }, { role: 'dart', count: 3 });
+    hold(sim, 20, () => {}, {}, () => sim.enemies.some((e) => e.role === 'dart'));
+    const lead = sim.enemies.find((e) => e.role === 'dart');
+    assert.ok(lead, `seed ${seed}: no darts came`);
+    const q = sim.player.flight.quaternion, off = lead.flight.position.clone().sub(sim.player.flight.position);
+    assert.ok(off.dot(forwardOf(q, new Vector3())) >= 349, `seed ${seed}: the lead is not out ahead`);
+    assert.ok(Math.abs(Math.abs(off.dot(rightOf(q, new Vector3()))) - 120) < 1, `seed ${seed}: the lead is not off to one side`);
+    assert.ok(Math.abs(forwardOf(lead.flight.quaternion, new Vector3()).dot(forwardOf(q, new Vector3()))) < 0.1, `seed ${seed}: the lead is not crossing`);
+  }
 });
 
 test('a surface never sends a barbshell (it has nothing to clamp to)', () => {

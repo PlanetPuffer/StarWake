@@ -255,8 +255,7 @@ export const RAKE_DAMAGE = 22; // …for this (times the damage scale)…
 const RAKE_SHOVE = 35;         // …shoving the player this fast
 const PERCH_ROCK = 16;         // a barbshell clamps to a hulk or a rock this big or bigger…
 const PERCH_RANGE = [200, 650]; // …this far from the player (to its surface)…
-const PERCH_LEAN = 0.8;        // …its mouth toward them, leaning off by a random unit vector this long…
-const PERCH_FACING = 0.3;      // …but no further than this cosine from them;
+const PERCH_LEAN = 0.8;        // …its mouth toward them, leaning off by a random unit vector this long (at most asin 0.8, 53°);
 const PERCH_LIFT = 0.25;       // it sits this share of its radius off the surface,
 const PERCH_TRIES = 16;        // clear of every other obstacle and barbshell, in this many tries
 export const SHELL_TAKES = 0.25; // shut and unbreached, a barbshell's shell takes this share of any damage
@@ -265,7 +264,7 @@ const BARB_FAN = 6 * DEG;      // …this far apart…
 export const BARB_SPEED = 120; // …this fast…
 const BARB_LIFE = 5;           // …for this long…
 export const BARB_DAMAGE = 8;  // …each hurting for this (times the damage scale)
-const BARB_RADIUS = 0.9;
+const BARB_RADIUS = 0.9;       // …and this big (a bolt is 0.6)
 const JAWS_GAP = 3;            // a charging leviathan's head bites a player this close (past both radii)…
 const JAWS_DAMAGE = 30;        // …for this (times the sector's damage scale)…
 const JAWS_SHOVE = 45;         // …shoving them this fast
@@ -1280,8 +1279,8 @@ export function createSim({
 
   /**
    * A barbshell's perch: a hulk's sphere, or a rock (not a derelict) of PERCH_ROCK or more, PERCH_RANGE from the
-   * player, and the way out from it its mouth faces: toward the player, leant off at random by up to PERCH_LEAN, but
-   * within PERCH_FACING of them. The spot is inside the arena, out of the bodies' heat and clear of every other obstacle
+   * player, and the way out from it its mouth faces: toward the player, leant off at random by up to PERCH_LEAN. The
+   * spot is inside the arena, out of the bodies' heat and clear of every other obstacle
    * and barbshell by its largest radius. Null if none in reach has room in PERCH_TRIES.
    */
   function findPerch() {
@@ -1294,7 +1293,6 @@ export function createSim({
       const on = perches[rng.int(0, perches.length - 1)];
       const toward = center.clone().sub(on.pos).normalize();
       const normal = randomUnit(rng, new Vector3()).multiplyScalar(PERCH_LEAN).add(toward).normalize();
-      if (normal.dot(toward) < PERCH_FACING) continue;
       const at = on.pos.clone().addScaledVector(normal, on.radius + PERCH_LIFT * r);
       if (at.length() > BOUNDARY_RADIUS - 100 || bodies.some((b) => b.pos.distanceTo(at) < b.radius * STAR_HEAT_RANGE + 50)) continue;
       _near.length = 0;
@@ -2833,9 +2831,9 @@ export function createSim({
       const ambush = sim.waveIndex === 0 && twist === 'ambush';
       sim.spawnTimer = ambush ? AMBUSH_GAP : rng.range(...(sim.calls ? RELAY_GAP : GROUP_GAP));
       if (sim.calls) flashCallers();
-      const ahead = next.role === 'barbshell' ? null // it finds its own perch
-        : ambush ? findFlank(ambushSide *= -1) : sim.firstContact ? findSpawnAhead() : null;
-      sim.firstContact = false;
+      const perches = next.role === 'barbshell'; // it finds its own perch, and leaves first contact to the next group
+      const ahead = perches ? null : ambush ? findFlank(ambushSide *= -1) : sim.firstContact ? findSpawnAhead() : null;
+      if (!perches) sim.firstContact = false;
       const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion);
       const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
       for (const e of group) {
