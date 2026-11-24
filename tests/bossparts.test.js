@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import { bossParts, partPoses } from '../src/sim/bossparts.js';
 import { arena } from './simkit.js';
 
-const BOSSES = ['carrier', 'dreadnought', 'leviathan'];
+const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'ringfort'];
 
 /** `v` in `host`'s frame: from its centre, unturned. */
 const local = (host, v) => v.clone().sub(host.flight.position).applyQuaternion(host.flight.quaternion.clone().invert());

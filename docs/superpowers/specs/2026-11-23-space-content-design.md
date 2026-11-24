@@ -417,6 +417,45 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   and stays open until it shuts; its flesh and the eyes along its lips glow up through the tell. The lid's material
   is one more draw for the ship.
 
+### PR 4: the ringfort
+
+- Numbers as above; none moved in the build. Points 3000 and 250, the pool from sector 4, the 10/s refill 3 s after
+  the last hit: as the table says.
+- *(My call)* A ring's turret fires only within 60° of its mount's normal, and the normals tip 45° toward one face of
+  the ring or the other, by turns. The spec's "only at a player on its own side" (the half-space every other turret
+  uses) would let a turret on the ring's outer face see past the gap, so no lane would ever be blind; the cone keeps
+  the lane blind, and the tilt still covers the poles. The cone is a mount field (`cone`), 0 (the half-space) on every
+  other boss.
+- *(My call)* A ring's gap is its dark, turret-free quarter: the band itself stays whole all round (a gap in the wall
+  would let shots through and make the ring's armour depend on where it stands). The lane is blind, not open.
+- *(My call)* Rings are tall walls, 0.2–0.24 of their own radius from face to face, and thin (0.045). The inner ring's
+  band runs at 0.57 of the fort's radius, the outer's at 0.86; the pylons stand at 0.71, between them, on spokes from
+  the core: two above its plane (a mirrored pair) and one below.
+- *(My call)* The rings start a quarter turn off their gaps, so the gaps line up 9 s into the fight, then every 18 s
+  in phase 1 (10 s in phase 2). Phase 3 locks them where they are, lined up or not.
+- *(My call)* Holding station, it turns 3°/s about its upright axis, so the line the lane opens along comes round;
+  beyond 500 it drifts after the player at up to 12/s, its nose on them, and slows to a stop inside.
+- *(My call)* Phase 3's shell: 6 of the tender's mines a sowing, the first 2 s into the phase, then every 8 s, while
+  fewer than 12 of its own are live; each rests 100–170 out (outside its rings) and lives 60 s, and they stay laid when
+  it dies. The core's belt flares for the last 1 s before each sowing. The draws take their own fork ('ringfort'). The
+  tender's mine and the fort's go through one `sendMine`.
+- *(My call)* A ring stops every shot and blast and takes nothing: a hit on it emits a weak hit and goes no further
+  (`relay: 0`). Rings are never targeted (`untargeted`), grind the rocks they meet as the leviathan's body does, and
+  push ships out of their boxes. The Encounters tab lists a ring with no weaknesses.
+- How the rings turn: a ring is mounted on the core with a `spin` and a `turn` (±1); the world adds
+  `turn × phase spin × dt` to the spin each step, before the parts are pinned, and `pin` turns the part about its
+  mount's upright by its spin. A turret is mounted `on` its ring: `bossParts` now nests (a part's own plan mounts
+  ride it), and a mount's `size` plans its part at that share of the host's radius.
+- Box hulls gained an optional yaw (a seventh value), so a ring's straight sections lie along the band; `shipHit`,
+  `hullGap` and the push-out work in each box's own frame.
+- Its shield refills only while a pylon stands (`shieldFrom: 'pylon'`); `regenRate` is passed through to its
+  damageable.
+- Two pylon designs, a coil and a lantern; two ring designs, ribbed and plated.
+- Debug key `Shift+=` brings in a ringfort (`Shift+9`, `0` and `−` bring the other three).
+- Not covered: a ship parked between the core and the inner ring sits where no turret's cone reaches (they face
+  out). The core's own spokes and the inner ring are in the way of anything flying in, and the mines still come in
+  phase 3; left for play to judge.
+
 ## Calls for the owner to check
 
 None of these has been put to the owner.

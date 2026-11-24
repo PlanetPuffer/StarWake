@@ -1,9 +1,9 @@
 // The bosses' numbers and phases, and ship shapes. A boss (the carrier mothership, the dreadnought or the
 // leviathan) is a hull with parts: separate ships mounted on it. A ship is hit as one sphere (its bounding radius,
-// scaled) unless it has a hull: the boxes of its plan's `boxes`, in its own frame (a point or segment is taken into
-// that frame to test it). A mounted ship (a turret, a hangar bay, a vent, a body segment or a node) does not fly:
+// scaled) unless it has a hull: the boxes of its plan's `boxes`, in its own frame, each perhaps turned about its upright
+// axis (a point or segment is taken into a box's frame to test it). A mounted ship (a turret, a hangar bay, a vent, a body segment or a node) does not fly:
 // each step it is pinned to its mount. A leviathan's segments are laid along its trail (the path its head flew),
-// and its nodes ride on them.
+// and its nodes ride on them; a ringfort's rings turn about their axes round it, and its turrets ride on them.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
 
@@ -20,7 +20,9 @@ export const BEAM_WIDTH = 4;       // inside this of the beam's line
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it
  * keeps from the player. The carrier's: seconds between a bay's launches. The dreadnought's: seconds between
  * sweeps and passes per sweep. The leviathan's: seconds between charges and the spores its tail sheds as one
- * starts (it has no turrets; `fire` keeps its parts' fire interval a number).
+ * starts (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how fast its rings turn
+ * (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none); its range is how far
+ * off it lets the player be before it drifts after them.
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
@@ -38,8 +40,13 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.6, cooldown: 5.5, spores: 0, fire: 1, range: 200 }),
     Object.freeze({ at: 0.3, cooldown: 4.5, spores: 3, fire: 1, range: 160 }),
   ]),
+  ringfort: Object.freeze([
+    Object.freeze({ at: 1, spin: (10 * Math.PI) / 180, sow: Infinity, fire: 1, range: 500 }),
+    Object.freeze({ at: 0.6, spin: (18 * Math.PI) / 180, sow: Infinity, fire: 0.7, range: 500 }),
+    Object.freeze({ at: 0.3, spin: 0, sow: 8, fire: 0.5, range: 500 }),
+  ]),
 });
-const SEAT = { turret: 0.35, hangar: 0.3, vent: 0.3, node: 0.2 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -51,6 +58,10 @@ const _q = new Quaternion();
 const _v = new Vector3();
 const _a = new Vector3();
 const _b = new Vector3();
+const _o = new Vector3();
+const _sa = new Vector3();
+const _sb = new Vector3();
+const _t = new Quaternion();
 
 /** The phase (1–3) a boss of `role` is in at hull fraction `fraction`. */
 export function bossPhase(role, fraction) {
@@ -63,12 +74,15 @@ export function bossPhase(role, fraction) {
 export const phaseOf = (boss) => BOSS_PHASES[boss.role][boss.phase - 1];
 
 /**
- * A ship's hull from its plan: its boxes (a centre and half-sizes in its own frame) and `reach`, how far from its
- * centre they go; null for a ship that is one sphere.
+ * A ship's hull from its plan: its boxes (a centre and half-sizes in its own frame, and a yaw it is turned by about
+ * the ship's upright axis, 0 if left out) and `reach`, how far from its centre they go; null for a ship that is one
+ * sphere.
  */
 export function hullOf(plan) {
   if (!plan.boxes) return null;
-  const boxes = plan.boxes.map(([x, y, z, hx, hy, hz]) => ({ center: new Vector3(x, y, z), half: new Vector3(hx, hy, hz) }));
+  const boxes = plan.boxes.map(([x, y, z, hx, hy, hz, yaw = 0]) => ({
+    center: new Vector3(x, y, z), half: new Vector3(hx, hy, hz), turn: yaw ? new Quaternion().setFromAxisAngle(Y, yaw) : null,
+  }));
   return { boxes, reach: Math.max(...boxes.map((b) => b.center.length() + b.half.length())) };
 }
 
@@ -85,19 +99,27 @@ function toLocal(ship, p, out) {
   return out.copy(p).sub(ship.flight.position).applyQuaternion(_q.copy(ship.flight.quaternion).invert());
 }
 
+/** The local point `p` in `box`'s own frame, from its centre and unturned (into `out`). */
+function inBox(box, p, out) {
+  out.copy(p).sub(box.center);
+  return box.turn ? out.applyQuaternion(_t.copy(box.turn).invert()) : out;
+}
+
 /** How far the local point `p` is outside the box (negative inside). */
 function boxGap(box, p) {
-  const qx = Math.abs(p.x - box.center.x) - box.half.x;
-  const qy = Math.abs(p.y - box.center.y) - box.half.y;
-  const qz = Math.abs(p.z - box.center.z) - box.half.z;
+  inBox(box, p, _o);
+  const qx = Math.abs(_o.x) - box.half.x;
+  const qy = Math.abs(_o.y) - box.half.y;
+  const qz = Math.abs(_o.z) - box.half.z;
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0);
 }
 
 /** Where (0–1) the local segment a → b first enters the box grown by `pad`, or null. */
-function segmentBoxHit(a, b, box, pad) {
+function segmentBoxHit(local0, local1, box, pad) {
+  const a = inBox(box, local0, _sa), b = inBox(box, local1, _sb);
   let t0 = 0, t1 = 1;
   for (const k of AXES) {
-    const lo = box.center[k] - box.half[k] - pad, hi = box.center[k] + box.half[k] + pad, d = b[k] - a[k];
+    const hi = box.half[k] + pad, lo = -hi, d = b[k] - a[k];
     if (Math.abs(d) < 1e-12) {
       if (a[k] < lo || a[k] > hi) return null;
       continue;
@@ -120,12 +142,12 @@ export function hullGap(ship, p) {
 
 /**
  * How far `p` is outside one of a ship's hull boxes (negative inside), with the way out of it at `p`, in the world,
- * into `normal`: straight away from the box outside it, out through the nearest face inside it.
+ * into `normal`: straight away from the box outside it, out through the nearest face inside it (the box's own faces).
  */
 export function boxContact(ship, box, p, normal) {
   toLocal(ship, p, _v);
   const gap = boxGap(box, _v);
-  const off = _a.copy(_v).sub(box.center);
+  const off = inBox(box, _v, _a);
   if (gap > 0) {
     normal.set(Math.sign(off.x) * Math.max(Math.abs(off.x) - box.half.x, 0), Math.sign(off.y) * Math.max(Math.abs(off.y) - box.half.y, 0), Math.sign(off.z) * Math.max(Math.abs(off.z) - box.half.z, 0));
   } else {
@@ -133,27 +155,34 @@ export function boxContact(ship, box, p, normal) {
     for (const k of AXES) if (Math.abs(off[k]) - box.half[k] > Math.abs(off[axis]) - box.half[axis]) axis = k;
     normal.set(0, 0, 0)[axis] = off[axis] < 0 ? -1 : 1;
   }
+  if (box.turn) normal.applyQuaternion(box.turn);
   normal.normalize().applyQuaternion(ship.flight.quaternion);
   return gap;
 }
 
+const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon']); // parts whose top (+Y) faces along their mount's normal
+
 /**
- * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's or a
- * node's top (+Y), or a hangar bay's or a vent's face (-Z), to face along the normal. A node rides `on` a body
- * segment (its mount is in the segment's frame); a body segment (`coil`) lies `dist` back along the host's trail.
+ * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
+ * a ring's (its axis) or a pylon's top (+Y), or a hangar bay's or a vent's face (-Z), to face along the normal. A node
+ * rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
+ * (`coil`) lies `dist` back along the host's trail. A ring is turned `spin` about its axis past its rest, and the
+ * world turns it on by its host's phase in the way of `turn` (1 or -1; 0 holds it). A turret fires at a player
+ * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull).
  */
-export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, dist = 0 }) {
+export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, dist = 0, spin = 0, turn = 0, cone = 0 }) {
   const n = new Vector3(...normal);
   return {
-    host, kind, on, dist, offset: new Vector3(...pos), normal: n,
-    rest: new Quaternion().setFromUnitVectors(kind === 'turret' || kind === 'node' ? Y : NOSE, n),
+    host, kind, on, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone,
+    rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n),
     up: new Vector3(), // the normal in the world, set by pin
   };
 }
 
 /**
  * Pin a mounted ship to its host: seated on its mount, moving with the host, and (a turret with an aim) facing it.
- * A body segment lies on its host's trail, facing up it; a node is seated on its segment (pinned before it).
+ * A body segment lies on its host's trail, facing up it; a node is seated on its segment, and a turret on its ring
+ * (each pinned after the part it rides); a ring is turned about its axis by its spin.
  */
 export function pin(part) {
   const m = part.mount, f = part.flight;
@@ -170,7 +199,10 @@ export function pin(part) {
   f.velocity.copy(h.velocity);
   const aim = part.ai.aim;
   if (m.kind === 'turret' && aim && aim.lengthSq() > 0) f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, _v.copy(f.position).add(aim), m.up));
-  else f.quaternion.copy(h.quaternion).multiply(m.rest);
+  else {
+    f.quaternion.copy(h.quaternion).multiply(m.rest);
+    if (m.spin) f.quaternion.multiply(_t.setFromAxisAngle(Y, m.spin));
+  }
 }
 
 /**

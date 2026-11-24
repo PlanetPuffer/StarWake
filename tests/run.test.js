@@ -47,7 +47,8 @@ test('a run opens in a belt, a ringed field or the wrecks, against the carrier o
 test('bosses: the carrier and the dreadnought in sectors 1 and 2, all three from sector 3', () => {
   assert.deepEqual(bossPool(1), ['carrier', 'dreadnought']);
   assert.deepEqual(bossPool(2), ['carrier', 'dreadnought']);
-  for (const s of [3, 4, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan']);
+  assert.deepEqual(bossPool(3), ['carrier', 'dreadnought', 'leviathan']);
+  for (const s of [4, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'ringfort']);
 });
 
 test("the cards: 2, or 3 from sector 3, each its own environment, never the sector just flown's, nor its boss", () => {

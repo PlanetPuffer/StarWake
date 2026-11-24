@@ -45,6 +45,25 @@ test('an aiming sniper draws its line to where its beam would stop, and a shield
   assert.ok(tether.from.distanceTo(drone.flight.position) < 1e-6 && tether.to.distanceTo(dart.flight.position) < 1e-6);
 });
 
+test('each standing pylon of a ringfort draws a beam to its core', () => {
+  const sim = createSim({ seed: 5 });
+  const boss = sim.spawnBoss(new Vector3(0, 0, -400), 'ringfort');
+  const pylons = boss.parts.filter((p) => p.role === 'pylon');
+  const drawn = [];
+  const sink = { add: (from, to, color, width) => drawn.push({ from: from.clone(), to: to.clone(), color: color.clone(), width }) };
+  const poseOf = (ship) => ship.flight;
+  raiderLines(sink, sim, poseOf, 0);
+  assert.equal(drawn.length, 3);
+  for (const l of drawn) {
+    assert.ok(pylons.some((p) => l.from.distanceTo(p.flight.position) < 1e-6), 'from a pylon');
+    assert.ok(l.to.distanceTo(boss.flight.position) < 1e-6, 'to the core');
+  }
+  pylons[0].alive = false;
+  drawn.length = 0;
+  raiderLines(sink, sim, poseOf, 0);
+  assert.equal(drawn.length, 2, 'a fallen pylon draws none');
+});
+
 test("a dreadnought draws a thin charge line, then a wide beam round a core while it sweeps, from its emitter to the beam's reach", () => {
   const sim = createSim({ seed: 5 });
   const boss = sim.spawnBoss(new Vector3(0, 0, -400), 'dreadnought');

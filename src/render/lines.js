@@ -9,6 +9,8 @@ const BEAM_GLOW = new THREE.Color(1.8, 0.45, 0.1);
 const BEAM_CORE = new THREE.Color(2.4, 1.7, 1.2);
 const AIM_WIDTH = 0.12;
 const TETHER_WIDTH = 0.07;
+const PYLON_BEAM = new THREE.Color(0.3, 1.4, 0.7);
+const PYLON_WIDTH = 0.5;
 const CHARGE_WIDTH = 0.25;
 const BEAM_GLOW_WIDTH = 3;
 const BEAM_CORE_WIDTH = 0.8;
@@ -60,8 +62,9 @@ const _color = new THREE.Color();
 /**
  * The raiders' lines for this frame into `lines` (anything with add()): each aiming sniper's line from its barrel
  * along its aim to where its beam would stop, a tether from each shield drone to every ship it wards, and a
- * dreadnought's beam from its emitter along its aim to where the beam stops, and a beam tower's aiming line (blinking
- * once it locks) and its beam. `poseOf(ship)` is where a ship is drawn.
+ * dreadnought's beam from its emitter along its aim to where the beam stops, a beam tower's aiming line (blinking
+ * once it locks) and its beam, and a beam from each standing pylon of a ringfort to its core, flickering. `poseOf(ship)`
+ * is where a ship is drawn.
  */
 export function raiderLines(lines, sim, poseOf, time) {
   for (const e of sim.enemies) {
@@ -95,6 +98,7 @@ export function raiderLines(lines, sim, poseOf, time) {
         lines.add(_from, _to, BEAM_CORE, BEAM_CORE_WIDTH * 0.6);
       }
     }
+    if (e.role === 'pylon') lines.add(poseOf(e).position, poseOf(e.mount.host).position, _color.copy(PYLON_BEAM).multiplyScalar(0.75 + 0.25 * Math.sin(time * 7 + e.id)), PYLON_WIDTH);
     const drone = e.wardedBy === null ? null : liveShip(sim, e.wardedBy);
     if (drone) lines.add(poseOf(drone).position, poseOf(e).position, TETHER, TETHER_WIDTH);
   }
