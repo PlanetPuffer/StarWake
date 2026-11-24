@@ -16,6 +16,7 @@ export const ROLE_RADIUS = {
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4],
   barbshell: [3.2, 4], leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
   ringfort: [55, 65], ring: [36, 65], pylon: [4, 5], // a ring is planned at its share of its fort's radius
+  ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4],
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
@@ -1252,6 +1253,86 @@ function pylonDesign(r) {
   return { design: coil ? 'coil' : 'lantern', parts, engines: [], guns: [] };
 }
 
+// ---------- the ovarch and its parts ----------
+
+const OVARCH_PLATES = [[0, 1, -0.45], [0, 1, 0.45], [1, 0.15, 0], [-1, 0.15, 0]]; // its plates: on its back fore and aft, and on each flank
+/** The distinct orderings of a triple. */
+const permutations = ([x, y, z]) => [...new Map([[x, y, z], [x, z, y], [y, x, z], [y, z, x], [z, x, y], [z, y, x]].map((p) => [p.join(), p])).values()];
+/**
+ * An ovarch's body boxes, as shares of its half-axes: each shape's corner lies on its skin, and each is taken in every
+ * ordering of its axes (13 boxes), then grown by BODY_FILL, so together they fill the body, reaching a little past its
+ * skin where they meet it, as a box hull does over any curved hull.
+ */
+const BODY_BOXES = [[0.85, 0.37, 0.37], [0.69, 0.69, 0.2], [Math.sqrt(1 / 3), Math.sqrt(1 / 3), Math.sqrt(1 / 3)], [0.78, 0.5, 0.3]];
+const BODY_FILL = 1.08;
+
+/**
+ * An ovarch: a swollen body (an ellipsoid) with jaws parted on a glowing maw before it (its gun point), eyes, a row of
+ * spines down its back, tendrils trailing, and a glowing egg sac that `swells`: slung under its rear, or trailing
+ * behind it. Its mounts are four carapace plates, on its back fore and aft and on each flank, each where the line out
+ * from its centre meets its body and facing out of it there, then a gland `under` each plate at the same place. Its
+ * hit shape is boxes filling its body (BODY_BOXES) and one inside its sac; its plates and glands stand out of them.
+ */
+function ovarchDesign(r) {
+  const slung = r.chance(0.5);
+  const a = r.range(1.1, 1.2), b = r.range(0.9, 1.0), c = slung ? r.range(1.45, 1.6) : r.range(1.65, 1.8);
+  const sac = slung ? [0, -b * 0.55, c * 0.7] : [0, -b * 0.1, c * 1.15];
+  const sacHalf = slung ? [0.7, 0.6, 0.65] : [0.72, 0.66, 0.8];
+  const parts = [
+    part('hull', 'sphere', [a * 2, b * 2, c * 2], [0, 0, 0]),
+    part('sac', 'sphere', sacHalf.map((h) => h * 2), sac, { material: 'glow', swells: true }),
+    part('vein', 'ring', [sacHalf[0] * 2.04, sacHalf[1] * 2.04, 0.07], [sac[0], sac[1], sac[2] - sacHalf[2] * 0.3], { material: 'accent', swells: true }),
+    part('vein', 'ring', [sacHalf[0] * 1.7, sacHalf[1] * 1.7, 0.07], [sac[0], sac[1], sac[2] + sacHalf[2] * 0.55], { material: 'accent', swells: true }),
+    part('jaw', 'cone', [0.9, 0.35, 0.8], [0, 0.2, -c - 0.1], { material: 'accent' }),
+    part('jaw', 'cone', [0.85, 0.3, 0.7], [0, -0.22, -c - 0.05], { material: 'accent' }),
+    spot(0.5, [0, 0, -c + 0.15]),
+    spot(0.16, [a * 0.42, b * 0.42, -c * 0.72], { mirror: true }),
+    part('tendril', 'cylinder', [0.12, 0.12, 1.2], [a * 0.35, -b * 0.6, c * 0.75], { rot: [0.3, Math.PI, 0], taper: [0.3, 0.3], mirror: true, material: 'accent' }),
+  ];
+  for (const z of [-0.15, 0.15]) parts.push(part('spine', 'cone', [0.16, 0.16, 0.35], [0, b * 0.97, z * c], { rot: [Math.PI / 2, 0, 0], material: 'accent' }));
+  const mounts = OVARCH_PLATES.map((dir) => {
+    const k = 1 / Math.hypot(dir[0] / a, dir[1] / b, dir[2] / c), pos = dir.map((v) => v * k);
+    const n = [pos[0] / (a * a), pos[1] / (b * b), pos[2] / (c * c)], len = Math.hypot(...n);
+    return { kind: 'plate', pos, normal: n.map((v) => v / len) };
+  });
+  mounts.push(...mounts.map((m, k) => ({ kind: 'gland', pos: m.pos, normal: m.normal, under: k })));
+  const boxes = BODY_BOXES.flatMap(permutations).map(([x, y, z]) => [0, 0, 0, a * x * BODY_FILL, b * y * BODY_FILL, c * z * BODY_FILL]);
+  boxes.push([...sac, ...sacHalf.map((h) => h * Math.sqrt(1 / 3))]);
+  return { design: slung ? 'slung' : 'trailing', parts, engines: [], guns: [[0, 0, -c - 0.2]], boxes, mounts, sac };
+}
+
+/**
+ * An ovarch's carapace plate, its top (+Y) facing out of the body: a low domed shell on a rim, ridged or studded, the
+ * glow of the gland under it showing round its edge.
+ */
+function plateDesign(r) {
+  const ridged = r.chance(0.5);
+  const parts = [
+    part('shell', 'sphere', [2, 0.55, 2], [0, 0, 0]),
+    part('rim', 'ring', [2.02, 2.02, 0.14], [0, -0.08, 0], { rot: UPRIGHT, material: 'accent' }),
+    part('core', 'disc', [2.2, 2.2, 0.01], [0, -0.2, 0], { rot: UPRIGHT, material: 'glow' }),
+  ];
+  if (ridged) for (const x of [0, 0.5]) parts.push(part('ridge', 'chamfer', [0.12, 0.18, 1.6 - x], [x, 0.22, 0], { mirror: x > 0, material: 'accent' }));
+  else for (const [x, z] of [[0, 0], [0.45, 0.3], [0.45, -0.3]]) parts.push(part('stud', 'cone', [0.2, 0.2, 0.3], [x, 0.3, z], { rot: [-Math.PI / 2, 0, 0], mirror: x > 0, material: 'accent' }));
+  return { design: ridged ? 'ridged' : 'studded', parts, engines: [], guns: [] };
+}
+
+/**
+ * An ovarch's gland, its top facing out, in a ring of flesh: one glowing bulb with three small lights round it, or a
+ * cluster of four lobes round a smaller one.
+ */
+function glandDesign(r) {
+  const bulb = r.chance(0.5);
+  const parts = [part('lip', 'ring', [1.6, 1.6, 0.3], [0, -0.3, 0], { rot: UPRIGHT, material: 'accent' })];
+  if (bulb) {
+    parts.push(spot(1.4, [0, 0, 0]), spot(0.3, [0, -0.2, 0.85]));
+    parts.push(spot(0.3, [Math.sin((2 * Math.PI) / 3) * 0.85, -0.2, Math.cos((2 * Math.PI) / 3) * 0.85], { mirror: true }));
+  } else {
+    parts.push(spot(0.8, [0, 0.1, 0]), spot(0.6, [0, -0.05, 0.5]), spot(0.6, [0, -0.05, -0.5]), spot(0.6, [0.5, -0.05, 0], { mirror: true }));
+  }
+  return { design: bulb ? 'bulb' : 'cluster', parts, engines: [], guns: [] };
+}
+
 /** A needlefin: a slim silver body, a tall dorsal fin and two swept side fins. (A shoal's fins draw instanced from it; see render/needlefins.js.) */
 function needlefinDesign(r) {
   const L = r.range(2.6, 3.0);
@@ -1318,6 +1399,7 @@ const DESIGNS = {
   battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   relay: [relayDesign], tender: [tenderDesign],
   ringfort: [ringfortDesign], ring: [ringDesign], pylon: [pylonDesign],
+  ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
@@ -1327,7 +1409,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * about its upright axis when turned) and `mounts` (`{ kind, pos, normal }`: where its parts sit, and which way each
  * faces, with whatever else the mount carries; see createMount); a dreadnought's, `emitter`
  * (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
- * far its base sits under its centre). `radius`, if given, is the
+ * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from). `radius`, if given, is the
  * ship's radius in place of one from the role's range (a leviathan's segments taper). `loadout` (armed; the player's
  * ships only) adds the hardware for what is equipped, and null gives the stock guns alone; the ship is never
  * sized by it, so neither its hull nor its radius depends on what you fit. A design is sized by how far its parts
@@ -1335,7 +1417,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  */
 export function planShip(rng, role, radius = null, loadout = null) {
   const built = rng.pick(DESIGNS[role])(rng);
-  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge, reach } = built;
+  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge, reach, sac } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -1369,5 +1451,6 @@ export function planShip(rng, role, radius = null, loadout = null) {
     ...(body && { body, nodes }),
     ...(foot !== undefined && { foot: foot * s }),
     ...(hinge && { hinge: scale3(hinge, s) }),
+    ...(sac && { sac: scale3(sac, s) }),
   };
 }

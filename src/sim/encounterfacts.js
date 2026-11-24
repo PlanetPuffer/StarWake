@@ -155,7 +155,13 @@ const ENTRIES = {
     name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Come inside its rings and its core pulses you back out. Hurt, its rings turn faster; nearly broken, they lock and its core sows mines.',
     tip: 'Its core is armoured, and its shield refills, while a pylon stands. Take the pylons first, then wait for the lane and fly down it.',
   },
+  ovarch: {
+    name: 'Ovarch', description: 'A swollen, plated creature that hangs off you, turning slowly to keep its maw to you, its egg sac swelling and bursting into a needlefin shoal of its own every few seconds. Hurt, it lobs clutches of eggs that hatch into spores; nearly broken, it sheds its plates and sprays acid from its maw.',
+    tip: 'It is armoured while a gland stands, and each gland lies under a plate on its back or flanks. Flank it: explosives crack the plates, kinetic tears the glands. Shoot eggs before they hatch, and get behind it when its maw lights.',
+  },
   // A boss's parts, described in its entry.
+  plate: { name: 'Carapace plate', description: "Armour on the ovarch's back or flank, over a gland. Breaking it bares the gland; while it stands, whatever reaches the gland lands on it." },
+  gland: { name: 'Gland', description: "Lies under one of the ovarch's plates, hidden until the plate breaks. Destroying it tears into the body." },
   turret: { name: 'Turret', description: "A gun on the hull, or on a ringfort's ring. It fires at you while you are on its side of the ship, or before it on a ring." },
   ring: { name: 'Ring', description: "One of the ringfort's turning rings. Nothing breaks it: it stops every shot, the lance too, and passes nothing on, though a blast's splash still reaches past it." },
   pylon: { name: 'Shield pylon', description: "Keeps the ringfort's core shield refilling. Destroying it tears into the core." },

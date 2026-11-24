@@ -751,6 +751,34 @@ All notable changes to Starwake are recorded here. The format follows
   8–9.5 and 7–8.5); the tender's mines still rest 90–150 out.
   - A hostile satellite is now placed with room for its whole hull, so the
     bigger ones never stand inside a rock.
+- **The ovarch, the fifth boss.** A gold creature, from sector 6 (sectors
+  from 6 draw their boss from all five), announced by
+  `WARNING · OVARCH INBOUND`.
+  - A swollen body of radius about 30, a glowing maw before it and an egg sac
+    slung under it or trailing behind. It hangs about 260 from you, turning
+    slowly to keep its maw on you, and closes when you are farther.
+  - **Plates and glands.** Four carapace plates (armoured, hull 140, 150
+    points) sit on its back and flanks, each over a gland (creature, hull 120,
+    250 points). A covered gland is hidden: it is never targeted, and whatever
+    reaches it lands on its plate. Breaking a plate bares its gland. While any
+    gland stands the body takes 40% of the damage; each one destroyed takes
+    12% of its hull. Explosives crack plates; kinetic tears glands.
+  - **Its brood.** Its sac swells and glows for 2 s, then bursts out a
+    needlefin shoal: the first 5 s after it arrives, then every 12 s (10 s
+    from 60% hull, 8 s from 30%), never while a shoal of its own still flies.
+    Its shoals stay when it dies and never hold the gate.
+  - At 60% (`OVARCH · CLUTCH SWELLING`) it lobs three glowing eggs every 8 s,
+    at most six at once; each flies 100–170 toward you and hatches into two
+    spores 3 s after it was lobbed. Shoot an egg (or EMP it) before
+    it hatches. Its eggs die with it.
+  - At 30% (`OVARCH · CARAPACE SHED`) it sheds every plate left, baring all
+    its glands, and every 6 s sprays acid from its maw: its maw lights for
+    1.2 s while it holds its aim, then hurts you for 20 within 20° of its nose
+    and 300 of its maw (times the damage scale). Get behind it when the maw
+    lights.
+  - Hull 1500. Points: the ovarch 3500, a plate 150, a gland 250. The
+    Encounters tab's Bosses section gains it; the header counts 35.
+  - Debug: Shift+[ brings in an ovarch.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

@@ -61,6 +61,10 @@ export function muzzleColor(owner, weapon) {
 const FIRE = [new THREE.Color(1.0, 0.95, 0.8), new THREE.Color(1.0, 0.6, 0.2), new THREE.Color(0.9, 0.25, 0.08)];
 const FLASH = new THREE.Color(2.2, 2.0, 1.7);
 const PULSE = new THREE.Color(0.4, 0.85, 1.8);
+const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's acid spray
+const ACID_LIFE = 0.5; // its droplets cross its reach in this long
+const _spray = new THREE.Vector3();
+const _side = new THREE.Vector3();
 const SHIELD_SPARK = new THREE.Color(0.5, 0.8, 1.6);
 const SHIELD_GLOW = new THREE.Color(0.35, 0.75, 1.6);
 const SMOKE = new THREE.Color(0.2, 0.18, 0.17);
@@ -442,6 +446,18 @@ export function createEffects(scene) {
       for (let k = 0; k < 160; k++) {
         const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
         light.spawn(p, r * Math.cos(a) * speed, r * Math.sin(a) * speed, z * speed, PULSE, 0.6, 0.55, 0);
+      }
+    },
+    /** An ovarch's acid: droplets flung from `p` along `dir`, within `cone` of it, out to `reach`. */
+    acid(p, dir, reach, cone) {
+      const speed = reach / ACID_LIFE;
+      _side.set(dir.y, -dir.x, 0);
+      if (_side.lengthSq() < 1e-9) _side.set(0, dir.z, -dir.y);
+      _side.normalize();
+      for (let k = 0; k < 90; k++) {
+        _spray.copy(dir).applyAxisAngle(_side, cone * Math.sqrt(Math.random())).applyAxisAngle(dir, Math.random() * Math.PI * 2);
+        const v = speed * (0.6 + 0.4 * Math.random());
+        light.spawn(p, _spray.x * v, _spray.y * v, _spray.z * v, ACID, 1.4, ACID_LIFE, 0);
       }
     },
     /** Light up `target`'s shield, brightest toward `localDir` (in the ship's own frame), for a third of a second. */

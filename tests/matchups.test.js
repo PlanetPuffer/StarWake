@@ -26,8 +26,8 @@ test('every weapon names its kind, and nothing else does', () => {
 test('every role has a class, and every breakable structure', () => {
   const want = {
     light: ['dart', 'strafer', 'sniper', 'minelayer', 'frigate', 'shielder', 'rammer'],
-    armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent'],
-    creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'leviathan', 'coil', 'node', 'needlefin', 'veilwing', 'barbshell'],
+    armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent', 'plate'],
+    creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'leviathan', 'coil', 'node', 'needlefin', 'veilwing', 'barbshell', 'ovarch', 'gland'],
     structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay', 'tender', 'ringfort', 'ring', 'pylon'],
   };
   const named = Object.values(want).flat();

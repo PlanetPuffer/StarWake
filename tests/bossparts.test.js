@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import { bossParts, partPoses } from '../src/sim/bossparts.js';
 import { arena } from './simkit.js';
 
-const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'ringfort'];
+const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch'];
 
 /** `v` in `host`'s frame: from its centre, unturned. */
 const local = (host, v) => v.clone().sub(host.flight.position).applyQuaternion(host.flight.quaternion.clone().invert());
@@ -26,6 +26,7 @@ test('the parts are the ones the sim pins on, with their plans and mounts', () =
       assert.deepEqual(p.mount.pos ?? [0, 0, 0], m.offset.toArray(), at);
       assert.deepEqual(p.mount.normal ?? [0, 0, -1], m.normal.toArray(), at);
       assert.equal(p.mount.on ?? null, m.on ? boss.parts.indexOf(m.on) : null, at);
+      assert.equal(p.mount.under ?? null, m.under ? boss.parts.indexOf(m.under) : null, at);
     });
   }
 });

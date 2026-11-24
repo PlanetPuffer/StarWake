@@ -8,11 +8,11 @@ import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progr
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
 
-test('the encounters are 34, in five sections, each once', () => {
+test('the encounters are 35, in five sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Creatures', 'Satellites', 'Ground', 'Bosses']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 34);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 34);
+  assert.equal(ENCOUNTER_IDS.length, 35);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 35);
   assert.deepEqual(ENCOUNTER_SECTIONS[2].ids, ['derelict', 'relay', 'tender']);
   assert.deepEqual(ENCOUNTER_SECTIONS[3].ids, ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'tank', 'pod', 'mast', 'silo']);
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('leviathan'));
@@ -145,6 +145,7 @@ test('where they are found', () => {
   assert.deepEqual(found('dreadnought'), { from: 1, places: ['The boss of any sector, drawn for each run'] });
   assert.deepEqual(found('leviathan'), { from: 3, places: ['The boss of any sector from 3, drawn for each run'] });
   assert.deepEqual(found('ringfort'), { from: 4, places: ['The boss of any sector from 4, drawn for each run'] });
+  assert.deepEqual(found('ovarch'), { from: 6, places: ['The boss of any sector from 6, drawn for each run'] });
   assert.equal(found('flak').from, 3);
   for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7]]) {
     assert.equal(found(id).from, from, id);
@@ -169,12 +170,14 @@ test('a boss lists its parts, each with its own weaknesses', () => {
   assert.deepEqual(parts('dreadnought'), ['turret', 'vent']);
   assert.deepEqual(parts('leviathan'), ['coil', 'node']);
   assert.deepEqual(parts('ringfort'), ['ring', 'pylon', 'turret']);
-  for (const id of ['carrier', 'dreadnought', 'leviathan', 'ringfort']) {
+  assert.deepEqual(parts('ovarch'), ['plate', 'gland']);
+  for (const id of ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch']) {
     for (const p of encounterFacts(id).parts) {
       assert.ok(p.name && p.description, `${id} ${p.role}`);
       assert.equal(p.weaknesses.length > 0, p.role !== 'ring', `${id} ${p.role}: a ring takes no hurt, so it has no weaknesses`);
     }
   }
   assert.equal(encounterFacts('ringfort').color, encounterFacts('leviathan').color, 'gold, as the other bosses');
+  assert.equal(encounterFacts('ovarch').color, encounterFacts('leviathan').color);
   assert.deepEqual(encounterFacts('dart').parts, []);
 });

@@ -3,12 +3,14 @@
 // sow mines across your path, Missile frigates keep their distance and launch missiles, Shield drones shelter
 // their allies, Gunboats sit beside you and fire their turrets. The bosses circle you while their parts fight
 // (turrets fire at you from their side of the hull): a carrier's hangar bays launch fighters, and a dreadnought
-// sweeps a beam across you. The creatures: Leeches fly at you to latch on, Spore jellies drift near and pulse,
-// Spores home in, and Mimic rocks sit still until they wake, then circle and lunge. On a planet's surface the ground
-// targets stand still: a flak gun fires up at you, a hive sends spores, a shield generator only waits to be destroyed.
+// sweeps a beam across you; an ovarch hangs off you, its maw to you, birthing its brood. The creatures: Leeches fly
+// at you to latch on, Spore jellies drift near and pulse, Spores home in, and Mimic rocks sit still until they wake,
+// then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
+// sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
-// hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`, a hive's `brood`).
+// hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`, a hive's `brood`, an ovarch's `birth`,
+// `clutch` and `spray`).
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
@@ -80,6 +82,14 @@ export const ROLE_STATS = {
   },
   ring: { class: 'structure', hull: 1, shield: 0, fireInterval: Infinity, relay: 0, untargeted: true, flight: FLIGHT_DEFAULTS },
   pylon: { class: 'structure', big: true, hull: 150, shield: 50, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  // The ovarch: a creature that hangs off the player, its maw on them, birthing needlefin shoals from its sac. Its
+  // carapace plates each cover a gland (its guards), which is hidden under the plate until the plate breaks.
+  ovarch: {
+    class: 'creature', big: true, hull: 1500, shield: 0, fireInterval: Infinity, creature: true,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 20, minSpeed: 0, accel: 10, pitchRate: 0.35, yawRate: 0.35, rollRate: 0.5, alignRate: 0.8 },
+  },
+  plate: { class: 'armoured', big: true, hull: 140, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  gland: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
   // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
@@ -195,6 +205,11 @@ const FORT_FIRST_SOW = 2;        // …and in the phase that sows, its core sows
 export const FORT_TELL = 1;      // …glowing over the last this many seconds before each…
 export const FORT_MINES = 12;    // …while fewer than this many of its own are live
 export const FORT_PULSE = 3;     // with the player inside its radius, its core sends a jelly's shock ring this often (glowing over the last FORT_TELL first)
+export const BROOD_FIRST = 5;    // an ovarch births its first shoal this long after it arrives (then its phase's `brood` apart)…
+export const SAC_TELL = 2;       // …its sac swelling over the last this many seconds before each…
+export const CLUTCH_FIRST = 2;   // …in the phase that lobs eggs, its first clutch comes this long into it…
+export const ACID_FIRST = 3;     // …and in the phase that sprays, its first spray this long into it…
+export const ACID_TELL = 1.2;    // …its maw lit, and its aim held, over the last this many seconds before each
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
 const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last
@@ -768,6 +783,48 @@ function ringfort(ship, sim, dt) {
   return { ...c, act: 'sow' };
 }
 
+/**
+ * An ovarch hangs off the player: beyond its phase's range it closes, its maw (its nose) on them; inside it, it slows
+ * to a stop and turns its maw slowly onto them. Each of its acts runs on its own clock, one act a step (one that comes
+ * due with another goes the step after):
+ * - `spray`: in a phase that sprays, acid every `spray` seconds, the first ACID_FIRST into the phase. Over the last
+ *   ACID_TELL before each its maw is lit and it holds its aim, neither turning nor moving, so a player crossing it can
+ *   slip out of the spray.
+ * - `birth`: a needlefin shoal from its sac every `brood` seconds, the first BROOD_FIRST after it arrives. While a
+ *   shoal of its own flies, or there is no room for one (`sim.roomForShoal`), its clock runs no lower than SAC_TELL,
+ *   so its sac swells only before a shoal it will birth.
+ * - `clutch`: in a phase that lobs eggs, a clutch every `clutch` seconds, the first CLUTCH_FIRST into the phase.
+ */
+function ovarch(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, params = ROLE_STATS.ovarch.flight, phase = phaseOf(ship), t = target(sim);
+  const sprays = Number.isFinite(phase.spray), clutches = Number.isFinite(phase.clutch);
+  const own = sim.enemies.some((e) => e.alive && e.role === 'needlefin' && e.parent === ship.id);
+  if (sprays) ai.spray -= dt;
+  ai.brood = own || !sim.roomForShoal() ? Math.max(ai.brood - dt, SAC_TELL) : ai.brood - dt;
+  if (clutches) ai.clutch -= dt;
+  let c;
+  if (sprays && ai.spray < ACID_TELL) c = { ...HOLD, throttle: throttleFor(f, params, 0) };
+  else {
+    _a.copy(t.position).sub(f.position);
+    const d = _a.length();
+    _a.normalize();
+    c = d > phase.range
+      ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a, -phase.range), params, 0.5)
+      : { ...steer(ship, sim, _a, 0), throttle: throttleFor(f, params, 0), boost: false, fire: false };
+  }
+  if (sprays && ai.spray <= 0) {
+    ai.spray = phase.spray;
+    return { ...c, act: 'spray' };
+  }
+  if (ai.brood <= 0) {
+    ai.brood = phase.brood;
+    return { ...c, act: 'birth' };
+  }
+  if (!clutches || ai.clutch > 0) return c;
+  ai.clutch = phase.clutch;
+  return { ...c, act: 'clutch' };
+}
+
 /** A flak gun fires at the player above it. */
 const flak = (ship, sim) => gun(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE);
 
@@ -1156,6 +1213,7 @@ export function createAiState(role, rng) {
   }
   if (role === 'leviathan') return { axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD) };
   if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE };
+  if (role === 'ovarch') return { brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST };
   if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
@@ -1179,6 +1237,7 @@ const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
+  ovarch, plate: () => HOLD, gland: () => HOLD,
   leech, needlefin, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic, veilwing, barbshell,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,

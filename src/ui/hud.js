@@ -354,11 +354,12 @@ export function phaseLabel(sim) {
   }
 }
 
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT' };
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', ovarch: 'OVARCH' };
 
 /**
  * The boss health bar while a boss lives (else null): its name, its hull and shield as shares of their maximums,
- * whether a guard (a hangar bay, a vent, a node or a pylon) still armours it, and the hull shares where its phases change.
+ * whether a guard (a hangar bay, a vent, a node, a pylon or a gland) still armours it, and the hull shares where its phases
+ * change.
  */
 export function bossBar(sim) {
   const b = sim.boss;

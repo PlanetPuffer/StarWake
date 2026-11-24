@@ -9,7 +9,7 @@ import { createSatellites } from './satellites.js';
 import { createFins } from './needlefins.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
-import { buildShipMesh, cloakOpacity, rimSwatches, shellOpen, veilOpacity } from './ships.js';
+import { buildShipMesh, cloakOpacity, mawLit, rimSwatches, sacSwell, shellOpen, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
@@ -74,6 +74,13 @@ const LOOKS = {
   },
   pylon(ship, mesh, t) {
     mesh.userData.setGlow(0.6 + 0.3 * Math.sin(t * 7)); // its emitter, flickering with its beam to the core
+  },
+  ovarch(ship, mesh, t) { // its sac swells and glows before each birth; its maw and eyes flare before each spray
+    mesh.userData.setSwell(sacSwell(ship));
+    mesh.userData.setGlow(mawLit(ship) ? 0.8 + 0.2 * Math.sin(t * 22) : 0.2 + 0.1 * Math.sin(t * 1.8));
+  },
+  gland(ship, mesh, t) {
+    mesh.userData.setGlow(0.5 + 0.3 * Math.sin(t * 4)); // a bared gland throbs
   },
   mimic(ship, mesh, t) {
     if (ship.hidden) mesh.userData.setGlow(0, 0); // dark seams: a rock like any other
@@ -297,7 +304,9 @@ export function createView(sim, gfx) {
       case 'beam': ordnance.beam(ev.from, ev.to, ev.owner); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst': ordnance.burst(ev.pos, ev.radius); break;
-      case 'mineArm': case 'scramble': effects.sparks(ev.pos, false); break;
+      case 'mineArm': case 'scramble': case 'clutch': effects.sparks(ev.pos, false); break;
+      case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
+      case 'acid': effects.acid(ev.pos, ev.dir, ev.reach, ev.cone); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': ordnance.jellyRing(ev.pos, ev.radius, ev.radius / ev.wind); break; // an elite's EMP, filling its reach

@@ -9,7 +9,8 @@ import { glowTexture, hullTexture } from './textures.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_COLOR } from './drone.js';
 import { ENEMY_FINISHES } from '../gen/palettes.js';
-import { SHELL_TELL } from '../sim/ai.js';
+import { ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
+import { phaseOf } from '../sim/boss.js';
 
 const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
 const HEAT_COLOR = new THREE.Color(0xff3a1a); // the overdrive fins' glow while it runs
@@ -85,6 +86,14 @@ export function shellOpen(ship) {
   if (mode === 'open') return 1;
   return mode === 'tell' ? Math.min(1, (SHELL_TELL - timer) / LID_SWING) : 0;
 }
+
+const SAC_SWELL = 0.25; // an ovarch's sac swells this much bigger as its brood bursts out
+
+/** How swollen an ovarch's sac is drawn, 0 to 1: swelling over the SAC_TELL before its next birth. */
+export const sacSwell = (ship) => Math.min(1, Math.max(0, 1 - ship.ai.brood / SAC_TELL));
+
+/** Whether an ovarch's maw is lit: over the ACID_TELL before a spray, in the phase that sprays. */
+export const mawLit = (ship) => Number.isFinite(phaseOf(ship).spray) && ship.ai.spray < ACID_TELL;
 
 /** A veilwing's opacity at `time`: the cloak's shimmer while it is veiled, solid once it shows itself. */
 export const veilOpacity = (ship, time) => (ship.hidden ? cloakOpacity(time) : 1);
@@ -217,11 +226,11 @@ export function partGeometries(part) {
 
 /**
  * The ship's parts merged into one geometry per material, keyed by it; a turning part's under `<material>@turn`, a
- * hinged one's under `<material>@lid`.
+ * hinged one's under `<material>@lid`, a swelling one's under `<material>@sac`.
  */
 export function shipGeometries(plan) {
   const byMaterial = {};
-  const keyOf = (part) => (part.turns ? `${part.material}@turn` : part.hinged ? `${part.material}@lid` : part.material);
+  const keyOf = (part) => `${part.material}${part.turns ? '@turn' : part.hinged ? '@lid' : part.swells ? '@sac' : ''}`;
   for (const part of plan.parts) (byMaterial[keyOf(part)] ??= []).push(...partGeometries(part));
   const out = {};
   for (const [material, list] of Object.entries(byMaterial)) {
@@ -261,15 +270,22 @@ export function buildShipMesh(plan, palette, { elite = false } = {}) {
   const lid = new THREE.Group(); // the hinged parts (a barbshell's upper valve), about the sideways axis through its hinge
   lid.name = 'lid';
   if (plan.hinge) lid.position.fromArray(plan.hinge);
+  const sac = new THREE.Group(); // the swelling parts (an ovarch's egg sac and its veins), about the sac's centre
+  sac.name = 'sac';
+  if (plan.sac) sac.position.fromArray(plan.sac);
+  const groups = { turn: head, lid, sac };
   const geometries = Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
     const [material, on] = key.split('@');
-    const mesh = meshes[key] = new THREE.Mesh(geometry, materials[material]);
-    if (on === 'lid') mesh.position.copy(lid.position).negate(); // drawn where it was planned while the lid is shut
-    (on === 'turn' ? head : on === 'lid' ? lid : group).add(mesh);
+    if (on === 'sac' && material === 'glow') { // the sac glows on its own, apart from the maw and eyes
+      materials.sac = materials.glow.clone();
+      materials.sac.name = 'sac';
+    }
+    const mesh = meshes[key] = new THREE.Mesh(geometry, materials[on === 'sac' && material === 'glow' ? 'sac' : material]);
+    if (on === 'lid' || on === 'sac') mesh.position.copy(groups[on].position).negate(); // drawn where it was planned at rest
+    (groups[on] ?? group).add(mesh);
     return geometry;
   });
-  if (head.children.length) group.add(head);
-  if (lid.children.length) group.add(lid);
+  for (const g of Object.values(groups)) if (g.children.length) group.add(g);
 
   const glowColor = new THREE.Color(palette.glow);
   const engines = plan.engines.map((e) => {
@@ -323,6 +339,11 @@ export function buildShipMesh(plan, palette, { elite = false } = {}) {
     /** Swing the ship's lid (a barbshell's upper valve) `angle` open on its hinge: its front lifts. */
     setLid(angle) {
       lid.rotation.x = angle;
+    },
+    /** Swell an ovarch's sac `level` (0: at rest, 1: bursting), its glow rising with it. */
+    setSwell(level) {
+      sac.scale.setScalar(1 + SAC_SWELL * level);
+      materials.sac?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.6 + level * 2.4));
     },
     /** Show the drone in its cradle (`docked`), or the empty cradle while it is out. */
     setDocked(docked) {

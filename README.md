@@ -56,9 +56,12 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   strip its armour and stop its fighters, and mind its turrets) or the
   **dreadnought** (it charges, then sweeps a beam across you, so get behind a
   rock or out of the beam's plane, and kill its two heat vents to strip its
-  armour), from sector 3 the **leviathan** too, and from sector 4 the
+  armour), from sector 3 the **leviathan** too, from sector 4 the
   **ringfort** (kill its three shield pylons to strip its armour, then fly
-  down the lane when its two turning rings' dark gaps line up). When the boss dies a
+  down the lane when its two turning rings' dark gaps line up), and from sector 6
+  the **ovarch** (break the plates on its back and flanks to bare the glands
+  under them, kill the glands to strip its armour, shoot its eggs before they
+  hatch and get behind it when its maw lights). When the boss dies a
   **warp gate** opens, marked on the HUD. Your hull carries over, with 20%
   repaired by the jump.
 - Through the gate you are in the **warp tunnel**, and the **route screen**
@@ -173,8 +176,8 @@ required targets.
 
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
 pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` / `Shift+Minus` / `Shift+=` a
-carrier / a dreadnought / a leviathan / a ringfort, `K` destroy all
+missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` / `Shift+Minus` / `Shift+=` / `Shift+[` a
+carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next
 environment type, `T` rebuild this sector with the next twist (then none), `L` drop to this sector's planet surface and its ground targets, as a planet sector

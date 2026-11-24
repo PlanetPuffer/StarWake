@@ -54,16 +54,21 @@ export function checkBoxes(assert, plan, label, slack = 1.12) {
   assert.ok(boxed <= drawn * slack, `${label} (${plan.design}): boxes hold ${(boxed / drawn).toFixed(2)}× what is drawn`);
 }
 
-/** An aim-and-fire pilot: at the nearest enemy, or in the boss stage at the boss's first standing guard, then its hull. */
-export function pilot(sim) {
+/**
+ * An aim-and-fire pilot: at the nearest enemy, or in the boss stage at the boss's first standing guard, then its hull.
+ * With a `close`, it flies off when that near what it fights, to come round again, so it never sits against a boss
+ * that holds still (the ovarch).
+ */
+export function pilot(sim, { close = 0 } = {}) {
   const p = sim.player.flight;
   const fwd = forwardOf(p.quaternion, new Vector3());
   const guard = sim.boss?.parts.find((x) => x.alive && ROLE_STATS[x.role].guard);
   const target = sim.boss ? (guard ?? sim.boss) : sim.enemies.filter((e) => e.alive)
     .reduce((a, e) => (a && a.flight.position.distanceTo(p.position) <= e.flight.position.distanceTo(p.position) ? a : e), null);
   const range = target ? target.flight.position.distanceTo(p.position) : Infinity;
-  const aimDir = target ? target.flight.position.clone().sub(p.position).normalize()
+  const toward = target ? target.flight.position.clone().sub(p.position).normalize()
     : p.position.length() > 600 ? p.position.clone().negate().normalize() : fwd;
-  const fire = aimDir.dot(fwd) > 0.97 && range < 450;
-  return { ...controls(sim), aimDir, throttle: range < 120 ? 0 : 1, fire, secondary: fire };
+  const fire = toward.dot(fwd) > 0.97 && range < 450;
+  const aimDir = range < close ? toward.clone().negate() : toward;
+  return { ...controls(sim), aimDir, throttle: range < close || range >= 120 ? 1 : 0, fire, secondary: fire };
 }

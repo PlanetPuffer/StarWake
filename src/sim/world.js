@@ -9,7 +9,7 @@ import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
 import { isEncounter } from './encounters.js';
-import { bossParts, trailLength } from './bossparts.js';
+import { bossParts, mountOn, trailLength } from './bossparts.js';
 import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
@@ -49,7 +49,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
-  'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
+  'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -87,7 +87,7 @@ export const POINTS = Object.freeze({
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, ringfort: 3000, pylon: 250,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, ringfort: 3000, pylon: 250, ovarch: 3500, plate: 150, gland: 250,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -190,8 +190,8 @@ const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus thi
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
 const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
-const SHOOT_MISSILE = 1.5;     // a player bolt passing this close to an enemy missile destroys it…
-const SHOOT_MINE = 2;          // …and this close to an enemy mine sets it off
+/** A player bolt passing this close to an enemy missile destroys it, to an enemy mine sets it off, to an ovarch's egg bursts it. */
+const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5 });
 const SNIPE_DAMAGE = 30;       // a sniper's beam (times the sector's damage scale)…
 const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
@@ -215,6 +215,21 @@ const TENDER_MINE_LIFE = 60;   // …and lives this long, so its shell fills to 
 export const FORT_SOW = 6;
 /** …each coming to rest this far from it, outside its rings. */
 export const FORT_SHELL = Object.freeze([100, 170]);
+/** An ovarch's shoal bursts out this far past its radius, along the line from its centre through its sac. */
+const BROOD_CLEAR = 8;
+/** An ovarch lobs this many eggs a clutch, while fewer than EGG_MAX of its own are in flight… */
+export const EGG_CLUTCH = 3;
+export const EGG_MAX = 6;
+/** …each from where its shoals burst, to hatch this far off toward the player, within EGG_SPREAD of the line to them… */
+const EGG_REACH = Object.freeze([100, 170]);
+const EGG_SPREAD = (25 * Math.PI) / 180;
+/** …hatching this long after it is lobbed, unless shot first, into this many spores (those there is room for). */
+export const EGG_HATCH = 3;
+export const EGG_SPORES = 2;
+/** An ovarch's acid hurts a player this close to its maw and within ACID_CONE of where it holds its aim (times the damage scale). */
+export const ACID_DAMAGE = 20;
+export const ACID_REACH = 300;
+export const ACID_CONE = (20 * Math.PI) / 180;
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
 const FLARE_THROW = 40;        // a flare leaves the ship's tail at this speed (the ship's own is not added: they fall behind)…
 const FLARE_ARC = 140;         // …spread evenly over this many degrees centred on straight back, in the wing plane…
@@ -421,6 +436,7 @@ export function createSim({
   const derelictRng = createRng(seed).fork('derelict drops'); // its own stream, so a derelict's drop shifts no kill's
   const hostileRng = createRng(seed).fork('hostile satellites'); // the sector's hostile satellite and what it calls
   const fortRng = createRng(seed).fork('ringfort'); // where a ringfort's mines go, so they shift no other draw
+  const ovarchRng = createRng(seed).fork('ovarch'); // where an ovarch's eggs go, the same way
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
@@ -483,7 +499,7 @@ export function createSim({
   let nextPickupId = 0;
   let queue = []; // the current wave's groups still to spawn
   let stageBoss = null; // the boss the director brought in for the boss stage (not one from the debug key)
-  const broods = [];    // spores to hatch at the end of the step: { ship, role, count, sent } (see hatch)
+  const broods = [];    // spores to hatch at the end of the step: { ship, role, count, sent, at } (see hatch)
   let fliers = [];      // on a surface in a run: the sector's mix that arrives by air (its mimics lie on the ground)
   let nextFlier = null; // the role of the surface director's next group, waiting for room
   const startPoint = terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
@@ -549,6 +565,10 @@ export function createSim({
       events = [];
       return out;
     },
+    /** Whether a whole needlefin shoal would spawn now (see roomForShoal). */
+    roomForShoal() {
+      return roomForShoal();
+    },
     /** Arm enemy `e` with a planned kit (planKit's), as an elite or ace spawning with one is. */
     armKit(e, kit) {
       armKit(e, kit);
@@ -580,7 +600,7 @@ export function createSim({
       host.parts = [];
       const parts = bossParts(host.plan, host.look);
       if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
-      for (const p of parts) addPart(host, p.plan, typeof p.mount.on === 'number' ? { ...p.mount, on: host.parts[p.mount.on] } : p.mount);
+      for (const p of parts) addPart(host, p.plan, mountOn(p.mount, host.parts));
       sim.boss = host;
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       return host;
@@ -1045,7 +1065,7 @@ export function createSim({
   function soakOrdnance() {
     if (sim.flares.activeCount === 0) return;
     sim.ordnance.forEachActive((o) => {
-      if (o.owner !== 'enemy' || o.kind === 'flak') return;
+      if (o.owner !== 'enemy' || (o.kind !== 'missile' && o.kind !== 'mine')) return;
       const fl = o.kind === 'mine' ? flareOn(o.pos, o.pos, FLARE_TOUCH) : flareOn(o.prev, o.pos, FLARE_TOUCH);
       if (!fl) return;
       if (o.kind === 'mine') burst(o, fl.flight.position, 'mine');
@@ -1142,6 +1162,7 @@ export function createSim({
     const part = makeShip(partPlan.role, partPlan, host.palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), new Vector3(), new Quaternion());
     part.wave = null;
     part.mount = createMount(host, mount);
+    part.hidden = covered(part); // a gland under its plate is never targeted or marked until the plate breaks
     pin(part);
     host.parts.push(part);
     sim.enemies.push(part);
@@ -1325,13 +1346,15 @@ export function createSim({
     return n + Math.ceil(fins / FINS_PER_SLOT);
   }
 
-  /**
-   * A needlefin shoal of SHOAL_SIZE fins of one look round `at` (a spawn point if none), whole or not at all: only with
-   * room for it under MAX_ENEMIES and fewer than MAX_SHOALS live.
-   */
-  function spawnShoal(at, quaternion, look) {
+  /** Room for a whole needlefin shoal: under MAX_ENEMIES, with fewer than MAX_SHOALS live. */
+  function roomForShoal() {
     const shoals = new Set(sim.enemies.filter((e) => e.alive && e.role === 'needlefin').map((e) => e.ai.shoal));
-    if (shoals.size >= MAX_SHOALS || MAX_ENEMIES - freeEnemies() < roomFor('needlefin', 1)) return [];
+    return shoals.size < MAX_SHOALS && MAX_ENEMIES - freeEnemies() >= roomFor('needlefin', 1);
+  }
+
+  /** A needlefin shoal of SHOAL_SIZE fins of one look round `at` (a spawn point if none), whole or not at all (see roomForShoal). */
+  function spawnShoal(at, quaternion, look) {
+    if (!roomForShoal()) return [];
     const center = at ?? findSpawnPoint();
     if (!center) return [];
     const fins = [];
@@ -1408,6 +1431,7 @@ export function createSim({
     if (ship.objective && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
+    if (host) for (const p of host.parts) if (p.mount.under === ship) p.hidden = false; // a plate's fall bares the gland under it
     if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, byPlayer, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
   }
@@ -1466,17 +1490,27 @@ export function createSim({
     }
   }
 
-  /** The boss's phase follows its hull; each new one is announced. */
+  /** The boss's phase follows its hull; each new one is announced, and sheds (unscored) its parts of the role it `shed`s. */
   function updatePhase(boss) {
     const phase = bossPhase(boss.role, boss.dmg.hull / boss.dmg.hullMax);
     if (phase <= boss.phase) return;
     boss.phase = phase;
     emit({ type: 'bossPhase', role: boss.role, phase });
+    const shed = phaseOf(boss).shed;
+    if (shed) for (const p of boss.parts) if (p.role === shed) destroy(p, false);
   }
 
-  /** The boss is down: its parts go with it (unscored) and its hull breaks up. (The director clears the sector.) */
+  /**
+   * The boss is down: its parts go with it (unscored), and so do the eggs an ovarch has in flight, unhatched; its hull
+   * breaks up. (The director clears the sector.)
+   */
   function bossDown(boss) {
     for (const part of boss.parts) destroy(part, false);
+    sim.ordnance.forEachActive((o) => {
+      if (o.kind !== 'egg' || o.source !== boss.id) return;
+      emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
+      sim.ordnance.kill(o);
+    });
     for (const z of [-0.6, 0, 0.6]) { // bow, middle and stern
       const at = new Vector3(0, 0, z * boss.radius);
       emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
@@ -1488,11 +1522,16 @@ export function createSim({
    * Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). `kind` is the
    * player's weapon's kind of damage (see matchups.js), null for untyped damage; the player has no class, so any
    * damage to the player is untyped. The player's damage to a breached enemy is multiplied by its breach. A shut
-   * barbshell's shell (see shut) takes SHELL_TAKES of any damage, and the hit reads weaker for it.
+   * barbshell's shell (see shut) takes SHELL_TAKES of any damage, and the hit reads weaker for it. A covered gland
+   * takes none: the hit lands on the plate over it.
    */
   function hurt(ship, amount, hitPos, fromDir, byPlayer, kind = null) {
     if (!ship.alive) return;
     if (ship === player && sim.invincible) return;
+    if (covered(ship)) {
+      hurt(ship.mount.under, amount, hitPos, fromDir, byPlayer, kind);
+      return;
+    }
     const relay = ROLE_STATS[ship.role]?.relay;
     if (relay !== undefined) { // a part that never dies: a leviathan's segment passes its head a share, a ringfort's ring none
       if (relay > 0) hurt(ship.mount.host, amount * relay, hitPos, fromDir, byPlayer, kind);
@@ -1515,6 +1554,9 @@ export function createSim({
     REVEALS[ship.role]?.(ship, byPlayer);
     if (r.destroyed) destroy(ship, byPlayer);
   }
+
+  /** An ovarch's gland while the plate it lies under stands: hidden, and whatever reaches it lands on the plate. */
+  const covered = (e) => e.mount?.under?.alive === true;
 
   /** A barbshell whose shell is shut: closed, and not breached (a breach lets damage through it while it holds). */
   const shut = (ship) => ship.role === 'barbshell' && ship.ai.mode === 'shut' && !breached(ship.breach);
@@ -2060,6 +2102,67 @@ export function createSim({
     if (sendMine(ship, hostileRng, TENDER_SHELL)) emit({ type: 'mineDrop', pos: ship.flight.position.clone(), owner: 'enemy' });
   }
 
+  /** Where an ovarch's brood bursts from (into `out`): BROOD_CLEAR past its radius, along the line from its centre through its sac. */
+  const ventOf = (ship, out) => hullPoint(ship, out.fromArray(ship.plan.sac).setLength(ship.radius + BROOD_CLEAR), out);
+
+  /**
+   * An ovarch births a needlefin shoal (see spawnShoal) at its vent, its fighters' look, marked as its own (`parent`)
+   * and outside any wave. (It waits for room before its tell: see the ovarch in ai.js.)
+   */
+  function birth(ship) {
+    const at = ventOf(ship, new Vector3());
+    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook);
+    if (fins.length === 0) return;
+    for (const f of fins) f.parent = ship.id;
+    emit({ type: 'birth', id: ship.id, pos: at });
+  }
+
+  /**
+   * An ovarch lobs a clutch of EGG_CLUTCH eggs (those that keep it under EGG_MAX in flight) from its vent, each to hatch
+   * EGG_REACH off within EGG_SPREAD of the line to the player (or the way it faces, with none), all from its own
+   * stream: launched at the speed the mines' drag slows to reach there EGG_HATCH later, as it hatches (see hatchEgg).
+   */
+  function layClutch(ship) {
+    let live = 0;
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'egg' && o.source === ship.id) live++; });
+    const from = ventOf(ship, new Vector3()), aim = new Vector3(), off = new Vector3();
+    if (player.alive) aim.copy(player.flight.position).sub(from).normalize();
+    else forwardOf(ship.flight.quaternion, aim);
+    let laid = 0;
+    for (let k = 0; k < EGG_CLUTCH && live + laid < EGG_MAX; k++) {
+      randomUnit(ovarchRng, off).cross(aim);
+      if (off.lengthSq() < 1e-9) off.set(aim.y, -aim.x, 0);
+      const dir = aim.clone().applyAxisAngle(off.normalize(), ovarchRng.range(0, EGG_SPREAD));
+      const vel = dir.multiplyScalar((ovarchRng.range(...EGG_REACH) * -Math.log(MINE_DRAG)) / (1 - MINE_DRAG ** EGG_HATCH));
+      if (!sim.ordnance.spawn({ kind: 'egg', pos: from, vel, life: EGG_HATCH, owner: 'enemy', source: ship.id })) break;
+      laid++;
+    }
+    if (laid > 0) emit({ type: 'clutch', id: ship.id, pos: from });
+  }
+
+  /**
+   * An egg left unshot hatches: EGG_SPORES spores burst from it, as many as there is room for under MAX_ENEMIES, its
+   * mother's (its `source`), and only if she lives through the step (an egg never outlives her: see bossDown).
+   */
+  function hatchEgg(o) {
+    const mother = sim.enemies.find((e) => e.id === o.source && e.alive);
+    const count = Math.min(EGG_SPORES, MAX_ENEMIES - freeEnemies() - broods.reduce((n, b) => n + b.count, 0));
+    if (mother && count > 0) broods.push({ ship: mother, role: 'spore', count, sent: true, at: o.pos.clone() });
+  }
+
+  /**
+   * An ovarch sprays acid from its maw along the way it faces (it has held its aim over ACID_TELL): a player within
+   * ACID_REACH of the maw and ACID_CONE of that line takes ACID_DAMAGE (times the damage scale).
+   */
+  function sprayAcid(ship) {
+    const from = muzzle(ship, 0, new Vector3()), dir = forwardOf(ship.flight.quaternion, new Vector3());
+    emit({ type: 'acid', id: ship.id, pos: from.clone(), dir: dir.clone(), reach: ACID_REACH, cone: ACID_CONE });
+    if (!player.alive) return;
+    const to = player.flight.position.clone().sub(from), d = to.length();
+    if (d > ACID_REACH + player.radius || to.angleTo(dir) > ACID_CONE) return;
+    hurt(player, ACID_DAMAGE * sim.difficulty.damage, player.flight.position, dir.negate(), false);
+  }
+
   /** A ringfort's core sows a shell of FORT_SOW mines, FORT_SHELL out, while fewer than FORT_MINES of its own are live. */
   function sowMines(ship) {
     let live = 0, sown = 0;
@@ -2119,6 +2222,9 @@ export function createSim({
     lob: lobMine,
     tend: tendMine,
     sow: sowMines,
+    birth,
+    clutch: layClutch,
+    spray: sprayAcid,
     volley,
     lance: (ship) => { // a beam tower's burn starts: its line as it stands
       traceTower(ship);
@@ -2293,22 +2399,22 @@ export function createSim({
 
   /**
    * Each brood since the last hatch bursts out of its ship, thrown outward (up out of its top and nose first, from a
-   * hive), part
-   * of its wave (not held back by MAX_ENEMIES) and marked as its ship's (`parent`): a jelly's where it died, a
-   * charging leviathan's from its tail, a hive's spore. Hatched after the step's damage, so
-   * the blast that killed a jelly never meets the spores it frees, and no loop over the enemies sees the list grow
-   * under it; a spore a ship `sent` hatches only if the ship lived through the step.
+   * hive), part of its wave (not held back by MAX_ENEMIES) and marked as its ship's (`parent`): a jelly's where it
+   * died, a charging leviathan's from its tail, a hive's spore, an ovarch's from an egg (`at`, where the egg lay).
+   * Hatched after the step's damage, so the blast that killed a jelly never meets the spores it frees, and no loop
+   * over the enemies sees the list grow under it; a spore a ship `sent` hatches only if the ship lived through the
+   * step.
    */
   function hatch() {
-    for (const { ship, role, count, sent } of broods) {
+    for (const { ship, role, count, sent, at: egg = null } of broods) {
       if (sent && !ship.alive) continue;
       for (let i = 0; i < count; i++) {
         const out = randomUnit(rng, new Vector3());
         if (ship.grounded) out.addScaledVector(UP, BROOD_RISE).normalize();
-        const at = out.clone().multiplyScalar(ship.radius).add(ship.flight.position);
+        const at = egg ? egg.clone() : out.clone().multiplyScalar(ship.radius).add(ship.flight.position);
         const heading = ship.grounded ? lookRotation(at, _v.copy(at).add(out), new Quaternion()) : undefined; // nose first out of a hive
         const spore = addEnemy(role, at, heading, rng.int(0, 0xffffffff));
-        spore.flight.velocity.copy(ship.flight.velocity).addScaledVector(out, BROOD_SPEED);
+        spore.flight.velocity.copy(egg ? sim.zero : ship.flight.velocity).addScaledVector(out, BROOD_SPEED);
         spore.wave = ship.wave;
         spore.parent = ship.id;
       }
@@ -2450,13 +2556,18 @@ export function createSim({
     return shove(ship, minD - d);
   }
 
-  /** Push a ship out of each box of the boss's hull it touches, each a crash by its closing speed. */
+  /**
+   * Push a ship out of each box of the boss's hull it touches, each a crash by its closing speed; its own brood (an
+   * ovarch's shoal, born behind it and flying past it) is pushed out without one.
+   */
   function pushOutOfHull(ship, boss) {
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
     if (pos.distanceTo(boss.flight.position) >= boss.hull.reach + minD) return;
     for (const box of boss.hull.boxes) {
       const gap = boxContact(boss, box, pos, _n);
-      if (gap < minD) crash(ship, shove(ship, minD - gap));
+      if (gap >= minD) continue;
+      const impact = shove(ship, minD - gap);
+      if (ship.parent !== boss.id) crash(ship, impact);
     }
   }
 
@@ -2715,7 +2826,7 @@ export function createSim({
       if (b.owner === 'player') {
         for (const o of _hostile) {
           if (!o.active) continue;
-          const t = segmentSphereHit(b.prev, b.pos, o.pos, (o.kind === 'mine' ? SHOOT_MINE : SHOOT_MISSILE) + b.radius);
+          const t = segmentSphereHit(b.prev, b.pos, o.pos, SHOOT_REACH[o.kind] + b.radius);
           if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
         }
       }
@@ -2727,7 +2838,7 @@ export function createSim({
       const targets = foesOf(b.owner);
       let n = 0;
       for (const ship of targets) {
-        if (!ship.alive || b.hits.includes(bodyOf(ship).id)) continue;
+        if (!ship.alive || b.hits.includes(oneBody(ship).id)) continue;
         const t = shipHit(ship, b.prev, b.pos, b.radius, HIT_SCALE);
         if (t === null || t >= stopT) continue;
         let i = n++;
@@ -2738,8 +2849,8 @@ export function createSim({
         const ship = _hitShips[i];
         _v.copy(b.prev).lerp(b.pos, _hitTs[i]);
         _w.copy(b.prev).sub(ship.flight.position).normalize();
-        if (b.hits.includes(bodyOf(ship).id)) continue; // a nearer segment of this body took the hit
-        b.hits.push(bodyOf(ship).id);
+        if (b.hits.includes(oneBody(ship).id)) continue; // a nearer part of this body took the hit
+        b.hits.push(oneBody(ship).id);
         hurt(ship, b.damage, _v, _w, b.owner === 'player', b.damageKind);
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
           sim.projectiles.kill(b);
@@ -3243,8 +3354,13 @@ export function createSim({
     strike(hits, byPlayer, kind);
   }
 
-  /** The ship a hit on `e` lands on: a leviathan's segment is its head's body. */
-  const bodyOf = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : e);
+  /** The ship a hit on `e` lands on: a leviathan's segment is its head's body, and a covered gland its plate. */
+  const bodyOf = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : covered(e) ? e.mount.under : e);
+  /**
+   * The body one shot meets at most once: a leviathan's head for its segments, and a gland's plate for the gland,
+   * standing or not (a slug that breaks a plate does not go on into the gland it bares).
+   */
+  const oneBody = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : e.mount?.under ?? e);
   /** A part that stops what meets it, passing nothing on: a ringfort's ring (`relay` 0). */
   const wall = (e) => ROLE_STATS[e.role]?.relay === 0;
 
@@ -3256,7 +3372,7 @@ export function createSim({
   function strike(hits, byPlayer, kind = null) {
     const best = new Map();
     for (const h of hits) {
-      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1), body = bodyOf(h.ship);
+      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1), body = oneBody(h.ship);
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
     for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, byPlayer, kind);
@@ -3288,6 +3404,7 @@ export function createSim({
 
   const expireOrdnance = (o) => {
     if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
+    else if (o.kind === 'egg') hatchEgg(o);
   };
 
   /**
@@ -3371,6 +3488,7 @@ export function createSim({
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
+      if (o.kind === 'egg') return; // an ovarch's egg drifts until it hatches or is shot
       const stop = o.owner === 'player' ? domeStop(o.prev, o.pos) : null;
       if (o.kind === 'mine') {
         if (stop) { // it comes to rest on the dome

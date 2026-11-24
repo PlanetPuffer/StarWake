@@ -44,8 +44,9 @@ const BOSS_PHASE_NOTES = {
   dreadnought: { 2: 'BEAM OVERCHARGED', 3: 'ALL GUNS' },
   leviathan: { 2: 'ENRAGED', 3: 'FRENZY' },
   ringfort: { 2: 'RINGS ACCELERATING', 3: 'CORE BREACHED' },
+  ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
 };
-const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan', Equal: 'ringfort' };
+const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan', Equal: 'ringfort', BracketLeft: 'ovarch' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const DOME_NOTE_DELAY = 2;   // a dome's message follows its generator's target-down one
@@ -58,7 +59,7 @@ const DEBUG_KEYS = [
   ['Shift+2', 'Spawn a strafer ahead'],
   ['Shift+3', 'Spawn a rammer ahead'],
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
-  ['Shift+9 / Shift+0 / Shift+− / Shift+=', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort (no gate when it dies)'],
+  ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch (no gate when it dies)'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
@@ -197,7 +198,9 @@ function route(ev) {
       hud.message('DREADNOUGHT · BEAM CHARGING', 1.8);
       audio.lockTone();
       break;
-    case 'scramble': audio.droneLaunch(); break;
+    case 'scramble': case 'clutch': audio.droneLaunch(); break;
+    case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
+    case 'acid': audio.breach(falloff(ev.pos)); break;
     case 'leechLatch':
       hud.message('LEECH · BOOST TO SHAKE IT OFF', 2);
       audio.hit(true);
