@@ -157,3 +157,21 @@ One PR, test-first:
 - The exact blip sizes, the disc's look and the fade.
 - Whether the colours pass as numbers or CSS strings between the model and the drawing.
 - The tick's angle and floor, if 20° and 25 units read wrong in play.
+
+## Built
+
+- **The red blip** is the missile warning's own list: `radarBlips` takes `incomingMissiles(sim)` (`hud.js`, built on
+  the sim's `ordnance.homingOn`), soonest first, so the radar and the MISSILE warning always agree on what is
+  homing on you.
+- **The colours** pass as hex numbers. `MISSILE_FLAME` and `PICKUP_COLORS` are now exported from
+  `render/ordnance.js` and `render/pickups.js`, the scene's own constants; `getHex` gives their sRGB value, so the
+  missile flame (linear 1, 0.6, 0.3) is `#ffcb95` on the radar, as the scene shows it.
+- **The blips are bigger than first drawn** (a dot 4.5 units in the disc's 200-unit box, the boss's diamond 11):
+  at 800 × 600 the radar is 120 px across, and the first sizes were about 2 px.
+- **Placement, checked at 800 × 600:** clear of the status lines, the score and probe, the bay and the centre
+  messages. The left-edge arrows run 40 px in from the edge, so one pointing low on the left passes under the disc,
+  as it already passes under the gauges; the disc's fill is see-through, so it still shows.
+- **The cost, measured in play** with a temporary timer round the radar's update: about 0.03 ms a frame with 10
+  blips and 0.07 ms with 22. The pane's FPS could not be compared fairly: the browser pane was hidden, so the app
+  throttled its frames (6–25 FPS with and without the radar alike). The probe's scene time, which holds the HUD,
+  stayed under 1 ms.

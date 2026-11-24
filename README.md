@@ -141,6 +141,11 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   a **relay** (`RELAY ACTIVE`) speeds the enemy's reinforcements until you
   kill it, and from sector 5 a **mine tender** keeps a shell of mines round
   itself in belts and wreck fields.
+- The **radar** above the gauges shows what is round you, flat on your ship's
+  plane, forward up, out to 800: enemies as dots in their engine colour (ringed
+  for an elite or ace, square on the ground, a large diamond for the boss),
+  drops as a +, other missiles as small dots and a missile homing on you
+  blinking red. A tick on a blip means it is well above or below you.
 - When the run ends (destroyed, or **End run** on the pause screen), the
   summary shows your score, your best, and the credits earned: a tenth of the
   score, 100 per sector cleared, and the chips you picked up.

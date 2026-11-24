@@ -906,6 +906,21 @@ All notable changes to Starwake are recorded here. The format follows
     is shot down.
   - The debug `Shift+B` calls a beacon wing without spending one (the run is
     marked assisted).
+- **The radar:** a flat disc above the gauges, bottom left, always on in
+  flight. Your ship is at its centre, forward up, and the disc turns as you
+  turn; its rim is 800 away, about the furthest any enemy acts from.
+  - Each enemy and creature is a dot in its engine flame's colour (so its type
+    colour), an elite or an ace a ringed dot, a ground target or gun a small
+    square, and the boss one large diamond (its parts are left off). Drops are
+    a + in their gem's colour (green hull, gold credits, violet consumables).
+    A missile homing on you blinks red; other missiles are small dots in the
+    missile flame's colour. Mines are not shown.
+  - A blip well above or below you (more than 20°) carries a small tick on
+    that side. Past the range, the boss and missiles homing on you sit on the
+    rim, faded; everything else drops off.
+  - A veiled veilwing or a dormant mimic stays off it unless a scanner pulse
+    runs, which shows them hollow. At most 48 blips, the boss and missiles
+    homing on you first.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.
