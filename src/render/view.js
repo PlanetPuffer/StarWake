@@ -222,7 +222,8 @@ export function createView(sim, gfx) {
     ships.delete(id);
   }
   addShip(sim.player);
-  for (const e of sim.enemies) addShip(e);
+  // Every enemy arrives through its `spawn` event, those placed as the sim is built (ground targets, a hostile
+  // satellite, an orbit's boss) included: the first frame drains them.
 
   const rig = createChaseRig();
   let boostT = 0;

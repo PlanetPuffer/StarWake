@@ -2627,7 +2627,7 @@ export function createSim({
   }
 
   /**
-   * The wave director: a quiet arrival, then each wave's groups in order every 1–2 s while the field has room
+   * The wave director: a quiet arrival, then each wave's groups in order every GROUP_GAP while the field has room
    * (at most MAX_ENEMIES fly at once), a breather between waves, and after the last the boss, warned of
    * BOSS_DELAY ahead (the sector is cleared and the gate opens when it dies; a debug boss flying then holds it
    * back and clears nothing). A wave is cleared once all of it has spawned and died. It stops with the ship.

@@ -223,6 +223,7 @@ test("the sim places its sector's hostile satellite clear, a set range from the 
       const [lo, hi] = HOSTILE_RANGE[e.role];
       const d = e.flight.position.length();
       assert.ok(d >= lo && d <= hi, `${e.role} ${d.toFixed(0)} from the start`);
+      assert.ok(d < 800, 'out of the edge arrows\' and the lock\'s reach (800) from the start');
       assert.ok(sim2pos(seed) .distanceTo(e.flight.position) < 1e-9, 'not deterministic');
     }
   }
@@ -256,4 +257,17 @@ test('the relay and the tender: green and orange, entries in the Satellites sect
   hold(sim, 0.2);
   assert.equal(e.alive, false);
   assert.equal(sim.defeated.relay, 1);
+});
+
+test('every enemy a new sim starts with comes with exactly one spawn event, which is how the view draws it', async () => {
+  const { inRun } = await import('./simkit.js');
+  const sector = (seed) => createSim({ seed, environment: 'belt', sector: { number: 6, boss: 'carrier', hull: null, score: 0, slot: 0, twist: null } });
+  const started = [sector(5), sector(1), inRun('rocky', 6, 1)]; // a relay, a tender, a surface's ground targets
+  for (const sim of started) {
+    assert.ok(sim.enemies.length > 0, 'nothing to draw');
+    const spawned = sim.drainEvents().filter((ev) => ev.type === 'spawn').map((ev) => ev.ship.id);
+    assert.deepEqual([...spawned].sort((a, b) => a - b), sim.enemies.map((e) => e.id).sort((a, b) => a - b));
+  }
+  assert.deepEqual(started.slice(0, 2).map((sim) => sim.enemies[0].role), ['relay', 'tender']);
+  assert.ok(started[2].enemies.some((e) => e.grounded));
 });

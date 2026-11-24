@@ -649,7 +649,8 @@ All notable changes to Starwake are recorded here. The format follows
     it calls a dart pack every 20 s when there is room. The HUD shows
     `RELAY ACTIVE · REINFORCEMENTS`, its emitters flash each time it calls,
     and `RELAY DOWN · REINFORCEMENTS CUT` shows when it falls. From sector 3,
-    in about a third of sectors, 500–900 from where you arrive.
+    in about a third of sectors, 500–750 from where you arrive (inside the
+    edge arrows' reach, so you can find it from the start).
   - **Mine tender** (orange; hull 160, shield 30, 250 points): a squat drum
     with mine racks. It never fires, but keeps a shell of mines round itself,
     one every 6 s, each coming to rest 90–150 out, at most 8 at once; its mines
@@ -659,6 +660,9 @@ All notable changes to Starwake are recorded here. The format follows
   - Neither appears in a planet sector. The radar dish and the relay now share
     one rule: whichever stands, several never stack.
   - Both join the Encounters tab's Satellites section; the header counts 30.
+  - Fixed: a ship placed as a sector or surface is built (a ground target, a
+    hostile satellite) was drawn twice, the second copy frozen where it
+    stood and impossible to hit. Each is drawn once now.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

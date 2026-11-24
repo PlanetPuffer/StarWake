@@ -184,7 +184,7 @@ const DERELICT_SIZE = 7; // the radius a derelict's entry quotes its hull at (th
 /** Where an encounter in `section` is met, and from which sector. */
 function foundOf(id, section) {
   if (id === 'relay') return { from: RELAY_FROM, places: [`Any space sector from sector ${RELAY_FROM}, in about a third of them`, `Standing ${HOSTILE_RANGE.relay.join('–')} from where you arrive`] };
-  if (id === 'tender') return { from: TENDER_FROM, places: [`In ${TENDER_FIELDS.map((e) => ENVIRONMENT_NAMES[e].toLowerCase()).join(' and ')} sectors from sector ${TENDER_FROM}, about a quarter of those without a relay`, 'Across the ground the fight passes over'] };
+  if (id === 'tender') return { from: TENDER_FROM, places: [`In ${TENDER_FIELDS.map((e) => ENVIRONMENT_NAMES[e].toLowerCase()).join(' and ')} sectors from sector ${TENDER_FROM}, about a quarter of those without a relay`, 'Out where the fight passes, nearer than a relay stands'] };
   if (section === 'Satellites') {
     const byCount = Object.keys(SATELLITE_COUNTS).sort((a, b) => SATELLITE_COUNTS[b][1] - SATELLITE_COUNTS[a][1]);
     return { from: 1, places: ['Every environment', `Most in a ${ENVIRONMENT_NAMES[byCount[0]].toLowerCase()}, fewest in a ${ENVIRONMENT_NAMES[byCount.at(-1)].toLowerCase()}`, 'Twice as many in a salvage field'] };

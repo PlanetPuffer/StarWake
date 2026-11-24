@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { ROLE_STATS, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
+import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
@@ -401,7 +402,7 @@ export function createHud(root) {
   const lockMark = svg('polygon', { class: 'lock', points: DIAMOND }, overlay);
   const paintMarks = Array.from({ length: MAX_PAINTS }, () => svg('polygon', { class: 'paint', points: DIAMOND }, overlay));
   const chargeRing = svg('circle', { class: 'charge', r: CHARGE_RING }, overlay);
-  const arrows = Array.from({ length: MAX_ENEMIES }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
+  const arrows = Array.from({ length: MAX_ENEMIES + MAX_HOSTILES }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
   const gateMark = svg('g', { class: 'gate-mark' }, overlay);
   svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
   const gateLabel = svg('text', { y: 26 }, gateMark);
@@ -656,8 +657,8 @@ export function createHud(root) {
       if (c) { steer.setAttribute('cx', c.x); steer.setAttribute('cy', c.y); }
 
       // One arrow per enemy that flies on its own (a boss's parts ride on it; ground targets have their own markers)
-      // and has shown itself (a dormant mimic has not), as many as the pool holds (a jelly's brood can take the
-      // field past MAX_ENEMIES).
+      // and has shown itself (a dormant mimic has not), as many as the pool holds: MAX_ENEMIES and the sector's
+      // hostile satellite, which counts outside them (a jelly's brood can take the field past that).
       const me = view.poseOf(p);
       let shown = 0;
       for (const e of sim.enemies) {

@@ -1,5 +1,7 @@
-// The hostile satellites a sector may hold (see the world's placeHostile): at most one, outside the waves, drawn
-// from the sector's own 'hostile satellites' stream so a sector without one is unchanged.
+// The hostile satellites a sector may hold (see the world's placeHostile): at most MAX_HOSTILES, outside the waves,
+// drawn from the sector's own 'hostile satellites' stream so a sector without one is unchanged.
+
+export const MAX_HOSTILES = 1;
 
 /** A relay (it calls reinforcements) stands from this sector, in this share of sectors… */
 export const RELAY_FROM = 3;
@@ -9,10 +11,10 @@ export const TENDER_FROM = 5;
 export const TENDER_ODDS = 1 / 4;
 export const TENDER_FIELDS = Object.freeze(['belt', 'wrecks']);
 /**
- * How far from the start each is placed: a relay out where you must find it; a tender nearer, across the ground the
- * sector's fight passes over.
+ * How far from the start each is placed: a relay out where you must find it, though within the edge arrows' and the
+ * lock's reach (800) from the start; a tender nearer, across the space the sector's fight passes through.
  */
-export const HOSTILE_RANGE = Object.freeze({ relay: Object.freeze([500, 900]), tender: Object.freeze([250, 450]) });
+export const HOSTILE_RANGE = Object.freeze({ relay: Object.freeze([500, 750]), tender: Object.freeze([250, 450]) });
 
 /** The hostile satellite sector `s` in `environment` holds, from `rng`: 'relay', 'tender' or null; none in a `planet` sector. */
 export function planHostile(rng, s, environment, planet = false) {

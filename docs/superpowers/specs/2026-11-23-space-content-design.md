@@ -306,7 +306,13 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
 - Numbers as above, but for these, settled while building:
   - *(My call)* A tender's mines live 60 s, not an enemy mine's 25: at one every 6 s a 25 s life holds about four,
     and the shell of 8 could never fill. They stay laid when it dies.
-  - *(My call)* A tender stands 250–450 from the start ("where a fight tends to pass"); a relay 500–900.
+  - *(My call)* A tender stands 250–450 from the start ("where a fight tends to pass"); a relay 500–750, not 500–900,
+    so it starts inside the edge arrows' and the lock's reach (800).
+  - A tender stands in a quarter of the belt and wreck-field sectors *without a relay* (a relay is drawn first), so
+    about one in six of them from sector 5.
+  - The relay's extra group is one group from the mix, a role at its wave cap becoming a dart pack; it is not held to
+    the wave's weight. Its boss-stage dart packs spawn as any group does, their looks and places from the main stream
+    (only in a relay sector).
 - The calls rule: roles with `calls: true` (the radar dish, the relay) set `sim.calls`, the first such role standing,
   which replaces `sim.radar`. The surface director and ground guns read it as before; the space director reads it
   for the relay's timings. Several never stack.
@@ -316,8 +322,11 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   breaches them as installations).
 - *(My call)* They stand only in sectors flown wholly in space: a planet sector's legs are separate sims, so one would
   vanish between legs.
-- Placement, and each relay's extra group, come from the `hostile satellites` fork, so a sector without one is
-  unchanged. A tender's first lay timer draws from the main stream, so a tender sector's later draws shift.
+- Placement, each relay's extra group and a tender's mines come from the `hostile satellites` fork, so a sector
+  without one is unchanged.
+- Found while building: the view drew every enemy present when the sim was built twice (once from the sim's list,
+  again from its spawn event), the second copy frozen. Ground targets had it before this; the spawn events are now
+  the one source. A tender's first lay timer draws from the main stream, so a tender sector's later draws shift.
 
 ## Calls for the owner to check
 
