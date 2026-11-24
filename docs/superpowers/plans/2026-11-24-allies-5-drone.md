@@ -31,7 +31,7 @@ the call for the owner 13.
 - Unrimmed; a dark hull; glow lines, eye and nozzle in `DRONE_GLOW`.
 - No import cycles; delete the octahedron code; CHANGELOG `[Unreleased]` under Changed; the spec's "Built: PR 5".
 - Stay in the drone's own drawing: `gen/droneplan.js`, `render/drone.js`, the cradle in `gen/hardware.js` and its
-  materials in `render/ships.js`, and the one call in `render/view.js` (it now passes the player and `dt`).
+  materials in `render/ships.js`, and the one call in `render/actors.js` (it now passes the player and `dt`; it was in `render/view.js` until Encounters 3 moved it).
 
 ## Review Focus
 
@@ -51,7 +51,7 @@ the call for the owner 13.
 
 ### Task 2: The view
 - `src/render/drone.js`: the mesh from `buildShipMesh(planDrone(), DRONE_PALETTE)` plus the halo; `droneHeading`,
-  `droneThrust`; `update(drone, player, alpha, time, dt)`; the octahedron deleted. `view.js` passes the player and dt.
+  `droneThrust`; `update(drone, player, alpha, time, dt)`; the octahedron deleted. `actors.js` passes the player and dt.
 - Tests: draw calls ≤ 6 and unrimmed; the heading follows motion, turns onto a target in range, not one past range
   or while cloaked, holds when still; the flame grows with speed; dispose frees what it built.
 
