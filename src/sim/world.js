@@ -387,6 +387,7 @@ export function createSim({
       ai: role === 'player' ? null : createAiState(role, rng),
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       stun: 0, // seconds an EMP leaves the ship drifting
+      spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss)
       mount: null, // a boss's part: where it is pinned (see boss.js)
@@ -2766,7 +2767,6 @@ export function createSim({
   /** Whether `p` is inside a sandstorm. */
   const stormy = (p) => inStorm(sim.hazards, terrain, p.x, p.y, p.z);
 
-  /** A burning vent's fire hurts every ship in its column (untyped: no matchup multiplies it); a gust shoves the player. */
   /**
    * What the surface's hazard does to ships this step: a vent's fire burns every ship in it; a spout throws up and
    * hurts a ship touching it, once a touch (SPOUT_AGAIN); a falling boulder hurts and knocks the first ship it meets,
@@ -2779,7 +2779,7 @@ export function createSim({
       if (!ship.alive) continue;
       if (inFire(h, p.x, p.y, p.z, pad)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), false);
       const spout = inSpout(h, p.x, p.y, p.z, pad);
-      if (spout && !(sim.time < (ship.spoutAgain ?? 0))) {
+      if (spout && sim.time >= ship.spoutAgain) {
         ship.spoutAgain = sim.time + SPOUT_AGAIN;
         const v = ship.flight.velocity, ax = p.x - spout.x, az = p.z - spout.z, d = Math.hypot(ax, az) || 1;
         v.y = Math.max(v.y, 0) + SPOUT_LIFT;
@@ -2793,7 +2793,7 @@ export function createSim({
         if (b.pos.distanceTo(p) >= BOULDER.radius + pad) continue;
         _w.copy(b.vel).normalize();
         ship.flight.velocity.addScaledVector(_w, BOULDER.knock);
-        hurt(ship, BOULDER.hurt, b.pos.clone(), _w, false);
+        hurt(ship, BOULDER.hurt, b.pos.clone(), _w.negate(), false); // shown from where it came
         emit({ type: 'rockLand', pos: b.pos.clone() });
         h.boulders.splice(i, 1);
       }

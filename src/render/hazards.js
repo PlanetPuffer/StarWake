@@ -4,7 +4,7 @@
 // waterspouts as twisting funnels over a ring of spray, and a rocky world's rockfall as a dust puff and pebbles at
 // a cliff's top, then tumbling boulders.
 import * as THREE from 'three';
-import { BOULDER, GEYSER, GEYSER_TELL, ROCK_TELL, SPOUT, STORM_TOP, gustStrength, inStorm } from '../sim/hazards.js';
+import { BOULDER, GEYSER, GEYSER_TELL, ROCK_TELL, SPOUT, SPOUT_PROFILE, STORM_TOP, gustStrength, inStorm } from '../sim/hazards.js';
 
 export const STORM_FOG = [20, 160]; // the fog's near and far inside a storm…
 const FOG_RATE = 2;                 // …closing in and clearing at this rate (a second's share per second)
@@ -46,7 +46,9 @@ const dustShader = {
   `,
 };
 
-// A waterspout's funnel: wide at the sea, pinched at its waist, flaring at the top, swaying and striped as it turns.
+// A waterspout's funnel: the sim's profile (SPOUT_PROFILE: wide at the sea, pinched at its waist, flaring at the top),
+// swaying a little (well inside a ship's pad) and striped as it turns.
+const P = SPOUT_PROFILE, f = (v) => v.toFixed(4);
 const spoutShader = {
   vertexShader: /* glsl */ `
     uniform float uTime;
@@ -54,8 +56,8 @@ const spoutShader = {
     void main() {
       vUv = uv;
       float y = position.y;
-      float r = 0.7 + 0.5 * (1.0 - smoothstep(0.0, 0.15, y)) + 1.1 * smoothstep(0.35, 1.0, y);
-      vec3 p = vec3(position.x * r + 0.25 * y * sin(y * 5.0 + uTime * 1.3), y, position.z * r + 0.25 * y * cos(y * 4.0 + uTime));
+      float r = ${f(P.waist)} + ${f(P.foot)} * (1.0 - smoothstep(0.0, ${f(P.footTo)}, y)) + ${f(P.flare)} * smoothstep(${f(P.flareFrom)}, 1.0, y);
+      vec3 p = vec3(position.x * r + 0.06 * y * sin(y * 5.0 + uTime * 1.3), y, position.z * r + 0.06 * y * cos(y * 4.0 + uTime));
       gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     }
   `,
@@ -172,10 +174,9 @@ export function createHazards(sim, root, scene) {
         }
       }
       for (const { p, funnel, spray } of spouts) {
-        const sea = terrain.liquidAt(p.x, p.z)?.level ?? 0;
-        funnel.position.set(p.x, sea, p.z);
+        funnel.position.set(p.x, p.y, p.z);
         funnel.material.uniforms.uTime.value = time;
-        spray.position.set(p.x, sea + 0.4, p.z);
+        spray.position.set(p.x, p.y + 0.4, p.z);
         spray.scale.setScalar(SPOUT.radius * (1 + 0.08 * Math.sin(time * 5 + p.x)));
       }
       const rock = h.rock;
