@@ -299,7 +299,7 @@ export function arrivalText(sim) {
 ${note}` : line;
 }
 
-const pct = (twist) => `+${TWISTS[twist].reward}%`;
+const pct = (twist) => `${signedText(TWISTS[twist].reward)}%`;
 
 /** A bounty sector's ace while it flies; undefined before it comes and once it is down. */
 const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);
@@ -404,6 +404,7 @@ export function twistNote(twist) {
     case 'elite': return `ELITE WAVE AHEAD · ${pct('elite')} CREDITS IF CLEARED`;
     case 'bounty': return 'BOUNTY · AN ACE FLIES WITH THE ENEMY';
     case 'salvage': return 'SALVAGE FIELD · MORE DROPS, AND SALVAGE DRIFTING IN';
+    case 'patrol': return 'ALLIED PATROL · TWO WINGMEN FLY WITH YOU';
     default: return '';
   }
 }

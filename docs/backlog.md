@@ -304,3 +304,13 @@ it), and add new deferred findings here in the PR that defers them.
   to make.
 - Mines are left off the radar until their redraw (so they no longer look like drops); then decide whether they
   belong on it.
+
+## Allies, part 3
+
+- The patrol's cut shows on its route card as a `reward` line, so it wears the gain's gate colour and coin icon
+  (`index.template.html`, `src/ui/route.js`). The text, "REWARD · −30% CREDITS", is the spec's; a cut could have a
+  line kind and look of its own.
+- `twistReward` truncates, so a cut smaller than one credit is −0. It is harmless (it adds to 0, and a sector always
+  earns its 100 clear credits, so it never comes up), but `+ 0` or a sign-aware rounding would make it a plain 0.
+- Not checked in the browser: the patrol's arrival line, its HUD tag, the card's reward line, and its wingmen coming
+  down to a surface.

@@ -454,6 +454,32 @@ Numbers as above unless named here.
   bar under a thin shield line, and a beacon wingman's seconds left. *(Moved by the radar, 2026-11-24: it now tops
   the left column, above the radar and the gauges, so they never overlap; see the radar design's Built notes.)*
 
+### PR 3: the Allied patrol
+
+- *(My call, while building)* **The draw keeps today's twists.** A card draws its twist as before, from the first
+  five; then a roll from a stream of its own (`hashSeed(seed, 'patrol', sector, route)`) makes one twisted card in six
+  a patrol. The six twists share the twisted cards evenly (1 card in 12 each, where the five had 1 in 10), a card is
+  still twisted one time in two (routes design), and a seed's cards keep the twists they had, except those a patrol
+  takes. The design accepted that the new id would change known seeds' routes; this keeps the change to the patrol's
+  own cards.
+- *(My call, while building)* **One arrival path.** The beacon's arrival became `wingArrival(count, marks)` in
+  `world.js`, and the patrol arrives through it too, so the elite roll (PR 2) goes in one place and applies to both.
+  A patrol wingman is a wingman with `beacon: false`: the beacon's timer, its refusal and its warp-out never touch it,
+  and the roster shows it with no seconds left.
+- *(My call, while building)* **When it arrives:** as the sector's first leg is built (the space leg, or a sector
+  with no planet), beside you as a beacon wing warps in, with the arrival's second line "ALLIED PATROL · TWO WINGMEN
+  FLY WITH YOU". A later leg never brings a new one: the surface and the orbit get the wingmen the carry holds, so one
+  shot down stays down. The debug `T` key rebuilds the sector from its space leg, so it brings a fresh patrol.
+- *(My call, while building)* **The twist stays a space-leg twist.** As every twist's, its tag ("ALLIED PATROL ·
+  −30%") shows in the space legs and not on the surface (`sim.twist` is null there); its wingmen come down through the
+  carry (PR 1's), with their hull and shield, and the roster shows them. The cut is paid on the whole sector, surface
+  included, as every twist's reward is.
+- *(My call, while building)* **The cut:** `twistReward` rounds toward zero (`Math.trunc`), so −30% of 205 is −61;
+  every gain rounds as before. The card's reward line reads "REWARD · −30% CREDITS", and the run summary's "From
+  twists" row shows whenever it is not zero, so a cut shows as a minus. The warp shop's wallet counts it as the bank
+  does, once the sector is cleared.
+- *(For PR 2)* The arrival line says "TWO WINGMEN"; an elite patrol will need its own line.
+
 ### PR 5: the Wingman drone, redrawn
 
 - The craft is plain data in `src/gen/droneplan.js`: `planDrone()`, one fixed design from the ship kit's `part`

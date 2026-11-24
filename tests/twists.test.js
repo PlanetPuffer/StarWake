@@ -25,9 +25,9 @@ const card = { index: 0, sectorSeed: 9, environment: 'nebula', planet: false, bi
 // ---- The twists and what they pay ----
 
 test('the twists and their rewards', () => {
-  assert.deepEqual(TWIST_IDS, ['ion', 'elite', 'bounty', 'salvage', 'ambush']);
-  assert.deepEqual(TWIST_IDS.map((id) => TWISTS[id].name), ['ION STORM', 'ELITE WAVE', 'BOUNTY', 'SALVAGE FIELD', 'AMBUSH']);
-  assert.deepEqual(TWIST_IDS.map((id) => TWISTS[id].reward), [40, 35, 0, 0, 25]); // whole percents
+  assert.deepEqual(TWIST_IDS, ['ion', 'elite', 'bounty', 'salvage', 'ambush', 'patrol']);
+  assert.deepEqual(TWIST_IDS.map((id) => TWISTS[id].name), ['ION STORM', 'ELITE WAVE', 'BOUNTY', 'SALVAGE FIELD', 'AMBUSH', 'ALLIED PATROL']);
+  assert.deepEqual(TWIST_IDS.map((id) => TWISTS[id].reward), [40, 35, 0, 0, 25, -30]); // whole percents; the patrol's is a cut
 });
 
 test("a reward multiplies the sector's credits", () => {
