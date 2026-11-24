@@ -109,6 +109,7 @@ export const ELITE_HULL = 2;      // an elite wave's enemies have this many time
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
 export const ELITE_POINTS = 2;    // an elite scores this many times its role's POINTS…
 export const ACE_POINTS = 3;      // …and an ace this many (both before the combo); each always drops a credit chip
+                                  // (an elite here is a kitted ship: a creature in an elite wave gets only ELITE_HULL)
 export const RAIL_GLINT = 0.4;    // a kit rail driver glints this long before its slug leaves
 // When an enemy fires a kit secondary (stepEnemyKits; a sniper's lance and a frigate's missiles go on their acts):
 export const KIT_GAP = 1.5;       // the elites take turns: one kit secondary this often at most (an ace doesn't wait)
@@ -1218,7 +1219,7 @@ export function createSim({
       sim.kills++;
       defeat(ship.role);
       scoreKill(ship);
-      if (ship.elite || ship.ace) addPickup('credits', ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
+      if (ship.kit) addPickup('credits', ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
       else dropFrom(ship);
       if (ship.ace) {
         const credits = bountyFor(sim.sector);
@@ -1358,13 +1359,13 @@ export function createSim({
   }
 
   /**
-   * A player kill scores its points (ELITE_POINTS or ACE_POINTS times them for an elite or an ace) times the combo; a
-   * kill inside the window first raises the combo.
+   * A player kill scores its points (ELITE_POINTS or ACE_POINTS times them for a kitted elite or an ace) times the
+   * combo; a kill inside the window first raises the combo.
    */
   function scoreKill(ship) {
     sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
     sim.comboTimer = COMBO_WINDOW;
-    const rank = ship.ace ? ACE_POINTS : ship.elite ? ELITE_POINTS : 1;
+    const rank = !ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS;
     const points = POINTS[ship.role] * rank * sim.combo;
     sim.score += points;
     emit({ type: 'kill', role: ship.role, points, combo: sim.combo, pos: ship.flight.position.clone() });
@@ -3136,7 +3137,7 @@ export function createSim({
       const c = enemyControls[i], kit = e.kit, gun = enemyShot(e);
       if (kit?.glint > 0 && (e.stun > 0 || player.unseen)) kit.glint = 0; // called off: stunned, or the player unseen
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, c.aim, gun); // a rail slug, its glint over
-      if (trigger(e, c.fire && e.plan.guns.length > 0, gun ? gun.period : fireInterval(e), dt)) {
+      if (trigger(e, c.fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt)) { // a rail's next glint waits for its slug
         if (kit?.primary?.id === 'rail') {
           kit.glint = RAIL_GLINT;
           emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });

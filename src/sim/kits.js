@@ -54,7 +54,7 @@ export function planKit(rng, role, ace = false) {
  * (an ace's overdrive) fires it that much faster, each shot hitting as hard.
  */
 export function kitShot(primary, tuning, roleDps, rateMul = 1) {
-  const shot = primaryShot(primary, tuning, { rateMul, damageMul: 1 });
+  const shot = primaryShot(primary, tuning, { rateMul });
   shot.damage = (KIT_DPS * roleDps * shot.period * rateMul) / shot.pellets;
   return shot;
 }

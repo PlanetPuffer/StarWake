@@ -151,6 +151,8 @@ export const MODULE_ICONS = {
   flares: 'M4 1 L8 6 L12 1 L8 3.5 Z M1.2 11 A1.8 1.8 0 1 0 4.8 11 A1.8 1.8 0 1 0 1.2 11 Z M6.2 13.5 A1.8 1.8 0 1 0 9.8 13.5 A1.8 1.8 0 1 0 6.2 13.5 Z M11.2 11 A1.8 1.8 0 1 0 14.8 11 A1.8 1.8 0 1 0 11.2 11 Z',
 };
 
+const ACE_LABEL_Y = 28; // an ace's name sits this far under its marker (and its kit line under that)
+
 /** Screen size of a target's bracket at this distance from the camera. */
 const bracketSize = (distance) => Math.max(18, Math.min(70, 2600 / Math.max(1, distance)));
 
@@ -409,7 +411,7 @@ export function createHud(root) {
   const aceMark = svg('g', { class: 'ace-mark' }, overlay);
   svg('polygon', { points: '0,-13 13,0 0,13 -13,0' }, aceMark);
   svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, aceMark);
-  const aceLabel = svg('text', { y: 28 }, aceMark);
+  const aceLabel = svg('text', { y: ACE_LABEL_Y }, aceMark);
   const aceArrow = svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay);
   // An enemy seeker or swarm locking you: a red chevron over it in view, a red edge arrow out of it.
   const lockChevron = svg('polygon', { class: 'lock-chevron', points: '-10,-6 0,4 10,-6 10,0 0,10 -10,0' }, overlay);
@@ -745,7 +747,7 @@ export function createHud(root) {
         bracket.setAttribute('width', size); bracket.setAttribute('height', size);
         bracket.style.display = '';
         kitText.textContent = kitLine(target);
-        kitText.setAttribute('x', s.x); kitText.setAttribute('y', s.y + size / 2 + 14);
+        kitText.setAttribute('x', s.x); kitText.setAttribute('y', s.y + Math.max(size / 2, target.ace ? ACE_LABEL_Y : 0) + 14); // under an ace's name
         kitText.style.display = '';
         const aim = leadTarget(me.position, targetAt, rel, p.primary.shot.speed, w); // as the sim aims the guns
         if (aim) {

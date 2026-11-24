@@ -77,5 +77,6 @@ test("an ace also draws a support item, after its secondaries; an elite carries 
   const primary = b.pick(KITS.gunboat.primary);
   const pool = [...new Set([...KITS.gunboat.secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries])];
   const first = b.pick(pool);
-  assert.deepEqual([ace.primary, ace.secondaries[0]], [primary, first]);
+  const second = b.pick(pool.filter((id) => id !== first));
+  assert.deepEqual([ace.primary, ...ace.secondaries], [primary, first, second]);
 });

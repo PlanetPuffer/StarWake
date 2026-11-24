@@ -506,8 +506,9 @@ All notable changes to Starwake are recorded here. The format follows
     elites take turns: one kit secondary every 1.5 s between them (an ace does
     not wait its turn).
   - An ace also carries a support item. **Repair** heals over 3 s once it is
-    down to half its hull, with green sparks. **Overdrive** fires its primary
-    1.6 times as fast while you are in its sights, its guns glowing; a sniper
+    down to half its hull, with green sparks. **Overdrive** starts once you are
+    in its sights and fires its primary 1.6 times as fast for its run, its
+    guns glowing; a sniper
     or frigate ace, with no primary, never carries one. The **bulwark** gives
     it a bigger shield that is slow to come back. The **nova** bursts on you
     when its shield breaks, and its rim flickers as the shield nears zero.
