@@ -51,6 +51,10 @@ function clearSector(sim, beforeGate = () => {}) {
   return run(sim, DT, hold(sim));
 }
 
+test('a sector must name its boss', () => {
+  assert.throws(() => sectorSim(4, { boss: null }), /^Error: sector 4 has no boss$/);
+});
+
 test('a sector arrives quietly, then sends wave 1 of 2', () => {
   const sim = sectorSim(1);
   assert.equal(sim.sector, 1);
