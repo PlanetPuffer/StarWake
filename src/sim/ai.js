@@ -211,6 +211,9 @@ const _near = [];
 /** How fast `ship`'s shots fly: its kit primary's (see kits.js), or an enemy bolt's. */
 const boltSpeed = (ship, sim) => ship.kit?.primary?.shot.speed ?? sim.tuning.enemyBoltSpeed;
 
+/** Where `ship`'s gun `k` is, in world space, written to `out`. */
+const gunAt = (ship, k, out) => out.set(...ship.plan.guns[k]).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
+
 /** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
 export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
   const dx = targetPos.x - shooterPos.x, dy = targetPos.y - shooterPos.y, dz = targetPos.z - shooterPos.z;
@@ -844,7 +847,7 @@ function beamtower(ship, sim, dt) {
     ai.timer = sim.rng.range(...TOWER_REST);
     return HOLD;
   }
-  _b.copy(target(sim).position).sub(ship.flight.position);
+  _b.copy(target(sim).position).sub(gunAt(ship, 0, _c)); // from its emitter, where the beam leaves
   const d = _b.length();
   if (ai.mode === 'aim') {
     if (!visible(sim, ship)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }

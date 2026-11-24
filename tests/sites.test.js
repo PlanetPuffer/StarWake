@@ -362,6 +362,9 @@ test("a grinding body never breaks a structure: a leviathan's coil through a tan
   const tank = sim.structures.find((s) => s.alive && s.kind === 'tank');
   const at = tank.spheres[0].pos.clone();
   const coil = sim.spawnEnemy('coil', at.clone());
+  // A segment alone (no leviathan comes to a surface) clear of the ground, so only the tank is touched, and still in it.
+  at.y = Math.max(at.y, sim.terrain.surfaceAt(at.x, at.z) + coil.radius + 0.5);
+  assert.ok(tank.spheres.some((e) => e.pos.distanceTo(at) < e.radius + coil.radius), 'the coil is not in the tank');
   const hold = high(sim);
   for (let i = 0; i < 10; i++) {
     coil.flight.position.copy(at);

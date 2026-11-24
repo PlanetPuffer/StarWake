@@ -146,6 +146,15 @@ test('a beam tower aims for 1.5 s, then burns a player still on its line once', 
   assert.ok(lost > 20 && lost < 60, `lost ${lost.toFixed(1)}`);
 });
 
+test('a beam tower aims from its emitter, where the beam leaves, not from its base', () => {
+  const { sim, tower, at } = towerField();
+  watch(sim, 1.5, at);
+  assert.equal(tower.ai.mode, 'aim');
+  const emitter = new Vector3(...tower.plan.guns[0]).applyQuaternion(tower.flight.quaternion).add(tower.flight.position);
+  const want = at.clone().sub(emitter).normalize();
+  assert.ok(tower.ai.aim.angleTo(want) < 0.002, `off by ${tower.ai.aim.angleTo(want)} rad`);
+});
+
 test('moving across its aim once it locks dodges the burn', () => {
   const { sim, tower, at } = towerField();
   const full = health(sim);
