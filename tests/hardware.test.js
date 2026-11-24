@@ -324,3 +324,27 @@ test('the docked drone hides while the drone is out, and the overdrive fins glow
   const bare = buildShipMesh(planShip(createRng(6), 'wayfarer'), palette);
   assert.doesNotThrow(() => { bare.userData.setDocked(false); bare.userData.setHeat(1); }, 'a ship without the pieces throws');
 });
+
+test("a radar's dish turns on its mast while its plinth stands still", async () => {
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+  globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+  const { buildShipMesh } = await import('../src/render/ships.js');
+  const { pickPalette } = await import('../src/gen/palettes.js');
+  const plan = planShip(createRng(3), 'radar');
+  assert.ok(plan.parts.some((p) => p.turns) && plan.parts.some((p) => !p.turns), 'nothing turns, or everything does');
+  assert.ok(plan.parts.filter((p) => p.kind === 'base').every((p) => !p.turns), 'the plinth turns');
+  assert.ok(plan.parts.filter((p) => p.kind === 'dish').every((p) => p.turns), 'the dish stands still');
+  const mesh = buildShipMesh(plan, { ...pickPalette(createRng(3), 'player'), finish: 'flesh' });
+  const { Box3 } = await import('three');
+  const standing = mesh.children.filter((m) => m.isMesh), turner = mesh.children.find((m) => m.isGroup);
+  assert.deepEqual(standing.map((m) => m.material.name), ['dark'], 'the plinth and mast are not alone in standing');
+  assert.deepEqual(turner.children.map((m) => m.material.name).sort(), ['accent', 'body', 'dark', 'glow']);
+  const box = (o) => (mesh.updateMatrixWorld(true), new Box3().setFromObject(o));
+  const stand0 = box(standing[0]), head0 = box(turner);
+  mesh.userData.setTurn(Math.PI / 2);
+  const stand1 = box(standing[0]), head1 = box(turner);
+  assert.ok(stand1.equals(stand0), 'a standing part moved');
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  assert.ok(near(head1.max.x - head1.min.x, head0.max.z - head0.min.z) && near(head1.max.z - head1.min.z, head0.max.x - head0.min.x), 'the dish did not turn a quarter about its mast');
+  assert.ok(near(head1.max.y, head0.max.y) && near(head1.min.y, head0.min.y), 'the dish tipped');
+});

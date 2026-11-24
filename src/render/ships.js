@@ -193,10 +193,10 @@ export function partGeometries(part) {
   return out;
 }
 
-/** The ship's parts merged into one geometry per material. */
+/** The ship's parts merged into one geometry per material, keyed by it; a turning part's under `<material>@turn`. */
 export function shipGeometries(plan) {
   const byMaterial = {};
-  for (const part of plan.parts) (byMaterial[part.material] ??= []).push(...partGeometries(part));
+  for (const part of plan.parts) (byMaterial[part.turns ? `${part.material}@turn` : part.material] ??= []).push(...partGeometries(part));
   const out = {};
   for (const [material, list] of Object.entries(byMaterial)) {
     out[material] = mergeGeometries(list);
@@ -230,10 +230,13 @@ export function buildShipMesh(plan, palette) {
   const materials = materialsFor(palette);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
   const meshes = {};
+  const head = new THREE.Group(); // the parts that turn (a radar's dish), about the ship's upright axis
   const geometries = Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
-    group.add(meshes[key] = new THREE.Mesh(geometry, materials[key]));
+    const [material, onHead] = key.split('@');
+    (onHead ? head : group).add(meshes[key] = new THREE.Mesh(geometry, materials[material]));
     return geometry;
   });
+  if (head.children.length) group.add(head);
 
   const glowColor = new THREE.Color(palette.glow);
   const engines = plan.engines.map((e) => {
@@ -265,6 +268,10 @@ export function buildShipMesh(plan, palette) {
     /** The glow parts at `level` over a `base` brightness (0.6 as built; 0 and 0 is dark). */
     setGlow(level, base = 0.6) {
       materials.glow.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (base + level * 2.4));
+    },
+    /** Turn the ship's turning head (a radar's dish) to `angle` about its upright axis. */
+    setTurn(angle) {
+      head.rotation.y = angle;
     },
     /** Show the drone in its cradle (`docked`), or the empty cradle while it is out. */
     setDocked(docked) {

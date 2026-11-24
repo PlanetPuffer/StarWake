@@ -88,7 +88,7 @@ const LOOKS = {
     mesh.userData.setGlow(timer > 0 ? 0.9 : track ? 0.45 : 0.15); // its eye wakes as it turns and flares as it fires
   },
   radar(ship, mesh, t) {
-    mesh.rotateY(t * DISH_TURN); // the dish turns (the pose is set afresh each frame)
+    mesh.userData.setTurn(t * DISH_TURN); // the dish turns on its mast; the plinth stands
     mesh.userData.setGlow(0.2 + 0.1 * Math.sin(t * 3));
   },
 };
