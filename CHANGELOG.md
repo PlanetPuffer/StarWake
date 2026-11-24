@@ -867,6 +867,39 @@ All notable changes to Starwake are recorded here. The format follows
     comes where it did, but for the chips and salvage that became
     consumables. Consumables share the drop pool (12 at once), so in a crowded
     fight a later drop can find it full where it once had room.
+- **Wingmen and the wing beacon** (allies, the first part).
+  - The wing beacon, a fifth consumable (250 credits in the hangar, 315 in
+    the warp shop, and it drops like the others): select it with R and press
+    F, and two wingmen warp in behind you for 40 s, "WING BREAKING OFF" at
+    5 s left. One beacon wing at a time; a press while one is out ("WING
+    ALREADY OUT"), or once the gate is open or on the way down to a surface
+    or up out of it ("NO WING NOW"), spends nothing. With a fifth kind in the list, a given seed's
+    consumable drops and warp-shop offers may be other kinds than before.
+  - Wingmen fly your own ship designs, drawn evenly, in a worn deep-azure
+    livery, each with a callsign. Each fights what shot at it in the last
+    3 s first, then hunts the enemies within its range of you (your target
+    counts as nearer), and flies with you only when nothing is in reach. Each
+    has its own range, pace, and favourite place beside you, so no two fly
+    alike. On a surface they fight flyers only (their shots pass through the
+    ground targets, which stay yours) and pull up over the ground; they fly
+    round a boss's hull rather than into it.
+  - Darts, strafers, rammers, gunboats and frigates now pick a quarry, you
+    or a wingman, preferring you; every other enemy stays on you. With no
+    wing out, every enemy flies exactly as before.
+  - Neither side's fire hurts its own. A wingman's kill pays a quarter of
+    its points (an elite's and ace's rank included), with no combo, and
+    counts as neither your kill nor an Encounters entry; its drops still
+    fall, and an ace it kills pays half the bounty. A boss's clear bonus is
+    paid in full whoever killed it.
+  - A wingman's hull (80) grows with the sector at half the enemies' rate,
+    as does its damage; its shield is 40. They follow you down to a surface
+    and back with the beacon's timer running, and a warp ends them.
+  - On the HUD: an azure chevron with the callsign over each wingman, an
+    azure edge arrow to one off screen, and a roster at the left edge with
+    each one's hull, shield and seconds left. "<CALLSIGN> IS DOWN" when one
+    is shot down.
+  - The debug `Shift+B` calls a beacon wing without spending one (the run is
+    marked assisted).
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

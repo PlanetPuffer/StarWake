@@ -220,7 +220,7 @@ const HIVE_GAP = 5;            // a hive sends a spore this often…
 const HIVE_REACH = 800;        // …at a player this close…
 export const HIVE_SPORES = 4;  // …while fewer than this many of its spores are alive
 const CLEARANCE = 35;          // on a surface a flier keeps its path this far over the ground (past its radius), or as
-const LOW_CLEARANCE = 6;       // high as a player flying lower is (but never under this)…
+export const LOW_CLEARANCE = 6;       // high as a player flying lower is (but never under this)…
 const LOOK_AHEAD = 2;          // …for the next this many seconds, checked at points at most this far apart (a sharp
 const LOOK_SPACING = 8;        // ridge between two is missed);
 const CLIMB = 2;               // it climbs along its heading tipped up by this much of the sky's up (and out from the
@@ -322,8 +322,11 @@ export function steerToward(flight, worldDir) {
   return { pitch, yaw, roll };
 }
 
-/** Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds. */
-function avoidance(ship, sim, out) {
+/**
+ * Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds, and
+ * from any obstacles `also` names, each of the same shape (`{ pos, radius }`).
+ */
+export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   out.set(0, 0, 0);
   const pos = ship.flight.position, vel = ship.flight.velocity;
   const travel = vel.length() * LOOKAHEAD;
@@ -331,7 +334,7 @@ function avoidance(ship, sim, out) {
   _a.copy(vel).multiplyScalar(LOOKAHEAD * 0.5).add(pos);
   _near.length = 0;
   sim.obstacleGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
-  const obstacles = _near.concat(sim.bodies);
+  const obstacles = _near.concat(sim.bodies, also);
   for (const o of obstacles) {
     if (o.alive === false) continue;
     _b.copy(o.pos).sub(pos);
@@ -347,6 +350,8 @@ function avoidance(ship, sim, out) {
   }
   return out;
 }
+
+const NO_OBSTACLES = Object.freeze([]);
 
 function separation(ship, sim, out) {
   for (const other of sim.enemies) {
@@ -373,13 +378,60 @@ export function target(sim) {
   return p.unseen ? { position: sim.lastSeen, velocity: sim.zero } : p.flight;
 }
 
+const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often…
+const QUARRY_YOU = 0.6;   // …counting your distance as this much of it, so it prefers you
+/** The roles that take a quarry: the rest stay on you, their mechanics built around your ship. */
+const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
+
+/** A wingman `ship`'s quarry is, while it lives; null when its quarry is you or it has none. */
+export const wingQuarry = (ship) => {
+  const q = ship.ai?.quarry;
+  return q?.wing && q.alive ? q : null;
+};
+
 /**
- * `ship` can see the player: the player alive and not unseen, and `ship` not in a sandstorm itself (nothing sees
- * into or out of one). Only then does it fire, charge or boost at them.
+ * The nearest of the player (seen and alive, at QUARRY_YOU of their distance) and the live wing to `ship`, or null with
+ * neither: what an enemy that takes a quarry goes for. With no wing out, the player or null. Draws nothing.
+ */
+function pickQuarry(ship, sim) {
+  const pos = ship.flight.position, p = sim.player;
+  let best = null, bestD = Infinity;
+  if (p.alive && !p.unseen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * QUARRY_YOU];
+  for (const w of sim.wing) {
+    if (!w.alive) continue;
+    const d = w.flight.position.distanceTo(pos);
+    if (d < bestD) [best, bestD] = [w, d];
+  }
+  return best;
+}
+
+/** An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when its wingman is gone. */
+function stepQuarry(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.quarryT -= dt;
+  if (ai.quarryT > 0 && (!ai.quarry?.wing || ai.quarry.alive)) return;
+  ai.quarryT = QUARRY_EVERY;
+  ai.quarry = pickQuarry(ship, sim);
+}
+
+/**
+ * What `ship` flies at: its quarry while that is a wingman, else what every enemy flies at (target): so with no wing
+ * out, the roles that take a quarry fly exactly as the rest.
+ */
+export const quarry = (ship, sim) => wingQuarry(ship)?.flight ?? target(sim);
+
+/**
+ * `ship` can see what it flies at, and is not in a sandstorm itself (nothing sees into or out of one): a wingman it
+ * has for its quarry, alive and out of any storm; else the player, alive and not unseen. Only then does it fire,
+ * charge or boost at them.
  */
 const visible = (sim, ship) => {
   const p = ship.flight.position;
-  return sim.player.alive && !sim.player.unseen && !inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z);
+  if (inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z)) return false;
+  const w = wingQuarry(ship);
+  if (!w) return sim.player.alive && !sim.player.unseen;
+  const q = w.flight.position;
+  return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
 };
 
 function steer(ship, sim, seekDir, avoidWeight) {
@@ -388,7 +440,7 @@ function steer(ship, sim, seekDir, avoidWeight) {
   return steerToward(ship.flight, _steer.normalize());
 }
 
-/** Where a breaking-off dart heads: well ahead of the player and off to one side, so its pass crosses their view. */
+/** Where a breaking-off dart heads: well ahead of its quarry `t` and off to one side, so its pass crosses their view. */
 function breakWaypoint(t, side, out) {
   if (t.velocity.lengthSq() < 1) return out.copy(t.position);
   _fwd.copy(t.velocity).normalize();
@@ -398,16 +450,16 @@ function breakWaypoint(t, side, out) {
 }
 
 /** A throttle input (a rate, like the player's W/S) that brings the ship to `speed`. */
-function throttleFor(f, params, speed) {
+export function throttleFor(f, params, speed) {
   const want = (speed - params.minSpeed) / (params.maxSpeed - params.minSpeed);
   return clamp1((want - f.throttle) * 5);
 }
 
 function dart(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   const dist = t.position.distanceTo(f.position);
-  // Darts hold a set margin over the player's speed, so they can always get back in front of a player at full
-  // throttle for another pass; a boosting player still leaves them behind.
+  // Darts hold a set margin over their quarry's speed (yours, or a wingman's), so they can always get back in front
+  // of a ship at full throttle for another pass; a boosting one still leaves them behind.
   const throttle = throttleFor(f, ROLE_STATS.dart.flight, Math.max(DART_CRUISE, t.velocity.length() + DART_SPEED_MARGIN));
   if (ai.mode === 'attack') ai.rearm -= dt;
   if (ai.mode === 'attack' && dist < DART_BREAK_DIST && ai.rearm <= 0) {
@@ -416,7 +468,7 @@ function dart(ship, sim, dt) {
     ai.side = sim.rng.next() < 0.5 ? -1 : 1;
   }
   if (ai.mode === 'breakoff') {
-    // No boosting away: the dart swings out in front of the player, opens the range past its firing distance,
+    // No boosting away: the dart swings out in front of its quarry, opens the range past its firing distance,
     // then turns back for a full firing pass.
     const to = breakWaypoint(t, ai.side, _way).sub(f.position);
     ai.timer -= dt;
@@ -435,7 +487,7 @@ function dart(ship, sim, dt) {
 }
 
 function strafer(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
   const params = ROLE_STATS.strafer.flight;
@@ -443,7 +495,7 @@ function strafer(ship, sim, dt) {
   if (ai.mode === 'orbit') {
     ai.timer -= dt;
     if (ai.timer <= 0) { ai.mode = 'run'; ai.timer = RUN_TIME; ai.burst = 0; }
-    // Circle a ring ahead of the player, square to their path, keeping pace with them: the strafer stays in
+    // Circle a ring ahead of its quarry, square to their path, keeping pace with them: the strafer stays in
     // view and its attack runs start from in front and to the side.
     const axis = playerSpeed > 1 ? _fwd.copy(t.velocity).divideScalar(playerSpeed) : _fwd.copy(ai.axis);
     _b.copy(f.position).sub(t.position).addScaledVector(axis, -ORBIT_AHEAD); // from the ring's centre
@@ -475,7 +527,7 @@ function strafer(ship, sim, dt) {
 }
 
 function rammer(ship, sim) {
-  const f = ship.flight, t = target(sim);
+  const f = ship.flight, t = quarry(ship, sim);
   const dist = t.position.distanceTo(f.position);
   const lead = (dist / Math.max(f.velocity.length(), 30)) * 0.5;
   _aim.copy(t.velocity).multiplyScalar(lead).add(t.position);
@@ -495,9 +547,9 @@ function playerFrame(t, fallback) {
   return _right.normalize();
 }
 
-/** Fly for `point`, at the player's speed plus a closing speed that grows with the distance to it. */
+/** Fly for `point`, at the speed of what `ship` flies at (see quarry) plus a closing speed that grows with the distance to it. */
 function flyTo(ship, sim, point, params, avoidWeight = 1.5) {
-  return closeOn(ship, sim, point, target(sim).velocity, params, avoidWeight);
+  return closeOn(ship, sim, point, quarry(ship, sim).velocity, params, avoidWeight);
 }
 
 /**
@@ -585,13 +637,13 @@ function minelayer(ship, sim, dt) {
   return { ...c, act: 'mine' };
 }
 
-/** A frigate keeps between FRIGATE_NEAR and FRIGATE_FAR of the player, circling, and launches missiles on a reload (`act`: `launch`). */
+/** A frigate keeps between FRIGATE_NEAR and FRIGATE_FAR of its quarry, circling, and launches missiles on a reload (`act`: `launch`). */
 function frigate(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   const params = ROLE_STATS.frigate.flight;
   _b.copy(f.position).sub(t.position);
   const dist = Math.max(_b.length(), 1e-6);
-  _b.divideScalar(dist); // from the player toward the frigate
+  _b.divideScalar(dist); // from its quarry toward the frigate
   const inOut = dist > FRIGATE_FAR ? -1 : dist < FRIGATE_NEAR ? 1 : 0;
   _desired.crossVectors(ai.axis, _b);
   if (_desired.lengthSq() < 1e-6) _desired.crossVectors(_a.set(0, 1, 0), _b);
@@ -632,9 +684,9 @@ function shielder(ship, sim) {
   return flyTo(ship, sim, _way, ROLE_STATS.shielder.flight);
 }
 
-/** A gunboat holds station off the player's side; its turrets fire at the player's lead point wherever its nose points. */
+/** A gunboat holds station off its quarry's side; its turrets fire at the quarry's lead point wherever its nose points. */
 function gunboat(ship, sim) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   playerFrame(t, ai.axis);
   _way.copy(t.position).addScaledVector(_right, GUNBOAT_SIDE * ai.side);
   const c = flyTo(ship, sim, _way, ROLE_STATS.gunboat.flight, 2);
@@ -1197,6 +1249,12 @@ function pointdef(ship, sim, dt) {
 
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
+  const ai = roleState(role, rng);
+  if (QUARRY_ROLES.includes(role)) Object.assign(ai, { quarry: null, quarryT: 0 }); // see stepQuarry
+  return ai;
+}
+
+function roleState(role, rng) {
   if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(3, 5), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
@@ -1268,8 +1326,11 @@ export function aiControls(ship, sim, dt) {
     INTERRUPTS[ship.role]?.(ship.ai);
     return STUNNED;
   }
+  if (QUARRY_ROLES.includes(ship.role)) stepQuarry(ship, sim, dt);
   const c = BEHAVIOURS[ship.role](ship, sim, dt);
-  return sim.terrain && !ship.mount && !ship.grounded && !dormant(ship) ? pullUp(ship, sim, c) : c;
+  if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;
+  const stats = ROLE_STATS[ship.role];
+  return pullUp(ship, sim, c, { params: stats.flight, goal: goalOf(ship, sim), floats: stats.creature === true });
 }
 
 /**
@@ -1277,14 +1338,13 @@ export function aiControls(ship, sim, dt) {
  * within its radius plus `clear` of the surface, it steers to climb, along its heading tipped up toward the sky and
  * out from the slope by how close (a wall too tall to climb is turned from), levelling its wings to the sky as it
  * goes (a ship rolled over gets no lift); and the throttle of one
- * that can stall (not a creature, which floats) never lets it slow below STALL_MARGIN × its stall speed. So that a
- * ship can still reach a goal low over the ground (the player, or a lured creature's flare), `clear` is CLEARANCE or
- * the goal's own height over the ground, whichever is lower, though never under the goal's floor, and a path that
- * meets the goal ends there (see goalOf).
+ * that can stall (not one that `floats`, a creature) never lets it slow below STALL_MARGIN × its stall speed, from its
+ * flight numbers `params`. So that a ship can still reach a `goal` low over the ground (`{ position, reach, floor }`,
+ * or null: an enemy's from goalOf, a wingman's its fight or its spot), `clear` is CLEARANCE or the goal's own height
+ * over the ground, whichever is lower, though never under the goal's floor, and a path that meets the goal ends there.
  */
-function pullUp(ship, sim, c) {
-  const f = ship.flight, terrain = sim.terrain, params = ROLE_STATS[ship.role].flight;
-  const goal = goalOf(ship, sim);
+export function pullUp(ship, sim, c, { params, goal, floats = false }) {
+  const f = ship.flight, terrain = sim.terrain;
   const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
   const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
   const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
@@ -1296,7 +1356,7 @@ function pullUp(ship, sim, c) {
     if (gap < low) { low = gap; _c.copy(_a); }
   }
   const floor = params.maxSpeed * ATMOSPHERE.stall * STALL_MARGIN;
-  const throttle = ROLE_STATS[ship.role].creature ? c.throttle
+  const throttle = floats ? c.throttle
     : Math.max(c.throttle, f.velocity.length() < floor ? 1 : throttleFor(f, params, floor));
   const close = Math.min(1, 1 - low / clear);
   if (close <= 0) return throttle === c.throttle ? c : { ...c, throttle };
@@ -1308,12 +1368,14 @@ function pullUp(ship, sim, c) {
 /**
  * What a free ship flies to, for its pull-up, with how near its path must pass to count as meeting it and the least
  * clearance kept chasing it: a lured creature's flare (its path ends where it passes nearest the flare, hit or miss: it
- * turns for the flare and never flies on past it; no clearance, since it must reach the flare to burn), else the living
- * player (met when the hulls touch; LOW_CLEARANCE); null when the player is dead.
+ * turns for the flare and never flies on past it; no clearance, since it must reach the flare to burn), else a wingman it
+ * has for its quarry or the living player (met when the hulls touch; LOW_CLEARANCE); null when the player is dead.
  */
 function goalOf(ship, sim) {
   const fl = ship.ai.lure;
   if (fl) return { position: fl.flight.position, reach: Infinity, floor: 0 };
+  const w = wingQuarry(ship);
+  if (w) return { position: w.flight.position, reach: w.radius, floor: LOW_CLEARANCE };
   const p = sim.player;
   return p.alive ? { position: p.flight.position, reach: p.radius, floor: LOW_CLEARANCE } : null;
 }

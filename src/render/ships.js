@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { glowTexture, hullTexture } from './textures.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_COLOR } from './drone.js';
-import { ENEMY_FINISHES } from '../gen/palettes.js';
+import { RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 
@@ -56,14 +56,15 @@ function paintedMaterial(finish, color, rim) {
 }
 
 /**
- * A hidden, rimmed hull of every finish an enemy can wear. The rim makes an enemy's hull a program of its own, and
- * enemies arrive after the view compiles: the view adds these first, so the first enemy of a sector compiles nothing.
+ * A hidden, rimmed hull of every finish a rimmed ship can wear. The rim makes an enemy's or a wingman's hull a program
+ * of its own, and they arrive after the view compiles: the view adds these first, so the first of a sector compiles
+ * nothing.
  */
 export function rimSwatches() {
   const object = new THREE.Group();
   object.visible = false;
   const geometry = new THREE.BoxGeometry(1, 1, 1);
-  for (const finish of ENEMY_FINISHES) object.add(new THREE.Mesh(geometry, paintedMaterial(finish, 0xffffff, 0xffffff)));
+  for (const finish of RIMMED_FINISHES) object.add(new THREE.Mesh(geometry, paintedMaterial(finish, 0xffffff, 0xffffff)));
   return {
     object,
     dispose() {

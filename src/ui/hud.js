@@ -12,6 +12,8 @@
 // the selected one keyed F (R switches). A scanner pulse sweeps a ring out and marks
 // every enemy while it runs, hidden ones dashed. An enemy lock on you blinks LOCK with a chevron on the locker; a
 // missile homing on you blinks MISSILE with its time to impact, a diamond on it and an edge arrow, until it is gone.
+// The wing gets an azure chevron with its callsign over each wingman, an ally edge arrow off screen, and a roster at
+// the left edge.
 import * as THREE from 'three';
 import { ROLE_STATS, SHOAL_SIZE, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
@@ -24,6 +26,7 @@ import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
+import { MAX_WING } from '../sim/wing.js';
 
 /** An enemy whose edge arrow warns of danger: one charging, aiming, lunging, about to rake or opening to fire. */
 export function dangerous(e) {
@@ -186,16 +189,19 @@ export function consumableLayout(rows) {
 }
 
 // 16-unit icons, one per consumable: a case with a cross (repair kit), a shield (shield cell), a cell with a bolt
-// (overcharge cell), rings round a dot (scanner pulse). Drawn even-odd, so the inner shapes are cut out.
+// (overcharge cell), a mast sending (wing beacon), rings round a dot (scanner pulse). Drawn even-odd, so the inner shapes are cut out.
 export const CONSUMABLE_ICONS = {
   repairkit: 'M2 4h12v10H2Z M7 6h2v2.5h2.5v2H9V13H7v-2.5H4.5v-2H7Z M6 2h4v2H6Z',
   shieldcell: 'M8 1 L14 3.5 V8 Q14 13 8 15 Q2 13 2 8 V3.5 Z M8 4 L11 5.2 V8 Q11 11 8 12 Z',
   overcharge: 'M2 4h10v8H2Z M12 6.5h2v3h-2Z M7.5 5 L4.5 8.5 H6.5 L5.5 11 L9 7.5 H7 Z',
+  beacon: 'M7 1h2v6H7Z M8 7 L12.5 15 H3.5 Z M3 3.2 L4.4 4.6 A5 5 0 0 0 4.4 9.4 L3 10.8 A7 7 0 0 1 3 3.2 Z M13 3.2 A7 7 0 0 1 13 10.8 L11.6 9.4 A5 5 0 0 0 11.6 4.6 Z',
   scanner: 'M8 1 A7 7 0 1 0 8 15 A7 7 0 1 0 8 1 Z M8 3 A5 5 0 1 0 8 13 A5 5 0 1 0 8 3 Z M8 5 A3 3 0 1 0 8 11 A3 3 0 1 0 8 5 Z M8 6.6 A1.4 1.4 0 1 0 8 9.4 A1.4 1.4 0 1 0 8 6.6 Z',
 };
 
 /** What a refused use (`consumableRefused`'s reason) says. */
-const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'SHIELD FULL', overcharge: 'OVERCHARGE RUNNING', scan: 'SCAN RUNNING' };
+const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'SHIELD FULL', overcharge: 'OVERCHARGE RUNNING', scan: 'SCAN RUNNING',
+  wing: 'WING ALREADY OUT', phase: 'NO WING NOW',
+};
 
 /** The message a consumable's use or refusal shows: what it gave (hull, shield, or the seconds it runs), or why not. */
 export function consumableText(ev) {
@@ -203,8 +209,30 @@ export function consumableText(ev) {
   const name = ITEMS[ev.id].name.toUpperCase();
   if (ev.id === 'repairkit') return `${name} · +${Math.round(ev.amount)} HULL`;
   if (ev.id === 'shieldcell') return `${name} · +${Math.round(ev.amount)} SHIELD`;
+  if (ev.id === 'beacon') return `WING ON STATION · ${Math.round(ev.amount)} S`;
   return `${name} · ${Math.round(ev.amount)} S`;
 }
+
+/** How far off a wingman's edge arrow still shows: farther than an enemy's, since it roams the fight. */
+export const ALLY_ARROW_RANGE = 1500;
+
+/**
+ * The roster: one row per live wingman, in the wing's order: its id, callsign, hull and shield (shares of their
+ * maximums), and a beacon wingman's seconds left, rounded up (null for one the beacon did not bring).
+ */
+export function rosterRows(sim) {
+  const left = sim.beacon ? Math.ceil(sim.beacon.left) : null;
+  return sim.wing.filter((w) => w.alive).map((w) => ({
+    id: w.id, callsign: w.callsign, hull: w.dmg.hull / w.dmg.hullMax, shield: w.dmg.shieldMax > 0 ? w.dmg.shield / w.dmg.shieldMax : 0,
+    left: w.beacon ? left : null,
+  }));
+}
+
+/** What the roster is built from; it is rebuilt only when this changes (its bars and seconds are drawn every frame). */
+export const rosterLayout = (rows) => rows.map((r) => r.id).join('|');
+
+/** What the wing says: breaking off before the beacon's time is up, or one of it shot down. */
+export const wingText = (ev) => (ev.type === 'wingLeaving' ? 'WING BREAKING OFF' : `${ev.callsign} IS DOWN`);
 
 /** The message for one consumable of `id` dropped or delivered to you, and whether it was `stowed` for the stock. */
 export const supplyText = (id, stowed) => `+1 ${ITEMS[id].name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
@@ -534,6 +562,12 @@ export function createHud(root) {
     mark: svg('polygon', { class: 'missile-mark', points: '0,-12 12,0 0,12 -12,0' }, overlay),
     arrow: svg('polygon', { class: 'arrow arrow-missile', points: '0,-11 8,8 0,4 -8,8' }, overlay),
   }));
+  // Each wingman: an open azure chevron over it with its callsign in view, an azure edge arrow out of it.
+  const wingMarks = Array.from({ length: MAX_WING }, () => {
+    const mark = svg('g', { class: 'wing-mark' }, overlay);
+    svg('polyline', { points: '-8,-4 0,4 8,-4' }, mark);
+    return { mark, label: svg('text', { y: -10 }, mark), arrow: svg('polygon', { class: 'arrow arrow-ally', points: '0,-9 7,7 0,3 -7,7' }, overlay) };
+  });
 
   const flash = {
     left: el('div', 'flash flash-left', root), right: el('div', 'flash flash-right', root),
@@ -586,6 +620,33 @@ export function createHud(root) {
   const ionStatic = el('div', 'ion-static', root);
   const notice = noticeClock(NOTICE_SECONDS);
   let msgTimer = 0;
+
+  // Left edge, while a wing is out: a line per wingman, its callsign, hull-and-shield bar and a beacon's seconds left.
+  const roster = el('div', 'roster', root);
+  roster.hidden = true;
+  let shownRoster = '';
+  let rosterUi = [];
+  function updateRoster(sim) {
+    const rows = sim.player.alive ? rosterRows(sim) : [];
+    const layout = rosterLayout(rows);
+    if (layout !== shownRoster) {
+      shownRoster = layout;
+      roster.replaceChildren();
+      roster.hidden = rows.length === 0;
+      rosterUi = rows.map((r) => {
+        const line = el('div', 'roster-line', roster);
+        el('span', 'roster-name', line, r.callsign);
+        const track = el('span', 'roster-track', line);
+        return { shield: el('i', 'roster-shield', track), hull: el('i', 'roster-hull', track), left: el('span', 'roster-left', line) };
+      });
+    }
+    rows.forEach((r, i) => {
+      const ui = rosterUi[i];
+      ui.hull.style.transform = `scaleX(${r.hull.toFixed(3)})`;
+      ui.shield.style.transform = `scaleX(${r.shield.toFixed(3)})`;
+      ui.left.textContent = r.left === null ? '' : `${r.left} S`;
+    });
+  }
 
   // Bottom right: the consumables beside the modules, above the secondary panel. Rows are rebuilt only when the set changes.
   const bay = el('div', 'bay', root);
@@ -894,6 +955,23 @@ export function createHud(root) {
         aceLabel.textContent = ace.ace;
       } else if (ace) edgeArrow(aceArrow, as, cx, cy);
 
+      // Each wingman: its chevron and callsign in view, its edge arrow out of view within ALLY_ARROW_RANGE.
+      let winged = 0;
+      for (const w of sim.wing) {
+        if (!w.alive || !p.alive || winged >= wingMarks.length) continue;
+        const { mark, label, arrow } = wingMarks[winged++];
+        const at = view.poseOf(w).position;
+        const s = projectToScreen(at, camera, width, height);
+        const seen = onScreen(s, width, height);
+        mark.style.display = seen ? '' : 'none';
+        arrow.style.display = !seen && at.distanceTo(me.position) < ALLY_ARROW_RANGE ? '' : 'none';
+        if (seen) {
+          mark.setAttribute('transform', `translate(${s.x},${s.y - 6 - bracketSize(at.distanceTo(camera.position)) / 2})`);
+          label.textContent = w.callsign;
+        } else if (arrow.style.display === '') edgeArrow(arrow, s, cx, cy);
+      }
+      for (let i = winged; i < wingMarks.length; i++) wingMarks[i].mark.style.display = wingMarks[i].arrow.style.display = 'none';
+
       const locker = p.alive ? enemyLock(sim)?.ship : undefined;
       const ls = locker ? projectToScreen(view.poseOf(locker).position, camera, width, height) : null;
       const lockSeen = locker && onScreen(ls, width, height);
@@ -950,6 +1028,7 @@ export function createHud(root) {
       updatePanel(p);
       updateModules(p);
       updateSupplies(p);
+      updateRoster(sim);
       cloakTint.classList.toggle('on', p.cloaked);
       ionStatic.classList.toggle('on', sim.twist === 'ion' && p.alive);
       updateCues(p, view, camera, width, height, cx, cy);

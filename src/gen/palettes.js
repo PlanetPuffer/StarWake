@@ -2,13 +2,21 @@
 // material for barrels, intakes and nozzles, the surface `finish` (worn paint for yours, clean for theirs, flesh
 // for the creatures), `glare` (how bright the engine sprite burns) and, on worn ships, a `patch` paint for repair
 // panels. An enemy's lights and the rim round its hull wear its type's colour (TYPE_COLORS), so the colour says
-// what it does.
+// what it does. A wingman (see sim/wing.js) is painted worn like you, its lights and rim the ally colour.
+
+/** The ally colour: a deep azure, of your side's blues and clear of every type colour. */
+export const ALLY_COLOR = 0x3d8bff;
 
 const PALETTES = {
   player: [
     { body: 0xb9b2a3, accent: 0xa8562b, patch: 0x7f8a86, glow: 0x9fd8ff, dark: 0x2a2b2e },  // warm grey, rust
     { body: 0x8e959b, accent: 0x3f6f9a, patch: 0xa89c80, glow: 0x8fe8ff, dark: 0x25282c },  // gunmetal, faded blue
     { body: 0x8a8c6e, accent: 0xc9b27a, patch: 0x6e7880, glow: 0x9ffff0, dark: 0x26271f },  // olive, sand
+  ],
+  ally: [ // your paints, with the ally colour's lights and rim
+    { body: 0xb9b2a3, accent: 0xa8562b, patch: 0x7f8a86, glow: ALLY_COLOR, rim: ALLY_COLOR, dark: 0x2a2b2e },
+    { body: 0x8e959b, accent: 0x3f6f9a, patch: 0xa89c80, glow: ALLY_COLOR, rim: ALLY_COLOR, dark: 0x25282c },
+    { body: 0x8a8c6e, accent: 0xc9b27a, patch: 0x6e7880, glow: ALLY_COLOR, rim: ALLY_COLOR, dark: 0x26271f },
   ],
   raider: [
     { body: 0x2c3138, accent: 0x9aa3ad, glow: 0xff3247, dark: 0x15181c },
@@ -27,11 +35,12 @@ const PALETTES = {
 
 const FINISH = {
   player: { finish: 'worn', glare: 0.3 },
+  ally: { finish: 'worn', glare: 0.3 },
   raider: { finish: 'clean', glare: 0.55 },
   creature: { finish: 'flesh', glare: 0.4 },
 };
-/** The finishes an enemy can wear (every faction but yours): the view keeps a rimmed hull of each ready. */
-export const ENEMY_FINISHES = Object.freeze([...new Set(Object.entries(FINISH).filter(([f]) => f !== 'player').map(([, v]) => v.finish))]);
+/** The finishes a rimmed hull can wear (every faction but yours): the view keeps a rimmed hull of each ready. */
+export const RIMMED_FINISHES = Object.freeze([...new Set(Object.entries(FINISH).filter(([f]) => f !== 'player').map(([, v]) => v.finish))]);
 
 /** The enemy types' light colours, grouped by what the type does: its name and that, for the Encounters tab. */
 export const TYPE_COLORS = Object.freeze({

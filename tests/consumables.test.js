@@ -10,8 +10,8 @@ import { MAX_CONSUMABLE_KINDS, mergeLoadout } from '../src/sim/loadout.js';
 
 const rich = (more = {}) => ({ ...startingProgress(7), credits: 5000, ...more });
 
-test('four consumables to start, a kind of their own with no levels', () => {
-  assert.deepEqual(CONSUMABLE_IDS, ['repairkit', 'shieldcell', 'overcharge', 'scanner']);
+test('five consumables, a kind of their own with no levels', () => {
+  assert.deepEqual(CONSUMABLE_IDS, ['repairkit', 'shieldcell', 'overcharge', 'beacon', 'scanner']);
   for (const id of CONSUMABLE_IDS) {
     assert.equal(ITEMS[id].kind, 'consumable', id);
     assert.equal(ITEMS[id].l1, undefined, `${id} has levels`);
@@ -20,11 +20,12 @@ test('four consumables to start, a kind of their own with no levels', () => {
   assert.deepEqual(statsFor('repairkit', 3), { heal: 0.4 });
   assert.deepEqual(statsFor('overcharge', 1), { damageMul: 2, duration: 8 });
   assert.deepEqual(statsFor('scanner', 5), { duration: 10 });
+  assert.deepEqual(statsFor('beacon', 1), { duration: 40 });
   assert.deepEqual(statsFor('shieldcell', 1), {});
 });
 
 test("the consumables' prices", () => {
-  assert.deepEqual(PRICES.consumable, { repairkit: 150, shieldcell: 100, overcharge: 150, scanner: 120 });
+  assert.deepEqual(PRICES.consumable, { repairkit: 150, shieldcell: 100, overcharge: 150, beacon: 250, scanner: 120 });
   for (const id of CONSUMABLE_IDS) assert.equal(priceOf(startingProgress(1), { kind: 'consumable', id }), PRICES.consumable[id]);
 });
 
@@ -101,7 +102,7 @@ test('the carry at launch: up to 3 of each chosen kind you hold, in kind-slot or
 /** A stand-in for a sector's sim as the run reads it, carrying `consumables` with `pick` selected. */
 const flying = ({ consumables = [], pick = 0, overcharge = 0, scan = 0, alive = true } = {}) => ({
   score: 0, kills: 0, cleared: false, chips: 0, bounty: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
-  combo: 1, comboTimer: 0, flawless: true, loadout: mergeLoadout(null), scan,
+  combo: 1, comboTimer: 0, flawless: true, loadout: mergeLoadout(null), scan, wing: [], beacon: null,
   player: {
     alive, dmg: { hull: 50, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], modules: [], selected: 0, novaArmed: false,
     consumables, pick, overcharge,

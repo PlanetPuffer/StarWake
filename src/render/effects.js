@@ -5,6 +5,7 @@
 // a pool is full new particles are dropped, never grown.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ALLY_COLOR } from '../gen/palettes.js';
 
 const MAX_PARTICLES = 3000;
 const MAX_SMOKE = 1500;
@@ -18,6 +19,7 @@ const BLAST_CAP = 5;      // explosions bigger than this grow in size, not in pa
 
 const PLAYER_BOLT = new THREE.Color(0x7fe6ff).multiplyScalar(3);
 const ENEMY_BOLT = new THREE.Color(0xff6a3a).multiplyScalar(3);
+const WING_BOLT = new THREE.Color(ALLY_COLOR).multiplyScalar(3); // a wingman's, in the ally colour
 const SLUG = new THREE.Color(0xd8c8ff).multiplyScalar(3);
 const SHAPES = {
   bolt: [1, 1, 7],
@@ -38,24 +40,28 @@ const look = (scale, color) => Object.freeze({
   core: color.clone().multiplyScalar(0.33).lerp(WHITE.clone().multiplyScalar(1.8), 0.45),
 });
 const LOOKS = {
-  bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT) },
-  pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT) },
-  slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG) },
-  barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB) },
+  bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT) },
+  pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
+  slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
+  barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
 };
 
-/** How a projectile of `kind` (bolt, pellet, slug or barb) fired by `owner` is drawn: its scale and colour, shared, never built per bolt. */
+/**
+ * How a projectile of `kind` (bolt, pellet, slug or barb) fired by `owner` (the player, the enemies or the wing) is
+ * drawn: its scale and colour, shared, never built per bolt.
+ */
 export function boltShape(kind, owner) {
-  return (LOOKS[kind] ?? LOOKS.bolt)[owner === 'player' ? 'player' : 'enemy'];
+  return (LOOKS[kind] ?? LOOKS.bolt)[owner];
 }
 
 const MUZZLE = {
   pulse: new THREE.Color(0x9ff0ff), scatter: new THREE.Color(0xffe2a0), rail: new THREE.Color(0xe0d0ff),
-  enemy: new THREE.Color(0xff8a5a),
+  enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
-/** The colour of a muzzle flash for a shot by `owner` from `weapon` (pulse, scatter or rail). */
+/** The colour of a muzzle flash for a shot by `owner` from `weapon` (pulse, scatter or rail; the player's). */
 export function muzzleColor(owner, weapon) {
-  return owner === 'enemy' ? MUZZLE.enemy : MUZZLE[weapon] ?? MUZZLE.pulse;
+  if (owner !== 'player') return MUZZLE[owner];
+  return MUZZLE[weapon] ?? MUZZLE.pulse;
 }
 
 const FIRE = [new THREE.Color(1.0, 0.95, 0.8), new THREE.Color(1.0, 0.6, 0.2), new THREE.Color(0.9, 0.25, 0.08)];
@@ -83,6 +89,7 @@ const DULL = [new THREE.Color(0.45, 0.45, 0.47)];                             //
 const GREYS = [new THREE.Color(0.3, 0.3, 0.32)];                              // …and its wisp of smoke
 const SHIELD_SPARKS = [SHIELD_SPARK];
 const REPAIR_SPARKS = [new THREE.Color(0.4, 2.0, 0.6), new THREE.Color(0.8, 1.8, 0.9)]; // an ace's repair at work
+const WARP_SPARKS = [new THREE.Color(ALLY_COLOR).multiplyScalar(2.2), new THREE.Color(0.9, 1.4, 2.2)]; // a wingman's warp
 
 // White hot, yellow, orange, red, then nearly black: every channel only falls as the particle ages, so it
 // never brightens while it cools.
@@ -401,6 +408,11 @@ export function createEffects(scene) {
       if (effect === 'weak') return dud(p);
       if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
       burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
+    },
+    /** A wingman warping in or out: a hard white flash and a quick shell of azure sparks. */
+    warpFlash(p) {
+      light.spawn(p, 0, 0, 0, FLASH, 10, 0.16, 0);
+      burst(light, p, 28, 38, WARP_SPARKS, 0.9, 0.35, 3);
     },
     /** A few green sparks off a hull under repair (an ace's repair item, while it runs). */
     repairSparks(p) {

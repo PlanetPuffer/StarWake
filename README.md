@@ -123,6 +123,20 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   your carry if it has room, or goes to your stock when the run ends. Every
   boss delivers one as it falls, straight into your carry (or, with no room,
   your stock).
+- A **wing beacon** calls two **wingmen**, who warp in behind you ("WING ON
+  STATION · 40 S") in an azure livery on your own ship designs, each with a
+  callsign. They are not drones: each fights whatever shot at it first, then
+  hunts the enemies near you (leaning toward your target), and only flies with
+  you when nothing is in reach, each with its own range, pace and favourite
+  place beside you. Darts, strafers, rammers, gunboats and frigates may turn on
+  them instead of you. A wingman's kill pays a quarter of its points, with no
+  combo, and is not your kill; its drops still fall. They follow you down to a
+  surface and back, warp out when the 40 s are up ("WING BREAKING OFF" at 5 s),
+  and a warp at the gate ends them. One wing at a time: a press while one is
+  out, once the gate is open, or on the way down to a surface or up out of
+  it, spends nothing. On the HUD each has an
+  azure chevron and callsign, and the roster at the left edge shows their hull,
+  shield and seconds left.
 - From sector 3 a sector may hold a **hostile satellite**, outside the waves:
   a **relay** (`RELAY ACTIVE`) speeds the enemy's reinforcements until you
   kill it, and from sector 5 a **mine tender** keeps a shell of mines round
@@ -139,7 +153,8 @@ third secondary slots and the second module slot. It also sells
 **consumables**, single-use and bought one at a time into your stock: the
 **repair kit** (150: 40% of your hull at once), the **shield cell** (100: the
 shield full at once, ion storm or not), the **overcharge cell** (150: your
-primary's damage doubled for 8 s, on top of overdrive) and the **scanner pulse**
+primary's damage doubled for 8 s, on top of overdrive), the **wing beacon**
+(250: two wingmen for 40 s, below) and the **scanner pulse**
 (120: every enemy marked for 10 s, at any range, a dormant mimic or veiled
 veilwing with a dashed marker, though you still have to shoot it out). Its
 **Loadout** tab (also on the pause screen) shows your ship as a blueprint with a
@@ -210,7 +225,8 @@ enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in n
 environment type, `T` rebuild this sector with the next twist (then none), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Shift+C` +1,000 credits (also in the hangar), `Shift+R` fill the consumables
-carry (what is left banks with the run). Using any of
+carry (what is left banks with the run), `Shift+B` call a beacon wing without
+spending a beacon. Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), marks the run assisted: it can't set a
 best score, and the summary says so. `P` toggles a frame probe under the FPS

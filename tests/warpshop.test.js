@@ -23,7 +23,7 @@ function flown(seed, n) {
 }
 
 test('the warp price is 1.25× the base, rounded up to a multiple of 5', () => {
-  assert.deepEqual(Object.fromEntries(CONSUMABLE_IDS.map((id) => [id, warpPrice(id)])), { repairkit: 190, shieldcell: 125, overcharge: 190, scanner: 150 });
+  assert.deepEqual(Object.fromEntries(CONSUMABLE_IDS.map((id) => [id, warpPrice(id)])), { repairkit: 190, shieldcell: 125, overcharge: 190, beacon: 315, scanner: 150 });
   for (const id of CONSUMABLE_IDS) {
     assert.equal(warpPrice(id) % 5, 0);
     assert.ok(warpPrice(id) >= 1.25 * PRICES.consumable[id] && warpPrice(id) < 1.25 * PRICES.consumable[id] + 5);

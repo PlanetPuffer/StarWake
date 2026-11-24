@@ -10,7 +10,7 @@ import { pickPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
 import { isEncounter } from './encounters.js';
 import { bossParts, mountOn, trailLength } from './bossparts.js';
-import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
+import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
 import { GUARD_FROM, LAYOUTS, PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
@@ -22,7 +22,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS } from './ai.js';
+import { FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { createFlares } from './flares.js';
@@ -38,6 +38,9 @@ import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_C
 import { DART_PACK, difficulty, extraGroup, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitSecondaryStats, kitShot } from './kits.js';
+import {
+  MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, planArrival, think, wingControls, wingGrowth, wingShip,
+} from './wing.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
@@ -55,6 +58,7 @@ export const EVENT_TYPES = [
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
+  'wingIn', 'wingOut', 'wingLeaving', 'wingDown',
 ];
 export { BOUNDARY_RADIUS };
 export const MAX_ENEMIES = 8;
@@ -133,6 +137,8 @@ export const ELITE_HULL = 2;      // an elite wave's enemies have this many time
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
 export const ELITE_POINTS = 2;    // an elite scores this many times its role's POINTS…
 export const ACE_POINTS = 3;      // …and an ace this many (both before the combo); each always drops a credit chip
+const WING_SHARE = 0.25;   // a kill by the wing pays this share of its points, with no combo…
+const WING_BOUNTY = 0.5;   // …and an ace it kills this share of its bounty
                                   // (an elite here is a kitted ship: a creature in an elite wave gets only ELITE_HULL)
 export const RAIL_GLINT = 0.4;    // a kit rail driver glints this long before its slug leaves
 // When an enemy fires a kit secondary (stepEnemyKits; a sniper's lance and a frigate's missiles go on their acts):
@@ -169,6 +175,11 @@ const BARE_SPIN = 0.1;       // rad/s: a bare field's rocks tumble this fast (a 
 const BOLT_RADIUS = 0.6;
 const DRONE_STATION = [7, 3, 6]; // the wingman drone keeps 7 right, 3 up and 6 back of the player (the nose is -z)
 const DRONE_FOLLOW = 6;          // per second: how fast it eases back onto that station
+const BEACON_WING = 2;            // a beacon brings this many wingmen…
+const WING_BEHIND = 60;           // …warping in this far behind you…
+const WING_SPREAD = 30;           // …this far apart across your wake…
+const WING_DROP = 40;             // …and on a surface dropping in from this far above that
+const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
@@ -389,11 +400,6 @@ export function spreadDirection(dir, degrees, rng, out) {
     .normalize();
 }
 
-/** The tuning's flight keys each ship stat multiplies. */
-const SHIP_FLIGHT = Object.entries({
-  speed: ['maxSpeed', 'boostSpeed', 'accel'], turn: ['pitchRate', 'yawRate', 'rollRate'], boost: ['boostMax', 'boostRefill'],
-});
-
 /**
  * `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. `environment` (one of the
  * scene's ENVIRONMENTS) overrides the one the seed picks. `ship` is the player's ship and upgrades (see
@@ -481,19 +487,19 @@ export function createSim({
 
   /** The tuning's numbers with the ship's multipliers on its flight keys, refreshed every step so the tuning panel still reaches it. */
   const playerParams = { ...tuning };
-  function refreshPlayerParams() {
-    Object.assign(playerParams, tuning);
-    for (const [stat, keys] of SHIP_FLIGHT) for (const k of keys) playerParams[k] = tuning[k] * ship[stat];
-  }
+  const refreshPlayerParams = () => scaledParams(tuning, ship, playerParams);
   refreshPlayerParams();
 
-  /** `dmg` is the ship's damage state; the player's is null until armLoadout gives it a hull and the shield. */
+  /**
+   * `dmg` is the ship's damage state; the player's is null until armLoadout gives it a hull and the shield. Only an
+   * enemy role has AI state: the player and a wingman (see wing.js) have none.
+   */
   function makeShip(role, shipPlan, palette, flightParams, dmg, position, quaternion) {
     return {
       id: nextId++, role, plan: shipPlan, palette, radius: shipPlan.radius,
       flight: createFlightState({ position, quaternion, params: flightParams }),
       dmg,
-      ai: role === 'player' ? null : createAiState(role, rng),
+      ai: ROLE_STATS[role] ? createAiState(role, rng) : null,
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       stun: 0, // seconds an EMP leaves the ship drifting
       spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
@@ -515,6 +521,7 @@ export function createSim({
   const salvageRng = createRng(seed).fork('salvage');
   const supplyRng = createRng(seed).fork('supply drops'); // consumable drops, drawn after the drops they join, so they shift none
   const aceRng = createRng(seed).fork('ace');
+  const wingRng = createRng(seed).fork('wing'); // the wing's arrivals and its pilots' choices, so a wing shifts no other draw
   let salvageTimer = SALVAGE_EVERY;
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let nextPickupId = 0;
@@ -538,6 +545,8 @@ export function createSim({
     lockingPlayer: [],        // the enemies whose kit seeker or swarm is locking or painting the player now
     hazards: null, // see sim/hazards.js; planned with the ground (placeHazards)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
+    wing: [],     // the wingmen out, on your side (see wing.js); never in `enemies`
+    beacon: null, // while a beacon wing is out: { left (seconds), warned }
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     flares: createFlares(MAX_FLARES), // the flares module's burning flares
@@ -706,7 +715,7 @@ export function createSim({
     /** Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or arrives now). */
     skipWave() {
       if (sim.phase === 'boss') {
-        if (sim.boss) destroy(sim.boss, false);
+        if (sim.boss) destroy(sim.boss, null);
         else sim.phaseTimer = 0;
         compactEnemies();
         return;
@@ -718,12 +727,31 @@ export function createSim({
     },
     /** Drop every lock, paint and charge in progress (the game pauses); the trigger must be let go before it counts again. */
     cancelHolds,
+    /** A beacon's wing, as the beacon brings it but spending none (debug, tests). Returns the wingmen that came. */
+    callWing: () => beaconWing(statsFor('beacon').duration),
     step,
   };
   const player = sim.player;
-  const playerOnly = [player];
-  /** The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. */
-  const foesOf = (owner) => (owner === 'player' ? sim.enemies : player.alive ? playerOnly : NONE);
+  const enemyFoes = [];
+  const wingFoes = [];
+  /**
+   * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies;
+   * the wing's the enemies but the ground targets, which stay yours; the enemies' the player and the live wing.
+   */
+  function foesOf(owner) {
+    if (owner === 'player') return sim.enemies;
+    if (owner === 'wing') {
+      wingFoes.length = 0;
+      for (const e of sim.enemies) if (!e.grounded) wingFoes.push(e);
+      return wingFoes;
+    }
+    enemyFoes.length = 0;
+    if (player.alive) enemyFoes.push(player);
+    for (const w of sim.wing) if (w.alive) enemyFoes.push(w);
+    return enemyFoes;
+  }
+  /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
+  const credit = (owner) => (owner === 'enemy' ? null : owner);
   player.target = null;         // the enemy the HUD brackets and the guns converge on
   player.lead = new Vector3();  // where to aim so a bolt meets the target (valid while hasLead)
   player.hasLead = false;
@@ -795,10 +823,10 @@ export function createSim({
 
   /**
    * What the last leg of a planet sector left (see foldLeg): the shield, boost, combo, whether the hull is untouched,
-   * the nova, each secondary's charges and recharge and each module's run or cooldown, by slot, and a running
-   * overcharge and scan.
+   * the nova, each secondary's charges and recharge and each module's run or cooldown, by slot, a running overcharge
+   * and scan, and the wing that came with you (arriving beside you as a called one does) with the beacon's timer.
    */
-  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules, overcharge, scan }) {
+  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules, overcharge, scan, wing = [], beacon = null }) {
     player.dmg.shield = Math.min(shield, player.dmg.shieldMax);
     player.flight.boost = Math.min(boost, playerParams.boostMax);
     sim.combo = combo;
@@ -809,6 +837,8 @@ export function createSim({
     sim.scan = scan;
     for (const { slot, charges, rechargeT } of secondaries) Object.assign(player.secondaries.find((s) => s.slot === slot), { charges, rechargeT });
     for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
+    sim.beacon = beacon && { ...beacon };
+    arrive(wing);
   }
 
   /**
@@ -1113,7 +1143,7 @@ export function createSim({
   function burnOnLure(e) {
     const fl = lureOf(e);
     if (!fl || e.flight.position.distanceTo(fl.flight.position) > e.radius + FLARE_TOUCH) return false;
-    destroy(e, true);
+    destroy(e, 'player');
     flareOut(fl, true);
     return true;
   }
@@ -1174,6 +1204,9 @@ export function createSim({
     return _boost;
   }
 
+  /** The phases with no fight left for a wing: the gate is open, or you are leaving a leg (on the way down to the surface, or climbing out of it). */
+  const CALM = new Set(['gate', 'descend', 'leaving']);
+
   /**
    * Each consumable: why a use now would change nothing (`refused`, a reason, or null when it would work), and its
    * effect (`use`, given its numbers), which returns how much it gave: the hull or shield restored, or the seconds it
@@ -1204,6 +1237,13 @@ export function createSim({
     scanner: {
       refused: () => (sim.scan > 0 ? 'scan' : null),
       use: ({ duration }) => (sim.scan = duration),
+    },
+    beacon: {
+      refused: () => (sim.wing.some((w) => w.alive && w.beacon) ? 'wing' : CALM.has(sim.phase) ? 'phase' : null),
+      use({ duration }) {
+        beaconWing(duration);
+        return duration;
+      },
     },
   };
 
@@ -1271,6 +1311,107 @@ export function createSim({
     }
   }
 
+  /**
+   * The beacon's wing: BEACON_WING wingmen warp in (as many as MAX_WING leaves room for) and its timer starts (see
+   * stepBeacon). Returns the wingmen that came.
+   */
+  function beaconWing(duration) {
+    sim.beacon = { left: duration, warned: false };
+    const room = MAX_WING - sim.wing.filter((w) => w.alive).length;
+    return arrive(planArrival(wingRng, Math.min(BEACON_WING, room), takenByWing()).map((s) => ({ ...s, beacon: true })));
+  }
+
+  /** The callsigns and favourite spots the live wing holds, so an arrival takes others (see planArrival). */
+  function takenByWing() {
+    const live = sim.wing.filter((w) => w.alive);
+    return { callsigns: live.map((w) => w.callsign), spots: live.map((w) => w.temper.spot) };
+  }
+
+  /**
+   * Wingmen warp in from `specs` (see planArrival; a carried one also has its `hull` and `shield`), WING_BEHIND behind
+   * you and spread WING_SPREAD apart across your wake, on a surface dropping in WING_DROP above that, flying with you.
+   */
+  function arrive(specs) {
+    const f = player.flight;
+    const back = forwardOf(f.quaternion, new Vector3()).multiplyScalar(-WING_BEHIND), right = rightOf(f.quaternion, new Vector3());
+    return specs.map((spec, i) => {
+      const at = f.position.clone().add(back).addScaledVector(right, (i - (specs.length - 1) / 2) * WING_SPREAD);
+      if (terrain) at.y += WING_DROP;
+      return addWingman(spec, at);
+    });
+  }
+
+  /**
+   * A wingman from `spec` at `at`, facing and flying as you are: its ship's design and the ally livery from its look,
+   * its hull grown at half the enemies' rate, its flight its ship's stock numbers (fixed as it arrives).
+   */
+  function addWingman(spec, at) {
+    const look = createRng(spec.look).fork('ship'); // the plan's draws, then the livery's, as playerLook's
+    const plan = planShip(look, spec.ship);
+    const palette = pickPalette(look, 'ally');
+    const dmg = createDamageable({
+      hull: WING_HULL * wingGrowth(sim.difficulty.hull), shield: WING_SHIELD, regenDelay: WING_REGEN_DELAY,
+      regenRate: WING_REGEN * (twist === 'ion' ? ION_REGEN : 1),
+    });
+    if (spec.hull !== undefined) {
+      dmg.hull = Math.min(spec.hull, dmg.hullMax);
+      dmg.shield = Math.min(spec.shield, dmg.shieldMax);
+    }
+    const params = scaledParams(tuning, wingShip(spec.ship));
+    const w = makeShip('wingman', plan, palette, params, dmg, at, player.flight.quaternion);
+    w.flight.velocity.copy(player.flight.velocity);
+    w.flight.throttle = player.flight.throttle;
+    Object.assign(w, {
+      wing: true, shipId: spec.ship, look: spec.look, callsign: spec.callsign, temper: spec.temper, beacon: spec.beacon === true, params,
+      attacker: -1, attackedAt: -Infinity, // the enemy that last hurt it (its id), and when (see hurt)
+      mind: createMind(),
+    });
+    sim.wing.push(w);
+    emit({ type: 'spawn', ship: w });
+    emit({ type: 'wingIn', id: w.id, callsign: w.callsign, pos: at.clone() });
+    return w;
+  }
+
+  /** Wingman `w` warps out, its job done: gone with a flash, unhurt. */
+  function warpOut(w) {
+    w.alive = false;
+    emit({ type: 'wingOut', id: w.id, callsign: w.callsign, pos: w.flight.position.clone() });
+    emit({ type: 'despawn', id: w.id });
+  }
+
+  /**
+   * The beacon wing's timer runs down: WING_WARN before the end it says it is breaking off; at the end its survivors
+   * warp out. With none of them left it is over.
+   */
+  function stepBeacon(dt) {
+    const b = sim.beacon;
+    if (!b) return;
+    b.left = Math.max(0, b.left - dt);
+    if (!b.warned && b.left <= WING_WARN) {
+      b.warned = true;
+      emit({ type: 'wingLeaving' });
+    }
+    if (b.left === 0) for (const w of sim.wing) if (w.alive && w.beacon) warpOut(w);
+    if (!sim.wing.some((w) => w.alive && w.beacon)) sim.beacon = null;
+  }
+
+  /** Wingman `w`'s bolt along `aim`, from its next gun: owner `'wing'`, energy damage grown at the wing's rate. */
+  function fireWing(w, aim) {
+    nextMuzzle(w, _v);
+    _w.copy(aim).multiplyScalar(tuning.boltSpeed).add(w.flight.velocity);
+    const damage = WING_GUN.damage * wingGrowth(sim.difficulty.damage);
+    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage, owner: 'wing', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: kindOf('pulse'), source: w.id })) {
+      emit({ type: 'shot', owner: 'wing', id: w.id, pos: _v.clone(), dir: aim.clone() });
+    }
+  }
+
+  /** The dead and the departed leave the wing. */
+  function compactWing() {
+    let j = 0;
+    for (const w of sim.wing) if (w.alive) sim.wing[j++] = w;
+    sim.wing.length = j;
+  }
+
   /** A part of `host` from its plan, pinned on at `mount` (see createMount), in its host's livery. */
   function addPart(host, partPlan, mount) {
     const stats = ROLE_STATS[partPlan.role], tough = sim.difficulty.hull;
@@ -1288,7 +1429,7 @@ export function createSim({
   /** Debug: blow up (unscored) every enemy that `match`es, the broods they burst into as well. */
   function raze(match) {
     do {
-      for (const e of sim.enemies) if (e.alive && match(e)) destroy(e, false);
+      for (const e of sim.enemies) if (e.alive && match(e)) destroy(e, null);
       hatch();
     } while (sim.enemies.some((e) => e.alive && match(e)));
   }
@@ -1514,7 +1655,12 @@ export function createSim({
     sim.enemies.length = j;
   }
 
-  function destroy(ship, byPlayer) {
+  /**
+   * `ship` is destroyed, `by` the side whose damage finished it (`'player'`, `'wing'`, or null for anything else: an
+   * enemy, the ground, a debug key). The player's kills score, count and drop; the wing's score a quarter (see
+   * creditWing).
+   */
+  function destroy(ship, by) {
     if (!ship.alive) return;
     ship.alive = false;
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role });
@@ -1524,17 +1670,24 @@ export function createSim({
       emit({ type: 'playerDestroyed' });
       return;
     }
-    if (byPlayer) {
+    if (ship.wing) {
+      emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign });
+      emit({ type: 'despawn', id: ship.id });
+      return;
+    }
+    if (by === 'player') {
       sim.kills++;
       defeat(ship.role);
       if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
       scoreKill(ship);
+    } else if (by === 'wing') scoreWingKill(ship);
+    if (by) {
       if (ship.kit) kitDrops(ship);
       else dropFrom(ship);
       if (ship.ace) {
-        const credits = bountyFor(sim.sector);
+        const credits = Math.round(bountyFor(sim.sector) * (by === 'wing' ? WING_BOUNTY : 1));
         sim.bounty += credits;
-        emit({ type: 'bounty', name: ship.ace, credits });
+        emit({ type: 'bounty', name: ship.ace, credits, by });
       }
     }
     emit({ type: 'despawn', id: ship.id });
@@ -1547,7 +1700,7 @@ export function createSim({
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
     if (host) for (const p of host.parts) if (p.mount.under === ship) p.hidden = false; // a plate's fall bares the gland under it
-    if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, byPlayer, ship.flight.position);
+    if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, by, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
   }
 
@@ -1594,11 +1747,11 @@ export function createSim({
   }
 
   /** A guard blew: its boss's hull loses GUARD_TEAR of its maximum, past the shield, the armour and any breach (not its floor). */
-  function tearHull(host, byPlayer, at) {
+  function tearHull(host, by, at) {
     const d = host.dmg;
     loseHull(d, GUARD_TEAR * d.hullMax);
     emit({ type: 'hit', targetId: host.id, pos: at.clone(), shield: false, effect: null });
-    if (d.dead) destroy(host, byPlayer);
+    if (d.dead) destroy(host, by);
     else updatePhase(host);
   }
 
@@ -1609,7 +1762,7 @@ export function createSim({
     boss.phase = phase;
     emit({ type: 'bossPhase', role: boss.role, phase });
     const shed = phaseOf(boss).shed;
-    if (shed) for (const p of boss.parts) if (p.role === shed) destroy(p, false);
+    if (shed) for (const p of boss.parts) if (p.role === shed) destroy(p, null);
   }
 
   /**
@@ -1617,7 +1770,7 @@ export function createSim({
    * breaks up. (The director clears the sector.)
    */
   function bossDown(boss) {
-    for (const part of boss.parts) destroy(part, false);
+    for (const part of boss.parts) destroy(part, null);
     sim.ordnance.forEachActive((o) => {
       if (o.kind !== 'egg' || o.source !== boss.id) return;
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
@@ -1631,31 +1784,33 @@ export function createSim({
   }
 
   /**
-   * Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). `kind` is the
-   * player's weapon's kind of damage (see matchups.js), null for untyped damage; the player has no class, so any
-   * damage to the player is untyped. The player's damage to a breached enemy is multiplied by its breach. A shut
+   * Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). `by` is the side
+   * that dealt it (see destroy). `kind` is the weapon's kind of damage (see matchups.js), null for untyped damage; the
+   * player and the wing have no class, so any damage to them is untyped. `source` is the id of the ship that fired it
+   * (-1: none), which a wingman remembers as its attacker. The player's damage to a breached enemy is multiplied by its
+   * breach. A shut
    * barbshell's shell (see shut) takes SHELL_TAKES of any damage, and the hit reads weaker for it. A covered gland
    * takes none: the hit lands on the plate over it.
    */
-  function hurt(ship, amount, hitPos, fromDir, byPlayer, kind = null) {
+  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
     if (!ship.alive) return;
     if (ship === player && sim.invincible) return;
     if (covered(ship)) {
-      hurt(ship.mount.under, amount, hitPos, fromDir, byPlayer, kind);
+      hurt(ship.mount.under, amount, hitPos, fromDir, by, kind, source);
       return;
     }
     const relay = ROLE_STATS[ship.role]?.relay;
     if (relay !== undefined) { // a part that never dies: a leviathan's segment passes its head a share, a ringfort's ring none
-      if (relay > 0) hurt(ship.mount.host, amount * relay, hitPos, fromDir, byPlayer, kind);
+      if (relay > 0) hurt(ship.mount.host, amount * relay, hitPos, fromDir, by, kind, source);
       else if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' }); // armour
       return;
     }
-    const mult = ship === player || !kind ? UNTYPED : { shield: multiplier(kind, 'shield'), hull: multiplier(kind, classOf(ship.role)) };
+    const mult = ship === player || ship.wing || !kind ? UNTYPED : { shield: multiplier(kind, 'shield'), hull: multiplier(kind, classOf(ship.role)) };
     const shelled = shut(ship) ? SHELL_TAKES : 1;
     const effect = effectOf((ship.dmg.shield > 0 ? mult.shield : mult.hull) * shelled); // by the layer the hit lands on first
     const warded = ship.wardedBy !== null;
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
-    const boost = byPlayer ? breachFactor(ship.breach) : 1; // the player is never breached
+    const boost = by === 'player' ? breachFactor(ship.breach) : 1; // the player is never breached
     const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * shelled * boost, mult);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0, effect });
@@ -1663,8 +1818,12 @@ export function createSim({
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       afterPlayerDamage(r);
     } else if (r.shieldBroken && ship.kit?.novaArmed) enemyNova(ship);
-    REVEALS[ship.role]?.(ship, byPlayer);
-    if (r.destroyed) destroy(ship, byPlayer);
+    if (ship.wing && source >= 0) {
+      ship.attacker = source;
+      ship.attackedAt = sim.time;
+    }
+    REVEALS[ship.role]?.(ship, by);
+    if (r.destroyed) destroy(ship, by);
   }
 
   /** An ovarch's gland while the plate it lies under stands: hidden, and whatever reaches it lands on the plate. */
@@ -1678,7 +1837,7 @@ export function createSim({
     if (!player.alive || sim.invincible) return;
     const r = applyDamage(player.dmg, amount);
     afterPlayerDamage(r);
-    if (r.destroyed) destroy(player, false);
+    if (r.destroyed) destroy(player, null);
   }
 
   /** What any damage to the player sets off: the flawless run ends with hull damage; a broken shield may fire the nova. */
@@ -1697,10 +1856,22 @@ export function createSim({
   function scoreKill(ship) {
     sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
     sim.comboTimer = COMBO_WINDOW;
-    const rank = !ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS;
-    const points = POINTS[ship.role] * rank * sim.combo;
+    const points = POINTS[ship.role] * rankOf(ship) * sim.combo;
     sim.score += points;
-    emit({ type: 'kill', role: ship.role, points, combo: sim.combo, pos: ship.flight.position.clone() });
+    emit({ type: 'kill', role: ship.role, points, combo: sim.combo, by: 'player', pos: ship.flight.position.clone() });
+  }
+
+  /** How many times its role's POINTS a kill of `ship` pays before the combo: an elite's ELITE_POINTS, an ace's ACE_POINTS. */
+  const rankOf = (ship) => (!ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
+
+  /**
+   * The wing destroyed `ship`: WING_SHARE of its points by its rank, rounded, and no combo (neither raised nor reset,
+   * nor its window restarted). It is not your kill: no kill, defeat or elite is counted.
+   */
+  function scoreWingKill(ship) {
+    const points = Math.round(POINTS[ship.role] * rankOf(ship) * WING_SHARE);
+    sim.score += points;
+    emit({ type: 'kill', role: ship.role, points, combo: 1, by: 'wing', pos: ship.flight.position.clone() });
   }
 
   /** How many times as often things drop here: SALVAGE_DROPS in a salvage field, else once. */
@@ -1961,7 +2132,7 @@ export function createSim({
     const { novaRadius, novaDamage } = e.kit.shieldStats;
     e.kit.novaArmed = false;
     emit({ type: 'burst', kind: 'nova', id: e.id, owner: 'enemy', pos: e.flight.position.clone(), radius: novaRadius });
-    blast(e.flight.position, novaRadius, NOVA_SCALE * novaDamage * sim.difficulty.damage, 'enemy', kindOf('nova'));
+    blast(e.flight.position, novaRadius, NOVA_SCALE * novaDamage * sim.difficulty.damage, 'enemy', kindOf('nova'), e.id);
   }
 
   /** May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the elites' shared one unless an ace. */
@@ -2103,7 +2274,7 @@ export function createSim({
     spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
     if (!shot) {
       _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
-      if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
+      if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS, source: ship.id })) {
         emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
       }
       return;
@@ -2141,7 +2312,7 @@ export function createSim({
     for (let i = 0; i < BARB_COUNT; i++) {
       const a = (i - (BARB_COUNT - 1) / 2) * BARB_FAN;
       dir.copy(aim).multiplyScalar(Math.cos(a)).addScaledVector(across, Math.sin(a)).multiplyScalar(BARB_SPEED).add(f.velocity);
-      sim.projectiles.spawn({ pos: from, vel: dir, damage: BARB_DAMAGE * sim.difficulty.damage, owner: 'enemy', life: BARB_LIFE, radius: BARB_RADIUS, kind: 'barb' });
+      sim.projectiles.spawn({ pos: from, vel: dir, damage: BARB_DAMAGE * sim.difficulty.damage, owner: 'enemy', life: BARB_LIFE, radius: BARB_RADIUS, kind: 'barb', source: ship.id });
     }
     emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: from.clone(), dir: aim.clone() });
   }
@@ -2151,7 +2322,7 @@ export function createSim({
     _w.copy(dir).multiplyScalar(shot.speed).add(ship.flight.velocity);
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner: 'enemy', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind,
+      damageKind: shot.damageKind, source: ship.id,
     });
   }
 
@@ -2178,7 +2349,7 @@ export function createSim({
     _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
     if (player.alive) {
       const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + SNIPE_BEAM);
-      if (t !== null) hurt(player, SNIPE_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ship.ai.aim).negate(), false);
+      if (t !== null) hurt(player, SNIPE_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ship.ai.aim).negate(), null);
     }
     emit({ type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'enemy' });
   }
@@ -2198,7 +2369,7 @@ export function createSim({
     const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + BEAM_WIDTH);
     if (t === null) return;
     ai.burned = true;
-    hurt(player, BEAM_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), false);
+    hurt(player, BEAM_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), null);
   }
 
   /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */
@@ -2213,11 +2384,15 @@ export function createSim({
     }
   }
 
-  /** A frigate's pair of homing missiles, one from each launcher, fanned out toward the player. */
+  /**
+   * A frigate's pair of homing missiles, one from each launcher, fanned out toward its quarry: a wingman it has for
+   * one, else the player.
+   */
   function launchEnemyMissiles(ship) {
     const item = actItem(ship);
-    if (item && player.alive) { // a frigate's kit: one roster seeker, or a swarm's pair, at the player
-      const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: player };
+    const prey = wingQuarry(ship) ?? player;
+    if (item && prey.alive) { // a frigate's kit: one roster seeker at its prey, or a swarm's pair at the player
+      const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: prey };
       if (fireSecondary(ship, item.stats, shot)) {
         spendCharge(item);
         kitFired(ship);
@@ -2225,15 +2400,15 @@ export function createSim({
       return;
     }
     const guns = ship.plan.guns.length;
-    if (!player.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
+    if (!prey.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
     const m = ENEMY_MISSILE;
     for (let k = 0; k < guns; k++) {
       muzzle(ship, k, _from);
-      _dir.copy(player.flight.position).sub(_from).normalize();
+      _dir.copy(prey.flight.position).sub(_from).normalize();
       spreadDirection(_dir, m.spread, rng, _dir);
       sim.ordnance.spawn({
         kind: 'missile', pos: _from, vel: _dir.multiplyScalar(m.speed), damage: m.damage * sim.difficulty.damage, life: m.life,
-        turnRate: m.turnRate, speed: m.speed, target: player, targetId: player.id, owner: 'enemy',
+        turnRate: m.turnRate, speed: m.speed, target: prey, targetId: prey.id, owner: 'enemy', source: ship.id,
       });
     }
     emit({ type: 'missile', pos: ship.flight.position.clone(), count: guns, homing: true, owner: 'enemy' });
@@ -2331,7 +2506,7 @@ export function createSim({
     if (!player.alive) return;
     const to = player.flight.position.clone().sub(from), d = to.length();
     if (d > ACID_REACH + player.radius || to.angleTo(dir) > ACID_CONE) return;
-    hurt(player, ACID_DAMAGE * sim.difficulty.damage, player.flight.position, dir.negate(), false);
+    hurt(player, ACID_DAMAGE * sim.difficulty.damage, player.flight.position, dir.negate(), null);
   }
 
   /** A ringfort's core sows a shell of FORT_SOW mines, FORT_SHELL out, while fewer than FORT_MINES of its own are live. */
@@ -2357,7 +2532,7 @@ export function createSim({
     const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + TOWER_BEAM);
     if (t === null) return;
     ai.burned = true;
-    hurt(player, TOWER_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), false);
+    hurt(player, TOWER_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), null);
   }
 
   /**
@@ -2463,14 +2638,14 @@ export function createSim({
       } else if (e.role === 'spore') {
         e.ai.life -= dt;
         if (touching(SPORE_POP)) {
-          destroy(e, false);
-          hurt(player, SPORE_DAMAGE * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), false);
-        } else if (e.ai.life <= 0) destroy(e, false);
+          destroy(e, null);
+          hurt(player, SPORE_DAMAGE * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), null);
+        } else if (e.ai.life <= 0) destroy(e, null);
       } else if (e.role === 'needlefin') {
         const s = e.ai.shoal;
         if (s.mode === 'run' && !e.ai.lure && e.ai.nipped !== s.run && touching(FIN_GAP)) { // once a run, flying on
           e.ai.nipped = s.run;
-          hurt(player, FIN_NIP * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), false);
+          hurt(player, FIN_NIP * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), null);
         }
       } else if (e.role === 'mimic') {
         if (e.hidden) {
@@ -2481,20 +2656,20 @@ export function createSim({
           e.ai.timer = MIMIC_GAP;
           const away = _w.copy(p.position).sub(e.flight.position).normalize();
           p.velocity.addScaledVector(away, BITE_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
-          hurt(player, BITE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), false);
+          hurt(player, BITE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null);
         }
       } else if (e.role === 'veilwing' && e.ai.mode === 'rake' && !e.ai.struck && touching(RAKE_GAP)) { // once a pass, flying on
         e.ai.struck = true;
         const away = _w.copy(p.position).sub(e.flight.position).normalize();
         p.velocity.addScaledVector(away, RAKE_SHOVE); // before the hurt (see the mimic's bite)
-        hurt(player, RAKE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), false);
+        hurt(player, RAKE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null);
       } else if (e.role === 'leviathan' && e.ai.mode === 'charge' && touching(JAWS_GAP)) {
         e.ai.mode = 'weave';
         e.ai.timer = phaseOf(e).cooldown;
         const away = _w.copy(p.position).sub(e.flight.position).normalize();
         p.velocity.addScaledVector(away, JAWS_SHOVE); // before the hurt (see the mimic's bite)
         emit({ type: 'leviathanBite', id: e.id, pos: e.flight.position.clone() });
-        hurt(player, JAWS_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), false);
+        hurt(player, JAWS_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null);
       }
     }
   }
@@ -2541,8 +2716,8 @@ export function createSim({
     e.hidden = false;
   }
 
-  /** What a hit (`byPlayer`: the player's) or the EMP does to a creature that hides: a dormant mimic wakes; the player's shows a veilwing. */
-  const REVEALS = { mimic: (e) => { if (e.hidden) wake(e); }, veilwing: (e, byPlayer) => { if (byPlayer) unveil(e); } };
+  /** What a hit (`by` a side, see hurt) or the EMP does to a creature that hides: a dormant mimic wakes; the player's shows a veilwing. */
+  const REVEALS = { mimic: (e) => { if (e.hidden) wake(e); }, veilwing: (e, by) => { if (by === 'player') unveil(e); } };
 
   /** A dormant mimic shows itself: it can be seen, targeted and marked, and starts to hunt. */
   function wake(e) {
@@ -2563,7 +2738,7 @@ export function createSim({
       ring.hit = true;
       const out = _w.copy(p.position).sub(ring.center).normalize();
       p.velocity.addScaledVector(out, RING_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
-      hurt(player, RING_DAMAGE * sim.difficulty.damage, null, out.clone().negate(), false);
+      hurt(player, RING_DAMAGE * sim.difficulty.damage, null, out.clone().negate(), null);
     }
     sim.rings = sim.rings.filter((ring) => ring.r < RING_MAX);
   }
@@ -2761,7 +2936,7 @@ export function createSim({
 
   /** A crash into rock or hull hurts by the closing speed. */
   const crash = (ship, impact) => {
-    if (impact > CRASH_SPEED) hurt(ship, clamp(impact * 0.6, 5, 60), null, _w.copy(_n).negate(), false);
+    if (impact > CRASH_SPEED) hurt(ship, clamp(impact * 0.6, 5, 60), null, _w.copy(_n).negate(), null);
   };
 
   /**
@@ -2792,10 +2967,10 @@ export function createSim({
       const impact = pushOut(ship, b.pos, b.radius);
       if (impact < 0) continue;
       const dmg = (impact > CRASH_SPEED ? clamp(impact * 0.6, 5, 60) : 0) + BODY_CONTACT_DPS * dt;
-      hurt(ship, dmg, null, _w.copy(_n).negate(), false);
+      hurt(ship, dmg, null, _w.copy(_n).negate(), null);
     }
     if (star && ship.alive && ship.flight.position.distanceTo(star.pos) < star.radius * STAR_HEAT_RANGE) {
-      hurt(ship, STAR_HEAT_DPS * dt, null, _w.copy(star.pos).sub(ship.flight.position).normalize(), false);
+      hurt(ship, STAR_HEAT_DPS * dt, null, _w.copy(star.pos).sub(ship.flight.position).normalize(), null);
     }
   }
 
@@ -2812,11 +2987,11 @@ export function createSim({
     const impact = shove(ship, 0);
     _w.copy(_n).negate();
     if (impact >= GROUND_CRASH) {
-      hurt(ship, Infinity, null, _w, false);
+      hurt(ship, Infinity, null, _w, null);
       return;
     }
     const lava = terrain.liquidAt(x, z)?.kind === 'lava';
-    hurt(ship, (impact > CRASH_SPEED ? clamp(impact * GROUND_HIT, 10, 60) : 0) + (SCRAPE_DPS + (lava ? LAVA_DPS : 0)) * dt, null, _w, false);
+    hurt(ship, (impact > CRASH_SPEED ? clamp(impact * GROUND_HIT, 10, 60) : 0) + (SCRAPE_DPS + (lava ? LAVA_DPS : 0)) * dt, null, _w, null);
   }
 
   /**
@@ -2918,12 +3093,13 @@ export function createSim({
   }
 
   /**
-   * A fuel tank or spore pod goes up at `center`: its blast hurts every ship in range, the player too, and every
-   * structure, so the next tank in a row goes up with it. What it destroys is the player's, who set it off.
+   * A fuel tank or spore pod goes up at `center`: its blast hurts every ship in range, the player too (never the
+   * wing, since it is the player's doing), and every structure, so the next tank in a row goes up with it. What it
+   * destroys is the player's, who set it off.
    */
   function fuelBlast(center, { radius, damage, damageKind }) {
     emit({ type: 'burst', kind: 'fuel', pos: center.clone(), radius });
-    blastShips([player, ...sim.enemies], center, radius, damage, true, damageKind);
+    blastShips([player, ...sim.enemies], center, radius, damage, 'player', damageKind);
     blastStructures(center, radius, damage, damageKind);
   }
 
@@ -3006,7 +3182,7 @@ export function createSim({
           if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
         }
       }
-      const stop = b.owner === 'player' ? domeStop(b.prev, b.pos) : null;
+      const stop = b.owner !== 'enemy' ? domeStop(b.prev, b.pos) : null; // your side's bolts stop at a dome
       if (stop && stop.t < stopT) { stopT = stop.t; rock = null; shot = null; ground = false; dome = stop.dome; }
 
       // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
@@ -3027,7 +3203,7 @@ export function createSim({
         _w.copy(b.prev).sub(ship.flight.position).normalize();
         if (b.hits.includes(oneBody(ship).id)) continue; // a nearer part of this body took the hit
         b.hits.push(oneBody(ship).id);
-        hurt(ship, b.damage, _v, _w, b.owner === 'player', b.damageKind);
+        hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
           sim.projectiles.kill(b);
           _hitShips.fill(null, 0, n);
@@ -3056,20 +3232,21 @@ export function createSim({
     });
   }
 
+  /** A rammer that reaches you or a wingman goes off: its blast hurts every ship near it, either side's. */
   function detonateRammers() {
-    if (!player.alive) return;
     for (const r of sim.enemies) {
       if (r.role !== 'rammer' || !r.alive) continue;
-      if (r.flight.position.distanceTo(player.flight.position) >= RAMMER_TRIGGER) continue;
+      const reaches = (s) => s.alive && r.flight.position.distanceTo(s.flight.position) < RAMMER_TRIGGER;
+      if (!reaches(player) && !sim.wing.some(reaches)) continue;
       const center = r.flight.position.clone();
-      destroy(r, false);
+      destroy(r, null);
       const hits = [];
-      for (const ship of [player, ...sim.enemies]) {
+      for (const ship of [player, ...sim.wing, ...sim.enemies]) {
         if (!ship.alive) continue;
         const d = ship.flight.position.distanceTo(center);
         if (d < RAMMER_BLAST_RADIUS) hits.push({ ship, amount: RAMMER_BLAST_DAMAGE, at: null, from: center.clone().sub(ship.flight.position).normalize() });
       }
-      strike(hits, false);
+      strike(hits, null);
     }
   }
 
@@ -3364,7 +3541,7 @@ export function createSim({
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
           turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner, damageKind: kind,
-          breachFactor: st.breachFactor ?? 0, breachTime: st.breachTime ?? 0,
+          breachFactor: st.breachFactor ?? 0, breachTime: st.breachTime ?? 0, source: shooter.id,
         });
       }
     }
@@ -3420,7 +3597,7 @@ export function createSim({
       const h = shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
       if (h !== null) hits.push({ ship: e, amount: st.damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
     }
-    strike(hits, mine, kind);
+    strike(hits, credit(owner), kind, shooter.id);
     const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner }; // before a tank going up reuses the scratch vectors
     if (mine) {
       const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
@@ -3437,7 +3614,7 @@ export function createSim({
     forwardOf(f.quaternion, _fwd);
     _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(_fwd).multiplyScalar(st.speed).add(f.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life: st.range / st.speed, owner, damageKind: kind });
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life: st.range / st.speed, owner, damageKind: kind, source: shooter.id });
     if (!shell) return false;
     emit({ type: 'flakFire', pos: _from.clone(), owner });
     return true;
@@ -3494,7 +3671,7 @@ export function createSim({
     }
     for (const e of sim.enemies) {
       if (!e.alive || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome
-      REVEALS[e.role]?.(e, true);
+      REVEALS[e.role]?.(e, 'player');
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
       if (e !== sim.boss) e.stun = Math.max(e.stun, st.stun);
@@ -3509,26 +3686,26 @@ export function createSim({
     emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner: 'player' });
   }
 
-  /** Blast damage (of `kind`) to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
-  function blast(center, radius, damage, owner, kind = null) {
-    blastShips(foesOf(owner), center, radius, damage, owner === 'player', kind);
+  /** Blast damage (of `kind`, fired by ship `source`) to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
+  function blast(center, radius, damage, owner, kind = null, source = -1) {
+    blastShips(foesOf(owner), center, radius, damage, credit(owner), kind, source);
   }
 
   /**
    * A blast's damage to `ships` in its radius, falling off linearly from full at the centre to half at the edge, each
-   * hit landing where the blast met the ship: its gap from the centre, toward the ship's own.
+   * hit landing where the blast met the ship: its gap from the centre, toward the ship's own. `by` and `source` as for hurt.
    */
-  function blastShips(ships, center, radius, damage, byPlayer, kind = null) {
+  function blastShips(ships, center, radius, damage, by, kind = null, source = -1) {
     const hits = [];
     for (const e of ships) {
       if (!e.alive) continue;
       const d = Math.max(0, shipGap(e, center, HIT_SCALE));
-      if (d >= radius || (byPlayer && domeStop(center, e.flight.position))) continue; // the player's splash stops at a dome
+      if (d >= radius || (by && domeStop(center, e.flight.position))) continue; // the player's side's splash stops at a dome
       const toward = e.flight.position.clone().sub(center), far = toward.length();
       const at = far > 1e-9 ? center.clone().addScaledVector(toward, Math.min(d, far) / far) : center.clone();
       hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at, from: toward.negate().normalize() });
     }
-    strike(hits, byPlayer, kind);
+    strike(hits, by, kind, source);
   }
 
   /** The ship a hit on `e` lands on: a leviathan's segment is its head's body, and a covered gland its plate. */
@@ -3544,15 +3721,15 @@ export function createSim({
   /**
    * Hurt the ships one sweep reached (a blast, a beam: `{ ship, amount, at, from }` each), each body once: a
    * leviathan's head and segments are one body, hurt by the hit that lands hardest on it (a segment's passes only
-   * its relay share), so overlapping segments never stack. `kind` is the sweep's kind of damage.
+   * its relay share), so overlapping segments never stack. `by`, `kind` and `source` as for hurt.
    */
-  function strike(hits, byPlayer, kind = null) {
+  function strike(hits, by, kind = null, source = -1) {
     const best = new Map();
     for (const h of hits) {
       const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1), body = oneBody(h.ship);
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
-    for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, byPlayer, kind);
+    for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, by, kind, source);
   }
 
   /**
@@ -3560,10 +3737,10 @@ export function createSim({
    * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
    */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, center = at.clone();
+    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, center = at.clone();
     sim.ordnance.kill(o);
     emit({ type: 'burst', kind, pos: center.clone(), radius });
-    blast(center, radius, damage, owner, damageKind);
+    blast(center, radius, damage, owner, damageKind, source);
     if (owner === 'player') {
       blastStructures(center, radius, damage, damageKind);
       blastDerelicts(center, radius, damage, damageKind);
@@ -3655,7 +3832,8 @@ export function createSim({
   }
 
   /**
-   * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
+   * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, an enemy's the player and
+   * the wing). Missiles
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
    * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props, structures and big
    * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure or a
@@ -3688,7 +3866,7 @@ export function createSim({
         emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
         sim.ordnance.kill(o);
         const at = _v.clone(), factor = o.breachFactor, time = o.breachTime; // its own hit lands first, unboosted by its breach
-        hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), o.owner === 'player', o.damageKind);
+        hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source);
         breachTarget(bodyOf(e), factor, time, at); // a segment's hit breaches its head
         return;
       }
@@ -3728,6 +3906,7 @@ export function createSim({
     const h = sim.hazards;
     weatherOn(player, h, dt);
     for (const e of sim.enemies) weatherOn(e, h, dt);
+    for (const w of sim.wing) weatherOn(w, h, dt);
     if (h.gust?.phase === 'blow' && player.alive) {
       player.flight.velocity.x += h.gust.dir[0] * GUST_PUSH * dt;
       player.flight.velocity.z += h.gust.dir[1] * GUST_PUSH * dt;
@@ -3738,7 +3917,7 @@ export function createSim({
   function weatherOn(ship, h, dt) {
     if (!ship.alive) return;
     const p = ship.flight.position, pad = ship.radius * COLLIDE_SCALE;
-    if (inFire(h, p.x, p.y, p.z, pad)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), false);
+    if (inFire(h, p.x, p.y, p.z, pad)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), null);
     const spout = inSpout(h, p.x, p.y, p.z, pad);
     if (spout && sim.time >= ship.spoutAgain) {
       ship.spoutAgain = sim.time + SPOUT_AGAIN;
@@ -3746,7 +3925,7 @@ export function createSim({
       v.y = Math.max(v.y, 0) + SPOUT_LIFT;
       v.x += (-az / d) * SPOUT_LIFT / 2; // spun round the funnel
       v.z += (ax / d) * SPOUT_LIFT / 2;
-      hurt(ship, SPOUT_HURT, p, _w.set(0, -1, 0), false); // heard as a hit
+      hurt(ship, SPOUT_HURT, p, _w.set(0, -1, 0), null); // heard as a hit
       emit({ type: 'spout', pos: p.clone() });
     }
     for (let i = h.boulders.length - 1; i >= 0; i--) {
@@ -3754,7 +3933,7 @@ export function createSim({
       if (b.pos.distanceTo(p) >= boulderRadius(b.life) + pad) continue;
       _w.copy(b.vel).normalize();
       ship.flight.velocity.addScaledVector(_w, BOULDER.knock);
-      hurt(ship, BOULDER.hurt, b.pos.clone(), _w.negate(), false); // shown from where it came
+      hurt(ship, BOULDER.hurt, b.pos.clone(), _w.negate(), null); // shown from where it came
       emit({ type: 'rockLand', pos: b.pos.clone() });
       h.boulders.splice(i, 1);
     }
@@ -3775,6 +3954,10 @@ export function createSim({
     player.stormed = stormy(player.flight.position);
     lureCreatures();
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
+    const wingmenControls = sim.wing.map((w) => {
+      think(w, sim, wingRng, dt);
+      return wingControls(w, sim, dt);
+    });
     ward();
 
     if (player.alive) {
@@ -3794,6 +3977,12 @@ export function createSim({
       fly(e.flight, enemyControls[i], ROLE_STATS[e.role].flight, dt);
       pull(e.flight, dt);
       keepInside(e, dt);
+    });
+    sim.wing.forEach((w, i) => {
+      (terrain ? stepAtmosphere : stepFlight)(w.flight, wingmenControls[i], w.params, dt);
+      w.flight.boost = w.params.boostMax; // a wingman's boost never runs out, so it can always catch up
+      pull(w.flight, dt);
+      keepInside(w, dt);
     });
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     if (sim.boss) turnRings(sim.boss, dt);
@@ -3820,6 +4009,10 @@ export function createSim({
       if (e.role === 'dreadnought' && e.ai.mode !== 'idle' && e.alive) traceBeam(e);
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
+    wingmenControls.forEach((c, i) => { // the wing as it stood at the step's start (a wing called since flies next step)
+      const w = sim.wing[i];
+      if (trigger(w, c.fire, 1 / WING_GUN.rate, dt) && w.alive) fireWing(w, c.aim);
+    });
     stepSecondaries(controls, dt);
     stepEnemyKits(dt);
     stepCreatures(dt);
@@ -3840,10 +4033,14 @@ export function createSim({
     if (player.alive) collideTerrain(player, dt);
     if (terrain) stepLowFlight(dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
+    for (const w of sim.wing) if (w.alive) collideTerrain(w, dt);
     for (const e of sim.enemies) if (e.alive && (e.role === 'coil' || e.role === 'ring')) grind(e); // a leviathan's body and a ringfort's rings break the rocks they pass through
     if (sim.hazards) weather(dt);
     hatch();
     compactEnemies();
+    stepBeacon(dt);
+    for (const w of sim.wing) if (w.alive) stepDamageable(w.dmg, dt);
+    compactWing();
 
     if (player.alive) {
       stepDamageable(player.dmg, dt);
