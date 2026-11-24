@@ -623,6 +623,22 @@ All notable changes to Starwake are recorded here. The format follows
     (leeches) and pink pulses and spores (jellies, spores). Ground targets
     keep their own markers.
   - Each Encounters entry shows its colour and what it means.
+- **Derelict satellites** (the first part of the space content): dead
+  satellites tumble through every space sector, among the scenery.
+  - Three designs (a foil box with folded panel wings, a dish on a truss, a
+    long boom with a cracked sphere), radius 4–10, each with one white light
+    that blinks slowly. In a star corona they are scorched nearly black.
+  - How many, and where: 6–9 in a wreck field, near the hulks; 4–6 round a
+    ringed giant, in the ring plane; 3–5 in an asteroid belt, among the rocks;
+    2–4 in a nebula, inside the cloud banks; 2–3 in a star corona, outside the
+    heat. A salvage field has twice as many.
+  - They take about as much to break as a rock their size, but meet your
+    weapons as a structure does (explosives hit them hardest). One breaks
+    open in sparks, with no pieces, and leaves a hull patch one time in three,
+    else a credit chip. It pays no score and no combo, and only your fire
+    pays: one a boss grinds through leaves nothing.
+  - The Encounters tab has a new section, **Satellites**, after Creatures,
+    holding the derelict's entry; the header now counts 28.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

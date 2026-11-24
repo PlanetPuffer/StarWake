@@ -1,0 +1,238 @@
+// Derelict satellites: planned from the sector seed, clear of everything, per environment; broken open for one drop.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ENVIRONMENTS, STAR_HEAT_RANGE, planSector } from '../src/gen/scene.js';
+import { CLEAR_RADIUS, FIELD_RADIUS, ROCK_EXTENT } from '../src/gen/field.js';
+import { hulkSpheres } from '../src/gen/hulks.js';
+import { SATELLITE_COUNTS, SATELLITE_DESIGNS } from '../src/gen/satellites.js';
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const len = (a) => Math.hypot(...a);
+
+test('three designs, and a count range for every environment', () => {
+  assert.deepEqual(SATELLITE_DESIGNS, ['bus', 'dish', 'boom']);
+  assert.deepEqual(SATELLITE_COUNTS, { wrecks: [6, 9], ringed: [4, 6], belt: [3, 5], nebula: [2, 4], corona: [2, 3] });
+  assert.deepEqual(Object.keys(SATELLITE_COUNTS).sort(), [...ENVIRONMENTS].sort());
+});
+
+test('each environment holds its count of derelicts (all of them, nearly always), twice that in a salvage field', () => {
+  for (const env of ENVIRONMENTS) {
+    const [lo, hi] = SATELLITE_COUNTS[env];
+    let placed = 0, wanted = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const n = planSector(seed, env).satellites.length;
+      const m = planSector(seed, env, { salvage: true }).satellites.length;
+      assert.ok(n <= hi, `${env} ${seed}: ${n}`);
+      assert.ok(m <= 2 * hi && m >= n, `${env} ${seed}: salvage ${m} against ${n}`);
+      placed += n;
+      wanted += lo;
+    }
+    assert.ok(placed >= wanted, `${env}: too few placed`);
+    const salvage = Array.from({ length: 40 }, (_, i) => planSector(i + 1, env, { salvage: true }).satellites.length);
+    assert.ok(Math.min(...salvage) >= 2 * lo - 1, `${env}: a salvage field ${Math.min(...salvage)}`);
+  }
+});
+
+test('every derelict is one of the designs, radius 4 to 10, inside the field and clear of the spawn, the rocks, the hulks and each other', () => {
+  for (const env of ENVIRONMENTS) {
+    for (let seed = 1; seed <= 30; seed++) {
+      const plan = planSector(seed, env, { salvage: true });
+      const hulks = hulkSpheres(plan.wrecks);
+      for (const [i, s] of plan.satellites.entries()) {
+        assert.ok(SATELLITE_DESIGNS.includes(s.design));
+        assert.ok(s.radius >= 4 && s.radius <= 10, `${s.radius}`);
+        assert.ok(len(s.pos) <= FIELD_RADIUS && len(s.pos) - s.radius >= CLEAR_RADIUS, `${env} ${seed}: out of place`);
+        for (const o of [...plan.asteroids, ...hulks, ...plan.satellites.slice(i + 1)]) {
+          assert.ok(dist(o.pos, s.pos) >= (o.radius + s.radius) * ROCK_EXTENT, `${env} ${seed}: a derelict touches something`);
+        }
+        assert.equal(s.axis.length, 3);
+        assert.ok(s.spin > 0 && s.spin <= 0.25, 'a derelict tumbles slowly');
+      }
+    }
+  }
+});
+
+test('each environment places them its own way: near hulks, in the ring plane, in the clouds, out of the heat', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const wrecks = planSector(seed, 'wrecks');
+    const hulks = hulkSpheres(wrecks.wrecks);
+    for (const s of wrecks.satellites) assert.ok(hulks.some((h) => dist(h.pos, s.pos) - h.radius < 250), 'a wreck-field derelict far from every hulk');
+    const ringed = planSector(seed, 'ringed');
+    const n = ringed.planets[0].axis; // the ringed giant's: its rings lie in the field's plane
+    for (const s of ringed.satellites) assert.ok(Math.abs(s.pos[0] * n[0] + s.pos[1] * n[1] + s.pos[2] * n[2]) <= 45, 'off the ring plane');
+    const nebula = planSector(seed, 'nebula');
+    for (const s of nebula.satellites) assert.ok(nebula.clouds.some((c) => dist(c.pos, s.pos) <= c.radius), 'a nebula derelict outside every cloud');
+    const corona = planSector(seed, 'corona');
+    for (const s of corona.satellites) assert.ok(dist(corona.star.pos, s.pos) - s.radius > corona.star.radius * STAR_HEAT_RANGE, 'a corona derelict in the heat');
+  }
+});
+
+test("derelicts come from their own stream: a seed's rocks, hulks, bodies and clouds are unchanged by them", () => {
+  for (const env of ENVIRONMENTS) {
+    for (const seed of [3, 17]) {
+      const { satellites, ...plain } = planSector(seed, env);
+      const { satellites: more, ...salvage } = planSector(seed, env, { salvage: true });
+      assert.deepEqual(salvage, plain);
+      assert.deepEqual(planSector(seed, env).satellites, satellites, 'not reproducible');
+    }
+  }
+});
+
+// ---- In the sim ----
+
+import { Vector3 } from 'three';
+import { createSim, rockHp } from '../src/sim/world.js';
+import { DT, breakRock, controls } from './simkit.js';
+
+const derelicts = (sim) => sim.asteroids.filter((a) => a.satellite);
+
+test("the sim's rock list carries the sector's derelicts, each a rock with its design and a rock's hit points", () => {
+  for (const env of ENVIRONMENTS) {
+    const sim = createSim({ seed: 9, environment: env });
+    const d = derelicts(sim);
+    assert.equal(d.length, sim.plan.satellites.length);
+    for (const [i, a] of d.entries()) {
+      const s = sim.plan.satellites[i];
+      assert.equal(a.satellite, s.design);
+      assert.deepEqual(a.pos.toArray(), s.pos);
+      assert.equal(a.hp, rockHp(s.radius));
+      assert.equal(a.alive, true);
+    }
+  }
+  const salvage = createSim({ seed: 9, environment: 'belt', sector: { number: 2, boss: 'carrier', hull: null, score: 0, slot: 0, twist: 'salvage' } });
+  assert.equal(derelicts(salvage).length, planSector(9, 'belt', { salvage: true }).satellites.length);
+});
+
+test('your fire breaks a derelict into one drop, a hull patch about one time in three, else a credit chip: no pieces, no score', () => {
+  let hull = 0, chips = 0;
+  for (let seed = 1; seed <= 50; seed++) {
+    const sim = createSim({ seed, environment: 'wrecks' });
+    sim.invincible = true;
+    for (const a of derelicts(sim)) {
+      const score = sim.score, combo = sim.combo;
+      const events = breakRock(sim, a);
+      assert.equal(a.alive, false);
+      const brk = events.find((ev) => ev.type === 'asteroidBreak');
+      assert.equal(brk.satellite, true);
+      assert.equal(events.filter((ev) => ev.type === 'asteroidSpawn').length, 0, 'a derelict broke into rocks');
+      const drops = events.filter((ev) => ev.type === 'drop');
+      assert.equal(drops.length, 1, 'not one drop');
+      if (drops[0].kind === 'hull') hull++;
+      else { assert.equal(drops[0].kind, 'credits'); chips++; }
+      assert.equal(sim.score, score);
+      assert.equal(sim.combo, combo);
+    }
+  }
+  const share = hull / (hull + chips);
+  assert.ok(hull + chips > 200 && Math.abs(share - 1 / 3) < 0.07, `${hull} patches of ${hull + chips}`);
+});
+
+test("an enemy's shot that breaks a derelict leaves nothing", () => {
+  const sim = createSim({ seed: 4, environment: 'wrecks' });
+  sim.invincible = true;
+  const a = derelicts(sim)[0];
+  const from = a.pos.clone().add(new Vector3(0, a.radius + 5, 0));
+  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 1e6, owner: 'enemy', life: 1, radius: 0.6 });
+  sim.step(DT, controls(sim));
+  const events = sim.drainEvents();
+  assert.equal(a.alive, false);
+  assert.equal(events.filter((ev) => ev.type === 'drop').length, 0);
+});
+
+test("a rock's pieces never take a broken derelict's slot", () => {
+  const sim = createSim({ seed: 6, environment: 'belt' });
+  sim.invincible = true;
+  const d = derelicts(sim);
+  for (const a of d) breakRock(sim, a);
+  for (const rock of sim.asteroids.filter((a) => !a.satellite && a.alive && a.radius > 5).slice(0, 12)) breakRock(sim, rock);
+  for (const a of d) assert.equal(sim.asteroids[a.index], a, 'a piece took a derelict slot');
+});
+
+test("each design's geometry and light sit inside the collision sphere, so what you see is what you hit", async () => {
+  const { satelliteGeometry } = await import('../src/render/satellites.js');
+  for (const design of SATELLITE_DESIGNS) {
+    const { geometry, light } = satelliteGeometry(design);
+    const p = geometry.attributes.position;
+    let far = 0;
+    for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getX(i), p.getY(i), p.getZ(i)));
+    assert.ok(far <= 1, `${design}: a vertex at ${far.toFixed(3)}`);
+    assert.ok(far >= 0.7, `${design}: it fills too little of its sphere (${far.toFixed(3)})`);
+    assert.ok(light.length() + 0.09 <= 1, `${design}: its light pokes out`);
+    assert.ok(geometry.attributes.color, `${design}: unpainted`);
+  }
+});
+
+/** What a derelict (or, with `target` 'rock', a big rock) of seed 4's wreck field loses to `fire`, given the sim and it. */
+function lossTo(fire, target = 'satellite') {
+  const sim = createSim({ seed: 4, environment: 'wrecks' });
+  sim.invincible = true;
+  sim.enemies.length = 0;
+  const a = target === 'satellite' ? derelicts(sim)[0] : sim.asteroids.find((r) => !r.satellite && r.radius > 6);
+  const from = a.pos.clone().add(new Vector3(0, a.radius + 5, 0));
+  fire(sim, from);
+  for (let i = 0; i < 10; i++) sim.step(DT, controls(sim));
+  return a.hpMax - a.hp;
+}
+
+test("your weapons meet a derelict as a structure: your missiles, flak and mines hit it half again as hard; a bolt takes its kind's matchup", async () => {
+  const { multiplier } = await import('../src/sim/matchups.js');
+  const boost = multiplier('explosive', 'structure');
+  assert.ok(boost > 1);
+  const missile = (owner) => (sim, from) => sim.ordnance.spawn({ kind: 'missile', pos: from, vel: new Vector3(0, -300, 0), damage: 10, life: 1, owner, damageKind: 'explosive' });
+  const flak = (owner) => (sim, from) => sim.ordnance.spawn({ kind: 'flak', pos: from, vel: new Vector3(0, -300, 0), damage: 10, blast: 12, fuse: 6, life: 1, owner, damageKind: 'explosive' });
+  const bolt = (owner) => (sim, from) => sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 2, owner, life: 1, radius: 0.6, damageKind: 'energy' });
+  assert.ok(Math.abs(lossTo(missile('player')) - 10 * boost) < 1e-9, 'a missile that strikes one');
+  assert.ok(Math.abs(lossTo(flak('player')) - 10 * boost) < 1e-9, 'a flak shell bursting on one');
+  assert.equal(lossTo(bolt('player')), 2 * multiplier('energy', 'structure'));
+  assert.equal(lossTo(missile('enemy')), 0, "an enemy's missile stops on it, as on any rock");
+  assert.equal(lossTo(flak('enemy')), 0, "an enemy's burst never reaches it");
+  assert.equal(lossTo(bolt('enemy')), 2, "an enemy's bolt takes the raw amount");
+  assert.equal(lossTo(missile('player'), 'rock'), 0, 'a rock still stops a missile unhurt');
+  assert.equal(lossTo(flak('player'), 'rock'), 0, "nor does a burst break rocks");
+});
+
+test("a body grinding through a derelict breaks it, and it leaves nothing: no drop, no defeat", () => {
+  const sim = createSim({ seed: 4, environment: 'wrecks' });
+  sim.invincible = true;
+  const a = derelicts(sim)[0];
+  const drops = () => sim.pickups.filter((p) => p.alive).length;
+  const before = drops();
+  const coil = sim.spawnEnemy('coil', a.pos.clone()); // a leviathan's segment grinds the rocks it passes through
+  for (let i = 0; i < 5 && a.alive; i++) {
+    coil.flight.position.copy(a.pos);
+    coil.stun = 1e3;
+    sim.step(DT, controls(sim));
+  }
+  assert.equal(a.alive, false, 'the coil did not break it');
+  assert.equal(drops(), before);
+  assert.equal(sim.defeated.derelict ?? 0, 0);
+});
+
+test('the Encounters tab has a Satellites section after Creatures, holding the derelict; breaking one with your fire counts it', async () => {
+  const { ENCOUNTER_SECTIONS } = await import('../src/sim/encounters.js');
+  const { encounterFacts } = await import('../src/sim/encounterfacts.js');
+  const titles = ENCOUNTER_SECTIONS.map((s) => s.title);
+  assert.equal(titles.indexOf('Satellites'), titles.indexOf('Creatures') + 1);
+  assert.deepEqual(ENCOUNTER_SECTIONS.find((s) => s.title === 'Satellites').ids, ['derelict']);
+  const f = encounterFacts('derelict');
+  assert.equal(f.section, 'Satellites');
+  assert.equal(f.class, 'structure');
+  assert.equal(f.points, 0, 'a derelict scores nothing');
+  assert.equal(f.color, null, 'a derelict has no type colour');
+  assert.match(f.description, /hull patch/);
+  assert.match(f.description, /credit chip/);
+  assert.equal(f.found.from, 1);
+  assert.match(f.found.places.join(' '), /Every environment/);
+  assert.match(f.found.places.join(' '), /wreck field/i);
+  const sim = createSim({ seed: 4, environment: 'wrecks' });
+  sim.invincible = true;
+  breakRock(sim, derelicts(sim)[0]);
+  assert.equal(sim.defeated.derelict, 1);
+});
+
+test("the derelict's Encounters model steps through its three designs", async () => {
+  const { encounterDesigns, encounterModel } = await import('../src/render/encountermodel.js');
+  assert.equal(encounterDesigns('derelict'), 3);
+  assert.deepEqual([0, 1, 2, 3].map((k) => encounterModel('derelict', k).object.userData.design), ['bus', 'dish', 'boom', 'bus']);
+  assert.ok(encounterModel('derelict', 0).radius > 0);
+});

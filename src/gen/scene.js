@@ -4,6 +4,7 @@
 import { createRng } from '../core/rng.js';
 import { planField, FIELD_RADIUS } from './field.js';
 import { planHulks, hulkSpheres } from './hulks.js';
+import { planSatellites } from './satellites.js';
 import { len, dot, dist, add, scale, normalize, unitVector, basis } from './geom.js';
 import { BIOMES, WILDS, groundPalettes } from './terrain.js';
 
@@ -248,8 +249,9 @@ function descentPlanet(r, planets, star) {
  * sector), `descent` is the index of the planet it descends to (see descentPlanet), drawn apart from the rest so the
  * sector is otherwise the same; without, null. From sector CITY_FROM (`sector`, the run's sector number; 0 outside a
  * run) the descent planet is a city one time in BIOMES.length, drawn from a fork of its own so nothing else changes.
+ * Its derelict satellites (see satellites.js) come from a fork of their own too, twice as many with `salvage`.
  */
-export function planSector(seed, environment = null, { descent = false, sector = 0 } = {}) {
+export function planSector(seed, environment = null, { descent = false, sector = 0, salvage = false } = {}) {
   if (environment !== null) checkEnvironment(environment);
   const root = createRng(seed);
   const env = environment ?? environmentOf(seed);
@@ -280,5 +282,9 @@ export function planSector(seed, environment = null, { descent = false, sector =
   const fog = env === 'nebula' ? { color: mixHex(nebula.colors[0], nebula.colors[1], 0.35, 0.45), density: gr.range(0.0026, 0.0034) } : null;
   const clouds = env === 'nebula' ? planClouds(gr) : [];
 
-  return { seed, environment: env, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds, descent: descentIndex };
+  const satellites = planSatellites(root.fork('satellites'), env, {
+    rocks: asteroids, hulks: hulkSpheres(wrecks), normal, clouds, star, heat: star.radius * STAR_HEAT_RANGE, salvage,
+  });
+
+  return { seed, environment: env, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds, satellites, descent: descentIndex };
 }

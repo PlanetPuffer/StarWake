@@ -99,6 +99,7 @@ export const MAX_PICKUPS = 12;
 
 // Twists (see twists.js), in a sector's space legs.
 export const ION_REGEN = 0.5;     // an ion storm: the shield recharges at this share of its rate
+export const DERELICT_HULL = 3;   // a derelict's drop is a hull patch one time in this many, else a credit chip
 export const SALVAGE_DROPS = 2;   // a salvage field: kills drop this many times as often…
 export const SALVAGE_EVERY = 6;   // …and a piece of salvage drifts in this often (seconds) through the waves…
 const SALVAGE_NEAR = 70;          // …this far from the ship…
@@ -349,7 +350,7 @@ export function createSim({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null,
 }) {
   if (sector && !sector.boss) throw new Error(`sector ${sector.number} has no boss`);
-  const plan = planSector(seed, environment, { descent: sector?.planet === true, sector: sector?.number ?? 0 });
+  const plan = planSector(seed, environment, { descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage' });
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
@@ -372,10 +373,12 @@ export function createSim({
   let nextId = 0;
   const emit = (ev) => events.push(ev);
 
-  const asteroids = terrain ? [] : plan.asteroids.map((a, index) => ({
-    index, pos: new Vector3(...a.pos), radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant,
-    hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true,
-  }));
+  // The field's rocks, then its derelict satellites (see gen/satellites.js): rocks with a `satellite` design and no variant.
+  const asteroids = terrain ? [] : [
+    ...plan.asteroids.map((a) => ({ pos: a.pos, radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant, satellite: null })),
+    ...plan.satellites.map((s) => ({ pos: s.pos, radius: s.radius, axis: s.axis, spin: s.spin, variant: null, satellite: s.design })),
+  ].map((a, index) => ({ ...a, index, pos: new Vector3(...a.pos), hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true }));
+  const derelictRng = createRng(seed).fork('derelict drops'); // its own stream, so a derelict's drop shifts no kill's
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
@@ -2312,18 +2315,28 @@ export function createSim({
 
   /**
    * `amount` of damage of `kind` to what a shot met at `at` in the obstacle grid, and its hit: a rock loses the raw
-   * amount and breaks at none left; a structure takes the player's damage only (an enemy's shot stops on it,
-   * harmless); a hulk or prop never breaks.
+   * amount and breaks at none left (see hurtRock); a structure takes the player's damage only (an enemy's shot stops
+   * on it, harmless); a hulk or prop never breaks.
    */
   function hitObstacle(o, amount, byPlayer, kind, at) {
     let effect = null;
     if (o.structure) {
       if (byPlayer) effect = hurtStructure(o.structure, amount, kind);
-    } else {
-      o.hp -= amount;
-      if (o.hp <= 0) shatter(o);
-    }
+    } else effect = hurtRock(o, amount, byPlayer, kind);
     emit({ type: 'hit', targetId: null, pos: at, shield: false, effect });
+  }
+
+  /**
+   * `amount` of damage of `kind` to rock `a`, which breaks at none left. A rock takes the raw amount; a derelict
+   * satellite meets the player's weapons as a structure does (the matchup table's structure class; their missiles
+   * and blasts reach it too, see collideOrdnance and burst). A hulk's or prop's sphere never breaks. Returns the hit's
+   * matchup effect, or null.
+   */
+  function hurtRock(a, amount, byPlayer, kind) {
+    const m = a.satellite && byPlayer && kind ? multiplier(kind, 'structure') : 1;
+    a.hp -= amount * m;
+    if (a.hp <= 0) shatter(a, byPlayer);
+    return m === 1 ? null : effectOf(m);
   }
 
   /**
@@ -2387,10 +2400,20 @@ export function createSim({
     }
   }
 
-  /** A rock over radius 5 splits into 2–3 half-size pieces; smaller ones crumble. Pieces fill broken rocks' slots first. */
-  function shatter(a) {
+  /**
+   * A rock over radius 5 splits into 2–3 half-size pieces; smaller ones crumble. Pieces fill broken rocks' slots first.
+   * A derelict satellite breaks with no pieces, its slot never refilled, and leaves one drop when the player (`byPlayer`)
+   * broke it: a hull patch one time in DERELICT_HULL, else a credit chip.
+   */
+  function shatter(a, byPlayer = false) {
     a.alive = false;
-    emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius });
+    emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius, satellite: Boolean(a.satellite) });
+    if (a.satellite) {
+      if (byPlayer) defeat('derelict');
+      if (byPlayer) addPickup(derelictRng.chance(1 / DERELICT_HULL) ? 'hull' : 'credits', a.pos, sim.zero, false);
+      rebuildObstacleGrid();
+      return;
+    }
     const r = a.radius * 0.5;
     const pieces = a.radius > 5 ? rng.int(2, 3) : 0;
     deadRocks.push(a.index);
@@ -2402,7 +2425,7 @@ export function createSim({
         index,
         pos: randomUnit(rng, new Vector3()).multiplyScalar(r).add(a.pos), // `a` stays the broken rock even when a piece takes its slot
         radius: r, axis: randomUnit(rng, new Vector3()).toArray(), spin: rng.range(0.3, 1.2),
-        variant: reuse ? asteroids[index].variant : rng.int(0, 5), hp: rockHp(r), hpMax: rockHp(r), alive: true,
+        variant: reuse ? asteroids[index].variant : rng.int(0, 5), satellite: null, hp: rockHp(r), hpMax: rockHp(r), alive: true,
       };
       asteroids[index] = body;
       emit({ type: 'asteroidSpawn', body });
@@ -2837,10 +2860,7 @@ export function createSim({
     const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner }; // before a tank going up reuses the scratch vectors
     if (mine) {
       const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
-      for (const a of rocks) {
-        a.hp -= st.damage;
-        if (a.hp <= 0) shatter(a);
-      }
+      for (const a of rocks) hurtRock(a, st.damage, true, kind);
       const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null));
       for (const s of burnt) markStructure(s, hurtStructure(s, st.damage, kind));
     }
@@ -2968,7 +2988,19 @@ export function createSim({
     sim.ordnance.kill(o);
     emit({ type: 'burst', kind, pos: center.clone(), radius });
     blast(center, radius, damage, owner, damageKind);
-    if (owner === 'player') blastStructures(center, radius, damage, damageKind);
+    if (owner === 'player') {
+      blastStructures(center, radius, damage, damageKind);
+      blastDerelicts(center, radius, damage, damageKind);
+    }
+  }
+
+  /** A blast's damage to the derelict satellites in its radius, falling off as it does for a ship (to its surface). */
+  function blastDerelicts(center, radius, damage, kind = null) {
+    for (const a of asteroids) {
+      if (!a.alive || !a.satellite) continue;
+      const d = Math.max(0, a.pos.distanceTo(center) - a.radius);
+      if (d < radius) hurtRock(a, damage * (1 - (0.5 * d) / radius), true, kind);
+    }
   }
 
   const expireOrdnance = (o) => {
@@ -3049,7 +3081,8 @@ export function createSim({
    * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
    * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props, structures and big
-   * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure. A
+   * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure or a
+   * derelict satellite. A
    * missile a flare lured has no foe left: an enemy one goes off on the player's flare (see soakOrdnance) or with it,
    * the player's goes with the elite's flare that took it.
    */
@@ -3100,7 +3133,7 @@ export function createSim({
           const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
           markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
           breachTarget(s, o.breachFactor, o.breachTime, at);
-        }
+        } else if (met.satellite && o.owner === 'player') hurtRock(met, o.damage, true, o.damageKind);
       }
     });
   }

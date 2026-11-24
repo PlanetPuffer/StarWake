@@ -10,6 +10,8 @@ import { ROLE_STATS } from '../sim/ai.js';
 import { bossParts, partPoses } from '../sim/bossparts.js';
 import { buildShipMesh } from './ships.js';
 import { sitesGeometry } from './sites.js';
+import { satelliteGeometry } from './satellites.js';
+import { SATELLITE_DESIGNS } from '../gen/satellites.js';
 
 const SCAN = 32; // looks tried for a role's designs; every role's come up well within it
 const designCache = new Map();
@@ -28,7 +30,7 @@ function designLooks(role) {
 }
 
 /** How many designs the Encounters tab steps through for `id` (1 for a structure). */
-export const encounterDesigns = (id) => (Object.hasOwn(STRUCTURES, id) ? 1 : designLooks(id).length);
+export const encounterDesigns = (id) => (id === 'derelict' ? SATELLITE_DESIGNS.length : Object.hasOwn(STRUCTURES, id) ? 1 : designLooks(id).length);
 
 /** An enemy of `role` in look `look`, as the sim builds it (see addEnemy), with a boss's parts seated on it. */
 function shipModel(role, look) {
@@ -54,6 +56,16 @@ function shipModel(role, look) {
   return { group, design: plan.design, parts: parts.length };
 }
 
+/** A derelict satellite of the `step`th design (wrapping round them), at a middling size. */
+function derelictModel(step) {
+  const design = SATELLITE_DESIGNS[step % SATELLITE_DESIGNS.length];
+  const mesh = new THREE.Mesh(satelliteGeometry(design).geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.45, side: THREE.DoubleSide }));
+  mesh.scale.setScalar(7);
+  const group = new THREE.Group();
+  group.add(mesh);
+  return { group, design, parts: 0 };
+}
+
 /** A structure of `kind` standing on the origin. */
 function structureModel(kind) {
   const group = new THREE.Group();
@@ -67,7 +79,8 @@ function structureModel(kind) {
  */
 export function encounterModel(id, step) {
   let model;
-  if (Object.hasOwn(STRUCTURES, id)) model = structureModel(id);
+  if (id === 'derelict') model = derelictModel(step);
+  else if (Object.hasOwn(STRUCTURES, id)) model = structureModel(id);
   else {
     const looks = designLooks(id);
     model = shipModel(id, looks[step % looks.length]);

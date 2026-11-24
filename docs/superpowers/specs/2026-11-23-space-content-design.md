@@ -249,7 +249,7 @@ Low. The leviathan (1 head, 12 segments, 4 nodes: 17 ships) is the known heavies
 
 | Thing | Adds | Bound |
 |---|---|---|
-| Derelicts | one InstancedMesh per design, as `asteroids.js` draws rocks: 3 draw calls in all | at most 9 per sector (18 in a salvage field) |
+| Derelicts | one InstancedMesh per design, as `asteroids.js` draws rocks, and one for their lights: 4 draw calls in all (see Built) | at most 9 per sector (18 in a salvage field) |
 | Relay, tender | one ship each (one draw per material) and up to 8 existing mines | one hostile satellite per sector |
 | Needlefin shoal | its fins drawn as one InstancedMesh, not a ship each | one shoal per wave; at most 2 shoals alive anywhere |
 | Veilwing | one ship with a fresnel shimmer material: no extra render pass, no refraction target | wave cap 1 |
@@ -284,6 +284,22 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
 - How the ovarch's glands sit under their plates in the hit order.
 - Debug keys for the new bosses and satellites (the number row is full).
 - Every number marked *(My call)*, tuned in play with the change recorded here.
+
+## Built
+
+### PR 1: derelict satellites
+
+- Numbers as above; none moved in the build.
+- Derelicts ride the rock list: after the rocks, with `satellite` set to their design and no `variant`. They are
+  planned in `gen/satellites.js` from the `satellites` fork, so a sector's rocks, hulks and the rest are unchanged.
+- *(My call, while building)* A derelict meets the player's weapons as the matchup table's `structure` class
+  (explosive ×1.5 and so on), and the player's missiles, flak and mines reach it as they reach a structure; a rock
+  still takes raw damage, and still stops ordnance unhurt. Its entry quotes the hull at radius 7, the middle of
+  4–10.
+- *(My call, while building)* Its drop comes from a fork of its own, `derelict drops`, so breaking one shifts no
+  kill's drop.
+- *(My call, while building)* The blinking lights draw as a fourth InstancedMesh beside the three designs: four draw
+  calls in all, not three.
 
 ## Calls for the owner to check
 
