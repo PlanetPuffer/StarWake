@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, radarText, lockWarning } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, radarText, lockWarning, kitLine, enemyLock } from '../src/ui/hud.js';
 import { createSim } from '../src/sim/world.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -292,4 +292,32 @@ test('the lock warning: LOCK while an enemy locks or paints the player, nothing 
   assert.equal(lockWarning({ lockingPlayer: [] }), '');
   assert.equal(lockWarning({ lockingPlayer: [{ id: 4 }] }), 'LOCK');
   assert.equal(lockWarning({ lockingPlayer: [{ id: 4 }, { id: 5 }] }), 'LOCK');
+});
+
+test("the kit line names a kitted target's rank and kit; a plain ship has none", () => {
+  const sec = (id) => ({ id });
+  assert.equal(kitLine({ elite: true, kit: { primary: { id: 'scatter' }, secondaries: [sec('seeker')], support: null } }), 'ELITE · SCATTER GUN · SEEKER MISSILE');
+  assert.equal(kitLine({ elite: true, kit: { primary: null, secondaries: [sec('lance')], support: null } }), 'ELITE · LANCE');
+  assert.equal(
+    kitLine({ ace: 'VEX', kit: { primary: { id: 'rail' }, secondaries: [sec('swarm'), sec('flak')], support: { id: 'nova' } } }),
+    'ACE · RAIL DRIVER · SWARM POD · FLAK CANNON · NOVA SHIELD',
+  );
+  assert.equal(kitLine({ kit: null }), '');
+  assert.equal(kitLine(null), '');
+});
+
+test('the enemy lock: the first live ship locking the player, and how far the furthest lock or paint has come', () => {
+  const lock = (phase, lockT = 0) => ({ use: 'lock', phase, lockT, stats: { lockTime: 2 }, painted: [], paintT: 0 });
+  const paint = (painted, paintT) => ({ use: 'paint', phase: 'painting', lockT: 0, stats: { paintInterval: 0.5 }, painted, paintT });
+  const ship = (id, ...secondaries) => ({ id, alive: true, kit: { secondaries } });
+  assert.equal(enemyLock({ lockingPlayer: [] }), null);
+  const a = ship(1, lock('locking', 0.5)), b = ship(2, lock('idle'), paint([{}], 0.1));
+  const got = enemyLock({ lockingPlayer: [a, b] });
+  assert.equal(got.ship, a);
+  assert.ok(Math.abs(got.progress - 0.8) < 1e-9, `the paint, 0.4 s of 0.5 in: ${got.progress}`);
+  assert.equal(enemyLock({ lockingPlayer: [ship(3, lock('locked', 2))] }).progress, 1);
+  assert.equal(enemyLock({ lockingPlayer: [ship(4, paint([], 0))] }).progress, 0, 'nothing painted yet');
+  const dead = { ...ship(5, lock('locking', 1)), alive: false };
+  assert.equal(enemyLock({ lockingPlayer: [dead] }), null);
+  assert.equal(enemyLock({ lockingPlayer: [dead, a] }).ship, a);
 });

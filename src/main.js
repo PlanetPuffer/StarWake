@@ -28,7 +28,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, createHud, DOME_DOWN_TEXT, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, createHud, DOME_DOWN_TEXT, enemyLock, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -265,6 +265,11 @@ function route(ev) {
       audio.cloak(ev.on);
       hud.message(ev.on ? 'CLOAKED' : 'VISIBLE', 1.2);
       break;
+    case 'support': // an ace's repair or overdrive starting
+      if (!ev.on) break;
+      if (ev.item === 'repair') audio.repair();
+      else audio.overdrive();
+      break;
     case 'module':
       if (!ev.on) break;
       if (ev.id === 'repair') audio.repair();
@@ -294,6 +299,8 @@ function frame(dt, alpha, interval = null) {
   const sec = p.alive ? p.secondaries[p.selected] : null;
   audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
+  const locked = p.alive ? enemyLock(sim) : null;
+  if (locked) audio.lockWarn(locked.progress);
   hud.update(sim, view, gfx.camera, fps, dt, input);
   hud.setEntry(wash);
   if (probe) recordFrame(interval, performance.now() - t0, events);

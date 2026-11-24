@@ -29,6 +29,8 @@ import { createWarpTunnel } from './warptunnel.js';
 
 const BOOST_SMOOTH = 6;
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
+const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
+const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
 
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
@@ -177,9 +179,24 @@ export function createView(sim, gfx) {
   camera.add(tunnel.object);
   let warping = false;
 
+  /**
+   * A kitted elite's or ace's tell (strobes, the pulsing rim; a flicker as a nova ace's shield nears breaking), and
+   * its support item at work: its guns glowing hot under overdrive (back as built once it ends), green sparks under
+   * repair.
+   */
+  function eliteLook(entry, t, dt) {
+    const { ship, mesh } = entry, kit = ship.kit, sup = kit.support, d = ship.dmg;
+    mesh.userData.setElite(t, kit.novaArmed && d.shield > 0 && d.shield < NOVA_TELL * d.shieldMax);
+    const hot = sup?.id === 'overdrive' && sup.active > 0;
+    if (hot) mesh.userData.setGlow(1 + 0.4 * Math.sin(t * 12));
+    else if (entry.hot) mesh.userData.setGlow(0);
+    entry.hot = hot;
+    if (sup?.id === 'repair' && sup.active > 0 && Math.random() < REPAIR_SPARKS * dt) effects.repairSparks(mesh.position);
+  }
+
   const ships = new Map();
   function addShip(ship) {
-    const mesh = buildShipMesh(ship.plan, ship.palette);
+    const mesh = buildShipMesh(ship.plan, ship.palette, { elite: Boolean(ship.kit) }); // a kitted elite or ace
     root.add(mesh);
     ships.set(ship.id, {
       ship, mesh,
@@ -314,6 +331,7 @@ export function createView(sim, gfx) {
         if (ship.role === 'rammer') mesh.userData.setGlow(ship.ai.charge * (0.6 + 0.4 * Math.sin(time * (8 + ship.ai.charge * 20))));
         else if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
+        if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
       }
 
       const player = sim.player;

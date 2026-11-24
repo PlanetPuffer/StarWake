@@ -133,5 +133,10 @@ it), and add new deferred findings here in the PR that defers them.
 - A boulder's knock is mostly downward, so a low ship it hits may then take crash damage on top of the hit. A design call.
 
 ## Elites 1a (kits) review
-- An elite EMP's wind-up ring is drawn where the elite was when it began, and keeps growing if the elite dies mid-wind; the pulse comes from where it is a second later. 1b's hull tell (strobes, rim pulse) replaces the ring; until then, follow the elite or drop the ring with it.
+- An elite EMP's wind-up ring is drawn where the elite was when it began, and keeps growing if the elite dies mid-wind; the pulse comes from where it is a second later. The ring is the EMP's tell and stays: draw it on the elite, and drop it if the elite dies mid-wind.
 - Test gaps: no test of a kit swarm (paint, LOCK, release after one paint interval) or of a lock held while waiting on KIT_GAP; the DPS rule is tested on kitShot, not measured on the world's spawned bolts; the EMP test's "the player still steers" would pass even with a player stun.
+
+## Elites 1b (support items and tells) review
+- An ace's repair and overdrive play the player's own module sounds at full volume wherever the ace is; they should fall off with distance (audio.repair/overdrive take no gain yet).
+- The player's EMP strips a nova ace's shield with no burst (as an enemy EMP does the player's nova); the nova stays armed and bursts when its regrown shield next breaks. Untested, as is the player's nova breaking it.
+- Test gaps: no test of a kill mid-repair or of an overdrive while stunned; lockWarn is only exercised silent (its tone and throttle untested, and it is not in the "every sound distinct" test); the view's eliteLook (the overdrive glow ending, the nova flicker) has no test.

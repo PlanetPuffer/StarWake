@@ -7,7 +7,7 @@ import { createPrimary } from '../src/sim/guns.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { KIT_GAP, createSim } from '../src/sim/world.js';
+import { ACE_POINTS, ELITE_POINTS, KIT_GAP, NOVA_SCALE, POINTS, createSim } from '../src/sim/world.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { DT, arena, controls, run } from './simkit.js';
 
@@ -395,4 +395,164 @@ test('a glint is called off with the slug when the elite is stunned in it', () =
   }
   assert.ok(glinted, 'it never glinted');
   assert.equal(slugs, 0, 'a stunned elite fired its slug');
+});
+
+// ---- The ace's support item ----
+
+/** A `role` ace `ahead` of the player, held at rest facing it, armed with `support` (and `primary`), at level 3. */
+function aceWith(sim, role, ahead, support, primary = null) {
+  const s = kitted(sim, role, ahead, [], { ace: true });
+  sim.armKit(s.e, { primary, secondaries: [], support, level: 3 });
+  return s;
+}
+
+test('a repair ace heals a share of its hull once it is down to half, then waits out its cooldown', () => {
+  const sim = arena();
+  const s = aceWith(sim, 'frigate', 400, 'repair');
+  const d = s.e.dmg, st = statsFor('repair', 3);
+  d.hull = 0.4 * d.hullMax;
+  const events = stamped(sim, st.duration + 0.2, s.hold);
+  near(d.hull / d.hullMax, 0.4 + st.amount / TUNING_DEFAULTS.playerHull, 'it healed its share');
+  assert.equal(ofType(events, 'support').filter((ev) => ev.id === s.e.id && ev.item === 'repair' && ev.on).length, 1);
+  d.hull = 0.4 * d.hullMax;
+  stamped(sim, 5, s.hold);
+  near(d.hull / d.hullMax, 0.4, 'it healed again inside its cooldown');
+});
+
+test('a repair ace above half its hull does not repair', () => {
+  const sim = arena();
+  const s = aceWith(sim, 'frigate', 400, 'repair');
+  s.e.dmg.hull = 0.6 * s.e.dmg.hullMax;
+  stamped(sim, 2, s.hold);
+  near(s.e.dmg.hull / s.e.dmg.hullMax, 0.6);
+});
+
+test("an overdrive ace fires its primary faster with the player in its sights; each shot hits as hard", () => {
+  const fire = (support) => {
+    const sim = arena();
+    const s = aceWith(sim, 'gunboat', 250, support, 'pulse');
+    let shots = 0, damage = 0;
+    for (let i = 0; i < Math.round(4 / DT); i++) {
+      s.hold();
+      sim.step(DT, controls(sim));
+      for (const ev of sim.drainEvents()) if (ev.type === 'shot' && ev.id === s.e.id) shots++;
+      sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') damage = Math.max(damage, b.damage); });
+    }
+    return { shots, damage, e: s.e };
+  };
+  const plain = fire('bulwark'), driven = fire('overdrive');
+  assert.ok(plain.shots > 10, 'it never fired: ' + plain.shots);
+  const ratio = driven.shots / plain.shots;
+  assert.ok(ratio > 1.45 && ratio < 1.75, 'rate ratio ' + ratio);
+  near(driven.damage, plain.damage, 'its shots hit harder');
+  assert.ok(driven.e.kit.support.active > 0, 'it is no longer running');
+});
+
+test("a bulwark ace's shield holds more and waits long to come back", () => {
+  const sim = arena();
+  const plain = aceWith(sim, 'frigate', 400, 'repair').e, wall = aceWith(sim, 'frigate', -400, 'bulwark').e;
+  const bul = statsFor('bulwark', 3), std = statsFor('standard', 3);
+  near(wall.dmg.shieldMax, plain.dmg.shieldMax * (bul.capacity / std.capacity));
+  near(wall.dmg.shield, wall.dmg.shieldMax);
+  near(wall.dmg.regenRate, plain.dmg.regenRate * (bul.regenRate / std.regenRate));
+  assert.equal(wall.dmg.regenDelay, bul.regenDelay);
+});
+
+test("a nova ace's broken shield bursts once on a player close by, and not again until it is full", () => {
+  const sim = arena();
+  sim.invincible = false;
+  const s = aceWith(sim, 'frigate', 25, 'nova');
+  s.e.stun = 100; // it keeps still and does nothing of its own
+  const d = sim.player.dmg, hp = () => d.shield + d.hull;
+  const hit = () => {
+    s.e.dmg.shield = 1;
+    const to = s.e.flight.position, from = sim.player.flight.position.clone().lerp(to, 0.5);
+    sim.projectiles.spawn({ pos: from, vel: to.clone().sub(from).normalize().multiplyScalar(600), damage: 5, owner: 'player', life: 0.2, radius: 0.6 });
+    const start = hp();
+    const events = stamped(sim, 0.1, s.hold);
+    return { lost: start - hp(), bursts: events.filter((ev) => ev.type === 'burst' && ev.kind === 'nova' && ev.id === s.e.id) };
+  };
+  const first = hit();
+  assert.equal(first.bursts.length, 1, 'no burst');
+  const full = NOVA_SCALE * statsFor('nova', 3).novaDamage * sim.difficulty.damage; // half that at its edge
+  assert.ok(first.lost > full / 2 - 1e-9 && first.lost < full + 1e-9, `its burst: ${first.lost} of ${full}`);
+  assert.equal(hit().bursts.length, 0, 'it burst again before its shield was full');
+  s.e.dmg.shield = s.e.dmg.shieldMax;
+  stamped(sim, DT, s.hold);
+  assert.equal(hit().bursts.length, 1, 'it never re-armed');
+});
+
+// ---- What an elite pays ----
+
+/** `role` killed by the player as `rank` ('elite', 'ace' or a plain ship), `n` times in a sim of `seed`: the kills' points and drops. */
+function killAs(rank, role = 'dart', n = 12, seed = 5) {
+  const sim = arena({}, {}, seed);
+  const points = [], drops = [];
+  for (let i = 0; i < n; i++) {
+    const s = kitted(sim, role, 200 + i * 30, [], { ace: rank === 'ace' });
+    if (rank === 'elite') s.e.elite = true;
+    if (rank === 'plain') s.e.kit = null;
+    sim.comboTimer = 0; // each kill on its own, at combo 1
+    sim.projectiles.spawn({ pos: s.e.flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -600, 0), damage: 1e6, owner: 'player', life: 0.1, radius: 0.6 });
+    for (const ev of stamped(sim, 0.05)) {
+      if (ev.type === 'kill' && ev.role === role) points.push(ev.points);
+      if (ev.type === 'drop') drops.push(ev.kind);
+    }
+  }
+  return { points, drops };
+}
+
+test('an elite always drops a credit chip and scores ELITE_POINTS times its role; an ace ACE_POINTS times', () => {
+  assert.equal(ELITE_POINTS, 2);
+  assert.equal(ACE_POINTS, 3);
+  const elite = killAs('elite'), ace = killAs('ace');
+  assert.deepEqual(elite.points, Array(12).fill(2 * POINTS.dart));
+  assert.deepEqual(elite.drops, Array(12).fill('credits'));
+  assert.deepEqual(ace.points, Array(12).fill(3 * POINTS.dart));
+  assert.deepEqual(ace.drops, Array(12).fill('credits'));
+});
+
+test('a plain kill still scores its points once and only sometimes drops', () => {
+  const plain = killAs('plain', 'dart', 40);
+  assert.deepEqual(plain.points, Array(40).fill(POINTS.dart));
+  assert.ok(plain.drops.length < 30, 'every plain kill dropped: ' + plain.drops.length);
+});
+
+test('a rail ace under overdrive still fires a slug after each glint: a glint is never cut short by the next', () => {
+  const sim = arena();
+  const s = aceWith(sim, 'gunboat', 250, 'overdrive', 'rail');
+  let glints = 0, slugs = 0;
+  for (let i = 0; i < Math.round(6 / DT); i++) {
+    s.hold();
+    sim.step(DT, controls(sim));
+    for (const ev of sim.drainEvents()) {
+      if (ev.id !== s.e.id) continue;
+      if (ev.type === 'glint') glints++;
+      if (ev.type === 'shot') slugs++;
+    }
+  }
+  assert.ok(slugs > 5, `${slugs} slugs`);
+  assert.ok(glints - slugs <= 1, `${glints} glints for ${slugs} slugs`);
+});
+
+test('an overdrive runs its duration and ends; it never starts with the player out of its sights', () => {
+  const sim = arena();
+  const s = aceWith(sim, 'gunboat', 250, 'overdrive', 'pulse');
+  const events = stamped(sim, statsFor('overdrive', 3).duration + 0.5, s.hold).filter((ev) => ev.type === 'support' && ev.id === s.e.id);
+  assert.deepEqual(events.map((ev) => ev.on), [true, false]);
+  near(events[1].at - events[0].at, statsFor('overdrive', 3).duration + DT, 'not its duration'); // it starts a step after it is armed, and ends a step after
+  const away = arena();
+  const a = kitted(away, 'gunboat', 250, [], { ace: true, off: 180 });
+  away.armKit(a.e, { primary: 'pulse', secondaries: [], support: 'overdrive', level: 3 });
+  assert.equal(stamped(away, 2, a.hold).filter((ev) => ev.type === 'support').length, 0, 'it drove with the player behind it');
+});
+
+test('an elite without a kit (a creature in the elite wave) pays as any ship of its role: x2 hull only', () => {
+  const sim = arena();
+  const s = kitted(sim, 'dart', 200, []);
+  s.e.kit = null;
+  s.e.elite = true;
+  sim.projectiles.spawn({ pos: s.e.flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -600, 0), damage: 1e6, owner: 'player', life: 0.1, radius: 0.6 });
+  const kill = stamped(sim, 0.05).find((ev) => ev.type === 'kill');
+  assert.equal(kill.points, POINTS.dart);
 });

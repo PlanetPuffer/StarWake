@@ -27,29 +27,35 @@ export const KIT_DPS = 1.25; // a kit primary deals this many times its role's o
 export const ENEMY_SCALE = Object.freeze({ seeker: 0.8, swarm: 0.75, lance: 0.375, flak: 0.5, mines: 0.4 });
 const KIT_SLOW = 1.5; // an enemy's lock and paint take this many times the player's
 
+/** The support items an ace may carry: two modules and two shields (overdrive only with a roster primary to drive). */
+export const ACE_SUPPORT = Object.freeze(['repair', 'overdrive', 'bulwark', 'nova']);
+
 /**
- * The kit `role` carries, drawn from `rng`: `{ primary, secondaries, level }`, or null for a role with no row (a
- * creature, a boss, a part or a ground target). An elite carries one secondary at ELITE_LEVEL; an `ace` two different
- * ones at ACE_LEVEL, from its row widened with the strafer's and the gunboat's.
+ * The kit `role` carries, drawn from `rng`: `{ primary, secondaries, support, level }`, or null for a role with no row
+ * (a creature, a boss, a part or a ground target). An elite carries one secondary at ELITE_LEVEL and no support item;
+ * an `ace` two different secondaries at ACE_LEVEL, from its row widened with the strafer's and the gunboat's, and
+ * one of ACE_SUPPORT, drawn last.
  */
 export function planKit(rng, role, ace = false) {
   if (!Object.hasOwn(KITS, role)) return null;
   const row = KITS[role];
   const primary = row.primary.length ? rng.pick(row.primary) : null;
-  if (!ace) return { primary, secondaries: [rng.pick(row.secondaries)], level: ELITE_LEVEL };
+  if (!ace) return { primary, secondaries: [rng.pick(row.secondaries)], support: null, level: ELITE_LEVEL };
   const pool = [...new Set([...row.secondaries, ...KITS.strafer.secondaries, ...KITS.gunboat.secondaries])];
   const first = rng.pick(pool);
   const second = rng.pick(pool.filter((id) => id !== first));
-  return { primary, secondaries: [first, second], level: ACE_LEVEL };
+  const support = rng.pick(primary ? ACE_SUPPORT : ACE_SUPPORT.filter((id) => id !== 'overdrive'));
+  return { primary, secondaries: [first, second], support, level: ACE_LEVEL };
 }
 
 /**
  * A kit primary's shot this step: the roster gun's (primaryShot), each projectile dealing KIT_DPS times `roleDps` (the
- * role's own bolt damage per second, the difficulty's in it) shared out over the gun's rate and pellets.
+ * role's own bolt damage per second, the difficulty's in it) shared out over the gun's rate and pellets. `rateMul`
+ * (an ace's overdrive) fires it that much faster, each shot hitting as hard.
  */
-export function kitShot(primary, tuning, roleDps) {
-  const shot = primaryShot(primary, tuning);
-  shot.damage = (KIT_DPS * roleDps * shot.period) / shot.pellets;
+export function kitShot(primary, tuning, roleDps, rateMul = 1) {
+  const shot = primaryShot(primary, tuning, { rateMul });
+  shot.damage = (KIT_DPS * roleDps * shot.period * rateMul) / shot.pellets;
   return shot;
 }
 

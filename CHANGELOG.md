@@ -505,6 +505,21 @@ All notable changes to Starwake are recorded here. The format follows
   - Nothing locks or fires at you while you are cloaked or in a storm, and
     elites take turns: one kit secondary every 1.5 s between them (an ace does
     not wait its turn).
+  - An ace also carries a support item. **Repair** heals over 3 s once it is
+    down to half its hull, with green sparks. **Overdrive** starts once you are
+    in its sights and fires its primary 1.6 times as fast for its run, its
+    guns glowing; a sniper
+    or frigate ace, with no primary, never carries one. The **bulwark** gives
+    it a bigger shield that is slow to come back. The **nova** bursts on you
+    when its shield breaks, and its rim flickers as the shield nears zero.
+  - Elites and aces show it: white wingtip strobes and a rim that pulses
+    brighter. A kitted target's rank and kit are named under its bracket
+    (ELITE · SCATTER GUN · SEEKER MISSILE).
+  - A seeker or swarm locking you is marked with a red chevron over it, or an
+    edge arrow when it is out of view. A warning beep quickens and climbs as
+    its lock closes.
+  - An elite always drops a credit chip and scores twice its role's points;
+    an ace scores three times.
 - **Hazards:** every wild surface now has weather of its own, each told
   before it acts.
   - A desert has sandstorms: walls of dust drifting across the map. Inside one

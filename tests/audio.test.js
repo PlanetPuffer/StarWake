@@ -4,7 +4,7 @@ import { createAudio } from '../src/audio/audio.js';
 
 const METHODS = [
   'resume', 'suspend', 'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setMuted',
-  'lockTick', 'lockTone', 'paint', 'missile', 'setCharge', 'beam', 'flak', 'mineDrop', 'mineArm', 'emp',
+  'lockTick', 'lockTone', 'lockWarn', 'paint', 'missile', 'setCharge', 'beam', 'flak', 'mineDrop', 'mineArm', 'emp',
   'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'heatRoar', 'pickup',
   'setMusic', 'setIntensity', 'flares', 'breach',
 ];
@@ -25,6 +25,7 @@ function exercise(audio) {
     audio.setEngine(0.7, true);
     audio.lockTick(0.5);
     audio.lockTone();
+    audio.lockWarn(0.5);
     audio.paint();
     audio.missile(6);
     audio.setCharge(0.8);
