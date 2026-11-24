@@ -8,12 +8,12 @@ import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progr
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
 
-test('the encounters are 28, in five sections, each once', () => {
+test('the encounters are 30, in five sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Creatures', 'Satellites', 'Ground', 'Bosses']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 28);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 28);
-  assert.deepEqual(ENCOUNTER_SECTIONS[2].ids, ['derelict']);
+  assert.equal(ENCOUNTER_IDS.length, 30);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 30);
+  assert.deepEqual(ENCOUNTER_SECTIONS[2].ids, ['derelict', 'relay', 'tender']);
   assert.deepEqual(ENCOUNTER_SECTIONS[3].ids, ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'tank', 'pod', 'mast', 'silo']);
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('leviathan'));
   for (const id of ['turret', 'coil', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
@@ -100,7 +100,7 @@ test('every entry is complete', () => {
     assert.ok(f.found.places.length > 0 && f.found.places.every((p) => typeof p === 'string' && p), `${id}: found nowhere`);
     assert.ok(Number.isFinite(f.hull) && f.hull > 0 && Number.isFinite(f.shield) && f.shield >= 0, `${id}: stats`);
     // Everything scores but a derelict satellite, which pays in its drop instead.
-    assert.ok(f.section === 'Satellites' ? f.points === 0 : f.points > 0, `${id}: points`);
+    assert.ok(id === 'derelict' ? f.points === 0 : f.points > 0, `${id}: points`);
     assert.equal(f.section, ENCOUNTER_SECTIONS.find((s) => s.ids.includes(id)).title);
   }
   assert.throws(() => encounterFacts('turret'));

@@ -166,6 +166,17 @@ function planWave(rng, mix, size) {
 }
 
 /**
+ * One more group from `mix` for a wave already holding `groups` (a relay's call): a dart pack of DART_PACK, or one of
+ * any other role, a role at its WAVE_CAP in the wave becoming the dart pack.
+ */
+export function extraGroup(rng, mix, groups) {
+  let role = pickRole(rng, mix);
+  const flown = groups.reduce((n, g) => n + (g.role === role ? g.count : 0), 0);
+  if (flown >= (WAVE_CAP[role] ?? Infinity)) role = 'dart';
+  return { role, count: role === 'dart' ? DART_PACK : 1 };
+}
+
+/**
  * Every wave of sector `s` (in `environment`, a `planet` sector or not) as its groups in spawn order: a dart pack
  * of up to three, or one of any other role. A role past its WAVE_CAP, or heavier than what is left of the wave,
  * becomes a dart pack. The sector's `twist` changes it: an elite wave is the last one, ELITE_SHARE of its size with

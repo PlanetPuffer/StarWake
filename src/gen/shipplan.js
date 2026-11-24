@@ -19,6 +19,8 @@ export const ROLE_RADIUS = {
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
+  // The hostile satellites, anchored in space.
+  relay: [8, 9.5], tender: [7, 8.5],
 };
 
 /** Half width and half height of a box, chamfer or cylinder part at ship z, after its taper. */
@@ -1113,6 +1115,42 @@ function radarDesign(r) {
   return { design: 'dish', parts, engines: [], guns: [], foot };
 }
 
+/**
+ * A relay: a dish on a yoke at the head of a long mast, a ring of emitters round the mast's middle and an equipment
+ * block at its foot. No guns. The yoke and the dish turn.
+ */
+function relayDesign(r) {
+  const dish = r.range(3.2, 3.8);
+  const parts = [
+    part('mast', 'cylinder', [0.5, 0.5, 5.6], [0, 0, 0], { rot: UPRIGHT, material: 'dark' }),
+    part('collar', 'ring', [2.6, 2.6, 0.3], [0, -0.4, 0], { rot: UPRIGHT }),
+    part('foot', 'chamfer', [1.8, 1.2, 1.8], [0, -3.1, 0], { material: 'dark' }),
+    part('yoke', 'box', [1.4, 0.3, 0.3], [0, 2.8, 0], { material: 'dark', turns: true }),
+    part('dish', 'ring', [dish, dish, 0.3], [0, 3.8, 0], { rot: [0.35, 0, 0], turns: true }),
+    part('dish', 'disc', [dish * 0.85, dish * 0.85, 0.01], [0, 3.8, 0.05], { rot: [0.35, 0, 0], material: 'accent', turns: true }),
+    spot(0.4, [0, 4.2, -1.3], { turns: true }),
+  ];
+  for (let k = 0; k < 6; k++) { // the emitters, flashing as it calls
+    const a = (k / 6) * Math.PI * 2;
+    parts.push(spot(0.42, [Math.cos(a) * 1.3, -0.4, Math.sin(a) * 1.3]));
+  }
+  return { design: 'relay', parts, engines: [], guns: [] };
+}
+
+/** A mine tender: a squat drum between two rims, a mine rack down each side, and a rack light on top. No guns. */
+function tenderDesign(r) {
+  const W = r.range(3, 3.4);
+  const parts = [
+    part('drum', 'cylinder', [W, W, 2.2], [0, 0, 0], { rot: UPRIGHT }),
+    part('rim', 'ring', [W * 1.05, W * 1.05, 0.3], [0, 1.1, 0], { rot: UPRIGHT, material: 'dark' }),
+    part('rim', 'ring', [W * 1.05, W * 1.05, 0.3], [0, -1.1, 0], { rot: UPRIGHT, material: 'dark' }),
+    part('rack', 'box', [0.4, 1.8, 2.4], [W / 2 + 0.2, 0, 0], { mirror: true, material: 'dark' }),
+    spot(0.5, [0, 1.4, 0]),
+  ];
+  for (const z of [-0.8, 0, 0.8]) parts.push(part('mine', 'sphere', [0.5, 0.5, 0.5], [W / 2 + 0.6, 0.3, z], { mirror: true, material: 'accent' }));
+  return { design: 'tender', parts, engines: [], guns: [] };
+}
+
 /** The designs a role picks from (for tests). */
 export const designsOf = (role) => DESIGNS[role];
 
@@ -1128,6 +1166,7 @@ const DESIGNS = {
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
+  relay: [relayDesign], tender: [tenderDesign],
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];

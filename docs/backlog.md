@@ -154,3 +154,8 @@ it), and add new deferred findings here in the PR that defers them.
 ## Space 1 (derelict satellites) review
 - Test gaps: the renderer's bookkeeping is untested (`asteroids.js` skipping derelicts in its counts and slots, `satellites.js` hiding a broken one, and the order of its lights). The lance's rock pass reaching a derelict is untested; it is the same `hurtRock` call a bolt makes.
 - A derelict breaking still throws debris at half its radius beside its sparks; check in play that it reads as cracking open rather than as a rock breaking.
+
+## Space 2 (hostile satellites) review
+- Test gap: nothing pins that a sector without a hostile satellite plays exactly as before (checked by hand against main over 147 sectors: identical). A golden run per environment would catch a later draw moved onto the main stream.
+- `sim.calls` is read at the start of a step, so a relay killed mid-step still counts for the rest of that step; and `RELAY ACTIVE · REINFORCEMENTS` stays up through the gate phase, when it can no longer call anything.
+- The relay and tender models and their animations are not yet checked in play.

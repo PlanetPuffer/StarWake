@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { ROLE_STATS, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW } from '../sim/world.js';
+import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { MODULE_KEYS, STEER_DEAD_ZONE } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
@@ -206,8 +207,9 @@ const pct = (twist) => `+${TWISTS[twist].reward}%`;
 /** A bounty sector's ace while it flies; undefined before it comes and once it is down. */
 const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);
 
-/** The HUD's radar line: shown while a radar dish stands. */
-export const radarText = (sim) => (sim.radar ? 'RADAR ACTIVE' : '');
+/** The HUD's calls line, by the role standing that calls reinforcements (see the world's refreshCalls). */
+const CALLS_LINES = Object.freeze({ radar: 'RADAR ACTIVE', relay: 'RELAY ACTIVE · REINFORCEMENTS' });
+export const callsText = (sim) => (sim.calls ? CALLS_LINES[sim.calls] : '');
 
 /**
  * The tag under the phase line for the sector's twist, '' with none: its name and what it pays if cleared, a bounty's
@@ -369,6 +371,8 @@ export const targetText = (distance) => `${Math.round(distance)}`;
 /** The messages as the ground targets fall: one down with `left` standing, and the last with the bonus it paid. */
 export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
 export const DOME_DOWN_TEXT = 'SHIELD DOME DOWN · ITS TARGET IS OPEN';
+/** What the HUD says as a hostile satellite falls, by role. */
+export const HOSTILE_DOWN = Object.freeze({ relay: 'RELAY DOWN · REINFORCEMENTS CUT', tender: 'MINE TENDER DOWN' });
 export const objectiveText = (bonus) => `GROUND TARGETS DESTROYED · +${scoreText(bonus)}`;
 /** The descent planet marker's label: the distance to its atmosphere in whole units. */
 export const planetText = (distance) => `PLANET ${Math.round(distance)}`;
@@ -398,7 +402,7 @@ export function createHud(root) {
   const lockMark = svg('polygon', { class: 'lock', points: DIAMOND }, overlay);
   const paintMarks = Array.from({ length: MAX_PAINTS }, () => svg('polygon', { class: 'paint', points: DIAMOND }, overlay));
   const chargeRing = svg('circle', { class: 'charge', r: CHARGE_RING }, overlay);
-  const arrows = Array.from({ length: MAX_ENEMIES }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
+  const arrows = Array.from({ length: MAX_ENEMIES + MAX_HOSTILES }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
   const gateMark = svg('g', { class: 'gate-mark' }, overlay);
   svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
   const gateLabel = svg('text', { y: 26 }, gateMark);
@@ -452,7 +456,7 @@ export function createHud(root) {
   const sector = el('div', 'status-sector', status);
   const phase = el('div', 'status-phase', status);
   const twist = el('div', 'status-twist', status);
-  const radarEl = el('div', 'status-radar', status);
+  const callsEl = el('div', 'status-calls', status);
   // Top right: the score, the combo with the bar that drains over its window, and FPS.
   const board = el('div', 'board', root);
   const score = el('div', 'score', board, '0');
@@ -612,7 +616,7 @@ export function createHud(root) {
       sector.textContent = runLabel(sim);
       phase.textContent = phaseLabel(sim);
       twist.textContent = twistTag(sim);
-      radarEl.textContent = radarText(sim);
+      callsEl.textContent = callsText(sim);
       score.textContent = scoreText(sim.score);
       comboEl.textContent = comboText(sim);
       comboRow.classList.toggle('on', sim.comboTimer > 0);
@@ -653,8 +657,8 @@ export function createHud(root) {
       if (c) { steer.setAttribute('cx', c.x); steer.setAttribute('cy', c.y); }
 
       // One arrow per enemy that flies on its own (a boss's parts ride on it; ground targets have their own markers)
-      // and has shown itself (a dormant mimic has not), as many as the pool holds (a jelly's brood can take the
-      // field past MAX_ENEMIES).
+      // and has shown itself (a dormant mimic has not), as many as the pool holds: MAX_ENEMIES and the sector's
+      // hostile satellite, which counts outside them (a jelly's brood can take the field past that).
       const me = view.poseOf(p);
       let shown = 0;
       for (const e of sim.enemies) {

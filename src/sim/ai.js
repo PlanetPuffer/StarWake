@@ -97,8 +97,12 @@ export const ROLE_STATS = {
   beamtower: { class: 'structure', big: true, hull: 150, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   mortar: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   pointdef: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  radar: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  radar: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, calls: true, flight: FLIGHT_DEFAULTS },
   hive: { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, flight: FLIGHT_DEFAULTS },
+  // The hostile satellites stand outside the waves, `moored`: held where they stand in space, never counted toward
+  // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
+  relay: { class: 'structure', big: true, hull: 200, shield: 60, fireInterval: Infinity, calls: true, moored: true, flight: FLIGHT_DEFAULTS },
+  tender: { class: 'structure', big: true, hull: 160, shield: 30, fireInterval: Infinity, moored: true, flight: FLIGHT_DEFAULTS },
 };
 
 const AIM_TIME = 1.6;          // a sniper aims this long before it fires…
@@ -137,6 +141,10 @@ const MORTAR_REACH = 700;      // a mine mortar lobs at a player this close…
 export const MORTAR_GAP = 3;   // …this often…
 export const MORTAR_MINES = 6; // …while fewer than this many of its own mines are live
 export const MORTAR_FLASH = 0.4; // its mouth flashes this long as a mine leaves it
+export const RELAY_FLASH = 0.5;  // a relay's emitters flash this long each time it calls
+export const TENDER_EVERY = 6;   // a mine tender lays a mine this often…
+export const TENDER_MINES = 8;   // …while fewer than this many of its own are live…
+export const TENDER_TELL = 1;    // …its rack light lit over the last this many seconds before each one leaves
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
 const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last
@@ -836,6 +844,21 @@ function mortar(ship, sim, dt) {
 }
 
 /**
+ * A mine tender lays a mine (`act: 'tend'`) every TENDER_EVERY wherever the player is, while fewer than TENDER_MINES of
+ * its own are live; with that many its next one waits ready. It never moves or fires.
+ */
+function tender(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.timer = Math.max(0, ai.timer - dt);
+  if (ai.timer > 0) return HOLD;
+  let mine = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === ship.id) mine++; });
+  if (mine >= TENDER_MINES) return HOLD;
+  ai.timer = TENDER_EVERY;
+  return { ...HOLD, act: 'tend' };
+}
+
+/**
  * A beam tower: resting, it waits out its timer; then at a visible player within TOWER_RANGE it aims (`act: 'cue'`
  * as it starts) for TOWER_AIM, its aim following them with a lag until it locks for the last TOWER_LOCK, and fires
  * (`act: 'lance'` as it starts; `mode` 'fire': the world burns along the held aim) for TOWER_BURN. Losing sight of
@@ -902,6 +925,8 @@ export function createAiState(role, rng) {
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
   if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };
+  if (role === 'relay') return { flash: 0 };
+  if (role === 'tender') return { timer: rng.range(1, 2) };
   if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1) };
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: 0 }; // turned along `track` to `target` since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4) };
@@ -918,6 +943,11 @@ const BEHAVIOURS = {
   leech, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
+  relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
+    ship.ai.flash = Math.max(0, ship.ai.flash - dt);
+    return HOLD;
+  },
+  tender,
 };
 
 /** What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge ends. */

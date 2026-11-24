@@ -279,13 +279,13 @@ test('while a dish stands, surface groups come 0.6 times as far apart; two dishe
   assert.ok(plain.length >= 8 && plain.every((g) => g >= 6 - DT && g <= 10), plain.map((g) => g.toFixed(2)).join(' '));
   const dishes = [sim.spawnGround('radar', 400, 400, 1, { objective: false }), sim.spawnGround('radar', -400, 400, 2, { objective: false })];
   const quick = gaps(sim, 12);
-  assert.ok(sim.radar);
+  assert.equal(sim.calls, 'radar');
   assert.ok(quick.length >= 8 && quick.every((g) => g >= 3.6 - DT && g <= 6), quick.map((g) => g.toFixed(2)).join(' '));
   dishes[0].alive = false;
   assert.ok(gaps(sim, 6).every((g) => g >= 3.6 - DT && g <= 6), 'one dish standing still counts');
   dishes[1].alive = false;
   const after = gaps(sim, 6);
-  assert.equal(sim.radar, false);
+  assert.equal(sim.calls, null);
   assert.ok(after.every((g) => g >= 6 - DT && g <= 10), after.map((g) => g.toFixed(2)).join(' '));
 });
 

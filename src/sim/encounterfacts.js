@@ -15,6 +15,7 @@ import { ITEMS } from './arsenal.js';
 import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
 import { POINTS, rockHp } from './world.js';
 import { SATELLITE_COUNTS } from '../gen/satellites.js';
+import { HOSTILE_RANGE, RELAY_FROM, TENDER_FIELDS, TENDER_FROM } from './hostiles.js';
 
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
 const ENTRIES = {
@@ -69,6 +70,14 @@ const ENTRIES = {
   derelict: {
     name: 'Derelict satellite', description: 'A dead satellite tumbling through the sector, one white light still blinking. Shoot it open and it leaves a hull patch one time in three, else a credit chip. Its hull grows with its size.',
     tip: 'A short burst opens one. Fly through what it leaves, but the fight comes first: it pays no score.',
+  },
+  relay: {
+    name: 'Relay', description: 'A dish on a mast with a ring of emitters, standing outside the waves. While it stands the sector\'s reinforcements come faster: shorter breaks between waves, groups closer together, one more group a wave, and dart packs while the boss fights.',
+    tip: 'RELAY ACTIVE shows while one stands. Find it and kill it first: a seeker or the rail from range, flak up close.',
+  },
+  tender: {
+    name: 'Mine tender', description: 'A squat drum with mine racks. It never fires, but keeps a loose shell of mines round itself, up to eight, sending one out every few seconds.',
+    tip: 'Its rack light flashes before each mine leaves. Flak through the shell, or the lance or rail from outside it.',
   },
   generator: {
     name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. On a city each one powers a shield dome nearby, which your fire cannot pass while it stands.',
@@ -174,6 +183,8 @@ const DERELICT_SIZE = 7; // the radius a derelict's entry quotes its hull at (th
 
 /** Where an encounter in `section` is met, and from which sector. */
 function foundOf(id, section) {
+  if (id === 'relay') return { from: RELAY_FROM, places: [`Any space sector from sector ${RELAY_FROM}, in about a third of them`, `Standing ${HOSTILE_RANGE.relay.join('–')} from where you arrive`] };
+  if (id === 'tender') return { from: TENDER_FROM, places: [`In ${TENDER_FIELDS.map((e) => ENVIRONMENT_NAMES[e].toLowerCase()).join(' and ')} sectors from sector ${TENDER_FROM}, about a quarter of those without a relay`, 'Out where the fight passes, nearer than a relay stands'] };
   if (section === 'Satellites') {
     const byCount = Object.keys(SATELLITE_COUNTS).sort((a, b) => SATELLITE_COUNTS[b][1] - SATELLITE_COUNTS[a][1]);
     return { from: 1, places: ['Every environment', `Most in a ${ENVIRONMENT_NAMES[byCount[0]].toLowerCase()}, fewest in a ${ENVIRONMENT_NAMES[byCount.at(-1)].toLowerCase()}`, 'Twice as many in a salvage field'] };
