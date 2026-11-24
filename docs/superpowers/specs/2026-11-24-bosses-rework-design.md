@@ -1,10 +1,13 @@
-# The boss rework: the dreadnought and the leviathan
+# The boss rework: the dreadnought, the leviathan, the ringfort and the ovarch
 
-Designed 2026-11-24, from the owner's play. **Approved by the owner on 2026-11-24.** Each choice is marked *(Owner)*
+Designed 2026-11-24, from the owner's play. **Approved by the owner on 2026-11-24**, the dreadnought and the leviathan
+first and the ringfort and the ovarch later the same day, when the owner added them. Each choice is marked *(Owner)*
 when the owner made it and *(My call)* when the designer did; the designer's calls, gathered at the end, were approved
-with the document. Two PRs: the dreadnought, then the leviathan. A builder check after approval settled three of the
-designer's calls, marked so where they stand: the sector each boss is banded at, the coil's form, and where the
-follower sits.
+with the document. Four PRs: the dreadnought, the leviathan, the ringfort, then the ovarch. A builder check after
+approval settled three of the designer's calls, marked so where they stand: the sector each boss is banded at, the
+coil's form, and where the follower sits. A second builder check, on the ringfort's and the ovarch's sections, settled
+four more, marked the same way: the cannon holding fire inside the rings, the lobs' speed and lead, the cloud's puffs,
+and the stream's sweep with its bands.
 
 ## Intent
 
@@ -50,11 +53,46 @@ damage scale, circling each boss for 60 s a phase over six seeds; sector 1's num
     damage. In phase 3 its tail sheds 3 spores as each charge starts.
   - **Measured:** a player who only circles it, at 200 or at 380, takes no damage at all, in any phase.
 
+**Added the same day:** the owner then asked for the ringfort and the ovarch too. *(Owner)*
+
+- "Ovarch and Ringfort? Both feel weak in its offenses? Especially ovarch, what does it do?"
+- On the ringfort: "add the flak cannon kind of weapon in the middle (tho ensure it visually goes well, I am just
+  talking about weapon type)". *(Owner)*
+
+**What the code does today** (read from `src/sim/ai.js`, `src/sim/boss.js`, `src/sim/world.js` and
+`src/gen/shipplan.js` at 81a348b, and measured with the same kind of prototype: a stock Wayfarer at the damage scale
+of the first sector each comes in, the ringfort's 4 (1.18×) and the ovarch's 6 (1.3×), circling for 60 s a phase over
+six seeds):
+
+- **The ringfort** (`ringfort` in `ai.js`; `BOSS_PHASES.ringfort` in `boss.js`):
+  - Its weapons are the 8 turrets on its rings (bolts every 0.9 s, within 60° of their mounts, out to
+    `TURRET_RANGE` 500), the core's pulse while the player is inside its radius (`FORT_PULSE`), and in phase 3 a shell
+    of 6 mines every 8 s, resting 100–170 out.
+  - **The turrets already fire faster as it is hurt.** A phase's `fire` (1, 0.7, 0.5) multiplies the turrets' fire
+    interval (`fireInterval` in `world.js` reads the host's phase), so they fire every 0.9, 0.63 and 0.45 s. The space
+    content design's table writes it "× 0.7" and "× 0.5", which reads as slower but isn't. The owner agreed to
+    "reverse the curve" on that reading; there is nothing to reverse.
+  - **Measured,** circling at 400: the turrets deal about 9, 24 and 27 damage a minute by phase, rising as it is
+    hurt, and the mines and the pulse never reach a player out there. A stock shield soaks all of it: no hull lost in
+    any phase. Circling at 260 deals more (about 24, 54 and 61), and the shield still soaks it.
+  - So the turrets are its one weapon at the range the fight is flown from, and their bolts come as a trickle a
+    shield outlasts.
+- **The ovarch** (`ovarch` in `ai.js`; `sprayAcid`, `layClutch` and `hatchEgg` in `world.js`):
+  - It hangs 260 off the player. It births a needlefin shoal (6 fins) from its sac, holding its next one while a shoal
+    of its own flies. From 60% it lobs 3 eggs every 8 s that hatch 2 spores each after 3 s. From 30% it sprays acid
+    every 6 s, after a 1.2 s tell through which it holds its aim, along its nose in a 20° cone out to 300 from its maw
+    (`ACID_REACH`, so it does reach 260), for `ACID_DAMAGE` 20.
+  - **Measured,** circling at 260: its one shoal lives the whole minute (it births about one a minute) and its runs
+    deal about 100 damage a minute, all of it soaked by the shield. The eggs add nothing measurable. Of its 10 sprays
+    a minute in phase 3, **none lands**: through the tell the player moves out of the cone it holds. No hull is lost
+    in any phase.
+  - So its only attack of its own never lands, and the shoal's hits come too spread out to get past a shield.
+
 ## Goals
 
-1. **Both bosses land real hits on a player who doesn't dodge,** and still let a player who dodges well come through.
-   *(Owner)*
-2. **Health stays as it is:** every hull, shield and guard number of both bosses is unchanged. *(Owner)*
+1. **Every boss here lands real hits on a player who doesn't dodge,** and still lets a player who dodges well come
+   through. *(Owner)*
+2. **Health stays as it is:** every hull, shield and guard number of all four bosses is unchanged. *(Owner)*
 3. **The dreadnought gets a second weapon system:** broadside batteries, and in its later phase missile salvos.
    *(Owner)*
 4. **The leviathan gets ways to hit:** a charge that leads, an acid spit, an acid cloud along its path that hurts a
@@ -62,10 +100,20 @@ damage scale, circling each boss for 60 s a phase over six seeds; sector 1's num
    rest)*
 5. **Measured, not guessed:** a node harness flies scripted players past each boss and holds them inside bands this
    design defines. *(Owner: the test; My call: the pilots and the bands)*
+6. **The ringfort gets a flak cannon in its core:** shells that lead the player and burst round them, from a cannon
+   that is part of the core's design, not a turret stuck on it. With its turrets it gets harder as it is hurt.
+   *(Owner: the cannon, its place and its look; My call: the rest)*
+7. **The ovarch gets real reach:** lobbed acid that bursts into lingering clouds ahead of the player, shoals sent at
+   the player as they are born, eggs that hatch sooner, and in its last phase a long sweeping stream of acid.
+   *(Owner)*
 
 ## Non-goals
 
-- **The other bosses.** The carrier, the ringfort and the ovarch don't change. *(Owner)*
+- **The carrier.** It doesn't change. *(Owner: at first the ringfort and the ovarch were out of scope too; the owner
+  added them the same day.)*
+- **The ringfort's turret curve.** It already quickens as the fort is hurt (see What the code does today), so it
+  stays as it is; the bands below hold the fight to getting harder. *(My call)*
+- **The ringfort's mines.** Phase 3's shell of mines stays as it is. *(Owner)*
 - **Health and phase thresholds.** The phases still begin at 60% and 30% of the hull. *(Owner)*
 - **New player counters.** Flares, the missile warning and the guns are as they are today.
 - **New sounds.** New attacks reuse existing cues (a shot, a missile launch, the acid spray's) unless the builder
@@ -82,10 +130,15 @@ damage scale, circling each boss for 60 s a phase over six seeds; sector 1's num
   anywhere.
 - **A cloud that punishes the fight rather than the chase.** It lies only where the leviathan has just been and fades
   in a few seconds; a player fighting it head-on or from the side never needs to enter it.
+- **A shell that can't be dodged.** The core's cannon glows before each shell, the shell is slow enough to see, and it
+  bursts where the player was going, not where they are: a player who changes course after it leaves is clear.
+- **A sky carpeted in acid.** The ovarch's clouds lie where its lobs burst, ahead of the player, and fade in a few
+  seconds; there are never more than a few at once.
 - **A wall at the first meeting.** The dreadnought is in the boss pool from sector 1 (`BOSS_FROM` in `run.js`: "sectors
-  1 and 2 draw from the gentler two"), so a run meets it in sector 1 or 2, and the leviathan from sector 3. Each is
-  banded at the damage scale of the first sector it can come in (the dreadnought sector 1, 1.0×; the leviathan sector
-  3, 1.12×) against a stock Wayfarer, so a new player's first meeting is the reference. *(My call)*
+  1 and 2 draw from the gentler two"), so a run meets it in sector 1 or 2, the leviathan from sector 3, the ringfort
+  from 4 and the ovarch from 6. Each is banded at the damage scale of the first sector it can come in (the dreadnought
+  sector 1, 1.0×; the leviathan sector 3, 1.12×; the ringfort sector 4, 1.18×; the ovarch sector 6, 1.3×) against a
+  stock Wayfarer, so a new player's first meeting is the reference. *(My call)*
 
 ## Constraints
 
@@ -94,11 +147,17 @@ damage scale, circling each boss for 60 s a phase over six seeds; sector 1's num
 - **Damage scales with the sector's damage scale** (`sim.difficulty.damage`), as every other boss damage does:
   the beam, the bites and the acid already do, and each new source multiplies by it too. With the difficulty curve
   (`2026-11-24-difficulty-curve-design.md`), that scale holds at sector 6's 1.3× from there on, so later sectors
-  are at most 30% (the dreadnought) and 16% (the leviathan) harder through damage than the sector each is banded at.
+  are at most 30% (the dreadnought), 16% (the leviathan) and 10% (the ringfort) harder through damage than the sector
+  each is banded at; the ovarch's sector 6 is already at the top.
 - **Draw cost** (`2026-11-23-space-content-design.md`, Draw cost): nothing may exceed the leviathan's 17 ships.
   - The dreadnought becomes 11 ships: the hull, 4 turrets, 2 vents and 4 batteries. The batteries are one design
     (one look), as its turrets are.
   - The leviathan stays at 17 ships. Its globs and its acid cloud are each one InstancedMesh with a bounded count.
+  - The ringfort stays at 14 ships. Its cannon is part of the core's own plan, not a ship, and its shells are the
+    flak shells already drawn with the ordnance.
+  - The ovarch stays at 9 ships, plus its shoal and eggs as today. Its lobs are drawn with the leviathan's globs and
+    its clouds with the leviathan's puffs, in their pools; its stream is a spray of light particles, as its acid is
+    today.
 - **A new role's checklist** (from the space content design's Constraints): `ROLE_STATS`, `POINTS`, a ship design in
   `shipplan.js`, and an entry in `encounterfacts.js`. A boss part has no section of its own in `ENCOUNTER_SECTIONS`:
   it is listed in its boss's entry, as the vents are.
@@ -109,7 +168,9 @@ damage scale, circling each boss for 60 s a phase over six seeds; sector 1's num
   the dreadnought's.
 - **Seeds:** the parts a boss carries come from its look (`bossParts`), so a given seed's dreadnought keeps its hull,
   turret and vent designs. Its batteries are a new kind, drawn after the others, and the extra draws come from the
-  boss's own streams. Runs are never saved mid-sector, so nothing stored changes.
+  boss's own streams. Runs are never saved mid-sector, so nothing stored changes. The ringfort's cannon takes no
+  draws (its sizes are shares of the core's), so a given seed's ringfort keeps its look; the ovarch's new draws (a
+  lob's spread, if any) come from its own fork ('ovarch').
 - **CHANGELOG `[Unreleased]` entries** in each PR. **Semver: minor** in each (new behaviour, no save or API change).
 
 ## Approaches
@@ -131,6 +192,20 @@ learn for one boss). *(My call)*
 **The leviathan:** the owner chose the acid cloud. The designer chose a leading charge, a spit and a body that hurts,
 so it has a way to hit from each range: far (spit), mid (charge), and touching (bite and body). The cloud punishes
 the one place left, behind it. *(My call)*
+
+**The ringfort's cannon:** the owner chose a flak cannon in the middle. The designer chose how it reads as the
+station's own:
+
+- **A. Cannons built into the core's two caps, picked.** The core's caps (its `tower` parts, above and below) become
+  turning cannon mounts: one weapon, fired from whichever cap is on the player's side. It covers every direction, as
+  the middle of a ring-walled station should, and needs no new ship. *(My call)*
+- B. One cannon on the upper cap. It leaves the lower half of the sky to the turrets alone, so "fly under it" would
+  answer the cannon outright.
+- C. The cannon as a new part (a ship mounted on the core). It would be one more thing to kill, which changes the
+  fort's health, and a mounted turret is what the owner asked it not to look like.
+
+**The ovarch:** the owner chose all four changes. Its lobs are its reach at range, the shoals its reach at middle
+range, and the stream its last phase's answer to a player who stays in front of it. *(Owner)*
 
 ## The design
 
@@ -241,15 +316,137 @@ spoil a salvo. The `broadside` part gets a line of its own, as the vents do.
 **Its entry:** the description names the spit, the cloud and the coil. The tip says to fight it from the side, shoot
 the globs, stay out of its wake, and leave the coil early.
 
+### The ringfort *(PR 3)*
+
+**The core's flak cannon** *(Owner: a flak cannon in the middle, looking the station's own; My call: the rest)*
+
+- **The weapon is the game's flak shell.** The ground "flak gun" fires plain enemy bolts (`gun` in `ai.js`); the
+  bursting shell is the player's flak cannon (`launchFlak` in `world.js`: an ordnance `flak` shell that bursts beside
+  the first foe it passes within its `fuse`, or at the end of its range, hurting everything in its `blast`). Enemies
+  with a flak secondary already fire it. The core's cannon fires that shell, with its `flakFire` and `burst` effects
+  and sounds, so nothing about how a shell flies, bursts or is drawn is new.
+- **It leads and bursts round the player.** Each shell is aimed at the player's intercept at the shell's speed
+  (`leadTarget`), and its life is set to its flight time there, so a shell that meets nothing bursts at the point the
+  player was heading for. Passing within its fuse of the player, it bursts there sooner. A player who holds their
+  course is caught in the burst; one who turns, boosts or brakes after it leaves is clear of it.
+- **Numbers, to be tuned to the bands:** a shell about every **3 s**, times its phase's `fire` (1, 0.7, 0.5: about 3,
+  2.1 and 1.5 s), so it quickens with the turrets as the fort is hurt. Shell speed about **200** (slower than the
+  player's 260, so it can be seen coming), reach about **650**, `blast` about **28**, `fuse` about **10**, damage about
+  **16** times the damage scale (the burst falls off to half at its edge, as every blast does).
+- **When it fires:** while it sees the player (`visible`) within its reach and outside its own radius, in any
+  direction. Inside its radius (inside its rings) a shell would arrive too soon to dodge, and that is the pulse's
+  ground, so the cannon holds there, with the pulse's own gate (`d > ship.radius`). *(My call, from the builder
+  check)* Its clock runs only while it may fire; otherwise it holds a tell's length off, so its glow comes only before
+  a shell it will fire (the rule the sowing keeps).
+- **Its tell:** over the last **0.8 s** before each shell, the firing cap's muzzle glows up, and the barrel is already
+  turned on the player. Then the muzzle flashes as the shell leaves (`flakFire`).
+- **One act a step:** the cannon is an act (`act: 'flak'`) on its own clock. A shell due in a step that pulses or sows
+  goes the step after, as the ovarch's acts do.
+- **Its shells pass its own rings,** as every enemy shot does today (a ring stops the player's fire, not its own fort's).
+
+**The cannon's look** *(Owner: it must look the station's own; My call: how)*
+
+- **In the caps, not on them.** Each of the core's two caps (its `tower` parts, above and below the belt) becomes a
+  cannon mount: an armoured drum seated into the cap, turning about the core's upright axis, with a short, heavy,
+  wide-mouthed barrel that elevates from it (flak's bore, thicker than a turret's bolt gun), a muzzle ring in the
+  belt's glow, and the core's dark banding carried round the drum so it reads as one piece with the core.
+- **It turns to aim:** the drum and barrel are a group of the core's own parts that the renderer faces along the
+  cannon's aim (as `turns` turns the radar's head, but to an aim the sim gives rather than a steady spin). The cap on
+  the player's side of the core's middle plane fires; the other holds its last aim.
+- **One look** for both designs (flat and crossed): no new variant. Its sizes are shares of the core's (`C`, `H`), so it
+  takes no draws. *(My call)*
+- **Hit as the core:** the cannon is the core's own geometry, so a hit on it is a hit on the core, its hit boxes
+  growing only if the drum stands out of today's.
+
+**Its turrets and mines** *(My call)*
+
+- The turret curve stays (0.9, 0.63, 0.45 s): it already quickens as the fort is hurt. Its numbers move only if the
+  bands need them to.
+- Phase 3's mines stay as they are. *(Owner)*
+
+**Its entry:** the description names the core's flak cannon. The tip says its shells burst where you were heading, so
+change course once one leaves, and that its cannon and turrets quicken as it is hurt.
+
+### The ovarch *(PR 4, after the leviathan's acid cloud)*
+
+**Lobbed acid: its reach** *(Owner: lobbed acid bursting into lingering clouds, reusing the leviathan's; My call:
+the numbers)*
+
+- **In every phase,** every few seconds (about **6, 5 and 4 s** by phase) while it sees the player within about
+  **650**, it lobs an acid glob from its maw at where the player will be when it gets there. The lob flies straight
+  (there is no gravity in space) at about **180** and bursts at that point, its life set to its flight time there, or
+  on passing within about **6** of the player.
+- **Its lead follows the player's turn** *(My call, from the builder check)*: it predicts the player's path from their
+  velocity and their present acceleration (how their velocity changed over the last step), not from their velocity
+  alone. A straight-line lead misses a player who is turning: at 180 a lob takes about 1.3 s to reach a player circling
+  at 260 at cruise, and their curving path drifts about 12 from a straight-line intercept; at 500 it is about 2.6 s and
+  25. That is as wide as the cloud, so the lob would never land on the drifters it exists for. Leading along the turn,
+  it bursts where they were going if they hold their turn; one who changes it (tightens, reverses, climbs, boosts or
+  brakes) after the lob leaves is clear of it.
+- **The burst:** a splash of about **10** times the damage scale to a player inside the cloud's radius (about 18) as it
+  bursts, then an **acid cloud** of **7** of the leviathan's puffs (18 across each): one on the point and one about 9
+  out from it along each of the six ways of the burst's own frame, overlapping so they fill a cloud about **36**
+  across with no gaps to slip between. Each fades over the puff's life (about 4 s; it shrinks and thins). Inside, a
+  player takes the leviathan's puff hurt: about 12 a second times the damage scale, once a step however many puffs
+  overlap. *(My call, from the builder check)*
+- **The puff is the leviathan's, unchanged:** its size, life and hurt stay PR 2's, so PR 2's follower band never moves
+  for the ovarch. If the ovarch's bands need more, PR 4 raises its own numbers (the lob's rate, its splash, the puffs
+  a cloud has), never the shared puff's. *(My call, from the builder check)*
+- **It can be shot down:** a lob is the leviathan's `glob` ordnance, larger, so any player shot or blast brings it
+  down; shot down, it bursts where it was hit. Bursting far off, its cloud lies harmlessly there. Flares don't lure
+  it.
+- **Its tell:** its maw glows briefly (about **0.5 s**) before each lob, and the lob glows acid green as it flies, slow
+  enough to watch.
+- **One act a step,** on its own clock, as its other acts are.
+- **Drawn** with the leviathan's globs and puffs, in their pools (`MAX_GLOBS`, `MAX_PUFFS`). One boss flies at a time,
+  so the two never share them. At its fastest (a lob every 4 s, each cloud fading over 4 s) about 2 clouds lie at
+  once, 14 puffs, well inside `MAX_PUFFS`.
+
+**Its shoals, sent at the player** *(Owner)*
+
+- A shoal it births bursts from its sac **already running at the player**: it starts in its run (`SHOAL_RUN`) rather
+  than circling first, its fins aimed at the player as they leave the sac. The sac's 2 s swell is the tell, as now.
+  After that first run the shoal circles and runs as every shoal does.
+
+**Its eggs hatch sooner** *(Owner)*
+
+- `EGG_HATCH` goes from 3 s to about **1.5 s**. They still hatch 100–170 toward the player (they fly faster to get
+  there), so a player has half the time to shoot them.
+
+**Its last phase: a long sweeping stream** *(Owner: the stream; My call: the numbers)*
+
+- The spray becomes a **stream**. Every `spray` seconds (6, as now), after its 1.2 s tell (as now), it streams acid
+  from its maw for about **2.5 s**, out to about **450**.
+- **It sweeps across the player's path:** as the stream starts, its line is aimed about **20°** behind the player along
+  their motion across its view, and it sweeps forward through them at about **30°/s** for its 2.5 s, in the plane
+  holding the line to them and their motion as the stream starts, fixed from then on. A strafer circling at 260 at
+  cruise moves about 13°/s across its view, so the line closes on them at about 17°/s and crosses them about 1.2 s in.
+  No speed along that plane outruns it, and turning back runs into it sooner. The way out is off the plane: a player
+  who turns square to it and boosts is well clear by the time the line comes round. *(My call, from the builder
+  check: the first numbers, 25° at 20°/s, never reached a circling player)*
+- **Damage:** a player the line crosses, within about **4** of it plus their radius, takes about **25** times the
+  damage scale, once a stream, as the dreadnought's beam hurts once a pass. Rocks and hulks stop it, as they stop the
+  beam (a stream that reaches 450 should not reach through a rock; today's 300 spray ignores them).
+- Its maw holds its tell's light through the stream; the stream is drawn as today's acid particles, along the line,
+  for its length.
+
+**Health stays as it is:** hull 1500, its plates and glands as they are. *(Owner)*
+
+**Its entry:** the description names the lobs and their clouds, the shoals sent at you, and the stream. The tip says
+to change course when a lob leaves (or shoot it down), to meet a shoal head-on as it bursts from the sac, and to turn
+square to the stream's sweep and boost.
+
 ### The harness *(Owner: the test; My call: the pilots and the bands)*
 
-A node test for each boss (`tests/dreadnoughtfight.test.js` in PR 1, `tests/leviathanfight.test.js` in PR 2), with
-its pilots and tallies in a test helper beside them.
+A node test for each boss (`tests/dreadnoughtfight.test.js` in PR 1, `tests/leviathanfight.test.js` in PR 2,
+`tests/ringfortfight.test.js` in PR 3, `tests/ovarchfight.test.js` in PR 4), with its pilots and tallies in a test
+helper beside them. PR 3 and PR 4 reuse PR 1's helper and fight, adding their pilots.
 
 **The fight:**
 
 - An empty arena, with the boss spawned at the difficulty of the first sector it comes in (the dreadnought
-  `difficulty(1)`, damage 1.0×; the leviathan `difficulty(3)`, 1.12×), its hull held at each phase in turn, so every
+  `difficulty(1)`, damage 1.0×; the leviathan `difficulty(3)`, 1.12×; the ringfort `difficulty(4)`, 1.18×; the ovarch
+  `difficulty(6)`, 1.3×), its hull held at each phase in turn, so every
   phase is measured and none is skipped by the boss dying.
 - A **stock Wayfarer** (hull 100, standard shield 100), mortal, its hull deepened so it never dies and its losses can
   be counted. Its real shield regenerates, so **hull lost** is what gets past the shield.
@@ -257,20 +454,31 @@ its pilots and tallies in a test helper beside them.
 
 **The pilots:**
 
-- **The strafer:** circles the boss at about 400 (the leviathan: its phase's range) at cruise, never shooting, never
-  reacting to anything. It stands for a player who drifts round a boss and doesn't read the tells.
+- **The strafer:** circles the boss at about 400 (the leviathan: its phase's range; the ovarch: 260, its station) at
+  cruise, never shooting, never reacting to anything. It stands for a player who drifts round a boss and doesn't read
+  the tells.
+- **The far strafer** (ovarch only): the strafer at about 500, well outside the old spray's reach, as a player who
+  hangs back would.
 - **The ace** reads every tell, as a good player does:
   - Dreadnought: as a charge starts, it turns square to the beam's plane (the arc's axis) and boosts until the sweep
     ends. Between beams, it shoots the batteries, the nearest standing one first, keeping its range. It carries
     flares (the flares module at level 1) and throws them when a missile homing on it is close.
   - Leviathan: at a charge it turns across the head's path and boosts. It shoots the globs coming for it, keeps out of
     the cloud, flies off the body, and leaves the coil as it tightens.
+  - Ringfort: circling as the strafer does, as each shell leaves (`flakFire`) it turns square to its own motion and
+    the line to the core, and boosts for about 1.5 s. Between shells it shoots the turrets, the nearest standing one
+    in its view first, keeping its range. It never goes inside the rings.
+  - Ovarch: circling as the strafer does, as each lob leaves it turns square to the lob's line and boosts briefly. It
+    shoots a shoal's fins as they come at it, and the eggs. As the stream starts in phase 3 it turns square to the
+    stream's sweep plane and boosts until the stream ends.
 - **The follower** (leviathan only): sits on its path about 20 behind its last segment (about 100 behind its head),
   outside its body, as a player chasing it would. The cloud's numbers are tuned for a chaser there: the puffs it meets
   are about 1.5–2 s old at the leviathan's weaving speed, so they must still hurt at that age.
 
 **What is tallied:** damage taken (before the shield) and hull lost a minute, each source on its own (the beam's
-passes and how many landed, bolts, missiles, bites, globs, cloud, body).
+passes and how many landed, bolts, missiles, bites, globs, cloud, body; the ringfort's shells fired and how many
+landed, its turrets' bolts, mines and pulses; the ovarch's lobs, their clouds, the shoal, spores, and its streams and
+how many crossed the player).
 
 **The bands, dreadnought** *(My call)*:
 
@@ -292,9 +500,31 @@ passes and how many landed, bolts, missiles, bites, globs, cloud, body).
 | The ace comes through | The ace loses at most **10 hull a minute** in every phase |
 | The coil bites | In phase 3 the strafer loses at least as much hull to the body and the cloud together as in phase 2 |
 
-**Why these numbers:** a first-meeting fight with either boss runs about one and a half to two minutes for a stock
-Wayfarer. At 40 a minute the strafer loses most or all of its 100 hull in a fight; at 10 a minute the ace finishes
-with most of it. Today the strafer loses 0 against both. *(My call)*
+**The bands, ringfort** *(My call)*:
+
+| Band | Holds (sector 4, stock Wayfarer) |
+|---|---|
+| A drifter loses its ship | The strafer loses at least **40 hull a minute**, averaged over the three phases |
+| The cannon lands on a drifter | At least **50%** of the shells fired at the strafer hurt it, in every phase |
+| A dodge works | At most **15%** of the shells fired at the ace hurt it |
+| The ace comes through | The ace loses at most **10 hull a minute** in every phase |
+| Hurt, it gets harder | The strafer loses at least as much hull in phase 3 as in phase 2, and in phase 2 as in phase 1 |
+
+**The bands, ovarch** *(My call)*:
+
+| Band | Holds (sector 6, stock Wayfarer) |
+|---|---|
+| A drifter loses its ship | The strafer loses at least **40 hull a minute**, averaged over the three phases |
+| Hanging back doesn't save you | The far strafer loses at least **25 hull a minute**, averaged over the three phases |
+| The ace comes through | The ace loses at most **10 hull a minute** in every phase |
+| The stream lands on a drifter | It crosses the strafer on at least **50%** of its streams |
+| A dodge works | It crosses the ace on at most **15%** of its streams |
+| The stream bites | In phase 3 the strafer loses at least as much hull as in phase 2 |
+
+**Why these numbers:** a first-meeting fight with any of these bosses runs about one and a half to two minutes for a
+stock Wayfarer. At 40 a minute the strafer loses most or all of its 100 hull in a fight; at 10 a minute the ace
+finishes with most of it. Today the strafer loses 0 against all four. The ovarch's far strafer is held lower (25):
+hanging back should cost, but a player out there also deals less. *(My call)*
 
 **Watched failing first:** each PR's harness is written and run against today's boss before anything changes. The
 strafer bands fail there, and the PR records the before and after numbers.
@@ -303,7 +533,8 @@ The test prints its table (pilot, phase, each source's damage and hull lost a mi
 
 ## Delivery
 
-Two PRs, the dreadnought first. *(Owner)*
+Four PRs, the dreadnought first. *(Owner: the order of the first two; My call: the ringfort and the ovarch after
+them)*
 
 1. **Bosses 1: the dreadnought reworked:** the tracking beam, the broadside batteries (role, design, mounts, AI,
    entry), the salvos, the wider last phase; its harness and bands; the existing dreadnought and variant tests
@@ -311,6 +542,12 @@ Two PRs, the dreadnought first. *(Owner)*
 2. **Bosses 2: the leviathan reworked:** the leading charge, the spit, the acid cloud, the body's hurt, the coil; its
    harness and bands; its entry; CHANGELOG entries; a "Built: PR 2" section here. Built in a separate session after
    PR 1 merges. *(Owner)*
+3. **Bosses 3: the ringfort reworked:** the core's flak cannon (its act, its shells, its look in the caps, its tell),
+   the turret curve checked against the bands; its harness and bands; its entry; the Encounters show still staging it
+   at every variant; CHANGELOG entries; a "Built: PR 3" section here. It needs PR 1's harness, and merges after PR 1.
+4. **Bosses 4: the ovarch reworked:** the lobs and their clouds, the shoals sent at the player, the sooner hatch, the
+   stream; its harness and bands; its entry; CHANGELOG entries; a "Built: PR 4" section here. Built in its own
+   session after PR 2's acid cloud (its puffs and globs) lands on main.
 
 ## Left to the builder
 
@@ -321,13 +558,22 @@ Two PRs, the dreadnought first. *(Owner)*
 - The pilots' exact flying, within what this document says each one does.
 - The glob's and the puff's look (an acid green in the ovarch's acid's colour, if it reads), and whether they need a
   sound.
+- The ringfort's cannon: its drum and barrel's exact shapes in the caps, how the renderer turns the group to its aim,
+  and whether its hit boxes need to grow for the drum.
+- The ovarch's stream: its sweep's plane when the player is still (no motion to sweep along: a plane through the line
+  to them, drawn from its own fork), and its particles.
+- How the ovarch's lead reads the player's acceleration (the velocity change over the last step, or a short average
+  of it), within what its section says.
 - Anything marked *(My call)*, changed with a reason in the PR.
 
 ## Calls the owner approved
 
-Decided by the owner and not repeated here: just these two bosses; health stays; the dreadnought's batteries, then
-missile salvos in its later phase; the leviathan's acid cloud behind it; a node harness with a strafer and a good
-dodger; two PRs, the dreadnought first.
+Decided by the owner and not repeated here: at first just the dreadnought and the leviathan, then the ringfort and
+the ovarch added; health stays; the dreadnought's batteries, then missile salvos in its later phase; the leviathan's
+acid cloud behind it; a node harness with a strafer and a good dodger; the dreadnought first. On the ringfort: a flak
+cannon in its middle, looking the station's own; its mines stay; its turrets faster as it is hurt. On the ovarch:
+lobbed acid bursting into lingering clouds (the leviathan's), shoals sent at the player as they are born, eggs that
+hatch sooner, a long sweeping stream in phase 3, health as it is.
 
 The designer's calls, approved with the document on 2026-11-24:
 
@@ -347,3 +593,19 @@ The designer's calls, approved with the document on 2026-11-24:
 9. **Semver:** minor, in each PR.
 10. **The coil** is the head, body and fresh cloud sweeping round the player in a tight boosted circle, not a ring of
     body: the body is too short and the boss is at its ship bound.
+11. **The ringfort's turret curve stays:** the owner agreed to reverse it on the reading that it slowed, but it
+    already quickens (0.9, 0.63, 0.45 s), which is what was asked for.
+12. **The ringfort's cannon** is built into both of the core's caps, one weapon fired from the cap on the player's side;
+    a flak shell (the player's flak cannon's) about every 3 s times the phase's `fire`, at about 200, reaching about
+    650, bursting at the player's intercept; a 0.8 s muzzle glow as its tell; holding fire inside its radius (the
+    pulse's ground); one look, no draws.
+13. **The ovarch's lobs** in every phase, about every 6, 5 and 4 s, out to about 650, at about 180, leading along the
+    player's turn: the leviathan's glob, larger, bursting into 7 of its unchanged puffs packed about 36 across; they
+    can be shot down.
+14. **The ovarch's shoal** starts in its run as it is born; **its eggs** hatch after about 1.5 s.
+15. **The ovarch's stream:** about 2.5 s long, out to about 450, sweeping from 20° behind the player along their
+    motion at about 30°/s in a plane fixed as it starts, about 25 once a stream; rocks stop it; it has bands of its own
+    for landing and for the dodge.
+16. **The harness** for both: their first sectors (the ringfort 4, the ovarch 6); the ovarch's strafer at its 260 and
+    a far strafer at 500; the bands above.
+17. **Semver:** minor, in PRs 3 and 4 too.
