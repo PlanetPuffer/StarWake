@@ -301,6 +301,24 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
 - *(My call, while building)* The blinking lights draw as a fourth InstancedMesh beside the three designs: four draw
   calls in all, not three.
 
+### PR 2: hostile satellites
+
+- Numbers as above, but for these, settled while building:
+  - *(My call)* A tender's mines live 60 s, not an enemy mine's 25: at one every 6 s a 25 s life holds about four,
+    and the shell of 8 could never fill. They stay laid when it dies.
+  - *(My call)* A tender stands 250–450 from the start ("where a fight tends to pass"); a relay 500–900.
+- The calls rule: roles with `calls: true` (the radar dish, the relay) set `sim.calls`, the first such role standing,
+  which replaces `sim.radar`. The surface director and ground guns read it as before; the space director reads it
+  for the relay's timings. Several never stack.
+- *(My call)* A relay hurries the breather's clock (4 s of it pass in 1.5 s) rather than setting it short, so one
+  killed mid-breather leaves the rest at the plain pace.
+- *(My call)* Both are `moored` (held where they stand, never counted toward MAX_ENEMIES) and `big` (a penetrator
+  breaches them as installations).
+- *(My call)* They stand only in sectors flown wholly in space: a planet sector's legs are separate sims, so one would
+  vanish between legs.
+- Placement, and each relay's extra group, come from the `hostile satellites` fork, so a sector without one is
+  unchanged. A tender's first lay timer draws from the main stream, so a tender sector's later draws shift.
+
 ## Calls for the owner to check
 
 None of these has been put to the owner.

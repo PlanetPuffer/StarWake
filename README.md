@@ -95,6 +95,10 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   drift to you when you fly close. **Derelict satellites** drift among the
   scenery of every space sector (most in a wreck field, twice as many in a
   salvage field): shoot one open for a hull patch or a credit chip.
+- From sector 3 a sector may hold a **hostile satellite**, outside the waves:
+  a **relay** (`RELAY ACTIVE`) speeds the enemy's reinforcements until you
+  kill it, and from sector 5 a **mine tender** keeps a shell of mines round
+  itself in belts and wreck fields.
 - When the run ends (destroyed, or **End run** on the pause screen), the
   summary shows your score, your best, and the credits earned: a tenth of the
   score, 100 per sector cleared, and the chips you picked up.
