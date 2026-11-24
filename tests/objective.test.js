@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BIOMES } from '../src/gen/terrain.js';
 import { createSim, EVENT_TYPES, SURFACE_BONUS } from '../src/sim/world.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
 import { DT, bossAt, controls, run } from './simkit.js';
 
 const surfaceRun = (biome, n, seed = 1, environment = 'belt') =>
@@ -135,4 +136,17 @@ test('a grounded enemy that is not an objective target leaves the objective alon
   for (const e of required) if (e.alive) shootDown(sim, e);
   assert.ok(flak2.alive);
   assert.equal(sim.objective.done, true, 'the objective waits on an optional flak');
+});
+
+test('a city has nothing alive: no hive or mimic on its ground, and no creature among the groups that come', () => {
+  const creature = (role) => ROLE_STATS[role].creature === true;
+  for (const seed of [1, 2, 3, 4, 5]) {
+    for (const environment of ['nebula', 'belt']) { // a nebula's mix is mostly creatures; a belt's has mimics
+      const sim = surfaceRun('city', 8, seed, environment);
+      assert.ok(!sim.enemies.some((e) => e.role === 'hive' || e.role === 'mimic'), `seed ${seed} ${environment}: life on a city's ground`);
+      run(sim, 60, () => { sim.invincible = true; return controls(sim); });
+      for (const e of sim.enemies) assert.ok(!creature(e.role), `seed ${seed} ${environment}: a ${e.role} came to a city`);
+    }
+  }
+  assert.ok(surfaceRun('ice', 8, 1, 'nebula').enemies.some((e) => e.role === 'hive'), 'the wilds still have hives');
 });
