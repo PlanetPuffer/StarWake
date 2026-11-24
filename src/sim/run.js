@@ -470,8 +470,9 @@ const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.tr
 
 /**
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net
- * `credits` a whole number of any sign (a run that spent more than it earned banks less than nothing); the sector at
- * least 1; flags only when true. Null when it is not a record.
+ * `credits` and `fromTwists` whole numbers of any sign (a run that spent more than it earned banks less than nothing,
+ * and an Allied patrol's cut takes from the twists); the sector at least 1; flags only when true. Null when it is not
+ * a record.
  */
 export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
@@ -479,7 +480,7 @@ export function mergeSummary(saved) {
   return {
     score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
-    fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
+    fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: cleanWhole(saved.fromTwists),
     spent: n('spent'), assisted: saved.assisted === true,
   };
 }

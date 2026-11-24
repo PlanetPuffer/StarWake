@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TWISTS, TWIST_IDS, twistReward } from '../src/sim/twists.js';
-import { advanceRun, createRun, endRun, foldLeg, routeCards, runCredits, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, runCredits, sectorOptions } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { createSim } from '../src/sim/world.js';
 import { MAX_WING } from '../src/sim/wing.js';
@@ -66,6 +66,13 @@ test('the run summary shows a cut from twists as a minus', () => {
     fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: -61, spent: 0, assisted: false,
   });
   assert.deepEqual(rows.at(-1), ['From twists', '−61']);
+});
+
+test('a saved summary keeps a cut from twists when it is read back', () => {
+  const patrol = { ...createRun(4), sector: 3, twist: 'patrol', sectorScore: 2000, score: 2000 };
+  const summary = endRun(patrol, left(), startingProgress(1)).summary;
+  assert.equal(summary.fromTwists, -61);
+  assert.deepEqual(mergeSummary(JSON.parse(JSON.stringify(summary))), summary);
 });
 
 // ---- On the route ----
@@ -211,6 +218,11 @@ test('in a planet sector the patrol comes down with you and climbs out with you,
   const orbit = createSim(sectorOptions(foldLeg(down, surface, 'orbit')));
   assert.deepEqual(pilots(orbit), pilots(space), 'the same pilots, and no new patrol in orbit');
   assert.equal(orbit.wing[0].dmg.hull, 21);
+});
+
+test('a patrol arrives only in the first leg: an orbit leg built with no carry brings none', () => {
+  const run0 = { ...createRun(7), sector: 3, planet: true, twist: 'patrol', leg: 'orbit' };
+  assert.equal(createSim(sectorOptions(run0)).wing.length, 0);
 });
 
 test('a patrol wingman lost in space stays lost on the surface and in orbit', () => {

@@ -785,7 +785,7 @@ export function createSim({
   if (stage === 'orbit') enterOrbit();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
   if (sector?.carry) takeCarry(sector.carry);
-  else if (twist === 'patrol') wingArrival(PATROL_WING); // the sector's first leg: the patrol is here as you arrive
+  if (twist === 'patrol' && (stage ?? 'space') === 'space') wingArrival(PATROL_WING); // the sector's first leg: the patrol is here as you arrive
 
   /** How far `p` is from the nearest rock, hulk or prop surface, up to CLEAR_RADIUS. */
   function roomAt(p) {
