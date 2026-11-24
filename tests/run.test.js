@@ -13,7 +13,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 /** A stand-in for a finished sector's sim: only the fields the run reads. */
 const sectorSim = (over = {}) => ({
   score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
-  scan: 0,
+  scan: 0, wing: [], beacon: null,
   player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1, consumables: [], pick: 0, overcharge: 0 },
   ...over,
 });
@@ -396,7 +396,7 @@ test('a leg hands the next one its score, hull (unrepaired), shield, boost, comb
   assert.equal(next.kills, 15);
   assert.equal(next.chips, 75);
   assert.deepEqual(next.carry, {
-    shield: 17, boost: 6, combo: 3, comboTimer: 1.2, flawless: false, loadout: LEG_LOADOUT, novaArmed: false, overcharge: 0, scan: 0,
+    shield: 17, boost: 6, combo: 3, comboTimer: 1.2, flawless: false, loadout: LEG_LOADOUT, novaArmed: false, overcharge: 0, scan: 0, wing: [], beacon: null,
     secondaries: [{ slot: 0, charges: 2, rechargeT: 0.5 }, { slot: 2, charges: 0, rechargeT: 3 }],
     modules: [{ slot: 1, active: 0, cooldown: 7 }],
   });

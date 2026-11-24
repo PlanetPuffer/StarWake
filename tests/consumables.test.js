@@ -102,7 +102,7 @@ test('the carry at launch: up to 3 of each chosen kind you hold, in kind-slot or
 /** A stand-in for a sector's sim as the run reads it, carrying `consumables` with `pick` selected. */
 const flying = ({ consumables = [], pick = 0, overcharge = 0, scan = 0, alive = true } = {}) => ({
   score: 0, kills: 0, cleared: false, chips: 0, bounty: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
-  combo: 1, comboTimer: 0, flawless: true, loadout: mergeLoadout(null), scan,
+  combo: 1, comboTimer: 0, flawless: true, loadout: mergeLoadout(null), scan, wing: [], beacon: null,
   player: {
     alive, dmg: { hull: 50, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], modules: [], selected: 0, novaArmed: false,
     consumables, pick, overcharge,

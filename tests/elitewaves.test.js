@@ -224,7 +224,7 @@ function fakeSim() {
       dmg: { hull: 50, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], modules: [], selected: 0, novaArmed: false,
       consumables: [], pick: 0, overcharge: 0,
     },
-    combo: 1, comboTimer: 0, flawless: true, loadout: null,
+    combo: 1, comboTimer: 0, flawless: true, loadout: null, wing: [], beacon: null,
   };
 }
 
