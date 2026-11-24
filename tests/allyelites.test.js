@@ -215,3 +215,189 @@ test('an elite going down to a surface and back keeps its kit', () => {
   const orbit = createSim(sectorOptions(foldLeg(down, surface, 'orbit')));
   assert.deepEqual(orbit.wing[0].kit.plan, KIT);
 });
+
+// ---- The fire rules: each item at the enemy the elite fights, by the mirror of the enemy elites' ----
+
+/** A quiet arena, you held at the centre, a sitting dart at each of `foes`, and an elite wingman with `kit` at `at`. */
+function armed(kit, { foes = [[0, 0, -300]], at = [0, 0, -60] } = {}) {
+  const sim = arena();
+  hold(sim.player, [0, 0, 0]);
+  const es = foes.map((p) => sittingDart(sim, p));
+  const [w] = sim.callWing({ kit: { ...KIT, ...kit } });
+  hold(w, at);
+  return { sim, w, es, at };
+}
+
+/** Step `seconds` holding you, the wingman and the darts still; `each` runs every step. Returns the events. */
+const fly = ({ sim, w, es, at }, seconds, each = () => {}) => run(sim, seconds, () => {
+  hold(sim.player, [0, 0, 0]);
+  if (w.alive) hold(w, at);
+  for (const e of es) e.flight.velocity.set(0, 0, 0);
+  each();
+  return controls(sim);
+});
+
+/** Every ordnance shot of `owner`'s seen while flying (`look` each step), as it was when first seen. */
+function ordnanceOf(sim, owner) {
+  const last = new Map(), all = [];
+  return {
+    look: () => sim.ordnance.forEachActive((o) => {
+      if (o.owner !== owner || last.get(o) === o.serial) return;
+      last.set(o, o.serial);
+      all.push({ kind: o.kind, target: o.target, source: o.source, breach: o.breachFactor });
+    }),
+    all: () => all,
+  };
+}
+
+test("an elite's seeker locks the enemy it fights, ahead within 600, and its missile is the wing's", () => {
+  const a = armed({ secondaries: ['seeker'] });
+  const ord = ordnanceOf(a.sim, 'wing');
+  fly(a, 3, ord.look);
+  const missiles = ord.all().filter((o) => o.kind === 'missile');
+  assert.ok(missiles.length > 0, 'it fired');
+  assert.ok(missiles.every((m) => m.target === a.es[0] && m.source === a.w.id));
+  assert.equal(a.sim.kitGap, 0, "the wing never takes the enemy elites' turn");
+});
+
+test("an elite's penetrator locks and breaches as yours does", () => {
+  const a = armed({ secondaries: ['penetrator'] });
+  const ord = ordnanceOf(a.sim, 'wing');
+  fly(a, 3, ord.look);
+  const missiles = ord.all().filter((o) => o.kind === 'missile');
+  assert.ok(missiles.length > 0 && missiles.every((m) => m.target === a.es[0] && m.breach > 0));
+});
+
+test("an elite's swarm paints the enemies in its nose and sends its micro-missiles at each", () => {
+  const a = armed({ secondaries: ['swarm'] }, { foes: [[0, 0, -300], [40, 0, -300]] });
+  const ord = ordnanceOf(a.sim, 'wing');
+  fly(a, 4, ord.look);
+  const targets = new Set(ord.all().filter((o) => o.kind === 'missile').map((o) => o.target));
+  assert.deepEqual(targets, new Set(a.es));
+});
+
+test('with no enemy to fight, an elite fires no secondary', () => {
+  for (const id of ['seeker', 'swarm', 'lance', 'flak', 'mines', 'emp']) {
+    const a = armed({ secondaries: [id] }, { foes: [] });
+    const ord = ordnanceOf(a.sim, 'wing');
+    const events = fly(a, 3, ord.look);
+    assert.deepEqual(ord.all(), [], id);
+    assert.ok(!events.some((e) => (e.type === 'beam' || e.type === 'emp') && e.owner === 'wing'), id);
+  }
+});
+
+test("an elite's lance charges with its enemy ahead and burns it, the wing's beam", () => {
+  const a = armed({ secondaries: ['lance'] });
+  const events = fly(a, 3);
+  const beams = events.filter((e) => e.type === 'beam' && e.owner === 'wing');
+  assert.ok(beams.length > 0, 'it fired');
+  const lance = kitSecondaryStats('lance', 3, false, wingGrowth(a.sim.difficulty.damage));
+  assert.ok(a.es[0].dmg.hullMax - a.es[0].dmg.hull >= lance.damage, 'its beam burnt the dart');
+});
+
+test("an elite's flak fires at its enemy dead ahead within 400, and the burst is the wing's", () => {
+  const a = armed({ secondaries: ['flak'] }, { foes: [[0, 0, -250]] });
+  const ord = ordnanceOf(a.sim, 'wing');
+  const events = fly(a, 2, ord.look);
+  assert.ok(ord.all().some((o) => o.kind === 'flak' && o.source === a.w.id));
+  assert.ok(events.some((e) => e.type === 'burst' && e.kind === 'flak'));
+});
+
+test("an elite drops a mine for the enemy it fights behind it, the wing's mine", () => {
+  const a = armed({ secondaries: ['mines'] }, { foes: [[0, 0, 100]] });
+  const ord = ordnanceOf(a.sim, 'wing');
+  fly(a, 2, ord.look);
+  assert.ok(ord.all().some((o) => o.kind === 'mine'));
+});
+
+test("an elite's EMP, once its enemy has sat in the pulse, does what yours does: never to you", () => {
+  const a = armed({ secondaries: ['emp'] }, { foes: [[0, 0, -120]] });
+  const [e] = a.es;
+  e.stun = 0;
+  e.dmg.shield = e.dmg.shieldMax = 50;
+  a.sim.invincible = false;
+  const mine = a.sim.ordnance.spawn({ kind: 'mine', pos: new Vector3(0, 30, 0), vel: new Vector3(), damage: 10, blast: 5, fuse: 1, arm: 100, life: 100, owner: 'player' });
+  const events = fly(a, 2);
+  assert.ok(events.some((ev) => ev.type === 'emp' && ev.owner === 'wing'));
+  const st = statsFor('emp', 3);
+  assert.ok(e.stun > 0 && e.stun <= st.stun, `the dart is stunned: ${e.stun}`);
+  assert.equal(a.sim.player.dmg.shield, a.sim.player.dmg.shieldMax, 'your shield is untouched');
+  assert.ok(mine.active, 'your mine is untouched');
+});
+
+test("an elite's repair starts at half its hull and patches it", () => {
+  const a = armed({ module: 'repair' }, { foes: [] });
+  a.w.dmg.hull = a.w.dmg.hullMax * 0.45;
+  const before = a.w.dmg.hull;
+  const events = fly(a, 2);
+  assert.ok(events.some((ev) => ev.type === 'kitModule' && ev.id === a.w.id && ev.item === 'repair' && ev.on));
+  assert.ok(a.w.dmg.hull > before);
+});
+
+test("an elite's overdrive runs with its enemy in reach ahead, and fires its gun faster", () => {
+  const a = armed({ primary: 'pulse', secondaries: ['mines'], module: 'overdrive' });
+  const period = a.w.kit.primary.shot.period;
+  fly(a, 0.5);
+  assert.ok(a.w.kit.module.active > 0, 'it runs');
+  assert.ok(Math.abs(a.w.kit.primary.shot.period * statsFor('overdrive', 3).rateMul - period) < 1e-9);
+});
+
+test("an elite throws flares at an enemy missile closing on it, and the missile goes for them", () => {
+  const a = armed({ module: 'flares' }, { foes: [] });
+  const m = a.sim.ordnance.spawn({
+    kind: 'missile', pos: new Vector3(0, 0, -160), vel: new Vector3(0, 0, 95), damage: 18, life: 6, turnRate: 1.2, speed: 95,
+    target: a.w, targetId: a.w.id, owner: 'enemy', source: -1,
+  });
+  const events = fly(a, 1);
+  assert.ok(events.some((ev) => ev.type === 'flares' && ev.owner === 'wing' && ev.id === a.w.id));
+  assert.ok(m.lured, 'the missile took a flare');
+});
+
+test("an elite's nova shield bursts as it breaks, hurting the enemies by it and never you", () => {
+  const a = armed({ shield: 'nova' }, { foes: [[20, 0, -60]] });
+  a.sim.invincible = false;
+  hold(a.sim.player, [0, 0, -40]);
+  const [e] = a.es;
+  a.sim.projectiles.spawn({
+    pos: a.w.flight.position.clone().add(new Vector3(0, a.w.radius + 3, 0)), vel: new Vector3(0, -420, 0),
+    damage: a.w.dmg.shield + 1, owner: 'enemy', life: 1, radius: 0.6, source: e.id,
+  });
+  const events = run(a.sim, DT * 2, () => controls(a.sim));
+  assert.ok(events.some((ev) => ev.type === 'burst' && ev.kind === 'nova' && ev.owner === 'wing'));
+  assert.ok(e.dmg.hull < e.dmg.hullMax, 'the dart by it is hurt');
+  assert.equal(a.sim.player.dmg.hull, a.sim.player.dmg.hullMax, 'you are not');
+  assert.equal(a.sim.player.dmg.shield, a.sim.player.dmg.shieldMax);
+});
+
+test("an enemy elite's flares answer a wing missile on it as they do yours", () => {
+  const sim = arena();
+  hold(sim.player, [0, 0, 0]);
+  const e = sim.spawnEnemy('strafer', new Vector3(0, 0, -400));
+  sim.armKit(e, { primary: 'pulse', secondaries: ['flak'], module: 'flares', shield: null, level: 1 });
+  const m = sim.ordnance.spawn({
+    kind: 'missile', pos: new Vector3(0, 0, -250), vel: new Vector3(0, 0, -140), damage: 30, life: 6, turnRate: 2.5, speed: 140,
+    target: e, targetId: e.id, owner: 'wing', source: -1,
+  });
+  const events = run(sim, 0.6, () => {
+    hold(sim.player, [0, 0, 0]);
+    hold(e, [0, 0, -400]);
+    return controls(sim);
+  });
+  assert.ok(events.some((ev) => ev.type === 'flares' && ev.owner === 'enemy'));
+  assert.ok(m.lured || !m.active, 'the wing missile went for the flares');
+});
+
+test("an enemy elite's EMP wipes your side's shots in it, the wing's too", () => {
+  const sim = arena();
+  hold(sim.player, [0, 0, 0]);
+  const e = sim.spawnEnemy('strafer', new Vector3(0, 0, -60));
+  sim.armKit(e, { primary: 'pulse', secondaries: ['emp'], module: 'repair', shield: null, level: 1 });
+  const mine = sim.ordnance.spawn({ kind: 'mine', pos: new Vector3(0, 40, -60), vel: new Vector3(), damage: 10, blast: 5, fuse: 1, arm: 100, life: 100, owner: 'wing' });
+  const events = run(sim, 3, () => {
+    hold(sim.player, [0, 0, 0]);
+    hold(e, [0, 0, -60]);
+    return controls(sim);
+  });
+  assert.ok(events.some((ev) => ev.type === 'emp' && ev.owner === 'enemy'), 'it pulsed');
+  assert.ok(!mine.active, "the wing's mine is gone");
+});

@@ -115,6 +115,9 @@ export const createMind = () => ({ doing: 'escort', foe: null, think: 0, spot: n
 /** Fair game for a wingman: alive, targetable (never hidden), flying (never a ground target or a boss's pinned part). */
 const fair = (e) => targetable(e) && !e.grounded;
 
+/** The enemy `w` fights now (its attacker or its hunt), while it is fair game; null while it flies with you. */
+export const foeOf = (w) => (w.mind.foe && fair(w.mind.foe) ? w.mind.foe : null);
+
 /**
  * How far `e` counts as from wingman `w`, hunting (see hunt), or Infinity when `w` would not hunt it: out of its roam
  * of you, or an ace that is neither your target nor its attacker. Your target counts nearer, and so does an enemy on
@@ -200,7 +203,6 @@ function spotPoint(w, sim, out) {
   if (sim.terrain) out.y = Math.max(out.y, sim.terrain.surfaceAt(out.x, out.z) + w.radius + LOW_CLEARANCE);
   return out;
 }
-
 
 /** A push away from the other wingmen and you within KEEP_APART, added to `out`. */
 function keepApart(w, sim, out) {

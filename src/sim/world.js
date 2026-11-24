@@ -43,7 +43,7 @@ import {
   freighterControls, planCall, planDistress, rescueFor,
 } from './distress.js';
 import {
-  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, planWing, think,
+  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, foeOf, planWing, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import {
@@ -379,6 +379,7 @@ const _mid = new Vector3();
 const _right = new Vector3();
 const _up = new Vector3();
 const _dir = new Vector3();
+const _nose = new Vector3(); // a wingman's nose, as its swarm paints along it
 const _pattern = [];
 const _prevPos = new Vector3();
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
@@ -1080,12 +1081,12 @@ export function createSim({
   /**
    * A flares module's press: `count` flares from `shooter`'s tail, fanned over FLARE_ARC degrees centred on straight
    * back in the wing plane and tilted FLARE_TILT up. The player's throws as many as the pool has room for, and sheds
-   * every latched leech; an elite's throws all or none, and only while FLARE_RESERVE slots stay free for the player's.
-   * Throwing flares is no weapon fire: a running cloak holds. Returns how many were thrown.
+   * every latched leech; an elite's (an enemy's or a wingman's) throws all or none, and only while FLARE_RESERVE slots
+   * stay free for the player's. Throwing flares is no weapon fire: a running cloak holds. Returns how many were thrown.
    */
   function throwFlares(shooter, st, count = st.count) {
     const owner = ownerOf(shooter);
-    if (owner === 'enemy' && sim.flares.max - sim.flares.activeCount - count < FLARE_RESERVE) return 0;
+    if (owner !== 'player' && sim.flares.max - sim.flares.activeCount - count < FLARE_RESERVE) return 0;
     const f = shooter.flight;
     forwardOf(f.quaternion, _fwd);
     rightOf(f.quaternion, _right);
@@ -1120,20 +1121,20 @@ export function createSim({
     });
   }
 
-  /** The first of the player's burning flares the segment p0→p1 passes within `reach` of, or null. */
+  /** The first of your side's burning flares (yours or the wing's) the segment p0→p1 passes within `reach` of, or null. */
   function flareOn(p0, p1, reach) {
     let hit = null;
     sim.flares.forEachAlive((fl) => {
-      if (!hit && fl.owner === 'player' && segmentSphereHit(p0, p1, fl.flight.position, reach) !== null) hit = fl;
+      if (!hit && fl.owner !== 'enemy' && segmentSphereHit(p0, p1, fl.flight.position, reach) !== null) hit = fl;
     });
     return hit;
   }
 
-  /** The nearest burning flare of `owner`'s whose lure radius reaches `pos`, or null. */
+  /** The nearest burning flare of the other side's from `owner` (see rivals) whose lure radius reaches `pos`, or null. */
   function nearestLure(pos, owner) {
     let best = null, bestD = Infinity;
     sim.flares.forEachAlive((fl) => {
-      if (fl.owner !== owner) return;
+      if (!rivals(fl.owner, owner)) return;
       const d = fl.flight.position.distanceTo(pos);
       if (d <= fl.lure && d < bestD) { best = fl; bestD = d; }
     });
@@ -1141,14 +1142,14 @@ export function createSim({
   }
 
   /**
-   * Every homing missile not yet lured, inside the lure radius of a flare of the other side's (an enemy missile the
-   * player's, the player's an elite's), turns for the nearest such flare.
+   * Every homing missile not yet lured, inside the lure radius of a flare of the other side's (an enemy missile yours
+   * or the wing's, yours and the wing's an enemy elite's), turns for the nearest such flare.
    */
   function lureMissiles() {
     if (sim.flares.activeCount === 0) return;
     sim.ordnance.forEachActive((o) => {
       if (o.kind !== 'missile' || o.lured) return;
-      const best = nearestLure(o.pos, o.owner === 'enemy' ? 'player' : 'enemy');
+      const best = nearestLure(o.pos, o.owner);
       if (!best) return;
       o.target = best;
       o.targetId = best.id;
@@ -1163,21 +1164,22 @@ export function createSim({
 
   /**
    * Before the enemies decide, each step: a creature's lure ends with its flare, and a lurable creature not lured,
-   * inside a flare's lure radius, turns for the nearest such flare. One whose flare is gone comes back for the player.
+   * inside a flare's lure radius (yours or the wing's), turns for the nearest such flare. One whose flare is gone comes
+   * back for the player.
    */
   function lureCreatures() {
     for (const e of sim.enemies) {
       if (!lurable(e)) continue;
-      e.ai.lure = lureOf(e) ?? (sim.flares.activeCount > 0 ? nearestLure(e.flight.position, 'player') : null);
+      e.ai.lure = lureOf(e) ?? (sim.flares.activeCount > 0 ? nearestLure(e.flight.position, 'enemy') : null);
       e.ai.lureId = e.ai.lure?.id ?? 0;
     }
   }
 
-  /** A lured creature that reaches its flare burns on it, as a kill of the player's, and the flare goes. */
+  /** A lured creature that reaches its flare burns on it, as a kill of the flare's thrower's (yours or the wing's), and the flare goes. */
   function burnOnLure(e) {
     const fl = lureOf(e);
     if (!fl || e.flight.position.distanceTo(fl.flight.position) > e.radius + FLARE_TOUCH) return false;
-    destroy(e, 'player');
+    destroy(e, credit(fl.owner));
     flareOut(fl, true);
     return true;
   }
@@ -1967,7 +1969,7 @@ export function createSim({
     if (ship === player) {
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       afterPlayerDamage(r);
-    } else if (r.shieldBroken && ship.kit?.novaArmed) enemyNova(ship);
+    } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
     if (ship.role === 'wingman' && source >= 0) {
       ship.attacker = source;
       ship.attackedAt = sim.time;
@@ -2239,14 +2241,13 @@ export function createSim({
     return e.kit?.module?.id === 'overdrive' && e.kit.module.active > 0;
   }
 
-
   /**
    * A kit's module this step. Repair starts once its hull is down to REPAIR_AT and heals the item's share of the
-   * player's hull (as a share of the ship's own) over its duration; overdrive starts with the player seen within
-   * OVERDRIVE_RANGE inside SEEK_CONE and runs the kit primary faster. Each then waits out its cooldown. A nova shield
-   * re-arms once it is full again.
+   * player's hull (as a share of the ship's own) over its duration; overdrive starts with its `prey` (you, seen, for an
+   * enemy; a wingman's enemy; null for none) within OVERDRIVE_RANGE inside SEEK_CONE and runs the kit primary faster.
+   * Each then waits out its cooldown. A nova shield re-arms once it is full again.
    */
-  function stepKitModule(e, able, dt) {
+  function stepKitModule(e, prey, dt) {
     const kit = e.kit, sup = kit.module;
     if (kit.shield === 'nova' && !kit.novaArmed && e.dmg.shield >= e.dmg.shieldMax) kit.novaArmed = true;
     if (sup?.id === 'flares') stepFlareModule(e, sup, dt);
@@ -2263,7 +2264,7 @@ export function createSim({
       return;
     }
     if (sup.cooldown > 0) return;
-    const start = sup.id === 'repair' ? e.dmg.hull <= REPAIR_AT * e.dmg.hullMax : able && inSight(e, OVERDRIVE_RANGE, SEEK_CONE);
+    const start = sup.id === 'repair' ? e.dmg.hull <= REPAIR_AT * e.dmg.hullMax : prey !== null && inSight(e, prey, OVERDRIVE_RANGE, SEEK_CONE);
     if (!start) return;
     sup.active = sup.stats.duration;
     sup.cooldown = sup.stats.duration + sup.stats.cooldown;
@@ -2271,7 +2272,7 @@ export function createSim({
   }
 
   /**
-   * An elite's flares: once one of the player's homing missiles has been within FLARE_WARN of it for FLARE_REACT, it
+   * An elite's flares: once one of the other side's homing missiles has been within FLARE_WARN of it for FLARE_REACT, it
    * throws FLARE_COUNT flares, if it has a throw left, is past FLARE_GAP since its last and is not stunned (a stun starts
    * its reaction over). A throw the pool refuses spends nothing.
    */
@@ -2286,21 +2287,28 @@ export function createSim({
     mod.cooldown = FLARE_GAP;
   }
 
-  /** Is one of the player's homing missiles on `e` (not lured away) within `reach(missile)` of it. */
+  /**
+   * Is one of the other side's homing missiles (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, not
+   * lured away, within `reach(missile)` of it.
+   */
   function missileOn(e, reach) {
+    const side = ownerOf(e);
     let on = false;
     sim.ordnance.forEachActive((o) => {
-      if (!on && o.owner === 'player' && o.kind === 'missile' && !o.lured && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
+      if (!on && rivals(o.owner, side) && o.kind === 'missile' && !o.lured && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
     });
     return on;
   }
 
-  /** A nova ace's shield broke: a burst around it hurts the player close by (NOVA_SCALE of the item's damage). */
-  function enemyNova(e) {
-    const { novaRadius, novaDamage } = e.kit.shieldStats;
+  /**
+   * A nova shield of a kit (an ace's, an elite wingman's) broke: a burst around it hurts the other side close by
+   * (NOVA_SCALE of the item's damage, times its kit's damage scale; see kitDamage).
+   */
+  function kitNova(e) {
+    const { novaRadius, novaDamage } = e.kit.shieldStats, owner = ownerOf(e);
     e.kit.novaArmed = false;
-    emit({ type: 'burst', kind: 'nova', id: e.id, owner: 'enemy', pos: e.flight.position.clone(), radius: novaRadius });
-    blast(e.flight.position, novaRadius, NOVA_SCALE * novaDamage * sim.difficulty.damage, 'enemy', kindOf('nova'), e.id);
+    emit({ type: 'burst', kind: 'nova', id: e.id, owner, pos: e.flight.position.clone(), radius: novaRadius });
+    blast(e.flight.position, novaRadius, NOVA_SCALE * novaDamage * kitDamage(e), owner, kindOf('nova'), e.id);
   }
 
   /** May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the enemy elites' shared one if it shares it. */
@@ -2312,14 +2320,13 @@ export function createSim({
     if (e.kit.shared) sim.kitGap = wait;
   }
 
-
   /** `e`'s kit item for its act (ACT_ITEMS) with a charge, when it may fire one now (kitFree), or null. */
   const actItem = (e) => (e.kit && kitFree(e) ? e.kit.secondaries.find((s) => ACT_ITEMS[e.role]?.includes(s.id) && s.charges > 0) ?? null : null);
 
-  /** The player is within `range` of `e` and inside `cone` degrees of its nose (of its tail, `back`). */
-  function inSight(e, range, cone, back = false) {
+  /** `prey` (the player, or a wingman's enemy) is within `range` of `e` and inside `cone` degrees of its nose (of its tail, `back`). */
+  function inSight(e, prey, range, cone, back = false) {
     const f = e.flight;
-    _v.copy(player.flight.position).sub(f.position);
+    _v.copy(prey.flight.position).sub(f.position);
     const d = _v.length();
     forwardOf(f.quaternion, _fwd);
     if (back) _fwd.negate();
@@ -2345,7 +2352,7 @@ export function createSim({
       if (!e.alive || !kit) continue;
       kit.cool = Math.max(0, kit.cool - dt);
       const able = seen && !(e.stun > 0);
-      stepKitModule(e, able, dt);
+      stepKitModule(e, able ? player : null, dt);
       for (const s of kit.secondaries) {
         if (ACT_ITEMS[e.role]?.includes(s.id)) {
           stepSecondary(s, { held: false, target: null, candidates: NONE }, dt); // it recharges; its act fires it
@@ -2354,7 +2361,7 @@ export function createSim({
         const free = kitFree(e);
         let held = false, answered = false;
         if (s.use === 'lock' || s.use === 'paint') {
-          const rule = able && inSight(e, SEEK_RANGE, SEEK_CONE);
+          const rule = able && inSight(e, player, SEEK_RANGE, SEEK_CONE);
           if (s.phase !== 'idle' && !rule) resetSecondary(s);
           const ready = s.phase === 'locked' || (s.phase === 'painting' && s.painted.length > 0 && s.paintT <= 0);
           held = rule && (s.phase !== 'idle' || (free && s.charges > 0)) && !(ready && free);
@@ -2372,8 +2379,8 @@ export function createSim({
               emit({ type: 'empWind', id: e.id, pos: e.flight.position.clone(), radius: s.stats.radius, wind: EMP_WIND });
             }
           }
-        } else if (s.id === 'flak') held = able && free && s.charges > 0 && inSight(e, FLAK_RANGE, FLAK_CONE);
-        else if (s.id === 'mines') held = able && free && s.charges > 0 && inSight(e, MINE_BEHIND, 90, true);
+        } else if (s.id === 'flak') held = able && free && s.charges > 0 && inSight(e, player, FLAK_RANGE, FLAK_CONE);
+        else if (s.id === 'mines') held = able && free && s.charges > 0 && inSight(e, player, MINE_BEHIND, 90, true);
         const before = s.phase;
         const shot = stepSecondary(s, { held, target: player, candidates: kitTarget }, dt);
         if (before === 'idle' && (s.phase === 'locking' || s.phase === 'painting')) emit({ type: 'lockWarn', id: e.id });
@@ -2381,6 +2388,48 @@ export function createSim({
         if (shot && fireSecondary(e, s.stats, shot)) {
           spendCharge(s);
           if (s.id !== 'emp' || answered) kitFired(e); // a wound-up EMP's gap ran from its wind-up
+        }
+      }
+    }
+  }
+
+  /**
+   * Each elite wingman's kit this step, at the enemy it fights (see foeOf) by the mirror of the enemy elites' rules
+   * (stepEnemyKits), with that enemy in your place: a seeker, penetrator or swarm locks or paints while it sits within
+   * SEEK_RANGE inside SEEK_CONE and lets go once ready (the swarm painting the enemies in its cone, nearest its nose
+   * first); the lance charges the same way and lets go once charged with the enemy inside the aim assist; flak fires at
+   * it within FLAK_RANGE inside FLAK_CONE, a mine drops for it within MINE_BEHIND behind, and an EMP pulses once it has
+   * been within EMP_IN of the pulse's radius for EMP_DWELL, or at once with an enemy missile on the wingman inside it.
+   * With no enemy to fight it fires nothing. A wingman waits only on its own KIT_GAP, with no wind-up and no warning:
+   * nothing of it is aimed at you.
+   */
+  function stepWingKits(dt) {
+    for (const w of sim.wing) {
+      const kit = w.kit;
+      if (!w.alive || !kit) continue;
+      kit.cool = Math.max(0, kit.cool - dt);
+      const foe = foeOf(w);
+      stepKitModule(w, foe, dt);
+      for (const s of kit.secondaries) {
+        const free = kitFree(w) && s.charges > 0;
+        let held = false;
+        if (s.use === 'lock' || s.use === 'paint' || s.use === 'charge') {
+          const rule = foe !== null && inSight(w, foe, SEEK_RANGE, SEEK_CONE);
+          if (s.phase !== 'idle' && !rule) resetSecondary(s);
+          const ready = s.phase === 'locked' || (s.phase === 'painting' && s.painted.length > 0 && s.paintT <= 0)
+            || (s.phase === 'charging' && s.chargeT >= s.stats.chargeTime && inSight(w, foe, s.stats.range, tuning.aimAssist));
+          held = rule && (s.phase !== 'idle' || free) && !(ready && kitFree(w));
+        } else if (s.id === 'emp') {
+          kit.empNear = foe && shipGap(foe, w.flight.position, 0) <= EMP_IN * s.stats.radius ? kit.empNear + dt : 0;
+          held = free && (kit.empNear >= EMP_DWELL || missileOn(w, () => s.stats.radius));
+          if (held) kit.empNear = 0;
+        } else if (s.id === 'flak') held = free && foe !== null && inSight(w, foe, FLAK_RANGE, FLAK_CONE);
+        else if (s.id === 'mines') held = free && foe !== null && inSight(w, foe, MINE_BEHIND, 90, true);
+        const candidates = held && s.use === 'paint' ? swarmCandidates(w, forwardOf(w.flight.quaternion, _nose), s.stats.cone) : NONE;
+        const shot = stepSecondary(s, { held, target: foe, candidates }, dt);
+        if (shot && fireSecondary(w, s.stats, shot)) {
+          spendCharge(s);
+          kitFired(w);
         }
       }
     }
@@ -3637,12 +3686,15 @@ export function createSim({
     return _c.copy(from).lerp(to, a / (a - b)).distanceTo(pos) <= radius;
   }
 
-  /** Enemies inside `coneDeg` of the aim and within targeting range, nearest the aim first (the swarm paints these). */
-  function swarmCandidates(aimDir, coneDeg) {
-    const pos = player.flight.position, cone = coneDeg * DEG;
+  /**
+   * The foes of `shooter`'s side (see foesOf: yours are every enemy, the wing's those off the ground) inside `coneDeg`
+   * of `aimDir` from it and within targeting range, nearest the aim first (the swarm paints these).
+   */
+  function swarmCandidates(shooter, aimDir, coneDeg) {
+    const pos = shooter.flight.position, cone = coneDeg * DEG;
     const found = [];
     if (stormy(pos)) return found;
-    for (const e of sim.enemies) {
+    for (const e of foesOf(ownerOf(shooter))) {
       if (!targetable(e) || stormy(e.flight.position)) continue;
       _v.copy(e.flight.position).sub(pos);
       const d = _v.length();
@@ -3670,7 +3722,7 @@ export function createSim({
         if (stormedNow || stormy(s.painted[k].flight.position)) s.painted.splice(k, 1);
       }
       const lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length;
-      const candidates = held && s.use === 'paint' ? swarmCandidates(controls.aimDir, s.stats.cone) : NONE;
+      const candidates = held && s.use === 'paint' ? swarmCandidates(player, controls.aimDir, s.stats.cone) : NONE;
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (s.painted.length > paintedBefore) emit({ type: 'paint', targetId: s.painted[s.painted.length - 1].id });
@@ -3682,7 +3734,12 @@ export function createSim({
   }
 
   /** Whose a shot `shooter` fires is: the player's, a wingman's (the wing's), or the enemies'. */
-  const ownerOf = (shooter) => (shooter === player ? 'player' : shooter.wing ? 'wing' : 'enemy');
+  function ownerOf(shooter) {
+    return shooter === player ? 'player' : shooter.wing ? 'wing' : 'enemy';
+  }
+
+  /** Are owners `a` and `b` on opposite sides: the enemies against you and the wing. */
+  const rivals = (a, b) => (a === 'enemy') !== (b === 'enemy');
 
   /**
    * `shooter` (the player, or an enemy with a kit) carries out a secondary's shot; false when it couldn't (no room in
@@ -3735,7 +3792,7 @@ export function createSim({
     const f = shooter.flight, owner = ownerOf(shooter), mine = owner === 'player';
     if (dir) _fwd.copy(dir);
     else forwardOf(f.quaternion, _fwd);
-    const t = mine ? player.target : null;
+    const t = mine ? player.target : shooter.wing ? foeOf(shooter) : null; // the aim assist: your target, or a wingman's enemy
     if (t) {
       _v.copy(t.flight.position).sub(f.position);
       const d = _v.length();
@@ -3813,7 +3870,7 @@ export function createSim({
   /** Drop a mine behind `shooter`. At the live limit the oldest one fizzles out to make room. */
   function dropMine(shooter, st, kind) {
     const owner = ownerOf(shooter);
-    roomForMine(owner, owner === 'player' ? st.maxLive : ENEMY_MINES);
+    roomForMine(owner, owner === 'enemy' ? ENEMY_MINES : st.maxLive);
     const f = shooter.flight;
     forwardOf(f.quaternion, _fwd);
     _from.copy(_fwd).multiplyScalar(-shooter.radius * LAUNCH_AHEAD).add(f.position);
@@ -3827,27 +3884,27 @@ export function createSim({
   }
 
   /**
-   * EMP from `shooter`. The player's: enemies in the radius (any part of a boss's hull) lose their shields (back a
-   * regen delay after the stun) and drift, except the boss, which is too big to; their bolts vanish. An enemy's: the
-   * player in it loses the shield (back a regen delay on), and its lock, paint or charge, and its shots in the radius
-   * vanish; it never stuns the player's controls.
+   * EMP from `shooter`. Yours, or an elite wingman's: enemies in the radius (any part of a boss's hull) lose their
+   * shields (back a regen delay after the stun) and drift, except the boss, which is too big to; their bolts vanish.
+   * An enemy's: the player in it loses the shield (back a regen delay on), and its lock, paint or charge, and your
+   * side's shots in the radius (yours and the wing's) vanish; it never stuns the player's controls, nor touches a wingman.
    */
   function pulse(shooter, st) {
-    const c = shooter.flight.position;
-    if (shooter !== player) {
+    const c = shooter.flight.position, owner = ownerOf(shooter);
+    if (owner === 'enemy') {
       if (player.alive && shipGap(player, c, 0) <= st.radius) {
         player.dmg.shield = 0;
         player.dmg.regenTimer = Math.max(player.dmg.regenTimer, player.dmg.regenDelay);
         cancelHolds();
       }
-      sim.projectiles.forEachActive((b) => { if (b.owner === 'player' && b.pos.distanceTo(c) <= st.radius) sim.projectiles.kill(b); });
-      sim.ordnance.forEachActive((o) => { if (o.owner === 'player' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o); });
+      sim.projectiles.forEachActive((b) => { if (b.owner !== 'enemy' && b.pos.distanceTo(c) <= st.radius) sim.projectiles.kill(b); });
+      sim.ordnance.forEachActive((o) => { if (o.owner !== 'enemy' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o); });
       emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner: 'enemy' });
       return;
     }
     for (const e of sim.enemies) {
       if (!e.alive || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome
-      REVEALS[e.role]?.(e, 'player');
+      REVEALS[e.role]?.(e, owner);
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
       if (e !== sim.boss) e.stun = Math.max(e.stun, st.stun);
@@ -3859,7 +3916,7 @@ export function createSim({
       if (o.owner === 'enemy' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o);
     });
     sim.flares.forEachAlive((fl) => { if (fl.owner === 'enemy' && fl.flight.position.distanceTo(c) <= st.radius) flareOut(fl, true); }); // the missiles they lured pop with them
-    emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner: 'player' });
+    emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner });
   }
 
   /** Blast damage (of `kind`, fired by ship `source`) to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
@@ -4193,6 +4250,7 @@ export function createSim({
     });
     stepSecondaries(controls, dt);
     stepEnemyKits(dt);
+    stepWingKits(dt);
     stepCreatures(dt);
     stepRings(dt);
     if (player.alive && !player.unseen) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
