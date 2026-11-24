@@ -363,3 +363,40 @@ test("over a surface, a spore lured to a flare low over the ground reaches it an
     assert.ok(!spore.alive && !fl.alive, `the spore at ${dx},${dz} (flare ${lift} up) never burnt on its flare`);
   }
 });
+
+test('a lured leech that touches you does not latch', () => {
+  const sim = exposed();
+  sim.invincible = true;
+  const fl = flareAt(sim, along(sim, -60), 8);
+  const leech = sim.spawnEnemy('leech', along(sim, 6));
+  run(sim, DT, () => controls(sim));
+  assert.equal(leech.ai.lure, fl, 'not lured');
+  const ev = run(sim, 2, () => controls(sim));
+  assert.equal(ev.filter((e) => e.type === 'leechLatch').length, 0, 'it latched on its way to the flare');
+  assert.notEqual(leech.ai.mode, 'latched');
+});
+
+test('while you are cloaked, a lured leech flies to its flare', () => {
+  const sim = arena({ moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null] });
+  press(sim);
+  const side = rightOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(90); // off the leech's way to you
+  const leech = sim.spawnEnemy('leech', along(sim, -200));
+  const fl = flareAt(sim, along(sim, -200).add(side), 8);
+  const d = leech.flight.position.distanceTo(fl.flight.position);
+  run(sim, 2, () => controls(sim));
+  assert.ok(sim.player.cloaked, 'the cloak dropped: the test proves nothing');
+  assert.equal(leech.ai.lure, fl, 'not lured');
+  assert.ok(leech.flight.position.distanceTo(fl.flight.position) < d - 20, 'it did not make for the flare');
+});
+
+test('a lured creature keeps its first flare when a nearer one comes in reach', () => {
+  const sim = exposed();
+  sim.invincible = true;
+  const first = flareAt(sim, along(sim, 0, 300), 8);
+  const leech = sim.spawnEnemy('leech', along(sim, 0, 200));
+  run(sim, DT, () => controls(sim));
+  assert.equal(leech.ai.lure, first, 'not lured');
+  flareAt(sim, leech.flight.position.clone().add(new Vector3(10, 0, 0)), 8);
+  run(sim, DT, () => controls(sim));
+  assert.equal(leech.ai.lure, first, 'it switched to the nearer flare');
+});
