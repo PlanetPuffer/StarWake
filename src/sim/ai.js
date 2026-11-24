@@ -153,7 +153,8 @@ export const SHOAL_TELL = 0.8;   // …for this long, its fins glinting together
 export const SHOAL_RUN = 2.5;    // …for this long
 const SHOAL_TURN = 0.45;         // radians a second round the player as it circles
 const SHOAL_SPREAD = 14;         // a circling fin keeps this far from its place on the ring, by its slot
-const RUN_PAST = 160;            // a run aims this far beyond where the player was as it started
+const RUN_STAGGER = 0.12;        // on a run each fin leaves the ball this long after the one before, so they stream in a line
+const RUN_NEAR = 30;             // a running fin this close to the player, and past them, flies straight on
 export const RELAY_FLASH = 0.5;  // a relay's emitters flash this long each time it calls
 export const TENDER_EVERY = 6;   // a mine tender lays a mine this often…
 export const TENDER_MINES = 8;   // …while fewer than this many of its own are live…
@@ -858,14 +859,14 @@ function mortar(ship, sim, dt) {
 
 /** A new needlefin shoal of `fins` (its ships), circling round `axis`. Each fin's `ai.shoal` is it. */
 export function createShoal(fins, axis) {
-  const shoal = { fins, axis: axis.clone().normalize(), mode: 'circle', timer: SHOAL_EVERY, angle: 0, run: 0, at: -1, center: new Vector3(), from: new Vector3(), through: new Vector3() };
+  const shoal = { fins, axis: axis.clone().normalize(), mode: 'circle', timer: SHOAL_EVERY, angle: 0, run: 0, at: -1 };
   fins.forEach((f, i) => { f.ai.shoal = shoal; f.ai.slot = i; });
   return shoal;
 }
 
 /**
- * A shoal's clock, run once a step by whichever fin comes first: it circles for SHOAL_EVERY, bunches for SHOAL_TELL
- * at the middle of its live fins, then runs SHOAL_RUN through where the player was as it started (`run` counts them).
+ * A shoal's clock, run once a step by whichever fin flies with it first: it circles for SHOAL_EVERY, bunches for
+ * SHOAL_TELL, then runs SHOAL_RUN (`run` counts them); all the while its place on the ring turns round the player.
  */
 function stepShoal(shoal, sim, dt) {
   if (shoal.at === sim.time) return;
@@ -874,14 +875,9 @@ function stepShoal(shoal, sim, dt) {
   shoal.timer -= dt;
   if (shoal.timer > 0) return;
   if (shoal.mode === 'circle') {
-    const live = shoal.fins.filter((f) => f.alive);
-    shoal.center.set(0, 0, 0);
-    for (const f of live) shoal.center.addScaledVector(f.flight.position, 1 / live.length);
     shoal.mode = 'bunch';
     shoal.timer = SHOAL_TELL;
   } else if (shoal.mode === 'bunch') {
-    shoal.from.copy(shoal.center);
-    shoal.through.copy(target(sim).position);
     shoal.mode = 'run';
     shoal.timer = SHOAL_RUN;
     shoal.run++;
@@ -892,34 +888,41 @@ function stepShoal(shoal, sim, dt) {
 }
 
 /**
- * A needlefin flies with its shoal (see stepShoal): circling, to its place on a ring SHOAL_RANGE round the player
- * (turning round the shoal's axis, each fin a little off by its slot); bunching, to the ball's middle, slowing;
- * running, flat out through the player to RUN_PAST beyond. Lured by a flare it leaves the shoal for it.
+ * Into `out`: shoal `s`'s place on its ring, SHOAL_RANGE round the player and turning round the shoal's axis, with
+ * fin `slot` `spread` times SHOAL_SPREAD off it by its slot (0: the ball, every fin on the one point).
  */
-function needlefin(ship, sim, dt) {
-  const ai = ship.ai, s = ai.shoal, params = ROLE_STATS.needlefin.flight;
-  if (ai.lure) return toLure(ship, sim, 0.3);
-  stepShoal(s, sim, dt);
-  if (s.mode === 'run') {
-    _a.copy(s.through).sub(s.from);
-    if (_a.lengthSq() < 1e-6) _a.set(0, 0, -1);
-    const go = flyTo(ship, sim, _b.copy(s.through).addScaledVector(_a.normalize(), RUN_PAST), params, 0.3);
-    go.boost = true;
-    return go;
-  }
-  if (s.mode === 'bunch') {
-    const go = flyTo(ship, sim, s.center, params, 0.3);
-    go.throttle = 0;
-    return go;
-  }
+function ringPlace(s, sim, slot, spread, out) {
   _a.set(1, 0, 0);
   if (Math.abs(_a.dot(s.axis)) > 0.9) _a.set(0, 1, 0);
   _a.cross(s.axis).normalize();                // u: in the ring's plane
   _b.crossVectors(s.axis, _a);                  // v: the other way in it
-  const a = s.angle, k = ai.slot;
-  const ring = _c.copy(_a).multiplyScalar(Math.cos(a) * SHOAL_RANGE).addScaledVector(_b, Math.sin(a) * SHOAL_RANGE);
-  ring.addScaledVector(s.axis, ((k % 3) - 1) * SHOAL_SPREAD).addScaledVector(_a, (Math.floor(k / 3) - 0.5) * SHOAL_SPREAD);
-  return flyTo(ship, sim, ring.add(target(sim).position), params, 0.6);
+  out.copy(_a).multiplyScalar(Math.cos(s.angle) * SHOAL_RANGE).addScaledVector(_b, Math.sin(s.angle) * SHOAL_RANGE);
+  out.addScaledVector(s.axis, ((slot % 3) - 1) * SHOAL_SPREAD * spread).addScaledVector(_a, (Math.floor(slot / 3) - 0.5) * SHOAL_SPREAD * spread);
+  return out.add(target(sim).position);
+}
+
+/**
+ * A needlefin flies with its shoal (see stepShoal): circling, to its own place on the ring (see ringPlace); bunching,
+ * to the shoal's place itself with the others, so the ball draws tight as it turns; running, leaving the ball
+ * RUN_STAGGER after the fin before it and boosting at the player until it is close and past them, then straight on.
+ * Lured by a flare it leaves the shoal for it.
+ */
+function needlefin(ship, sim, dt) {
+  const ai = ship.ai, s = ai.shoal, f = ship.flight, params = ROLE_STATS.needlefin.flight;
+  if (ai.lure) return toLure(ship, sim, 0.3);
+  stepShoal(s, sim, dt);
+  const ball = () => flyTo(ship, sim, ringPlace(s, sim, 0, 0, _c), params, 0.3);
+  if (s.mode === 'run') {
+    if (ai.run !== s.run) { ai.run = s.run; ai.past = false; }
+    if (SHOAL_RUN - s.timer < ai.slot * RUN_STAGGER) return ball();
+    _a.copy(target(sim).position).sub(f.position);
+    if (!ai.past && _a.length() < RUN_NEAR && _a.dot(f.velocity) < 0) ai.past = true;
+    // Toward the player, the nose leading the path past it by the drift (at a run's speed the path lags the nose).
+    const dir = ai.past ? _b.copy(f.velocity).normalize() : _a.normalize().multiplyScalar(2).sub(_b.copy(f.velocity).normalize()).normalize();
+    return { ...steer(ship, sim, dir, 0.3), throttle: 1, boost: true, fire: false };
+  }
+  if (s.mode === 'bunch') return ball();
+  return flyTo(ship, sim, ringPlace(s, sim, ai.slot, 1, _c), params, 0.6);
 }
 
 /**
@@ -1005,7 +1008,7 @@ export function createAiState(role, rng) {
   if (role === 'battery') return { timer: rng.range(2, 4) };
   if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };
   if (role === 'relay') return { flash: 0 };
-  if (role === 'needlefin') return { shoal: null, slot: 0, nipped: -1, lure: null, lureId: 0 }; // the world joins it to its shoal
+  if (role === 'needlefin') return { shoal: null, slot: 0, nipped: -1, run: -1, past: false, lure: null, lureId: 0 }; // the world joins it to its shoal
   if (role === 'tender') return { timer: rng.range(1, 2) };
   if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1) };
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: 0 }; // turned along `track` to `target` since `since`

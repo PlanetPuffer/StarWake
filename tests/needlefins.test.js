@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { ROLE_STATS, SHOAL_EVERY, SHOAL_RANGE, SHOAL_SIZE, SHOAL_TELL } from '../src/sim/ai.js';
+import { ROLE_STATS, SHOAL_EVERY, SHOAL_RANGE, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL } from '../src/sim/ai.js';
 import { WAVE_WEIGHT, planWaves, roleMix } from '../src/sim/run.js';
-import { FIN_NIP, MAX_ENEMIES, MAX_SHOALS, POINTS, createSim } from '../src/sim/world.js';
+import { FINS_PER_SLOT, FIN_NIP, MAX_ENEMIES, MAX_SHOALS, POINTS, createSim } from '../src/sim/world.js';
+import { MAX_HOSTILES } from '../src/sim/hostiles.js';
 import { DT, controls } from './simkit.js';
 
 const share = (mix, role) => mix.find(([r]) => r === role)?.[1] ?? 0;
@@ -63,7 +64,7 @@ test('a shoal spawns whole, sharing one shoal, its fins a third of a ship each u
   assert.ok(fins.every((f) => f.ai.shoal === fins[0].ai.shoal));
   let n = 0;
   while (sim.spawnEnemy('strafer', new Vector3(n * 40 - 200, 200, -300))) n++;
-  assert.equal(n, MAX_ENEMIES - SHOAL_SIZE / 3, 'a shoal takes the room of two ships');
+  assert.equal(n, MAX_ENEMIES - SHOAL_SIZE / FINS_PER_SLOT, 'a shoal takes the room of two ships');
   const full = ringed();
   for (let i = 0; i < MAX_ENEMIES - 1; i++) full.spawnEnemy('strafer', new Vector3(i * 40 - 200, 200, -300));
   assert.equal(shoalAt(full).length, 0, 'a shoal spawned into room for one ship');
@@ -123,13 +124,132 @@ test('a flare lures fins out of the shoal and burns one for each flare, as kills
   assert.ok(fins.filter((f) => f.alive).every((f) => f.ai.lure === null), 'a fin still chases a burnt flare');
 });
 
-test("a fin's geometry sits inside its collision sphere, and the fins are amber Creatures", async () => {
+test("a fin is drawn from the needlefin's plan at radius 1, so it fills its collision sphere as a ship does; amber Creatures", async () => {
   const { finGeometry } = await import('../src/render/needlefins.js');
+  const { partGeometries } = await import('../src/render/ships.js');
+  const { planShip } = await import('../src/gen/shipplan.js');
   const { typeColor } = await import('../src/gen/palettes.js');
   const { ENCOUNTER_SECTIONS } = await import('../src/sim/encounters.js');
-  const pos = finGeometry().attributes.position;
-  const v = new Vector3();
-  for (let i = 0; i < pos.count; i++) assert.ok(v.fromBufferAttribute(pos, i).length() <= 1 + 1e-6);
+  const furthest = (g) => {
+    const pos = g.attributes.position, v = new Vector3();
+    let r = 0;
+    for (let i = 0; i < pos.count; i++) r = Math.max(r, v.fromBufferAttribute(pos, i).length());
+    return r;
+  };
+  const geo = finGeometry();
+  const plan = planShip(createRng(0), 'needlefin', 1);
+  const expected = Math.max(...plan.parts.flatMap(partGeometries).map(furthest));
+  assert.ok(Math.abs(furthest(geo) - expected) < 1e-6, `drawn ${furthest(geo)}, planned ${expected}`);
+  assert.ok(furthest(geo) > 0.9, 'a fin drawn smaller than it hits');
+  assert.ok(geo.attributes.color, 'painted');
   assert.equal(typeColor('needlefin').name, 'Amber');
   assert.ok(ENCOUNTER_SECTIONS.find((s) => s.title === 'Creatures').ids.includes('needlefin'));
+});
+
+/** The player's hull (the tests hold the shield at 0). */
+const health = (sim) => sim.player.dmg.hull;
+const spread = (fins) => {
+  const live = fins.filter((f) => f.alive);
+  const c = new Vector3();
+  for (const f of live) c.addScaledVector(f.flight.position, 1 / live.length);
+  return Math.max(...live.map((f) => f.flight.position.distanceTo(c)));
+};
+
+test('the ball tightens through the tell: its fins end it closer together than they began it', () => {
+  for (const seed of [1, 2, 3]) {
+    const sim = ringed(4, seed);
+    const fins = shoalAt(sim);
+    const shoal = fins[0].ai.shoal;
+    let first = null, last = null;
+    hold(sim, SHOAL_EVERY + SHOAL_TELL + 0.1, () => {
+      if (shoal.mode !== 'bunch') return;
+      first ??= spread(fins);
+      last = spread(fins);
+    });
+    assert.ok(last < first && last < 12, `seed ${seed}: ${first?.toFixed(1)} → ${last?.toFixed(1)}`);
+  }
+});
+
+test('a run streams through a still player in a line: fins reach and nip you, once each a run, and each run again', () => {
+  for (const seed of [1, 2, 3]) {
+    const sim = ringed(4, seed, false);
+    const fins = shoalAt(sim);
+    const shoal = fins[0].ai.shoal;
+    const nip = FIN_NIP * sim.difficulty.damage;
+    let long = 0, wide = 0, aim = null;
+    const lost = [];
+    let start = health(sim);
+    hold(sim, 2 * (SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN) + 0.2, () => {
+      sim.player.dmg.shield = 0;
+      if (shoal.mode === 'run' && !aim) {
+        const c = new Vector3();
+        for (const f of fins) c.addScaledVector(f.flight.position, 1 / fins.length);
+        aim = sim.player.flight.position.clone().sub(c).normalize();
+      }
+      if (shoal.mode === 'run' && SHOAL_RUN - shoal.timer > 0.5 && SHOAL_RUN - shoal.timer < 0.55) {
+        const c = new Vector3();
+        for (const f of fins) c.addScaledVector(f.flight.position, 1 / fins.length);
+        for (const f of fins) {
+          const d = f.flight.position.clone().sub(c);
+          long = Math.max(long, Math.abs(d.dot(aim)));
+          wide = Math.max(wide, d.addScaledVector(aim, -d.dot(aim)).length());
+        }
+      }
+      if (shoal.mode === 'circle' && aim) { lost.push(start - health(sim)); start = health(sim); aim = null; }
+    });
+    assert.equal(lost.length, 2, `seed ${seed}: ${lost.length} runs`);
+    for (const l of lost) assert.ok(l >= 3 * nip - 1e-6 && l <= SHOAL_SIZE * nip + 1e-6, `seed ${seed}: a run took ${l} (${nip} a nip)`);
+    assert.ok(long > 2 * wide, `seed ${seed}: the run is ${long.toFixed(0)} long and ${wide.toFixed(0)} wide`);
+  }
+});
+
+test('a fin lured off leaves the shoal and does not nip on a run', () => {
+  const sim = ringed(4, 3, false);
+  const fins = shoalAt(sim);
+  const shoal = fins[0].ai.shoal;
+  const far = sim.player.flight.position.clone().add(new Vector3(0, 400, 0));
+  const fl = sim.flares.spawn({ pos: far, vel: new Vector3(), life: 30, lure: 5 });
+  const lured = fins[5];
+  hold(sim, 2, () => { lured.ai.lure = fl; lured.ai.lureId = fl.id; });
+  assert.ok(lured.flight.position.distanceTo(fins[0].flight.position) > 60, 'a lured fin kept with the shoal');
+  shoal.mode = 'run';
+  shoal.timer = SHOAL_RUN;
+  for (const f of fins.slice(0, 5)) f.alive = false;
+  sim.player.dmg.shield = 0;
+  const before = health(sim);
+  hold(sim, 0.3, () => { lured.ai.lure = fl; lured.ai.lureId = fl.id; lured.flight.position.copy(sim.player.flight.position); });
+  assert.equal(health(sim), before);
+});
+
+test('room is counted whole: a fin left of a shoal takes a ship\'s room, and the director holds a shoal until two are free', () => {
+  const sim = ringed();
+  const fins = shoalAt(sim);
+  for (const f of fins.slice(1)) f.alive = false;
+  sim.step(DT, controls(sim));
+  let n = 0;
+  while (sim.spawnEnemy('strafer', new Vector3(n * 40 - 200, 200, -300))) n++;
+  assert.equal(n, MAX_ENEMIES - 1, 'a lone fin left room for a ship more');
+
+  const w = createSim({ seed: 3, environment: 'ringed', sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0, twist: null } });
+  w.invincible = true;
+  for (const e of w.enemies) e.alive = false;
+  w.waves[0].splice(0, w.waves[0].length, { role: 'needlefin', count: 1 });
+  for (let i = 0; i < MAX_ENEMIES - 1; i++) w.spawnEnemy('strafer', new Vector3(i * 40 - 200, 200, -300));
+  for (let i = 0; i < 40 / DT && w.phase !== 'wave'; i++) w.step(DT, controls(w));
+  assert.equal(w.phase, 'wave');
+  hold(w, 3);
+  assert.equal(w.enemies.filter((e) => e.alive && e.role === 'needlefin').length, 0, 'a shoal in room for one');
+  w.enemies.find((e) => e.alive && e.role === 'strafer').alive = false;
+  hold(w, 0.1);
+  assert.equal(w.enemies.filter((e) => e.alive && e.role === 'needlefin').length, SHOAL_SIZE, 'the shoal waited past its room');
+});
+
+test('the HUD has an edge arrow for every flier the field can hold: two full shoals and the ships beside them', async () => {
+  const { ARROWS } = await import('../src/ui/hud.js');
+  const sim = ringed();
+  for (let i = 0; i < MAX_SHOALS; i++) shoalAt(sim, 150 + i * 40);
+  let n = 0;
+  while (sim.spawnEnemy('strafer', new Vector3(n * 40 - 200, 200, -300))) n++;
+  const fliers = sim.enemies.filter((e) => e.alive && !e.mount && !e.grounded).length;
+  assert.ok(ARROWS >= fliers + MAX_HOSTILES, `${ARROWS} arrows for ${fliers} fliers and ${MAX_HOSTILES} hostile`);
 });

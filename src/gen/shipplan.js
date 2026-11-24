@@ -1151,7 +1151,7 @@ function tenderDesign(r) {
   return { design: 'tender', parts, engines: [], guns: [] };
 }
 
-/** A needlefin: a slim silver body, a tall dorsal fin and two swept side fins. (A shoal's fins draw instanced; see render/needlefins.js.) */
+/** A needlefin: a slim silver body, a tall dorsal fin and two swept side fins. (A shoal's fins draw instanced from it; see render/needlefins.js.) */
 function needlefinDesign(r) {
   const L = r.range(2.6, 3.0);
   const parts = [

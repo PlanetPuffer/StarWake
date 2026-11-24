@@ -67,8 +67,11 @@ export const RELAY_BREATHER = 1.5;
 export const RELAY_GAP = Object.freeze([0.6, 1]);
 /** …each wave brings one more group, and in the boss stage it calls a dart pack this often while there is room. */
 export const RELAY_PACK_EVERY = 20;
-/** A needlefin counts this share of a ship toward MAX_ENEMIES (a shoal of six, two), and at most this many shoals live. */
-export const FIN_SHARE = 1 / 3;
+/**
+ * Needlefins take one ship's room toward MAX_ENEMIES for every FINS_PER_SLOT of them, rounded up (a shoal of six, two;
+ * a lone fin left, one), and at most MAX_SHOALS shoals live.
+ */
+export const FINS_PER_SLOT = 3;
 export const MAX_SHOALS = 2;
 /** A fin touching the player on a run nips for this (times the damage scale), once a run. */
 export const FIN_NIP = 4;
@@ -1234,11 +1237,19 @@ export function createSim({
     return null;
   }
 
+  /** The room under MAX_ENEMIES a group of `count` `role` takes: a needlefin group is a whole shoal. */
+  const roomFor = (role, count) => (role === 'needlefin' ? SHOAL_SIZE / FINS_PER_SLOT : count);
+
   /** Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES. */
   function freeEnemies() {
     let n = 0;
-    for (const e of sim.enemies) if (!e.mount && !e.grounded && ROLE_STATS[e.role].moored !== true) n += e.role === 'needlefin' ? FIN_SHARE : 1;
-    return n;
+    let fins = 0;
+    for (const e of sim.enemies) {
+      if (e.mount || e.grounded || ROLE_STATS[e.role].moored === true) continue;
+      if (e.role === 'needlefin') fins++;
+      else n++;
+    }
+    return n + Math.ceil(fins / FINS_PER_SLOT);
   }
 
   /**
@@ -1247,7 +1258,7 @@ export function createSim({
    */
   function spawnShoal(at, quaternion, look) {
     const shoals = new Set(sim.enemies.filter((e) => e.alive && e.role === 'needlefin').map((e) => e.ai.shoal));
-    if (shoals.size >= MAX_SHOALS || MAX_ENEMIES - freeEnemies() < SHOAL_SIZE * FIN_SHARE - 1e-9) return [];
+    if (shoals.size >= MAX_SHOALS || MAX_ENEMIES - freeEnemies() < roomFor('needlefin', 1)) return [];
     const center = at ?? findSpawnPoint();
     if (!center) return [];
     const fins = [];
@@ -2052,7 +2063,7 @@ export function createSim({
         } else if (e.ai.life <= 0) destroy(e, false);
       } else if (e.role === 'needlefin') {
         const s = e.ai.shoal;
-        if (s.mode === 'run' && e.ai.nipped !== s.run && touching(FIN_GAP)) { // once a run, flying on
+        if (s.mode === 'run' && !e.ai.lure && e.ai.nipped !== s.run && touching(FIN_GAP)) { // once a run, flying on
           e.ai.nipped = s.run;
           hurt(player, FIN_NIP * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), false);
         }
@@ -2692,7 +2703,7 @@ export function createSim({
     if (sim.phase !== 'wave') return;
     sim.spawnTimer -= dt;
     const next = queue[0];
-    if (next && sim.spawnTimer <= 0 && MAX_ENEMIES - freeEnemies() >= next.count) {
+    if (next && sim.spawnTimer <= 0 && MAX_ENEMIES - freeEnemies() >= roomFor(next.role, next.count)) {
       const ambush = sim.waveIndex === 0 && twist === 'ambush';
       sim.spawnTimer = ambush ? AMBUSH_GAP : rng.range(...(sim.calls ? RELAY_GAP : GROUP_GAP));
       if (sim.calls) flashCallers();
@@ -2751,7 +2762,7 @@ export function createSim({
     sim.spawnTimer -= dt;
     if (sim.spawnTimer > 0) return;
     nextFlier ??= pickRole(rng, fliers);
-    if (MAX_ENEMIES - freeEnemies() < (nextFlier === 'dart' ? DART_PACK : 1)) return;
+    if (MAX_ENEMIES - freeEnemies() < roomFor(nextFlier, nextFlier === 'dart' ? DART_PACK : 1)) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
     nextFlier = null;
     sim.spawnTimer = rng.range(...SURFACE_GAP) * (sim.calls ? RADAR_GAP : 1);

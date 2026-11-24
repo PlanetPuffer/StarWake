@@ -2,37 +2,37 @@
 // view's interpolated pose for each fin. A bunching shoal's fins glint together, the tell before its run.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createRng } from '../core/rng.js';
 import { typeColor } from '../gen/palettes.js';
+import { planShip } from '../gen/shipplan.js';
 import { SHOAL_SIZE } from '../sim/ai.js';
 import { MAX_SHOALS } from '../sim/world.js';
+import { partGeometries } from './ships.js';
 
 const SILVER = new THREE.Color(0xc8d0da);
+const EYE = new THREE.Color(1.6, 1.3, 0.6);
 const WHITE = new THREE.Color(1, 1, 1);
 const GLINT = new THREE.Color(2.2, 2.2, 2.2); // a bunching fin's colour scale
 const MAX_FINS = MAX_SHOALS * SHOAL_SIZE;
 
-/** `g` made non-indexed and painted `color`. */
+/** `g` painted `color` (it keeps only position and normal, as `partGeometries` leaves them). */
 function painted(g, color) {
-  const out = g.index ? g.toNonIndexed() : g;
-  const colors = new Float32Array(out.attributes.position.count * 3);
-  for (let i = 0; i < out.attributes.position.count; i++) color.toArray(colors, i * 3);
-  out.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  out.deleteAttribute('uv');
-  return out;
+  const colors = new Float32Array(g.attributes.position.count * 3);
+  for (let i = 0; i < g.attributes.position.count; i++) color.toArray(colors, i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.deleteAttribute('uv');
+  return g;
 }
 
-/** One fin, nose along -z, inside the unit sphere: a silver body and three fins in its type colour. */
+/**
+ * One fin at radius 1, nose along -z: the needlefin's plan (the model the Encounters tab shows), its body silver,
+ * its fins in its type colour and its eye lit, so a fin scaled by its radius fills its collision sphere as a ship does.
+ */
 export function finGeometry() {
-  const fin = new THREE.Color(typeColor('needlefin').hex);
-  const parts = [
-    painted(new THREE.ConeGeometry(0.22, 1, 6).rotateX(-Math.PI / 2), SILVER),
-    painted(new THREE.BoxGeometry(0.03, 0.36, 0.42).translate(0, 0.2, 0.08), fin),
-    painted(new THREE.BoxGeometry(0.36, 0.03, 0.3).rotateY(0.5).translate(0.22, 0, 0.18), fin),
-    painted(new THREE.BoxGeometry(0.36, 0.03, 0.3).rotateY(-0.5).translate(-0.22, 0, 0.18), fin),
-  ];
+  const colors = { body: SILVER, accent: new THREE.Color(typeColor('needlefin').hex), glow: EYE };
+  const parts = planShip(createRng(0), 'needlefin', 1).parts.flatMap((p) => partGeometries(p).map((g) => painted(g, colors[p.material] ?? SILVER)));
   const geo = mergeGeometries(parts);
   for (const p of parts) p.dispose();
-  geo.computeVertexNormals();
   return geo;
 }
 

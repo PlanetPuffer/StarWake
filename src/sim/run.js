@@ -96,15 +96,17 @@ const MIXES = [
   [['dart', 0.35], ['strafer', 0.25], ['rammer', 0.12], ['minelayer', 0.1], ['sniper', 0.1], ['frigate', 0.08]],
   [['dart', 0.3], ['strafer', 0.2], ['rammer', 0.1], ['minelayer', 0.08], ['sniper', 0.1], ['frigate', 0.08], ['shielder', 0.07], ['gunboat', 0.07]],
 ];
-/** The creatures each environment adds from sector 2 (the belt is the mimics' home; nebulas are mostly creatures). */
-// Each environment's creatures: [role, share, from], `from` the first sector it comes in (CREATURES_FROM if none).
+/**
+ * The creatures each environment adds (the belt is the mimics' home; nebulas are mostly creatures), each entry
+ * [role, share, from]: `from` the first sector it comes in, CREATURES_FROM when it has none.
+ */
 const CREATURES_FROM = 2;
 const CREATURES = {
   belt: [['mimic', 0.1]],
   nebula: [['jelly', 0.25], ['leech', 0.15]],
   wrecks: [['leech', 0.2], ['mimic', 0.1]],
-  ringed: [['leech', 0.08], ['needlefin', 0.12, 2]],
-  corona: [['jelly', 0.08], ['needlefin', 0.08, 2]],
+  ringed: [['leech', 0.08], ['needlefin', 0.12]],
+  corona: [['jelly', 0.08], ['needlefin', 0.08]],
 };
 
 /** Sector `s`'s role odds in `environment`: the raiders', shrunk to make room for the field's creatures (each from its sector). */
