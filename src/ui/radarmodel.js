@@ -1,0 +1,84 @@
+// The radar's model: which things show on the HUD's flat disc, where, and as what. The disc is your ship's own
+// plane, forward up and turning as you turn; each blip is a thing's offset taken into your ship's frame and laid
+// flat, the rim at RADAR_RANGE. A ship wears its flame (`palette.glow`: a wingman's is the ally colour), a missile
+// the missile flame, a drop its kind's pickup colour, and a missile homing on you the HUD's danger red. Pure: the
+// drawing is ui/radar.js.
+import { Quaternion, Vector3 } from 'three';
+import { MISSILE_FLAME } from '../render/ordnance.js';
+import { PICKUP_COLORS } from '../render/pickups.js';
+
+/** The rim's distance: the edge arrows' range, and the furthest any enemy acts from (a hive's reach). */
+export const RADAR_RANGE = 800;
+/** The most blips drawn: every ship and drop of a full fight, with room for missiles. */
+export const RADAR_BLIPS = 48;
+const TICK_SLOPE = Math.tan((20 * Math.PI) / 180); // a blip more than 20° off your plane carries a height tick…
+const TICK_FLOOR = 25;                              // …once it is this far off it, so a thing beside you can't flicker
+
+const MISSILE_COLOR = MISSILE_FLAME.getHex();
+const DROP_COLORS = Object.fromEntries(Object.entries(PICKUP_COLORS).map(([k, c]) => [k, c.getHex()]));
+
+/**
+ * The frame's blip list, filled in place each frame: `x` right and `y` forward on the disc (the rim at 1), its
+ * `shape` (dot, ring, square, diamond, homing, missile, plus), its `color` (a hex number; null for the danger red),
+ * its height `tick` (1 above, −1 below, 0 none), `pinned` (beyond the range, faded), and `hollow` (a hidden
+ * thing a scan shows).
+ */
+export function createBlips() {
+  return Array.from({ length: RADAR_BLIPS }, () => ({ x: 0, y: 0, shape: 'dot', color: null, tick: 0, pinned: false, hollow: false }));
+}
+
+const _inv = new Quaternion();
+const _rel = new Vector3();
+
+/**
+ * Fill `out` (createBlips') with what the radar shows round `me` (the player's drawn pose: `position`, `quaternion`)
+ * and return how many. `incoming` is the HUD's missiles homing on the player (incomingMissiles' `{ missile }`, the
+ * soonest first). Filled by what matters most, so the cap cuts from the least: the boss, missiles homing on you,
+ * every other ship (its parts and hidden ones off, unless a scan runs), wingmen, drops, other missiles (no mines,
+ * flak or eggs). Past the range the boss and homing missiles stay, faded and held in at the rim; everything else
+ * drops off. Nothing while the player is destroyed.
+ */
+export function radarBlips(sim, me, incoming, out) {
+  if (!sim.player.alive) return 0;
+  _inv.copy(me.quaternion).invert();
+  let n = 0;
+  /**
+   * Add a blip at world point `at`; past the range, only when `pin`, then faded and held in at the rim (a thing far
+   * overhead stays near the centre rather than swinging round the rim). False once the list is full.
+   */
+  const add = (at, shape, color, pin, hollow = false) => {
+    if (n >= out.length) return false;
+    _rel.copy(at).sub(me.position);
+    const far = _rel.length() > RADAR_RANGE;
+    if (far && !pin) return true;
+    _rel.applyQuaternion(_inv);
+    const x = _rel.x, y = -_rel.z, h = _rel.y, flat = Math.hypot(x, y);
+    const b = out[n++];
+    const k = 1 / Math.max(RADAR_RANGE, flat); // where it lies on your plane, held in at the rim
+    b.x = x * k; b.y = y * k;
+    b.shape = shape; b.color = color; b.pinned = far; b.hollow = hollow;
+    b.tick = Math.abs(h) > TICK_FLOOR && Math.abs(h) > flat * TICK_SLOPE ? Math.sign(h) : 0;
+    return true;
+  };
+
+  const scanning = sim.scan > 0;
+  const boss = sim.boss?.alive && (!sim.boss.hidden || scanning) ? sim.boss : null;
+  if (boss && !add(boss.flight.position, 'diamond', boss.palette.glow, true, boss.hidden)) return n;
+  for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) return n;
+  for (const e of sim.enemies) {
+    if (!e.alive || e.mount || e === sim.boss || (e.hidden && !scanning)) continue;
+    const shape = e.grounded ? 'square' : e.kit ? 'ring' : 'dot';
+    if (!add(e.flight.position, shape, e.palette.glow, false, e.hidden)) return n;
+  }
+  for (const w of sim.wing) if (w.alive && !add(w.flight.position, 'dot', w.palette.glow, false)) return n;
+  for (const p of sim.pickups) if (p.alive && !add(p.pos, 'plus', DROP_COLORS[p.kind], false)) return n;
+  sim.ordnance.forEachActive((o) => {
+    if (o.kind === 'missile' && !isIncoming(incoming, o)) add(o.pos, 'missile', MISSILE_COLOR, false);
+  });
+  return n;
+}
+
+function isIncoming(incoming, o) {
+  for (const i of incoming) if (i.missile === o) return true;
+  return false;
+}

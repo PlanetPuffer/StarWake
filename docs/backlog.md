@@ -281,3 +281,26 @@ it), and add new deferred findings here in the PR that defers them.
 - The drone's station (7 right, 3 up, 6 back, in world.js) sits just outside the chase camera's view at rest, at 4:3
   and 16:9, so the redrawn craft shows mostly in turns. Pulling it in is a sim change and an owner call (the allies
   spec's call 16).
+
+## Radar
+- Short windows with a wing out: the left column (roster, radar, gauges) grows up under the centre message's lower
+  lines (at 480 × 360, two lines of an arrival message with a two-ship wing). With four wingmen (`MAX_WING`, debug
+  only today) it also reaches the status block's calls line. Allies parts 2–4 add roster rows (an elite wingman's
+  kit line, the freighter's countdown), so this grows; if short windows matter, shrink the column there (the
+  radar's floor, or a two-column roster).
+- Pinned blips (the boss, missiles homing on you, beyond 800) lie where they are on your plane, held in at the rim,
+  rather than always on the rim: a faded blip inside the disc can now be out of range (a boss 900 away and 45° up
+  shows at 0.8). An owner's call to confirm in play.
+- Wingmen are dots like the enemies, told apart by the ally colour alone. If play finds them hard to tell from a
+  cyan-lit creature, give them a shape of their own (a small chevron).
+- The empty disc and your chevron stay on screen once your ship is destroyed (the blips go). The overlay hides the
+  aim and sight then (`.hud-svg.dead`); the radar could take the same `dead` class if it reads wrong in play.
+- An edge arrow low on the left edge passes under the disc, as it already passes under the gauges. The disc is
+  see-through, so it shows; if play finds it hidden, lift the arrows over the radar or inset them past it.
+- A homing blip carries `filter: drop-shadow`, which repaints on each blink. Not measured with many missiles at
+  once: if the frame probe shows it, drop the filter.
+- The frame rate was compared only with the browser pane hidden (the app throttled it to 6–25 FPS either way); the
+  radar's own update measured 0.03–0.07 ms a frame. A check on a visible window in a missile-heavy fight is still
+  to make.
+- Mines are left off the radar until their redraw (so they no longer look like drops); then decide whether they
+  belong on it.

@@ -76,7 +76,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* While dead the aim and sight go, but the steer marker stays: the system cursor is hidden in unlocked flight. */
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js). */
-body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
+body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar, body:not([data-mode="playing"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud { visibility: hidden; }
 body[data-mode="route"] .warp-flash { visibility: visible; } /* the flash into the warp tunnel */
@@ -107,8 +107,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .flash-top { top: 0; background: linear-gradient(to bottom, rgba(255, 85, 71, 0.45), transparent); }
 .flash-bottom { bottom: 0; background: linear-gradient(to top, rgba(255, 85, 71, 0.45), transparent); }
 
-/* The roster, left edge while a wing is out: a callsign, a hull bar under a thin shield line, a beacon's seconds left. */
-.roster { position: absolute; left: 28px; top: 50%; transform: translateY(-50%); display: grid; gap: 6px; width: min(200px, 30vw); }
+/* The roster, left edge while a wing is out, atop the left column (over the radar and the gauges): a callsign, a hull
+   bar under a thin shield line, a beacon's seconds left. */
+.roster { order: -1; display: grid; gap: 6px; width: min(200px, 30vw); margin-bottom: 6px; }
 .roster-line { display: grid; grid-template-columns: 64px 1fr 32px; align-items: center; gap: 8px; }
 .roster-name { font: 600 10px var(--font-mono); letter-spacing: 0.16em; color: var(--ally); }
 .roster-track { position: relative; height: 6px; background: rgba(61, 139, 255, 0.14); }
@@ -116,7 +117,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .roster-shield { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
 .roster-left { font: 500 10px var(--font-mono); text-align: right; color: var(--hud-dim); }
 
-/* Gauges, bottom left */
+/* The left column, bottom left: the gauges, the radar above them and, while a wing is out, the roster atop. */
 .gauges { position: absolute; left: 28px; bottom: 28px; display: grid; gap: 8px; width: min(300px, 40vw); }
 .gauge { display: grid; grid-template-columns: 64px 1fr 36px; align-items: center; gap: 10px; }
 .gauge-label { font-size: 11px; font-weight: 600; letter-spacing: 0.18em; color: var(--hud-dim); }
@@ -127,6 +128,15 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .g-hull .gauge-fill { background: var(--hull); box-shadow: 0 0 10px var(--hull); }
 .g-boost .gauge-fill { background: var(--boost); box-shadow: 0 0 10px var(--boost); }
 .gauge.low .gauge-label, .gauge.low .gauge-value { color: var(--danger); }
+/* The radar, at the top of the gauges' column: your ship's plane, forward up; each blip in its flame's colour. */
+.radar { width: clamp(80px, min(20vh, 36vw), 140px); height: auto; aspect-ratio: 1; overflow: visible; }
+.radar-disc { fill: rgba(4, 12, 24, 0.55); stroke: var(--hud-dim); stroke-width: 1.5; }
+.radar-ring { fill: none; stroke: rgba(159, 226, 255, 0.14); stroke-width: 1; }
+.radar-ship { fill: var(--hud); }
+.radar .blip { fill: currentColor; fill-rule: evenodd; }
+.radar .blip.homing { color: var(--danger); filter: drop-shadow(0 0 3px var(--danger)); animation: lock-blink 0.5s steps(2, jump-none) infinite; }
+.radar .blip.pinned { opacity: 0.45; }
+.radar .blip.hollow { fill: none; stroke: currentColor; stroke-width: 1.2; }
 
 /* Bottom right: the module row above the secondaries, so it rises with however many secondary slots there are. */
 .bay { position: absolute; right: 28px; bottom: 28px; display: grid; gap: 14px; width: min(250px, 40vw); }
