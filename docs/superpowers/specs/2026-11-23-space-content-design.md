@@ -354,6 +354,27 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
 - A shoal's spawn offsets and turning axis draw from the main stream, so a sector's later draws shift once a shoal
   has spawned in it.
 
+### PR 3b: the veilwing
+
+- Numbers as above; none moved in the build.
+- *(My call)* "Every ~8 s" is read as the glide from one rake's end to the next tell (VEIL_EVERY 8), as 3a read the
+  shoal's "every ~5 s": a strike comes about every 11 s (8 s, the 0.7 s tell, a 2.5 s rake), and the veilwing is
+  veiled about 5 s of each, its first strike 8.7 s after it arrives. It strikes at most 5.7 s after veiling, inside
+  the 12 s the spec allows.
+- *(My call)* Its rear quarter is a point 150 behind the player and 60 to one side (drawn once a veilwing). It
+  glides round the player to it at that range, never through them, so it does not stray inside its 90 reveal range
+  on the way. Its rake is the needlefin's run (one shared `runAt`), and lands once a pass within 2 of the hull, for
+  22 and a shove of 35.
+- *(My call)* A veilwing is `hidden` while it glides with nothing left of its `shown` time; the tell and the rake
+  always show it, and the 3 s after a rake. Coming within 90 shows a veiled one; any hit (a bolt as well as a blast)
+  or the EMP shows it whether veiled or not, for 6 s from then. A stun ends a tell or rake as if the rake were over,
+  so the next strike is VEIL_EVERY off.
+- "Held still while hidden" is now a dormant mimic's (`dormant`), not every hidden enemy's, so a veiled veilwing
+  flies and pulls up over a surface (the surfaces take the sector's creatures). A hidden enemy also drops off the
+  player's lock, not only out of the picking.
+- Its shimmer is the player's cloak (the flickering opacity, with the hull's rim), not a new fresnel material: no
+  new shader program. The markings are the hull's glow parts, flared through the tell.
+
 ## Calls for the owner to check
 
 None of these has been put to the owner.

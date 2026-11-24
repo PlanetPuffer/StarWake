@@ -678,6 +678,20 @@ All notable changes to Starwake are recorded here. The format follows
     and each flare burns one fin.
   - The Encounters tab's Creatures section gains the needlefin; the header
     counts 31.
+- **Veilwings** (the second new creature): a broad amber glider whose skin
+  bends the light.
+  - From sector 4, in nebulas (10% of the mix) and star coronas (6%), at
+    most one a wave.
+  - It flies veiled: only a shimmer and a faint rim, never targeted and with
+    no edge arrow. It glides round to your rear quarter, and 8 s after each
+    rake shows itself, its markings flaring for 0.7 s, then rakes across you
+    once for 22 and a shove (times the damage scale). It veils again 3 s
+    later.
+  - The EMP unveils and stuns it; coming within 90, or any hit or blast
+    (flak, mines, the nova), shows it too. Shown so, it stays targetable for
+    6 s. A veilwing you have locked drops off the lock as it veils.
+  - It has a hull of 140 and pays 260 points. The Encounters tab's Creatures
+    section gains it; the header counts 32.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

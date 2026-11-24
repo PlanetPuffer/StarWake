@@ -49,7 +49,7 @@ export const TYPE_COLORS = Object.freeze({
 const TYPE_GROUP = {
   dart: 'red', strafer: 'red', gunboat: 'red', rammer: 'amber', mimic: 'amber', sniper: 'violet',
   frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', leviathan: 'gold',
-  leech: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber',
+  leech: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber', veilwing: 'amber',
 };
 
 /** The light colour `role` wears (one of TYPE_COLORS), or null for a role with none. */

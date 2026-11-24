@@ -22,7 +22,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { aiControls, createAiState, createShoal, leadTarget, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
+import { aiControls, createAiState, createShoal, dormant, leadTarget, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { createFlares } from './flares.js';
@@ -87,7 +87,7 @@ export const POINTS = Object.freeze({
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
-  relay: 300, tender: 250, needlefin: 30,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -249,6 +249,10 @@ const LURK_CONE = 40 * Math.PI / 180;  // …within this of their heading
 const BITE_GAP = 2;            // a lunging mimic this close to the hull bites…
 const BITE_DAMAGE = 16;        // …for this (times the damage scale)…
 const BITE_SHOVE = 30;         // …shoving the player this fast
+export const VEIL_NEAR = 90;   // a veiled veilwing this close to the player shows itself
+const RAKE_GAP = 2;            // a raking veilwing this close to the hull rakes it, once a pass…
+export const RAKE_DAMAGE = 22; // …for this (times the damage scale)…
+const RAKE_SHOVE = 35;         // …shoving the player this fast
 const JAWS_GAP = 3;            // a charging leviathan's head bites a player this close (past both radii)…
 const JAWS_DAMAGE = 30;        // …for this (times the sector's damage scale)…
 const JAWS_SHOVE = 45;         // …shoving them this fast
@@ -1137,7 +1141,8 @@ export function createSim({
 
   /**
    * An enemy of `role` at `pos`, facing `quaternion` (or the player), in its look (see spawnEnemy). A creature wears
-   * a creature palette; a disguised one (a mimic) also carries the field's rock kind, starts at rest and is hidden.
+   * a creature palette; a disguised one (a mimic) also carries the field's rock kind, starts at rest and is hidden; a
+   * veiled one (a veilwing) starts hidden and flies.
    */
   function addEnemy(role, pos, quaternion, look) {
     const stats = ROLE_STATS[role];
@@ -1151,8 +1156,8 @@ export function createSim({
     const enemy = makeShip(role, shipPlan, palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), pos, heading);
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
-    enemy.hidden = stats.disguised === true; // a hidden enemy is never targeted or marked until it shows itself
-    if (enemy.hidden) enemy.flight.throttle = 0;
+    enemy.hidden = stats.disguised === true || stats.veiled === true; // a hidden enemy is never targeted or marked until it shows itself
+    if (stats.disguised) enemy.flight.throttle = 0;
     sim.enemies.push(enemy);
     emit({ type: 'spawn', ship: enemy });
     return enemy;
@@ -1436,7 +1441,7 @@ export function createSim({
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       afterPlayerDamage(r);
     } else if (r.shieldBroken && ship.kit?.novaArmed) enemyNova(ship);
-    if (ship.hidden) wake(ship);
+    REVEALS[ship.role]?.(ship);
     if (r.destroyed) destroy(ship, byPlayer);
   }
 
@@ -2024,11 +2029,12 @@ export function createSim({
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
    * leech, a dormant mimic.
    */
-  const anchored = (e) => e.mount !== null || e.grounded || ROLE_STATS[e.role].moored === true || e.hidden || (e.role === 'leech' && e.ai.mode === 'latched');
+  const anchored = (e) => e.mount !== null || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || (e.role === 'leech' && e.ai.mode === 'latched');
 
   /**
    * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
-   * player or wither; dormant mimics wake, and lunging ones bite; a charging leviathan's head bites.
+   * player or wither; dormant mimics wake, and lunging ones bite; veilwings veil and show, and raking ones rake; a
+   * charging leviathan's head bites.
    */
   function stepCreatures(dt) {
     const p = player.flight;
@@ -2078,6 +2084,17 @@ export function createSim({
           p.velocity.addScaledVector(away, BITE_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
           hurt(player, BITE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), false);
         }
+      } else if (e.role === 'veilwing') {
+        const ai = e.ai;
+        ai.shown = Math.max(0, ai.shown - dt);
+        if (e.hidden && player.alive && e.flight.position.distanceTo(p.position) < VEIL_NEAR) unveil(e);
+        if (ai.mode === 'rake' && !ai.struck && touching(RAKE_GAP)) { // once a pass, flying on
+          ai.struck = true;
+          const away = _w.copy(p.position).sub(e.flight.position).normalize();
+          p.velocity.addScaledVector(away, RAKE_SHOVE); // before the hurt (see the mimic's bite)
+          hurt(player, RAKE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), false);
+        }
+        e.hidden = ai.mode === 'glide' && ai.shown <= 0; // veiled only gliding, with nothing left to show it
       } else if (e.role === 'leviathan' && e.ai.mode === 'charge' && touching(JAWS_GAP)) {
         e.ai.mode = 'weave';
         e.ai.timer = phaseOf(e).cooldown;
@@ -2111,6 +2128,15 @@ export function createSim({
     e.flight.velocity.copy(p.velocity).addScaledVector(out, SHED_SPEED);
     emit({ type: 'leechShed', id: e.id });
   }
+
+  /** A veilwing shows itself for VEIL_EXPOSE at least: it can be seen, targeted and marked. */
+  function unveil(e) {
+    e.ai.shown = Math.max(e.ai.shown, VEIL_EXPOSE);
+    e.hidden = false;
+  }
+
+  /** What a hit or the EMP does to a creature that hides: a dormant mimic wakes; a veilwing shows itself. */
+  const REVEALS = { mimic: (e) => { if (e.hidden) wake(e); }, veilwing: unveil };
 
   /** A dormant mimic shows itself: it can be seen, targeted and marked, and starts to hunt. */
   function wake(e) {
@@ -2224,7 +2250,7 @@ export function createSim({
       const d = _v.length();
       return d > TARGET_RANGE || d < 1e-6 ? Infinity : aimDir.angleTo(_v);
     };
-    let current = player.target?.alive && !stormy(player.target.flight.position) ? player.target : null; // …or into one
+    let current = player.target?.alive && !player.target.hidden && !stormy(player.target.flight.position) ? player.target : null; // …or into one, nor one hiding
     let currentAngle = current ? angleOf(current) : Infinity;
     if (currentAngle > TARGET_CONE * TARGET_KEEP) { current = null; currentAngle = Infinity; }
     let best = null, bestAngle = TARGET_CONE;
@@ -3045,7 +3071,7 @@ export function createSim({
     }
     for (const e of sim.enemies) {
       if (!e.alive || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome
-      if (e.hidden) wake(e);
+      REVEALS[e.role]?.(e);
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
       if (e !== sim.boss) e.stun = Math.max(e.stun, st.stun);
