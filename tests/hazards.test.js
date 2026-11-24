@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
-import { GEYSER_BURN, GEYSER_TELL, GUST_TELL, GUST_TIME, HAZARD_OF, planHazards, stepHazards } from '../src/sim/hazards.js';
+import { BOULDER, GEYSER_BURN, GEYSER_TELL, GUST_TELL, GUST_TIME, HAZARD_OF, ROCK_TELL, SPOUT, inSpout, planHazards, stepHazards } from '../src/sim/hazards.js';
 
 const START = { x: 0, z: 0 };
 const ground = (biome, seed = 1) => createTerrain(planSurface(seed, biome));
@@ -18,8 +18,9 @@ function steps(h, terrain, seconds, seed = 1) {
   return out;
 }
 
-test('a desert has sandstorms, lava fire geysers and ice wind gusts; no other world has a hazard yet', () => {
-  assert.deepEqual(HAZARD_OF, { desert: 'storm', lava: 'geyser', ice: 'gust' });
+test('every wild world has its hazard, and the city none', () => {
+  assert.deepEqual(HAZARD_OF, { desert: 'storm', lava: 'geyser', ice: 'gust', ocean: 'spout', rocky: 'rockfall' });
+  assert.equal(plan('city'), null);
   for (const biome of BIOMES) {
     const h = plan(biome);
     if (!HAZARD_OF[biome]) {
@@ -30,11 +31,13 @@ test('a desert has sandstorms, lava fire geysers and ice wind gusts; no other wo
     assert.equal(h.storms.length > 0, biome === 'desert', `${biome}: storms`);
     assert.equal(h.vents.length > 0, biome === 'lava', `${biome}: vents`);
     assert.equal(h.gust !== null, biome === 'ice', `${biome}: gust`);
+    assert.equal(h.spouts.length > 0, biome === 'ocean', `${biome}: spouts`);
+    assert.equal(h.rock !== null, biome === 'rocky', `${biome}: rockfall`);
   }
 });
 
 test('the same seed plans the same hazards; another seed differs', () => {
-  for (const biome of ['desert', 'lava', 'ice']) {
+  for (const biome of ['desert', 'lava', 'ice', 'ocean']) {
     assert.deepEqual(plan(biome, 4), plan(biome, 4), biome);
     assert.notDeepEqual(plan(biome, 4), plan(biome, 5), biome);
   }
@@ -270,4 +273,79 @@ test('vents stand clear of the sites, the landmark and every solid, and the prop
 test('the enemies first look for the player at the start, not at the world origin', () => {
   const sim = createSim({ seed: 1, surface: { biome: 'desert' } });
   assert.ok(sim.lastSeen.distanceTo(sim.startPoint) < 1e-9);
+});
+
+test('four waterspouts wander the sea, never onto land or out of the arena', () => {
+  for (const seed of [1, 2, 3]) {
+    const terrain = ground('ocean', seed), h = planHazards(terrain, seed, 'ocean', { start: START });
+    assert.equal(h.spouts.length, 4, `seed ${seed}`);
+    for (const p of h.spouts) assert.ok(Math.hypot(p.x, p.z) >= 400, 'a spout by the start');
+    const rng = createRng(seed).fork('hazard steps'), at = h.spouts.map((p) => [p.x, p.z]);
+    for (let i = 0; i < Math.round(300 / DT); i++) {
+      stepHazards(h, terrain, rng, DT);
+      for (const p of h.spouts) {
+        assert.ok(terrain.liquidAt(p.x, p.z) !== null, `seed ${seed}: a spout on land at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+        assert.ok(Math.max(Math.abs(p.x), Math.abs(p.z)) <= 1700, 'a spout left the arena');
+      }
+    }
+    assert.ok(h.spouts.some((p, i) => Math.hypot(p.x - at[i][0], p.z - at[i][1]) > 50), 'the spouts stood still');
+  }
+});
+
+test('a spout touches what is inside its funnel, below its top', () => {
+  const terrain = ground('ocean'), h = planHazards(terrain, 1, 'ocean', { start: START }), p = h.spouts[0];
+  assert.equal(inSpout(h, p.x + SPOUT.radius - 1, 20, p.z), p);
+  assert.equal(inSpout(h, p.x + SPOUT.radius + 1, 20, p.z), null);
+  assert.equal(inSpout(h, p.x + SPOUT.radius + 1, 20, p.z, 2), p);
+  assert.equal(inSpout(h, p.x, SPOUT.height + 1, p.z), null);
+});
+
+/** A rocky world's steps around a fixed `focus`, the events with their times, and the first time a boulder stood. */
+function rockSteps(seed, seconds, focus) {
+  const terrain = ground('rocky', seed), h = planHazards(terrain, seed, 'rocky', { start: START });
+  const rng = createRng(seed).fork('hazard steps'), out = [];
+  let firstBoulder = null;
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    for (const ev of stepHazards(h, terrain, rng, DT, focus)) out.push({ ...ev, at: (i + 1) * DT });
+    if (firstBoulder === null && h.boulders.length) firstBoulder = (i + 1) * DT;
+  }
+  return { h, terrain, out, firstBoulder };
+}
+
+test('rockfall near the player is told for 1.5 s by a dust puff before its boulders fall, and they come to rest', () => {
+  assert.equal(ROCK_TELL, 1.5);
+  let falls = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const focus = { x: 500, y: 200, z: -400 };
+    const { out, firstBoulder } = rockSteps(seed, 60, focus);
+    const tells = out.filter((e) => e.type === 'rockTell'), loosed = out.filter((e) => e.type === 'rockfall');
+    if (!loosed.length) continue;
+    falls += loosed.length;
+    assert.ok(Math.abs(loosed[0].at - tells[0].at - ROCK_TELL) < 1e-6, `seed ${seed}: told ${loosed[0].at - tells[0].at} s`);
+    assert.ok(firstBoulder >= tells[0].at + ROCK_TELL - 1e-6, 'a boulder before the tell ran');
+    for (const t of tells) {
+      const d = Math.hypot(t.pos.x - focus.x, t.pos.z - focus.z);
+      assert.ok(d >= 140 && d <= 360, `seed ${seed}: a cliff ${d.toFixed(0)} from the player`);
+    }
+    assert.ok(out.some((e) => e.type === 'rockLand'), `seed ${seed}: no boulder landed`);
+  }
+  assert.ok(falls >= 4, `only ${falls} rockfalls in four minutes`);
+});
+
+test('no rockfall without a player to fall near', () => {
+  const { out, h } = rockSteps(1, 60, null);
+  assert.equal(out.filter((e) => e.type === 'rockTell' || e.type === 'rockfall').length, 0);
+  assert.equal(h.boulders.length, 0);
+});
+
+test('a boulder falls and is gone once it meets the ground', () => {
+  const terrain = ground('rocky'), h = planHazards(terrain, 1, 'rocky', { start: START });
+  const g = terrain.surfaceAt(300, 300);
+  h.boulders.push({ pos: { x: 300, y: g + 60, z: 300 }, vel: { x: 0, y: 0, z: 0 }, life: 8 });
+  const rng = createRng(1).fork('hazard steps');
+  let landed = null;
+  for (let i = 0; i < 600 && !landed; i++) landed = stepHazards(h, terrain, rng, DT, null).find((e) => e.type === 'rockLand');
+  assert.ok(landed, 'it never landed');
+  assert.equal(h.boulders.length, 0);
+  assert.ok(Math.abs(landed.pos.y - (g + BOULDER.radius)) < 3, `landed at ${landed.pos.y}, ground ${g}`);
 });
