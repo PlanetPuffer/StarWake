@@ -37,13 +37,14 @@ import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, difficulty, extraGroup, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
-import { kitSecondaryStats, kitShot } from './kits.js';
+import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
   freighterControls, planCall, planDistress, rescueFor,
 } from './distress.js';
 import {
-  MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, planArrival, think, wingControls, wingGrowth, wingShip,
+  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, planWing, think,
+  wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
@@ -530,6 +531,7 @@ export function createSim({
   const supplyRng = createRng(seed).fork('supply drops'); // consumable drops, drawn after the drops they join, so they shift none
   const aceRng = createRng(seed).fork('ace');
   const wingRng = createRng(seed).fork('wing'); // the wing's arrivals and its pilots' choices, so a wing shifts no other draw
+  const wingKitRng = createRng(seed).fork('wing kits'); // elite wingmen's kits, so a kit shifts no plain wingman's draw
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
   const callable = Boolean(sector) && !terrain && stage === null;
@@ -744,8 +746,11 @@ export function createSim({
     },
     /** Drop every lock, paint and charge in progress (the game pauses); the trigger must be let go before it counts again. */
     cancelHolds,
-    /** A beacon's wing, as the beacon brings it but spending none (debug, tests). Returns the wingmen that came. */
-    callWing: () => beaconWing(statsFor('beacon').duration),
+    /**
+     * A beacon's wing, as the beacon brings it but spending none (debug, tests): `elite` (true or false) in place of its
+     * roll, or a `kit` for an elite arrival to carry. Returns the wingmen that came.
+     */
+    callWing: ({ elite = null, kit = null } = {}) => beaconWing(statsFor('beacon').duration, kit ? true : elite, kit),
     /**
      * A distress call now, its freighter and raid drawn from a stream of their own (debug): in a sector's space, with
      * no freighter out (see arriveDistress). Returns the freighter, or null.
@@ -1340,20 +1345,25 @@ export function createSim({
     }
   }
 
-  /** The beacon's wing: BEACON_WING wingmen arrive and its timer starts (see stepBeacon). Returns the wingmen that came. */
-  function beaconWing(duration) {
+  /**
+   * The beacon's wing: BEACON_WING wingmen, or sometimes one elite in their place (see wingArrival; `elite` and `kit`
+   * stand in for its roll and its kit), and its timer starts (see stepBeacon). Returns the wingmen that came.
+   */
+  function beaconWing(duration, elite = null, kit = null) {
     sim.beacon = { left: duration, warned: false };
-    return wingArrival(BEACON_WING, { beacon: true });
+    return wingArrival(BEACON_WING, { beacon: true }, elite, kit);
   }
 
   /**
    * An arrival of `count` wingmen, whoever calls it (a beacon or an Allied patrol), as many as MAX_WING leaves room
-   * for: planned from the wing's stream and warping in beside you, each marked with `marks`. Returns the wingmen that
-   * came.
+   * for, or sometimes elites in their place (see planWing: half as many, each with a kit; `elite` and `kit` stand in
+   * for its roll and its kit): planned from the wing's streams and warping in beside you, each marked with `marks`.
+   * Returns the wingmen that came.
    */
-  function wingArrival(count, marks = {}) {
+  function wingArrival(count, marks = {}, elite = null, kit = null) {
     const room = MAX_WING - sim.wing.filter((w) => w.alive).length;
-    return arrive(planArrival(wingRng, Math.min(count, room), takenByWing()).map((s) => ({ ...s, ...marks })));
+    const specs = planWing(wingRng, wingKitRng, Math.min(count, room), sim.sector ?? 1, takenByWing(), elite);
+    return arrive(specs.map((s) => ({ ...s, kit: kit ?? s.kit, ...marks })));
   }
 
   /** The callsigns and favourite spots the live wing holds, so an arrival takes others (see planArrival). */
@@ -1378,15 +1388,20 @@ export function createSim({
 
   /**
    * A wingman from `spec` at `at`, facing and flying as you are: its ship's design and the ally livery from its look,
-   * its hull grown at half the enemies' rate, its flight its ship's stock numbers (fixed as it arrives).
+   * its hull grown at half the enemies' rate, its flight its ship's stock numbers (fixed as it arrives). An elite (a
+   * spec with a `kit`) has ELITE_WING_HULL times the hull, its kit shield's numbers times ELITE_WING_SHIELD, its kit's
+   * hardware on its ship, and its kit armed.
    */
   function addWingman(spec, at) {
+    const kit = spec.kit ?? null;
     const look = createRng(spec.look).fork('ship'); // the plan's draws, then the livery's, as playerLook's
-    const plan = planShip(look, spec.ship);
+    const plan = planShip(look, spec.ship, null, kit && kitLoadout(kit));
     const palette = pickPalette(look, 'ally');
+    const shield = kit ? statsFor(kit.shield, kit.level) : null;
     const dmg = createDamageable({
-      hull: WING_HULL * wingGrowth(sim.difficulty.hull), shield: WING_SHIELD, regenDelay: WING_REGEN_DELAY,
-      regenRate: WING_REGEN * (twist === 'ion' ? ION_REGEN : 1),
+      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * (kit ? ELITE_WING_HULL : 1),
+      shield: shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
+      regenRate: (shield ? shield.regenRate * ELITE_WING_SHIELD : WING_REGEN) * (twist === 'ion' ? ION_REGEN : 1),
     });
     if (spec.hull !== undefined) {
       dmg.hull = Math.min(spec.hull, dmg.hullMax);
@@ -1401,6 +1416,7 @@ export function createSim({
       attacker: -1, attackedAt: -Infinity, // the enemy that last hurt it (its id), and when (see hurt)
       mind: createMind(),
     });
+    if (kit) armKit(w, kit);
     sim.wing.push(w);
     emit({ type: 'spawn', ship: w });
     emit({ type: 'wingIn', id: w.id, callsign: w.callsign, pos: at.clone() });
@@ -1430,9 +1446,16 @@ export function createSim({
     if (!sim.wing.some((w) => w.alive && w.beacon)) sim.beacon = null;
   }
 
-  /** Wingman `w`'s bolt along `aim`, from its next gun: owner `'wing'`, energy damage grown at the wing's rate. */
-  function fireWing(w, aim) {
+  /**
+   * Wingman `w`'s shot along `aim`, from its next gun: an elite's kit primary `shot` (see fireKit), else a bolt of
+   * energy damage grown at the wing's rate; owner `'wing'`.
+   */
+  function fireWing(w, aim, shot) {
     nextMuzzle(w, _v);
+    if (shot) {
+      fireKit(w, _v, aim, shot);
+      return;
+    }
     _w.copy(aim).multiplyScalar(tuning.boltSpeed).add(w.flight.velocity);
     const damage = WING_GUN.damage * wingGrowth(sim.difficulty.damage);
     if (sim.projectiles.spawn({ pos: _v, vel: _w, damage, owner: 'wing', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: kindOf('pulse'), source: w.id })) {
@@ -2159,14 +2182,28 @@ export function createSim({
   /** Seconds between an enemy's shots: its role's, quickened by its boss's phase for a boss's part. */
   const fireInterval = (e) => ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1);
 
-  /** The shot an enemy's kit primary fires this step (see kitShot; an overdrive runs it faster), or null for a ship without one. */
-  const enemyShot = (e) => (e.kit?.primary
-    ? kitShot(e.kit.primary, tuning, (tuning.enemyBoltDamage * sim.difficulty.damage) / ROLE_STATS[e.role].fireInterval, overdriving(e) ? e.kit.module.stats.rateMul : 1)
-    : null);
+  /**
+   * How hard kitted `e`'s kit hits, over its items' own: the enemies' difficulty, or for a wingman the wing's growth.
+   * (A declaration, as kitGun and overdriving are: a wing carried into a leg is armed while the sim is still built.)
+   */
+  function kitDamage(e) {
+    return e.wing ? wingGrowth(sim.difficulty.damage) : sim.difficulty.damage;
+  }
 
   /**
-   * Arm `e` with `kit` (planKit's): its roster primary, if any, and its secondaries with an enemy's numbers (see
-   * kitSecondaryStats). `glint` counts down a rail slug's tell.
+   * The shot a kit primary fires this step (see kitShot; an overdrive runs it faster), or null for a ship without one:
+   * KIT_DPS times its own guns' damage a second, an enemy role's or a plain wingman's.
+   */
+  function kitGun(e) {
+    if (!e.kit?.primary) return null;
+    const dps = e.wing ? WING_GUN.damage * WING_GUN.rate * kitDamage(e) : (tuning.enemyBoltDamage * kitDamage(e)) / ROLE_STATS[e.role].fireInterval;
+    return kitShot(e.kit.primary, tuning, dps, overdriving(e) ? e.kit.module.stats.rateMul : 1);
+  }
+
+  /**
+   * Arm `e` (an enemy, or an elite wingman) with `kit` (planKit's, kept as its `plan`): its roster primary, if any, and
+   * its secondaries with a kit's numbers (see kitSecondaryStats). `glint` counts down a rail slug's tell. The enemy
+   * elites take turns with their secondaries (`shared`, see kitFree); an ace and the wing wait only on their own.
    */
   function armKit(e, kit) {
     const ace = Boolean(e.ace);
@@ -2175,13 +2212,14 @@ export function createSim({
       : null;
     const shieldStats = kit.shield ? statsFor(kit.shield, kit.level) : null;
     e.kit = {
+      plan: kit,
       primary: kit.primary ? createPrimary(kit.primary, kit.level) : null,
-      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, kitSecondaryStats(id, kit.level, ace, sim.difficulty.damage))),
+      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, kitSecondaryStats(id, kit.level, ace, kitDamage(e)))),
       module, shield: kit.shield ?? null, shieldStats, novaArmed: kit.shield === 'nova',
-      ace, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
+      ace, shared: !ace && !e.wing, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
     };
-    if (kit.shield === 'bulwark') bulwarkShield(e.dmg, shieldStats, kit.level);
-    enemyShot(e); // its primary's shot filled now: the AI leads with its speed (see boltSpeed in ai.js)
+    if (ace && kit.shield === 'bulwark') bulwarkShield(e.dmg, shieldStats, kit.level); // a wingman's is built from its kit's (see addWingman)
+    kitGun(e); // its primary's shot filled now: the AI leads with its speed (see boltSpeed in ai.js)
   }
 
   /**
@@ -2197,7 +2235,10 @@ export function createSim({
   }
 
   /** Is kitted `e`'s overdrive running. */
-  const overdriving = (e) => e.kit?.module?.id === 'overdrive' && e.kit.module.active > 0;
+  function overdriving(e) {
+    return e.kit?.module?.id === 'overdrive' && e.kit.module.active > 0;
+  }
+
 
   /**
    * A kit's module this step. Repair starts once its hull is down to REPAIR_AT and heals the item's share of the
@@ -2262,14 +2303,15 @@ export function createSim({
     blast(e.flight.position, novaRadius, NOVA_SCALE * novaDamage * sim.difficulty.damage, 'enemy', kindOf('nova'), e.id);
   }
 
-  /** May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the elites' shared one unless an ace. */
-  const kitFree = (e) => e.kit.cool <= 0 && (e.kit.ace || sim.kitGap <= 0);
+  /** May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the enemy elites' shared one if it shares it. */
+  const kitFree = (e) => e.kit.cool <= 0 && (!e.kit.shared || sim.kitGap <= 0);
 
-  /** `e` fired a kit secondary: it waits KIT_GAP, and so (unless it is an ace) do the other elites. */
+  /** `e` fired a kit secondary: it waits KIT_GAP, and so (if it shares their gap) do the other enemy elites. */
   function kitFired(e, wait = KIT_GAP) {
     e.kit.cool = wait;
-    if (!e.kit.ace) sim.kitGap = wait;
+    if (e.kit.shared) sim.kitGap = wait;
   }
+
 
   /** `e`'s kit item for its act (ACT_ITEMS) with a charge, when it may fire one now (kitFree), or null. */
   const actItem = (e) => (e.kit && kitFree(e) ? e.kit.secondaries.find((s) => ACT_ITEMS[e.role]?.includes(s.id) && s.charges > 0) ?? null : null);
@@ -2391,34 +2433,40 @@ export function createSim({
 
   /**
    * An enemy's shot from its next gun, along `aim` (a turret's) or else its nose, spread a little: a bolt, or with
-   * `shot` (its kit primary's) that gun's bolt, slug or pellets. A rail slug spreads as a bolt does (unspread, it never
-   * missed); its glint is the warning.
+   * `shot` (its kit primary's) that gun's bolt, slug or pellets (see fireKit). A rail slug spreads as a bolt does
+   * (unspread, it never missed); its glint is the warning.
    */
   function fireEnemy(ship, aim, shot = null) {
     const f = ship.flight;
     nextMuzzle(ship, _v);
     const spread = tuning.enemySpread * (ship.grounded && sim.calls ? RADAR_SPREAD : 1);
     spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
-    if (!shot) {
-      _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
-      if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS, source: ship.id })) {
-        emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
-      }
+    if (shot) {
+      fireKit(ship, _v, _n, shot);
       return;
     }
+    _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
+    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS, source: ship.id })) {
+      emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
+    }
+  }
+
+  /** Kitted `ship`'s kit primary `shot` from `from` along `dir`, its side's: one bolt or slug, or its pellets' pattern. */
+  function fireKit(ship, from, dir, shot) {
+    const owner = ownerOf(ship);
     let fired = false;
-    if (shot.pellets === 1) fired = spawnEnemyBolt(ship, _v, _n, shot);
+    if (shot.pellets === 1) fired = spawnKitBolt(ship, from, dir, shot, owner);
     else {
-      rightOf(f.quaternion, _right);
-      upOf(f.quaternion, _up);
+      rightOf(ship.flight.quaternion, _right);
+      upOf(ship.flight.quaternion, _up);
       scatterPattern(shot.pellets, shot.cone, ship.kit.scatterTurn, _pattern);
       ship.kit.scatterTurn = (ship.kit.scatterTurn + GOLDEN) % (Math.PI * 2);
       for (const p of _pattern) {
-        _dir.copy(_n).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();
-        if (spawnEnemyBolt(ship, _v, _dir, shot)) fired = true;
+        _dir.copy(dir).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();
+        if (spawnKitBolt(ship, from, _dir, shot, owner)) fired = true;
       }
     }
-    if (fired) emit({ type: 'shot', owner: 'enemy', id: ship.id, weapon: ship.kit.primary.id, pos: _v.clone(), dir: _n.clone() });
+    if (fired) emit({ type: 'shot', owner, id: ship.id, weapon: ship.kit.primary.id, pos: from.clone(), dir: dir.clone() });
   }
 
   /**
@@ -2444,11 +2492,11 @@ export function createSim({
     emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: from.clone(), dir: aim.clone() });
   }
 
-  /** One of an enemy kit primary's projectiles, from `pos` along `dir`. */
-  function spawnEnemyBolt(ship, pos, dir, shot) {
+  /** One of a kit primary's projectiles, `owner`'s, from `pos` along `dir`. */
+  function spawnKitBolt(ship, pos, dir, shot, owner) {
     _w.copy(dir).multiplyScalar(shot.speed).add(ship.flight.velocity);
     return sim.projectiles.spawn({
-      pos, vel: _w, damage: shot.damage, owner: 'enemy', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
+      pos, vel: _w, damage: shot.damage, owner, life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
       damageKind: shot.damageKind, source: ship.id,
     });
   }
@@ -3633,8 +3681,8 @@ export function createSim({
     }
   }
 
-  /** Whose a shot `shooter` fires is: the player's, or the enemies'. */
-  const ownerOf = (shooter) => (shooter === player ? 'player' : 'enemy');
+  /** Whose a shot `shooter` fires is: the player's, a wingman's (the wing's), or the enemies'. */
+  const ownerOf = (shooter) => (shooter === player ? 'player' : shooter.wing ? 'wing' : 'enemy');
 
   /**
    * `shooter` (the player, or an enemy with a kit) carries out a secondary's shot; false when it couldn't (no room in
@@ -4124,7 +4172,7 @@ export function createSim({
     aimAtTarget(controls.aimDir, shot.speed);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
-      const c = enemyControls[i], kit = e.kit, gun = enemyShot(e);
+      const c = enemyControls[i], kit = e.kit, gun = kitGun(e);
       if (kit?.glint > 0 && (e.stun > 0 || player.unseen)) kit.glint = 0; // called off: stunned, or the player unseen
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, c.aim, gun); // a rail slug, its glint over
       if (trigger(e, c.fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt)) { // a rail's next glint waits for its slug
@@ -4139,8 +4187,9 @@ export function createSim({
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
     wingmenControls.forEach((c, i) => { // the wing as it stood at the step's start (a wing called since flies next step)
-      const w = sim.wing[i];
-      if (trigger(w, c.fire, 1 / WING_GUN.rate, dt) && w.alive) fireWing(w, c.aim);
+      const w = sim.wing[i], gun = kitGun(w);
+      if (trigger(w, c.fire, gun ? gun.period : 1 / WING_GUN.rate, dt) && w.alive) fireWing(w, c.aim, gun);
+
     });
     stepSecondaries(controls, dt);
     stepEnemyKits(dt);

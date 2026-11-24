@@ -456,7 +456,7 @@ test('a wingman diving on an enemy low over a surface clears the ground, and lea
 });
 
 test('a wingman flying your wing low over a surface keeps its clearance', () => {
-  for (const seed of [4, 5, 6, 7]) {
+  for (const seed of [4, 5, 6, 7]) { // seed 7 puts a spot in a slope beside you: it is lifted out (see spotPoint)
     const sim = createSim({ seed, surface: { biome: 'rocky' } });
     sim.invincible = true;
     const t = sim.terrain;

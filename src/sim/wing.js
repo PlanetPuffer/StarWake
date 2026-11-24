@@ -58,6 +58,7 @@ const _avoid = new Vector3();
 const _fwd = new Vector3();
 const _spot = new Vector3();
 const _bulk = [];
+const _gun = { speed: 0, reach: 0 };
 
 /**
  * An arrival of `count` wingmen from the wing's stream `rng`: each one's ship (evenly over SHIP_IDS), look (a seed for
@@ -189,11 +190,17 @@ export function think(w, sim, rng, dt) {
   m.foe = null;
 }
 
-/** Where `w`'s spot on your wing is now, into `out`: in your frame, `range` out, led by your velocity. */
+/**
+ * Where `w`'s spot on your wing is now, into `out`: in your frame, `range` out, led by your velocity. On a surface a
+ * spot that would lie in the ground (beside you on a slope) is lifted to LOW_CLEARANCE over it.
+ */
 function spotPoint(w, sim, out) {
   const f = sim.player.flight, s = SPOTS[w.mind.spot];
-  return out.set(s[0], s[1], s[2]).applyQuaternion(f.quaternion).multiplyScalar(w.mind.range).add(f.position).addScaledVector(f.velocity, SPOT_LEAD);
+  out.set(s[0], s[1], s[2]).applyQuaternion(f.quaternion).multiplyScalar(w.mind.range).add(f.position).addScaledVector(f.velocity, SPOT_LEAD);
+  if (sim.terrain) out.y = Math.max(out.y, sim.terrain.surfaceAt(out.x, out.z) + w.radius + LOW_CLEARANCE);
+  return out;
 }
+
 
 /** A push away from the other wingmen and you within KEEP_APART, added to `out`. */
 function keepApart(w, sim, out) {
@@ -240,7 +247,7 @@ function steerFor(w, sim, seek) {
  * when they fire. On a surface the pull-up has the last word, with the fight or the spot as its goal.
  */
 export function wingControls(w, sim, dt) {
-  const f = w.flight, p = w.params, m = w.mind, speed = sim.tuning.boltSpeed;
+  const f = w.flight, p = w.params, m = w.mind, { speed, reach } = gunOf(w, sim);
   let c;
   let goal = null;
   forwardOf(f.quaternion, _fwd);
@@ -255,7 +262,7 @@ export function wingControls(w, sim, dt) {
     const steer = steerFor(w, sim, passing ? _fwd : dir);
     const angle = _fwd.angleTo(dir);
     const throttle = dist > BOOST_FAR ? 1 : throttleFor(f, p, e.flight.velocity.length() + CLOSE_MARGIN);
-    const fire = !passing && dist < WING_GUN.reach && angle < WING_GUN.cone;
+    const fire = !passing && dist < reach && angle < WING_GUN.cone;
     c = { ...steer, throttle, boost: dist > BOOST_FAR && angle < BOOST_CONE, fire, aim: fire ? dir.clone() : null };
     goal = { position: e.flight.position, reach: e.radius, floor: LOW_CLEARANCE };
   } else {
@@ -265,7 +272,8 @@ export function wingControls(w, sim, dt) {
     else to.copy(_fwd);
     const steer = steerFor(w, sim, to);
     const want = sim.player.flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
-    const e = crossing(w, sim);
+    const e = crossing(w, sim, reach);
+
     c = {
       ...steer, throttle: throttleFor(f, p, want), boost: d > BOOST_FAR && _fwd.angleTo(to) < BOOST_CONE,
       fire: e !== null, aim: e ? _fwd.clone() : null,
@@ -275,13 +283,24 @@ export function wingControls(w, sim, dt) {
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
 }
 
-/** A fair enemy (not an ace) within reach across `w`'s nose cone, or null: the one a wingman flying your wing fires at. */
-function crossing(w, sim) {
+/**
+ * `w`'s gun: how fast its shots fly, and how near an enemy must be for it to fire: WING_GUN's reach, or an elite's kit
+ * gun's own where that is shorter (a scatter gun's). Shared, never built per call.
+ */
+function gunOf(w, sim) {
+  const shot = w.kit?.primary?.shot;
+  _gun.speed = shot ? shot.speed : sim.tuning.boltSpeed;
+  _gun.reach = shot ? Math.min(WING_GUN.reach, shot.speed * shot.life) : WING_GUN.reach;
+  return _gun;
+}
+
+/** A fair enemy (not an ace) within `reach` across `w`'s nose cone, or null: the one a wingman flying your wing fires at. */
+function crossing(w, sim, reach) {
   const f = w.flight;
   for (const e of sim.enemies) {
     if (!fair(e) || e.ace) continue;
     _rel.copy(e.flight.position).sub(f.position);
-    if (_rel.length() < WING_GUN.reach && _fwd.angleTo(_rel) < WING_GUN.cone) return e;
+    if (_rel.length() < reach && _fwd.angleTo(_rel) < WING_GUN.cone) return e;
   }
   return null;
 }
