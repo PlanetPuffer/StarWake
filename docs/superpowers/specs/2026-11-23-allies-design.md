@@ -461,7 +461,7 @@ Numbers as above unless named here.
   along the spine and both wings' leading edges.
 - *(My call, while building)* **Radius 1.2, but 2.29 long, not 2.4.** The craft is sized as `planShip` sizes a ship: by
   how far each part reaches, counting its largest half-size from its centre. That measure would put a 2.4-long dart
-  at about 1.25. I kept the radius, which is what keeps it under every ship, and let the length give. Span 2.0.
+  at about 1.25. I kept the radius, which is what keeps it under every ship, and let the length give. Span 1.9.
 - *(My call, while building)* **Its livery** (`DRONE_PALETTE`): a worn dark gunmetal hull (`0x48505a`), darker trim, and
   its lights in `DRONE_GLOW` (`0x8ff0ff`, the old `DRONE_COLOR`). It is unrimmed, and its engine glare is 0.45. It
   uses three of the kit's materials (body, dark, glow) and no accent, so it draws in **6 calls**: the hull, the trim
@@ -470,12 +470,14 @@ Numbers as above unless named here.
   octahedron's 6.3 across it fogged the dark hull in cyan up close.
 - *(My call, while building)* **Its heading.** It faces along its motion. It turns onto your target while it may fire
   on it, under `stepDrone`'s own conditions: a live target within its module's range, and you uncloaked. With no
-  motion and nothing to aim at, it holds its heading. It launches facing yours, turns at a rate of 6/s, and rolls with
-  your up. `droneHeading` in `src/render/drone.js` restates the fire conditions, because the sim keeps no heading and
+  motion and nothing to aim at, it holds its heading. It launches facing yours and turns at a rate of 6/s, the shortest
+  way onto its heading. It then rolls toward your up, in proportion to how far your up stands across that heading, so
+  it banks with you but never flips as its heading passes over your up (a `lookAt` with your up did, found in review). `droneHeading` in `src/render/drone.js` restates the fire conditions, because the sim keeps no heading and
   must not change.
 - *(My call, while building)* **Its thrust** is read from its own speed against the stock flight numbers
   (`FLIGHT_DEFAULTS`: full throttle at 60, full boost at 150), not your upgraded ones.
-- **The cradle** docks the same craft, scaled to 0.46 long (its plate is 0.5), on two lower arms under its wings.
+- **The cradle** docks the same craft, scaled to 0.46 long (its plate is 0.5), on two arms (`dockArms`): each is a post
+  from the plate up to a docked wing's underside, under the middle of that wing.
   Because a cradle sits off the ship's centre line, each mirrored part is spelled out on both sides of the craft
   (`dockedDrone()`). Its parts are on two materials, `droneHull` and `droneGlow`, which replace the ship's `drone`
   material, and `setDocked` hides or shows both. A ship carrying the drone draws one more call than before. The

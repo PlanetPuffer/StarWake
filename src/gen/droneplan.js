@@ -12,6 +12,7 @@ export const DRONE_PALETTE = Object.freeze({ finish: 'worn', glare: 0.45, body: 
 
 const DOCK_LENGTH = 0.46; // the docked craft's length on its cradle, in item units (its plate is 0.5 long)…
 const DOCK_LIFT = 0.07;   // …and the height of its belly, resting on the cradle's arms over the plate
+const ARM = 0.03;         // the side of a cradle arm's square post, in item units
 
 /** The design at its own size, before it is scaled to DRONE_RADIUS. */
 function droneDesign() {
@@ -66,4 +67,16 @@ export function dockedDrone() {
     if (p.outline) opts.outline = p.outline.map(([x, z]) => [side * x * k, z * k]);
     return { shape: p.shape, size: p.size.map((v) => v * k), pos: [side * p.pos[0] * k, (p.pos[1] - belly) * k + DOCK_LIFT, p.pos[2] * k], opts };
   }));
+}
+
+/**
+ * The cradle's two arms ({ size, pos }, in item units about the hardpoint): a square post under the middle of each
+ * docked wing (its outline's mean corner), from the cradle's plate at `floor` up to the wing's underside.
+ */
+export function dockArms(floor) {
+  return dockedDrone().filter((p) => p.shape === 'plate').map(({ pos: [x, y, z], size: [, h], opts: { outline } }) => {
+    const [cx, cz] = outline.reduce(([a, b], [ox, oz]) => [a + ox / outline.length, b + oz / outline.length], [0, 0]);
+    const top = y - h / 2;
+    return { size: [ARM, top - floor, ARM], pos: [x + cx, (top + floor) / 2, z + cz] };
+  });
 }

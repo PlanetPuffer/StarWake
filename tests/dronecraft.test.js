@@ -5,11 +5,29 @@ import { Color, Group, Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { DRONE_GLOW, DRONE_PALETTE, DRONE_RADIUS, dockedDrone, planDrone } from '../src/gen/droneplan.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { part } from '../src/gen/parts.js';
 
 // Enough of a canvas for the glow and hull textures: a node test has no DOM.
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
 const { createDroneView, droneHeading, droneThrust } = await import('../src/render/drone.js');
+const { partGeometries } = await import('../src/render/ships.js');
+
+/**
+ * A drawn part's solid, independent of how its faces are split into triangles: its corners (rounded, sorted), its
+ * surface area and its signed volume, positive only when every face looks outward.
+ */
+function solid(g) {
+  const a = g.attributes.position.array, corners = new Set();
+  let area = 0, volume = 0;
+  for (let t = 0; t < a.length; t += 9) {
+    const [p, q, r] = [0, 3, 6].map((o) => new Vector3(a[t + o], a[t + o + 1], a[t + o + 2]));
+    for (const c of [p, q, r]) corners.add(c.toArray().map((v) => (Math.round(v * 1e6) / 1e6 + 0).toFixed(6)).join(','));
+    area += q.clone().sub(p).cross(r.clone().sub(p)).length() / 2;
+    volume += p.dot(q.clone().cross(r)) / 6;
+  }
+  return { corners: [...corners].sort(), area: area.toFixed(8), volume: volume.toExponential(5) };
+}
 
 const reach = (p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2;
 const front = (p) => p.pos[2] - p.size[2] / 2;
@@ -132,6 +150,26 @@ test('the craft launches facing your heading, turns onto its own and holds it wh
   view.dispose();
 });
 
+/** The craft's +Y, in the world. */
+const upward = (craft) => new Vector3(0, 1, 0).applyQuaternion(craft.quaternion);
+
+test('the craft turns smoothly as its heading passes over your up, and rolls with you', () => {
+  const root = new Group();
+  const view = createDroneView(root);
+  const [craft] = root.children;
+  const climbing = (z) => scene({ vel: new Vector3(0, 40, z) }); // nearly straight up your frame, a touch ahead or behind
+  for (let k = 0; k < 120; k++) view.update(climbing(-0.4).drone, climbing(-0.4).player, 1, k / 60, 1 / 60);
+  const before = upward(craft);
+  view.update(climbing(0.4).drone, climbing(0.4).player, 1, 2, 1 / 60);
+  assert.ok(upward(craft).angleTo(before) < 0.05, `one frame over the top rolled it ${upward(craft).angleTo(before).toFixed(2)} rad`);
+  const rolled = new Quaternion().setFromAxisAngle(new Vector3(0, 0, -1), 0.6); // you roll right
+  const level = scene({ vel: new Vector3(0, 0, -40), quaternion: rolled });
+  for (let k = 0; k < 240; k++) view.update(level.drone, level.player, 1, k / 60, 1 / 60);
+  assert.ok(forward(craft).z < -0.99, 'it faces along its motion again');
+  assert.ok(upward(craft).angleTo(new Vector3(0, 1, 0).applyQuaternion(rolled)) < 0.02, 'and its wings are level with yours');
+  view.dispose();
+});
+
 test('the cradle docks the same craft, scaled, both sides of each mirrored part spelled out', () => {
   const plan = planDrone();
   const docked = dockedDrone();
@@ -140,27 +178,62 @@ test('the cradle docks the same craft, scaled, both sides of each mirrored part 
   assert.ok(docked.every((p) => !p.opts.mirror), 'a cradle sits off the centre line: no part mirrors across it');
   const k = docked[0].size[0] / plan.parts[0].size[0];
   assert.ok(k > 0 && k < 0.3, `scaled by ${k}`);
+  // Each docked part, drawn, is the flying part scaled by k and lifted onto the cradle, and each mirrored part's
+  // other side is exactly the ship kit's own mirror image of it: the same triangles, facing the same ways.
+  const lift = docked[0].pos[1] - plan.parts[0].pos[1] * k;
   let i = 0;
   for (const p of plan.parts) {
-    for (const side of p.mirror ? [1, -1] : [1]) {
+    const scaled = { ...p, size: p.size.map((v) => v * k), pos: [p.pos[0] * k, p.pos[1] * k + lift, p.pos[2] * k], ...(p.outline && { outline: p.outline.map(([x, z]) => [x * k, z * k]) }) };
+    const wanted = partGeometries(scaled);
+    for (const side of p.mirror ? [0, 1] : [0]) {
       const d = docked[i++];
-      assert.equal(d.shape, p.shape);
       assert.equal(d.opts.material, p.material === 'glow' ? 'droneGlow' : 'droneHull');
-      p.size.forEach((v, j) => assert.ok(Math.abs(d.size[j] - v * k) < 1e-9, `${p.kind} size`));
-      assert.ok(Math.abs(d.pos[0] - side * p.pos[0] * k) < 1e-9, `${p.kind} across`);
-      assert.ok(Math.abs(d.pos[2] - p.pos[2] * k) < 1e-9, `${p.kind} along`);
-      const [rx, ry, rz] = p.rot;
-      assert.deepEqual(d.opts.rot, [rx, side * ry, side * rz], `${p.kind} turned`);
-      p.outline?.forEach(([x, z], j) => {
-        const [dx, dz] = d.opts.outline[j];
-        assert.ok(Math.abs(dx - side * x * k) < 1e-9 && Math.abs(dz - z * k) < 1e-9, `${p.kind} outline`);
-      });
+      const [drawn] = partGeometries(part(p.kind, d.shape, d.size, d.pos, d.opts));
+      const got = solid(drawn);
+      assert.ok(Number(got.volume) > 0, `${p.kind}: a face looks inward`);
+      assert.deepEqual(got, solid(wanted[side]), `${p.kind}${side ? ', its mirror side,' : ''} as drawn`);
     }
   }
-  const lift = Math.min(...docked.map((p) => p.pos[1] - p.size[1] / 2));
-  assert.ok(lift > 0.05, 'it sits on the cradle, clear of its plate');
+  const belly = Math.min(...docked.map((p) => p.pos[1] - p.size[1] / 2));
+  assert.ok(belly > 0.05, 'it sits on the cradle, clear of its plate');
   const length = Math.max(...docked.map((p) => p.pos[2] + p.size[2] / 2)) - Math.min(...docked.map((p) => p.pos[2] - p.size[2] / 2));
   assert.ok(length <= 0.5 + 1e-9, `${length} long: no longer than the cradle`);
+});
+
+/** Whether point [x, z] is inside polygon `poly` ([x, z] points). */
+function inside([x, z], poly) {
+  let hit = false;
+  for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
+    const [xa, za] = poly[a], [xb, zb] = poly[b];
+    if ((za > z) !== (zb > z) && x < xa + ((z - za) / (zb - za)) * (xb - xa)) hit = !hit;
+  }
+  return hit;
+}
+
+test("the cradle's two arms hold the docked craft under its wings", () => {
+  const loadout = { primary: { id: 'pulse', level: 1 }, moduleSlots: 1, modules: [{ id: 'drone', level: 1 }] };
+  for (const ship of ['wayfarer', 'interceptor', 'gunship']) {
+    const mine = planShip(createRng(3), ship, null, loadout).parts.filter((p) => p.item === 'drone');
+    const arms = mine.filter((p) => p.shape === 'box' && p.material === 'dark');
+    const wings = mine.filter((p) => p.shape === 'plate');
+    assert.equal(arms.length, 2, ship);
+    assert.equal(wings.length, 2, ship);
+    for (const arm of arms) {
+      const wing = wings.find((w) => Math.sign(w.pos[0] - arms.reduce((s, a) => s + a.pos[0], 0) / 2) === Math.sign(arm.pos[0] - arms.reduce((s, a) => s + a.pos[0], 0) / 2));
+      const outline = wing.outline.map(([x, z]) => [x + wing.pos[0], z + wing.pos[2]]);
+      const [hw, hh, hd] = arm.size.map((v) => v / 2);
+      for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+        assert.ok(inside([arm.pos[0] + sx * hw, arm.pos[2] + sz * hd], outline), `${ship}: an arm's top reaches past its wing`);
+      }
+      const under = wing.pos[1] - wing.size[1] / 2;
+      assert.ok(Math.abs(arm.pos[1] + hh - under) < hh * 0.1, `${ship}: the arm's top is ${(arm.pos[1] + hh - under).toFixed(4)} off the wing's underside`);
+    }
+    for (const wing of wings) {
+      const xs = wing.outline.map(([x]) => x), zs = wing.outline.map(([, z]) => z);
+      assert.ok(Math.abs(Math.max(...xs) - Math.min(...xs) - wing.size[0]) < 1e-9, `${ship}: the docked wing's outline is its width`);
+      assert.ok(Math.abs(Math.max(...zs) - Math.min(...zs) - wing.size[2]) < 1e-9, `${ship}: the docked wing's outline is its length`);
+    }
+  }
 });
 
 test('a ship carrying the drone has the docked craft on its module slot', () => {

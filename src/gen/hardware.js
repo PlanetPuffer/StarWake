@@ -2,7 +2,7 @@
 // plan scales them with the hull). The hull is planned first and never measured with these, so nothing you equip
 // changes its size or its hit area. No rng: the same loadout always builds the same parts.
 import { cannon, part } from './parts.js';
-import { dockedDrone } from './droneplan.js';
+import { dockArms, dockedDrone } from './droneplan.js';
 
 /** A primary's guns at one gun hardpoint: pushes their parts, returns the muzzle (mirrored hardpoints: the +x side). */
 const PRIMARIES = {
@@ -156,9 +156,9 @@ const MODULES = {
     add('chamfer', [0.36, 0.05, 0.5], [0, 0.025, 0]);
     for (let i = 0; i < 4; i++) add('chamfer', [0.035, 0.28, 0.46], [-0.135 + i * 0.09, 0.17, 0], { material: 'heat' });
   },
-  drone({ add, twin }) { // the drone's own craft docked on a cradle, its wings on two arms (the view hides it while it is out)
+  drone({ add }) { // the drone's own craft docked on a cradle, its wings on two arms (the view hides it while it is out)
     add('chamfer', [0.4, 0.06, 0.5], [0, 0.03, 0]);
-    twin('box', [0.04, 0.04, 0.1], [0.16, 0.08, 0]);
+    for (const { size, pos } of dockArms(0.06)) add('box', size, pos);
     for (const { shape, size, pos, opts } of dockedDrone()) add(shape, size, pos, opts);
   },
   flares({ add }) { // a rack of flare tubes facing back

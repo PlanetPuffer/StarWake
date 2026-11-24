@@ -270,3 +270,14 @@ it), and add new deferred findings here in the PR that defers them.
 - Friendly-fire tests cover bolts both ways, your mine and your nova; your beams, EMP and drone, and a fuel tank you set off, are right by reading (they reach only the enemies, or you and the enemies) but have no test of their own.
 - The first nudge test rests on two exactly equal distances (it does fail with the nudge removed); a margin either side would make it less brittle.
 - Not checked in the browser: the ally livery and rim, the warp flash, the chevrons and edge arrows, the roster's place at the left edge, and the wing's shot sound.
+
+## Allies, part 5
+
+- `droneHeading` (render/drone.js) restates `stepDrone`'s fire conditions (a live target in range, you uncloaked) so
+  the craft turns onto what it shoots at. It matches today, but no test ties the two together. A sim-driven test
+  could assert the craft aims at the target exactly on the steps where the drone fires.
+- `droneThrust` returns a new object each frame, and the module lookup in `droneHeading` builds a closure each frame.
+  The ships loop in actors.js does the same, but both could write into reused state.
+- The drone's station (7 right, 3 up, 6 back, in world.js) sits just outside the chase camera's view at rest, at 4:3
+  and 16:9, so the redrawn craft shows mostly in turns. Pulling it in is a sim change and an owner call (the allies
+  spec's call 16).

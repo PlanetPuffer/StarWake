@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { glowTexture } from './textures.js';
 import { buildShipMesh } from './ships.js';
 import { DRONE_GLOW, DRONE_PALETTE, planDrone } from '../gen/droneplan.js';
-import { FLIGHT_DEFAULTS, upOf } from '../sim/flight.js';
+import { FLIGHT_DEFAULTS, forwardOf, upOf } from '../sim/flight.js';
 
 const HALO = 2;      // the halo's size, as a multiple of the craft's radius (the octahedron's was 7 times its own)
 const TURN_RATE = 6; // the craft turns onto its heading at this rate (1/s)
@@ -35,9 +35,25 @@ export function droneHeading(drone, player, out) {
 
 const _dir = new THREE.Vector3();
 const _up = new THREE.Vector3();
-const _m = new THREE.Matrix4();
+const _fwd = new THREE.Vector3();
+const _across = new THREE.Vector3();
+const _now = new THREE.Vector3();
+const _cross = new THREE.Vector3();
 const _q = new THREE.Quaternion();
-const ORIGIN = new THREE.Vector3();
+const _roll = new THREE.Quaternion();
+
+/**
+ * Orientation `q` turned onto heading `dir` the shortest way, then rolled about it toward `up` (yours), into `out`. The
+ * roll goes as far as your up stands across the heading (all the way when square to it, none along it), so the craft
+ * banks with you yet never flips as its heading passes over your up, where "level with you" has no meaning.
+ */
+function turned(q, dir, up, out) {
+  out.setFromUnitVectors(forwardOf(q, _fwd), dir).multiply(q);
+  const across = _across.copy(up).addScaledVector(dir, -up.dot(dir)); // your up, square to the heading
+  const now = upOf(out, _now);
+  const angle = Math.atan2(_cross.crossVectors(now, across).dot(dir), now.dot(across));
+  return out.premultiply(_roll.setFromAxisAngle(dir, angle * across.lengthSq()));
+}
 
 export function createDroneView(scene) {
   const plan = planDrone();
@@ -61,11 +77,11 @@ export function createDroneView(scene) {
         return;
       }
       craft.position.lerpVectors(drone.prev, drone.pos, alpha);
+      if (!flying) craft.quaternion.copy(player.flight.quaternion); // it launches facing your way, at once onto its heading…
       if (droneHeading(drone, player, _dir)) {
-        _q.setFromRotationMatrix(_m.lookAt(ORIGIN, _dir, upOf(player.flight.quaternion, _up))); // -Z along the heading, banked with you
-        if (flying) craft.quaternion.slerp(_q, 1 - Math.exp(-TURN_RATE * dt));
-        else craft.quaternion.copy(_q);
-      } else if (!flying) craft.quaternion.copy(player.flight.quaternion);
+        const t = flying ? 1 - Math.exp(-TURN_RATE * dt) : 1; // …then turns onto it at TURN_RATE
+        craft.quaternion.slerp(turned(craft.quaternion, _dir, upOf(player.flight.quaternion, _up), _q), t);
+      }
       flying = true;
       const { throttle, boost } = droneThrust(drone.vel.length());
       craft.userData.setEngines(throttle, boost);
