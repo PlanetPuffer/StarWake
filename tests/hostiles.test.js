@@ -189,3 +189,46 @@ test("a tender's mines leave the minelayers' alone, and stay laid when it dies",
   hold(sim, 1, keep);
   assert.equal(minesOf(sim, tender.id).length, laid);
 });
+
+test('a sector holds at most one hostile satellite: a relay from sector 3 in a third of sectors, a tender from 5 in a quarter of belts and wreck fields', async () => {
+  const { createRng } = await import('../src/core/rng.js');
+  const { planHostile, RELAY_FROM, TENDER_FROM } = await import('../src/sim/hostiles.js');
+  const odds = (s, env, planet = false) => {
+    const n = { relay: 0, tender: 0, none: 0 };
+    for (let seed = 1; seed <= 3000; seed++) n[planHostile(createRng(seed).fork('hostile satellites'), s, env, planet) ?? 'none']++;
+    return { relay: n.relay / 3000, tender: n.tender / 3000 };
+  };
+  assert.deepEqual([RELAY_FROM, TENDER_FROM], [3, 5]);
+  assert.deepEqual(odds(2, 'belt'), { relay: 0, tender: 0 });
+  const s3 = odds(3, 'wrecks');
+  assert.ok(Math.abs(s3.relay - 1 / 3) < 0.03 && s3.tender === 0, JSON.stringify(s3));
+  const s5 = odds(5, 'belt');
+  assert.ok(Math.abs(s5.relay - 1 / 3) < 0.03 && Math.abs(s5.tender - (2 / 3) / 4) < 0.03, JSON.stringify(s5));
+  assert.equal(odds(6, 'nebula').tender, 0, 'a tender only in a belt or a wreck field');
+  assert.deepEqual(odds(6, 'belt', true), { relay: 0, tender: 0 }, 'none in a planet sector');
+});
+
+test("the sim places its sector's hostile satellite clear, a set range from the start, the same for the same seed", async () => {
+  const { HOSTILE_RANGE } = await import('../src/sim/hostiles.js');
+  const placed = (seed, number, env) => {
+    const sim = createSim({ seed, environment: env, sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, twist: null } });
+    return sim.enemies.filter((e) => ROLE_STATS[e.role].moored);
+  };
+  const seen = { relay: 0, tender: 0 };
+  for (let seed = 1; seed <= 40; seed++) {
+    const here = placed(seed, 6, 'belt');
+    assert.ok(here.length <= 1);
+    for (const e of here) {
+      seen[e.role]++;
+      const [lo, hi] = HOSTILE_RANGE[e.role];
+      const d = e.flight.position.length();
+      assert.ok(d >= lo && d <= hi, `${e.role} ${d.toFixed(0)} from the start`);
+      assert.ok(sim2pos(seed) .distanceTo(e.flight.position) < 1e-9, 'not deterministic');
+    }
+  }
+  function sim2pos(seed) { return placed(seed, 6, 'belt')[0].flight.position; }
+  assert.ok(seen.relay > 5 && seen.tender > 0, JSON.stringify(seen));
+  assert.equal(placed(3, 2, 'belt').length, 0, 'none before sector 3');
+  const planet = createSim({ seed: 3, environment: 'belt', sector: { number: 6, boss: 'carrier', hull: null, score: 0, slot: 0, twist: null, planet: true, stage: 'space' } });
+  assert.equal(planet.enemies.filter((e) => ROLE_STATS[e.role].moored).length, 0, 'none in a planet sector');
+});

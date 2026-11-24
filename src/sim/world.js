@@ -35,6 +35,7 @@ import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, difficulty, extraGroup, pickRole, planWaves, roleMix } from './run.js';
+import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitSecondaryStats, kitShot } from './kits.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
@@ -644,6 +645,7 @@ export function createSim({
   if (ground) placeGround(groundRng);
   if (terrain) placeHazards();
   if (terrain) placeProps();
+  placeHostile();
   if (stage === 'orbit') enterOrbit();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
   if (sector?.carry) takeCarry(sector.carry);
@@ -1173,6 +1175,22 @@ export function createSim({
     if (terrain) return !outsideArena(p, 100) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT;
     if (p.length() > BOUNDARY_RADIUS - 100) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50);
+  }
+
+  /**
+   * The sector's hostile satellite, if it holds one (see hostiles.js; none on a surface or in a planet sector): placed
+   * clear, HOSTILE_RANGE from the start, all from the hostile satellites' stream.
+   */
+  function placeHostile() {
+    const role = sector && !terrain ? planHostile(hostileRng, sector.number, plan.environment, sector.planet === true) : null;
+    if (!role) return;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const p = randomUnit(hostileRng, new Vector3()).multiplyScalar(hostileRng.range(...HOSTILE_RANGE[role])).add(startPoint);
+      if (!isClearSpawn(p)) continue;
+      addEnemy(role, p, undefined, hostileRng.int(0, 0xffffffff));
+      refreshCalls();
+      return;
+    }
   }
 
   function findSpawnPoint() {
