@@ -19,7 +19,7 @@ const DROP_COLORS = Object.fromEntries(Object.entries(PICKUP_COLORS).map(([k, c]
 /**
  * The frame's blip list, filled in place each frame: `x` right and `y` forward on the disc (the rim at 1), its
  * `shape` (dot, ring, square, diamond, homing, missile, plus), its `color` (a hex number; null for the danger red),
- * its height `tick` (1 above, −1 below, 0 none), `pinned` to the rim from beyond the range, and `hollow` (a hidden
+ * its height `tick` (1 above, −1 below, 0 none), `pinned` (beyond the range, faded), and `hollow` (a hidden
  * thing a scan shows).
  */
 export function createBlips() {
@@ -32,16 +32,18 @@ const _rel = new Vector3();
 /**
  * Fill `out` (createBlips') with what the radar shows round `me` (the player's drawn pose: `position`, `quaternion`)
  * and return how many. `incoming` is the HUD's missiles homing on the player (incomingMissiles' `{ missile }`, the
- * soonest first). Filled by what matters most, so the cap cuts
- * from the least: the boss, missiles homing on you, every other ship (its parts and hidden ones off, unless a scan
- * runs), drops, other missiles (no mines, flak or eggs). Past the range the boss and homing missiles pin to the rim;
- * everything else drops off. Nothing while the player is destroyed.
+ * soonest first). Filled by what matters most, so the cap cuts from the least: the boss, missiles homing on you, every other ship (its parts and hidden ones off, unless a scan
+ * runs), drops, other missiles (no mines, flak or eggs). Past the range the boss and homing missiles stay, faded and
+ * held in at the rim; everything else drops off. Nothing while the player is destroyed.
  */
 export function radarBlips(sim, me, incoming, out) {
   if (!sim.player.alive) return 0;
   _inv.copy(me.quaternion).invert();
   let n = 0;
-  /** Add a blip at world point `at`, pinned to the rim past the range when `pin`; false once the list is full. */
+  /**
+   * Add a blip at world point `at`; past the range, only when `pin`, then faded and held in at the rim (a thing far
+   * overhead stays near the centre rather than swinging round the rim). False once the list is full.
+   */
   const add = (at, shape, color, pin, hollow = false) => {
     if (n >= out.length) return false;
     _rel.copy(at).sub(me.position);
@@ -50,7 +52,7 @@ export function radarBlips(sim, me, incoming, out) {
     _rel.applyQuaternion(_inv);
     const x = _rel.x, y = -_rel.z, h = _rel.y, flat = Math.hypot(x, y);
     const b = out[n++];
-    const k = far ? (flat > 1e-6 ? 1 / flat : 0) : 1 / RADAR_RANGE;
+    const k = 1 / Math.max(RADAR_RANGE, flat); // where it lies on your plane, held in at the rim
     b.x = x * k; b.y = y * k;
     b.shape = shape; b.color = color; b.pinned = far; b.hollow = hollow;
     b.tick = Math.abs(h) > TICK_FLOOR && Math.abs(h) > flat * TICK_SLOPE ? Math.sign(h) : 0;

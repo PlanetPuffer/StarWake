@@ -52,6 +52,19 @@ test('rolled on its side, a thing above in the world lies flat off the wing, not
   assert.equal(b.tick, 0);
 });
 
+test('pitched nose up a quarter, a thing above in the world is ahead, and a thing ahead in the world is below you', () => {
+  const me = { position: new Vector3(), quaternion: new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2) };
+  const [above, ahead] = blips(field({ enemies: [ship(0, 400, 0), ship(0, 0, -400)] }), me);
+  near(above.x, 0); near(above.y, 0.5);
+  assert.equal(above.tick, 0);
+  near(ahead.x, 0); near(ahead.y, 0, 1e-9);
+  assert.equal(ahead.tick, -1);
+});
+
+test('a ground target with a kit is still a square', () => {
+  assert.equal(blips(field({ enemies: [ship(0, 0, -100, { grounded: true, kit: {} })] }))[0].shape, 'square');
+});
+
 test('each kind of ship: a dot in its flame, a ring for a kit, a square on the ground, a diamond for the boss', () => {
   const boss = ship(0, 0, -300, { palette: { glow: 0xffe6a0 } });
   const sim = field({
@@ -109,11 +122,19 @@ test('in or out is by true distance: a thing within the range on the disc but fa
   assert.equal(blips(field({ enemies: [ship(0, 500, -200)] })).length, 1);
 });
 
-test('a pinned thing straight above sits at the centre with its tick', () => {
-  const boss = ship(0, 2000, 0);
-  const [b] = blips(field({ boss, enemies: [boss] }));
-  near(b.x, 0); near(b.y, 0);
-  assert.deepEqual([b.pinned, b.tick], [true, 1]);
+test('a pinned thing lies where it is on your plane, held in at the rim: far overhead it stays near the centre, not flung round the rim', () => {
+  const at = (x, y, z) => {
+    const boss = ship(x, y, z);
+    return blips(field({ boss, enemies: [boss] }))[0];
+  };
+  const over = at(0.001, 2000, 0);
+  near(over.x, 0.001 / RADAR_RANGE); near(over.y, 0);
+  assert.deepEqual([over.pinned, over.tick], [true, 1]);
+  const high = at(300, 2000, 0);
+  near(high.x, 300 / RADAR_RANGE);
+  assert.equal(high.pinned, true);
+  const wide = at(0, 1000, 1200);
+  near(wide.x, 0); near(wide.y, -1);
 });
 
 test('the height tick: past 20° off your plane and 25 units off it, up or down', () => {

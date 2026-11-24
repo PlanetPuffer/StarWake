@@ -916,8 +916,8 @@ All notable changes to Starwake are recorded here. The format follows
     A missile homing on you blinks red; other missiles are small dots in the
     missile flame's colour. Mines are not shown.
   - A blip well above or below you (more than 20°) carries a small tick on
-    that side. Past the range, the boss and missiles homing on you sit on the
-    rim, faded; everything else drops off.
+    that side. Past the range, the boss and missiles homing on you stay on,
+    faded and held in at the rim; everything else drops off.
   - A veiled veilwing or a dormant mimic stays off it unless a scanner pulse
     runs, which shows them hollow. At most 48 blips, the boss and missiles
     homing on you first.

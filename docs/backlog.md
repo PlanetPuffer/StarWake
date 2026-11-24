@@ -281,3 +281,18 @@ it), and add new deferred findings here in the PR that defers them.
 - The drone's station (7 right, 3 up, 6 back, in world.js) sits just outside the chase camera's view at rest, at 4:3
   and 16:9, so the redrawn craft shows mostly in turns. Pulling it in is a sim change and an owner call (the allies
   spec's call 16).
+
+## Radar
+- Wingmen in the ally colour once allies land (a design call): `radarBlips` takes no allies yet, since there are
+  none to show. The allies work adds them as their own pass, after the ships and before the drops.
+- The empty disc and your chevron stay on screen once your ship is destroyed (the blips go). The overlay hides the
+  aim and sight then (`.hud-svg.dead`); the radar could take the same `dead` class if it reads wrong in play.
+- An edge arrow low on the left edge passes under the disc, as it already passes under the gauges. The disc is
+  see-through, so it shows; if play finds it hidden, lift the arrows over the radar or inset them past it.
+- A homing blip carries `filter: drop-shadow`, which repaints on each blink. Not measured with many missiles at
+  once: if the frame probe shows it, drop the filter.
+- The frame rate was compared only with the browser pane hidden (the app throttled it to 6–25 FPS either way); the
+  radar's own update measured 0.03–0.07 ms a frame. A check on a visible window in a missile-heavy fight is still
+  to make.
+- Mines are left off the radar until their redraw (so they no longer look like drops); then decide whether they
+  belong on it.

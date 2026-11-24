@@ -1,11 +1,12 @@
 // The radar's drawing: a small SVG disc of its own, drawn once, and a pool of RADAR_BLIPS paths, one per blip of
 // the model (ui/radarmodel.js). Each frame writes a shown blip's place; its shape, colour and look are written only
-// when they change, and unused paths are hidden. The model's first blips are drawn last, so the boss and the
-// missiles homing on you sit on top of what they overlap.
+// when they change, and unused paths are hidden. Each blip of the list keeps its own path, the first blips the
+// last paths, so the boss and the missiles homing on you sit on top of what they overlap and keep their element
+// (and the red blip its blink) as the count changes.
 import { RADAR_BLIPS } from './radarmodel.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const RIM = 90; // the disc's radius in its 200-unit view box; pinned blips sit on it
+const RIM = 90; // the disc's radius in its 200-unit view box; nothing is drawn past it
 
 const circle = (r) => `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 /** Each shape's path round its centre (drawn even-odd, so a ring's inside is cut out) and how far it reaches up and down. */
@@ -52,8 +53,8 @@ export function createRadar(parent) {
     update(blips, count) {
       for (let i = 0; i < slots.length; i++) {
         const s = slots[i];
-        const j = count - 1 - i; // the first blips into the last slots, drawn on top
-        if (j < 0) {
+        const j = slots.length - 1 - i; // blip j always in the same slot, the first last, drawn on top
+        if (j >= count) {
           if (s.shown) { s.path.style.display = 'none'; s.shown = false; }
           continue;
         }

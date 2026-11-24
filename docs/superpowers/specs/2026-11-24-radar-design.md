@@ -175,3 +175,17 @@ One PR, test-first:
   blips and 0.07 ms with 22. The pane's FPS could not be compared fairly: the browser pane was hidden, so the app
   throttled its frames (6–25 FPS with and without the radar alike). The probe's scene time, which holds the HUD,
   stayed under 1 ms.
+- **From the review** (a fresh reviewer read the branch against this document):
+  - **Each blip keeps its own path.** The list's blip `j` is always drawn by the same path (the first blips the
+    last paths, on top), so a count that changes (a missile fired, a drop gone) rewrites nothing else, and the red
+    blip's blink is never restarted. As first built, every path took a new blip whenever the count changed.
+  - **Past the range, a pinned blip lies where it is on your plane, held in at the rim**, not always on the rim.
+    "On the rim in their direction" swung a boss far overhead round the rim as its small sideways offset turned;
+    now it stays near the centre, and a pinned thing beyond the range on your plane is on the rim as designed.
+  - **"No allocation per frame" is true of the blips and the DOM,** not of everything: the model makes two small
+    closures a call, as the sim's and the scene's `forEachActive` loops do, and each shown blip's transform is a
+    new string.
+  - **The size is `clamp(80px, min(20vh, 36vw), 140px)`**, not `clamp(96px, 20vh, 140px)`: the width term keeps
+    it clear of the bay on a narrow window, and the smaller floor keeps it clear of the centre message on a short
+    one. Measured at 480 × 360 with the longest arrival message (a planet sector's line and an elite wave's note):
+    at 96 px its third line overlapped the radar's top by 3 px; at 80 px the radar starts at 183, clear of it.
