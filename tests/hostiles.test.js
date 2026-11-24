@@ -49,7 +49,7 @@ test('a relay and a radar dish share one calls rule: sim.calls names the caller 
 
 test('a relay is a structure, anchored where it stands, and counts for nothing toward MAX_ENEMIES', () => {
   const s = ROLE_STATS.relay;
-  assert.deepEqual([s.class, s.hull, s.shield], ['structure', 200, 60]);
+  assert.deepEqual([s.class, s.hull, s.shield], ['structure', 75, 15]);
   const sim = sectorSim();
   const relay = addRelay(sim);
   const at = relay.flight.position.clone();
@@ -145,10 +145,10 @@ function minesOf(sim, source) {
   return out;
 }
 
-test('a mine tender is a moored structure: hull 160, shield 30, and it never fires', async () => {
+test('a mine tender is a moored structure: hull 60, shield 10, and it never fires', async () => {
   const { POINTS } = await import('../src/sim/world.js');
   const s = ROLE_STATS.tender;
-  assert.deepEqual([s.class, s.hull, s.shield, s.moored, POINTS.tender], ['structure', 160, 30, true, 250]);
+  assert.deepEqual([s.class, s.hull, s.shield, s.moored, POINTS.tender], ['structure', 60, 10, true, 250]);
   const sim = sectorSim(5);
   const tender = sim.spawnEnemy('tender', new Vector3(0, 0, -400));
   let shots = 0;
@@ -247,8 +247,8 @@ test('the relay and the tender: green and orange, entries in the Satellites sect
   assert.equal(typeColor('tender').name, 'Orange');
   assert.deepEqual(ENCOUNTER_SECTIONS.find((s) => s.title === 'Satellites').ids, ['derelict', 'relay', 'tender']);
   const relay = encounterFacts('relay'), tender = encounterFacts('tender');
-  assert.deepEqual([relay.hull, relay.shield, relay.points, relay.found.from], [200, 60, 300, 3]);
-  assert.deepEqual([tender.hull, tender.shield, tender.points, tender.found.from], [160, 30, 250, 5]);
+  assert.deepEqual([relay.hull, relay.shield, relay.points, relay.found.from], [75, 15, 300, 3]);
+  assert.deepEqual([tender.hull, tender.shield, tender.points, tender.found.from], [60, 10, 250, 5]);
   assert.match(relay.tip, /RELAY ACTIVE/);
   assert.match(tender.found.places[0], /asteroid belt and wreck field/);
   assert.deepEqual(HOSTILE_DOWN, { relay: 'RELAY DOWN · REINFORCEMENTS CUT', tender: 'MINE TENDER DOWN' });

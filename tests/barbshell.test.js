@@ -37,9 +37,9 @@ test('a wave holds at most two barbshells', () => {
   assert.ok(seen > 30, `${seen} barbshells in 300 sectors`);
 });
 
-test('a barbshell is a creature of hull 120 for 220 points', () => {
+test('a barbshell is a creature of hull 75 for 220 points', () => {
   const s = ROLE_STATS.barbshell;
-  assert.deepEqual([s.class, s.hull, s.creature, POINTS.barbshell], ['creature', 120, true, 220]);
+  assert.deepEqual([s.class, s.hull, s.creature, POINTS.barbshell], ['creature', 75, true, 220]);
 });
 
 // ---- The perch ----

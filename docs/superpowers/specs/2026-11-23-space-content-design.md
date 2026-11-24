@@ -109,7 +109,8 @@ Both are roles of class `structure` (explosives ×1.5, energy strips their shiel
 an edge arrow. Neither belongs to a wave, so neither holds one open; each stands until killed. At most one hostile
 satellite per sector *(My call)*.
 
-- **Relay** (`relay`): hull 200, shield 60, points 300 *(My call)*. A dish on a mast with a ring of lit emitters.
+- **Relay** (`relay`): hull 75, shield 15 (200 and 60 as first built; see the owner change under Built), points 300
+  *(My call)*. A dish on a mast with a ring of lit emitters.
   - **While it stands:** the breather between waves drops from `BREATHER` (4 s) to 1.5 s, groups within a wave come
     0.6–1 s apart instead of 1–2 s, and each wave gains one extra group from the sector's mix. In the boss stage it
     calls a dart pack every 20 s while there is room under `MAX_ENEMIES` *(My call: all numbers)*.
@@ -121,7 +122,8 @@ satellite per sector *(My call)*.
     rule. Several never stack.
   - **Where:** from sector 3, in a third of space sectors, any environment, placed 500–900 from the spawn
     *(My call)*.
-- **Mine tender** (`tender`): hull 160, shield 30, points 250 *(My call)*. A squat drum with mine racks.
+- **Mine tender** (`tender`): hull 60, shield 10 (160 and 30 as first built; see the owner change under Built), points
+  250 *(My call)*. A squat drum with mine racks.
   - **What it does:** keeps a loose shell of the minelayer's mines 90–150 round itself, at most 8 alive, one new mine
     every 6 s. It never fires at you. **Tell:** its rack lights before each mine leaves, and the shell itself shows.
   - **Answer:** flak through the shell, a Lance or rail from outside it, or a seeker lock.
@@ -136,10 +138,11 @@ Each joins `CREATURES` in `src/sim/run.js` from its own sector *(My call: a per-
 | Creature | Class / hull | Points | Environments (share) | From | Wave cap | Colour |
 |---|---|---|---|---|---|---|
 | Needlefin shoal | creature, 8 each, ×6 | 30 each | Ringed 0.12, corona 0.08 | 2 | 1 shoal | amber |
-| Veilwing | creature, 140 | 260 | Nebula 0.10, corona 0.06 | 4 | 1 | amber |
-| Barbshell | creature, 120 | 220 | Wreck field 0.12, belt 0.08 | 3 | 2 | red |
+| Veilwing | creature, 80 (140 as first built) | 260 | Nebula 0.10, corona 0.06 | 4 | 1 | amber |
+| Barbshell | creature, 75 (120 as first built) | 220 | Wreck field 0.12, belt 0.08 | 3 | 2 | red |
 
-All numbers are *(My call)*; the builder tunes them as earlier creatures were tuned.
+All numbers are *(My call)*; the builder tunes them as earlier creatures were tuned. The hulls were cut by the owner
+change under Built (toughness).
 
 - **Needlefin shoal** (`needlefin`): six small, quick, silver-finned creatures that move as one body.
   - **How it fights:** the shoal circles you about 150 out. Every ~5 s it bunches into a tight ball, then streams
@@ -479,6 +482,41 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   probe). Placement now asks for room for the role's largest radius as well (`isClearSpawn(p, size)`; fliers pass
   none and are unchanged). The stand-off ranges stand: a relay 500–750 (inside the lock's 800), a tender 250–450,
   and the tender's shell of 90–150 rests well outside a radius-17 hull.
+
+### Owner change: toughness
+
+- The owner played them and found the small lone targets far too tough against missiles: "whatever that sits on
+  space structures, are very very hard to destroy, I send 3-4 missiles at it and it is still alive. Can we tone those
+  health down? Mimics and what not?" Read as the hostile satellites moored to derelicts (the relay and the tender) and
+  the mimic in the rock field, and, for "and what not", the other lone space targets of that kind: the barbshell
+  (clamped to a hulk or a rock) and the veilwing (a lone glider, wave cap 1). *(My call: the reading)*
+- **The bar** *(My call)*: with the player's seeker missile, each goes down to **2 hits at level 1 in sector 1, at
+  most 3 by sector 6 and at most 4 by sector 10, and at most 2 at level 5 through sector 10**. The count is taken at
+  the seeker's own pace (lock, release, lock again as soon as a charge is there), with the target's shield refilling
+  between hits as it does in play, at the sector's hull scale (`difficulty(s).hull`, which scales shields too) and
+  through the matchups (explosive ×1.5 on structures, ×1 on creatures and shields). Every other weapon's count falls
+  in proportion, since only hull and shield moved. A barbshell is counted open; shut, its shell still takes 25%.
+- **Why the shields fell furthest:** at the level-1 seeker's sustained pace (two charges, then one every 5 s), the
+  relay's old shield of 60 refilled faster than the missiles wore it: a relay never died to level-1 seekers alone,
+  and the tender never past sector 1. Hits to kill (level 1 in sectors 1 / 6 / 10, then level 5), before → after:
+
+  | Target | Before | After |
+  |---|---|---|
+  | Relay | never / never / never; 3 / 4 / 4 | 2 / 3 / 4; 1 / 2 / 2 |
+  | Tender | 6 / never / never; 2 / 3 / 3 | 2 / 2 / 3; 1 / 1 / 2 |
+  | Mimic | 3 / 4 / 5; 2 / 2 / 3 | 2 / 3 / 3; 1 / 2 / 2 |
+  | Barbshell | 3 / 5 / 5; 2 / 3 / 3 | 2 / 3 / 4; 1 / 2 / 2 |
+  | Veilwing | 4 / 5 / 6; 2 / 3 / 3 | 2 / 3 / 4; 1 / 2 / 2 |
+
+- **The numbers** *(My call)*: relay hull 200 → 75, shield 60 → 15; tender hull 160 → 60, shield 30 → 10; mimic
+  110 → 70; barbshell 120 → 75; veilwing 140 → 80. Points are unchanged.
+- **Roles kept readable:** the relay stays the tougher satellite and keeps its call, so it is still the one to kill
+  first; both satellites keep a shield, so energy still strips them first; the tender keeps its mine shell and pace,
+  so its mines are still out before you reach it. The creatures keep their order (mimic, barbshell, veilwing).
+  An elite one still has `ELITE_HULL` times these.
+- The enemy hull curve (`run.js`) is not touched. The difficulty curve's harness holds every band; its numbers move a
+  little because mimics, barbshells and veilwings sit in the waves (see the curve spec's own note).
+- Test: `tests/toughness.test.js` drives the real seeker runtime against the real damageable, and prints the table.
 
 ### PR 5: the ovarch
 

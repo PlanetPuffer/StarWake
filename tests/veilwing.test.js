@@ -63,9 +63,9 @@ test('a wave holds at most one veilwing', () => {
   assert.ok(seen > 30, `${seen} veilwings in 300 sectors`);
 });
 
-test('a veilwing is a creature of hull 140 for 260 points, and starts veiled: never the target, even dead ahead', () => {
+test('a veilwing is a creature of hull 80 for 260 points, and starts veiled: never the target, even dead ahead', () => {
   const s = ROLE_STATS.veilwing;
-  assert.deepEqual([s.class, s.hull, POINTS.veilwing], ['creature', 140, 260]);
+  assert.deepEqual([s.class, s.hull, POINTS.veilwing], ['creature', 80, 260]);
   const sim = quiet();
   const v = sim.spawnEnemy('veilwing', ahead(sim, 300));
   assert.equal(v.hidden, true);
