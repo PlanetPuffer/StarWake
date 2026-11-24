@@ -199,8 +199,12 @@ test("a platform has one helipad on its deck, clear of the tower, and it is not 
     assert.equal(l.pads.length, 1, `seed ${seed}`);
     const [pad] = l.pads, dome = l.orbs[0];
     assert.ok(pad.r >= 18 && pad.r <= 22, `seed ${seed}: pad radius ${pad.r}`);
-    const stilts = Math.max(...l.legs.map((g) => Math.hypot(g.x - l.x, g.z - l.z)));
-    assert.ok(flat(pad.c, l.x, l.z) + pad.r <= stilts, `seed ${seed}: the pad hangs off the deck`);
+    // The deck is a square in its own frame: stilts 0, 2 and 5 stand at its corners (-h, -h), (h, -h) and (-h, h).
+    const [g0, g2, g5] = [l.legs[0], l.legs[2], l.legs[5]], half = Math.hypot(g2.x - g0.x, g2.z - g0.z) / 2;
+    const along = (g) => [(g.x - g0.x) / (2 * half), (g.z - g0.z) / (2 * half)];
+    const [eu, ev] = [along(g2), along(g5)], [dx, dz] = [pad.c[0] - l.x, pad.c[2] - l.z];
+    const u = dx * eu[0] + dz * eu[1], v = dx * ev[0] + dz * ev[1];
+    assert.ok(Math.abs(u) + pad.r <= half && Math.abs(v) + pad.r <= half, `seed ${seed}: the pad hangs off the deck`);
     assert.ok(flat(pad.c, dome.c[0], dome.c[2]) >= pad.r + 13, `seed ${seed}: the pad runs into the tower`);
     assert.ok(!l.spheres.some((s) => Math.hypot(s.pos[0] - pad.c[0], s.pos[1] - pad.c[1], s.pos[2] - pad.c[2]) < 1e-6), `seed ${seed}: the pad is solid`);
     // It rests on the bar under its centre (a 1.2-thick disc: its centre 0.6 over the bar's top), not hovering.
