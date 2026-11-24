@@ -40,6 +40,10 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .gate-mark text { fill: var(--gate); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
 /* A planet surface's ground targets: an amber diamond with its distance in view, an amber edge arrow out of it. */
 .hud-svg .arrow-target { fill: var(--hull); opacity: 1; }
+/* A running scan: a ring on every enemy in view, and an arrow to every one out of it; a hidden one's dashed. */
+.hud-svg .scan-mark { fill: none; stroke: var(--hud); stroke-width: 1.5; opacity: 0.9; }
+.hud-svg .scan-mark.hidden { stroke-dasharray: 4 3; }
+.hud-svg .arrow-hidden { fill: none; stroke: var(--hull); stroke-width: 1.5; stroke-dasharray: 3 2; }
 .hud-svg .target-mark polygon { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .target-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
 /* The planet to descend to: an amber ring with the distance to its atmosphere in view, an amber edge arrow out of it;
@@ -74,6 +78,10 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 /* While cloaked the screen edge glows cool blue. */
 .cloak-tint { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 160px 40px rgba(120, 200, 255, 0.45); opacity: 0; transition: opacity 0.3s; }
 .cloak-tint.on { opacity: 1; }
+/* A scanner pulse's sweep: a thin ring out from the ship to past the screen's corners. */
+.scan-ring { position: absolute; left: 50%; top: 50%; width: 0; height: 0; border: 2px solid var(--hud); border-radius: 50%; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; }
+.scan-ring.sweep { animation: scan-sweep 1.1s ease-out; }
+@keyframes scan-sweep { from { width: 0; height: 0; opacity: 0.9; } to { width: 240vmax; height: 240vmax; opacity: 0; } }
 /* In an ion storm faint static crawls over the screen, thickest at its edges. */
 .ion-static { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s;
   background: repeating-linear-gradient(0deg, rgba(196, 162, 255, 0.07) 0 1px, transparent 1px 3px);
@@ -105,6 +113,22 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 
 /* Bottom right: the module row above the secondaries, so it rises with however many secondary slots there are. */
 .bay { position: absolute; right: 28px; bottom: 28px; display: grid; gap: 14px; width: min(250px, 40vw); }
+/* The consumables and the modules side by side, right-aligned. */
+.kit-row { display: flex; justify-content: flex-end; align-items: center; gap: 18px; }
+/* Consumables: an icon per kind carried with its count; the selected one is lit and keyed F, and R switches. */
+.supplies { display: flex; align-items: center; gap: 10px; }
+.supplies:empty { display: none; }
+.supplies.flash { animation: supply-flash 0.5s ease-out; }
+@keyframes supply-flash { from { filter: brightness(2.2) drop-shadow(0 0 8px var(--hud)); } }
+.supply { display: flex; align-items: center; gap: 4px; opacity: 0.55; }
+.supply.selected { opacity: 1; }
+.supply::before { content: attr(data-key); min-width: 7px; font-family: var(--font-mono); font-size: 11px; color: var(--hud); }
+.supply-dial { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--hud-dim); border-radius: 4px; }
+.supply.selected .supply-dial { border-color: var(--ink); box-shadow: 0 0 10px var(--hud); }
+.supply-icon { width: 16px; height: 16px; fill: var(--hud); fill-rule: evenodd; }
+.supply.selected .supply-icon { fill: var(--ink); }
+.supply-count { font-family: var(--font-mono); font-size: 11px; color: var(--ink); }
+.supply-next { padding: 0 3px; border: 1px solid var(--hud-dim); font-family: var(--font-mono); font-size: 10px; color: var(--hud-dim); }
 /* Modules: key, an icon dial that a dark sweep empties as the cooldown runs out, and the seconds left. */
 .modules { display: flex; justify-content: flex-end; gap: 14px; }
 .modules:empty { display: none; }
@@ -411,6 +435,8 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
       <dt>Left click</dt><dd>Fire</dd>
       <dt>Right click</dt><dd>Secondary weapon (hold to lock, paint or charge)</dd>
       <dt>1 / 2 / 3 · wheel</dt><dd>Pick a secondary</dd>
+      <dt data-keys="modules"></dt><dd>Modules</dd>
+      <dt data-keys="consumables"></dt><dd>Use a consumable / switch</dd>
       <dt>W / S</dt><dd>Throttle up / down</dd>
       <dt>A / D</dt><dd>Roll</dd>
       <dt>Space</dt><dd>Boost</dd>

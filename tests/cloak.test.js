@@ -7,8 +7,8 @@ import { EVENT_TYPES } from '../src/sim/world.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { DT, arena, controls, killPlayer, run } from './simkit.js';
 
-const E = { modules: [true, false] };
-const pressE = (sim) => [...run(sim, DT, () => controls(sim)), ...run(sim, DT, () => controls(sim, E))];
+const Q = { modules: [true, false] };
+const pressQ = (sim) => [...run(sim, DT, () => controls(sim)), ...run(sim, DT, () => controls(sim, Q))];
 const enemyShots = (events) => events.filter((e) => e.type === 'shot' && e.owner === 'enemy');
 
 /**
@@ -34,7 +34,7 @@ test('enemies fire no shots at a cloaked player', () => {
     assert.ok(enemyShots(run(open, 6, () => controls(open))).length > 0, `uncloaked, the ${role}s fire`);
 
     const sim = arena({ modules: [{ id: 'cloak', level: 5 }] });
-    const pressed = pressE(sim);
+    const pressed = pressQ(sim);
     ring(sim, role, ahead);
     assert.ok(pressed.some((e) => e.type === 'cloak' && e.on), 'cloak on');
     assert.ok(EVENT_TYPES.includes('cloak'));
@@ -46,7 +46,7 @@ test('enemies fire no shots at a cloaked player', () => {
 test('cloaked, rammers neither wind up a charge nor boost at the player', () => {
   for (const cloak of [false, true]) {
     const sim = arena({ modules: [{ id: 'cloak', level: 1 }] });
-    if (cloak) pressE(sim);
+    if (cloak) pressQ(sim);
     const rammers = ring(sim, 'rammer', 200);
     let charge = 0, boosted = false;
     run(sim, 2, () => {
@@ -65,7 +65,7 @@ test('cloaked, enemies fly to where they last saw the player', () => {
   for (const cloak of [true, false]) {
     const sim = arena({ modules: [{ id: 'cloak', level: 5 }] });
     const p = sim.player.flight;
-    if (cloak) pressE(sim);
+    if (cloak) pressQ(sim);
     const seen = p.position.clone();
     const side = rightOf(p.quaternion, new Vector3());
     // Darts 400 off to the side, heading for the player; then the player jumps 800 along its nose.
@@ -88,7 +88,7 @@ test('cloaked, enemies fly to where they last saw the player', () => {
 
 test('firing the guns breaks the cloak', () => {
   const sim = arena({ modules: [{ id: 'cloak', level: 1 }] });
-  pressE(sim);
+  pressQ(sim);
   const ev = run(sim, DT, () => controls(sim, { fire: true }));
   assert.equal(sim.player.cloaked, false);
   assert.ok(ev.some((e) => e.type === 'cloak' && !e.on));
@@ -99,7 +99,7 @@ test('firing the guns breaks the cloak', () => {
 
 test('firing a secondary breaks the cloak; holding a lock does not', () => {
   const sim = arena({ secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }], modules: [{ id: 'cloak', level: 5 }] });
-  pressE(sim);
+  pressQ(sim);
   run(sim, 0.3, () => controls(sim, { secondary: true }));
   assert.equal(sim.player.cloaked, true, 'holding the trigger is not firing');
   const ev = run(sim, DT, () => controls(sim));
@@ -114,7 +114,7 @@ test('after any end of the cloak enemies track the real player again', () => {
   };
   for (const [how, end] of Object.entries(ends)) {
     const sim = arena({ modules: [{ id: 'cloak', level: 1 }] });
-    pressE(sim);
+    pressQ(sim);
     assert.equal(sim.player.cloaked, true, how);
     end(sim);
     run(sim, DT, () => controls(sim));
@@ -125,7 +125,7 @@ test('after any end of the cloak enemies track the real player again', () => {
 
 test('a cloak ends at death, unannounced: a wreck is not revealed', () => {
   const sim = arena({ modules: [{ id: 'cloak', level: 1 }] });
-  pressE(sim);
+  pressQ(sim);
   const ev = killPlayer(sim);
   assert.ok(ev.some((e) => e.type === 'module' && e.id === 'cloak' && !e.on));
   assert.ok(!ev.some((e) => e.type === 'cloak'), 'the uncloak cue plays under the explosion');

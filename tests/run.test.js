@@ -13,7 +13,8 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 /** A stand-in for a finished sector's sim: only the fields the run reads. */
 const sectorSim = (over = {}) => ({
   score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, defeated: {}, elites: {}, plan: { environment: 'belt' },
-  player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1 },
+  scan: 0,
+  player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1, consumables: [], pick: 0, overcharge: 0 },
   ...over,
 });
 
@@ -231,6 +232,7 @@ test('advanceRun carries score, kills and hull with the 20% repair, counts only 
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false, defeated: {}, elites: {}, planet: false, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, sectorScore: 0, twistCredits: 0,
+    consumables: [], pick: 0, took: {},
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
@@ -241,8 +243,8 @@ test('advanceRun carries score, kills and hull with the 20% repair, counts only 
   assert.equal(advanceRun({ ...next, sector: 4, planet: true }, sectorSim(), first(next)).lastPlanet, 4, 'a planet sector flown is remembered');
   assert.equal(run.sector, 1, 'the run passed in is unchanged');
   assert.equal(advanceRun(run, sectorSim({ cleared: false }), first(run)).sectorsCleared, 0);
-  assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0 } }), first(run)).hull, 100);
-  assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0 } }), first(run)).slot, 0);
+  assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 } }), first(run)).hull, 100);
+  assert.equal(advanceRun(run, sectorSim({ player: { dmg: { hull: 95, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 } }), first(run)).slot, 0);
   const third = advanceRun(next, sectorSim({ score: 3000, kills: 2, chips: 0, plan: { environment: 'nebula' } }), first(next));
   assert.equal(third.sector, 3);
   assert.equal(third.kills, 7);
@@ -334,7 +336,7 @@ const LEG_LOADOUT = { primary: { id: 'pulse', level: 1 } };
 const legSim = (over = {}) => sectorSim({
   combo: 3, comboTimer: 1.2, flawless: false, cleared: false, loadout: LEG_LOADOUT,
   player: {
-    dmg: { hull: 42, hullMax: 100, shield: 17 }, flight: { boost: 6 }, selected: 1, novaArmed: false,
+    dmg: { hull: 42, hullMax: 100, shield: 17 }, flight: { boost: 6 }, selected: 1, novaArmed: false, consumables: [], pick: 0, overcharge: 0,
     secondaries: [{ slot: 0, charges: 2, rechargeT: 0.5, phase: 'locking' }, { slot: 2, charges: 0, rechargeT: 3 }],
     modules: [{ slot: 1, active: 0, cooldown: 7, wasHeld: false }],
   },
@@ -351,7 +353,7 @@ test('a leg hands the next one its score, hull (unrepaired), shield, boost, comb
   assert.equal(next.kills, 15);
   assert.equal(next.chips, 75);
   assert.deepEqual(next.carry, {
-    shield: 17, boost: 6, combo: 3, comboTimer: 1.2, flawless: false, loadout: LEG_LOADOUT, novaArmed: false,
+    shield: 17, boost: 6, combo: 3, comboTimer: 1.2, flawless: false, loadout: LEG_LOADOUT, novaArmed: false, overcharge: 0, scan: 0,
     secondaries: [{ slot: 0, charges: 2, rechargeT: 0.5 }, { slot: 2, charges: 0, rechargeT: 3 }],
     modules: [{ slot: 1, active: 0, cooldown: 7 }],
   });
@@ -371,7 +373,10 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
   const planet = planSector(o.seed, null, { descent: true });
   const p = planet.planets[planet.descent];
   assert.deepEqual(o.surface, { biome: p.type, ground: p.ground });
-  assert.deepEqual(o.sector, { number: 4, boss: run.boss, twist: run.twist, hull: null, score: 0, slot: 0, planet: true, stage: 'surface', carry: run.carry });
+  assert.deepEqual(o.sector, {
+    number: 4, boss: run.boss, twist: run.twist, hull: null, score: 0, slot: 0, planet: true, stage: 'surface', carry: run.carry,
+    consumables: [], pick: 0,
+  });
   assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });
   assert.equal(sectorOptions({ ...run, leg: 'orbit' }).surface, null);
   const plain = sectorOptions({ ...run, planet: false, leg: 'space', carry: null });

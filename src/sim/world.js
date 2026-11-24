@@ -30,6 +30,7 @@ import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './w
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, shieldFor, stepModule } from './modules.js';
+import { cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
 import { ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
@@ -48,6 +49,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
+  'consumable', 'consumableRefused',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
@@ -313,6 +315,7 @@ const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this of
 const RADAR_GAP = 0.6;         // this share as long while a radar dish stands (several do not stack),
 const RADAR_SPREAD = 0.5;      // when ground guns' spread is this share of the raiders'
 const NONE = Object.freeze([]);
+const OVERCHARGE = statsFor('overcharge'); // an overcharge cell's numbers, read by the guns every step
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
 const PICKUP_DRAG = 0.8;     // …and slows by this rate (per second) unless pulled
@@ -391,15 +394,17 @@ const SHIP_FLIGHT = Object.entries({
  * scene's ENVIRONMENTS) overrides the one the seed picks. `ship` is the player's ship and upgrades (see
  * progress.js shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight
  * numbers, hull and shield without touching the tuning itself. `sector` (`{ number, boss, hull, score, slot }`,
- * see run.js) makes this a sector of a run: its waves come from the number, it ends with `boss`, and the hull and selected secondary
- * carry over from the last sector. Without one nothing spawns on its own. `surface` (`{ biome, ground }`, one of the
+ * see run.js) makes this a sector of a run: its waves come from the number, it ends with `boss`, and the hull, selected secondary
+ * and consumables (`consumables` and the selected `pick`, see consumables.js) carry over from the last sector. Without
+ * one nothing spawns on its own, and the player carries no consumables. `surface` (`{ biome, ground }`, one of the
  * terrain's BIOMES and optionally its palette) puts the sim on a planet's surface instead of in space: a heightfield (`sim.terrain`) in
  * place of the rocks, hulks and bodies, a square arena under a ceiling, and atmospheric flight.
  *
  * A planet sector (`sector.planet`) is flown in legs, one sim each (`sector.stage`): `space` (one wave, then the
  * descent: diving into the planet's atmosphere ends the leg), `surface` (climbing past the ceiling ends it) and
  * `orbit` (beside the planet, the boss, then the gate). A leg's end is an `atmosphere` event; the next leg is the
- * caller's to build. `sector.carry` (`{ shield, boost, combo, comboTimer, flawless }`) is what the last leg left.
+ * caller's to build. `sector.carry` (`{ shield, boost, combo, comboTimer, flawless, … }`, see run.js foldLeg) is what
+ * the last leg left.
  */
 export function createSim({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null,
@@ -519,6 +524,7 @@ export function createSim({
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     flares: createFlares(MAX_FLARES), // the flares module's burning flares
+    scan: 0, // seconds left of a running scanner pulse, while the HUD marks every enemy (hidden ones too)
     loadout: armed,
     enemies: [],
     rings: [],          // the jellies' shock rings: { center, r, hit }
@@ -686,6 +692,9 @@ export function createSim({
   player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
   player.cloaked = false;       // a cloak is running
   player.stormed = false;       // the player was in a sandstorm at this step's start
+  player.consumables = copyCarry(sector?.consumables ?? NONE); // what the player carries (see consumables.js)
+  player.pick = cleanPick(player.consumables, sector?.pick); // the one F uses
+  player.overcharge = 0;        // seconds left of a running overcharge cell
   // Cloaked or in a storm, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
   Object.defineProperty(player, 'unseen', { get: () => player.alive && (player.cloaked || player.stormed) });
   armLoadout();
@@ -740,15 +749,18 @@ export function createSim({
 
   /**
    * What the last leg of a planet sector left (see foldLeg): the shield, boost, combo, whether the hull is untouched,
-   * the nova, and each secondary's charges and recharge and each module's run or cooldown, by slot.
+   * the nova, each secondary's charges and recharge and each module's run or cooldown, by slot, and a running
+   * overcharge and scan.
    */
-  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules }) {
+  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules, overcharge, scan }) {
     player.dmg.shield = Math.min(shield, player.dmg.shieldMax);
     player.flight.boost = Math.min(boost, playerParams.boostMax);
     sim.combo = combo;
     sim.comboTimer = comboTimer;
     sim.flawless = flawless;
     player.novaArmed = novaArmed;
+    player.overcharge = overcharge;
+    sim.scan = scan;
     for (const { slot, charges, rechargeT } of secondaries) Object.assign(player.secondaries.find((s) => s.slot === slot), { charges, rechargeT });
     for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
   }
@@ -939,7 +951,7 @@ export function createSim({
   }
 
   /**
-   * Step every module (key E is slot 0, F slot 1), announce starts and ends, and apply their effects: repair
+   * Step every module (key Q is slot 0, E slot 1), announce starts and ends, and apply their effects: repair
    * heals, and the cloak hides the player while it runs.
    */
   function stepModules(controls, dt) {
@@ -1108,10 +1120,68 @@ export function createSim({
     player.cloaked = false;
   }
 
-  /** The running overdrive's multipliers for the primary, or null. */
-  function overdriveBoost() {
+  const _boost = { rateMul: 1, damageMul: 1 };
+  /** The primary's multipliers this step: a running overdrive's, its damage times a running overcharge's. */
+  function primaryBoost() {
     const m = player.modules.find((x) => x.id === 'overdrive' && x.active > 0);
-    return m ? m.stats : null;
+    _boost.rateMul = m ? m.stats.rateMul : 1;
+    _boost.damageMul = (m ? m.stats.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1);
+    return _boost;
+  }
+
+  /**
+   * Each consumable: why a use now would change nothing (`refused`, a reason, or null when it would work), and its
+   * effect (`use`, given its numbers), which returns how much it gave: the hull or shield restored, or the seconds it
+   * runs.
+   */
+  const CONSUMABLES = {
+    repairkit: {
+      refused: () => (player.dmg.hull >= player.dmg.hullMax ? 'hull' : null),
+      use({ heal }) {
+        const d = player.dmg, before = d.hull;
+        d.hull = Math.min(d.hullMax, d.hull + heal * d.hullMax);
+        return d.hull - before;
+      },
+    },
+    shieldcell: {
+      refused: () => (player.dmg.shield >= player.dmg.shieldMax ? 'shield' : null),
+      use() {
+        const d = player.dmg, before = d.shield;
+        d.shield = d.shieldMax; // a cell, not regen: an ion storm does not slow it
+        d.regenTimer = 0;
+        return d.shieldMax - before;
+      },
+    },
+    overcharge: {
+      refused: () => (player.overcharge > 0 ? 'overcharge' : null),
+      use: ({ duration }) => (player.overcharge = duration),
+    },
+    scanner: {
+      refused: () => (sim.scan > 0 ? 'scan' : null),
+      use: ({ duration }) => (sim.scan = duration),
+    },
+  };
+
+  /**
+   * The consumables' timers run down; then, alive, R's press selects the next kind carried and F's uses the selected
+   * one: its effect at once and one spent, or, when it would change nothing (or nothing is carried), a refusal that
+   * spends nothing. Each press comes once (see input.js), so holding F uses one.
+   */
+  function stepConsumables(controls, dt) {
+    player.overcharge = Math.max(0, player.overcharge - dt);
+    sim.scan = Math.max(0, sim.scan - dt);
+    if (!player.alive) return;
+    if (controls.nextConsumable) player.pick = nextPick(player.consumables, player.pick);
+    if (!controls.useConsumable) return;
+    const c = player.consumables[player.pick];
+    const reason = c ? CONSUMABLES[c.id].refused() : 'none';
+    if (reason) {
+      emit({ type: 'consumableRefused', id: c?.id ?? null, reason });
+      return;
+    }
+    const amount = CONSUMABLES[c.id].use(statsFor(c.id));
+    player.pick = spendOne(player.consumables, player.pick);
+    emit({ type: 'consumable', id: c.id, amount });
   }
 
   /** The ship died: every running module stops. */
@@ -3624,7 +3694,8 @@ export function createSim({
     pinLeeches();
 
     stepVeils(dt);
-    const shot = primaryShot(player.primary, tuning, overdriveBoost());
+    stepConsumables(controls, dt); // before the guns, so an overcharge used now drives this step's shot
+    const shot = primaryShot(player.primary, tuning, primaryBoost());
     aimAtTarget(controls.aimDir, shot.speed);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {

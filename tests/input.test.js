@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { controlsFromInput, createInput, cursorSteer, AIM_LEASH, STEER_DEAD_ZONE, STEER_FULL, STEER_POWER } from '../src/input/input.js';
+import { controlsFromInput, createInput, cursorSteer, AIM_LEASH, MODULE_KEYS, STEER_DEAD_ZONE, STEER_FULL, STEER_POWER } from '../src/input/input.js';
 import { createAimFrame } from '../src/input/aimframe.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
 const DT = 1 / 60;
 const fakeInput = ({ held = [], locked = true, cursor = { x: 400, y: 300 }, steerArmed = true, lockPending = false } = {}) => ({
-  fire: false, secondary: false, selectSlot: null, selectStep: 0,
+  fire: false, secondary: false, selectSlot: null, selectStep: 0, useConsumable: false, nextConsumable: false,
   locked, lockPending, steerArmed, cursor, viewport: { width: 800, height: 600 }, isDown: (code) => held.includes(code),
 });
 const shipFacing = (q = new Quaternion(), alive = true) => ({ alive, flight: { quaternion: q } });
@@ -90,12 +90,31 @@ test('keys map to throttle and boost', () => {
   assert.equal(c2.boost, false);
 });
 
-test('E and F are the module keys', () => {
+test('Q, E and C are the module keys; F and R are not', () => {
+  assert.deepEqual(MODULE_KEYS, ['KeyQ', 'KeyE', 'KeyC']);
   const modules = (held) => controlsFromInput(fakeInput({ held }), createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT).modules;
-  assert.deepEqual(modules([]), [false, false]);
-  assert.deepEqual(modules(['KeyE']), [true, false]);
-  assert.deepEqual(modules(['KeyE', 'KeyF']), [true, true]);
-  assert.deepEqual(modules(['KeyF']), [false, true]);
+  assert.deepEqual(modules([]), [false, false, false]);
+  assert.deepEqual(modules(['KeyQ']), [true, false, false]);
+  assert.deepEqual(modules(['KeyQ', 'KeyE']), [true, true, false]);
+  assert.deepEqual(modules(['KeyE']), [false, true, false]);
+  assert.deepEqual(modules(['KeyC']), [false, false, true]);
+  assert.deepEqual(modules(['KeyF', 'KeyR']), [false, false, false]);
+});
+
+test('F and R are presses, each handed over once: holding F uses one consumable', () => {
+  const input = fakeInput({ held: ['KeyF', 'KeyR'] });
+  const take = () => controlsFromInput(input, createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT);
+  const none = take();
+  assert.equal(none.useConsumable, false, 'a held key is not a press');
+  assert.equal(none.nextConsumable, false);
+  input.useConsumable = true;
+  input.nextConsumable = true;
+  const pressed = take();
+  assert.equal(pressed.useConsumable, true);
+  assert.equal(pressed.nextConsumable, true);
+  const after = take();
+  assert.equal(after.useConsumable, false, 'the press is handed over once');
+  assert.equal(after.nextConsumable, false);
 });
 
 test('boost is on Space, not Shift', () => {
@@ -413,4 +432,33 @@ test('a number key for an empty slot reports that slot once, so the HUD can say 
   assert.equal(step().emptySlot, null, 'reported once');
   key(win, 'Digit3');
   assert.equal(step().emptySlot, null, 'a filled slot is no news');
+});
+
+test('a pause drops an F or R press the sim has not yet taken, so it is not spent on resume', () => {
+  const { canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.useConsumable = true;
+  input.nextConsumable = true;
+  input.dropPresses();
+  assert.equal(input.useConsumable, false);
+  assert.equal(input.nextConsumable, false);
+});
+
+test('F and R presses are taken while flying, once per press: not on a key repeat, not off the flight, not with Shift', () => {
+  const { win, canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  const key = (code, more = {}) => win.dispatchEvent(Object.assign(new Event('keydown'), { code, shiftKey: false, repeat: false, ...more }));
+  key('KeyF');
+  key('KeyR');
+  assert.equal(input.useConsumable, false, 'taken while not flying');
+  assert.equal(input.nextConsumable, false);
+  input.active = true;
+  key('KeyF', { repeat: true });
+  key('KeyR', { shiftKey: true }); // Shift+R is the debug fill
+  assert.equal(input.useConsumable, false, 'a key repeat is no press');
+  assert.equal(input.nextConsumable, false, 'Shift+R is a debug key');
+  key('KeyF');
+  key('KeyR');
+  assert.equal(input.useConsumable, true);
+  assert.equal(input.nextConsumable, true);
 });

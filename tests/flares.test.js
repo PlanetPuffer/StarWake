@@ -10,7 +10,7 @@ import { DT, arena, controls, high, inRun, run, settle, shoot } from './simkit.j
 const FLARES = (level = 1) => ({ moduleSlots: 1, modules: [{ id: 'flares', level }, null] });
 const armed = (level = 1) => arena(FLARES(level));
 
-/** One step with the module keys up, then one with key E (and F, if `both`) down: the events of the press. */
+/** One step with the module keys up, then one with key Q (and E, if `both`) down: the events of the press. */
 function press(sim, keys = [true]) {
   run(sim, DT, () => controls(sim));
   return run(sim, DT, () => controls(sim, { modules: keys }));

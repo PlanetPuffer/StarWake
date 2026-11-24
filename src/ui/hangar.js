@@ -1,6 +1,6 @@
-// The shop's stock: a card for every ship, upgrade track, item and slot, each with what it costs or what it is, in
-// the sections the dock's Shop tab draws (see ui/dock.js).
-import { ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from '../sim/arsenal.js';
+// The shop's stock: a card for every ship, upgrade track, item, consumable and slot, each with what it costs or what
+// it is, in the sections the dock's Shop tab draws (see ui/dock.js).
+import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from '../sim/arsenal.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
 import { PRICES, SHIPS, SHIP_IDS, TRACKS, TRACK_IDS, priceOf } from '../sim/progress.js';
 import { MODULE_KEYS } from '../input/input.js';
@@ -39,6 +39,14 @@ function itemCard(progress, id) {
   };
 }
 
+/** A consumable's card: always on sale, one a click, at its base price, with how many you hold (`held`). */
+function consumableCard(progress, id) {
+  return {
+    key: `consumable:${id}`, name: ITEMS[id].name, blurb: ITEMS[id].blurb, level: null, maxLevel: null, owned: false, chosen: false,
+    held: progress.stock[id] ?? 0, ...offer(progress, { kind: 'consumable', id }, 'Buy'),
+  };
+}
+
 const SLOT_GROUPS = [
   { group: 'secondary', field: 'secondarySlots', max: MAX_SECONDARY_SLOTS, name: 'Secondary slot', key: (n) => String(n) },
   { group: 'module', field: 'moduleSlots', max: MAX_MODULE_SLOTS, name: 'Module slot', key: (n) => MODULE_KEYS[n - 1].slice(3) },
@@ -73,6 +81,7 @@ export function hangarSections(progress) {
     { title: 'Secondaries', cards: items(SECONDARY_IDS) },
     { title: 'Shields', cards: items(SHIELD_IDS) },
     { title: 'Modules', cards: items(MODULE_IDS) },
+    { title: 'Consumables', cards: CONSUMABLE_IDS.map((id) => consumableCard(progress, id)) },
     { title: 'Slots', cards: slotCards(progress) },
   ];
 }

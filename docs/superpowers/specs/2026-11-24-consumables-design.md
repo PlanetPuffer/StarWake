@@ -336,3 +336,33 @@ Still the designer's calls:
 10. **The economy's correction:** a cleared sector pays about 700–4,000 depending on the sector, not 400–700; the
     prices still hold, and the derelicts' odds are the first lever if drops make the shops pointless.
 11. **Delivery:** four PRs, before the allies design's PR 1 (the decoy after it).
+
+
+## Built
+
+### PR 1: consumables and the keys
+
+- Numbers as above; none moved in the build. The four are `repairkit`, `shieldcell`, `overcharge` and `scanner` in
+  `ITEMS` (the modules hold `repair` and `overdrive`), each with only a `base`: `statsFor` reads it at any level, and
+  `LEVELLED_IDS` (every item but the consumables) is what `mergeProgress`'s items, `level` and `unlock` read.
+- *(My call, while building)* **The stock is never touched mid-run, in memory either.** The run records what it took
+  at launch (`run.took`), and banking sets the stock to what it was, minus what was taken, plus what is left. Saved
+  progress can be written mid-run (the debug `Shift+C`), so taking them out of the stock at launch would have saved a
+  stock without them; this way a crash leaves the stock as it was at launch, as the design asks.
+- *(My call, while building)* A use applies on the step it is pressed, before the guns fire, so an overcharge drives
+  that step's shot, and a scan or overcharge runs its full 10 s or 8 s from there.
+- *(My call, while building)* **Mid-run the Loadout's Consumables row shows the run's carry** (each kind and how
+  many are left), not the loadout's kinds, since the carry can differ from them once a kind is used up.
+- *(My call, while building)* F and R count only without Shift: `Shift+R` is the debug fill (the first kinds the
+  ship carries, the most of each; what is left banks with the run, as `Shift+C`'s credits do). C is in `MODULE_KEYS`
+  but no ship has a third module slot yet, so nothing reads it; **when the ships design's Tender lands, C must not
+  count while Shift is down**, or `Shift+C` would start its third module.
+- *(My call, while building)* The look: the panel sits left of the module row, a square dial per kind with its
+  count, the selected one lit and keyed F, a small R when there is a choice; it flashes on a use. The scanner's ring
+  sweeps out from the screen centre (the ship sits there in the chase view). A scan puts a ring on every enemy it
+  marks in view and an arrow on every one out of it at any range, both dashed on a hidden one; ground guns are marked,
+  a surface's objectives and a boss's parts keep their own markers. An overcharge makes the ship's lights glow and
+  pulse, as an overdriving elite's do. The sounds are the repair hum, the overdrive's and the pickup blip.
+- *(My call, while building)* The refusals read "HULL FULL", "SHIELD FULL", "OVERCHARGE RUNNING", "SCAN RUNNING" and,
+  with nothing carried, "NO CONSUMABLES CARRIED". The pause screen's controls gain the module and consumable keys,
+  written from `MODULE_KEYS`.

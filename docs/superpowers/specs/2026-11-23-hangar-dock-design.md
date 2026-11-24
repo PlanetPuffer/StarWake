@@ -77,7 +77,7 @@ hull would shrink when bigger hardware is fitted. The design below avoids that f
     - slot 2 on the spine;
     - slot 3 on the belly toward the tail.
   - **The shield hardpoints:** on the wingtips and flanks.
-  - **The module hardpoints:** slot 1 (key E) beside the engines on the left, slot 2 (key F) on the right.
+  - **The module hardpoints:** slot 1 (key Q) beside the engines on the left, slot 2 (key E) on the right.
 - `cannon()` uses no rng, so taking it out of the designs leaves every other draw, and so the hull, unchanged.
   - This needs a test: a hull's parts, minus its guns, are byte-identical before and after for a sweep of seeds.
 - `planShip(rng, role, radius = null, loadout = null)`:

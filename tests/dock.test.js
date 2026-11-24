@@ -110,7 +110,7 @@ test("a new player's blueprint labels only what is open", () => {
     const { plan } = playerLook(ship, kit);
     const slots = blueprintSlots(kit, plan, TUNING_DEFAULTS, ship);
     assert.deepEqual(slots.map((s) => s.slot), ['primary', 'secondary-1', 'shield', 'module-1'], id);
-    assert.deepEqual(slots.map((s) => s.title), ['Primary · left mouse', 'Slot 1 · key 1', 'Shield', 'Module 1 · key E'], id);
+    assert.deepEqual(slots.map((s) => s.title), ['Primary · left mouse', 'Slot 1 · key 1', 'Shield', 'Module 1 · key Q'], id);
     assert.deepEqual(slots.map((s) => s.name), ['pulse', 'seeker', 'standard', 'cloak'].map((k) => ITEMS[k].name), id);
     assert.deepEqual(slots.map((s) => [s.group, s.index]), [['primary', 0], ['secondary', 0], ['shield', 0], ['module', 0]], id);
     for (const s of slots) assert.ok(s.anchor.length === 3 && s.anchor.every(Number.isFinite), `${id} ${s.slot}`);

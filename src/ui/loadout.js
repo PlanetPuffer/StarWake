@@ -1,6 +1,6 @@
 // The loadout's rows and picks, as the dock's Loadout tab shows and edits them: the primary, what sits in each open
 // secondary and module slot, and the shield, with each item's numbers as the ship gets them (the pulse blasters and
-// the shields follow the tuning panel). See ui/dock.js.
+// the shields follow the tuning panel); and the consumable kinds carried into a run. See ui/dock.js.
 import { ITEMS, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
 import { mergeLoadout } from '../sim/loadout.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
@@ -72,19 +72,41 @@ export function loadoutRows(loadout, tuning, ship) {
   ];
 }
 
+/**
+ * The Consumables row: one kind slot per kind `ship` carries (see progress.js shipStats), each with its kind (or
+ * Empty) and a note. Between runs the note says how many you hold and how many a run will take (up to the ship's cap
+ * of each), or that you hold none, so none is carried. Mid-run (`carrying`, the run's carry) the row shows what is
+ * carried and how many are left, whatever the loadout says: it is fixed for the run.
+ */
+export function consumableSlots(loadout, progress, ship, carrying = null) {
+  const { kinds, each } = ship.carry;
+  const empty = (slot) => ({ slot, id: null, name: 'Empty', note: '' });
+  return Array.from({ length: kinds }, (_, slot) => {
+    if (carrying) {
+      const c = carrying[slot];
+      return c ? { slot, id: c.id, name: ITEMS[c.id].name, note: `Carrying ${c.count}` } : empty(slot);
+    }
+    const id = loadout.consumables[slot];
+    if (!id) return empty(slot);
+    const held = progress.stock[id] ?? 0;
+    return { slot, id, name: ITEMS[id].name, note: held ? `Held: ${held} · carry ${Math.min(each, held)}` : 'None held' };
+  });
+}
+
 /** The slotted groups: the loadout's list of slots and its count of open ones. */
 export const SLOTTED = { secondary: ['secondaries', 'secondarySlots'], module: ['modules', 'moduleSlots'] };
 
 /**
  * One pick — item `id` for `group`'s `slot`, '' for empty — as saving would keep it, so the dock never shows a
  * choice that saving would throw away. The level is the lowest; arming from progress sets the owned
- * one. The loadout passed in is not changed.
+ * one. A consumable kind (group 'consumable') is its id alone. The loadout passed in is not changed.
  */
 export function editLoadout(loadout, { group, slot, id }) {
-  const next = { ...loadout, secondaries: loadout.secondaries.slice(), modules: loadout.modules.slice() };
+  const next = { ...loadout, secondaries: loadout.secondaries.slice(), modules: loadout.modules.slice(), consumables: loadout.consumables.slice() };
   const picked = id ? { id, level: MIN_LEVEL } : null;
   const [list] = SLOTTED[group] ?? [];
-  if (list) next[list][slot] = picked;
+  if (group === 'consumable') next.consumables[slot] = id || null;
+  else if (list) next[list][slot] = picked;
   else next[group] = picked;
   return mergeLoadout(next);
 }

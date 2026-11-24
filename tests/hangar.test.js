@@ -7,7 +7,7 @@ const card = (sections, title, name) => sections.find((s) => s.title === title).
 
 test('the hangar lists ships, tracks, items and slots with their prices', () => {
   const sections = hangarSections({ ...startingProgress(1), credits: 500 });
-  assert.deepEqual(sections.map((s) => s.title), ['Ships', 'Upgrades', 'Primaries', 'Secondaries', 'Shields', 'Modules', 'Slots']);
+  assert.deepEqual(sections.map((s) => s.title), ['Ships', 'Upgrades', 'Primaries', 'Secondaries', 'Shields', 'Modules', 'Consumables', 'Slots']);
 
   const wayfarer = card(sections, 'Ships', 'Wayfarer');
   assert.deepEqual([wayfarer.label, wayfarer.chosen, wayfarer.owned, wayfarer.action, wayfarer.purchase], ['Flying', true, true, null, null]);
@@ -33,9 +33,28 @@ test('the hangar lists ships, tracks, items and slots with their prices', () => 
   const slot3 = card(sections, 'Slots', 'Secondary slot 3');
   assert.deepEqual([slot3.label, slot3.purchase, slot3.action], ['Buy 1400', null, null], 'slot 3 waits for slot 2');
   assert.equal(card(sections, 'Slots', 'Module slot 2').label, 'Buy 1000');
+  assert.equal(card(sections, 'Slots', 'Module slot 2').blurb, 'Another module on key E.', 'module slot 2 is on E');
 
   const keys = sections.flatMap((s) => s.cards.map((c) => c.key));
   assert.equal(new Set(keys).size, keys.length, 'every card has its own key');
+});
+
+test('the Consumables section sells the whole list at base price, one a click, each card saying how many you hold', () => {
+  const sections = hangarSections({ ...startingProgress(1), credits: 120, stock: { scanner: 4 } });
+  const cards = sections.find((s) => s.title === 'Consumables').cards;
+  assert.deepEqual(cards.map((c) => [c.name, c.label, c.affordable, c.held]), [
+    ['Repair kit', 'Buy 150', false, 0],
+    ['Shield cell', 'Buy 100', true, 0],
+    ['Overcharge cell', 'Buy 150', false, 0],
+    ['Scanner pulse', 'Buy 120', true, 4],
+  ]);
+  const kit = cards[0];
+  assert.deepEqual(kit.purchase, { kind: 'consumable', id: 'repairkit' });
+  assert.deepEqual([kit.key, kit.action, kit.level, kit.maxLevel, kit.owned], ['consumable:repairkit', 'buy', null, null, false]);
+  assert.match(kit.blurb, /40%/);
+  for (const title of ['Primaries', 'Secondaries', 'Shields', 'Modules']) {
+    assert.ok(sections.find((s) => s.title === title).cards.every((c) => !c.key.includes('repairkit')), `${title} sells no consumable`);
+  }
 });
 
 test("an item's card says what it is strong and weak against, from the matchups", () => {

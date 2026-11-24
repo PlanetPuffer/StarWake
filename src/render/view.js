@@ -398,6 +398,11 @@ export function createView(sim, gfx) {
         p.mesh.userData.setCloak(player.cloaked ? cloakOpacity(time) : 1);
         p.mesh.userData.setDocked(!sim.drone.active); // the drone leaves its cradle while it flies
         p.mesh.userData.setHeat(player.modules.some((m) => m.id === 'overdrive' && m.active > 0) ? 1 : 0);
+        // An overcharge cell: the guns and lights glow and pulse while it runs, then go back as built.
+        const charged = player.overcharge > 0;
+        if (charged) p.mesh.userData.setGlow(0.35 + 0.2 * Math.sin(time * 10), 1);
+        else if (p.charged) p.mesh.userData.setGlow(0, 1);
+        p.charged = charged;
       }
       drone.update(sim.drone, alpha, time);
       flares.sync(sim.flares, dt, time);
