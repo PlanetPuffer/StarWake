@@ -917,6 +917,27 @@ All notable changes to Starwake are recorded here. The format follows
     is shot down.
   - The debug `Shift+B` calls a beacon wing without spending one (the run is
     marked assisted).
+- **The distress call** (allies, the fourth part). From sector 2, a sector
+  that is not a planet sector has one time in 4 a wave (never the first) that
+  opens with "DISTRESS CALL · PROTECT THE FREIGHTER": an allied freighter, a
+  long cargo hauler in the ally livery, drops out of warp about 350 off your
+  side, with a raid of two to four darts, strafers, rammers, gunboats or
+  frigates on its tail. It has no guns and flies slowly away from the fight.
+  - The raid goes for the freighter until it jumps or dies; the wave's other
+    enemies may turn on it too, and your wingmen lean toward the enemies on it.
+    Your fire and the wing's pass through it. An ion storm slows its shield.
+  - Kept alive for 40 s it jumps clear ("FREIGHTER SAFE · +N CREDITS"):
+    50 + 50 × the sector in credits (half a bounty), kept even if you die
+    later and shown as "From rescues" in the run summary, never in the score;
+    a hull patch where it was; and one consumable straight into your carry
+    (or your stock with no room). Warping out first counts as safe. Lost, it
+    pays nothing.
+  - On the HUD: an azure box with its hull bar, an azure edge arrow at any
+    range, a roster line with its seconds to the jump, and a square on the
+    radar.
+  - The debug `Shift+G` brings one now (the run is marked assisted).
+  - Sectors with no distress call are exactly as before. A given seed's
+    sector with one plays differently from the wave it comes in.
 - **The radar:** a flat disc above the gauges, bottom left, always on in
   flight. Your ship is at its centre, forward up, and the disc turns as you
   turn; its rim is 800 away, about the furthest any enemy acts from.
