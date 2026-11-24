@@ -220,7 +220,7 @@ const HIVE_GAP = 5;            // a hive sends a spore this often…
 const HIVE_REACH = 800;        // …at a player this close…
 export const HIVE_SPORES = 4;  // …while fewer than this many of its spores are alive
 const CLEARANCE = 35;          // on a surface a flier keeps its path this far over the ground (past its radius), or as
-const LOW_CLEARANCE = 6;       // high as a player flying lower is (but never under this)…
+export const LOW_CLEARANCE = 6;       // high as a player flying lower is (but never under this)…
 const LOOK_AHEAD = 2;          // …for the next this many seconds, checked at points at most this far apart (a sharp
 const LOOK_SPACING = 8;        // ridge between two is missed);
 const CLIMB = 2;               // it climbs along its heading tipped up by this much of the sky's up (and out from the
@@ -323,7 +323,7 @@ export function steerToward(flight, worldDir) {
 }
 
 /** Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds. */
-function avoidance(ship, sim, out) {
+export function avoidance(ship, sim, out) {
   out.set(0, 0, 0);
   const pos = ship.flight.position, vel = ship.flight.velocity;
   const travel = vel.length() * LOOKAHEAD;
@@ -398,7 +398,7 @@ function breakWaypoint(t, side, out) {
 }
 
 /** A throttle input (a rate, like the player's W/S) that brings the ship to `speed`. */
-function throttleFor(f, params, speed) {
+export function throttleFor(f, params, speed) {
   const want = (speed - params.minSpeed) / (params.maxSpeed - params.minSpeed);
   return clamp1((want - f.throttle) * 5);
 }
@@ -1269,7 +1269,9 @@ export function aiControls(ship, sim, dt) {
     return STUNNED;
   }
   const c = BEHAVIOURS[ship.role](ship, sim, dt);
-  return sim.terrain && !ship.mount && !ship.grounded && !dormant(ship) ? pullUp(ship, sim, c) : c;
+  if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;
+  const stats = ROLE_STATS[ship.role];
+  return pullUp(ship, sim, c, { params: stats.flight, goal: goalOf(ship, sim), floats: stats.creature === true });
 }
 
 /**
@@ -1277,14 +1279,13 @@ export function aiControls(ship, sim, dt) {
  * within its radius plus `clear` of the surface, it steers to climb, along its heading tipped up toward the sky and
  * out from the slope by how close (a wall too tall to climb is turned from), levelling its wings to the sky as it
  * goes (a ship rolled over gets no lift); and the throttle of one
- * that can stall (not a creature, which floats) never lets it slow below STALL_MARGIN × its stall speed. So that a
- * ship can still reach a goal low over the ground (the player, or a lured creature's flare), `clear` is CLEARANCE or
- * the goal's own height over the ground, whichever is lower, though never under the goal's floor, and a path that
- * meets the goal ends there (see goalOf).
+ * that can stall (not one that `floats`, a creature) never lets it slow below STALL_MARGIN × its stall speed, from its
+ * flight numbers `params`. So that a ship can still reach a `goal` low over the ground (`{ position, reach, floor }`,
+ * or null: an enemy's from goalOf, a wingman's its fight or its spot), `clear` is CLEARANCE or the goal's own height
+ * over the ground, whichever is lower, though never under the goal's floor, and a path that meets the goal ends there.
  */
-function pullUp(ship, sim, c) {
-  const f = ship.flight, terrain = sim.terrain, params = ROLE_STATS[ship.role].flight;
-  const goal = goalOf(ship, sim);
+export function pullUp(ship, sim, c, { params, goal, floats = false }) {
+  const f = ship.flight, terrain = sim.terrain;
   const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
   const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
   const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
@@ -1296,7 +1297,7 @@ function pullUp(ship, sim, c) {
     if (gap < low) { low = gap; _c.copy(_a); }
   }
   const floor = params.maxSpeed * ATMOSPHERE.stall * STALL_MARGIN;
-  const throttle = ROLE_STATS[ship.role].creature ? c.throttle
+  const throttle = floats ? c.throttle
     : Math.max(c.throttle, f.velocity.length() < floor ? 1 : throttleFor(f, params, floor));
   const close = Math.min(1, 1 - low / clear);
   if (close <= 0) return throttle === c.throttle ? c : { ...c, throttle };

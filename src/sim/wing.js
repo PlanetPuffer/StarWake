@@ -1,0 +1,239 @@
+// The wing: friendly ships on your side. A wingman flies a player ship in the ally livery and fights on its own, by
+// the owner's rule: the enemy that last shot it first; else hunting the nearest fair enemy within its roam of you,
+// your target counted nearer (a nudge, not an order); and only with nothing to fight, a loose spot on your wing.
+// Each has a temperament (how far it roams, how soon it reconsiders, how long it holds a spot, its favourite spot),
+// so no two act alike and none is glued to a station. This module is pure: it plans an arrival from the wing's own
+// stream and turns a picture of the fight into a wingman's controls. The world builds, flies, arms and hurts them.
+import { Vector3 } from 'three';
+import { SHIPS, SHIP_IDS } from './progress.js';
+import { LOW_CLEARANCE, avoidance, leadTarget, pullUp, steerToward, targetable, throttleFor } from './ai.js';
+import { forwardOf } from './flight.js';
+
+export const MAX_WING = 4;            // wingmen out at once, whatever called them
+export const WING_HULL = 80;          // a wingman's hull, whatever its ship…
+export const WING_SHIELD = 40;        // …its shield…
+export const WING_REGEN = 12;         // …recharging at this a second (a standard shield's rate, for 40 of its 50)…
+export const WING_REGEN_DELAY = 3;    // …this long after the last hit
+/** A wingman's guns: bolts this many a second, of this damage, fired at an enemy this close inside this cone. */
+export const WING_GUN = Object.freeze({ rate: 4, damage: 6, reach: 450, cone: (6 * Math.PI) / 180 });
+export const ATTACKER_TIME = 3;       // a wingman turns on the enemy that hurt it within this long…
+export const ATTACKER_RANGE = 600;    // …while it is this close
+export const NUDGE = 0.6;             // your target counts as this much as far away for a hunting wingman
+export const CROWD = 1.25;            // an enemy another wingman is on counts as this much farther
+export const LEASH = 300;             // past its roam plus this from you, a wingman drops its fight and comes back
+export const SWITCH = 0.7;            // a hunting wingman changes enemy only for one this much nearer (its weighted distance)
+/** Temperament ranges: roam (how far from you it hunts), re-pick (how soon it reconsiders), linger (on a spot). */
+export const TEMPER = Object.freeze({ roam: [500, 1000], repick: [0.4, 1], linger: [3, 8] });
+/** The spots on your wing, in your ship's frame (forward is -z). */
+export const SPOTS = Object.freeze({ ahead: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0], behind: [0, 0, 1], above: [0, 1, 0] });
+export const SPOT_IDS = Object.freeze(Object.keys(SPOTS));
+export const SPOT_RANGE = [40, 90];   // a spot is this far from you…
+const SPOT_LEAD = 0.6;                // …led by this many seconds of your velocity, so it banks and lags like a ship
+const FAVOURITE = 0.5;                // the share of spot picks that take its favourite
+export const CALLSIGNS = Object.freeze(['WREN', 'DUSK', 'HALYARD', 'TEAL', 'KESTREL', 'EMBER', 'SLATE', 'MOTH', 'TALLOW', 'BRINE', 'FLINT', 'SORREL']);
+const PASS_NEAR = 60;                 // a wingman this close to its enemy flies on past it…
+const PASS_TIME = 1.5;                // …for this long, then turns back
+const PASS_FAR = 250;                 // (or until this far out)
+const KEEP_APART = 15;                // wingmen and you push apart this close
+const CLOSE_MARGIN = 25;              // it closes on its enemy at this much over the enemy's speed
+const BOOST_FAR = 350;                // it boosts toward an enemy or a spot this far off, nose on
+const BOOST_CONE = (25 * Math.PI) / 180;
+const AVOID_WEIGHT = 1.5;
+const SPOT_REACH = 10;                // a spot is met this close, for the pull-up
+
+const _a = new Vector3();
+const _b = new Vector3();
+const _aim = new Vector3();
+const _rel = new Vector3();
+const _desired = new Vector3();
+const _avoid = new Vector3();
+const _fwd = new Vector3();
+
+/**
+ * An arrival of `count` wingmen from the wing's stream `rng`: each one's ship (evenly over SHIP_IDS), look (a seed for
+ * its plan and paint), callsign and temperament. `taken` (`{ callsigns, spots }`) is what the wing already out
+ * holds, so no two wingmen share a callsign or a favourite spot.
+ */
+export function planArrival(rng, count, taken = { callsigns: [], spots: [] }) {
+  const callsigns = CALLSIGNS.filter((c) => !taken.callsigns.includes(c));
+  const spots = SPOT_IDS.filter((s) => !taken.spots.includes(s));
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const ship = SHIP_IDS[rng.int(0, SHIP_IDS.length - 1)];
+    const look = rng.int(0, 0xffffffff);
+    const callsign = callsigns.splice(rng.int(0, callsigns.length - 1), 1)[0];
+    const spot = spots.splice(rng.int(0, spots.length - 1), 1)[0];
+    const temper = {
+      roam: rng.range(...TEMPER.roam), repick: rng.range(...TEMPER.repick), linger: rng.range(...TEMPER.linger), spot,
+    };
+    out.push({ ship, look, callsign, temper });
+  }
+  return out;
+}
+
+/** The wing's growth with the sector: half the enemies' (`k`, a difficulty multiplier), so 1 stays 1. */
+export const wingGrowth = (k) => 1 + (k - 1) / 2;
+
+/** A wingman's flight multipliers: its ship's (see progress.js SHIPS), not your upgrades. */
+export const wingShip = (shipId) => {
+  const s = SHIPS[shipId];
+  return { speed: s.speed, turn: s.turn, boost: s.boost };
+};
+
+/** A wingman's mind at arrival: what it is doing, and when it next reconsiders. */
+export const createMind = () => ({ doing: 'escort', foe: null, think: 0, spot: null, range: 0, linger: 0, pass: 0 });
+
+/** Fair game for a wingman: alive, targetable (never hidden), flying (never a ground target or a boss's pinned part). */
+const fair = (e) => targetable(e) && !e.grounded;
+
+/**
+ * How far `e` counts as from wingman `w`, hunting (see hunt), or Infinity when `w` would not hunt it: out of its roam
+ * of you, or an ace that is neither your target nor its attacker.
+ */
+function weighed(w, e, sim) {
+  const p = sim.player;
+  if (!fair(e) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam) return Infinity;
+  if (e.kit?.ace && e !== p.target && e.id !== w.attacker) return Infinity;
+  let d = e.flight.position.distanceTo(w.flight.position);
+  if (e === p.target) d *= NUDGE;
+  if (sim.wing.some((o) => o !== w && o.alive && o.mind.foe === e)) d *= CROWD;
+  return d;
+}
+
+/** The enemy that shot `w` lately, while it is fair and near enough to fight; else null. */
+function attackerOf(w, sim) {
+  if (sim.time - w.attackedAt > ATTACKER_TIME) return null;
+  const e = sim.enemies.find((x) => x.id === w.attacker);
+  return e && fair(e) && e.flight.position.distanceTo(w.flight.position) <= ATTACKER_RANGE ? e : null;
+}
+
+/** The enemy a hunting `w` goes for: the one weighed nearest, keeping its current one unless another is SWITCH × nearer. */
+function hunt(w, sim) {
+  let best = null, bestD = Infinity;
+  for (const e of sim.enemies) {
+    const d = weighed(w, e, sim);
+    if (d < bestD) [best, bestD] = [e, d];
+  }
+  const cur = w.mind.doing === 'hunt' ? w.mind.foe : null;
+  if (cur && best !== cur) {
+    const curD = weighed(w, cur, sim);
+    if (curD < Infinity && bestD >= SWITCH * curD) return cur;
+  }
+  return best;
+}
+
+/**
+ * A fresh spot on your wing for `w` from `rng`, held for its temperament's linger: its favourite half the time, else
+ * any; at a range in SPOT_RANGE.
+ */
+function pickSpot(w, rng) {
+  const m = w.mind;
+  m.spot = rng.chance(FAVOURITE) ? w.temper.spot : SPOT_IDS[rng.int(0, SPOT_IDS.length - 1)];
+  m.range = rng.range(...SPOT_RANGE);
+  m.linger = w.temper.linger;
+}
+
+/**
+ * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first, then hunting,
+ * then your wing. Past its roam plus LEASH from you it comes back whatever it was doing. Draws from `rng` (the wing's
+ * stream) only for spots.
+ */
+export function think(w, sim, rng, dt) {
+  const m = w.mind;
+  m.think -= dt;
+  if (m.doing === 'escort') m.linger -= dt;
+  if (m.foe && !fair(m.foe)) m.think = 0;
+  if (m.think > 0) return;
+  m.think = w.temper.repick;
+  const leashed = w.flight.position.distanceTo(sim.player.flight.position) > w.temper.roam + LEASH;
+  const attacker = leashed ? null : attackerOf(w, sim);
+  const foe = attacker ?? (leashed ? null : hunt(w, sim));
+  if (foe) {
+    if (foe !== m.foe) m.pass = 0;
+    m.doing = attacker ? 'attacker' : 'hunt';
+    m.foe = foe;
+    return;
+  }
+  if (m.doing !== 'escort' || m.spot === null || m.linger <= 0) pickSpot(w, rng);
+  m.doing = 'escort';
+  m.foe = null;
+}
+
+/** Where `w`'s spot on your wing is now, into `out`: in your frame, `range` out, led by your velocity. */
+export function spotPoint(w, sim, out) {
+  const f = sim.player.flight, s = SPOTS[w.mind.spot];
+  return out.set(s[0], s[1], s[2]).applyQuaternion(f.quaternion).multiplyScalar(w.mind.range).add(f.position).addScaledVector(f.velocity, SPOT_LEAD);
+}
+
+/** A push away from the other wingmen and you within KEEP_APART, added to `out`. */
+function keepApart(w, sim, out) {
+  const push = (pos) => {
+    _b.copy(w.flight.position).sub(pos);
+    const d = _b.length();
+    if (d > 1e-6 && d < KEEP_APART) out.addScaledVector(_b, (KEEP_APART - d) / (KEEP_APART * d));
+  };
+  for (const o of sim.wing) if (o !== w && o.alive) push(o.flight.position);
+  if (sim.player.alive) push(sim.player.flight.position);
+  return out;
+}
+
+/** Steer `w` along `seek` (a unit direction), around what is ahead and apart from the wing. */
+function steerFor(w, sim, seek) {
+  _desired.copy(seek).addScaledVector(avoidance(w, sim, _avoid), AVOID_WEIGHT);
+  keepApart(w, sim, _desired);
+  if (_desired.lengthSq() < 1e-12) _desired.copy(seek);
+  return steerToward(w.flight, _desired.normalize());
+}
+
+/**
+ * `w`'s controls this step, from its mind (see think). Fighting, it flies at its enemy's lead point and fires when it
+ * sits in its cone within reach, and past PASS_NEAR flies on through for PASS_TIME so it never rams; on your wing it
+ * flies its spot and fires only at a fair enemy that crosses its nose. Controls carry `aim` (the bolt's direction)
+ * when they fire. On a surface the pull-up has the last word, with the fight or the spot as its goal.
+ */
+export function wingControls(w, sim, dt) {
+  const f = w.flight, p = w.params, m = w.mind, speed = sim.tuning.boltSpeed;
+  let c;
+  let goal = null;
+  forwardOf(f.quaternion, _fwd);
+  if (m.foe) {
+    const e = m.foe, to = _a.copy(e.flight.position).sub(f.position), dist = to.length();
+    _rel.copy(e.flight.velocity).sub(f.velocity);
+    if (!leadTarget(f.position, e.flight.position, _rel, speed, _aim)) _aim.copy(e.flight.position);
+    const dir = _aim.sub(f.position).normalize();
+    if (m.pass > 0) m.pass = dist > PASS_FAR ? 0 : m.pass - dt;
+    else if (dist < PASS_NEAR) m.pass = PASS_TIME;
+    const passing = m.pass > 0;
+    const steer = steerFor(w, sim, passing ? _fwd : dir);
+    const angle = _fwd.angleTo(dir);
+    const throttle = dist > BOOST_FAR ? 1 : throttleFor(f, p, e.flight.velocity.length() + CLOSE_MARGIN);
+    const fire = !passing && dist < WING_GUN.reach && angle < WING_GUN.cone;
+    c = { ...steer, throttle, boost: dist > BOOST_FAR && angle < BOOST_CONE, fire, aim: fire ? dir.clone() : null };
+    goal = { position: e.flight.position, reach: e.radius, floor: LOW_CLEARANCE };
+  } else {
+    const at = spotPoint(w, sim, _b);
+    const to = _a.copy(at).sub(f.position), d = to.length();
+    if (d > 1e-6) to.divideScalar(d);
+    else to.copy(_fwd);
+    const steer = steerFor(w, sim, to);
+    const want = sim.player.flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
+    const e = crossing(w, sim);
+    c = {
+      ...steer, throttle: throttleFor(f, p, want), boost: d > BOOST_FAR && _fwd.angleTo(to) < BOOST_CONE,
+      fire: e !== null, aim: e ? _fwd.clone() : null,
+    };
+    goal = { position: at.clone(), reach: SPOT_REACH, floor: LOW_CLEARANCE };
+  }
+  return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
+}
+
+/** A fair enemy (not an ace) within reach across `w`'s nose cone, or null: the one a wingman flying your wing fires at. */
+function crossing(w, sim) {
+  const f = w.flight;
+  for (const e of sim.enemies) {
+    if (!fair(e) || e.kit?.ace) continue;
+    _rel.copy(e.flight.position).sub(f.position);
+    if (_rel.length() < WING_GUN.reach && _fwd.angleTo(_rel) < WING_GUN.cone) return e;
+  }
+  return null;
+}

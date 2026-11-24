@@ -40,7 +40,7 @@ export const PRICES = {
   },
   slot: { secondary: [600, 1400], module: [1000] },
   ship: { interceptor: 1200, gunship: 1200 },
-  consumable: { repairkit: 150, shieldcell: 100, overcharge: 150, scanner: 120 }, // one, into the stock
+  consumable: { repairkit: 150, shieldcell: 100, overcharge: 150, beacon: 250, scanner: 120 }, // one, into the stock
 };
 
 /** What every ship carries into a run: this many consumable kinds, at most this many of each. */

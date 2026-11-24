@@ -162,6 +162,11 @@ export const ITEMS = {
     blurb: 'Your primary does double damage for 8 seconds, on top of overdrive.',
     base: { damageMul: 2, duration: 8 },
   },
+  beacon: {
+    kind: 'consumable', name: 'Wing beacon',
+    blurb: 'Calls two wingmen for 40 seconds. They fight on their own: whatever shoots them, then whatever is near.',
+    base: { duration: 40 },
+  },
   scanner: {
     kind: 'consumable', name: 'Scanner pulse',
     blurb: 'Marks every enemy for 10 seconds, hidden ones included: it shows where to look, and you still shoot them out.',
