@@ -231,19 +231,21 @@ test('the Encounters tab has a Satellites section after Creatures, holding the d
   assert.equal(sim.defeated.derelict, 1);
 });
 
-test("the derelict's Encounters model steps through its three designs", async () => {
-  const { encounterDesigns, encounterModel } = await import('../src/render/encountermodel.js');
-  assert.equal(encounterDesigns('derelict'), 3);
-  assert.deepEqual([0, 1, 2, 3].map((k) => encounterModel('derelict', k).object.userData.design), ['bus', 'dish', 'boom', 'bus']);
-  assert.ok(encounterModel('derelict', 0).radius > 0);
+test("the derelict's Encounters variants are its three designs, each modelled", async () => {
+  const { encounterModel } = await import('../src/render/encountermodel.js');
+  const { encounterVariants } = await import('../src/sim/encountervariants.js');
+  const variants = encounterVariants('derelict', {});
+  assert.deepEqual(variants.map((v) => encounterModel('derelict', v).object.userData.design), ['bus', 'dish', 'boom']);
+  assert.ok(encounterModel('derelict', variants[0]).radius > 0);
 });
 
 test("the derelict's entry quotes a middling one, radius 14 (the middle of 8 to 20), and its model is drawn that size", async () => {
   const { encounterFacts } = await import('../src/sim/encounterfacts.js');
   const { encounterModel } = await import('../src/render/encountermodel.js');
+  const { encounterVariants } = await import('../src/sim/encountervariants.js');
   assert.equal(encounterFacts('derelict').hull, Math.round(rockHp(14)));
-  for (let k = 0; k < SATELLITE_DESIGNS.length; k++) {
-    const { radius } = encounterModel('derelict', k);
-    assert.ok(radius > 10 && radius < 17, `design ${k}: radius ${radius.toFixed(2)}`); // its box's sphere: 12 to a little past 14 by design
+  for (const v of encounterVariants('derelict', {})) {
+    const { radius } = encounterModel('derelict', v);
+    assert.ok(radius > 10 && radius < 17, `${v.design}: radius ${radius.toFixed(2)}`); // its box's sphere: 12 to a little past 14 by design
   }
 });

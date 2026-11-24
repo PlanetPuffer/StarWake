@@ -100,6 +100,15 @@ export function eliteBadge(f, elites) {
   return { badge: `Elite ×${count}`, carries: [`Its elites carry ${f.elite.carries}.`, f.elite.aces].filter(Boolean).join(' '), tip: f.elite.tip };
 }
 
+/**
+ * The Encounters tab's variant bar, between its arrows: the entry's `name`, then with several `variants` (from
+ * encounterVariants) the one at `index` and where it is among them.
+ */
+export const variantBar = (name, variants, index) => (variants.length > 1 ? `${name} · ${variants[index].label} · ${index + 1} of ${variants.length}` : name);
+
+/** The variant an arrow steps to from `index`, `dir` (1 or -1) along `count` of them, wrapping round. */
+export const stepVariant = (index, count, dir) => (((index + dir) % count) + count) % count;
+
 /** The Encounters tab's header: how many of the encounters you have defeated. */
 export const encounterHeader = (defeated) => `${ENCOUNTER_IDS.filter((id) => timesDefeated(defeated, id)).length} / ${ENCOUNTER_IDS.length} defeated`;
 
