@@ -125,7 +125,10 @@ sea stacks in the shallows and rocks along the coast.
 From sector 5 a planet may be a **city**: paved plains cut by avenues, blocks of
 round towers, slab blocks and civic domes with lit windows, open plazas, and an
 arcology for its landmark. Its buildings are solid and never break, and nothing
-lives there: no hives, mimics or creatures.
+lives there: no hives, mimics or creatures. Its targets stand in **districts**,
+each under a one-way shield dome: the guns inside fire out, but your fire stops
+at its surface and your ship is pushed back. Each dome's shield generator
+stands on a plaza just outside it; shoot the generator down and the dome falls.
 
 The ground fights back. Besides flak guns, sites stand **ground defenses** that
 unlock by sector: missile batteries (from 3; their rails glow before a salvo,
