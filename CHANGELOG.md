@@ -495,7 +495,17 @@ All notable changes to Starwake are recorded here. The format follows
     and an antenna crown.
   - Nothing lives there: no hives or mimics on its ground, and no creatures
     among the groups that come.
-  - For now a city stands the usual outposts; its shielded districts come next.
+  - In place of outposts a city has 3 districts, one more every 3 sectors
+    after the fifth, up to 5. Each is a one-way shield dome over one required
+    target (a flak gun, a missile battery or a beam tower) and a few optional
+    guns, powered by a shield generator on a plaza just outside it. The
+    objective counts the generators and the targets: 6 to 10.
+  - While its generator stands, a dome stops all of your fire at its surface,
+    from outside or from right against it: bolts (the wingman's too), the
+    lance, missiles, mines, blast splash and the EMP, rippling where they hit.
+    It pushes your ship and enemy fliers back without harm, and nothing
+    arrives under it. Enemy fire passes it both ways. When the generator dies its dome flares and collapses, with a
+    `SHIELD DOME DOWN` message, and what is under it can be hit.
 - **Ground defenses:** five new defenses stand on planet surfaces beside the
   flak gun, each with a tell and an answer.
   - Missile battery (from sector 3): a salvo of three homing missiles every

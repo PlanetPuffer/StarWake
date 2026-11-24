@@ -14,6 +14,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight,
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
 import { GUARD_FROM, PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
+import { planDistricts } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
@@ -42,6 +43,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
+  'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
@@ -150,6 +152,9 @@ const TOWER_BEAM = 2;          // within its radius plus this of the line
 const PD_RANGE = 250;          // point defense brings down a shot of the player's this close, in clear sight…
 const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
+const DOME_CLEAR = 10;         // a city's buildings keep this far out of a dome…
+const PLAZA = 60;              // …and this far from a generator
+const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
 const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
@@ -321,11 +326,16 @@ export function createSim({
   const groundRng = surface && sector ? createRng(seed).fork('ground') : null;
   const ground = groundRng ? groundRoles(groundRng) : null;
   const surfacePlan = surface ? planSurface(seed, surface.biome, surface.ground ?? null) : null;
-  const sites = ground ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: sector.number, start: { x: 0, z: 0 } }) : [];
-  const terrain = surface ? createTerrain(surfacePlan, sites.map((s) => s.pad)) : null;
+  // A city in a run has districts (see gen/districts.js) in place of sites.
+  const districts = ground && surface.biome === 'city' ? planDistricts(createTerrain(surfacePlan), seed, { sector: sector.number, start: { x: 0, z: 0 } }) : [];
+  const sites = ground && !districts.length ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: sector.number, start: { x: 0, z: 0 } }) : [];
+  const pads = [...sites.map((s) => s.pad), ...districts.flatMap((d) => [d.pad, d.generator.pad])];
+  const terrain = surface ? createTerrain(surfacePlan, pads) : null;
   const twist = terrain ? null : sector?.twist ?? null; // a twist plays out in space; the surface keeps its own rules
-  // Every surface's landmark, in a run or not, clear of its sites and the start (see gen/landmarks.js).
-  const landmark = terrain ? planLandmark(terrain, seed, { start: { x: 0, z: 0 }, sites }) : null;
+  // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
+  const landmark = terrain ? planLandmark(terrain, seed, {
+    start: { x: 0, z: 0 }, sites, clear: districts.flatMap((d) => [{ x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA }]),
+  }) : null;
   const rng = createRng(seed).fork('sim');
   let events = [];
   let nextId = 0;
@@ -426,6 +436,7 @@ export function createSim({
     landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
+    domes: [],          // a city's one-way shield domes: { center (on the ground), radius, generator (its id), up }
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
@@ -650,6 +661,7 @@ export function createSim({
     for (const site of sites) sim.clearings.push({ x: site.x, z: site.z, r: PAD_RADIUS + PAD_RIM });
     const targets = sites.flatMap((site) => site.targets.map((t) => sim.spawnGround(t.role, t.x, t.z, r.int(0, 0xffffffff))));
     for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+    targets.push(...placeDistricts(r));
     placeStructures();
     const spots = groundSpots(r, ground.mimics);
     for (const [x, z] of spots) sim.clearings.push({ x, z, r: SPOT_CLEAR });
@@ -664,6 +676,26 @@ export function createSim({
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;
+  }
+
+  /**
+   * A city's districts: each district's target and its generator, both required (returned), the optional guards
+   * under the dome and by the generator, and the dome itself (`sim.domes`), standing while its generator does. The
+   * buildings keep out of each dome and each generator's plaza.
+   */
+  function placeDistricts(r) {
+    const required = [];
+    for (const d of districts) {
+      sim.clearings.push({ x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA });
+      required.push(sim.spawnGround(d.target.role, d.target.x, d.target.z, r.int(0, 0xffffffff)));
+      for (const g of d.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+      const generator = sim.spawnGround('generator', d.generator.x, d.generator.z, r.int(0, 0xffffffff));
+      required.push(generator);
+      const g = d.generator.guard;
+      if (g) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+      sim.domes.push({ center: new Vector3(d.x, d.pad.level, d.z), radius: d.dome, generator: generator.id, up: true });
+    }
+    return required;
   }
 
   /** The sites' pieces as structures, each on its pad, its spheres solid in the obstacle grid (built by placeProps). */
@@ -1051,6 +1083,7 @@ export function createSim({
     _near.length = 0;
     obstacleGrid.query(p, 20, _near);
     if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + 20)) return false;
+    if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + 20)) return false; // nor under a dome
     if (terrain) return !outsideArena(p, 100) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT;
     if (p.length() > BOUNDARY_RADIUS - 100) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50);
@@ -1142,6 +1175,11 @@ export function createSim({
       }
     }
     emit({ type: 'despawn', id: ship.id });
+    for (const dome of sim.domes) {
+      if (!dome.up || dome.generator !== ship.id) continue;
+      dome.up = false;
+      emit({ type: 'domeDown', center: dome.center.clone(), radius: dome.radius });
+    }
     if (ship.objective && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
@@ -1886,6 +1924,7 @@ export function createSim({
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
       if (sim.boss?.hull) pushOutOfHull(ship, sim.boss);
+      for (const dome of sim.domes) if (dome.up) pushOut(ship, dome.center, dome.radius); // pushed back, as at the edge: no crash
     }
     if (terrain) {
       touchGround(ship, dt);
@@ -2061,7 +2100,7 @@ export function createSim({
     sim.projectiles.forEachActive((b) => {
       // What stops the bolt this step, if anything: the nearest rock, hulk, prop, structure or body its segment
       // reaches, or for a player bolt an enemy missile or mine it shoots.
-      let stopT = Infinity, rock = null, shot = null, ground = false;
+      let stopT = Infinity, rock = null, shot = null, ground = false, dome = null;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
       _near.length = 0;
       obstacleGrid.query(_v, b.prev.distanceTo(b.pos) * 0.5 + b.radius, _near);
@@ -2085,6 +2124,8 @@ export function createSim({
           if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
         }
       }
+      const stop = b.owner === 'player' ? domeStop(b.prev, b.pos) : null;
+      if (stop && stop.t < stopT) { stopT = stop.t; rock = null; shot = null; ground = false; dome = stop.dome; }
 
       // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
       // several; each is hurt once). Kept sorted as found: a step crosses few ships.
@@ -2115,6 +2156,10 @@ export function createSim({
       if (stopT === Infinity) return;
 
       sim.projectiles.kill(b);
+      if (dome) {
+        stopAtDome(dome, b.prev, b.pos, stopT, _v);
+        return;
+      }
       if (shot) {
         if (shot.kind === 'mine') burst(shot, shot.pos, 'mine');
         else {
@@ -2444,7 +2489,9 @@ export function createSim({
       const h = groundHit(_from, _to);
       if (h !== null) reach = Math.min(reach, h);
     }
-    _to.lerp(_from, 1 - reach);
+    const stop = domeStop(_from, _to);
+    if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to);
+    else _to.lerp(_from, 1 - reach);
     const hits = [];
     for (const e of sim.enemies) {
       if (!e.alive) continue;
@@ -2500,7 +2547,7 @@ export function createSim({
   function pulse(st) {
     const c = player.flight.position;
     for (const e of sim.enemies) {
-      if (!e.alive || shipGap(e, c, 0) > st.radius) continue;
+      if (!e.alive || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome
       if (e.hidden) wake(e);
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
@@ -2526,7 +2573,7 @@ export function createSim({
     for (const e of ships) {
       if (!e.alive) continue;
       const d = Math.max(0, shipGap(e, center, HIT_SCALE));
-      if (d >= radius) continue;
+      if (d >= radius || (byPlayer && domeStop(center, e.flight.position))) continue; // the player's splash stops at a dome
       hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at: e.flight.position.clone(), from: center.clone().sub(e.flight.position).normalize() });
     }
     strike(hits, byPlayer, kind);
@@ -2564,6 +2611,28 @@ export function createSim({
   const expireOrdnance = (o) => {
     if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
   };
+
+  /**
+   * Where the player's fire from `a` to `b` first meets a standing dome: `{ t, dome }` (t 0–1), or null. The domes
+   * are one-way by who fires: nothing of the player's passes one, from outside or from inside its skin (that stops at
+   * once, t 0), and enemy fire passes them all, so only the player's fire asks.
+   */
+  function domeStop(a, b) {
+    let stop = null;
+    for (const dome of sim.domes) {
+      if (!dome.up) continue;
+      const t = segmentSphereHit(a, b, dome.center, dome.radius);
+      if (t !== null && (stop === null || t < stop.t)) stop = { t, dome };
+    }
+    return stop;
+  }
+
+  /** The point just outside `dome` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there. */
+  function stopAtDome(dome, a, b, t, out) {
+    out.copy(a).lerp(b, t).sub(dome.center).setLength(dome.radius + DOME_SKIN).add(dome.center);
+    emit({ type: 'domeHit', center: dome.center.clone(), radius: dome.radius, pos: out.clone() });
+    return out;
+  }
 
   /**
    * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body or the
@@ -2622,14 +2691,20 @@ export function createSim({
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
+      const stop = o.owner === 'player' ? domeStop(o.prev, o.pos) : null;
       if (o.kind === 'mine') {
+        if (stop) { // it comes to rest on the dome
+          o.pos.copy(o.prev).lerp(o.pos, stop.t).sub(stop.dome.center).setLength(stop.dome.radius + DOME_SKIN).add(stop.dome.center);
+          o.vel.set(0, 0, 0);
+        }
         fuseMine(o);
         return;
       }
+      const td = stop ? stop.t : null;
       for (const e of o.lured ? NONE : foesOf(o.owner)) {
         if (!e.alive) continue;
         const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
-        if (t === null) continue;
+        if (t === null || (td !== null && t >= td)) continue;
         _v.copy(o.prev).lerp(o.pos, t);
         if (o.kind === 'flak') {
           burst(o, _v, 'flak');
@@ -2643,6 +2718,15 @@ export function createSim({
         return;
       }
       const met = hitsTerrain(o.prev, o.pos, _v);
+      if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
+        stopAtDome(stop.dome, o.prev, o.pos, td, _v); // it goes off at the dome
+        if (o.kind === 'flak') burst(o, _v, 'flak');
+        else {
+          emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
+          sim.ordnance.kill(o);
+        }
+        return;
+      }
       if (!met) return;
       if (o.kind === 'flak') burst(o, _v, 'flak');
       else {
