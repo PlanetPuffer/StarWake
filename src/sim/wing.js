@@ -8,12 +8,19 @@ import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
 import { LOW_CLEARANCE, avoidance, leadTarget, pullUp, steerToward, targetable, throttleFor } from './ai.js';
 import { forwardOf } from './flight.js';
+import { planKit } from './kits.js';
 
 export const MAX_WING = 4;            // wingmen out at once, whatever called them
 export const WING_HULL = 80;          // a wingman's hull, whatever its ship…
 export const WING_SHIELD = 40;        // …its shield…
 export const WING_REGEN = 12;         // …recharging at this a second (a standard shield's rate, for 40 of its 50)…
 export const WING_REGEN_DELAY = 3;    // …this long after the last hit
+export const ELITE_WING_HULL = 1.5;   // an elite wingman's hull is this many times a plain one's
+/** An elite's shield: its kit shield's capacity and regen at its level times this (a plain wingman's 40 to a standard shield's 50). */
+export const ELITE_WING_SHIELD = 0.8;
+const ELITE_ODDS = 0.25;              // an arrival is elite this often in sector 1…
+const ELITE_ODDS_STEP = 0.05;         // …this much more often each sector after…
+const ELITE_ODDS_MAX = 0.5;           // …up to this, reached at sector 6
 /** A wingman's guns: bolts this many a second, of this damage, fired at an enemy this close inside this cone. */
 export const WING_GUN = Object.freeze({ rate: 4, damage: 6, reach: 450, cone: (6 * Math.PI) / 180 });
 export const ATTACKER_TIME = 3;       // a wingman turns on the enemy that hurt it within this long…
@@ -72,6 +79,24 @@ export function planArrival(rng, count, taken = { callsigns: [], spots: [] }) {
     out.push({ ship, look, callsign, temper });
   }
   return out;
+}
+
+/** How often an arrival of allies is elite in `sector`: 1 in 4 in sector 1, rising to 1 in 2 by sector 6. */
+export const eliteOdds = (sector) => Math.min(ELITE_ODDS_MAX, ELITE_ODDS + ELITE_ODDS_STEP * (sector - 1));
+
+/** How many elites an arrival of `count` wingmen brings: one elite for two, rounded up, never fewer than one. */
+export const eliteCount = (count) => Math.max(1, Math.ceil(count / 2));
+
+/**
+ * An arrival of allies, as every caller brings one: it rolls elite at eliteOdds(`sector`) from the wing's stream `rng`
+ * (`elite`, true or false, overrides the roll but the roll is still drawn, so forcing shifts nothing), then plans
+ * `count` wingmen (eliteCount of them for an elite arrival; see planArrival). Each spec carries `kit`: for an elite, its
+ * kit from `kitRng` (the wing kits' own stream, so a kit never shifts a plain wingman's draws), else null.
+ */
+export function planWing(rng, kitRng, count, sector, taken, elite = null) {
+  const rolled = rng.chance(eliteOdds(sector));
+  const isElite = elite ?? rolled;
+  return planArrival(rng, isElite ? eliteCount(count) : count, taken).map((s) => ({ ...s, kit: isElite ? planKit(kitRng, 'wingman') : null }));
 }
 
 /** The wing's growth with the sector: half the enemies' (`k`, a difficulty multiplier), so 1 stays 1. */
