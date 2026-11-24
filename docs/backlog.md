@@ -53,8 +53,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Planets fixes (PR #38)
 
-- The helipad's ring sits 0.05 over its disc in one material (`src/render/landmarks.js`); it could flicker looking
-  steeply down from ~650 units or more (arithmetic only, not seen). Lift it, or offset it as sites do.
 - The steer hint's fixed `top: calc(50% + 48px)` overlaps the pulsing ring once the window's shorter side passes
   1600 px; offset it from the ring's radius.
 - `fog.js` and `water.js` comments say every surface material wears the radial fog; enemies, ground targets, ships

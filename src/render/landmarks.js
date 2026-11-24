@@ -11,7 +11,10 @@ import { radialFog } from './fog.js';
 
 const SIDES = 8;
 const PAD_THICK = 1.2; // a helipad's disc is this thick…
-const PAD_SIDES = 24;  // …and this many-sided, its ring painted on top
+const PAD_SIDES = 24;  // …and this many-sided, its ring painted on top…
+// …this far over it: more than a 24-bit depth buffer tells apart where the fog closes (SURFACE.fog's end, 1600),
+// with the view's near plane of 0.5 (1600²/(0.5 · 2²⁴) ≈ 0.31), so the ring never shows flickering into the disc.
+const PAD_PAINT_LIFT = 0.5;
 /** Each kind's colours: its body and its trim. */
 const PAINT = {
   ribcage: [0xd8ccb0, 0xc8bc9c], obelisks: [0x9a7a58, 0x7a5e44], rig: [0x4a3e36, 0x8a5a2e], platform: [0x7c8288, 0xa8502c],
@@ -51,7 +54,8 @@ export function landmarkGeometry(landmark) {
     ...landmark.orbs.map((o) => paint(new THREE.IcosahedronGeometry(o.r, 1).translate(...o.c), colors[o.trim])),
     ...landmark.pads.flatMap((p) => [
       paint(new THREE.CylinderGeometry(p.r, p.r, PAD_THICK, PAD_SIDES).translate(...p.c), colors[0]),
-      paint(new THREE.RingGeometry(p.r * 0.62, p.r * 0.78, PAD_SIDES).rotateX(-Math.PI / 2).translate(p.c[0], p.c[1] + PAD_THICK / 2 + 0.05, p.c[2]), colors[p.trim]),
+      paint(new THREE.RingGeometry(p.r * 0.62, p.r * 0.78, PAD_SIDES).rotateX(-Math.PI / 2)
+        .translate(p.c[0], p.c[1] + PAD_THICK / 2 + PAD_PAINT_LIFT, p.c[2]), colors[p.trim]),
     ]),
   ];
   const merged = mergeGeometries(parts);
