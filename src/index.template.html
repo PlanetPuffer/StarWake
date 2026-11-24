@@ -57,6 +57,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .ace-mark text { fill: var(--danger); font: 600 11px var(--font-mono); letter-spacing: 0.16em; text-anchor: middle; }
 .hud-svg .kit-line { fill: var(--ink); font: 600 10px var(--font-mono); letter-spacing: 0.14em; text-anchor: middle; opacity: 0.85; }
 .hud-svg .lock-chevron, .hud-svg .arrow-lock { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
+.hud-svg .missile-mark { fill: none; stroke: var(--danger); stroke-width: 2; filter: drop-shadow(0 0 3px var(--danger)); vector-effect: non-scaling-stroke; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
+.hud-svg .arrow-missile { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
+.hud-svg .missile-mark.urgent, .hud-svg .arrow-missile.urgent { stroke-width: 3; animation-duration: 0.18s; }
 .hud-svg .steer { fill: var(--hud); stroke: none; opacity: 0.7; }
 .hud-svg .dead-zone { fill: none; stroke: var(--hud); stroke-width: 1.5; stroke-dasharray: 3 5; animation: pulse 1.6s ease-in-out infinite; }
 /* Secondary cues: the lock diamond closes onto the target and goes solid, paint marks, the lance's charge ring. */
@@ -68,7 +71,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* While dead the aim and sight go, but the steer marker stays: the system cursor is hidden in unlocked flight. */
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js). */
-body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .lock-warn, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
+body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud { visibility: hidden; }
 body[data-mode="route"] .warp-flash { visibility: visible; } /* the flash into the warp tunnel */
@@ -194,11 +197,15 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 /* Below the top status row and inset from both sides, so it can't run into the sector, score or FPS readouts. */
 .lock-notice { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); width: min(560px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--hud-dim); opacity: 0; transition: opacity 1s; pointer-events: none; }
 .lock-notice.show { opacity: 1; transition-duration: 0.2s; }
-.steer-hint { position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%); width: min(480px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--hud); display: none; }
+.steer-hint { position: absolute; left: 50%; top: calc(50% + 84px); transform: translateX(-50%); width: min(480px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--hud); display: none; }
 .steer-hint.show { display: block; }
 /* An elite locking or painting you: LOCK, blinking red, just under the reticle. */
-.lock-warn { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.3em; color: var(--danger); pointer-events: none; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
+.warnings { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.lock-warn { font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.3em; color: var(--danger); white-space: nowrap; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .lock-warn:empty { display: none; }
+.missile-warn { font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.3em; color: var(--danger); white-space: nowrap; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
+.missile-warn.urgent { font-size: 15px; animation-duration: 0.18s; text-shadow: 0 0 6px var(--danger); }
+.missile-warn:empty { display: none; }
 @keyframes lock-blink { 50% { opacity: 0.25; } }
 
 /* Centre message */

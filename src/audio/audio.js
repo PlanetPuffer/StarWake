@@ -16,6 +16,7 @@ const LAYER_FADE = STEPS * STEP_DUR / 3; // layers fade over about a bar
 const ENEMY_SHOT_GAP = 0.045; // s; many enemies firing at once would otherwise drown everything
 const LOCK_TICK_GAP = [0.12, 0.05]; // s between lock ticks as a lock starts and as it lands
 const LOCK_WARN_GAP = [0.3, 0.08];  // s between an enemy lock's warning beeps as it starts and as it lands
+const MISSILE_WARN_GAP = [0.22, 0.09]; // s between a homing missile's warning chirps, and in its last second
 const NOOP = () => {};
 
 function silent() {
@@ -23,7 +24,7 @@ function silent() {
     muted: false,
     resume: NOOP, suspend: NOOP, blaster: NOOP, enemyBlaster: NOOP, hit: NOOP,
     explosion: NOOP, boost: NOOP, shieldDown: NOOP, setEngine: NOOP,
-    lockTick: NOOP, lockTone: NOOP, lockWarn: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
+    lockTick: NOOP, lockTone: NOOP, lockWarn: NOOP, missileWarn: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
     flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
     scatter: NOOP, rail: NOOP, cloak: NOOP, repair: NOOP, overdrive: NOOP, droneLaunch: NOOP,
     flares: NOOP, breach: NOOP, waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, heatRoar: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP, setWind: NOOP,
@@ -211,6 +212,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
   let lastEnemyShot = -1;
   let lastLockTick = -1;
   let lastLockWarn = -1;
+  let lastMissileWarn = -1;
   const audio = {
     muted: false,
     resume() {
@@ -341,6 +343,16 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
       const f = 380 + 420 * progress;
       tone('sawtooth', f, f, t, 0.05, 0.03);
       tone('sawtooth', f * 1.5, f * 1.5, t + 0.05, 0.05, 0.025);
+    },
+    /**
+     * Called every frame a missile homes on you: a high falling sine chirp, quicker while one is `urgent` (in its last
+     * second). Its smooth sweep is never taken for your own lock's square tick, nor for an enemy lock's low beep.
+     */
+    missileWarn(urgent) {
+      const t = ctx.currentTime;
+      if (t - lastMissileWarn < MISSILE_WARN_GAP[urgent ? 1 : 0]) return;
+      lastMissileWarn = t;
+      tone('sine', 2400, 1300, t, 0.08, 0.06);
     },
     lockTone() {
       const t = ctx.currentTime;

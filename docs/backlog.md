@@ -4,6 +4,11 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Owner requests
+
+- Mines "look too close to perks to pickup": redraw the mines, the enemy minelayer's and the player's own (they share
+  one shape in `render/ordnance.js`, coloured by owner), so they never read as a pickup or a drop. A later PR.
+
 ## Planets, part 2 (formations)
 
 - Pop-in margin is used up: a chunk is built when its centre is within `VIEW` = 1900 (render/surface.js), the fog ends
@@ -254,3 +259,10 @@ it), and add new deferred findings here in the PR that defers them.
 - `run.js` sums the stowed consumables with `addDefeats` (encounters.js), documented as summing defeat records; it is a generic count sum, so renaming it (`addCounts`) and its callers would say what it is. Its own change, since it touches the encounters code.
 - The drops are not yet checked in the browser: the violet gem beside the others, the elite's consumable a radius above its chip, and the boss's "+1 …" line between the clear's and the gate's (the sector-clear line now shows 1.4 s of its 2.5 s before it).
 - Consumable pickups share the 12-slot pool (`MAX_PICKUPS`); in a crowded salvage-field fight a gem can take the slot a chip or hull patch would have had. If play shows it, give the pool a few more slots.
+
+## HUD missile warning
+- `incomingMissiles(sim)` runs twice a frame, once in `main.js` for the chirp and once in `hud.update` (each walks the
+  160 ordnance slots, allocates and sorts). Cheap, and it follows `enemyLock`'s pattern; computing it once in
+  `frame()` and passing it to `hud.update` would halve it, and could take `enemyLock` with it.
+- `.missile-mark` carries a `filter: drop-shadow` on up to 8 blinking SVG diamonds, which repaints on each blink; the
+  lock chevron has none. Not measured: if the frame probe shows it in a missile-heavy fight, drop the filter.

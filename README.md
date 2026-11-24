@@ -84,7 +84,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   your shield recharge (+40% credits if you clear the sector); an **elite
   wave** makes the last wave fewer enemies with twice the hull, each fighting
   with a kit from your own roster, a primary, a secondary fired with a tell
-  (LOCK blinks under the reticle while one locks onto you) and a module:
+  (LOCK blinks under the reticle while one locks onto you, then MISSILE with
+  its time to impact for as long as its missile homes on you) and a module:
   flares that pull your missiles off it, repair or overdrive (+35%); an
   **ambush** skips the quiet arrival and brings the first wave in from both
   sides at once (+25%); a **bounty** sends a named ace with four times the hull,

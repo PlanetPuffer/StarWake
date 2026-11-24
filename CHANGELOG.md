@@ -122,7 +122,7 @@ All notable changes to Starwake are recorded here. The format follows
     red while it aims from off screen.
   - **Minelayer:** crosses your path ahead of you, sowing mines.
   - **Missile frigate:** keeps its distance and launches pairs of homing
-    missiles. `INCOMING MISSILE` shows at each launch. Shoot the missiles
+    missiles. MISSILE blinks while they home on you. Shoot the missiles
     down, turn hard, or boost away; they are faster than you cruise but slower
     than your boost.
   - **Shield drone:** shelters every enemy near it, shown by a blue tether. A
@@ -1011,3 +1011,17 @@ All notable changes to Starwake are recorded here. The format follows
     environment type, `M` mute.
   - Settings (tuning, quality, mute, loadout, progress) are remembered in the browser
     when storage is available.
+
+### Fixed
+
+- **The missile warning now lasts until the missile is gone.** LOCK showed only
+  while an enemy locked on, and went out as its missile launched, so a missile
+  in flight looked like safety until it hit. Now, while any missile homes on
+  you, MISSILE blinks under LOCK with the soonest one's time to impact (×3 with
+  three), each such missile wears a red diamond in view and a red edge arrow out
+  of it, and a high chirp repeats; all of them quicken in its last second. It
+  ends only when no missile is homing on you: it hit, was shot down, took a
+  flare or ran out. This covers every enemy missile: elites' seekers,
+  penetrators and swarms, frigates and missile batteries. A missile that will
+  burn out before it reaches you shows no time. The 1.5 s INCOMING MISSILE
+  banner at launch is gone.

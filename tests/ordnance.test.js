@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { createOrdnance } from '../src/sim/ordnance.js';
+import { createOrdnance, timeToImpact } from '../src/sim/ordnance.js';
 
 const DT = 1 / 60;
 const ship = (id, pos, vel = new Vector3()) => ({ id, alive: true, flight: { position: pos, velocity: vel } });
@@ -88,4 +88,33 @@ test('spawn copies its vectors and resets every field', () => {
   assert.equal(again.target, null);
   assert.equal(again.arm, 0);
   assert.equal(again.turnRate, 0);
+});
+
+test('time to impact: the distance over the closing speed, Infinity when not closing', () => {
+  const at = new Vector3(0, 0, -200), still = new Vector3();
+  assert.equal(timeToImpact(new Vector3(), new Vector3(0, 0, -100), at, still), 2);
+  assert.equal(timeToImpact(new Vector3(), new Vector3(0, 0, -100), at, new Vector3(0, 0, -50)), 4, 'a target running away closes slower');
+  assert.equal(timeToImpact(new Vector3(), new Vector3(0, 0, -100), at, new Vector3(0, 0, 100)), 1, 'one flying at it, faster');
+  assert.equal(timeToImpact(new Vector3(), new Vector3(0, 0, 100), at, still), Infinity, 'flying away');
+  assert.equal(timeToImpact(new Vector3(), new Vector3(100, 0, 0), at, still), Infinity, 'crossing square to the line');
+  assert.equal(timeToImpact(new Vector3(), new Vector3(0, 0, -100), at, new Vector3(0, 0, -100)), Infinity, 'matched speed');
+  const slant = timeToImpact(new Vector3(), new Vector3(60, 0, -80), at, still);
+  assert.ok(Math.abs(slant - 2.5) < 1e-9, `only the share along the line closes: ${slant}`);
+  assert.equal(timeToImpact(at, new Vector3(0, 0, -100), at, still), 0, 'already there');
+});
+
+test('homingOn lists the live missiles homing on a ship, and no others', () => {
+  const pool = createOrdnance(12);
+  const a = ship(1, new Vector3(0, 0, -300)), b = ship(2, new Vector3(0, 0, 300));
+  const on = [pool.spawn(missile({ target: a, targetId: 1, owner: 'enemy' })), pool.spawn(missile({ target: a, targetId: 1, owner: 'enemy' }))];
+  pool.spawn(missile({ target: b, targetId: 2, owner: 'enemy' })); // on someone else
+  pool.spawn(missile({ target: null, owner: 'enemy' })); // flying straight
+  pool.spawn(missile({ target: a, targetId: 9, owner: 'enemy' })); // its ship was recycled under a new id
+  pool.spawn({ kind: 'mine', pos: new Vector3(), vel: new Vector3(), life: 5, target: a, targetId: 1, owner: 'enemy' });
+  const dead = pool.spawn(missile({ target: a, targetId: 1, owner: 'enemy' }));
+  pool.kill(dead);
+  const out = [{}];
+  assert.equal(pool.homingOn(a, out), out, 'it fills the array it is given');
+  assert.deepEqual(out, on, 'cleared first, then the two homing on it');
+  assert.equal(pool.homingOn(b, []).length, 1);
 });
