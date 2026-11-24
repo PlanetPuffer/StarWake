@@ -464,8 +464,9 @@ All notable changes to Starwake are recorded here. The format follows
   - Each is a ??? tile until you have destroyed one: a player kill, or a
     structure brought down. A boss counts when the boss itself dies. The
     header reads how many of the 22 you have defeated.
-  - A defeated entry shows its model turning, how many you have destroyed,
-    its class and traits, what it is and how it fights, its weaknesses layer
+  - A defeated entry shows it in action (see **The show** below), how many
+    you have destroyed, its class and traits, what it is and how it fights,
+    its weaknesses layer
     by layer (each kind of damage's multiplier, from the same table the game
     uses, with the weapons that deal each kind), its base hull, shield and
     points, where it is found and from which sector, and a tip. A boss's entry
@@ -479,6 +480,15 @@ All notable changes to Starwake are recorded here. The format follows
     you have shot one of its elites down; and every combination of a boss's
     hull and part designs (the carrier's twin or quad turrets, clam or slot
     bays), each step changing one of them.
+  - **The show:** in place of a still model, the side pane plays a short
+    fight: the entry, at the variant shown, against your ship with the
+    loadout you have armed, neither side able to die. A flier is followed
+    by a camera that keeps it close; a boss is seen from the game's chase
+    camera behind your ship; a ground target from above, over a patch of its
+    own ground. A boss's entry has a **Phase 1 2 3** stepper under the bar
+    that stages the fight in that phase. The show comes round again every
+    40 s, and plays only while the tab is open and on screen; it never
+    touches your run or your progress.
   - Defeats are saved with your progress when a run ends; mid-run, the
     pause screen's dock counts the run so far too. Reset progress keeps
     them.

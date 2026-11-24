@@ -218,8 +218,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Encounters, part 2
 
-- A rammer's show lasts about 4 s: it blows at 1.8 s, inside the opening, then the loop waits SHOW_GAP. PR 3's camera
-  may want it staged farther out, so its run reads before it goes up.
+- A rammer's show lasts about 4 s: it blows at 1.8 s, inside the opening, then the loop waits SHOW_GAP. PR 3's opening
+  camera is close on it, so its glowing run and its blast both read on screen; staged farther out, its run would last
+  longer before it goes up.
 - The barbshell's rock breaks under the stand-in's fire at about 23 s (kept as the sim's own reaction); after that
   the barbshell flies unperched for the rest of the loop.
 - The stand-in rarely lands hits on fast fliers (in 40 s: a strafer 4, a veilwing 2). The show still reads, since
@@ -228,6 +229,16 @@ it), and add new deferred findings here in the PR that defers them.
   an event; an event for each would let the test read the event stream alone.
 - The beam tower takes the stand-in to its floor at about 16 s with its real beam. Nothing breaks (the floor holds),
   but its show spends its last 24 s at the floor; a shorter pass under the beam, or a loop sized per entry, would fix it.
+
+## Encounters, part 3
+
+- The game's breach marks face the camera of the frame before (they are synced before the chase camera moves), as they
+  did before the actors were cut out of the view; the split kept it, to stay a move of code. Moving `marks.sync` into
+  `actors.draw` would face them to this frame's camera.
+- No test drives the dock's DOM, so the phase stepper (its buttons, its reset on a new entry, its row hidden for
+  anything but a boss) is checked in the browser only, like the scroll rules in part 1.
+- The frame costs were read with the browser pane hidden, at a pumped 60 frames a second: CPU time only. The dock's
+  real frame rate on a visible pane, and the GPU's time for the ringfort's 64 draw calls, are not yet measured.
 
 ## Consumables, part 3
 - `run.js` sums the stowed consumables with `addDefeats` (encounters.js), documented as summing defeat records; it is a generic count sum, so renaming it (`addCounts`) and its callers would say what it is. Its own change, since it touches the encounters code.

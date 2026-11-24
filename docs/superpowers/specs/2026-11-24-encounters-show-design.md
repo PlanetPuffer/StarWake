@@ -499,3 +499,60 @@ Besides `destroy(`: `shatter` breaks a rock or derelict (the derelict's act; the
 `structureDown` comes only at no hp left, which the floor stops for a mast or silo and which is a row's act.
 
 **Measured** (node, this machine): a show's step costs 0.01–0.05 ms, the carrier's the most.
+
+## Built: PR 3
+
+The show on screen. `src/render/actors.js` (`createActors`), cut out of `view.js`; `src/render/show.js`
+(`createShowView`); the preview's `play`; `groundPatch` in `surface.js`; the phase stepper in the dock. The still
+model is gone: `src/render/encountermodel.js`, the preview's `showModel` and `animate` hook, and `partPoses` (nothing
+else called it). Tests in `tests/actors.test.js` and `tests/showview.test.js`. The split was checked faithful by
+hashing the game view's whole scene, frame by frame, before and after, over nine shows, a space sector, a city and a
+rocky surface, and the warp: the hashes matched.
+
+**New rulings** *(My call, while building)*:
+- **The actors' frame is two calls, `sync(dt, alpha, time, camera)` and `draw(dt, camera, heightPx)`,** not the one
+  `sync` above. The game places its chase camera between posing the ships and turning the camera-facing effects to
+  it, so one call would have drawn those effects facing last frame's camera. `heightPx` moved to `draw`, the only
+  call that uses it. The breach marks are synced in `sync`, with the camera as it was, exactly as before.
+- **The actors live in a group of their own** (named `actors`) under the root, and the seam gains `meshOf(ship)` (the
+  view's pickup sparks and the warp ask where the player is drawn) and `soloPlayer()` (the warp hides all but the
+  player's ship). The view's own events are the gate's and the pickups'; every other event is the actors'.
+- **The preview's `play(make)` takes a function that stages a show,** not a show: a restored context stages afresh by
+  calling it again, and a `clear` or `show` disposes of the one playing. It compiles the show's shaders with
+  `renderer.compile` as it stages, and hands the show the canvas's size in device pixels.
+- **The pair camera frames the group's lead,** the first of the staged group still flying, not the whole group: a
+  pack breaking away spread so wide that a dart was a speck. Its wingmates pass through the lead's frame. A boss is
+  framed whole, as are structures and a derelict. The look point follows its target with no lag (it closes a
+  decaying error, so a change of what is framed eases rather than jumps), and the stand-in, within 8 group radii,
+  pulls the look point 0.3 of the way toward it.
+- **The boss's chase camera is aimed at the boss,** from the stand-in, not along the stand-in's heading: on the
+  pilot's outward legs the heading points away and the boss left the frame for seconds. It is the game's own
+  `updateChaseCamera`, at its field of view.
+- **The ground view** frames 45 units round its target from up 38°, on the side the stand-in comes in from. The patch
+  reaches 1.5 times that and **fades out by its alpha, not by fog:** the preview's canvas is transparent, so a fog
+  colour could never match the pane behind it. It is built once per show view, not per restage.
+- **The show's scene wears the preview's own lights** (`previewLights`), so a ship lit in the show matches it in the
+  Shop tab.
+- **The phase stays across variants** and goes back to 1 on a new entry. The stepper is a row under the variant bar,
+  empty and hidden for anything but a boss.
+- **"While the page is visible" is the preview's own animation frame:** a hidden page gets none, so the show does not
+  step. No `visibilitychange` listener.
+- **Closing the dock clears the preview,** so a show is disposed of rather than left waiting; leaving the Encounters
+  tab disposes of it as the next tab's ship takes its place.
+- **The derelict's still-model test** became a staging test (its rock's radius), the still model being gone.
+
+**Measured** (the built game in the desktop app's browser pane, 1180 × 860, the preview about 340 px tall; each
+entry's show played for 30 s at a steady 60 frames a second; CPU milliseconds a frame, average / worst):
+
+| Entry | Step, sync and camera | Render (CPU) | Draw calls |
+|---|---|---|---|
+| Dart¹ | 0.46 / 1.10 | 0.29 / 2.50 | 18 / 22 |
+| Flak gun | 0.13 / 1.00 | 0.08 / 8.80 | 14.5 / 25 |
+| Carrier | 0.18 / 2.70 | 0.17 / 2.90 | 56.7 / 87 |
+| Ringfort, phase 3 | 0.19 / 1.30 | 0.22 / 3.70 | 63.5 / 72 |
+| Ovarch | 0.16 / 1.00 | 0.14 / 7.40 | 37.6 / 45 |
+
+All inside the bounds on average (a step under 1 ms, a render under 4 ms, at most 150 draw calls). The worst frames
+are the staging frame (its shader compile) and a garbage collection. The render column is the CPU's submission, not
+the GPU's time; the pane was hidden behind the conversation, so its frame rate could not be read off the screen.
+¹ Measured before the steady pump, at the hidden pane's own slow frames, so most of its frames took two steps.
