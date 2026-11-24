@@ -44,8 +44,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Readable enemies (PR #39)
 
-- No test pins the Encounters preview's type colour: dropping `role` from `encountermodel.js`'s `pickPalette` call passes
-  the suite. Assert `encounterModel('dart', 0)`'s glow, or share one "palette for an enemy" call with `addEnemy`.
 - Ground targets (flak, generator, hive) keep random raider and creature glows, some within 15–42 RGB of a type
   colour (a flak gun can glow dart-red). Give them glows clear of the type colours.
 - No node test for the dock's colour chip, nor for the rim on the bump-mapped (clean, worn) path; both were

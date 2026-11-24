@@ -156,3 +156,17 @@ test("a role's designs come in turn, and a boss comes whole", () => {
   assert.equal(leviathan.userData.parts, 16, 'the leviathan without its body and nodes'); // 12 segments, 4 nodes
   assert.equal(encounterModel('carrier', 0).object.userData.parts, 6);
 });
+
+test("an entry's model wears its type's colour, as the sim's enemy does", async () => {
+  const { RIM_STRENGTH } = await import('../src/render/ships.js');
+  const { typeColor } = await import('../src/gen/palettes.js');
+  for (const id of ['dart', 'jelly']) {
+    const object = encounterModel(id, 0).object;
+    const rims = [];
+    object.traverse((o) => { if (o.material?.userData.rim) rims.push(o.material.userData.rim.value); });
+    assert.ok(rims.length > 0, `${id}: no rim`);
+    const want = new THREE.Color(typeColor(id).hex).multiplyScalar(RIM_STRENGTH);
+    for (const rim of rims) assert.ok(rim.equals(want), `${id}: rim ${rim.getHexString()}, not its type's`);
+    disposeTree(object);
+  }
+});
