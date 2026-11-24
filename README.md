@@ -122,6 +122,11 @@ blade crowns and pressure ridges; deserts, hoodoos and leaning slabs, and now
 and then a great arch; lava, basalt columns and cinder cones; oceans, lines of
 sea stacks in the shallows and rocks along the coast.
 
+From sector 5 a planet may be a **city**: paved plains cut by avenues, blocks of
+round towers, slab blocks and civic domes with lit windows, open plazas, and an
+arcology for its landmark. Its buildings are solid and never break, and nothing
+lives there: no hives, mimics or creatures.
+
 The ground fights back. Besides flak guns, sites stand **ground defenses** that
 unlock by sector: missile batteries (from 3; their rails glow before a salvo,
 and flares fool the missiles), radar dishes (from 4; while one stands, enemy

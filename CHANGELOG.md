@@ -484,6 +484,18 @@ All notable changes to Starwake are recorded here. The format follows
     drifting in). The HUD tags the twist under the wave line and says what it
     does on arrival; the run summary has a From twists line.
   - Debug key `T` rebuilds the sector with the next twist.
+- **The city world:** a sixth planet type. From sector 5 a planet sector's
+  planet may be a city, lit along its night side when seen from space.
+  - Its ground is paved plains cut by avenues, with blocks of round towers
+    stepped back in tiers, long slab blocks and civic domes, all with lit
+    windows. Open plazas and the avenues leave room to fly through, and the
+    city thins out toward the arena's edge.
+  - Buildings are solid and never break.
+  - Its landmark is an arcology: a stepped tower with a ring round its middle
+    and an antenna crown.
+  - Nothing lives there: no hives or mimics on its ground, and no creatures
+    among the groups that come.
+  - For now a city stands the usual outposts; its shielded districts come next.
 - **Ground defenses:** five new defenses stand on planet surfaces beside the
   flak gun, each with a tell and an answer.
   - Missile battery (from sector 3): a salvo of three homing missiles every
