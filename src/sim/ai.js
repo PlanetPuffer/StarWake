@@ -12,7 +12,9 @@
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
-import { BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
+import {
+  BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, hullPoint, phaseOf,
+} from './boss.js';
 
 // `class`: what a role is to the player's weapons (see matchups.js). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js).
@@ -210,6 +212,9 @@ const _near = [];
 
 /** How fast `ship`'s shots fly: its kit primary's (see kits.js), or an enemy bolt's. */
 const boltSpeed = (ship, sim) => ship.kit?.primary?.shot.speed ?? sim.tuning.enemyBoltSpeed;
+
+/** Where `ship`'s gun `k` is, in world space, written to `out`. */
+const gunAt = (ship, k, out) => hullPoint(ship, out.fromArray(ship.plan.guns[k]), out);
 
 /** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
 export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
@@ -683,8 +688,9 @@ function gun(ship, sim, up, range, minDot) {
   const d = _rel.length();
   if (d > range || _rel.dot(up) <= minDot * d) return HOLD;
   _rel.copy(t.velocity).sub(f.velocity);
-  if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
-  return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(f.position).normalize() };
+  const from = gunAt(ship, ship.gunIndex % ship.plan.guns.length, _c); // the barrel its next shot leaves
+  if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
+  return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(from).normalize() };
 }
 
 /** A hangar bay launches fighters every launch gap of its carrier's phase, while fewer than CARRIER_FIGHTERS of them fly. */
@@ -844,7 +850,7 @@ function beamtower(ship, sim, dt) {
     ai.timer = sim.rng.range(...TOWER_REST);
     return HOLD;
   }
-  _b.copy(target(sim).position).sub(ship.flight.position);
+  _b.copy(target(sim).position).sub(gunAt(ship, 0, _c)); // from its emitter, where the beam leaves
   const d = _b.length();
   if (ai.mode === 'aim') {
     if (!visible(sim, ship)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }

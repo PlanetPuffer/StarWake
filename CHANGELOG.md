@@ -253,10 +253,12 @@ All notable changes to Starwake are recorded here. The format follows
 - **The surface fight** (the second part of planet descent; still reached by
   `L`):
   - Ground targets: each surface has 4–6 (more in later sectors), standing on
-    dry, level ground at least 500 from where you arrive. A shield generator
-    is tough and unarmed, with a pulsing core; a flak gun fires leading shots
-    up at you within 650 and within 70° of straight up; a creature hive (only where
-    the sector has creatures) breathes and swells before it sends a spore up,
+    dry, level ground at least 500 from where you arrive, and built well over
+    the size of the raiders that fly (about 1.6 times what they were), so they
+    read as installations rather than parked ships (the guard defenses at sites
+    too). A shield generator is tough and unarmed, with a pulsing core; a flak
+    gun fires leading shots up at you within 650 and within 70° of straight up;
+    a creature hive (only where the sector has creatures) breathes and swells before it sends a spore up,
     one every 5 s while you are within 800, at most 4 of its spores at once.
     Points: generator 300, flak 250, hive 350.
   - Destroying them all pays 400 × the sector number. The objective is

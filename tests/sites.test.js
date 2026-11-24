@@ -15,7 +15,7 @@ const ROLES = {
 };
 const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 // Everything standing in a site but its walls, as circles; the walls stand on their own ring outside these.
-const every = (site) => [...site.pieces.filter((p) => p.kind !== 'wall').map((p) => ({ ...p, r: STRUCTURES[p.kind].radius })), ...site.guards.map((g) => ({ ...g, r: 8 }))];
+const every = (site) => [...site.pieces.filter((p) => p.kind !== 'wall').map((p) => ({ ...p, r: STRUCTURES[p.kind].radius })), ...site.guards.map((g) => ({ ...g, r: 10 }))];
 const walls = (site) => site.pieces.filter((p) => p.kind === 'wall');
 
 test('the same terrain, seed and roles give the same sites', () => {
@@ -160,6 +160,12 @@ test('ground with room for one site holds only the targets one site can: three, 
   assert.equal(one.length, 1);
   assert.equal(one[0].targets.length, 3);
   assert.deepEqual(planSites(sea(() => -120), 1, { roles: ROLES[6], sector: 6, start: { x: 0, z: 0 } }), []);
+  for (let seed = 1; seed <= 60; seed++) { // and a site of three keeps its targets open too, the outer two included
+    const [site] = planSites(sea(island), seed, { roles: ROLES[6], sector: 10, start: { x: 0, z: 0 } });
+    for (const p of every(site)) for (const t of site.targets) {
+      assert.ok(Math.hypot(p.x - t.x, p.z - t.z) >= 40 + p.r, `seed ${seed}: a ${p.kind ?? 'guard'} ${Math.hypot(p.x - t.x, p.z - t.z).toFixed(0)} from a target`);
+    }
+  }
 });
 
 // ---- Structures in the sim ----
@@ -362,6 +368,9 @@ test("a grinding body never breaks a structure: a leviathan's coil through a tan
   const tank = sim.structures.find((s) => s.alive && s.kind === 'tank');
   const at = tank.spheres[0].pos.clone();
   const coil = sim.spawnEnemy('coil', at.clone());
+  // A segment alone (no leviathan comes to a surface) clear of the ground, so only the tank is touched, and still in it.
+  at.y = Math.max(at.y, sim.terrain.surfaceAt(at.x, at.z) + coil.radius + 0.5);
+  assert.ok(tank.spheres.some((e) => e.pos.distanceTo(at) < e.radius + coil.radius), 'the coil is not in the tank');
   const hold = high(sim);
   for (let i = 0; i < 10; i++) {
     coil.flight.position.copy(at);

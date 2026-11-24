@@ -32,7 +32,7 @@ test('a wild surface in a run has 4 to 6 ground targets by sector, on dry, level
       assert.ok(sunk >= 0 && sunk <= 0.5, `${where}: its foot ${sunk.toFixed(2)} into the ground`);
       assert.ok(Math.hypot(p.x, p.z) <= 1500, `${where}: too far out`);
       assert.ok(flat(p, sim.startPoint) >= 500, `${where}: too near the start`);
-      for (const u of targets.slice(i + 1)) assert.ok(flat(p, u.flight.position) >= 25 - 1e-9, `${where}: two targets ${flat(p, u.flight.position).toFixed(0)} apart`);
+      for (const u of targets.slice(i + 1)) assert.ok(flat(p, u.flight.position) >= 40 - 1e-9, `${where}: two targets ${flat(p, u.flight.position).toFixed(0)} apart`);
     }
   }
 });
