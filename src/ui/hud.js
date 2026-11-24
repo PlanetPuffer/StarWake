@@ -627,9 +627,8 @@ export function createHud(root) {
   let msgTimer = 0;
 
   // Left edge, while a wing is out: a line per wingman, its callsign, hull-and-shield bar and a beacon's seconds left.
-  // It tops the left column, above the radar and the gauges, so the three stack and never overlap.
+  // It tops the left column (its CSS order), above the radar and the gauges, so the three stack and never overlap.
   const roster = el('div', 'roster', gauges);
-  gauges.prepend(roster);
   roster.hidden = true;
   let shownRoster = '';
   let rosterUi = [];

@@ -901,7 +901,8 @@ All notable changes to Starwake are recorded here. The format follows
     as does its damage; its shield is 40. They follow you down to a surface
     and back with the beacon's timer running, and a warp ends them.
   - On the HUD: an azure chevron with the callsign over each wingman, an
-    azure edge arrow to one off screen, and a roster at the left edge with
+    azure edge arrow to one off screen, and a roster atop the left column
+    (above the radar) with
     each one's hull, shield and seconds left. "<CALLSIGN> IS DOWN" when one
     is shot down.
   - The debug `Shift+B` calls a beacon wing without spending one (the run is
@@ -922,9 +923,6 @@ All notable changes to Starwake are recorded here. The format follows
   - A veiled veilwing or a dormant mimic stays off it unless a scanner pulse
     runs, which shows them hollow. At most 48 blips, the boss and missiles
     homing on you first.
-  - The wing's roster moved from the middle of the left edge to the top of
-    the left column, above the radar, so the two never overlap on a short
-    window.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

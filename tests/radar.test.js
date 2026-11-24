@@ -117,6 +117,14 @@ test('a real wing reads from the sim: the beacon’s wingmen in the ally colour'
   for (const b of out.slice(0, n)) assert.equal(b.color, ALLY_COLOR);
 });
 
+test('the Wingman drone module’s drone is not a wingman: it stays off', () => {
+  const sim = createSim({ seed: 5 });
+  const me = { position: sim.player.flight.position.clone(), quaternion: sim.player.flight.quaternion.clone() };
+  sim.drone.active = true;
+  sim.drone.pos.copy(me.position).add(new Vector3(0, 0, -200));
+  assert.equal(radarBlips(sim, me, [], createBlips()), 0);
+});
+
 test('drops: a + in its kind’s pickup colour, for every kind', () => {
   const pickups = ['hull', 'credits', 'consumable'].map((k, i) => pickup(k, i * 10, 0, -50));
   pickups.push({ ...pickup('hull', 0, 0, 0), alive: false });

@@ -109,7 +109,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 
 /* The roster, left edge while a wing is out, atop the left column (over the radar and the gauges): a callsign, a hull
    bar under a thin shield line, a beacon's seconds left. */
-.roster { display: grid; gap: 6px; width: min(200px, 30vw); margin-bottom: 6px; }
+.roster { order: -1; display: grid; gap: 6px; width: min(200px, 30vw); margin-bottom: 6px; }
 .roster-line { display: grid; grid-template-columns: 64px 1fr 32px; align-items: center; gap: 8px; }
 .roster-name { font: 600 10px var(--font-mono); letter-spacing: 0.16em; color: var(--ally); }
 .roster-track { position: relative; height: 6px; background: rgba(61, 139, 255, 0.14); }

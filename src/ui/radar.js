@@ -2,7 +2,7 @@
 // the model (ui/radarmodel.js). Each frame writes a shown blip's place; its shape, colour and look are written only
 // when they change, and unused paths are hidden. Each blip of the list keeps its own path, the first blips the
 // last paths, so the boss and the missiles homing on you sit on top of what they overlap and keep their element
-// (and the red blip its blink) as the count changes.
+// (and the red blip its blink) as the blips after them come and go.
 import { RADAR_BLIPS } from './radarmodel.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

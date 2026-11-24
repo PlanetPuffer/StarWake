@@ -451,7 +451,8 @@ Numbers as above unless named here.
 - *(My call, while building)* The debug key is `Shift+B`: a beacon wing without spending one, marking the run
   assisted.
 - *(My call, while building)* **The roster** sits at the left edge, centred, in the ally colour: a callsign, a hull
-  bar under a thin shield line, and a beacon wingman's seconds left.
+  bar under a thin shield line, and a beacon wingman's seconds left. *(Moved by the radar, 2026-11-24: it now tops
+  the left column, above the radar and the gauges, so they never overlap; see the radar design's Built notes.)*
 
 ### PR 5: the Wingman drone, redrawn
 

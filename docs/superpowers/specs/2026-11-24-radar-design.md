@@ -177,8 +177,8 @@ One PR, test-first:
   stayed under 1 ms.
 - **From the review** (a fresh reviewer read the branch against this document):
   - **Each blip keeps its own path.** The list's blip `j` is always drawn by the same path (the first blips the
-    last paths, on top), so a count that changes (a missile fired, a drop gone) rewrites nothing else, and the red
-    blip's blink is never restarted. As first built, every path took a new blip whenever the count changed.
+    last paths, on top), so blips that come and go after it (a missile fired, a drop gone) rewrite nothing before
+    them, and the red blip's blink is not restarted by them. As first built, every path took a new blip whenever the count changed.
   - **Past the range, a pinned blip lies where it is on your plane, held in at the rim**, not always on the rim.
     "On the rim in their direction" swung a boss far overhead round the rim as its small sideways offset turned;
     now it stays near the centre, and a pinned thing beyond the range on your plane is on the rim as designed.
@@ -187,8 +187,9 @@ One PR, test-first:
     new string.
   - **The size is `clamp(80px, min(20vh, 36vw), 140px)`**, not `clamp(96px, 20vh, 140px)`: the width term keeps
     it clear of the bay on a narrow window, and the smaller floor keeps it clear of the centre message on a short
-    one. Measured at 480 × 360 with the longest arrival message (a planet sector's line and an elite wave's note):
-    at 96 px its third line overlapped the radar's top by 3 px; at 80 px the radar starts at 183, clear of it.
+    one. Measured at 480 × 360 with a planet sector's arrival line and an elite wave's note: at 96 px its third
+    line overlapped the radar's top by 3 px; at 80 px the radar starts at 183, clear of it. A salvage field's note
+    is longer still: its fourth line ends at 199, inside the radar's box but only grazing the disc's rim.
 - **Wingmen, once allies landed:** the allies' first part (wingmen and the beacon) merged while this was in review,
   so the radar draws them as the design says: each live wingman a dot in its flame, which is the ally colour
   (`ALLY_COLOR`, its palette's glow), after the enemy ships and before the drops. The Wingman drone module's drone
@@ -197,5 +198,8 @@ One PR, test-first:
   about 450 px of height a full wing's roster overlapped the radar (by 32 px at 480 × 360, 6 px at 820 × 420). The
   allies design fixes the roster only "at the left edge" and leaves its placement to its builder, so it now stacks
   above the radar in the gauges' column (roster, radar, gauges, from the top) and the three can never overlap. At
-  1024 × 768 it sits just above the radar (447–517) instead of centred (349–419). At 480 × 360 with four wingmen the
-  column reaches 99 px, touching the status block's last, usually empty, line (the calls line ends at 104).
+  1024 × 768 it sits just above the radar (447–517) instead of centred (349–419). In play a wing is two (a
+  beacon's, and one at a time); at 480 × 360 the column then starts at 137, clear of the status block. Four
+  (`MAX_WING`, only through the debug `Shift+B` today) reach 99 px, over the calls line (91–106) when it shows.
+  On a short window the roster sits under the centre message's lower lines while one shows (at 480 × 360, two
+  lines of an arrival message), as it did where it was before.

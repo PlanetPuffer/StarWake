@@ -283,9 +283,14 @@ it), and add new deferred findings here in the PR that defers them.
   spec's call 16).
 
 ## Radar
-- At 480 × 360 with a full wing out, the left column (roster, radar, gauges) reaches 99 px from the top, touching
-  the status block's calls line (to 104 px; usually empty, `RELAY ACTIVE` while a relay stands). If short windows
-  matter, shrink the column there (the radar's floor, or a two-column roster).
+- Short windows with a wing out: the left column (roster, radar, gauges) grows up under the centre message's lower
+  lines (at 480 × 360, two lines of an arrival message with a two-ship wing). With four wingmen (`MAX_WING`, debug
+  only today) it also reaches the status block's calls line. Allies parts 2–4 add roster rows (an elite wingman's
+  kit line, the freighter's countdown), so this grows; if short windows matter, shrink the column there (the
+  radar's floor, or a two-column roster).
+- Pinned blips (the boss, missiles homing on you, beyond 800) lie where they are on your plane, held in at the rim,
+  rather than always on the rim: a faded blip inside the disc can now be out of range (a boss 900 away and 45° up
+  shows at 0.8). An owner's call to confirm in play.
 - Wingmen are dots like the enemies, told apart by the ally colour alone. If play finds them hard to tell from a
   cyan-lit creature, give them a shape of their own (a small chevron).
 - The empty disc and your chevron stay on screen once your ship is destroyed (the blips go). The overlay hides the
