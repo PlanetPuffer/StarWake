@@ -368,6 +368,7 @@ const loop = createLoop({ step, frame });
 function releaseControls() {
   input.fire = false;
   input.secondary = false;
+  input.dropPresses();
   sim.cancelHolds();
 }
 

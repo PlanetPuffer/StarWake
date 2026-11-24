@@ -89,7 +89,7 @@ export function consumableSlots(loadout, progress, ship, carrying = null) {
     const id = loadout.consumables[slot];
     if (!id) return empty(slot);
     const held = progress.stock[id] ?? 0;
-    return { slot, id, name: ITEMS[id].name, note: held ? `Held ${held} · carry ${Math.min(each, held)}` : 'None held' };
+    return { slot, id, name: ITEMS[id].name, note: held ? `Held: ${held} · carry ${Math.min(each, held)}` : 'None held' };
   });
 }
 

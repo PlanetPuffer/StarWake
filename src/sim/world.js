@@ -315,6 +315,7 @@ const SURFACE_GAP = [6, 10];   // on a surface in a run, a group arrives this of
 const RADAR_GAP = 0.6;         // this share as long while a radar dish stands (several do not stack),
 const RADAR_SPREAD = 0.5;      // when ground guns' spread is this share of the raiders'
 const NONE = Object.freeze([]);
+const OVERCHARGE = statsFor('overcharge'); // an overcharge cell's numbers, read by the guns every step
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
 const PICKUP_DRAG = 0.8;     // …and slows by this rate (per second) unless pulled
@@ -1119,12 +1120,12 @@ export function createSim({
     player.cloaked = false;
   }
 
-  /** The primary's multipliers this step: a running overdrive's, its damage times a running overcharge's. */
   const _boost = { rateMul: 1, damageMul: 1 };
+  /** The primary's multipliers this step: a running overdrive's, its damage times a running overcharge's. */
   function primaryBoost() {
     const m = player.modules.find((x) => x.id === 'overdrive' && x.active > 0);
     _boost.rateMul = m ? m.stats.rateMul : 1;
-    _boost.damageMul = (m ? m.stats.damageMul : 1) * (player.overcharge > 0 ? ITEMS.overcharge.base.damageMul : 1);
+    _boost.damageMul = (m ? m.stats.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1);
     return _boost;
   }
 
@@ -1178,7 +1179,7 @@ export function createSim({
       emit({ type: 'consumableRefused', id: c?.id ?? null, reason });
       return;
     }
-    const amount = CONSUMABLES[c.id].use(ITEMS[c.id].base);
+    const amount = CONSUMABLES[c.id].use(statsFor(c.id));
     player.pick = spendOne(player.consumables, player.pick);
     emit({ type: 'consumable', id: c.id, amount });
   }

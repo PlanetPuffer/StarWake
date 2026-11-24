@@ -218,7 +218,6 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
   return waves;
 }
 
-
 /**
  * A new run from `seed`: sector 1 in one of the OPENING environments, against a boss drawn from sector 1's pool,
  * carrying `consumables` (`[{ id, count }]`, see progress.js launchCarry) with the first selected. What it took is

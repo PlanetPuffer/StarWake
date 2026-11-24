@@ -181,3 +181,9 @@ it), and add new deferred findings here in the PR that defers them.
 - Its hit boxes still leave a little skin uncovered (under 10% more than 1 outside, at most about 2 at its shoulders), and their corners reach about 1 past it: a box hull over a curved body. A hull of turned boxes (boxes yaw only today) would fit it closer.
 - Balance, for the owner: a frontal fight cracks its back plates slowly (the body shades them in part), the acid reaches 300 against its 260 station, and its shoals and eggs together may crowd MAX_ENEMIES in phase 2; none is judged in play yet.
 - The ovarch's models (body, sac and its swell, plates and glands, eggs, the acid spray), its tells and the frame rate with 9 ships, a shoal and 6 eggs are not yet checked in play or on the perf overlay (High and Low).
+
+## Consumables, part 1
+- Pre-existing: a number key (`selectSlot`) or wheel step (`selectStep`) pressed in the frame a pause or the warp begins is still taken after Resume, as F and R presses were until this PR. `releaseControls` now drops F and R through `input.dropPresses`; the secondary selection could go the same way.
+- The sim never caps the carry: only `launchCarry` does, and with three kind slots the kinds cap is never tested. The drops PR (a pickup joining the carry, or the stock when it is full) must cap kinds and counts in the sim, from `shipStats` carry.
+- `MODULE_KEYS` holds C, but nothing reads slot 3 yet; `Shift+C` (debug credits) sets `controls.modules[2]`. When the Tender's third module slot lands (ships design PR 2), C must not count while Shift is down.
+- The HUD's consumables panel, the scan's rings and dashed arrows, the sweep ring and the overcharge glow are not yet checked in play or in the browser.

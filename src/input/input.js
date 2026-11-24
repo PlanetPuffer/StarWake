@@ -134,6 +134,11 @@ export function createInput(element, { tuning, aim }) {
     lockFailed: false,
     lockWorked: false,
     isDown: (code) => down.has(code),
+    /** Drop F's and R's presses not yet taken (the game pauses or warps), so none is spent once flight goes on. */
+    dropPresses() {
+      input.useConsumable = false;
+      input.nextConsumable = false;
+    },
     requestLock() {
       if (typeof element.requestPointerLock !== 'function') {
         input.lockFailed = true; // no pointer lock at all: the cursor's offset steers instead

@@ -33,6 +33,7 @@ test('the hangar lists ships, tracks, items and slots with their prices', () => 
   const slot3 = card(sections, 'Slots', 'Secondary slot 3');
   assert.deepEqual([slot3.label, slot3.purchase, slot3.action], ['Buy 1400', null, null], 'slot 3 waits for slot 2');
   assert.equal(card(sections, 'Slots', 'Module slot 2').label, 'Buy 1000');
+  assert.equal(card(sections, 'Slots', 'Module slot 2').blurb, 'Another module on key E.', 'module slot 2 is on E');
 
   const keys = sections.flatMap((s) => s.cards.map((c) => c.key));
   assert.equal(new Set(keys).size, keys.length, 'every card has its own key');

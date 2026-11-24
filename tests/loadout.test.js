@@ -174,9 +174,9 @@ test("the Consumables row: between runs each kind slot's kind with what you hold
   const ship = shipStats(progress);
   const l = mergeLoadout({ consumables: ['repairkit', 'overcharge', 'scanner'] });
   assert.deepEqual(consumableSlots(l, progress, ship), [
-    { slot: 0, id: 'repairkit', name: 'Repair kit', note: 'Held 5 · carry 3' },
+    { slot: 0, id: 'repairkit', name: 'Repair kit', note: 'Held: 5 · carry 3' },
     { slot: 1, id: 'overcharge', name: 'Overcharge cell', note: 'None held' },
-    { slot: 2, id: 'scanner', name: 'Scanner pulse', note: 'Held 1 · carry 1' },
+    { slot: 2, id: 'scanner', name: 'Scanner pulse', note: 'Held: 1 · carry 1' },
   ]);
   assert.deepEqual(consumableSlots(mergeLoadout(null), progress, ship).map((s) => [s.id, s.name, s.note]), [[null, 'Empty', ''], [null, 'Empty', ''], [null, 'Empty', '']]);
   const carrying = [{ id: 'scanner', count: 2 }];

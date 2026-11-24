@@ -338,7 +338,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       const elsewhere = draft.consumables.findIndex((c, i) => i !== kind.slot && c === id);
       const card = button(grid, 'card', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id }, { pressed: kind.id === id, disabled: elsewhere >= 0 });
       el('span', 'card-name', card, ITEMS[id].name);
-      el('span', 'card-level', card, `Held ${progress.stock[id] ?? 0}`);
+      el('span', 'card-level', card, `Held: ${progress.stock[id] ?? 0}`);
       el('span', 'card-blurb', card, elsewhere >= 0 ? `In consumable ${elsewhere + 1}` : ITEMS[id].blurb);
     }
     const empty = button(grid, 'card card-empty', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id: '' }, { pressed: kind.id === null });

@@ -86,6 +86,27 @@ test('the overcharge doubles the primary damage for 8 s, multiplies with overdri
   assert.deepEqual(used(useOne(sim)), [{ type: 'consumable', id: 'overcharge', amount: 8 }], 'usable again once it has run out');
 });
 
+test("an overcharge used on a step drives that same step's shot", () => {
+  const plain = carrying([]);
+  run(plain, DT, () => controls(plain));
+  const sim = carrying([['overcharge', 1]]);
+  useOne(sim);
+  assert.ok(Math.abs(sim.player.primary.shot.damage - plain.player.primary.shot.damage * 2) < 1e-9);
+});
+
+test('a use draws from no random stream: a sector flown with a scan and a repair kit plays out as one without', () => {
+  const sector = { number: 2, boss: 'carrier', hull: 50, score: 0, slot: 0, consumables: [{ id: 'scanner', count: 1 }, { id: 'repairkit', count: 1 }], pick: 0 };
+  const fly = (uses) => {
+    const sim = createSim({ seed: 11, loadout: mergeLoadout(null), sector });
+    sim.invincible = true;
+    run(sim, 12, (i) => controls(sim, { fire: true, useConsumable: uses && (i === 30 || i === 60) }));
+    return sim.enemies.map((e) => [e.role, e.flight.position.x.toFixed(6), e.flight.position.z.toFixed(6)]);
+  };
+  const withUses = fly(true);
+  assert.ok(withUses.length > 0, 'the sector has enemies to compare');
+  assert.deepEqual(withUses, fly(false));
+});
+
 test('the scanner runs 10 s and is refused while it runs; it hides nothing and reveals nothing in the sim', () => {
   const sim = carrying([['scanner', 2]]);
   const mimic = sim.spawnEnemy('mimic');

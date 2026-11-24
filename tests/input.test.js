@@ -434,6 +434,16 @@ test('a number key for an empty slot reports that slot once, so the HUD can say 
   assert.equal(step().emptySlot, null, 'a filled slot is no news');
 });
 
+test('a pause drops an F or R press the sim has not yet taken, so it is not spent on resume', () => {
+  const { canvas } = fakeBrowser();
+  const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
+  input.useConsumable = true;
+  input.nextConsumable = true;
+  input.dropPresses();
+  assert.equal(input.useConsumable, false);
+  assert.equal(input.nextConsumable, false);
+});
+
 test('F and R presses are taken while flying, once per press: not on a key repeat, not off the flight, not with Shift', () => {
   const { win, canvas } = fakeBrowser();
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });

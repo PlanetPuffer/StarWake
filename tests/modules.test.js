@@ -117,10 +117,10 @@ test('endModule cuts an active module short and starts the cooldown', () => {
 
 // --- Modules in the sim -----------------------------------------------------
 
-const E = { modules: [true, false] };
+const Q = { modules: [true, false] };
 /** Press module key Q (after a step with it up), then let go; returns the events. */
-function pressE(sim) {
-  return [...run(sim, DT, () => controls(sim)), ...run(sim, DT, () => controls(sim, E))];
+function pressQ(sim) {
+  return [...run(sim, DT, () => controls(sim)), ...run(sim, DT, () => controls(sim, Q))];
 }
 
 test('the player arms its open, filled module slots, each keeping its slot', () => {
@@ -132,7 +132,7 @@ test('the player arms its open, filled module slots, each keeping its slot', () 
 
 test('a module start and end are events', () => {
   const sim = arena({ modules: [{ id: 'overdrive', level: 1 }] });
-  const ev = [...pressE(sim), ...run(sim, 5.1, () => controls(sim))].filter((e) => e.type === 'module');
+  const ev = [...pressQ(sim), ...run(sim, 5.1, () => controls(sim))].filter((e) => e.type === 'module');
   assert.deepEqual(ev, [{ type: 'module', id: 'overdrive', slot: 0, on: true }, { type: 'module', id: 'overdrive', slot: 0, on: false }]);
   assert.ok(EVENT_TYPES.includes('module'));
 });
@@ -141,12 +141,12 @@ test('repair restores its amount over three seconds, never past full', () => {
   const sim = arena({ modules: [{ id: 'repair', level: 1 }] });
   const d = sim.player.dmg;
   d.hull = 50;
-  pressE(sim);
+  pressQ(sim);
   run(sim, 3.5, () => controls(sim));
   assert.ok(Math.abs(d.hull - 75) < 0.5, `hull ${d.hull}`);
   const full = arena({ modules: [{ id: 'repair', level: 1 }] });
   full.player.dmg.hull = 90;
-  pressE(full);
+  pressQ(full);
   run(full, 3.5, () => controls(full));
   assert.equal(full.player.dmg.hull, 100);
 });
@@ -154,7 +154,7 @@ test('repair restores its amount over three seconds, never past full', () => {
 test('a ship that dies mid-repair does not heal', () => {
   const sim = arena({ modules: [{ id: 'repair', level: 5 }] });
   sim.player.dmg.hull = 50;
-  pressE(sim);
+  pressQ(sim);
   const ev = killPlayer(sim);
   assert.ok(ev.some((e) => e.type === 'module' && e.id === 'repair' && !e.on), 'death ends the repair');
   run(sim, 1, () => controls(sim));
@@ -165,10 +165,10 @@ test("overdrive raises the pulse's fire rate by 1.6 while it runs", () => {
   const shotsIn = (sim) => run(sim, 1, () => controls(sim, { fire: true })).filter((e) => e.type === 'shot' && e.owner === 'player').length;
   const plain = arena({ modules: [{ id: 'overdrive', level: 1 }] });
   const boosted = arena({ modules: [{ id: 'overdrive', level: 1 }] });
-  pressE(plain); // let it run out first
+  pressQ(plain); // let it run out first
   run(plain, 5.1, () => controls(plain));
   const base = shotsIn(plain);
-  pressE(boosted);
+  pressQ(boosted);
   const fast = shotsIn(boosted);
   assert.ok(Math.abs(base - 8) <= 1, `plain ${base}`);
   assert.ok(Math.abs(fast - 12.8) <= 1, `overdrive ${fast}`);
@@ -178,9 +178,9 @@ test('a module key held through a pause does not fire on resume', () => {
   const sim = arena({ modules: [{ id: 'repair', level: 1 }] });
   run(sim, DT, () => controls(sim));
   sim.cancelHolds(); // the game pauses with E down…
-  let ev = run(sim, 0.5, () => controls(sim, E)); // …and E is still down on resume
+  let ev = run(sim, 0.5, () => controls(sim, Q)); // …and E is still down on resume
   assert.ok(!ev.some((e) => e.type === 'module'), 'E held through a pause did not start it');
-  ev = pressE(sim);
+  ev = pressQ(sim);
   assert.ok(ev.some((e) => e.type === 'module' && e.on), 'a new press starts it');
 });
 
