@@ -65,7 +65,7 @@ const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))
 
 /**
  * The sites of a surface: `terrain` unlevelled, `roles` the required targets (dealt round 2 sites for up to 4,
- * else 3), `sector` the sector number (for the optional flak), `start` the player's start ({ x, z }). Each site is
+ * else 3), `sector` the sector number (for the optional guards, see GUARD_FROM), `start` the player's start ({ x, z }). Each site is
  * `{ kind, x, z, pad, approach, targets: [{ role, x, z }], pieces: [{ kind, x, z, yaw }], guards: [{ role, x, z }] }`, the
  * pad `{ x, z, radius, rim, level }` for createTerrain. Fewer sites when the ground has no room for more, and then
  * only the roles they have room for (PER_SITE each).
@@ -213,7 +213,7 @@ function layOut(site, r, sector, g) {
       break;
     }
   }
-  const flak = sector < 4 ? 0 : sector < 9 ? 1 : 2;
+  const flak = sector < GUARD_FROM.flak ? 0 : sector < 9 ? 1 : 2;
   for (const [kind, n] of [...layout.pieces, ['flak', flak]]) {
     const radius = kind === 'flak' ? GUARD_RADIUS : STRUCTURES[kind].radius;
     for (let i = 0; i < n; i++) {

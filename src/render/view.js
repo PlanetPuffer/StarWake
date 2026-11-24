@@ -12,7 +12,7 @@ import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
-import { MORTAR_GAP, SALVO_TELL } from '../sim/ai.js';
+import { SALVO_TELL } from '../sim/ai.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
 import { createOrdnanceView } from './ordnance.js';
@@ -30,7 +30,6 @@ const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
 
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
-const LOB_FLASH = 0.4; // a mortar's mouth flashes this long after it lobs a mine
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
 
 /**
@@ -72,14 +71,19 @@ const LOOKS = {
     mesh.userData.setGlow(0.08 + 0.92 * Math.max(0, 1 - ship.ai.timer / SALVO_TELL)); // its rails light before a salvo
   },
   mortar(ship, mesh) {
-    mesh.userData.setGlow(ship.ai.timer > MORTAR_GAP - LOB_FLASH ? 1 : 0.12); // its mouth flashes as it lobs
+    mesh.userData.setGlow(0.12 + 0.88 * Math.min(1, ship.ai.flash * 4)); // its mouth flashes as a mine leaves it
   },
   beamtower(ship, mesh) {
     const { mode, charge } = ship.ai;
     mesh.userData.setGlow(mode === 'fire' ? 1 : mode === 'aim' ? 0.25 + 0.75 * charge : 0.1); // its lens gathers as it aims
   },
   pointdef(ship, mesh) {
-    mesh.userData.setGlow(ship.ai.timer > 0 ? 0.9 : 0.15); // its eye flares as it fires
+    const { track, timer } = ship.ai;
+    if (track) { // the turret turns to the shot it means to bring down (the pose is set afresh each frame)
+      _local.copy(track).applyQuaternion(_inverse.copy(ship.flight.quaternion).invert());
+      mesh.rotateY(Math.atan2(-_local.x, -_local.z));
+    }
+    mesh.userData.setGlow(timer > 0 ? 0.9 : track ? 0.45 : 0.15); // its eye wakes as it turns and flares as it fires
   },
   radar(ship, mesh, t) {
     mesh.rotateY(t * DISH_TURN); // the dish turns (the pose is set afresh each frame)

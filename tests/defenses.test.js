@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { createSim } from '../src/sim/world.js';
+import { PD_TURN, createSim } from '../src/sim/world.js';
+import { MORTAR_FLASH, SALVO_TELL } from '../src/sim/ai.js';
 import { DT, controls, run } from './simkit.js';
 
 /** A quiet surface sim (no sector, so nothing spawns), the player invincible unless asked. */
@@ -41,6 +42,25 @@ test('a battery fires a salvo of three homing missiles at a player within 600, a
   const far = field();
   const lone = far.spawnGround('battery', dryX(far), 0);
   assert.equal(watch(far, 10, lone.flight.position.clone().add(new Vector3(0, 400, 700))).filter((e) => e.type === 'missile').length, 0);
+});
+
+test("a battery's rails light only for a salvo that is coming: backing off resets its tell", () => {
+  const sim = field();
+  const battery = sim.spawnGround('battery', dryX(sim), 0);
+  const near = battery.flight.position.clone().add(new Vector3(0, 250, 300)), far = battery.flight.position.clone().add(new Vector3(0, 400, 900));
+  battery.ai.timer = 0.5; // half its tell gone
+  watch(sim, 0.2, near);
+  watch(sim, 3, far);
+  assert.ok(battery.ai.timer >= SALVO_TELL, `its rails still lit, ${battery.ai.timer.toFixed(2)} from a salvo it cannot fire`);
+  const back = sim.time;
+  let salvo = null;
+  run(sim, 3, () => {
+    if (salvo === null && battery.ai.timer > SALVO_TELL + 1e-9 && sim.time > back) salvo = sim.time; // a fresh gap: the salvo has gone
+    holdPlayer(sim, near);
+    return controls(sim);
+  });
+  assert.ok(salvo !== null, 'no salvo once back in range');
+  assert.ok(salvo - back >= SALVO_TELL - 1e-6, `a salvo ${(salvo - back).toFixed(2)} s after coming back, under its tell`);
 });
 
 test('battery missiles take a flare', () => {
@@ -82,6 +102,18 @@ test("a mortar's mines hang 30 to 120 over its site, at most six of its own", ()
     assert.ok(Math.hypot(m.pos.x - mortar.flight.position.x, m.pos.z - mortar.flight.position.z) <= 60, 'a mine far off its site');
     assert.ok(over >= 29 && over <= 121, `a mine ${over.toFixed(1)} over the ground`);
   }
+});
+
+test("a mortar's mouth flashes as it lobs, and only then", () => {
+  const sim = field();
+  const mortar = sim.spawnGround('mortar', dryX(sim), 0);
+  const near = mortar.flight.position.clone().add(new Vector3(0, 300, 350)), far = mortar.flight.position.clone().add(new Vector3(0, 400, 1200));
+  mortar.ai.timer = 0.05;
+  const lobs = watch(sim, 0.1, near).filter((e) => e.type === 'mineDrop');
+  assert.equal(lobs.length, 1);
+  assert.ok(mortar.ai.flash > 0, 'no flash at the lob');
+  watch(sim, MORTAR_FLASH + 0.1, far);
+  assert.equal(mortar.ai.flash, 0, 'still flashing with the player gone');
 });
 
 test('a destroyed mortar lobs no more', () => {
@@ -128,7 +160,7 @@ test('moving across its aim once it locks dodges the burn', () => {
   assert.equal(health(sim), full);
 });
 
-test('the beam stops at the ground and at props', () => {
+test('the beam stops at props', () => {
   const sim = createSim({ seed: 7, surface: { biome: 'rocky' } });
   sim.player.dmg.hullMax = sim.player.dmg.hull = 1e6;
   const p = sim.props.find((q) => q.shape === 'column' && q.height > 60 && Math.hypot(q.x, q.z) < 1500);
@@ -139,9 +171,50 @@ test('the beam stops at the ground and at props', () => {
   const from = new Vector3(...emitter).applyQuaternion(tower.flight.quaternion).add(tower.flight.position);
   const behind = c.clone().add(c.clone().sub(from).normalize().multiplyScalar(mid.radius + 120));
   const full = health(sim);
-  watch(sim, 3, behind);
+  let fired = false;
+  run(sim, 3, () => { fired ||= tower.ai.mode === 'fire'; holdPlayer(sim, behind); return controls(sim); });
+  assert.ok(fired, 'it never fired');
   assert.equal(health(sim), full, 'burned through the rock');
   assert.ok(tower.ai.reach < from.distanceTo(behind) - 50, `its line ran ${tower.ai.reach.toFixed(0)}`);
+});
+
+test('the beam stops at the ground: a ridge between the tower and the player shields them', () => {
+  const sim = createSim({ seed: 3, surface: { biome: 'rocky' } });
+  sim.player.dmg.hullMax = sim.player.dmg.hull = 1e6;
+  const t = sim.terrain;
+  // A tower at a low spot and the player low past a ridge 300 off: the ground between stands well over the line.
+  let spot = null;
+  search: for (let x = -1400; x <= 1400; x += 50) {
+    for (let z = -1400; z <= 1400; z += 50) {
+      for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        const bx = x + Math.cos(a) * 300, bz = z + Math.sin(a) * 300, y0 = t.heightAt(x, z) + 15, y1 = t.heightAt(bx, bz) + 30;
+        if (t.heightAt((x + bx) / 2, (z + bz) / 2) > Math.max(y0, y1) + 40) { spot = { x, z, at: new Vector3(bx, y1, bz) }; break search; }
+      }
+    }
+  }
+  assert.ok(spot, 'no ridge on this surface');
+  const tower = sim.spawnGround('beamtower', spot.x, spot.z);
+  tower.ai.timer = 0.2;
+  const full = health(sim);
+  let fired = false;
+  run(sim, 3, () => { fired ||= tower.ai.mode === 'fire'; holdPlayer(sim, spot.at); return controls(sim); });
+  assert.ok(fired, 'it never fired');
+  assert.equal(health(sim), full, 'burned through the ridge');
+  assert.ok(tower.ai.reach < 200, `its line ran ${tower.ai.reach.toFixed(0)}`);
+});
+
+test('point defense turns to a shot before it brings it down', () => {
+  const sim = field();
+  const pd = sim.spawnGround('pointdef', dryX(sim), 0);
+  const top = pd.flight.position;
+  const shot = sim.ordnance.spawn({ kind: 'missile', pos: top.clone().add(new Vector3(80, 120, 0)), vel: new Vector3(), life: 20, owner: 'player' });
+  const early = watch(sim, PD_TURN - 0.05, top.clone().add(new Vector3(0, 400, 600)));
+  assert.equal(early.filter((e) => e.type === 'intercept').length, 0, 'it fired before turning');
+  assert.ok(shot.active);
+  assert.ok(pd.ai.track && pd.ai.track.dot(shot.pos.clone().sub(top).normalize()) > 0.9, 'it is not turned to the shot');
+  const late = watch(sim, 0.2, top.clone().add(new Vector3(0, 400, 600)));
+  assert.equal(late.filter((e) => e.type === 'intercept').length, 1);
+  assert.equal(shot.active, false);
 });
 
 test('point defense shoots down player missiles and mines within 250, one every 0.35 s', () => {

@@ -203,14 +203,14 @@ const pct = (twist) => `+${Math.round(TWISTS[twist].reward * 100)}%`;
 /** A bounty sector's ace while it flies; undefined before it comes and once it is down. */
 const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);
 
+/** The HUD's radar line: shown while a radar dish stands. */
+export const radarText = (sim) => (sim.radar ? 'RADAR ACTIVE' : '');
+
 /**
  * The tag under the phase line for the sector's twist, '' with none: its name and what it pays if cleared, a bounty's
  * ace by name while it flies and what it paid once you shot it down (so that stays up whatever message follows the
  * kill), and a salvage field's name alone (its help is its reward).
  */
-/** The HUD's radar line: shown while a radar dish stands. */
-export const radarText = (sim) => (sim.radar ? 'RADAR ACTIVE' : '');
-
 export function twistTag(sim) {
   const t = sim.twist;
   if (!t) return '';

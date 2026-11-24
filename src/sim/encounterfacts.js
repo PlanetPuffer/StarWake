@@ -81,7 +81,7 @@ const ENTRIES = {
   },
   mortar: {
     name: 'Mine mortar', description: 'Lobs floating mines that hang in the air over its site.',
-    tip: 'Each launch puffs from its tube. Climb over the mines or shoot them before you pass.',
+    tip: 'Its mouth flashes as each mine leaves it. Climb over the mines or shoot them before you pass.',
   },
   pointdef: {
     name: 'Point defense', description: 'A small turret that shoots down your missiles and mines. It never fires at you.',
