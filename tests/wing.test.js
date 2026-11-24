@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { createSim } from '../src/sim/world.js';
+import { ACE_POINTS, ARRIVE_TIME, BOSS_BONUS, BOSS_DELAY, BREATHER, ELITE_POINTS, POINTS, createSim } from '../src/sim/world.js';
+import { bountyFor } from '../src/sim/twists.js';
 import { DT, arena, controls, run } from './simkit.js';
 import { createRng } from '../src/core/rng.js';
 import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
@@ -369,4 +370,170 @@ test('a wingman diving on an enemy low over a surface clears the ground, and lea
   assert.ok(wing.some((w) => w.mind.foe === low), 'it went for the low dart');
   assert.ok(gap > 0, `it touched the ground: ${gap.toFixed(2)}`);
   for (const w of wing) assert.equal(w.dmg.hull, w.dmg.hullMax, `${w.callsign} hit the ground`);
+});
+
+// ---- What the enemies attack ----
+
+/** A quiet arena, you held at the centre, one wingman of a wing called (the other sent far off), and an enemy of `role`. */
+function hunted(role, enemyAt, wingAt) {
+  const sim = arena();
+  hold(sim.player, [0, 0, 0]);
+  const [w, other] = sim.callWing();
+  hold(other, [0, 0, 5000]);
+  hold(w, wingAt);
+  const e = sim.spawnEnemy(role, new Vector3(...enemyAt));
+  return { sim, w, e };
+}
+const keep = (sim, w, at, you = [0, 0, 0], other = sim.wing[1]) => () => {
+  hold(sim.player, you);
+  hold(w, at);
+  if (other) hold(other, [0, 0, 5000]);
+  return controls(sim);
+};
+
+test('the roles that take a quarry turn on a wingman nearer them than 0.6× your distance, and keep you otherwise', () => {
+  for (const role of ['dart', 'strafer', 'rammer', 'gunboat', 'frigate']) {
+    const near = hunted(role, [0, 0, -300], [0, 0, -130]); // 170 from it, under 0.6 × 300
+    run(near.sim, DT, keep(near.sim, near.w, [0, 0, -130]));
+    assert.equal(near.e.ai.quarry, near.w, `${role} near`);
+    const far = hunted(role, [0, 0, -300], [0, 0, -100]); // 200 from it, over 0.6 × 300
+    run(far.sim, DT, keep(far.sim, far.w, [0, 0, -100]));
+    assert.equal(far.e.ai.quarry, far.sim.player, `${role} far`);
+  }
+});
+
+test('an enemy keeps its quarry for 1.5 s, and turns on a wingman when you cloak', () => {
+  const { sim, w, e } = hunted('dart', [0, 0, -300], [0, 0, -130]);
+  run(sim, DT, keep(sim, w, [0, 0, -130]));
+  assert.equal(e.ai.quarry, w);
+  run(sim, 1.2, keep(sim, w, [0, 0, 600]));
+  assert.equal(e.ai.quarry, w, 'it re-picks only every 1.5 s');
+  run(sim, 0.4, keep(sim, w, [0, 0, 600]));
+  assert.equal(e.ai.quarry, sim.player);
+  run(sim, 1.6, () => {
+    sim.player.cloaked = true;
+    return keep(sim, w, [0, 0, 600])();
+  });
+  assert.equal(e.ai.quarry, w, 'unseen, you are no candidate');
+});
+
+test('the other roles stay on you, a wingman beside them or not', () => {
+  for (const role of ['sniper', 'minelayer', 'shielder', 'leech', 'jelly']) {
+    const { sim, w, e } = hunted(role, [0, 0, -300], [0, 0, -290]);
+    run(sim, 1, keep(sim, w, [0, 0, -290]));
+    assert.equal(e.ai.quarry ?? null, null, role);
+  }
+});
+
+test('an enemy on a wingman flies at it and shoots it', () => {
+  const { sim, w, e } = hunted('dart', [0, 0, -500], [0, 0, -260]);
+  sim.invincible = true;
+  e.dmg.hull = e.dmg.hullMax = 1e6; // the wingman fights back, flying free
+  let hit = false;
+  run(sim, 8, () => {
+    if (w.dmg.shield < w.dmg.shieldMax || w.dmg.hull < w.dmg.hullMax) hit = true;
+    w.dmg.shield = w.dmg.shieldMax;
+    w.dmg.hull = w.dmg.hullMax;
+    hold(sim.player, [0, 0, 0]);
+    hold(sim.wing[1], [0, 0, 5000]);
+    return controls(sim);
+  });
+  assert.equal(e.ai.quarry, w);
+  assert.ok(hit, 'it never hurt the wingman');
+});
+
+test('a frigate\'s missiles home on its quarry', () => {
+  const { sim, w, e } = hunted('frigate', [0, 0, -350], [0, 0, -200]);
+  sim.invincible = true;
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  const targets = new Set();
+  run(sim, 8, () => {
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.owner === 'enemy') targets.add(o.target); });
+    w.dmg.hull = w.dmg.hullMax;
+    return keep(sim, w, [0, 0, -200], [0, 0, 1200])(); // you far off: it circles the wingman
+  });
+  assert.deepEqual([...targets], [w]);
+});
+
+test('a rammer goes off on a wingman it reaches, and its blast hurts the wing', () => {
+  const { sim, w, e } = hunted('rammer', [0, 0, -400], [0, 0, -395]);
+  sim.invincible = true;
+  const shield = w.dmg.shield;
+  const ev = run(sim, DT, keep(sim, w, [0, 0, -395]));
+  assert.equal(e.alive, false);
+  assert.ok(ev.some((x) => x.type === 'explode' && x.id === e.id));
+  assert.ok(w.dmg.shield < shield);
+});
+
+// ---- Scoring ----
+
+const SECTOR = { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0 };
+
+test('an enemy the wing destroys pays a quarter of its points, with no combo, and never counts as your kill', () => {
+  const { sim } = winged({ sector: SECTOR });
+  const e = sittingDart(sim, [0, 0, -400]);
+  sim.combo = 3;
+  sim.comboTimer = 2;
+  const score = sim.score;
+  boltDown(sim, e, 'wing', { damage: 1e6 });
+  const ev = run(sim, DT, () => controls(sim));
+  assert.equal(e.alive, false);
+  assert.equal(sim.score - score, POINTS.dart / 4);
+  assert.deepEqual(typed(ev, 'kill').map((k) => [k.role, k.points, k.by]), [['dart', POINTS.dart / 4, 'wing']]);
+  assert.equal(sim.combo, 3, 'the combo neither rises nor resets');
+  assert.ok(sim.comboTimer < 2, 'nor does its window restart');
+  assert.deepEqual([sim.kills, sim.defeated, sim.elites], [0, {}, {}]);
+});
+
+test('an elite or an ace the wing destroys pays a quarter of its rank\'s points, and an ace half its bounty', () => {
+  const { sim } = winged({ sector: SECTOR });
+  const elite = sittingDart(sim, [0, 0, -400]);
+  sim.armKit(elite, { primary: null, secondaries: [], level: 1 });
+  const ace = sittingDart(sim, [60, 0, -400]);
+  ace.ace = 'VEX';
+  sim.armKit(ace, { primary: null, secondaries: [], level: 3 });
+  const score = sim.score;
+  boltDown(sim, elite, 'wing', { damage: 1e6 });
+  boltDown(sim, ace, 'wing', { damage: 1e6 });
+  const ev = run(sim, DT, () => controls(sim));
+  assert.equal(sim.score - score, (POINTS.dart * (ELITE_POINTS + ACE_POINTS)) / 4);
+  assert.equal(sim.bounty, Math.round(bountyFor(SECTOR.number) / 2));
+  assert.deepEqual(typed(ev, 'bounty').map((b) => b.credits), [Math.round(bountyFor(SECTOR.number) / 2)]);
+});
+
+test('the wing\'s kills drop as yours do', () => {
+  const drops = (by) => {
+    const { sim } = winged({ sector: SECTOR });
+    const es = [0, 1, 2, 3, 4, 5].map((i) => sittingDart(sim, [i * 40 - 100, 0, -400]));
+    es[0].ace = 'VEX';
+    sim.armKit(es[0], { primary: null, secondaries: [], level: 3 });
+    for (const e of es) boltDown(sim, e, by, { damage: 1e6 });
+    run(sim, DT, () => controls(sim));
+    return sim.pickups.filter((p) => p.alive).map((p) => [p.kind, p.item]);
+  };
+  const yours = drops('player');
+  assert.ok(yours.length > 1);
+  assert.deepEqual(drops('wing'), yours);
+});
+
+test('a boss the wing finishes still clears the sector in full; only its own points are a quarter', () => {
+  const sim = createSim({ seed: 3, environment: 'belt', sector: { number: 3, boss: 'carrier' } });
+  sim.invincible = true;
+  for (let w = 0; w < sim.waveTotal; w++) {
+    run(sim, (w === 0 ? ARRIVE_TIME : BREATHER) + 0.1, () => controls(sim));
+    sim.skipWave();
+    run(sim, DT, () => controls(sim));
+  }
+  run(sim, BOSS_DELAY + 0.1, () => controls(sim));
+  const boss = sim.boss;
+  assert.equal(boss?.role, 'carrier');
+  sim.ordnance.spawn({ kind: 'mine', pos: boss.flight.position.clone(), vel: new Vector3(), damage: 1e7, blast: 400, fuse: 400, arm: 0, life: 5, owner: 'wing' });
+  const ev = run(sim, 0.2, () => controls(sim));
+  assert.equal(boss.alive, false);
+  assert.deepEqual(typed(ev, 'kill').filter((k) => k.role === 'carrier').map((k) => k.points), [POINTS.carrier / 4]);
+  const clear = typed(ev, 'sectorClear');
+  assert.equal(clear.length, 1);
+  assert.equal(clear[0].boss, BOSS_BONUS * 3);
+  assert.equal(typed(ev, 'gateOpen').length, 1);
+  assert.equal(sim.kills, 0);
 });

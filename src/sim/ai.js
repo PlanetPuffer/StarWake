@@ -373,13 +373,60 @@ export function target(sim) {
   return p.unseen ? { position: sim.lastSeen, velocity: sim.zero } : p.flight;
 }
 
+export const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often…
+export const QUARRY_YOU = 0.6;   // …counting your distance as this much of it, so it prefers you
+/** The roles that take a quarry: the rest stay on you, their mechanics built around your ship. */
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
+
+/** A wingman `ship`'s quarry is, while it lives; null when its quarry is you or it has none. */
+const wingQuarry = (ship) => {
+  const q = ship.ai?.quarry;
+  return q?.wing && q.alive ? q : null;
+};
+
 /**
- * `ship` can see the player: the player alive and not unseen, and `ship` not in a sandstorm itself (nothing sees
- * into or out of one). Only then does it fire, charge or boost at them.
+ * The nearest of the player (seen and alive, at QUARRY_YOU of their distance) and the live wing to `ship`, or null with
+ * neither: what an enemy that takes a quarry goes for. With no wing out, the player or null. Draws nothing.
+ */
+function pickQuarry(ship, sim) {
+  const pos = ship.flight.position, p = sim.player;
+  let best = null, bestD = Infinity;
+  if (p.alive && !p.unseen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * QUARRY_YOU];
+  for (const w of sim.wing) {
+    if (!w.alive) continue;
+    const d = w.flight.position.distanceTo(pos);
+    if (d < bestD) [best, bestD] = [w, d];
+  }
+  return best;
+}
+
+/** An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when its wingman is gone. */
+function stepQuarry(ship, sim, dt) {
+  const ai = ship.ai;
+  ai.quarryT -= dt;
+  if (ai.quarryT > 0 && (!ai.quarry?.wing || ai.quarry.alive)) return;
+  ai.quarryT = QUARRY_EVERY;
+  ai.quarry = pickQuarry(ship, sim);
+}
+
+/**
+ * What `ship` flies at: its quarry while that is a wingman, else what every enemy flies at (target): so with no wing
+ * out, the roles that take a quarry fly exactly as the rest.
+ */
+export const quarry = (ship, sim) => wingQuarry(ship)?.flight ?? target(sim);
+
+/**
+ * `ship` can see what it flies at, and is not in a sandstorm itself (nothing sees into or out of one): a wingman it
+ * has for its quarry, alive and out of any storm; else the player, alive and not unseen. Only then does it fire,
+ * charge or boost at them.
  */
 const visible = (sim, ship) => {
   const p = ship.flight.position;
-  return sim.player.alive && !sim.player.unseen && !inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z);
+  if (inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z)) return false;
+  const w = wingQuarry(ship);
+  if (!w) return sim.player.alive && !sim.player.unseen;
+  const q = w.flight.position;
+  return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
 };
 
 function steer(ship, sim, seekDir, avoidWeight) {
@@ -404,7 +451,7 @@ export function throttleFor(f, params, speed) {
 }
 
 function dart(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   const dist = t.position.distanceTo(f.position);
   // Darts hold a set margin over the player's speed, so they can always get back in front of a player at full
   // throttle for another pass; a boosting player still leaves them behind.
@@ -435,7 +482,7 @@ function dart(ship, sim, dt) {
 }
 
 function strafer(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
   const params = ROLE_STATS.strafer.flight;
@@ -475,7 +522,7 @@ function strafer(ship, sim, dt) {
 }
 
 function rammer(ship, sim) {
-  const f = ship.flight, t = target(sim);
+  const f = ship.flight, t = quarry(ship, sim);
   const dist = t.position.distanceTo(f.position);
   const lead = (dist / Math.max(f.velocity.length(), 30)) * 0.5;
   _aim.copy(t.velocity).multiplyScalar(lead).add(t.position);
@@ -495,9 +542,9 @@ function playerFrame(t, fallback) {
   return _right.normalize();
 }
 
-/** Fly for `point`, at the player's speed plus a closing speed that grows with the distance to it. */
+/** Fly for `point`, at the speed of what `ship` flies at (see quarry) plus a closing speed that grows with the distance to it. */
 function flyTo(ship, sim, point, params, avoidWeight = 1.5) {
-  return closeOn(ship, sim, point, target(sim).velocity, params, avoidWeight);
+  return closeOn(ship, sim, point, quarry(ship, sim).velocity, params, avoidWeight);
 }
 
 /**
@@ -587,7 +634,7 @@ function minelayer(ship, sim, dt) {
 
 /** A frigate keeps between FRIGATE_NEAR and FRIGATE_FAR of the player, circling, and launches missiles on a reload (`act`: `launch`). */
 function frigate(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   const params = ROLE_STATS.frigate.flight;
   _b.copy(f.position).sub(t.position);
   const dist = Math.max(_b.length(), 1e-6);
@@ -634,7 +681,7 @@ function shielder(ship, sim) {
 
 /** A gunboat holds station off the player's side; its turrets fire at the player's lead point wherever its nose points. */
 function gunboat(ship, sim) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   playerFrame(t, ai.axis);
   _way.copy(t.position).addScaledVector(_right, GUNBOAT_SIDE * ai.side);
   const c = flyTo(ship, sim, _way, ROLE_STATS.gunboat.flight, 2);
@@ -1197,6 +1244,12 @@ function pointdef(ship, sim, dt) {
 
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
+  const ai = roleState(role, rng);
+  if (QUARRY_ROLES.includes(role)) Object.assign(ai, { quarry: null, quarryT: 0 }); // see stepQuarry
+  return ai;
+}
+
+function roleState(role, rng) {
   if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
   if (role === 'strafer') return { mode: 'orbit', timer: rng.range(3, 5), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
@@ -1268,6 +1321,7 @@ export function aiControls(ship, sim, dt) {
     INTERRUPTS[ship.role]?.(ship.ai);
     return STUNNED;
   }
+  if (QUARRY_ROLES.includes(ship.role)) stepQuarry(ship, sim, dt);
   const c = BEHAVIOURS[ship.role](ship, sim, dt);
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;
   const stats = ROLE_STATS[ship.role];
@@ -1309,12 +1363,14 @@ export function pullUp(ship, sim, c, { params, goal, floats = false }) {
 /**
  * What a free ship flies to, for its pull-up, with how near its path must pass to count as meeting it and the least
  * clearance kept chasing it: a lured creature's flare (its path ends where it passes nearest the flare, hit or miss: it
- * turns for the flare and never flies on past it; no clearance, since it must reach the flare to burn), else the living
- * player (met when the hulls touch; LOW_CLEARANCE); null when the player is dead.
+ * turns for the flare and never flies on past it; no clearance, since it must reach the flare to burn), else a wingman it
+ * has for its quarry or the living player (met when the hulls touch; LOW_CLEARANCE); null when the player is dead.
  */
 function goalOf(ship, sim) {
   const fl = ship.ai.lure;
   if (fl) return { position: fl.flight.position, reach: Infinity, floor: 0 };
+  const w = wingQuarry(ship);
+  if (w) return { position: w.flight.position, reach: w.radius, floor: LOW_CLEARANCE };
   const p = sim.player;
   return p.alive ? { position: p.flight.position, reach: p.radius, floor: LOW_CLEARANCE } : null;
 }

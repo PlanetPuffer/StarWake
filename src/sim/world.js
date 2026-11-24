@@ -137,6 +137,8 @@ export const ELITE_HULL = 2;      // an elite wave's enemies have this many time
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
 export const ELITE_POINTS = 2;    // an elite scores this many times its role's POINTS…
 export const ACE_POINTS = 3;      // …and an ace this many (both before the combo); each always drops a credit chip
+export const WING_SHARE = 0.25;   // a kill by the wing pays this share of its points, with no combo…
+export const WING_BOUNTY = 0.5;   // …and an ace it kills this share of its bounty
                                   // (an elite here is a kitted ship: a creature in an elite wave gets only ELITE_HULL)
 export const RAIL_GLINT = 0.4;    // a kit rail driver glints this long before its slug leaves
 // When an enemy fires a kit secondary (stepEnemyKits; a sniper's lance and a frigate's missiles go on their acts):
@@ -1665,18 +1667,19 @@ export function createSim({
       emit({ type: 'despawn', id: ship.id });
       return;
     }
-    if (by === 'wing') creditWing(ship);
     if (by === 'player') {
       sim.kills++;
       defeat(ship.role);
       if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
       scoreKill(ship);
+    } else if (by === 'wing') scoreWingKill(ship);
+    if (by) {
       if (ship.kit) kitDrops(ship);
       else dropFrom(ship);
       if (ship.ace) {
-        const credits = bountyFor(sim.sector);
+        const credits = Math.round(bountyFor(sim.sector) * (by === 'wing' ? WING_BOUNTY : 1));
         sim.bounty += credits;
-        emit({ type: 'bounty', name: ship.ace, credits });
+        emit({ type: 'bounty', name: ship.ace, credits, by });
       }
     }
     emit({ type: 'despawn', id: ship.id });
@@ -1845,10 +1848,22 @@ export function createSim({
   function scoreKill(ship) {
     sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
     sim.comboTimer = COMBO_WINDOW;
-    const rank = !ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS;
-    const points = POINTS[ship.role] * rank * sim.combo;
+    const points = POINTS[ship.role] * rankOf(ship) * sim.combo;
     sim.score += points;
-    emit({ type: 'kill', role: ship.role, points, combo: sim.combo, pos: ship.flight.position.clone() });
+    emit({ type: 'kill', role: ship.role, points, combo: sim.combo, by: 'player', pos: ship.flight.position.clone() });
+  }
+
+  /** How many times its role's POINTS a kill of `ship` pays before the combo: an elite's ELITE_POINTS, an ace's ACE_POINTS. */
+  const rankOf = (ship) => (!ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
+
+  /**
+   * The wing destroyed `ship`: WING_SHARE of its points by its rank, rounded, and no combo (neither raised nor reset,
+   * nor its window restarted). It is not your kill: no kill, defeat or elite is counted.
+   */
+  function scoreWingKill(ship) {
+    const points = Math.round(POINTS[ship.role] * rankOf(ship) * WING_SHARE);
+    sim.score += points;
+    emit({ type: 'kill', role: ship.role, points, combo: 1, by: 'wing', pos: ship.flight.position.clone() });
   }
 
   /** How many times as often things drop here: SALVAGE_DROPS in a salvage field, else once. */
@@ -2361,11 +2376,15 @@ export function createSim({
     }
   }
 
-  /** A frigate's pair of homing missiles, one from each launcher, fanned out toward the player. */
+  /**
+   * A frigate's pair of homing missiles, one from each launcher, fanned out toward its quarry: a wingman it has for
+   * one, else the player.
+   */
   function launchEnemyMissiles(ship) {
     const item = actItem(ship);
-    if (item && player.alive) { // a frigate's kit: one roster seeker, or a swarm's pair, at the player
-      const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: player };
+    const prey = ship.ai.quarry?.wing && ship.ai.quarry.alive ? ship.ai.quarry : player;
+    if (item && prey.alive) { // a frigate's kit: one roster seeker at its prey, or a swarm's pair at the player
+      const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: prey };
       if (fireSecondary(ship, item.stats, shot)) {
         spendCharge(item);
         kitFired(ship);
@@ -2373,15 +2392,15 @@ export function createSim({
       return;
     }
     const guns = ship.plan.guns.length;
-    if (!player.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
+    if (!prey.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
     const m = ENEMY_MISSILE;
     for (let k = 0; k < guns; k++) {
       muzzle(ship, k, _from);
-      _dir.copy(player.flight.position).sub(_from).normalize();
+      _dir.copy(prey.flight.position).sub(_from).normalize();
       spreadDirection(_dir, m.spread, rng, _dir);
       sim.ordnance.spawn({
         kind: 'missile', pos: _from, vel: _dir.multiplyScalar(m.speed), damage: m.damage * sim.difficulty.damage, life: m.life,
-        turnRate: m.turnRate, speed: m.speed, target: player, targetId: player.id, owner: 'enemy', source: ship.id,
+        turnRate: m.turnRate, speed: m.speed, target: prey, targetId: prey.id, owner: 'enemy', source: ship.id,
       });
     }
     emit({ type: 'missile', pos: ship.flight.position.clone(), count: guns, homing: true, owner: 'enemy' });
@@ -3204,15 +3223,16 @@ export function createSim({
     });
   }
 
+  /** A rammer that reaches you or a wingman goes off: its blast hurts every ship near it, either side's. */
   function detonateRammers() {
-    if (!player.alive) return;
     for (const r of sim.enemies) {
       if (r.role !== 'rammer' || !r.alive) continue;
-      if (r.flight.position.distanceTo(player.flight.position) >= RAMMER_TRIGGER) continue;
+      const reaches = (s) => s.alive && r.flight.position.distanceTo(s.flight.position) < RAMMER_TRIGGER;
+      if (!reaches(player) && !sim.wing.some(reaches)) continue;
       const center = r.flight.position.clone();
       destroy(r, null);
       const hits = [];
-      for (const ship of [player, ...sim.enemies]) {
+      for (const ship of [player, ...sim.wing, ...sim.enemies]) {
         if (!ship.alive) continue;
         const d = ship.flight.position.distanceTo(center);
         if (d < RAMMER_BLAST_RADIUS) hits.push({ ship, amount: RAMMER_BLAST_DAMAGE, at: null, from: center.clone().sub(ship.flight.position).normalize() });
