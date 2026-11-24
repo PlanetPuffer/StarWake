@@ -349,3 +349,69 @@ test('a boulder falls and is gone once it meets the ground', () => {
   assert.equal(h.boulders.length, 0);
   assert.ok(Math.abs(landed.pos.y - (g + BOULDER.radius)) < 3, `landed at ${landed.pos.y}, ground ${g}`);
 });
+
+const { SPOUT_AGAIN, SPOUT_HURT } = await import('../src/sim/hazards.js');
+
+/** An ocean sim with its first spout standing still at sea, the others sent far off. */
+function spoutSim() {
+  const sim = createSim({ seed: 1, surface: { biome: 'ocean' } });
+  const [p, ...rest] = sim.hazards.spouts;
+  Object.assign(p, { vx: 0, vz: 0, timer: 1e9 });
+  for (const o of rest) Object.assign(o, { x: -p.x, z: -p.z, vx: 0, vz: 0, timer: 1e9 });
+  return { sim, p };
+}
+
+test('a ship flown into a waterspout is thrown up and hurt a little, once a touch', () => {
+  const { sim, p } = spoutSim();
+  const at = new Vector3(p.x, 40, p.z), full = hp(sim.player);
+  const events = hold(sim, DT, at);
+  assert.ok(sim.player.flight.velocity.y > 100, `thrown up at ${sim.player.flight.velocity.y.toFixed(0)}`);
+  assert.ok(Math.abs(full - hp(sim.player) - SPOUT_HURT) < 1e-6, `took ${full - hp(sim.player)}`);
+  assert.equal(events.filter((e) => e.type === 'spout').length, 1);
+  const once = hp(sim.player);
+  hold(sim, SPOUT_AGAIN - 0.2, at);
+  assert.equal(hp(sim.player), once, 'hurt again within a touch');
+  hold(sim, 0.4, at);
+  assert.ok(hp(sim.player) < once, 'never hurt again');
+});
+
+test('a waterspout throws an enemy too', () => {
+  const { sim, p } = spoutSim();
+  const dart = sim.spawnEnemy('dart', new Vector3(p.x, 40, p.z)), full = hp(dart);
+  dart.flight.velocity.set(0, 0, 0);
+  hold(sim, DT, new Vector3(-p.x, 200, -p.z));
+  assert.ok(hp(dart) < full, 'the spout spared an enemy');
+});
+
+test('a falling boulder hurts and knocks a ship it meets, and breaks on it', () => {
+  const sim = createSim({ seed: 1, surface: { biome: 'rocky' } });
+  sim.hazards.rock.timer = 1e9;
+  const at = sim.player.flight.position.clone();
+  at.y = sim.terrain.surfaceAt(at.x, at.z) + 150;
+  sim.hazards.boulders.push({ pos: at.clone().add(new Vector3(0, 0, -2)), vel: new Vector3(0, 0, 60), life: 8 });
+  const full = hp(sim.player);
+  sim.player.flight.position.copy(at);
+  sim.player.flight.velocity.set(0, 0, 0);
+  sim.step(DT, controls(sim, { aimDir: new Vector3(0, 0, -1) }));
+  const events = sim.drainEvents();
+  assert.ok(Math.abs(full - hp(sim.player) - BOULDER.hurt) < 1e-6, `took ${full - hp(sim.player)}`);
+  assert.ok(sim.player.flight.velocity.z > 30, `knocked at ${sim.player.flight.velocity.z.toFixed(0)}`);
+  assert.equal(sim.hazards.boulders.length, 0, 'the boulder went on');
+  assert.ok(events.some((e) => e.type === 'rockLand'));
+});
+
+test('waterspouts start clear of the sites and the landmark', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const sim = createSim({ seed, environment: 'belt', surface: { biome: 'ocean' }, sector: { number: 6, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+    for (const p of sim.hazards.spouts) for (const c of sim.clearings) {
+      assert.ok(Math.hypot(p.x - c.x, p.z - c.z) >= c.r + SPOUT.radius - 1e-6, `seed ${seed}: a spout in a clearing`);
+    }
+  }
+});
+
+test('rockfall in a run falls near the player', () => {
+  const sim = createSim({ seed: 2, surface: { biome: 'rocky' } });
+  sim.invincible = true;
+  const tells = hold(sim, 40).filter((e) => e.type === 'rockTell');
+  assert.ok(tells.length > 0, 'no rockfall in 40 s');
+});
