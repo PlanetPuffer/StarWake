@@ -1,7 +1,8 @@
 // A run: a chain of sectors that get harder until you die. Each sector is its own sim, built from a seed drawn from
 // the run seed and the route chosen at each warp, so a run replays from its seed and its choices. The run record
 // carries what crosses a warp (score, kills, defeats, hull, the selected secondary, what twists have paid, the
-// consumables carried and the one selected) and banks the run into saved progress once, when it ends.
+// consumables carried and the one selected, what the warp shop was paid) and banks the run into saved progress once,
+// when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { cleanAmount, isRecord } from './progress.js';
@@ -287,6 +288,7 @@ export function createRun(seed, consumables = NONE) {
     consumables: copyCarry(consumables), // carried now, `[{ id, count }]`, a kind only while one is left
     pick: 0,       // the selected one, an index into `consumables`
     took: Object.fromEntries(consumables.map(({ id, count }) => [id, count])), // what the run took from the stock at launch
+    spent: 0,      // credits paid in the warp shop, taken from what the run earns when it banks (see runCredits)
   };
 }
 
@@ -387,7 +389,7 @@ export function sectorOptions(run, { biome = null } = {}) {
 
 /**
  * The stock after a run that took `took` (`{ [id]: count }`) at launch and is left carrying `left` (`[{ id, count }]`):
- * what was used is spent, what is left goes back, a kind at 0 is dropped.
+ * what was used is spent, what is left goes back (a kind bought or picked up mid-run included), a kind at 0 is dropped.
  */
 function bankStock(stock, took, left) {
   const next = { ...stock };
@@ -397,20 +399,40 @@ function bankStock(stock, took, left) {
 }
 
 /**
- * End the run in `sim`'s sector and bank it: credits = score ÷ 10 (rounded down) + 100 per sector cleared + credit
- * chips + what twists paid; the best score rises unless the run was assisted; what the run defeated is added to the
- * record; the consumables it is left carrying go back to the stock, dying included (see bankStock). Null when the run
- * was already banked.
+ * What the run has earned if it ended now in `sim`'s sector, by source: score ÷ 10 (rounded down), 100 per sector
+ * cleared (the one in `sim` too, once cleared), the credit chips, and what twists paid; and `spent`, what the warp
+ * shop was paid.
+ */
+function earnings(run, sim) {
+  return {
+    fromScore: Math.floor(sim.score / 10),
+    fromSectors: SECTOR_CREDITS * (run.sectorsCleared + (sim.cleared ? 1 : 0)),
+    fromChips: run.chips + sim.chips,
+    fromTwists: run.twistCredits + twistPaid(run, sim),
+    spent: run.spent,
+  };
+}
+
+const net = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists - e.spent;
+
+/**
+ * The credits the run would bank if it ended now in `sim`'s sector: what it has earned (see earnings) less what it
+ * has spent in the warp shop. Negative when it has spent more than it earned, from the bank (see warpshop.js). The
+ * warp shop's wallet and endRun both count through it, so they never disagree.
+ */
+export const runCredits = (run, sim) => net(earnings(run, sim));
+
+/**
+ * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
+ * earned); the best score rises unless the run was assisted; what the run defeated is added to the record; the
+ * consumables it is left carrying go back to the stock, dying included (see bankStock). Null when the run was already
+ * banked.
  */
 export function endRun(run, sim, progress) {
   if (run.over) return null;
   const score = sim.score;
-  const sectorsCleared = run.sectorsCleared + (sim.cleared ? 1 : 0);
-  const fromScore = Math.floor(score / 10);
-  const fromSectors = SECTOR_CREDITS * sectorsCleared;
-  const fromChips = run.chips + sim.chips;
-  const fromTwists = run.twistCredits + twistPaid(run, sim);
-  const credits = fromScore + fromSectors + fromChips + fromTwists;
+  const e = earnings(run, sim);
+  const credits = net(e);
   const newBest = !run.assisted && score > progress.best;
   const best = newBest ? score : progress.best;
   return {
@@ -421,23 +443,27 @@ export function endRun(run, sim, progress) {
       elites: addDefeats(progress.elites, addDefeats(run.elites, sim.elites)),
     },
     summary: {
-      score, best, newBest, sector: run.sector, sectorsCleared, kills: run.kills + sim.kills, credits,
-      fromScore, fromSectors, fromChips, fromTwists, assisted: run.assisted,
+      score, best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
+      kills: run.kills + sim.kills, credits, ...e, assisted: run.assisted,
     },
   };
 }
 
+/** A whole number from whatever was saved, toward 0, or 0 when it is not a finite number. */
+const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.trunc(n) : 0);
+
 /**
- * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, the sector at
- * least 1, flags only when true. Null when it is not a record.
+ * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net
+ * `credits` a whole number of any sign (a run that spent more than it earned banks less than nothing); the sector at
+ * least 1; flags only when true. Null when it is not a record.
  */
 export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
   const n = (k) => cleanAmount(saved[k]);
   return {
     score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
-    sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: n('credits'),
+    sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
-    assisted: saved.assisted === true,
+    spent: n('spent'), assisted: saved.assisted === true,
   };
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ROUTE_DELAY, cardLines, createRouteState } from '../src/ui/routemodel.js';
+import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from '../src/ui/routemodel.js';
 import { bountyFor } from '../src/sim/twists.js';
 
 const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: null, ...over });
@@ -37,4 +37,27 @@ test('a twisted card reads its twist and its reward', () => {
   assert.deepEqual(cardLines(card(0, { twist: 'bounty' }), 3).at(-1), { kind: 'reward', text: `REWARD · ${bountyFor(3)} CREDIT BOUNTY` });
   assert.deepEqual(cardLines(card(0, { twist: 'salvage' }), 3).map((l) => l.kind), ['environment', 'boss', 'twist'], 'salvage pays no reward');
   assert.deepEqual(cardLines(card(0, { twist: null }), 3).map((l) => l.kind), ['environment', 'boss']);
+});
+
+test("the warp shop's wallet line reads the total, the bank and what this run has earned, a run in the red with a minus", () => {
+  assert.equal(walletText({ bank: 2100, run: 1140, total: 3240 }), 'CREDITS 3,240 · BANK 2,100 + THIS RUN 1,140');
+  assert.equal(walletText({ bank: 2100, run: -300, total: 1800 }), 'CREDITS 1,800 · BANK 2,100 + THIS RUN −300');
+});
+
+test('an offer reads its name, its price, how many you carry and why it cannot be bought', () => {
+  const offer = (over) => ({ id: 'repairkit', price: 190, held: 0, reason: null, ...over });
+  assert.deepEqual(offerText(offer()), { name: 'REPAIR KIT', price: '190', held: null, refusal: null });
+  assert.deepEqual(offerText(offer({ id: 'scanner', price: 150, held: 2 })), { name: 'SCANNER PULSE', price: '150', held: 'CARRYING 2', refusal: null });
+  assert.equal(offerText(offer({ reason: 'credits' })).refusal, 'NOT ENOUGH CREDITS');
+  assert.equal(offerText(offer({ held: 3, reason: 'full' })).refusal, 'CARRY FULL');
+  assert.equal(offerText(offer({ reason: 'slots' })).refusal, 'NO FREE SLOT');
+});
+
+test('nothing in the warp shop can be bought until the cards have faded in, nor once a card is chosen', () => {
+  const state = createRouteState([card(0), card(1)]);
+  assert.equal(state.open(), false, 'a click held over from the gate buys nothing');
+  state.tick(ROUTE_DELAY);
+  assert.equal(state.open(), true);
+  state.choose(0);
+  assert.equal(state.open(), false);
 });

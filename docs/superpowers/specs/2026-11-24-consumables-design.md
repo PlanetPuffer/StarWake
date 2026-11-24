@@ -366,3 +366,26 @@ Still the designer's calls:
 - *(My call, while building)* The refusals read "HULL FULL", "SHIELD FULL", "OVERCHARGE RUNNING", "SCAN RUNNING" and,
   with nothing carried, "NO CONSUMABLES CARRIED". The pause screen's controls gain the module and consumable keys,
   written from `MODULE_KEYS`.
+
+### PR 2: the warp shop and one wallet
+
+- Numbers as above; none moved in the build. The shop lives in `src/sim/warpshop.js` (pure): `warpPrice`,
+  `warpOffers`, `walletOf`, `offerRefusal`, `warpShop` and `buyOffer`. `runCredits(run, sim)` in `run.js` is the one
+  sum; `endRun` banks `progress.credits + runCredits(run, sim)`.
+- *(My call, while building)* **The offers are shown in catalogue order,** not the order drawn, so the same kinds
+  always sit in the same places. With fewer than six kinds the fourth offer's 1-in-2 roll is not drawn at all.
+- *(My call, while building)* **A purchase goes onto the frozen sim's carry** (`sim.player.consumables`), as the
+  debug fill does: the run is not yet advanced on the route screen, and `advanceRun` and `endRun` both read the carry
+  there, so a page closed on the route screen still banks what was bought (unused ones go to the stock, as a kind
+  picked up mid-run does through `bankStock`). A new kind joins at the end of the carry; the selection is unchanged.
+- *(My call, while building)* The carry caps are `shipStats(progress).carry`, as `launchCarry` and the debug fill
+  read them.
+- *(My call, while building)* **The summary's `credits` is the net** (what the run earned less `spent`), so it may be
+  below 0: `mergeSummary` keeps it a whole number of any sign, and `spent` a whole number of at least 0 (0 for a
+  summary saved before this PR). The summary shows "Credits earned −346" for such a run and "Warp shop −470" after
+  the earnings when anything was spent.
+- *(My call, while building)* The wallet line shows a run in the red as "+ THIS RUN −300". An offer that can't be
+  bought is disabled and says why: "NOT ENOUGH CREDITS", "CARRY FULL" (its kind at the cap) or "NO FREE SLOT". One you
+  carry says "CARRYING 2". Nothing can be bought until the cards have faded in, nor once a card is chosen (the route
+  state's `open`). A purchase plays the pickup blip.
+- *(My call, while building)* The strip sits right of the cards, 250 px wide, and drops below them under 900 px.

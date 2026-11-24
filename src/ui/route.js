@@ -1,6 +1,8 @@
-// The route screen: inside the warp tunnel between sectors, a card for each way the route can go. A card is picked
-// by a click or its number key once the cards have faded in (see routemodel.js); main.js builds the sector it names.
-import { ROUTE_DELAY, cardLines, createRouteState } from './routemodel.js';
+// The route screen: inside the warp tunnel between sectors, a card for each way the route can go, and beside them
+// the warp shop's strip. A card is picked by a click or its number key, an offer bought by a click (or Tab and
+// Enter; it has no number keys, so picking a card never buys), once the cards have faded in (see routemodel.js);
+// main.js builds the sector a card names and makes the purchase.
+import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from './routemodel.js';
 
 const FADE = 0.6; // seconds the cards take to fade in, ending at ROUTE_DELAY
 const SVG = 'http://www.w3.org/2000/svg';
@@ -38,27 +40,63 @@ function icon(kind, parent) {
 }
 
 /**
- * The screen in `root`. `show(cards, sector)` puts up the cards for sector `sector`; `update(dt)` each frame while
- * it shows; `choose(i)` picks card `i` (a number key), which calls `onChoose(card)` once the cards can be chosen;
- * `hide()` takes it down.
+ * The screen in `root`. `show(cards, sector, shop)` puts up the cards for sector `sector` and the warp shop's strip
+ * (`shop`, see warpshop.js warpShop); `setShop(shop)` shows the strip as it stands after a purchase; `update(dt)` each
+ * frame while it shows; `choose(i)` picks card `i` (a number key), which calls `onChoose(card)` once the cards can be
+ * chosen; a click on an offer calls `onBuy(id)` then too; `hide()` takes it down.
  */
-export function createRouteScreen(root, { onChoose }) {
+export function createRouteScreen(root, { onChoose, onBuy }) {
   let state = null;
+  let wallet = null; // the strip's wallet line
+  let offers = [];   // the strip's offer buttons, each { id, button, price, held, refusal }
 
   function choose(i) {
     const card = state?.choose(i) ?? null;
     if (card) onChoose(card);
   }
 
+  function setShop(shop) {
+    wallet.textContent = walletText(shop.wallet);
+    for (const offer of shop.offers) {
+      const b = offers.find((o) => o.id === offer.id);
+      const text = offerText(offer);
+      b.price.textContent = text.price;
+      b.held.textContent = text.held ?? '';
+      b.refusal.textContent = text.refusal ?? '';
+      b.button.disabled = text.refusal !== null;
+    }
+  }
+
+  function shopStrip(shop, parent) {
+    const strip = el('aside', 'route-shop', parent);
+    el('h3', 'route-shop-title', strip, 'WARP SHOP');
+    wallet = el('p', 'route-wallet', strip);
+    offers = shop.offers.map((offer) => {
+      const button = el('button', 'route-offer', strip);
+      button.type = 'button';
+      el('span', 'route-offer-name', button, offerText(offer).name);
+      const price = el('span', 'route-offer-price', button);
+      const held = el('span', 'route-offer-held', button);
+      const refusal = el('span', 'route-offer-refusal', button);
+      button.addEventListener('click', () => {
+        if (state?.open()) onBuy(offer.id);
+      });
+      return { id: offer.id, button, price, held, refusal };
+    });
+    el('p', 'route-shop-hint', strip, 'CLICK TO BUY ONE · INTO YOUR CARRY');
+    setShop(shop);
+  }
+
   return {
-    show(cards, sector) {
+    show(cards, sector, shop) {
       state = createRouteState(cards);
       root.replaceChildren();
       root.style.setProperty('--route-fade', `${FADE}s`);
       root.style.setProperty('--route-delay', `${ROUTE_DELAY - FADE}s`);
       const box = el('div', 'route-box', root);
       el('h2', 'route-title', box, `SECTOR ${sector} · CHOOSE YOUR ROUTE`);
-      const row = el('div', 'route-cards', box);
+      const body = el('div', 'route-body', box);
+      const row = el('div', 'route-cards', body);
       cards.forEach((card, i) => {
         const button = el('button', 'route-card', row);
         button.type = 'button';
@@ -72,11 +110,15 @@ export function createRouteScreen(root, { onChoose }) {
         }
         button.addEventListener('click', () => choose(i));
       });
+      shopStrip(shop, body);
       el('p', 'route-hint', box, `CLICK A CARD OR PRESS 1–${cards.length}`);
       root.hidden = false;
     },
+    setShop,
     hide() {
       state = null;
+      wallet = null;
+      offers = [];
       root.hidden = true;
       root.replaceChildren();
     },

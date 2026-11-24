@@ -4,7 +4,7 @@ import { controlKeys, summaryRows } from '../src/ui/screens.js';
 
 const summary = (over = {}) => ({
   score: 4340, best: 9000, newBest: false, sector: 3, sectorsCleared: 2, kills: 14, credits: 654,
-  fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, assisted: false, ...over,
+  fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, spent: 0, assisted: false, ...over,
 });
 
 test("the controls list names the module keys of every slot a ship has, and the consumables' keys", () => {
@@ -26,6 +26,19 @@ test('the run summary lists the score, best, sectors, kills and the credits with
 
 test('credits from twists show when a twist paid any', () => {
   assert.deepEqual(summaryRows(summary({ credits: 744, fromTwists: 90 })).slice(-2), [['From chips', '+20'], ['From twists', '+90']]);
+});
+
+test('what the warp shop was paid shows when anything was, and a run that spent more than it earned shows a minus', () => {
+  assert.deepEqual(summaryRows(summary({ credits: 274, fromTwists: 90, spent: 470 })).slice(4), [
+    ['Credits earned', '+274'],
+    ['From score', '+434'],
+    ['From sectors', '+200'],
+    ['From chips', '+20'],
+    ['From twists', '+90'],
+    ['Warp shop', '−470'],
+  ]);
+  assert.deepEqual(summaryRows(summary({ credits: -346, spent: 1000 }))[4], ['Credits earned', '−346']);
+  assert.ok(!summaryRows(summary()).some(([label]) => label === 'Warp shop'), 'nothing spent, no line');
 });
 
 test('a new best is marked on the score', () => {
