@@ -2328,11 +2328,12 @@ export function createSim({
 
   /**
    * `amount` of damage of `kind` to rock `a`, which breaks at none left. A rock takes the raw amount; a derelict
-   * satellite meets the player's weapons as a structure does (the matchup table's structure class). Returns the hit's
+   * satellite meets the player's weapons as a structure does (the matchup table's structure class; their missiles
+   * and blasts reach it too, see collideOrdnance and burst). A hulk's or prop's sphere never breaks. Returns the hit's
    * matchup effect, or null.
    */
   function hurtRock(a, amount, byPlayer, kind) {
-    const m = a.satellite !== null && byPlayer && kind ? multiplier(kind, 'structure') : 1;
+    const m = a.satellite && byPlayer && kind ? multiplier(kind, 'structure') : 1;
     a.hp -= amount * m;
     if (a.hp <= 0) shatter(a, byPlayer);
     return m === 1 ? null : effectOf(m);
@@ -2406,8 +2407,8 @@ export function createSim({
    */
   function shatter(a, byPlayer = false) {
     a.alive = false;
-    emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius, satellite: a.satellite !== null });
-    if (a.satellite !== null) {
+    emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius, satellite: Boolean(a.satellite) });
+    if (a.satellite) {
       if (byPlayer) defeat('derelict');
       if (byPlayer) addPickup(derelictRng.chance(1 / DERELICT_HULL) ? 'hull' : 'credits', a.pos, sim.zero, false);
       rebuildObstacleGrid();
@@ -2987,7 +2988,19 @@ export function createSim({
     sim.ordnance.kill(o);
     emit({ type: 'burst', kind, pos: center.clone(), radius });
     blast(center, radius, damage, owner, damageKind);
-    if (owner === 'player') blastStructures(center, radius, damage, damageKind);
+    if (owner === 'player') {
+      blastStructures(center, radius, damage, damageKind);
+      blastDerelicts(center, radius, damage, damageKind);
+    }
+  }
+
+  /** A blast's damage to the derelict satellites in its radius, falling off as it does for a ship (to its surface). */
+  function blastDerelicts(center, radius, damage, kind = null) {
+    for (const a of asteroids) {
+      if (!a.alive || !a.satellite) continue;
+      const d = Math.max(0, a.pos.distanceTo(center) - a.radius);
+      if (d < radius) hurtRock(a, damage * (1 - (0.5 * d) / radius), true, kind);
+    }
   }
 
   const expireOrdnance = (o) => {
@@ -3068,7 +3081,8 @@ export function createSim({
    * Ordnance hunts the other side from its owner (the player's hunts enemies, an enemy's the player). Missiles
    * hit the first foe they pass within its radius plus MISSILE_FUSE; flak shells burst beside the first foe
    * they pass within their fuse; armed mines blow for a foe within their fuse. Rocks, hulks, props, structures and big
-   * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure. A
+   * bodies stop missiles and shells without being hurt by them, but for the player's missile on a structure or a
+   * derelict satellite. A
    * missile a flare lured has no foe left: an enemy one goes off on the player's flare (see soakOrdnance) or with it,
    * the player's goes with the elite's flare that took it.
    */
@@ -3119,7 +3133,7 @@ export function createSim({
           const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
           markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
           breachTarget(s, o.breachFactor, o.breachTime, at);
-        }
+        } else if (met.satellite && o.owner === 'player') hurtRock(met, o.damage, true, o.damageKind);
       }
     });
   }

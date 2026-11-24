@@ -162,21 +162,50 @@ test("each design's geometry and light sit inside the collision sphere, so what 
   }
 });
 
-test("your weapons meet a derelict as a structure: explosives hit it half again as hard; an enemy's shot, and a rock, take the raw amount", async () => {
+/** What a derelict (or, with `target` 'rock', a big rock) of seed 4's wreck field loses to `fire`, given the sim and it. */
+function lossTo(fire, target = 'satellite') {
+  const sim = createSim({ seed: 4, environment: 'wrecks' });
+  sim.invincible = true;
+  sim.enemies.length = 0;
+  const a = target === 'satellite' ? derelicts(sim)[0] : sim.asteroids.find((r) => !r.satellite && r.radius > 6);
+  const from = a.pos.clone().add(new Vector3(0, a.radius + 5, 0));
+  fire(sim, from);
+  for (let i = 0; i < 10; i++) sim.step(DT, controls(sim));
+  return a.hpMax - a.hp;
+}
+
+test("your weapons meet a derelict as a structure: your missiles, flak and mines hit it half again as hard; a bolt takes its kind's matchup", async () => {
   const { multiplier } = await import('../src/sim/matchups.js');
-  const hit = (owner, damageKind, target = 'satellite') => {
-    const sim = createSim({ seed: 4, environment: 'wrecks' });
-    sim.invincible = true;
-    const a = target === 'satellite' ? derelicts(sim)[0] : sim.asteroids.find((r) => !r.satellite && r.radius > 6);
-    const from = a.pos.clone().add(new Vector3(0, a.radius + 5, 0));
-    sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 2, owner, life: 1, radius: 0.6, damageKind });
+  const boost = multiplier('explosive', 'structure');
+  assert.ok(boost > 1);
+  const missile = (owner) => (sim, from) => sim.ordnance.spawn({ kind: 'missile', pos: from, vel: new Vector3(0, -300, 0), damage: 10, life: 1, owner, damageKind: 'explosive' });
+  const flak = (owner) => (sim, from) => sim.ordnance.spawn({ kind: 'flak', pos: from, vel: new Vector3(0, -300, 0), damage: 10, blast: 12, fuse: 6, life: 1, owner, damageKind: 'explosive' });
+  const bolt = (owner) => (sim, from) => sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 2, owner, life: 1, radius: 0.6, damageKind: 'energy' });
+  assert.ok(Math.abs(lossTo(missile('player')) - 10 * boost) < 1e-9, 'a missile that strikes one');
+  assert.ok(Math.abs(lossTo(flak('player')) - 10 * boost) < 1e-9, 'a flak shell bursting on one');
+  assert.equal(lossTo(bolt('player')), 2 * multiplier('energy', 'structure'));
+  assert.equal(lossTo(missile('enemy')), 0, "an enemy's missile stops on it, as on any rock");
+  assert.equal(lossTo(flak('enemy')), 0, "an enemy's burst never reaches it");
+  assert.equal(lossTo(bolt('enemy')), 2, "an enemy's bolt takes the raw amount");
+  assert.equal(lossTo(missile('player'), 'rock'), 0, 'a rock still stops a missile unhurt');
+  assert.equal(lossTo(flak('player'), 'rock'), 0, "nor does a burst break rocks");
+});
+
+test("a body grinding through a derelict breaks it, and it leaves nothing: no drop, no defeat", () => {
+  const sim = createSim({ seed: 4, environment: 'wrecks' });
+  sim.invincible = true;
+  const a = derelicts(sim)[0];
+  const drops = () => sim.pickups.filter((p) => p.alive).length;
+  const before = drops();
+  const coil = sim.spawnEnemy('coil', a.pos.clone()); // a leviathan's segment grinds the rocks it passes through
+  for (let i = 0; i < 5 && a.alive; i++) {
+    coil.flight.position.copy(a.pos);
+    coil.stun = 1e3;
     sim.step(DT, controls(sim));
-    return a.hpMax - a.hp;
-  };
-  assert.equal(hit('player', 'explosive'), 2 * multiplier('explosive', 'structure'));
-  assert.equal(hit('player', 'energy'), 2 * multiplier('energy', 'structure'));
-  assert.equal(hit('enemy', 'explosive'), 2);
-  assert.equal(hit('player', 'explosive', 'rock'), 2, 'a rock now takes a matchup');
+  }
+  assert.equal(a.alive, false, 'the coil did not break it');
+  assert.equal(drops(), before);
+  assert.equal(sim.defeated.derelict ?? 0, 0);
 });
 
 test('the Encounters tab has a Satellites section after Creatures, holding the derelict; breaking one with your fire counts it', async () => {

@@ -150,3 +150,7 @@ it), and add new deferred findings here in the PR that defers them.
 - Kits are drawn in wave order from one `kits` stream, so a lone elite in an early wave changes the twist wave's and the ace's kits for the same seed. Reproducible within a build; a fork per group would make each kit independent.
 - `.enc-elite` uses a literal white (#ffffff, rgba) rather than a CSS variable; it is meant to stay apart from the bosses' gold.
 - The arrival message replaces the wave's toast when a lone elite spawns in its wave's first step; the wave number stays in the phase line.
+
+## Space 1 (derelict satellites) review
+- Test gaps: the renderer's bookkeeping is untested (`asteroids.js` skipping derelicts in its counts and slots, `satellites.js` hiding a broken one, and the order of its lights). The lance's rock pass reaching a derelict is untested; it is the same `hurtRock` call a bolt makes.
+- A derelict breaking still throws debris at half its radius beside its sparks; check in play that it reads as cracking open rather than as a rock breaking.

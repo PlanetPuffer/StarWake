@@ -1,5 +1,6 @@
 // The encounters: the enemies and breakable structures the dock's Encounters tab lists, and the record of how many
-// of each you have destroyed. A defeat is a player kill or a structure brought down; a boss counts when the boss
+// of each you have destroyed. A defeat is a player kill, a structure brought down or a derelict satellite your fire
+// broke open; a boss counts when the boss
 // itself dies (its parts are described in its entry, never counted on their own).
 
 /** The sections of the Encounters tab, in order, and the ids in each. */
