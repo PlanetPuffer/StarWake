@@ -159,6 +159,7 @@ test('a mine tender is a moored structure: hull 160, shield 30, and it never fir
 test('a tender keeps a shell of its mines round itself: one every TENDER_EVERY, each at rest TENDER_SHELL out, at most TENDER_MINES', async () => {
   const { TENDER_EVERY, TENDER_MINES } = await import('../src/sim/ai.js');
   const { TENDER_SHELL } = await import('../src/sim/world.js');
+  const { ROLE_RADIUS } = await import('../src/gen/shipplan.js');
   const sim = sectorSim(5);
   sim.player.flight.position.set(0, 0, 900); // far from the shell, so nothing sets a mine off
   const tender = sim.spawnEnemy('tender', new Vector3(0, 0, -400));
@@ -170,7 +171,10 @@ test('a tender keeps a shell of its mines round itself: one every TENDER_EVERY, 
   assert.equal(mines.length, TENDER_MINES);
   for (const o of mines) {
     const d = o.pos.distanceTo(tender.flight.position);
-    if (o.vel.length() < 0.5) assert.ok(d >= TENDER_SHELL[0] - 1 && d <= TENDER_SHELL[1] + 1, `a mine at rest ${d.toFixed(1)} out`);
+    if (o.vel.length() < 0.5) {
+      assert.ok(d >= TENDER_SHELL[0] - 1 && d <= TENDER_SHELL[1] + 1, `a mine at rest ${d.toFixed(1)} out`);
+      assert.ok(d - o.blast > ROLE_RADIUS.tender[1], `a mine at rest ${d.toFixed(1)} out: its blast reaches the largest tender's hull`);
+    }
   }
   assert.ok(mines.filter((o) => o.vel.length() < 0.5).length >= TENDER_MINES - 2, 'its shell never came to rest');
 });
@@ -290,10 +294,4 @@ test("a placed hostile satellite's hull stands clear of every rock's drawn reach
     }
   }
   assert.ok(seen > 30, `${seen} placed`);
-});
-
-test("a tender's shell of mines comes to rest outside its hull", async () => {
-  const { TENDER_SHELL } = await import('../src/sim/world.js');
-  const { ROLE_RADIUS } = await import('../src/gen/shipplan.js');
-  assert.ok(TENDER_SHELL[0] > ROLE_RADIUS.tender[1] * 4, 'the nearest mine at rest sits well out from the largest tender');
 });

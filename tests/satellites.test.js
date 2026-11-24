@@ -244,6 +244,6 @@ test("the derelict's entry quotes a middling one, radius 14 (the middle of 8 to 
   assert.equal(encounterFacts('derelict').hull, Math.round(rockHp(14)));
   for (let k = 0; k < SATELLITE_DESIGNS.length; k++) {
     const { radius } = encounterModel('derelict', k);
-    assert.ok(radius > 10 && radius < 17, `design ${k}: radius ${radius.toFixed(2)}`); // its box's sphere, a little past 14
+    assert.ok(radius > 10 && radius < 17, `design ${k}: radius ${radius.toFixed(2)}`); // its box's sphere: 12 to a little past 14 by design
   }
 });
