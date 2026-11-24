@@ -28,7 +28,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, createHud, DOME_DOWN_TEXT, enemyLock, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, eliteText, createHud, DOME_DOWN_TEXT, enemyLock, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -182,6 +182,7 @@ function route(ev) {
       audio.waveHorn();
       break;
     case 'bounty': hud.message(bountyText(ev), 2.5); break;
+    case 'eliteArrive': hud.message(eliteText(ev), 2.5); break;
     case 'sectorClear': hud.message(`${BOSS_NAMES[ev.role]} DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
     case 'bossWarning':
       hud.message(`WARNING · ${BOSS_NAMES[ev.role]} INBOUND`, BOSS_DELAY);
@@ -636,7 +637,8 @@ function openLoadout() {
   if (mode !== 'paused') return;
   screens.hide();
   const defeated = addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated));
-  dock.open({ progress: { ...progress, defeated }, loadout, midRun: true, tab: 'loadout' });
+  const elites = addDefeats(progress.elites, addDefeats(run.elites, sim.elites));
+  dock.open({ progress: { ...progress, defeated, elites }, loadout, midRun: true, tab: 'loadout' });
 }
 screens.setQuality(gfx.quality);
 screens.setMuted(audio.muted);

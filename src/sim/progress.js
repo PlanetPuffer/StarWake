@@ -4,7 +4,7 @@
 // an older build or be garbage, so mergeProgress repairs it field by field, as mergeLoadout does.
 import { ITEMS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS, mergeLoadout } from './loadout.js';
-import { mergeDefeats } from './encounters.js';
+import { mergeDefeats, mergeElites } from './encounters.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship'];
 export const SHIPS = {
@@ -53,13 +53,13 @@ export function startingProgress(shipSeed) {
   return {
     credits: 0, best: 0, shipSeed, ships: ['wayfarer'], ship: 'wayfarer',
     tracks: { hull: MIN_LEVEL, engines: MIN_LEVEL, boost: MIN_LEVEL }, items: { ...STARTING_ITEMS },
-    secondarySlots: 1, moduleSlots: 1, defeated: {},
+    secondarySlots: 1, moduleSlots: 1, defeated: {}, elites: {},
   };
 }
 
-/** Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters you have defeated. */
+/** Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated. */
 export function resetProgress(progress, shipSeed) {
-  return { ...startingProgress(shipSeed), defeated: { ...progress.defeated } };
+  return { ...startingProgress(shipSeed), defeated: { ...progress.defeated }, elites: { ...progress.elites } };
 }
 
 export const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -95,6 +95,7 @@ export function mergeProgress(saved, shipSeed) {
     secondarySlots: cleanCount(src.secondarySlots, MAX_SECONDARY_SLOTS),
     moduleSlots: cleanCount(src.moduleSlots, MAX_MODULE_SLOTS),
     defeated: mergeDefeats(src.defeated),
+    elites: mergeElites(src.elites),
   };
 }
 

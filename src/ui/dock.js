@@ -15,7 +15,7 @@ import { createPreview } from '../render/preview.js';
 import { encounterDesigns, encounterModel } from '../render/encountermodel.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, editLoadout, loadoutRows } from './loadout.js';
-import { SLOT_GROUPS, blueprintSlots, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey } from './dockmodel.js';
+import { SLOT_GROUPS, blueprintSlots, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
 const PIN_GAP = 40;    // px between the centres of labels stacked on one side of the blueprint
@@ -242,6 +242,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       const chip = el('span', 'enc-color', traits, `${f.color.name} lights · ${f.color.meaning}`);
       chip.style.setProperty('--type', `#${f.color.hex.toString(16).padStart(6, '0')}`);
     }
+    const elite = eliteBadge(f, progress.elites);
+    if (elite) el('span', 'enc-trait enc-elite', traits, elite.badge);
     el('p', 'enc-desc', card, f.description);
     el('h4', null, card, 'Weaknesses');
     drawWeaknesses(card, f.weaknesses);
@@ -251,10 +253,14 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       el('span', 'dock-stat-label', stat, label);
       el('span', 'enc-stat-value', stat, String(value));
     }
-    const from = f.found.from > 1 && f.section !== 'Bosses' ? ` · from sector ${f.found.from}` : ''; // a boss's names its sectors
     el('h4', null, card, 'Found');
-    el('p', 'enc-desc', card, `${f.found.places.join(' · ')}${from}`);
+    el('p', 'enc-desc', card, foundLine(f));
     el('p', 'enc-tip', card, `Tip: ${f.tip}`);
+    if (elite) {
+      el('h4', null, card, 'Elites');
+      el('p', 'enc-desc', card, elite.carries);
+      el('p', 'enc-tip', card, `Tip: ${elite.tip}`);
+    }
     if (!f.parts.length) return;
     el('h4', null, card, 'Parts');
     for (const p of f.parts) {

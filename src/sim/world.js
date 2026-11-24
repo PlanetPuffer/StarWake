@@ -47,7 +47,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
-  'glint', 'lockWarn', 'empWind', 'kitModule',
+  'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -426,7 +426,9 @@ export function createSim({
   }
 
   const waves = sector && stage !== 'orbit'
-    ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, { planet: sector.planet === true, twist, kitRng: createRng(seed).fork('kits') })
+    ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
+      planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
+    })
     : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
@@ -445,6 +447,8 @@ export function createSim({
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
+    elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)
+    waves,        // the sector's waves as planned (see planWaves); read only
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     lastSeen: startPoint.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
     kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
@@ -1233,6 +1237,7 @@ export function createSim({
     if (byPlayer) {
       sim.kills++;
       defeat(ship.role);
+      if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
       scoreKill(ship);
       if (ship.kit) addPickup('credits', ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
       else dropFrom(ship);
@@ -2508,7 +2513,12 @@ export function createSim({
     queue = waves[index].map((g) => ({ ...g }));
     const ambush = index === 0 && twist === 'ambush';
     if (ambush) sim.firstContact = false;
-    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: queue.some((g) => g.elite) });
+    emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: twistWave(index) });
+  }
+
+  /** Wave `index` is the elite twist's, every group of it elite (a lone elite in any other wave makes it none). */
+  function twistWave(index) {
+    return twist === 'elite' && index === waves.length - 1;
   }
 
   function clearWave() {
@@ -2585,6 +2595,7 @@ export function createSim({
         }
         if (next.kit) armKit(e, next.kit);
       }
+      if (group.length > 0 && next.elite && !twistWave(sim.waveIndex)) emit({ type: 'eliteArrive', role: next.role }); // a lone elite
       next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
       if (next.count <= 0) queue.shift();
     }

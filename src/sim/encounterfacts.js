@@ -1,6 +1,6 @@
 // The Encounters tab's entries. Each encounter's name, what it is, how it fights and a tip are written here; its stats,
-// weaknesses, places and parts are read from the game's own tables. Only the dock reads these: the record of defeats
-// (encounters.js) stays free of the sim, so the save layer never loads it.
+// weaknesses, places and parts are read from the game's own tables. Only the UI reads these (the dock, and the HUD for a
+// role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
 import { createRng } from '../core/rng.js';
 import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { typeColor } from '../gen/palettes.js';
@@ -10,7 +10,9 @@ import { ROLE_STATS } from './ai.js';
 import { bossParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { PLANET_FROM, bossPool, roleMix } from './run.js';
+import { ELITE_FROM, PLANET_FROM, bossPool, roleMix } from './run.js';
+import { ITEMS } from './arsenal.js';
+import { KITS, KIT_MODULES } from './kits.js';
 import { POINTS } from './world.js';
 
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
@@ -184,6 +186,27 @@ function foundOf(id, section) {
   return { from, places: [...envs.map((e) => ENVIRONMENT_NAMES[e]), ...(id === 'mimic' ? ['Lying dormant on planet surfaces'] : [])] };
 }
 
+/** `ids` by item name, lower case, as "a, b or c". */
+function orList(ids) {
+  const names = ids.map((id) => ITEMS[id].name.toLowerCase());
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0];
+}
+
+const ELITE_TIP = 'An elite with flares throws them as your missile closes: spend one missile to draw a throw, or use guns, the lance or an EMP, which douses its flares.';
+const EMP_TIP = ' Its EMP wipes a missile closing on it while you are outside its reach.';
+
+/**
+ * What a kit role's elites are, null for any other: from which sector a lone one joins a wave, what they may carry
+ * (read from KITS: the primary, the secondary, then the module; overdrive only with a primary) and a tip.
+ */
+function eliteOf(id) {
+  if (!Object.hasOwn(KITS, id)) return null;
+  const { primary, secondaries } = KITS[id];
+  const modules = KIT_MODULES.filter((m) => m !== 'overdrive' || primary.length > 0);
+  const carries = [primary, secondaries, modules].filter((ids) => ids.length > 0).map(orList).join('; ');
+  return { from: ELITE_FROM, carries, tip: ELITE_TIP + (secondaries.includes('emp') ? EMP_TIP : '') };
+}
+
 /** A boss's kinds of part, in the order the sim adds them (see bossparts.js); each with what it is and its weaknesses. */
 function partsOf(id) {
   const roles = [...new Set(bossParts(planShip(createRng(0), id), 0).map((p) => p.role))];
@@ -193,7 +216,7 @@ function partsOf(id) {
 /**
  * Everything the Encounters tab shows about `id`: its name, description and tip; its class, traits, type colour (null
  * for none) and base hull, shield and points; its weaknesses layer by layer (the matchup table's); where it is found
- * and from which sector; and for a boss, its parts.
+ * and from which sector; for a boss, its parts; and for a kit role, its elites (see eliteOf).
  */
 export function encounterFacts(id) {
   if (!isEncounter(id)) throw new Error(`unknown encounter '${id}'`);
@@ -203,5 +226,6 @@ export function encounterFacts(id) {
   return {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield, points: stats.points,
     weaknesses: weaknessesOf(stats), found: foundOf(id, section), parts: section === 'Bosses' ? partsOf(id) : [],
+    elite: eliteOf(id),
   };
 }

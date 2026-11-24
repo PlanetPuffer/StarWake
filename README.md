@@ -75,7 +75,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   **ambush** skips the quiet arrival and brings the first wave in from both
   sides at once (+25%); a **bounty** sends a named ace with four times the hull,
   a stronger kit and a bulwark or nova shield, marked in red, that pays 100
-  credits plus 100 per sector when you shoot it down. Elites and aces wear
+  credits plus 100 per sector when you shoot it down. From sector 4 any
+  wave may also bring one lone elite (more often each sector, up to 60% of
+  waves from sector 7), named as it arrives. Elites and aces wear
   white wingtip strobes, their kit is named under the target bracket, a red
   chevron marks one locking onto you, and each drops a credit chip and scores
   double (an ace triple); a **salvage field** doubles the drops and drifts
@@ -106,7 +108,8 @@ the ship, in flight too. Changes apply at launch, or at the next sector once
 you are flying. Its **Encounters** tab lists every enemy and breakable
 structure, each ??? until you have destroyed one, then what it is, the colour
 of its lights (each enemy type has one, by what it does), its weaknesses and
-where it is found. **Reset progress** asks before it clears
+where it is found; a raider's entry gains an Elite badge once you shoot down
+one of its elites. **Reset progress** asks before it clears
 everything but your encounters. Progress and the loadout are saved in the
 browser.
 

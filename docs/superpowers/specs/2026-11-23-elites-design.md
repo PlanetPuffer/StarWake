@@ -279,3 +279,15 @@ What changes against the design above:
   - Repair patches the hull once it is down to half.
 - **Flares on the hull:** the HUD kit line's pips are the tell. *(Builder's call:)* no hull pods; the strobes already
   mark the elite.
+
+## Amendment: delivery 3, the builder's calls (2026-11-23)
+
+- **Its own stream.** The lone elite is drawn from the sector seed's own `elites` fork, as kits are from `kits`, so a
+  wave's roster never shifts: the pick only marks a ship. It is never the bounty's ace, though the two may share a wave.
+- **The odds** are per wave, rolled for every wave from sector 4, the elite twist's wave included (its roll is spent
+  and ignored, so the other waves' draws do not depend on the twist).
+- **The record** counts every kitted ship you shoot down, aces too, since an ace is an elite (see above). It keeps the
+  Ships section's ids, which are exactly the kit roles.
+- **The tip** sits under the badge, in an Elites part of the entry, beside what its elites carry: one tip for every kit
+  role, with a line more for those whose elites may carry an EMP. Each role's own tip is unchanged.
+- **The arrival message** replaces the wave's when both come in one step. The wave number stays in the phase line.
