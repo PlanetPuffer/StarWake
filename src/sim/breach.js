@@ -32,6 +32,9 @@ export function stepBreach(b, dt) {
   if (b.shrug > 0) b.shrug = Math.max(0, b.shrug - dt);
 }
 
+/** Whether breach `b` holds now. */
+export const breached = (b) => b.left > 0;
+
 /** What the player's hits on the target are multiplied by. */
 export const breachFactor = (b) => (b.left > 0 ? b.factor : 1);
 

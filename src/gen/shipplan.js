@@ -14,7 +14,7 @@ export const ROLE_RADIUS = {
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4],
-  leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
+  barbshell: [3.2, 4], leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
@@ -1164,6 +1164,26 @@ function needlefinDesign(r) {
 }
 
 /**
+ * A barbshell: two smooth valves closed over glowing flesh, a row of lit eyes along the lips between them and spines
+ * round the lower lip. The upper valve is `hinged` at the back, where tufts of byssus thread trail to whatever it
+ * clamps to; its mouth (the gun point, where its barbs leave) is the front of the lips.
+ */
+function barbshellDesign(r) {
+  const L = r.range(2.3, 2.7), W = L * r.range(0.85, 1), H = L * 0.3;
+  const parts = [
+    part('valve', 'sphere', [W, H, L], [0, -H * 0.3, 0]),
+    part('valve', 'sphere', [W, H, L], [0, H * 0.3, 0], { hinged: true }),
+    part('flesh', 'sphere', [W * 0.8, H * 0.7, L * 0.8], [0, 0, -L * 0.05], { material: 'glow' }),
+  ];
+  for (const a of [0.35, 0.8, 1.25]) {
+    parts.push(part('spine', 'cone', [0.12, 0.12, 0.45], [(W / 2) * Math.sin(a), -H * 0.15, (-L / 2) * Math.cos(a)], { rot: [0, -a, 0], mirror: true, material: 'accent' }));
+    parts.push(spot(0.1, [(W / 2 - 0.12) * Math.sin(a * 0.7), 0, (-L / 2 + 0.12) * Math.cos(a * 0.7)], { mirror: true }));
+  }
+  for (const x of [0, 0.2]) parts.push(part('byssus', 'cylinder', [0.1, 0.1, 0.8], [x * W, -H * 0.2, L * 0.55], { mirror: x > 0, material: 'dark' }));
+  return { design: 'barbshell', parts, engines: [], guns: [[0, 0, -L / 2]], hinge: [0, H * 0.3, L * 0.45] };
+}
+
+/**
  * A veilwing: a broad glider, a slim body under swept wings spanning twice its length or more, a trailing tail, and
  * rows of markings along the wings (they flare before it rakes).
  */
@@ -1191,7 +1211,7 @@ const DESIGNS = {
   sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   dreadnought: [dreadnoughtDesign], vent: [ventDesign],
-  leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign],
+  leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
@@ -1211,7 +1231,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  */
 export function planShip(rng, role, radius = null, loadout = null) {
   const built = rng.pick(DESIGNS[role])(rng);
-  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints } = built;
+  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -1244,5 +1264,6 @@ export function planShip(rng, role, radius = null, loadout = null) {
     ...(emitter && { emitter: scale3(emitter, s) }),
     ...(body && { body, nodes }),
     ...(foot !== undefined && { foot: foot * s }),
+    ...(hinge && { hinge: scale3(hinge, s) }),
   };
 }

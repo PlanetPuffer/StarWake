@@ -5,7 +5,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
-import { planShip } from '../gen/shipplan.js';
+import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
 import { isEncounter } from './encounters.js';
@@ -19,10 +19,10 @@ import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
-import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from './breach.js';
+import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { aiControls, createAiState, createShoal, dormant, leadTarget, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS } from './ai.js';
+import { aiControls, clamped, createAiState, createShoal, dormant, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { createFlares } from './flares.js';
@@ -87,7 +87,7 @@ export const POINTS = Object.freeze({
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -253,6 +253,18 @@ export const VEIL_NEAR = 90;   // a veiled veilwing this close to the player sho
 const RAKE_GAP = 2;            // a raking veilwing this close to the hull rakes it, once a pass…
 export const RAKE_DAMAGE = 22; // …for this (times the damage scale)…
 const RAKE_SHOVE = 35;         // …shoving the player this fast
+const PERCH_ROCK = 16;         // a barbshell clamps to a hulk or a rock this big or bigger…
+const PERCH_RANGE = [200, 650]; // …this far from the player (to its surface)…
+const PERCH_LEAN = 0.8;        // …its mouth toward them, leaning off by a random unit vector this long (at most asin 0.8, 53°);
+const PERCH_LIFT = 0.25;       // it sits this share of its radius off the surface,
+const PERCH_TRIES = 16;        // clear of every other obstacle and barbshell, in this many tries
+export const SHELL_TAKES = 0.25; // shut and unbreached, a barbshell's shell takes this share of any damage
+export const BARB_COUNT = 5;   // a barbshell's volley: this many barbs…
+const BARB_FAN = 6 * DEG;      // …this far apart…
+export const BARB_SPEED = 120; // …this fast…
+const BARB_LIFE = 5;           // …for this long…
+export const BARB_DAMAGE = 8;  // …each hurting for this (times the damage scale)
+const BARB_RADIUS = 0.9;       // …and this big (a bolt is 0.6)
 const JAWS_GAP = 3;            // a charging leviathan's head bites a player this close (past both radii)…
 const JAWS_DAMAGE = 30;        // …for this (times the sector's damage scale)…
 const JAWS_SHOVE = 45;         // …shoving them this fast
@@ -578,6 +590,7 @@ export function createSim({
       const look = rng.int(0, 0xffffffff);
       const at = position ?? (ROLE_STATS[role].disguised ? findLurk() : undefined); // a disguised creature lurks ahead
       if (role === 'needlefin') return spawnShoal(at, quaternion, look);
+      if (role === 'barbshell' && !position) return spawnBarbshell(look);
       const lead = sim.spawnEnemy(role, at, quaternion, look);
       if (!lead) return [];
       const group = [lead];
@@ -757,7 +770,7 @@ export function createSim({
       m.flight.velocity.set(0, 0, 0);
     }
     sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false } : null;
-    const air = surfaceMix().filter(([role]) => role !== 'mimic');
+    const air = surfaceMix().filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;
@@ -1242,6 +1255,55 @@ export function createSim({
     return null;
   }
 
+  /**
+   * A barbshell clamped to a perch (see findPerch), sat PERCH_LIFT of its radius off the perch's surface, its mouth out
+   * from it; with no perch in reach, loose at a spawn point. Unless MAX_ENEMIES already fly.
+   */
+  function spawnBarbshell(look) {
+    const perch = findPerch();
+    if (!perch) {
+      const e = sim.spawnEnemy('barbshell', undefined, undefined, look);
+      return e ? [e] : [];
+    }
+    const { on, normal } = perch;
+    const e = sim.spawnEnemy('barbshell', on.pos.clone().addScaledVector(normal, on.radius), new Quaternion(), look);
+    if (!e) return [];
+    const f = e.flight;
+    f.position.copy(on.pos).addScaledVector(normal, on.radius + PERCH_LIFT * e.radius);
+    lookRotation(on.pos, f.position, f.quaternion);
+    f.velocity.set(0, 0, 0);
+    f.throttle = 0;
+    e.ai.perch = on;
+    return [e];
+  }
+
+  /**
+   * A barbshell's perch: a hulk's sphere, or a rock (not a derelict) of PERCH_ROCK or more, PERCH_RANGE from the
+   * player, and the way out from it its mouth faces: toward the player, leant off at random by up to PERCH_LEAN. The
+   * spot is inside the arena, out of the bodies' heat and clear of every other obstacle
+   * and barbshell by its largest radius. Null if none in reach has room in PERCH_TRIES.
+   */
+  function findPerch() {
+    const center = player.alive ? player.flight.position : startPoint;
+    const reach = (o) => o.pos.distanceTo(center) - o.radius;
+    const perches = [...hulks, ...asteroids.filter((a) => a.alive && !a.satellite && a.radius >= PERCH_ROCK)]
+      .filter((o) => reach(o) >= PERCH_RANGE[0] && reach(o) <= PERCH_RANGE[1]);
+    const r = ROLE_RADIUS.barbshell[1];
+    for (let i = 0; i < PERCH_TRIES && perches.length > 0; i++) {
+      const on = perches[rng.int(0, perches.length - 1)];
+      const toward = center.clone().sub(on.pos).normalize();
+      const normal = randomUnit(rng, new Vector3()).multiplyScalar(PERCH_LEAN).add(toward).normalize();
+      const at = on.pos.clone().addScaledVector(normal, on.radius + PERCH_LIFT * r);
+      if (at.length() > BOUNDARY_RADIUS - 100 || bodies.some((b) => b.pos.distanceTo(at) < b.radius * STAR_HEAT_RANGE + 50)) continue;
+      _near.length = 0;
+      obstacleGrid.query(at, r, _near);
+      if (_near.some((o) => o !== on && o.alive && o.pos.distanceTo(at) < o.radius + r)) continue;
+      if (sim.enemies.some((e) => e.alive && e.role === 'barbshell' && e.flight.position.distanceTo(at) < e.radius + r)) continue;
+      return { on, normal };
+    }
+    return null;
+  }
+
   /** The room under MAX_ENEMIES a group of `count` `role` takes: a needlefin group is a whole shoal. */
   const roomFor = (role, count) => (role === 'needlefin' ? SHOAL_SIZE / FINS_PER_SLOT : count);
 
@@ -1419,7 +1481,8 @@ export function createSim({
   /**
    * Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). `kind` is the
    * player's weapon's kind of damage (see matchups.js), null for untyped damage; the player has no class, so any
-   * damage to the player is untyped. The player's damage to a breached enemy is multiplied by its breach.
+   * damage to the player is untyped. The player's damage to a breached enemy is multiplied by its breach. A shut
+   * barbshell's shell (see shut) takes SHELL_TAKES of any damage, and the hit reads weaker for it.
    */
   function hurt(ship, amount, hitPos, fromDir, byPlayer, kind = null) {
     if (!ship.alive) return;
@@ -1430,11 +1493,12 @@ export function createSim({
       return;
     }
     const mult = ship === player || !kind ? UNTYPED : { shield: multiplier(kind, 'shield'), hull: multiplier(kind, classOf(ship.role)) };
-    const effect = effectOf(ship.dmg.shield > 0 ? mult.shield : mult.hull); // by the layer the hit lands on first
+    const shelled = shut(ship) ? SHELL_TAKES : 1;
+    const effect = effectOf((ship.dmg.shield > 0 ? mult.shield : mult.hull) * shelled); // by the layer the hit lands on first
     const warded = ship.wardedBy !== null;
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
-    const breached = byPlayer ? breachFactor(ship.breach) : 1; // the player is never breached
-    const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * breached, mult);
+    const boost = byPlayer ? breachFactor(ship.breach) : 1; // the player is never breached
+    const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * shelled * boost, mult);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0, effect });
     if (ship === player) {
@@ -1444,6 +1508,9 @@ export function createSim({
     REVEALS[ship.role]?.(ship, byPlayer);
     if (r.destroyed) destroy(ship, byPlayer);
   }
+
+  /** A barbshell whose shell is shut: closed, and not breached (a breach lets damage through it while it holds). */
+  const shut = (ship) => ship.role === 'barbshell' && ship.ai.mode === 'shut' && !breached(ship.breach);
 
   /** A leech's drain on the player: damage like a hit, but with no hit flash or sound every step. */
   function drain(amount) {
@@ -1830,6 +1897,29 @@ export function createSim({
     if (fired) emit({ type: 'shot', owner: 'enemy', id: ship.id, weapon: ship.kit.primary.id, pos: _v.clone(), dir: _n.clone() });
   }
 
+  /**
+   * A barbshell's volley: BARB_COUNT barbs from its mouth at BARB_SPEED, fanned BARB_FAN apart across the player's path
+   * about its aim at where they will be (straight out of its mouth if that is behind it).
+   */
+  function volley(ship) {
+    const f = ship.flight, t = enemyAim(sim);
+    const from = muzzle(ship, 0, new Vector3());
+    const out = forwardOf(f.quaternion, new Vector3());
+    const aim = (leadTarget(from, t.position, t.velocity, BARB_SPEED, new Vector3()) ?? t.position.clone()).sub(from).normalize();
+    if (!(aim.dot(out) > 0)) aim.copy(out);
+    const across = t.velocity.clone().projectOnPlane(aim); // the way their path runs past the aim…
+    if (across.lengthSq() < 1) rightOf(f.quaternion, across).projectOnPlane(aim); // …or the shell's own side
+    if (across.lengthSq() < 1e-6) upOf(f.quaternion, across).projectOnPlane(aim);
+    across.normalize();
+    const dir = new Vector3();
+    for (let i = 0; i < BARB_COUNT; i++) {
+      const a = (i - (BARB_COUNT - 1) / 2) * BARB_FAN;
+      dir.copy(aim).multiplyScalar(Math.cos(a)).addScaledVector(across, Math.sin(a)).multiplyScalar(BARB_SPEED).add(f.velocity);
+      sim.projectiles.spawn({ pos: from, vel: dir, damage: BARB_DAMAGE * sim.difficulty.damage, owner: 'enemy', life: BARB_LIFE, radius: BARB_RADIUS, kind: 'barb' });
+    }
+    emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: from.clone(), dir: aim.clone() });
+  }
+
   /** One of an enemy kit primary's projectiles, from `pos` along `dir`. */
   function spawnEnemyBolt(ship, pos, dir, shot) {
     _w.copy(dir).multiplyScalar(shot.speed).add(ship.flight.velocity);
@@ -2004,6 +2094,7 @@ export function createSim({
     launch: launchEnemyMissiles,
     lob: lobMine,
     tend: tendMine,
+    volley,
     lance: (ship) => { // a beam tower's burn starts: its line as it stands
       traceTower(ship);
       emit({ type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'enemy' });
@@ -2027,9 +2118,9 @@ export function createSim({
 
   /**
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
-   * leech, a dormant mimic.
+   * leech, a dormant mimic, a clamped barbshell.
    */
-  const anchored = (e) => e.mount !== null || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || (e.role === 'leech' && e.ai.mode === 'latched');
+  const anchored = (e) => e.mount !== null || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || (e.role === 'leech' && e.ai.mode === 'latched');
 
   /**
    * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
@@ -2740,8 +2831,9 @@ export function createSim({
       const ambush = sim.waveIndex === 0 && twist === 'ambush';
       sim.spawnTimer = ambush ? AMBUSH_GAP : rng.range(...(sim.calls ? RELAY_GAP : GROUP_GAP));
       if (sim.calls) flashCallers();
-      const ahead = ambush ? findFlank(ambushSide *= -1) : sim.firstContact ? findSpawnAhead() : null;
-      sim.firstContact = false;
+      const perches = next.role === 'barbshell'; // it finds its own perch, and leaves first contact to the next group
+      const ahead = perches ? null : ambush ? findFlank(ambushSide *= -1) : sim.firstContact ? findSpawnAhead() : null;
+      if (!perches) sim.firstContact = false;
       const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion);
       const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
       for (const e of group) {

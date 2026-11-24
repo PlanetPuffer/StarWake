@@ -7,7 +7,7 @@ export function createProjectiles(max = 400) {
     // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
     index, serial: 0, active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     damage: 0, owner: 'player', life: 0, radius: 0,
-    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun) or slug (rail driver)
+    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver) or barb (a barbshell's)
     pierce: 1,    // ships it may still hit before it stops
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     hits: [],     // ids of the ships it has hit, so a piercing slug hurts each one once

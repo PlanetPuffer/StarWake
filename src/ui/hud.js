@@ -20,12 +20,16 @@ import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 
-/** An enemy whose edge arrow warns of danger: one charging, aiming, lunging or about to rake. */
+/** An enemy whose edge arrow warns of danger: one charging, aiming, lunging, about to rake or opening to fire. */
 export function dangerous(e) {
   const { mode } = e.ai;
   return e.role === 'rammer' || (e.role === 'sniper' && mode === 'aim') || (e.role === 'dreadnought' && mode !== 'idle')
-    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide');
+    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide')
+    || (e.role === 'barbshell' && mode === 'tell');
 }
+
+/** How far off an enemy's edge arrow still shows: ARROW_RANGE, or any distance for a barbshell, which may never come to you. */
+export const arrowRange = (e) => (e.role === 'barbshell' ? Infinity : ARROW_RANGE);
 
 /**
  * Edge arrows in the pool: one for every flier the field can hold, MAX_ENEMIES of room, the fins of MAX_SHOALS full
@@ -680,7 +684,7 @@ export function createHud(root) {
         const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
-        if (!onScreen(s, width, height) && at.distanceTo(me.position) < ARROW_RANGE && p.alive) {
+        if (!onScreen(s, width, height) && at.distanceTo(me.position) < arrowRange(e) && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
           arrow.classList.toggle('arrow-danger', dangerous(e));
