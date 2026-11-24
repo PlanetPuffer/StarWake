@@ -240,15 +240,16 @@ test('the descent planet is marked from arrival, shut until the wave is down', (
 // ---- Twists ----
 
 test('a twist is tagged under the phase line while its sector lasts', () => {
-  const tag = (twist, enemies = []) => twistTag({ twist, enemies });
+  const tag = (twist, enemies = [], aceDue = false) => twistTag({ twist, enemies, aceDue });
   assert.equal(tag(null), '');
   assert.equal(tag('ion'), 'ION STORM · +40%');
   assert.equal(tag('elite'), 'ELITE WAVE · +35%');
   assert.equal(tag('ambush'), 'AMBUSH · +25%');
   assert.equal(tag('salvage'), 'SALVAGE FIELD');
-  assert.equal(tag('bounty'), 'BOUNTY', 'before the ace comes');
+  assert.equal(tag('bounty', [], true), 'BOUNTY', 'before the ace comes');
   assert.equal(tag('bounty', [{ ace: 'VEX', alive: true }]), 'BOUNTY · VEX');
-  assert.equal(tag('bounty', [{ ace: 'VEX', alive: false }]), 'BOUNTY', 'down, but not by you');
+  assert.equal(tag('bounty', [{ ace: 'VEX', alive: false }]), '', 'down, but not by you: no bounty is due');
+  assert.equal(tag('bounty'), '', 'a leg the ace was never due in (the orbit, after the space leg)');
   assert.equal(twistTag({ twist: 'bounty', enemies: [], bounty: 300 }), 'BOUNTY PAID · +300 CREDITS', 'shot down: what it paid stays up, whatever message follows the kill');
 });
 

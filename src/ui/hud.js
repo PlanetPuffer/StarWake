@@ -208,8 +208,9 @@ export const radarText = (sim) => (sim.radar ? 'RADAR ACTIVE' : '');
 
 /**
  * The tag under the phase line for the sector's twist, '' with none: its name and what it pays if cleared, a bounty's
- * ace by name while it flies and what it paid once you shot it down (so that stays up whatever message follows the
- * kill), and a salvage field's name alone (its help is its reward).
+ * name while its ace is due and the ace by name while it flies, what it paid once you shot it down (so that stays up
+ * whatever message follows the kill) and nothing once it is gone otherwise or in a leg it never flew in, and a
+ * salvage field's name alone (its help is its reward).
  */
 export function twistTag(sim) {
   const t = sim.twist;
@@ -217,7 +218,7 @@ export function twistTag(sim) {
   if (t === 'bounty') {
     if (sim.bounty > 0) return `BOUNTY PAID · +${sim.bounty} CREDITS`;
     const ace = liveAce(sim);
-    return ace ? `BOUNTY · ${ace.ace}` : 'BOUNTY';
+    return ace ? `BOUNTY · ${ace.ace}` : sim.aceDue ? 'BOUNTY' : '';
   }
   return TWISTS[t].reward ? `${TWISTS[t].name} · ${pct(t)}` : TWISTS[t].name;
 }

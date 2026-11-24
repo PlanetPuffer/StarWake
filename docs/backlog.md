@@ -25,9 +25,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Routes, part 2 (twists)
 
-- The bounty tag goes stale: on a planet sector's orbit leg (the ace flew in the space leg) it reads `BOUNTY` again, and
-  after an ace killed by something other than you it reads `BOUNTY` for the rest of the sector. Show it only while the
-  ace is still due, carrying "paid or gone" across legs.
 - Debug `T` (like `Shift+N`) rebuilds a planet sector from its space leg on a run that already holds the earlier
   legs' score, kills, chips and bounty, so they count twice (the run is marked assisted).
 - Balance to watch: an elite wave has fewer kills, so less score for its reward to multiply; an ace can take its role
