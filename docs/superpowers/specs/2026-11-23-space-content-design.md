@@ -494,11 +494,12 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
   most 3 by sector 6 and at most 4 by sector 10, and at most 2 at level 5 through sector 10**. The count is taken at
   the seeker's own pace (lock, release, lock again as soon as a charge is there), with the target's shield refilling
   between hits as it does in play, at the sector's hull scale (`difficulty(s).hull`, which scales shields too) and
-  through the matchups (explosive ×1.5 on structures, ×1 on creatures and shields). Every other weapon's count falls
-  in proportion, since only hull and shield moved. A barbshell is counted open; shut, its shell still takes 25%.
+  through the matchups (explosive ×1.5 on structures, ×1 on creatures and shields). Every other weapon kills them
+  faster too: against the creatures (no shield) by the hulls' own share; against the satellites, whose shields fell
+  further than their hulls, energy (×1.5 on shields) gains a little less than the rest. A barbshell is counted open; shut, its shell still takes 25%.
 - **Why the shields fell furthest:** at the level-1 seeker's sustained pace (two charges, then one every 5 s), the
   relay's old shield of 60 refilled faster than the missiles wore it: a relay never died to level-1 seekers alone,
-  and the tender never past sector 1. Hits to kill (level 1 in sectors 1 / 6 / 10, then level 5), before → after:
+  and a tender never from sector 5, where it first appears. Hits to kill (level 1 in sectors 1 / 6 / 10, then level 5), before → after:
 
   | Target | Before | After |
   |---|---|---|
@@ -513,10 +514,13 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
 - **Roles kept readable:** the relay stays the tougher satellite and keeps its call, so it is still the one to kill
   first; both satellites keep a shield, so energy still strips them first; the tender keeps its mine shell and pace,
   so its mines are still out before you reach it. The creatures keep their order (mimic, barbshell, veilwing).
-  An elite one still has `ELITE_HULL` times these.
+  An elite one still has `ELITE_HULL` times these, so it takes about twice the hits (4 level-1 seekers in sector 1), and a
+  shut barbshell's shell still takes a quarter: the bar is for an ordinary one, and a barbshell hit open.
+- The mimic's cut reaches the dormant mimics on planet surfaces too: one role, one hull.
 - The enemy hull curve (`run.js`) is not touched. The difficulty curve's harness holds every band; its numbers move a
   little because mimics, barbshells and veilwings sit in the waves (see the curve spec's own note).
 - Test: `tests/toughness.test.js` drives the real seeker runtime against the real damageable, and prints the table.
+  The veilwing sits nearest its edge: at hull 85 it would take 4 level-1 seekers in sector 6.
 
 ### PR 5: the ovarch
 

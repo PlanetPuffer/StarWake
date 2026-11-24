@@ -294,7 +294,8 @@ Every ruling below is *(My call, while building)*, settled by the harness.
 - `planWaves` takes the sector's mix shift as an option (`shift`, by default `mixShift(s)`), so the harness can
   plan a sector without it for the "mix earns its place" band.
 
-**The numbers,** as multiples of a stock Wayfarer in sector 3 (before → after):
+**The numbers,** as multiples of a stock Wayfarer in sector 3 (before → after), as this build left them; the
+toughness cut has since moved them a little (the note after the table):
 
 | Sector | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
 |---|---|---|---|---|---|---|---|---|---|---|

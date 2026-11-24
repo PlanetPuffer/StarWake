@@ -70,3 +70,11 @@ for (const role of TARGETS) {
 test('the satellites keep their shields, so energy still strips them first', () => {
   for (const role of ['relay', 'tender']) assert.ok(ROLE_STATS[role].shield > 0, role);
 });
+
+test('the relay stays the tougher satellite: more hull and more shield than the tender, and never fewer hits', () => {
+  const { relay, tender } = ROLE_STATS;
+  assert.ok(relay.hull > tender.hull && relay.shield > tender.shield);
+  for (const level of ['l1', 'l5']) for (const [i, hits] of row('relay')[level].entries()) {
+    assert.ok(hits >= row('tender')[level][i], `${level} sector ${SECTORS[i]}: relay ${hits}, tender ${row('tender')[level][i]}`);
+  }
+});
