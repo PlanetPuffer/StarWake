@@ -77,7 +77,7 @@ export const POINTS = Object.freeze({
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
-  relay: 300,
+  relay: 300, tender: 250,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -198,6 +198,9 @@ const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goe
 const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
 const MORTAR_SPREAD = 50;      // …within this of the mortar,
 const MORTAR_ARM = 1.5;        // arming once it has risen this long
+/** A mine tender's mine comes to rest this far from it, in any direction… */
+export const TENDER_SHELL = Object.freeze([90, 150]);
+const TENDER_MINE_LIFE = 60;   // …and lives this long, so its shell fills to TENDER_MINES before the first goes
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
 const FLARE_THROW = 40;        // a flare leaves the ship's tail at this speed (the ship's own is not added: they fall behind)…
 const FLARE_ARC = 140;         // …spread evenly over this many degrees centred on straight back, in the wing plane…
@@ -1879,6 +1882,20 @@ export function createSim({
   }
 
   /**
+   * A mine tender's mine, sent out to rest at a point TENDER_SHELL from it in a direction from the hostile satellites'
+   * stream: launched at the speed the mines' drag brings to rest there, armed as a mortar's is.
+   */
+  function tendMine(ship) {
+    const from = ship.flight.position.clone();
+    const rest = randomUnit(hostileRng, new Vector3()).multiplyScalar(hostileRng.range(...TENDER_SHELL)).add(from);
+    const vel = rest.sub(from).multiplyScalar(-Math.log(MINE_DRAG));
+    const m = ENEMY_MINE;
+    if (sim.ordnance.spawn({ kind: 'mine', pos: from, vel, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: TENDER_MINE_LIFE, owner: 'enemy', source: ship.id })) {
+      emit({ type: 'mineDrop', pos: from.clone(), owner: 'enemy' });
+    }
+  }
+
+  /**
    * A beam tower's line while it aims or fires: from its emitter (left in `_from`) along its aim, TOWER_REACH long or
    * up to the first rock, prop, structure, body or ground on it (`ai.reach`, its end left in `_to`). Firing, it
    * burns a player on it once a shot.
@@ -1927,6 +1944,7 @@ export function createSim({
     mine: layEnemyMine,
     launch: launchEnemyMissiles,
     lob: lobMine,
+    tend: tendMine,
     lance: (ship) => { // a beam tower's burn starts: its line as it stands
       traceTower(ship);
       emit({ type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'enemy' });

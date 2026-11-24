@@ -93,7 +93,7 @@ test('the penetration missile is a kinetic lock-on, and a flare count rounds to 
 });
 
 test('the bosses, their parts, the ground targets and defenses, the hostile satellites and the silo are big; nothing else is', () => {
-  const big = ['carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node', 'generator', 'flak', 'hive', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay'];
+  const big = ['carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node', 'generator', 'flak', 'hive', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay', 'tender'];
   for (const role of Object.keys(ROLE_STATS)) assert.equal(ROLE_STATS[role].big === true, big.includes(role), role);
   for (const kind of Object.keys(STRUCTURES)) assert.equal(STRUCTURES[kind].big === true, kind === 'silo', kind);
 });

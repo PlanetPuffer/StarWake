@@ -137,3 +137,55 @@ test('in the boss stage a relay calls a dart pack every RELAY_PACK_EVERY while t
   count();
   assert.equal(called, 0);
 });
+
+/** The live mines `source` laid. */
+function minesOf(sim, source) {
+  const out = [];
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === source) out.push(o); });
+  return out;
+}
+
+test('a mine tender is a moored structure: hull 160, shield 30, and it never fires', async () => {
+  const { POINTS } = await import('../src/sim/world.js');
+  const s = ROLE_STATS.tender;
+  assert.deepEqual([s.class, s.hull, s.shield, s.moored, POINTS.tender], ['structure', 160, 30, true, 250]);
+  const sim = sectorSim(5);
+  const tender = sim.spawnEnemy('tender', new Vector3(0, 0, -400));
+  let shots = 0;
+  hold(sim, 20, () => { for (const ev of sim.drainEvents()) if (ev.type === 'shot' && ev.id === tender.id) shots++; });
+  assert.equal(shots, 0);
+});
+
+test('a tender keeps a shell of its mines round itself: one every TENDER_EVERY, each at rest TENDER_SHELL out, at most TENDER_MINES', async () => {
+  const { TENDER_EVERY, TENDER_MINES } = await import('../src/sim/ai.js');
+  const { TENDER_SHELL } = await import('../src/sim/world.js');
+  const sim = sectorSim(5);
+  sim.player.flight.position.set(0, 0, 900); // far from the shell, so nothing sets a mine off
+  const tender = sim.spawnEnemy('tender', new Vector3(0, 0, -400));
+  const keep = () => { clearFliers(sim); sim.player.flight.position.set(0, 0, 900); };
+  hold(sim, TENDER_EVERY * 3 + 2.5, keep);
+  assert.ok([3, 4].includes(minesOf(sim, tender.id).length), `${minesOf(sim, tender.id).length} after ${TENDER_EVERY * 3 + 2.5}s`);
+  hold(sim, 60, keep);
+  const mines = minesOf(sim, tender.id);
+  assert.equal(mines.length, TENDER_MINES);
+  for (const o of mines) {
+    const d = o.pos.distanceTo(tender.flight.position);
+    if (o.vel.length() < 0.5) assert.ok(d >= TENDER_SHELL[0] - 1 && d <= TENDER_SHELL[1] + 1, `a mine at rest ${d.toFixed(1)} out`);
+  }
+  assert.ok(mines.filter((o) => o.vel.length() < 0.5).length >= TENDER_MINES - 2, 'its shell never came to rest');
+});
+
+test("a tender's mines leave the minelayers' alone, and stay laid when it dies", () => {
+  const sim = sectorSim(5);
+  sim.player.flight.position.set(0, 0, 900);
+  const theirs = sim.ordnance.spawn({ kind: 'mine', pos: new Vector3(300, 0, 300), vel: new Vector3(), damage: 1, blast: 1, fuse: 1, arm: 0, life: 1e3, owner: 'enemy' });
+  const tender = sim.spawnEnemy('tender', new Vector3(0, 0, -400));
+  const keep = () => { clearFliers(sim); sim.player.flight.position.set(0, 0, 900); };
+  hold(sim, 55, keep);
+  assert.ok(theirs.active, "the tender's mines evicted a minelayer's");
+  const laid = minesOf(sim, tender.id).length;
+  assert.ok(laid >= 6);
+  tender.alive = false;
+  hold(sim, 1, keep);
+  assert.equal(minesOf(sim, tender.id).length, laid);
+});
