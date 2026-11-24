@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
 import { createAsteroids } from './asteroids.js';
+import { createSatellites } from './satellites.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
 import { buildShipMesh, cloakOpacity, rimSwatches } from './ships.js';
@@ -128,6 +129,8 @@ function createSpaceWorld(sim, root, scene) {
 
   const asteroids = createAsteroids(sim);
   root.add(asteroids.object);
+  const satellites = createSatellites(sim);
+  root.add(satellites.object);
   const wrecks = createWrecks(sim.plan.wrecks);
   root.add(wrecks.object);
   const dust = createSpaceDust();
@@ -137,11 +140,13 @@ function createSpaceWorld(sim, root, scene) {
       backdrop.position.copy(camera.position);
       star.update(time);
       asteroids.update(time);
+      satellites.update(time);
       clouds.update(time);
       dust.update(camera);
     },
     dispose() {
       asteroids.dispose();
+      satellites.dispose();
       wrecks.dispose();
       clouds.dispose();
       dust.dispose();
@@ -241,7 +246,10 @@ export function createView(sim, gfx) {
         } else effects.hullHit(ev.pos, ev.effect);
         break;
       }
-      case 'asteroidBreak': effects.debris(ev.pos, ev.radius); break;
+      case 'asteroidBreak':
+        if (ev.satellite) effects.sparks(ev.pos, false, 'strong'); // a derelict cracks open
+        effects.debris(ev.pos, ev.satellite ? ev.radius * 0.5 : ev.radius);
+        break;
       case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
       case 'breach': effects.breachHit(ev.pos); break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;

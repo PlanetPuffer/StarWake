@@ -1,6 +1,7 @@
 // Asteroids: six noise-displaced rock shapes, each drawn as one InstancedMesh
 // in the field's material. Instances follow the sim's asteroid list, including
-// fragments added later or reusing a broken rock's slot. A rock darkens toward
+// fragments added later or reusing a broken rock's slot (never a derelict
+// satellite's: those draw apart, see satellites.js). A rock darkens toward
 // charcoal as it loses hp.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -56,7 +57,7 @@ export function rockGeometry(seed) {
 export function createAsteroids(sim) {
   const group = new THREE.Group();
   const counts = new Array(VARIANTS).fill(0);
-  for (const a of sim.asteroids) counts[a.variant]++;
+  for (const a of sim.asteroids) if (a.satellite === null) counts[a.variant]++; // derelicts draw apart (see satellites.js)
   const look = ROCK_LOOKS[sim.plan.material];
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: look.roughness, metalness: look.metalness });
   const meshes = counts.map((n, variant) => {
@@ -77,6 +78,7 @@ export function createAsteroids(sim) {
   function claimSlots() {
     for (let i = slots.length; i < sim.asteroids.length; i++) {
       const a = sim.asteroids[i];
+      if (a.satellite !== null) { slots.push(null); continue; } // a derelict's slot is never a rock's
       const mesh = meshes[a.variant];
       if (mesh.count >= mesh.instanceMatrix.count) { slots.push(null); continue; }
       const slot = mesh.count++;

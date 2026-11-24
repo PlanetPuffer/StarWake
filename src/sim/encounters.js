@@ -2,10 +2,11 @@
 // of each you have destroyed. A defeat is a player kill or a structure brought down; a boss counts when the boss
 // itself dies (its parts are described in its entry, never counted on their own).
 
-/** The four sections of the Encounters tab, in order, and the ids in each. */
+/** The sections of the Encounters tab, in order, and the ids in each. */
 export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Ships', ids: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat'] },
   { title: 'Creatures', ids: ['leech', 'jelly', 'spore', 'mimic'] },
+  { title: 'Satellites', ids: ['derelict'] },
   { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'tank', 'pod', 'mast', 'silo'] },
   { title: 'Bosses', ids: ['carrier', 'dreadnought', 'leviathan'] },
 ]);

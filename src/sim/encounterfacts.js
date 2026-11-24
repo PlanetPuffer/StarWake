@@ -13,7 +13,8 @@ import { layerHits } from './matchups.js';
 import { ACE_ROLES, ELITE_FROM, PLANET_FROM, bossPool, roleMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
-import { POINTS } from './world.js';
+import { POINTS, rockHp } from './world.js';
+import { SATELLITE_COUNTS } from '../gen/satellites.js';
 
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
 const ENTRIES = {
@@ -64,6 +65,10 @@ const ENTRIES = {
   mimic: {
     name: 'Mimic', description: 'Looks like a rock and lies still until you come close, then circles you and lunges.',
     tip: 'Before it lunges it slows and turns to face you: that is the moment to move.',
+  },
+  derelict: {
+    name: 'Derelict satellite', description: 'A dead satellite tumbling through the sector, one white light still blinking. Shoot it open and it leaves a hull patch one time in three, else a credit chip. Its hull grows with its size.',
+    tip: 'A short burst opens one. Fly through what it leaves, but the fight comes first: it pays no score.',
   },
   generator: {
     name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. On a city each one powers a shield dome nearby, which your fire cannot pass while it stands.',
@@ -151,6 +156,7 @@ const LAST_SECTOR = 12; // how far ahead "where found" looks for an encounter's 
 
 /** What an enemy of role `id` (or a structure of that kind) is to the player's weapons, and what it pays. */
 function statsOf(id) {
+  if (id === 'derelict') return { class: 'structure', hull: Math.round(rockHp(DERELICT_SIZE)), shield: 0, explodes: false, points: 0 };
   if (Object.hasOwn(STRUCTURES, id)) {
     const s = STRUCTURES[id];
     return { class: s.class, hull: s.hp, shield: 0, explodes: s.blast !== null, points: s.points };
@@ -164,8 +170,14 @@ const weaknessesOf = ({ shield, class: cls }) => [...(shield > 0 ? ['shield'] : 
 
 const sectorsWhere = (test) => Array.from({ length: LAST_SECTOR }, (_, i) => i + 1).filter(test);
 
+const DERELICT_SIZE = 7; // the radius a derelict's entry quotes its hull at (they run 4 to 10)
+
 /** Where an encounter in `section` is met, and from which sector. */
 function foundOf(id, section) {
+  if (section === 'Satellites') {
+    const byCount = Object.keys(SATELLITE_COUNTS).sort((a, b) => SATELLITE_COUNTS[b][1] - SATELLITE_COUNTS[a][1]);
+    return { from: 1, places: ['Every environment', `Most in a ${ENVIRONMENT_NAMES[byCount[0]].toLowerCase()}, fewest in a ${ENVIRONMENT_NAMES[byCount.at(-1)].toLowerCase()}`, 'Twice as many in a salvage field'] };
+  }
   if (section === 'Bosses') {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
     return { from, places: [from === 1 ? 'The boss of any sector, drawn for each run' : `The boss of any sector from ${from}, drawn for each run`] };
