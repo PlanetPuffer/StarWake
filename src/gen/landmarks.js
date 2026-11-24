@@ -40,9 +40,9 @@ export function barSpheres({ a, b, r0, r1 }) {
  * a platform's helipad) are flat discs drawn on it but not solid, too thin for spheres to fit; `spheres` are what it
  * is solid with ([{ pos, radius }]), reaching `reach` out from its centre (x, z); its top stands `height` over the
  * ground there; `legs` ([{ x, z }]) are where it rests on the floor. Of the spots tried in the ring round the start,
- * clear of the sites, it takes the most level (a rig or platform: the most over the liquid).
+ * clear of the sites and of each of `clear` ([{ x, z, r }]: a city's domes and plazas), it takes the most level (a rig or platform: the most over the liquid).
  */
-export function planLandmark(terrain, seed, { start, sites }) {
+export function planLandmark(terrain, seed, { start, sites, clear = [] }) {
   const kind = LANDMARKS[terrain.plan.biome], wet = WET.has(kind), r = createRng(seed).fork('landmark');
   let best = null;
   for (let i = 0; i < MAX_TRIES && (i < CANDIDATES || !best); i++) {
@@ -50,7 +50,7 @@ export function planLandmark(terrain, seed, { start, sites }) {
     const x = start.x + Math.cos(angle) * d, z = start.z + Math.sin(angle) * d;
     if ((terrain.liquidAt(x, z) !== null) !== wet) continue;
     const landmark = assemble(kind, terrain, x, z, yaw, createRng(build));
-    if (!landmark || !fits(landmark, start, sites)) continue;
+    if (!landmark || !fits(landmark, start, sites, clear)) continue;
     const score = judge(terrain, landmark, wet);
     if (!best || score < best.score) best = { score, landmark };
   }
@@ -84,12 +84,13 @@ function assemble(kind, terrain, x, z, yaw, r) {
   return { kind, x, z, height: top - frame.ground, reach, bars, orbs, pads, wreck, spheres, legs };
 }
 
-/** Whether `landmark` is tall enough, inside the arena and clear of the start and every site. */
-function fits(landmark, start, sites) {
+/** Whether `landmark` is tall enough, inside the arena and clear of the start, every site and every circle of `clear`. */
+function fits(landmark, start, sites, clear) {
   if (landmark.height < TALL[0] || landmark.height > TALL[1]) return false;
   return landmark.spheres.every(({ pos: [px, , pz], radius }) => Math.max(Math.abs(px), Math.abs(pz)) + radius <= EDGE
     && Math.hypot(px - start.x, pz - start.z) - radius >= START_GAP
-    && sites.every((site) => Math.hypot(px - site.x, pz - site.z) - radius >= SITE_GAP));
+    && sites.every((site) => Math.hypot(px - site.x, pz - site.z) - radius >= SITE_GAP)
+    && clear.every((c) => Math.hypot(px - c.x, pz - c.z) - radius >= c.r));
 }
 
 /** A spot's score, lower better: how much the ground varies under it, or for a `wet` kind, how much of it is dry. */

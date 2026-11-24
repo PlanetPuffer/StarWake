@@ -14,6 +14,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight,
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
 import { GUARD_FROM, PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
+import { planDistricts } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, stepDamageable } from './damage.js';
@@ -42,6 +43,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
+  'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
@@ -148,6 +150,8 @@ const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the f
 const TOWER_DAMAGE = 34;       // …and its beam burns a ship on it once a shot for this (times the sector's damage scale),
 const TOWER_BEAM = 2;          // within its radius plus this of the line
 const PD_RANGE = 250;          // point defense brings down a shot of the player's this close, in clear sight…
+const DOME_CLEAR = 10;          // a city's buildings keep this far out of a dome…
+const PLAZA = 60;              // …and this far from a generator
 const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
@@ -321,11 +325,16 @@ export function createSim({
   const groundRng = surface && sector ? createRng(seed).fork('ground') : null;
   const ground = groundRng ? groundRoles(groundRng) : null;
   const surfacePlan = surface ? planSurface(seed, surface.biome, surface.ground ?? null) : null;
-  const sites = ground ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: sector.number, start: { x: 0, z: 0 } }) : [];
-  const terrain = surface ? createTerrain(surfacePlan, sites.map((s) => s.pad)) : null;
+  // A city in a run has districts (see gen/districts.js) in place of sites.
+  const districts = ground && surface.biome === 'city' ? planDistricts(createTerrain(surfacePlan), seed, { sector: sector.number, start: { x: 0, z: 0 } }) : [];
+  const sites = ground && !districts.length ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: sector.number, start: { x: 0, z: 0 } }) : [];
+  const pads = [...sites.map((s) => s.pad), ...districts.flatMap((d) => [d.pad, d.generator.pad])];
+  const terrain = surface ? createTerrain(surfacePlan, pads) : null;
   const twist = terrain ? null : sector?.twist ?? null; // a twist plays out in space; the surface keeps its own rules
-  // Every surface's landmark, in a run or not, clear of its sites and the start (see gen/landmarks.js).
-  const landmark = terrain ? planLandmark(terrain, seed, { start: { x: 0, z: 0 }, sites }) : null;
+  // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
+  const landmark = terrain ? planLandmark(terrain, seed, {
+    start: { x: 0, z: 0 }, sites, clear: districts.flatMap((d) => [{ x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA }]),
+  }) : null;
   const rng = createRng(seed).fork('sim');
   let events = [];
   let nextId = 0;
@@ -426,6 +435,7 @@ export function createSim({
     landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
+    domes: [],          // a city's one-way shield domes: { center (on the ground), radius, generator (its id), up }
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
@@ -650,6 +660,7 @@ export function createSim({
     for (const site of sites) sim.clearings.push({ x: site.x, z: site.z, r: PAD_RADIUS + PAD_RIM });
     const targets = sites.flatMap((site) => site.targets.map((t) => sim.spawnGround(t.role, t.x, t.z, r.int(0, 0xffffffff))));
     for (const site of sites) for (const g of site.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+    targets.push(...placeDistricts(r));
     placeStructures();
     const spots = groundSpots(r, ground.mimics);
     for (const [x, z] of spots) sim.clearings.push({ x, z, r: SPOT_CLEAR });
@@ -664,6 +675,26 @@ export function createSim({
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;
+  }
+
+  /**
+   * A city's districts: each district's target and its generator, both required (returned), the optional guards
+   * under the dome and by the generator, and the dome itself (`sim.domes`), standing while its generator does. The
+   * buildings keep out of each dome and each generator's plaza.
+   */
+  function placeDistricts(r) {
+    const required = [];
+    for (const d of districts) {
+      sim.clearings.push({ x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA });
+      required.push(sim.spawnGround(d.target.role, d.target.x, d.target.z, r.int(0, 0xffffffff)));
+      for (const g of d.guards) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+      const generator = sim.spawnGround('generator', d.generator.x, d.generator.z, r.int(0, 0xffffffff));
+      required.push(generator);
+      const g = d.generator.guard;
+      if (g) sim.spawnGround(g.role, g.x, g.z, r.int(0, 0xffffffff), { objective: false });
+      sim.domes.push({ center: new Vector3(d.x, d.pad.level, d.z), radius: d.dome, generator: generator.id, up: true });
+    }
+    return required;
   }
 
   /** The sites' pieces as structures, each on its pad, its spheres solid in the obstacle grid (built by placeProps). */
@@ -1142,6 +1173,11 @@ export function createSim({
       }
     }
     emit({ type: 'despawn', id: ship.id });
+    for (const dome of sim.domes) {
+      if (!dome.up || dome.generator !== ship.id) continue;
+      dome.up = false;
+      emit({ type: 'domeDown', center: dome.center.clone(), radius: dome.radius });
+    }
     if (ship.objective && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;

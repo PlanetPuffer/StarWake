@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BIOMES } from '../src/gen/terrain.js';
+import { WILDS } from '../src/gen/terrain.js';
 import { createSim, EVENT_TYPES, SURFACE_BONUS } from '../src/sim/world.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { DT, bossAt, controls, run } from './simkit.js';
@@ -11,9 +11,9 @@ const surfaceRun = (biome, n, seed = 1, environment = 'belt') =>
 const targetsOf = (sim) => sim.enemies.filter((e) => e.alive && e.objective); // the required ones
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-test('a surface in a run has 4 to 6 ground targets by sector, on dry, level ground away from the start', () => {
+test('a wild surface in a run has 4 to 6 ground targets by sector, on dry, level ground away from the start (a city: domes.test.js)', () => {
   const n = new Vector3();
-  for (const biome of BIOMES) for (const seed of [1, 2, 3]) for (const [sector, count] of [[1, 4], [3, 4], [4, 5], [6, 5], [7, 6], [12, 6]]) {
+  for (const biome of WILDS) for (const seed of [1, 2, 3]) for (const [sector, count] of [[1, 4], [3, 4], [4, 5], [6, 5], [7, 6], [12, 6]]) {
     const sim = surfaceRun(biome, sector, seed);
     const targets = targetsOf(sim), where = `${biome} seed ${seed} sector ${sector}`;
     assert.equal(targets.length, count, where);
