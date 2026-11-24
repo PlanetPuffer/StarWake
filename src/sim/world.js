@@ -22,7 +22,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
+import { aiControls, createAiState, leadTarget, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SNIPE_RANGE, WARD_RADIUS } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { createFlares } from './flares.js';
@@ -34,7 +34,7 @@ import { ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
-import { DART_PACK, difficulty, pickRole, planWaves, roleMix } from './run.js';
+import { DART_PACK, difficulty, extraGroup, pickRole, planWaves, roleMix } from './run.js';
 import { kitSecondaryStats, kitShot } from './kits.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
@@ -60,6 +60,12 @@ export const ROCK_TOUGHNESS = 1.6;
 /** A sector: seconds of quiet on arrival, and between waves. */
 export const ARRIVE_TIME = 3;
 export const BREATHER = 4;
+const GROUP_GAP = [1, 2];          // a wave's groups come this far apart (seconds)…
+/** …and while a relay (any role that `calls`) stands: the breather passes in this long, groups come this far apart… */
+export const RELAY_BREATHER = 1.5;
+export const RELAY_GAP = Object.freeze([0.6, 1]);
+/** …each wave brings one more group, and in the boss stage it calls a dart pack this often while there is room. */
+export const RELAY_PACK_EVERY = 20;
 /** The warp gate opens this far from the player, with this radius, and this far clear of rocks and hulks. */
 export const GATE_AHEAD = 400;
 export const GATE_RADIUS = 30;
@@ -71,6 +77,7 @@ export const POINTS = Object.freeze({
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
+  relay: 300,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -379,6 +386,7 @@ export function createSim({
     ...plan.satellites.map((s) => ({ pos: s.pos, radius: s.radius, axis: s.axis, spin: s.spin, variant: null, satellite: s.design })),
   ].map((a, index) => ({ ...a, index, pos: new Vector3(...a.pos), hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true }));
   const derelictRng = createRng(seed).fork('derelict drops'); // its own stream, so a derelict's drop shifts no kill's
+  const hostileRng = createRng(seed).fork('hostile satellites'); // the sector's hostile satellite and what it calls
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
@@ -499,7 +507,8 @@ export function createSim({
     },
     pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', pos: new Vector3(), vel: new Vector3(), life: 0, alive: false, salvage: false })),
     spawnTimer: 0,
-    radar: false, // a radar dish stands: surface groups come sooner and ground guns aim truer
+    calls: null, // the role standing that calls reinforcements (a relay, a radar dish), or null: see refreshCalls
+    callTimer: RELAY_PACK_EVERY, // in the boss stage, until a standing caller's next dart pack
     firstContact: true, // the sector's first group comes from ahead, crossing
     drainEvents() {
       const out = events;
@@ -1197,11 +1206,21 @@ export function createSim({
     return null;
   }
 
-  /** Enemies that fly on their own: a boss's parts and ground targets don't count toward MAX_ENEMIES. */
+  /** Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES. */
   function freeEnemies() {
     let n = 0;
-    for (const e of sim.enemies) if (!e.mount && !e.grounded) n++;
+    for (const e of sim.enemies) if (!e.mount && !e.grounded && ROLE_STATS[e.role].moored !== true) n++;
     return n;
+  }
+
+  /** `sim.calls`: the first standing enemy whose role `calls` reinforcements, or null. Several never stack. */
+  function refreshCalls() {
+    sim.calls = sim.enemies.find((e) => e.alive && ROLE_STATS[e.role].calls === true)?.role ?? null;
+  }
+
+  /** Each standing caller's lights flash as it calls. */
+  function flashCallers() {
+    for (const e of sim.enemies) if (e.alive && e.role === 'relay') e.ai.flash = RELAY_FLASH;
   }
 
   /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY. */
@@ -1725,7 +1744,7 @@ export function createSim({
   function fireEnemy(ship, aim, shot = null) {
     const f = ship.flight;
     nextMuzzle(ship, _v);
-    const spread = tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1);
+    const spread = tuning.enemySpread * (ship.grounded && sim.calls ? RADAR_SPREAD : 1);
     spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
     if (!shot) {
       _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
@@ -1929,8 +1948,11 @@ export function createSim({
     },
   };
 
-  /** An enemy the world holds in place rather than flies: a boss's part, a ground target, a latched leech, a dormant mimic. */
-  const anchored = (e) => e.mount !== null || e.grounded || e.hidden || (e.role === 'leech' && e.ai.mode === 'latched');
+  /**
+   * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
+   * leech, a dormant mimic.
+   */
+  const anchored = (e) => e.mount !== null || e.grounded || ROLE_STATS[e.role].moored === true || e.hidden || (e.role === 'leech' && e.ai.mode === 'latched');
 
   /**
    * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
@@ -2535,6 +2557,10 @@ export function createSim({
     sim.waveIndex = index;
     sim.spawnTimer = 0;
     queue = waves[index].map((g) => ({ ...g }));
+    if (sim.calls) { // a standing relay calls one more group
+      queue.push(extraGroup(hostileRng, roleMix(sector.number, plan.environment), queue));
+      flashCallers();
+    }
     const ambush = index === 0 && twist === 'ambush';
     if (ambush) sim.firstContact = false;
     emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: twist === 'elite' && index === waves.length - 1 });
@@ -2582,12 +2608,13 @@ export function createSim({
       return;
     }
     if (sim.phase === 'arrive' || sim.phase === 'breather') {
-      sim.phaseTimer -= dt;
+      sim.phaseTimer -= sim.phase === 'breather' && sim.calls ? (dt * BREATHER) / RELAY_BREATHER : dt; // a relay hurries the breather
       if (sim.phaseTimer <= 0) startWave(sim.phase === 'arrive' ? 0 : sim.waveIndex + 1);
       return;
     }
     if (sim.phase === 'boss') {
       sim.phaseTimer -= dt;
+      if (sim.calls) callPack(dt);
       if (stageBoss) {
         if (stageBoss.alive) return;
         payClear(BOSS_BONUS * sim.sector, stageBoss.role);
@@ -2600,7 +2627,8 @@ export function createSim({
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && MAX_ENEMIES - freeEnemies() >= next.count) {
       const ambush = sim.waveIndex === 0 && twist === 'ambush';
-      sim.spawnTimer = ambush ? AMBUSH_GAP : rng.range(1, 2);
+      sim.spawnTimer = ambush ? AMBUSH_GAP : rng.range(...(sim.calls ? RELAY_GAP : GROUP_GAP));
+      if (sim.calls) flashCallers();
       const ahead = ambush ? findFlank(ambushSide *= -1) : sim.firstContact ? findSpawnAhead() : null;
       sim.firstContact = false;
       const group = sim.spawnGroup(next.role, ahead?.position, next.count, ahead?.quaternion);
@@ -2623,6 +2651,15 @@ export function createSim({
       if (next.count <= 0) queue.shift();
     }
     if (queue.length === 0 && !sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex)) clearWave();
+  }
+
+  /** In the boss stage, a standing caller's dart pack every RELAY_PACK_EVERY, waiting for room under MAX_ENEMIES. */
+  function callPack(dt) {
+    sim.callTimer -= dt;
+    if (sim.callTimer > 0 || MAX_ENEMIES - freeEnemies() < DART_PACK) return;
+    if (sim.spawnGroup('dart').length === 0) return; // no clear spot this step
+    sim.callTimer = RELAY_PACK_EVERY;
+    flashCallers();
   }
 
   /** The player is inside the descent planet's atmosphere, closing on the planet. */
@@ -2650,7 +2687,7 @@ export function createSim({
     if (MAX_ENEMIES - freeEnemies() < (nextFlier === 'dart' ? DART_PACK : 1)) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
     nextFlier = null;
-    sim.spawnTimer = rng.range(...SURFACE_GAP) * (sim.radar ? RADAR_GAP : 1);
+    sim.spawnTimer = rng.range(...SURFACE_GAP) * (sim.calls ? RADAR_GAP : 1);
   }
 
   /**
@@ -3185,7 +3222,7 @@ export function createSim({
   function step(dt, controls) {
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
-    sim.radar = sim.enemies.some((e) => e.alive && e.role === 'radar');
+    refreshCalls();
     refreshPlayerParams();
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);

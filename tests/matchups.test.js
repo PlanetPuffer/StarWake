@@ -28,7 +28,7 @@ test('every role has a class, and every breakable structure', () => {
     light: ['dart', 'strafer', 'sniper', 'minelayer', 'frigate', 'shielder', 'rammer'],
     armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent'],
     creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'leviathan', 'coil', 'node'],
-    structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar'],
+    structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay'],
   };
   const named = Object.values(want).flat();
   assert.deepEqual([...named].sort(), Object.keys(ROLE_STATS).sort(), 'the table covers every role');

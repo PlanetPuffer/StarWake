@@ -206,8 +206,9 @@ const pct = (twist) => `+${TWISTS[twist].reward}%`;
 /** A bounty sector's ace while it flies; undefined before it comes and once it is down. */
 const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);
 
-/** The HUD's radar line: shown while a radar dish stands. */
-export const radarText = (sim) => (sim.radar ? 'RADAR ACTIVE' : '');
+/** The HUD's calls line, by the role standing that calls reinforcements (see the world's refreshCalls). */
+const CALLS_LINES = Object.freeze({ radar: 'RADAR ACTIVE', relay: 'RELAY ACTIVE · REINFORCEMENTS' });
+export const callsText = (sim) => (sim.calls ? CALLS_LINES[sim.calls] : '');
 
 /**
  * The tag under the phase line for the sector's twist, '' with none: its name and what it pays if cleared, a bounty's
@@ -452,7 +453,7 @@ export function createHud(root) {
   const sector = el('div', 'status-sector', status);
   const phase = el('div', 'status-phase', status);
   const twist = el('div', 'status-twist', status);
-  const radarEl = el('div', 'status-radar', status);
+  const callsEl = el('div', 'status-calls', status);
   // Top right: the score, the combo with the bar that drains over its window, and FPS.
   const board = el('div', 'board', root);
   const score = el('div', 'score', board, '0');
@@ -612,7 +613,7 @@ export function createHud(root) {
       sector.textContent = runLabel(sim);
       phase.textContent = phaseLabel(sim);
       twist.textContent = twistTag(sim);
-      radarEl.textContent = radarText(sim);
+      callsEl.textContent = callsText(sim);
       score.textContent = scoreText(sim.score);
       comboEl.textContent = comboText(sim);
       comboRow.classList.toggle('on', sim.comboTimer > 0);
