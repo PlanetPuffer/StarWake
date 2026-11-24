@@ -223,6 +223,11 @@ export function twistTag(sim) {
   return TWISTS[t].reward ? `${TWISTS[t].name} · ${pct(t)}` : TWISTS[t].name;
 }
 
+/** The warning under the reticle while an elite's seeker or swarm locks or paints you (`sim.lockingPlayer`): LOCK, or ''. */
+export function lockWarning(sim) {
+  return sim.lockingPlayer.length > 0 ? 'LOCK' : '';
+}
+
 /** What a twist does, said once under the arrival line; an ambush says itself with its wave instead ('' then, or with none). */
 export function twistNote(twist) {
   switch (twist) {
@@ -416,6 +421,7 @@ export function createHud(root) {
   const msg = el('div', 'message', root);
   const noticeEl = el('div', 'lock-notice', root);
   const hintEl = el('div', 'steer-hint', root);
+  const lockWarnEl = el('div', 'lock-warn', root);
   const cloakTint = el('div', 'cloak-tint', root);
   const ionStatic = el('div', 'ion-static', root);
   const notice = noticeClock(NOTICE_SECONDS);
@@ -567,6 +573,7 @@ export function createHud(root) {
       comboRow.classList.toggle('on', sim.comboTimer > 0);
       comboFill.style.transform = `scaleX(${(sim.comboTimer / COMBO_WINDOW).toFixed(3)})`;
       lowEl.classList.toggle('on', sim.low?.on === true);
+      lockWarnEl.textContent = lockWarning(sim);
       fpsEl.textContent = `${Math.round(fps)} FPS`;
       const bar = bossBar(sim);
       bossEl.hidden = bar === null;

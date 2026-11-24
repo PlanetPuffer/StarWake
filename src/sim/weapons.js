@@ -7,12 +7,11 @@ import { ITEMS, statsFor } from './arsenal.js';
 const HOLD_PHASE = { lock: 'locking', paint: 'painting', charge: 'charging' };
 
 /**
- * A secondary in loadout slot `slot` (0–2, which is also its number key), full of charges. `phase` is idle,
- * locking, locked, painting or charging. `wasHeld` is the trigger last step, so a press and a release can be
- * told apart.
+ * A secondary in loadout slot `slot` (0–2, which is also its number key), full of charges; `stats` are the item's at
+ * `level` unless given (an enemy kit's). `phase` is idle, locking, locked, painting or charging. `wasHeld` is the
+ * trigger last step, so a press and a release can be told apart.
  */
-export function createSecondary(id, level, slot = 0) {
-  const stats = statsFor(id, level);
+export function createSecondary(id, level, slot = 0, stats = statsFor(id, level)) {
   return {
     id, level, slot, use: ITEMS[id].use, stats,
     charges: stats.charges, rechargeT: 0,

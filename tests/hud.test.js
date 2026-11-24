@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, radarText } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, radarText, lockWarning } from '../src/ui/hud.js';
 import { createSim } from '../src/sim/world.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -286,4 +286,10 @@ test("a twisted sector's arrival says what its twist does on a second line, insi
 test('the radar line shows only while a radar dish stands', () => {
   assert.equal(radarText({ radar: true }), 'RADAR ACTIVE');
   assert.equal(radarText({ radar: false }), '');
+});
+
+test('the lock warning: LOCK while an enemy locks or paints the player, nothing otherwise', () => {
+  assert.equal(lockWarning({ lockingPlayer: [] }), '');
+  assert.equal(lockWarning({ lockingPlayer: [{ id: 4 }] }), 'LOCK');
+  assert.equal(lockWarning({ lockingPlayer: [{ id: 4 }, { id: 5 }] }), 'LOCK');
 });

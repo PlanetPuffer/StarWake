@@ -7,6 +7,7 @@ import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.j
 import { cleanAmount, isRecord } from './progress.js';
 import { addDefeats } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
+import { planKit } from './kits.js';
 
 const MAX_WAVE = 18;
 /** Darts fly in packs of this many. */
@@ -152,9 +153,10 @@ function planWave(rng, mix, size) {
  * Every wave of sector `s` (in `environment`, a `planet` sector or not) as its groups in spawn order: a dart pack
  * of up to three, or one of any other role. A role past its WAVE_CAP, or heavier than what is left of the wave,
  * becomes a dart pack. The sector's `twist` changes it: an elite wave is the last one, ELITE_SHARE of its size with
- * every group `elite`; a bounty's ace (`ace`, one of ACE_ROLES) joins the middle wave.
+ * every group `elite`; a bounty's ace (`ace`, one of ACE_ROLES) joins the middle wave. With `kitRng` (its own fork, so
+ * the waves do not shift) each elite group and the ace carry a `kit` from the roster (see kits.js), where the role has one.
  */
-export function planWaves(rng, s, environment = null, { planet = false, twist = null } = {}) {
+export function planWaves(rng, s, environment = null, { planet = false, twist = null, kitRng = null } = {}) {
   const mix = roleMix(s, environment);
   const total = waveCount(s, { planet });
   const waves = [];
@@ -166,6 +168,12 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
   if (twist === 'bounty') {
     const role = ACE_ROLES.find((r) => mix.some(([m, p]) => m === r && p > 0));
     waves[Math.floor(total / 2)].push({ role, count: 1, ace: true });
+  }
+  if (kitRng) {
+    for (const g of waves.flat()) {
+      const kit = g.elite || g.ace ? planKit(kitRng, g.role, g.ace === true) : null;
+      if (kit) g.kit = kit;
+    }
   }
   return waves;
 }

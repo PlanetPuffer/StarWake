@@ -35,6 +35,7 @@ import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, difficulty, pickRole, planWaves, roleMix } from './run.js';
+import { kitSecondaryStats, kitShot } from './kits.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
@@ -46,6 +47,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
+  'glint', 'lockWarn', 'empWind',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -103,9 +105,21 @@ const SALVAGE_NEAR = 70;          // …this far from the ship…
 const SALVAGE_FAR = 120;
 const SALVAGE_DRIFT = 20;         // …closing on it at this speed
 const AMBUSH_GAP = 0.4;           // an ambush: its first wave's groups arrive this far apart, from either side
-export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull and shield…
-const ELITE_FIRE = 0.6;           // …and fire this much sooner
+export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull and shield
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
+export const RAIL_GLINT = 0.4;    // a kit rail driver glints this long before its slug leaves
+// When an enemy fires a kit secondary (stepEnemyKits; a sniper's lance and a frigate's missiles go on their acts):
+export const KIT_GAP = 1.5;       // the elites take turns: one kit secondary this often at most (an ace doesn't wait)
+const SEEK_RANGE = 600;           // a seeker or swarm locks or paints a player this close…
+const SEEK_CONE = 30;             // …within this many degrees of its nose
+const FLAK_RANGE = 400;           // flak, at a player this close…
+const FLAK_CONE = 10;             // …this nearly dead ahead
+const MINE_BEHIND = 250;          // a mine, for a player this close behind
+const EMP_IN = 0.8;               // an EMP winds up once the player has been inside this share of its radius…
+const EMP_DWELL = 0.5;            // …this long; the wind-up lasts…
+const EMP_WIND = 1;               // …this long before the pulse
+/** Each role's kit items its own act fires (the sniper's snipe, the frigate's launch), not stepEnemyKits. */
+const ACT_ITEMS = Object.freeze({ sniper: ['lance'], frigate: ['seeker', 'swarm'] });
 /** The aces a bounty is put on. */
 export const ACE_NAMES = Object.freeze(['VEX', 'SABLE', 'KORRIN', 'MARROW', 'ASHKA', 'TALON', 'NYX', 'CRANE', 'HOLLOW', 'JUNO']);
 
@@ -397,7 +411,9 @@ export function createSim({
     };
   }
 
-  const waves = sector && stage !== 'orbit' ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, { planet: sector.planet === true, twist }) : [];
+  const waves = sector && stage !== 'orbit'
+    ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, { planet: sector.planet === true, twist, kitRng: createRng(seed).fork('kits') })
+    : [];
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
   const aceRng = createRng(seed).fork('ace');
@@ -417,6 +433,8 @@ export function createSim({
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     lastSeen: startPoint.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
+    kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
+    lockingPlayer: [],        // the enemies whose kit seeker or swarm is locking or painting the player now
     hazards: null, // see sim/hazards.js; planned with the ground (placeHazards)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
@@ -466,6 +484,10 @@ export function createSim({
       const out = events;
       events = [];
       return out;
+    },
+    /** Arm enemy `e` with a planned kit (planKit's), as an elite or ace spawning with one is. */
+    armKit(e, kit) {
+      armKit(e, kit);
     },
     /**
      * Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player),
@@ -1439,8 +1461,104 @@ export function createSim({
   /** The ship's next gun, in world space, written to `out` (the guns take turns). */
   const nextMuzzle = (ship, out) => muzzle(ship, ship.gunIndex++ % ship.plan.guns.length, out);
 
-  /** Seconds between an enemy's shots: its role's, quickened by its boss's phase for a boss's part, and for an elite. */
-  const fireInterval = (e) => ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1) * (e.elite ? ELITE_FIRE : 1);
+  /** Seconds between an enemy's shots: its role's, quickened by its boss's phase for a boss's part. */
+  const fireInterval = (e) => ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1);
+
+  /** The shot an enemy's kit primary fires this step (see kitShot), or null for a ship without one. */
+  const enemyShot = (e) => (e.kit?.primary ? kitShot(e.kit.primary, tuning, (tuning.enemyBoltDamage * sim.difficulty.damage) / ROLE_STATS[e.role].fireInterval) : null);
+
+  /**
+   * Arm `e` with `kit` (planKit's): its roster primary, if any, and its secondaries with an enemy's numbers (see
+   * kitSecondaryStats). `glint` counts down a rail slug's tell.
+   */
+  function armKit(e, kit) {
+    const ace = Boolean(e.ace);
+    e.kit = {
+      primary: kit.primary ? createPrimary(kit.primary, kit.level) : null,
+      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, kitSecondaryStats(id, kit.level, ace, sim.difficulty.damage))),
+      ace, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
+    };
+    enemyShot(e); // its primary's shot filled now: the AI leads with its speed (see boltSpeed in ai.js)
+  }
+
+  /** May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the elites' shared one unless an ace. */
+  const kitFree = (e) => e.kit.cool <= 0 && (e.kit.ace || sim.kitGap <= 0);
+
+  /** `e` fired a kit secondary: it waits KIT_GAP, and so (unless it is an ace) do the other elites. */
+  function kitFired(e, wait = KIT_GAP) {
+    e.kit.cool = wait;
+    if (!e.kit.ace) sim.kitGap = wait;
+  }
+
+  /** `e`'s kit item for its act (ACT_ITEMS) with a charge, when it may fire one now (kitFree), or null. */
+  const actItem = (e) => (e.kit && kitFree(e) ? e.kit.secondaries.find((s) => ACT_ITEMS[e.role]?.includes(s.id) && s.charges > 0) ?? null : null);
+
+  /** The player is within `range` of `e` and inside `cone` degrees of its nose (of its tail, `back`). */
+  function inSight(e, range, cone, back = false) {
+    const f = e.flight;
+    _v.copy(player.flight.position).sub(f.position);
+    const d = _v.length();
+    forwardOf(f.quaternion, _fwd);
+    if (back) _fwd.negate();
+    return d > 0 && d <= range && _fwd.dot(_v) >= d * Math.cos(cone * DEG);
+  }
+
+  const kitTarget = [player]; // what a kit swarm may paint, or a frigate's swarm fire at
+
+  /**
+   * Each kitted enemy's secondaries this step, the player their only target, each by its rule. A seeker or swarm
+   * holds its lock or paint while the player stays within SEEK_RANGE and SEEK_CONE, and lets go once it is ready; a
+   * player leaving the cone resets it (a let-go lock would fire straight ahead). Flak fires at a player within
+   * FLAK_RANGE and FLAK_CONE, a mine drops for one within MINE_BEHIND behind, and an EMP winds up for EMP_WIND once the
+   * player has been within EMP_IN of its radius for EMP_DWELL. Nothing locks or fires at an unseen player, nor from a
+   * stunned ship. Elites fire one item per KIT_GAP between them; an ace waits only on its own.
+   */
+  function stepEnemyKits(dt) {
+    sim.kitGap = Math.max(0, sim.kitGap - dt);
+    sim.lockingPlayer.length = 0;
+    const seen = player.alive && !player.unseen;
+    for (const e of sim.enemies) {
+      const kit = e.kit;
+      if (!e.alive || !kit) continue;
+      kit.cool = Math.max(0, kit.cool - dt);
+      const able = seen && !(e.stun > 0);
+      for (const s of kit.secondaries) {
+        if (ACT_ITEMS[e.role]?.includes(s.id)) {
+          stepSecondary(s, { held: false, target: null, candidates: NONE }, dt); // it recharges; its act fires it
+          continue;
+        }
+        const free = kitFree(e);
+        let held = false;
+        if (s.use === 'lock' || s.use === 'paint') {
+          const rule = able && inSight(e, SEEK_RANGE, SEEK_CONE);
+          if (s.phase !== 'idle' && !rule) resetSecondary(s);
+          const ready = s.phase === 'locked' || (s.phase === 'painting' && s.painted.length > 0 && s.paintT <= 0);
+          held = rule && (s.phase !== 'idle' || (free && s.charges > 0)) && !(ready && free);
+        } else if (s.id === 'emp') {
+          if (kit.empWind > 0 && !able) kit.empWind = 0; // stunned, or the player unseen: called off, its charge kept
+          if (kit.empWind > 0) held = (kit.empWind -= dt) <= 0;
+          else {
+            kit.empNear = able && shipGap(player, e.flight.position, 0) <= EMP_IN * s.stats.radius ? kit.empNear + dt : 0;
+            if (kit.empNear >= EMP_DWELL && free && s.charges > 0) {
+              kit.empNear = 0;
+              kit.empWind = EMP_WIND;
+              kitFired(e, EMP_WIND + KIT_GAP); // no other item within KIT_GAP of the pulse
+              emit({ type: 'empWind', id: e.id, pos: e.flight.position.clone(), radius: s.stats.radius, wind: EMP_WIND });
+            }
+          }
+        } else if (s.id === 'flak') held = able && free && s.charges > 0 && inSight(e, FLAK_RANGE, FLAK_CONE);
+        else if (s.id === 'mines') held = able && free && s.charges > 0 && inSight(e, MINE_BEHIND, 90, true);
+        const before = s.phase;
+        const shot = stepSecondary(s, { held, target: player, candidates: kitTarget }, dt);
+        if (before === 'idle' && (s.phase === 'locking' || s.phase === 'painting')) emit({ type: 'lockWarn', id: e.id });
+        if (s.phase !== 'idle' && sim.lockingPlayer.at(-1) !== e) sim.lockingPlayer.push(e);
+        if (shot && fireSecondary(e, s.stats, shot)) {
+          spendCharge(s);
+          if (s.id !== 'emp') kitFired(e); // an EMP's gap ran from its wind-up
+        }
+      }
+    }
+  }
 
   /** `e` with `k` times its hull and shield (an elite, or an ace). */
   function toughen(e, k) {
@@ -1475,15 +1593,44 @@ export function createSim({
     boss.fighters = n;
   }
 
-  /** An enemy bolt from its next gun, along `aim` (a turret's) or else its nose, spread a little. */
-  function fireEnemy(ship, aim) {
+  /**
+   * An enemy's shot from its next gun, along `aim` (a turret's) or else its nose, spread a little: a bolt, or with
+   * `shot` (its kit primary's) that gun's bolt, slug or pellets. A rail slug goes unspread: its glint is the warning.
+   */
+  function fireEnemy(ship, aim, shot = null) {
     const f = ship.flight;
     nextMuzzle(ship, _v);
-    spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1), rng, _n);
-    _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
-    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
-      emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
+    const spread = shot?.kind === 'slug' ? 0 : tuning.enemySpread * (ship.grounded && sim.radar ? RADAR_SPREAD : 1);
+    spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
+    if (!shot) {
+      _w.copy(_n).multiplyScalar(tuning.enemyBoltSpeed).add(f.velocity);
+      if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS })) {
+        emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
+      }
+      return;
     }
+    let fired = false;
+    if (shot.pellets === 1) fired = spawnEnemyBolt(ship, _v, _n, shot);
+    else {
+      rightOf(f.quaternion, _right);
+      upOf(f.quaternion, _up);
+      scatterPattern(shot.pellets, shot.cone, ship.kit.scatterTurn, _pattern);
+      ship.kit.scatterTurn = (ship.kit.scatterTurn + GOLDEN) % (Math.PI * 2);
+      for (const p of _pattern) {
+        _dir.copy(_n).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();
+        if (spawnEnemyBolt(ship, _v, _dir, shot)) fired = true;
+      }
+    }
+    if (fired) emit({ type: 'shot', owner: 'enemy', id: ship.id, weapon: ship.kit.primary.id, pos: _v.clone(), dir: _n.clone() });
+  }
+
+  /** One of an enemy kit primary's projectiles, from `pos` along `dir`. */
+  function spawnEnemyBolt(ship, pos, dir, shot) {
+    _w.copy(dir).multiplyScalar(shot.speed).add(ship.flight.velocity);
+    return sim.projectiles.spawn({
+      pos, vel: _w, damage: shot.damage, owner: 'enemy', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
+      damageKind: shot.damageKind,
+    });
   }
 
   /** Where an aiming sniper's line runs to: SNIPE_RANGE along its aim, or the first rock, hulk, prop or body on it. */
@@ -1493,8 +1640,18 @@ export function createSim({
     ship.ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : SNIPE_RANGE;
   }
 
-  /** A sniper's beam along its locked aim, stopped by rocks, hulks, props and bodies (which it does not cut), hurting the player on it. */
+  /**
+   * A sniper's beam along its locked aim, stopped by rocks, hulks, props and bodies (which it does not cut), hurting
+   * the player on it; with a charge in its kit's lance, the lance fires along the aim instead.
+   */
   function fireSnipe(ship) {
+    const lance = actItem(ship);
+    if (lance) {
+      fireLance(ship, { ...lance.stats, range: SNIPE_RANGE }, kindOf('lance'), ship.ai.aim); // no farther than its aim line
+      spendCharge(lance);
+      kitFired(ship);
+      return;
+    }
     traceAim(ship);
     _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
     if (player.alive) {
@@ -1522,15 +1679,9 @@ export function createSim({
     hurt(player, BEAM_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), false);
   }
 
-  /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the minelayers' live, the oldest of them goes. */
+  /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */
   function layEnemyMine(ship) {
-    let laid = 0, oldest = null;
-    sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'mine' || o.owner !== 'enemy' || o.source !== -1) return;
-      laid++;
-      if (!oldest || o.life < oldest.life) oldest = o;
-    });
-    if (laid >= ENEMY_MINES) sim.ordnance.kill(oldest);
+    roomForMine('enemy', ENEMY_MINES);
     const f = ship.flight;
     _from.copy(forwardOf(f.quaternion, _fwd)).multiplyScalar(-ship.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
@@ -1542,6 +1693,15 @@ export function createSim({
 
   /** A frigate's pair of homing missiles, one from each launcher, fanned out toward the player. */
   function launchEnemyMissiles(ship) {
+    const item = actItem(ship);
+    if (item && player.alive) { // a frigate's kit: one roster seeker, or a swarm's pair, at the player
+      const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: player };
+      if (fireSecondary(ship, item.stats, shot)) {
+        spendCharge(item);
+        kitFired(ship);
+      }
+      return;
+    }
     const guns = ship.plan.guns.length;
     if (!player.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
     const m = ENEMY_MISSILE;
@@ -2307,6 +2467,7 @@ export function createSim({
           toughen(e, ACE_HULL);
           e.ace = aceRng.pick(ACE_NAMES);
         }
+        if (next.kit) armKit(e, next.kit);
       }
       next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
       if (next.count <= 0) queue.shift();
@@ -2450,66 +2611,74 @@ export function createSim({
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (s.painted.length > paintedBefore) emit({ type: 'paint', targetId: s.painted[s.painted.length - 1].id });
-      if (shot && fireSecondary(s.stats, shot)) {
+      if (shot && fireSecondary(player, s.stats, shot)) {
         spendCharge(s);
         breakCloak();
       }
     }
   }
 
-  /** Carry out a secondary's shot; false when it couldn't (no room in the ordnance pool), so no charge is spent. */
-  function fireSecondary(st, shot) {
+  /** Whose a shot `shooter` fires is: the player's, or the enemies'. */
+  const ownerOf = (shooter) => (shooter === player ? 'player' : 'enemy');
+
+  /**
+   * `shooter` (the player, or an enemy with a kit) carries out a secondary's shot; false when it couldn't (no room in
+   * the ordnance pool), so no charge is spent.
+   */
+  function fireSecondary(shooter, st, shot) {
     const kind = kindOf(shot.fire);
     switch (shot.fire) {
-      case 'seeker': case 'penetrator': return launchMissiles(st, [shot.target], 1, 0, kind);
-      case 'swarm': return launchMissiles(st, shot.targets, st.perTarget, SWARM_SPREAD, kind);
-      case 'lance': fireLance(st, kind); return true;
-      case 'flak': return launchFlak(st, kind);
-      case 'mines': return dropMine(st, kind);
-      case 'emp': pulse(st); return true;
+      case 'seeker': case 'penetrator': return launchMissiles(shooter, st, [shot.target], 1, 0, kind);
+      case 'swarm': return launchMissiles(shooter, st, shot.targets, st.perTarget, SWARM_SPREAD, kind);
+      case 'lance': fireLance(shooter, st, kind); return true;
+      case 'flak': return launchFlak(shooter, st, kind);
+      case 'mines': return dropMine(shooter, st, kind);
+      case 'emp': pulse(shooter, st); return true;
       default: return false;
     }
   }
 
   /**
-   * `per` missiles at each of `targets` (null: fly straight), from the nose, fanned out by `spread` degrees, dealing
-   * `kind`; a penetration missile's (`st.breachFactor`) breach what they hit.
+   * `per` missiles at each of `targets` (null: fly straight), from `shooter`'s nose, fanned out by `spread` degrees,
+   * dealing `kind`; a penetration missile's (`st.breachFactor`) breach what they hit.
    */
-  function launchMissiles(st, targets, per, spread, kind) {
+  function launchMissiles(shooter, st, targets, per, spread, kind) {
     const n = targets.length * per;
     if (sim.ordnance.max - sim.ordnance.activeCount < n) return false;
-    const f = player.flight;
+    const f = shooter.flight, owner = ownerOf(shooter);
     forwardOf(f.quaternion, _fwd);
-    _from.copy(_fwd).multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position);
+    _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
     for (const t of targets) {
       for (let k = 0; k < per; k++) {
         const dir = spread > 0 ? spreadDirection(_fwd, spread, rng, _w) : _w.copy(_fwd);
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
-          turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner: 'player', damageKind: kind,
+          turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner, damageKind: kind,
           breachFactor: st.breachFactor ?? 0, breachTime: st.breachTime ?? 0,
         });
       }
     }
-    emit({ type: 'missile', pos: _from.clone(), count: n, homing: targets[0] !== null });
+    emit({ type: 'missile', pos: _from.clone(), count: n, homing: targets[0] !== null, owner });
     return true;
   }
 
   /**
-   * The lance: an instant beam from the nose (straight at the target when it sits inside the aim-assist cone)
-   * that runs its full range or to a hulk, prop, cover, planet or star, hurting every ship, rock and structure it
-   * crosses (each once).
+   * The lance: an instant beam from `shooter`'s nose, or along `dir`. The player's runs straight at its target when it
+   * sits inside the aim-assist cone, to its full range or to a hulk, prop, cover, planet or star, hurting every ship,
+   * rock and structure it crosses (each once). An enemy's hurts the player and, like a sniper's beam, stops at the
+   * first rock too, cutting nothing.
    */
-  function fireLance(st, kind) {
-    const f = player.flight;
-    forwardOf(f.quaternion, _fwd);
-    const t = player.target;
+  function fireLance(shooter, st, kind, dir = null) {
+    const f = shooter.flight, owner = ownerOf(shooter), mine = owner === 'player';
+    if (dir) _fwd.copy(dir);
+    else forwardOf(f.quaternion, _fwd);
+    const t = mine ? player.target : null;
     if (t) {
       _v.copy(t.flight.position).sub(f.position);
       const d = _v.length();
       if (d > 1e-6 && _fwd.angleTo(_v) <= Math.max(tuning.aimAssist * DEG, Math.atan2(t.radius * HIT_SCALE, d))) _fwd.copy(_v).divideScalar(d);
     }
-    _from.copy(_fwd).multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position);
+    _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
     _to.copy(_fwd).multiplyScalar(st.range).add(_from);
     let reach = 1;
     for (const b of bodies) {
@@ -2520,7 +2689,7 @@ export function createSim({
     _near.length = 0;
     obstacleGrid.query(_mid, st.range * 0.5, _near);
     for (const s of _near) {
-      if (s.hp !== Infinity) continue; // it burns through rocks and structures (below), and stops at what never breaks: hulks, props and cover
+      if (mine && s.hp !== Infinity) continue; // the player's burns through rocks and structures (below), and stops at what never breaks: hulks, props and cover
       const h = segmentSphereHit(_from, _to, s.pos, s.radius);
       if (h !== null) reach = Math.min(reach, h);
     }
@@ -2532,59 +2701,86 @@ export function createSim({
     if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to);
     else _to.lerp(_from, 1 - reach);
     const hits = [];
-    for (const e of sim.enemies) {
+    for (const e of foesOf(owner)) {
       if (!e.alive) continue;
       const h = shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
       if (h !== null) hits.push({ ship: e, amount: st.damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
     }
-    strike(hits, true, kind);
-    const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
-    for (const a of rocks) {
-      a.hp -= st.damage;
-      if (a.hp <= 0) shatter(a);
+    strike(hits, mine, kind);
+    const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner }; // before a tank going up reuses the scratch vectors
+    if (mine) {
+      const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
+      for (const a of rocks) {
+        a.hp -= st.damage;
+        if (a.hp <= 0) shatter(a);
+      }
+      const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null));
+      for (const s of burnt) markStructure(s, hurtStructure(s, st.damage, kind));
     }
-    const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(_from, _to, e.pos, e.radius + st.beamRadius) !== null));
-    const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'player' }; // before a tank going up reuses the scratch vectors
-    for (const s of burnt) markStructure(s, hurtStructure(s, st.damage, kind));
     emit(beam);
   }
 
-  function launchFlak(st, kind) {
-    const f = player.flight;
+  /** A flak shell from `shooter`'s nose. */
+  function launchFlak(shooter, st, kind) {
+    const f = shooter.flight, owner = ownerOf(shooter);
     forwardOf(f.quaternion, _fwd);
-    _from.copy(_fwd).multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position);
+    _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(_fwd).multiplyScalar(st.speed).add(f.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life: st.range / st.speed, owner: 'player', damageKind: kind });
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life: st.range / st.speed, owner, damageKind: kind });
     if (!shell) return false;
-    emit({ type: 'flakFire', pos: _from.clone() });
-    return true;
-  }
-
-  /** Drop a mine behind the ship. At the live limit the oldest one fizzles out to make room. */
-  function dropMine(st, kind) {
-    if (sim.ordnance.countKind('mine', 'player') >= st.maxLive) {
-      let oldest = null;
-      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'player' && (!oldest || o.life < oldest.life)) oldest = o; });
-      sim.ordnance.kill(oldest);
-    }
-    const f = player.flight;
-    forwardOf(f.quaternion, _fwd);
-    _from.copy(_fwd).multiplyScalar(-player.radius * LAUNCH_AHEAD).add(f.position);
-    _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
-    const mine = sim.ordnance.spawn({
-      kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner: 'player', damageKind: kind,
-    });
-    if (!mine) return false;
-    emit({ type: 'mineDrop', pos: _from.clone() });
+    emit({ type: 'flakFire', pos: _from.clone(), owner });
     return true;
   }
 
   /**
-   * EMP: enemies in the radius (any part of a boss's hull) lose their shields (back a regen delay after the
-   * stun) and drift, except the boss, which is too big to; their bolts vanish.
+   * Room for one more of `owner`'s dropped mines: at `max` live the oldest fizzles out. The enemies' dropped mines
+   * (a minelayer's and a kit's, not a mortar's lobbed ones) share one limit, ENEMY_MINES.
    */
-  function pulse(st) {
-    const c = player.flight.position;
+  function roomForMine(owner, max) {
+    let laid = 0, oldest = null;
+    sim.ordnance.forEachActive((o) => {
+      if (o.kind !== 'mine' || o.owner !== owner || o.source !== -1) return;
+      laid++;
+      if (!oldest || o.life < oldest.life) oldest = o;
+    });
+    if (laid >= max) sim.ordnance.kill(oldest);
+  }
+
+  /** Drop a mine behind `shooter`. At the live limit the oldest one fizzles out to make room. */
+  function dropMine(shooter, st, kind) {
+    const owner = ownerOf(shooter);
+    roomForMine(owner, owner === 'player' ? st.maxLive : ENEMY_MINES);
+    const f = shooter.flight;
+    forwardOf(f.quaternion, _fwd);
+    _from.copy(_fwd).multiplyScalar(-shooter.radius * LAUNCH_AHEAD).add(f.position);
+    _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
+    const mine = sim.ordnance.spawn({
+      kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner, damageKind: kind,
+    });
+    if (!mine) return false;
+    emit({ type: 'mineDrop', pos: _from.clone(), owner });
+    return true;
+  }
+
+  /**
+   * EMP from `shooter`. The player's: enemies in the radius (any part of a boss's hull) lose their shields (back a
+   * regen delay after the stun) and drift, except the boss, which is too big to; their bolts vanish. An enemy's: the
+   * player in it loses the shield (back a regen delay on), and its lock, paint or charge, and its shots in the radius
+   * vanish; it never stuns the player's controls.
+   */
+  function pulse(shooter, st) {
+    const c = shooter.flight.position;
+    if (shooter !== player) {
+      if (player.alive && shipGap(player, c, 0) <= st.radius) {
+        player.dmg.shield = 0;
+        player.dmg.regenTimer = Math.max(player.dmg.regenTimer, player.dmg.regenDelay);
+        cancelHolds();
+      }
+      sim.projectiles.forEachActive((b) => { if (b.owner === 'player' && b.pos.distanceTo(c) <= st.radius) sim.projectiles.kill(b); });
+      sim.ordnance.forEachActive((o) => { if (o.owner === 'player' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o); });
+      emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner: 'enemy' });
+      return;
+    }
     for (const e of sim.enemies) {
       if (!e.alive || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome
       if (e.hidden) wake(e);
@@ -2598,7 +2794,7 @@ export function createSim({
     sim.ordnance.forEachActive((o) => {
       if (o.owner === 'enemy' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o);
     });
-    emit({ type: 'emp', pos: c.clone(), radius: st.radius });
+    emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner: 'player' });
   }
 
   /** Blast damage (of `kind`) to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
@@ -2867,14 +3063,22 @@ export function createSim({
     aimAtTarget(controls.aimDir, shot.speed);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
-      const c = enemyControls[i];
-      if (trigger(e, c.fire && e.plan.guns.length > 0, fireInterval(e), dt)) fireEnemy(e, c.aim);
+      const c = enemyControls[i], kit = e.kit, gun = enemyShot(e);
+      if (kit?.glint > 0 && (e.stun > 0 || player.unseen)) kit.glint = 0; // called off: stunned, or the player unseen
+      if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, c.aim, gun); // a rail slug, its glint over
+      if (trigger(e, c.fire && e.plan.guns.length > 0, gun ? gun.period : fireInterval(e), dt)) {
+        if (kit?.primary?.id === 'rail') {
+          kit.glint = RAIL_GLINT;
+          emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
+        } else fireEnemy(e, c.aim, gun);
+      }
       if (c.act && e.alive) ACTS[c.act](e);
       if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
       if (e.role === 'dreadnought' && e.ai.mode !== 'idle' && e.alive) traceBeam(e);
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
     stepSecondaries(controls, dt);
+    stepEnemyKits(dt);
     stepCreatures(dt);
     stepRings(dt);
     if (player.alive && !player.unseen) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step

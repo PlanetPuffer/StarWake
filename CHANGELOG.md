@@ -478,13 +478,31 @@ All notable changes to Starwake are recorded here. The format follows
     its reward (a share of the sector's credits, rounded down to a whole
     credit): an ion storm (shields recharge at half rate, +40% credits if
     the sector is cleared), an elite wave (the last wave is 60% of its size
-    with twice the hull and quicker fire, +35%), an ambush (the first wave is
-    already there, coming from both sides, +25%), a bounty (a named ace with
-    four times the hull, marked in red, paying 100 + 100 × the sector's number
-    when you shoot it down) or a salvage field (twice the drops, and salvage
-    drifting in). The HUD tags the twist under the wave line and says what it
-    does on arrival; the run summary has a From twists line.
+    with twice the hull and a kit from your roster, +35%), an ambush (the
+    first wave is already there, coming from both sides, +25%), a bounty (a
+    named ace with four times the hull and a kit, marked in red, paying
+    100 + 100 × the sector's number when you shoot it down) or a salvage field
+    (twice the drops, and salvage drifting in). The HUD tags the twist under
+    the wave line and says what it does on arrival; the run summary has a From
+    twists line.
   - Debug key `T` rebuilds the sector with the next twist.
+- **Kits:** an elite wave's raiders and a bounty's ace fight with your own
+  weapons. Each carries a kit drawn for its role: a dart, strafer or gunboat
+  trades its guns for a pulse blaster, scatter gun or rail driver, dealing
+  1.25 times its role's damage per second, and every kit holds a secondary from
+  your roster (an ace two, at a higher level, with two charges).
+  - Each secondary fires by a rule, with a tell: a seeker or swarm locks or
+    paints you inside its cone, slower than you lock, and LOCK blinks under
+    your reticle while it does; flak fires when you are dead ahead, a mine
+    drops when you are close behind; an EMP's ring grows for a second once you
+    have stayed close, then strips your shield, wipes your shots in its reach
+    and drops your lock or charge, though it never stops your controls. A
+    rail elite glints before each slug, which flies true.
+  - A sniper's lance fires on its snipe, and a frigate's seeker or swarm on its
+    launch, in place of their own while they have a charge.
+  - Nothing locks or fires at you while you are cloaked or in a storm, and
+    elites take turns: one kit secondary every 1.5 s between them (an ace does
+    not wait its turn).
 - **Hazards:** every wild surface now has weather of its own, each told
   before it acts.
   - A desert has sandstorms: walls of dust drifting across the map. Inside one
