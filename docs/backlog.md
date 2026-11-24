@@ -283,8 +283,11 @@ it), and add new deferred findings here in the PR that defers them.
   spec's call 16).
 
 ## Radar
-- Wingmen in the ally colour once allies land (a design call): `radarBlips` takes no allies yet, since there are
-  none to show. The allies work adds them as their own pass, after the ships and before the drops.
+- At 480 × 360 with a full wing out, the left column (roster, radar, gauges) reaches 99 px from the top, touching
+  the status block's calls line (to 104 px; usually empty, `RELAY ACTIVE` while a relay stands). If short windows
+  matter, shrink the column there (the radar's floor, or a two-column roster).
+- Wingmen are dots like the enemies, told apart by the ally colour alone. If play finds them hard to tell from a
+  cyan-lit creature, give them a shape of their own (a small chevron).
 - The empty disc and your chevron stay on screen once your ship is destroyed (the blips go). The overlay hides the
   aim and sight then (`.hud-svg.dead`); the radar could take the same `dead` class if it reads wrong in play.
 - An edge arrow low on the left edge passes under the disc, as it already passes under the gauges. The disc is

@@ -1,7 +1,8 @@
 // The radar's model: which things show on the HUD's flat disc, where, and as what. The disc is your ship's own
 // plane, forward up and turning as you turn; each blip is a thing's offset taken into your ship's frame and laid
-// flat, the rim at RADAR_RANGE. A ship wears its flame (`palette.glow`), a missile the missile flame, a drop its
-// kind's pickup colour, and a missile homing on you the HUD's danger red. Pure: the drawing is ui/radar.js.
+// flat, the rim at RADAR_RANGE. A ship wears its flame (`palette.glow`: a wingman's is the ally colour), a missile
+// the missile flame, a drop its kind's pickup colour, and a missile homing on you the HUD's danger red. Pure: the
+// drawing is ui/radar.js.
 import { Quaternion, Vector3 } from 'three';
 import { MISSILE_FLAME } from '../render/ordnance.js';
 import { PICKUP_COLORS } from '../render/pickups.js';
@@ -33,7 +34,7 @@ const _rel = new Vector3();
  * Fill `out` (createBlips') with what the radar shows round `me` (the player's drawn pose: `position`, `quaternion`)
  * and return how many. `incoming` is the HUD's missiles homing on the player (incomingMissiles' `{ missile }`, the
  * soonest first). Filled by what matters most, so the cap cuts from the least: the boss, missiles homing on you, every other ship (its parts and hidden ones off, unless a scan
- * runs), drops, other missiles (no mines, flak or eggs). Past the range the boss and homing missiles stay, faded and
+ * runs), wingmen, drops, other missiles (no mines, flak or eggs). Past the range the boss and homing missiles stay, faded and
  * held in at the rim; everything else drops off. Nothing while the player is destroyed.
  */
 export function radarBlips(sim, me, incoming, out) {
@@ -68,6 +69,7 @@ export function radarBlips(sim, me, incoming, out) {
     const shape = e.grounded ? 'square' : e.kit ? 'ring' : 'dot';
     if (!add(e.flight.position, shape, e.palette.glow, false, e.hidden)) return n;
   }
+  for (const w of sim.wing) if (w.alive && !add(w.flight.position, 'dot', w.palette.glow, false)) return n;
   for (const p of sim.pickups) if (p.alive && !add(p.pos, 'plus', DROP_COLORS[p.kind], false)) return n;
   sim.ordnance.forEachActive((o) => {
     if (o.kind === 'missile' && !isIncoming(incoming, o)) add(o.pos, 'missile', MISSILE_COLOR, false);

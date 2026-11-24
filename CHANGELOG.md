@@ -918,9 +918,13 @@ All notable changes to Starwake are recorded here. The format follows
   - A blip well above or below you (more than 20°) carries a small tick on
     that side. Past the range, the boss and missiles homing on you stay on,
     faded and held in at the rim; everything else drops off.
+  - Wingmen show as dots in the ally colour.
   - A veiled veilwing or a dormant mimic stays off it unless a scanner pulse
     runs, which shows them hollow. At most 48 blips, the boss and missiles
     homing on you first.
+  - The wing's roster moved from the middle of the left edge to the top of
+    the left column, above the radar, so the two never overlap on a short
+    window.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

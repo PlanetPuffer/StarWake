@@ -5,6 +5,7 @@ import { RADAR_RANGE, RADAR_BLIPS, createBlips, radarBlips } from '../src/ui/rad
 import { MISSILE_FLAME } from '../src/render/ordnance.js';
 import { PICKUP_COLORS } from '../src/render/pickups.js';
 import { createSim } from '../src/sim/world.js';
+import { ALLY_COLOR } from '../src/gen/palettes.js';
 import { incomingMissiles } from '../src/ui/hud.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
@@ -18,9 +19,9 @@ const missile = (x, y, z, over = {}) => ({ active: true, kind: 'missile', owner:
 const pickup = (kind, x, y, z) => ({ alive: true, kind, pos: new Vector3(x, y, z) });
 
 /** A sim-shaped field: its enemies, boss, drops and ordnance (active or not, as given). */
-function field({ enemies = [], boss = null, pickups = [], ordnance = [], scan = 0, alive = true } = {}) {
+function field({ enemies = [], wing = [], boss = null, pickups = [], ordnance = [], scan = 0, alive = true } = {}) {
   return {
-    player: { alive }, enemies, boss, pickups, scan,
+    player: { alive }, enemies, wing, boss, pickups, scan,
     ordnance: { forEachActive: (fn) => ordnance.filter((o) => o.active).forEach(fn) },
   };
 }
@@ -100,6 +101,22 @@ test('missiles: one homing on you a red blip (no flame colour: the HUD’s dange
   assert.deepEqual(got, [['homing', null], ['missile', MISSILE_FLAME.getHex()]]);
 });
 
+test('wingmen: a dot in their flame, the ally colour; a downed one or one past the range off', () => {
+  const wing = [ship(0, 0, -100, { palette: { glow: ALLY_COLOR } }), ship(0, 0, -150, { alive: false }), ship(0, 0, -900)];
+  assert.deepEqual(blips(field({ wing })).map((b) => [b.shape, b.color]), [['dot', ALLY_COLOR]]);
+});
+
+test('a real wing reads from the sim: the beacon’s wingmen in the ally colour', () => {
+  const sim = createSim({ seed: 5 });
+  const me = { position: sim.player.flight.position.clone(), quaternion: sim.player.flight.quaternion.clone() };
+  sim.callWing();
+  const out = createBlips();
+  const n = radarBlips(sim, me, [], out);
+  assert.ok(sim.wing.length > 0);
+  assert.equal(n, sim.wing.length);
+  for (const b of out.slice(0, n)) assert.equal(b.color, ALLY_COLOR);
+});
+
 test('drops: a + in its kind’s pickup colour, for every kind', () => {
   const pickups = ['hull', 'credits', 'consumable'].map((k, i) => pickup(k, i * 10, 0, -50));
   pickups.push({ ...pickup('hull', 0, 0, 0), alive: false });
@@ -150,7 +167,7 @@ test('nothing shows while your ship is destroyed', () => {
   assert.equal(blips(field({ enemies: [ship(0, 0, -100)], alive: false })).length, 0);
 });
 
-test('the cap: at most RADAR_BLIPS, filled boss first, then homing missiles, ships, drops and other missiles', () => {
+test('the cap: at most RADAR_BLIPS, filled boss first, then homing missiles, enemy ships, wingmen, drops and other missiles', () => {
   const boss = ship(0, 0, -500);
   const hunting = missile(0, 0, -100, { owner: 'enemy' });
   const crowd = Array.from({ length: RADAR_BLIPS }, (_, i) => ship(i, 0, -10));
@@ -161,8 +178,8 @@ test('the cap: at most RADAR_BLIPS, filled boss first, then homing missiles, shi
   assert.deepEqual(got.slice(0, 3).map((b) => b.shape), ['diamond', 'homing', 'dot']);
   assert.equal(got.filter((b) => b.shape === 'dot').length, RADAR_BLIPS - 2);
 
-  const few = blips(field({ enemies: [ship(0, 0, -10)], pickups: [pickup('hull', 0, 0, -10)], ordnance: [missile(0, 0, -20)] }));
-  assert.deepEqual(few.map((b) => b.shape), ['dot', 'plus', 'missile']);
+  const few = blips(field({ enemies: [ship(0, 0, -10, { kit: {} })], wing: [ship(0, 0, -30)], pickups: [pickup('hull', 0, 0, -10)], ordnance: [missile(0, 0, -20)] }));
+  assert.deepEqual(few.map((b) => b.shape), ['ring', 'dot', 'plus', 'missile']);
 });
 
 test('the blips are filled in place: the same objects, frame after frame', () => {

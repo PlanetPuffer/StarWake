@@ -189,3 +189,13 @@ One PR, test-first:
     it clear of the bay on a narrow window, and the smaller floor keeps it clear of the centre message on a short
     one. Measured at 480 × 360 with the longest arrival message (a planet sector's line and an elite wave's note):
     at 96 px its third line overlapped the radar's top by 3 px; at 80 px the radar starts at 183, clear of it.
+- **Wingmen, once allies landed:** the allies' first part (wingmen and the beacon) merged while this was in review,
+  so the radar draws them as the design says: each live wingman a dot in its flame, which is the ally colour
+  (`ALLY_COLOR`, its palette's glow), after the enemy ships and before the drops. The Wingman drone module's drone
+  is not a wingman (`sim.drone`, not `sim.wing`) and stays off, as designed.
+- **The wing's roster now tops the left column.** It sat at the left edge, centred on the screen's height, and below
+  about 450 px of height a full wing's roster overlapped the radar (by 32 px at 480 × 360, 6 px at 820 × 420). The
+  allies design fixes the roster only "at the left edge" and leaves its placement to its builder, so it now stacks
+  above the radar in the gauges' column (roster, radar, gauges, from the top) and the three can never overlap. At
+  1024 × 768 it sits just above the radar (447–517) instead of centred (349–419). At 480 × 360 with four wingmen the
+  column reaches 99 px, touching the status block's last, usually empty, line (the calls line ends at 104).

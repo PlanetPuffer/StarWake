@@ -25,7 +25,7 @@ const level = { position: new Vector3(), quaternion: new Quaternion() };
 function drawn(ordnance, incoming) {
   const parent = new FakeElement();
   const radar = createRadar(parent);
-  const sim = { player: { alive: true }, boss: null, pickups: [], scan: 0, enemies: Array.from({ length: 4 }, (_, i) => ship(i * 50, -200, 0x100000 + i)), ordnance: { forEachActive: (fn) => ordnance.forEach(fn) } };
+  const sim = { player: { alive: true }, wing: [], boss: null, pickups: [], scan: 0, enemies: Array.from({ length: 4 }, (_, i) => ship(i * 50, -200, 0x100000 + i)), ordnance: { forEachActive: (fn) => ordnance.forEach(fn) } };
   const out = createBlips();
   const blips = parent.children[0].children.filter((e) => e.attrs.class?.startsWith('blip'));
   return { blips, frame: () => radar.update(out, radarBlips(sim, level, incoming, out)) };

@@ -144,8 +144,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
 - The **radar** above the gauges shows what is round you, flat on your ship's
   plane, forward up, out to 800: enemies as dots in their engine colour (ringed
   for an elite or ace, square on the ground, a large diamond for the boss),
-  drops as a +, other missiles as small dots and a missile homing on you
-  blinking red. A tick on a blip means it is well above or below you.
+  drops as a +, wingmen in the ally colour, other missiles as small dots and a
+  missile homing on you blinking red. A tick on a blip means it is well above or below you.
 - When the run ends (destroyed, or **End run** on the pause screen), the
   summary shows your score, your best, and the credits earned: a tenth of the
   score, 100 per sector cleared, and the chips you picked up.

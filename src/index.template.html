@@ -107,8 +107,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .flash-top { top: 0; background: linear-gradient(to bottom, rgba(255, 85, 71, 0.45), transparent); }
 .flash-bottom { bottom: 0; background: linear-gradient(to top, rgba(255, 85, 71, 0.45), transparent); }
 
-/* The roster, left edge while a wing is out: a callsign, a hull bar under a thin shield line, a beacon's seconds left. */
-.roster { position: absolute; left: 28px; top: 50%; transform: translateY(-50%); display: grid; gap: 6px; width: min(200px, 30vw); }
+/* The roster, left edge while a wing is out, atop the left column (over the radar and the gauges): a callsign, a hull
+   bar under a thin shield line, a beacon's seconds left. */
+.roster { display: grid; gap: 6px; width: min(200px, 30vw); margin-bottom: 6px; }
 .roster-line { display: grid; grid-template-columns: 64px 1fr 32px; align-items: center; gap: 8px; }
 .roster-name { font: 600 10px var(--font-mono); letter-spacing: 0.16em; color: var(--ally); }
 .roster-track { position: relative; height: 6px; background: rgba(61, 139, 255, 0.14); }
@@ -116,7 +117,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .roster-shield { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
 .roster-left { font: 500 10px var(--font-mono); text-align: right; color: var(--hud-dim); }
 
-/* Gauges, bottom left */
+/* The left column, bottom left: the gauges, the radar above them and, while a wing is out, the roster atop. */
 .gauges { position: absolute; left: 28px; bottom: 28px; display: grid; gap: 8px; width: min(300px, 40vw); }
 .gauge { display: grid; grid-template-columns: 64px 1fr 36px; align-items: center; gap: 10px; }
 .gauge-label { font-size: 11px; font-weight: 600; letter-spacing: 0.18em; color: var(--hud-dim); }
