@@ -12,8 +12,8 @@ import { radialFog } from './fog.js';
 const SIDES = 8;
 const PAD_THICK = 1.2; // a helipad's disc is this thick…
 const PAD_SIDES = 24;  // …and this many-sided, its ring painted on top…
-// …this far over it: more than a 24-bit depth buffer tells apart at the farthest ground drawn, with the view's
-// near plane of 0.5 (1900²/(0.5 · 2²⁴) ≈ 0.43), so the ring never flickers into the disc.
+// …this far over it: more than a 24-bit depth buffer tells apart where the fog closes (SURFACE.fog's end, 1600),
+// with the view's near plane of 0.5 (1600²/(0.5 · 2²⁴) ≈ 0.31), so the ring never shows flickering into the disc.
 const PAD_PAINT_LIFT = 0.5;
 /** Each kind's colours: its body and its trim. */
 const PAINT = {

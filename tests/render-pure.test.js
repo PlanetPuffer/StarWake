@@ -476,13 +476,14 @@ test("a platform's helipad is drawn: a disc and its ring on the deck", async () 
   padded.computeBoundingBox();
   assert.ok(padded.boundingBox.max.x >= 19.9 && padded.boundingBox.max.x <= 20.1, 'the pad is not 20 across its radius');
   // The ring is painted over the disc in one material: it stands clear of the disc's top by more than a 24-bit depth
-  // buffer tells apart at the farthest ground drawn (1900, near plane 0.5), so it never flickers into it.
+  // buffer tells apart where the fog closes (past it all is fog; the view's near plane is 0.5), so it never flickers.
   const pos = padded.attributes.position;
   let ring = -Infinity; // the ring's height: its corners are 0.62 to 0.78 of the pad's radius out
   for (let i = 0; i < pos.count; i++) {
     if (Math.abs(Math.hypot(pos.getX(i), pos.getZ(i)) - 14) < 1.7) ring = Math.max(ring, pos.getY(i));
   }
-  const lift = ring - (31 + 1.2 / 2), resolution = 1900 ** 2 / (0.5 * 2 ** 24);
+  const { SURFACE } = await import('../src/gen/terrain.js');
+  const lift = ring - (31 + 1.2 / 2), resolution = SURFACE.fog[1] ** 2 / (0.5 * 2 ** 24);
   assert.ok(lift > resolution, `the ring is ${lift.toFixed(2)} over the disc, under ${resolution.toFixed(2)}`);
   assert.ok(lift < 1, `the ring floats ${lift.toFixed(2)} over the disc`);
 });
