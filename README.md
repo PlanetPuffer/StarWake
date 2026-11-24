@@ -98,7 +98,10 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   chevron marks one locking onto you, and each drops a credit chip (and 1 time
   in 3 a consumable) and scores double (an ace triple); a **salvage field**
   doubles the drops, consumables included, and drifts salvage in toward you
-  (one piece in six a consumable). The twist is tagged under the wave line,
+  (one piece in six a consumable); an **Allied patrol** sends two wingmen
+  (below) to fly the whole sector with you, down to its surface and back with
+  the hull they had, and takes a cut for it (−30% credits if you clear the
+  sector). The twist is tagged under the wave line,
   and the run summary shows what twists paid.
 - From sector 2 the field brings its **creatures**: mimic rocks hide among a
   belt's rocks and wake when you come close; nebulas are full of spore

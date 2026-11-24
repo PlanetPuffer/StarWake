@@ -923,6 +923,18 @@ All notable changes to Starwake are recorded here. The format follows
   - A veiled veilwing or a dormant mimic stays off it unless a scanner pulse
     runs, which shows them hollow. At most 48 blips, the boss and missiles
     homing on you first.
+- **The Allied patrol**, a sixth route twist (allies, the third part). Two
+  wingmen are with you from the sector's arrival ("ALLIED PATROL · TWO
+  WINGMEN FLY WITH YOU") and fly the whole sector: down to a planet's
+  surface and back up with the hull they had, and one shot down is gone for
+  the sector. A beacon still works in a patrol sector and adds its own wing,
+  up to four. The patrol takes a cut: a cleared patrol sector pays 30% less
+  ("REWARD · −30% CREDITS" on its card, "ALLIED PATROL · −30%" on the HUD),
+  and the run summary's "From twists" shows the cut as a minus. A patrol
+  takes one twisted card in six, so each twist is a little rarer and a card
+  is still twisted one time in two; a given seed's cards keep the twists
+  they had, except those a patrol takes. The debug `T` key's cycle
+  includes it.
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

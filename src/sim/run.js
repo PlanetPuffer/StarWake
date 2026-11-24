@@ -37,6 +37,10 @@ const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least
 const TWIST_FROM = 2; // from this sector a card may have a twist…
 const TWIST_ODDS = 1 / 2; // …with these odds
+// The twists a card draws first, as it drew them before the patrol; then a patrol takes its share of the twisted
+// cards from a stream of its own, so the six share them evenly and a seed's other twists stay as they were.
+const DRAWN_TWISTS = TWIST_IDS.filter((t) => t !== 'patrol');
+const PATROL_SHARE = 1 / TWIST_IDS.length;
 
 /** The bosses sector `s` can be drawn from. */
 export const bossPool = (s) => Object.keys(BOSS_FROM).filter((b) => BOSS_FROM[b] <= s);
@@ -53,8 +57,8 @@ const descentBiome = (seed, sector) => {
  * so far, so a run replays from its seed and its choices. No two share an environment, none repeats the sector just
  * flown's, and none has its boss. From PLANET_FROM each card is a planet sector with PLANET_ODDS, never after a planet
  * sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type.
- * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
- * for none.
+ * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest, and PATROL_SHARE
+ * of the twisted cards are an Allied patrol, drawn apart again; `twist` is null for none.
  */
 export function routeCards(run) {
   const k = run.sector + 1;
@@ -73,9 +77,11 @@ export function routeCards(run) {
   if (due && !planets.includes(true)) planets[rng.int(0, count - 1)] = true;
   const bosses = bossPool(k).filter((b) => b !== run.boss);
   const twists = createRng(hashSeed(run.seed, 'twist', k, route));
+  const patrols = createRng(hashSeed(run.seed, 'patrol', k, route));
   return planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
-    const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
+    const drawn = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(DRAWN_TWISTS) : null;
+    const twist = drawn && patrols.chance(PATROL_SHARE) ? 'patrol' : drawn;
     return { index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses), twist };
   });
 }

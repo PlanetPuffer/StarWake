@@ -176,6 +176,7 @@ const BOLT_RADIUS = 0.6;
 const DRONE_STATION = [7, 3, 6]; // the wingman drone keeps 7 right, 3 up and 6 back of the player (the nose is -z)
 const DRONE_FOLLOW = 6;          // per second: how fast it eases back onto that station
 const BEACON_WING = 2;            // a beacon brings this many wingmen…
+const PATROL_WING = 2;            // (an Allied patrol, this many)
 const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
@@ -784,6 +785,7 @@ export function createSim({
   if (stage === 'orbit') enterOrbit();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
   if (sector?.carry) takeCarry(sector.carry);
+  else if (twist === 'patrol') wingArrival(PATROL_WING); // the sector's first leg: the patrol is here as you arrive
 
   /** How far `p` is from the nearest rock, hulk or prop surface, up to CLEAR_RADIUS. */
   function roomAt(p) {
@@ -1311,14 +1313,20 @@ export function createSim({
     }
   }
 
-  /**
-   * The beacon's wing: BEACON_WING wingmen warp in (as many as MAX_WING leaves room for) and its timer starts (see
-   * stepBeacon). Returns the wingmen that came.
-   */
+  /** The beacon's wing: BEACON_WING wingmen arrive and its timer starts (see stepBeacon). Returns the wingmen that came. */
   function beaconWing(duration) {
     sim.beacon = { left: duration, warned: false };
+    return wingArrival(BEACON_WING, { beacon: true });
+  }
+
+  /**
+   * An arrival of `count` wingmen, whoever calls it (a beacon or an Allied patrol), as many as MAX_WING leaves room
+   * for: planned from the wing's stream and warping in beside you, each marked with `marks`. Returns the wingmen that
+   * came.
+   */
+  function wingArrival(count, marks = {}) {
     const room = MAX_WING - sim.wing.filter((w) => w.alive).length;
-    return arrive(planArrival(wingRng, Math.min(BEACON_WING, room), takenByWing()).map((s) => ({ ...s, beacon: true })));
+    return arrive(planArrival(wingRng, Math.min(count, room), takenByWing()).map((s) => ({ ...s, ...marks })));
   }
 
   /** The callsigns and favourite spots the live wing holds, so an arrival takes others (see planArrival). */

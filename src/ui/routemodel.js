@@ -9,11 +9,11 @@ import { ITEMS } from '../sim/arsenal.js';
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
 
-/** What a card's twist pays, as its reward line says it, or null for no reward line. */
+/** What a card's twist pays (or, with a minus, takes), as its reward line says it, or null for no reward line. */
 function rewardText(twist, sector) {
   if (twist === 'bounty') return `REWARD · ${bountyFor(sector)} CREDIT BOUNTY`;
   const { reward } = TWISTS[twist];
-  return reward > 0 ? `REWARD · +${reward}% CREDITS` : null;
+  return reward !== 0 ? `REWARD · ${signedText(reward)}% CREDITS` : null;
 }
 
 /**
