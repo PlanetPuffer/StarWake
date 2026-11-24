@@ -12,7 +12,9 @@
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
-import { BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
+import {
+  BEAM_ARC, BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, CARRIER_FIGHTERS, emitterOf, hullPoint, phaseOf,
+} from './boss.js';
 
 // `class`: what a role is to the player's weapons (see matchups.js). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js).
@@ -212,7 +214,7 @@ const _near = [];
 const boltSpeed = (ship, sim) => ship.kit?.primary?.shot.speed ?? sim.tuning.enemyBoltSpeed;
 
 /** Where `ship`'s gun `k` is, in world space, written to `out`. */
-const gunAt = (ship, k, out) => out.set(...ship.plan.guns[k]).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
+const gunAt = (ship, k, out) => hullPoint(ship, out.fromArray(ship.plan.guns[k]), out);
 
 /** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
 export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
@@ -686,8 +688,9 @@ function gun(ship, sim, up, range, minDot) {
   const d = _rel.length();
   if (d > range || _rel.dot(up) <= minDot * d) return HOLD;
   _rel.copy(t.velocity).sub(f.velocity);
-  if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
-  return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(f.position).normalize() };
+  const from = gunAt(ship, ship.gunIndex % ship.plan.guns.length, _c); // the barrel its next shot leaves
+  if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
+  return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(from).normalize() };
 }
 
 /** A hangar bay launches fighters every launch gap of its carrier's phase, while fewer than CARRIER_FIGHTERS of them fly. */

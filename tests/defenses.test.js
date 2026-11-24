@@ -1,5 +1,6 @@
 // The ground defenses: the missile battery, the mine mortar, the beam tower, point defense and the radar dish.
 import { test } from 'node:test';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { PD_TURN, createSim } from '../src/sim/world.js';
@@ -146,7 +147,7 @@ test('a beam tower aims for 1.5 s, then burns a player still on its line once', 
   assert.ok(lost > 20 && lost < 60, `lost ${lost.toFixed(1)}`);
 });
 
-test('a beam tower aims from its emitter, where the beam leaves, not from its base', () => {
+test('a beam tower aims from its emitter, where the beam leaves, not from its centre', () => {
   const { sim, tower, at } = towerField();
   watch(sim, 1.5, at);
   assert.equal(tower.ai.mode, 'aim');
@@ -311,4 +312,17 @@ test("the objective's mix gains the battery from sector 3 and the beam tower fro
   assert.ok(!at(2).has('battery') && !at(2).has('beamtower'));
   assert.ok(at(3).has('battery') && !at(3).has('beamtower'));
   assert.ok(at(6).has('battery') && at(6).has('beamtower'));
+});
+
+test('a flak gun aims each shot from the barrel it leaves, so a still player is hit dead on', () => {
+  const sim = createSim({ seed: 3, surface: { biome: 'ice' }, tuning: { ...TUNING_DEFAULTS, enemySpread: 0 } });
+  sim.invincible = true;
+  const flak = sim.spawnGround('flak', dryX(sim), 0);
+  const at = flak.flight.position.clone().add(new Vector3(0, 250, 100));
+  const shots = watch(sim, 3, at).filter((e) => e.type === 'shot' && e.id === flak.id);
+  assert.ok(shots.length >= 2, 'it never fired');
+  for (const s of shots) {
+    const off = s.dir.angleTo(at.clone().sub(s.pos));
+    assert.ok(off < 0.003, `off by ${off.toFixed(4)} rad`);
+  }
 });

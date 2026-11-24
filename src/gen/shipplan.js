@@ -15,7 +15,8 @@ export const ROLE_RADIUS = {
   carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
   leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
-  // The ground targets stand about 1.6 times their flying kin's size, so they read as installations, not ships parked.
+  // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
+  // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
 };

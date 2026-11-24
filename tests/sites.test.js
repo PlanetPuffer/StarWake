@@ -15,7 +15,7 @@ const ROLES = {
 };
 const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 // Everything standing in a site but its walls, as circles; the walls stand on their own ring outside these.
-const every = (site) => [...site.pieces.filter((p) => p.kind !== 'wall').map((p) => ({ ...p, r: STRUCTURES[p.kind].radius })), ...site.guards.map((g) => ({ ...g, r: 8 }))];
+const every = (site) => [...site.pieces.filter((p) => p.kind !== 'wall').map((p) => ({ ...p, r: STRUCTURES[p.kind].radius })), ...site.guards.map((g) => ({ ...g, r: 10 }))];
 const walls = (site) => site.pieces.filter((p) => p.kind === 'wall');
 
 test('the same terrain, seed and roles give the same sites', () => {
@@ -160,6 +160,12 @@ test('ground with room for one site holds only the targets one site can: three, 
   assert.equal(one.length, 1);
   assert.equal(one[0].targets.length, 3);
   assert.deepEqual(planSites(sea(() => -120), 1, { roles: ROLES[6], sector: 6, start: { x: 0, z: 0 } }), []);
+  for (let seed = 1; seed <= 60; seed++) { // and a site of three keeps its targets open too, the outer two included
+    const [site] = planSites(sea(island), seed, { roles: ROLES[6], sector: 10, start: { x: 0, z: 0 } });
+    for (const p of every(site)) for (const t of site.targets) {
+      assert.ok(Math.hypot(p.x - t.x, p.z - t.z) >= 40 + p.r, `seed ${seed}: a ${p.kind ?? 'guard'} ${Math.hypot(p.x - t.x, p.z - t.z).toFixed(0)} from a target`);
+    }
+  }
 });
 
 // ---- Structures in the sim ----

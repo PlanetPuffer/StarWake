@@ -22,7 +22,8 @@ const DRY = 3;                 // …with the pad at least this over any liquid
 const GRID = 50;               // candidate sites are drawn from a grid this fine, each moved within its cell
 const PER_SITE = 3;            // a site holds at most this many targets…
 const TARGET_GAP = 40;         // …which stand this far apart, side by side across its approach (two hives clear),
-const TARGET_REACH = ((PER_SITE - 1) / 2) * TARGET_GAP; // the outermost this far from the site's centre
+const TARGET_REACH = ((PER_SITE - 1) / 2) * TARGET_GAP; // the outermost this far from the site's centre,
+const TARGET_OPEN = 40;        // and nothing else stands within this of any of them
 const RING_IN = 65;            // a piece stands with its edge between this far from the centre…
 const RING_OUT = 88;           // …and this, inside the walls (their spheres reach 4.5 in from their ring),
 const WALL_RING = 95;          // which stand on this ring…
@@ -110,7 +111,8 @@ function findSpots(terrain, r, count, start) {
     const j = r.int(0, i);
     [cells[i], cells[j]] = [cells[j], cells[i]];
   }
-  const open = cells.filter(([x, z]) => Math.hypot(x, z) <= FIELD && Math.hypot(x - start.x, z - start.z) >= SITE_START_CLEAR + TARGET_REACH);
+  const clear = SITE_START_CLEAR + TARGET_REACH; // so every target clears the start
+  const open = cells.filter(([x, z]) => Math.hypot(x, z) <= FIELD && Math.hypot(x - start.x, z - start.z) >= clear);
   // Each cell's ground, sampled once for every tier: coarsely, and finely where the coarse samples pass. The coarse
   // ones are among the fine, so a cell they turn down the fine would too.
   const coarse = new Map(), fine = new Map();
@@ -185,6 +187,7 @@ function layOut(site, r, sector, g) {
     const d = Math.hypot(x - site.x, z - site.z);
     if (d - radius < RING_IN || d + radius > RING_OUT) return false;
     if (angleOff(Math.atan2(z - site.z, x - site.x), site.approach) - Math.asin(Math.min(1, radius / d)) < APPROACH_HALF) return false;
+    if (!site.targets.every((t) => Math.hypot(x - t.x, z - t.z) >= radius + TARGET_OPEN)) return false;
     return placed.every((p) => Math.hypot(x - p.x, z - p.z) >= radius + p.radius + SPACING);
   };
   const stand = (kind, x, z, yaw, radius) => {
