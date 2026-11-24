@@ -64,8 +64,8 @@ const ENTRIES = {
     tip: 'Before it lunges it slows and turns to face you: that is the moment to move.',
   },
   generator: {
-    name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield.',
-    tip: 'Energy for the shield, then explosives for the structure.',
+    name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. On a city each one powers a shield dome nearby, which your fire cannot pass while it stands.',
+    tip: 'Energy for the shield, then explosives for the structure. Take the generator first: its dome falls with it.',
   },
   flak: {
     name: 'Flak gun', description: 'A ground gun that fires bursting shells up at you.',

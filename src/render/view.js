@@ -23,6 +23,7 @@ import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks,
 import { createSurfaceWorld } from './surface.js';
 import { createSites } from './sites.js';
 import { createLandmark } from './landmarks.js';
+import { createDomes } from './domes.js';
 import { createWarpTunnel } from './warptunnel.js';
 
 const BOOST_SMOOTH = 6;
@@ -155,6 +156,7 @@ export function createView(sim, gfx) {
   const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : createSpaceWorld(sim, root, scene);
   const sites = sim.terrain ? createSites(sim, root) : null;
   const landmark = sim.landmark ? createLandmark(sim, root) : null;
+  const domes = sim.domes.length ? createDomes(sim, root) : null;
   const effects = createEffects(root);
   const ordnance = createOrdnanceView(root, effects, sim.ordnance.max);
   const drone = createDroneView(root);
@@ -231,6 +233,8 @@ export function createView(sim, gfx) {
       case 'burst': ordnance.burst(ev.pos, ev.radius); break;
       case 'mineArm': case 'scramble': effects.sparks(ev.pos, false); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
+      case 'domeHit': domes?.hit(ev); break;
+      case 'domeDown': domes?.down(ev); break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
       case 'gateOpen': gate.show(sim.gate); break;
       case 'pickup': {
@@ -347,6 +351,7 @@ export function createView(sim, gfx) {
       effects.syncBolts(sim.projectiles);
       ordnance.sync(sim.ordnance, time);
       gate.update(time);
+      domes?.update(dt, time);
       pickups.sync(sim.pickups, time);
       ordnance.update(dt, camera);
       effects.update(dt, gfx.renderer.domElement.height, camera);
@@ -359,6 +364,7 @@ export function createView(sim, gfx) {
       world.dispose();
       sites?.dispose();
       landmark?.dispose();
+      domes?.dispose();
       ordnance.dispose();
       lines.dispose();
       drone.dispose();

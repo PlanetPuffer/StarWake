@@ -27,7 +27,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, createHud, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, createHud, DOME_DOWN_TEXT, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -46,6 +46,7 @@ const BOSS_PHASE_NOTES = {
 const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
+const DOME_NOTE_DELAY = 2;   // a dome's message follows its generator's target-down one
 const CHEAT_CREDITS = 1000;
 const SKY_UP = new Vector3(0, 1, 0);
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
@@ -203,7 +204,12 @@ function route(ev) {
       audio.lockTone();
       break;
     case 'leviathanBite': audio.explosion(0.35, falloff(ev.pos)); break;
-    case 'targetDown': if (ev.left > 0) hud.message(targetDownText(ev.left), 2); break;
+    case 'targetDown': if (ev.left > 0) hud.message(targetDownText(ev.left), DOME_NOTE_DELAY); break;
+    case 'domeHit': audio.hit(true, falloff(ev.pos) * 0.5); break;
+    case 'domeDown':
+      audio.explosion(1.2, falloff(ev.center));
+      after(DOME_NOTE_DELAY, () => hud.message(DOME_DOWN_TEXT, 2.5));
+      break;
     case 'objectiveDone':
       hud.message(objectiveText(ev.bonus), 3);
       audio.gateChime();

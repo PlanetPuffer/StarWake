@@ -321,6 +321,7 @@ export const targetText = (distance) => `${Math.round(distance)}`;
 
 /** The messages as the ground targets fall: one down with `left` standing, and the last with the bonus it paid. */
 export const targetDownText = (left) => `TARGET DESTROYED · ${left} LEFT`;
+export const DOME_DOWN_TEXT = 'SHIELD DOME DOWN · ITS TARGET IS OPEN';
 export const objectiveText = (bonus) => `GROUND TARGETS DESTROYED · +${scoreText(bonus)}`;
 /** The descent planet marker's label: the distance to its atmosphere in whole units. */
 export const planetText = (distance) => `PLANET ${Math.round(distance)}`;
