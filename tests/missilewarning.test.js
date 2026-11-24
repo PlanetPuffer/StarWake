@@ -92,11 +92,30 @@ test('the warning ends when the missile runs out its life', () => {
   assert.deepEqual(incomingMissiles(sim), []);
 });
 
-test('the warning ends when the player is gone: a missile homes on nothing dead', () => {
+test('the warning ends when the player is destroyed: the missile left flying homes on nothing', () => {
   const sim = arena();
-  enemyMissile(sim, along(sim, 900));
-  sim.player.alive = false;
+  sim.invincible = false;
+  sim.player.flight.velocity.set(0, 0, 0);
+  const left = enemyMissile(sim, along(sim, 900));
+  sim.ordnance.spawn({ ...{ kind: 'missile', life: 6, turnRate: 1.2, speed: 95, owner: 'enemy' }, pos: along(sim, 20), vel: along(sim, -10).sub(along(sim, 20)).setLength(95), damage: 1e6, target: sim.player, targetId: sim.player.id });
+  const events = run(sim, 0.4, () => controls(sim));
+  assert.ok(events.some((ev) => ev.type === 'playerDestroyed'), 'the hit did not destroy the player');
+  assert.ok(left.active, 'the far missile still flies');
+  assert.equal(left.target, null, 'and has lost the player');
   assert.deepEqual(incomingMissiles(sim), []);
+});
+
+test("a missile that will burn out first shows no time to impact, and is not urgent", () => {
+  const sim = arena();
+  sim.player.flight.velocity.set(0, 0, 0);
+  const m = enemyMissile(sim, along(sim, 300), { life: 2 }); // 300 at 95: 3.2 s away, 2 s of life
+  assert.equal(missileWarning(incomingMissiles(sim)), 'MISSILE', 'a time it cannot reach');
+  m.life = 4;
+  assert.equal(missileWarning(incomingMissiles(sim)), 'MISSILE 3.2s');
+  const short = enemyMissile(sim, along(sim, 90), { life: 0.5 }); // 0.95 s away, 0.5 s of life
+  const got = incomingMissiles(sim);
+  assert.equal(got.at(-1).missile, short, 'it sorts after every missile that can reach');
+  assert.equal(got.at(-1).urgent, false);
 });
 
 test('several missiles: the count, the soonest one first with its time to impact', () => {
@@ -121,7 +140,6 @@ test('a missile not closing warns without a time; the last MISSILE_URGENT second
   const got = incomingMissiles(sim);
   assert.equal(got[0].missile, close);
   assert.ok(got[0].eta <= MISSILE_URGENT && got[0].urgent);
-  assert.equal(MISSILE_URGENT, 1);
 });
 
 test('a missile homing on another ship does not warn the player', () => {

@@ -122,7 +122,7 @@ All notable changes to Starwake are recorded here. The format follows
     red while it aims from off screen.
   - **Minelayer:** crosses your path ahead of you, sowing mines.
   - **Missile frigate:** keeps its distance and launches pairs of homing
-    missiles. `INCOMING MISSILE` shows at each launch. Shoot the missiles
+    missiles. MISSILE blinks while they home on you. Shoot the missiles
     down, turn hard, or boost away; they are faster than you cruise but slower
     than your boost.
   - **Shield drone:** shelters every enemy near it, shown by a blue tether. A
@@ -1021,5 +1021,7 @@ All notable changes to Starwake are recorded here. The format follows
   three), each such missile wears a red diamond in view and a red edge arrow out
   of it, and a high chirp repeats; all of them quicken in its last second. It
   ends only when no missile is homing on you: it hit, was shot down, took a
-  flare or ran out. This covers seekers, swarms and frigates' missiles. The
-  1.5 s INCOMING MISSILE banner at launch is gone.
+  flare or ran out. This covers every enemy missile: elites' seekers,
+  penetrators and swarms, frigates and missile batteries. A missile that will
+  burn out before it reaches you shows no time. The 1.5 s INCOMING MISSILE
+  banner at launch is gone.

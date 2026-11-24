@@ -307,8 +307,8 @@ export const MISSILE_MARKS = 8;
 const homing = [];
 /**
  * The missiles homing on the player now, the soonest first: `{ missile, eta, urgent }`, `eta` the seconds to impact
- * (Infinity while it is not closing). None once the player is gone. A missile a flare took, one that lost the player,
- * and one homing on another ship are not homing on the player.
+ * (Infinity while it is not closing, or when it would burn out first). None once the player is gone. A missile a
+ * flare took, one that lost the player, and one homing on another ship are not homing on the player.
  */
 export function incomingMissiles(sim) {
   const p = sim.player;
@@ -316,7 +316,8 @@ export function incomingMissiles(sim) {
   const f = p.flight;
   return sim.ordnance.homingOn(p, homing)
     .map((missile) => {
-      const eta = timeToImpact(missile.pos, missile.vel, f.position, f.velocity);
+      const reach = timeToImpact(missile.pos, missile.vel, f.position, f.velocity);
+      const eta = reach <= missile.life ? reach : Infinity;
       return { missile, eta, urgent: eta <= MISSILE_URGENT };
     })
     .sort((a, b) => a.eta - b.eta);

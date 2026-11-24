@@ -197,7 +197,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 /* Below the top status row and inset from both sides, so it can't run into the sector, score or FPS readouts. */
 .lock-notice { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); width: min(560px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--hud-dim); opacity: 0; transition: opacity 1s; pointer-events: none; }
 .lock-notice.show { opacity: 1; transition-duration: 0.2s; }
-.steer-hint { position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%); width: min(480px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--hud); display: none; }
+.steer-hint { position: absolute; left: 50%; top: calc(50% + 84px); transform: translateX(-50%); width: min(480px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--hud); display: none; }
 .steer-hint.show { display: block; }
 /* An elite locking or painting you: LOCK, blinking red, just under the reticle. */
 .warnings { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }

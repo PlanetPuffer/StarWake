@@ -345,14 +345,14 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
       tone('sawtooth', f * 1.5, f * 1.5, t + 0.05, 0.05, 0.025);
     },
     /**
-     * Called every frame a missile homes on you: a high falling chirp, apart from the lock's low two-note beep, quicker
-     * while one is `urgent` (in its last second).
+     * Called every frame a missile homes on you: a high falling sine chirp, quicker while one is `urgent` (in its last
+     * second). Its smooth sweep is never taken for your own lock's square tick, nor for an enemy lock's low beep.
      */
     missileWarn(urgent) {
       const t = ctx.currentTime;
       if (t - lastMissileWarn < MISSILE_WARN_GAP[urgent ? 1 : 0]) return;
       lastMissileWarn = t;
-      tone('square', 1500, 1100, t, 0.06, 0.03);
+      tone('sine', 2400, 1300, t, 0.08, 0.06);
     },
     lockTone() {
       const t = ctx.currentTime;
