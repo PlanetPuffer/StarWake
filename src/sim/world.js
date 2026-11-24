@@ -47,7 +47,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
-  'glint',
+  'glint', 'lockWarn', 'empWind',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -108,6 +108,18 @@ const AMBUSH_GAP = 0.4;           // an ambush: its first wave's groups arrive t
 export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull and shield
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
 export const RAIL_GLINT = 0.4;    // a kit rail driver glints this long before its slug leaves
+// When an enemy fires a kit secondary (stepEnemyKits; a sniper's lance and a frigate's missiles go on their acts):
+export const KIT_GAP = 1.5;       // the elites take turns: one kit secondary this often at most (an ace doesn't wait)
+const SEEK_RANGE = 600;           // a seeker or swarm locks or paints a player this close…
+const SEEK_CONE = 30;             // …within this many degrees of its nose
+const FLAK_RANGE = 400;           // flak, at a player this close…
+const FLAK_CONE = 10;             // …this nearly dead ahead
+const MINE_BEHIND = 250;          // a mine, for a player this close behind
+const EMP_IN = 0.8;               // an EMP winds up once the player has been inside this share of its radius…
+const EMP_DWELL = 0.5;            // …this long; the wind-up lasts…
+const EMP_WIND = 1;               // …this long before the pulse
+/** Each role's kit items its own act fires (the sniper's snipe, the frigate's launch), not stepEnemyKits. */
+const ACT_ITEMS = Object.freeze({ sniper: ['lance'], frigate: ['seeker', 'swarm'] });
 /** The aces a bounty is put on. */
 export const ACE_NAMES = Object.freeze(['VEX', 'SABLE', 'KORRIN', 'MARROW', 'ASHKA', 'TALON', 'NYX', 'CRANE', 'HOLLOW', 'JUNO']);
 
@@ -421,6 +433,8 @@ export function createSim({
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     lastSeen: startPoint.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
+    kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
+    lockingPlayer: [],        // the enemies whose kit seeker or swarm is locking or painting the player now
     hazards: null, // see sim/hazards.js; planned with the ground (placeHazards)
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
     projectiles: createProjectiles(MAX_PROJECTILES),
@@ -1462,8 +1476,81 @@ export function createSim({
     e.kit = {
       primary: kit.primary ? createPrimary(kit.primary, kit.level) : null,
       secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, kitSecondaryStats(id, kit.level, ace, sim.difficulty.damage))),
-      ace, glint: 0, scatterTurn: 0,
+      ace, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
     };
+  }
+
+  /** `e`'s kit item for its act (ACT_ITEMS) that has a charge to fire, or null. */
+  const actItem = (e) => e.kit?.secondaries.find((s) => ACT_ITEMS[e.role]?.includes(s.id) && s.charges > 0) ?? null;
+
+  /** The player is within `range` of `e` and inside `cone` degrees of its nose (of its tail, `back`). */
+  function inSight(e, range, cone, back = false) {
+    const f = e.flight;
+    _v.copy(player.flight.position).sub(f.position);
+    const d = _v.length();
+    forwardOf(f.quaternion, _fwd);
+    if (back) _fwd.negate();
+    return d > 0 && d <= range && _fwd.dot(_v) >= d * Math.cos(cone * DEG);
+  }
+
+  const kitTarget = [player]; // what a kit swarm may paint, or a frigate's swarm fire at
+
+  /**
+   * Each kitted enemy's secondaries this step, the player their only target, each by its rule. A seeker or swarm
+   * holds its lock or paint while the player stays within SEEK_RANGE and SEEK_CONE, and lets go once it is ready; a
+   * player leaving the cone resets it (a let-go lock would fire straight ahead). Flak fires at a player within
+   * FLAK_RANGE and FLAK_CONE, a mine drops for one within MINE_BEHIND behind, and an EMP winds up for EMP_WIND once the
+   * player has been within EMP_IN of its radius for EMP_DWELL. Nothing locks or fires at an unseen player, nor from a
+   * stunned ship. Elites fire one item per KIT_GAP between them; an ace waits only on its own.
+   */
+  function stepEnemyKits(dt) {
+    sim.kitGap = Math.max(0, sim.kitGap - dt);
+    sim.lockingPlayer.length = 0;
+    const seen = player.alive && !player.unseen;
+    for (const e of sim.enemies) {
+      const kit = e.kit;
+      if (!e.alive || !kit) continue;
+      kit.cool = Math.max(0, kit.cool - dt);
+      const able = seen && !(e.stun > 0);
+      for (const s of kit.secondaries) {
+        if (ACT_ITEMS[e.role]?.includes(s.id)) {
+          stepSecondary(s, { held: false, target: null, candidates: NONE }, dt); // it recharges; its act fires it
+          continue;
+        }
+        const free = kit.cool <= 0 && (kit.ace || sim.kitGap <= 0);
+        let held = false;
+        if (s.use === 'lock' || s.use === 'paint') {
+          const rule = able && inSight(e, SEEK_RANGE, SEEK_CONE);
+          if (s.phase !== 'idle' && !rule) resetSecondary(s);
+          const ready = s.phase === 'locked' || (s.phase === 'painting' && s.painted.length > 0 && s.paintT <= 0);
+          held = rule && (s.phase !== 'idle' || (free && s.charges > 0)) && !(ready && free);
+        } else if (s.id === 'emp') {
+          if (kit.empWind > 0) held = (kit.empWind -= dt) <= 0;
+          else {
+            kit.empNear = able && shipGap(player, e.flight.position, 0) <= EMP_IN * s.stats.radius ? kit.empNear + dt : 0;
+            if (kit.empNear >= EMP_DWELL && free && s.charges > 0) {
+              kit.empNear = 0;
+              kit.empWind = EMP_WIND;
+              kit.cool = EMP_WIND + KIT_GAP;
+              if (!kit.ace) sim.kitGap = EMP_WIND + KIT_GAP;
+              emit({ type: 'empWind', id: e.id, pos: e.flight.position.clone(), radius: s.stats.radius });
+            }
+          }
+        } else if (s.id === 'flak') held = able && free && s.charges > 0 && inSight(e, FLAK_RANGE, FLAK_CONE);
+        else if (s.id === 'mines') held = able && free && s.charges > 0 && inSight(e, MINE_BEHIND, 90, true);
+        const before = s.phase;
+        const shot = stepSecondary(s, { held, target: player, candidates: kitTarget }, dt);
+        if (before === 'idle' && (s.phase === 'locking' || s.phase === 'painting')) emit({ type: 'lockWarn', id: e.id });
+        if (s.phase !== 'idle' && sim.lockingPlayer.at(-1) !== e) sim.lockingPlayer.push(e);
+        if (shot && fireSecondary(e, s.stats, shot)) {
+          spendCharge(s);
+          if (s.id !== 'emp') {
+            kit.cool = KIT_GAP;
+            if (!kit.ace) sim.kitGap = KIT_GAP;
+          }
+        }
+      }
+    }
   }
 
   /** `e` with `k` times its hull and shield (an elite, or an ace). */
@@ -1545,8 +1632,17 @@ export function createSim({
     ship.ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : SNIPE_RANGE;
   }
 
-  /** A sniper's beam along its locked aim, stopped by rocks, hulks, props and bodies (which it does not cut), hurting the player on it. */
+  /**
+   * A sniper's beam along its locked aim, stopped by rocks, hulks, props and bodies (which it does not cut), hurting
+   * the player on it; with a charge in its kit's lance, the lance fires along the aim instead.
+   */
   function fireSnipe(ship) {
+    const lance = actItem(ship);
+    if (lance) {
+      fireLance(ship, lance.stats, kindOf('lance'), ship.ai.aim);
+      spendCharge(lance);
+      return;
+    }
     traceAim(ship);
     _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
     if (player.alive) {
@@ -1588,6 +1684,12 @@ export function createSim({
 
   /** A frigate's pair of homing missiles, one from each launcher, fanned out toward the player. */
   function launchEnemyMissiles(ship) {
+    const item = actItem(ship);
+    if (item && player.alive) { // a frigate's kit: one roster seeker, or a swarm's pair, at the player
+      const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: player };
+      if (fireSecondary(ship, item.stats, shot)) spendCharge(item);
+      return;
+    }
     const guns = ship.plan.guns.length;
     if (!player.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
     const m = ENEMY_MISSILE;
@@ -2963,6 +3065,7 @@ export function createSim({
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
     stepSecondaries(controls, dt);
+    stepEnemyKits(dt);
     stepCreatures(dt);
     stepRings(dt);
     if (player.alive && !player.unseen) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
