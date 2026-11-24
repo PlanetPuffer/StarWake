@@ -19,7 +19,8 @@ const MINE = {
   player: { arming: new THREE.Color(0.12, 0.4, 0.4), armed: new THREE.Color(0.15, 0.9, 0.85).multiplyScalar(2.2) },
 };
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
-const FLAME = new THREE.Color(1.0, 0.6, 0.3);
+/** The hot puff along a missile's trail, either side's: its flame, which the radar's missile blips wear too. */
+export const MISSILE_FLAME = new THREE.Color(1.0, 0.6, 0.3);
 // Beams by owner: the player's lance blue-white, a sniper's red.
 const BEAM = {
   player: { core: new THREE.Color(1.6, 1.8, 2.2), glow: new THREE.Color(0.25, 0.7, 1.4), flare: new THREE.Color(0.8, 1.3, 2.2) },
@@ -111,7 +112,7 @@ export function createOrdnanceView(scene, effects, max) {
 
   const puff = (p) => {
     effects.smoke(p, 0.75);
-    effects.flame(p, FLAME, 0.9);
+    effects.flame(p, MISSILE_FLAME, 0.9);
   };
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
 

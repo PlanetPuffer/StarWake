@@ -14,6 +14,7 @@
 // missile homing on you blinks MISSILE with its time to impact, a diamond on it and an edge arrow, until it is gone.
 // The wing gets an azure chevron with its callsign over each wingman, an ally edge arrow off screen, and a roster at
 // the left edge.
+// A radar above the gauges shows what is round you, flat on your ship's plane (see radarmodel.js and radar.js).
 import * as THREE from 'three';
 import { ROLE_STATS, SHOAL_SIZE, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
@@ -27,6 +28,8 @@ import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
 import { MAX_WING } from '../sim/wing.js';
+import { createBlips, radarBlips } from './radarmodel.js';
+import { createRadar } from './radar.js';
 
 /** An enemy whose edge arrow warns of danger: one charging, aiming, lunging, about to rake or opening to fire. */
 export function dangerous(e) {
@@ -582,6 +585,8 @@ export function createHud(root) {
   const shield = gauge(gauges, 'SHIELD', 'g-shield');
   const hull = gauge(gauges, 'HULL', 'g-hull');
   const boost = gauge(gauges, 'BOOST', 'g-boost');
+  const radar = createRadar(gauges); // above the gauges, rising with them
+  const blips = createBlips();
 
   // Top centre while a boss lives: its name, an ARMORED tag, the hull bar with a shield line and the phase marks.
   const bossEl = el('div', 'boss', root);
@@ -873,6 +878,7 @@ export function createHud(root) {
       // can take the field past that). While a scan runs, every enemy it marks (see scanMark) gets an arrow at any
       // range, ground guns and hidden ones too, and a ring while it is in view.
       const me = view.poseOf(p);
+      radar.update(blips, radarBlips(sim, me, [], blips));
       const scanning = sim.scan > 0 && p.alive;
       let shown = 0, scanned = 0;
       for (const e of sim.enemies) {

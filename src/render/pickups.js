@@ -2,7 +2,8 @@
 // consumables — each with a soft additive shell. They blink through their last seconds before they fade.
 import * as THREE from 'three';
 
-const COLORS = { hull: new THREE.Color(0x6dff9a), credits: new THREE.Color(0xffd25a), consumable: new THREE.Color(0xb48cff) };
+/** A drop's colour by kind, in the scene and on the radar. */
+export const PICKUP_COLORS = { hull: new THREE.Color(0x6dff9a), credits: new THREE.Color(0xffd25a), consumable: new THREE.Color(0xb48cff) };
 const SIZE = 1.3;
 const BLINK_FROM = 4; // seconds of life left when the blinking starts
 const BLINK_HZ = 4;
@@ -44,9 +45,9 @@ export function createPickups(max) {
         mesh.position.copy(p.pos);
         mesh.position.y += Math.sin(time * 3 + i) * 0.4;
         mesh.rotation.set(time * 0.7 + i, time * 1.9, 0);
-        core.material.color.copy(COLORS[p.kind]).multiplyScalar(2.2);
+        core.material.color.copy(PICKUP_COLORS[p.kind]).multiplyScalar(2.2);
         core.material.opacity = a;
-        shell.material.color.copy(COLORS[p.kind]).multiplyScalar(0.5);
+        shell.material.color.copy(PICKUP_COLORS[p.kind]).multiplyScalar(0.5);
         shell.material.opacity = 0.35 * a;
       });
     },
