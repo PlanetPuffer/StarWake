@@ -150,11 +150,11 @@ const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the f
 const TOWER_DAMAGE = 34;       // …and its beam burns a ship on it once a shot for this (times the sector's damage scale),
 const TOWER_BEAM = 2;          // within its radius plus this of the line
 const PD_RANGE = 250;          // point defense brings down a shot of the player's this close, in clear sight…
-const DOME_CLEAR = 10;          // a city's buildings keep this far out of a dome…
-const PLAZA = 60;              // …and this far from a generator
-const DOME_SKIN = 0.5;          // what stops at a dome stops this far out of its surface, so its burst stays outside
 const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
+const DOME_CLEAR = 10;         // a city's buildings keep this far out of a dome…
+const PLAZA = 60;              // …and this far from a generator
+const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
 const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
 const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
@@ -1083,6 +1083,7 @@ export function createSim({
     _near.length = 0;
     obstacleGrid.query(p, 20, _near);
     if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + 20)) return false;
+    if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + 20)) return false; // nor under a dome
     if (terrain) return !outsideArena(p, 100) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT;
     if (p.length() > BOUNDARY_RADIUS - 100) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50);
@@ -2123,8 +2124,8 @@ export function createSim({
           if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
         }
       }
-      const td = domeCrossing(b.prev, b.pos);
-      if (td !== null && td < stopT) { stopT = td; rock = null; shot = null; ground = false; dome = crossed; }
+      const stop = b.owner === 'player' ? domeStop(b.prev, b.pos) : null;
+      if (stop && stop.t < stopT) { stopT = stop.t; rock = null; shot = null; ground = false; dome = stop.dome; }
 
       // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
       // several; each is hurt once). Kept sorted as found: a step crosses few ships.
@@ -2488,8 +2489,8 @@ export function createSim({
       const h = groundHit(_from, _to);
       if (h !== null) reach = Math.min(reach, h);
     }
-    const hd = domeCrossing(_from, _to), dome = hd !== null && hd < reach ? crossed : null;
-    if (dome) stopAtDome(dome, _from, _to, hd, _to);
+    const stop = domeStop(_from, _to);
+    if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to);
     else _to.lerp(_from, 1 - reach);
     const hits = [];
     for (const e of sim.enemies) {
@@ -2546,7 +2547,7 @@ export function createSim({
   function pulse(st) {
     const c = player.flight.position;
     for (const e of sim.enemies) {
-      if (!e.alive || shipGap(e, c, 0) > st.radius) continue;
+      if (!e.alive || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome
       if (e.hidden) wake(e);
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
@@ -2570,9 +2571,9 @@ export function createSim({
   function blastShips(ships, center, radius, damage, byPlayer, kind = null) {
     const hits = [];
     for (const e of ships) {
-      if (!e.alive || domeCrossing(center, e.flight.position) !== null) continue; // splash stops at a dome
+      if (!e.alive) continue;
       const d = Math.max(0, shipGap(e, center, HIT_SCALE));
-      if (d >= radius) continue;
+      if (d >= radius || (byPlayer && domeStop(center, e.flight.position))) continue; // the player's splash stops at a dome
       hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at: e.flight.position.clone(), from: center.clone().sub(e.flight.position).normalize() });
     }
     strike(hits, byPlayer, kind);
@@ -2611,21 +2612,19 @@ export function createSim({
     if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
   };
 
-  let crossed = null; // the dome the last domeCrossing met
-
   /**
-   * Where (0–1) the segment from `a` to `b` first enters a standing dome from outside it, or null: one-way, so a
-   * segment that starts under a dome (fire going out) passes it. The dome it met is left in `crossed`.
+   * Where the player's fire from `a` to `b` first meets a standing dome: `{ t, dome }` (t 0–1), or null. The domes
+   * are one-way by who fires: nothing of the player's passes one, from outside or from inside its skin (that stops at
+   * once, t 0), and enemy fire passes them all, so only the player's fire asks.
    */
-  function domeCrossing(a, b) {
-    let first = null;
-    crossed = null;
+  function domeStop(a, b) {
+    let stop = null;
     for (const dome of sim.domes) {
-      if (!dome.up || a.distanceTo(dome.center) < dome.radius) continue;
+      if (!dome.up) continue;
       const t = segmentSphereHit(a, b, dome.center, dome.radius);
-      if (t !== null && (first === null || t < first)) { first = t; crossed = dome; }
+      if (t !== null && (stop === null || t < stop.t)) stop = { t, dome };
     }
-    return first;
+    return stop;
   }
 
   /** The point just outside `dome` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there. */
@@ -2692,11 +2691,16 @@ export function createSim({
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
+      const stop = o.owner === 'player' ? domeStop(o.prev, o.pos) : null;
       if (o.kind === 'mine') {
+        if (stop) { // it comes to rest on the dome
+          o.pos.copy(o.prev).lerp(o.pos, stop.t).sub(stop.dome.center).setLength(stop.dome.radius + DOME_SKIN).add(stop.dome.center);
+          o.vel.set(0, 0, 0);
+        }
         fuseMine(o);
         return;
       }
-      const td = domeCrossing(o.prev, o.pos), dome = crossed;
+      const td = stop ? stop.t : null;
       for (const e of o.lured ? NONE : foesOf(o.owner)) {
         if (!e.alive) continue;
         const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
@@ -2715,7 +2719,7 @@ export function createSim({
       }
       const met = hitsTerrain(o.prev, o.pos, _v);
       if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
-        stopAtDome(dome, o.prev, o.pos, td, _v); // it goes off at the dome
+        stopAtDome(stop.dome, o.prev, o.pos, td, _v); // it goes off at the dome
         if (o.kind === 'flak') burst(o, _v, 'flak');
         else {
           emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });

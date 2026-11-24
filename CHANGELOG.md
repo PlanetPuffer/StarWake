@@ -500,10 +500,11 @@ All notable changes to Starwake are recorded here. The format follows
     target (a flak gun, a missile battery or a beam tower) and a few optional
     guns, powered by a shield generator on a plaza just outside it. The
     objective counts the generators and the targets: 6 to 10.
-  - While its generator stands, a dome stops your bolts, the lance, missiles
-    and blast splash at its surface, rippling where they hit, and pushes your
-    ship and enemy fliers back without harm; the guns under it fire out
-    through it. When the generator dies its dome flares and collapses, with a
+  - While its generator stands, a dome stops all of your fire at its surface,
+    from outside or from right against it: bolts (the wingman's too), the
+    lance, missiles, mines, blast splash and the EMP, rippling where they hit.
+    It pushes your ship and enemy fliers back without harm, and nothing
+    arrives under it. Enemy fire passes it both ways. When the generator dies its dome flares and collapses, with a
     `SHIELD DOME DOWN` message, and what is under it can be hit.
 - **Ground defenses:** five new defenses stand on planet surfaces beside the
   flak gun, each with a tell and an answer.

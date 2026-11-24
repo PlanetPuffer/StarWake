@@ -40,7 +40,8 @@ export function barSpheres({ a, b, r0, r1 }) {
  * a platform's helipad) are flat discs drawn on it but not solid, too thin for spheres to fit; `spheres` are what it
  * is solid with ([{ pos, radius }]), reaching `reach` out from its centre (x, z); its top stands `height` over the
  * ground there; `legs` ([{ x, z }]) are where it rests on the floor. Of the spots tried in the ring round the start,
- * clear of the sites and of each of `clear` ([{ x, z, r }]: a city's domes and plazas), it takes the most level (a rig or platform: the most over the liquid).
+ * clear of the sites and of each of `clear` ([{ x, z, r }]: a city's domes and plazas), it takes the most level (a
+ * rig or platform: the most over the liquid).
  */
 export function planLandmark(terrain, seed, { start, sites, clear = [] }) {
   const kind = LANDMARKS[terrain.plan.biome], wet = WET.has(kind), r = createRng(seed).fork('landmark');

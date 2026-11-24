@@ -193,3 +193,81 @@ test('a standing dome pushes the player and the fliers back without hurting them
     assert.ok(flier.flight.position.distanceTo(dome.center) >= dome.radius, 'a flier got under the dome');
   }
 });
+
+/** The hp of every ship under `dome`, by id. */
+const under = (sim, dome) => new Map(sim.enemies.filter((e) => e.alive && e.flight.position.distanceTo(dome.center) < dome.radius).map((e) => [e.id, hp(e)]));
+const unhurt = (sim, dome, before) => [...before].every(([id, h]) => hp(sim.enemies.find((e) => e.id === id)) === h);
+
+test("the player's fire started inside a dome's skin still stops at it: a bolt, a missile and a flak shell", () => {
+  for (const kind of ['bolt', 'missile', 'flak']) {
+    const sim = cityRun(8);
+    sim.invincible = true;
+    const dome = sim.domes[0], target = required(sim, dome), from = over(dome, -1), before = under(sim, dome);
+    const vel = target.flight.position.clone().sub(from).setLength(300);
+    if (kind === 'bolt') bolt(sim, from, target.flight.position, 'player');
+    else sim.ordnance.spawn({ kind, pos: from, vel, damage: 40, blast: 30, fuse: 8, life: 2, owner: 'player' });
+    const events = hold(sim, over(dome, 40), 1.5);
+    assert.ok(unhurt(sim, dome, before), `a ${kind} from inside the skin hurt what is under the dome`);
+    assert.ok(events.some((e) => e.type === 'domeHit' && flat(e.pos, dome.center) < 2), `a ${kind}: no ripple`);
+  }
+});
+
+test("the player's mine thrown into a dome stops at its skin, and its burst hurts nothing under it", () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0], before = under(sim, dome);
+  const mine = sim.ordnance.spawn({ kind: 'mine', pos: over(dome, 4), vel: new Vector3(0, -300, 0), damage: 40, blast: 30, fuse: 400, arm: 0.2, life: 3, owner: 'player' });
+  assert.ok(mine);
+  let deepest = Infinity;
+  for (let i = 0; i < 40; i++) {
+    hold(sim, over(dome, 300), DT);
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'player') deepest = Math.min(deepest, o.pos.distanceTo(dome.center) - dome.radius); });
+  }
+  assert.ok(deepest >= 0, `the mine went ${(-deepest).toFixed(1)} into the dome`);
+  hold(sim, over(dome, 300), 3);
+  assert.ok(unhurt(sim, dome, before), 'its burst hurt what is under the dome');
+});
+
+test("the lance fired from the dome's skin stops there, and an EMP there stuns nothing under it", () => {
+  const sim = cityRun(8, 1, { loadout: { secondaries: [{ id: 'lance', level: 1 }, { id: 'emp', level: 1 }, null], secondarySlots: 2 } });
+  sim.invincible = true;
+  const dome = sim.domes[0], target = required(sim, dome), before = hp(target), f = sim.player.flight;
+  f.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+  const aim = { aimDir: new Vector3(0, -1, 0), aimUp: new Vector3(0, 0, -1) }, at = over(dome, 0.5), events = [];
+  for (let i = 0; i < Math.round(1.3 / DT) + 1; i++) {
+    f.position.copy(at);
+    f.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim, i < Math.round(1.3 / DT) ? { ...aim, secondary: true } : aim));
+    events.push(...sim.drainEvents());
+  }
+  assert.equal(hp(target), before, 'the lance from the skin burnt the target');
+  for (const b of events.filter((e) => e.type === 'beam' && e.owner === 'player')) assert.ok(b.to.distanceTo(dome.center) >= dome.radius, 'the beam ran under the dome');
+
+  const p = dome.center.clone().add(new Vector3(dome.radius - 25, 0, 0));
+  const gun = sim.spawnGround('flak', p.x, p.z, 99, { objective: false });
+  const skin = gun.flight.position.clone().sub(dome.center).setLength(dome.radius + 3).add(dome.center);
+  const emp = () => {
+    gun.stun = 0;
+    for (let i = 0; i < 3; i++) {
+      f.position.copy(skin);
+      f.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim, { ...aim, select: 1, secondary: i === 1 }));
+      sim.drainEvents();
+    }
+    return gun.stun;
+  };
+  assert.equal(emp(), 0, 'the EMP reached under the dome');
+  shootDown(sim, generatorOf(sim, dome), 40);
+  for (let i = 0; i < Math.round(19 / DT); i++) sim.step(DT, controls(sim)); // the EMP recharges
+  sim.drainEvents();
+  assert.ok(emp() > 0, 'the EMP missed with the dome down');
+});
+
+test('enemy fire passes a dome both ways, with no ripple', () => {
+  const sim = cityRun(8);
+  sim.invincible = true;
+  const dome = sim.domes[0], target = required(sim, dome);
+  bolt(sim, over(dome, 40), target.flight.position, 'enemy');
+  const events = hold(sim, over(dome, 300), 1);
+  assert.ok(!events.some((e) => e.type === 'domeHit' && flat(e.pos, dome.center) < 2), 'a dome stopped enemy fire');
+});

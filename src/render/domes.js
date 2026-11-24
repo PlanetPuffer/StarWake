@@ -65,7 +65,7 @@ const fragmentShader = /* glsl */ `
  * frame, `dispose()` to free them.
  */
 export function createDomes(sim, root) {
-  const geometry = new THREE.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2); // the upper half
+  const geometry = new THREE.SphereGeometry(1, 64, 32); // whole, as the sim's dome is: the ground hides what is under it
   const shells = sim.domes.map((dome) => {
     const material = new THREE.ShaderMaterial({
       vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
