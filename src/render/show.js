@@ -22,13 +22,16 @@ export const EASE = 1.5;          // seconds after the opening over which a boss
 const FIXED_DT = 1 / 60;          // the show steps at the game's rate…
 const MAX_STEPS = 2;              // …at most this many a frame, so a slow frame never snowballs
 const FOLLOW = 2.5;               // 1/s: the pair camera's look point and distance settle at this rate
-const NEAR_RADII = 8;             // the stand-in is framed with the encounter while within this many of its group's radii…
+const NEAR_RADII = 8;             // the stand-in is framed with the encounter within this many of its group's radii…
 const TOWARD = 0.3;               // …and the look point leans this share of the way toward it
-const GROUND_FRAME = 45;          // a ground view frames this far round its target: the airspace over it the passes cross
-const GROUND_FROM = new THREE.Vector3(0.45, 0.62, 0.64).normalize(); // from the side the stand-in comes in from, up 38°
+const GROUND_FRAME = 45;          // a ground view frames this far round its target: the airspace its passes cross
+// A ground view looks from the side the stand-in comes in from, up 38°.
+const GROUND_FROM = new THREE.Vector3(0.45, 0.62, 0.64).normalize();
 const PATCH = 1.5;                // the ground patch reaches this many GROUND_FRAMEs from the target…
 const FADE_FROM = 0.7;            // …and fades out from this share of its radius
 const CHASE_CLIP = [0.5, 20000];  // the chase camera's near and far, as the game's
+const GROUND_FIRST = -10;         // the patch is drawn before everything see-through (smoke at -1 included): it is
+                                  // see-through only at its fading edge, and the effects write no depth for it to test
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _look = new THREE.Matrix4();
@@ -42,10 +45,12 @@ function fadingGround(x, z, radius) {
     shader.uniforms.uPatch = { value: new THREE.Vector3(x, z, radius) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vPatch;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvPatch = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      .replace('#include <project_vertex>',
+        '#include <project_vertex>\nvPatch = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    const fade = `smoothstep(uPatch.z * ${FADE_FROM.toFixed(2)}, uPatch.z, distance(vPatch, uPatch.xy))`;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uPatch;\nvarying vec2 vPatch;')
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a *= 1.0 - smoothstep(uPatch.z * ${FADE_FROM.toFixed(2)}, uPatch.z, distance(vPatch, uPatch.xy));`);
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a *= 1.0 - ${fade};`);
   };
   return material;
 }
@@ -58,11 +63,14 @@ function fadingGround(x, z, radius) {
 function membersOf({ sim, staged }, poseOf) {
   const out = [];
   const ships = staged.ships.filter((e) => e.alive);
-  for (const e of sim.boss ? ships : ships.slice(0, 1)) out.push({ key: `s${e.id}`, at: poseOf(e).position, r: e.radius });
+  for (const e of sim.boss ? ships : ships.slice(0, 1)) {
+    out.push({ key: `s${e.id}`, at: poseOf(e).position, r: e.radius });
+  }
   for (const s of staged.structures) {
     if (!s.alive) continue;
     const k = STRUCTURES[s.kind];
-    out.push({ key: `k${s.id}`, at: new THREE.Vector3(s.x, s.y + k.height / 2, s.z), r: Math.max(k.radius, k.height / 2) });
+    const at = new THREE.Vector3(s.x, s.y + k.height / 2, s.z);
+    out.push({ key: `k${s.id}`, at, r: Math.max(k.radius, k.height / 2) });
   }
   staged.rocks.forEach((r, i) => { if (r.alive && r.satellite) out.push({ key: `r${i}`, at: r.pos, r: r.radius }); });
   return out;
@@ -80,8 +88,9 @@ function sphereOf(members) {
  * Show `options` (stageShow's: `{ id, variant, phase, ship, loadout, tuning }`) on screen: `{ scene, camera, show,
  * frame(dt, width, height), dispose() }`. `frame` steps the show (`dt` seconds since the last frame) and places the
  * camera for a canvas `width` × `height` device pixels, ready to render; `show` is the show staged now.
+ * `compile(scene, camera)` readies the shaders of what is staged, each time it is (the renderer's, from the preview).
  */
-export function createShowView(options) {
+export function createShowView({ compile = () => {}, ...options }) {
   const scene = new THREE.Scene();
   const lights = previewLights();
   scene.add(...lights);
@@ -101,8 +110,12 @@ export function createShowView(options) {
   let rig = null;
   let ready = false;
 
+  /**
+   * Stage the show afresh. The new stage is compiled while the last one still holds its shaders, then the last one
+   * goes: shaders the two share are kept, so a show coming round stalls no frame.
+   */
   function restage() {
-    if (stage) dropStage();
+    const last = stage;
     const show = stageShow(options);
     const root = new THREE.Group();
     scene.add(root);
@@ -117,6 +130,7 @@ export function createShowView(options) {
       const meshes = groundPatch(show.sim.terrain, 0, 0, GROUND_FRAME * PATCH).map((g) => {
         const mesh = new THREE.Mesh(g, material);
         mesh.userData.ground = true;
+        mesh.renderOrder = GROUND_FIRST;
         return mesh;
       });
       const object = new THREE.Group();
@@ -129,17 +143,18 @@ export function createShowView(options) {
     rig = createChaseRig();
     ready = false;
     acc = 0;
+    compile(scene, camera);
+    if (last) dropStage(last);
   }
 
-  function dropStage() {
-    stage.actors.dispose();
-    for (const r of stage.rocks ?? []) r.dispose();
-    scene.remove(stage.root);
-    stage.root.traverse((o) => {
+  function dropStage({ actors, rocks, root }) {
+    actors.dispose();
+    for (const r of rocks ?? []) r.dispose();
+    scene.remove(root);
+    root.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) o.material.dispose();
     });
-    stage = null;
   }
 
   /**
@@ -235,7 +250,8 @@ export function createShowView(options) {
       stage.actors.draw(dt, camera, height);
     },
     dispose() {
-      dropStage();
+      dropStage(stage);
+      stage = null;
       if (ground) {
         scene.remove(ground.object);
         for (const m of ground.meshes) m.geometry.dispose();

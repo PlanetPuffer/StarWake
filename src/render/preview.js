@@ -25,7 +25,7 @@ export function previewCamera(radius, aspect, view) {
   return { position: TURN_FROM.clone().multiplyScalar(d).toArray(), target: [0, 0, 0], up: [0, 1, 0], fov: FOV };
 }
 
-/** The preview's lights: a warm key from above, a cool rim from behind, and a little fill (the show's scene wears them too). */
+/** The preview's lights: a warm key from above, a cool rim from behind, a little fill; the show's scene wears them too. */
 export function previewLights() {
   const key = new THREE.DirectionalLight(0xfff4e6, 2.6);
   key.position.set(4, 7, 5);
@@ -112,10 +112,11 @@ function blankPreview(canvas) {
 }
 
 /**
- * The preview: `show(plan, palette)` sets the ship; `play(make)` a show in its place (`make()` stages it: `{ scene,
- * camera, frame(dt, width, height), dispose() }`, see show.js; the preview draws its scene through its camera, frames
- * it each animation frame with the canvas's size in device pixels, disposes of it when it is replaced, and stages it
- * afresh when a lost context comes back); `clear()` nothing; `setView('turn' | 'blueprint')` how a ship is drawn;
+ * The preview: `show(plan, palette)` sets the ship; `play(make)` a show in its place (`make(compile)` stages it: `{
+ * scene, camera, frame(dt, width, height), dispose() }`, see show.js, calling `compile(scene, camera)` to ready its
+ * shaders whenever it stages; the preview draws its scene through its camera, frames it each animation frame with the
+ * canvas's size in device pixels, disposes of it when it is replaced, and stages it afresh when a lost context comes
+ * back); `clear()` nothing; `setView('turn' | 'blueprint')` how a ship is drawn (a show has its own camera);
  * `resize(w, h)` its size in CSS pixels; `start()` / `stop()` its animation frames (a ship's turning, a show's
  * running); and `project(points)` where points of the ship's plan land on the canvas, in CSS pixels ([x, y], or null
  * when it cannot draw). `status` is 'ready', 'lost' (the context, until
@@ -140,7 +141,7 @@ export function createPreview({ onChange = () => {} } = {}) {
   scene.add(pivot);
 
   let build = null, radius = 0, view = 'turn', model = null; // build(view) makes the ship to show
-  let make = null, playing = null; // make() stages the show to play, in place of a ship
+  let make = null, playing = null; // make(compile) stages the show to play, in place of a ship
   let width = 0, height = 0;
   let running = false, frameId = 0, last = 0;
 
@@ -164,6 +165,8 @@ export function createPreview({ onChange = () => {} } = {}) {
 
   /** The show, moved on `dt` seconds and framed for the canvas as it is now. */
   const play = (dt) => playing.frame(dt, canvas.width, canvas.height);
+  /** A show's shaders, readied as it stages, so its first shot or blast stalls no frame. */
+  const compile = (s, c) => renderer.compile(s, c);
 
   function rebuild() {
     if (model) {
@@ -175,9 +178,8 @@ export function createPreview({ onChange = () => {} } = {}) {
     playing = null;
     if (context.lost) return;
     if (make) {
-      playing = make();
+      playing = make(compile);
       if (width) play(0);
-      renderer.compile(playing.scene, playing.camera); // now, so its first shot or blast stalls no frame
     } else if (build) {
       model = build(view);
       pivot.add(model);
@@ -229,7 +231,7 @@ export function createPreview({ onChange = () => {} } = {}) {
       if (v === view) return;
       view = v;
       pivot.rotation.y = 0;
-      rebuild();
+      if (build) rebuild(); // a show is drawn the same either way
     },
     resize(w, h) {
       if (!(w > 0 && h > 0)) return;

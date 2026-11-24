@@ -38,15 +38,19 @@ function onScreen(camera, p) {
 }
 const inView = (q, margin = 1) => Math.abs(q.x) <= margin && Math.abs(q.y) <= margin && q.z < 1;
 
-test("every encounter's show draws", () => {
+test("every encounter's show draws every ship it staged, where it flies", () => {
   for (const id of ENCOUNTER_IDS) {
     const view = createShowView(options(id));
     play(view, 6);
     const { position } = view.camera;
     assert.ok(Number.isFinite(position.x + position.y + position.z), `${id}: the camera is lost`);
-    let meshes = 0;
-    view.scene.traverse((o) => { if (o.isMesh || o.isInstancedMesh) meshes++; });
-    assert.ok(meshes > 0, `${id}: nothing drawn`);
+    const drawn = [];
+    view.scene.traverse((o) => { if (o.userData.setEngines && o.visible) drawn.push(o.position); });
+    const { sim, staged } = view.show;
+    // A needlefin shoal draws as one instanced school, not a mesh a fish.
+    for (const e of [sim.player, ...staged.ships].filter((e) => e.alive && e.role !== 'needlefin')) {
+      assert.ok(drawn.some((p) => p.distanceTo(e.flight.position) < e.radius + 10), `${id}: its ${e.role} is not drawn`);
+    }
     view.dispose();
   }
 });
@@ -153,4 +157,47 @@ test('disposing a show leaves nothing in its scene and frees what it built', () 
     const kept = [...built].filter((r) => !freed.has(r));
     assert.deepEqual(kept.map((r) => r.type), [], `${id}: not freed`);
   }
+});
+
+test('the ground patch is drawn before everything see-through, so it never paints over a blast or a shot', () => {
+  const view = createShowView(options('flak'));
+  play(view, 5);
+  const ground = [], seeThrough = [];
+  view.scene.traverse((o) => {
+    if (o.userData.ground) ground.push(o);
+    else if ([o.material].flat().some((m) => m?.transparent)) seeThrough.push(o);
+  });
+  assert.ok(ground.length > 0 && seeThrough.length > 0);
+  const first = Math.min(...seeThrough.map((o) => o.renderOrder));
+  for (const g of ground) assert.ok(g.renderOrder < first, `the ground at ${g.renderOrder}, an effect at ${first}`);
+  view.dispose();
+});
+
+test("a show compiles each stage's shaders as it stages, before the last stage's go, and leaves nothing of it", () => {
+  const calls = [];
+  let view = null, firstStage = null;
+  const resources = (root) => {
+    const out = new Set();
+    root.traverse((o) => { for (const r of [o.isSprite ? null : o.geometry, ...[o.material].flat()].filter(Boolean)) out.add(r); });
+    return out;
+  };
+  const freed = new Set();
+  const compile = (scene, camera) => {
+    if (calls.length === 0) {
+      firstStage = resources(scene);
+      for (const r of firstStage) r.addEventListener('dispose', () => freed.add(r));
+    }
+    calls.push({ scene, camera, freedSoFar: freed.size });
+  };
+  view = createShowView({ ...options('rammer'), compile }); // a rammer goes up within seconds, so its show ends soon
+  assert.equal(calls.length, 1, 'not compiled as it stages');
+  assert.equal(calls[0].scene, view.scene);
+  assert.equal(calls[0].camera, view.camera);
+  play(view, 10);
+  assert.ok(calls.length >= 2, 'never restaged, or not compiled when it did');
+  assert.equal(calls[1].freedSoFar, 0, "the last stage's shaders were let go before the new stage's compiled");
+  const kept = resources(view.scene); // the view's own: its lights, swatches and ground, built once
+  const left = [...firstStage].filter((r) => !kept.has(r) && !freed.has(r));
+  assert.deepEqual(left.map((r) => r.type), [], 'the first stage left behind');
+  view.dispose();
 });

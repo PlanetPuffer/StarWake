@@ -239,6 +239,16 @@ it), and add new deferred findings here in the PR that defers them.
   anything but a boss) is checked in the browser only, like the scroll rules in part 1.
 - The frame costs were read with the browser pane hidden, at a pumped 60 frames a second: CPU time only. The dock's
   real frame rate on a visible pane, and the GPU's time for the ringfort's 64 draw calls, are not yet measured.
+- The show's camera allocates every frame (`membersOf`, `sphereOf`, the held keys, a clone of the target), where
+  `actors.js` and `view.js` allocate nothing a frame. Reused entries and vectors would take it off the collector.
+- The rammer's glow and the needlefins' pose-only entries are still branches in `actors.js`'s ship loop and `addShip`
+  rather than `LOOKS` entries (moved as they were). Folding them in would leave `LOOKS` the one place a role's look
+  lives.
+- The preview's `resize` ignores a zero size, so a pane collapsed to nothing keeps its last size and a show keeps
+  stepping unseen until the dock closes or the tab changes. Treat a zero size as not shown.
+- A show's restage costs one frame about 28 ms in the browser (no shader compiles: those are kept across it), most
+  of it `createActors` building its effect pools afresh (8-10 ms in node). Every 40 s, and a few seconds after a
+  rammer, spore, derelict or row ends. Keeping the pools across a restage, or staging over two frames, would hide it.
 
 ## Consumables, part 3
 - `run.js` sums the stowed consumables with `addDefeats` (encounters.js), documented as summing defeat records; it is a generic count sum, so renaming it (`addCounts`) and its callers would say what it is. Its own change, since it touches the encounters code.

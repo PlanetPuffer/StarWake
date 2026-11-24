@@ -160,7 +160,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     const key = JSON.stringify(['show', id, shown?.key ?? null, phase, ship, draft]);
     if (key === shownKey) return;
     shownKey = key;
-    if (shown) preview.play(() => createShowView({ id, variant: shown, phase, ship, loadout: draft, tuning }));
+    const staging = { id, variant: shown, phase, ship, loadout: draft, tuning };
+    if (shown) preview.play((compile) => createShowView({ ...staging, compile }));
     else preview.clear();
   }
 
@@ -186,7 +187,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     const list = entry ? bossPhases(entry) : [];
     if (!list.length) return;
     el('span', 'enc-phases-label', phases, 'Phase');
-    for (const n of list) button(phases, 'enc-phase', String(n), { act: 'phase', phase: String(n) }, { pressed: n === phase }).setAttribute('aria-label', `Phase ${n}`);
+    for (const n of list) {
+      const b = button(phases, 'enc-phase', String(n), { act: 'phase', phase: String(n) }, { pressed: n === phase });
+      b.setAttribute('aria-label', `Phase ${n}`);
+    }
   }
 
   function drawShop() {

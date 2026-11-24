@@ -518,8 +518,16 @@ rocky surface, and the warp: the hashes matched.
   view's pickup sparks and the warp ask where the player is drawn) and `soloPlayer()` (the warp hides all but the
   player's ship). The view's own events are the gate's and the pickups'; every other event is the actors'.
 - **The preview's `play(make)` takes a function that stages a show,** not a show: a restored context stages afresh by
-  calling it again, and a `clear` or `show` disposes of the one playing. It compiles the show's shaders with
-  `renderer.compile` as it stages, and hands the show the canvas's size in device pixels.
+  calling it again, and a `clear` or `show` disposes of the one playing. It hands `make` its `compile(scene, camera)`
+  (the renderer's), and the show the canvas's size in device pixels. A `setView` leaves a show alone: it has its own
+  camera, and restaging it on every tab change built a show only to throw it away.
+- **The show compiles every stage, a restage too,** and builds the new stage before the last one goes: disposing of
+  the last first released the shaders the two share, so each show coming round recompiled them mid-show.
+- **The ground patch is drawn first of everything see-through** (`renderOrder` -10, under the smoke's -1). It is
+  see-through only at its fading edge, and the effects write no depth: sorted among them by its chunks' far-off
+  centres, a chunk drawn after an effect painted over it.
+- **A pickup's sparks start where the player is drawn this frame,** not the frame before: the view's own events are
+  handled after the actors' `sync` has posed the ships. The one place the split moved, not only cut.
 - **The pair camera frames the group's lead,** the first of the staged group still flying, not the whole group: a
   pack breaking away spread so wide that a dart was a speck. Its wingmates pass through the lead's frame. A boss is
   framed whole, as are structures and a derelict. The look point follows its target with no lag (it closes a

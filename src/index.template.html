@@ -271,7 +271,7 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .enc-phase { width: 34px; height: 26px; padding: 0; font: 500 12px var(--font-mono); color: var(--accent); border-color: var(--accent-dim); background: transparent; }
 .enc-phase[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); }
 .enc-step { flex: none; width: 34px; height: 30px; padding: 0; font-size: 18px; line-height: 1; color: var(--accent); border-color: var(--accent-dim); background: var(--accent-wash); }
-/* A short window: the model and the card share the height, the card never under 120px, so it keeps room to read. */
+/* A short window: the preview and the card share the height, the card never under 120px, so it keeps room to read. */
 @media (min-width: 821px) and (max-height: 560px) {
   .dock-box[data-tab="encounters"] .dock-pane { grid-template-rows: minmax(72px, 1fr) auto auto minmax(120px, 1fr); }
 }
