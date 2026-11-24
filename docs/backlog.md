@@ -156,3 +156,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Tests
 
+
+## The city (PR 4a review)
+- Avenues run into the arcology's base and across site and district pads: neither is snapped to the block grid, so asphalt and its dashes run under them. Snap them to a block's lot, or have the streets shader skip a pad.

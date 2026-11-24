@@ -15,6 +15,8 @@ test('every biome has a detail entry, and only the parts its ground has', () => 
   assert.ok(has('ocean', 'shore') && !has('desert', 'shore'));
   assert.ok(has('ocean', 'sea') && !has('lava', 'sea'));
   assert.ok(has('lava', 'crust') && !has('ocean', 'crust'));
+  assert.ok(has('city', 'streets') && !has('rocky', 'streets'));
+  for (const b of BIOMES) for (const part of ['strata', 'ripples', 'snow', 'shore', 'sea', 'crust', 'streets']) assert.ok(part in GROUND_DETAIL[b], `${b} lacks ${part}`);
   for (const b of BIOMES) {
     const d = GROUND_DETAIL[b];
     assert.ok(d.grain > 0 && d.grain <= 0.4, b);

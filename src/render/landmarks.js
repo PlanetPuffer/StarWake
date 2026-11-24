@@ -15,6 +15,7 @@ const PAD_SIDES = 24;  // …and this many-sided, its ring painted on top
 /** Each kind's colours: its body and its trim. */
 const PAINT = {
   ribcage: [0xd8ccb0, 0xc8bc9c], obelisks: [0x9a7a58, 0x7a5e44], rig: [0x4a3e36, 0x8a5a2e], platform: [0x7c8288, 0xa8502c],
+  arcology: [0x9aa2ac, 0x5aa8c8],
 };
 const UP = new THREE.Vector3(0, 1, 0);
 const v3 = (p) => new THREE.Vector3(...p);

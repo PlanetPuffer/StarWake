@@ -102,6 +102,24 @@ test("the sector built from a card is that card's: its seed, its boss, and on a 
   assert.ok(planets > 0, 'no planet card to check');
 });
 
+test("a planet card from sector 5 can be a city, before never, and its surface leg is that city", () => {
+  const seen = { before: new Set(), after: new Set() };
+  for (let seed = 1; seed <= 80; seed++) {
+    for (const sector of [3, 4, 5, 6]) {
+      const run = { ...createRun(seed), sector, route: [0, 1] };
+      for (const card of routeCards(run)) {
+        if (!card.planet) continue;
+        seen[sector + 1 >= 5 ? 'after' : 'before'].add(card.biome);
+        const next = advanceRun(run, leaving(run), card);
+        assert.equal(sectorOptions({ ...next, leg: 'surface' }).surface.biome, card.biome, `seed ${seed} sector ${sector + 1}`);
+        assert.equal(next.sector, sector + 1);
+      }
+    }
+  }
+  assert.ok(!seen.before.has('city'), 'a city before sector 5');
+  assert.ok(seen.after.has('city'), 'no city from sector 5');
+});
+
 test('closing the page on the route screen banks the sector just warped out of as cleared', () => {
   const r = endRun(createRun(4), sectorSim({ cleared: true, chips: 0 }), startingProgress(1));
   assert.equal(r.summary.sectorsCleared, 1);

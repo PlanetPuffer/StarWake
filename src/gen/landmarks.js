@@ -8,7 +8,7 @@ import { PAD_RADIUS, PAD_RIM } from './sites.js';
 import { SURFACE } from './terrain.js';
 
 /** Each biome's landmark. */
-export const LANDMARKS = Object.freeze({ rocky: 'wreck', ice: 'ribcage', desert: 'obelisks', lava: 'rig', ocean: 'platform' });
+export const LANDMARKS = Object.freeze({ rocky: 'wreck', ice: 'ribcage', desert: 'obelisks', lava: 'rig', ocean: 'platform', city: 'arcology' });
 const WET = new Set(['rig', 'platform']); // these stand over the liquid, the rest on dry ground
 const RING = [800, 1500];  // it stands this far from the start…
 const START_GAP = 500;     // …every sphere this clear of the start…
@@ -114,6 +114,36 @@ const path = (points, r0, r1 = r0, trim = 0) => points.slice(1).map((p, i) => ba
 const steps = (from, to, count) => Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
 
 const BUILD = {
+  /**
+   * A city's arcology: a tall tower in three stepped tiers, its foot sunk under the lowest ground round it, a ring
+   * round its middle tier on four spokes, and an antenna crown of four masts leaning in to a spire.
+   */
+  arcology(r, { P, floor, ground, leg }) {
+    const radii = [r.range(40, 48), r.range(30, 36), r.range(20, 25)], tall = [r.range(70, 90), r.range(55, 70), r.range(40, 55)];
+    let low = floor(0, 0);
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; low = Math.min(low, floor(Math.cos(a) * radii[0], Math.sin(a) * radii[0])); }
+    const bars = [];
+    let y = ground;
+    radii.forEach((radius, k) => {
+      bars.push(bar(P(0, k === 0 ? low - SINK : y, 0), P(0, y + tall[k], 0), radius, radius, k % 2));
+      y += tall[k];
+    });
+    const mid = ground + tall[0] + tall[1] / 2, ring = radii[1] + 28;
+    const around = steps(0, Math.PI * 2, 12).map((a) => P(Math.cos(a) * ring, mid, Math.sin(a) * ring));
+    bars.push(...path(around, 4, 4, 1));
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 12;
+      bars.push(bar(P(Math.cos(a) * radii[1] * 0.8, mid, Math.sin(a) * radii[1] * 0.8), P(Math.cos(a) * ring, mid, Math.sin(a) * ring), 3, 3, 1));
+    }
+    const apex = P(0, y + r.range(30, 40), 0), tip = add(apex, [0, r.range(20, 30), 0]);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2;
+      bars.push(bar(P(Math.cos(a) * radii[2] * 0.7, y, Math.sin(a) * radii[2] * 0.7), apex, 2.2, 1.6, 1));
+    }
+    bars.push(bar(apex, tip, 1.6, 1.2, 1));
+    return { bars, orbs: [{ c: tip, r: 3, trim: 1 }], legs: [leg(0, 0)] };
+  },
+
   /**
    * A crashed capital ship: one hulk piece rising from its bow, buried in the ground, and sometimes its stern,
    * broken off, lying beside it.

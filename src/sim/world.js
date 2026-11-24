@@ -314,7 +314,7 @@ export function createSim({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null,
 }) {
   if (sector && !sector.boss) throw new Error(`sector ${sector.number} has no boss`);
-  const plan = planSector(seed, environment, { descent: sector?.planet === true });
+  const plan = planSector(seed, environment, { descent: sector?.planet === true, sector: sector?.number ?? 0 });
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
@@ -619,14 +619,19 @@ export function createSim({
     for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
   }
 
+  /** The sector's role mix on its surface: a city has nothing alive, so none of the mix's creatures come to it. */
+  function surfaceMix() {
+    return roleMix(sector.number, plan.environment).filter(([role]) => surface.biome !== 'city' || !isCreature(role));
+  }
+
   /**
    * The ground of a surface in a run, from `r`: the roles of its required targets, clamp(3 + ⌈sector / 3⌉, 4,
    * MAX_TARGETS) of them (generators and flak guns in turn, hives where the sector's mix has creatures, and missile
    * batteries and beam towers from the sectors they stand guard from), and how
-   * many mimics lie dormant on it (one or two where the mix has mimics).
+   * many mimics lie dormant on it (one or two where the mix has mimics). The mix is the surface's (see surfaceMix).
    */
   function groundRoles(r) {
-    const mix = roleMix(sector.number, plan.environment).map(([role]) => role);
+    const mix = surfaceMix().map(([role]) => role);
     const kinds = [
       'generator', 'flak', ...(mix.some(isCreature) ? ['hive'] : []),
       ...['battery', 'beamtower'].filter((role) => sector.number >= GUARD_FROM[role]),
@@ -655,7 +660,7 @@ export function createSim({
       m.flight.velocity.set(0, 0, 0);
     }
     sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false } : null;
-    const air = roleMix(sector.number, plan.environment).filter(([role]) => role !== 'mimic');
+    const air = surfaceMix().filter(([role]) => role !== 'mimic');
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;

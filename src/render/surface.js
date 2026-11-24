@@ -7,6 +7,7 @@ import { cloudTexture } from './textures.js';
 import { groundDetail } from './grounddetail.js';
 import { PROP_CHUNK, createProps } from '../gen/props.js';
 import { propsGeometry } from './props.js';
+import { BUILDING_SHAPES, buildingsGeometry, withWindows } from './buildings.js';
 import { createWater } from './water.js';
 import { radialFog } from './fog.js';
 
@@ -22,7 +23,7 @@ const WIND_SPEED = 6;
 const SKY_LIGHT = 0.6; // the sky and fog are drawn at this share of their colours, so a bright haze stays under the bloom
 
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
-const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40] };
+const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], city: [-20, 30] };
 const LAVA = 0xff5a1a;
 
 /** A chunk's key: chunk (i, j) covers [i, i + 1) × [j, j + 1) chunk sides. */
@@ -141,6 +142,7 @@ export function createSurfaceWorld(sim, root, scene) {
 
   const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain);
   const ground = detail.material;
+  const buildingMaterial = withWindows(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   const props = createProps(terrain, sim.seed, sim.clearings);
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
@@ -170,8 +172,11 @@ export function createSurfaceWorld(sim, root, scene) {
       const key = chunkKey(i, j);
       if (chunks.has(key)) continue;
       const meshes = [new THREE.Mesh(buildChunk(terrain, i, j, colors), ground)];
-      const drawn = propsGeometry(props.chunk(i, j), colors);
+      const all = props.chunk(i, j);
+      const drawn = propsGeometry(all.filter((p) => !BUILDING_SHAPES.has(p.shape)), colors);
       if (drawn) meshes.push(new THREE.Mesh(drawn, ground));
+      const city = buildingsGeometry(all.filter((p) => BUILDING_SHAPES.has(p.shape)));
+      if (city) meshes.push(new THREE.Mesh(city, buildingMaterial));
       root.add(...meshes);
       chunks.set(key, meshes);
       built++;
@@ -239,6 +244,7 @@ export function createSurfaceWorld(sim, root, scene) {
       for (const meshes of chunks.values()) for (const mesh of meshes) mesh.geometry.dispose();
       chunks.clear();
       ground.dispose();
+      buildingMaterial.dispose();
       scene.fog = null;
     },
   };

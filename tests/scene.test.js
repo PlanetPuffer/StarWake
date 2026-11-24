@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   planSector, nextEnvironment, seedFor, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
-  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, BOUNDARY_RADIUS,
+  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CITY_FROM,
 } from '../src/gen/scene.js';
 import { SLAB_HALF, planField } from '../src/gen/field.js';
 import { createRng } from '../src/core/rng.js';
-import { BIOMES, groundPalettes, planSurface } from '../src/gen/terrain.js';
+import { BIOMES, WILDS, groundPalettes, planSurface } from '../src/gen/terrain.js';
 import { HULK_SPACING } from '../src/gen/hulks.js';
 
 const len = (p) => Math.hypot(p[0], p[1], p[2]);
@@ -220,10 +220,31 @@ test('the descent planet changes nothing else in the sector, and a sector withou
   }
 });
 
-test('planets in space come in six types, the five surfaces and gas giants', () => {
+test('planets in space come in six types, the five wild surfaces and gas giants: a city is only ever a descent planet', () => {
   const types = new Set();
   for (let seed = 1; seed <= 200; seed++) for (const p of planSector(seed, 'belt').planets) types.add(p.type);
   assert.deepEqual([...types].sort(), ['desert', 'gas', 'ice', 'lava', 'ocean', 'rocky']);
+  assert.deepEqual(WILDS, BIOMES.filter((b) => b !== 'city'));
+});
+
+test('a city is a descent planet from sector CITY_FROM only, about one in six, and the draw changes nothing else', () => {
+  assert.equal(CITY_FROM, 5);
+  let cities = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const before = planSector(seed, null, { descent: true, sector: CITY_FROM - 1 });
+    const at = planSector(seed, null, { descent: true, sector: CITY_FROM });
+    assert.deepEqual(planSector(seed, null, { descent: true }), before, `seed ${seed}: no sector is not sector 4`);
+    assert.ok(before.planets.every((p) => p.type !== 'city'), `seed ${seed}: a city before sector ${CITY_FROM}`);
+    at.planets.forEach((p, i) => {
+      if (i !== at.descent) return assert.deepEqual(p, before.planets[i], `seed ${seed}: planet ${i} changed`);
+      if (p.type !== 'city') return assert.deepEqual(p, before.planets[i]);
+      cities++;
+      for (const k of ['pos', 'radius', 'rings', 'axis', 'moon']) assert.deepEqual(p[k], before.planets[i][k], `seed ${seed}: the city's ${k}`);
+      assert.deepEqual(p.colors, groundPalettes('city')[p.ground]);
+    });
+    for (const k of ['asteroids', 'wrecks', 'star', 'nebula', 'fog', 'clouds', 'descent']) assert.deepEqual(at[k], before[k], `seed ${seed}: ${k}`);
+  }
+  assert.ok(cities >= 16 && cities <= 56, `${cities} cities in 200 sectors`);
 });
 
 test("a descendable planet wears one of its biome's ground palettes, and its surface uses the same one", () => {

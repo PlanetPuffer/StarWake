@@ -17,6 +17,8 @@ export const FORMATION_REACH = 120; // every piece's base is within this of its 
 export const FORMATION_GAP = 480;   // …and anchors at least this far apart (see props.js)
 
 const SPACING = 1.2;      // spheres in a chain are at most this many times their radius apart
+/** The narrowest a chain of spheres is between two of them, as a share of their radius: what a wall may fill. */
+export const NECK = Math.sqrt(1 - (SPACING / 2) ** 2);
 export const ARCH_LEG = 0.15; // a great arch's legs are this share of its span in radius (0.3 of it across)
 export const CONE_TOP = 0.22; // a cinder cone's flat top is this share of its base's radius (its crater)
 const COAST = [20, 40, 60]; // rings round a point searched for the other side of the shore
@@ -97,7 +99,7 @@ function chain(x, y, z, radius, height, taper = 1, tilt = [0, 0]) {
 
 /** The ground circles a piece stands on: [[x, z, r]], one, one under each leg of an arch, or one under each of a slab's rows. */
 export function feetOf(p) {
-  if (p.shape === 'slab') return slabRows(p).map((o) => [p.x + Math.cos(p.yaw) * o, p.z + Math.sin(p.yaw) * o, p.depth / 2]);
+  if (p.shape === 'slab' || p.shape === 'block') return slabRows(p).map((o) => [p.x + Math.cos(p.yaw) * o, p.z + Math.sin(p.yaw) * o, p.depth / 2]);
   if (p.shape !== 'arch') return [[p.x, p.z, p.size]];
   const dx = Math.cos(p.yaw) * p.size, dz = Math.sin(p.yaw) * p.size, r = 2 * p.size * ARCH_LEG;
   return [[p.x - dx, p.z - dz, r], [p.x + dx, p.z + dz, r]];
@@ -117,10 +119,12 @@ export function spheresOf(p) {
   const { x, y, z } = p;
   switch (p.shape) {
     case 'column': return chain(x, y, z, p.size, p.height - p.size * p.taper, p.taper, p.tilt);
+    case 'block': // a city's slab block stands as a slab of stone does
     case 'slab': { // a row of chains across its width, as thick as the slab
       const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw);
       return slabRows(p).flatMap((o) => chain(x + dx * o, y, z + dz * o, p.depth / 2, p.height - p.depth / 2, 1, p.tilt));
     }
+    case 'tower': // a city's tower steps back in tiers as a hoodoo does
     case 'stack': { // each tier a chain of its own radius, its top sphere meeting the tier's top (a thin cap's one sphere hangs under it)
       const out = [];
       let h = 0;
@@ -130,6 +134,7 @@ export function spheresOf(p) {
       }
       return out;
     }
+    case 'dome': return [{ pos: [x, y + p.height - p.size, z], radius: p.size }]; // a cap of one sphere, the rest under the ground
     case 'cone': { // rings of spheres round the frustum's slope, the top ring meeting its flat top
       const rho = Math.max(6, p.height / 4), out = [], top = p.height - rho, steps = Math.max(1, Math.ceil(top / (rho * SPACING)));
       for (let k = 0; k <= steps; k++) {
