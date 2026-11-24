@@ -364,7 +364,7 @@ test("over a surface, a spore lured to a flare low over the ground reaches it an
   }
 });
 
-test('a lured leech that touches you does not latch: it flies on to its flare', () => {
+test('a lured leech that touches you does not latch', () => {
   const sim = exposed();
   sim.invincible = true;
   const fl = flareAt(sim, along(sim, -60), 8);
@@ -385,7 +385,8 @@ test('while you are cloaked, a lured leech flies to its flare', () => {
   const d = leech.flight.position.distanceTo(fl.flight.position);
   run(sim, 2, () => controls(sim));
   assert.ok(sim.player.cloaked, 'the cloak dropped: the test proves nothing');
-  assert.ok(!fl.alive || leech.flight.position.distanceTo(fl.flight.position) < d - 20, 'it did not make for the flare');
+  assert.equal(leech.ai.lure, fl, 'not lured');
+  assert.ok(leech.flight.position.distanceTo(fl.flight.position) < d - 20, 'it did not make for the flare');
 });
 
 test('a lured creature keeps its first flare when a nearer one comes in reach', () => {
@@ -395,8 +396,7 @@ test('a lured creature keeps its first flare when a nearer one comes in reach', 
   const leech = sim.spawnEnemy('leech', along(sim, 0, 200));
   run(sim, DT, () => controls(sim));
   assert.equal(leech.ai.lure, first, 'not lured');
-  const nearer = flareAt(sim, leech.flight.position.clone().add(new Vector3(10, 0, 0)), 8);
+  flareAt(sim, leech.flight.position.clone().add(new Vector3(10, 0, 0)), 8);
   run(sim, DT, () => controls(sim));
-  assert.notEqual(nearer, first);
   assert.equal(leech.ai.lure, first, 'it switched to the nearer flare');
 });
