@@ -13,11 +13,11 @@ import { bossParts, mountOn, trailLength } from './bossparts.js';
 import { ATMOSPHERE, createFlightState, knockFlight, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GUARD_FROM, PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
+import { GUARD_FROM, LAYOUTS, PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
 import { planDistricts } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
-import { createDamageable, applyDamage, stepDamageable } from './damage.js';
+import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
@@ -160,7 +160,8 @@ export const ACE_NAMES = Object.freeze(['VEX', 'SABLE', 'KORRIN', 'MARROW', 'ASH
 export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 
 const MAX_PROJECTILES = 400;
-const EXTRA_ASTEROIDS = 200; // the rock list holds at most this many more than the field starts with
+const EXTRA_ASTEROIDS = 200;
+const BARE_SPIN = 0.1;       // rad/s: a bare field's rocks tumble this fast (a derelict's own tumble is 0.04–0.2) // the rock list holds at most this many more than the field starts with
 const BOLT_RADIUS = 0.6;
 const DRONE_STATION = [7, 3, 6]; // the wingman drone keeps 7 right, 3 up and 6 back of the player (the nose is -z)
 const DRONE_FOLLOW = 6;          // per second: how fast it eases back onto that station
@@ -405,11 +406,17 @@ const SHIP_FLIGHT = Object.entries({
  * `orbit` (beside the planet, the boss, then the gate). A leg's end is an `atmosphere` event; the next leg is the
  * caller's to build. `sector.carry` (`{ shield, boost, combo, comboTimer, flawless, … }`, see run.js foldLeg) is what
  * the last leg left.
+ *
+ * `bare` (`{ rocks }`, for a sim with no sector: the encounters show) leaves out the surroundings: in space no field,
+ * derelicts, hulks or bodies (so no star's heat or pull), only `rocks` (`[{ pos: [x, y, z], radius, satellite }]`, a
+ * derelict where `satellite` names its design); on a surface no props, hazards or landmark, and the ground levelled
+ * at the centre as a site's pad is.
  */
 export function createSim({
-  seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null,
+  seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null,
 }) {
   if (sector && !sector.boss) throw new Error(`sector ${sector.number} has no boss`);
+  if (sector && bare) throw new Error('a bare sim has no sector');
   const plan = planSector(seed, environment, { descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage' });
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
@@ -421,10 +428,11 @@ export function createSim({
   const districts = ground && surface.biome === 'city' ? planDistricts(createTerrain(surfacePlan), seed, { sector: sector.number, start: { x: 0, z: 0 } }) : [];
   const sites = ground && !districts.length ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: sector.number, start: { x: 0, z: 0 } }) : [];
   const pads = [...sites.map((s) => s.pad), ...districts.flatMap((d) => [d.pad, d.generator.pad])];
+  if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
   const terrain = surface ? createTerrain(surfacePlan, pads) : null;
   const twist = terrain ? null : sector?.twist ?? null; // a twist plays out in space; the surface keeps its own rules
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
-  const landmark = terrain ? planLandmark(terrain, seed, {
+  const landmark = terrain && !bare ? planLandmark(terrain, seed, {
     start: { x: 0, z: 0 }, sites, clear: districts.flatMap((d) => [{ x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA }]),
   }) : null;
   const rng = createRng(seed).fork('sim');
@@ -434,10 +442,13 @@ export function createSim({
   const emit = (ev) => events.push(ev);
 
   // The field's rocks, then its derelict satellites (see gen/satellites.js): rocks with a `satellite` design and no variant.
-  const asteroids = terrain ? [] : [
-    ...plan.asteroids.map((a) => ({ pos: a.pos, radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant, satellite: null })),
-    ...plan.satellites.map((s) => ({ pos: s.pos, radius: s.radius, axis: s.axis, spin: s.spin, variant: null, satellite: s.design })),
-  ].map((a, index) => ({ ...a, index, pos: new Vector3(...a.pos), hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true }));
+  // A bare field's are its own, each turning slowly about the up axis.
+  const asteroids = terrain ? [] : (bare
+    ? (bare.rocks ?? []).map(({ pos, radius, satellite = null }) => ({ pos, radius, axis: [0, 1, 0], spin: BARE_SPIN, variant: satellite ? null : 0, satellite }))
+    : [
+      ...plan.asteroids.map((a) => ({ pos: a.pos, radius: a.radius, axis: a.axis, spin: a.spin, variant: a.variant, satellite: null })),
+      ...plan.satellites.map((s) => ({ pos: s.pos, radius: s.radius, axis: s.axis, spin: s.spin, variant: null, satellite: s.design })),
+    ]).map((a, index) => ({ ...a, index, pos: new Vector3(...a.pos), hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true }));
   const derelictRng = createRng(seed).fork('derelict drops'); // its own stream, so a derelict's drop shifts no kill's
   const hostileRng = createRng(seed).fork('hostile satellites'); // the sector's hostile satellite and what it calls
   const fortRng = createRng(seed).fork('ringfort'); // where a ringfort's mines go, so they shift no other draw
@@ -445,7 +456,7 @@ export function createSim({
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
-  const hulks = terrain ? [] : hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
+  const hulks = terrain || bare ? [] : hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
   // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps), and so are the landmark's.
   const propSpheres = landmark ? landmark.spheres.map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true })) : [];
   // A structure's spheres carry it (`structure`) and its hp; only the player's weapons wear it (see hitObstacle).
@@ -458,11 +469,11 @@ export function createSim({
   };
   rebuildObstacleGrid();
 
-  const bodies = terrain ? [] : [
+  const bodies = terrain || bare ? [] : [
     ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius })),
     { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius },
   ];
-  const star = terrain ? null : bodies[bodies.length - 1];
+  const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field
 
   /** The tuning's numbers with the ship's multipliers on its flight keys, refreshed every step so the tuning panel still reaches it. */
   const playerParams = { ...tuning };
@@ -540,7 +551,7 @@ export function createSim({
     gate: null,         // { pos, normal, radius } once the boss is down
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's and the landmark's here.
-    clearings: terrain ? [{ x: 0, z: 0, r: PROP_START_CLEAR }, { x: landmark.x, z: landmark.z, r: landmark.reach }] : [],
+    clearings: terrain ? [{ x: 0, z: 0, r: PROP_START_CLEAR }, ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : [])] : [],
     landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
@@ -575,6 +586,10 @@ export function createSim({
     roomForShoal() {
       return roomForShoal();
     },
+    /** Make enemy `e` an elite as the director makes one (its kit is armed apart, by armKit). */
+    makeElite(e) {
+      makeElite(e);
+    },
     /** Arm enemy `e` with a planned kit (planKit's), as an elite or ace spawning with one is. */
     armKit(e, kit) {
       armKit(e, kit);
@@ -593,12 +608,13 @@ export function createSim({
     /**
      * A boss of `role` (the carrier by default) arrives at `position` (or BOSS_AHEAD from the player, inside the
      * arena and clear of the big bodies) with its parts pinned on, in its livery. Null if a boss already flies,
-     * if the sim is on a surface, or if there is no room.
+     * if the sim is on a surface, or if there is no room. `look` builds it, hull and parts; without one, spawnEnemy
+     * draws it from the sim's stream.
      */
-    spawnBoss(position, role = 'carrier') {
+    spawnBoss(position, role = 'carrier', look = undefined) {
       if (sim.boss || terrain) return null; // bosses stay in space
       const pos = position ?? findBossSpot();
-      const host = sim.spawnEnemy(role, pos);
+      const host = sim.spawnEnemy(role, pos, undefined, look);
       if (!host) return null;
       host.phase = 1;
       host.fighters = 0;
@@ -614,11 +630,12 @@ export function createSim({
     /**
      * Spawn a role's usual group: darts fly in packs of three of one design and livery, others alone.
      * `limit` caps the group size (the director passes what is left of the group); `quaternion` is the
-     * lead's heading, which the wingmen share. Returns what spawned.
+     * lead's heading, which the wingmen share; `look` the group's design and livery, else one drawn from the sim's
+     * stream. Returns what spawned.
      */
-    spawnGroup(role, position, limit = Infinity, quaternion) {
+    spawnGroup(role, position, limit = Infinity, quaternion = undefined, look = null) {
       if (limit < 1) return [];
-      const look = rng.int(0, 0xffffffff);
+      look ??= rng.int(0, 0xffffffff);
       const at = position ?? (ROLE_STATS[role].disguised ? findLurk() : undefined); // a disguised creature lurks ahead
       if (role === 'needlefin') return spawnShoal(at, quaternion, look);
       if (role === 'barbshell' && !position) return spawnBarbshell(look);
@@ -652,6 +669,29 @@ export function createSim({
       e.objective = objective;
       e.up = up;
       return e;
+    },
+    /**
+     * Structure `kind` standing on the ground at (x, z), turned `yaw`, on the site whose pad it stands on, else on a
+     * site of its own (its pad round it at the ground's height there, paved as the first kind of site that stands
+     * `kind`): placed as a site's pieces are, so the view draws it the same way. Null off a surface.
+     */
+    placeStructure(kind, x, z, yaw) {
+      if (!terrain) return null;
+      let i = sites.findIndex((site) => Math.hypot(x - site.x, z - site.z) <= site.pad.radius);
+      if (i < 0) {
+        const paving = Object.keys(LAYOUTS).find((k) => [...LAYOUTS[k].rows, ...LAYOUTS[k].pieces].some(([piece]) => piece === kind));
+        const level = terrain.surfaceAt(x, z);
+        i = sites.push({ kind: paving, x, z, pad: { x, z, radius: PAD_RADIUS, rim: PAD_RIM, level }, approach: 0, targets: [], pieces: [], guards: [] }) - 1;
+      }
+      const piece = { kind, x, z, yaw };
+      sites[i].pieces.push(piece);
+      const s = standStructure(i, piece);
+      rebuildObstacleGrid();
+      return s;
+    },
+    /** The boss's phase follows its hull, as after a hit: a new phase is announced and sheds what it sheds. */
+    updateBossPhase() {
+      if (sim.boss) updatePhase(sim.boss);
     },
     killAllEnemies() {
       raze(() => true);
@@ -704,8 +744,8 @@ export function createSim({
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
   if (ground) placeGround(groundRng);
-  if (terrain) placeHazards();
-  if (terrain) placeProps();
+  if (terrain && !bare) placeHazards();
+  if (terrain && !bare) placeProps();
   placeHostile();
   if (stage === 'orbit') enterOrbit();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
@@ -830,15 +870,19 @@ export function createSim({
 
   /** The sites' pieces as structures, each on its pad, its spheres solid in the obstacle grid (built by placeProps). */
   function placeStructures() {
-    for (const [i, piece] of sites.flatMap((site, i) => site.pieces.map((piece) => [i, piece]))) {
-      const k = STRUCTURES[piece.kind], y = terrain.surfaceAt(piece.x, piece.z);
-      const s = { id: sim.structures.length, site: i, kind: piece.kind, x: piece.x, y, z: piece.z, yaw: piece.yaw, hp: k.hp, hpMax: k.hp, points: k.points, alive: true, spheres: [], breach: createBreach() };
-      for (const sphere of structureSpheres(piece, y)) {
-        s.spheres.push({ pos: new Vector3(...sphere.pos), radius: sphere.radius, hp: k.hp, hpMax: k.hp, alive: true, structure: s });
-      }
-      siteSpheres.push(...s.spheres);
-      sim.structures.push(s);
+    for (const [i, site] of sites.entries()) for (const piece of site.pieces) standStructure(i, piece);
+  }
+
+  /** Site `i`'s `piece` as a structure standing on the ground, its spheres among the sites' (the obstacle grid's to add). */
+  function standStructure(i, piece) {
+    const k = STRUCTURES[piece.kind], y = terrain.surfaceAt(piece.x, piece.z);
+    const s = { id: sim.structures.length, site: i, kind: piece.kind, x: piece.x, y, z: piece.z, yaw: piece.yaw, hp: k.hp, hpMax: k.hp, floor: 0, points: k.points, alive: true, spheres: [], breach: createBreach() };
+    for (const sphere of structureSpheres(piece, y)) {
+      s.spheres.push({ pos: new Vector3(...sphere.pos), radius: sphere.radius, hp: k.hp, hpMax: k.hp, alive: true, structure: s });
     }
+    siteSpheres.push(...s.spheres);
+    sim.structures.push(s);
+    return s;
   }
 
   /**
@@ -1543,16 +1587,13 @@ export function createSim({
     if (sim.comboTimer > 0) sim.comboTimer = COMBO_WINDOW;
   }
 
-  /** A guard blew: its boss's hull loses GUARD_TEAR of its maximum, past the shield, the armour and any breach. */
+  /** A guard blew: its boss's hull loses GUARD_TEAR of its maximum, past the shield, the armour and any breach (not its floor). */
   function tearHull(host, byPlayer, at) {
     const d = host.dmg;
-    d.hull = Math.max(0, d.hull - GUARD_TEAR * d.hullMax);
+    loseHull(d, GUARD_TEAR * d.hullMax);
     emit({ type: 'hit', targetId: host.id, pos: at.clone(), shield: false, effect: null });
-    if (d.hull > 0) updatePhase(host);
-    else {
-      d.dead = true;
-      destroy(host, byPlayer);
-    }
+    if (d.dead) destroy(host, byPlayer);
+    else updatePhase(host);
   }
 
   /** The boss's phase follows its hull; each new one is announced, and sheds (unscored) its parts of the role it `shed`s. */
@@ -1947,6 +1988,12 @@ export function createSim({
   }
 
   /** `e` with `k` times its hull and shield (an elite, or an ace). */
+  /** Enemy `e` is an elite: ELITE_HULL times its hull and shield. */
+  function makeElite(e) {
+    e.elite = true;
+    toughen(e, ELITE_HULL);
+  }
+
   function toughen(e, k) {
     const d = e.dmg;
     d.hull *= k;
@@ -2688,7 +2735,7 @@ export function createSim({
       const dmg = (impact > CRASH_SPEED ? clamp(impact * 0.6, 5, 60) : 0) + BODY_CONTACT_DPS * dt;
       hurt(ship, dmg, null, _w.copy(_n).negate(), false);
     }
-    if (ship.alive && ship.flight.position.distanceTo(star.pos) < star.radius * STAR_HEAT_RANGE) {
+    if (star && ship.alive && ship.flight.position.distanceTo(star.pos) < star.radius * STAR_HEAT_RANGE) {
       hurt(ship, STAR_HEAT_DPS * dt, null, _w.copy(star.pos).sub(ship.flight.position).normalize(), false);
     }
   }
@@ -2772,14 +2819,14 @@ export function createSim({
   }
 
   /**
-   * A structure loses `amount` of damage of `kind` at its class's entry, times its breach (cover never loses any), and
-   * goes down at none left. Only the player hurts structures. Returns how the hit reads (see matchups.js): null for
+   * A structure loses `amount` of damage of `kind` at its class's entry, times its breach (cover never loses any), never
+   * past its floor (a share of its hp, 0 unless the show sets one), and goes down at none left. Only the player hurts structures. Returns how the hit reads (see matchups.js): null for
    * cover, a fallen structure or a plain hit.
    */
   function hurtStructure(s, amount, kind = null) {
     if (!s.alive || s.hp === Infinity) return null;
     const m = multiplier(kind, structureClass(s.kind));
-    s.hp = Math.max(0, s.hp - amount * m * breachFactor(s.breach));
+    s.hp = Math.max(s.floor * s.hpMax, s.hp - amount * m * breachFactor(s.breach));
     for (const e of s.spheres) e.hp = s.hp;
     if (s.hp === 0) structureDown(s);
     return effectOf(m);
@@ -3046,8 +3093,8 @@ export function createSim({
       const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
       for (const e of group) {
         e.wave = sim.waveIndex;
-        e.elite = next.elite === true || e === lead;
-        if (e.elite) toughen(e, ELITE_HULL);
+        if (next.elite === true || e === lead) makeElite(e);
+        else e.elite = false;
         if (next.ace) {
           toughen(e, ACE_HULL);
           e.ace = aceRng.pick(ACE_NAMES);
