@@ -189,7 +189,9 @@ const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
 const FREIGHTER_TURNS = [0, 25, -25, 50, -50]; // a freighter's spot is turned this many degrees from straight off your side…
-const RAID_SPREAD = 30;    // …and its raid's groups this far apart across its wake
+const RAID_SPREAD = 30;    // …and its raid's groups this far apart across its wake,
+const RAID_STEP = 25;      // each stepped this much farther back for a clear spot,
+const RAID_TRIES = 12;     // this many times at most
 const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
@@ -1732,8 +1734,9 @@ export function createSim({
   /**
    * A distress call (`call`, see distress.js planCall) comes: the freighter drops out of warp off your side, flying
    * away from the fight, and its raid RAID_BEHIND on its tail facing it, its groups spread RAID_SPREAD apart across its
-   * wake, each held on it as its quarry. The raid belongs to wave `wave` (null for none: debug). There is one freighter
-   * at a time: with one out, the call is lost. Returns the freighter, or null.
+   * wake (each stepped back along it until its spot is clear: see raidSpot), each held on it as its quarry. The raid
+   * belongs to wave `wave` (null for none: debug). There is one freighter at a time: with one out, the call is lost.
+   * Returns the freighter, or null.
    */
   function arriveDistress(call, wave) {
     if (sim.freighter?.alive) return null;
@@ -1756,7 +1759,8 @@ export function createSim({
     emit({ type: 'distress', id: f.id, pos: position.clone() });
     const across = rightOf(heading, new Vector3());
     call.raid.forEach((g, i) => {
-      const at = position.clone().addScaledVector(course, -RAID_BEHIND).addScaledVector(across, (i - (call.raid.length - 1) / 2) * RAID_SPREAD);
+      const at = raidSpot(position, course, across, (i - (call.raid.length - 1) / 2) * RAID_SPREAD);
+      if (!at) return; // nowhere clear behind it: this group never comes, as one refused at MAX_ENEMIES does not
       for (const e of sim.spawnGroup(g.role, at, g.count, lookRotation(at, position, new Quaternion()), g.look)) {
         e.wave = wave;
         e.elite = false;
@@ -1765,6 +1769,19 @@ export function createSim({
       }
     });
     return f;
+  }
+
+  /**
+   * Where a raid group comes in behind a freighter at `position` on `course`: RAID_BEHIND on its tail, `side` across its
+   * wake (along `across`), stepped RAID_STEP farther back in turn until the spot is clear (isClearSpawn); null when none
+   * of RAID_TRIES is. Draws nothing.
+   */
+  function raidSpot(position, course, across, side) {
+    for (let k = 0; k < RAID_TRIES; k++) {
+      const at = position.clone().addScaledVector(course, -(RAID_BEHIND + k * RAID_STEP)).addScaledVector(across, side);
+      if (isClearSpawn(at)) return at;
+    }
+    return null;
   }
 
   /** The freighter flies its course; its time up, it jumps clear. Its clock stops once you are destroyed: it never jumps for a dead pilot. */

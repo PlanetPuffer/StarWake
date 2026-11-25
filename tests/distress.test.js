@@ -214,6 +214,26 @@ test('the call comes as its wave starts: the freighter about 350 off your side, 
   assert.deepEqual(typed(events, 'distress').map((e) => e.id), [f.id]);
 });
 
+test('a raid group never comes in inside a rock: its spot steps back along the wake until it is clear', () => {
+  const fresh = () => {
+    const sim = createSim({ seed: 21, environment: 'belt', sector: sectorOf(3) });
+    sim.invincible = true;
+    return sim;
+  };
+  const open = fresh();
+  open.callDistress();
+  const lead = raiders(open)[0].flight.position.clone(); // where the first group comes in with nothing in the way
+  const sim = fresh();
+  const rock = sim.asteroids.find((a) => a.alive);
+  rock.pos.copy(lead);
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+  const f = sim.callDistress();
+  assert.ok(f, 'no call');
+  const raid = raiders(sim);
+  assert.equal(raid.length, raiders(open).length, 'a group was lost');
+  for (const e of raid) assert.ok(e.flight.position.distanceTo(rock.pos) > rock.radius + e.radius, `a ${e.role} came in inside the rock`);
+});
+
 test('the raid stays on the freighter until it jumps or dies, then turns as any enemy does', () => {
   const { sim } = distressed();
   deep(sim.freighter);
