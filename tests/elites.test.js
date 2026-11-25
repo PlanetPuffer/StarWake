@@ -9,7 +9,7 @@ import { ROLE_STATS } from '../src/sim/ai.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ACE_POINTS, ELITE_POINTS, KIT_GAP, NOVA_SCALE, POINTS, createSim } from '../src/sim/world.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
-import { DT, arena, controls, run } from './simkit.js';
+import { DT, arena, controls, placeAhead, run } from './simkit.js';
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, msg ?? `${a} is not ${b}`);
 
@@ -237,9 +237,21 @@ test('a kit EMP winds up once the player has stayed close, then strips its shiel
   assert.ok(bolt, 'no test bolt');
   assert.ok(!bolt.slot.active || bolt.slot.serial !== bolt.serial, "the player's shot in the radius is gone");
   assert.equal(player.secondaries[0].phase, 'idle', 'the held seeker was reset');
-  const p = player.flight, right = rightOf(p.quaternion, new Vector3());
-  run(sim, 0.5, () => controls(sim, { aimDir: right.clone() }));
-  assert.ok(forwardOf(p.quaternion, new Vector3()).dot(right) > 0.1, 'the player still steers');
+  // Inside the stun the pulse would give a ship (2 s), the player turns exactly as one no pulse reached.
+  assert.ok(events.at(-1).at - emp[0].at < statsFor('emp', 1).stun / 2, 'checked after a stun would be over');
+  const twin = arena({ secondaries: [{ id: 'seeker', level: 1 }, null, null] });
+  const turn = (on) => {
+    const f = on.player.flight;
+    f.velocity.set(0, 0, 0);
+    const right = rightOf(f.quaternion, new Vector3());
+    run(on, 0.3, () => controls(on, { aimDir: right.clone() }));
+    return f.quaternion;
+  };
+  twin.player.flight.quaternion.copy(player.flight.quaternion);
+  const start = player.flight.quaternion.clone();
+  const steered = turn(sim), free = turn(twin);
+  assert.ok(steered.angleTo(start) > 0.1, 'the player did not turn');
+  assert.ok(steered.angleTo(free) < 1e-6, `the pulsed player turned ${steered.angleTo(free)} rad off a free one`);
 });
 
 test('an unseen player draws no lock, fire or wind-up', () => {
@@ -561,4 +573,142 @@ test('an elite without a kit (a creature in the elite wave) pays as any ship of 
   sim.projectiles.spawn({ pos: s.e.flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -600, 0), damage: 1e6, owner: 'player', life: 0.1, radius: 0.6 });
   const kill = stamped(sim, 0.05).find((ev) => ev.type === 'kill');
   assert.equal(kill.points, POINTS.dart);
+});
+
+// ---- Backlog: the kit rules measured in the world ----
+
+test('a kit swarm paints the player (LOCK on the HUD), and lets its swarm go one paint interval later', () => {
+  const sim = arena();
+  const s = kitted(sim, 'strafer', 300, ['swarm']);
+  const item = s.e.kit.secondaries[0];
+  let painting = 0;
+  const events = stamped(sim, 2, () => {
+    s.hold();
+    if (item.phase === 'painting' && sim.lockingPlayer.includes(s.e)) painting++;
+  });
+  const warn = ofType(events, 'lockWarn');
+  assert.deepEqual(warn.map((ev) => ev.id), [s.e.id], 'one warning as the paint starts');
+  const launch = ofType(events, 'missile', 'enemy');
+  assert.equal(launch.length, 1, 'one swarm');
+  const took = launch[0].at - warn[0].at, interval = kitSecondaryStats('swarm', 1, false, 1).paintInterval;
+  assert.ok(took >= interval - 1e-9 && took <= interval + 2 * DT, `let go after ${took}, its interval ${interval}`);
+  assert.ok(painting * DT >= interval - 2 * DT, 'the HUD is told of the paint while it runs');
+  let homing = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.owner === 'enemy' && o.targetId === sim.player.id) homing++; });
+  assert.equal(homing, statsFor('swarm', 1).perTarget, 'its missiles home on the player');
+  assert.equal(item.charges, 0);
+  assert.deepEqual(sim.lockingPlayer, []);
+});
+
+test("a kit lock that lands inside the elites' shared KIT_GAP is held, still warned, and fired once the gap runs out", () => {
+  const sim = arena();
+  const pair = [kitted(sim, 'strafer', 300, ['seeker'], { side: -15 }), kitted(sim, 'strafer', 300, ['seeker'], { side: 15 })];
+  const [first, second] = pair.map((s) => s.e);
+  let held = 0;
+  const events = stamped(sim, 4, () => {
+    holdAll(...pair)();
+    const waiting = first.kit.secondaries[0].charges === 0 && second.kit.secondaries[0].charges > 0;
+    if (waiting && second.kit.secondaries[0].phase === 'locked' && sim.lockingPlayer.includes(second)) held++;
+  });
+  const launches = ofType(events, 'missile', 'enemy');
+  assert.equal(launches.length, 2);
+  const gap = launches[1].at - launches[0].at;
+  assert.ok(gap >= KIT_GAP - 1e-9 && gap <= KIT_GAP + 2 * DT, `${gap} apart`);
+  assert.ok(held * DT >= KIT_GAP - 2 * DT, `the second lock held only ${held * DT} s`);
+});
+
+test("an elite's kit primary deals KIT_DPS times its role's bolt damage per second in the world, measured on the bolts it fires", () => {
+  for (const primary of ['pulse', 'scatter']) {
+    const sim = arena();
+    const p = sim.player.flight;
+    const e = sim.spawnEnemy('dart', p.position.clone().add(new Vector3(0, 0, -200)));
+    sim.armKit(e, { primary, secondaries: [], level: 1 });
+    const spawn = sim.projectiles.spawn.bind(sim.projectiles);
+    let dealt = 0;
+    sim.projectiles.spawn = (b) => {
+      const slot = spawn(b);
+      if (slot && b.source === e.id) dealt += b.damage;
+      return slot;
+    };
+    const seconds = 8;
+    stamped(sim, seconds, () => {
+      p.velocity.set(0, 0, 0);
+      placeAhead(sim, e, 200);
+      e.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), p.position.clone().sub(e.flight.position).normalize());
+    });
+    const want = (KIT_DPS * TUNING_DEFAULTS.enemyBoltDamage * sim.difficulty.damage) / ROLE_STATS.dart.fireInterval;
+    assert.ok(Math.abs(dealt / seconds - want) <= want * 0.1, `${primary}: ${(dealt / seconds).toFixed(2)} a second, want ${want.toFixed(2)}`);
+  }
+});
+
+test('a stunned EMP elite holds its answer to your missile; it answers once the stun wears off', () => {
+  const sim = arena();
+  const s = kitted(sim, 'shielder', 400, ['emp']);
+  s.e.stun = 1;
+  const p = sim.player.flight;
+  sim.ordnance.spawn({ kind: 'missile', pos: s.e.flight.position.clone().add(new Vector3(0, 0, 100)), vel: new Vector3(0, 0, -1), speed: 100, turnRate: 0, target: s.e, targetId: s.e.id, damage: 1, life: 30, owner: 'player' });
+  const hold = () => {
+    s.hold();
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.owner === 'player') o.pos.copy(s.e.flight.position).add(new Vector3(0, 0, 100)); });
+  };
+  const stunned = stamped(sim, 0.9, hold);
+  assert.equal(ofType(stunned, 'emp', 'enemy').length, 0, 'a stunned elite answered');
+  assert.ok(p.position.distanceTo(s.e.flight.position) > statsFor('emp', 1).radius, 'the player is out of its reach');
+  const after = stamped(sim, 0.3, hold);
+  assert.equal(ofType(after, 'emp', 'enemy').length, 1, 'no answer once it came to');
+});
+
+test("an elite killed mid-repair heals no more and sends no repair's end; a stunned elite starts no overdrive", () => {
+  const sim = arena();
+  const r = kitted(sim, 'gunboat', 300, [], { side: 40 });
+  sim.armKit(r.e, { primary: null, secondaries: [], module: 'repair', level: 1 });
+  r.e.dmg.hull = 0.4 * r.e.dmg.hullMax;
+  const started = stamped(sim, 0.5, r.hold);
+  assert.equal(ofType(started, 'kitModule').filter((ev) => ev.on).length, 1, 'it never started its repair');
+  sim.killAllEnemies();
+  const hull = r.e.dmg.hull;
+  const after = stamped(sim, 4);
+  assert.equal(r.e.dmg.hull, hull, 'a dead elite healed');
+  assert.equal(ofType(after, 'kitModule').length, 0, "a dead elite's repair ended");
+
+  const stunned = arena();
+  const o = kitted(stunned, 'strafer', 300, []);
+  stunned.armKit(o.e, { primary: null, secondaries: [], module: 'overdrive', level: 1 });
+  o.e.stun = 2;
+  assert.equal(ofType(stamped(stunned, 1.5, o.hold), 'kitModule').length, 0, 'a stunned elite overdrove');
+  assert.equal(ofType(stamped(stunned, 1, o.hold), 'kitModule').filter((ev) => ev.on).length, 1, 'and it never did once it came to');
+});
+
+test("your EMP strips a nova ace's shield with no burst; its nova stays armed, and goes off when its regrown shield next breaks", () => {
+  const sim = arena({ secondaries: [{ id: 'emp', level: 1 }, null, null] });
+  const a = kitted(sim, 'strafer', 80, [], { ace: true });
+  sim.armKit(a.e, { primary: null, secondaries: [], shield: 'nova', level: 3 });
+  const pulse = run(sim, 3 * DT, (i) => (a.hold(), controls(sim, { secondary: i === 0 })));
+  assert.equal(ofType(pulse, 'emp', 'player').length, 1, 'no pulse');
+  assert.equal(a.e.dmg.shield, 0, 'its shield is stripped');
+  assert.equal(ofType(pulse, 'burst').filter((ev) => ev.kind === 'nova').length, 0, 'an EMP set its nova off');
+  assert.equal(a.e.kit.novaArmed, true, 'its nova is spent');
+  a.e.dmg.shield = 1; // regrown, all but gone
+  sim.projectiles.spawn({ pos: a.e.flight.position.clone().add(new Vector3(0, a.e.radius + 4, 0)), vel: new Vector3(0, -400, 0), damage: 5, owner: 'player', life: 1, radius: 0.6 });
+  const broke = run(sim, 6 * DT, () => (a.hold(), controls(sim)));
+  const nova = ofType(broke, 'burst').filter((ev) => ev.kind === 'nova');
+  assert.deepEqual(nova.map((ev) => ev.id), [a.e.id], 'no burst as its shield broke');
+  assert.equal(a.e.kit.novaArmed, false);
+});
+
+test("your nova's shockwave breaking a nova ace's shield sets its burst off in turn", () => {
+  const sim = arena({ shield: { id: 'nova', level: 1 } });
+  sim.invincible = false;
+  const d = sim.player.dmg;
+  d.hull = d.hullMax = 1e4;
+  d.shield = 1;
+  const a = kitted(sim, 'strafer', 25, [], { ace: true });
+  sim.armKit(a.e, { primary: null, secondaries: [], shield: 'nova', level: 3 });
+  a.e.dmg.shield = 1;
+  sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 0, -3)), vel: new Vector3(0, 0, 300), damage: 5, owner: 'enemy', life: 1, radius: 0.6 });
+  const events = run(sim, 3 * DT, () => (a.hold(), controls(sim)));
+  const nova = ofType(events, 'burst').filter((ev) => ev.kind === 'nova');
+  assert.equal(nova.length, 2, `${nova.length} bursts`);
+  assert.equal(nova[1].id, a.e.id, "the ace's comes second, from its own shield breaking");
+  assert.equal(a.e.kit.novaArmed, false);
 });
