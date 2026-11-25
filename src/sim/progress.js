@@ -172,6 +172,22 @@ export function mergeProgress(saved, shipSeed) {
   };
 }
 
+/**
+ * A loadout per owned ship (`{ [shipId]: loadout }`, in catalogue order) from whatever was saved, each through
+ * mergeLoadout. A ship with a saved entry keeps it, and one with none (newly bought) starts on the default. A save
+ * from before the per-ship loadouts has no `loadouts` record, only its one `legacyLoadout`, which every owned ship
+ * then gets, so the ship you flew keeps its fit.
+ */
+export function mergeLoadouts(savedLoadouts, legacyLoadout, progress) {
+  const saved = isRecord(savedLoadouts) ? savedLoadouts : null;
+  const loadouts = {};
+  for (const id of SHIP_IDS) {
+    if (!ownsShip(progress, id)) continue;
+    loadouts[id] = mergeLoadout(saved ? (Object.hasOwn(saved, id) ? saved[id] : null) : legacyLoadout);
+  }
+  return loadouts;
+}
+
 /** The record of the ship a track or slot purchase names (`{ record }`), or why it has none (`{ reason }`). */
 function namedShip(progress, ship) {
   if (!SHIP_IDS.includes(ship)) return { reason: 'unknown' };

@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  startingProgress, mergeProgress, resetProgress, priceOf, buy, chooseShip, ownedIds, armedLoadout, shipStats,
+  startingProgress, mergeProgress, mergeLoadouts, resetProgress, priceOf, buy, chooseShip, ownedIds, armedLoadout, shipStats,
   STARTING_ITEMS, SHIP_IDS, SHIPS, BASE_SHIP,
 } from '../src/sim/progress.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
+import { mergeSummary } from '../src/sim/run.js';
 
 const rich = (credits, more = {}) => ({ ...startingProgress(7), credits, ...more });
 const near = (a, b) => Math.abs(a - b) < 1e-9;
@@ -250,6 +251,80 @@ test('chooseShip flies an owned ship and ignores one you do not own', () => {
 test('reset keeps the mastery earned, with the encounters', () => {
   const p = { ...owning({ gunship: SHIP(5) }), credits: 900, mastery: { gunship: { points: 9 } }, defeated: { dart: 2 } };
   assert.deepEqual(resetProgress(p, 5), { ...startingProgress(5), mastery: { gunship: { points: 9 } }, defeated: { dart: 2 } });
+});
+
+// The old build's single loadout: a rail, three secondaries, two modules and two consumable kinds.
+const LEGACY = {
+  primary: { id: 'rail', level: 3 }, secondarySlots: 3,
+  secondaries: [{ id: 'lance', level: 2 }, { id: 'seeker', level: 1 }, { id: 'emp', level: 1 }],
+  shield: { id: 'standard', level: 1 }, moduleSlots: 2, modules: [{ id: 'drone', level: 2 }, { id: 'cloak', level: 1 }],
+  consumables: ['repairkit', null, 'scanner'],
+};
+const OLD_GUNSHIP = {
+  credits: 50, best: 7000, shipSeed: 3, ships: ['wayfarer', 'gunship'], ship: 'gunship', tracks: { hull: 4, engines: 2, boost: 3 },
+  items: { ...STARTING_ITEMS, rail: 3, lance: 2, emp: 1, drone: 2 }, secondarySlots: 3, moduleSlots: 2,
+};
+
+test("an old save's loadout goes to every owned ship", () => {
+  const p = mergeProgress(structuredClone(OLD_GUNSHIP), 1);
+  const loadouts = mergeLoadouts(null, structuredClone(LEGACY), p);
+  assert.deepEqual(loadouts, { wayfarer: mergeLoadout(LEGACY), gunship: mergeLoadout(LEGACY) });
+  assert.notEqual(loadouts.wayfarer, loadouts.gunship, 'each ship has its own');
+  assert.deepEqual(mergeLoadouts(null, null, p), { wayfarer: mergeLoadout(null), gunship: mergeLoadout(null) }, 'no loadout saved at all: the default');
+});
+
+test('the flown ship arms exactly what the old build armed', () => {
+  const p = mergeProgress(structuredClone(OLD_GUNSHIP), 1);
+  const loadouts = mergeLoadouts(null, structuredClone(LEGACY), p);
+  assert.deepEqual(armedLoadout(p, loadouts[p.ship]), {
+    primary: { id: 'rail', level: 3 }, secondarySlots: 3,
+    secondaries: [{ id: 'lance', level: 2 }, { id: 'seeker', level: 1 }, { id: 'emp', level: 1 }],
+    shield: { id: 'standard', level: 1 }, moduleSlots: 2, modules: [{ id: 'drone', level: 2 }, { id: 'cloak', level: 1 }],
+    consumables: ['repairkit', null, 'scanner'],
+  });
+  const s = shipStats(p);
+  assert.equal(s.id, 'gunship');
+  for (const [k, v] of Object.entries({ speed: 0.88 * 1.05, turn: 0.85 * 1.05, boost: 1.24, hull: 1.5 * 1.45, shield: 1.2 })) assert.ok(near(s[k], v), `${k} ${s[k]}`);
+});
+
+test('a save from a page closed mid-run survives the update', () => {
+  // What the old build wrote on pagehide: the run banked into the old shape, its summary waiting for Continue.
+  const banked = {
+    credits: 2450, best: 13000, shipSeed: 77, ships: ['wayfarer', 'interceptor'], ship: 'interceptor', tracks: { hull: 2, engines: 3, boost: 1 },
+    items: { ...STARTING_ITEMS, scatter: 2 }, secondarySlots: 2, moduleSlots: 1, stock: { shieldcell: 1 }, defeated: { dart: 12, carrier: 1 }, elites: { dart: 1 },
+  };
+  const lastRun = {
+    score: 13000, best: 13000, newBest: true, sector: 3, sectorsCleared: 2, kills: 40, credits: 2450, fromScore: 1300,
+    fromSectors: 200, fromChips: 950, fromTwists: 0, fromRescues: 0, spent: 0, assisted: false,
+  };
+  const legacy = { ...LEGACY, primary: { id: 'scatter', level: 2 }, secondarySlots: 2 };
+  const p = mergeProgress(structuredClone(banked), 1);
+  assert.deepEqual(p, {
+    credits: 2450, best: 13000, shipSeed: 77, ship: 'interceptor',
+    fleet: { wayfarer: SHIP(2, 3, 1, 2, 1), interceptor: SHIP(2, 3, 1, 2, 1) }, mastery: {},
+    items: banked.items, stock: banked.stock, defeated: banked.defeated, elites: banked.elites,
+  });
+  const loadouts = mergeLoadouts(null, structuredClone(legacy), p);
+  assert.deepEqual(loadouts.interceptor, mergeLoadout(legacy), "the flown ship's loadout is the old one");
+  assert.deepEqual(armedLoadout(p, loadouts.interceptor).primary, { id: 'scatter', level: 2 });
+  assert.deepEqual(mergeSummary(structuredClone(lastRun)), lastRun, 'the waiting summary reads as before');
+});
+
+test('saved loadouts are kept per ship, and a ship with none starts on the default', () => {
+  const p = owning({ gunship: SHIP() });
+  const a = { ...LEGACY, primary: { id: 'pulse', level: 1 } };
+  const b = { ...LEGACY, shield: { id: 'nova', level: 1 } };
+  assert.deepEqual(mergeLoadouts({ wayfarer: a, gunship: b, interceptor: LEGACY }, null, p), { wayfarer: mergeLoadout(a), gunship: mergeLoadout(b) }, 'only owned ships');
+  assert.deepEqual(mergeLoadouts({ wayfarer: a }, LEGACY, p), { wayfarer: mergeLoadout(a), gunship: mergeLoadout(null) }, 'the old loadout only fills an old save');
+  assert.deepEqual(Object.keys(mergeLoadouts({ gunship: b, wayfarer: a }, null, p)), ['wayfarer', 'gunship'], 'in catalogue order');
+});
+
+test('garbage loadouts repair, and merging twice changes nothing', () => {
+  const p = owning({ gunship: SHIP() });
+  for (const junk of [[], 'x', 5]) assert.deepEqual(mergeLoadouts(junk, LEGACY, p), { wayfarer: mergeLoadout(LEGACY), gunship: mergeLoadout(LEGACY) }, `${JSON.stringify(junk)} is no record`);
+  const once = mergeLoadouts({ wayfarer: 'junk', gunship: { primary: { id: 'nope' } }, toString: LEGACY }, null, p);
+  assert.deepEqual(once, { wayfarer: mergeLoadout(null), gunship: mergeLoadout({ primary: { id: 'nope' } }) });
+  assert.deepEqual(mergeLoadouts(structuredClone(once), LEGACY, p), once);
 });
 
 test('ownedIds lists owned items of a kind in catalogue order', () => {
