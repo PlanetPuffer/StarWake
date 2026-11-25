@@ -395,6 +395,12 @@ allies design (and so after consumables, which Quartermaster needs):
 1. **Per-ship data and migration.** `fleet`, `mastery` (recorded from `endRun` from this PR, unshown, so runs flown
    before PR 3 count *(My call)*), `loadouts`, ship-named purchases, `shipStats` from the flown ship's record, and
    the Shop's Upgrades and Slots following the viewed ship. Still three ships, no traits.
+   **Built 2026-11-25** (plan `docs/superpowers/plans/2026-11-25-ships-1-data.md`). The builder's calls: mastery
+   is recorded as `{ points }` only (PR 3 adds `perks` and its repair in `mergeProgress`); Reset progress already
+   keeps mastery, so points recorded before PR 3 survive (the prompt's copy changes in PR 3); slot caps are still the
+   global `MAX_SECONDARY_SLOTS`/`MAX_MODULE_SLOTS` (per-ship caps in `SHIPS` come with PR 2); a ship not owned has no
+   record and `shipRecord` gives the one it would arrive with; a ship's name in the Shop views it, and the preview
+   and caption follow the viewed ship; the run records `ship`, the id it was launched in.
 2. **The new ships, traits and gun numbers.** The Tender, Nightjar and Mattock with their designs, hardpoints, slot
    caps, the C and 4 keys, milestones and locked Shop cards; traits and signature tracks for all six, with the new
    Shade, Relay and Quartermaster; the gun numbers through `primaryShot`; the Fire rate, Range and Damage tracks and
