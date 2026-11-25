@@ -612,8 +612,8 @@ function debugKey(e) {
   }
   if (e.shiftKey && (e.code === 'KeyB' || e.code === 'KeyV')) { // V: an elite one
     if (!sim.player.alive) return;
-    run.assisted = true;
-    sim.callBeacon(e.code === 'KeyV' ? { elite: true } : {}); // its use or refusal shows as F's does
+    // Its use or refusal shows as F's does; only a wing that came changes the fight.
+    if (sim.callBeacon(e.code === 'KeyV' ? { elite: true } : {}).length) run.assisted = true;
     return;
   }
   if (e.shiftKey && e.code === 'KeyG') {

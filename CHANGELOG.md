@@ -1323,12 +1323,14 @@ All notable changes to Starwake are recorded here. The format follows
   Tab and Enter no longer drops the keyboard focus to the page.
 - **The patrol's credit cut has its own line on the route card**, in the
   danger colour with a struck-through icon, instead of the reward line's gold
-  coin. A cut smaller than a credit reads as 0, not −0.
+  coin.
 - **Wingmen fly round a distress call's freighter** instead of through it.
 - **A raid never comes in inside a rock.** Its spot steps back along the
   freighter's wake until it is clear; a group with no clear spot doesn't come.
 - **Debug Shift+B and Shift+V take the beacon's own refusals.** With a beacon
-  wing out, they now say so instead of restarting its 40 s.
+  wing out they say so instead of restarting its 40 s, and with no fight left
+  (at the gate, on the way down) they bring no wing. A refused key no longer
+  marks the run assisted.
 - **The leviathan's acid globs no longer lead you wildly after you uncloak.**
   It read every turn you made while cloaked as one sudden turn the moment it
   saw you again, so a fan soon after could go far off your path. It now reads

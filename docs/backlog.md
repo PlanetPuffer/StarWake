@@ -223,6 +223,11 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Allies, part 5
 
+- `foesOf` now builds the wing's and the enemies' foe lists afresh on each call, one small array per bolt, shell or
+  mine a step. If the perf overlay shows garbage collection in a busy fight, a visitor (`eachFoe(owner, fn)`) over
+  a snapshot would do without them. The player's list is still the live `sim.enemies`, which `spawnEnemy` and
+  `addPart` push onto: a spawn set off inside a loop over it would grow the list under that loop, the hazard the
+  other two lists no longer have.
 - The ships loop in actors.js builds a new thrust record and a module-lookup closure for every ship each frame;
   both could write into reused state, as the drone's view now does.
 - The drone's station (7 right, 3 up, 6 back, in world.js) sits just outside the chase camera's view at rest, at 4:3

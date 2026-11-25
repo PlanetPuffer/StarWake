@@ -150,7 +150,7 @@ test('buying never shifts the route cards: the next warp offers the same cards, 
   }
 });
 
-test("a few seeds' route cards, pinned: the test above holds only while routeCards reads neither the shop nor the carry", () => {
+test("a few seeds' route cards, pinned, so a change to routeCards shows here and not only as the test above's", () => {
   const cards = (seed, n) => routeCards(flown(seed, n)).map(({ sectorSeed, environment, planet, biome, boss, twist }) => [sectorSeed, environment, planet, biome, boss, twist]);
   assert.deepEqual(cards(1, 0), [
     [382030298, 'belt', false, null, 'dreadnought', 'bounty'],

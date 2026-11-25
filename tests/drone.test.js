@@ -69,7 +69,7 @@ test('the drone does not fire beyond its range or with no target', () => {
   assert.deepEqual(droneShots(run(none, 2, () => controls(none))), []);
 });
 
-test('the drone names the ship it can fire on, so the view faces it: on every step it fires, and only while it can', () => {
+test('the drone names the ship it can fire on, so the view faces it: on every step in range, fired or not, and only then', () => {
   const sim = arena({ moduleSlots: 2, modules: [{ id: 'drone', level: 1 }, { id: 'cloak', level: 1 }] });
   const dart = dartAhead(sim, 200);
   press(sim, E);
@@ -77,10 +77,10 @@ test('the drone names the ship it can fire on, so the view faces it: on every st
   for (let k = 0; k < 180; k++) {
     const ev = run(sim, DT, () => (placeAhead(sim, dart, k < 120 ? 200 : 600), controls(sim)));
     if (droneShots(ev).length) fired++;
-    if (droneShots(ev).length) assert.equal(sim.drone.target, dart, `step ${k}: it fired at what it does not name`);
-    if (k >= 120) assert.equal(sim.drone.target, null, `step ${k}: past its range`);
+    // Between shots too: a name held only on the steps it fires would swing the craft back to its motion between them.
+    assert.equal(sim.drone.target, k < 120 ? dart : null, `step ${k}: ${k < 120 ? 'in range' : 'past its range'}`);
   }
-  assert.ok(fired > 5, `${fired} steps fired`);
+  assert.ok(fired > 5 && fired < 120, `${fired} of 120 steps in range fired`);
   placeAhead(sim, dart, 200);
   run(sim, DT, () => controls(sim));
   assert.equal(sim.drone.target, dart);

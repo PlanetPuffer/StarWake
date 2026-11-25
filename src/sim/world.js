@@ -818,12 +818,12 @@ export function createSim({
       emit({ type: 'consumable', id: 'beacon', amount: duration });
       return came;
     },
+    /** The ships `owner`'s shots can hurt, as a list of its own (tests; see foesOf). */
+    foesOf: (owner) => foesOf(owner),
     /**
      * A distress call now, its freighter and raid drawn from a stream of their own (debug): in a sector's space, with
      * no freighter out (see arriveDistress). Returns the freighter, or null.
      */
-    /** The ships `owner`'s shots can hurt, as a list of its own (tests; see foesOf). */
-    foesOf: (owner) => foesOf(owner),
     callDistress() {
       if (!callable || !player.alive) return null;
       const call = planCall(createRng(seed).fork('distress debug'), sector.number, plan.environment);
