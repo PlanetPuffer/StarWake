@@ -117,6 +117,19 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **The decoy,** the sixth consumable (120 in the hangar, 150 in the warp
+  shop). Select it with R and press F: a small beacon is thrown out behind
+  you, drifting on with your speed and slowing. For 6 s every dart, strafer,
+  rammer, gunboat and frigate within about 800 of it goes for it instead of
+  you, your wingmen or a freighter you are guarding, even while you cloak,
+  and fires at it; every enemy homing missile within about 250 of it turns
+  for it and goes off on it harmlessly. Nothing can shoot it down, and a
+  rammer that reaches it blows up on it. Snipers, minelayers, creatures and
+  bosses stay on you. One is out at a time: a press while one is out says
+  "DECOY OUT" and spends nothing. It shows on the radar as a ring in the
+  ally colour. With six kinds on the list, the warp shop now offers a fourth
+  kind one warp in two, and drops can bring a decoy.
+
 - The sector run and the hangar, the game's core loop: title → hangar → a run
   of sectors → run summary → hangar.
   - A run is a chain of sectors from one seed and the route you choose (see

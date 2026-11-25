@@ -12,6 +12,7 @@ import { rimSwatches } from './ships.js';
 import { createActors } from './actors.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
+import { createDecoy } from './decoy.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
 import { createLandmark } from './landmarks.js';
@@ -84,6 +85,8 @@ export function createView(sim, gfx) {
   root.add(gate.object);
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
+  const decoy = createDecoy();
+  root.add(decoy.object);
   const streaks = createSpeedStreaks();
   camera.add(streaks.object);
   const tunnel = createWarpTunnel();
@@ -162,6 +165,7 @@ export function createView(sim, gfx) {
       gate.update(time);
       hazards?.update(dt, time, camera);
       pickups.sync(sim.pickups, time);
+      decoy.sync(sim.decoy, time);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
       streaks.update(dt, boostT, player.flight.velocity.length());
       gfx.render();
