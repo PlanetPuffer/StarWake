@@ -37,18 +37,21 @@ test('sectors 1–6 are unchanged: wave sizes and the hull and damage multiplier
   }
 });
 
-/** FNV-1a of sector `s`'s plans (waves, lone elites and kits) over a few seeds, every environment and twist. */
-function planDigest(s) {
+/** FNV-1a of sector `s`'s plans (waves and lone elites, and with `kits` their kits) over a few seeds, every environment and twist. */
+function planDigest(s, kits) {
   let h = 0x811c9dc5;
   for (const env of [null, ...ENVIRONMENTS]) for (const twist of [null, 'elite', 'bounty']) for (let seed = 0; seed < 12; seed++) {
     const plan = planWaves(createRng(seed).fork('waves'), s, env, { twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits') });
-    for (const c of JSON.stringify(plan)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+    for (const c of JSON.stringify(plan, (k, v) => (k === 'kit' && !kits ? undefined : v))) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
   }
   return h.toString(16);
 }
 
-test('sectors 1–6 are unchanged: every plan, its lone elites and its kits as before the curve (digests from that build)', () => {
-  assert.deepEqual(sectors.slice(0, 6).map(planDigest), ['dc5ef0d5', '3e7046d3', '65dce1de', '9cc1ee55', '3dedaf49', '767c1860']);
+test('sectors 1–6 are unchanged: every plan and its lone elites as before the curve (digests from that build), and their kits', () => {
+  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, false)), ['a36079af', 'd6e49e78', 'cde9b9e', '699f4591', 'b448d6c9', '64c58920']);
+  // Kits are drawn group by group from forks of the kits stream since the backlog fixes (a lone elite shifts no other
+  // group's kit), so these come from that build.
+  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, true)), ['c11d5c61', '7082fc10', '877dc167', '6a65bdf1', 'a9c7002e', '3428522e']);
 });
 
 test('the model counts each ship\'s threat once: a shoal by its fins\' nips, a dart pack by its darts', () => {

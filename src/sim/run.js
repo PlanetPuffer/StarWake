@@ -239,7 +239,9 @@ export function extraGroup(rng, mix, groups) {
  * fork, so the waves' rosters do not shift), from ELITE_FROM each other wave holds a lone elite with eliteOdds(s): one
  * group's `lead`; past CURVE_TOP a wave that holds one holds a second with the `shift`'s odds, drawn just after it.
  * With `kitRng` (its own fork too) each elite group, a lead and the ace carry a `kit` from the roster (see kits.js),
- * where the role has one. `shift` is the sector's mix shift (see mixShift).
+ * where the role has one, each from a fork of its own by its place (wave and group), so one group's kit never shifts
+ * another's: a lone elite drawn or not leaves the twist wave's and the ace's kits as they were. `shift` is the
+ * sector's mix shift (see mixShift).
  */
 export function planWaves(rng, s, environment = null, { planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s) } = {}) {
   const mix = roleMix(s, environment, shift.creatures);
@@ -263,10 +265,10 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
     }
   }
   if (kitRng) {
-    for (const g of waves.flat()) {
-      const kit = g.elite || g.ace || g.lead ? planKit(kitRng, g.role, g.ace === true) : null; // a lead's kit is its alone
+    waves.forEach((groups, w) => groups.forEach((g, i) => {
+      const kit = g.elite || g.ace || g.lead ? planKit(kitRng.fork(`${w} ${i}`), g.role, g.ace === true) : null; // a lead's kit is its alone
       if (kit) g.kit = kit;
-    }
+    }));
   }
   return waves;
 }

@@ -112,6 +112,16 @@ test('a lone elite carries a kit at the elite level, and never takes the bounty 
   }
 });
 
+test("a lone elite changes no other group's kit: the twist wave's and the ace's kits are the same with or without one", () => {
+  for (let seed = 0; seed < 80; seed++) {
+    for (const twist of ['elite', 'bounty']) {
+      const kits = (eliteRng) => planWaves(createRng(seed), 7, 'belt', { twist, eliteRng, kitRng: createRng(seed + 5) })
+        .map((w) => w.map((g) => (g.lead ? null : g.kit ?? null))); // every group's kit but a lone elite's own
+      assert.deepEqual(kits(createRng(seed)), kits(null), `seed ${seed} ${twist}`);
+    }
+  }
+});
+
 // ---- In the sim ----
 
 /** A sector-`s` sim (invincible) in the belt whose wave `w` holds a lone elite (in a group `which(group, wave)` takes), with its group. */
