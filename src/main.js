@@ -43,7 +43,7 @@ const SPAWN_AHEAD = 150;
 const BOSS_AHEAD_DEBUG = 350;
 const BOSS_PHASE_NOTES = {
   carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
-  dreadnought: { 2: 'BEAM OVERCHARGED', 3: 'ALL GUNS' },
+  dreadnought: { 2: 'MISSILES ARMED', 3: 'ALL GUNS' },
   leviathan: { 2: 'ENRAGED', 3: 'FRENZY' },
   ringfort: { 2: 'RINGS ACCELERATING', 3: 'CORE BREACHED' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },

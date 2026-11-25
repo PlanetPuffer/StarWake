@@ -12,7 +12,7 @@ import { hardwareParts } from './hardware.js';
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
-  carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6],
+  carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6], broadside: [3.2, 3.6],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4],
   barbshell: [3.2, 4], leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
   ringfort: [55, 65], ring: [36, 65], pylon: [4, 5], // a ring is planned at its share of its fort's radius
@@ -716,10 +716,18 @@ function hangarDesign(r) {
 /**
  * A dreadnought: a long hull whose prow carries a beam emitter (`emitter`, the glowing muzzle's centre), with a
  * keel, a row of lit windows down each flank, a bank of engines, and mounts for its parts: four turrets (two on
- * the top, two on the belly) and a heat vent on each flank aft, facing out. A monitor is a slab with a raised
+ * the top, two on the belly), a heat vent on each flank aft, facing out, and two broadside batteries low on each
+ * flank forward of it, facing out and firing within BROADSIDE_CONE of straight out (listed last, so the other parts'
+ * looks are drawn as they were before the batteries came). Its `guns` are three missile tubes along its spine, each
+ * under a hatch: it fires no bolts, and a salvo leaves one missile from each. A monitor is a slab with a raised
  * spine, a long barrel down the prow, radiator fins and a small tower aft; a trident's prow splits into three prongs, the
  * emitter in the middle one, with a command tower aft.
  */
+const BROADSIDE_AT = [0.25, 0.47]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
+const BROADSIDE_LOW = -0.25;     // …this far under its flank's middle, clear of the windows…
+const BROADSIDE_CONE = 0.5;      // …and fire at a player within acos(0.5), 60°, of straight out from their flank
+const TUBES_AT = [-0.22, -0.17, -0.12]; // its missile tubes (its `guns`) along its spine, these shares of its length from the middle
+
 function dreadnoughtDesign(r) {
   const L = r.range(17, 19);
   const monitor = r.chance(0.5);
@@ -733,9 +741,10 @@ function dreadnoughtDesign(r) {
     const z = front + hullL * (0.12 + i * 0.1);
     parts.push(part('eye', 'box', [0.05, 0.1, 0.32], [halfAt(hull, z)[0] + 0.01, top - 0.22, z], { mirror: true, material: 'glow' }));
   }
-  let tip;
+  let tip, deck = hull; // deck: the part its missile tubes lie along the top of
   if (monitor) {
-    parts.push(part('spine', 'chamfer', [W * 0.35, 0.8, L * 0.7], [0, top + 0.35, L * 0.1], { material: 'accent', taper: [0.5, 0.8] }));
+    deck = part('spine', 'chamfer', [W * 0.35, 0.8, L * 0.7], [0, top + 0.35, L * 0.1], { material: 'accent', taper: [0.5, 0.8] });
+    parts.push(deck);
     parts.push(part('barrel', 'chamfer', [0.7, 0.7, 4], [0, 0, front - 2], { material: 'dark' }));
     for (const z of [L * 0.28, L * 0.38]) parts.push(part('fin', 'chamfer', [0.12, 1.6, 2.2], [W * 0.3, top + 0.6, z], { mirror: true, material: 'dark' }));
     greebles(r, parts, 6, hull, (q) => [q.range(W * 0.2, W * 0.4), q.range(-L * 0.4, L * 0.1)], { mirror: true });
@@ -764,7 +773,36 @@ function dreadnoughtDesign(r) {
     { kind: 'vent', pos: [halfAt(hull, ventZ)[0], 0, ventZ], normal: [1, 0, 0] },
     { kind: 'vent', pos: [-halfAt(hull, ventZ)[0], 0, ventZ], normal: [-1, 0, 0] },
   ];
-  return { design: monitor ? 'monitor' : 'trident', parts, engines: [centre, ...pair(...side)], guns: [], boxes: hitBoxes(parts), mounts, emitter: [0, 0, tip] };
+  const guns = TUBES_AT.map((at) => [0, topAt(deck, 0, L * at) + 0.1, L * at]);
+  for (const [x, y, z] of guns) parts.push(part('hatch', 'chamfer', [0.45, 0.14, 0.5], [x, y - 0.05, z], { material: 'dark' }));
+  for (const at of BROADSIDE_AT) {
+    const z = front + hullL * at, x = halfAt(hull, z)[0];
+    for (const side of [1, -1]) mounts.push({ kind: 'broadside', pos: [side * x, BROADSIDE_LOW, z], normal: [side, 0, 0], cone: BROADSIDE_CONE });
+  }
+  return { design: monitor ? 'monitor' : 'trident', parts, engines: [centre, ...pair(...side)], guns, boxes: hitBoxes(parts), mounts, emitter: [0, 0, tip] };
+}
+
+/**
+ * A dreadnought's broadside battery, facing -Z out of the hull (it turns to aim, its top kept to the hull's up), its
+ * back (+Z) on a mounting plate against the hull: a casemate (a wedge-fronted block with three barrels abreast) or a
+ * sponson (a drum in a collar with two long barrels, one over the other).
+ */
+function broadsideDesign(r) {
+  const casemate = r.chance(0.5);
+  const parts = [];
+  const guns = [];
+  if (casemate) {
+    parts.push(part('base', 'chamfer', [2.4, 2.0, 0.3], [0, 0, 0.75], { material: 'dark' }));
+    parts.push(part('turret', 'chamfer', [2.2, 1.4, 1.2], [0, 0, 0], { taper: [0.75, 0.7] }));
+    parts.push(eye(0.3, [0, 0.3, -0.62]));
+    for (const x of [-0.55, 0, 0.55]) guns.push(cannon(parts, [x, -0.15, -1.3], 1.4, 0.1, { mirror: false, rings: 1 }));
+  } else {
+    parts.push(part('collar', 'ring', [2.0, 2.0, 0.3], [0, 0, 0.7], { material: 'accent' }));
+    parts.push(part('turret', 'sphere', [1.8, 1.8, 1.3], [0, 0, 0.1]));
+    parts.push(eye(0.3, [0, 0.55, -0.43]));
+    for (const y of [0.2, -0.2]) guns.push(cannon(parts, [0, y, -1.45], 1.9, 0.1, { mirror: false, rings: 2 }));
+  }
+  return { design: casemate ? 'casemate' : 'sponson', parts, engines: [], guns };
 }
 
 /** A dreadnought's heat vent, facing -Z: a frame round a glowing radiator crossed by slats, across (a grille) or upright (a louvre). */
@@ -1435,7 +1473,7 @@ const DESIGNS = {
   rammer: [spikeBallRammer, wedgeRammer],
   sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
-  dreadnought: [dreadnoughtDesign], vent: [ventDesign],
+  dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
   leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
