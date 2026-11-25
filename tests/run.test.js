@@ -7,6 +7,8 @@ import {
 import { environmentOf, planSector } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
 import { startingProgress } from '../src/sim/progress.js';
+import { createSim } from '../src/sim/world.js';
+import { DT, controls } from './simkit.js';
 
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
@@ -103,6 +105,32 @@ test("the sector built from a card is that card's: its seed, its boss, and on a 
     }
   }
   assert.ok(planets > 0, 'no planet card to check');
+});
+
+test("the sector built from a card, flown to its boss stage, brings the card's boss (a planet card's on its orbit leg)", () => {
+  /** A sim of `options` flown to its boss's arrival, its waves skipped (invincible). */
+  const toBoss = (options) => {
+    const sim = createSim(options);
+    sim.invincible = true;
+    for (let i = 0; i < Math.round(90 / DT) && !sim.boss; i++) {
+      sim.step(DT, controls(sim));
+      if (sim.phase === 'wave' && sim.enemies.some((e) => e.alive)) sim.skipWave();
+    }
+    return sim;
+  };
+  const wanted = new Map(); // a card for each boss, and a planet card
+  for (let seed = 1; seed <= 30 && wanted.size < bossPool(4).length + 1; seed++) {
+    const run = { ...createRun(seed), sector: 3, route: [0, 1] };
+    for (const card of routeCards(run)) {
+      const key = card.planet ? 'planet' : card.boss;
+      if (!wanted.has(key)) wanted.set(key, { next: advanceRun(run, leaving(run), card), card });
+    }
+  }
+  assert.deepEqual([...wanted.keys()].sort(), [...bossPool(4), 'planet'].sort());
+  for (const [key, { next, card }] of wanted) {
+    const sim = toBoss(sectorOptions(key === 'planet' ? { ...next, leg: 'orbit' } : next));
+    assert.equal(sim.boss?.role, card.boss, `a ${key} card's sector`);
+  }
 });
 
 test("a planet card from sector 5 can be a city, before never, and its surface leg is that city", () => {

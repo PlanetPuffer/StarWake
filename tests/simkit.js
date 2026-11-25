@@ -68,14 +68,9 @@ export function dartAhead(sim, ahead, side = 0) {
 
 // ---- Surfaces: a sector-`n` run's sim over `biome`, its structures and shots at them ----
 
-/**
- * The boss sector `n` ended with before a run drew its bosses: the carrier in sectors 1–2, then the dreadnought, the
- * carrier and the leviathan in turn. The tests' sector numbers were written against it, so their sectors keep it.
- */
-export const bossAt = (n) => (n < 3 ? 'carrier' : ['dreadnought', 'carrier', 'leviathan'][(n - 3) % 3]);
-
+/** A sector-`n` run's sim on a `biome` surface, its boss the carrier (none flies over a surface). */
 export const inRun = (biome, n, seed = 1, { environment = 'belt', loadout } = {}) => createSim({
-  seed, environment, surface: { biome }, sector: { number: n, boss: bossAt(n), hull: null, score: 0, slot: 0 }, ...(loadout ? { loadout: mergeLoadout(loadout) } : {}),
+  seed, environment, surface: { biome }, sector: { number: n, boss: 'carrier', hull: null, score: 0, slot: 0 }, ...(loadout ? { loadout: mergeLoadout(loadout) } : {}),
 });
 export const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const topOf = (s) => new Vector3(s.x, s.y + STRUCTURES[s.kind].height, s.z);

@@ -8,12 +8,12 @@ import { waveSize, WAVE_WEIGHT } from '../src/sim/run.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
-import { DT, bossAt, controls, run, killPlayer } from './simkit.js';
+import { DT, controls, run, killPlayer } from './simkit.js';
 import { forwardOf } from '../src/sim/flight.js';
 
-/** An invincible sim flying sector `number` of a belt (or `environment`). */
+/** An invincible sim flying sector `number` of a belt (or `environment`), ending with the carrier (or `boss`). */
 function sectorSim(number, { seed = 3, environment = 'belt', ...sector } = {}, options = {}) {
-  const sim = createSim({ seed, environment, sector: { number, boss: bossAt(number), ...sector }, ...options });
+  const sim = createSim({ seed, environment, sector: { number, boss: 'carrier', ...sector }, ...options });
   sim.invincible = true;
   return sim;
 }

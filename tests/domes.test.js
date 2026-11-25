@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
-import { DT, bossAt, controls, inRun, run } from './simkit.js';
+import { DT, controls, inRun, run } from './simkit.js';
 
 const cityRun = (sector, seed = 1, opts = {}) => inRun('city', sector, seed, opts);
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -62,7 +62,7 @@ test('a dome falls when its generator dies, and only its own', () => {
 
 test('a city outside a run, or a wild surface, has no domes', () => {
   assert.equal(createSim({ seed: 1, surface: { biome: 'city' } }).domes.length, 0);
-  const wild = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 8, boss: bossAt(8), hull: null, score: 0, slot: 0 } });
+  const wild = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 8, boss: 'carrier', hull: null, score: 0, slot: 0 } });
   assert.equal(wild.domes.length, 0);
   assert.ok(wild.sites.length > 0);
 });

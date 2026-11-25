@@ -488,9 +488,9 @@ export function runLabel(sim) {
 
 /**
  * The line beneath it: where the sector stands. A wave keeps its number through the breather after it, and on a planet
- * sector's space leg says the descent follows; on a surface
- * it is the height over the ground (or water) below. On a planet sector's surface leg it says to climb once the
- * targets are down, and warns near the ceiling while they stand that climbing leaves anyway.
+ * sector's space leg says the descent follows; on a surface it is the height over the ground (or water) below. On a
+ * planet sector's surface leg it says to climb once the targets are down, and warns near the ceiling while they stand
+ * that climbing leaves anyway.
  */
 export function phaseLabel(sim) {
   switch (sim.phase) {
