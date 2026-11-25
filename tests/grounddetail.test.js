@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
-import { GROUND_DETAIL, detailUniforms, groundDetail } from '../src/render/grounddetail.js';
+import { GROUND_DETAIL, PLOTS, detailUniforms, groundDetail } from '../src/render/grounddetail.js';
 import { radialFog } from '../src/render/fog.js';
 
 test('every biome has a detail entry, and only the parts its ground has', () => {
@@ -137,4 +137,21 @@ test('Low quality turns the fine detail off and High back on, by uniform', () =>
   assert.equal(shader.uniforms.uFine.value, 0);
   detail.setQuality('high');
   assert.equal(shader.uniforms.uFine.value, 1);
+});
+
+test("a city's streets stop short of its plazas: every levelled pad, and the landmark's foot", () => {
+  const pads = [{ x: 100, z: -40, radius: 110, rim: 40, level: 3 }, { x: -620, z: 300, radius: 35, rim: 25, level: 5 }];
+  const city = createTerrain(planSurface(5, 'city'), pads);
+  const { uPlots } = detailUniforms(city, { x: 900, z: 120, reach: 70 });
+  const plots = uPlots.value.map((v) => v.toArray()).filter(([, , r]) => r > 0);
+  assert.deepEqual(plots, [[100, -40, 130], [-620, 300, 47.5], [900, 120, 70]]);
+  assert.equal(uPlots.value.length, PLOTS, 'the shader reads a fixed number of plots');
+  assert.deepEqual(detailUniforms(createTerrain(planSurface(5, 'rocky'), pads), { x: 0, z: 0, reach: 50 }).uPlots.value.filter((v) => v.z > 0), [], 'only a city has streets to stop');
+  assert.throws(() => detailUniforms(createTerrain(planSurface(5, 'city'), Array.from({ length: PLOTS }, () => pads[0])), { x: 0, z: 0, reach: 50 }), /plots/);
+  const { material } = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), city, null);
+  const shader = lambertShader();
+  material.onBeforeCompile(shader);
+  assert.ok(shader.fragmentShader.includes(`uniform vec3 uPlots[${PLOTS}];`), "the plots are not declared");
+  const streets = shader.fragmentShader.slice(shader.fragmentShader.indexOf('if (uStreet.z > 0.0)'));
+  assert.match(streets, /uPlots\[k\]/, 'the asphalt runs on across the plazas');
 });

@@ -83,8 +83,8 @@ export function planSurface(seed, biome, ground = null) {
 
 /**
  * The heightfield for a plan (see planSurface): heights, the surface over them, normals, the liquid, the ceiling.
- * Each of `pads` ({ x, z, radius, rim, level }) levels the ground: flat at `level` out to `radius`, blending back to
- * the ground over the `rim` past it.
+ * Each of `pads` ({ x, z, radius, rim, level }, kept as `pads`) levels the ground: flat at `level` out to `radius`,
+ * blending back to the ground over the `rim` past it.
  */
 export function createTerrain(plan, pads = []) {
   const r = createRng(plan.seed).fork('terrain');
@@ -140,6 +140,7 @@ export function createTerrain(plan, pads = []) {
   const mean = BIOME[plan.biome].mean;
   return {
     plan,
+    pads,
     heightAt,
     liquidAt,
     /** The ground's height, or the liquid's where it lies over the ground. */

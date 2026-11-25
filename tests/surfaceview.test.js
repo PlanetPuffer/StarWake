@@ -105,3 +105,13 @@ test('a still frame redrawn after a quality change shows that quality: the pause
   assert.deepEqual([ground.uFine.value, sea.uFine.value], [0, 0], 'the fine detail is still drawn');
   view.dispose();
 });
+
+test("a city's ground keeps its streets off its pads and its landmark's foot", () => {
+  const sim = createSim({ seed: 4, environment: 'belt', surface: { biome: 'city' }, sector: { number: 8, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+  const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene());
+  const plots = groundUniforms(groundMaterial(root)).uPlots.value.filter((v) => v.z > 0).map((v) => [v.x, v.y]);
+  const want = [...sim.terrain.pads.map((p) => [p.x, p.z]), [sim.landmark.x, sim.landmark.z]];
+  assert.ok(sim.terrain.pads.length >= 6, `${sim.terrain.pads.length} pads`);
+  assert.deepEqual(plots, want);
+  world.dispose();
+});
