@@ -21,6 +21,8 @@ const SPACING = 1.2;      // spheres in a chain are at most this many times thei
 export const NECK = Math.sqrt(1 - (SPACING / 2) ** 2);
 export const ARCH_LEG = 0.15; // a great arch's legs are this share of its span in radius (0.3 of it across)
 export const CONE_TOP = 0.22; // a cinder cone's flat top is this share of its base's radius (its crater)
+export const ROUGH = 0.2;     // a piece is drawn rough, in or out by up to this share of its radius (src/render/props.js)
+export const BREAK = 0.7;     // a broken column's top slants down across it by this share of its top's radius
 const COAST = [20, 40, 60]; // rings round a point searched for the other side of the shore
 const SUIT_RING = 60;     // groundSuit samples the ground on a ring this far out…
 const SUIT_POINTS = 16;
@@ -119,7 +121,10 @@ export const reachOf = (p) => (p.shape === 'arch' ? p.size * (1 + 2 * ARCH_LEG) 
 export function spheresOf(p) {
   const { x, y, z } = p;
   switch (p.shape) {
-    case 'column': return chain(x, y, z, p.size, p.height - p.size * p.taper, p.taper, p.tilt);
+    case 'column': { // a broken one's top sphere meets the middle of its break, where the slant crosses its axis
+      const top = p.size * p.taper;
+      return chain(x, y, z, p.size, p.height - top - (p.broken ? (BREAK * top) / 2 : 0), p.taper, p.tilt);
+    }
     case 'block': // a city's slab block stands as a slab of stone does
     case 'slab': { // a row of chains across its width, as thick as the slab
       const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw);

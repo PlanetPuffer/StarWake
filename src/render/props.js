@@ -7,15 +7,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
 import { createNoise3D } from '../core/noise.js';
-import { ARCH_LEG, CONE_TOP } from '../gen/formations.js';
+import { ARCH_LEG, BREAK, CONE_TOP, ROUGH } from '../gen/formations.js';
+import { SMALL_JITTER } from '../gen/props.js';
 
-const JITTER = 0.1;          // a small prop's corners move in or out from its axis by up to this share…
+// A small prop's corners move in or out from its axis by up to SMALL_JITTER of its size…
 const SHADE = 0.06;          // …and each corner's colour is up to this share lighter or darker
-const SEGMENT = 8;           // a big piece has a ring of corners at least this often up its height…
-const ROUGH = 0.2;           // …and its surface moves in or out by up to this share of its radius…
-const ROUGH_SCALE = 7;       // …over features about this many units across
+const SEGMENT = 8;           // a big piece has a ring of corners at least this often up its height, and its surface
+const ROUGH_SCALE = 7;       // moves in or out by up to ROUGH of its radius over features about this many units across
 const CRISP = { basalt: 0.06 }; // kinds rougher or smoother than ROUGH: basalt columns stay crisp
-const BREAK = 0.7;           // a broken top slants down across the piece by this share of its radius
 const ARCH_SEGMENTS = 40;    // an arch's tube runs in this many segments…
 const ARCH_SIDES = 9;        // …each a ring of this many corners
 const BAND = 7;              // layered stone changes colour in bands this tall
@@ -44,7 +43,7 @@ function jitter(geo, seed) {
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const k = 1 + JITTER * (hash(x * 3.1 + seed, y * 3.1, z * 3.1 - seed) * 2 - 1);
+    const k = 1 + SMALL_JITTER * (hash(x * 3.1 + seed, y * 3.1, z * 3.1 - seed) * 2 - 1);
     pos.setXYZ(i, x * k, y, z * k);
   }
   return geo;

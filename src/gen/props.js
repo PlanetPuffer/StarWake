@@ -7,7 +7,7 @@ import { createRng } from '../core/rng.js';
 import { createNoise3D } from '../core/noise.js';
 import { SURFACE } from './terrain.js';
 import { CHUNK_BLOCKS, CITY_BLOCK, createCity } from './city.js';
-import { FORMATIONS, FORMATION_GAP, FORMATION_REACH, buildFormation, feetOf, groundSuit, groupSuit, normalUp, reachOf, spheresOf } from './formations.js';
+import { FORMATIONS, FORMATION_GAP, FORMATION_REACH, ROUGH, buildFormation, feetOf, groundSuit, groupSuit, normalUp, reachOf, spheresOf } from './formations.js';
 
 /** The side of the square chunks props are scattered in (the surface's drawn chunks are the same). */
 export const PROP_CHUNK = 320;
@@ -18,8 +18,9 @@ const SMALL_TRIES = 60;      // tries per chunk for small props; the density fie
 const DENSITY_SCALE = 450;   // the density field's feature size, in units
 const SINK = 0.15;           // a prop's base sinks this share of its size under the lowest ground round it
 const RING = 16;             // points on each ring round a foot checked for its lowest and highest ground…
-const RINGS = [0.35, 0.7, 1.1]; // …at these shares of its radius (out past it, where the drawn shape's jitter reaches),
-                             // so a crevasse under it is not missed
+const RINGS = [0.35, 0.7];   // …at these shares of its radius, and on one out past it where its drawn shape reaches (a
+                             // big piece's ROUGH, a small one's jitter), so a crevasse under it is not missed
+export const SMALL_JITTER = 0.1; // a small prop is drawn in or out by up to this share of its size (src/render/props.js)
 const RELIEF = 3;            // a base whose ground rises or falls more than this many times its size is a cliff edge
 const WET_BIG_DEPTH = 4;     // a big prop standing in water needs at least this much of it, and at most this share
 const WET_BIG_SUNK = 0.5;    // of its height under the surface (one deeper would stand unseen under the water)…
@@ -81,14 +82,17 @@ export function createProps(terrain, seed, clearings) {
   const full = new Map(), formations = new Map(), proposals = new Map(); // by chunk key
   const level = terrain.plan.liquid?.level ?? -Infinity;
 
-  /** The lowest and highest ground under `feet` ([[x, z, r]]), each sampled at its centre and on RINGS rings: [low, high]. */
-  const relief = (feet) => {
+  /**
+   * The lowest and highest ground under `feet` ([[x, z, r]]), each sampled at its centre, on RINGS rings and on one
+   * `edge` times its radius out, as far as its drawn shape reaches: [low, high].
+   */
+  const relief = (feet, edge) => {
     let low = Infinity, high = -Infinity;
     for (const [x, z, r] of feet) {
       const h0 = terrain.heightAt(x, z);
       low = Math.min(low, h0);
       high = Math.max(high, h0);
-      for (const ring of RINGS) {
+      for (const ring of [...RINGS, edge]) {
         for (let k = 0; k < RING; k++) {
           const a = (k / RING) * Math.PI * 2, h = terrain.heightAt(x + Math.cos(a) * r * ring, z + Math.sin(a) * r * ring);
           low = Math.min(low, h);
@@ -109,7 +113,7 @@ export function createProps(terrain, seed, clearings) {
   /** A small prop of kind `k` at (x, z), or null where it cannot stand. */
   function small(k, x, z, s, yaw) {
     if (!footing(k.wet, false, x, z) || (!k.wet && normalUp(terrain, x, z) < k.minUp) || cleared(x, z, s)) return null;
-    const [low, high] = relief([[x, z, s]]);
+    const [low, high] = relief([[x, z, s]], 1 + SMALL_JITTER);
     if (high - low > RELIEF * s) return null;
     return { kind: k.name, shape: k.shape, big: false, wet: k.wet, x, y: low - SINK * s, z, size: s, height: Math.min(7.5, s * SMALL_HEIGHT[k.shape]), yaw, spheres: [] };
   }
@@ -118,7 +122,7 @@ export function createProps(terrain, seed, clearings) {
   function place(p) {
     if (!footing(p.wet, true, p.x, p.z) || (!p.wet && normalUp(terrain, p.x, p.z) < p.minUp)) return null;
     if (cleared(p.x, p.z, reachOf(p))) return null;
-    const [low, high] = relief(feetOf(p));
+    const [low, high] = relief(feetOf(p), 1 + ROUGH);
     if (high - low > RELIEF * p.size) return null;
     const y = low - SINK * p.size;
     if (p.wet && level - y > WET_BIG_SUNK * p.height) return null;

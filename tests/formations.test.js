@@ -153,10 +153,24 @@ test("no piece of a formation stands inside another's footprint", () => {
   }
 });
 
-test('no two pieces share proportions', () => {
+test('every piece draws its own proportions: each kind ranges widely over a map, and no formation is scaled copies', () => {
+  const aspect = (p) => p.height / p.size;
   for (const biome of WILDS) {
-    const keys = all(createProps(terrain(biome), 7, [])).filter((p) => p.big).map((p) => `${p.shape} ${p.size.toFixed(2)} ${p.height.toFixed(2)}`);
-    assert.equal(new Set(keys).size, keys.length, biome);
+    for (const seed of [7, 8]) {
+      const fs = formationsOf(all(createProps(terrain(biome, seed), seed, [])));
+      const kinds = Map.groupBy(fs.flatMap((f) => f.pieces), (p) => p.kind);
+      for (const [kind, pieces] of kinds) {
+        if (pieces.length < 6) continue;
+        const a = pieces.map(aspect), mean = a.reduce((s, v) => s + v, 0) / a.length;
+        const cv = Math.sqrt(a.reduce((s, v) => s + (v - mean) ** 2, 0) / a.length) / mean;
+        assert.ok(cv >= 0.1, `${biome} seed ${seed}: ${pieces.length} ${kind}s keep one height for their size (spread ${(cv * 100).toFixed(1)}%)`);
+      }
+      for (const f of fs) {
+        const a = f.pieces.filter((p) => p.role === 'satellite').map(aspect);
+        if (a.length < 3) continue;
+        assert.ok(Math.max(...a) / Math.min(...a) >= 1.01, `${biome} seed ${seed}: a ${f.anchor.group}'s ${a.length} satellites are scaled copies`);
+      }
+    }
   }
 });
 
