@@ -43,7 +43,7 @@ Then open <http://localhost:5173> and click to start.
 | A / D | Roll |
 | Space | Boost |
 | Esc | Pause: Resume, Loadout, Quality, Sound and End run |
-| M | Sound on / off |
+| M | Sound on / off (off until you turn it on; the toggle is also in the top-right corner of the menus and on the pause screen) |
 | `` ` `` | Tuning panel |
 
 ### A run

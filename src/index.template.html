@@ -270,6 +270,18 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 #btn-resume { color: var(--void); background: var(--hud); border-color: var(--hud); }
 #btn-resume:hover { background: var(--ink); }
 
+/* The sound toggles, which say plainly when the sound is off (in amber): one top right over the menus with the HUD
+   hidden (title, hangar, summary, the warp); one in the pause screen's row. */
+.sound-toggle { display: inline-flex; align-items: center; gap: 9px; }
+.sound-toggle::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2 6h3l4-3v10l-4-3H2z' fill='%23000'/%3E%3Cpath d='M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.5a6.3 6.3 0 0 1 0 9'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2 6h3l4-3v10l-4-3H2z' fill='%23000'/%3E%3Cpath d='M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.5a6.3 6.3 0 0 1 0 9'/%3E%3C/svg%3E") center / contain no-repeat; }
+.sound-toggle.off { color: var(--hull); border-color: rgba(255, 178, 74, 0.6); }
+.sound-toggle.off:hover { border-color: var(--hull); }
+.sound-toggle.off::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2 6h3l4-3v10l-4-3H2z' fill='%23000'/%3E%3Cpath d='M11 5.5l4 5M15 5.5l-4 5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2 6h3l4-3v10l-4-3H2z' fill='%23000'/%3E%3Cpath d='M11 5.5l4 5M15 5.5l-4 5'/%3E%3C/svg%3E"); }
+#btn-sound { position: fixed; right: 16px; top: 12px; padding: 9px 14px; font-size: 12px; }
+#btn-sound:not(:hover) { background: rgba(4, 6, 12, 0.7); }
+@media (max-width: 520px) { #btn-sound { gap: 0; padding: 9px 11px; font-size: 0; } } /* its icon alone, clear of the dock's tabs */
+body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[data-mode="tuning"] #btn-sound { display: none; }
+
 /* The dock: one framed screen with a tab bar, a body, the preview pane and a foot. Each tab has its own accent on
    its tab, headings and card borders: Shop amber, Loadout cyan, Encounters violet. */
 #dock { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); } /* the column never grows past the window for what is in it */
@@ -548,7 +560,7 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
     <div class="screen-buttons" hidden>
       <button type="button" id="btn-resume">Resume</button>
       <button type="button" id="btn-quality">Quality: High</button>
-      <button type="button" id="btn-mute">Sound: On</button>
+      <button type="button" class="sound-toggle off" aria-pressed="false">Sound off · M</button>
       <button type="button" id="btn-endrun">End run</button>
     </div>
     <div class="screen-extra" hidden><button type="button" id="btn-loadout">Loadout</button></div>
@@ -561,6 +573,7 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 <aside id="dock" hidden></aside>
 <div id="route" hidden></div>
 <aside id="tuning" hidden></aside>
+<button type="button" id="btn-sound" class="sound-toggle off" aria-pressed="false">Sound off · M</button>
 <script type="importmap">
 {
   "imports": {

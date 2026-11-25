@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createAudio } from '../src/audio/audio.js';
+import { createAudio, startsMuted } from '../src/audio/audio.js';
+import { createStorage } from '../src/platform/storage.js';
 
 const METHODS = [
   'resume', 'suspend', 'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setMuted',
@@ -60,18 +61,34 @@ function exercise(audio) {
   });
 }
 
-test('without an AudioContext the audio is silent but has the full interface', () => {
+test('without an AudioContext the audio is silent but has the full interface, muted or not', () => {
   exercise(createAudio(undefined));
+  exercise(createAudio(undefined, { muted: false }));
 });
 
 test('an AudioContext that refuses to start falls back to silence', () => {
   class Refuses { constructor() { throw new Error('blocked'); } }
-  exercise(createAudio(Refuses));
+  const audio = createAudio(Refuses);
+  audio.setMuted(false);
+  exercise(audio);
+  audio.resume(); // tried again on the next play, as harmlessly
+  audio.resume();
+});
+
+test('with sound on, every sound the game calls is built', () => {
+  exercise(live(fakeContext().Ctx, { every: fakeTimer().every })); // a real timer would keep the test running
+});
+
+test('a fault while building the sound is raised, never passed off as a refused AudioContext', () => {
+  const fake = fakeContext();
+  class Faulty extends fake.Ctx { createDynamicsCompressor() { throw new Error('a bug'); } }
+  const audio = createAudio(Faulty);
+  assert.throws(() => audio.setMuted(false), /a bug/);
 });
 
 test('muted follows setMuted, even when silent', () => {
   const audio = createAudio(undefined);
-  assert.equal(audio.muted, false);
+  assert.equal(audio.muted, true, 'sound starts off');
   audio.setMuted(true);
   assert.equal(audio.muted, true);
   audio.setMuted(false);
@@ -89,15 +106,17 @@ function fakeContext() {
   const targets = [];
   const peaks = [];
   let clock = null;
+  const contexts = [];
   const param = (ramps = null) => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime: (v) => ramps?.push(v), linearRampToValueAtTime() {}, setTargetAtTime: (v) => targets.push(v) });
   const node = (kind, extra = {}) => {
     const n = { kind, connect: (to) => to, disconnect() {}, start() {}, stop() {}, gain: param(peaks), frequency: param(), detune: param(), Q: param(), ...extra };
     return n;
   };
   class Ctx {
-    constructor() { this.currentTime = 0; this.state = 'running'; this.sampleRate = 8000; this.destination = node('out'); clock = this; }
-    resume() { return Promise.resolve(); }
-    suspend() { return Promise.resolve(); }
+    constructor() { this.currentTime = 0; this.state = 'running'; this.sampleRate = 8000; this.destination = node('out'); clock = this; contexts.push(this); }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    suspend() { this.state = 'suspended'; return Promise.resolve(); }
+    close() { this.state = 'closed'; return Promise.resolve(); }
     createGain() { return node('gain'); }
     createDynamicsCompressor() { return node('comp'); }
     createBuffer(ch, len) { const d = new Float32Array(len); return { duration: len / 8000, getChannelData: () => d }; }
@@ -121,13 +140,24 @@ function fakeContext() {
       return s;
     }
   }
-  return { Ctx, log, starts, targets, peaks, clock: () => clock };
+  return { Ctx, log, starts, targets, peaks, contexts, clock: () => clock };
 }
 
-/** A timer the test drives by hand: `every` registers, `fire()` runs them all. */
+/** A timer the test drives by hand: `every` registers (and hands back its cancel), `fire()` runs them all. */
 function fakeTimer() {
   const timers = [];
-  return { timers, every: (fn) => timers.push(fn), fire: () => timers.forEach((fn) => fn()) };
+  const every = (fn) => {
+    timers.push(fn);
+    return () => timers.splice(timers.indexOf(fn), 1);
+  };
+  return { timers, every, fire: () => timers.forEach((fn) => fn()) };
+}
+
+/** Sound on and the game playing, as a player who turned it on hears it. */
+function live(Ctx, opts) {
+  const audio = createAudio(Ctx, { ...opts, muted: false });
+  audio.resume();
+  return audio;
 }
 
 /** Run the music for `seconds` of audio clock, ticking the scheduler every 25 ms. */
@@ -143,7 +173,7 @@ function playFor(fake, timer, seconds) {
 test('the music plays every voice it plans, never in the past, on one timer however often the sector changes', () => {
   const fake = fakeContext();
   const timer = fakeTimer();
-  const audio = createAudio(fake.Ctx, { every: timer.every });
+  const audio = live(fake.Ctx, { every: timer.every });
   assert.equal(timer.timers.length, 0, 'no timer before there is music');
   audio.setMusic(3, 'belt');
   audio.setMusic(4, 'corona');
@@ -158,7 +188,7 @@ test('the music plays every voice it plans, never in the past, on one timer howe
 test('when a wave ends the band fades out instead of stopping dead', () => {
   const fake = fakeContext();
   const timer = fakeTimer();
-  const audio = createAudio(fake.Ctx, { every: timer.every });
+  const audio = live(fake.Ctx, { every: timer.every });
   audio.setMusic(3, 'belt');
   audio.setIntensity('fight');
   playFor(fake, timer, 2);
@@ -173,13 +203,13 @@ test('when a wave ends the band fades out instead of stopping dead', () => {
 
 test('the layers start at their calm levels rather than fading down to them', () => {
   const fake = fakeContext();
-  createAudio(fake.Ctx, { every: fakeTimer().every });
+  live(fake.Ctx, { every: fakeTimer().every });
   assert.equal(fake.targets.length, 0);
 });
 
 test('every weapon, hit, blast and passage has a sound of its own', () => {
   const { Ctx, log } = fakeContext();
-  const audio = createAudio(Ctx);
+  const audio = live(Ctx);
   const sounds = {
     pulse: () => audio.blaster(), scatter: () => audio.scatter(), rail: () => audio.rail(),
     enemy: () => audio.enemyBlaster(1), missile: () => audio.missile(1), lance: () => audio.beam(),
@@ -206,7 +236,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
 
 test("the enemy's blaster is never built from the same waveforms as yours", () => {
   const { Ctx, log } = fakeContext();
-  const audio = createAudio(Ctx);
+  const audio = live(Ctx);
   const waves = (play) => { log.length = 0; play(); return new Set(log.filter((l) => l.startsWith('osc:'))); };
   const mine = waves(() => audio.blaster());
   const theirs = waves(() => audio.enemyBlaster(1));
@@ -216,7 +246,7 @@ test("the enemy's blaster is never built from the same waveforms as yours", () =
 test("the same sector's music asked for again plays on instead of starting over (a planet sector's legs)", () => {
   const fake = fakeContext();
   const timer = fakeTimer();
-  const audio = createAudio(fake.Ctx, { every: timer.every });
+  const audio = live(fake.Ctx, { every: timer.every });
   audio.setMusic(3, 'belt');
   playFor(fake, timer, 2);
   const queued = Math.max(...fake.starts.map((s) => s.t));
@@ -229,7 +259,7 @@ test("the same sector's music asked for again plays on instead of starting over 
 
 test("an elite's repair, overdrive and flares fall off with distance as its other sounds do, and are silent out of hearing", () => {
   const fake = fakeContext();
-  const audio = createAudio(fake.Ctx);
+  const audio = live(fake.Ctx);
   const loudest = (play) => {
     fake.log.length = 0;
     fake.peaks.length = 0;
@@ -247,7 +277,7 @@ test("an elite's repair, overdrive and flares fall off with distance as its othe
 
 test("an enemy lock's warning beeps come faster as the lock lands, never closer than its gap", () => {
   const fake = fakeContext();
-  const audio = createAudio(fake.Ctx);
+  const audio = live(fake.Ctx);
   const ctx = fake.clock();
   const beeps = (progress, seconds) => {
     const at = [];
@@ -266,4 +296,84 @@ test("an enemy lock's warning beeps come faster as the lock lands, never closer 
   for (const g of gaps(starting)) assert.ok(g >= 0.3 - 1e-9 && g < 0.32, `starting: ${g}`);
   for (const g of gaps(landing)) assert.ok(g >= 0.08 - 1e-9 && g < 0.1, `landing: ${g}`);
   assert.ok(landing.length > 3 * starting.length, `${landing.length} beeps landing, ${starting.length} starting`);
+});
+
+test('with no saved sound preference the game starts muted; a saved one is kept', () => {
+  const saved = (value) => {
+    const items = new Map();
+    const store = createStorage('t', { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v) });
+    if (value !== undefined) store.set('muted', value);
+    return store;
+  };
+  assert.equal(startsMuted(saved()), true, 'no preference: off');
+  assert.equal(startsMuted(saved(false)), false, 'saved on');
+  assert.equal(startsMuted(saved(true)), true, 'saved off');
+});
+
+test('muted, the game builds no AudioContext at all, even while it plays', () => {
+  const fake = fakeContext();
+  const audio = createAudio(fake.Ctx, { every: fakeTimer().every });
+  audio.resume();
+  audio.setMusic(3, 'belt');
+  audio.blaster();
+  audio.setEngine(0.5, false);
+  audio.suspend();
+  assert.equal(fake.contexts.length, 0);
+  assert.equal(fake.log.length, 0);
+});
+
+test('turning sound on builds the AudioContext then, held suspended while paused, and the game plays as before', () => {
+  const fake = fakeContext();
+  const timer = fakeTimer();
+  const audio = createAudio(fake.Ctx, { every: timer.every });
+  audio.setMusic(3, 'belt'); // a sector already under way, paused
+  audio.suspend();
+  audio.setMuted(false);
+  assert.equal(fake.contexts.length, 1, 'built on the click that turned it on');
+  assert.equal(fake.contexts[0].state, 'suspended', 'and silent while the game stays paused');
+  audio.resume();
+  assert.equal(fake.contexts[0].state, 'running');
+  audio.blaster();
+  assert.ok(fake.log.length > 0, 'the blaster made no sound');
+  fake.starts.length = 0;
+  playFor(fake, timer, 2);
+  assert.ok(fake.starts.length > 0, "this sector's music was not playing");
+});
+
+test('a saved "on" preference builds the AudioContext when the game first plays, not at load', () => {
+  const fake = fakeContext();
+  const audio = createAudio(fake.Ctx, { muted: false, every: fakeTimer().every });
+  assert.equal(fake.contexts.length, 0, 'nothing at load, on the title screen');
+  audio.resume();
+  assert.equal(fake.contexts.length, 1);
+  audio.blaster();
+  assert.ok(fake.log.length > 0);
+  audio.suspend();
+  audio.resume();
+  assert.equal(fake.contexts.length, 1, 'one context across a pause');
+});
+
+test('turning sound off closes the AudioContext and its music timer; on again builds a fresh one', () => {
+  const fake = fakeContext();
+  const timer = fakeTimer();
+  const audio = live(fake.Ctx, { every: timer.every });
+  audio.setMusic(3, 'belt');
+  assert.equal(timer.timers.length, 1);
+  audio.setMuted(true);
+  assert.equal(fake.contexts[0].state, 'closed');
+  assert.equal(timer.timers.length, 0, 'the music timer outlived its context');
+  fake.log.length = 0;
+  audio.blaster();
+  audio.setMusic(4, 'corona');
+  assert.equal(fake.log.length, 0, 'a sound played while muted');
+  audio.suspend();
+  audio.resume();
+  assert.equal(fake.contexts.length, 1, 'playing on, muted, built a context');
+  audio.setMuted(false);
+  assert.equal(fake.contexts.length, 2);
+  assert.equal(fake.contexts[1].state, 'running', 'still playing: it plays on');
+  assert.equal(timer.timers.length, 1, "the sector's music picked up again");
+  fake.starts.length = 0;
+  playFor(fake, timer, 2);
+  assert.ok(fake.starts.length > 0);
 });

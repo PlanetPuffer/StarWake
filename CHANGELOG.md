@@ -8,6 +8,14 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **The game starts with the sound off.** A new player starts muted, and a
+  muted game builds no audio at all, so an open Starwake tab no longer shows
+  up in the system's volume mixer. Turn the sound on with the **Sound off · M**
+  button, in amber while the sound is off, in the top-right corner of the
+  title, hangar, run summary and warp screens and on the pause screen, or with
+  the M key; turning it off again lets the audio go. A sound setting
+  you already saved is kept, and with the sound on the game's audio starts
+  when you first fly rather than on the title screen.
 - **Boss guns turn and aim.** The carrier's and the ringfort's turrets, the
   dreadnought's broadside batteries and the ringfort's two cannons now sit
   fixed on the hull and swing their barrels after you at a limited rate,
