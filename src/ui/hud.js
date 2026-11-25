@@ -317,6 +317,9 @@ const svg = (tag, attrs, parent) => {
   return e;
 };
 
+/** A gauge's number: a part left rounds up, so a sliver of hull still shows, but floating-point noise over a whole one does not. */
+export const gaugeText = (v) => String(Math.ceil(v - 1e-9));
+
 function gauge(parent, label, cls) {
   const row = el('div', `gauge ${cls}`, parent);
   el('span', 'gauge-label', row, label);
@@ -326,7 +329,7 @@ function gauge(parent, label, cls) {
   return (v, max) => {
     const t = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
     fill.style.transform = `scaleX(${t})`;
-    value.textContent = String(Math.ceil(v));
+    value.textContent = gaugeText(v);
     row.classList.toggle('low', t < 0.25);
   };
 }

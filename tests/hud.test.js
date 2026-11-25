@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock, gaugeText } from '../src/ui/hud.js';
 import { createSim } from '../src/sim/world.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
@@ -338,4 +338,11 @@ test('the enemy lock: the first live ship locking the player, and how far the fu
   const dead = { ...ship(5, lock('locking', 1)), alive: false };
   assert.equal(enemyLock({ lockingPlayer: [dead] }), null);
   assert.equal(enemyLock({ lockingPlayer: [dead, a] }).ship, a);
+});
+
+test("a gauge's number rounds a part left up, so a sliver of hull still shows, but never a hair over a whole one", () => {
+  assert.equal(gaugeText(0.2), '1');
+  assert.equal(gaugeText(99.4), '100');
+  assert.equal(gaugeText(1.1 * 100), '110', "the Tender's shield, 110.00000000000001 in floating point");
+  assert.equal(gaugeText(0), '0');
 });

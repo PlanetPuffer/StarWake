@@ -163,6 +163,52 @@ All notable changes to Starwake are recorded here. The format follows
   comes as long after it arrives as it did after it appeared. Ordinary
   enemies, creatures and a raid still just appear. The encounters show opens
   a boss entry and an elite variant with the arrival too.
+- **Three new ships, and every ship now does something of its own.** Six
+  ships, each with a role, traits and its own gun numbers:
+  - The **Wayfarer** (all-rounder): **Patchwork**, a warp repairs 30% of its
+    hull, not 20%.
+  - The **Interceptor** (long-range striker): **Long reach**, its rail driver
+    and Lance reach a third further.
+  - The **Gunship** (brawler): **Bulkheads**, no single hit takes more than 20%
+    of its maximum hull (a crash still destroys it).
+  - The **Tender** (support, 1,800, on sale once you have downed the carrier):
+    **Relay**, when one module's run ends the others' cooldowns drop by 3 s,
+    and its modules run 25% longer; **Quartermaster**, it carries a fourth
+    consumable kind and 4 of each. It opens with two module slots and can
+    open a third, on **C**.
+  - The **Nightjar** (stealth, 2,200, once you have downed the dreadnought):
+    **Shade**, its cloak recharges in half the time, and every shot it fires
+    while cloaked and for 2 s after the cloak ends does 50% more damage,
+    missiles and mines included.
+  - The **Mattock** (heavy missile carrier, 2,600, once you have downed the
+    leviathan): **Deep racks**, every secondary holds one more charge. It
+    opens with two secondary slots and can open a fourth, on **4**; it is the
+    slowest ship to turn and boost.
+  - Each ship's primary fires at its own rate, range and damage (range
+    stretches how long a shot flies, never its speed, so your aim and lead
+    are unchanged).
+
+  A ship you cannot buy yet shows its price and the boss to down first.
+  Wingmen now fly all six ships.
+- **Four more upgrade tracks per ship.** Beside Hull, Engines and Boost, every
+  ship has **Fire rate** (+4% a level), **Range** (+5%) and **Damage** (+4%)
+  for its primary, priced 200 / 400 / 700 / 1,100, and a **signature track**
+  of its own: the Wayfarer's Tractor (drops pull in from 20% further a
+  level), the Interceptor's Afterburner (+4% boost top speed), the Gunship's
+  Plating (+6% shield), the Tender's Workshop (−5% module cooldowns), the
+  Nightjar's Baffles (+0.5 s of cloak) and the Mattock's Loaders (−5%
+  secondary recharge). **Your save carries over**, every new track at level 1.
+  Each track card in the Shop now says what its next level does ("Engines 3 →
+  4 · Speed 110% → 115% · Turn 110% → 115%").
+- **The ship sheet.** In the Shop, under the turning ship, the viewed ship's
+  role, slots, traits and signature track, and a bar for each of its eight
+  numbers (hull, shield, speed, turn, boost, fire rate, range, damage) against
+  the whole fleet: its base, what your levels add, how far level 5 goes, and a
+  tick at the fleet's average; a number above the fleet's average is lit.
+  Hovering or focusing a track card lights what its next level adds. The
+  Loadout tab shows the flown ship's sheet as a band over the blueprint, its
+  traits as chips that name their rule on hover and focus. The Loadout tab's
+  numbers are the ship's too: a Mattock's seeker shows its extra charge.
 - The sector run and the hangar, the game's core loop: title → hangar → a run
   of sectors → run summary → hangar.
   - A run is a chain of sectors from one seed and the route you choose (see

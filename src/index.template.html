@@ -347,13 +347,13 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 /* The Loadout tab's band: the flown ship's name, role and trait chips over its bars, two rows of four, no outlines. */
 .dock-band { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
 .dock-band .sheet-rows { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 16px; margin-top: 10px; }
-.dock-band .sheet-row { grid-template-columns: 58px minmax(0, 1fr) 36px; }
+.dock-band .sheet-row { grid-template-columns: 66px minmax(0, 1fr) 36px; }
 .sheet-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .sheet-chip { position: relative; padding: 3px 8px; font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); cursor: help; }
 .sheet-chip:hover::after, .sheet-chip:focus-visible::after { /* the rule, on hover and focus */
   content: attr(data-rule); position: absolute; left: 0; top: calc(100% + 6px); z-index: 2; width: max-content; max-width: 280px;
   padding: 6px 8px; font: 400 11px/1.45 var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--ink);
-  background: var(--panel); border: 1px solid var(--accent-dim);
+  background: #060c16; border: 1px solid var(--accent-dim);
 }
 
 /* Encounters: the pane is a column, the show over the variant bar (and a boss's phases) over the chosen one's card, which
@@ -595,7 +595,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
       <dt>Mouse</dt><dd>Aim — the ship flies where the circle points</dd>
       <dt>Left click</dt><dd>Fire</dd>
       <dt>Right click</dt><dd>Secondary weapon (hold to lock, paint or charge)</dd>
-      <dt>1 / 2 / 3 · wheel</dt><dd>Pick a secondary</dd>
+      <dt data-keys="secondaries"></dt><dd>Pick a secondary</dd>
       <dt data-keys="modules"></dt><dd>Modules</dd>
       <dt data-keys="consumables"></dt><dd>Use a consumable / switch</dd>
       <dt>W / S</dt><dd>Throttle up / down</dd>

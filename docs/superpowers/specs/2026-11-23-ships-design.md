@@ -407,6 +407,18 @@ allies design (and so after consumables, which Quartermaster needs):
    `PRICES.gunTrack`; the ship sheet in the Shop's pane and the Loadout's band, and the track cards' effect lines;
    the dominance test over all eleven numbers; the gun-track check against the
    difficulty-curve harness.
+   **Built 2026-11-25** (plan `docs/superpowers/plans/2026-11-26-ships-2-ships.md`). The builder's calls: the track
+   steps are Fire rate +4%, Range +5%, Damage +4%, Tractor +20%, Afterburner +4%, Plating +6%, Workshop −5%, Baffles
+   +0.5 s and Loaders −5% a level, and `PRICES.gunTrack` is 200 / 400 / 700 / 1100 (a Wayfarer maxed with its guns
+   maxed still pays 1.07× the reference's attrition in sector 12, so the steps stand); slot prices are indexed by the
+   slots a ship has open, so a ship that opens with two pays the second step for its third; Shade's window opens
+   whenever the cloak ends but by death, the shot that breaks it counts, and it scales the primary's damage and each
+   secondary's at fire time; Relay fires on a module's run ending, by time or by the shot that breaks a cloak, never on
+   death; Bulkheads caps each hit's hull loss, but an infinite hit (a crash) still destroys; the Tender's longer run
+   lengthens repair's hull mended with it; the Loadout tab's secondary and module numbers are the ship's too; the
+   sheet's values are percentages of the stock Wayfarer; on a narrow window the Shop's sheet is the compact band at
+   the top of the cards; a locked ship's card shows its price, disabled, with "Down the <boss> first."; the pane's
+   caption moved into `dockmodel.js` as `paneCaption`.
 3. **Mastery and perks.** Ranks, the perk data and rules (the revised Ambusher included), the ship panel with its bar
    and perk toggles, the run summary's mastery line, and Reset keeping mastery.
 
