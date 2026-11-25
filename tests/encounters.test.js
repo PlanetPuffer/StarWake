@@ -70,6 +70,20 @@ test('a death the player did not cause is not a defeat', () => {
   settle(sim, 2);
   assert.equal(spore.alive, false);
   assert.deepEqual(sim.defeated, {});
+
+  // A spore that pops on the hull, and a rammer that crashes into it, are gone by their own doing.
+  for (const role of ['spore', 'rammer']) {
+    const s = arena();
+    s.invincible = false; // so its hit lands
+    const hp = () => s.player.dmg.hull + s.player.dmg.shield;
+    const before = hp();
+    const e = s.spawnEnemy(role, s.player.flight.position.clone().add(new Vector3(0, 0, -1)));
+    settle(s, 2);
+    assert.equal(e.alive, false, `${role} still flies`);
+    assert.ok(hp() < before, `${role} never reached the player`);
+    assert.ok(s.player.alive);
+    assert.deepEqual(s.defeated, {}, `a ${role} that reached the player counted as a defeat`);
+  }
 });
 
 /** A stand-in for a finished sector's sim, as run.test.js has it, with its defeats. */
