@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import { aiControls } from '../src/sim/ai.js';
 import { ON_AIM, barrel, gunPoint } from '../src/sim/pivots.js';
 import { leadTarget } from '../src/sim/ai.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 
 const DEG = Math.PI / 180;
 
@@ -16,7 +16,7 @@ const DEG = Math.PI / 180;
  */
 function bossArena(role, keep, { seed = 5, at = new Vector3(0, 0, -400) } = {}) {
   const sim = arena({}, { enemySpread: 0 }, seed);
-  const boss = sim.spawnBoss(at, role);
+  const boss = landed(sim.spawnBoss(at, role)); // here, its jump in over
   const pose = boss.flight.quaternion.clone();
   const live = keep(boss.parts);
   for (const p of boss.parts) p.stun = live.includes(p) ? 0 : 1e9;
