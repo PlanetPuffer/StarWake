@@ -171,7 +171,6 @@ export function boxContact(ship, box, p, normal) {
 }
 
 const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland']); // parts whose top (+Y) faces along their mount's normal
-const AIMS = new Set(['turret', 'broadside']); // parts that turn to face their aim
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
@@ -192,9 +191,8 @@ export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], 
 }
 
 /**
- * Pin a mounted ship to its host: seated on its mount, moving with the host, and (a turret or a dreadnought's battery
- * with an aim) facing it: a turret keeps its top toward its mount's normal, a battery (which faces out along it) its
- * host's up, so neither's up ever lies along the aim it fires at.
+ * Pin a mounted ship to its host: seated on its mount at its rest turn, moving with the host. A part that aims (a
+ * turret, a dreadnought's battery) turns its guns on their own mount (see pivots.js), its base staying put.
  * A body segment lies on its host's trail, facing up it; a node is seated on its segment, and a turret on its ring
  * (each pinned after the part it rides); a ring is turned about its axis by its spin.
  */
@@ -211,15 +209,8 @@ export function pin(part) {
   m.up.copy(m.normal).applyQuaternion(h.quaternion);
   f.position.copy(m.offset).applyQuaternion(h.quaternion).add(h.position).addScaledVector(m.up, part.radius * SEAT[m.kind]);
   f.velocity.copy(h.velocity);
-  const aim = part.ai.aim;
-  if (AIMS.has(m.kind) && aim && aim.lengthSq() > 0) {
-    const up = UPRIGHT.has(m.kind) ? m.up : _b.copy(Y).applyQuaternion(h.quaternion);
-    f.quaternion.setFromRotationMatrix(_m.lookAt(f.position, _v.copy(f.position).add(aim), up));
-  }
-  else {
-    f.quaternion.copy(h.quaternion).multiply(m.rest);
-    if (m.spin) f.quaternion.multiply(_t.setFromAxisAngle(Y, m.spin));
-  }
+  f.quaternion.copy(h.quaternion).multiply(m.rest);
+  if (m.spin) f.quaternion.multiply(_t.setFromAxisAngle(Y, m.spin));
 }
 
 /**

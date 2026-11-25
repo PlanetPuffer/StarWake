@@ -78,9 +78,17 @@ function anglesFor(ship, k, want, out) {
 
 const _angles = [0, 0];
 
+/** The angle between the barrels of a mount at `yaw`, `pitch` and at `yaw2`, `pitch2`. */
+function between(yaw, pitch, yaw2, pitch2) {
+  const dot = Math.cos(pitch) * Math.cos(pitch2) * Math.cos(yaw - yaw2) + Math.sin(pitch) * Math.sin(pitch2);
+  return Math.acos(dot > 1 ? 1 : dot < -1 ? -1 : dot);
+}
+
 /**
  * Turn pivot `k` toward world direction `want` (a unit vector) for `dt`: each of its yaw and pitch at most its rate,
- * inside its limits, an unlimited yaw the short way round. Returns the angle left between its barrel and `want`.
+ * inside its limits, an unlimited yaw the short way round. Returns the angle left to turn: between its barrel and
+ * `want`, or for a `want` outside its limits the nearest aim inside them (where it stops). Whether a gun may fire at
+ * what lies outside them is its own rule (a turret's side of the hull; a ringfort cannon fires at its lowest).
  */
 export function turnPivot(ship, k, want, dt) {
   const spec = ship.plan.pivots[k], p = ship.pivots[k];
@@ -89,12 +97,11 @@ export function turnPivot(ship, k, want, dt) {
   p.yaw = spec.yaw ? p.yaw + clamp(dy, [-most, most]) : wrap(p.yaw + clamp(dy, [-most, most]));
   const dp = pitch - p.pitch, up = spec.rate[1] * dt;
   p.pitch += clamp(dp, [-up, up]);
-  return barrel(ship, k, _w).angleTo(want);
+  return between(p.yaw, p.pitch, yaw, pitch);
 }
 
-/** Set pivot `k` on world direction `want` at once, inside its limits; returns the angle left. */
+/** Set pivot `k` on world direction `want` at once, inside its limits (where it stops short of `want`). */
 export function aimPivot(ship, k, want) {
   const p = ship.pivots[k];
   [p.yaw, p.pitch] = anglesFor(ship, k, want, _angles);
-  return barrel(ship, k, _w).angleTo(want);
 }

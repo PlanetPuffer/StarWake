@@ -59,13 +59,16 @@ test('an unlimited yaw takes the short way round', () => {
   assert.ok(Math.abs(ship.pivots[0].yaw) <= Math.PI + 1e-12, 'kept within one turn');
 });
 
-test('a target outside its limits takes it to the nearest limit, and the angle left stays', () => {
+test('a target outside its limits takes it to the nearest limit, where it has nothing left to turn', () => {
   const ship = shipWith({ yaw: [-60 * DEG, 60 * DEG], pitch: [-60 * DEG, 60 * DEG] });
   const behind = dirOf(ship, [-0.3, 0, 1]); // behind it, a little to its left
+  const first = turnPivot(ship, 0, behind, 0.1);
+  assert.ok(Math.abs(first - (60 * DEG - 0.15)) < 1e-9, `left ${first}: to its limit, not to the target`);
   let left = Infinity;
   for (let i = 0; i < 100; i++) left = turnPivot(ship, 0, behind, 0.1);
   assert.ok(Math.abs(ship.pivots[0].yaw - 60 * DEG) < 1e-12, `yaw ${ship.pivots[0].yaw / DEG}`);
-  assert.ok(left > 1, `left ${left}`);
+  assert.ok(left < 1e-9, `left ${left}`);
+  assert.ok(barrel(ship, 0, new Vector3()).angleTo(behind) > 1, 'still far off the target');
   const high = dirOf(ship, [0, 1, -0.1]);
   for (let i = 0; i < 100; i++) turnPivot(ship, 0, high, 0.1);
   assert.ok(Math.abs(ship.pivots[0].pitch - 60 * DEG) < 1e-12);
@@ -107,7 +110,7 @@ test('a vertical tube faces up its ship', () => {
 test('aimPivot sets it at once; pivotOf maps a gun to its pivot', () => {
   const ship = shipWith({});
   const want = dirOf(ship, [1, 1, -1]);
-  assert.ok(aimPivot(ship, 0, want) < 1e-9);
+  aimPivot(ship, 0, want);
   assert.ok(barrel(ship, 0, new Vector3()).angleTo(want) < 1e-9);
   assert.equal(pivotOf(ship.plan, 1), 0);
   assert.equal(pivotOf(ship.plan, 2), -1);
