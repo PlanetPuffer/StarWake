@@ -293,8 +293,8 @@ Within one wing the spots are drawn without repeats, so two wingmen never share 
   cut applies only to the sector's own credits, as twist rewards do today. *(My call)*
 - **The freighter:** a new `freighter` design in `src/gen/shipplan.js`'s `DESIGNS`, in the ally livery: a long cargo
   spine, clamped pods and heavy engines, about radius 10. It is slow (top speed about 25), has no guns, and flies a
-  straight line away from the fight. Its hull is about 500 and its shield about 100, scaled as the wingmen's are.
-  *(My call)*
+  straight line away from the fight. Its hull is 220 and its shield 60 (first planned as about 500 and 100: see the
+  Built notes' toughness call), its hull scaled as the wingmen's is. *(My call)*
 - **It jumps after about 40 s** ("FREIGHTER SAFE"), with a countdown on the roster. It pays **about 50 + 50 × the
   sector in credits**, half a bounty (`bountyFor`), kept like chips (banked even if you die later). It drops a hull
   patch as it goes, and its consumable goes straight into your carry with no pickup, as a boss's does (consumables

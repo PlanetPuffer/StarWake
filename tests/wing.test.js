@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ACE_POINTS, ARRIVE_TIME, BOSS_BONUS, BOSS_DELAY, BREATHER, ELITE_POINTS, POINTS, createSim } from '../src/sim/world.js';
 import { bountyFor } from '../src/sim/twists.js';
-import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS } from '../src/gen/palettes.js';
+import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS, pickPalette } from '../src/gen/palettes.js';
 import { ALLY_ARROW_RANGE, rosterLayout, rosterRows, wingText } from '../src/ui/hud.js';
-import { DT, arena, controls, inRun, run } from './simkit.js';
+import { DT, arena, controls, dartAhead, inRun, placeAhead, run, topOf } from './simkit.js';
 import { boxContact } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { LOW_CLEARANCE } from '../src/sim/ai.js';
@@ -16,7 +16,7 @@ import { createRng } from '../src/core/rng.js';
 import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { advanceRun, createRun, difficulty, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
-import { ATTACKER_TIME, CROWD, LEASH, SWITCH, TEMPER, WING_GUN, WING_HULL, WING_SHIELD, planArrival } from '../src/sim/wing.js';
+import { ATTACKER_TIME, CROWD, LEASH, NUDGE, SWITCH, TEMPER, WING_GUN, WING_HULL, WING_SHIELD, planArrival } from '../src/sim/wing.js';
 
 const at = (v) => [v.x, v.y, v.z].map((x) => Math.round(x * 1000) / 1000);
 const flying = (sim) => sim.enemies.filter((e) => e.alive && !e.grounded).map((e) => [e.role, ...at(e.flight.position)]);
@@ -112,6 +112,19 @@ test('a beacon wing is two wingmen, each in its own ship, beside you', () => {
 
 // ---- Friend and foe ----
 
+test("each side's foes come as a list of their own: a later ask never changes one held", () => {
+  const { sim, wing: [w] } = winged();
+  const dart = sittingDart(sim, [0, 0, -200]);
+  const enemyFoes = sim.foesOf('enemy'), wingFoes = sim.foesOf('wing');
+  assert.ok(enemyFoes.includes(sim.player) && enemyFoes.includes(w));
+  assert.deepEqual(wingFoes, [dart]);
+  w.alive = false;
+  dart.grounded = true;
+  assert.ok(!sim.foesOf('enemy').includes(w) && sim.foesOf('wing').length === 0);
+  assert.ok(enemyFoes.includes(w), 'the list held is as it was');
+  assert.deepEqual(wingFoes, [dart]);
+});
+
 test('your bolts pass through a wingman, and a wingman\'s pass through you', () => {
   const { sim, wing: [w] } = winged({ mortal: true });
   hold(w, [0, 0, -60]);
@@ -147,6 +160,78 @@ test('your blasts and your nova never touch a wingman', () => {
   const ev = run(nova, DT * 3, () => (beside(), controls(nova)));
   assert.ok(ev.some((e) => e.type === 'burst' && e.kind === 'nova'), 'the nova went off');
   assert.equal(v.dmg.shield, vShield);
+});
+
+/** A wingman's hull and shield, to see it was untouched. */
+const state = (w) => [w.alive, w.dmg.hull, w.dmg.shield];
+
+test('your lance passes through a wingman on its line and still takes the enemy past it', () => {
+  const sim = arena({ secondarySlots: 1, secondaries: [{ id: 'lance', level: 1 }] });
+  const [w] = sim.callWing({ elite: false });
+  const dart = dartAhead(sim, 450);
+  const keep = () => (placeAhead(sim, w, 200), placeAhead(sim, dart, 450));
+  keep();
+  const before = state(w);
+  run(sim, 1.4, () => (keep(), controls(sim, { secondary: true })));
+  const ev = run(sim, DT, () => (keep(), controls(sim)));
+  assert.ok(typed(ev, 'beam').length === 1 && dart.dmg.hull < dart.dmg.hullMax, 'the beam went down the line');
+  assert.deepEqual(state(w), before);
+});
+
+test('your EMP neither strips a wingman\'s shield nor stuns it', () => {
+  const sim = arena({ secondarySlots: 1, secondaries: [{ id: 'emp', level: 1 }] });
+  const [w] = sim.callWing({ elite: false });
+  const dart = dartAhead(sim, 120, 20);
+  dart.dmg.shield = dart.dmg.shieldMax = 50;
+  placeAhead(sim, w, 100);
+  const before = state(w);
+  const ev = run(sim, DT, () => (placeAhead(sim, w, 100), controls(sim, { secondary: true })));
+  assert.ok(typed(ev, 'emp').length === 1 && dart.dmg.shield === 0, 'the EMP went off over both');
+  assert.deepEqual([...state(w), w.stun ?? 0], [...before, 0]);
+});
+
+test('your drone\'s bolts pass through a wingman between it and its target', () => {
+  const sim = arena({ modules: [{ id: 'drone', level: 1 }] });
+  const [w] = sim.callWing({ elite: false });
+  const dart = dartAhead(sim, 200);
+  const between = () => w.flight.position.copy(sim.drone.pos).lerp(dart.flight.position, 0.5);
+  const keep = () => {
+    placeAhead(sim, dart, 200);
+    if (sim.drone.active) between();
+    else placeAhead(sim, w, -80);
+    w.flight.velocity.set(0, 0, 0);
+    return controls(sim);
+  };
+  run(sim, DT, keep);
+  run(sim, DT, () => (keep(), controls(sim, { modules: [true, false] })));
+  const before = state(w);
+  const ev = run(sim, 2, keep);
+  assert.ok(ev.some((e) => e.type === 'shot' && e.drone) && dart.dmg.hull < dart.dmg.hullMax, 'the drone shot through');
+  assert.deepEqual(state(w), before);
+});
+
+test('a fuel tank you set off hurts you and never a wingman beside it', () => {
+  const sim = inRun('rocky', 6, 1);
+  const tank = sim.structures.find((s) => s.kind === 'tank');
+  const [w] = sim.callWing({ elite: false });
+  const p = sim.player.dmg;
+  p.shield = p.shieldMax = 0;
+  p.hull = p.hullMax = 1e6;
+  const beside = topOf(tank).add(new Vector3(6, 0, 0)), from = topOf(tank).add(new Vector3(0, 40, 0));
+  const keep = () => {
+    for (const [s, at] of [[sim.player, topOf(tank).add(new Vector3(-10, 6, 0))], [w, beside]]) {
+      s.flight.position.copy(at);
+      s.flight.velocity.set(0, 0, 0);
+    }
+    return controls(sim);
+  };
+  keep();
+  const before = state(w);
+  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -600, 0), damage: 1e4, owner: 'player', life: 0.2, radius: 0.6 });
+  const ev = run(sim, 0.2, keep);
+  assert.ok(ev.some((e) => e.type === 'burst' && e.kind === 'fuel'), 'the tank went up');
+  assert.ok(p.hull < p.hullMax, 'its blast reached you');
+  assert.deepEqual(state(w), before);
 });
 
 test('the wing\'s bolts pass through a ground target: the surface objective stays yours', () => {
@@ -207,6 +292,27 @@ test('the beacon on F brings a wing for 40 s and spends one; pressed again while
   assert.deepEqual(typed(press(sim), 'consumableRefused'), [{ type: 'consumableRefused', id: 'beacon', reason: 'wing' }]);
   assert.equal(sim.wing.length, 2);
   assert.deepEqual(sim.player.consumables, [{ id: 'beacon', count: 1 }]);
+});
+
+test('the debug beacon (Shift+B) is the beacon spending none: refused while its wing is out, its 40 s not restarted', () => {
+  const sim = beaconed();
+  sim.drainEvents();
+  const came = sim.callBeacon();
+  assert.equal(came.length, 2);
+  assert.deepEqual(typed(sim.drainEvents(), 'consumable'), [{ type: 'consumable', id: 'beacon', amount: 40 }]);
+  assert.deepEqual(sim.player.consumables, [{ id: 'beacon', count: 2 }], 'it spends none');
+  run(sim, 10, () => controls(sim));
+  const left = sim.beacon.left;
+  assert.deepEqual(sim.callBeacon(), []);
+  assert.deepEqual(typed(sim.drainEvents(), 'consumableRefused'), [{ type: 'consumableRefused', id: 'beacon', reason: 'wing' }]);
+  assert.equal(sim.beacon.left, left, 'the wing out keeps its seconds and its warning');
+  assert.equal(sim.wing.length, 2);
+  const gate = beaconed();
+  gate.phase = 'gate';
+  assert.deepEqual([gate.callBeacon(), gate.beacon], [[], null], 'nor does it start a timer where no wing comes');
+  assert.equal(sim.callBeacon({ elite: true }).length, 0);
+  const elite = beaconed().callBeacon({ elite: true });
+  assert.ok(elite.length === 1 && elite[0].kit, 'Shift+V: an elite one');
 });
 
 test('the beacon is refused at the gate and on the way down, where the fight is over', () => {
@@ -331,8 +437,11 @@ const holding = (sim, seconds, es, also = () => {}) => run(sim, seconds, () => {
   return controls(sim);
 });
 
-test('the nudge: a hunting wingman picks your target over an enemy as near', () => {
-  const { sim, w, es: [b, a] } = fight([150, 0, -150], [[0, 0, -300], [300, 0, 0]]);
+test('the nudge: a hunting wingman picks your target over an enemy nearer to it', () => {
+  // Your target is 1.31× as far as the other (240 against 184): nudged to 0.78× of it, a margin either side.
+  const { sim, w, es: [b, a] } = fight([170, 0, -130], [[0, 0, -300], [300, 0, 0]]);
+  const far = (e) => e.flight.position.distanceTo(w.flight.position);
+  assert.ok(far(b) > 1.25 * far(a) && far(b) * NUDGE < 0.8 * far(a));
   assert.equal(sim.player.target, b);
   holding(sim, DT, [a, b]);
   assert.equal(w.mind.doing, 'hunt');
@@ -722,6 +831,13 @@ test('a wingman wears the ally livery: your worn paints, the azure lights and a 
   }
   assert.ok(RIMMED_FINISHES.includes('worn'), 'the view keeps a rimmed worn hull ready');
   for (const c of Object.values(TYPE_COLORS)) assert.notEqual(c.hex, ALLY_COLOR);
+});
+
+test("the ally livery is your paint for the same draw, only its lights and rim the ally colour", () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const yours = pickPalette(createRng(seed), 'player');
+    assert.deepEqual(pickPalette(createRng(seed), 'ally'), { ...yours, glow: ALLY_COLOR, rim: ALLY_COLOR });
+  }
 });
 
 test('the wing\'s bolts and muzzle flashes are its own, in the ally colour', async () => {

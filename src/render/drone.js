@@ -1,6 +1,6 @@
 // The wingman drone: a small dark craft of the ship kit (gen/droneplan.js) in a soft halo, drawn where the sim's drone
 // is (interpolated between steps) while its module runs. The sim's drone has no heading: the view gives it one, along
-// its motion and onto your target while it can fire on it, and its engine burns with its own speed.
+// its motion and onto the ship the sim says it can fire on, and its engine burns with its own speed.
 import * as THREE from 'three';
 import { glowTexture } from './textures.js';
 import { buildShipMesh } from './ships.js';
@@ -13,22 +13,21 @@ const STILL = 1;     // slower than this (units/s), it has no motion to face
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-/** The drone's engine at `speed`: its throttle to a ship's top speed, and its boost from there to a boost's. */
-export function droneThrust(speed) {
+/** The drone's engine at `speed`, into `out`: its throttle to a ship's top speed, and its boost from there to a boost's. */
+export function droneThrust(speed, out = { throttle: 0, boost: 0 }) {
   const { maxSpeed, boostSpeed } = FLIGHT_DEFAULTS;
-  return { throttle: clamp01(speed / maxSpeed), boost: clamp01((speed - maxSpeed) / (boostSpeed - maxSpeed)) };
+  out.throttle = clamp01(speed / maxSpeed);
+  out.boost = clamp01((speed - maxSpeed) / (boostSpeed - maxSpeed));
+  return out;
 }
 
 /**
- * Which way the drone (`sim.drone`) faces, into `out`: onto `player`'s target while it can fire on it (as stepDrone
- * decides: a live target within its module's range, you uncloaked), else along its motion. Null when it is still
- * with nothing to aim at: it holds the heading it has.
+ * Which way the drone (`sim.drone`) faces, into `out`: onto the ship it can fire on (its `target`, which stepDrone
+ * names), else along its motion. Null when it is still with nothing to aim at: it holds the heading it has.
  */
-export function droneHeading(drone, player, out) {
-  const t = player.target;
-  const range = player.modules.find((m) => m.id === 'drone')?.stats.range ?? 0;
-  const far = t?.alive === true ? drone.pos.distanceTo(t.flight.position) : Infinity;
-  if (!player.cloaked && far > 0 && far <= range) return out.copy(t.flight.position).sub(drone.pos).normalize();
+export function droneHeading(drone, out) {
+  const t = drone.target;
+  if (t && out.copy(t.flight.position).sub(drone.pos).lengthSq() > 0) return out.normalize();
   if (drone.vel.lengthSq() < STILL * STILL) return null;
   return out.copy(drone.vel).normalize();
 }
@@ -41,6 +40,7 @@ const _now = new THREE.Vector3();
 const _cross = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _roll = new THREE.Quaternion();
+const _thrust = { throttle: 0, boost: 0 };
 
 /**
  * Orientation `q` turned onto heading `dir` the shortest way, then rolled about it toward `up` (yours), into `out`. The
@@ -78,12 +78,12 @@ export function createDroneView(scene) {
       }
       craft.position.lerpVectors(drone.prev, drone.pos, alpha);
       if (!flying) craft.quaternion.copy(player.flight.quaternion); // it launches facing your way, at once onto its heading…
-      if (droneHeading(drone, player, _dir)) {
+      if (droneHeading(drone, _dir)) {
         const t = flying ? 1 - Math.exp(-TURN_RATE * dt) : 1; // …then turns onto it at TURN_RATE
         craft.quaternion.slerp(turned(craft.quaternion, _dir, upOf(player.flight.quaternion, _up), _q), t);
       }
       flying = true;
-      const { throttle, boost } = droneThrust(drone.vel.length());
+      const { throttle, boost } = droneThrust(drone.vel.length(), _thrust);
       craft.userData.setEngines(throttle, boost);
       halo.material.opacity = 0.75 + 0.25 * Math.sin(time * 9);
     },

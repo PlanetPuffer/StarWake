@@ -214,6 +214,26 @@ test('the call comes as its wave starts: the freighter about 350 off your side, 
   assert.deepEqual(typed(events, 'distress').map((e) => e.id), [f.id]);
 });
 
+test('a raid group never comes in inside a rock: its spot steps back along the wake until it is clear', () => {
+  const fresh = () => {
+    const sim = createSim({ seed: 21, environment: 'belt', sector: sectorOf(3) });
+    sim.invincible = true;
+    return sim;
+  };
+  const open = fresh();
+  open.callDistress();
+  const lead = raiders(open)[0].flight.position.clone(); // where the first group comes in with nothing in the way
+  const sim = fresh();
+  const rock = sim.asteroids.find((a) => a.alive);
+  rock.pos.copy(lead);
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+  const f = sim.callDistress();
+  assert.ok(f, 'no call');
+  const raid = raiders(sim);
+  assert.equal(raid.length, raiders(open).length, 'a group was lost');
+  for (const e of raid) assert.ok(e.flight.position.distanceTo(rock.pos) > rock.radius + e.radius, `a ${e.role} came in inside the rock`);
+});
+
 test('the raid stays on the freighter until it jumps or dies, then turns as any enemy does', () => {
   const { sim } = distressed();
   deep(sim.freighter);
@@ -255,6 +275,54 @@ test("enemy fire hurts the freighter; yours and the wing's pass through it", () 
   boltDown(sim, f, 'enemy', { damage: 30 });
   run(sim, 0.1, () => controls(sim));
   assert.ok(f.dmg.hull + f.dmg.shield < full - 20, 'hurt by theirs');
+});
+
+test("enemy missiles, flak and mines hurt the freighter as they do you; yours pass it by", () => {
+  const shot = (owner, kind) => {
+    const { sim } = distressed();
+    const f = sim.freighter;
+    sim.killAllEnemies();
+    const at = f.flight.position;
+    const full = f.dmg.hull + f.dmg.shield;
+    const from = at.clone().add(new Vector3(0, 40, 0)), down = new Vector3(0, -120, 0);
+    const shell = {
+      missile: { kind, pos: from, vel: down, damage: 30, life: 2, turnRate: 3, speed: 120, target: f, targetId: f.id },
+      flak: { kind, pos: from, vel: down, damage: 30, blast: 20, fuse: 8, life: 2 },
+      mine: { kind, pos: at.clone().add(new Vector3(0, f.radius + 4, 0)), vel: new Vector3(), damage: 30, blast: 20, fuse: 8, arm: 0, life: 5 },
+    }[kind];
+    sim.ordnance.spawn({ ...shell, owner, source: -1 });
+    const events = run(sim, 0.6, () => {
+      f.flight.position.copy(at);
+      f.flight.velocity.set(0, 0, 0);
+      return controls(sim);
+    });
+    return { hurt: f.dmg.hull + f.dmg.shield < full - 1, events };
+  };
+  for (const kind of ['missile', 'flak', 'mine']) {
+    assert.ok(shot('enemy', kind).hurt, `an enemy ${kind} left it unhurt`);
+    assert.ok(!shot('player', kind).hurt, `your ${kind} hurt it`);
+  }
+});
+
+test("an enemy elite's nova hurts the freighter beside it", () => {
+  const { sim } = distressed();
+  const f = sim.freighter;
+  sim.killAllEnemies();
+  const at = f.flight.position.clone();
+  const e = sim.spawnEnemy('strafer', at.clone().add(new Vector3(0, f.radius + 10, 0)));
+  sim.armKit(e, { primary: null, secondaries: [], module: null, shield: 'nova', level: 1 });
+  e.stun = 100;
+  e.dmg.shield = 1; // the next hit breaks it, and the shockwave goes off
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  const full = f.dmg.hull + f.dmg.shield;
+  boltDown(sim, e, 'player', { damage: 5 });
+  const events = run(sim, 0.2, () => {
+    f.flight.position.copy(at);
+    f.flight.velocity.set(0, 0, 0);
+    return controls(sim);
+  });
+  assert.ok(events.some((ev) => ev.type === 'burst' && ev.kind === 'nova' && ev.owner === 'enemy'), 'the nova went off');
+  assert.ok(f.dmg.hull + f.dmg.shield < full, 'it left the freighter unhurt');
 });
 
 test("the wave's other enemies may turn on the freighter, as they would on a wingman", () => {
@@ -323,6 +391,35 @@ test('a hunting wingman counts an enemy on the freighter nearer, at 0.8 of its d
   };
   assert.equal(pick(true), 'a');
   assert.equal(pick(false), 'b');
+});
+
+test('a wingman flies round the freighter, as round the boss, never through it', () => {
+  const sim = createSim({ seed: 21, environment: 'belt', sector: sectorOf(3) });
+  sim.invincible = true;
+  for (const a of sim.asteroids) a.pos.multiplyScalar(50);
+  sim.obstacleGrid.clear();
+  const f = deep(sim.callDistress());
+  sim.killAllEnemies();
+  const [w] = sim.callWing({ elite: false });
+  const fAt = f.flight.position.clone(), course = f.course.clone();
+  const behind = fAt.clone().addScaledVector(course, 140);
+  const dart = sim.spawnEnemy('dart', behind);
+  dart.dmg.hull = dart.dmg.hullMax = 1e6;
+  dart.stun = 100;
+  w.flight.position.copy(fAt).addScaledVector(course, -120); // the freighter right between it and its enemy
+  w.flight.velocity.copy(course).multiplyScalar(40);
+  w.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), course);
+  let gap = Infinity;
+  run(sim, 5, () => {
+    for (const [s, at] of [[f, fAt], [dart, behind]]) {
+      s.flight.position.copy(at);
+      s.flight.velocity.set(0, 0, 0);
+    }
+    gap = Math.min(gap, w.flight.position.distanceTo(fAt) - f.radius - w.radius);
+    return controls(sim);
+  });
+  assert.equal(w.mind.foe, dart, 'it went for the dart');
+  assert.ok(gap > 0, `it flew ${(-gap).toFixed(1)} into the freighter`);
 });
 
 // ---- Saved or lost ----

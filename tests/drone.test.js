@@ -69,6 +69,31 @@ test('the drone does not fire beyond its range or with no target', () => {
   assert.deepEqual(droneShots(run(none, 2, () => controls(none))), []);
 });
 
+test('the drone names the ship it can fire on, so the view faces it: on every step in range, fired or not, and only then', () => {
+  const sim = arena({ moduleSlots: 2, modules: [{ id: 'drone', level: 1 }, { id: 'cloak', level: 1 }] });
+  const dart = dartAhead(sim, 200);
+  press(sim, E);
+  let fired = 0;
+  for (let k = 0; k < 180; k++) {
+    const ev = run(sim, DT, () => (placeAhead(sim, dart, k < 120 ? 200 : 600), controls(sim)));
+    if (droneShots(ev).length) fired++;
+    // Between shots too: a name held only on the steps it fires would swing the craft back to its motion between them.
+    assert.equal(sim.drone.target, k < 120 ? dart : null, `step ${k}: ${k < 120 ? 'in range' : 'past its range'}`);
+  }
+  assert.ok(fired > 5 && fired < 120, `${fired} of 120 steps in range fired`);
+  placeAhead(sim, dart, 200);
+  run(sim, DT, () => controls(sim));
+  assert.equal(sim.drone.target, dart);
+  press(sim, F);
+  assert.ok(sim.player.cloaked);
+  assert.equal(sim.drone.target, null, 'not while you cloak');
+  dart.alive = false;
+  assert.equal(droneShots(run(sim, DT, () => controls(sim))).length, 0);
+  assert.equal(sim.drone.target, null, 'not a dead target');
+  killPlayer(sim);
+  assert.equal(sim.drone.target, null, 'nor once it is gone');
+});
+
 test('the drone goes when the player dies', () => {
   const sim = arena({ modules: [{ id: 'drone', level: 1 }] });
   press(sim, E);

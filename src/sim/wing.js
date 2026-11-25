@@ -25,7 +25,7 @@ const ELITE_ODDS_MAX = 0.5;           // …up to this, reached at sector 6
 export const WING_GUN = Object.freeze({ rate: 4, damage: 6, reach: 450, cone: (6 * Math.PI) / 180 });
 export const ATTACKER_TIME = 3;       // a wingman turns on the enemy that hurt it within this long…
 const ATTACKER_RANGE = 600;    // …while it is this close
-const NUDGE = 0.6;             // your target counts as this much as far away for a hunting wingman
+export const NUDGE = 0.6;             // your target counts as this much as far away for a hunting wingman
 export const CROWD = 1.25;            // an enemy another wingman is on counts as this much farther
 const RESCUE = 0.8;            // an enemy on a distress call's freighter counts as this much as far
 export const LEASH = 300;             // past its roam plus this from you, a wingman drops its fight and comes back
@@ -222,12 +222,14 @@ function keepApart(w, sim, out) {
 }
 
 /**
- * The boss's bulk, for a wingman to fly round as it does a rock: the boss's hull out to its reach (its radius, with
- * no hull), and each part a ship is pushed out of too (a ringfort's ring by its hull, a leviathan's coil by its
- * radius). Empty with no boss.
+ * The big ships' bulk, for a wingman to fly round as it does a rock: a distress call's freighter by its radius; the
+ * boss's hull out to its reach (its radius, with no hull), and each part a ship is pushed out of too (a ringfort's ring
+ * by its hull, a leviathan's coil by its radius). Empty with neither.
  */
-function bossBulk(sim) {
+function bulk(sim) {
   _bulk.length = 0;
+  const fr = sim.freighter;
+  if (fr?.alive) _bulk.push({ pos: fr.flight.position, radius: fr.radius });
   const b = sim.boss;
   if (!b?.alive) return _bulk;
   _bulk.push({ pos: b.flight.position, radius: b.hull?.reach ?? b.radius });
@@ -239,9 +241,9 @@ function bossBulk(sim) {
   return _bulk;
 }
 
-/** Steer `w` along `seek` (a unit direction), around what is ahead (the boss's bulk too) and apart from the wing. */
+/** Steer `w` along `seek` (a unit direction), around what is ahead (the big ships' bulk too) and apart from the wing. */
 function steerFor(w, sim, seek) {
-  _desired.copy(seek).addScaledVector(avoidance(w, sim, _avoid, bossBulk(sim)), AVOID_WEIGHT);
+  _desired.copy(seek).addScaledVector(avoidance(w, sim, _avoid, bulk(sim)), AVOID_WEIGHT);
   keepApart(w, sim, _desired);
   if (_desired.lengthSq() < 1e-12) _desired.copy(seek);
   return steerToward(w.flight, _desired.normalize());

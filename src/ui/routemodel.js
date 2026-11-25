@@ -9,25 +9,28 @@ import { ITEMS } from '../sim/arsenal.js';
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
 
-/** What a card's twist pays (or, with a minus, takes), as its reward line says it, or null for no reward line. */
-function rewardText(twist, sector) {
-  if (twist === 'bounty') return `REWARD · ${bountyFor(sector)} CREDIT BOUNTY`;
+/**
+ * What a card's twist pays, as its reward line (kind 'reward'), or takes, with a minus (kind 'cut', so it does not
+ * wear a gain's look); null for no such line.
+ */
+function rewardLine(twist, sector) {
+  if (twist === 'bounty') return { kind: 'reward', text: `REWARD · ${bountyFor(sector)} CREDIT BOUNTY` };
   const { reward } = TWISTS[twist];
-  return reward !== 0 ? `REWARD · ${signedText(reward)}% CREDITS` : null;
+  return reward !== 0 ? { kind: reward < 0 ? 'cut' : 'reward', text: `REWARD · ${signedText(reward)}% CREDITS` } : null;
 }
 
 /**
  * A card's lines for sector `sector`, one per thing it tells: its environment, its planet (a planet sector only), its
- * boss, and its twist and what the twist pays (a twisted card only; a salvage field pays nothing more).
+ * boss, and its twist and what the twist pays or takes (a twisted card only; a salvage field pays nothing more).
  */
 export function cardLines(card, sector) {
-  const reward = card.twist ? rewardText(card.twist, sector) : null;
+  const reward = card.twist ? rewardLine(card.twist, sector) : null;
   return [
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
     ...(card.planet ? [{ kind: 'planet', text: `PLANET · ${card.biome.toUpperCase()}` }] : []),
     { kind: 'boss', text: `BOSS · ${BOSS_NAMES[card.boss]}` },
     ...(card.twist ? [{ kind: 'twist', text: TWISTS[card.twist].name }] : []),
-    ...(reward ? [{ kind: 'reward', text: reward }] : []),
+    ...(reward ? [reward] : []),
   ];
 }
 
@@ -40,7 +43,7 @@ export function walletText({ bank, run, total }) {
 }
 
 /** Why an offer can't be bought, as its button says it (see warpshop.js offerRefusal). */
-const REFUSALS = { credits: 'NOT ENOUGH CREDITS', full: 'CARRY FULL', slots: 'NO FREE SLOT' };
+const REFUSALS = { credits: 'NOT ENOUGH CREDITS', full: 'CARRY FULL', slots: 'NO FREE SLOT', unknown: 'NOT ON OFFER' };
 
 /**
  * An offer's words (see warpshop.js warpShop): its `name`, its `price`, how many you carry (`held`, null for none)
@@ -49,7 +52,7 @@ const REFUSALS = { credits: 'NOT ENOUGH CREDITS', full: 'CARRY FULL', slots: 'NO
 export function offerText({ id, price, held, reason }) {
   return {
     name: ITEMS[id].name.toUpperCase(), price: scoreText(price), held: held > 0 ? `CARRYING ${held}` : null,
-    refusal: reason ? REFUSALS[reason] ?? null : null,
+    refusal: reason ? REFUSALS[reason] : null,
   };
 }
 

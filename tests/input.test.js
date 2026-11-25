@@ -101,6 +101,12 @@ test('Q, E and C are the module keys; F and R are not', () => {
   assert.deepEqual(modules(['KeyF', 'KeyR']), [false, false, false]);
 });
 
+test('a module key held with Shift is no module press: Shift+C is the debug credits key', () => {
+  const modules = (held) => controlsFromInput(fakeInput({ held }), createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT).modules;
+  assert.deepEqual(modules(['ShiftLeft', 'KeyC']), [false, false, false]);
+  assert.deepEqual(modules(['ShiftRight', 'KeyQ', 'KeyE']), [false, false, false]);
+});
+
 test('F and R are presses, each handed over once: holding F uses one consumable', () => {
   const input = fakeInput({ held: ['KeyF', 'KeyR'] });
   const take = () => controlsFromInput(input, createAimFrame(), shipFacing(), TUNING_DEFAULTS, DT);
@@ -434,14 +440,18 @@ test('a number key for an empty slot reports that slot once, so the HUD can say 
   assert.equal(step().emptySlot, null, 'a filled slot is no news');
 });
 
-test('a pause drops an F or R press the sim has not yet taken, so it is not spent on resume', () => {
+test('a pause drops an F, R, number-key or wheel press the sim has not yet taken, so it is not spent on resume', () => {
   const { canvas } = fakeBrowser();
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
   input.useConsumable = true;
   input.nextConsumable = true;
+  input.selectSlot = 1;
+  input.selectStep = -1;
   input.dropPresses();
   assert.equal(input.useConsumable, false);
   assert.equal(input.nextConsumable, false);
+  assert.equal(input.selectSlot, null);
+  assert.equal(input.selectStep, 0);
 });
 
 test('F and R presses are taken while flying, once per press: not on a key repeat, not off the flight, not with Shift', () => {

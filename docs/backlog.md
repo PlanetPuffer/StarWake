@@ -138,12 +138,6 @@ it), and add new deferred findings here in the PR that defers them.
 - Balance, for the owner: a frontal fight cracks its back plates slowly (the body shades them in part), the acid reaches 300 against its 260 station, and its shoals and eggs together may crowd MAX_ENEMIES in phase 2; none is judged in play yet.
 - The ovarch's models (body, sac and its swell, plates and glands, eggs, the acid spray), its tells and the frame rate with 9 ships, a shoal and 6 eggs are not yet checked in play or on the perf overlay (High and Low).
 
-## Consumables, part 1
-- Pre-existing: a number key (`selectSlot`) or wheel step (`selectStep`) pressed in the frame a pause or the warp begins is still taken after Resume, as F and R presses were until this PR. `releaseControls` now drops F and R through `input.dropPresses`; the secondary selection could go the same way.
-- The sim never caps the carry: only `launchCarry` does, and with three kind slots the kinds cap is never tested. The drops PR (a pickup joining the carry, or the stock when it is full) must cap kinds and counts in the sim, from `shipStats` carry.
-- `MODULE_KEYS` holds C, but nothing reads slot 3 yet; `Shift+C` (debug credits) sets `controls.modules[2]`. When the Tender's third module slot lands (ships design PR 2), C must not count while Shift is down.
-- The HUD's consumables panel, the scan's rings and dashed arrows, the sweep ring and the overcharge glow are not yet checked in play or in the browser.
-
 ## Difficulty curve
 - Not yet checked in play: the design's wall-clock check (sectors 6, 9 and 12 in a maxed Wayfarer, 2–4 minutes each, boss included).
 - The mix shift adds work more than threat (sector 12: +7.9% work, +1.0% threat), the reverse of the design's aim; the threat of a full field is nearly flat past sector 6. If play finds later sectors long rather than sharp, the lever is the mix's threat (the second elite, or creatures with more bite), not more hull.
@@ -166,10 +160,8 @@ it), and add new deferred findings here in the PR that defers them.
   designs; cache it per entry and elite count.
 
 ## Consumables, part 2
-- The warp shop's strip is not yet checked in the browser: its look, the layout either side of the 1100 px stacking point, and Tab and Enter through the offers (a held Enter is stopped from repeating by a `keydown` listener in `route.js`, which no test reaches: the route screen's DOM has no test harness).
-- A purchase that fills a kind disables its button, and keyboard focus drops to the page; a Tab-and-Enter buyer has to Tab back in. Moving focus to the next enabled offer (or using `aria-disabled` so the button keeps focus) would fix it.
-- "A purchase never shifts the route cards" holds by construction (each draw hashes its own label, and `routeCards` reads neither `spent` nor the carry); nothing pins `routeCards`' output for a fixed seed, so a change to it would go unnoticed by these tests. A golden test of a few seeds' cards would pin it.
-- `offerText` gives an `'unknown'` refusal no words, leaving its button enabled; the strip only shows the warp's own offers, so it never sees one.
+- The warp shop's layout either side of the 1100 px stacking point is not yet checked in the browser (its look and
+  the refused offers' dimming are, at 1024 px).
 
 ## Encounters, part 2
 
@@ -206,7 +198,6 @@ it), and add new deferred findings here in the PR that defers them.
   rammer, spore, derelict or row ends. Keeping the pools across a restage, or staging over two frames, would hide it.
 
 ## Consumables, part 3
-- `run.js` sums the stowed consumables with `addDefeats` (encounters.js), documented as summing defeat records; it is a generic count sum, so renaming it (`addCounts`) and its callers would say what it is. Its own change, since it touches the encounters code.
 - The drops are not yet checked in the browser: the violet gem beside the others, the elite's consumable a radius above its chip, and the boss's "+1 …" line between the clear's and the gate's (the sector-clear line now shows 1.4 s of its 2.5 s before it).
 - Consumable pickups share the 12-slot pool (`MAX_PICKUPS`); in a crowded salvage-field fight a gem can take the slot a chip or hull patch would have had. If play shows it, give the pool a few more slots.
 
@@ -215,34 +206,30 @@ it), and add new deferred findings here in the PR that defers them.
   lock chevron has none. Not measured: if the frame probe shows it in a missile-heavy fight, drop the filter.
 
 ## Allies, part 1
-- `foesOf` hands back shared arrays (the enemies' foes and the wing's), refilled each call. Every caller collects or returns before it hurts anything, but a loop that hurt a ship inside its iteration over them would see the list change under it. A fresh array per call, or a callback, would make that impossible.
-- Debug `Shift+B` while a beacon wing is out restarts its 40 s (and its warning), and with the wing full it starts a timer for no one. Debug only, the run marked assisted; it could take the beacon's own refusal instead.
-- The `ally` palettes (`palettes.js`) copy the player's paints by hand; deriving them from the player's set would keep the two in step.
-- Friendly-fire tests cover bolts both ways, your mine and your nova; your beams, EMP and drone, and a fuel tank you set off, are right by reading (they reach only the enemies, or you and the enemies) but have no test of their own.
-- The first nudge test rests on two exactly equal distances (it does fail with the nudge removed); a margin either side would make it less brittle.
-- Not checked in the browser: the ally livery and rim, the warp flash, the chevrons and edge arrows, the roster's place at the left edge, and the wing's shot sound.
+- Not checked in the browser: the warp flash and the wing's shot sound (the livery and rim, the chevrons and edge
+  arrows, and the roster's place at the left edge are).
 
 ## Allies, part 2
 
-- A wingman escorting you over a surface can graze the ground when you dive at it (seeds 9, 13, 14 and 16 in the
-  wing clearance test's setup, and 12 at a 5.2 s hold): toward a low spot the pull-up's clearance drops to
-  `LOW_CLEARANCE`. PR 1's pull-up tuning, not the elites'; the test keeps seeds 4–7, which clear it.
-- Right by reading but with no test of their own: a wingman's flares luring creatures and soaking enemy bolts
-  (`lureCreatures`, `soakBolts`), a wing elite's live mines held to the item's `maxLive` (`dropMine`), and an ion
-  storm slowing an elite's shield.
-- One assertion is weak: "an enemy elite's flares answer a wing missile" accepts `m.lured || !m.active`, which a
-  missile that simply hits also passes (its `flares` event check still makes the test mean something).
-- Not checked in the browser: the elite tell (azure strobes and pulsing rim, the hot fins on an overdrive), the kit
-  hardware on ally ships, the doubled chevron and the kit line under it, the roster's kit line, and the azure mines
-  and lance beam.
+- A wingman escorting you over a surface can graze the ground when you dive at it (seeds 9, 13, 16 and 20 in the
+  wing clearance test's setup; 13 and 16 take hull damage). The cause is the flight AI, not the pull-up tuning: the
+  wingman (top speed 60, never boosting, its nose outside `BOOST_CONE`) falls behind, climbs about 240 above you,
+  then holds a near-vertical dive (nose −0.95) for about 6 s while the direction to its spot is shallow (−0.25);
+  `steerToward` never pitches it out, so the pull-up comes too late. The escort spot's look-ahead, cut short by
+  `timeToMeet`, adds to it. Its own change: the fix is in the shared steering, and it would move the pinned enemy
+  path tests. The test keeps seeds 4–7, which clear it.
+- Not checked in the browser: the elite tell (azure strobes and pulsing rim, the hot fins on an overdrive), and the
+  azure mines and lance beam (the kit hardware, the doubled chevron, the kit line and the roster's kit line are).
 
 ## Allies, part 5
 
-- `droneHeading` (render/drone.js) restates `stepDrone`'s fire conditions (a live target in range, you uncloaked) so
-  the craft turns onto what it shoots at. It matches today, but no test ties the two together. A sim-driven test
-  could assert the craft aims at the target exactly on the steps where the drone fires.
-- `droneThrust` returns a new object each frame, and the module lookup in `droneHeading` builds a closure each frame.
-  The ships loop in actors.js does the same, but both could write into reused state.
+- `foesOf` now builds the wing's and the enemies' foe lists afresh on each call, one small array per bolt, shell or
+  mine a step. If the perf overlay shows garbage collection in a busy fight, a visitor (`eachFoe(owner, fn)`) over
+  a snapshot would do without them. The player's list is still the live `sim.enemies`, which `spawnEnemy` and
+  `addPart` push onto: a spawn set off inside a loop over it would grow the list under that loop, the hazard the
+  other two lists no longer have.
+- The ships loop in actors.js builds a new thrust record and a module-lookup closure for every ship each frame;
+  both could write into reused state, as the drone's view now does.
 - The drone's station (7 right, 3 up, 6 back, in world.js) sits just outside the chase camera's view at rest, at 4:3
   and 16:9, so the redrawn craft shows mostly in turns. Pulling it in is a sim change and an owner call (the allies
   spec's call 16).
@@ -270,13 +257,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Allies, part 3
 
-- The patrol's cut shows on its route card as a `reward` line, so it wears the gain's gate colour and coin icon
-  (`index.template.html`, `src/ui/route.js`). The text, "REWARD · −30% CREDITS", is the spec's; a cut could have a
-  line kind and look of its own.
-- `twistReward` truncates, so a cut smaller than one credit is −0. It is harmless (it adds to 0, and a sector always
-  earns its 100 clear credits, so it never comes up), but `+ 0` or a sign-aware rounding would make it a plain 0.
-- Not checked in the browser: the patrol's arrival line, its HUD tag, the card's reward line, and its wingmen coming
-  down to a surface.
+- Not checked in the browser: the patrol's arrival line, its HUD tag, and its wingmen coming down to a surface (the
+  card's cut line wears the danger colour).
 
 ## Toughness cut
 
@@ -288,15 +270,12 @@ it), and add new deferred findings here in the PR that defers them.
 - A warp before the freighter's jump pays and delivers, but its messages never show: the route screen hides
   `.message` and `show()` clears the timers. The wallet and carry are right; show the rescue on the route if it reads
   wrong in play.
-- A raid group refused at `MAX_ENEMIES` is lost (wave groups wait in the queue), and raid spots skip `isClearSpawn`,
-  so a raider could spawn in a rock. Rare; queue the raid with its wave if play shows it.
+- A raid group refused at `MAX_ENEMIES` is lost (wave groups wait in the queue). Rare; queue the raid with its wave
+  if play shows it.
 - The raid's AI draws come from the sim stream once it spawns (as any enemy's do), so a sector with a call flies
-  differently from its arrival on; only a sector with none is pinned to today's.
-- Wingmen have no keepApart or avoidance against the freighter, so they can fly through it.
+  differently from its arrival on; only a sector with none is pinned to today's. Per-ship AI streams would be their
+  own change.
 - The left column grows with the freighter's roster line; see the Radar entry on short windows.
-- Tests cover the freighter against bolts and a rammer only; missiles, mines, flak and a nova reach it through the
-  same `foesOf`, untested on it.
-- The spec's body still says 500/100 for the freighter's hull and shield; the Built notes say 220/60.
 
 ## Flares redesign
 

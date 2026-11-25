@@ -6,7 +6,7 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { SHIP_IDS, cleanAmount, isRecord } from './progress.js';
-import { addDefeats } from './encounters.js';
+import { addCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
@@ -338,11 +338,11 @@ export function advanceRun(run, sim, card) {
     environment: sim.plan.environment,
     score: sim.score,
     kills: run.kills + sim.kills,
-    defeated: addDefeats(run.defeated, sim.defeated),
-    elites: addDefeats(run.elites, sim.elites),
+    defeated: addCounts(run.defeated, sim.defeated),
+    elites: addCounts(run.elites, sim.elites),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     chips: run.chips + sim.chips,
-    stowed: addDefeats(run.stowed, sim.stowed),
+    stowed: addCounts(run.stowed, sim.stowed),
     hull: Math.min(hullMax, hull + WARP_REPAIR * hullMax),
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -366,10 +366,10 @@ export function foldLeg(run, sim, leg) {
     leg,
     score: sim.score,
     kills: run.kills + sim.kills,
-    defeated: addDefeats(run.defeated, sim.defeated),
-    elites: addDefeats(run.elites, sim.elites),
+    defeated: addCounts(run.defeated, sim.defeated),
+    elites: addCounts(run.elites, sim.elites),
     chips: run.chips + sim.chips,
-    stowed: addDefeats(run.stowed, sim.stowed),
+    stowed: addCounts(run.stowed, sim.stowed),
     twistCredits: run.twistCredits + sim.bounty, // a bounty is kept like chips…
     rescueCredits: run.rescueCredits + sim.rescue, // …and so is a saved freighter's pay
     hull: dmg.hull,
@@ -425,7 +425,7 @@ export function sectorOptions(run, { biome = null } = {}) {
  * `stowed` (`{ [id]: count }`, collected with no room in the carry); a kind at 0 is dropped.
  */
 function bankStock(stock, took, left, stowed) {
-  const next = addDefeats(stock, stowed);
+  const next = addCounts(stock, stowed);
   for (const [id, count] of Object.entries(took)) next[id] = (next[id] ?? 0) - count;
   for (const { id, count } of left) next[id] = (next[id] ?? 0) + count;
   return Object.fromEntries(Object.entries(next).filter(([, count]) => count > 0));
@@ -463,7 +463,7 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
  */
 export function masteryGained(run, sim) {
   if (run.assisted) return 0;
-  const defeated = addDefeats(run.defeated, sim.defeated);
+  const defeated = addCounts(run.defeated, sim.defeated);
   const bosses = Object.keys(BOSS_FROM).reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0);
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
 }
@@ -492,9 +492,9 @@ export function endRun(run, sim, progress) {
     run: { ...run, over: true },
     progress: {
       ...progress, credits: progress.credits + credits, best,
-      stock: bankStock(progress.stock, run.took, sim.player.consumables, addDefeats(run.stowed, sim.stowed)),
-      defeated: addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated)),
-      elites: addDefeats(progress.elites, addDefeats(run.elites, sim.elites)),
+      stock: bankStock(progress.stock, run.took, sim.player.consumables, addCounts(run.stowed, sim.stowed)),
+      defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
+      elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
       mastery: addMastery(progress.mastery, run.ship, masteryGained(run, sim)),
     },
     summary: {

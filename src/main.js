@@ -18,7 +18,7 @@ import { BIOMES } from './gen/terrain.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { armedLoadout, buy, chooseShip, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
-import { addDefeats } from './sim/encounters.js';
+import { addCounts } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf } from './sim/flight.js';
@@ -612,8 +612,8 @@ function debugKey(e) {
   }
   if (e.shiftKey && (e.code === 'KeyB' || e.code === 'KeyV')) { // V: an elite one
     if (!sim.player.alive) return;
-    run.assisted = true;
-    if (sim.callWing(e.code === 'KeyV' ? { elite: true } : {}).length) hud.message(consumableText({ type: 'consumable', id: 'beacon', amount: sim.beacon.left }), 1.6);
+    // Its use or refusal shows as F's does; only a wing that came changes the fight.
+    if (sim.callBeacon(e.code === 'KeyV' ? { elite: true } : {}).length) run.assisted = true;
     return;
   }
   if (e.shiftKey && e.code === 'KeyG') {
@@ -726,8 +726,8 @@ const dock = createDock(document.getElementById('dock'), {
 function openLoadout() {
   if (mode !== 'paused') return;
   screens.hide();
-  const defeated = addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated));
-  const elites = addDefeats(progress.elites, addDefeats(run.elites, sim.elites));
+  const defeated = addCounts(progress.defeated, addCounts(run.defeated, sim.defeated));
+  const elites = addCounts(progress.elites, addCounts(run.elites, sim.elites));
   dock.open({ progress: { ...progress, defeated, elites }, loadouts, midRun: true, tab: 'loadout', carrying: sim.player.consumables });
 }
 screens.setQuality(gfx.quality);

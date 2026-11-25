@@ -7,17 +7,15 @@
 /** The ally colour: a deep azure, of your side's blues and clear of every type colour. */
 export const ALLY_COLOR = 0x3d8bff;
 
+const PLAYER_PALETTES = [
+  { body: 0xb9b2a3, accent: 0xa8562b, patch: 0x7f8a86, glow: 0x9fd8ff, dark: 0x2a2b2e },  // warm grey, rust
+  { body: 0x8e959b, accent: 0x3f6f9a, patch: 0xa89c80, glow: 0x8fe8ff, dark: 0x25282c },  // gunmetal, faded blue
+  { body: 0x8a8c6e, accent: 0xc9b27a, patch: 0x6e7880, glow: 0x9ffff0, dark: 0x26271f },  // olive, sand
+];
+
 const PALETTES = {
-  player: [
-    { body: 0xb9b2a3, accent: 0xa8562b, patch: 0x7f8a86, glow: 0x9fd8ff, dark: 0x2a2b2e },  // warm grey, rust
-    { body: 0x8e959b, accent: 0x3f6f9a, patch: 0xa89c80, glow: 0x8fe8ff, dark: 0x25282c },  // gunmetal, faded blue
-    { body: 0x8a8c6e, accent: 0xc9b27a, patch: 0x6e7880, glow: 0x9ffff0, dark: 0x26271f },  // olive, sand
-  ],
-  ally: [ // your paints, with the ally colour's lights and rim
-    { body: 0xb9b2a3, accent: 0xa8562b, patch: 0x7f8a86, glow: ALLY_COLOR, rim: ALLY_COLOR, dark: 0x2a2b2e },
-    { body: 0x8e959b, accent: 0x3f6f9a, patch: 0xa89c80, glow: ALLY_COLOR, rim: ALLY_COLOR, dark: 0x25282c },
-    { body: 0x8a8c6e, accent: 0xc9b27a, patch: 0x6e7880, glow: ALLY_COLOR, rim: ALLY_COLOR, dark: 0x26271f },
-  ],
+  player: PLAYER_PALETTES,
+  ally: PLAYER_PALETTES.map((p) => ({ ...p, glow: ALLY_COLOR, rim: ALLY_COLOR })), // your paints, the ally colour's lights and rim
   // A raider's or creature's own lights show only where its role has no type colour (a ground target): each is clear
   // of every type colour, the ally colour and your own lights, so a flak gun never reads as a dart.
   raider: [
@@ -35,9 +33,10 @@ const PALETTES = {
   ],
 };
 
+const PLAYER_FINISH = { finish: 'worn', glare: 0.3 };
 const FINISH = {
-  player: { finish: 'worn', glare: 0.3 },
-  ally: { finish: 'worn', glare: 0.3 },
+  player: PLAYER_FINISH,
+  ally: PLAYER_FINISH,
   raider: { finish: 'clean', glare: 0.55 },
   creature: { finish: 'flesh', glare: 0.4 },
 };

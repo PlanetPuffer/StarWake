@@ -189,7 +189,9 @@ const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
 const FREIGHTER_TURNS = [0, 25, -25, 50, -50]; // a freighter's spot is turned this many degrees from straight off your side…
-const RAID_SPREAD = 30;    // …and its raid's groups this far apart across its wake
+const RAID_SPREAD = 30;    // …and its raid's groups this far apart across its wake,
+const RAID_STEP = 25;      // each stepped this much farther back for a clear spot,
+const RAID_TRIES = 12;     // this many times at most
 const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
@@ -599,7 +601,8 @@ export function createSim({
     kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
     lockingPlayer: [],        // the enemies whose kit seeker or swarm is locking or painting the player now
     hazards: null, // see sim/hazards.js; planned with the ground (placeHazards)
-    drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
+    // the wingman, while its module runs; `target` the ship it can fire on this step (null when it can't), for the view
+    drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0, target: null },
     wing: [],     // the wingmen out, on your side (see wing.js); never in `enemies`
     beacon: null, // while a beacon wing is out: { left (seconds), warned }
     freighter: null, // a distress call's freighter, on your side, from its arrival until it jumps or dies (see distress.js)
@@ -794,10 +797,29 @@ export function createSim({
     /** Drop every lock, paint and charge in progress (the game pauses); the trigger must be let go before it counts again. */
     cancelHolds,
     /**
-     * A beacon's wing, as the beacon brings it but spending none (debug, tests): `elite` (true or false) in place of its
-     * roll, or a `kit` for an elite arrival to carry. Returns the wingmen that came.
+     * A beacon's wing, as the beacon brings it but spending none and refused by nothing (tests): `elite` (true or false)
+     * in place of its roll, or a `kit` for an elite arrival to carry. Returns the wingmen that came.
      */
     callWing: ({ elite = null, kit = null } = {}) => beaconWing(statsFor('beacon').duration, kit ? true : elite, kit),
+    /**
+     * A beacon used now, as F uses one but spending none (debug): refused as a carried one would be (its wing still out,
+     * or no fight left), else its wing comes, `elite` (true or false) in place of its roll; the use or the refusal is
+     * emitted as F's is. Returns the wingmen that came.
+     */
+    callBeacon({ elite = null } = {}) {
+      if (!player.alive) return [];
+      const reason = CONSUMABLES.beacon.refused();
+      if (reason) {
+        emit({ type: 'consumableRefused', id: 'beacon', reason });
+        return [];
+      }
+      const { duration } = statsFor('beacon');
+      const came = beaconWing(duration, elite);
+      emit({ type: 'consumable', id: 'beacon', amount: duration });
+      return came;
+    },
+    /** The ships `owner`'s shots can hurt, as a list of its own (tests; see foesOf). */
+    foesOf: (owner) => foesOf(owner),
     /**
      * A distress call now, its freighter and raid drawn from a stream of their own (debug): in a sector's space, with
      * no freighter out (see arriveDistress). Returns the freighter, or null.
@@ -810,25 +832,19 @@ export function createSim({
     step,
   };
   const player = sim.player;
-  const enemyFoes = [];
-  const wingFoes = [];
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies;
    * the wing's the enemies but the ground targets, which stay yours; the enemies' the player, the live wing and a
-   * distress call's freighter.
+   * distress call's freighter. The wing's and the enemies' are a list of their own each call, so one held while ships
+   * are hurt never changes under its holder; the player's is the enemies' own list.
    */
   function foesOf(owner) {
     if (owner === 'player') return sim.enemies;
-    if (owner === 'wing') {
-      wingFoes.length = 0;
-      for (const e of sim.enemies) if (!e.grounded) wingFoes.push(e);
-      return wingFoes;
-    }
-    enemyFoes.length = 0;
-    if (player.alive) enemyFoes.push(player);
-    for (const w of sim.wing) if (w.alive) enemyFoes.push(w);
-    if (sim.freighter?.alive) enemyFoes.push(sim.freighter);
-    return enemyFoes;
+    if (owner === 'wing') return sim.enemies.filter((e) => !e.grounded);
+    const foes = player.alive ? [player] : [];
+    for (const w of sim.wing) if (w.alive) foes.push(w);
+    if (sim.freighter?.alive) foes.push(sim.freighter);
+    return foes;
   }
   /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
   const credit = (owner) => (owner === 'enemy' ? null : owner);
@@ -1536,6 +1552,7 @@ export function createSim({
     const m = player.alive ? player.modules.find((x) => x.id === 'drone' && x.active > 0) : null;
     if (!m) {
       d.active = false;
+      d.target = null;
       return;
     }
     const f = player.flight;
@@ -1552,6 +1569,7 @@ export function createSim({
     d.vel.copy(d.pos).sub(d.prev).divideScalar(dt);
     const st = m.stats, t = player.target;
     const canFire = t?.alive === true && !player.cloaked && d.pos.distanceTo(t.flight.position) <= st.range;
+    d.target = canFire ? t : null;
     if (!trigger(d, canFire, 1 / st.fireRate, dt)) return;
     _rel.copy(t.flight.velocity).sub(d.vel);
     if (leadTarget(d.pos, t.flight.position, _rel, tuning.boltSpeed, _gunLead)) _n.copy(_gunLead).sub(d.pos).normalize();
@@ -1716,8 +1734,9 @@ export function createSim({
   /**
    * A distress call (`call`, see distress.js planCall) comes: the freighter drops out of warp off your side, flying
    * away from the fight, and its raid RAID_BEHIND on its tail facing it, its groups spread RAID_SPREAD apart across its
-   * wake, each held on it as its quarry. The raid belongs to wave `wave` (null for none: debug). There is one freighter
-   * at a time: with one out, the call is lost. Returns the freighter, or null.
+   * wake (each stepped back along it until its spot is clear: see raidSpot), each held on it as its quarry. The raid
+   * belongs to wave `wave` (null for none: debug). There is one freighter at a time: with one out, the call is lost.
+   * Returns the freighter, or null.
    */
   function arriveDistress(call, wave) {
     if (sim.freighter?.alive) return null;
@@ -1740,7 +1759,8 @@ export function createSim({
     emit({ type: 'distress', id: f.id, pos: position.clone() });
     const across = rightOf(heading, new Vector3());
     call.raid.forEach((g, i) => {
-      const at = position.clone().addScaledVector(course, -RAID_BEHIND).addScaledVector(across, (i - (call.raid.length - 1) / 2) * RAID_SPREAD);
+      const at = raidSpot(position, course, across, (i - (call.raid.length - 1) / 2) * RAID_SPREAD);
+      if (!at) return; // nowhere clear behind it: this group never comes, as one refused at MAX_ENEMIES does not
       for (const e of sim.spawnGroup(g.role, at, g.count, lookRotation(at, position, new Quaternion()), g.look)) {
         e.wave = wave;
         e.elite = false;
@@ -1749,6 +1769,19 @@ export function createSim({
       }
     });
     return f;
+  }
+
+  /**
+   * Where a raid group comes in behind a freighter at `position` on `course`: RAID_BEHIND on its tail, `side` across its
+   * wake (along `across`), stepped RAID_STEP farther back in turn until the spot is clear (isClearSpawn); null when none
+   * of RAID_TRIES is. Draws nothing.
+   */
+  function raidSpot(position, course, across, side) {
+    for (let k = 0; k < RAID_TRIES; k++) {
+      const at = position.clone().addScaledVector(course, -(RAID_BEHIND + k * RAID_STEP)).addScaledVector(across, side);
+      if (isClearSpawn(at)) return at;
+    }
+    return null;
   }
 
   /** The freighter flies its course; its time up, it jumps clear. Its clock stops once you are destroyed: it never jumps for a dead pilot. */

@@ -51,6 +51,7 @@ test('an offer reads its name, its price, how many you carry and why it cannot b
   assert.equal(offerText(offer({ reason: 'credits' })).refusal, 'NOT ENOUGH CREDITS');
   assert.equal(offerText(offer({ held: 3, reason: 'full' })).refusal, 'CARRY FULL');
   assert.equal(offerText(offer({ reason: 'slots' })).refusal, 'NO FREE SLOT');
+  assert.equal(offerText(offer({ reason: 'unknown' })).refusal, 'NOT ON OFFER', 'every refusal has words, so none reads as buyable');
 });
 
 test('nothing in the warp shop can be bought until the cards have faded in, nor once a card is chosen', () => {

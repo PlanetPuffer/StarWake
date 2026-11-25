@@ -14,7 +14,10 @@ export const STEER_DEAD_ZONE = 0.06;            // of half the shorter window si
 export const STEER_FULL = 0.85;                 // full turn rate this far out, short of the edge, so a hard turn stays on the page
 export const STEER_POWER = 1.5;                 // response past the dead zone: fine control near the centre
 export const AIM_LEASH = (70 * Math.PI) / 180;  // how far the aim may lead the nose
-/** Module slots 1, 2 and 3 (a ship with two never reads C); the HUD, dock and pause screen show them as Q, E and C. */
+/**
+ * Module slots 1, 2 and 3 (a ship with two never reads C); the HUD, dock and pause screen show them as Q, E and C.
+ * None counts while Shift is down, as with the number keys, F and R: Shift+C is a debug key (main.js).
+ */
 export const MODULE_KEYS = ['KeyQ', 'KeyE', 'KeyC'];
 export const USE_KEY = 'KeyF';  // uses the selected consumable
 export const NEXT_KEY = 'KeyR'; // selects the next consumable carried
@@ -47,6 +50,7 @@ export const cursorSteering = (input) => !input.locked && !input.lockPending && 
  */
 export function controlsFromInput(input, aim, player, tuning, dt) {
   const k = (code) => (input.isDown(code) ? 1 : 0);
+  const shift = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
   if (!player.alive) input.steerArmed = false;
   if (cursorSteering(input)) {
     const s = cursorSteer(input.cursor.x, input.cursor.y, input.viewport.width, input.viewport.height);
@@ -65,7 +69,7 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
     fire: input.fire,
     secondary: input.secondary,
     ...takeSelection(input, player),
-    modules: MODULE_KEYS.map((code) => input.isDown(code)),
+    modules: MODULE_KEYS.map((code) => input.isDown(code) && !shift),
     ...takeConsumable(input),
   };
 }
@@ -134,10 +138,15 @@ export function createInput(element, { tuning, aim }) {
     lockFailed: false,
     lockWorked: false,
     isDown: (code) => down.has(code),
-    /** Drop F's and R's presses not yet taken (the game pauses or warps), so none is spent once flight goes on. */
+    /**
+     * Drop the presses not yet taken (the game pauses or warps): F's and R's, a number key's and the wheel's, so none
+     * is spent once flight goes on.
+     */
     dropPresses() {
       input.useConsumable = false;
       input.nextConsumable = false;
+      input.selectSlot = null;
+      input.selectStep = 0;
     },
     requestLock() {
       if (typeof element.requestPointerLock !== 'function') {

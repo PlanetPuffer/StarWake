@@ -1310,7 +1310,27 @@ All notable changes to Starwake are recorded here. The format follows
   in the warp shop makes it usable again, and selects it if the one selected
   was out. A new kind still gets in once every kind slot is taken: it takes
   the place of a kind that is out.
-
+- **The module dial stays on screen with three consumable kinds.** Too wide
+  for the corner, the modules now sit under the consumables instead of
+  running off the screen's right edge.
+- **A number key or wheel step pressed as you pause or warp is dropped.** It
+  no longer switches your secondary once you resume, as F and R already
+  didn't.
+- **A module key held with Shift is not a module press**, so the debug
+  Shift+C no longer fires a third module.
+- **The warp shop keeps your place.** An offer you can't buy stays focusable
+  (it is marked unavailable rather than disabled), so buying a kind full with
+  Tab and Enter no longer drops the keyboard focus to the page.
+- **The patrol's credit cut has its own line on the route card**, in the
+  danger colour with a struck-through icon, instead of the reward line's gold
+  coin.
+- **Wingmen fly round a distress call's freighter** instead of through it.
+- **A raid never comes in inside a rock.** Its spot steps back along the
+  freighter's wake until it is clear; a group with no clear spot doesn't come.
+- **Debug Shift+B and Shift+V take the beacon's own refusals.** With a beacon
+  wing out they say so instead of restarting its 40 s, and with no fight left
+  (at the gate, on the way down) they bring no wing. A refused key no longer
+  marks the run assisted.
 - **The leviathan's acid globs no longer lead you wildly after you uncloak.**
   It read every turn you made while cloaked as one sudden turn the moment it
   saw you again, so a fan soon after could go far off your path. It now reads
