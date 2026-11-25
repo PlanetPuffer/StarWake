@@ -22,7 +22,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
+import { CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { createCloud } from './cloud.js';
@@ -2982,6 +2982,7 @@ export function createSim({
     lob: lobMine,
     tend: tendMine,
     sow: sowMines,
+    flak: fireCoreFlak,
     birth,
     clutch: layClutch,
     spray: sprayAcid,
@@ -4058,16 +4059,32 @@ export function createSim({
     emit(beam);
   }
 
-  /** A flak shell from `shooter`'s nose. */
+  /** A flak shell from `shooter`'s nose, bursting at the end of its range. */
   function launchFlak(shooter, st, kind) {
-    const f = shooter.flight, owner = ownerOf(shooter);
+    const f = shooter.flight;
     forwardOf(f.quaternion, _fwd);
     _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
-    _w.copy(_fwd).multiplyScalar(st.speed).add(f.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life: st.range / st.speed, owner, damageKind: kind, source: shooter.id });
+    return sendFlak(shooter, _from, _fwd, st, st.range / st.speed, kind);
+  }
+
+  /**
+   * A flak shell of `shooter`'s from `from` along `dir` at `st.speed` (plus the shooter's own velocity), bursting
+   * `life` seconds out if it meets nothing first; false when the ordnance pool has no room.
+   */
+  function sendFlak(shooter, from, dir, st, life, kind) {
+    const owner = ownerOf(shooter);
+    _w.copy(dir).multiplyScalar(st.speed).add(shooter.flight.velocity);
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id });
     if (!shell) return false;
-    emit({ type: 'flakFire', pos: _from.clone(), owner });
+    emit({ type: 'flakFire', pos: from.clone(), owner });
     return true;
+  }
+
+  /** A ringfort's core fires a flak shell from its aimed cannon's muzzle (see the ringfort in ai.js). */
+  function fireCoreFlak(ship) {
+    const ai = ship.ai;
+    const st = { damage: CORE_FLAK.damage * sim.difficulty.damage, blast: CORE_FLAK.blast, fuse: CORE_FLAK.fuse, speed: CORE_FLAK.speed };
+    sendFlak(ship, cannonMuzzle(ship, ai.cap, new Vector3()), cannonAim(ship, ai.cap, new Vector3()), st, ai.burst, kindOf('flak'));
   }
 
   /**

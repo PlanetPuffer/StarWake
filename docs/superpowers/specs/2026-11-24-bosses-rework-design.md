@@ -723,3 +723,36 @@ The designer's calls, approved with the document on 2026-11-24:
   acid spray's sound, and a body hit sparks. The entry tells of the leading charge, the spit, the cloud, the body
   and the coil, and the tip of fighting it from the side, shooting its globs, keeping out of its wake and breaking
   away from the coil early.
+
+## Built: PR 3 (the ringfort)
+
+- **The cannon:** `CORE_FLAK` in `ai.js`: a shell every **3 s** times the phase's `fire` (3, 2.1, 1.5 s), a **0.8 s**
+  tell, speed **200**, reach **650**, `blast` **28**, `fuse` **10**. The fort's act `flak` (`fortCannon`,
+  `aimFortCannon`, `cannonMuzzle` in `ai.js`) fires through `sendFlak` in `world.js`, which the player's
+  `launchFlak` now uses too, so the two shells are one code path.
+- **Damage moved from about 16 to 6** times the damage scale. A shield refills only 3 s after its last hit, so a
+  shell every 3 s or less never lets it start, and at 16 the strafer lost about 200, 340 and 500 hull a minute by
+  phase. At 6 it loses about 16, 81 and 142 (about 80 on average, twice the band's 40, and rising as the fort is
+  hurt), and an ace that turns off its line as each shell leaves loses none. At 7 the average was about 107, too
+  steep for a first meeting. *(Measured with a prototype pilot at sector 4, six seeds, 60 s a phase, before PR 1's
+  harness landed.)*
+- **Its look:** each cap's cannon is an armoured drum seated into the cap's face (its centre 0.8 of its radius above
+  it), banded dark as the core is, with a wide dark barrel long enough to reach past the cap's corners, and a glowing
+  muzzle ring (`fortCannons` in `shipplan.js`). Its parts carry `cannon` (0, 1) and are drawn in a group of their own
+  per cap, turned about the drum's centre to the sim's aim (`setCannon` in `ships.js`); the muzzle has its own glow
+  material, so the belt's tell and the cannon's never light each other. The drums' hit boxes join the core's. One
+  look for both designs; no draws, so every seed's ringfort is as before (pinned by a test against the values at
+  ab7d88e).
+- **Its aim** *(My call, from the review)*: each cannon's aim is held in the fort's own frame, so the idle one turns
+  with the fort. It dips at most its `droop` below its cap's face (about 11°: the most whose barrel clears the cap's
+  corners), so the barrel is never drawn through its own cap; a player who would need it lower gets a shell along
+  its lowest aim, on their heading. Seen from 400 out, a player crossing the middle plane needs a few degrees of it.
+  The intercept is led from the pivot with the barrel's head start, so a shell leaving the muzzle meets it exactly.
+- **A shell and a sowing due in one step:** the shell goes first and the sowing the step after *(My call)*. The
+  design said a shell yields to a sowing; the cannon's clock is the short one, and a sowing a step late is unseen.
+  The pulse fires only inside the fort's radius, where the cannon holds, so the two never meet.
+- **The turret curve** is unchanged (0.9, 0.63, 0.45 s), as is everything else of the fort's.
+- **Its entry** names the cannon, and its tip says to change course once a shell leaves. That its cannon and turrets
+  quicken as it is hurt stays in the description, with the rest of what its phases change ("Hurt, its rings turn
+  faster and its guns fire faster"), rather than in the tip as the design had it *(My call)*: the tip keeps to what
+  to do.

@@ -89,6 +89,7 @@ export function shellOpen(ship) {
   return mode === 'tell' ? Math.min(1, (SHELL_TELL - timer) / LID_SWING) : 0;
 }
 
+const FORWARD = new THREE.Vector3(0, 0, -1); // the way a part planned at rest faces: a ringfort's cannon's barrel
 const SAC_SWELL = 0.25; // an ovarch's sac swells this much bigger as its brood bursts out
 
 /** How swollen an ovarch's sac is drawn, 0 to 1: swelling over the SAC_TELL before its next birth. */
@@ -228,11 +229,12 @@ export function partGeometries(part) {
 
 /**
  * The ship's parts merged into one geometry per material, keyed by it; a turning part's under `<material>@turn`, a
- * hinged one's under `<material>@lid`, a swelling one's under `<material>@sac`.
+ * hinged one's under `<material>@lid`, a swelling one's under `<material>@sac`, a ringfort's cannon `k`'s under
+ * `<material>@cannon<k>`.
  */
 export function shipGeometries(plan) {
   const byMaterial = {};
-  const keyOf = (part) => `${part.material}${part.turns ? '@turn' : part.hinged ? '@lid' : part.swells ? '@sac' : ''}`;
+  const keyOf = (part) => `${part.material}${part.turns ? '@turn' : part.hinged ? '@lid' : part.swells ? '@sac' : part.cannon !== undefined ? `@cannon${part.cannon}` : ''}`;
   for (const part of plan.parts) (byMaterial[keyOf(part)] ??= []).push(...partGeometries(part));
   const out = {};
   for (const [material, list] of Object.entries(byMaterial)) {
@@ -284,14 +286,21 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff 
   sac.name = 'sac';
   if (plan.sac) sac.position.fromArray(plan.sac);
   const groups = { turn: head, lid, sac };
+  (plan.cannons ?? []).forEach((c, k) => { // a ringfort's core cannons, each turned about its pivot to its aim
+    const cannon = groups[`cannon${k}`] = new THREE.Group();
+    cannon.name = `cannon${k}`;
+    cannon.position.fromArray(c.pivot);
+  });
+  const own = (on) => on === 'sac' || on?.startsWith('cannon'); // a group whose glow is its own, apart from the ship's
   const geometries = Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
     const [material, on] = key.split('@');
-    if (on === 'sac' && material === 'glow') { // the sac glows on its own, apart from the maw and eyes
-      materials.sac = materials.glow.clone();
-      materials.sac.name = 'sac';
+    const lit = own(on) && material === 'glow';
+    if (lit) { // the sac glows on its own, apart from the maw and eyes; a cannon's muzzle apart from the belt
+      materials[on] = materials.glow.clone();
+      materials[on].name = on;
     }
-    const mesh = meshes[key] = new THREE.Mesh(geometry, materials[on === 'sac' && material === 'glow' ? 'sac' : material]);
-    if (on === 'lid' || on === 'sac') mesh.position.copy(groups[on].position).negate(); // drawn where it was planned at rest
+    const mesh = meshes[key] = new THREE.Mesh(geometry, materials[lit ? on : material]);
+    if (on && on !== 'turn') mesh.position.copy(groups[on].position).negate(); // drawn where it was planned at rest
     (groups[on] ?? group).add(mesh);
     return geometry;
   });
@@ -354,6 +363,14 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff 
     setSwell(level) {
       sac.scale.setScalar(1 + SAC_SWELL * level);
       materials.sac?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.6 + level * 2.4));
+    },
+    /**
+     * Turn a ringfort's cannon `k` (0 the upper) so its barrel lies along `dir` (a unit vector in the ship's frame),
+     * its muzzle lit at `level` (0: at rest, 1: about to fire).
+     */
+    setCannon(k, dir, level) {
+      groups[`cannon${k}`].quaternion.setFromUnitVectors(FORWARD, dir);
+      materials[`cannon${k}`]?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.3 + level * 2.7));
     },
     /** Show the drone in its cradle (`docked`), or the empty cradle while it is out. */
     setDocked(docked) {

@@ -10,7 +10,7 @@ import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
-import { FORT_TELL, RELAY_FLASH, SALVO_TELL, TENDER_TELL } from '../sim/ai.js';
+import { FORT_TELL, RELAY_FLASH, SALVO_TELL, TENDER_TELL, cannonGlow } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
@@ -62,8 +62,9 @@ const LOOKS = {
     mesh.userData.setGlow(0.6 + 0.4 * Math.sin(t * 3));
   },
   ringfort(ship, mesh, t) { // its belt hums, flaring over the last FORT_TELL before each pulse and (in the phase that sows) each shell
-    const { timer, pulse } = ship.ai, sows = Number.isFinite(phaseOf(ship).sow);
+    const { timer, pulse, aims, cap } = ship.ai, sows = Number.isFinite(phaseOf(ship).sow);
     mesh.userData.setGlow(pulse < FORT_TELL || (sows && timer < FORT_TELL) ? 0.8 + 0.2 * Math.sin(t * 20) : 0.3 + 0.1 * Math.sin(t * 1.5));
+    aims.forEach((aim, k) => mesh.userData.setCannon(k, aim, k === cap ? cannonGlow(ship) : 0)); // its caps' cannons on their aims, the firing one's muzzle lighting before its shell
   },
   ring(ship, mesh, t) {
     mesh.userData.setGlow(0.45 + 0.1 * Math.sin(t * 2)); // the lit three quarters' strips; its gap stays dark

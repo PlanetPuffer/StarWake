@@ -165,6 +165,12 @@ test("an entry names its type's colour; ground targets have none", async () => {
   for (const id of ['flak', 'generator', 'hive', 'silo', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar']) assert.equal(encounterFacts(id).color, null, id);
 });
 
+test("the ringfort's entry names its core's flak cannon and how to slip a shell", () => {
+  const { description, tip } = encounterFacts('ringfort');
+  assert.match(description, /flak cannon/);
+  assert.match(tip, /change course/i);
+});
+
 test('a boss lists its parts, each with its own weaknesses', () => {
   const parts = (id) => encounterFacts(id).parts.map((p) => p.role);
   assert.deepEqual(parts('carrier'), ['turret', 'hangar']);
