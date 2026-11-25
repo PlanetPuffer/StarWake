@@ -14,6 +14,7 @@ import { BASE_SHIP } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from '../src/sim/loadout.js';
 import { DT, controls } from './simkit.js';
+import { arriving } from '../src/sim/hyperspace.js';
 
 const SHIPS = ENCOUNTER_SECTIONS[0].ids;
 const BOSSES = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
@@ -112,6 +113,15 @@ test('an elite is staged as the director stages a lone elite: twice the hull, it
   const [lead, mate] = a.staged.ships;
   assert.equal(lead.dmg.hullMax, mate.dmg.hullMax * ELITE_HULL);
   assert.deepEqual(JSON.stringify(lead.kit), JSON.stringify(b.staged.ships[0].kit));
+});
+
+test('a boss entry and an elite variant open with their hyperspace arrival, as in flight; a plain one appears', () => {
+  const boss = stage('carrier');
+  assert.ok(boss.staged.ships.every(arriving), 'the boss and its parts jump in');
+  const [lead, mate] = stage('dart', variantsOf('dart').find((x) => x.elite)).staged.ships;
+  assert.ok(arriving(lead), 'the elite jumps in');
+  assert.equal(arriving(mate), false, 'its plain mate appears');
+  assert.ok(stage('dart').staged.ships.every((e) => !arriving(e)));
 });
 
 test('every encounter, at every variant, acts within 20 s, and nothing staged dies but by its act', () => {

@@ -10,7 +10,7 @@ import { BOSS_ARMOR, BOSS_PHASES } from '../src/sim/boss.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { POINTS } from '../src/sim/world.js';
 import { bossBar } from '../src/ui/hud.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 
 const total = (d) => d.hull + d.shield;
 
@@ -48,7 +48,7 @@ test("a dreadnought's four batteries share one design", () => {
 function batteryArena(k = 0) {
   const sim = arena({}, {}, 5);
   const at = new Vector3(0, 0, -400);
-  const boss = sim.spawnBoss(at, 'dreadnought');
+  const boss = landed(sim.spawnBoss(at, 'dreadnought'));
   const pose = new Quaternion().copy(boss.flight.quaternion);
   const batteries = boss.parts.filter((p) => p.role === 'broadside');
   for (const p of boss.parts) p.stun = p === batteries[k] ? 0 : 1000;
@@ -165,7 +165,7 @@ test('a player leaving its flank cuts a volley short and starts its rest; a stun
 test("a dreadnought's batteries sit clear of its turrets, its vents and each other, on every hull", () => {
   for (let look = 0; look < 16; look++) {
     const sim = arena({}, {}, look);
-    const boss = sim.spawnBoss(new Vector3(0, 0, -400), 'dreadnought');
+    const boss = landed(sim.spawnBoss(new Vector3(0, 0, -400), 'dreadnought'));
     const of = (role) => boss.parts.filter((p) => p.role === role);
     for (const b of of('broadside')) for (const q of [...of('turret'), ...of('vent'), ...of('broadside')]) {
       if (q === b) continue;

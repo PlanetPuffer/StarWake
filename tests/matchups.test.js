@@ -9,7 +9,7 @@ import { statsFor } from '../src/sim/arsenal.js';
 import { BOSS_ARMOR } from '../src/sim/boss.js';
 import { WARD_FACTOR } from '../src/sim/world.js';
 import { Vector3 } from 'three';
-import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf } from './simkit.js';
+import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed } from './simkit.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
@@ -273,7 +273,7 @@ test('a warded light ship takes the light entry times the ward, and reads strong
 
 test("a kinetic bolt on a leviathan's segment hurts the head as a creature", () => {
   const sim = arena();
-  const boss = sim.spawnBoss(new Vector3(0, 0, -300), 'leviathan');
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -300), 'leviathan'));
   boss.ai.timer = Infinity;
   const coils = boss.parts.filter((p) => p.role === 'coil');
   const tail = coils[11].flight.position, dir = tail.clone().sub(coils[10].flight.position).normalize();

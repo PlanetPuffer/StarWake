@@ -14,6 +14,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
+import { arriving } from './hyperspace.js';
 import {
   BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, hullPoint, phaseOf,
 } from './boss.js';
@@ -1496,8 +1497,8 @@ function endRake(ai) {
   ai.shown = Math.max(ai.shown, VEIL_AFTER);
 }
 
-/** A ship the player's guns, locks, paint and missiles may take as their target: alive and not hiding. */
-export const targetable = (ship) => ship.alive && !ship.hidden && !ROLE_STATS[ship.role]?.untargeted;
+/** A ship guns, locks, paint and missiles may take as their target: alive, not hiding and not still jumping in. */
+export const targetable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && !ROLE_STATS[ship.role]?.untargeted;
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';

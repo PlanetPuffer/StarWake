@@ -9,7 +9,7 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { STRUCTURES } from '../src/gen/sites.js';
-import { DT, controls, run } from './simkit.js';
+import { DT, controls, landed, run } from './simkit.js';
 
 // ---- The hull floor ----
 
@@ -53,7 +53,7 @@ function carrier(seed = 4) {
   sim.invincible = true;
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();
-  return { sim, boss: sim.spawnBoss(new Vector3(0, 0, -600), 'carrier') };
+  return { sim, boss: landed(sim.spawnBoss(new Vector3(0, 0, -600), 'carrier')) };
 }
 
 test("a guard's tear never takes a floored boss under its floor", () => {

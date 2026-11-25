@@ -11,7 +11,7 @@ import { COIL_TURN, ROLE_STATS, SPIT_REACH, flightOf, leadCurve, leadTarget } fr
 import { forwardOf } from '../src/sim/flight.js';
 import { CLOUD_STEP } from '../src/sim/cloud.js';
 import { bossBar } from '../src/ui/hud.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 import { pilot } from './bosskit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -75,7 +75,7 @@ test('the body follows the head\'s path: after the head flies a quarter circle, 
 /** A quiet arena with a leviathan 300 ahead of the player; the player is mortal, with a deep hull and no shield. */
 function lairArena({ seed = 5, at = new Vector3(0, 0, -300) } = {}) {
   const sim = arena({}, {}, seed);
-  const boss = sim.spawnBoss(at, 'leviathan');
+  const boss = landed(sim.spawnBoss(at, 'leviathan'));
   sim.invincible = false;
   const d = sim.player.dmg;
   d.hull = d.hullMax = 10000;
@@ -539,7 +539,7 @@ test('a player in the cloud takes 12 a second (times the damage scale) as acid, 
 
 test('no other boss leaves a cloud', () => {
   const sim = arena({}, {}, 5);
-  sim.spawnBoss(new Vector3(0, 0, -400), 'carrier');
+  landed(sim.spawnBoss(new Vector3(0, 0, -400), 'carrier'));
   for (let i = 0; i < 3 / DT; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
   assert.equal(sim.cloud.activeCount, 0);
 });

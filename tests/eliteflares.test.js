@@ -5,7 +5,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
 import { ACE_THROWS, ELITE_THROWS, createSim } from '../src/sim/world.js';
 import { forwardOf } from '../src/sim/flight.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 
 /** A `role` elite (an ace with `ace`) `ahead` of the player, armed with `module` and `secondaries`, kept still by `hold()`. */
 function elite(sim, role, ahead, { module = 'flares', secondaries = [], ace = false } = {}) {
@@ -102,7 +102,7 @@ test("a stunned elite's flares stop coming out: your EMP ends its press", () => 
 
 test("an elite's flare strikes a wingman when you are out of its reach", () => {
   const sim = arena();
-  const [w] = sim.callWing();
+  const [w] = landed(sim.callWing());
   const { e, hold } = elite(sim, 'frigate', 2000, { module: 'repair' });
   w.flight.position.copy(e.flight.position).add(new Vector3(0, 60, 0));
   const fl = sim.flares.spawn({ pos: e.flight.position.clone(), vel: new Vector3(), life: 5, owner: 'enemy', from: e, speed: 160, accel: 240, turnRate: 4, seek: 250 });

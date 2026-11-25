@@ -107,3 +107,16 @@ export function killPlayer(sim, extra = {}) {
   return ev;
 }
 
+
+/**
+ * `ships` (a ship, a list of them or null, as a spawn or a call returns them) with their hyperspace arrival over, as
+ * if it had run (see hyperspace.js), a boss's parts with it: for tests of what they do once here.
+ */
+export function landed(ships) {
+  for (const s of [ships].flat()) {
+    if (!s) continue;
+    s.arrival = 0;
+    for (const p of s.parts ?? []) p.arrival = 0;
+  }
+  return ships;
+}

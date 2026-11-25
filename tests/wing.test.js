@@ -8,7 +8,7 @@ import { ACE_POINTS, ARRIVE_TIME, BOSS_BONUS, BOSS_DELAY, BREATHER, ELITE_POINTS
 import { bountyFor } from '../src/sim/twists.js';
 import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS, pickPalette } from '../src/gen/palettes.js';
 import { ALLY_ARROW_RANGE, rosterLayout, rosterRows, wingText } from '../src/ui/hud.js';
-import { DT, arena, controls, dartAhead, inRun, placeAhead, run, topOf } from './simkit.js';
+import { DT, arena, controls, dartAhead, inRun, landed, placeAhead, run, topOf } from './simkit.js';
 import { boxContact } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { LOW_CLEARANCE } from '../src/sim/ai.js';
@@ -71,7 +71,7 @@ function winged({ mortal = false, seed = 5, sector = null } = {}) {
   sim.invincible = !mortal;
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();
-  const wing = sim.callWing({ elite: false });
+  const wing = landed(sim.callWing({ elite: false }));
   return { sim, wing };
 }
 
@@ -151,7 +151,7 @@ test('your blasts and your nova never touch a wingman', () => {
   nova.invincible = false;
   nova.player.dmg.hull = nova.player.dmg.hullMax = 1e4;
   nova.player.dmg.shield = 1; // the next hit breaks it, and the shockwave goes off
-  const [v] = nova.callWing({ elite: false });
+  const [v] = landed(nova.callWing({ elite: false }));
   const me = nova.player.flight.position;
   const beside = () => hold(v, [me.x + 15, me.y, me.z]);
   beside();
@@ -285,7 +285,7 @@ test('the beacon on F brings a wing for 40 s and spends one; pressed again while
   const sim = beaconed();
   const ev = press(sim);
   assert.deepEqual(typed(ev, 'consumable'), [{ type: 'consumable', id: 'beacon', amount: 40 }]);
-  assert.equal(typed(ev, 'wingIn').length, 2);
+  assert.equal(typed(ev, 'warpIn').length, 2);
   assert.equal(sim.wing.length, 2);
   assert.ok(sim.wing.every((w) => w.beacon));
   assert.deepEqual(sim.player.consumables, [{ id: 'beacon', count: 1 }]);
@@ -338,7 +338,7 @@ test('the beacon is refused at the gate and on the way down, where the fight is 
 
 test('a beacon wing breaks off 5 s before its 40 s are up, then warps out, and the beacon may be used again', () => {
   const sim = beaconed();
-  const ids = press(sim).filter((e) => e.type === 'wingIn').map((e) => e.id);
+  const ids = press(sim).filter((e) => e.type === 'warpIn').map((e) => e.id);
   assert.equal(typed(run(sim, 34.9, () => controls(sim)), 'wingLeaving').length, 0);
   assert.equal(typed(run(sim, 0.2, () => controls(sim)), 'wingLeaving').length, 1);
   const ev = run(sim, 5, () => controls(sim));
@@ -351,6 +351,7 @@ test('a beacon wing breaks off 5 s before its 40 s are up, then warps out, and t
 test('a wingman shot down is gone; with the whole beacon wing down, the beacon may be used again', () => {
   const sim = beaconed();
   press(sim);
+  landed(sim.wing);
   sim.invincible = true;
   for (const w of sim.wing) boltDown(sim, w, 'enemy', { damage: 1e6 });
   const ev = run(sim, DT, () => controls(sim));
@@ -379,18 +380,18 @@ test('two wingmen\'s temperaments differ, each inside its ranges, and a second a
     assert.notEqual(a.temper[key], b.temper[key], key);
     for (const w of [a, b]) assert.ok(w.temper[key] >= TEMPER[key][0] && w.temper[key] <= TEMPER[key][1], key);
   }
-  const more = sim.callWing({ elite: false });
+  const more = landed(sim.callWing({ elite: false }));
   assert.equal(sim.wing.length, 4);
   assert.equal(more.length, 2);
   assert.equal(new Set(sim.wing.map((w) => w.temper.spot)).size, 4);
   assert.equal(new Set(sim.wing.map((w) => w.callsign)).size, 4);
-  assert.equal(sim.callWing({ elite: false }).length, 0, 'at most four out');
+  assert.equal(landed(sim.callWing({ elite: false })).length, 0, 'at most four out');
 });
 
 test('calling a wing shifts no other draw: the sim\'s own stream goes on as without it', () => {
   const plain = createSim({ seed: 9, environment: 'belt' });
   const called = createSim({ seed: 9, environment: 'belt' });
-  called.callWing({ elite: false });
+  landed(called.callWing({ elite: false }));
   for (let i = 0; i < 5; i++) assert.equal(called.rng.next(), plain.rng.next());
 });
 
@@ -425,7 +426,7 @@ function fight(at, darts) {
   hold(sim.player, [0, 0, 0]);
   const es = darts.map((pos) => sittingDart(sim, pos));
   sim.step(DT, controls(sim));
-  const [w] = sim.callWing({ elite: false });
+  const [w] = landed(sim.callWing({ elite: false }));
   hold(w, at);
   return { sim, w, es };
 }
@@ -543,7 +544,7 @@ test('a wingman never hunts a hidden enemy, and leaves an ace that is neither yo
 test('a wingman diving on an enemy low over a surface clears the ground, and leaves the ground targets alone', () => {
   const sim = createSim({ seed: 4, surface: { biome: 'rocky' } });
   sim.invincible = true;
-  const wing = sim.callWing({ elite: false });
+  const wing = landed(sim.callWing({ elite: false }));
   const t = sim.terrain;
   const spot = [0, 0, -400];
   spot[1] = t.surfaceAt(0, -400) + 6;
@@ -569,7 +570,7 @@ test('a wingman flying your wing low over a surface keeps its clearance', () => 
     const sim = createSim({ seed, surface: { biome: 'rocky' } });
     sim.invincible = true;
     const t = sim.terrain;
-    sim.callWing();
+    landed(sim.callWing());
     let gap = Infinity;
     const fwd = new Vector3(), ahead = new Vector3();
     run(sim, 25, () => { // you hug the ground, 25 over it
@@ -594,7 +595,7 @@ test('a wingman flying your wing low over a surface keeps its clearance', () => 
 function hunted(role, enemyAt, wingAt) {
   const sim = arena();
   hold(sim.player, [0, 0, 0]);
-  const [w, other] = sim.callWing({ elite: false });
+  const [w, other] = landed(sim.callWing({ elite: false }));
   hold(other, [0, 0, 5000]);
   hold(w, wingAt);
   const e = sim.spawnEnemy(role, new Vector3(...enemyAt));
@@ -742,6 +743,7 @@ function atBoss(seed, role) {
     run(sim, DT, () => controls(sim));
   }
   run(sim, BOSS_DELAY + 0.1, () => controls(sim));
+  landed(sim.boss);
   return sim;
 }
 
@@ -750,7 +752,7 @@ test('a wingman fighting a boss never flies into its hull', () => {
     const sim = atBoss(seed, role);
     const boss = sim.boss, n = new Vector3();
     assert.equal(boss?.role, role);
-    sim.callWing({ elite: false });
+    landed(sim.callWing({ elite: false }));
     let touches = 0, onBoss = 0;
     run(sim, 30, () => {
       for (const w of sim.wing) {
@@ -786,7 +788,7 @@ test('a wing out at a descent and a climb-out goes with you, with its hull, its 
   const run0 = { ...createRun(7), sector: 3, planet: true };
   const space = createSim(sectorOptions(run0));
   space.invincible = true;
-  const wing = space.callWing({ elite: false });
+  const wing = landed(space.callWing({ elite: false }));
   run(space, 3, () => controls(space));
   wing[0].dmg.hull = 31;
   const left = space.beacon.left;
@@ -809,7 +811,7 @@ test('a wing out at a descent and a climb-out goes with you, with its hull, its 
 test('a warp ends the wing, and the beacon stays spent', () => {
   const run0 = { ...createRun(7), sector: 2 };
   const sim = createSim(sectorOptions(run0));
-  sim.callWing({ elite: false });
+  landed(sim.callWing({ elite: false }));
   const next = createSim(sectorOptions(advanceRun(run0, sim, routeCards(run0)[0])));
   assert.deepEqual([next.wing.length, next.beacon], [0, null]);
 });

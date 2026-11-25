@@ -11,7 +11,7 @@ import {
 } from '../src/sim/boss.js';
 import { SALVO_FIRST } from '../src/sim/ai.js';
 import { bossBar, incomingMissiles } from '../src/ui/hud.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 import { checkBoxes, pilot } from './bosskit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -82,7 +82,7 @@ test("the batteries leave the dreadnought's hull, turrets and vents as they were
  */
 function beamArena({ seed = 5, loadout = {}, at = new Vector3(0, 0, -400) } = {}) {
   const sim = arena(loadout, {}, seed);
-  const boss = sim.spawnBoss(at, 'dreadnought');
+  const boss = landed(sim.spawnBoss(at, 'dreadnought'));
   const pose = new Quaternion().copy(boss.flight.quaternion);
   for (const p of boss.parts) p.stun = 1000;
   sim.invincible = false;

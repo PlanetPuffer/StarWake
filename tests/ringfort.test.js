@@ -9,7 +9,7 @@ import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, boxContact, createMount, hullGap, 
 import { CORE_FLAK, FORT_MINES, FORT_PULSE, FORT_TELL, FORT_TURN, ROLE_STATS, aiControls, cannonAim, cannonGlow, cannonMuzzle, targetable } from '../src/sim/ai.js';
 import { bossPool } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 import { checkBoxes, pilot } from './bosskit.js';
 
 const DEG = Math.PI / 180;
@@ -187,7 +187,7 @@ test("a boss's parts may carry parts of their own: a ringfort's rings carry its 
 /** A quiet arena with a ringfort 300 ahead of the player; the player mortal with a deep hull. */
 function fortArena({ seed = 5, at = new Vector3(0, 0, -300), loadout = {}, tuning = {} } = {}) {
   const sim = arena(loadout, tuning, seed);
-  const boss = sim.spawnBoss(at, 'ringfort');
+  const boss = landed(sim.spawnBoss(at, 'ringfort'));
   sim.invincible = false;
   const d = sim.player.dmg;
   d.hull = d.hullMax = 10000;
