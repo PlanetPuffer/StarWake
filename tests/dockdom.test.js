@@ -11,12 +11,12 @@ const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
 const { encounterVariants } = await import('../src/sim/encountervariants.js');
 
 const noop = () => {};
-/** A dock open on Encounters with `defeated` (and `elites`), between runs unless `midRun`; with its parts to hand. */
-function openDock({ defeated = { dart: 12, carrier: 1, flak: 1 }, elites = {}, midRun = false, run = null } = {}) {
+/** A dock open on `tab` with `defeated` (and `elites`), between runs unless `midRun`; with its parts to hand. */
+function openDock({ defeated = { dart: 12, carrier: 1, flak: 1 }, elites = {}, midRun = false, run = null, tab = 'encounters' } = {}) {
   const root = new FakeElement('aside');
   const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
   const progress = { ...startingProgress(1), defeated, elites };
-  dock.open({ progress, loadout: null, midRun, tab: 'encounters', run });
+  dock.open({ progress, loadout: null, midRun, tab, run });
   const q = (s) => root.querySelector(s);
   return {
     root, dock, progress,
@@ -103,8 +103,8 @@ test('with no WebGL the Encounters pane says its show cannot be drawn, not a shi
 
 test('mid-run the tab counts the run so far with the banked record, which it is handed apart', () => {
   const run = { defeated: { dart: 3, silo: 2 }, elites: { dart: 1 } };
-  const { tile, root, progress } = openDock({ defeated: { dart: 12 }, midRun: true, run });
-  root.querySelector('[data-tab="encounters"]').click();
+  const { tile, root, progress } = openDock({ defeated: { dart: 12 }, midRun: true, run, tab: 'loadout' });
+  root.querySelector('[data-tab="encounters"]').click(); // the pause screen opens on the loadout
   assert.equal(tile('dart').getAttribute('aria-label'), 'Dart: destroyed 15 times');
   assert.equal(tile('silo').getAttribute('aria-label'), 'Silo: destroyed 2 times');
   assert.match(root.querySelector('.enc-count').textContent, /^2 \//);

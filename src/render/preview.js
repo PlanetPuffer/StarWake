@@ -11,7 +11,8 @@ const MARGIN = 0.82;         // the ship's sphere fills this much of the narrowe
 export const TURN_SPEED = 0.35; // rad/s
 const BLUEPRINT = 0x9fe2ff;  // the HUD's cyan
 const EDGE_ANGLE = 30;       // degrees between faces before an edge is drawn
-export const TURN_FROM = Object.freeze(new THREE.Vector3(0.62, 0.42, 0.66).normalize()); // behind (+z), above and to the right
+// Where the camera turns from: behind (+z), above and to the right.
+export const TURN_FROM = Object.freeze(new THREE.Vector3(0.62, 0.42, 0.66).normalize());
 
 /** How far off the camera sits for a sphere of `radius` to fit a canvas of `aspect` (width / height) at FOV. */
 export function fitDistance(radius, aspect) {

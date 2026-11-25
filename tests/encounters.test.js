@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addCounts, isEncounter } from '../src/sim/encounters.js';
 import { countWords, encounterFacts, shareWords } from '../src/sim/encounterfacts.js';
 import { foundLine } from '../src/ui/dockmodel.js';
-import { ROLE_STATS } from '../src/sim/ai.js';
+import { ROLE_STATS, SHOAL_SIZE } from '../src/sim/ai.js';
 import { DART_PACK, PLANET_FROM } from '../src/sim/run.js';
 import { WARD_FACTOR, targetKinds } from '../src/sim/world.js';
 import { KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
@@ -207,6 +207,7 @@ test("the prose's numbers are the game's", () => {
   assert.equal(shareWords(0.5), 'half');
   assert.throws(() => shareWords(0.3));
   assert.match(encounterFacts('dart').description, new RegExp(`packs of ${countWords(DART_PACK)}`));
+  assert.match(encounterFacts('needlefin').description, new RegExp(`one shoal of ${countWords(SHOAL_SIZE)}`));
   assert.match(encounterFacts('shielder').description, new RegExp(`take ${shareWords(WARD_FACTOR)} of the damage`));
   const coil = encounterFacts('leviathan').parts.find((p) => p.role === 'coil');
   assert.match(coil.description, new RegExp(`${shareWords(ROLE_STATS.coil.relay)} of every hit`));

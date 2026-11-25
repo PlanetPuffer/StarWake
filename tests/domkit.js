@@ -1,7 +1,7 @@
 // A small DOM stand-in, enough for the dock (ui/dock.js) to build, redraw and take clicks and keys in a node test:
 // elements with classes, attributes, data, text, children and scroll; compound selectors (a tag, `.class`,
-// `[attr]`, `[attr="v"]`, `:not(:disabled)`); clicks and keys that bubble; and the focus. A canvas has no WebGL, so
-// the dock's preview is the blank one. Replacing an element's children clamps its scroll to 0, as a browser does
+// `[attr]`, `[attr="v"]`); events that bubble; and the focus. A canvas has no WebGL, so the dock's preview is the
+// blank one. Replacing an element's children clamps its scroll to 0, as a browser does
 // once the content is gone, so a test sees whether the dock puts it back.
 const camel = (name) => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 
@@ -53,7 +53,6 @@ export class FakeElement {
     return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null;
   }
   hasAttribute(k) { return this.getAttribute(k) !== null; }
-  removeAttribute(k) { delete this.attrs[k]; }
   get id() { return this.attrs.id ?? ''; }
   set id(v) { this.attrs.id = String(v); }
 
@@ -99,7 +98,6 @@ export class FakeElement {
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
 
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
-  removeEventListener(type, fn) { this.listeners[type] = (this.listeners[type] ?? []).filter((f) => f !== fn); }
   /** Fires `type` at this element and up through its ancestors; true unless a listener prevented its default. */
   dispatch(type, props = {}) {
     let prevented = false;
@@ -115,14 +113,13 @@ export class FakeElement {
 /** A compound selector as tests on an element. */
 function parse(selector) {
   const tests = [];
-  const re = /^([a-z]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]|:not\(:disabled\)/gy;
+  const re = /^([a-z]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/gy;
   let m;
   while (re.lastIndex < selector.length && (m = re.exec(selector))) {
-    const [all, tag, cls, attr, value] = m;
+    const [, tag, cls, attr, value] = m;
     if (tag) tests.push((e) => e.tagName === tag.toUpperCase());
     else if (cls) tests.push((e) => e.classList.contains(cls));
-    else if (attr) tests.push((e) => (value === undefined ? e.hasAttribute(attr) : e.getAttribute(attr) === value));
-    else if (all.startsWith(':not')) tests.push((e) => !e.disabled);
+    else tests.push((e) => (value === undefined ? e.hasAttribute(attr) : e.getAttribute(attr) === value));
   }
   if (re.lastIndex !== selector.length) throw new Error(`domkit cannot read the selector '${selector}'`);
   return tests;

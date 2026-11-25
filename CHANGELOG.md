@@ -1364,6 +1364,9 @@ All notable changes to Starwake are recorded here. The format follows
   redraw. ×1 hits and ??? are brighter. With no WebGL, an entry's pane says
   "Encounter view unavailable", not "Ship view". A show in a pane collapsed
   to nothing waits instead of running unseen.
+- **Breach marks face you in the frame they are drawn.** A breached hull's
+  mark turned to the camera of the frame before, so it skewed while the
+  camera shook or swung; it now faces the camera the frame is drawn through.
 - **The missile warning now lasts until the missile is gone.** LOCK showed only
   while an enemy locked on, and went out as its missile launched, so a missile
   in flight looked like safety until it hit. Now, while any missile homes on

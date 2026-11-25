@@ -205,7 +205,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     const variants = variantsOf();
     prevArrow.hidden = nextArrow.hidden = variants.length < 2;
     const text = entry ? variantBar(encounterFacts(entry).name, variants, variant) : 'Nothing destroyed yet';
-    if (barLabel.textContent !== text) barLabel.textContent = text; // written only when it changes, so read out only then
+    if (barLabel.textContent !== text) barLabel.textContent = text; // written, so read out, only when it changes
   }
 
   /** Under the bar, for a boss: a button per phase its show can be staged in, the one shown pressed. */

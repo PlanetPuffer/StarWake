@@ -289,15 +289,6 @@ const BOSS_TRIES = 24;         // random directions tried when straight ahead is
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
 const isCreature = (role) => ROLE_STATS[role].creature === true; // a creature palette, not a raider's; floats on a surface
-
-/**
- * The kinds of a surface's required targets in sector `sector`, `creatures` when its mix has some: generators and
- * flak guns, hives among creatures, and missile batteries and beam towers from the sectors they stand guard from.
- */
-export const targetKinds = (sector, creatures) => [
-  'generator', 'flak', ...(creatures ? ['hive'] : []),
-  ...['battery', 'beamtower'].filter((role) => sector >= GUARD_FROM[role]),
-];
 const LATCH_GAP = 1;           // a leech this close to the hull latches on
 export const LEECH_DRAIN = 10; // per second, a latched leech's drain on the shield…
 const LEECH_BITE = 3;          // …and on the hull once the shield is gone (times the sector's damage scale)
@@ -436,6 +427,15 @@ const _hostile = []; // the enemy missiles, mines, eggs and globs live this step
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+/**
+ * The kinds of a surface's required targets in sector `sector`, `creatures` when its mix has some: generators and
+ * flak guns, hives among creatures, and missile batteries and beam towers from the sectors they stand guard from.
+ */
+export const targetKinds = (sector, creatures) => [
+  'generator', 'flak', ...(creatures ? ['hive'] : []),
+  ...['battery', 'beamtower'].filter((role) => sector >= GUARD_FROM[role]),
+];
 
 function randomUnit(rng, out) {
   const z = rng.range(-1, 1), a = rng.range(0, Math.PI * 2), s = Math.sqrt(1 - z * z);

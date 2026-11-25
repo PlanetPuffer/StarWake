@@ -3,11 +3,11 @@
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
 import { createRng } from '../core/rng.js';
 import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
-import { WILDS } from '../gen/terrain.js';
+import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
 import { planShip } from '../gen/shipplan.js';
 import { GUARD_FROM, LAYOUTS, STRUCTURES } from '../gen/sites.js';
-import { ROLE_STATS } from './ai.js';
+import { ROLE_STATS, SHOAL_SIZE } from './ai.js';
 import { bossParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
@@ -93,7 +93,7 @@ const ENTRIES = {
     tip: 'Hit it while it is open, kinetic best. A penetration missile\'s breach lets your fire through the closed shell, and flares set its barbs off.',
   },
   needlefin: {
-    name: 'Needlefin', description: 'Small, quick, silver-finned creatures that fly as one shoal of six. The shoal circles you, bunches into a ball, then streams through you in a line: each fin that touches you nips and flies on.',
+    name: 'Needlefin', description: `Small, quick, silver-finned creatures that fly as one shoal of ${countWords(SHOAL_SIZE)}. The shoal circles you, bunches into a ball, then streams through you in a line: each fin that touches you nips and flies on.`,
     tip: 'The ball tightens and its fins glint together just before the run. Scatter or flak into the ball, or throw flares as they run: each flare meets and burns a fin.',
   },
   derelict: {
@@ -266,8 +266,9 @@ function foundOf(id, section) {
   const envs = ENVIRONMENTS.filter((env) => firstIn(env) !== undefined);
   const from = Math.min(...envs.map(firstIn));
   if (section === 'Ships') return { from, places: envs.length === ENVIRONMENTS.length ? ['Every environment'] : envs.map((e) => ENVIRONMENT_NAMES[e]) };
-  // A mimic lies dormant on a wild surface whose mix has mimics (see world.js's groundRoles).
-  const dormant = id === 'mimic' ? planetSectors((s) => ENVIRONMENTS.some((env) => WILDS.some((b) => surfaceMix(s, env, b).some(([role]) => role === id)))) : [];
+  // A mimic lies dormant on a surface whose mix has mimics (see world.js's groundRoles; surfaceMix keeps creatures off
+  // a city).
+  const dormant = id === 'mimic' ? planetSectors((s) => ENVIRONMENTS.some((env) => BIOMES.some((b) => surfaceMix(s, env, b).some(([role]) => role === id)))) : [];
   return {
     from,
     places: [...envs.map((e) => ENVIRONMENT_NAMES[e]), ...(dormant.length ? [dormant[0] > from ? `Lying dormant on planet surfaces from sector ${dormant[0]}` : 'Lying dormant on planet surfaces'] : [])],
