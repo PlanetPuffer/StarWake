@@ -338,9 +338,12 @@ const pct = (twist) => `${signedText(TWISTS[twist].reward)}%`;
 /** A bounty sector's ace while it flies; undefined before it comes and once it is down. */
 const liveAce = (sim) => sim.enemies.find((e) => e.ace && e.alive);
 
-/** The HUD's calls line, by the role standing that calls reinforcements (see the world's refreshCalls). */
+/**
+ * The HUD's calls line, by the role standing that calls reinforcements (see the world's `calls`): none once the gate
+ * opens, when nothing more is called (only a relay stands in space, where the gate opens).
+ */
 const CALLS_LINES = Object.freeze({ radar: 'RADAR ACTIVE', relay: 'RELAY ACTIVE · REINFORCEMENTS' });
-export const callsText = (sim) => (sim.calls ? CALLS_LINES[sim.calls] : '');
+export const callsText = (sim) => (sim.calls && sim.phase !== 'gate' ? CALLS_LINES[sim.calls] : '');
 
 /**
  * The tag under the phase line for the sector's twist, '' with none: its name and what it pays if cleared, a bounty's

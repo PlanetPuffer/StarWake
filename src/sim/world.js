@@ -649,7 +649,10 @@ export function createSim({
     },
     pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', item: null, pos: new Vector3(), vel: new Vector3(), life: 0, alive: false, salvage: false })),
     spawnTimer: 0,
-    calls: null, // the role standing that calls reinforcements (a relay, a radar dish), or null: see refreshCalls
+    /** The role standing that calls reinforcements (a relay, a radar dish): the first alive, or null. Several never stack. */
+    get calls() {
+      return sim.enemies.find((e) => e.alive && ROLE_STATS[e.role].calls === true)?.role ?? null;
+    },
     callTimer: RELAY_PACK_EVERY, // in the boss stage, until a standing caller's next dart pack
     firstContact: true, // the sector's first group comes from ahead, crossing
     drainEvents() {
@@ -1855,7 +1858,6 @@ export function createSim({
       const p = randomUnit(hostileRng, new Vector3()).multiplyScalar(hostileRng.range(...HOSTILE_RANGE[role])).add(startPoint);
       if (!isClearSpawn(p, ROLE_RADIUS[role][1])) continue;
       addEnemy(role, p, undefined, hostileRng.int(0, 0xffffffff));
-      refreshCalls();
       return;
     }
   }
@@ -2002,11 +2004,6 @@ export function createSim({
     const n = _w.crossVectors(c, out);
     if (n.lengthSq() < 1e-12) n.crossVectors(c, Math.abs(c.y) < 0.9 ? UP : _right.set(1, 0, 0));
     return out.copy(c).applyAxisAngle(n.normalize(), edge);
-  }
-
-  /** `sim.calls`: the first standing enemy whose role `calls` reinforcements, or null. Several never stack. */
-  function refreshCalls() {
-    sim.calls = sim.enemies.find((e) => e.alive && ROLE_STATS[e.role].calls === true)?.role ?? null;
   }
 
   /** Each standing caller's lights flash as it calls. */
@@ -4590,7 +4587,6 @@ export function createSim({
   function step(dt, controls) {
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
-    refreshCalls();
     refreshPlayerParams();
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);
