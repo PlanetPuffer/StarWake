@@ -148,8 +148,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 
 /* Bottom right: the module row above the secondaries, so it rises with however many secondary slots there are. */
 .bay { position: absolute; right: 28px; bottom: 28px; display: grid; gap: 14px; width: min(250px, 40vw); }
-/* The consumables and the modules side by side, right-aligned. */
-.kit-row { display: flex; justify-content: flex-end; align-items: center; gap: 18px; }
+/* The consumables and the modules side by side, right-aligned; too wide for the bay (three kinds and a module), the
+   modules wrap under the consumables rather than run off the screen's edge. */
+.kit-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 18px; }
 /* Consumables: an icon per kind carried with its count; the selected one is lit and keyed F, and R switches. */
 .supplies { display: flex; align-items: center; gap: 10px; }
 .supplies:empty { display: none; }
