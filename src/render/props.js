@@ -17,7 +17,7 @@ const ROUGH_SCALE = 7;       // moves in or out by up to ROUGH of its radius ove
 const CRISP = { basalt: 0.06 }; // kinds rougher or smoother than ROUGH: basalt columns stay crisp
 const ARCH_SEGMENTS = 40;    // an arch's tube runs in this many segments…
 const ARCH_SIDES = 9;        // …each a ring of this many corners
-const BAND = 7;              // layered stone changes colour in bands this tall
+export const BAND = 7;       // layered stone changes colour in bands this tall
 const SHRUB_TILT = 0.35;     // a shrub's three stems lean out this far (radians)
 const PLANT = new THREE.Color(0x4a5a2a); // a plant is its ground's low colour halfway to this muted green-brown
 

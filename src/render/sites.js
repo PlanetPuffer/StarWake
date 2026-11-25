@@ -1,8 +1,7 @@
 // Sites on screen: every site's paving in one flat-shaded, vertex-coloured mesh, drawn in front of the levelled ground
 // it lies on, and each site's standing structures merged into one more (one draw a site), rebuilt without a structure
-// when it goes down. A structure's shape is built from its kind, sized to
-// cover the spheres the sim meets it with (see gen/sites.js structureSpheres), and painted as a built thing, not in
-// the ground's colours.
+// when it goes down. A structure's shape is built from its kind, sized to cover the spheres the sim meets it with (see
+// gen/sites.js structureSpheres), and painted as a built thing, not in the ground's colours.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAD_RADIUS } from '../gen/sites.js';
@@ -101,9 +100,9 @@ function standingGeometry(standing) {
 }
 
 /**
- * The sites of `sim` (on a surface) under `root`: their paving, and a mesh each for their structures: `remove(id)` marks structure `id`'s site for a redraw
- * without what has gone down, and `sync()` redraws each marked site once (a chain of blasts can fell several in a
- * frame); `dispose()` frees them.
+ * The sites of `sim` (on a surface) under `root`: their paving, and a mesh each for their structures. `remove(id)`
+ * marks structure `id`'s site for a redraw without what has gone down, and `sync()` redraws each marked site once (a
+ * chain of blasts can fell several in a frame); `dispose()` frees them.
  */
 export function createSites(sim, root) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);

@@ -565,7 +565,8 @@ function debugRebuild(seed) {
 
 /**
  * Debug: this sector again from its space leg, as the run entered it, with the next twist in TWIST_IDS order, then
- * none, then the first; says which. Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ * none, then the first; says which. Marks the run assisted. Once the ship is destroyed it does nothing (see
+ * debugRebuild).
  */
 function debugTwist() {
   if (!sim.player.alive) return;

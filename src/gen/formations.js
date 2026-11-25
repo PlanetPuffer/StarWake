@@ -71,7 +71,7 @@ function coastNear(terrain, x, z, wet) {
  * ground in sight of the water, a great arch level open ground, and the rest `ground()`, groundSuit there (so a
  * caller scoring several groups at one spot can score its ground once).
  */
-export function groupSuit(terrain, group, x, z, wetDepth, ground = () => groundSuit(terrain, x, z)) {
+export function groupSuit(terrain, group, x, z, wetDepth, ground) {
   const depth = (terrain.plan.liquid?.level ?? -Infinity) - terrain.heightAt(x, z);
   switch (group) {
     case 'sea-stack line': return depth >= wetDepth && depth <= 14 && coastNear(terrain, x, z, false) ? 1 : 0;

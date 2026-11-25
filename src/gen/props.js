@@ -58,8 +58,8 @@ const SMALL_HEIGHT = { lump: 1.1, cone: 2.4, shrub: 2.2 };
 
 /**
  * The chunks [i, j] covering the arena square `half` each way, and one ring of chunks round it: every chunk whose
- * formation can reach into the arena (none reaches a chunk past its own), so the sim, reading `big` over these, meets
- * every solid piece inside it. Past that ring the view draws pieces the sim does not know, from some 380 past `half`
+ * formation can reach into the arena (none reaches past the chunks next to its own), so the sim, reading `big` over
+ * these, meets every solid piece inside it. Past that ring the view draws pieces the sim does not know, from some 380 past `half`
  * out, where nothing flies: a ship past the arena's edge is turned home.
  */
 export function fieldChunks(half) {

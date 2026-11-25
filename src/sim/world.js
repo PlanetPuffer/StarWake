@@ -396,6 +396,8 @@ const GATE_TURNS = [
   ['yaw', 0], ['yaw', 30], ['yaw', -30], ['yaw', 60], ['yaw', -60], ['pitch', 30], ['pitch', -30],
   ['yaw', 90], ['yaw', -90], ['pitch', 60], ['pitch', -60], ['yaw', 135], ['yaw', -135], ['yaw', 180],
 ];
+// What hitsTerrain met when it was a big body or the ground: no obstacle of the grid, so no rock or structure to hurt.
+const BODY_OR_GROUND = Object.freeze({});
 
 const UP = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1); // a ship's nose, in its own frame
@@ -406,8 +408,6 @@ const _w = new Vector3();
 const _n = new Vector3();
 const _g = new Vector3();
 const _near = [];
-/** What hitsTerrain met when it was a big body or the ground: no obstacle of the grid, so no rock or structure to hurt. */
-const BODY_OR_GROUND = Object.freeze({});
 const _home = new Vector3();
 const _homeUp = new Vector3();
 const _rel = new Vector3();

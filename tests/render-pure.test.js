@@ -617,12 +617,11 @@ test('a big piece is rough: its corners stray from a clean shape', async () => {
 });
 
 test("desert's stacks, slabs and arches are layered in colour: their bands differ, as an unlayered piece's do not", async () => {
-  const { propsGeometry } = await import('../src/render/props.js');
+  const { BAND, propsGeometry } = await import('../src/render/props.js');
   const { colors, all } = (await biomeProps()).find((b) => b.biome === 'desert');
-  const BAND = 7; // render/props.js: layered stone changes colour in bands this tall
   /** How far apart the colours of `p`'s bands are, each band's colour the mean of its corners'. */
   const bandSpread = (p) => {
-    const col = propsGeometry([p], colors).attributes.color, pos = propsGeometry([p], colors).attributes.position, bands = new Map();
+    const { color: col, position: pos } = propsGeometry([p], colors).attributes, bands = new Map();
     for (let i = 0; i < col.count; i++) {
       const b = Math.floor((pos.getY(i) - p.y) / BAND), m = bands.get(b) ?? [0, 0, 0, 0];
       m[0] += col.getX(i); m[1] += col.getY(i); m[2] += col.getZ(i); m[3]++;

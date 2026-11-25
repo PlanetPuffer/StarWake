@@ -29,10 +29,11 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Routes, part 1
 
-- No test covers closing the page on the route screen: `finishRun` banking the cleared sector on `pagehide`
-  (src/main.js) is wiring the unit tests do not reach.
-- On the route screen the engine and boost sound stay at the values of the gate crossing while the picture is at full
-  boost, and sound keeps playing when the tab is hidden (the hangar does the same).
+- Left as its own piece of work (needs a main.js harness): no test covers closing the page on the route screen:
+  `finishRun` banking the cleared sector on `pagehide` (src/main.js) is wiring the unit tests do not reach.
+- Left as its own piece of work (main.js audio wiring, no harness to test it first): on the route screen the engine
+  and boost sound stay at the values of the gate crossing while the picture is at full boost, and sound keeps playing
+  when the tab is hidden (the hangar does the same).
 
 ## Surfaces: ground detail and props (PRs #24, #25)
 
@@ -268,3 +269,9 @@ it), and add new deferred findings here in the PR that defers them.
   label, card headings, notes. The Encounters tab's ×1 hits and ??? moved to `--hud-soft`; the rest would too.
 - The dock's DOM tests (`tests/dockdom.test.js`, on `tests/domkit.js`) cover the Encounters tab only; the Shop's and
   Loadout's clicks, the tab bar's arrow keys and the variant arrows' keys are still checked in the browser only.
+
+## Backlog: world items (planets, routes, surfaces)
+
+- Found in passing: debug `L` to a city surface before CITY_FROM (sector 1, say) throws in `planShip`: no ground
+  role that early is a district target (`TARGETS` in gen/districts.js), so the target's role is `undefined`. Normal
+  play reaches no city that early; a city could skip a target it has no role for, or debug `L` skip the city.

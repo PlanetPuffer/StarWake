@@ -1268,17 +1268,17 @@ All notable changes to Starwake are recorded here. The format follows
 
 - **Planet scenery no longer pops in at the edge of the fog.** The ground
   and its formations are built for everything drawn short of the fog,
-  wherever you fly, so a rock spire or a ruin's piece no longer appears in
-  clear air.
+  wherever you fly, so a rock spire no longer appears in clear air.
 - **Formations stand true.** A sea-stack line's stacks now step 35 to 40
-  apart along it, a broken column's top no longer floats over its break, and
-  a tilted column's rough foot no longer hangs off a slope.
+  apart along it, no invisible rock stands over a broken column's top to
+  catch you, and a tilted column's rough foot no longer hangs off a slope.
 - **The steer hint stays below the pulsing ring** at any window size; on a
   large screen it no longer sits on the ring.
 - **A paused frame takes a quality change at once:** switching Low or High
   while paused redraws the frozen frame with that quality.
-- **A city's streets stop short of its pads and its landmark's foot,** so no
-  asphalt or lane dashes run under a site, a district or the arcology.
+- **A city's streets stop short of its plazas and its landmark's foot,** so
+  no asphalt or lane dashes run under a district's dome or generator, or the
+  arcology.
 - **A wreck's broken-off stern no longer cuts into its bow.**
 - **A surface with no room for its landmark goes without one** rather than
   failing to build.

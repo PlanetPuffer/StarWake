@@ -4,6 +4,7 @@
 // One shader for every biome: a biome's look is its uniforms, and a part with no strength draws nothing.
 import * as THREE from 'three';
 import { AVENUE, CITY_BLOCK } from '../gen/city.js';
+import { MAX_DISTRICTS } from '../gen/districts.js';
 
 /**
  * Per biome: grain (± brightness), colour patches (scale in units, the shade they turn toward as a multiplier of
@@ -41,8 +42,8 @@ export const GROUND_DETAIL = Object.freeze({
   },
 });
 
-/** How many plots the streets shader reads: a city in a run has up to five districts' two pads and its landmark. */
-export const PLOTS = 12;
+/** How many plots the streets shader reads: the most districts a city has, two pads each (dome and generator), and its landmark. */
+export const PLOTS = 2 * MAX_DISTRICTS + 1;
 
 /**
  * The detail shader's uniforms for `terrain`, three-style ({ value }); a part the biome lacks has no strength. A
@@ -191,8 +192,8 @@ function patch(source, anchor, text) {
 
 /**
  * `material` (a MeshLambertMaterial) with the ground's detail for `terrain` (and its `landmark`, see detailUniforms),
- * after any patch it already has (the radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples) off at 'low' by uniform, with no
- * recompile, and `setTime` moves the foam.
+ * after any patch it already has (the radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples)
+ * off at 'low' by uniform, with no recompile, and `setTime` moves the foam.
  */
 export function groundDetail(material, terrain, landmark) {
   const uniforms = detailUniforms(terrain, landmark);
