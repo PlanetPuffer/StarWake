@@ -27,6 +27,8 @@ import {
  * core pulses too.
  */
 export const JELLY_WAVE = Object.freeze({ max: 110, speed: 70, damage: 12, shove: 35, band: 3, discharge: false });
+/** An Ironmaw's shock machine's shell: wider than a jelly's, slower than a boosting ship, and it discharges missiles. */
+export const PULSER_WAVE = Object.freeze({ max: 140, speed: 80, damage: 9, shove: 45, band: 3, discharge: true });
 
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
@@ -73,7 +75,19 @@ export const ROLE_STATS = {
     class: 'armoured', big: true, hull: 1400, shield: 150, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 14, minSpeed: 4, accel: 7, pitchRate: 0.22, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
   },
-  // A boss's parts never fly (the world pins them to their mounts). A guard armours its boss while it stands.
+  // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design).
+  ironmaw: {
+    class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 10, minSpeed: 0, accel: 5, pitchRate: 0.13, yawRate: 0.13, rollRate: 0.2, alignRate: 0.5 },
+  },
+  // A boss's parts never fly (the world pins them to their mounts) unless one detaches. A guard armours its boss while
+  // it stands. An Ironmaw's capacitor bank feeds its railgun (see charge.js); its shock machine rides a socket until
+  // it is launched, pulsing its `wave` on its `pulse` clock, and a socket rebuilds one `rebuild` after its own dies.
+  capacitor: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  pulser: {
+    class: 'light', hull: 45, shield: 15, fireInterval: Infinity, wave: PULSER_WAVE, pulse: Object.freeze({ every: 4.5, tell: 1 }), rebuild: 15,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, pitchRate: 2, yawRate: 2, rollRate: 2.5, alignRate: 2.5 },
+  },
   turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
   hangar: { class: 'armoured', big: true, hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   vent: { class: 'armoured', big: true, hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },

@@ -56,7 +56,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, spray: 6, lob: 3.5, shed: 'plate', fire: 1, range: 260 }),
   ]),
 });
-const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -170,7 +170,7 @@ export function boxContact(ship, box, p, normal) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland', 'capacitor']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
@@ -179,12 +179,14 @@ const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland']); 
  * (`coil`) lies `dist` back along the host's trail. A ring is turned `spin` about its axis past its rest, and the
  * world turns it on by its host's phase in the way of `turn` (1 or -1; 0 holds it). A turret fires at a player
  * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull). An ovarch's
- * gland lies `under` its plate (the plate's ship): covered while the plate stands (see the world).
+ * gland lies `under` its plate (the plate's ship): covered while the plate stands (see the world). A capacitor bank
+ * lights in its `order` (see charge.js). A part on a mount that can `detach` rides it until its host launches it;
+ * then it is `free`, no longer pinned, and flies (see the world's launchPart).
  */
-export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, dist = 0, spin = 0, turn = 0, cone = 0 }) {
-  const n = new Vector3(...normal);
+export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false }) {
+  const n = new Vector3(...normal).normalize();
   return {
-    host, kind, on, under, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone,
+    host, kind, on, under, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false,
     rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n),
     up: new Vector3(), // the normal in the world, set by pin
   };
