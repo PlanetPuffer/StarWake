@@ -117,19 +117,6 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
-- **The decoy,** the sixth consumable (120 in the hangar, 150 in the warp
-  shop). Select it with R and press F: a small beacon is thrown out behind
-  you, drifting on with your speed and slowing. For 6 s every dart, strafer,
-  rammer, gunboat and frigate within about 800 of it goes for it instead of
-  you, your wingmen or a freighter you are guarding, even while you cloak,
-  and fires at it; every enemy homing missile within about 250 of it turns
-  for it and goes off on it harmlessly. Nothing can shoot it down, and a
-  rammer that reaches it blows up on it. Snipers, minelayers, creatures and
-  bosses stay on you. One is out at a time: a press while one is out says
-  "DECOY OUT" and spends nothing. It shows on the radar as a ring in the
-  ally colour. With six kinds on the list, the warp shop now offers a fourth
-  kind one warp in two, and drops can bring a decoy.
-
 - The sector run and the hangar, the game's core loop: title → hangar → a run
   of sectors → run summary → hangar.
   - A run is a chain of sectors from one seed and the route you choose (see
@@ -973,6 +960,22 @@ All notable changes to Starwake are recorded here. The format follows
     comes where it did, but for the chips and salvage that became
     consumables. Consumables share the drop pool (12 at once), so in a crowded
     fight a later drop can find it full where it once had room.
+- **The decoy** (consumables, the fourth part), the sixth consumable: 120
+  credits in the hangar, 150 in the warp shop.
+  - Select it with R and press F: a small beacon is thrown out behind you,
+    drifting on with your speed and slowing. For 6 s every dart, strafer,
+    rammer, gunboat and frigate within about 800 of it goes for it instead of
+    you, your wingmen or a freighter you are guarding, even while you cloak,
+    and fires at it. Snipers, minelayers, creatures and bosses stay on you,
+    and an elite's kit secondaries still seek you.
+  - Every enemy homing missile within about 250 of it turns for it and goes
+    off on it harmlessly. Nothing can shoot it down, and a rammer that
+    reaches it blows up on it.
+  - One is out at a time: a press while one is out says "DECOY OUT" and
+    spends nothing. It shows on the radar as a ring in the ally colour.
+  - With a sixth kind in the list, the warp shop now offers a fourth kind one
+    warp in two, and a given seed's consumable drops and warp-shop offers may
+    be other kinds than before.
 - **Wingmen and the wing beacon** (allies, the first part).
   - The wing beacon, a fifth consumable (250 credits in the hangar, 315 in
     the warp shop, and it drops like the others): select it with R and press

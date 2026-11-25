@@ -151,6 +151,37 @@ test('a frigate within 800 launches its missiles at it', () => {
   assert.deepEqual([...targets], [sim.decoy]);
 });
 
+test("a decoyed frigate's swarm, which seeks you, holds fire while you cloak", () => {
+  const swarmsOnYou = (cloaked) => {
+    const sim = decoyArena();
+    const e = hold(sim.spawnEnemy('frigate', new Vector3(400, 0, -700)), [400, 0, -700]); // 400 from it, past its pull
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    sim.armKit(e, { primary: null, secondaries: ['swarm'], level: 1 });
+    const keep = thrown(sim, [0, 0, -700]);
+    const onYou = new Set();
+    run(sim, 5.5, () => {
+      hold(e, [400, 0, -700]);
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.owner === 'enemy' && o.target === sim.player) onYou.add(o); });
+      return keep({}, cloaked)();
+    });
+    return onYou.size;
+  };
+  assert.ok(swarmsOnYou(false) > 0, 'seen, its swarm seeks you');
+  assert.equal(swarmsOnYou(true), 0, 'cloaked, nothing seeks you');
+});
+
+test('a decoyed rail elite fires its slugs at the decoy while you cloak', () => {
+  for (const cloaked of [false, true]) {
+    const sim = decoyArena();
+    const e = sim.spawnEnemy('gunboat', new Vector3(0, 0, -300));
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    sim.armKit(e, { primary: 'rail', secondaries: [], level: 1 });
+    const keep = thrown(sim, [200, 0, -150]);
+    const slugs = run(sim, 5.5, keep({}, cloaked)).filter((x) => x.type === 'shot' && x.weapon === 'rail');
+    assert.ok(slugs.length > 0, `cloaked ${cloaked}: no slug fired`);
+  }
+});
+
 test('enemies outside 800 of it keep their quarry: you, or a wingman nearer them', () => {
   const sim = decoyArena();
   const far = hold(sim.spawnEnemy('dart', new Vector3(0, 0, -300)), [0, 0, -300]); // 1100 from it
@@ -233,6 +264,22 @@ test('enemy homing missiles within 250 of it turn for it and go off on it harmle
   assert.ok(pops.length >= 2, `${pops.length} went off on it`);
   assert.equal(sim.decoy.alive, true, 'nothing shoots it down');
   assert.equal(w.dmg.hull, w.dmg.hullMax, 'the wingman was spared');
+});
+
+test('a missile on the decoy when it ends flies on unguided', () => {
+  const sim = decoyArena();
+  const keep = thrown(sim, [0, 0, 300]);
+  const m = missileAt(sim, [0, 200, 300], sim.player, new Vector3(0, 95, 0)); // climbing away from it
+  run(sim, DT, keep());
+  assert.equal(m.target, sim.decoy);
+  sim.decoy.left = 0.2;
+  run(sim, 0.3, keep());
+  assert.equal(sim.decoy, null);
+  assert.equal(m.active, true);
+  assert.equal(m.target, null, 'it has lost its target');
+  const v = m.vel.clone();
+  run(sim, 0.5, keep());
+  assert.ok(m.vel.distanceTo(v) < 1e-9, 'it no longer turns');
 });
 
 test('your missiles are not pulled', () => {

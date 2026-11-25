@@ -446,6 +446,14 @@ Still the designer's calls:
   on it harmlessly; one still on its way when the decoy ends has lost its target (`targetable`) and flies on
   unguided, as one whose target dies does. A missile on the decoy no longer homes on you, so the missile warning and
   your flares let it go.
+- *(Found in review)* **Fire at an unseen player stays off.** A decoy makes `visible` true while you cloak, which
+  exposed two gaps that already stood for a wingman quarry: a frigate's swarm (which only ever seeks you) now holds
+  fire while you are unseen, and a rail elite's glint is called off when it can no longer see what it flies at
+  (`visible`, now exported from `ai.js`), not whenever you are unseen, so a decoyed rail elite fires at the decoy
+  while you cloak.
+- *(Ruling)* **An elite's kit secondaries stay on you,** as they did for an elite on a wingman: its seekers, flak,
+  mines and EMP lock and fire at you while you are seen, and only its gun goes for the decoy. A seeker launched
+  within the pull is turned. Sending kits at the side quarry is in the backlog.
 - *(My call, while building)* **A rammer that reaches the decoy goes off on it,** as on you: its blast hurts every
   ship near it, either side's, and leaves the decoy whole. Otherwise a rammer would circle it for 6 s.
 - *(Ruling)* **The bosses don't take it.** Their behaviours are built round your ship and none takes a quarry; the

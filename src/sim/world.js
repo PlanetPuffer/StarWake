@@ -22,7 +22,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { PUFF_RADIUS, createCloud } from './cloud.js';
@@ -276,7 +276,7 @@ const FLARE_DAMAGE = ITEMS.flares.base.damage; // a flare's burn on a creature a
 export const DECOY_THROW = 15;  // a decoy leaves your tail this fast on top of your own velocity…
 export const DECOY_DRAG = 0.6;  // …and keeps this share of its speed each second, so it drifts on with you and slows
 export const DECOY_LIFT = 3;    // over a surface it is held at least this high above the ground
-const DECOY_RADIUS = 1;         // a missile homing on it goes off this close (plus MISSILE_FUSE); a rammer as on a ship
+const DECOY_RADIUS = 1;         // a missile homing on it goes off this close (plus MISSILE_FUSE)
 const _rel0 = new Vector3(), _rel1 = new Vector3(), ORIGIN = new Vector3(); // flareOn's paths, relative to a flare's
 const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
 export const WARD_FACTOR = 0.25; // an enemy a shield drone wards takes this share of the damage
@@ -609,8 +609,7 @@ export function createSim({
     cloud: createCloud(), // a leviathan's acid wake (see cloud.js)
     flares: createFlares(MAX_FLARES), // the flares module's burning flares
     scan: 0, // seconds left of a running scanner pulse, while the HUD marks every enemy (hidden ones too)
-    // A thrown decoy while it is out (see throwDecoy): shaped like a ship for the missiles' homing, never a foe; else null
-    decoy: null,
+    decoy: null, // a thrown decoy while it is out (see throwDecoy): shaped like a ship for the missiles' homing, never a foe
     loadout: armed,
     enemies: [],
     rings: [],          // the jellies' shock rings: { center, r, hit }
@@ -2859,7 +2858,8 @@ export function createSim({
   function launchEnemyMissiles(ship) {
     const item = actItem(ship);
     const prey = sideQuarry(ship, sim) ?? player;
-    if (item && prey.alive) { // a frigate's kit: one roster seeker at its prey, or a swarm's pair at the player
+    if (item && prey.alive) { // a frigate's kit: one roster seeker at its prey, or a swarm's pair at the player while seen
+      if (item.id === 'swarm' && player.unseen) return; // nothing fires at an unseen player, whatever the frigate flies at
       const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: prey };
       if (fireSecondary(ship, item.stats, shot)) {
         spendCharge(item);
@@ -4503,8 +4503,9 @@ export function createSim({
       }
       const td = stop ? stop.t : null;
       const d = sim.decoy;
-      if (d && o.target === d && segmentSphereHit(o.prev, o.pos, d.flight.position, DECOY_RADIUS + MISSILE_FUSE) !== null) {
-        emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() }); // it goes off on the decoy, which nothing hurts
+      const meet = d && o.target === d ? segmentSphereHit(o.prev, o.pos, d.flight.position, DECOY_RADIUS + MISSILE_FUSE) : null;
+      if (meet !== null) {
+        emit({ type: 'ordnanceHit', targetId: null, pos: o.prev.clone().lerp(o.pos, meet) }); // it goes off on the decoy, which nothing hurts
         sim.ordnance.kill(o);
         return;
       }
@@ -4645,7 +4646,7 @@ export function createSim({
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = kitGun(e);
-      if (kit?.glint > 0 && (e.stun > 0 || player.unseen)) kit.glint = 0; // called off: stunned, or the player unseen
+      if (kit?.glint > 0 && (e.stun > 0 || !visible(sim, e))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible)
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, c.aim, gun); // a rail slug, its glint over
       if (trigger(e, c.fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt)) { // a rail's next glint waits for its slug
         if (kit?.primary?.id === 'rail') {
