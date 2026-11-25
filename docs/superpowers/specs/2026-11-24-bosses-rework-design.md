@@ -726,16 +726,32 @@ The designer's calls, approved with the document on 2026-11-24:
 
 ## Built: PR 3 (the ringfort)
 
+- **The harness** (`tests/ringfortfight.test.js`, on PR 1's `fightkit.js`), at sector 4's damage scale, 60 s a phase
+  over six seeds (damage taken, hull lost, shells that landed of those fired, bolt hits, each a minute):
+
+  | pilot, phase | before: taken | hull | shells | bolts | after: taken | hull | shells | bolts |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | strafer 1 | 9 | 0 | 0/0 | 1.3 | 120 | 17 | 19/19 | 1.3 |
+  | strafer 2 | 22 | 0 | 0/0 | 3.2 | 180 | 80 | 27/27 | 3.2 |
+  | strafer 3 | 25 | 0 | 0/0 | 3.5 | 240 | 140 | 37/38 | 3.5 |
+  | ace 1 | 24 | 0 | 0/0 | 3.3 | 10 | 0 | 0.2/19 | 1.3 |
+  | ace 2 | 51 | 0 | 0/0 | 7.2 | 7 | 0 | 0/27 | 1.0 |
+  | ace 3 | 45 | 0 | 0/0 | 6.3 | 2 | 0 | 0/38 | 0.3 |
+
+  Before, the code failed the strafer-hull and both shell bands; every band passes now. The strafer loses 79 hull a
+  minute on average, rising with each phase. The ace's jinks (square to its motion and the line to the core, for
+  1.5 s as each shell leaves, spotted by the cannon's clock jumping back up) also take it off its run at the turrets,
+  so it now takes fewer turret bolts than before. The kit gained a per-fight `mind` for its pilots, the ace's
+  ringfort branch, and the `shells` and `landed` tallies (a landed shell is not counted among the bolts).
 - **The cannon:** `CORE_FLAK` in `ai.js`: a shell every **3 s** times the phase's `fire` (3, 2.1, 1.5 s), a **0.8 s**
   tell, speed **200**, reach **650**, `blast` **28**, `fuse` **10**. The fort's act `flak` (`fortCannon`,
-  `aimFortCannon`, `cannonMuzzle` in `ai.js`) fires through `sendFlak` in `world.js`, which the player's
+  `aimFortCannon`, `cannonAim`, `cannonMuzzle` in `ai.js`) fires through `sendFlak` in `world.js`, which the player's
   `launchFlak` now uses too, so the two shells are one code path.
 - **Damage moved from about 16 to 6** times the damage scale. A shield refills only 3 s after its last hit, so a
   shell every 3 s or less never lets it start, and at 16 the strafer lost about 200, 340 and 500 hull a minute by
-  phase. At 6 it loses about 16, 81 and 142 (about 80 on average, twice the band's 40, and rising as the fort is
-  hurt), and an ace that turns off its line as each shell leaves loses none. At 7 the average was about 107, too
-  steep for a first meeting. *(Measured with a prototype pilot at sector 4, six seeds, 60 s a phase, before PR 1's
-  harness landed.)*
+  phase. At 6 it loses 17, 80 and 140 (79 on average, about twice the band's 40), and the ace none. At 7 the average
+  was about 107, too steep for a first meeting. *(The 16 and the 7 measured with a prototype pilot before PR 1's
+  harness landed; the 6 with the harness.)*
 - **Its look:** each cap's cannon is an armoured drum seated into the cap's face (its centre 0.8 of its radius above
   it), banded dark as the core is, with a wide dark barrel long enough to reach past the cap's corners, and a glowing
   muzzle ring (`fortCannons` in `shipplan.js`). Its parts carry `cannon` (0, 1) and are drawn in a group of their own

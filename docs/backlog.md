@@ -374,3 +374,15 @@ it), and add new deferred findings here in the PR that defers them.
   (not cloaked) player, are untested; only the ground-target and cloak cases are.
 - `takers` counts every live flare for each candidate threat (flares² × threats a step). It is cheap at 32 flares,
   but a per-step count kept as flares take and drop threats would make it linear.
+
+## Bosses rework, part 3
+
+- The cannon fires from the cap on the player's side of the fort's middle plane, and dips at most its droop (about
+  11°). A player close beside the core and near that plane, needing a lower aim, gets a shell along the lowest aim it
+  takes, which can miss them low. Picking the cap from the intercept's side of the plane would close most of that.
+- A drum's hit box is a cube round the drum's sphere, as every round part's is: a shot just past the sphere at a
+  corner of its box still hits the core.
+- `fireCoreFlak` ignores `sendFlak`'s false (a full ordnance pool): the cannon's clock resets and that shell is
+  lost, where a secondary's caller is told. Rare in a boss fight; hold the clock if play shows it.
+- The ace's jinks also take it off its run at the turrets, so the harness's ace takes fewer turret bolts than before
+  the cannon; the turret numbers in its table aren't comparable across the change.
