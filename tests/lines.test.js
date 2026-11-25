@@ -76,19 +76,22 @@ test("a dreadnought draws a thin charge line, then a wide beam round a core whil
 
   raiderLines(sink, sim, poseOf, 0);
   assert.equal(drawn.length, 0, 'nothing while idle');
-  boss.ai.mode = 'charge';
-  boss.ai.charge = 0.5;
-  boss.ai.aim.set(0, 0, 1);
-  boss.ai.reach = 300;
+  const beam = boss.ai.beam;
+  Object.assign(beam, { mode: 'charge', charge: 0.5, split: 1, aims: [new Vector3(0, 0, 1)], reach: [300], burned: [false] });
   raiderLines(sink, sim, poseOf, 0);
   assert.equal(drawn.length, 1);
   assert.ok(drawn[0].from.distanceTo(emitter) < 1e-6, 'from the emitter');
   assert.ok(Math.abs(drawn[0].from.distanceTo(drawn[0].to) - 300) < 1e-6, 'to its reach');
   drawn.length = 0;
-  boss.ai.mode = 'sweep';
+  beam.mode = 'sweep';
   raiderLines(sink, sim, poseOf, 0);
   assert.equal(drawn.length, 2, 'a glow and a core');
   assert.ok(Math.min(...drawn.map((l) => l.width)) > 0.25 * 2, 'both wider than the charge line');
+  drawn.length = 0;
+  Object.assign(beam, { split: 3, aims: [new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(-1, 0, 0)], reach: [300, 120, 300], burned: [false, false, false] });
+  raiderLines(sink, sim, poseOf, 0);
+  assert.equal(drawn.length, 6, 'a glow and a core for each beam of a fan');
+  assert.ok(Math.abs(drawn[2].from.distanceTo(drawn[2].to) - 120) < 1e-6, 'each to its own reach');
 });
 
 test("the dreadnought's beam is drawn 4.8 across round a 1.3 core, inside its 6.4 reach; a beam tower's keeps its own 1.8 and 0.48", () => {

@@ -36,7 +36,7 @@ import { createRadar } from './radar.js';
 /** An enemy whose edge arrow warns of danger: one charging, aiming, lunging, about to rake or opening to fire. */
 export function dangerous(e) {
   const { mode } = e.ai;
-  return e.role === 'rammer' || (e.role === 'sniper' && mode === 'aim') || (e.role === 'dreadnought' && mode !== 'idle')
+  return e.role === 'rammer' || (e.role === 'sniper' && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'barbshell' && mode === 'tell');
 }

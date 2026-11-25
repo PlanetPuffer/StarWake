@@ -21,7 +21,7 @@ function bossArena(role, keep, { seed = 5, at = new Vector3(0, 0, -400) } = {}) 
   const live = keep(boss.parts);
   for (const p of boss.parts) p.stun = live.includes(p) ? 0 : 1e9;
   const hold = (where) => {
-    if (boss.ai.timer !== undefined && role === 'dreadnought') { boss.ai.timer = 1e9; boss.ai.salvo = 1e9; }
+    if (role === 'dreadnought') { boss.ai.beam.timer = 1e9; boss.ai.salvo = 1e9; }
     if (role === 'ringfort') boss.ai.cannon = 1e9;
     boss.flight.position.copy(at);
     boss.flight.velocity.set(0, 0, 0);
@@ -120,7 +120,7 @@ test("a battery at its limit holds fire at a lead past it, though the player is 
   const vel = nose.clone().multiplyScalar(200); // then flying on round it: their lead lies past the 60° limit
   let shots = 0, pinned = 0;
   for (let i = 0; i < Math.round(0.45 / DT); i++) {
-    boss.ai.timer = 1e9; boss.ai.salvo = 1e9;
+    boss.ai.beam.timer = 1e9; boss.ai.salvo = 1e9;
     boss.flight.position.copy(at); boss.flight.velocity.set(0, 0, 0); boss.flight.quaternion.copy(pose);
     sim.player.flight.velocity.copy(vel);
     const p = sim.player.flight.position.clone();

@@ -65,11 +65,11 @@ const _color = new THREE.Color();
 
 /**
  * The raiders' lines for this frame into `lines` (anything with add()): each aiming sniper's line from its barrel
- * along its aim to where its beam would stop, a tether from each shield drone to every ship it wards, and a
- * dreadnought's beam from its emitter along its aim to where the beam stops, a beam tower's aiming line (blinking
- * once it locks) and its beam, an Ironmaw's rail line from its muzzle along its locked aim (blinking) through its
- * lock, and a beam from each standing pylon of a ringfort to its core, flickering. `poseOf(ship)`
- * is where a ship is drawn.
+ * along its aim to where its beam would stop, a tether from each shield drone to every ship it wards, each beam of a
+ * swept beam's fan (see beam.js: a dreadnought's, a prism's) from its emitter along its aim to where it stops, a beam
+ * tower's aiming line (blinking once it locks) and its beam, an Ironmaw's rail line from its muzzle along its locked
+ * aim (blinking) through its lock, and a beam from each standing pylon of a ringfort to its core, flickering.
+ * `poseOf(ship)` is where a ship is drawn.
  */
 export function raiderLines(lines, sim, poseOf, time) {
   for (const e of sim.enemies) {
@@ -81,14 +81,17 @@ export function raiderLines(lines, sim, poseOf, time) {
       const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
     }
-    if (e.role === 'dreadnought' && e.ai.mode !== 'idle') {
+    const beam = e.ai?.beam;
+    if (beam && beam.mode !== 'idle') {
       const pose = poseOf(e);
-      _from.fromArray(e.plan.emitter).applyQuaternion(pose.quaternion).add(pose.position);
-      _to.copy(e.ai.aim).multiplyScalar(e.ai.reach).add(_from);
-      if (e.ai.mode === 'charge') lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.25 + 0.75 * e.ai.charge), CHARGE_WIDTH);
-      else {
-        lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), BEAM_GLOW_WIDTH);
-        lines.add(_from, _to, BEAM_CORE, BEAM_CORE_WIDTH);
+      for (let i = 0; i < beam.split; i++) {
+        _from.fromArray(e.plan.emitter).applyQuaternion(pose.quaternion).add(pose.position);
+        _to.copy(beam.aims[i]).multiplyScalar(beam.reach[i]).add(_from);
+        if (beam.mode === 'charge') lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.25 + 0.75 * beam.charge), CHARGE_WIDTH);
+        else {
+          lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), BEAM_GLOW_WIDTH);
+          lines.add(_from, _to, BEAM_CORE, BEAM_CORE_WIDTH);
+        }
       }
     }
     if (e.role === 'beamtower' && e.ai.mode !== 'idle') {

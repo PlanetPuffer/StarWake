@@ -11,16 +11,19 @@ import { segmentSphereHit } from './collision.js';
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
 export const GUARD_TEAR = 0.12;    // a guard destroyed tears this share of its boss's maximum hull off it
 export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many of its fighters fly
-export const BEAM_CHARGE = 2;      // a dreadnought charges its beam this long, its line showing…
-export const BEAM_SWEEP = 3;       // …then the beam swings across its arc (its phase's `arc` wide) in this long…
-export const BEAM_TRACK = 52;      // …the arc's centre, from the charge on, turning after the player no faster than this across the line
-export const BEAM_RANGE = 1100;    // the beam reaches this far (it charges only at a player inside it)
-export const BEAM_DAMAGE = 45;     // a pass that touches the player hurts this much once (times the sector's damage scale)
-export const BEAM_WIDTH = 6.4;     // inside this of the beam's line (its muzzle's width)
+/**
+ * The swept beams (see beam.js) by the role that carries one: seconds it charges and sweeps a pass, how fast its arc's
+ * centre turns after the player (a speed across the line), how far it reaches (it charges only at a player inside it),
+ * what a pass that touches the player hurts (times the sector's damage scale; each beam of a fan once), how near its
+ * line counts, and the angle between the beams of a fan (its pattern's `split` of them).
+ */
+export const BEAMS = Object.freeze({
+  dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
+});
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
- * from the player. The carrier's: seconds between a bay's launches. The dreadnought's: seconds between sweeps, passes
- * per sweep, the arc's width (radians) and seconds between missile salvos (Infinity: none). The leviathan's: seconds
+ * from the player. The carrier's: seconds between a bay's launches. The dreadnought's: its beam's pattern (seconds
+ * between sweeps, passes per sweep, the arc's width in radians and the beams in its fan, `split`) and seconds between missile salvos (Infinity: none). The leviathan's: seconds
  * between charges, the spores its tail sheds as one starts, seconds between its spits, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
  * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);
@@ -39,9 +42,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, launch: 4, fire: 0.5, range: 325 }),
   ]),
   dreadnought: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, salvo: Infinity, fire: 1, range: 510 }),
-    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, salvo: 15, fire: 0.7, range: 510 }),
-    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, salvo: 12, fire: 0.5, range: 390 }),
+    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 1, range: 510 }),
+    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15, fire: 0.7, range: 510 }),
+    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: 12, fire: 0.5, range: 390 }),
   ]),
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),
@@ -114,7 +117,7 @@ export function hullPoint(ship, local, out) {
   return out.copy(local).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 }
 
-/** A dreadnought's beam emitter (its plan's `emitter`) in the world (into `out`). */
+/** A ship's beam emitter (its plan's `emitter`: a dreadnought's, a prism's) in the world (into `out`). */
 export const emitterOf = (ship, out) => hullPoint(ship, out.fromArray(ship.plan.emitter), out);
 
 /** A world point in the ship's own frame (into `out`). */

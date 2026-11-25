@@ -54,7 +54,7 @@ import {
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import {
-  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
+  BEAMS, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, riding, shipGap, shipHit,
 } from './boss.js';
 
@@ -3098,21 +3098,23 @@ export function createSim({
   }
 
   /**
-   * A dreadnought's beam while it charges or sweeps: from its emitter along its aim, BEAM_RANGE long or up to the
-   * first rock, hulk, prop or body on it (`ai.reach`, which it does not cut). Sweeping, it hurts a player on it once a
-   * pass.
+   * A ship's beam (`ai.beam`, see beam.js) while it charges or sweeps: each beam of its fan from its emitter along its
+   * aim, its BEAMS range long or up to the first rock, hulk, prop or body on it (its `reach`, which it does not cut).
+   * Sweeping, each beam hurts a player on it once a pass.
    */
   function traceBeam(ship) {
-    const ai = ship.ai;
-    emitterOf(ship, _from);
-    _to.copy(ai.aim).multiplyScalar(BEAM_RANGE).add(_from);
-    ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : BEAM_RANGE;
-    if (ai.mode !== 'sweep' || ai.burned || !player.alive) return;
-    _to.copy(ai.aim).multiplyScalar(ai.reach).add(_from);
-    const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + BEAM_WIDTH);
-    if (t === null) return;
-    ai.burned = true;
-    hurt(player, BEAM_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), null);
+    const beam = ship.ai.beam, spec = BEAMS[ship.role];
+    for (let i = 0; i < beam.split; i++) {
+      emitterOf(ship, _from);
+      _to.copy(beam.aims[i]).multiplyScalar(spec.range).add(_from);
+      beam.reach[i] = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : spec.range;
+      if (beam.mode !== 'sweep' || beam.burned[i] || !player.alive) continue;
+      _to.copy(beam.aims[i]).multiplyScalar(beam.reach[i]).add(_from);
+      const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + spec.width);
+      if (t === null) continue;
+      beam.burned[i] = true;
+      hurt(player, spec.damage * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(beam.aims[i]).negate(), null);
+    }
   }
 
   /**
@@ -5070,7 +5072,7 @@ export function createSim({
       }
       if (c.act && e.alive) ACTS[c.act](e, dt);
       if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
-      if (e.role === 'dreadnought' && e.ai.mode !== 'idle' && e.alive) traceBeam(e);
+      if (e.ai?.beam && e.ai.beam.mode !== 'idle' && e.alive) traceBeam(e);
       if (e.role === 'ovarch' && e.ai.stream > 0 && e.alive) traceStream(e);
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });

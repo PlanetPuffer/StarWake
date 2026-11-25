@@ -17,9 +17,8 @@ import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
-import {
-  BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, phaseOf,
-} from './boss.js';
+import { BEAMS, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
+import { chargeBeam, createBeam, stepBeam } from './beam.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -1000,12 +999,9 @@ function strike(ship, sim) {
 }
 
 /**
- * A dreadnought circles like a carrier and sweeps its beam. Idle for its phase's cooldown, it charges at a visible
- * player inside BEAM_RANGE of its emitter (`act: 'charge'` as it starts): an arc its phase's `arc` wide is set round
- * a random axis at right angles to the line to the player, centred on them, and its aim sits at the arc's start for
- * BEAM_CHARGE. Then the beam sweeps across the arc in BEAM_SWEEP, and back again for each further pass of its phase.
- * From the charge's start to the last pass's end the arc's centre tracks the player (see trackBeam). The world
- * traces and fires the beam along `ai.aim` (`ai.burned`: this pass has hurt the player).
+ * A dreadnought circles like a carrier and sweeps its beam (see lance), in its phase's pattern: idle for its `cooldown`,
+ * it charges at a visible player in reach (`act: 'charge'` as it starts), then sweeps its `arc` `passes` times, the
+ * arc tracking the player throughout. The world traces and fires the beam (see beam.js).
  * In a phase that launches salvos (its `salvo` finite) it launches one (`act: 'launch'`, a missile from each of its
  * plan's tubes) every `salvo` seconds, the first SALVO_FIRST into the phase, at a visible player within SALVO_REACH;
  * otherwise the next waits ready. One that comes due as a charge starts goes the step after.
@@ -1013,84 +1009,32 @@ function strike(ship, sim) {
 function dreadnought(ship, sim, dt) {
   const ai = ship.ai, c = circle(ship, sim), phase = phaseOf(ship), salvos = Number.isFinite(phase.salvo);
   if (salvos) ai.salvo -= dt;
-  if (sweepBeam(ship, sim, dt)) return { ...c, act: 'charge' };
+  if (lance(ship, sim, dt, phase)) return { ...c, act: 'charge' };
   if (!salvos || ai.salvo > 0 || !visible(sim, ship) || ship.flight.position.distanceTo(target(sim).position) > SALVO_REACH) return c;
   ai.salvo = phase.salvo;
   return { ...c, act: 'launch' };
 }
 
-/** A dreadnought's beam, a step on (see dreadnought): true as a charge starts. */
-function sweepBeam(ship, sim, dt) {
-  const ai = ship.ai;
-  if (ai.mode === 'idle') {
-    ai.timer -= dt;
-    if (ai.timer > 0 || !visible(sim, ship)) return false;
-    _rel.copy(sim.player.flight.position).sub(emitterOf(ship, _aim));
+/**
+ * A ship's beam (`ai.beam`, see beam.js; its numbers BEAMS[role]), a step on, in `pattern` (a boss's phase): idle, it
+ * rests; rested, it charges at a visible player inside its range of the emitter, centred on them; charging and
+ * sweeping, its arc's centre tracks where the enemies see the player. True as a charge starts.
+ */
+function lance(ship, sim, dt, pattern) {
+  const beam = ship.ai.beam, spec = BEAMS[ship.role], from = emitterOf(ship, _aim);
+  if (beam.mode === 'idle') {
+    beam.timer -= dt;
+    if (beam.timer > 0 || !visible(sim, ship)) return false;
+    _rel.copy(sim.player.flight.position).sub(from);
     const d = _rel.length();
-    if (d > BEAM_RANGE || d < 1e-6) return false;
-    ai.center.copy(_rel).divideScalar(d);
-    squareAxis(ai, sim);
-    ai.arc = phaseOf(ship).arc;
-    ai.mode = 'charge';
-    ai.charge = 0;
-    ai.pass = 1;
-    ai.sweep = 0;
-    aimAcross(ship, -0.5);
+    if (d > spec.range || d < 1e-6) return false;
+    chargeBeam(beam, spec, pattern, _rel.divideScalar(d), (out) => randomUnit(sim.rng, out));
     return true;
   }
-  trackBeam(ship, sim, dt);
-  if (ai.mode === 'charge') {
-    aimAcross(ship, -0.5);
-    ai.charge = Math.min(1, ai.charge + dt / BEAM_CHARGE);
-    if (ai.charge >= 1) {
-      ai.mode = 'sweep';
-      ai.burned = false;
-    }
-    return false;
-  }
-  if (ai.sweep >= 1) {
-    if (ai.pass >= phaseOf(ship).passes) {
-      ai.mode = 'idle';
-      ai.timer = phaseOf(ship).cooldown;
-      return false;
-    }
-    ai.pass++;
-    ai.sweep = 0;
-    ai.burned = false;
-  }
-  ai.sweep = Math.min(1, ai.sweep + dt / BEAM_SWEEP);
-  aimAcross(ship, ai.pass % 2 === 1 ? ai.sweep - 0.5 : 0.5 - ai.sweep);
-  return false;
-}
-
-/** Aim a dreadnought's beam `u` (-0.5 to 0.5) of the way across its arc (`ai.arc`, its phase's as the charge started). */
-const aimAcross = (ship, u) => ship.ai.aim.copy(ship.ai.center).applyAxisAngle(ship.ai.arcAxis, u * ship.ai.arc);
-
-/** Make a dreadnought's arc axis square to its centre again: a random one when it has come to lie along it. */
-function squareAxis(ai, sim) {
-  ai.arcAxis.addScaledVector(ai.center, -ai.arcAxis.dot(ai.center));
-  while (ai.arcAxis.lengthSq() < 1e-6) ai.arcAxis.crossVectors(ai.center, randomUnit(sim.rng, _aim));
-  ai.arcAxis.normalize();
-}
-
-/**
- * A dreadnought's arc follows the player: its centre turns toward their direction from the emitter by at most
- * BEAM_TRACK / d radians a second (`d` their distance), so a player crossing its line faster than BEAM_TRACK gets
- * away and one drifting slower does not. Its axis is then made square to the new centre again.
- */
-function trackBeam(ship, sim, dt) {
-  const ai = ship.ai;
-  _rel.copy(target(sim).position).sub(emitterOf(ship, _aim));
+  _rel.copy(target(sim).position).sub(from);
   const d = _rel.length();
-  if (d < 1e-6) return;
-  _rel.divideScalar(d);
-  const angle = ai.center.angleTo(_rel);
-  if (angle > 1e-9) {
-    _b.crossVectors(ai.center, _rel);
-    if (_b.lengthSq() < 1e-12) _b.copy(ai.arcAxis); // straight behind it: turn about the arc's own axis
-    ai.center.applyAxisAngle(_b.normalize(), Math.min(angle, (BEAM_TRACK / d) * dt)).normalize();
-  }
-  squareAxis(ai, sim);
+  stepBeam(beam, spec, pattern, d < 1e-6 ? null : _rel.divideScalar(d), d, dt, (out) => randomUnit(sim.rng, out));
+  return false;
 }
 
 /**
@@ -1797,8 +1741,7 @@ function roleState(role, rng) {
   if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()) };
   if (role === 'dreadnought') {
     return {
-      axis: randomUnit(rng, new Vector3()), mode: 'idle', timer: rng.range(3, 5), salvo: SALVO_FIRST, charge: 0, sweep: 0, pass: 0, arc: 0, burned: false, reach: 0,
-      center: new Vector3(0, 0, -1), arcAxis: new Vector3(0, 1, 0), aim: new Vector3(0, 0, -1),
+      axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST,
     };
   }
   if (role === 'leviathan') {
