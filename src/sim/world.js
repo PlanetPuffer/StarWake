@@ -599,7 +599,8 @@ export function createSim({
     kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
     lockingPlayer: [],        // the enemies whose kit seeker or swarm is locking or painting the player now
     hazards: null, // see sim/hazards.js; planned with the ground (placeHazards)
-    drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0 }, // the wingman, while its module runs
+    // the wingman, while its module runs; `target` the ship it can fire on this step (null when it can't), for the view
+    drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0, target: null },
     wing: [],     // the wingmen out, on your side (see wing.js); never in `enemies`
     beacon: null, // while a beacon wing is out: { left (seconds), warned }
     freighter: null, // a distress call's freighter, on your side, from its arrival until it jumps or dies (see distress.js)
@@ -1549,6 +1550,7 @@ export function createSim({
     const m = player.alive ? player.modules.find((x) => x.id === 'drone' && x.active > 0) : null;
     if (!m) {
       d.active = false;
+      d.target = null;
       return;
     }
     const f = player.flight;
@@ -1565,6 +1567,7 @@ export function createSim({
     d.vel.copy(d.pos).sub(d.prev).divideScalar(dt);
     const st = m.stats, t = player.target;
     const canFire = t?.alive === true && !player.cloaked && d.pos.distanceTo(t.flight.position) <= st.range;
+    d.target = canFire ? t : null;
     if (!trigger(d, canFire, 1 / st.fireRate, dt)) return;
     _rel.copy(t.flight.velocity).sub(d.vel);
     if (leadTarget(d.pos, t.flight.position, _rel, tuning.boltSpeed, _gunLead)) _n.copy(_gunLead).sub(d.pos).normalize();

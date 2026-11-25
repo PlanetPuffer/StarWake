@@ -75,32 +75,29 @@ test('its livery is dark and unrimmed, its lights the drone colour', () => {
   for (const key of ['body', 'dark']) assert.ok(new Color(DRONE_PALETTE[key]).getHSL({}).l < 0.3, `${key} is dark`);
 });
 
-/** A sim drone at `pos` moving at `vel`, and a player with its frame `quaternion`, `target` and drone module. */
-function scene({ pos = new Vector3(), vel = new Vector3(), target = null, cloaked = false, quaternion = new Quaternion() } = {}) {
-  const drone = { active: true, pos: pos.clone(), prev: pos.clone().addScaledVector(vel, -1 / 60), vel: vel.clone() };
-  const player = {
-    flight: { quaternion }, cloaked,
+/** A sim drone at `pos` moving at `vel`, naming the ship at `target` (null for none), and a player with its frame `quaternion`. */
+function scene({ pos = new Vector3(), vel = new Vector3(), target = null, quaternion = new Quaternion() } = {}) {
+  const drone = {
+    active: true, pos: pos.clone(), prev: pos.clone().addScaledVector(vel, -1 / 60), vel: vel.clone(),
     target: target && { alive: true, flight: { position: target } },
-    modules: [{ id: 'drone', active: 5, stats: { range: 450 } }],
   };
-  return { drone, player };
+  return { drone, player: { flight: { quaternion } } };
 }
-const heading = (s) => droneHeading(s.drone, s.player, new Vector3());
+const heading = (s) => droneHeading(s.drone, new Vector3());
 
-test('the drone heads along its motion, and onto your target while it can fire on it', () => {
+test('the drone heads along its motion, and onto the ship it can fire on (the sim names it: see drone.test.js)', () => {
   const moving = { pos: new Vector3(10, 0, 0), vel: new Vector3(40, 0, 0) };
   assert.ok(heading(scene(moving)).distanceTo(new Vector3(1, 0, 0)) < 1e-9, 'along its motion');
   const aimed = heading(scene({ ...moving, target: new Vector3(10, 0, -200) }));
   assert.ok(aimed.distanceTo(new Vector3(0, 0, -1)) < 1e-9, 'onto the target');
-  assert.ok(heading(scene({ ...moving, target: new Vector3(10, 0, -500) })).x > 0.99, 'not a target past its range');
-  assert.ok(heading(scene({ ...moving, target: new Vector3(10, 0, -200), cloaked: true })).x > 0.99, 'not while you cloak');
-  const dead = scene({ ...moving, target: new Vector3(10, 0, -200) });
-  dead.player.target.alive = false;
-  assert.ok(heading(dead).x > 0.99, 'not a dead target');
+  assert.ok(heading(scene({ ...moving, target: new Vector3(10, 0, 0) })).x > 0.99, 'a target where it is gives no heading of its own');
   assert.equal(heading(scene()), null, 'still, with nothing to aim at: it holds its heading');
 });
 
 test('its engine follows its thrust: idle when still, full at top speed, boosting past it', () => {
+  const out = { throttle: NaN, boost: NaN };
+  assert.equal(droneThrust(60, out), out, 'into the record it is given, so a frame builds none');
+  assert.deepEqual(out, { throttle: 1, boost: 0 });
   assert.deepEqual(droneThrust(0), { throttle: 0, boost: 0 });
   assert.deepEqual(droneThrust(60), { throttle: 1, boost: 0 });
   assert.deepEqual(droneThrust(150), { throttle: 1, boost: 1 });
