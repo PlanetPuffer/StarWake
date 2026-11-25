@@ -458,7 +458,7 @@ Still the designer's calls:
   ship near it, either side's, and leaves the decoy whole. Otherwise a rammer would circle it for 6 s.
 - *(Ruling)* **The bosses don't take it.** Their behaviours are built round your ship and none takes a quarry; the
   dreadnought, leviathan and ringfort reworks (#93, #95, #96) kept it so. Only their homing missiles inside the pull
-  are turned. The encounters show builds sims that carry no consumables, so it is unaffected.
+  are turned *(Owner, 2026-11-25: keep it)*. The encounters show builds sims that carry no consumables, so it is unaffected.
 - *(Ruling)* **It shows on the radar,** as a ring in the ally colour (a wingman is an ally dot, an enemy elite a ring
   in its own glow), after the freighter and before the drops, and it drops off past the rim, since past 800 of you
   it fools nothing near you.
