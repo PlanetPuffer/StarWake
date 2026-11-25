@@ -142,8 +142,9 @@ export const ROLE_STATS = {
   tender: { class: 'structure', big: true, hull: 60, shield: 10, fireInterval: Infinity, moored: true, flight: FLIGHT_DEFAULTS },
 };
 
-const AIM_TIME = 1.6;          // a sniper aims this long before it fires…
+export const AIM_TIME = 1.6;   // a sniper aims this long before it fires…
 const LOCK_TIME = 0.35;        // …the last of it locked: the aim stops following the player
+export const SNIPER_REST = Object.freeze([3, 5]); // it moves this long between shots
 export const SNIPE_RANGE = 700;
 const AIM_TRACK = 8;           // per second: an unlocked aim keeps up with the player, so only the lock can be dodged
 const SNIPER_AHEAD = 300;      // a sniper's station: this far ahead of the player…
@@ -151,10 +152,10 @@ const SNIPER_SIDE = 200;       // …and this far to one side
 const SNIPER_REACH = 600;      // it starts a charge only this close
 const LAY_AHEAD = 200;         // a minelayer crosses the player's path this far ahead of them…
 const LAY_SIDE = 130;          // …from this far out on one side to as far out on the other
-const LAY_TIME = 4;            // it lays for this long, a mine every MINE_GAP
-const MINE_GAP = 0.9;
-const RUN_UP = 8;              // at most this long flying to the start of a pass
-const FRIGATE_RELOAD = [5, 7]; // seconds between a frigate's launches
+export const LAY_TIME = 4;     // it lays for this long, a mine every MINE_GAP
+export const MINE_GAP = 0.9;
+export const RUN_UP = 8;       // at most this long flying to the start of a pass
+export const FRIGATE_RELOAD = Object.freeze([5, 7]); // seconds between a frigate's launches
 const FRIGATE_NEAR = 300, FRIGATE_FAR = 450, FRIGATE_REACH = 600;
 export const WARD_RADIUS = 70; // a shield drone wards the other enemies this close
 const WARD_GAP = 40;           // it sits this far beyond the ally it shelters, away from the player
@@ -208,7 +209,7 @@ const RUN_STAGGER = 0.12;        // on a run each fin leaves the ball this long 
 const RUN_NEAR = 30;             // a running fin (or raking veilwing) this close to the player, and past them, flies straight on
 export const VEIL_EVERY = 8;     // a veilwing glides this long from the end of one rake to its next tell…
 export const VEIL_TELL = 0.7;    // …shows itself fully this long, its markings flaring…
-const RAKE_TIME = 2.5;           // …then rakes across the player for this long,
+export const RAKE_TIME = 2.5;    // …then rakes across the player for this long,
 export const VEIL_AFTER = 3;     // …staying shown this long after
 export const VEIL_EXPOSE = 6;    // unveiled by the EMP, a hit or coming close, it stays shown this long
 const VEIL_REAR = 150;           // it glides to its place this far from the player, behind them…
@@ -276,11 +277,11 @@ export const LEECH_MAX = 3;    // at most this many leeches latch at once…
 const LEECH_WAIT = 20;         // …the rest wait this far off
 const JELLY_STAND = 120;       // a jelly drifts toward a point this far from the player…
 const JELLY_REACH = 220;       // …and pulses only this close,
-const JELLY_PULSE = 4;        // every this many seconds
-const SPORE_LIFE = 12;        // a spore withers after this long
+export const JELLY_PULSE = 4; // every this many seconds
+export const SPORE_LIFE = 12; // a spore withers after this long
 const MIMIC_SLEEP = 30;       // a dormant mimic wakes after this long at most
 export const MIMIC_GAP = 3;    // an awake mimic lunges this often…
-const LUNGE_TIME = 2.5;        // …for at most this long: it coils (slows below COIL_SPEED, turning to face them),
+export const LUNGE_TIME = 2.5; // …for at most this long: it coils (slows below COIL_SPEED, turning to face them),
 const COIL_SPEED = 12;         // …then springs, boosting while its nose stays within LUNGE_CONE of them,
 const LUNGE_CONE = (20 * Math.PI) / 180;
 const MIMIC_CIRCLE = 80;       // circling this far from the player between lunges
@@ -296,16 +297,17 @@ const BREAK_POINT = 400;     // a breaking-off dart flies for a point this far a
 const BREAK_SIDE = 40;       // …and this far to one side,
 const BREAK_EXTEND = 320;    // until it is this far out ahead of them (past its firing range),
 const BREAK_TIME = 8;        // or for at most this long;
-const REARM_TIME = 2;        // then it attacks for at least this long before it may break off again
+export const REARM_TIME = 2; // then it attacks for at least this long before it may break off again
 const ORBIT_AHEAD = 250;     // strafers circle a ring this far ahead of the player, across their path…
 const ORBIT_SPEED = 35;      // …at this speed around it (on top of keeping pace with the player),
 const CATCH_UP = 60;         // closing on the ring's plane at up to this speed when off it
+export const STRAFER_ORBIT = Object.freeze([3, 5]); // a strafer circles this long between attack runs
 const RUN_TIME = 3.5;        // an attack run lasts at most this long…
 const RUN_BREAK = 90;        // …and ends early this close to the player (or when its burst is done)
 const STRAFER_CRUISE = 55;   // a strafer's speed against a slow player…
 const STRAFER_MARGIN = 30;   // …otherwise this much faster than the player on an attack run
 const STRAFER_FIRE_CONE = (10 * Math.PI) / 180;
-const STRAFER_BURST_TIME = 0.48; // four shots at the strafer fire interval
+export const STRAFER_BURST_TIME = 0.48; // four shots at the strafer fire interval
 const RAMMER_BOOST_CONE = (20 * Math.PI) / 180;
 const LOOKAHEAD = 2;
 const AVOID_MARGIN = 14;
@@ -621,7 +623,7 @@ function strafer(ship, sim, dt) {
   if (aligned || ai.burst > 0) ai.burst += dt;
   if (ai.burst >= STRAFER_BURST_TIME || ai.timer <= 0 || dist < RUN_BREAK) {
     ai.mode = 'orbit';
-    ai.timer = sim.rng.range(3, 5);
+    ai.timer = sim.rng.range(...STRAFER_ORBIT);
   }
   const firing = visible(sim, ship) && ai.burst > 0 && ai.burst < STRAFER_BURST_TIME;
   const throttle = throttleFor(f, params, Math.max(STRAFER_CRUISE, playerSpeed + STRAFER_MARGIN));
@@ -688,7 +690,7 @@ function sniper(ship, sim, dt) {
       ai.mode = 'move';
       ai.charge = 0;
       ai.locked = false;
-      ai.timer = sim.rng.range(3, 5);
+      ai.timer = sim.rng.range(...SNIPER_REST);
       ai.side = -ai.side;
       return { ...c, act: 'snipe' };
     }
@@ -1094,19 +1096,21 @@ function fortCannon(ship, sim, may, dt) {
 }
 
 /**
- * Aim a ringfort's cannon: the cap on the player's side of its middle plane (`ai.cap`: 0 the upper, the upper too for a
- * player in the plane) turns on the player's intercept at CORE_FLAK.speed from its muzzle, or on the player with none
- * to be had, dipping at most its `droop` below its cap's face (`ai.aims[cap]`, a direction in the fort's own frame;
- * the other cap holds its last). The shell leaves the muzzle, its `barrel` along the aim from the pivot: as if it had
- * left the pivot `head` sooner, at the player as they were then, so the intercept is led from the pivot. `ai.burst` is
- * the shell's life: its flight there, at most CORE_FLAK.reach.
+ * Aim a ringfort's cannon: the cap on the side of its middle plane where the player's intercept lies, as led from the
+ * core's middle (`ai.cap`: 0 the upper, the upper too for one in the plane; by the player's own side with no lead)
+ * turns on the player's intercept at CORE_FLAK.speed from its muzzle, or on the player with none to be had, dipping
+ * at most its `droop` below its cap's face (`ai.aims[cap]`, a direction in the fort's own frame; the other cap holds its
+ * last). The shell leaves the muzzle, its `barrel` along the aim from the pivot: as if it had left the pivot `head`
+ * sooner, at the player as they were then, so the intercept is led from the pivot. `ai.burst` is the shell's life: its
+ * flight there, at most CORE_FLAK.reach.
  */
 function aimFortCannon(ship, sim) {
   const ai = ship.ai, f = ship.flight, t = target(sim), most = CORE_FLAK.reach / CORE_FLAK.speed;
-  ai.cap = _rel.copy(t.position).sub(f.position).dot(upOf(f.quaternion, _up)) >= 0 ? 0 : 1;
+  _rel.copy(t.velocity).sub(f.velocity);
+  const near = leadTarget(f.position, t.position, _rel, CORE_FLAK.speed, _aim) ? _aim : t.position;
+  ai.cap = _c.copy(near).sub(f.position).dot(upOf(f.quaternion, _up)) >= 0 ? 0 : 1;
   const { pivot, barrel, droop } = ship.plan.cannons[ai.cap], head = barrel / CORE_FLAK.speed;
   const from = hullPoint(ship, _c.fromArray(pivot), _c);
-  _rel.copy(t.velocity).sub(f.velocity);
   const led = leadTarget(from, _ago.copy(t.position).addScaledVector(_rel, -head), _rel, CORE_FLAK.speed, _aim);
   if (!led) _aim.copy(t.position);
   ai.burst = led ? Math.min(most, _aim.distanceTo(from) / CORE_FLAK.speed - head) : most;
@@ -1595,7 +1599,7 @@ export function createAiState(role, rng) {
 
 function roleState(role, rng) {
   if (role === 'dart') return { mode: 'attack', timer: 0, rearm: 0, side: 1 };
-  if (role === 'strafer') return { mode: 'orbit', timer: rng.range(3, 5), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
+  if (role === 'strafer') return { mode: 'orbit', timer: rng.range(...STRAFER_ORBIT), burst: 0, orbitR: rng.range(90, 120), axis: randomUnit(rng, new Vector3()) };
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'minelayer') return { mode: 'run', timer: RUN_UP, gap: 0, side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'frigate') return { timer: rng.range(2, 4), axis: randomUnit(rng, new Vector3()) };

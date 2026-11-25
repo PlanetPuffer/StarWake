@@ -52,15 +52,6 @@ it), and add new deferred findings here in the PR that defers them.
 - `bossAt(n)` in `tests/simkit.js` keeps the deleted boss rotation alive in the tests; literal boss names per test
   would read more honestly.
 
-## Readable enemies (PR #39)
-
-- Ground targets (flak, generator, hive) keep random raider and creature glows, some within 15–42 RGB of a type
-  colour (a flak gun can glow dart-red). Give them glows clear of the type colours.
-- No node test for the dock's colour chip, nor for the rim on the bump-mapped (clean, worn) path; both were
-  checked in the browser.
-- Found in passing: after the view compiles, six icosahedron meshes (MeshStandard) still compile on first draw
-  in a belt sector, one program. Not the rim; find what they are and add them to the view's compile.
-
 ## Planets fixes (PR #38)
 
 - The steer hint's fixed `top: calc(50% + 48px)` overlaps the pulsing ring once the window's shorter side passes
@@ -155,12 +146,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Difficulty curve
 - Not yet checked in play: the design's wall-clock check (sectors 6, 9 and 12 in a maxed Wayfarer, 2–4 minutes each, boss included).
-- The harness's threat table copies the sim's unexported constants (SNIPE_DAMAGE, RAMMER_BLAST_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, LEECH_DRAIN, RING_DAMAGE, JELLY_PULSE, SPORE_DAMAGE, BITE_DAMAGE and the AI's cycle timers), so a retune of one of them does not reach it. Export them, or read them from one table the sim and the harness share.
-- `roleMix` has nothing to stop a share going negative: the nebula's darts and strafers reach exactly 0 at `CREATURE_TOP` 1.5, so any higher top would make them negative. Bound the growth by the room the darts and strafers have, or assert it at load.
 - The mix shift adds work more than threat (sector 12: +7.9% work, +1.0% threat), the reverse of the design's aim; the threat of a full field is nearly flat past sector 6. If play finds later sectors long rather than sharp, the lever is the mix's threat (the second elite, or creatures with more bite), not more hull.
 - Balance, for the owner: the step into sector 6 is 29% for a maxed ship (a bigger fourth wave and the first lone elite at 45%), in the sectors the curve leaves as they are, beside the steep step at sector 4 the design already notes.
 - Balance, for the owner: past sector 16 a nebula's mix has no darts or strafers (creatures at 1.5× fill their room); darts come only from picks past a creature's wave cap.
-- The second elite's roll is drawn whenever the first roll lands, even when the wave has no kit-role group for the first to lead (then neither can lead, so the outcome is right, but the draw is spent). Roll it only when the first marked a group, if the stream's shape ever matters.
 
 ## Encounters, part 1
 
@@ -292,11 +280,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Toughness cut
 
-- `tests/toughness.test.js` counts hits against a damageable built as `addEnemy` builds one, with the matchups
-  `hurt` uses; it never goes through `hurt` itself, so a change to the world's damage path (a ward, a breach, a
-  shell) would not show in it. A world-level check (spawn each target in a sector sim, land seekers on it) would.
-- The bar is scored in sectors 1, 6 and 10 for every target, though the relay first comes in sector 3 and the tender
-  in sector 5 (both take 2 level-1 seekers there too). Scoring each from its own first sector would read truer.
 - Not checked in play: the new hulls against the owner's own feel, an elite one (about twice the hits) and a shut
   barbshell included.
 
@@ -322,10 +305,6 @@ it), and add new deferred findings here in the PR that defers them.
 - A press when a missile is 100 u or less from dead ahead (about 1 s out) is too late: the flares leave the tail and
   cannot turn back in time (met from 120 u, with `FLARE_TURN` 6). Releasing a flare toward its threat, not
   straight back, would close it, but changes the look of the release.
-- Test gaps: the player's last resort skipping a target in a sandstorm, and an elite's flare holding off a stormed
-  (not cloaked) player, are untested; only the ground-target and cloak cases are.
-- `takers` counts every live flare for each candidate threat (flares² × threats a step). It is cheap at 32 flares,
-  but a per-step count kept as flares take and drop threats would make it linear.
 
 ## Bosses rework, part 4
 
@@ -339,22 +318,13 @@ it), and add new deferred findings here in the PR that defers them.
   it lost 0, 0 and 89. Softening phase 3 means the stream's damage or its cadence.
 - A lob leaves the maw at the player wherever they are, so with the player behind it the lob flies back through
   its own body. Rare: its maw turns onto the player faster than one cruising round it at 260.
-- An ovarch's clutch of eggs is still aimed at the player's true position while they are cloaked (`layClutch`, from
-  before part 4); the stream and a born shoal now aim where it last saw them (`target`). The same fix fits it.
-- The test that a still player's stream plane is "drawn from its own fork" checks only that two runs agree, which
-  proves determinism, not which stream the draw came from.
 
 ## Bosses rework, part 3
 
-- The cannon fires from the cap on the player's side of the fort's middle plane, and dips at most its droop (about
-  11°). A player close beside the core and near that plane, needing a lower aim, gets a shell along the lowest aim it
-  takes, which can miss them low. Picking the cap from the intercept's side of the plane would close most of that.
 - A drum's hit box is a cube round the drum's sphere, as every round part's is: a shot just past the sphere at a
   corner of its box still hits the core.
 - `fireCoreFlak` ignores `sendFlak`'s false (a full ordnance pool): the cannon's clock resets and that shell is
   lost, where a secondary's caller is told. Rare in a boss fight; hold the clock if play shows it.
-- The ace's jinks also take it off its run at the turrets, so the harness's ace takes fewer turret bolts than before
-  the cannon; the turret numbers in its table aren't comparable across the change.
 
 ## Consumables, part 4
 
@@ -385,3 +355,9 @@ it), and add new deferred findings here in the PR that defers them.
   them into `dockmodel.js` with a test when PR 2 adds the ship sheet there.
 - `createRun`'s `ship` defaults to the Wayfarer for the many `createRun(seed)` test calls, so a new caller that
   forgets it would credit the Wayfarer's mastery. `main.js` is the only caller and passes `progress.ship`.
+
+## Backlog: bosses, difficulty, toughness and flares
+
+- Scored where they first come in, the barbshell (sector 3) and the veilwing (sector 4) take 3 level-1 seekers, not
+  the bar's 2 (`tests/toughness.test.js` shows it; the bar is set in sector 1, where none of the five comes). The
+  owner to decide whether the bar should hold in each target's first sector, which means lower hulls for those two.

@@ -860,6 +860,24 @@ test('a shoal born while the player is cloaked runs at where it last saw them, n
   }
 });
 
+test('a clutch laid while the player is cloaked is thrown at where it last saw them, not where they are', () => {
+  const { sim, boss } = ovarchArena();
+  sim.invincible = true;
+  quiet(boss);
+  boss.phase = 2;
+  steps(sim, DT, still(sim));
+  const seen = sim.player.flight.position.clone();
+  sim.player.flight.position.add(new Vector3(0, 200, 0));
+  boss.ai.clutch = DT / 2;
+  steps(sim, DT, () => { sim.player.cloaked = true; return still(sim)(); });
+  const eggs = eggsOf(sim, boss), at = sim.player.flight.position;
+  assert.equal(eggs.length, EGG_CLUTCH);
+  for (const o of eggs) {
+    const toSeen = o.vel.angleTo(seen.clone().sub(o.pos)), toThem = o.vel.angleTo(at.clone().sub(o.pos));
+    assert.ok(toSeen < toThem, `thrown ${toSeen.toFixed(3)} off where they were seen, ${toThem.toFixed(3)} off them`);
+  }
+});
+
 test('a shoal of a wave is born circling, as before', () => {
   const sim = arena();
   const fins = sim.spawnGroup('needlefin', new Vector3(0, 0, -300), Infinity);
@@ -939,16 +957,26 @@ test('the stream hurts a drifter it crosses once a stream, 25 × the damage scal
   }
 });
 
-test('at a player sitting still its plane is drawn from its own fork, the same each time, and it still crosses them', () => {
-  const axes = [];
-  for (let k = 0; k < 2; k++) {
-    const { sim, boss } = streamArena();
+test("at a player sitting still its plane is drawn from the ovarch's own fork, and it still crosses them", () => {
+  /** Its sweep at a still player: a step in phase 2 (laying a clutch first, from the ovarch's fork, or not), then its stream. */
+  const sweepOf = ({ clutch = false, dart = false } = {}) => {
+    const { sim, boss } = streamArena({ due: Infinity });
+    if (dart) sim.spawnEnemy('dart', new Vector3(900, 0, 0)).stun = 100; // its look a draw from the sim's own stream
+    boss.phase = 2;
+    boss.ai.clutch = clutch ? DT / 2 : Infinity;
+    steps(sim, DT, still(sim));
+    assert.equal(eggsOf(sim, boss).length, clutch ? EGG_CLUTCH : 0);
+    boss.phase = 3;
+    boss.ai.spray = DT / 2;
     const hull = sim.player.dmg.hull;
     steps(sim, ACID_STREAM.time + 0.2, still(sim));
-    axes.push(boss.ai.sweep.clone());
     assert.ok(hull - sim.player.dmg.hull > 0, 'it crossed them');
-  }
-  assert.ok(axes[0].distanceTo(axes[1]) < 1e-12, 'the same draw');
+    return boss.ai.sweep.clone();
+  };
+  const plain = sweepOf();
+  assert.ok(sweepOf().distanceTo(plain) < 1e-12, 'not the same each time');
+  assert.ok(sweepOf({ dart: true }).distanceTo(plain) < 1e-12, "a draw from the sim's own stream moved it");
+  assert.ok(sweepOf({ clutch: true }).distanceTo(plain) > 1e-3, "a draw from the ovarch's fork did not move it: not its draw");
 });
 
 test('a rock on its line stops the stream: it reaches the rock, not the player past it', () => {

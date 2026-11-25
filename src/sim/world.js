@@ -200,7 +200,7 @@ const FRICTION = 0.35;    // of the speed along the surface, lost at full severi
 const CRASH_SPEED = 2;    // closing speed above which a contact hurts and knocks
 const RAMMER_TRIGGER = 6;
 const RAMMER_BLAST_RADIUS = 14;
-const RAMMER_BLAST_DAMAGE = 40;
+export const RAMMER_BLAST_DAMAGE = 40;
 const BODY_CONTACT_DPS = 30;
 const STAR_HEAT_DPS = 8;
 const BOUNDARY_TURN_RATE = 2.5;
@@ -228,7 +228,7 @@ const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 2.5 }
 const isLob = (o) => o.kind === 'glob' && o.blast > 0;
 const lobScale = (o) => (isLob(o) ? ACID_LOB.size : 1);
 const shootReach = (o) => SHOOT_REACH[o.kind] * lobScale(o);
-const SNIPE_DAMAGE = 30;       // a sniper's beam (times the sector's damage scale)…
+export const SNIPE_DAMAGE = 30; // a sniper's beam (times the sector's damage scale)…
 const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
 const TOWER_DAMAGE = 34;       // …and its beam burns a ship on it once a shot for this (times the sector's damage scale),
@@ -239,7 +239,7 @@ export const PD_TURN = 0.25;   // …once it has been turned to it this long (it
 const DOME_CLEAR = 10;         // a city's buildings keep this far out of a dome…
 const PLAZA = 60;              // …and this far from a generator
 const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
-const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
+export const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
 const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
 const MORTAR_SPREAD = 50;      // …within this of the mortar,
@@ -262,7 +262,7 @@ const EGG_SPREAD = (25 * Math.PI) / 180;
 /** …hatching this long after it is lobbed, unless shot first, into this many spores (those there is room for). */
 export const EGG_HATCH = 1.5;
 export const EGG_SPORES = 2;
-const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
+export const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
 export const FLARE_STAGGER = 0.12; // a press releases its flares one after another, this many seconds apart…
 const FLARE_THROW = 40;        // …each leaving the ship's tail at this speed (the ship's own is not added: they fall behind)…
 const FLARE_SPLAY = 20;        // …straight back, turned this many degrees to the left and the right in turn…
@@ -288,7 +288,7 @@ const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
 const isCreature = (role) => ROLE_STATS[role].creature === true; // a creature palette, not a raider's; floats on a surface
 const LATCH_GAP = 1;           // a leech this close to the hull latches on
-const LEECH_DRAIN = 10;        // per second, a latched leech's drain on the shield…
+export const LEECH_DRAIN = 10; // per second, a latched leech's drain on the shield…
 const LEECH_BITE = 3;          // …and on the hull once the shield is gone (times the sector's damage scale)
 const SHAKE_TIME = 0.5;        // seconds of boost that throw a leech off…
 const SHED_SPEED = 50;         // …flung away this fast,
@@ -296,19 +296,19 @@ const SHED_STUN = 1.5;         // …stunned this long,
 const RELATCH = 4;             // …and unable to latch again for this long
 const RING_MAX = 110;          // a jelly's shock ring grows to this radius…
 const RING_SPEED = 70;         // …at this speed,
-const RING_DAMAGE = 12;        // …hitting once (times the damage scale) as it passes within the ship's radius plus RING_BAND,
+export const RING_DAMAGE = 12; // …hitting once (times the damage scale) as it passes within the ship's radius plus RING_BAND,
 const RING_BAND = 3;
 const RING_SHOVE = 35;         // …and shoving it outward this fast
 export const BROOD = 3;        // a jelly bursts into this many spores…
 const BROOD_SPEED = 25;        // …thrown out this fast
 const BROOD_RISE = 1.5;        // a ground target's brood is thrown up, within asin(1 / 1.5) (about 42°) of the sky's up
 const SPORE_POP = 2;           // a spore this close to the hull pops…
-const SPORE_DAMAGE = 8;        // …for this (times the damage scale)
+export const SPORE_DAMAGE = 8; // …for this (times the damage scale)
 const MIMIC_WAKE = 130;        // a dormant mimic wakes when the player comes this close
 const LURK_NEAR = 250, LURK_FAR = 400; // a mimic lurks this far ahead of the player…
 const LURK_CONE = 40 * Math.PI / 180;  // …within this of their heading
 const BITE_GAP = 2;            // a lunging mimic this close to the hull bites…
-const BITE_DAMAGE = 16;        // …for this (times the damage scale)…
+export const BITE_DAMAGE = 16; // …for this (times the damage scale)…
 const BITE_SHOVE = 30;         // …shoving the player this fast
 export const VEIL_NEAR = 90;   // a veiled veilwing this close to the player shows itself
 const RAKE_GAP = 2;            // a raking veilwing this close to the hull rakes it, once a pass…
@@ -1230,22 +1230,22 @@ export function createSim({
     if (t.id !== fl.targetId) return false;
     return fl.threat ? fl.owner !== 'enemy' && threatens(t) : strikeable(fl, t);
   }
-  /** How many live flares hold `t` as their threat. */
-  function takers(t) {
-    taking.t = t;
-    taking.n = 0;
-    sim.flares.forEachAlive(countTaker);
-    return taking.n;
-  }
-  const taking = { t: null, n: 0 }; // takers' count (a fixed function and record: nothing allocated per call)
-  function countTaker(fl) {
-    if (fl.threat && fl.target === taking.t) taking.n++;
+  /**
+   * How many live flares hold each threat, counted once a step as the flares pick (see aimFlares) and kept as they
+   * take and drop threats: one pass over the flares, not one for every threat each flare weighs.
+   */
+  const held = new Map();
+  const takers = (t) => held.get(t) ?? 0;
+  function countHeld(fl) {
+    if (fl.threat) held.set(fl.target, takers(fl.target) + 1);
   }
   /** Flare `fl` flies at `t` (a missile, known by its serial, or a ship, by its id), as a threat or a strike. */
   function aimAt(fl, t, threat) {
+    if (fl.threat) held.set(fl.target, takers(fl.target) - 1);
     fl.target = t;
     fl.targetId = t.flight ? t.id : t.serial;
     fl.threat = threat;
+    countHeld(fl);
   }
 
   const _missiles = []; // this step's live homing missiles, for the flares
@@ -1257,6 +1257,7 @@ export function createSim({
    * its target's lead point; one with nothing slows.
    */
   function aimFlares() {
+    held.clear(); // last step's count goes, so it keeps no gone missile or ship
     if (sim.flares.activeCount === 0) return;
     _missiles.length = 0;
     sim.ordnance.forEachActive(gatherMissile);
@@ -1266,9 +1267,12 @@ export function createSim({
   function gatherMissile(o) {
     if (o.kind === 'missile' && o.target) _missiles.push(o);
   }
-  /** A flare that no longer holds its target lets it go. */
+  /** A flare that no longer holds its target lets it go; one that holds a threat is counted. */
   function dropLost(fl) {
-    if (holds(fl)) return;
+    if (holds(fl)) {
+      countHeld(fl);
+      return;
+    }
     fl.target = null;
     fl.targetId = -1;
     fl.threat = false;
@@ -2934,14 +2938,15 @@ export function createSim({
 
   /**
    * An ovarch lobs a clutch of EGG_CLUTCH eggs (those that keep it under EGG_MAX in flight) from its vent, each to hatch
-   * EGG_REACH off within EGG_SPREAD of the line to the player (or the way it faces, with none), all from its own
-   * stream: launched at the speed the mines' drag slows to reach there EGG_HATCH later, as it hatches (see hatchEgg).
+   * EGG_REACH off within EGG_SPREAD of the line to the player as the enemies see them (see enemyAim; or the way it
+   * faces, with no player), all from its own stream: launched at the speed the mines' drag slows to reach there
+   * EGG_HATCH later, as it hatches (see hatchEgg).
    */
   function layClutch(ship) {
     let live = 0;
     sim.ordnance.forEachActive((o) => { if (o.kind === 'egg' && o.source === ship.id) live++; });
     const from = ventOf(ship, new Vector3()), aim = new Vector3(), off = new Vector3();
-    if (player.alive) aim.copy(player.flight.position).sub(from).normalize();
+    if (player.alive) aim.copy(enemyAim(sim).position).sub(from).normalize();
     else forwardOf(ship.flight.quaternion, aim);
     let laid = 0;
     for (let k = 0; k < EGG_CLUTCH && live + laid < EGG_MAX; k++) {

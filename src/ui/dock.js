@@ -21,7 +21,7 @@ import { createShowView } from '../render/show.js';
 import { encounterVariants } from '../sim/encountervariants.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, consumableSlots, editLoadout, loadoutRows } from './loadout.js';
-import { SLOT_GROUPS, blueprintSlots, bossPhases, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, pinLayout, stepVariant, tabStep, variantBar, viewAfter } from './dockmodel.js';
+import { SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, pinLayout, stepVariant, tabStep, variantBar, viewAfter } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
@@ -298,10 +298,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     el('span', 'enc-destroyed', title, `Destroyed ${times(defeatedCount(f.id))}`);
     const traits = el('div', 'enc-traits', card);
     for (const t of f.traits) el('span', 'enc-trait', traits, t);
-    if (f.color) {
-      const chip = el('span', 'enc-color', traits, `${f.color.name} lights · ${f.color.meaning}`);
-      chip.style.setProperty('--type', `#${f.color.hex.toString(16).padStart(6, '0')}`);
-    }
+    const color = colorChip(f);
+    if (color) el('span', 'enc-color', traits, color.text).style.setProperty('--type', color.css);
     const elite = eliteBadge(f, progress.elites);
     if (elite) el('span', 'enc-trait enc-elite', traits, elite.badge);
     el('p', 'enc-desc', card, f.description);

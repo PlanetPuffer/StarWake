@@ -257,6 +257,16 @@ test('past sector 6 the creatures\' shares grow a twentieth of themselves a sect
   assert.deepEqual(roleMix(12), roleMix(6), 'no field: no creatures to grow');
 });
 
+test("the creatures grow only into the darts' and strafers' room: a growth past it takes all of it and no more", () => {
+  for (const env of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
+    const top = Object.fromEntries(roleMix(CURVE_TOP, env)), mix = Object.fromEntries(roleMix(20, env, 50));
+    assert.ok(Object.values(mix).every((p) => p >= 0), `${env}: a negative share`);
+    assert.ok(Math.abs(Object.values(mix).reduce((n, p) => n + p, 0) - 1) < 1e-9, `${env}: the odds sum to ${Object.values(mix).reduce((n, p) => n + p, 0)}`);
+    assert.ok(near(mix.dart, 0) && near(mix.strafer, 0), `${env}: darts and strafers left`);
+    for (const r of ['rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat']) assert.ok(near(mix[r], top[r]), `${env}: the ${r}s gave room`);
+  }
+});
+
 test('difficulty: the hull grows 12% a sector to sector 6 and 6% after it, to 2.5×; the damage 6% a sector to sector 6, then holds', () => {
   assert.deepEqual(difficulty(1), { hull: 1, damage: 1 });
   const d2 = difficulty(2);

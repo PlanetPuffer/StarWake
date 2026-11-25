@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
-import { ACE_THROWS, ELITE_THROWS } from '../src/sim/world.js';
+import { ACE_THROWS, ELITE_THROWS, createSim } from '../src/sim/world.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -178,6 +178,29 @@ test("with nothing of yours coming, an elite's flare strikes you, but never whil
   const cloaked = strike(true);
   assert.ok(cloaked.sim.player.cloaked, 'not cloaked: the test proves nothing');
   assert.equal(cloaked.fl.target, null, 'it sought you through your cloak');
+});
+
+test("an elite's flare never strikes you in a sandstorm, and does once you are out of it", () => {
+  const sim = createSim({ seed: 1, surface: { biome: 'desert' } });
+  sim.invincible = true;
+  const at = sim.player.flight.position.clone();
+  at.y = sim.terrain.surfaceAt(at.x, at.z) + 120;
+  sim.player.flight.position.copy(at);
+  const { e, hold } = elite(sim, 'frigate', 150, { module: 'repair' });
+  const storm = sim.hazards.storms[0];
+  for (const o of sim.hazards.storms) Object.assign(o, { x: at.x + 3000, z: at.z + 3000, vx: 0, vz: 0 });
+  Object.assign(storm, { x: at.x, z: at.z, radius: 60 }); // over the player, not the elite
+  const keep = () => {
+    hold();
+    sim.player.flight.position.copy(at);
+  };
+  const fl = sim.flares.spawn({ pos: e.flight.position.clone(), vel: new Vector3(), life: 5, owner: 'enemy', from: e, speed: 160, accel: 240, turnRate: 4, seek: 250 });
+  stamped(sim, DT, keep);
+  assert.ok(sim.player.stormed && !sim.player.cloaked, 'not stormed, or cloaked: the test proves nothing');
+  assert.equal(fl.target, null, 'it sought you in the storm');
+  storm.x += 3000;
+  stamped(sim, DT, keep);
+  assert.equal(fl.target, sim.player, 'out of the storm, it did not go for you: the test proves nothing');
 });
 
 test("an elite's flare that strikes you hurts you a modest share, scaled by the sector's damage", () => {

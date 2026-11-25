@@ -6,7 +6,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
 import { createFlares } from '../src/sim/flares.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
-import { FLARE_STAGGER, POINTS } from '../src/sim/world.js';
+import { FLARE_STAGGER, POINTS, createSim } from '../src/sim/world.js';
 import { DT, arena, controls, dartAhead, high, inRun, run, settle, shoot } from './simkit.js';
 
 const FLARES = (level = 1) => ({ moduleSlots: 1, modules: [{ id: 'flares', level }, null] });
@@ -194,6 +194,28 @@ test('each flare takes the nearest threat no other flare has taken, and doubles 
   assert.ok(third && (third.target === near || third.target === far), 'the third flare took no threat');
 });
 
+test('the flares count who holds each threat in one pass a step, not one pass for each threat a flare weighs', () => {
+  const sim = armed();
+  const at = along(sim, 0, 600);
+  for (let i = 0; i < 6; i++) {
+    const leech = sim.spawnEnemy('leech', at.clone().add(new Vector3(i * 10, 0, -100)));
+    leech.stun = 1e3;
+  }
+  for (let i = 0; i < 24; i++) sim.flares.spawn({ pos: at.clone().add(new Vector3(i, 0, 0)), vel: new Vector3(), life: 6, from: sim.player, seek: 250, speed: 160, accel: 240, turnRate: 4 });
+  const passes = () => {
+    let n = 0;
+    const each = sim.flares.forEachAlive;
+    sim.flares.forEachAlive = (fn) => (n++, each(fn));
+    run(sim, DT, () => controls(sim));
+    sim.flares.forEachAlive = each;
+    return n;
+  };
+  assert.ok(alive(sim).length === 24);
+  const n = passes();
+  assert.ok(n <= 4, `${n} passes over the flares in a step`);
+  assert.equal(new Set(alive(sim).map((f) => f.target)).size, 6, 'the flares did not spread over the six leeches');
+});
+
 test('one missile and a press: every flare out goes for it', () => {
   const sim = exposed();
   const m = enemyMissile(sim, along(sim, -200));
@@ -271,6 +293,34 @@ test('a hidden ship is never sought, even nearer than a seen one', () => {
   assert.equal(chased, false, 'a flare sought a hidden ship');
   assert.equal(hidden.dmg.hull, hidden.dmg.hullMax);
   assert.ok(seen.dmg.hull < seen.dmg.hullMax, 'the seen dart was never struck');
+});
+
+test('a ship in a sandstorm is never struck: a flare with nothing else to seek strikes it only once the storm has gone', () => {
+  const sim = createSim({ seed: 1, surface: { biome: 'desert' } });
+  sim.invincible = true;
+  const at = sim.player.flight.position.clone();
+  at.y = sim.terrain.surfaceAt(at.x, at.z) + 120;
+  const there = at.clone().add(new Vector3(0, 0, -150));
+  const dart = sim.spawnEnemy('dart', there);
+  const storm = sim.hazards.storms[0];
+  for (const o of sim.hazards.storms) Object.assign(o, { x: at.x + 3000, z: at.z + 3000, vx: 0, vz: 0 });
+  Object.assign(storm, { x: there.x, z: there.z, radius: 60 }); // over the dart, not the player
+  const fl = sim.flares.spawn({ pos: at.clone(), vel: new Vector3(), life: 6, from: sim.player, seek: 250, speed: 160, accel: 240, turnRate: 4 });
+  const step = () => {
+    sim.player.flight.position.copy(at);
+    sim.player.flight.velocity.set(0, 0, 0);
+    dart.flight.position.copy(there);
+    dart.flight.velocity.set(0, 0, 0);
+    dart.stun = 1e3;
+    fl.flight.position.copy(at);
+    run(sim, DT, () => controls(sim));
+  };
+  step();
+  assert.equal(sim.player.stormed, false, 'the player is in the storm: the test proves nothing');
+  assert.equal(fl.target, null, 'a flare sought a ship in a sandstorm');
+  storm.x += 3000;
+  step();
+  assert.equal(fl.target, dart, 'out of the storm, the dart was not sought: the test proves nothing');
 });
 
 test('nothing beyond the seek range is sought', () => {

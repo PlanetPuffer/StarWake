@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playerLook } from '../src/gen/playerlook.js';
 import { isHardware, splitHardware } from '../src/gen/hardware.js';
-import { PIN_GAP, blueprintSlots, bossPhases, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, pinLayout, slotAnchors, stepVariant, tabStep, variantBar, viewAfter } from '../src/ui/dockmodel.js';
+import { PIN_GAP, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, pinLayout, slotAnchors, stepVariant, tabStep, variantBar, viewAfter } from '../src/ui/dockmodel.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { createSim } from '../src/sim/world.js';
@@ -11,6 +11,7 @@ import { armedLoadout, buy, chooseShip, resetProgress, shipStats, startingProgre
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { KINDS } from '../src/sim/matchups.js';
+import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
 const item = (id) => ({ id, level: 1 });
@@ -249,4 +250,17 @@ test('the Shop views a ship once it is bought, and the flown ship once a reset s
   assert.equal(viewAfter('gunship', flying, reset), 'wayfarer', 'a reset sold the ship viewed: the flown one');
   assert.equal(viewAfter('wayfarer', flying, reset), 'wayfarer');
   assert.equal(viewAfter('interceptor', flying, reset), 'interceptor', 'a ship never owned stays viewed');
+});
+
+test("an entry's colour chip names its lights and what they mean, in its type colour; an entry with none has no chip", () => {
+  for (const id of ENCOUNTER_IDS) {
+    const f = encounterFacts(id), color = typeColor(id);
+    if (!color) {
+      assert.equal(colorChip(f), null, id);
+      continue;
+    }
+    assert.deepEqual(colorChip(f), { text: `${color.name} lights · ${color.meaning}`, css: `#${color.hex.toString(16)}` }, id);
+  }
+  assert.ok(ENCOUNTER_IDS.some((id) => colorChip(encounterFacts(id))?.css === '#ff3a3a'), 'no entry wears red');
+  assert.equal(colorChip({ color: { ...TYPE_COLORS.red, hex: 0x00e0ff } }).css, '#00e0ff', 'a colour with a leading zero lost a digit');
 });

@@ -162,6 +162,9 @@ export function foundLine(f) {
   return `${f.found.places.join(' · ')}${from}${f.elite ? ` · Elites from sector ${f.elite.from}` : ''}`;
 }
 
+/** An entry's colour chip (`f` from encounterFacts): its lights' name and meaning, and the colour as CSS. Null with none. */
+export const colorChip = (f) => (f.color ? { text: `${f.color.name} lights · ${f.color.meaning}`, css: `#${f.color.hex.toString(16).padStart(6, '0')}` } : null);
+
 /**
  * The Elite badge on a kit role's entry (`f` from encounterFacts), once `elites` (the record of kitted ships shot
  * down, aces too) holds one of it: the badge with the count, what its elites (and aces) carry and a tip. Null before
