@@ -354,17 +354,19 @@ test('right mouse held is the secondary trigger, and a right click unlocked asks
   assert.equal(input.secondary, false, 'losing focus lets go of the trigger');
 });
 
-test('1, 2 and 3 select slots 0–2, handed over once', () => {
+test('1 to 4 select slots 0–3, handed over once', () => {
   const { win, canvas } = fakeBrowser();
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
   input.active = true;
   const aim = createAimFrame();
-  assert.equal(controlsFromInput(input, aim, armed(3), TUNING_DEFAULTS, DT).select, null);
-  for (const [code, slot] of [['Digit1', 0], ['Digit2', 1], ['Digit3', 2]]) {
+  assert.equal(controlsFromInput(input, aim, armed(4), TUNING_DEFAULTS, DT).select, null);
+  for (const [code, slot] of [['Digit1', 0], ['Digit2', 1], ['Digit3', 2], ['Digit4', 3]]) {
     key(win, code);
-    assert.equal(controlsFromInput(input, aim, armed(3), TUNING_DEFAULTS, DT).select, slot, code);
-    assert.equal(controlsFromInput(input, aim, armed(3), TUNING_DEFAULTS, DT).select, null, `${code} handed over twice`);
+    assert.equal(controlsFromInput(input, aim, armed(4), TUNING_DEFAULTS, DT).select, slot, code);
+    assert.equal(controlsFromInput(input, aim, armed(4), TUNING_DEFAULTS, DT).select, null, `${code} handed over twice`);
   }
+  key(win, 'Digit5');
+  assert.equal(controlsFromInput(input, aim, armed(4), TUNING_DEFAULTS, DT).select, null, 'no fifth slot');
 });
 
 test('a number key picks the secondary in that loadout slot, and an empty slot picks nothing', () => {
@@ -409,13 +411,15 @@ test('one wheel gesture is one step: a swipe of many small deltas moves the sele
   assert.equal(select(), 1, 'three lines (a Firefox notch) completes the step');
 });
 
-test('Shift+1 is not a slot selection, and keys and the wheel do nothing off the flight screen', () => {
+test('Shift+1 and Shift+4 are no slot selection, and keys and the wheel do nothing off the flight screen', () => {
   const { win, canvas } = fakeBrowser();
   const input = createInput(canvas, { tuning: TUNING_DEFAULTS, aim: createAimFrame() });
   const aim = createAimFrame();
   input.active = true;
-  key(win, 'Digit1', { shiftKey: true });
-  assert.equal(controlsFromInput(input, aim, armed(3, 2), TUNING_DEFAULTS, DT).select, null);
+  for (const code of ['Digit1', 'Digit4']) {
+    key(win, code, { shiftKey: true });
+    assert.equal(controlsFromInput(input, aim, armed(4, 2), TUNING_DEFAULTS, DT).select, null, `Shift+${code}`);
+  }
   input.active = false;
   key(win, 'Digit2');
   wheel(win, 120, 1000);

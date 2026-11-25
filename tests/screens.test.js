@@ -8,7 +8,7 @@ const summary = (over = {}) => ({
 });
 
 test("the controls list names the module keys of every slot a ship has, and the consumables' keys", () => {
-  assert.deepEqual(controlKeys(), { modules: 'Q / E', consumables: 'F / R' });
+  assert.deepEqual(controlKeys(), { modules: 'Q / E / C', consumables: 'F / R' });
 });
 
 test('the run summary lists the score, best, sectors, kills and the credits with their breakdown', () => {

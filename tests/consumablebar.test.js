@@ -144,3 +144,11 @@ test("the row's flash for a use is styled only on the row, so no other rule (a h
   assert.ok(styling.length > 0, 'the flash is styled');
   assert.deepEqual(styling.filter((s) => s !== `.supplies.${SUPPLY_FLASH}`), []);
 });
+
+test('a three-kind ship drops a fourth kind at launch; the Tender takes four kinds of up to 4', () => {
+  const stock = { repairkit: 9, scanner: 9, decoy: 9, shieldcell: 9 };
+  const l = mergeLoadout({ consumables: ['repairkit', 'scanner', 'decoy', 'shieldcell'] });
+  const flying = (ship) => launchCarry({ ...startingProgress(1), stock, ship }, l);
+  assert.deepEqual(flying('wayfarer'), carry(['repairkit', 3], ['scanner', 3], ['decoy', 3]));
+  assert.deepEqual(flying('tendership'), carry(['repairkit', 4], ['scanner', 4], ['decoy', 4], ['shieldcell', 4]));
+});
