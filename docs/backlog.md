@@ -18,6 +18,21 @@ it), and add new deferred findings here in the PR that defers them.
   quad. Its outer barrels sit about 2.8 to the side of the mount's centre, against a player radius of about 2.84; the
   hit radius (0.9 of the radius plus the bolt's) still takes them. Test the miss against the hit radius instead.
 
+
+## Aimed guns, part 3 (the gunboat, the launch tubes, the drone)
+
+- **Owner's call: the gunboat's close-range threat.** Close in, it now lands 30 to 40% fewer hits: its domes cannot fire
+  through the hull at a player under a banking gunboat, as its old guns did. Far off it is unchanged. Win it back
+  through its fire interval or bolt damage if wanted; the numbers are in the aimed guns spec's "Built: PR 3".
+- The bosses' turrets and batteries, the ringfort's cannons and the ground guns still turn in the AI's pass, before
+  their ship moves, so a boss turning under them carries their barrels a little off their aim by the time they fire.
+  It is well under a player's width at a boss's turn rates. Move them to `aiGuns` (ai.js), as the gunboat's domes are,
+  and re-pin the traces that moves.
+- `tests/raiderguns.test.js` holds the gunboat still in every test. Add a deliberate test that a gunboat flying beside
+  the player still fires (the harness shows it does).
+- In `tests/raiderguns.test.js` and `tests/dreadnought.test.js` the `kick > 0` and `kick < 0` checks only read the plan's
+  constants, and the mouths-at-`gunPoint` check holds by construction. Drop them or check the drawn pose.
+- The fixed-mount check is written twice, in `tests/pivotplans.test.js` and inline in `tests/pivotview.test.js`.
 ## Bosses rework, part 2 (the leviathan)
 
 - The coil band ("at least as much hull to the body and the cloud in phase 3 as in phase 2") holds near zero, 0.3

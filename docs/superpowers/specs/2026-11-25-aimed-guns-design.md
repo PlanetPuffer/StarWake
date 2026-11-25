@@ -256,3 +256,72 @@ Rulings:
   point defense's two tests allow for the turn. The surface fliers' pinned trace (`tests/wing.test.js`) is re-pinned:
   the ground guns' spread draws now fall elsewhere.
 
+## Built: PR 3
+
+The gunboat's domes, the frigate's pods, the dreadnought's tubes and the drone:
+
+| Mount | Yaw | Pitch | Rate (yaw, pitch rad/s) | Kick |
+|---|---|---|---|---|
+| Gunboat dome (two a ship, twin barrels each) | free | -20° to 90° | 1.4, 1 | 0.2 |
+| Frigate pods (one fixed mount for both) | fixed | fixed | none | 0.15 |
+| Dreadnought hatches (one fixed mount, facing up) | fixed | fixed | none | -0.3: they pop out |
+
+The drone's bolt leaves DRONE_RADIUS ahead of it along the shot; it faces its target, so that is its nose.
+
+Numbers, before (`origin/main` 0abf48d) and after. The raiders have no fight harness in the tests, so these come from
+scripted runs: each raider flies its own AI at a player circling for 40 s, the player's shield off so that every hit
+counts. For the gunboat, two set-ups over 24 seeds: "belt" (a sector, the boat starting 320 ahead, both designs) and
+"arena" (a quiet arena, the boat starting behind the circle).
+
+| Gunboat, the player's circle | Shots, before → after | Hits, before → after |
+|---|---|---|
+| Belt, radius 600, 50 u/s | 85.7 → 71.3 | 2.9 → 2.5 |
+| Belt, radius 150, 70 u/s | 109.3 → 94.5 | 7.5 → 5.3 |
+| Arena, radius 600, 50 u/s | 85.5 → 75.7 | 1.5 → 1.8 |
+| Arena, radius 150, 70 u/s | 99.1 → 86.0 | 7.5 → 4.6 |
+
+| Frigate (six seeds), the player's circle | Missiles, before → after | Damage, before → after |
+|---|---|---|
+| Radius 600, 50 u/s | 12.0 → 12.0 | 72 → 72 |
+| Radius 150, 70 u/s | 12.3 → 12.3 | 150 → 126 |
+
+The dreadnought's harness (`tests/dreadnoughtfight.test.js`), whose bands all pass in both:
+
+| Pilot, phase | Damage taken, before → after | Missile hits, before → after |
+|---|---|---|
+| Strafer 1 / 2 / 3 | 229 / 506 / 701 → 229 / 497 / 692 | 0 / 12.0 / 15.0 → 0 / 11.5 / 14.5 |
+| Ace 1 / 2 / 3 | 12 / 29 / 21 → 12 / 16 / 24 | 0 / 1.0 / 0 → 0 / 0.3 / 0 |
+
+Far off, the gunboat lands about as many hits as before. Close in, it lands 30 to 40% fewer. I tried each cause on the
+close circles:
+
+- Turning: with near-instant domes (20 rad/s) it lands 5.9 and 5.4, so the turn rate costs it about 0.6 to 0.8 hits.
+- The floor: with instant domes and no floor it lands 7.5 and 7.1, as before. The rest of the loss is the -20° floor.
+  A gunboat banking round a close player often has them under its deck, and the old guns fired through the hull at
+  them. A gun whose shots leave its barrel cannot.
+
+Whether to win that threat back is the owner's call, through the gunboat's fire interval or its bolt damage, not its
+turn rate. It is in `docs/backlog.md`. The frigate's and the dreadnought's missiles take an arc out of their tubes and
+land a little less often.
+
+Rulings:
+
+- The gunboat's domes elevate to 90°, not the designed 80°: PR 1's rule, no blind spot overhead.
+- The domes' barrels sit high on the dome (0.35 over the deck) and reach 0.65 from its centre. A monitor's domes are
+  0.27 of its length apart. So at every turn in their limits the barrels clear the deck, the other dome and the bridge,
+  with the designed -20° floor kept.
+- `track` turns every mount a ship has, each from its own centre, and returns the next gun's angle left; it takes
+  what to aim at (the gunboat's quarry, a wingman or the freighter when it has one). The domes turn whenever the
+  gunboat sees its quarry, so they come into range already turned, and fire only inside GUNBOAT_RANGE.
+- The gunboat's domes turn and decide to fire in a pass of their own (`aiGuns`), after every ship has flown its step
+  and just before they fire. Turned in the AI's pass, before its flight, a hull turning hard under them carried their
+  barrels about 1° off their aim by the time the shot left. The bosses' turrets and the ground guns still turn in the
+  AI's pass. A ground gun never moves, and a boss turns slowly enough that the error is well under a player's width.
+  This is in `docs/backlog.md`.
+- With the gunboat's domes on mounts, no controls carry `aim`, so `fireEnemy` no longer takes one: a gun on a mount
+  fires along its barrel, and any other along the nose.
+- Every enemy missile launcher now sits on a mount, so the launch path's fan toward the prey (and `ENEMY_MISSILE`'s
+  `spread`) is gone.
+- A bastion's one mirrored dome became two explicit domes, one each side, so each turns on its own.
+- The no-wing quarry trace (`tests/wing.test.js`) is re-pinned. The gunboat fires fewer shots, so the rolls drawn after
+  its spread draws (the strafer's orbit timers) fall elsewhere. The gunboat's own flight is unchanged.

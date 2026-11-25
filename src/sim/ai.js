@@ -7,10 +7,10 @@
 // at you to latch on, Spore jellies drift near and pulse, Spores home in, and Mimic rocks sit still until they wake,
 // then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
 // sends spores, a shield generator only waits to be destroyed.
-// Controls may carry `aim` (a world direction the guns fire along instead of the nose: a gunboat's) and `act` (a
-// role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
-// hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike` and `spit`, a jelly's `pulse`, a hive's
-// `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`).
+// Controls may carry `act` (a role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a
+// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike` and `spit`, a
+// jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
+// its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
@@ -784,20 +784,39 @@ function shielder(ship, sim) {
   return flyTo(ship, sim, _way, ROLE_STATS.shielder.flight);
 }
 
-/** A gunboat holds station off its quarry's side; its turrets fire at the quarry's lead point wherever its nose points. */
+/** A gunboat holds station off its quarry's side; its domes are its guns pass's (see gunboatGuns). */
 function gunboat(ship, sim) {
-  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
+  const ai = ship.ai, t = quarry(ship, sim);
   playerFrame(t, ai.axis);
   _way.copy(t.position).addScaledVector(_right, GUNBOAT_SIDE * ai.side);
-  const c = flyTo(ship, sim, _way, ROLE_STATS.gunboat.flight, 2);
-  const dist = t.position.distanceTo(f.position);
-  if (!visible(sim, ship) || dist > GUNBOAT_RANGE) return c;
-  _rel.copy(t.velocity).sub(f.velocity);
-  if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
-  return { ...c, fire: true, aim: ai.turret.copy(_aim).sub(f.position).normalize() }; // its own vector: controls outlive this call
+  return flyTo(ship, sim, _way, ROLE_STATS.gunboat.flight, 2);
 }
 
-/** A pinned part's controls when it does nothing: it never flies, so only `fire`, `aim` and `act` matter. */
+/**
+ * A gunboat's domes: while it sees its quarry they turn after its lead, wherever its nose points, and inside its range
+ * it fires once its next barrel is on it.
+ */
+function gunboatGuns(ship, sim, dt) {
+  if (!visible(sim, ship)) return false;
+  const t = quarry(ship, sim), left = track(ship, sim, dt, t);
+  return t.position.distanceTo(ship.flight.position) <= GUNBOAT_RANGE && left < ON_AIM;
+}
+
+/** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's domes. */
+const GUNS = { gunboat: gunboatGuns };
+
+/**
+ * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks
+ * once every ship has flown, just before they fire: so a mount turns on its ship's pose as the shot leaves, and a hull
+ * turning under it takes nothing off its aim. A stunned ship, or one still jumping in, turns nothing and holds fire.
+ */
+export function aiGuns(ship, sim, dt) {
+  const guns = GUNS[ship.role];
+  if (!guns) return null;
+  return ship.stun <= 0 && !arriving(ship) && guns(ship, sim, dt);
+}
+
+/** A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. */
 const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its mounted guns: each along its own barrel
 const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
@@ -1217,16 +1236,22 @@ function sights(ship, sim, up, range, minDot) {
 }
 
 /**
- * Turn the mount of `ship`'s next gun (see pivots.js) for `dt` toward the player's lead from the mount's centre (or
- * the player, with none to be had): from its yaw axis, so a player straight over it holds its yaw, and its guns side
- * by side share one aim. Returns the angle left between its barrel and that aim.
+ * Turn each of `ship`'s mounts (see pivots.js) for `dt` toward the lead on `t` (the player, by default) from the
+ * mount's centre (or on `t` itself, with no lead to be had): from its yaw axis, so a player straight over it holds its
+ * yaw, and its guns side by side share one aim. Returns the angle left between the barrel of its next gun's mount and
+ * that mount's aim (Infinity if that gun is on none).
  */
-function track(ship, sim, dt) {
-  const f = ship.flight, t = target(sim), k = pivotOf(ship.plan, ship.gunIndex % ship.plan.guns.length);
-  const from = pivotPoint(ship, k, _c);
-  _rel.copy(t.velocity).sub(f.velocity);
-  if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
-  return turnPivot(ship, k, _aim.sub(from).normalize(), dt);
+function track(ship, sim, dt, t = target(sim)) {
+  const next = pivotOf(ship.plan, ship.gunIndex % ship.plan.guns.length);
+  _rel.copy(t.velocity).sub(ship.flight.velocity);
+  let left = Infinity;
+  for (let k = 0; k < ship.pivots.length; k++) {
+    const from = pivotPoint(ship, k, _c);
+    if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
+    const off = turnPivot(ship, k, _aim.sub(from).normalize(), dt);
+    if (k === next) left = off;
+  }
+  return left;
 }
 
 /** A hangar bay launches fighters every launch gap of its carrier's phase, while fewer than CARRIER_FIGHTERS of them fly. */
@@ -1616,7 +1641,7 @@ function roleState(role, rng) {
   if (role === 'sniper') return { mode: 'move', timer: rng.range(2, 4), charge: 0, locked: false, reach: 0, aim: new Vector3(0, 0, -1), side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'minelayer') return { mode: 'run', timer: RUN_UP, gap: 0, side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'frigate') return { timer: rng.range(2, 4), axis: randomUnit(rng, new Vector3()) };
-  if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()), turret: new Vector3() };
+  if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'shielder') return { warding: false };
   if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()) };
   if (role === 'dreadnought') {

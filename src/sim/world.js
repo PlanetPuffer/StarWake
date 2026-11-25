@@ -8,6 +8,7 @@ import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
+import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { isEncounter } from './encounters.js';
 import { bossParts, mountOn, trailLength } from './bossparts.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
@@ -23,7 +24,7 @@ import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, s
 import { createProjectiles } from './projectiles.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
@@ -268,7 +269,7 @@ const EGG_SPREAD = (25 * Math.PI) / 180;
 /** …hatching this long after it is lobbed, unless shot first, into this many spores (those there is room for). */
 export const EGG_HATCH = 1.5;
 export const EGG_SPORES = 2;
-export const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 }); // spread: degrees off its line to its prey
+export const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18 });
 const RAIL_SPREAD = 4; // a missile off a launcher's rail (on a gun mount) leaves within this many degrees of along it
 export const FLARE_STAGGER = 0.12; // a press releases its flares one after another, this many seconds apart…
 const FLARE_THROW = 40;        // …each leaving the ship's tail at this speed (the ship's own is not added: they fall behind)…
@@ -1616,8 +1617,9 @@ export function createSim({
 
   /**
    * The wingman drone, while its module runs: it keeps station beside the player (moving with them and easing
-   * onto the station point) and fires player bolts at the player's target, led, when it is in range. It holds
-   * fire while the player is cloaked. Nothing hits it and it hits nothing but with its bolts.
+   * onto the station point) and fires player bolts at the player's target, led, when it is in range: from its nose,
+   * DRONE_RADIUS ahead of it along the shot (it faces its target). It holds fire while the player is cloaked. Nothing
+   * hits it and it hits nothing but with its bolts.
    */
   function stepDrone(dt) {
     const d = sim.drone;
@@ -1647,8 +1649,9 @@ export function createSim({
     if (leadTarget(d.pos, t.flight.position, _rel, tuning.boltSpeed, _gunLead)) _n.copy(_gunLead).sub(d.pos).normalize();
     else _n.copy(t.flight.position).sub(d.pos).normalize();
     _w.copy(_n).multiplyScalar(tuning.boltSpeed).add(d.vel);
-    if (sim.projectiles.spawn({ pos: d.pos, vel: _w, damage: st.damage, owner: 'player', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: kindOf('drone') })) {
-      emit({ type: 'shot', owner: 'player', id: -1, drone: true, pos: d.pos.clone(), dir: _n.clone() });
+    _v.copy(d.pos).addScaledVector(_n, DRONE_RADIUS);
+    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: st.damage, owner: 'player', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: kindOf('drone') })) {
+      emit({ type: 'shot', owner: 'player', id: -1, drone: true, pos: _v.clone(), dir: _n.clone() });
     }
   }
 
@@ -2881,17 +2884,17 @@ export function createSim({
   }
 
   /**
-   * An enemy's shot from its next gun, along that gun's mount's barrel if it is on one, else along `aim` (a
-   * turret's) or its nose, spread a little: a bolt (at its role's `boltSpeed` and `spread` where it has them), or
-   * with `shot` (its kit primary's) that gun's bolt, slug or pellets (see fireKit). A rail slug spreads as a bolt does
+   * An enemy's shot from its next gun, along that gun's mount's barrel if it is on one, else along its nose, spread a
+   * little: a bolt (at its role's `boltSpeed` and `spread` where it has them), or with `shot` (its kit primary's) that
+   * gun's bolt, slug or pellets (see fireKit). A rail slug spreads as a bolt does
    * (unspread, it never missed); its glint is the warning. A mount that fires is stamped with the time (its kick).
    */
-  function fireEnemy(ship, aim, shot = null) {
+  function fireEnemy(ship, shot = null) {
     const f = ship.flight, g = ship.gunIndex++ % ship.plan.guns.length, k = pivotOf(ship.plan, g);
     muzzle(ship, g, _v);
     const stats = ROLE_STATS[ship.role];
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1);
-    spreadDirection(k >= 0 ? barrel(ship, k, _n) : aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
+    spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, rng, _n);
     let fired;
     if (shot) fired = fireKit(ship, _v, _n, shot);
     else {
@@ -3016,8 +3019,9 @@ export function createSim({
 
   /**
    * An enemy's homing missiles, one from each of its launchers, at its quarry: its side quarry (the decoy, a wingman
-   * or the freighter), else the player. One off a mount's rail (a battery's) leaves along the rail, kicking it; any
-   * other leaves fanned out toward the quarry. The launch flashes at each mouth.
+   * or the freighter), else the player. Every launcher sits on a mount (a battery's rails, a frigate's pods, a
+   * dreadnought's tubes), so each missile leaves along its rail or tube within RAIL_SPREAD, kicking it, and the launch
+   * flashes at each mouth.
    */
   function launchEnemyMissiles(ship) {
     const item = actItem(ship);
@@ -3037,10 +3041,8 @@ export function createSim({
     for (let g = 0; g < guns; g++) {
       mouths.push(muzzle(ship, g, _from).clone());
       const k = pivotOf(ship.plan, g);
-      if (k >= 0) {
-        spreadDirection(barrel(ship, k, _dir), RAIL_SPREAD, rng, _dir);
-        ship.pivots[k].fired = sim.time;
-      } else spreadDirection(_dir.copy(prey.flight.position).sub(_from).normalize(), m.spread, rng, _dir);
+      spreadDirection(barrel(ship, k, _dir), RAIL_SPREAD, rng, _dir);
+      ship.pivots[k].fired = sim.time;
       sim.ordnance.spawn({
         kind: 'missile', pos: _from, vel: _dir.multiplyScalar(m.speed), damage: m.damage * sim.difficulty.damage, life: m.life,
         turnRate: m.turnRate, speed: m.speed, target: prey, targetId: prey.id, owner: 'enemy', source: ship.id,
@@ -4848,14 +4850,14 @@ export function createSim({
     aimAtTarget(controls.aimDir, shot.speed);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
-      const c = enemyControls[i], kit = e.kit, gun = kitGun(e);
+      const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = aiGuns(e, sim, dt) ?? c.fire;
       if (kit?.glint > 0 && (e.stun > 0 || !visible(sim, e))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible)
-      if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, c.aim, gun); // a rail slug, its glint over
-      if (trigger(e, c.fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt)) { // a rail's next glint waits for its slug
+      if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, gun); // a rail slug, its glint over
+      if (trigger(e, fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt)) { // a rail's next glint waits for its slug
         if (kit?.primary?.id === 'rail') {
           kit.glint = RAIL_GLINT;
           emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
-        } else fireEnemy(e, c.aim, gun);
+        } else fireEnemy(e, gun);
       }
       if (c.act && e.alive) ACTS[c.act](e, dt);
       if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
