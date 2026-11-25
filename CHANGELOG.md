@@ -1270,7 +1270,7 @@ All notable changes to Starwake are recorded here. The format follows
   generator, missile battery, beam tower, mortar, point defense, radar dish or
   hive glowed in a random raider or creature light, which could be a type's
   colour (a flak gun glowing dart-red). Their lights are now white, salmon,
-  rose, indigo, cyan, teal or sea green, clear of every type colour, your
+  rose, indigo, cyan, aqua, teal or sea green, clear of every type colour, your
   wing's blue and your own ship's lights.
 - **No hitch at the first rock in an asteroid field.** The rocks' shader was
   built on the frame they first drew, not when the sector loaded, which could

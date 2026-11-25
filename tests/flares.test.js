@@ -6,8 +6,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
 import { createFlares } from '../src/sim/flares.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
-import { FLARE_STAGGER, POINTS } from '../src/sim/world.js';
-import { createSim } from '../src/sim/world.js';
+import { FLARE_STAGGER, POINTS, createSim } from '../src/sim/world.js';
 import { DT, arena, controls, dartAhead, high, inRun, run, settle, shoot } from './simkit.js';
 
 const FLARES = (level = 1) => ({ moduleSlots: 1, modules: [{ id: 'flares', level }, null] });
@@ -195,7 +194,7 @@ test('each flare takes the nearest threat no other flare has taken, and doubles 
   assert.ok(third && (third.target === near || third.target === far), 'the third flare took no threat');
 });
 
-test('the flares count who holds each threat once a step, not once a flare a threat: the work stays linear', () => {
+test('the flares count who holds each threat in one pass a step, not one pass for each threat a flare weighs', () => {
   const sim = armed();
   const at = along(sim, 0, 600);
   for (let i = 0; i < 6; i++) {

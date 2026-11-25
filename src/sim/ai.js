@@ -1096,13 +1096,13 @@ function fortCannon(ship, sim, may, dt) {
 }
 
 /**
- * Aim a ringfort's cannon: the cap on the side of its middle plane where the player's intercept lies (`ai.cap`: 0 the
- * upper, the upper too for one in the plane; led from the core's middle, or the player with none to be had) turns on
- * the player's intercept at CORE_FLAK.speed from its muzzle, or on the player with none to be had, dipping at most its
- * `droop` below its cap's face (`ai.aims[cap]`, a direction in the fort's own frame; the other cap holds its last). The
- * shell leaves the muzzle, its `barrel` along the aim from the pivot: as if it had left the pivot `head` sooner, at the
- * player as they were then, so the intercept is led from the pivot. `ai.burst` is the shell's life: its flight there,
- * at most CORE_FLAK.reach.
+ * Aim a ringfort's cannon: the cap on the side of its middle plane where the player's intercept lies, as led from the
+ * core's middle (`ai.cap`: 0 the upper, the upper too for one in the plane; by the player's own side with no lead)
+ * turns on the player's intercept at CORE_FLAK.speed from its muzzle, or on the player with none to be had, dipping
+ * at most its `droop` below its cap's face (`ai.aims[cap]`, a direction in the fort's own frame; the other cap holds its
+ * last). The shell leaves the muzzle, its `barrel` along the aim from the pivot: as if it had left the pivot `head`
+ * sooner, at the player as they were then, so the intercept is led from the pivot. `ai.burst` is the shell's life: its
+ * flight there, at most CORE_FLAK.reach.
  */
 function aimFortCannon(ship, sim) {
   const ai = ship.ai, f = ship.flight, t = target(sim), most = CORE_FLAK.reach / CORE_FLAK.speed;

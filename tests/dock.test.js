@@ -11,6 +11,7 @@ import { armedLoadout, buy, chooseShip, resetProgress, shipStats, startingProgre
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { KINDS } from '../src/sim/matchups.js';
+import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
 const item = (id) => ({ id, level: 1 });
@@ -251,8 +252,7 @@ test('the Shop views a ship once it is bought, and the flown ship once a reset s
   assert.equal(viewAfter('interceptor', flying, reset), 'interceptor', 'a ship never owned stays viewed');
 });
 
-test("an entry's colour chip names its lights and what they mean, in its type colour; an entry with none has no chip", async () => {
-  const { TYPE_COLORS, typeColor } = await import('../src/gen/palettes.js');
+test("an entry's colour chip names its lights and what they mean, in its type colour; an entry with none has no chip", () => {
   for (const id of ENCOUNTER_IDS) {
     const f = encounterFacts(id), color = typeColor(id);
     if (!color) {
