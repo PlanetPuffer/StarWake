@@ -42,8 +42,8 @@ motion (below) — and it borrows nothing another effect already uses.
 ## The look
 
 - **Shape** *(My call)*: a flat-shaded icosahedron body (radius 0.9) with six horns along ±x, ±y, ±z, open cones
-  reaching 1.9 from the centre. One merged geometry, about 240 vertices, so it stays one instanced mesh with one
-  draw call and no extra pass, as now.
+  reaching 1.9 from the centre, their open roots wholly inside the body. One merged geometry of 150 vertices (no
+  normals: it is unlit), so it stays one instanced mesh with one draw call and no extra pass, as now.
 - **Colour** *(My call)*: the geometry carries vertex colours that the instance's owner colour multiplies: the body
   facets 0.12–0.26 (a dark, shaded hull in the owner's hue, below the bloom threshold even armed), each horn running
   from that to 1.0 at its tip, so only the tips glow. No additive shell. The owner colours stay as they are (enemy
@@ -53,9 +53,9 @@ motion (below) — and it borrows nothing another effect already uses.
   its horns roll rather than spin. Arming, its tips glow steady and dim (the arming colour). Armed, they flash like a
   beacon: full for the first 0.15 s of every 0.9 s, at 35% between — a short, hard flash, where a drop's blink is an
   even, smooth fade and only near its end.
-- **The radar** *(My call)*: mines stay off. The radar design's other reason still holds — a ringfort lays 12 and a
-  mortar keeps more, and a field of mine blips would push what hunts you out of the 48-blip cap — and a mine is a
-  short-range hazard you see in the scene. Off the radar, a mine cannot read as a drop there. The backlog's
+- **The radar** *(My call)*: mines stay off. The radar design's other reason still holds — a ringfort keeps 12 or
+  more live and a mortar or tender 6 to 8, and a field of mine blips would push what hunts you out of the 48-blip
+  cap — and a mine is a short-range hazard you see in the scene. Off the radar, a mine cannot read as a drop there. The backlog's
   "then decide whether they belong on it" is decided with this PR.
 
 ## Non-goals
@@ -75,7 +75,7 @@ motion (below) — and it borrows nothing another effect already uses.
 ## Testing
 
 Pure checks in node: the mine geometry's horn tips are its furthest and brightest points and its body is dark;
-its outline is spiky where the drop's octahedron is not (furthest point over inradius); the beacon flash's duty and
-the arming glow; each owner's mine hue away from every drop hue; and the ordnance view still builds one `mine` mesh
+its outline is spiky where the drop's octahedron is not (its tips reach twice as far as any other vertex); each
+horn's open root sits inside the body, so no slit shows; the beacon flash's duty and the arming glow; each owner's mine hue away from every drop hue; and the ordnance view still builds one `mine` mesh
 with normal (not additive) blending, placed at the mine's own position (no bob). One browser check of a mine beside
 a drop.

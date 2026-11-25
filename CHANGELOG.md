@@ -10,8 +10,8 @@ All notable changes to Starwake are recorded here. The format follows
 
 - **Mines no longer look like drops.** Every mine, a minelayer's, a mortar's,
   your own and your wing's, is now a dark ball with six horns whose tips glow
-  in its owner's colour (red, teal or azure), with no halo. It hangs still
-  and rolls slowly instead of bobbing and spinning, glows steady and dim
+  in its owner's colour (red, teal or azure), with no halo. It rolls slowly
+  at full size instead of spinning and pulsing, glows steady and dim
   while it arms, and gives a short, sharp flash about once a second once
   armed. Drops keep their bright, bobbing gems. Mines stay off the radar.
 - **The leviathan fights back.** Its charge now steers for where you will be

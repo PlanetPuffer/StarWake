@@ -34,6 +34,24 @@ test("a mine's outline is horned: six tips reaching twice as far as anything els
   assert.ok(Math.max(...radii) - Math.min(...radii) < 1e-6);
 });
 
+test("a horn's root sits inside the body: no see-through slit where an open cone meets the ball", () => {
+  const pos = mineGeometry().attributes.position;
+  const body = 60; // the icosahedron's 20 facets come first in the merge
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3();
+  const planes = [];
+  for (let i = 0; i < body; i += 3) {
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+    n.subVectors(c, b).cross(a.clone().sub(b)).normalize(); // three's winding: outward
+    planes.push([n.clone(), n.dot(a)]);
+  }
+  const reach = Math.max(...vertices(mineGeometry()).map((v) => v.r));
+  for (let i = body; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    if (p.length() > reach - 1e-6) continue; // a tip
+    for (const [normal, d] of planes) assert.ok(normal.dot(p) <= d + 1e-9, `horn vertex ${i} pokes out of the body by ${(normal.dot(p) - d).toFixed(3)}`);
+  }
+});
+
 test("a mine is dark but for its horn tips: the body below the bloom even armed, only the tips at full", () => {
   const vs = vertices(mineGeometry());
   const reach = Math.max(...vs.map((v) => v.r));

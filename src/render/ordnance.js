@@ -1,7 +1,7 @@
 // What the secondaries look like: missiles (a built shape with a glowing tail, trailing smoke over a hot
-// flame), flak shells (hot tracers), mines (dark horned balls with lit tips), an ovarch's eggs and a leviathan's acid globs (instanced, synced from the
-// sim's ordnance pool each frame), lance beams that flicker and fade with a flare at each end, and rings that grow out of
-// bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
+// flame), flak shells (hot tracers), mines (dark horned balls with lit tips), an ovarch's eggs and a leviathan's
+// acid globs (instanced, synced from the sim's ordnance pool each frame), lance beams that flicker and fade with a
+// flare at each end, and rings that grow out of bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, emitAlong } from './effects.js';
@@ -24,7 +24,7 @@ export const MINE_LOOKS = {
   wing: { arming: ALLY.clone().multiplyScalar(0.4), armed: ALLY.clone().multiplyScalar(2.2) },
 };
 const MINE_BODY = 0.9;          // the body's radius…
-const MINE_HORN_BASE = 0.75;    // …each horn's base, inside it…
+const MINE_HORN_BASE = 0.6;     // …each horn's base ring, wholly inside it (its surface is 0.77 out along an axis)…
 const MINE_REACH = 1.9;         // …and its tip
 const MINE_DARK = [0.12, 0.26]; // the body facets' share of the owner colour, unlit to lit: under the bloom even armed
 const MINE_LIGHT = new THREE.Vector3(0.4, 0.8, 0.45).normalize(); // the facets' shading, baked
@@ -32,6 +32,7 @@ const MINE_TURN = 0.6;          // rad/s about a tilted axis of the mine's own: 
 const FLASH_PERIOD = 0.9;       // an armed mine flashes full for FLASH_ON s of every FLASH_PERIOD, at FLASH_REST between
 const FLASH_ON = 0.15;
 const FLASH_REST = 0.35;
+const FLASH_STAGGER = 0.29;     // s between neighbouring slots' flashes, so a field does not flash in step
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
 const GLOB = ACID.clone().multiplyScalar(1.2); // a leviathan's glob (and an ovarch's lob), wobbling as it flies
 /** The hot puff along a missile's trail, either side's: its flame, which the radar's missile blips wear too. */
@@ -99,13 +100,13 @@ export function mineGeometry() {
     return g;
   });
   const parts = [body, ...horns];
-  for (const g of parts) for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal' && key !== 'color') g.deleteAttribute(key);
+  for (const g of parts) for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'color') g.deleteAttribute(key); // unlit: no normals
   return mergeGeometries(parts);
 }
 
 /** An armed mine's flash at `time`: full for a short beat of each period, dim between; `index` keeps a field out of step. */
 export function mineFlash(time, index) {
-  const phase = (((time + index * 0.29) % FLASH_PERIOD) + FLASH_PERIOD) % FLASH_PERIOD;
+  const phase = (((time + index * FLASH_STAGGER) % FLASH_PERIOD) + FLASH_PERIOD) % FLASH_PERIOD;
   return phase < FLASH_ON ? 1 : FLASH_REST;
 }
 

@@ -407,3 +407,11 @@ it), and add new deferred findings here in the PR that defers them.
 - The decoy's harmless pop is tested before the terrain test, as the foes' hits are, so a missile whose step clips
   a rise just before reaching a decoy held low goes off at the decoy, not on the ground. Cosmetic; the foes' hits
   share the order.
+
+## Mines redraw
+
+- `tests/mines-look.test.js` compares the mine's outline against its own `OctahedronGeometry(1.3)`, not the drop's
+  real gem, so a change to the drop's shape in `render/pickups.js` would not reach it. Export the gem's geometry
+  from `pickups.js` and test against that.
+- The same file hard-codes the body's top shade (0.26, `MINE_DARK[1]`) and the bloom threshold (0.72, inline in
+  `render/renderer.js`), so a retune of either does not reach the "under the bloom" check. Export both.
