@@ -8,7 +8,7 @@ import { encounterFacts } from '../sim/encounterfacts.js';
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
-import { SHIP_IDS, TRACKS, ownsShip, shipRecord, shipStats } from '../sim/progress.js';
+import { BASE_SHIP, SHIPS, SHIP_IDS, TRACKS, ownsShip, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
 
 const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 
@@ -102,6 +102,62 @@ export function trackEffect(progress, ship, id) {
   if (level >= MAX_LEVEL) return [`${TRACKS[id].name} ${level}`, ...measures.map((m) => `${m.label} ${m.text(m.of(now))}`)].join(' · ');
   const next = shipStats(withTracks(progress, ship, { [id]: level + 1 }), ship);
   return [`${TRACKS[id].name} ${level} → ${level + 1}`, ...measures.map((m) => `${m.label} ${m.text(m.of(now))} → ${m.text(m.of(next))}`)].join(' · ');
+}
+
+/** `progress` with every track ship `id` has at its most, for what level 5 would give. */
+const maxedOut = (progress, id) => withTracks(progress, id, Object.fromEntries(trackIds(id).map((t) => [t, MAX_LEVEL])));
+
+/** The fleet's scale for each sheet row: its highest "most" (every ship maxed) and its average base. */
+const FLEET = Object.fromEntries(SHEET_STATS.map(({ stat }) => {
+  const stock = startingProgress(0);
+  return [stat, {
+    scale: Math.max(...SHIP_IDS.map((id) => shipStats(maxedOut(stock, id), id)[stat])),
+    mean: SHIP_IDS.reduce((sum, id) => sum + SHIPS[id][stat], 0) / SHIP_IDS.length,
+  }];
+}));
+
+/** A slot group's layout: what the ship comes with, to the most it can open ("1–2 secondaries", "1 module"). */
+const layoutOf = ([stock, most], one, many) => `${stock === most ? '' : `${stock}–`}${most} ${most === 1 ? one : many}`;
+
+/**
+ * Ship `id`'s sheet, as the dock draws it: its name and role; its slot layout; what it carries, where that is more than
+ * every ship's; its traits, each with its rule; its signature track and what it does; and its eight stat rows
+ * (SHEET_STATS). Each row has the ship's own multiplier (`base`), it with the levels bought (`now`: the base for a ship
+ * you do not own), with every track that raises it at level 5 (`most`), what the next level of each track that raises
+ * it would give (`next`, by track), the fleet's highest "most" and average base (`scale`, `mean`), whether the base is
+ * above that average (`above`), and `now` as a percentage of the stock Wayfarer (`value`).
+ */
+export function shipSheet(progress, id) {
+  const s = SHIPS[id];
+  const owned = ownsShip(progress, id);
+  const now = owned ? shipStats(progress, id) : null;
+  const most = shipStats(maxedOut(progress, id), id);
+  const own = trackIds(id), levels = shipRecord(progress, id).tracks;
+  const nextOf = (track) => (levels[track] >= MAX_LEVEL ? now : shipStats(withTracks(progress, id, { [track]: levels[track] + 1 }), id));
+  const rows = SHEET_STATS.map(({ stat, label, tracks }) => {
+    const base = s[stat], at = owned ? now[stat] : base;
+    const next = owned ? Object.fromEntries(tracks.filter((t) => own.includes(t)).map((t) => [t, nextOf(t)[stat]])) : {};
+    const { scale, mean } = FLEET[stat];
+    return { stat, label, base, now: at, most: most[stat], next, scale, mean, above: base > mean + 1e-9, value: percent(at) };
+  });
+  const sig = TRACKS[s.signature];
+  const does = sig.blurb.replace(/ per level\.$/, '');
+  const { carry } = most; // the same whatever the levels
+  const more = carry.kinds !== BASE_SHIP.carry.kinds || carry.each !== BASE_SHIP.carry.each;
+  return {
+    id, name: s.name, role: s.role,
+    layout: `${layoutOf(s.slots.secondary, 'secondary', 'secondaries')} · ${layoutOf(s.slots.module, 'module', 'modules')}`,
+    carry: more ? `Carries ${carry.kinds} kinds of ${carry.each}` : null,
+    traits: s.traits.map((t) => ({ name: t.name, rule: t.rule })),
+    signature: `Signature track: ${sig.name}, ${does[0].toLowerCase()}${does.slice(1)}`,
+    rows,
+  };
+}
+
+/** The Shop pane's caption: the viewed ship's name, and whether you fly it, would fly it, or do not own it. */
+export function paneCaption(progress, viewed) {
+  const state = viewed === progress.ship ? 'as it launches' : ownsShip(progress, viewed) ? 'as it would launch' : 'not owned';
+  return `${SHIPS[viewed].name} · ${state}`;
 }
 
 const keyName = (slot) => MODULE_KEYS[slot].slice(3);

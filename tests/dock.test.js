@@ -264,3 +264,79 @@ test("an entry's colour chip names its lights and what they mean, in its type co
   assert.ok(ENCOUNTER_IDS.some((id) => colorChip(encounterFacts(id))?.css === '#ff3a3a'), 'no entry wears red');
   assert.equal(colorChip({ color: { ...TYPE_COLORS.red, hex: 0x00e0ff } }).css, '#00e0ff', 'a colour with a leading zero lost a digit');
 });
+
+// ---- The ship sheet ----
+
+const SHEET = ['Hull', 'Shield', 'Speed', 'Turn', 'Boost', 'Fire rate', 'Range', 'Damage'];
+const STAT_OF = { Hull: 'hull', Shield: 'shield', Speed: 'speed', Turn: 'turn', Boost: 'boost', 'Fire rate': 'fireRate', Range: 'range', Damage: 'damage' };
+
+test('the ship sheet has its eight rows for every ship, each bar inside its scale, the base and most around now', async () => {
+  const { shipSheet } = await import('../src/ui/dockmodel.js');
+  const { SHIPS: DATA, SHIP_IDS } = await import('../src/sim/progress.js');
+  for (const id of SHIP_IDS) {
+    const sheet = shipSheet(startingProgress(1), id);
+    assert.deepEqual(sheet.rows.map((r) => r.label), SHEET, id);
+    assert.deepEqual([sheet.name, sheet.role], [DATA[id].name, DATA[id].role]);
+    for (const r of sheet.rows) {
+      assert.ok(r.base > 0 && r.base <= r.now && r.now <= r.most && r.most <= r.scale + 1e-9, `${id} ${r.label}: ${r.base} ${r.now} ${r.most} ${r.scale}`);
+      assert.equal(r.base, DATA[id][STAT_OF[r.label]], `${id} ${r.label} base`);
+      assert.ok(r.mean > 0 && r.mean <= r.scale);
+      assert.equal(r.above, r.base > r.mean + 1e-9);
+      for (const v of Object.values(r.next)) assert.ok(v >= r.now && v <= r.most + 1e-9);
+    }
+  }
+});
+
+test("the sheet's now is the flown ship's shipStats, its value a percentage of the stock Wayfarer", async () => {
+  const { shipSheet } = await import('../src/ui/dockmodel.js');
+  const p = startingProgress(1);
+  p.fleet = { wayfarer: { ...p.fleet.wayfarer, tracks: { ...p.fleet.wayfarer.tracks, engines: 3, rate: 5 } } };
+  const stats = shipStats(p);
+  const sheet = shipSheet(p, 'wayfarer');
+  for (const r of sheet.rows) assert.equal(r.now, stats[STAT_OF[r.label]], r.label);
+  const speed = sheet.rows.find((r) => r.label === 'Speed');
+  assert.equal(speed.value, '110%');
+  assert.ok(Math.abs(speed.next.engines - 1.15) < 1e-9, 'engines 4');
+  const rate = sheet.rows.find((r) => r.label === 'Fire rate');
+  assert.deepEqual([rate.value, rate.most, rate.next], ['116%', rate.now, { rate: rate.now }], 'at its most, the next level adds nothing');
+  assert.deepEqual(sheet.rows.find((r) => r.label === 'Shield').next, {}, "the Wayfarer has no track that raises its shield");
+});
+
+test("a ship you do not own shows its base as now, and its most", async () => {
+  const { shipSheet } = await import('../src/ui/dockmodel.js');
+  const sheet = shipSheet(startingProgress(1), 'gunship');
+  const hull = sheet.rows.find((r) => r.label === 'Hull');
+  assert.deepEqual([hull.base, hull.now, hull.value], [1.5, 1.5, '150%']);
+  assert.ok(Math.abs(hull.most - 1.5 * 1.6) < 1e-9, 'hull 5 adds 60%');
+  assert.ok(Math.abs(sheet.rows.find((r) => r.label === 'Shield').most - 1.2 * 1.24) < 1e-9, 'Plating raises its shield');
+});
+
+test("the sheet's header: name, role, slots, the Tender's carry, every trait with its rule, the signature track", async () => {
+  const { shipSheet } = await import('../src/ui/dockmodel.js');
+  const { SHIP_IDS } = await import('../src/sim/progress.js');
+  for (const id of SHIP_IDS) {
+    const sheet = shipSheet(startingProgress(1), id);
+    assert.ok(sheet.traits.length >= 1 && sheet.traits.every((t) => t.name && t.rule), id);
+    assert.equal(sheet.carry, id === 'tendership' ? 'Carries 4 kinds of 4' : null, id);
+  }
+  const tender = shipSheet(startingProgress(1), 'tendership');
+  assert.deepEqual(tender.traits.map((t) => t.name), ['Relay', 'Quartermaster']);
+  assert.equal(tender.layout, '1–2 secondaries · 2–3 modules');
+  assert.equal(tender.signature, 'Signature track: Workshop, −5% module cooldowns');
+  assert.equal(shipSheet(startingProgress(1), 'mattock').layout, '2–4 secondaries · 1 module');
+  assert.equal(shipSheet(startingProgress(1), 'wayfarer').signature, 'Signature track: Tractor, drops pull in from 20% further');
+});
+
+test("the pane's caption names the viewed ship and whether you fly it, own it or not", async () => {
+  const { paneCaption } = await import('../src/ui/dockmodel.js');
+  const p = { ...startingProgress(1), fleet: { ...startingProgress(1).fleet, gunship: shipRecordOf('gunship') } };
+  assert.equal(paneCaption(p, 'wayfarer'), 'Wayfarer · as it launches');
+  assert.equal(paneCaption(p, 'gunship'), 'Gunship · as it would launch');
+  assert.equal(paneCaption(p, 'nightjar'), 'Nightjar · not owned');
+});
+
+/** A bought ship's record, as buying it makes. */
+function shipRecordOf(id) {
+  const r = buy({ ...startingProgress(1), credits: 1e6, defeated: { carrier: 1, dreadnought: 1, leviathan: 1 } }, { kind: 'ship', id });
+  return r.progress.fleet[id];
+}

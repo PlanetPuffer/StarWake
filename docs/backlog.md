@@ -250,8 +250,8 @@ it), and add new deferred findings here in the PR that defers them.
   that record is ever unreadable the old fit goes to every owned ship again, ships bought since included.
   `storage.set('loadout', null)` after the first migration in `main.js` would retire it (the plan's "storage has no
   remove" was wrong: a stored null reads back as the fallback).
-- Which ship and loadout the Shop's preview shows, and its caption's three states, live in `dock.js` untested. Move
-  them into `dockmodel.js` with a test when PR 2 adds the ship sheet there.
+- Which ship and loadout the Shop's preview shows lives in `dock.js` untested (`updateLook`). Move it into
+  `dockmodel.js` with a test. (Its caption's three states moved there in Ships PR 2: `paneCaption`.)
 - `createRun`'s `ship` defaults to the Wayfarer for the many `createRun(seed)` test calls, so a new caller that
   forgets it would credit the Wayfarer's mastery. `main.js` is the only caller and passes `progress.ship`.
 
