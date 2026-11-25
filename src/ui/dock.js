@@ -243,6 +243,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
         if (c.maxLevel !== null) el('span', 'card-level', cardEl, c.level === null ? 'Locked' : `Level ${c.level}/${c.maxLevel}`);
         if (c.held !== undefined) el('span', 'card-level', cardEl, `Held: ${c.held}`);
         el('span', 'card-blurb', cardEl, c.blurb);
+        if (c.effect) el('span', 'card-effect', cardEl, c.effect);
         if (c.matchup) el('span', 'card-matchup', cardEl, c.matchup);
       }
     }

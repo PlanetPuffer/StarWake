@@ -1,14 +1,14 @@
-// The dock's pure parts: its tabs, which ship the Shop views, how each slot is named, where on your ship each open
-// slot's hardware sits (so the Loadout tab's blueprint can pin a label to it), and the Encounters tab's tiles and
-// kinds of damage.
+// The dock's pure parts: its tabs, which ship the Shop views, what a track's next level does, how each slot is named,
+// where on your ship each open slot's hardware sits (so the Loadout tab's blueprint can pin a label to it), and the
+// Encounters tab's tiles and kinds of damage.
 import { MODULE_KEYS } from '../input/input.js';
 import { loadoutRows } from './loadout.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../sim/encounters.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
-import { ITEMS } from '../sim/arsenal.js';
+import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
-import { SHIP_IDS, ownsShip } from '../sim/progress.js';
+import { SHIP_IDS, TRACKS, ownsShip, shipRecord, shipStats } from '../sim/progress.js';
 
 const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 
@@ -53,6 +53,55 @@ export function viewAfter(viewed, before, after) {
   const bought = SHIP_IDS.find((id) => ownsShip(after, id) && !ownsShip(before, id));
   if (bought) return bought;
   return ownsShip(before, viewed) && !ownsShip(after, viewed) ? after.ship : viewed;
+}
+
+/** A ship number as a percentage of the stock Wayfarer's (whose every number is 1). */
+const percent = (v) => `${Math.round(v * 100)}%`;
+
+/**
+ * The eight numbers the ship sheet shows, in its order: each its label, its value on a shipStats record (a multiple of
+ * the stock Wayfarer's) and the tracks that raise it.
+ */
+export const SHEET_STATS = [
+  { stat: 'hull', label: 'Hull', tracks: ['hull'] },
+  { stat: 'shield', label: 'Shield', tracks: ['plating'] },
+  { stat: 'speed', label: 'Speed', tracks: ['engines'] },
+  { stat: 'turn', label: 'Turn', tracks: ['engines'] },
+  { stat: 'boost', label: 'Boost', tracks: ['boost'] },
+  { stat: 'fireRate', label: 'Fire rate', tracks: ['rate'] },
+  { stat: 'range', label: 'Range', tracks: ['range'] },
+  { stat: 'damage', label: 'Damage', tracks: ['damage'] },
+].map((row) => ({ ...row, of: (s) => s[row.stat], text: percent }));
+
+/** What each signature track outside the eight raises, as its card says it. */
+const SIGNATURE_MEASURES = {
+  tractor: { label: 'Pickup reach', of: (s) => s.magnet, text: percent },
+  afterburner: { label: 'Boost speed', of: (s) => s.speed * s.boostSpeed, text: percent },
+  workshop: { label: 'Module cooldowns', of: (s) => s.modules.cooldown, text: percent },
+  baffles: { label: 'Cloak time', of: (s) => s.cloak.time, text: (v) => `+${Number(v.toFixed(2))} s` },
+  loaders: { label: 'Secondary recharge', of: (s) => s.secondaries.recharge, text: percent },
+};
+
+/** What track `id` raises: the sheet's rows it raises, then its own measure if it is a signature track outside them. */
+const measuresOf = (id) => [...SHEET_STATS.filter((row) => row.tracks.includes(id)), ...(SIGNATURE_MEASURES[id] ? [SIGNATURE_MEASURES[id]] : [])];
+
+/** `progress` with ship `ship`'s tracks set as `tracks` (`{ [id]: level }`) says, owned or not, for its numbers there. */
+export function withTracks(progress, ship, tracks) {
+  const record = shipRecord(progress, ship);
+  return { ...progress, fleet: { ...progress.fleet, [ship]: { ...record, tracks: { ...record.tracks, ...tracks } } } };
+}
+
+/**
+ * A track card's effect line: track `id` of ship `ship` at its level and the next, and what each number it raises
+ * comes to at both ("Engines 3 → 4 · Speed 110% → 115% · Turn 110% → 115%"); at its most, the level and numbers alone.
+ */
+export function trackEffect(progress, ship, id) {
+  const level = shipRecord(progress, ship).tracks[id];
+  const now = shipStats(progress, ship);
+  const measures = measuresOf(id);
+  if (level >= MAX_LEVEL) return [`${TRACKS[id].name} ${level}`, ...measures.map((m) => `${m.label} ${m.text(m.of(now))}`)].join(' · ');
+  const next = shipStats(withTracks(progress, ship, { [id]: level + 1 }), ship);
+  return [`${TRACKS[id].name} ${level} → ${level + 1}`, ...measures.map((m) => `${m.label} ${m.text(m.of(now))} → ${m.text(m.of(next))}`)].join(' · ');
 }
 
 const keyName = (slot) => MODULE_KEYS[slot].slice(3);
