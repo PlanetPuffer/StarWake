@@ -13,7 +13,7 @@ import { SALVO_FIRST, SALVO_REACH } from '../src/sim/ai.js';
 import { bossBar, incomingMissiles } from '../src/ui/hud.js';
 import { barrel, gunPoint } from '../src/sim/pivots.js';
 import { DT, arena, controls, landed } from './simkit.js';
-import { checkBoxes, pilot } from './bosskit.js';
+import { STRUCTURE, checkBoxes, pilot } from './bosskit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const total = (d) => d.hull + d.shield;
@@ -61,6 +61,39 @@ test('a dreadnought plan is a monitor or a trident, with four turrets, two vents
     checkBoxes(assert, p, `seed ${seed}`);
   }
   assert.deepEqual([...designs].sort(), ['monitor', 'trident']);
+});
+
+/** How many of a plan's parts of `kind` are drawn, mirrored ones twice. */
+const drawnOf = (plan, kind) => plan.parts.filter((x) => x.kind === kind).reduce((n, x) => n + (x.mirror ? 2 : 1), 0);
+
+test('a dreadnought is detailed: plated and seamed, two rows of windows, a bridge and a mast, and its own prow', () => {
+  const designs = new Set();
+  for (let seed = 0; seed < 30; seed++) {
+    const p = planShip(createRng(seed), 'dreadnought'), at = `seed ${seed} (${p.design})`;
+    designs.add(p.design);
+    assert.ok(p.parts.length >= 83, `${at}: ${p.parts.length} parts (33 before its detail)`);
+    assert.ok(p.parts.find((x) => x.kind === 'hull').size[2] >= 84, `${at}: a hull 56–63 long grown to 84 or more`);
+    assert.ok(drawnOf(p, 'plate') >= 12 && drawnOf(p, 'seam') >= 3, `${at}: plating and seams`);
+    assert.ok(drawnOf(p, 'eye') >= 40, `${at}: lit windows`);
+    assert.ok(drawnOf(p, 'mast') === 1 && drawnOf(p, 'antenna') >= 4 && drawnOf(p, 'dish') === 1 && drawnOf(p, 'beacon') >= 7, `${at}: its mast`);
+    assert.ok(drawnOf(p, 'tower') >= 2, `${at}: a bridge on its tower`);
+    if (p.design === 'monitor') assert.ok(p.parts.filter((x) => x.kind === 'band' && x.shape === 'ring').length >= 5, `${at}: its barrel's accelerator rings`);
+    else assert.ok(drawnOf(p, 'rib') >= 9 && drawnOf(p, 'conduit') === 2, `${at}: ribbed prongs, a conduit down each gap`);
+    for (const s of p.parts) if (STRUCTURE.has(s.kind)) assert.deepEqual(s.rot, [0, 0, 0], `${at}: its ${s.kind} is turned, but its hit box isn't`);
+  }
+  assert.deepEqual([...designs].sort(), ['monitor', 'trident']);
+});
+
+test('a vent has heat fins along its frame and a bolt at each corner; a battery is plated (or mantled) on its mount, its guns as they were', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const v = planShip(createRng(seed), 'vent');
+    assert.ok(drawnOf(v, 'heatfin') === 8 && drawnOf(v, 'bolt') === 4, v.design);
+    const b = planShip(createRng(seed), 'broadside');
+    assert.equal(b.guns.length, b.design === 'casemate' ? 3 : 2);
+    const armour = b.parts.filter((x) => x.kind === (b.design === 'casemate' ? 'plate' : 'mantlet'));
+    assert.ok(armour.length >= 1 && armour.every((x) => x.pivot === 0 && !x.elevates), `${b.design}: its armour turns with its mount`);
+    assert.ok(b.parts.filter((x) => x.kind === 'bolt').every((x) => x.pivot === undefined) && drawnOf(b, 'bolt') === 4, `${b.design}: its bolts stay on the hull`);
+  }
 });
 
 test("the batteries leave the dreadnought's hull, turrets and vents as they were for every look", () => {
