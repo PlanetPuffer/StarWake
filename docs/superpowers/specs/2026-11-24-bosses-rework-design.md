@@ -777,25 +777,26 @@ The designer's calls, approved with the document on 2026-11-24:
 
 - **The harness** (`tests/ovarchfight.test.js`, on PR 1's `fightkit.js`), at sector 6's damage scale (1.3×), 60 s a
   phase over six seeds (damage taken, hull lost, lobs that splashed the pilot of those lobbed, streams that crossed
-  it of those streamed, other hits, each a minute):
+  it of those streamed, the shoals' nips, damage from the acid cloud, other hits, each a minute; "before" had no
+  nips or cloud tallies, so its hits hold the nips):
 
-  | pilot, phase | before: taken | hull | streams | hits | after: taken | hull | lobs | streams | hits |
-  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-  | strafer 1 | 102 | 0 | 0/0 | 19.7 | 304 | 27 | 15/15 | 0/0 | 14.7 |
-  | strafer 2 | 102 | 0 | 0/0 | 19.7 | 292 | 113 | 17/17 | 0/0 | 6.7 |
-  | strafer 3 | 114 | 0 | 0/10 | 21.8 | 560 | 391 | 9/9 | 10/10 | 27.3 |
-  | far 1 | 82 | 0 | 0/0 | 15.8 | 305 | 41 | 14/15 | 0/0 | 19.7 |
-  | far 2 | 82 | 0 | 0/0 | 15.8 | 289 | 97 | 16/17 | 0/0 | 11.2 |
-  | far 3 | 91 | 0 | 0/10 | 17.5 | 244 | 0 | 8/9 | 1/10 | 21.7 |
-  | ace 1 | 16 | 0 | 0/0 | 3.0 | 10 | 0 | 0/15 | 0/0 | 1.8 |
-  | ace 2 | 11 | 0 | 0/0 | 2.2 | 2 | 0 | 0/17 | 0/0 | 0.3 |
-  | ace 3 | 62 | 0 | 0/10 | 4.5 | 7 | 0 | 0/9 | 0/10 | 1.3 |
+  | pilot, phase | before: taken | hull | streams | hits | after: taken | hull | lobs | streams | nips | cloud | hits |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | strafer 1 | 102 | 0 | 0/0 | 19.7 | 304 | 27 | 15/15 | 0/0 | 14.7 | 65 | 0 |
+  | strafer 2 | 102 | 0 | 0/0 | 19.7 | 292 | 113 | 17/17 | 0/0 | 6.7 | 73 | 0 |
+  | strafer 3 | 114 | 0 | 0/10 | 21.8 | 560 | 391 | 9/9 | 10/10 | 17.3 | 47 | 0 |
+  | far 1 | 82 | 0 | 0/0 | 15.8 | 305 | 41 | 14/15 | 0/0 | 19.7 | 51 | 0 |
+  | far 2 | 82 | 0 | 0/0 | 15.8 | 289 | 97 | 16/17 | 0/0 | 11.2 | 58 | 0 |
+  | far 3 | 91 | 0 | 0/10 | 17.5 | 244 | 0 | 8/9 | 1/10 | 20.7 | 25 | 0 |
+  | ace 1 | 16 | 0 | 0/0 | 3.0 | 10 | 0 | 0/15 | 0/0 | 1.8 | 0 | 0 |
+  | ace 2 | 11 | 0 | 0/0 | 2.2 | 2 | 0 | 0/17 | 0/0 | 0.3 | 0 | 0 |
+  | ace 3 | 62 | 0 | 0/10 | 4.5 | 7 | 0 | 0/9 | 0/10 | 1.3 | 0 | 0 |
 
   Before, the code failed the strafer, far strafer and stream-landing bands (its old spray crossed no one: "streams"
   there counts its sprays). Every band passes now: the strafer loses 177 hull a minute on average, the far strafer
   46, and the ace none. The kit gained the ovarch's ring (260), the far strafer (500), the ace's ovarch branch (a
   jink square to each new lob's line, flight along the stream's sweep axis, shooting the running fins and eggs), and
-  the `lobs`, `splashed`, `streams` and `crossed` tallies.
+  the `lobs`, `splashed`, `streams`, `crossed`, `fins` (nips) and `cloud` (damage in steps with no hit) tallies.
 - **The lob:** `ACID_LOB` in `ai.js`: first 2 s in, a 0.5 s tell, reach 650, speed 180, fuse 6, a splash of 10 over
   18, drawn twice a glob's size. It is the leviathan's `glob` with a `blast` (`isLob` in `world.js`), in the same
   pool and `MAX_GLOBS`, and it bursts through the flak shells' `burst` (kind `acid`), whether it meets the player or
@@ -822,9 +823,10 @@ The designer's calls, approved with the document on 2026-11-24:
   hurts once. The ovarch holds still through it, its maw lit. It crosses the strafer on all of its streams and the
   ace on none. The old spray (`ACID_DAMAGE`, `ACID_REACH`, `ACID_CONE`) is gone.
 - **Flares and a lob** *(My call, a ruling)*: a flare neither seeks a lob nor stops one. The flares redesign (#94)
-  has flares seek threats that home or hunt (missiles on their thrower, leeches, spores, running needlefins); a lob
-  is aimed fire, answered by a change of course or a shot. It is the leviathan's glob, which PR 2 ruled passes
-  flares, so one ordnance kind keeps one rule and the leviathan's fight doesn't move. Pinned by a test.
+  has flares seek threats that home or hunt (missiles on their thrower, leeches, spores, running needlefins), and
+  what a flare stops in passing goes by ordnance kind: enemy bolts and mines are soaked, globs, eggs and flak shells
+  are not. A lob is the leviathan's glob, which PR 2 ruled passes flares, so one ordnance kind keeps one rule and the
+  leviathan's fight doesn't move; its answer is a change of course or a shot. Pinned by a test.
 - **Its look:** a lob is the glob drawn twice as big, acid green, wobbling; its burst flings acid all round and a
   ring of the acid's glow (`acidBurst`), with no smoke; the stream is a few droplets a step along its line
   (`acidStream`), bending as it sweeps; the maw lights before a lob, before a stream and through it. The launch
@@ -832,5 +834,11 @@ The designer's calls, approved with the document on 2026-11-24:
 - **Its entry** tells of the lobs and their clouds, the shoals that run straight at you, and the stream sweeping
   across your path. Its tip says to change course once a lob leaves or shoot it down, meet a shoal head-on, and
   turn square to the stream's sweep and boost. "Get behind it when its maw lights" is gone: the stream sweeps.
+- **From the review:** the stream starts, and a born shoal runs, at the player as the enemies see them (`target`:
+  where they last saw them, still, while the player is cloaked or in a storm), as every other aim does. A lob that
+  meets a rock, hulk or body bursts there, as a flak shell does: one rule, `goesOff`, for ordnance that goes off
+  wherever it stops. The turn read (`readTurn`, the leviathan's too) forgets the player's rotation while it can't see
+  them, so a turn made cloaked no longer reads as one step's spin on the first sight after (it read about 490, and
+  111 half a second on, when a lob can first leave).
 - **A test that moved:** the scripted kill in `tests/ovarch.test.js` now has 600 s, not 420. Its lobs fly down the
   pilot's line of fire and take its bolts, so the pilot is slower (seed 3: 444 s, from 331).

@@ -2867,12 +2867,12 @@ export function createSim({
 
   /**
    * An ovarch births a needlefin shoal (see spawnShoal) at its vent, its fighters' look, marked as its own (`parent`)
-   * and outside any wave, already running at the player (or, with none to run at, circling). (It waits for room
-   * before its tell: see the ovarch in ai.js.)
+   * and outside any wave, already running at the player as the enemies see them (see enemyAim), or, with none to run
+   * at, circling. (It waits for room before its tell: see the ovarch in ai.js.)
    */
   function birth(ship) {
     const at = ventOf(ship, new Vector3());
-    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook, player.alive ? ship : null, player.flight.position);
+    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook, player.alive ? ship : null, enemyAim(sim).position);
     if (fins.length === 0) return;
     for (const f of fins) f.parent = ship.id;
     emit({ type: 'birth', id: ship.id, pos: at });
@@ -2912,15 +2912,16 @@ export function createSim({
   }
 
   /**
-   * An ovarch's acid stream starts (see ACID_STREAM): its line (`ai.start`) the line from its maw to the player turned
+   * An ovarch's acid stream starts (see ACID_STREAM): its line (`ai.start`) the line from its maw to the player as the
+   * enemies see them (where they last saw them, still, while the player is unseen: see enemyAim) turned
    * ACID_STREAM.behind back from their motion across it (theirs less its own), about `ai.sweep`, the way it sweeps
    * (that line crossed with their motion; with no motion across it, or no player, a way drawn from its own stream).
    */
   function startStream(ship) {
-    const ai = ship.ai, from = muzzle(ship, 0, new Vector3()), to = new Vector3(), across = new Vector3();
+    const ai = ship.ai, from = muzzle(ship, 0, new Vector3()), to = new Vector3(), across = new Vector3(), t = enemyAim(sim);
     if (player.alive) {
-      to.copy(player.flight.position).sub(from).normalize();
-      across.copy(player.flight.velocity).sub(ship.flight.velocity);
+      to.copy(t.position).sub(from).normalize();
+      across.copy(t.velocity).sub(ship.flight.velocity);
       across.addScaledVector(to, -across.dot(to));
     } else forwardOf(ship.flight.quaternion, to);
     ai.sweep.crossVectors(to, across);
@@ -2929,7 +2930,7 @@ export function createSim({
     ai.start.copy(to).applyAxisAngle(ai.sweep, -ACID_STREAM.behind);
     ai.line.copy(ai.start);
     ai.burned = false;
-    emit({ type: 'acid', id: ship.id, pos: from, dir: ai.start.clone(), at: player.flight.position.clone() });
+    emit({ type: 'acid', id: ship.id, pos: from, dir: ai.start.clone(), at: t.position.clone() });
   }
 
   /**
@@ -4334,10 +4335,20 @@ export function createSim({
     }
   }
 
+  /**
+   * Ordnance that goes off wherever it stops, at `at`: a flak shell bursts, an ovarch's lob splashes (see splashAcid).
+   * Returns whether `o` is such ordnance; the rest a caller stops itself.
+   */
+  function goesOff(o, at) {
+    if (o.kind === 'flak') burst(o, at, 'flak');
+    else if (isLob(o)) splashAcid(o, at);
+    else return false;
+    return true;
+  }
+
   const expireOrdnance = (o) => {
-    if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
-    else if (isLob(o)) splashAcid(o, o.pos); // …and a lob where it was led
-    else if (o.kind === 'egg') hatchEgg(o);
+    if (o.kind === 'egg') hatchEgg(o);
+    else goesOff(o, o.pos); // a shell that met nothing bursts at the end of its range, and a lob where it was led
   };
 
   /**
@@ -4418,7 +4429,8 @@ export function createSim({
    * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
    * side's (yours and the wing's) stops at a standing dome, as its bolts do.
    * A leviathan's glob, flying straight, hits the first foe it passes within its fuse as a missile does, and an
-   * ovarch's lob bursts there (see splashAcid); no flare takes either.
+   * ovarch's lob bursts there (see splashAcid); no flare takes either. A shell or a lob goes off wherever it stops,
+   * on a foe, a dome or the scenery (see goesOff).
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
@@ -4438,14 +4450,7 @@ export function createSim({
         const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
         if (t === null || (td !== null && t >= td)) continue;
         _v.copy(o.prev).lerp(o.pos, t);
-        if (o.kind === 'flak') {
-          burst(o, _v, 'flak');
-          return;
-        }
-        if (isLob(o)) {
-          splashAcid(o, _v);
-          return;
-        }
+        if (goesOff(o, _v)) return;
         emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
         sim.ordnance.kill(o);
         const at = _v.clone(), factor = o.breachFactor, time = o.breachTime; // its own hit lands first, unboosted by its breach
@@ -4456,24 +4461,20 @@ export function createSim({
       const met = hitsTerrain(o.prev, o.pos, _v);
       if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
         stopAtDome(stop.dome, o.prev, o.pos, td, _v); // it goes off at the dome
-        if (o.kind === 'flak') burst(o, _v, 'flak');
-        else {
+        if (!goesOff(o, _v)) {
           emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
           sim.ordnance.kill(o);
         }
         return;
       }
-      if (!met) return;
-      if (o.kind === 'flak') burst(o, _v, 'flak');
-      else {
-        emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
-        sim.ordnance.kill(o);
-        if (met.structure && o.owner === 'player') {
-          const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
-          markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
-          breachTarget(s, o.breachFactor, o.breachTime, at);
-        } else if (met.satellite && o.owner === 'player') hurtRock(met, o.damage, true, o.damageKind);
-      }
+      if (!met || goesOff(o, _v)) return;
+      emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
+      sim.ordnance.kill(o);
+      if (met.structure && o.owner === 'player') {
+        const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
+        markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
+        breachTarget(s, o.breachFactor, o.breachTime, at);
+      } else if (met.satellite && o.owner === 'player') hurtRock(met, o.damage, true, o.damageKind);
     });
   }
 

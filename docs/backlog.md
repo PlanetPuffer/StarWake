@@ -387,6 +387,10 @@ it), and add new deferred findings here in the PR that defers them.
   it lost 0, 0 and 89. Softening phase 3 means the stream's damage or its cadence.
 - A lob leaves the maw at the player wherever they are, so with the player behind it the lob flies back through
   its own body. Rare: its maw turns onto the player faster than one cruising round it at 260.
+- An ovarch's clutch of eggs is still aimed at the player's true position while they are cloaked (`layClutch`, from
+  before part 4); the stream and a born shoal now aim where it last saw them (`target`). The same fix fits it.
+- The test that a still player's stream plane is "drawn from its own fork" checks only that two runs agree, which
+  proves determinism, not which stream the draw came from.
 
 ## Bosses rework, part 3
 

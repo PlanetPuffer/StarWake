@@ -173,6 +173,9 @@ function sourcesOf(events, playerId) {
   return [...out];
 }
 
+/** The boss's live needlefins, each with the run it last nipped in (to count the nips a step makes). */
+const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.role === 'needlefin' && e.parent === boss.id).map((e) => [e, e.ai.nipped]));
+
 /**
  * Fight a `role` boss in `phase` for FIGHT_TIME with `pilot` (a PILOTS name, or a pilot of their shape), at its
  * FIGHT_SECTORS difficulty, in a bare field: the boss's hull held at the top of the phase's band (so it never leaves
@@ -182,7 +185,9 @@ function sourcesOf(events, playerId) {
  * hull lost and steps that hurt (`biteTaken`, `biteHull`, `biteHits`, …; a step put to two sources splits its loss).
  * And the enemy's flak `shells` fired, with how many `landed` (burst with the player in their blast; not counted
  * among the bolts). Against an ovarch, its `lobs` fired (its `spit`s) and those that `splashed` the player (an acid
- * burst with them in its blast), and its `streams` with how many `crossed` them (hurt them).
+ * burst with them in its blast), its `streams` with how many `crossed` them (hurt them), its shoals' nips (`fins`), and
+ * the damage taken in steps with no hit (`cloud`: its acid drains with none). A splash, a stream that crossed and a nip
+ * are not counted among the bolts.
  */
 function fight(role, phase, name, seed, setup = () => {}) {
   const pilot = typeof name === 'string' ? PILOTS[name] : name;
@@ -194,7 +199,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
   const d = sim.player.dmg, id = sim.player.id;
   d.hull = d.hullMax = DEEP;
   setup(sim, boss);
-  const tally = { taken: 0, hull: 0, beam: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0 };
+  const tally = { taken: 0, hull: 0, beam: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0 };
   const bySource = role === 'leviathan';
   if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
   const mind = {}; // the pilot's own, for this fight
@@ -202,7 +207,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
   for (let i = 0; i < Math.round(FIGHT_TIME / DT); i++) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * top);
     boss.phase = phase;
-    const before = d.hull + d.shield, hullBefore = d.hull;
+    const before = d.hull + d.shield, hullBefore = d.hull, nipped = finsOf(sim, boss);
     sim.step(DT, pilot.fly(sim, boss, mind));
     const taken = Math.max(0, before - d.hull - d.shield);
     tally.taken += taken;
@@ -215,7 +220,8 @@ function fight(role, phase, name, seed, setup = () => {}) {
         tally[`${s}Hits`]++;
       }
     }
-    let hits = 0, beam = 0, missiles = 0, landed = 0, splashes = 0;
+    let hits = 0, beam = 0, missiles = 0, landed = 0, splashes = 0, crossed = 0;
+    const nips = [...nipped].filter(([e, run]) => e.ai.nipped !== run).length;
     for (const ev of events) {
       if (ev.type === 'hit' && ev.targetId === id) hits++;
       if (ev.type === 'ordnanceHit' && ev.targetId === id) missiles++;
@@ -225,7 +231,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
       if (ev.type === 'burst' && ev.kind === 'acid' && shipGap(sim.player, ev.pos, HIT_SCALE) < ev.radius) splashes++;
       if (ev.type === 'acid' && ev.id === boss.id) { tally.streams++; streamed = false; }
     }
-    if (role === 'ovarch' && boss.ai.burned && !streamed) { streamed = true; tally.crossed++; }
+    if (role === 'ovarch' && boss.ai.burned && !streamed) { streamed = true; crossed = 1; }
     const ai = boss.ai;
     if (role === 'dreadnought' && ai.mode === 'sweep') {
       if (mode !== 'sweep' || ai.pass !== pass) { burned = false; tally.passes++; } // a new pass
@@ -237,7 +243,10 @@ function fight(role, phase, name, seed, setup = () => {}) {
     tally.missiles += missiles;
     tally.landed += landed;
     tally.splashed += splashes;
-    tally.bolts += hits - beam - missiles - landed - splashes; // a splash is not counted among the bolts
+    tally.crossed += crossed;
+    tally.fins += nips;
+    if (hits === 0) tally.cloud += taken;
+    tally.bolts += hits - beam - missiles - landed - splashes - crossed - nips;
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;

@@ -237,8 +237,8 @@ export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach:
 export const BROOD_FIRST = 5;    // an ovarch births its first shoal this long after it arrives (then its phase's `brood` apart)…
 export const SAC_TELL = 2;       // …its sac swelling over the last this many seconds before each…
 export const CLUTCH_FIRST = 2;   // …in the phase that lobs eggs, its first clutch comes this long into it…
-export const ACID_FIRST = 3;     // …and in the phase that sprays, its first spray this long into it…
-export const ACID_TELL = 1.2;    // …its maw lit, and its aim held, over the last this many seconds before each
+export const ACID_FIRST = 3;     // …and in the phase that streams, its first stream this long into it…
+export const ACID_TELL = 1.2;    // …its maw lit, and it holding still, over the last this many seconds before each
 /**
  * An ovarch's acid lob: the first `first` seconds after it arrives, then every its phase's `lob`, its maw lit over the
  * last `tell`, at a player within `reach` of its maw. The lob (the leviathan's glob, drawn `size` times as big) flies
@@ -840,10 +840,11 @@ function leviathan(ship, sim, dt) {
 }
 
 /**
- * A leviathan (or an ovarch, leading its lobs) reads the player's turn (`ai.turn`: the pull bending their path, as leadCurve takes it) from how their
- * ship turns: its rotation since last step, as a spin, crossed with their velocity, read steadily at TURN_TRACK. A
- * shove (a bite, the body) moves them without turning them, so it reads as no turn. A player it can't see, or a dead
- * one, isn't turning.
+ * A leviathan (or an ovarch, leading its lobs) reads the player's turn (`ai.turn`: the pull bending their path, as
+ * leadCurve takes it) from how their ship turns: its rotation since last step, as a spin, crossed with their velocity,
+ * read steadily at TURN_TRACK. A shove (a bite, the body) moves them without turning them, so it reads as no turn. A
+ * player it can't see, or a dead one, isn't turning, and it forgets their rotation (`ai.seen`), so how they turned
+ * unseen isn't read as a step's spin once it sees them again.
  */
 function readTurn(ai, t, dt) {
   _turn.set(0, 0, 0);
@@ -854,7 +855,7 @@ function readTurn(ai, t, dt) {
     const half = Math.acos(Math.min(1, _dq.w)), sin = Math.sin(half);
     if (sin > 1e-9) _turn.set(_dq.x, _dq.y, _dq.z).multiplyScalar((2 * half) / (sin * dt)).cross(t.velocity); // spin × velocity
     ai.seen.copy(t.quaternion);
-  }
+  } else ai.seen = null;
   ai.turn.lerp(_turn, 1 - Math.exp(-TURN_TRACK * dt));
 }
 

@@ -72,7 +72,7 @@ const LOOKS = {
   pylon(ship, mesh, t) {
     mesh.userData.setGlow(0.6 + 0.3 * Math.sin(t * 7)); // its emitter, flickering with its beam to the core
   },
-  ovarch(ship, mesh, t) { // its sac swells and glows before each birth; its maw and eyes flare before each spray
+  ovarch(ship, mesh, t) { // its sac swells and glows before each birth; its maw and eyes flare before each lob, and before and through each stream
     mesh.userData.setSwell(sacSwell(ship));
     mesh.userData.setGlow(mawLit(ship) ? 0.8 + 0.2 * Math.sin(t * 22) : 0.2 + 0.1 * Math.sin(t * 1.8));
   },

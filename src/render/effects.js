@@ -67,7 +67,7 @@ export function muzzleColor(owner, weapon) {
 const FIRE = [new THREE.Color(1.0, 0.95, 0.8), new THREE.Color(1.0, 0.6, 0.2), new THREE.Color(0.9, 0.25, 0.08)];
 const FLASH = new THREE.Color(2.2, 2.0, 1.7);
 const PULSE = new THREE.Color(0.4, 0.85, 1.8);
-export const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's acid spray, and a leviathan's globs and cloud
+export const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's lobs and stream, and a leviathan's globs and cloud
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
 const STREAM_DROPS = 4; // an acid stream's droplets a step…
 const STREAM_SPREAD = 0.012; // …within this (radians) of its line

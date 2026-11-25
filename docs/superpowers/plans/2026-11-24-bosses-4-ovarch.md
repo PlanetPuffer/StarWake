@@ -25,7 +25,7 @@
 
 ## Rulings (my calls, recorded in the Built section)
 
-- **Flares and a lob:** a flare neither seeks a lob nor stops one. Flares (#94) seek threats that home or hunt (missiles on their thrower, leeches, spores, running needlefins); a lob is aimed fire whose counter is a change of course or a shot. It is the leviathan's glob, and PR 2 ruled that globs pass flares (`collideOrdnance`: "no flare takes it"); one ordnance kind keeps one rule, and the leviathan's fight doesn't move.
+- **Flares and a lob:** a flare neither seeks a lob nor stops one. Flares (#94) seek threats that home or hunt (missiles on their thrower, leeches, spores, running needlefins); what a flare stops in passing goes by ordnance kind (enemy bolts and mines are soaked; globs, eggs and flak shells are not), and a lob's counter is a change of course or a shot. It is the leviathan's glob, and PR 2 ruled that globs pass flares (`collideOrdnance`: "no flare takes it"); one ordnance kind keeps one rule, and the leviathan's fight doesn't move.
 - **The lob's lead** reads the player's turn as the leviathan's does (`readTurn`: their rotation over the step, smoothed at `TURN_TRACK`), fed to `leadCurve`. A velocity difference would read a shove (a fin's nip, a splash) as a turn.
 - **The maw is busy:** the lob's clock holds through the spray's tell and the stream, so the maw lights for one thing at a time.
 

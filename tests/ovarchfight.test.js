@@ -15,9 +15,9 @@ test('the table', () => {
   const rows = [];
   for (const pilot of ['strafer', 'far', 'ace']) for (const phase of PHASES) {
     const r = of(pilot, phase);
-    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  lobs ${r.splashed.toFixed(1)}/${r.lobs.toFixed(1)}  streams ${r.crossed.toFixed(1)}/${r.streams.toFixed(1)}  hits ${r.bolts.toFixed(1).padStart(5)}`);
+    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  lobs ${r.splashed.toFixed(1)}/${r.lobs.toFixed(1)}  streams ${r.crossed.toFixed(1)}/${r.streams.toFixed(1)}  nips ${r.fins.toFixed(1).padStart(4)}  cloud ${r.cloud.toFixed(0).padStart(4)}  hits ${r.bolts.toFixed(1).padStart(5)}`);
   }
-  console.log(`ovarch, sector ${FIGHT_SECTORS.ovarch}, a minute a phase (pilot, phase: damage taken, hull lost, lobs that splashed/fired, streams that crossed/fired, other hits)\n${rows.join('\n')}`);
+  console.log(`ovarch, sector ${FIGHT_SECTORS.ovarch}, a minute a phase (pilot, phase: damage taken, hull lost, lobs that splashed/fired, streams that crossed/fired, fin nips, damage from the cloud, other hits)\n${rows.join('\n')}`);
 });
 
 test('the strafer loses at least 40 hull a minute, over the three phases', () => {

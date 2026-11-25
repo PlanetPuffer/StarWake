@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
@@ -709,7 +709,31 @@ test("a lob shot down, or caught in the player's blast, bursts there, its cloud 
   }
 });
 
-test('a player past its reach, or dead, gets no lob: its clock holds a tell off', () => {
+test('a lob that meets a rock on its way bursts there, its cloud with it', () => {
+  const place = (sim, boss) => {
+    quiet(boss);
+    sim.invincible = true;
+    sim.player.flight.position.copy(nose(boss).multiplyScalar(300).add(mawOf(boss)));
+    boss.ai.lob = DT / 2;
+  };
+  const open = createSim({ seed: 5, environment: 'belt', bare: { rocks: [] } });
+  const b0 = open.spawnBoss(new Vector3(0, 0, -260), 'ovarch');
+  place(open, b0);
+  const maw = mawOf(b0), toward = open.player.flight.position.clone().sub(maw).normalize();
+  const rock = { pos: maw.clone().addScaledVector(toward, 100), radius: 25 };
+  const sim = createSim({ seed: 5, environment: 'belt', bare: { rocks: [{ pos: rock.pos.toArray(), radius: rock.radius }] } });
+  const boss = sim.spawnBoss(new Vector3(0, 0, -260), 'ovarch');
+  place(sim, boss);
+  const events = steps(sim, 1.5, still(sim));
+  assert.equal(ofType(events, 'spit').length, 1, 'it lobbed');
+  const burst = events.find((e) => e.type === 'burst' && e.kind === 'acid');
+  assert.ok(burst, 'it burst');
+  assert.ok(Math.abs(burst.pos.distanceTo(rock.pos) - rock.radius) < ACID_LOB.speed * DT + 1, `on the rock: ${burst.pos.distanceTo(rock.pos)} from its middle`);
+  assert.equal(sim.cloud.activeCount, 7, 'its cloud');
+  assert.equal(lobsOf(sim, boss).length, 0);
+});
+
+test('a player past its reach, cloaked, or dead, gets no lob: its clock holds a tell off', () => {
   const { sim, boss } = lobArena(1, 0.3);
   sim.invincible = true;
   sim.player.flight.position.copy(boss.flight.position).add(new Vector3(0, 0, 900));
@@ -717,10 +741,33 @@ test('a player past its reach, or dead, gets no lob: its clock holds a tell off'
   assert.equal(ofType(events, 'spit').length, 0, 'out of reach');
   assert.ok(Math.abs(boss.ai.lob - ACID_LOB.tell) < 1e-9, `held at ${boss.ai.lob}`);
   sim.player.flight.position.copy(boss.flight.position).add(new Vector3(0, 0, 260));
+  events = steps(sim, 3, () => { sim.player.cloaked = true; return still(sim)(); });
+  assert.equal(ofType(events, 'spit').length, 0, 'cloaked');
+  assert.ok(Math.abs(boss.ai.lob - ACID_LOB.tell) < 1e-9, `held at ${boss.ai.lob}`);
   sim.player.alive = false;
   events = steps(sim, 3, still(sim));
   assert.equal(ofType(events, 'spit').length, 0, 'dead');
   assert.ok(boss.ai.lob >= ACID_LOB.tell);
+});
+
+test('a player who turned while cloaked is read as flying straight once seen again, as they are: its lead takes no phantom turn', () => {
+  const { sim, boss } = ovarchArena();
+  quiet(boss);
+  sim.invincible = true;
+  const p = sim.player.flight;
+  const straight = (cloaked) => () => {
+    sim.player.cloaked = cloaked;
+    const way = new Vector3(0, 0, -1).applyQuaternion(p.quaternion);
+    p.velocity.copy(way).multiplyScalar(60);
+    return controls(sim, { aimDir: way, throttle: 1 });
+  };
+  steps(sim, 1, straight(false));
+  assert.ok(boss.ai.turn.length() < 1, `straight, seen: ${boss.ai.turn.length()}`);
+  steps(sim, 0.2, straight(true));
+  p.quaternion.premultiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (160 * Math.PI) / 180)); // it turns round, unseen
+  steps(sim, 0.3, straight(true));
+  steps(sim, DT, straight(false));
+  assert.ok(boss.ai.turn.length() < 1, `straight again, seen: ${boss.ai.turn.length()}`);
 });
 
 test('a flare neither seeks a lob nor stops one: the lob flies through it', () => {
@@ -728,7 +775,7 @@ test('a flare neither seeks a lob nor stops one: the lob flies through it', () =
   sim.invincible = true;
   steps(sim, 2 * DT, still(sim));
   const [lob] = lobsOf(sim, boss);
-  const flare = sim.flares.spawn({ pos: lob.pos.clone().addScaledVector(lob.vel, 0.2), vel: new Vector3(), life: 5, owner: 'player', from: sim.player, seek: 1 });
+  const flare = sim.flares.spawn({ pos: lob.pos.clone().addScaledVector(lob.vel, 0.2), vel: new Vector3(), life: 5, owner: 'player', from: sim.player, seek: 250, speed: 160, accel: 240, turnRate: 4 });
   steps(sim, 0.4, still(sim));
   assert.equal(flare.alive, true, 'the flare burns on');
   assert.notEqual(flare.target, lob, 'never its target');
@@ -780,6 +827,22 @@ test('a shoal it births bursts from its sac already running at the player: every
   assert.ok(fins.every((f) => f.ai.nipped === shoal.run), `${fins.filter((f) => f.ai.nipped === shoal.run).length} of ${fins.length} nipped`);
   assert.ok(Math.abs(hull - d.hull - SHOAL_SIZE * FIN_NIP * sim.difficulty.damage) < 1e-6, `nipped for ${hull - d.hull}`);
   assert.equal(shoal.mode, 'circle', 'then it circles as every shoal does');
+});
+
+test('a shoal born while the player is cloaked runs at where it last saw them, not where they are', () => {
+  const { sim, boss } = ovarchArena();
+  quiet(boss);
+  steps(sim, DT, still(sim));
+  const seen = sim.player.flight.position.clone();
+  sim.player.flight.position.add(new Vector3(0, 200, 0));
+  boss.ai.brood = DT / 2;
+  steps(sim, DT, () => { sim.player.cloaked = true; return still(sim)(); });
+  const fins = brood(sim, boss), at = sim.player.flight.position;
+  assert.equal(fins.length, SHOAL_SIZE);
+  for (const f of fins) {
+    const toSeen = nose(f).angleTo(seen.clone().sub(f.flight.position)), toThem = nose(f).angleTo(at.clone().sub(f.flight.position));
+    assert.ok(toSeen < toThem, `aimed ${toSeen} off where they were seen, ${toThem} off them`);
+  }
 });
 
 test('a shoal of a wave is born circling, as before', () => {
@@ -888,6 +951,19 @@ test('a rock on its line stops the stream: it reaches the rock, not the player p
     }
   }
   assert.ok(b2);
+});
+
+test('at a cloaked player it streams from 20° behind where it last saw them, not where they are', () => {
+  const { sim } = streamArena({ due: 0.3 });
+  steps(sim, 0.1, still(sim));
+  const seen = sim.player.flight.position.clone();
+  sim.player.flight.position.add(new Vector3(150, 0, 0));
+  const events = timeline(sim, 0.4, () => { sim.player.cloaked = true; return still(sim)(); });
+  const [start] = ofType(events, 'acid');
+  assert.ok(start, 'it streamed');
+  assert.ok(start.at.distanceTo(seen) < 1e-9, `at ${start.at.toArray()}, seen at ${seen.toArray()}`);
+  const off = new Vector3().copy(start.dir).angleTo(seen.clone().sub(start.pos).normalize());
+  assert.ok(Math.abs(off - ACID_STREAM.behind) < 0.01, `${off / DEG}° off where they were seen`);
 });
 
 test('it holds still through its stream, and no lob leaves its maw', () => {
