@@ -3989,7 +3989,8 @@ export function createSim({
 
   /**
    * How much room a gate at `p` has: the smallest margin by which it stays inside the boundary with room to spare,
-   * clear of rocks and hulks by GATE_CLEAR, and away from the bodies' heat. It fits where this is 0 or more.
+   * clear of rocks, hulks and a standing moored enemy (a hostile satellite) by GATE_CLEAR, and away from the bodies'
+   * heat. It fits where this is 0 or more.
    */
   function gateRoom(p) {
     let room = GATE_ZONE - p.length();
@@ -3997,6 +3998,9 @@ export function createSim({
     _near.length = 0;
     obstacleGrid.query(p, reach, _near);
     for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
+    for (const e of sim.enemies) {
+      if (e.alive && ROLE_STATS[e.role].moored === true) room = Math.min(room, e.flight.position.distanceTo(p) - e.radius - reach);
+    }
     for (const b of bodies) room = Math.min(room, b.pos.distanceTo(p) - (b.radius * STAR_HEAT_RANGE + GATE_BODY));
     return room;
   }
