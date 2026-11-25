@@ -284,7 +284,7 @@ function route(ev) {
     case 'snipe': audio.lockTone(); break;
     case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
     case 'breach': audio.breach(falloff(ev.pos)); break;
-    case 'flares': audio.flares(); break;
+    case 'flares': audio.flares(ev.owner === 'player' ? 1 : falloff(ev.pos)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
     case 'flakFire': case 'intercept': audio.flak(); break;
@@ -301,10 +301,10 @@ function route(ev) {
       audio.cloak(ev.on);
       hud.message(ev.on ? 'CLOAKED' : 'VISIBLE', 1.2);
       break;
-    case 'kitModule': // an elite's repair or overdrive starting
+    case 'kitModule': // an elite's repair or overdrive starting, heard by how far off it is
       if (!ev.on) break;
-      if (ev.item === 'repair') audio.repair();
-      else audio.overdrive();
+      if (ev.item === 'repair') audio.repair(falloff(ev.pos));
+      else audio.overdrive(falloff(ev.pos));
       break;
     case 'consumable':
       hud.message(consumableText(ev), 1.6);

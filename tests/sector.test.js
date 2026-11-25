@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import {
-  createSim, EVENT_TYPES, MAX_ENEMIES, BOUNDARY_RADIUS, ARRIVE_TIME, BREATHER, GATE_RADIUS, GATE_CLEAR, BOSS_DELAY,
+  createSim, EVENT_TYPES, MAX_ENEMIES, BOUNDARY_RADIUS, ARRIVE_TIME, BREATHER, GATE_AHEAD, GATE_RADIUS, GATE_CLEAR, BOSS_DELAY,
 } from '../src/sim/world.js';
 import { waveSize, WAVE_WEIGHT } from '../src/sim/run.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -192,6 +192,24 @@ test('the gate opens clear of rocks, hulks, bodies and the edge', () => {
         for (const b of sim.bodies) assert.ok(b.pos.distanceTo(g) >= b.radius * STAR_HEAT_RANGE + 100, `${label}: too near a ${b.kind}`);
         assert.ok(g.length() <= BOUNDARY_RADIUS - 200, `${label}: at ${g.length().toFixed(0)} from the centre`);
       }
+    }
+  }
+});
+
+test('the gate opens clear of a hostile satellite still standing where it would go, at its largest', () => {
+  for (const role of ['relay', 'tender']) {
+    for (let seed = 1; seed <= 4; seed++) {
+      const sim = sectorSim(1, { seed });
+      let moored = null;
+      clearSector(sim, (s) => {
+        const f = s.player.flight;
+        const spot = f.position.clone().addScaledVector(forwardOf(f.quaternion, new Vector3()), GATE_AHEAD);
+        moored = s.spawnEnemy(role, spot);
+        moored.radius = 19; // a doubled satellite at its largest
+      });
+      assert.ok(moored?.alive, `${role} seed ${seed}: it fell`);
+      const gap = sim.gate.pos.distanceTo(moored.flight.position) - moored.radius;
+      assert.ok(gap >= GATE_RADIUS + GATE_CLEAR, `${role} seed ${seed}: the gate opens ${gap.toFixed(0)} from its hull`);
     }
   }
 });

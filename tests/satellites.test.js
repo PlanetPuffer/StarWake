@@ -244,3 +244,95 @@ test("the derelict's entry quotes a middling one, radius 14 (the middle of 8 to 
     assert.deepEqual(staged.rocks.map((r) => r.radius), [14], variant.design);
   }
 });
+
+test("the lance's rock pass reaches a derelict on its line, as a structure, as a bolt's hit does", async () => {
+  const { mergeLoadout } = await import('../src/sim/loadout.js');
+  const { kindOf, multiplier } = await import('../src/sim/matchups.js');
+  const { statsFor } = await import('../src/sim/arsenal.js');
+  const { Matrix4 } = await import('three');
+  const sim = createSim({ seed: 4, environment: 'wrecks', loadout: mergeLoadout({ secondaries: [{ id: 'lance', level: 1 }, null, null] }) });
+  sim.invincible = true;
+  sim.enemies.length = 0;
+  const a = derelicts(sim)[0];
+  const f = sim.player.flight;
+  f.position.copy(a.pos).add(new Vector3(0, 0, a.radius + 60));
+  f.quaternion.setFromRotationMatrix(new Matrix4().lookAt(f.position, a.pos, new Vector3(0, 1, 0)));
+  const held = (on) => () => {
+    f.velocity.set(0, 0, 0);
+    return controls(sim, { secondary: on });
+  };
+  for (let i = 0; i < Math.round(1.3 / DT); i++) sim.step(DT, held(true)());
+  sim.drainEvents();
+  sim.step(DT, held(false)());
+  assert.ok(sim.drainEvents().some((ev) => ev.type === 'beam' && ev.owner === 'player'), 'no beam');
+  const want = statsFor('lance', 1).damage * multiplier(kindOf('lance'), 'structure');
+  assert.ok(Math.abs(a.hpMax - a.hp - want) < 1e-9, `it took ${a.hpMax - a.hp}, not ${want}`);
+});
+
+// ---------- drawn ----------
+
+test("the rocks' view gives a derelict no slot and counts none: every rock instance is a rock", async () => {
+  const { Matrix4, Quaternion: Q } = await import('three');
+  const { createAsteroids } = await import('../src/render/asteroids.js');
+  const sim = createSim({ seed: 9, environment: 'wrecks' });
+  const view = createAsteroids(sim);
+  view.update(0);
+  const rocks = sim.asteroids.filter((a) => !a.satellite);
+  assert.ok(derelicts(sim).length > 0, 'no derelicts to leave out');
+  const drawn = view.object.children.reduce((n, mesh) => n + mesh.count, 0);
+  assert.equal(drawn, rocks.length, 'one instance a rock, none a derelict');
+  const m = new Matrix4(), p = new Vector3(), q = new Q(), s = new Vector3();
+  for (const mesh of view.object.children) {
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m);
+      m.decompose(p, q, s);
+      for (const d of derelicts(sim)) assert.ok(p.distanceTo(d.pos) > 1e-3, 'a rock instance drawn on a derelict');
+    }
+  }
+});
+
+test("the satellites' view hides a broken derelict and its light, and each light blinks on its own derelict", async () => {
+  const { Matrix4, Quaternion: Q } = await import('three');
+  const { BLINK_EVERY, BLINK_ON, BLINK_STAGGER, createSatellites } = await import('../src/render/satellites.js');
+  const sim = createSim({ seed: 9, environment: 'wrecks' });
+  sim.invincible = true;
+  const view = createSatellites(sim);
+  const [meshes, lights] = [view.object.children.slice(0, -1), view.object.children.at(-1)];
+  const m = new Matrix4(), p = new Vector3(), q = new Q(), s = new Vector3();
+  const drawn = (mesh, i) => {
+    mesh.getMatrixAt(i, m);
+    m.decompose(p, q, s);
+    return s.x > 0 ? p.clone() : null;
+  };
+  const all = derelicts(sim);
+  assert.ok(all.length >= 2, 'too few derelicts to tell their lights apart');
+  // A time at which only derelict `a`'s light is on.
+  for (const a of all) {
+    let t = null;
+    for (let k = 0; k < 2400 && t === null; k++) {
+      const at = k * 0.001;
+      const on = (d) => (at + d.index * BLINK_STAGGER) % BLINK_EVERY < BLINK_ON;
+      if (on(a) && all.every((d) => d === a || !on(d))) t = at;
+    }
+    assert.ok(t !== null, `no time when derelict ${a.index}'s light alone is on`);
+    view.update(t);
+    const lit = [];
+    for (let i = 0; i < lights.count; i++) { const at = drawn(lights, i); if (at) lit.push(at); }
+    assert.equal(lit.length, 1, `${lit.length} lights on at ${t}`);
+    assert.ok(lit[0].distanceTo(a.pos) < a.radius, "a light blinks off its derelict");
+  }
+  const broken = all[0];
+  breakRock(sim, broken);
+  view.update(0);
+  const shown = meshes.flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => drawn(mesh, i))).filter(Boolean);
+  assert.equal(shown.length, all.length - 1, 'the broken derelict is still drawn');
+  assert.ok(shown.every((at) => at.distanceTo(broken.pos) > 1e-3));
+  for (const t of [0, 0.5, 1, 1.5, 2]) {
+    view.update(t);
+    for (let i = 0; i < lights.count; i++) {
+      const at = drawn(lights, i);
+      assert.ok(!at || at.distanceTo(broken.pos) > broken.radius, "a broken derelict's light blinks");
+    }
+  }
+  view.dispose();
+});

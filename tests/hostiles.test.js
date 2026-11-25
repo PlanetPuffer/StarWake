@@ -47,6 +47,26 @@ test('a relay and a radar dish share one calls rule: sim.calls names the caller 
   assert.equal(callsText({ calls: null }), '');
 });
 
+test('a relay shot down calls nothing more from that moment: sim.calls is null at once, mid-step', () => {
+  const sim = sectorSim();
+  const relay = addRelay(sim);
+  sim.step(DT, controls(sim));
+  assert.equal(sim.calls, 'relay');
+  relay.dmg.shield = 0;
+  relay.dmg.hull = 1;
+  const from = relay.flight.position.clone().add(new Vector3(0, relay.radius + 4, 0));
+  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -400, 0), damage: 50, owner: 'player', life: 1, radius: 0.6 });
+  for (let i = 0; i < 10 && relay.alive; i++) sim.step(DT, controls(sim));
+  assert.equal(relay.alive, false, 'the shot missed');
+  assert.equal(sim.calls, null, 'the dead relay still calls for the rest of the step it died in');
+});
+
+test('RELAY ACTIVE comes down once the gate opens: a relay standing then calls nothing', () => {
+  assert.equal(callsText({ calls: 'relay', phase: 'boss' }), 'RELAY ACTIVE · REINFORCEMENTS');
+  assert.equal(callsText({ calls: 'relay', phase: 'gate' }), '');
+  assert.equal(callsText({ calls: 'radar', phase: 'wave' }), 'RADAR ACTIVE');
+});
+
 test('a relay is a structure, anchored where it stands, and counts for nothing toward MAX_ENEMIES', () => {
   const s = ROLE_STATS.relay;
   assert.deepEqual([s.class, s.hull, s.shield], ['structure', 75, 15]);

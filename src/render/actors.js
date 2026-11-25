@@ -166,18 +166,21 @@ export function createActors(sim, root) {
 
   /**
    * A kitted elite's, ace's or wingman's tell (strobes, the pulsing rim; a flicker as a nova shield nears breaking),
-   * and its module at work: its guns glowing hot under overdrive (back as built once it ends), and an elite wingman's
+   * its EMP winding up (a ring on it, filling the pulse's reach as the wind runs; see the empWind event), and its
+   * module at work: its guns glowing hot under overdrive (back as built once it ends), and an elite wingman's
    * overdrive fins with them; green sparks under repair.
    */
   function eliteLook(entry, t, dt) {
-    const { ship, mesh } = entry, kit = ship.kit, sup = kit.module, d = ship.dmg;
+    const { ship, mesh } = entry, kit = ship.kit, mod = kit.module, d = ship.dmg;
     mesh.userData.setElite(t, kit.novaArmed && d.shield > 0 && d.shield < NOVA_TELL * d.shieldMax);
-    const hot = sup?.id === 'overdrive' && sup.active > 0;
+    if (entry.wind && kit.empWind > 0) ordnance.windRing(mesh.position, entry.wind.radius, 1 - kit.empWind / entry.wind.time);
+    else entry.wind = null; // pulsed, or called off
+    const hot = mod?.id === 'overdrive' && mod.active > 0;
     if (hot) mesh.userData.setGlow(1 + 0.4 * Math.sin(t * 12));
     else if (entry.hot) mesh.userData.setGlow(0);
     if (hot !== Boolean(entry.hot)) mesh.userData.setHeat(hot ? 1 : 0); // the fins its kit's hardware carries, if any
     entry.hot = hot;
-    if (sup?.id === 'repair' && sup.active > 0 && Math.random() < REPAIR_SPARKS * dt) effects.repairSparks(mesh.position);
+    if (mod?.id === 'repair' && mod.active > 0 && Math.random() < REPAIR_SPARKS * dt) effects.repairSparks(mesh.position);
   }
 
   const ships = new Map();
@@ -253,7 +256,11 @@ export function createActors(sim, root) {
       case 'leviathanBody': effects.sparks(ev.pos, false); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
-      case 'empWind': ordnance.jellyRing(ev.pos, ev.radius, ev.radius / ev.wind); break; // an elite's EMP, filling its reach
+      case 'empWind': { // an elite's EMP: its ring is drawn from the elite's wind (see eliteLook)
+        const entry = ships.get(ev.id);
+        if (entry) entry.wind = { radius: ev.radius, time: ev.wind };
+        break;
+      }
       case 'domeHit': domes?.hit(ev); break;
       case 'domeDown': domes?.down(ev); break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;

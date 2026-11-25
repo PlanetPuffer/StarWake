@@ -8,7 +8,8 @@ import { SATELLITE_DESIGNS } from '../gen/satellites.js';
 
 const HULL = new THREE.Color(0x6a6e74), DARK = new THREE.Color(0x3a3d42), FOIL = new THREE.Color(0x8a7342), PANEL = new THREE.Color(0x2c3550);
 const SCORCH = new THREE.Color(0x2a2522); // a corona's derelicts are burnt nearly black
-const BLINK_EVERY = 2.4, BLINK_ON = 0.25; // seconds: each light flashes this briefly once a cycle
+export const BLINK_EVERY = 2.4, BLINK_ON = 0.25; // seconds: each light flashes this briefly once a cycle…
+export const BLINK_STAGGER = 0.37; // …each derelict's this much later than the one before
 const LIGHT_SIZE = 0.09;                  // in the satellite's radius
 
 /** `geometry` (made non-indexed) painted `shade`, each triangle varied a little by `rng`, its uvs dropped. */
@@ -114,7 +115,7 @@ export function createSatellites(sim) {
           s.setScalar(a.radius);
           m.compose(a.pos, q, s);
           mesh.setMatrixAt(i, m);
-          const on = (time + a.index * 0.37) % BLINK_EVERY < BLINK_ON;
+          const on = (time + a.index * BLINK_STAGGER) % BLINK_EVERY < BLINK_ON;
           at.copy(light).applyMatrix4(m);
           lights.setMatrixAt(n, on ? m.compose(at, q, s.setScalar(a.radius * LIGHT_SIZE)) : hidden);
         });

@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, emitAlong } from './effects.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { ACID_LOB } from '../sim/ai.js';
+import { MAX_ENEMIES } from '../sim/world.js';
 
 const MAX_BEAMS = 4;
 const MAX_RINGS = 8;
@@ -153,6 +154,16 @@ export function createOrdnanceView(scene, effects, max) {
     scene.add(mesh);
     return { mesh, life: 0, maxLife: 1, radius: 1, steady: false };
   });
+  // An elite's EMP wind-up, drawn each frame it lasts from the elite's own state (see windRing), so it rides on the
+  // elite and is gone the frame the wind is called off or the elite dies.
+  const windRings = Array.from({ length: MAX_ENEMIES }, () => { // only an enemy elite winds up, and no more than MAX_ENEMIES fly
+    const mesh = new THREE.Mesh(ringGeo, additive(JELLY_RING, 1));
+    mesh.name = 'empWindRing';
+    mesh.visible = false;
+    scene.add(mesh);
+    return mesh;
+  });
+  let winding = 0; // wind rings drawn this frame
 
   /** A ring facing the camera that grows to `radius` over `life` and fades: fast then slow, or `steady` (at a constant speed). */
   function ring(pos, radius, color, life, steady = false) {
@@ -207,6 +218,16 @@ export function createOrdnanceView(scene, effects, max) {
     /** A jelly's shock ring: the outline of a shell growing to `radius` at `speed`, as the sim's ring does. */
     jellyRing(pos, radius, speed) {
       ring(pos, radius, JELLY_RING, radius / speed, true);
+    },
+    /** This frame only: an elite's EMP winding up at `pos`, its ring grown at a steady pace to `share` of `radius`. */
+    windRing(pos, radius, share) {
+      const mesh = windRings[winding];
+      if (!mesh) return;
+      winding++;
+      mesh.position.copy(pos);
+      mesh.scale.setScalar(radius * Math.max(share, 0.01));
+      mesh.material.opacity = 1 - share * share;
+      mesh.visible = true;
     },
     /** A shockwave ring out to `radius` where a ship blew up. */
     shockwave(pos, radius) {
@@ -285,6 +306,11 @@ export function createOrdnanceView(scene, effects, max) {
         r.mesh.material.opacity = r.steady ? 1 - t * t : 1 - t;
         r.mesh.quaternion.copy(camera.quaternion);
       }
+      windRings.forEach((mesh, i) => {
+        mesh.visible = i < winding;
+        if (mesh.visible) mesh.quaternion.copy(camera.quaternion);
+      });
+      winding = 0;
     },
     dispose() {
       for (const mesh of [missiles, tails, shells, mines, eggs, globs]) {
@@ -301,6 +327,10 @@ export function createOrdnanceView(scene, effects, max) {
       for (const r of rings) {
         scene.remove(r.mesh);
         r.mesh.material.dispose();
+      }
+      for (const mesh of windRings) {
+        scene.remove(mesh);
+        mesh.material.dispose();
       }
       tube.dispose();
       ringGeo.dispose();

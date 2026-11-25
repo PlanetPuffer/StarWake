@@ -649,7 +649,10 @@ export function createSim({
     },
     pickups: Array.from({ length: MAX_PICKUPS }, () => ({ id: -1, kind: 'hull', item: null, pos: new Vector3(), vel: new Vector3(), life: 0, alive: false, salvage: false })),
     spawnTimer: 0,
-    calls: null, // the role standing that calls reinforcements (a relay, a radar dish), or null: see refreshCalls
+    /** The role standing that calls reinforcements (a relay, a radar dish): the first alive, or null. Several never stack. */
+    get calls() {
+      return sim.enemies.find((e) => e.alive && ROLE_STATS[e.role].calls === true)?.role ?? null;
+    },
     callTimer: RELAY_PACK_EVERY, // in the boss stage, until a standing caller's next dart pack
     firstContact: true, // the sector's first group comes from ahead, crossing
     drainEvents() {
@@ -672,10 +675,12 @@ export function createSim({
     /**
      * Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player),
      * unless MAX_ENEMIES already fly. `look` seeds its design and livery: one number from the sim's stream unless
-     * given, so a design never shifts the sim's later draws.
+     * given, so a design never shifts the sim's later draws. A needlefin flies only in a shoal: one alone is a shoal
+     * of one, under the shoals' rule (see spawnShoal), else null.
      */
     spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff)) {
       if (freeEnemies() >= MAX_ENEMIES) return null;
+      if (role === 'needlefin') return spawnShoal(position, quaternion, look, { size: 1 })[0] ?? null;
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
       return addEnemy(role, pos, quaternion, look);
@@ -1855,7 +1860,6 @@ export function createSim({
       const p = randomUnit(hostileRng, new Vector3()).multiplyScalar(hostileRng.range(...HOSTILE_RANGE[role])).add(startPoint);
       if (!isClearSpawn(p, ROLE_RADIUS[role][1])) continue;
       addEnemy(role, p, undefined, hostileRng.int(0, 0xffffffff));
-      refreshCalls();
       return;
     }
   }
@@ -1965,17 +1969,18 @@ export function createSim({
   }
 
   /**
-   * A needlefin shoal of SHOAL_SIZE fins of one look round `at` (a spawn point if none), whole or not at all (see
+   * A needlefin shoal of `size` fins of one look round `at` (a spawn point if none), whole or not at all (see
    * roomForShoal). Born of `mother` (a ship), it bursts out in its first run at `prey` (a point), each fin leaving at
    * its boost speed along the line to them, turned just clear of her body (see clearOf).
    */
-  function spawnShoal(at, quaternion, look, mother = null, prey = null) {
+  function spawnShoal(at, quaternion, look, { mother = null, prey = null, size = SHOAL_SIZE } = {}) {
     if (!roomForShoal()) return [];
     const center = at ?? findSpawnPoint();
     if (!center) return [];
     const fins = [];
-    for (let i = 0; i < SHOAL_SIZE; i++) {
-      const p = center.clone().add(_v.set(((i % 3) - 1) * 6, rng.range(-3, 3), (Math.floor(i / 3) - 0.5) * 6));
+    const cols = Math.min(3, size), rows = Math.ceil(size / 3); // rows of three, 6 apart, centred on `center`
+    for (let i = 0; i < size; i++) {
+      const p = center.clone().add(_v.set(((i % 3) - (cols - 1) / 2) * 6, rng.range(-3, 3), (Math.floor(i / 3) - (rows - 1) / 2) * 6));
       const fin = addEnemy('needlefin', p, quaternion, look);
       if (mother) {
         const to = clearOf(p, prey, mother.flight.position, mother.radius + fin.radius, new Vector3());
@@ -2002,11 +2007,6 @@ export function createSim({
     const n = _w.crossVectors(c, out);
     if (n.lengthSq() < 1e-12) n.crossVectors(c, Math.abs(c.y) < 0.9 ? UP : _right.set(1, 0, 0));
     return out.copy(c).applyAxisAngle(n.normalize(), edge);
-  }
-
-  /** `sim.calls`: the first standing enemy whose role `calls` reinforcements, or null. Several never stack. */
-  function refreshCalls() {
-    sim.calls = sim.enemies.find((e) => e.alive && ROLE_STATS[e.role].calls === true)?.role ?? null;
   }
 
   /** Each standing caller's lights flash as it calls. */
@@ -2491,27 +2491,27 @@ export function createSim({
    * Each then waits out its cooldown. A nova shield re-arms once it is full again.
    */
   function stepKitModule(e, prey, dt) {
-    const kit = e.kit, sup = kit.module;
+    const kit = e.kit, mod = kit.module;
     if (kit.shield === 'nova' && !kit.novaArmed && e.dmg.shield >= e.dmg.shieldMax) kit.novaArmed = true;
-    if (sup?.id === 'flares') stepFlareModule(e, sup, dt);
-    if (!sup || (sup.id !== 'repair' && sup.id !== 'overdrive')) return;
-    sup.cooldown = Math.max(0, sup.cooldown - dt);
-    if (sup.active > 0) {
-      const run = Math.min(dt, sup.active);
-      if (sup.id === 'repair') {
+    if (mod?.id === 'flares') stepFlareModule(e, mod, dt);
+    if (!mod || (mod.id !== 'repair' && mod.id !== 'overdrive')) return;
+    mod.cooldown = Math.max(0, mod.cooldown - dt);
+    if (mod.active > 0) {
+      const run = Math.min(dt, mod.active);
+      if (mod.id === 'repair') {
         const d = e.dmg;
-        d.hull = Math.min(d.hullMax, d.hull + ((sup.stats.amount / tuning.playerHull) * d.hullMax * run) / sup.stats.duration);
+        d.hull = Math.min(d.hullMax, d.hull + ((mod.stats.amount / tuning.playerHull) * d.hullMax * run) / mod.stats.duration);
       }
-      sup.active -= run;
-      if (sup.active <= 0) emit({ type: 'kitModule', id: e.id, item: sup.id, on: false });
+      mod.active -= run;
+      if (mod.active <= 0) emit({ type: 'kitModule', id: e.id, item: mod.id, on: false });
       return;
     }
-    if (sup.cooldown > 0) return;
-    const start = sup.id === 'repair' ? e.dmg.hull <= REPAIR_AT * e.dmg.hullMax : prey !== null && inSight(e, prey, OVERDRIVE_RANGE, SEEK_CONE);
+    if (mod.cooldown > 0) return;
+    const start = mod.id === 'repair' ? e.dmg.hull <= REPAIR_AT * e.dmg.hullMax : prey !== null && inSight(e, prey, OVERDRIVE_RANGE, SEEK_CONE);
     if (!start) return;
-    sup.active = sup.stats.duration;
-    sup.cooldown = sup.stats.duration + sup.stats.cooldown;
-    emit({ type: 'kitModule', id: e.id, item: sup.id, on: true, pos: e.flight.position.clone() });
+    mod.active = mod.stats.duration;
+    mod.cooldown = mod.stats.duration + mod.stats.cooldown;
+    emit({ type: 'kitModule', id: e.id, item: mod.id, on: true, pos: e.flight.position.clone() });
   }
 
   /**
@@ -2618,7 +2618,7 @@ export function createSim({
               kit.empNear = 0;
               kit.empWind = EMP_WIND;
               kitFired(e, EMP_WIND + KIT_GAP); // no other item within KIT_GAP of the pulse
-              emit({ type: 'empWind', id: e.id, pos: e.flight.position.clone(), radius: s.stats.radius, wind: EMP_WIND });
+              emit({ type: 'empWind', id: e.id, radius: s.stats.radius, wind: EMP_WIND });
             }
           }
         } else if (s.id === 'flak') held = able && free && s.charges > 0 && inSight(e, player, FLAK_RANGE, FLAK_CONE);
@@ -2926,7 +2926,7 @@ export function createSim({
    */
   function birth(ship) {
     const at = ventOf(ship, new Vector3());
-    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook, player.alive ? ship : null, enemyAim(sim).position);
+    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook, { mother: player.alive ? ship : null, prey: enemyAim(sim).position });
     if (fins.length === 0) return;
     for (const f of fins) f.parent = ship.id;
     emit({ type: 'birth', id: ship.id, pos: at });
@@ -3990,7 +3990,8 @@ export function createSim({
 
   /**
    * How much room a gate at `p` has: the smallest margin by which it stays inside the boundary with room to spare,
-   * clear of rocks and hulks by GATE_CLEAR, and away from the bodies' heat. It fits where this is 0 or more.
+   * clear of rocks, hulks and a standing moored enemy (a hostile satellite) by GATE_CLEAR, and away from the bodies'
+   * heat. It fits where this is 0 or more.
    */
   function gateRoom(p) {
     let room = GATE_ZONE - p.length();
@@ -3998,6 +3999,9 @@ export function createSim({
     _near.length = 0;
     obstacleGrid.query(p, reach, _near);
     for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
+    for (const e of sim.enemies) {
+      if (e.alive && ROLE_STATS[e.role].moored === true) room = Math.min(room, e.flight.position.distanceTo(p) - e.radius - reach);
+    }
     for (const b of bodies) room = Math.min(room, b.pos.distanceTo(p) - (b.radius * STAR_HEAT_RANGE + GATE_BODY));
     return room;
   }
@@ -4590,7 +4594,6 @@ export function createSim({
   function step(dt, controls) {
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
-    refreshCalls();
     refreshPlayerParams();
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);

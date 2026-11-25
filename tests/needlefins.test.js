@@ -234,3 +234,18 @@ test('the HUD has an edge arrow for every flier the field can hold: two full sho
   const fliers = sim.enemies.filter((e) => e.alive && !e.mount && !e.grounded).length;
   assert.ok(ARROWS >= fliers + MAX_HOSTILES, `${ARROWS} arrows for ${fliers} fliers and ${MAX_HOSTILES} hostile`);
 });
+
+test('a needlefin spawned on its own (spawnEnemy) is a shoal of one: it flies, bunches and runs, under the shoals\' cap', () => {
+  const sim = ringed();
+  const at = sim.player.flight.position.clone().add(new Vector3(0, 0, -SHOAL_RANGE));
+  const fin = sim.spawnEnemy('needlefin', at);
+  assert.ok(fin, 'refused with room to spare');
+  assert.ok(fin.flight.position.distanceTo(at) <= 3, `spawned ${fin.flight.position.distanceTo(at).toFixed(1)} from where it was asked`);
+  assert.deepEqual(fin.ai.shoal.fins, [fin]);
+  const seen = new Set();
+  hold(sim, SHOAL_EVERY + SHOAL_TELL + 0.5, () => seen.add(fin.ai.shoal.mode));
+  assert.ok(seen.has('run'), [...seen].join());
+  const full = ringed();
+  for (let i = 0; i < MAX_SHOALS; i++) shoalAt(full, SHOAL_RANGE + 40 * i);
+  assert.equal(full.spawnEnemy('needlefin', full.player.flight.position.clone().add(new Vector3(0, 0, SHOAL_RANGE))), null, 'past MAX_SHOALS');
+});
