@@ -793,11 +793,15 @@ function hitBoxes(parts) {
 }
 
 /**
- * A carrier mothership: a long armoured hull with a prow, a command tower with a visor of eyes, a bank of engines,
- * and mounts for its parts (separate ships the world pins on): four turrets (two on the top, fore and aft, two on
- * the belly) and a hangar bay on each flank, facing out. A bulwark is broad, with a deck and sponsons for its
- * bays; a spindle is slim, with outrigger hulls on booms carrying the bays on their outer faces. Its hit shape is
- * boxes holding its hulls and what stands out of them (hitBoxes).
+ * A carrier mothership: a long armoured hull with a prow, an armour collar round its nose, a belt of armour plates down
+ * each flank under two rows of lit windows, a stepped command island (a tower with a visor of eyes and lit window
+ * bands, a bridge with a lit visor, a mast with crossbars, a dish and beacons), heat sinks and an engine housing at
+ * its stern over a bank of engines, and mounts for its parts (separate ships the world pins on): four turrets (two on
+ * the top, fore and aft, two on the belly) and a hangar bay on each flank, facing out. A bulwark is broad, with a
+ * flight deck (landing stripes, chevrons, edge lights) and ribbed sponsons for its bays; a spindle is slim, with a
+ * dorsal spine and outrigger hulls on braced booms, banded, carrying the bays on their outer faces. Its hit shape is
+ * boxes holding its hulls and what stands out of them (hitBoxes). Its detail is drawn from its own stream (`detail`),
+ * so its shape's draws, and its radius, are what they were before the detail came.
  */
 function carrierDesign(r) {
   const L = r.range(15, 17);
@@ -805,25 +809,31 @@ function carrierDesign(r) {
   const W = bulwark ? r.range(4.2, 4.6) : r.range(2.6, 3.0), H = bulwark ? 2.0 : 1.8;
   const hull = part('hull', 'chamfer', [W, H, L], [0, 0, 0], { taper: [0.55, 0.7] });
   const top = H / 2;
+  const isle = L * 0.22, foot = topAt(hull, 0, isle) - SINK; // the island stands on the hull's top there
+  const tower = part('tower', 'chamfer', [1.2, 1.6, 2.2], [0, foot + 0.8, isle], { taper: [0.8, 0.9] });
   const parts = [
     hull,
     part('spike', 'chamfer', [W * 0.4, H * 0.4, 1.2], [0, -0.2, -L / 2 - 0.4], { material: 'accent', taper: [0.5, 0.6] }),
     part('keel', 'chamfer', [W * 0.4, 0.5, L * 0.6], [0, -top - 0.15, 0.4], { material: 'dark' }),
-    part('tower', 'chamfer', [1.2, 1.6, 2.2], [0, top + 0.75, L * 0.22], { taper: [0.8, 0.9] }),
-    eye(0.3, [0.32, top + 1.2, L * 0.22 - 1.11], { mirror: true }),
-    eye(0.3, [0, top + 1.2, L * 0.22 - 1.11]),
-    part('mast', 'cylinder', [0.12, 0.12, 1.4], [0, top + 2.2, L * 0.22 + 0.4], { rot: [Math.PI / 2, 0, 0], material: 'dark' }),
+    tower,
+    eye(0.3, [0.32, foot + 1.25, isle - 1.11], { mirror: true }),
+    eye(0.3, [0, foot + 1.25, isle - 1.11]),
   ];
-  // A row of lit windows down each flank, so the hull reads even on its shadowed side.
+  // Two rows of lit windows down each flank, so the hull reads even on its shadowed side.
   for (let i = 0; i < 7; i++) {
     const z = -L * 0.36 + i * L * 0.11;
     parts.push(part('eye', 'box', [0.05, 0.1, 0.32], [halfAt(hull, z)[0] + 0.01, top - 0.22, z], { mirror: true, material: 'glow' }));
   }
+  for (let i = 0; i < 9; i++) {
+    const z = -L * 0.38 + i * L * 0.085;
+    parts.push(part('eye', 'box', [0.05, 0.07, 0.2], [halfAt(hull, z)[0] + 0.01, top - 0.5, z], { mirror: true, material: 'glow' }));
+  }
   let deckTop = top, hangarX, hangarZ, engines;
   if (bulwark) {
-    const deck = part('deck', 'chamfer', [W * 0.82, 0.25, L * 0.62], [0, top + 0.1, -L * 0.12], { material: 'accent' });
+    const deckZ = -L * 0.12, deckL = L * 0.62, deckY = topAt(hull, 0, deckZ - deckL / 2) + 0.125 - SINK; // seated at its front on the sloping hull
+    const deck = part('deck', 'chamfer', [W * 0.82, 0.25, deckL], [0, deckY, deckZ], { material: 'accent' });
     parts.push(deck);
-    deckTop = top + 0.22;
+    deckTop = deckY + 0.125;
     parts.push(strip('stripe', [0, -L * 0.42], [0, L * 0.18], deckTop + 0.02, 0.18, { material: 'dark' }));
     parts.push(part('sponson', 'chamfer', [0.6, H * 0.7, 4.4], [W / 2 + 0.2, 0, 0], { mirror: true, material: 'dark' }));
     greebles(r, parts, 6, deck, (q) => [q.range(0.5, W * 0.35), q.range(-L * 0.38, L * 0.12)], { mirror: true });
@@ -844,6 +854,7 @@ function carrierDesign(r) {
     const outer = nacelle(parts, [ox, 0, oz + oL / 2 + 0.4], 0.4, 0.9, { material: 'dark' });
     engines = [centre, ...pair(...outer)];
   }
+  carrierDetail(r.fork('detail'), parts, { hull, tower, L, W, H, isle, foot, deckTop, bulwark });
   const belly = -top - 0.4;
   const mounts = [
     { kind: 'turret', pos: [0, deckTop, -L * 0.3], normal: [0, 1, 0], size: TURRET_SHARE },
@@ -854,6 +865,82 @@ function carrierDesign(r) {
     { kind: 'hangar', pos: [-hangarX, 0, hangarZ], normal: [-1, 0, 0] },
   ];
   return { design: bulwark ? 'bulwark' : 'spindle', parts, engines, guns: [], boxes: hitBoxes(parts), mounts };
+}
+
+/** A beacon: a small glowing light on a mast's tip or a hull's corner. */
+const beacon = (d, pos, opts = {}) => part('beacon', 'sphere', [d, d, d], pos, { material: 'glow', ...opts });
+
+/**
+ * A carrier's detail, onto `parts` (see carrierDesign), its few draws from `d`: the plating, the island's bridge and
+ * mast, the stern's heat sinks and housing, the lights, and each design's own (a bulwark's flight deck markings and
+ * ribbed sponsons; a spindle's spine, banded outriggers and braced booms).
+ */
+function carrierDetail(d, parts, { hull, tower, L, W, H, isle, foot, deckTop, bulwark }) {
+  const top = H / 2;
+  // The nose's armour collar, standing proud of the hull's flanks, and a running light on the prow's tip.
+  parts.push(part('armour', 'chamfer', [W * 0.62, H * 0.5, L * 0.12], [0, -H * 0.12, -L * 0.44], { taper: [0.85, 0.85], material: 'accent' }));
+  parts.push(beacon(0.18, [0, -0.2, -L / 2 - 1.0]));
+  // A belt of armour plates down each flank, under the windows, dark and accent by turns; the gaps between are its seams.
+  for (let i = 0; i < 6; i++) {
+    const z = -L * 0.31 + i * L * 0.115;
+    parts.push(sidePanel('plate', hull, 1, -H * 0.2, z, H * 0.36, L * 0.1, { mirror: true, material: i % 2 ? 'accent' : 'dark' }));
+  }
+  // Seams across the top: aft of the island on a bulwark (its deck is marked), from the nose to the stern on a spindle.
+  const seams = bulwark ? [L * 0.3, L * 0.36, L * 0.42] : [-L * 0.38, -L * 0.26, -L * 0.14, L * 0.02, L * 0.3, L * 0.38];
+  for (const z of seams) {
+    const hw = halfAt(hull, z)[0] * 0.92;
+    parts.push(strip('seam', [-hw, z], [hw, z], topAt(hull, 0, z) + 0.005, 0.05, { material: 'dark' }));
+  }
+
+  // The island: a lit window band round the tower, a bridge with its visor forward on its roof, a step aft carrying the mast.
+  const roof = foot + 1.6 - SINK;
+  for (const y of [foot + 0.55, foot + 0.85]) for (const k of [-0.6, 0, 0.6]) {
+    const z = isle + k;
+    parts.push(part('eye', 'box', [0.04, 0.08, 0.3], [halfAt(tower, z)[0] + 0.01, y, z], { mirror: true, material: 'glow' }));
+  }
+  parts.push(part('tower', 'chamfer', [1.5, 0.5, 1.1], [0, roof + 0.25, isle - 0.35], { taper: [0.85, 1] }));
+  parts.push(part('eye', 'box', [1.1, 0.12, 0.04], [0, roof + 0.3, isle - 0.92], { material: 'glow' }));
+  parts.push(part('tower', 'chamfer', [0.8, 0.6, 0.9], [0, roof + 0.3, isle + 0.6]));
+  const step = roof + 0.6 - SINK, mastTop = step + 1.6;
+  parts.push(part('mast', 'cylinder', [0.12, 0.12, 1.6], [0, step + 0.8, isle + 0.6], { rot: UPRIGHT, material: 'dark' }));
+  for (const [y, w] of [[step + 0.9, 1.3], [step + 1.3, 0.8]]) {
+    parts.push(part('antenna', 'cylinder', [0.05, 0.05, w], [0, y, isle + 0.6], { rot: [0, Math.PI / 2, 0], material: 'dark' }));
+    parts.push(beacon(0.1, [w / 2, y, isle + 0.6], { mirror: true }));
+  }
+  parts.push(beacon(0.16, [0, mastTop, isle + 0.6]));
+  parts.push(part('antenna', 'cylinder', [0.05, 0.05, 0.5], [0.3, roof + 0.75, isle - 0.1], { rot: UPRIGHT, mirror: true, material: 'dark' }));
+  parts.push(part('antenna', 'cylinder', [0.06, 0.06, 0.4], [0, step + 0.2, isle + 1.0], { rot: UPRIGHT, material: 'dark' }));
+  parts.push(part('dish', 'sphere', [0.8, 0.18, 0.8], [0, step + 0.45, isle + 1.0], { rot: [0.5, 0, 0], material: 'accent' }));
+
+  // The stern: radiator fins standing on its top, and a housing round the engines' roots.
+  for (const x of [0.12, 0.3]) for (const z of [L * 0.36, L * 0.42]) {
+    parts.push(part('radiator', 'chamfer', [0.07, 0.45, 0.8], [x * W, topAt(hull, x * W, z) + 0.22 - SINK, z], { mirror: true, material: 'dark' }));
+  }
+  parts.push(part('housing', 'chamfer', [W * 0.5, H * 0.6, 0.6], [0, 0, L / 2], { material: 'dark' }));
+  parts.push(beacon(0.16, [halfAt(hull, L / 2)[0], top * 0.6, L / 2 - 0.1], { mirror: true }));
+  greebles(d, parts, 6, hull, (q) => [q.range(0.4, W * 0.32), q.range(L * 0.24, L * 0.46)], { mirror: true });
+
+  if (bulwark) {
+    // The flight deck: chevrons at its front, dark landing panels down its middle, lights along both its edges.
+    for (const z of [-L * 0.4, -L * 0.36]) parts.push(strip('stripe', [0, z], [W * 0.28, z + 0.6], deckTop + 0.02, 0.12, { mirror: true, material: 'dark' }));
+    for (const z of [-L * 0.2, -L * 0.08]) parts.push(part('plate', 'chamfer', [W * 0.32, 0.04, L * 0.08], [0, deckTop + 0.01, z], { material: 'dark' }));
+    for (let i = 0; i < 9; i++) parts.push(part('light', 'box', [0.08, 0.04, 0.14], [W * 0.41 - 0.06, deckTop + 0.01, -L * 0.41 + i * L * 0.07], { mirror: true, material: 'glow' }));
+    // Ribs framing each sponson's bay, and a light at each of its ends.
+    for (const z of [-2.0, -1.5, 1.5, 2.0]) parts.push(part('rib', 'chamfer', [0.12, H * 0.78, 0.14], [W / 2 + 0.5, 0, z], { mirror: true, material: 'accent' }));
+    for (const z of [-2.15, 2.15]) parts.push(beacon(0.14, [W / 2 + 0.5, H * 0.3, z], { mirror: true }));
+  } else {
+    // A dorsal spine down the hull, seated at its front; bands round the outriggers; struts bracing the booms; lights on their noses.
+    const sz = -L * 0.08, sl = L * 0.5;
+    parts.push(part('spine', 'chamfer', [W * 0.28, 0.35, sl], [0, topAt(hull, 0, sz - sl / 2) + 0.175 - SINK, sz], { material: 'accent' }));
+    const ox = W / 2 + 1.8, oz = L * 0.1, oL = L * 0.55;
+    const rig = { size: [1.0, 1.0, oL], pos: [ox, 0, oz], taper: [0.6, 0.6] };
+    for (const k of [-0.3, -0.1, 0.1, 0.3]) {
+      const z = oz + k * oL, [hw] = halfAt(rig, z);
+      parts.push(part('band', 'ring', [hw * 2 + 0.08, hw * 2 + 0.08, 0.14], [ox, 0, z], { mirror: true, material: 'dark' }));
+    }
+    for (const dz of [-2, 2]) parts.push(strut('strut', [W * 0.3, topAt(hull, W * 0.3, oz + dz) - SINK, oz + dz * 0.6], [ox, 0.45, oz + dz], 0.1, { mirror: true, material: 'dark' }));
+    parts.push(beacon(0.16, [ox, 0, oz - oL / 2 - 0.1], { mirror: true }));
+  }
 }
 
 /**
@@ -879,12 +966,17 @@ function turretDesign(r) {
   return { design: twin ? 'twin' : 'quad', parts, engines: [], guns: all, pivots: [{ ...TURRET_MOUNT, at: [0, twin ? 0.4 : 0.3, 0], guns: all.map((_, k) => k) }] };
 }
 
-/** A carrier's hangar bay, facing -Z: a hood over a glowing mouth (a clam), or a wide slot crossed by ribs (a slot). */
+/**
+ * A carrier's hangar bay, facing -Z: a hood over a glowing mouth (a clam), or a wide slot crossed by ribs (a slot). Each
+ * has ribs across its frame's top, an apron out under its mouth with a guide rail down each side, and a row of landing
+ * lights along the mouth's sill.
+ */
 function hangarDesign(r) {
   const clam = r.chance(0.5);
   const W = clam ? 3.2 : 3.6, H = clam ? 2.0 : 1.4;
+  const frame = part('frame', 'chamfer', [W, H, 1.6], [0, 0, 0.2], { taper: [0.9, 0.85] });
   const parts = [
-    part('frame', 'chamfer', [W, H, 1.6], [0, 0, 0.2], { taper: [0.9, 0.85] }),
+    frame,
     part('core', 'disc', [W * 0.75, clam ? H * 0.55 : H * 0.35, 0.01], [0, -0.1, -0.61], { rot: [0, Math.PI, 0], material: 'glow' }),
     part('lip', 'chamfer', [W * 0.95, 0.3, 0.5], [0, H / 2 - 0.05, -0.5], { material: 'accent' }),
     eye(0.18, [W * 0.36, H / 2 - 0.25, -0.8], { mirror: true }),
@@ -894,6 +986,11 @@ function hangarDesign(r) {
     parts.push(part('rib', 'chamfer', [0.14, H * 0.5, 0.2], [0, -0.1, -0.62], { material: 'dark' }));
     parts.push(part('rib', 'chamfer', [0.14, H * 0.5, 0.2], [W * 0.25, -0.1, -0.62], { mirror: true, material: 'dark' }));
   }
+  for (const z of [0.35, 0.75]) parts.push(part('rib', 'chamfer', [W * 0.92, 0.1, 0.16], [0, topAt(frame, 0, z) + 0.03, z], { material: 'dark' }));
+  parts.push(part('apron', 'chamfer', [W * 0.7, 0.1, 0.6], [0, -H / 2 + 0.05, -0.85], { material: 'dark' }));
+  parts.push(part('rail', 'chamfer', [0.1, 0.08, 0.6], [W * 0.33, -H / 2 + 0.12, -0.85], { mirror: true, material: 'accent' }));
+  parts.push(part('light', 'box', [0.12, 0.05, 0.04], [0, -H / 2 + 0.16, -0.62], { material: 'glow' }));
+  for (const x of [0.1, 0.2, 0.3]) parts.push(part('light', 'box', [0.12, 0.05, 0.04], [x * W, -H / 2 + 0.16, -0.62], { mirror: true, material: 'glow' }));
   return { design: clam ? 'clam' : 'slot', parts, engines: [], guns: [] };
 }
 
