@@ -47,6 +47,7 @@ test('the Consumables section sells the whole list at base price, one a click, e
     ['Shield cell', 'Buy 100', true, 0],
     ['Overcharge cell', 'Buy 150', false, 0],
     ['Wing beacon', 'Buy 250', false, 0],
+    ['Decoy', 'Buy 120', true, 0],
     ['Scanner pulse', 'Buy 120', true, 4],
   ]);
   const kit = cards[0];

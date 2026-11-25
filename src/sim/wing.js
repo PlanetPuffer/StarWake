@@ -6,7 +6,7 @@
 // stream and turns a picture of the fight into a wingman's controls. The world builds, flies, arms and hurts them.
 import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
-import { LOW_CLEARANCE, avoidance, leadTarget, pullUp, steerToward, targetable, throttleFor } from './ai.js';
+import { LOW_CLEARANCE, avoidance, leadTarget, pullUp, sideQuarry, steerToward, targetable, throttleFor } from './ai.js';
 import { forwardOf } from './flight.js';
 import { planKit } from './kits.js';
 
@@ -127,14 +127,14 @@ export const foeOf = (w) => (w.mind.foe && fair(w.mind.foe) ? w.mind.foe : null)
 /**
  * How far `e` counts as from wingman `w`, hunting (see hunt), or Infinity when `w` would not hunt it: out of its roam
  * of you, or an ace that is neither your target nor its attacker. Your target counts nearer, and so does an enemy on
- * the freighter (its quarry); one another wingman is on, farther.
+ * the freighter (its side quarry, see ai.js sideQuarry); one another wingman is on, farther.
  */
 function weighed(w, e, sim) {
   const p = sim.player;
   if (!huntable(w, e, sim) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam) return Infinity;
   let d = e.flight.position.distanceTo(w.flight.position);
   if (e === p.target) d *= NUDGE;
-  if (sim.freighter && e.ai?.quarry === sim.freighter) d *= RESCUE;
+  if (sim.freighter && sideQuarry(e, sim) === sim.freighter) d *= RESCUE; // not while a decoy has it
   if (sim.wing.some((o) => o !== w && o.alive && o.mind.foe === e)) d *= CROWD;
   return d;
 }

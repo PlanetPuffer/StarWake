@@ -167,6 +167,11 @@ export const ITEMS = {
     blurb: 'Calls two wingmen for 40 seconds. They fight on their own: whatever shoots them, then whatever is near.',
     base: { duration: 40 },
   },
+  decoy: {
+    kind: 'consumable', name: 'Decoy',
+    blurb: 'Throws a beacon out behind you. For 6 seconds every dart, strafer, rammer, gunboat and frigate within 800 of it goes for it instead of you, cloaked or not, and enemy missiles within 250 of it turn for it. Nothing can shoot it down.',
+    base: { duration: 6, reach: 800, pull: 250 }, // seconds; what it fools within `reach`, the missiles it turns within `pull`
+  },
   scanner: {
     kind: 'consumable', name: 'Scanner pulse',
     blurb: 'Marks every enemy for 10 seconds, hidden ones included: it shows where to look, and you still shoot them out.',

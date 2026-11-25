@@ -23,21 +23,24 @@ function flown(seed, n) {
 }
 
 test('the warp price is 1.25× the base, rounded up to a multiple of 5', () => {
-  assert.deepEqual(Object.fromEntries(CONSUMABLE_IDS.map((id) => [id, warpPrice(id)])), { repairkit: 190, shieldcell: 125, overcharge: 190, beacon: 315, scanner: 150 });
+  assert.deepEqual(Object.fromEntries(CONSUMABLE_IDS.map((id) => [id, warpPrice(id)])), { repairkit: 190, shieldcell: 125, overcharge: 190, beacon: 315, decoy: 150, scanner: 150 });
   for (const id of CONSUMABLE_IDS) {
     assert.equal(warpPrice(id) % 5, 0);
     assert.ok(warpPrice(id) >= 1.25 * PRICES.consumable[id] && warpPrice(id) < 1.25 * PRICES.consumable[id] + 5);
   }
 });
 
-test('while the list has fewer than six kinds a warp offers three, none twice, at the warp price, in catalogue order', () => {
+test('with the six kinds a warp offers three or four, none twice, at the warp price, in catalogue order', () => {
+  const sizes = new Set();
   for (let seed = 1; seed <= 40; seed++) {
     const offers = warpOffers(flown(seed, seed % 4));
-    assert.equal(offers.length, 3);
-    assert.equal(new Set(offers.map((o) => o.id)).size, 3);
+    sizes.add(offers.length);
+    assert.ok(offers.length === 3 || offers.length === 4);
+    assert.equal(new Set(offers.map((o) => o.id)).size, offers.length);
     assert.deepEqual(offers.map((o) => o.id), CONSUMABLE_IDS.filter((id) => offers.some((o) => o.id === id)));
     for (const o of offers) assert.equal(o.price, warpPrice(o.id));
   }
+  assert.deepEqual([...sizes].sort(), [3, 4], 'a fourth one some of the time');
 });
 
 test('from six kinds a warp offers four with odds of 1 in 2, else three, never a kind twice', () => {

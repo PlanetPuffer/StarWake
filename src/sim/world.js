@@ -22,7 +22,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { PUFF_RADIUS, createCloud } from './cloud.js';
@@ -273,6 +273,10 @@ const FLARE_TURN = 6;          // …and turning at most this fast (rad/s): out 
 const FLARE_LIFT = 1;          // over a surface a flare is held at least this high above the ground
 const FLARE_TOUCH = ITEMS.flares.base.touch; // a flare meets what comes this close (past a ship's radius); an enemy shot this close goes off on it
 const FLARE_DAMAGE = ITEMS.flares.base.damage; // a flare's burn on a creature and its hit as a small missile (an enemy's times the sector's damage)
+export const DECOY_THROW = 15;  // a decoy leaves your tail this fast on top of your own velocity…
+export const DECOY_DRAG = 0.6;  // …and keeps this share of its speed each second, so it drifts on with you and slows
+export const DECOY_LIFT = 3;    // over a surface it is held at least this high above the ground
+const DECOY_RADIUS = 1;         // a missile homing on it goes off this close (plus MISSILE_FUSE); a rammer as on a ship
 const _rel0 = new Vector3(), _rel1 = new Vector3(), ORIGIN = new Vector3(); // flareOn's paths, relative to a flare's
 const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
 export const WARD_FACTOR = 0.25; // an enemy a shield drone wards takes this share of the damage
@@ -605,6 +609,8 @@ export function createSim({
     cloud: createCloud(), // a leviathan's acid wake (see cloud.js)
     flares: createFlares(MAX_FLARES), // the flares module's burning flares
     scan: 0, // seconds left of a running scanner pulse, while the HUD marks every enemy (hidden ones too)
+    // A thrown decoy while it is out (see throwDecoy): shaped like a ship for the missiles' homing, never a foe; else null
+    decoy: null,
     loadout: armed,
     enemies: [],
     rings: [],          // the jellies' shock rings: { center, r, hit }
@@ -1423,6 +1429,13 @@ export function createSim({
       refused: () => (player.overcharge > 0 ? 'overcharge' : null),
       use: ({ duration }) => (player.overcharge = duration),
     },
+    decoy: {
+      refused: () => (sim.decoy ? 'decoy' : null),
+      use(stats) {
+        throwDecoy(stats);
+        return stats.duration;
+      },
+    },
     scanner: {
       refused: () => (sim.scan > 0 ? 'scan' : null),
       use: ({ duration }) => (sim.scan = duration),
@@ -1456,6 +1469,47 @@ export function createSim({
     const amount = CONSUMABLES[c.id].use(statsFor(c.id));
     player.pick = spendOne(player.consumables, player.pick);
     emit({ type: 'consumable', id: c.id, amount });
+  }
+
+  /**
+   * A decoy out of your tail (`{ duration, reach, pull }`, the item's numbers), at your velocity plus DECOY_THROW back:
+   * for its `duration`, the enemies that take a quarry within `reach` of it go for it (see ai.js sideQuarry) and the
+   * enemy missiles within `pull` turn for it (pullMissiles). Its id is a ship's, so no missile mistakes it for one.
+   */
+  function throwDecoy({ duration, reach, pull }) {
+    const f = player.flight, back = forwardOf(f.quaternion, _fwd).negate();
+    const flight = { position: back.clone().multiplyScalar(player.radius * LAUNCH_AHEAD).add(f.position), velocity: back.clone().multiplyScalar(DECOY_THROW).add(f.velocity) };
+    sim.decoy = { id: nextId++, alive: true, left: duration, reach, pull, radius: DECOY_RADIUS, flight };
+  }
+
+  /** The decoy drifts and slows (over a surface, held DECOY_LIFT above the ground) and, its time out, is gone. */
+  function stepDecoy(dt) {
+    const d = sim.decoy;
+    if (!d) return;
+    d.left -= dt;
+    if (d.left <= 0) {
+      d.alive = false; // so the missiles homing on it lose it (see ordnance.js home)
+      sim.decoy = null;
+      return;
+    }
+    const p = d.flight.position, v = d.flight.velocity;
+    v.multiplyScalar(DECOY_DRAG ** dt);
+    p.addScaledVector(v, dt);
+    if (!terrain) return;
+    const floor = terrain.surfaceAt(p.x, p.z) + DECOY_LIFT;
+    if (p.y >= floor) return;
+    p.y = floor;
+    if (v.y < 0) v.y = 0;
+  }
+
+  /** Every enemy homing missile within the decoy's pull turns for it, whatever it was homing on. */
+  function pullMissiles() {
+    const d = sim.decoy;
+    if (!d) return;
+    sim.ordnance.forEachActive((o) => {
+      if (o.kind !== 'missile' || o.owner !== 'enemy' || !o.target || o.target === d) return;
+      if (o.pos.distanceTo(d.flight.position) < d.pull) [o.target, o.targetId] = [d, d.id];
+    });
   }
 
   /** The ship died: every running module stops. */
@@ -2799,12 +2853,12 @@ export function createSim({
   }
 
   /**
-   * A frigate's pair of homing missiles, one from each launcher, fanned out toward its quarry: a wingman it has for
-   * one, else the player.
+   * A frigate's pair of homing missiles, one from each launcher, fanned out toward its quarry: its side quarry (the
+   * decoy, a wingman or the freighter), else the player.
    */
   function launchEnemyMissiles(ship) {
     const item = actItem(ship);
-    const prey = wingQuarry(ship) ?? player;
+    const prey = sideQuarry(ship, sim) ?? player;
     if (item && prey.alive) { // a frigate's kit: one roster seeker at its prey, or a swarm's pair at the player
       const shot = item.id === 'swarm' ? { fire: 'swarm', targets: kitTarget } : { fire: item.id, target: prey };
       if (fireSecondary(ship, item.stats, shot)) {
@@ -3772,12 +3826,15 @@ export function createSim({
     });
   }
 
-  /** A rammer that reaches your side (you, a wingman, the freighter) goes off: its blast hurts every ship near it, either side's. */
+  /**
+   * A rammer that reaches your side (you, a wingman, the freighter, or a decoy, which its blast leaves unhurt) goes off:
+   * its blast hurts every ship near it, either side's.
+   */
   function detonateRammers() {
     for (const r of sim.enemies) {
       if (r.role !== 'rammer' || !r.alive) continue;
-      const reaches = (s) => s.alive && r.flight.position.distanceTo(s.flight.position) < RAMMER_TRIGGER;
-      if (!foesOf('enemy').some(reaches)) continue;
+      const reaches = (s) => s?.alive && r.flight.position.distanceTo(s.flight.position) < RAMMER_TRIGGER;
+      if (!foesOf('enemy').some(reaches) && !reaches(sim.decoy)) continue;
       const center = r.flight.position.clone();
       destroy(r, null);
       const hits = [];
@@ -4445,6 +4502,12 @@ export function createSim({
         return;
       }
       const td = stop ? stop.t : null;
+      const d = sim.decoy;
+      if (d && o.target === d && segmentSphereHit(o.prev, o.pos, d.flight.position, DECOY_RADIUS + MISSILE_FUSE) !== null) {
+        emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() }); // it goes off on the decoy, which nothing hurts
+        sim.ordnance.kill(o);
+        return;
+      }
       for (const e of foesOf(o.owner)) {
         if (!e.alive) continue;
         const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
@@ -4568,6 +4631,7 @@ export function createSim({
       keepInside(w, dt);
     });
     stepFreighter(dt);
+    stepDecoy(dt);
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);
     if (sim.boss) turnRings(sim.boss, dt);
@@ -4612,6 +4676,7 @@ export function createSim({
     sim.projectiles.step(dt);
     soakBolts();
     collideBolts();
+    pullMissiles(); // before the pool homes, so a missile turns the step it comes in range
     sim.ordnance.step(dt, expireOrdnance);
     soakOrdnance();
     collideOrdnance();
