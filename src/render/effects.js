@@ -357,6 +357,9 @@ export function createEffects(scene) {
   // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, which occupant that was.
   let wake = null;
   const wakeSpark = (q) => light.spawn(q, 0, 0, 0, WAKE, 0.7, 0.25, 0);
+  // An arrival's streak: one spark function for every streak, sized for the ship laying it (set per call).
+  let streakSize = 1;
+  const streakSpark = (q) => light.spawn(q, 0, 0, 0, STREAK, streakSize, STREAK_LIFE, 0);
 
   // Shield bubbles: one shared sphere; each bubble rides with the ship it is on.
   const sphere = new THREE.SphereGeometry(1, 24, 16);
@@ -429,7 +432,8 @@ export function createEffects(scene) {
      */
     arrivalStreak(from, to, radius, carry, left) {
       light.spawn(to, 0, 0, 0, STREAK, radius * HEAD_RADII * left, HEAD_LIFE, 0);
-      return emitAlong(from, to, Math.max(1, radius * 0.5), carry, (p) => light.spawn(p, 0, 0, 0, STREAK, Math.max(1.2, radius * 0.7), STREAK_LIFE, 0));
+      streakSize = Math.max(1.2, radius * 0.7);
+      return emitAlong(from, to, Math.max(1, radius * 0.5), carry, streakSpark);
     },
     /** A ship of `radius` arriving from hyperspace at `p`: a blue-white flash its size and a spray of sparks. */
     arrivalFlash(p, radius) {

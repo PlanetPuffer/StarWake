@@ -107,7 +107,6 @@ export function killPlayer(sim, extra = {}) {
   return ev;
 }
 
-
 /**
  * `ships` (a ship, a list of them or null, as a spawn or a call returns them) with their hyperspace arrival over, as
  * if it had run (see hyperspace.js), a boss's parts with it: for tests of what they do once here.

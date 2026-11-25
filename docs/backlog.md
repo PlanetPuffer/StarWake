@@ -275,3 +275,13 @@ it), and add new deferred findings here in the PR that defers them.
 - Found in passing: debug `L` to a city surface before CITY_FROM (sector 1, say) throws in `planShip`: no ground
   role that early is a district target (`TARGETS` in gen/districts.js), so the target's role is `undefined`. Normal
   play reaches no city that early; a city could skip a target it has no role for, or debug `L` skip the city.
+
+## Hyperspace arrival
+
+- The weather gate (`weatherOn` skips an arriving ship) has no test: a fire or a spout under an arriving ship needs a
+  surface hazard staged where an elite or a wing arrives. `hurt` already refuses the fire's damage; only a spout's
+  throw rests on the gate alone.
+- A beacon's wing timer runs during the wing's 0.8 s arrival (the freighter's clock waits for it). Left as is: the
+  wing's stay is long and the beacon's timer is its use's, not its arrival's. Start it at the arrival if play shows it.
+- The wing arrives about 60 behind you, behind the chase camera, so its jump is out of sight (see the spec's "For the
+  owner's bench"). The owner to decide whether the wing should arrive alongside instead.

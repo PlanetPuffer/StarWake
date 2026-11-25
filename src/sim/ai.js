@@ -499,7 +499,7 @@ function pickQuarry(ship, sim) {
   let best = null, bestD = Infinity;
   if (p.alive && !p.unseen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * QUARRY_YOU];
   const nearer = (w) => {
-    if (!w?.alive) return;
+    if (!w?.alive || arriving(w)) return; // a ship still jumping in is no one's quarry yet
     const d = w.flight.position.distanceTo(pos);
     if (d < bestD) [best, bestD] = [w, d];
   };
@@ -536,6 +536,7 @@ export const visible = (sim, ship) => {
   if (inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z)) return false;
   const w = sideQuarry(ship, sim);
   if (!w) return sim.player.alive && !sim.player.unseen;
+  if (arriving(w)) return false;
   const q = w.flight.position;
   return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
 };

@@ -508,7 +508,7 @@ test('one freighter at a time: a call while one is out is lost, the debug call a
   run(sim, 0.1, () => controls(sim));
   const first = deep(landed(sim.callDistress()));
   assert.ok(first, 'the debug call comes in the first wave');
-  assert.equal(landed(sim.callDistress()), null, 'a second is refused');
+  assert.equal(sim.callDistress(), null, 'a second is refused');
   first.left = Infinity; // out until the planned wave
   let ev = [];
   while (!typed(ev, 'waveStart').some((w) => w.index === plan.wave)) {
@@ -523,7 +523,7 @@ test('one freighter at a time: a call while one is out is lost, the debug call a
 test("no debug call in a planet sector's legs: the freighter never crosses one", () => {
   const sim = createSim({ seed: 3, environment: 'belt', sector: { ...sectorOf(6), planet: true, stage: 'space' } });
   run(sim, 0.1, () => controls(sim));
-  assert.equal(landed(sim.callDistress()), null);
+  assert.equal(sim.callDistress(), null);
 });
 
 test('the wave does not clear while its raid flies', () => {

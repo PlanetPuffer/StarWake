@@ -66,9 +66,14 @@ whole, and it costs almost nothing to draw.
 - **It takes no part in the fight until it has arrived.** It holds its course (no AI, no steering, its throttle as it
   came), fires nothing, acts on nothing (no kit secondary, module, flare, ward, boss act or rammer blast), and its AI
   timers do not run, so its first attack comes as long after it arrives as it does today after it spawns.
-- **Nothing can touch it.** It is not targetable (no lock, no homing, no wingman or swarm picks it), shots and blasts
-  pass through it, and nothing hurts it (a hazard, a crash, a blast that names it). It still keeps out of rocks and
-  the ground, as any ship does.
+- **Nothing can touch it.** It is not targetable (no lock, no homing, no wingman or swarm picks it), no enemy takes
+  it for its quarry (a distress call's raid flies at its arriving freighter but holds fire until it is here), shots
+  and blasts pass through it, no shield drone wards it, and nothing hurts it (a hazard, a crash, a blast that names
+  it). It is out of the weather (no spout throws it), and you fly through an arriving boss as through its picture:
+  no push, no crash, no lash, and a leviathan lays no wake. It still keeps out of rocks and the ground, as any ship
+  does.
+- **Its clocks wait.** A distress call's freighter starts its time to jump clear once it has arrived. A beacon's
+  wing timer starts as the beacon is used, as today: its 0.8 s of arrival is part of the wing's stay.
 - **It reads as incoming.** Its edge arrow and radar blip show from the start of the arrival, as they show any enemy;
   the elite's HUD line shows as it starts.
 

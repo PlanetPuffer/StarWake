@@ -104,7 +104,7 @@ test('spawnBoss brings a carrier with four turrets and two bays pinned on in its
     assert.ok(sim.enemies.includes(p));
   }
   for (const kind of ['turret', 'hangar']) assert.equal(new Set(parts.filter((p) => p.role === kind).map((p) => p.plan.design)).size, 1, `its ${kind}s match`);
-  assert.equal(landed(sim.spawnBoss(new Vector3(0, 0, 300))), null);
+  assert.equal(sim.spawnBoss(new Vector3(0, 0, 300)), null);
 });
 
 test('the parts ride on their mounts as the carrier flies and turns', () => {

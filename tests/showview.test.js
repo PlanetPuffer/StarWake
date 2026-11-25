@@ -201,3 +201,13 @@ test("a show compiles each stage's shaders as it stages, before the last stage's
   assert.deepEqual(left.map((r) => r.type), [], 'the first stage left behind');
   view.dispose();
 });
+
+test('a boss show opens on its arrival framed where it arrives: the camera holds its spot, not its slide', () => {
+  const view = createShowView(options('carrier'));
+  const boss = view.show.sim.boss;
+  const spots = [];
+  play(view, 0.7, () => spots.push(onScreen(view.camera, boss.flight.position)));
+  assert.ok(boss.arrival > 0, 'still arriving');
+  assert.ok(spots.every((q) => inView(q)), 'its spot stays on screen the whole arrival');
+  view.dispose();
+});

@@ -704,9 +704,8 @@ export function createSim({
     /**
      * A boss of `role` (the carrier by default) arrives at `position` (or BOSS_AHEAD from the player, inside the
      * arena and clear of the big bodies) with its parts pinned on, in its livery, jumping in from hyperspace (see
-     * warpIn). Null if a boss already flies,
-     * if the sim is on a surface, or if there is no room. `look` builds it, hull and parts; without one, spawnEnemy
-     * draws it from the sim's stream.
+     * warpIn). Null if a boss already flies, if the sim is on a surface, or if there is no room. `look` builds it,
+     * hull and parts; without one, spawnEnemy draws it from the sim's stream.
      */
     spawnBoss(position, role = 'carrier', look) {
       if (sim.boss || terrain) return null; // bosses stay in space
@@ -1825,14 +1824,14 @@ export function createSim({
     return null;
   }
 
-  /** The freighter flies its course; its time up, it jumps clear. Its clock stops once you are destroyed: it never jumps for a dead pilot. */
+  /** The freighter flies its course; its time up, it jumps clear. Its clock starts once it has arrived and stops once you are destroyed: it never jumps for a dead pilot. */
   function stepFreighter(dt) {
     const f = sim.freighter;
     if (!f?.alive) return;
     stepFlight(f.flight, arriving(f) ? holdCourse(f) : freighterControls(f, sim), FREIGHTER_FLIGHT, dt);
     pull(f.flight, dt);
     keepInside(f, dt);
-    if (!player.alive) return;
+    if (!player.alive || arriving(f)) return; // its clock starts once it is here
     f.left = Math.max(0, f.left - dt);
     if (f.left === 0) freighterSafe(f);
   }
@@ -3263,7 +3262,7 @@ export function createSim({
     const p = player.flight;
     let riders = sim.enemies.filter((e) => e.alive && e.role === 'leech' && e.ai.mode === 'latched').length;
     for (const e of sim.enemies) {
-      if (!e.alive || arriving(e)) continue;
+      if (!e.alive) continue;
       const touching = (gap) => player.alive && e.flight.position.distanceTo(p.position) < player.radius + e.radius + gap;
       if (e.role === 'leech') {
         const ai = e.ai;
@@ -3328,7 +3327,7 @@ export function createSim({
    */
   function stepCloud(dt) {
     sim.cloud.step(dt);
-    if (sim.boss?.role === 'leviathan') sim.cloud.trace(sim.boss.flight.position);
+    if (sim.boss?.role === 'leviathan' && !arriving(sim.boss)) sim.cloud.trace(sim.boss.flight.position); // no wake from a jump
     if (player.alive && sim.cloud.touches(player.flight.position, player.radius)) drain(CLOUD_DPS * sim.difficulty.damage * dt);
   }
 
@@ -3630,17 +3629,18 @@ export function createSim({
   function collideTerrain(ship, dt) {
     if (ship.hull || ship === sim.boss) grind(ship);
     else {
-      if (sim.boss && !sim.boss.hull) {
-        pushOut(ship, sim.boss.flight.position, sim.boss.radius);
-        for (const b of sim.boss.parts) {
+      const boss = sim.boss && !arriving(sim.boss) ? sim.boss : null; // a boss still jumping in touches nothing
+      if (boss && !boss.hull) {
+        pushOut(ship, boss.flight.position, boss.radius);
+        for (const b of boss.parts) {
           if (b.alive && b.role === 'coil' && pushOut(ship, b.flight.position, b.radius) >= 0 && ship === player) lash(b);
         }
       }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
-      if (sim.boss?.hull) pushOutOfHull(ship, sim.boss);
-      if (sim.boss) for (const b of sim.boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a ringfort's rings
+      if (boss?.hull) pushOutOfHull(ship, boss);
+      if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a ringfort's rings
       for (const dome of sim.domes) if (dome.up) pushOut(ship, dome.center, dome.radius); // pushed back, as at the edge: no crash
     }
     if (terrain) {
@@ -4659,7 +4659,7 @@ export function createSim({
 
   /** What the hazard `h` does to `ship` this step (see weather). */
   function weatherOn(ship, h, dt) {
-    if (!ship.alive) return;
+    if (!ship.alive || arriving(ship)) return; // a ship still jumping in is out of the weather
     const p = ship.flight.position, pad = ship.radius * COLLIDE_SCALE;
     if (inFire(h, p.x, p.y, p.z, pad)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), null);
     const spout = inSpout(h, p.x, p.y, p.z, pad);
