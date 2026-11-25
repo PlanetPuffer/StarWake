@@ -475,8 +475,13 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   }
   const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 6, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
   const root = new THREE.Group(), sites = createSites(sim, root);
-  assert.equal(root.children.length, sim.sites.length);
-  const counts = () => root.children.map((m) => m.geometry.attributes.position.count);
+  // Every site's paving in one mesh, drawn in front of the levelled ground it lies on; each site's structures in one
+  // of their own, with no such depth bias.
+  const [paving, ...standing] = root.children;
+  assert.equal(standing.length, sim.sites.length);
+  assert.ok(paving.material.polygonOffset, 'the paving is not drawn in front of the ground under it');
+  for (const m of standing) assert.equal(m.material.polygonOffset, false, "a site's structures share the paving's depth bias");
+  const counts = () => standing.map((m) => m.geometry.attributes.position.count);
   const before = counts(), gone = sim.structures.find((s) => s.site === 1);
   gone.alive = false;
   sites.remove(gone.id);
@@ -485,7 +490,7 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   assert.equal(before[1] - after[1], sitesGeometry(gone).attributes.position.count, 'the fallen structure is still drawn');
   assert.deepEqual([after[0], after[2]], [before[0], before[2]], 'another site changed');
   // A chain of blasts in one frame: its site is rebuilt once, at sync, and not again while nothing else falls.
-  const [a, b] = sim.structures.filter((s) => s.site === 0 && s.alive), mesh = root.children[0], drawn = mesh.geometry;
+  const [a, b] = sim.structures.filter((s) => s.site === 0 && s.alive), mesh = standing[0], drawn = mesh.geometry;
   for (const s of [a, b]) { s.alive = false; sites.remove(s.id); }
   assert.equal(mesh.geometry, drawn, 'rebuilt before the frame drew it');
   sites.sync();
@@ -494,6 +499,9 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   assert.equal(before[0] - rebuilt.attributes.position.count, sitesGeometry(a).attributes.position.count + sitesGeometry(b).attributes.position.count);
   sites.sync();
   assert.equal(mesh.geometry, rebuilt, 'rebuilt with nothing new down');
+  for (const s of sim.structures.filter((q) => q.site === 0 && q.alive)) { s.alive = false; sites.remove(s.id); }
+  sites.sync();
+  assert.equal(mesh.geometry.attributes.position.count, 0, 'a site with nothing left standing still draws a structure');
   sites.dispose();
   assert.equal(root.children.length, 0);
 });
