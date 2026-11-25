@@ -366,7 +366,7 @@ export function advanceRun(run, sim, card) {
  * secondary and the consumables carried as across a warp, the leg's kills, defeats, chips and stowed consumables
  * banked, and in `carry` for the next leg's sim the shield, boost, combo and flawless state, the sector's loadout as it
  * was armed and left (each secondary's charges and recharge, each module running or cooling down, the nova), the
- * seconds left of a running overcharge and scan, and the wing out (each wingman's ship, look, callsign, temperament,
+ * seconds left of a running overcharge and scan, the once-a-sector perks used (Second wind, Spare parts), and the wing out (each wingman's ship, look, callsign, temperament,
  * hull and shield, an elite's kit as planned and as spent, as yours is, and whether the beacon brought it) with the
  * beacon's timer.
  */
@@ -389,7 +389,7 @@ export function foldLeg(run, sim, leg) {
     pick: sim.player.pick,
     carry: {
       shield: dmg.shield, boost: flight.boost, combo: sim.combo, comboTimer: sim.comboTimer, flawless: sim.flawless,
-      loadout: sim.loadout, novaArmed, overcharge, scan: sim.scan,
+      loadout: sim.loadout, novaArmed, overcharge, scan: sim.scan, perkUses: { ...sim.player.perkUses },
       secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       wing: sim.wing.filter((w) => w.alive).map((w) => ({

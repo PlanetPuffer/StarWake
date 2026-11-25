@@ -476,14 +476,14 @@ const LEG_LOADOUT = { primary: { id: 'pulse', level: 1 } };
 const legSim = (over = {}) => sectorSim({
   combo: 3, comboTimer: 1.2, flawless: false, cleared: false, loadout: LEG_LOADOUT,
   player: {
-    dmg: { hull: 42, hullMax: 100, shield: 17 }, flight: { boost: 6 }, selected: 1, novaArmed: false, consumables: [], pick: 0, overcharge: 0,
+    dmg: { hull: 42, hullMax: 100, shield: 17 }, flight: { boost: 6 }, selected: 1, novaArmed: false, consumables: [], pick: 0, overcharge: 0, perkUses: { secondWind: true, spare: false },
     secondaries: [{ slot: 0, charges: 2, rechargeT: 0.5, phase: 'locking' }, { slot: 2, charges: 0, rechargeT: 3 }],
     modules: [{ slot: 1, active: 0, cooldown: 7, wasHeld: false }],
   },
   ...over,
 });
 
-test('a leg hands the next one its score, hull (unrepaired), shield, boost, combo, flawless and armed state, and banks its kills and chips', () => {
+test('a leg hands the next one its score, hull (unrepaired), shield, boost, combo, flawless, armed state and the perks used, and banks its kills and chips', () => {
   const run = { ...createRun(5), sector: 4, planet: true, kills: 10, chips: 50, score: 900 };
   const next = foldLeg(run, legSim(), 'surface');
   assert.equal(next.leg, 'surface');
@@ -494,6 +494,7 @@ test('a leg hands the next one its score, hull (unrepaired), shield, boost, comb
   assert.equal(next.chips, 75);
   assert.deepEqual(next.carry, {
     shield: 17, boost: 6, combo: 3, comboTimer: 1.2, flawless: false, loadout: LEG_LOADOUT, novaArmed: false, overcharge: 0, scan: 0, wing: [], beacon: null,
+    perkUses: { secondWind: true, spare: false },
     secondaries: [{ slot: 0, charges: 2, rechargeT: 0.5 }, { slot: 2, charges: 0, rechargeT: 3 }],
     modules: [{ slot: 1, active: 0, cooldown: 7 }],
   });

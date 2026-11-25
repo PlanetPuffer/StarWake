@@ -214,6 +214,8 @@ const FIRST_CONTACT_SIDE = 120;  // …and this far off to one side, flying acro
 const DEG = Math.PI / 180;
 const TARGET_CONE = 20 * DEG;  // the player's target is the enemy nearest the aim inside this cone
 const TARGET_RANGE = 800;
+export const NEAR_SHOT = 200;  // the player's damage to a ship closer than this is times its ship's falloff.near (Knife fighter)…
+export const FAR_SHOT = 600;   // …and farther than this, times its falloff.far (Marksman)
 const TARGET_KEEP = 1.5;       // a current target is kept until it leaves 1.5× the cone…
 const TARGET_SWITCH = 0.5;     // …or a rival sits at less than half its angle from the aim
 export const CONVERGE_RANGE = 250; // where the player's guns meet with nothing targeted
@@ -549,10 +551,16 @@ export function createSim({
   ];
   const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field
 
-  /** The tuning's numbers with the ship's multipliers on its flight keys, refreshed every step so the tuning panel still reaches it. */
+  /**
+   * The tuning's numbers with the ship's multipliers on its flight keys, refreshed every step so the tuning panel
+   * still reaches it; while `cloaked`, the boost's top speed times the ship's cloaked boost (Night run).
+   */
   const playerParams = { ...tuning };
-  const refreshPlayerParams = () => scaledParams(tuning, ship, playerParams);
-  refreshPlayerParams();
+  const refreshPlayerParams = (cloaked) => {
+    scaledParams(tuning, ship, playerParams);
+    if (cloaked) playerParams.boostSpeed *= ship.cloak.boost;
+  };
+  refreshPlayerParams(false);
 
   /**
    * `dmg` is the ship's damage state; the player's is null until armLoadout gives it a hull and the shield. Only an
@@ -885,6 +893,7 @@ export function createSim({
   player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
   player.cloaked = false;       // a cloak is running
   player.shade = 0;             // seconds left of a Nightjar's Shade window, open since its cloak ended (see shadeMul)
+  player.perkUses = { secondWind: false, spare: false, ...sector?.carry?.perkUses }; // the once-a-sector perks used (Second wind, Spare parts)
   player.stormed = false;       // the player was in a sandstorm at this step's start
   player.consumables = copyCarry(sector?.consumables ?? NONE); // what the player carries (see consumables.js)
   player.pick = cleanPick(player.consumables, sector?.pick); // the one F uses
@@ -1108,7 +1117,7 @@ export function createSim({
   /**
    * Arm `sim.loadout` at the sector start: the primary; the hull (full, or as carried over) and a full shield; the
    * secondaries with full charges, selecting the carried-over slot if it is filled (else the first weapon); and
-   * the modules, ready. The hull's hit cap, the secondaries' and the modules' numbers are the ship's.
+   * the modules, ready. The hull's hit cap, the shield's wait, the secondaries' and the modules' numbers are the ship's.
    */
   function armLoadout() {
     const { primary, secondarySlots, secondaries, shield } = sim.loadout;
@@ -1117,9 +1126,10 @@ export function createSim({
     s.capacity *= ship.shield;
     player.shield = s;
     player.dmg = createDamageable({
-      hull: tuning.playerHull * ship.hull, shield: s.capacity, regenDelay: s.regenDelay, regenRate: s.regenRate * (twist === 'ion' ? ION_REGEN : 1),
-      hitCap: ship.hitCap,
+      hull: tuning.playerHull * ship.hull, shield: s.capacity, regenDelay: s.regenDelay + ship.shieldDelay,
+      regenRate: s.regenRate * (twist === 'ion' ? ION_REGEN : 1), hitCap: ship.hitCap,
     });
+    player.regenRate = player.dmg.regenRate; // with no module running (see stepModules: Steady supply)
     if (sector && sector.hull != null) player.dmg.hull = Math.min(sector.hull, player.dmg.hullMax);
     player.novaArmed = true;
     // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
@@ -1140,11 +1150,26 @@ export function createSim({
 
   /**
    * Module `m`'s run is over, by its time or the shot that broke it (not by death: see endModules): a Tender's Relay
-   * cuts the others' cooldowns, and a cloak's end opens a Nightjar's Shade window.
+   * cuts the others' cooldowns, and a cloak's end opens a Nightjar's Shade window. Its cooldown may be spared.
    */
   function ranOut(m) {
+    spare(m);
     if (ship.modules.relay > 0) relayCooldowns(player.modules, m, ship.modules.relay);
     if (m.id === 'cloak' && ship.cloak.shade) player.shade = ship.cloak.shade.window;
+  }
+
+  /** Module `m`'s cooldown just started: the sector's first to, on a ship with Spare parts, is skipped. */
+  function spare(m) {
+    if (!ship.modules.spare || player.perkUses.spare) return;
+    player.perkUses.spare = true;
+    m.cooldown = 0;
+  }
+
+  /** A cloak starts: with Vanish, every enemy missile homing on the player loses it and flies on straight. */
+  function vanish() {
+    sim.ordnance.forEachActive((o) => {
+      if (o.kind === 'missile' && o.owner === 'enemy' && o.target === player) [o.target, o.targetId] = [null, -1];
+    });
   }
 
   /** What a Nightjar's Shade multiplies its shots' damage by: its window's, while cloaked or with the window open. */
@@ -1158,7 +1183,8 @@ export function createSim({
 
   /**
    * Step every module (key Q is slot 0, E slot 1, C slot 2), announce starts and ends, and apply their effects: repair
-   * heals, and the cloak hides the player while it runs. A Shade window closes with time.
+   * heals, and the cloak hides the player while it runs (with Vanish, shaking off the missiles on it as it starts). A
+   * Shade window closes with time, and while any module runs the shield regenerates at the ship's steady rate.
    */
   function stepModules(controls, dt) {
     player.shade = Math.max(0, player.shade - dt);
@@ -1167,13 +1193,18 @@ export function createSim({
       const r = stepModule(m, held, dt);
       if (r) announce(m, r === 'start');
       if (r === 'end') ranOut(m);
-      if (r === 'start' && m.id === 'flares') throwFlares(player, m.stats);
+      if (r === 'start' && m.id === 'flares') {
+        throwFlares(player, m.stats);
+        spare(m); // its cooldown starts at the press
+      }
+      if (r === 'start' && m.id === 'cloak' && ship.cloak.vanish) vanish();
       if (m.id === 'repair' && m.active > 0 && player.alive) {
         const d = player.dmg;
         d.hull = Math.min(d.hullMax, d.hull + (m.stats.amount / m.stats.duration) * dt);
       }
     }
     player.cloaked = player.alive && player.modules.some((m) => m.id === 'cloak' && m.active > 0);
+    player.dmg.regenRate = player.regenRate * (player.modules.some((m) => m.active > 0) ? ship.modules.steady : 1);
   }
 
   const flareStreams = []; // presses still releasing their flares: { shooter, st, owner, left, sent, next }
@@ -2166,6 +2197,8 @@ export function createSim({
       return;
     }
     if (by === 'player') {
+      const f = player.flight;
+      if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
       sim.kills++;
       defeat(ship.role);
       if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
@@ -2301,7 +2334,7 @@ export function createSim({
     const effect = effectOf((ship.dmg.shield > 0 ? mult.shield : mult.hull) * shelled); // by the layer the hit lands on first
     const warded = ship.wardedBy !== null;
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
-    const boost = by === 'player' ? breachFactor(ship.breach) : 1; // the player is never breached
+    const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) : 1; // the player is never breached
     const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * shelled * boost, mult);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0, effect });
@@ -2323,17 +2356,39 @@ export function createSim({
   /** A barbshell whose shell is shut: closed, and not breached (a breach lets damage through it while it holds). */
   const shut = (ship) => ship.role === 'barbshell' && ship.ai.mode === 'shut' && !breached(ship.breach);
 
+  /**
+   * What the player's damage to `target` is multiplied by for its distance (Marksman, Knife fighter): the flown ship's
+   * `falloff.far` beyond FAR_SHOT, `falloff.near` inside NEAR_SHOT, else 1.
+   */
+  function reachFactor(target) {
+    const { near, far } = sim.ship.falloff;
+    if (near === 1 && far === 1) return 1;
+    const d = target.flight.position.distanceTo(player.flight.position);
+    return d > FAR_SHOT ? far : d < NEAR_SHOT ? near : 1;
+  }
+
+  /** What damage to the player is multiplied by as it flies now (Fortress, Momentum): its brace while boosting or not. */
+  const braced = () => (player.flight.boosting ? sim.ship.brace.boosting : sim.ship.brace.cruising);
+
   /** A leech's drain on the player: damage like a hit, but with no hit flash or sound every step. */
   function drain(amount) {
     if (!player.alive || sim.invincible) return;
-    const r = applyDamage(player.dmg, amount);
+    const r = applyDamage(player.dmg, amount * braced());
     afterPlayerDamage(r);
     if (r.destroyed) destroy(player, null);
   }
 
-  /** What any damage to the player sets off: the flawless run ends with hull damage; a broken shield may fire the nova. */
+  /**
+   * What any damage to the player sets off: the flawless run ends with hull damage; a broken shield may fire the nova;
+   * the hull falling to the ship's second wind, the first time in the sector, refills the shield (Second wind).
+   */
   function afterPlayerDamage(r) {
     if (r.hullDamage > 0) sim.flawless = false;
+    const d = player.dmg;
+    if (r.hullDamage > 0 && !d.dead && d.hull <= sim.ship.secondWind * d.hullMax && !player.perkUses.secondWind) {
+      player.perkUses.secondWind = true;
+      d.shield = d.shieldMax;
+    }
     if (r.shieldBroken) {
       emit({ type: 'shieldDown' });
       if (player.shield.novaDamage > 0 && player.novaArmed) novaBlast();
@@ -2476,7 +2531,7 @@ export function createSim({
     }
   }
 
-  /** A pickup touched: a hull patch mends, a chip pays, a consumable is supplied (into the carry, or stowed). */
+  /** A pickup touched: a hull patch mends, a chip pays (each times the ship's), a consumable is supplied (into the carry, or stowed). */
   function collect(p) {
     p.alive = false;
     if (p.kind === 'consumable') {
@@ -2484,8 +2539,8 @@ export function createSim({
       return;
     }
     const d = player.dmg;
-    if (p.kind === 'hull') d.hull = Math.min(d.hullMax, d.hull + HULL_PATCH * d.hullMax);
-    else sim.chips += CHIP_CREDITS;
+    if (p.kind === 'hull') d.hull = Math.min(d.hullMax, d.hull + HULL_PATCH * ship.drops.patch * d.hullMax);
+    else sim.chips += Math.round(CHIP_CREDITS * ship.drops.chip);
     emit({ type: 'pickup', kind: p.kind });
   }
 
@@ -2725,7 +2780,7 @@ export function createSim({
         } else if (s.id === 'flak') held = able && free && s.charges > 0 && inSight(e, player, FLAK_RANGE, FLAK_CONE);
         else if (s.id === 'mines') held = able && free && s.charges > 0 && inSight(e, player, MINE_BEHIND, 90, true);
         const before = s.phase;
-        const shot = stepSecondary(s, { held, target: player, candidates: kitTarget }, dt);
+        const shot = stepSecondary(s, { held, target: player, candidates: kitTarget, slow: sim.ship.lockSlow }, dt);
         if (before === 'idle' && (s.phase === 'locking' || s.phase === 'painting')) emit({ type: 'lockWarn', id: e.id });
         if (s.phase !== 'idle' && sim.lockingPlayer.at(-1) !== e) sim.lockingPlayer.push(e);
         if (shot && fireSecondary(e, s.stats, shot)) {
@@ -3632,6 +3687,7 @@ export function createSim({
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
       if (ship.parent !== boss.id) crash(ship, impact);
+      if (ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(boss, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
     }
   }
 
@@ -3652,9 +3708,15 @@ export function createSim({
     return impact;
   }
 
+  /** What a crash at closing speed `impact` hurts by. */
+  const crashHurt = (impact) => clamp(impact * 0.6, 5, 60);
+
+  /** What of a collision's damage `ship` takes: the player's ship's share (Ram plate), else all. */
+  const rammed = (ship) => (ship === player ? sim.ship.ram.taken : 1);
+
   /** A crash into rock or hull hurts by the closing speed. */
   const crash = (ship, impact) => {
-    if (impact > CRASH_SPEED) hurt(ship, clamp(impact * 0.6, 5, 60), null, _w.copy(_n).negate(), null);
+    if (impact > CRASH_SPEED) hurt(ship, crashHurt(impact) * rammed(ship), null, _w.copy(_n).negate(), null);
   };
 
   /**
@@ -3687,7 +3749,7 @@ export function createSim({
       if (ship === player && sim.phase === 'leaving' && i === plan.descent) continue; // on its way down, under the clouds
       const impact = pushOut(ship, b.pos, b.radius);
       if (impact < 0) continue;
-      const dmg = (impact > CRASH_SPEED ? clamp(impact * 0.6, 5, 60) : 0) + BODY_CONTACT_DPS * dt;
+      const dmg = (impact > CRASH_SPEED ? crashHurt(impact) * rammed(ship) : 0) + BODY_CONTACT_DPS * dt;
       hurt(ship, dmg, null, _w.copy(_n).negate(), null);
     }
     if (star && ship.alive && ship.flight.position.distanceTo(star.pos) < star.radius * STAR_HEAT_RANGE) {
@@ -3712,7 +3774,7 @@ export function createSim({
       return;
     }
     const lava = terrain.liquidAt(x, z)?.kind === 'lava';
-    hurt(ship, (impact > CRASH_SPEED ? clamp(impact * GROUND_HIT, 10, 60) : 0) + (SCRAPE_DPS + (lava ? LAVA_DPS : 0)) * dt, null, _w, null);
+    hurt(ship, (impact > CRASH_SPEED ? clamp(impact * GROUND_HIT, 10, 60) * rammed(ship) : 0) + (SCRAPE_DPS + (lava ? LAVA_DPS : 0)) * dt, null, _w, null);
   }
 
   /**
@@ -3969,7 +4031,7 @@ export function createSim({
       for (const ship of [player, ...sim.wing, ...(sim.freighter ? [sim.freighter] : []), ...sim.enemies]) {
         if (!ship.alive) continue;
         const d = ship.flight.position.distanceTo(center);
-        if (d < RAMMER_BLAST_RADIUS) hits.push({ ship, amount: RAMMER_BLAST_DAMAGE, at: null, from: center.clone().sub(ship.flight.position).normalize() });
+        if (d < RAMMER_BLAST_RADIUS) hits.push({ ship, amount: RAMMER_BLAST_DAMAGE * rammed(ship), at: null, from: center.clone().sub(ship.flight.position).normalize() });
       }
       strike(hits, null);
     }
@@ -4728,7 +4790,7 @@ export function createSim({
   function step(dt, controls) {
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
-    refreshPlayerParams();
+    refreshPlayerParams(player.cloaked);
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);
       if (sim.comboTimer === 0) sim.combo = 1;
