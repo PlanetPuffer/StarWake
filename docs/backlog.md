@@ -323,3 +323,13 @@ it), and add new deferred findings here in the PR that defers them.
 - The pre-fleet branch of `mergeFleet` (`progress.js`) checks an old `ships` array against all six `SHIP_IDS`, so a
   hand-edited pre-fleet save naming the Mattock gets it free of credits and the leviathan; only the Interceptor and
   the Gunship existed then.
+
+## Ships, part 3
+
+- Hard lock's rule reads "Lock-ons 25% faster" but multiplies the lock time by 0.75 (about 33% faster), while Hair
+  trigger's "charges 20% faster" divides its time by 1.2 (`progress.js`). Make the two read alike: Hard lock's time
+  `/ 1.25`, or its rule "lock-ons take 25% less time".
+- Perk behaviour built but untested: Ram plate halving the ground's knock, body contact and a rammer's blast;
+  Fortress and Momentum on a leech's drain; the once-a-sector perks resetting at a new sector (it holds because
+  `advanceRun` clears `carry`); perks never reaching a wingman; Marksman and Knife fighter on ordnance and drone hits
+  (only a bolt is tested).

@@ -165,6 +165,22 @@ test('Second wind: once a sector, a hit to 20% hull refills the shield', () => {
   assert.equal(plain.player.dmg.shield, 0, 'Field kit has no second wind');
 });
 
+test('Second wind on the hit that breaks the shield: no SHIELDS DOWN over the refilled shield', () => {
+  const breakAt30 = (perks) => {
+    const sim = flown('wayfarer', perks);
+    const d = sim.player.dmg;
+    d.hull = d.hullMax * 0.3;
+    d.shield = 5;
+    sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 0, -3)), vel: new Vector3(0, 0, 300), damage: 5 + d.hullMax * 0.15, owner: 'enemy', life: 1, radius: 0.6 });
+    const events = run(sim, DT * 3, () => controls(sim));
+    return { sim, downs: events.filter((e) => e.type === 'shieldDown').length };
+  };
+  const wind = breakAt30(['a', 'a', 'a']);
+  close(wind.sim.player.dmg.shield, wind.sim.player.dmg.shieldMax, 'refilled');
+  assert.equal(wind.downs, 0, 'SHIELDS DOWN over a full shield');
+  assert.equal(breakAt30(['a', 'a', 'b']).downs, 1, 'without Second wind the shield goes down');
+});
+
 test('Slipstream: a kill while boosting refunds 20% of the boost', () => {
   const boostAfterKill = (perks, boosting) => {
     const sim = flown('interceptor', perks, {}, { invincible: true });

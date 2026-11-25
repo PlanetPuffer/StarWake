@@ -223,7 +223,8 @@ of its lights (each enemy type has one, by what it does), its weaknesses and
 where it is found, in five sections (ships, creatures, satellites, ground and
 bosses); a raider's entry gains an Elite badge once you shoot down one of its
 elites. **Reset progress** asks before it clears
-everything but your encounters and your ships' mastery and perks. Progress and each ship's loadout are saved in the browser.
+everything but your encounters and your ships' mastery and perks. Progress
+and each ship's loadout are saved in the browser.
 
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line

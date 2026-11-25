@@ -102,7 +102,7 @@ function drawSheet(parent, sheet, compact) {
     if (!compact) el('span', 'bar-most', bar).style.width = at(r.most);
     el('span', 'bar-base', bar).style.width = at(Math.min(r.base, r.now));
     Object.assign(el('span', 'bar-now', bar).style, { left: at(r.base), width: at(Math.max(0, r.now - r.base)) });
-    Object.assign(el('span', 'bar-cut', bar).style, { left: at(r.now), width: at(Math.max(0, r.base - r.now)) }); // what a perk costs it
+    if (r.now < r.base) Object.assign(el('span', 'bar-cut', bar).style, { left: at(r.now), width: at(r.base - r.now) }); // what a perk takes off
     el('span', 'bar-next', bar).style.left = at(r.now);
     el('span', 'bar-mean', bar).style.left = at(r.mean);
     el('span', 'sheet-value', row, r.value);

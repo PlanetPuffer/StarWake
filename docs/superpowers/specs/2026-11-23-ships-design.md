@@ -432,7 +432,8 @@ allies design (and so after consumables, which Quartermaster needs):
      across. Spare parts skips the cooldown of the first module to start one; the flares' cooldown starts when
      they are thrown.
    - **Ram plate.** Its collisions are:
-     - crashes into rock, a boss's hull and other ships;
+     - crashes into rock and a boss's hull;
+     - touching a planet or moon;
      - the ground's knock;
      - a rammer's blast.
 

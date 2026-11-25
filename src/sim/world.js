@@ -2380,17 +2380,19 @@ export function createSim({
 
   /**
    * What any damage to the player sets off: the flawless run ends with hull damage; a broken shield may fire the nova;
-   * the hull falling to the ship's second wind, the first time in the sector, refills the shield (Second wind).
+   * the hull falling to the ship's second wind, the first time in the sector, refills the shield (Second wind), and a
+   * shield refilled so is not announced down, though the hit broke it.
    */
   function afterPlayerDamage(r) {
     if (r.hullDamage > 0) sim.flawless = false;
     const d = player.dmg;
-    if (r.hullDamage > 0 && !d.dead && d.hull <= sim.ship.secondWind * d.hullMax && !player.perkUses.secondWind) {
+    const secondWind = r.hullDamage > 0 && !d.dead && d.hull <= sim.ship.secondWind * d.hullMax && !player.perkUses.secondWind;
+    if (secondWind) {
       player.perkUses.secondWind = true;
       d.shield = d.shieldMax;
     }
     if (r.shieldBroken) {
-      emit({ type: 'shieldDown' });
+      if (!secondWind) emit({ type: 'shieldDown' });
       if (player.shield.novaDamage > 0 && player.novaArmed) novaBlast();
     }
   }

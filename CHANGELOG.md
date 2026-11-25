@@ -176,8 +176,8 @@ All notable changes to Starwake are recorded here. The format follows
   +5% speed and turn but −10% hull. Rank 3 offers bigger perks, such as
   **Second wind** (once a sector, at 20% hull, the shield refills) and
   **Spare parts** (once a sector, a module skips its cooldown). The ship
-  sheet's bars include the chosen perks, and a perk's cost to a number shows
-  as a dashed cut. The run summary adds a line with the mastery the run
+  sheet's bars include the chosen perks, and where a perk takes a number
+  below the ship's own, the bar shows the cut dashed. The run summary adds a line with the mastery the run
   earned and any rank it reached.
 - **Bosses, elite enemies and your allies jump in from hyperspace.** A boss
   (with its turrets, bays, rings and plates), a kitted elite or ace, a wingman

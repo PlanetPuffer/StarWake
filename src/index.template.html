@@ -357,6 +357,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .mastery-text { margin-top: 4px; font: 500 11px var(--font-mono); color: var(--hud-dim); }
 .mastery-rank { margin-top: 8px; }
 .mastery-rank-name { font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud-dim); }
+.mastery-rank.unreached .mastery-rank-name { opacity: 0.6; }
 .mastery-perks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
 .mastery-perk { display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; text-align: left; text-transform: none; letter-spacing: normal; color: var(--ink); background: none; border: 1px solid var(--accent-dim); cursor: pointer; }
 .mastery-perk[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); }

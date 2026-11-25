@@ -141,3 +141,16 @@ test('the reset prompt says the encounters and mastery are kept', () => {
   root.querySelector('[data-act="reset"]').click();
   assert.equal(root.querySelector('.dock-confirm').textContent, 'Really reset? Credits, ships and upgrades all go. Encounters and mastery are kept.');
 });
+
+test("a sheet bar shows a cut only where a perk takes the number below the ship's base", () => {
+  const cuts = (mastery) => {
+    const root = new FakeElement('aside');
+    const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+    const progress = { ...startingProgress(1), mastery };
+    dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'shop', run: null });
+    return root.querySelector('.dock-sheet').querySelectorAll('.sheet-row')
+      .filter((row) => row.querySelector('.bar-cut')).map((row) => row.querySelector('.sheet-label').textContent);
+  };
+  assert.deepEqual(cuts({}), [], 'no perk, no cut');
+  assert.deepEqual(cuts({ wayfarer: { points: 10, perks: ['b'] } }), ['Hull'], 'Trim takes 10% off the hull');
+});
