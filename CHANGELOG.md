@@ -187,6 +187,14 @@ All notable changes to Starwake are recorded here. The format follows
   sheet's bars include the chosen perks, and where a perk takes a number
   below the ship's own, the bar shows the cut dashed. The run summary adds a line with the mastery the run
   earned and any rank it reached.
+- **Ships fire manoeuvring thrusters.** Small blue-white jets puff from the
+  hull against every turn, roll, brake and sideways push: yaw right and the
+  nose's left jet fires, pull up and the nose's bottom jet, cut the throttle
+  (or come off a boost) and two retros fire forward along the flanks. They
+  read what each ship's flight actually does, so the raiders, elites, your
+  wingmen, the distress freighter and the carrier and dreadnought (fewer,
+  larger jets) show them too; flying straight at a steady speed fires none.
+  Creatures, ground targets and the ringfort and ovarch have none.
 - **Bosses, elite enemies and your allies jump in from hyperspace.** A boss
   (with its turrets, bays, rings and plates), a kitted elite or ace, a wingman
   and a distress call's freighter now arrive over 0.8 s: the ship rushes in
