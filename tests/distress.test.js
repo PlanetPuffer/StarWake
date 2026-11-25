@@ -345,6 +345,35 @@ test('a hunting wingman counts an enemy on the freighter nearer, at 0.8 of its d
   assert.equal(pick(false), 'b');
 });
 
+test('a wingman flies round the freighter, as round the boss, never through it', () => {
+  const sim = createSim({ seed: 21, environment: 'belt', sector: sectorOf(3) });
+  sim.invincible = true;
+  for (const a of sim.asteroids) a.pos.multiplyScalar(50);
+  sim.obstacleGrid.clear();
+  const f = deep(sim.callDistress());
+  sim.killAllEnemies();
+  const [w] = sim.callWing({ elite: false });
+  const fAt = f.flight.position.clone(), course = f.course.clone();
+  const behind = fAt.clone().addScaledVector(course, 140);
+  const dart = sim.spawnEnemy('dart', behind);
+  dart.dmg.hull = dart.dmg.hullMax = 1e6;
+  dart.stun = 100;
+  w.flight.position.copy(fAt).addScaledVector(course, -120); // the freighter right between it and its enemy
+  w.flight.velocity.copy(course).multiplyScalar(40);
+  w.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), course);
+  let gap = Infinity;
+  run(sim, 5, () => {
+    for (const [s, at] of [[f, fAt], [dart, behind]]) {
+      s.flight.position.copy(at);
+      s.flight.velocity.set(0, 0, 0);
+    }
+    gap = Math.min(gap, w.flight.position.distanceTo(fAt) - f.radius - w.radius);
+    return controls(sim);
+  });
+  assert.equal(w.mind.foe, dart, 'it went for the dart');
+  assert.ok(gap > 0, `it flew ${(-gap).toFixed(1)} into the freighter`);
+});
+
 // ---- Saved or lost ----
 
 /** Fly on until the freighter's time is up; the events. */
