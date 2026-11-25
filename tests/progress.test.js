@@ -88,7 +88,7 @@ test('a new-shape save keeps every field, and merging twice changes nothing', ()
   const p = {
     credits: 4321, best: 98765, shipSeed: 2 ** 32 - 1, ship: 'interceptor',
     fleet: { wayfarer: SHIP('wayfarer', 3, 5, 2, 3, 2), interceptor: SHIP('interceptor', 1, 2, 3, 2, 1), gunship: SHIP('gunship', 5, 1, 1, 1, 2) },
-    mastery: { gunship: { points: 12 }, wayfarer: { points: 1 } },
+    mastery: { gunship: { points: 12, perks: ['b'] }, wayfarer: { points: 1, perks: [] } },
     items: { pulse: 2, rail: 4, seeker: 1, lance: 3, emp: 5, standard: 1, nova: 2, cloak: 4, drone: 1 },
     stock: { repairkit: 2, scanner: 7 }, defeated: { dart: 14, carrier: 2, silo: 1 }, elites: { dart: 3 },
   };
@@ -101,7 +101,7 @@ test('a new-shape save keeps every field, and merging twice changes nothing', ()
 
 test('mastery repairs to known ships with whole points above 0', () => {
   const { mastery } = mergeProgress({ mastery: { gunship: { points: 4.7 }, wayfarer: { points: -1 }, nope: { points: 3 }, interceptor: 7, toString: { points: 2 } } }, 1);
-  assert.deepEqual(mastery, { gunship: { points: 4 } });
+  assert.deepEqual(mastery, { gunship: { points: 4, perks: [] } });
   for (const junk of [null, [], 'x', 5]) assert.deepEqual(mergeProgress({ mastery: junk }, 1).mastery, {}, String(junk));
 });
 
