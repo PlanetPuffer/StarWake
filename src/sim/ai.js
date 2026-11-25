@@ -7,7 +7,7 @@
 // at you to latch on, Spore jellies drift near and pulse, Spores home in, and Mimic rocks sit still until they wake,
 // then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
 // sends spores, a shield generator only waits to be destroyed.
-// Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
+// Controls may carry `aim` (a world direction the guns fire along instead of the nose: a flak gun's, a gunboat's) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
 // hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike` and `spit`, a jelly's `pulse`, a hive's
 // `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`).
@@ -15,8 +15,9 @@ import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
+import { ON_AIM, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import {
-  BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, hullPoint, phaseOf,
+  BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, phaseOf,
 } from './boss.js';
 
 // `class`: what a role is to the player's weapons (see matchups.js). `big`: a penetration missile's breach on it
@@ -338,9 +339,6 @@ const _near = [];
 
 /** How fast `ship`'s shots fly: its kit primary's (see kits.js), else its role's bolt, else an enemy bolt's. */
 const boltSpeed = (ship, sim) => ship.kit?.primary?.shot.speed ?? ROLE_STATS[ship.role].boltSpeed ?? sim.tuning.enemyBoltSpeed;
-
-/** Where `ship`'s gun `k` is, in world space, written to `out`. */
-const gunAt = (ship, k, out) => hullPoint(ship, out.fromArray(ship.plan.guns[k]), out);
 
 /** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
 export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
@@ -800,6 +798,7 @@ function gunboat(ship, sim) {
 
 /** A pinned part's controls when it does nothing: it never flies, so only `fire`, `aim` and `act` matter. */
 const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
+const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its mounted guns: each along its own barrel
 const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
 
 /**
@@ -1013,26 +1012,26 @@ function trackBeam(ship, sim, dt) {
 }
 
 /**
- * A turret fires at the player while they are on its side of the hull (above its mount), or on a ringfort's ring
- * within its mount's cone.
+ * A turret turns its mount after the player while they are on its side of the hull (above its mount), or on a
+ * ringfort's ring within its mount's cone, and fires once its barrels are on them (see track).
  */
-const turret = (ship, sim) => gun(ship, sim, ship.mount.up, TURRET_RANGE, ship.mount.cone);
+const turret = (ship, sim, dt) => (sights(ship, sim, ship.mount.up, TURRET_RANGE, ship.mount.cone) && track(ship, sim, dt) < ON_AIM ? FIRE : HOLD);
 
 /**
- * A dreadnought's broadside battery fires at the player while they are within BROADSIDE_RANGE on its flank (within
- * its mount's cone), in volleys: VOLLEY_SHOTS bolts at its fire interval (held as `fire` for that long: `ai.volley`
- * counts it down), then a rest of VOLLEY_REST (`ai.timer`). Both scale with its host's phase `fire`. Its rest runs
- * only while it could fire (`ai.sees`), and a player leaving its flank, or a stun, cuts a volley short and starts
- * its rest.
+ * A dreadnought's broadside battery turns its mount after the player while they are within BROADSIDE_RANGE on its
+ * flank (within its mount's cone), and fires in volleys: VOLLEY_SHOTS bolts at its fire interval (held as `fire` for
+ * that long, while its barrels are on them: `ai.volley` counts it down), then a rest of VOLLEY_REST (`ai.timer`). Both
+ * scale with its host's phase `fire`. Its rest runs only while it could fire (`ai.sees`), a volley starts only with
+ * its barrels on the player, and a player leaving its flank, or a stun, cuts a volley short and starts its rest.
  */
 function broadside(ship, sim, dt) {
   const ai = ship.ai, scale = phaseOf(ship.mount.host).fire;
-  const c = gun(ship, sim, ship.mount.up, BROADSIDE_RANGE, ship.mount.cone);
-  ai.sees = c.fire;
-  if (!c.fire) {
+  ai.sees = sights(ship, sim, ship.mount.up, BROADSIDE_RANGE, ship.mount.cone);
+  if (!ai.sees) {
     if (ai.volley > 0) endVolley(ship);
-    return c;
+    return HOLD;
   }
+  const c = track(ship, sim, dt) < ON_AIM ? FIRE : HOLD;
   if (ai.volley > 0) {
     ai.volley -= dt;
     if (ai.volley > 0) return c;
@@ -1040,7 +1039,7 @@ function broadside(ship, sim, dt) {
     return HOLD;
   }
   ai.timer -= dt;
-  if (ai.timer > 0) return HOLD;
+  if (ai.timer > 0 || !c.fire) return HOLD;
   ai.volley = (VOLLEY_SHOTS - 0.5) * ROLE_STATS.broadside.fireInterval * scale; // its first bolt goes now, the last before it ends
   return c;
 }
@@ -1085,8 +1084,10 @@ function ringfort(ship, sim, dt) {
 
 /**
  * A ringfort core's flak cannon, its clock run a step: whether a shell is due. While it `may` fire (it sees the player
- * outside its radius and within CORE_FLAK.reach) it aims (aimFortCannon) and its clock runs; otherwise the clock holds
- * a tell's length off, so its muzzle glows only before a shell it will fire.
+ * outside its radius and within CORE_FLAK.reach) it turns (aimFortCannon) and its clock runs; a shell is due once the
+ * clock has run out with the cannon turned as far onto its aim as its droop lets it (a player below that is shot at
+ * its lowest), and waits for that, lit. Otherwise the clock holds a tell's length off, so its muzzle glows only before
+ * a shell it will fire.
  */
 function fortCannon(ship, sim, may, dt) {
   const ai = ship.ai;
@@ -1094,50 +1095,34 @@ function fortCannon(ship, sim, may, dt) {
     ai.cannon = Math.max(ai.cannon, CORE_FLAK.tell);
     return false;
   }
-  aimFortCannon(ship, sim);
-  return (ai.cannon -= dt) <= 0;
+  const left = aimFortCannon(ship, sim, dt);
+  ai.cannon = Math.max(0, ai.cannon - dt);
+  return ai.cannon <= 0 && left < ON_AIM;
 }
 
 /**
- * Aim a ringfort's cannon: the cap on the side of its middle plane where the player's intercept lies, as led from the
- * core's middle (`ai.cap`: 0 the upper, the upper too for one in the plane; by the player's own side with no lead)
- * turns on the player's intercept at CORE_FLAK.speed from its muzzle, or on the player with none to be had, dipping
- * at most its `droop` below its cap's face (`ai.aims[cap]`, a direction in the fort's own frame; the other cap holds its
- * last). The shell leaves the muzzle, its `barrel` along the aim from the pivot: as if it had left the pivot `head`
- * sooner, at the player as they were then, so the intercept is led from the pivot. `ai.burst` is the shell's life: its
- * flight there, at most CORE_FLAK.reach.
+ * Turn a ringfort's cannon for `dt`: the cap on the side of its middle plane where the player's intercept lies, as
+ * led from the core's middle (`ai.cap`: 0 the upper, the upper too for one in the plane; by the player's own side with
+ * no lead) turns its mount (`pivots[cap]`, see pivots.js) on the player's intercept at CORE_FLAK.speed from its muzzle,
+ * or on the player with none to be had, dipping at most its droop below its cap's face (its mount's least pitch; the
+ * other cap holds its last). The shell leaves the muzzle, its barrel's length along the aim from the pivot: as if it
+ * had left the pivot `head` sooner, at the player as they were then, so the intercept is led from the pivot.
+ * `ai.burst` is the shell's life: its flight there, at most CORE_FLAK.reach. Returns the angle the cannon has left to
+ * turn toward the nearest aim its limits allow (see reachLeft).
  */
-function aimFortCannon(ship, sim) {
+function aimFortCannon(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, t = target(sim), most = CORE_FLAK.reach / CORE_FLAK.speed;
   _rel.copy(t.velocity).sub(f.velocity);
   const near = leadTarget(f.position, t.position, _rel, CORE_FLAK.speed, _aim) ? _aim : t.position;
   ai.cap = _c.copy(near).sub(f.position).dot(upOf(f.quaternion, _up)) >= 0 ? 0 : 1;
-  const { pivot, barrel, droop } = ship.plan.cannons[ai.cap], head = barrel / CORE_FLAK.speed;
-  const from = hullPoint(ship, _c.fromArray(pivot), _c);
+  const from = pivotPoint(ship, ai.cap, _c);
+  const head = from.distanceTo(gunPoint(ship, ai.cap, _barrel)) / CORE_FLAK.speed;
   const led = leadTarget(from, _ago.copy(t.position).addScaledVector(_rel, -head), _rel, CORE_FLAK.speed, _aim);
   if (!led) _aim.copy(t.position);
   ai.burst = led ? Math.min(most, _aim.distanceTo(from) / CORE_FLAK.speed - head) : most;
-  bear(ai.aims[ai.cap], _aim.sub(from).applyQuaternion(_inv.copy(f.quaternion).invert()).normalize(), ai.cap, droop);
-}
-
-/**
- * Cannon `k`'s aim (into `out`) on `want` (a unit direction in the fort's frame), dipped at most `droop` below its
- * cap's face: lower, it keeps the heading at its droop.
- */
-function bear(out, want, k, droop) {
-  const side = k === 0 ? 1 : -1;
-  if (want.y * side >= -Math.sin(droop)) return out.copy(want);
-  const heading = Math.atan2(want.x, -want.z);
-  return out.set(Math.sin(heading) * Math.cos(droop), -side * Math.sin(droop), -Math.cos(heading) * Math.cos(droop));
-}
-
-/** Which way a ringfort's cannon `k` (0 the upper) is aimed, in the world (into `out`). */
-export const cannonAim = (ship, k, out) => out.copy(ship.ai.aims[k]).applyQuaternion(ship.flight.quaternion);
-
-/** Where a ringfort's cannon `k` (0 the upper) has its muzzle, at the end of its barrel along its aim (into `out`). */
-export function cannonMuzzle(ship, k, out) {
-  const c = ship.plan.cannons[k];
-  return hullPoint(ship, out.fromArray(c.pivot), out).addScaledVector(cannonAim(ship, k, _barrel), c.barrel);
+  const want = _aim.sub(from).normalize();
+  turnPivot(ship, ai.cap, want, dt);
+  return reachLeft(ship, ai.cap, want);
 }
 
 /** How lit a ringfort's firing cannon's muzzle is: from 0 at CORE_FLAK.tell before its next shell, to 1 as it fires. */
@@ -1186,7 +1171,7 @@ function ovarch(ship, sim, dt) {
   readTurn(ai, t, dt);
   ai.stream = Math.max(0, ai.stream - dt);
   const spraying = ai.stream > 0 || (sprays && ai.spray < ACID_TELL);
-  const lobs = !spraying && visible(sim, ship) && gunAt(ship, 0, _c).distanceTo(t.position) <= ACID_LOB.reach;
+  const lobs = !spraying && visible(sim, ship) && gunPoint(ship, 0, _c).distanceTo(t.position) <= ACID_LOB.reach;
   ai.lob = lobs ? ai.lob - dt : Math.max(ai.lob - dt, ACID_LOB.tell);
   let c;
   if (spraying) c = { ...HOLD, throttle: throttleFor(f, params, 0) };
@@ -1220,19 +1205,37 @@ function ovarch(ship, sim, dt) {
 const flak = (ship, sim) => gun(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE);
 
 /**
- * A fixed gun fires at the player's lead point while they are within `range` and their direction from it is more
- * than `minDot` along `up` (the cosine of the widest angle from up it fires at).
+ * Whether a gun on `ship` sees the player within `range`, their direction from it more than `minDot` along `up` (the
+ * cosine of the widest angle from up it fires at).
  */
-function gun(ship, sim, up, range, minDot) {
-  const f = ship.flight, t = target(sim);
-  if (!visible(sim, ship)) return HOLD;
-  _rel.copy(t.position).sub(f.position);
+function sights(ship, sim, up, range, minDot) {
+  if (!visible(sim, ship)) return false;
+  _rel.copy(target(sim).position).sub(ship.flight.position);
   const d = _rel.length();
-  if (d > range || _rel.dot(up) <= minDot * d) return HOLD;
+  return d <= range && _rel.dot(up) > minDot * d;
+}
+
+/** A fixed gun fires at the player's lead point while it sees them (see sights). */
+function gun(ship, sim, up, range, minDot) {
+  if (!sights(ship, sim, up, range, minDot)) return HOLD;
+  const f = ship.flight, t = target(sim);
   _rel.copy(t.velocity).sub(f.velocity);
-  const from = gunAt(ship, ship.gunIndex % ship.plan.guns.length, _c); // the barrel its next shot leaves
+  const from = gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _c); // the barrel its next shot leaves
   if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
   return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(from).normalize() };
+}
+
+/**
+ * Turn the mount of `ship`'s next gun (see pivots.js) for `dt` toward the player's lead from the mount's centre (or
+ * the player, with none to be had): from its yaw axis, so a player straight over it holds its yaw, and its guns side
+ * by side share one aim. Returns the angle left between its barrel and that aim.
+ */
+function track(ship, sim, dt) {
+  const f = ship.flight, t = target(sim), k = pivotOf(ship.plan, ship.gunIndex % ship.plan.guns.length);
+  const from = pivotPoint(ship, k, _c);
+  _rel.copy(t.velocity).sub(f.velocity);
+  if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
+  return turnPivot(ship, k, _aim.sub(from).normalize(), dt);
 }
 
 /** A hangar bay launches fighters every launch gap of its carrier's phase, while fewer than CARRIER_FIGHTERS of them fly. */
@@ -1566,7 +1569,7 @@ function beamtower(ship, sim, dt) {
     ai.timer = sim.rng.range(...TOWER_REST);
     return HOLD;
   }
-  _b.copy(target(sim).position).sub(gunAt(ship, 0, _c)); // from its emitter, where the beam leaves
+  _b.copy(target(sim).position).sub(gunPoint(ship, 0, _c)); // from its emitter, where the beam leaves
   const d = _b.length();
   if (ai.mode === 'aim') {
     if (!visible(sim, ship)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }
@@ -1626,15 +1629,16 @@ function roleState(role, rng) {
     };
   }
   if (role === 'coil') return { lashed: -Infinity }; // when this segment last hurt the player (see the world)
-  if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE, cannon: CORE_FLAK.every, cap: 0, aims: [new Vector3(0, 0, -1), new Vector3(0, 0, -1)], burst: 0 };
+  if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE, cannon: CORE_FLAK.every, cap: 0, burst: 0 };
   if (role === 'ovarch') {
     return {
       brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST, lob: ACID_LOB.first, seen: null, turn: new Vector3(),
       stream: 0, start: new Vector3(0, 0, -1), sweep: new Vector3(0, 1, 0), line: new Vector3(0, 0, -1), reach: 0, burned: false, // its stream (see the world's startStream)
     };
   }
-  if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
-  if (role === 'broadside') return { aim: new Vector3(), timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
+  if (role === 'turret') return {};
+  if (role === 'flak') return { aim: new Vector3() };
+  if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
   if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };

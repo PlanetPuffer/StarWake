@@ -7,16 +7,18 @@
  * `seed`). `taper` [x, y] narrows the part toward its nose end (-Z) to that share of its width and height. A part
  * that `turns` is drawn on the ship's turning head, about its upright axis (a radar's dish on its mast); one that is
  * `hinged` on its lid, which swings about the ship's sideways axis through the plan's `hinge` (a barbshell's valve); one
- * that `swells` on its sac, which the view scales about the plan's `sac` (an ovarch's egg sac); one with a `cannon` (0 or
- * 1) on that cannon of the plan's `cannons`, which the view turns about its pivot to its aim (a ringfort's core cannons).
+ * that `swells` on its sac, which the view scales about the plan's `sac` (an ovarch's egg sac); one with a `pivot` (k)
+ * turns with that gun mount of the plan's `pivots` (see sim/pivots.js) about its yaw, and, if it also `elevates`, its
+ * pitch, sliding back with its kick as it fires (a mount's barrels).
  */
-export const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null, seed = null, turns = false, hinged = false, swells = false, cannon = null } = {}) => {
+export const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null, seed = null, turns = false, hinged = false, swells = false, pivot = null, elevates = false } = {}) => {
   const p = { kind, shape, size, pos, rot, mirror, material };
   if (taper) p.taper = taper;
   if (turns) p.turns = true;
   if (hinged) p.hinged = true;
   if (swells) p.swells = true;
-  if (cannon !== null) p.cannon = cannon;
+  if (pivot !== null) p.pivot = pivot;
+  if (elevates) p.elevates = true;
   if (outline) p.outline = outline;
   if (seed !== null) p.seed = seed;
   return p;
@@ -26,9 +28,12 @@ export const pair = (x, y, z) => [[x, y, z], [-x, y, z]];
 
 export const SINK = 0.03; // how far a bolted-on part sits into the surface it is bolted to
 
-/** A gun: a shroud at the back, cooling rings, the barrel and a muzzle. Returns the muzzle point (the gun mount). */
-export function cannon(parts, [x, y, z], len, r, { mirror = x > 0, rings = 3 } = {}) {
-  const o = { mirror, material: 'dark' };
+/**
+ * A gun: a shroud at the back, cooling rings, the barrel and a muzzle, on gun mount `pivot` (elevating with it) if
+ * given. Returns the muzzle point.
+ */
+export function cannon(parts, [x, y, z], len, r, { mirror = x > 0, rings = 3, pivot = null } = {}) {
+  const o = { mirror, material: 'dark', ...(pivot !== null && { pivot, elevates: true }) };
   parts.push(part('gun', 'cylinder', [r * 2.2, r * 2.2, len * 0.4], [x, y, z + len * 0.3], o));
   for (let k = 0; k < rings; k++) parts.push(part('gun', 'ring', [r * 2, r * 2, r * 0.45], [x, y, z + len * 0.02 - k * len * 0.12], o));
   parts.push(part('gun', 'cylinder', [r, r, len], [x, y, z], o));

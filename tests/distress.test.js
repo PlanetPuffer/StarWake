@@ -56,12 +56,12 @@ function trace(seed, number, environment, twist) {
   return { phase: sim.phase, ships: live.length, sum: Math.round(sum * 100) / 100, shots: types.shot ?? 0, spawns: types.spawn, next: sim.rng.next() };
 }
 
-const PINNED = [
-  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: -954.2, shots: 137, spawns: 33, next: 0.7472554265987128 }],
-  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -4377.15, shots: 129, spawns: 37, next: 0.5756067910697311 }],
-  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 2124.63, shots: 95, spawns: 45, next: 0.019365522312000394 }],
-  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: -5566.73, shots: 89, spawns: 50, next: 0.00038585253059864044 }],
-  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: 421.8, shots: 106, spawns: 57, next: 0.6436572570819408 }],
+const PINNED = [ // re-pinned when the carrier's turrets came to turn at a rate before they fire (the aimed guns design)
+  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: -1158.96, shots: 128, spawns: 33, next: 0.3429901571944356 }],
+  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -4389.48, shots: 120, spawns: 37, next: 0.8677852179389447 }],
+  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 1942.74, shots: 87, spawns: 45, next: 0.5845083892345428 }],
+  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: -5647.31, shots: 85, spawns: 50, next: 0.625771617051214 }],
+  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: 266.69, shots: 99, spawns: 57, next: 0.7972910122480243 }],
 ];
 
 test('a sector with no distress call flies exactly as before', () => {

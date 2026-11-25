@@ -11,6 +11,7 @@ import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
 import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_LOB, ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
+import { restOf } from '../sim/pivots.js';
 
 const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
 const HEAT_COLOR = new THREE.Color(0xff3a1a); // the overdrive fins' glow while it runs
@@ -89,7 +90,7 @@ export function shellOpen(ship) {
   return mode === 'tell' ? Math.min(1, (SHELL_TELL - timer) / LID_SWING) : 0;
 }
 
-const FORWARD = new THREE.Vector3(0, 0, -1); // the way a part planned at rest faces: a ringfort's cannon's barrel
+const UP = new THREE.Vector3(0, 1, 0); // a gun mount's yaw axis, in its own frame (see sim/pivots.js)
 const SAC_SWELL = 0.25; // an ovarch's sac swells this much bigger as its brood bursts out
 
 /** How swollen an ovarch's sac is drawn, 0 to 1: swelling over the SAC_TELL before its next birth. */
@@ -207,6 +208,7 @@ function boxUV(g) {
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
+const _yaw = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
 const _one = new THREE.Vector3(1, 1, 1);
@@ -232,12 +234,12 @@ export function partGeometries(part) {
 
 /**
  * The ship's parts merged into one geometry per material, keyed by it; a turning part's under `<material>@turn`, a
- * hinged one's under `<material>@lid`, a swelling one's under `<material>@sac`, a ringfort's cannon `k`'s under
- * `<material>@cannon<k>`.
+ * hinged one's under `<material>@lid`, a swelling one's under `<material>@sac`; on gun mount `k` (see sim/pivots.js),
+ * its turning body's under `<material>@pivot<k>` and its elevating barrels' under `<material>@elev<k>`.
  */
 export function shipGeometries(plan) {
   const byMaterial = {};
-  const keyOf = (part) => `${part.material}${part.turns ? '@turn' : part.hinged ? '@lid' : part.swells ? '@sac' : part.cannon !== undefined ? `@cannon${part.cannon}` : ''}`;
+  const keyOf = (part) => `${part.material}${part.turns ? '@turn' : part.hinged ? '@lid' : part.swells ? '@sac' : part.pivot !== undefined ? `@${part.elevates ? 'elev' : 'pivot'}${part.pivot}` : ''}`;
   for (const part of plan.parts) (byMaterial[keyOf(part)] ??= []).push(...partGeometries(part));
   const out = {};
   for (const [material, list] of Object.entries(byMaterial)) {
@@ -289,22 +291,42 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff 
   sac.name = 'sac';
   if (plan.sac) sac.position.fromArray(plan.sac);
   const groups = { turn: head, lid, sac };
-  (plan.cannons ?? []).forEach((c, k) => { // a ringfort's core cannons, each turned about its pivot to its aim
-    const cannon = groups[`cannon${k}`] = new THREE.Group();
-    cannon.name = `cannon${k}`;
-    cannon.position.fromArray(c.pivot);
+  // Each gun mount (see sim/pivots.js): its body yaws at its pivot (`pivot<k>`, its rest turn then its yaw), its
+  // barrels pitch on it (`elev<k>`) and slide back along themselves as they fire (`slide<k>`).
+  const mounts = (plan.pivots ?? []).map((v, k) => {
+    const yaw = new THREE.Group(), elev = new THREE.Group(), slide = new THREE.Group(), rest = restOf(v);
+    yaw.name = `pivot${k}`;
+    elev.name = `elev${k}`;
+    slide.name = `slide${k}`;
+    yaw.position.fromArray(v.at);
+    yaw.quaternion.copy(rest);
+    yaw.add(elev);
+    elev.add(slide);
+    group.add(yaw);
+    return { yaw, elev, slide, rest };
   });
-  const own = (on) => on === 'sac' || on?.startsWith('cannon'); // a group whose glow is its own, apart from the ship's
   const geometries = Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
     const [material, on] = key.split('@');
-    const lit = own(on) && material === 'glow';
-    if (lit) { // the sac glows on its own, apart from the maw and eyes; a cannon's muzzle apart from the belt
-      materials[on] = materials.glow.clone();
-      materials[on].name = on;
+    const mount = on?.match(/^(pivot|elev)(\d+)$/), k = mount ? Number(mount[2]) : -1;
+    // A group whose glow is its own, apart from the ship's: the sac's apart from the maw and eyes, a lit mount's
+    // muzzle (a ringfort's cannon) apart from the belt.
+    const own = on === 'sac' ? on : k >= 0 && plan.pivots[k].lit ? `pivot${k}` : null;
+    const lit = own && material === 'glow';
+    if (lit && !materials[own]) {
+      materials[own] = materials.glow.clone();
+      materials[own].name = own;
     }
-    const mesh = meshes[key] = new THREE.Mesh(geometry, materials[lit ? on : material]);
-    if (on && on !== 'turn') mesh.position.copy(groups[on].position).negate(); // drawn where it was planned at rest
-    (groups[on] ?? group).add(mesh);
+    const mesh = meshes[key] = new THREE.Mesh(geometry, materials[lit ? own : material]);
+    if (k >= 0) { // drawn where it was planned at rest: back through its mount's rest turn, about its pivot
+      const { yaw, slide, rest } = mounts[k];
+      mesh.quaternion.copy(rest).invert();
+      mesh.position.fromArray(plan.pivots[k].at).negate().applyQuaternion(mesh.quaternion);
+      (mount[1] === 'elev' ? slide : yaw).add(mesh);
+    }
+    else {
+      if (on && on !== 'turn') mesh.position.copy(groups[on].position).negate(); // drawn where it was planned at rest
+      (groups[on] ?? group).add(mesh);
+    }
     return geometry;
   });
   for (const g of Object.values(groups)) if (g.children.length) group.add(g);
@@ -368,12 +390,18 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff 
       materials.sac?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.6 + level * 2.4));
     },
     /**
-     * Turn a ringfort's cannon `k` (0 the upper) so its barrel lies along `dir` (a unit vector in the ship's frame),
-     * its muzzle lit at `level` (0: at rest, 1: about to fire).
+     * Turn gun mount `k` to `yaw` and `pitch` (as the sim's, see sim/pivots.js), its barrels slid `kick` (ship units)
+     * back along themselves.
      */
-    setCannon(k, dir, level) {
-      groups[`cannon${k}`].quaternion.setFromUnitVectors(FORWARD, dir);
-      materials[`cannon${k}`]?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.3 + level * 2.7));
+    setPivot(k, yaw, pitch, kick) {
+      const { yaw: body, elev, slide, rest } = mounts[k];
+      body.quaternion.copy(rest).multiply(_yaw.setFromAxisAngle(UP, yaw));
+      elev.rotation.x = pitch;
+      slide.position.z = kick;
+    },
+    /** Light a lit mount `k`'s muzzle (a ringfort's cannon's) at `level` (0: at rest, 1: about to fire). */
+    setPivotGlow(k, level) {
+      materials[`pivot${k}`]?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.3 + level * 2.7));
     },
     /** Show the drone in its cradle (`docked`), or the empty cradle while it is out. */
     setDocked(docked) {

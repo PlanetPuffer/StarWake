@@ -10,6 +10,7 @@ import { BOSS_ARMOR, BOSS_PHASES } from '../src/sim/boss.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { POINTS } from '../src/sim/world.js';
 import { bossBar } from '../src/ui/hud.js';
+import { barrel } from '../src/sim/pivots.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
 const total = (d) => d.hull + d.shield;
@@ -97,26 +98,26 @@ test('a battery fires volleys of VOLLEY_SHOTS at a player on its flank, resting 
   for (const g of gaps) { if (g > gap * 2) { volleys.push(run); run = 1; } else run++; }
   assert.ok(volleys.length >= 2 && volleys.every((n) => n === VOLLEY_SHOTS), `volleys of ${volleys}`);
   const toPlayer = sim.player.flight.position.clone().sub(battery.flight.position).normalize();
-  const barrels = new Vector3(0, 0, -1).applyQuaternion(battery.flight.quaternion);
-  assert.ok(barrels.angleTo(toPlayer) < 0.1, 'it has turned its barrels onto them');
+  assert.ok(barrel(battery, 0, new Vector3()).angleTo(toPlayer) < 0.1, 'it has turned its barrels onto them');
 });
 
-test("a battery faces out from its flank, its top on its host's up, and keeps it so as it aims across its cone", () => {
+test("a battery sits facing out from its flank while its barrels turn across its cone at their rate, their top on its host's up", () => {
   const { sim, boss, battery, hold } = batteryArena();
   const hostUp = () => new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion);
-  const top = () => new Vector3(0, 1, 0).applyQuaternion(battery.flight.quaternion);
-  const barrels = () => new Vector3(0, 0, -1).applyQuaternion(battery.flight.quaternion);
-  const rest = new Quaternion().copy(boss.flight.quaternion).multiply(battery.mount.rest);
-  assert.ok(new Vector3(0, 0, -1).applyQuaternion(rest).angleTo(battery.mount.up) < 1e-6, 'at rest its barrels face straight out');
+  const rest = () => new Quaternion().copy(boss.flight.quaternion).multiply(battery.mount.rest);
+  assert.ok(new Vector3(0, 0, -1).applyQuaternion(rest()).angleTo(battery.mount.up) < 1e-6, 'at rest its barrels face straight out');
+  const { rate } = battery.plan.pivots[0];
   let was = null, worst = 0;
   for (let deg = -50; deg <= 50; deg += 0.5) { // the player swept along the hull, through straight out from the battery
     shotsOver(sim, battery, hold, outFrom(battery, 300, (deg * Math.PI) / 180), DT);
-    assert.ok(top().dot(hostUp()) > 0.99, `at ${deg}°: its top tipped off its host's up`);
-    if (was) worst = Math.max(worst, was.angleTo(battery.flight.quaternion));
-    was = battery.flight.quaternion.clone();
+    assert.ok(battery.flight.quaternion.angleTo(rest()) < 1e-6, `at ${deg}°: its casemate left its mount`);
+    const b = barrel(battery, 0, new Vector3());
+    assert.ok(Math.abs(b.dot(hostUp())) < 0.05, `at ${deg}°: its barrels tipped off level`);
+    if (was) worst = Math.max(worst, was.angleTo(b));
+    was = b;
   }
-  assert.ok(worst < 0.05, `it turned ${worst.toFixed(3)} rad in one step`);
-  assert.ok(barrels().angleTo(sim.player.flight.position.clone().sub(battery.flight.position).normalize()) < 0.1);
+  assert.ok(worst <= Math.hypot(...rate) * DT + 1e-9, `its barrels turned ${worst.toFixed(4)} rad in one step`);
+  assert.ok(barrel(battery, 0, new Vector3()).angleTo(sim.player.flight.position.clone().sub(battery.flight.position).normalize()) < 0.1);
 });
 
 test('a battery holds its fire at a player off its flank (more than 60° round from it), and beyond its range', () => {

@@ -1,0 +1,202 @@
+# Aimed guns: mounts that turn, shots from the drawn muzzle, a kick on every shot
+
+**Date:** 2026-11-25. **Status:** approved by the owner's standing instruction (the owner asked for the rework).
+
+## The ask
+
+The owner, watching the encounters tab: turrets on the ground and on ships and bosses sit still while shots come
+out of them; the missile battery too. Every thing with a gun should turn and aim where its shots really leave, and
+show a small animation as it fires. Find everything else with the same fault.
+
+## Audit
+
+How to read it. **Turns:** whether the drawn gun turns toward what it fires at. **Muzzle:** whether the sim's shot
+leaves the drawn barrel, along it. **Fire anim:** what the view shows as it fires. The encounters show (`sim/show.js`,
+`sim/showpilot.js`, `render/show.js`) runs the game's own sim and `render/actors.js`, so every row holds in play and
+in the show alike.
+
+| Thing | Sim: where the shot leaves, which way | Drawn | Turns | Muzzle | Fire anim |
+| --- | --- | --- | --- | --- | --- |
+| **Flak gun** (ground) | Fixed barrel tips (`plan.guns`, turret front at −Z), along the lead to the player (up to 70° from straight up) | Barrels level, facing −Z, never move | **No** | **No**: bolts climb steeply out of level barrels | Flash at the tip |
+| **Missile battery** (ground) | Fixed rail mouths, straight at the player (homing) | Launcher tipped up, facing −Z, never moves | **No** | **No**: missiles leave sideways or backwards from the rails | Rails glow before a salvo; sparks at the battery's centre |
+| **Beam tower** (ground) | Lens point (plan gun, −Z of the head), along `ai.aim` (lagging the player) | Lens on the head's −Z, never moves | **No** | **No**: the beam leaves a fixed lens in any direction | Lens glows while it aims; the beam line |
+| **Point defense** (ground) | Fixed barrel tip at rest, a line to the shot it kills | The whole mesh yaws to `ai.track` in the view; no pitch | View only | **No**: the line starts at the unturned muzzle | Eye flares; a beam line |
+| **Mine mortar** (ground) | Mouth of an upright tube, a lob to a point near it | Upright tube | n/a (it lobs up) | Yes | Mouth glows; nothing moves |
+| **Carrier turret** (boss part) | Barrel tips after the part is turned, along its aim | The whole part (base ring and all) snapped onto the aim each step (`pin`, `AIMS`) | Snaps, no rate | Yes | Flash at the tip |
+| **Ringfort turret** (on its rings) | As the carrier's | As the carrier's: the whole part, base ring off its band | Snaps, no rate | Yes | Flash at the tip |
+| **Dreadnought battery** (`broadside`) | Barrel tips after the part is turned, along its aim | The whole casemate snapped onto the aim, mounting plate off the hull | Snaps, no rate | Yes | Eye flares before and through a volley; flash |
+| **Dreadnought salvo tubes** (on its spine) | Hatch points, straight at the player (homing) | Hatches on the spine, nothing moves | n/a (fixed) | **Direction no**: missiles leave the deck sideways | Sparks at the hull's centre |
+| **Dreadnought beam** | Prow emitter, along the sweep | Emitter lens; the beam line | n/a (the line shows it) | Yes | Charge line, then the beam |
+| **Ringfort flak cannons** (core caps) | `cannonMuzzle` along `cannonAim` | Each cannon group turned to `ai.aims[k]` | Snaps, no rate | Yes | Muzzle glows before a shell; no kick |
+| **Gunboat** (raider) | Points just above its domes, along the lead to the player, any way | Domes with a slit facing −Z, no barrels, never move | **No** | **No**: bolts leave the air over a dome | Flash over the dome |
+| **Frigate** (raider) | Pod mouths, straight at the quarry (homing) | Pods facing forward | n/a (fixed) | **Direction no**: it circles side-on, so missiles leave its pods sideways | Sparks at its centre |
+| **Dart, strafer** (raiders), **wingmen** | Nose guns, along the nose (darts, strafers) or within 6° of it (wingmen) | Nose guns | The ship turns | Yes | Flash at the tip |
+| **Sniper** | Nose tip, along `ai.aim` while it steers its nose there | Nose gun | The ship turns | Yes (its nose is on the aim) | Aim line, then the beam |
+| **Elites' kits** | Primaries through the role's guns (as above); secondaries just ahead of the nose | As the role | As the role | As the role | As the role |
+| **The player** | Nose guns, converging | Nose guns | The ship turns | Yes | Flash |
+| **Wingman drone** | Its centre, at the lead, any way | The view turns the craft onto its target | View only | Near: from its centre, about a radius behind its nose | Flash at its centre |
+| **Leviathan, ovarch, barbshell** | Jaws or maw | Creatures: a mouth, not a gun | n/a | n/a | The fling of acid; the barbshell's lid |
+| **Hostile satellites** (relay, tender), **hive, radar, generator, minelayer, rammer, shield drone** | No guns | | | | |
+
+**Ten things have the fault:** the flak gun, the battery, the beam tower and point defense on the ground; the
+carrier's and the ringfort's turrets, the dreadnought's batteries and the ringfort's cannons on the bosses (they turn,
+but snap in one step, the turrets and batteries by tilting their whole body off their mount); the gunboat; and the
+launchers whose missiles leave sideways (the frigate's pods and the dreadnought's tubes). The drone is near enough
+and gets its shot moved to its nose. The mortar needs only a kick.
+
+## Approaches
+
+1. **A turning mount in the sim, drawn from it (chosen).** Each gun mount has a yaw and a pitch in its ship's own
+   frame, turned at a limited rate toward what it wants; a shot leaves the mount's muzzle along its barrel; the view
+   draws the mount from that same state. Shots and barrels can never disagree, and point defense's view-only turn
+   goes away.
+2. **Turn the barrels in the view only**, toward the player or the last shot. Cheap, but the sim keeps firing from
+   fixed points along any direction, so the barrels and the shots disagree whenever the aim moves faster than the
+   drawing. It doesn't meet "aim where the shots actually come out".
+3. **Turn the whole part, as the boss parts do now.** A base can't stay on the hull or the ground, there's no split
+   between a yaw ring and elevating barrels, and a ground target would lift off the ground. Rejected; the bosses'
+   whole-part turn is replaced too.
+
+## The design
+
+### A pivot: one gun mount
+
+A plan may carry `pivots`, one per gun mount (the name `mounts` is taken by a boss's part mounts):
+
+```
+{ at: [x, y, z],          // the mount's centre, in the ship's frame
+  up: [0, 1, 0],          // the axis it yaws about (a lower cap's cannon: [0, -1, 0])
+  face: [0, 0, -1],       // the way its barrels point at rest (a vertical tube: [0, 1, 0])
+  guns: [k, …],           // which of plan.guns it carries (their points planned at rest)
+  yaw: [min, max] | null, // limits (radians) about `up`; null turns all the way round
+  pitch: [min, max],      // limits above (+) and below (−) its rest plane
+  rate: [yaw, pitch],     // radians a second
+  kick: d,                // its fire animation: the barrels slide back d along their axis (a hatch: out, d < 0)
+  lit: bool }             // its glow parts glow on their own (a ringfort cannon's muzzle)
+```
+
+Parts carry `pivot: k` to turn with mount `k`'s yaw, and `elevates: true` as well to pitch with it (the barrels,
+which also take the kick). `gen/parts.js`'s `cannon()` takes the flags. A plan's other guns are as before.
+
+A ship with pivots carries `ship.pivots`, one `{ yaw, pitch, fired }` each (`fired`: the sim time of its last shot,
+−∞ before one). `src/sim/pivots.js` is pure (Three's vectors, no world):
+
+- `createPivots(plan)`;
+- `pivotOf(plan, g)`: the pivot carrying gun `g`, or −1;
+- `gunPoint(ship, g, out)`: gun `g`'s muzzle in the world, through its pivot's yaw and pitch when it has one;
+- `barrel(ship, k, out)`: pivot `k`'s barrel direction in the world;
+- `turnPivot(ship, k, want, dt)`: turns pivot `k` toward world direction `want` by its rates, inside its limits
+  (the short way round when its yaw is unlimited), and returns the angle left between its barrel and `want`;
+- `aimPivot(ship, k, want)`: the same, at once (for a tower whose aim already lags by its own rule).
+
+The world's `muzzle()` and the AI's `gunAt()` both become `gunPoint`. `fireEnemy` fires a pivoted gun along its
+pivot's barrel (spread applied) and sets its `fired`; an unpivoted gun fires as now. A turret's AI turns its pivot
+toward the lead and asks to fire only when the barrel is within **`ON_AIM` (3°)** of it, so it never fires off its
+target while it slews.
+
+### The view
+
+`buildShipMesh` builds, per pivot, a yaw group at `at` turned to its rest frame, a pitch group inside it, and a slide
+inside that; the parts are placed back where they were planned at rest. `userData.setPivot(k, yaw, pitch, kick,
+glow)` poses them. `actors.js` poses every ship's pivots each frame from the sim's state (unblended: they turn slowly,
+so a step's change is too small to see) and its kick from `time − fired`: back over `RECOIL_IN` (0.04 s), home over
+`RECOIL_OUT` (0.25 s). The muzzle flash stays the `shot` event's, now at the turned muzzle. A launch flashes at each
+tube's mouth (the `missile` event carries them) instead of sparking at the ship's centre.
+
+This replaces the ringfort's `cannons` / `cannon: k` / `setCannon` / `ai.aims`, the point-defense yaw in
+`actors.js`'s LOOKS, and `boss.js`'s `AIMS` whole-part turn (a part now always sits at its mount's rest).
+
+### Each thing (looks and rates are my calls)
+
+| Thing | Yaw (rate, limits) | Pitch (rate, limits) | Kick | Shot |
+| --- | --- | --- | --- | --- |
+| Carrier and ringfort turret | 1.5 rad/s, all round | 1.0 rad/s, −5° to 85° | 0.25 back | Fires within ON_AIM |
+| Dreadnought battery | 1.0 rad/s, ±60° | 1.0 rad/s, ±60° (its cone) | 0.3 back | Volleys as now, each bolt along the barrel |
+| Ringfort cannon | 1.2 rad/s, all round | 0.8 rad/s, −droop to 85° | 0.15 back (its scale) | Fires on its clock once within ON_AIM; else it holds, lit |
+| Flak gun | 1.6 rad/s, all round | 1.2 rad/s, 15° to 85° | 0.3 back | Fires within ON_AIM |
+| Battery launcher | 0.9 rad/s, all round | 0.6 rad/s, 20° to 60° | 0.35 back | A due salvo waits, lit, until within 6°; missiles leave along the rails |
+| Beam tower head | Slaved to `ai.aim` (its own lag) | Slaved, −30° to 85° | none | The beam leaves the turned lens |
+| Point defense | 5 rad/s, all round | 4 rad/s, −10° to 85° | 0.2 back | Its PD_TURN dwell starts once within ON_AIM |
+| Mortar tube | fixed | fixed | 0.4 back | As now |
+| Gunboat domes | 1.4 rad/s, all round | 1.0 rad/s, −20° to 80° | 0.2 back | Fires within ON_AIM; domes gain twin barrels |
+| Frigate pods, dreadnought tubes | fixed | fixed | pods 0.15 back; hatches pop out 0.3 | Missiles leave along the pod or tube, then home |
+| Drone | n/a | n/a | n/a | Its shot leaves its nose (a radius ahead, along the shot) |
+
+### Difficulty
+
+A limited turn rate makes the guns easier in two ways. A gun's first shot waits until its barrel comes round, up to
+about 2 s for a battery turned the wrong way. A player crossing a gun close and fast can outrun its traverse, and it
+holds fire while they do: a 1.5 rad/s turret loses a 60 u/s player crossing square inside 40. Far off, nothing
+changes, since the barrel keeps up. Missiles leaving along their tubes take an arc into the player rather than a
+straight line, so they arrive a little later.
+
+The boss harness bands (`tests/fightkit.js`, #93's) must keep passing. If one fails, the turn rate is tuned, not the
+band. The difficulty-curve tests (`tests/curvekit.js`) must keep passing the same way.
+
+### Determinism
+
+Turning draws no random numbers. The spread still draws from the world's rng as now, one draw per shot, so a seed's
+stream changes only where shots are gated by the aim.
+
+## The PRs
+
+1. **The pivots and the bosses:** `pivots.js`, the view, the carrier's and the ringfort's turrets, the dreadnought's
+   batteries, the ringfort's cannons.
+2. **The ground:** the flak gun, the battery, the beam tower, point defense, the mortar's kick.
+3. **Everything else:** the gunboat, the frigate's pods, the dreadnought's tubes, the drone.
+
+Each is reviewed and merged on its own.
+
+## Tests
+
+Each PR covers its own things with these checks:
+
+- the muzzle and the shot's origin agree;
+- the mount turns toward its target at its rate, and stays inside its limits;
+- shots follow the barrel;
+- the kick's `fired` is set on each shot;
+- the view's barrel lies along the sim's;
+- determinism: two runs of a seed agree.
+
+The browser check runs on port 5194: a turret mid-turn and a battery firing, in play and in the encounters tab.
+
+## Left to the builder
+
+- Each design's pivot placement and part flags.
+- The kick's curve within RECOIL_IN and RECOIL_OUT.
+- How `turnPivot` handles a target outside the limits: it turns to the nearest limit and returns the angle left.
+
+## Built: PR 1
+
+The pivots module (`src/sim/pivots.js`), the view's mounts and kick, the carrier's and the ringfort's turrets, the
+dreadnought's batteries and the ringfort's cannons. The rates stand as designed, with no tuning:
+
+| Mount | Yaw | Pitch | Rate (yaw, pitch rad/s) | Kick |
+|---|---|---|---|---|
+| Turret | free | -5° to 90° | 1.5, 1 | 0.25 |
+| Battery | ±60° | ±60° | 1, 1 | 0.3 |
+| Ringfort cannon | free | -droop to 90° | 1.2, 0.8 | 0.3 of its drum, lit |
+
+The harness, before (origin/main 232bf38) and after. Every band passes in both.
+
+| Fight | Pilot, phase | Hull lost, before → after | Bolt hits, before → after |
+|---|---|---|---|
+| Dreadnought, sector 1 | strafer 1 / 2 / 3 | 55 / 260 / 462 → 56 / 223 / 425 | 15.7 / 25.0 / 36.2 → 16.8 / 22.0 / 34.3 |
+| | ace 1 / 2 / 3 | 0 / 0 / 0 → 0 / 0 / 0 | 2.5 / 2.3 / 4.2 → 2.0 / 1.8 / 3.5 |
+| | strafer 1, batteries destroyed | | 2.7 → 1.5 |
+| Ringfort, sector 4 | strafer 1 / 2 / 3 | 17 / 80 / 140 → 0 / 34 / 116 | 1.3 / 3.2 / 3.5 → 1.3 / 1.5 / 3.5 |
+| | ace 1 / 2 / 3 | 0 / 0 / 0 → 0 / 0 / 0 | 1.3 / 1.0 / 0.3 → 1.5 / 0.0 / 0.5 |
+
+The fights are a little easier, as the difficulty note expected: the batteries and turrets wait to come onto the
+pilot, and the ringfort's cannons fire a shell or two fewer a minute while they turn.
+
+Rulings:
+
+- `turnPivot` returns the angle left to the target, as designed, so a gun at its limit holds fire at what lies past
+  it (a battery's lead running past its 60°). The ringfort cannon alone fires by what it can reach (`reachLeft`):
+  a player below its droop is shot at its lowest, as before.
+- A turret and a ringfort cannon elevate to 90°, not the designed 85°: straight up stays in reach, as it was before
+  the guns turned, so neither has a blind spot overhead.
+- A mount aims from its centre, not its next gun's muzzle: a player straight over a turret holds its yaw (from the
+  muzzle, off the axis, it spun at full rate), and its guns side by side share one aim.
+- The distress test's pinned carrier runs were re-pinned: the turrets' shots now wait on their turn.

@@ -6,7 +6,8 @@ import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, boxContact, createMount, hullGap, hullOf, hullPoint, phaseOf, pin, shipHit } from '../src/sim/boss.js';
-import { CORE_FLAK, FORT_MINES, FORT_PULSE, FORT_TELL, FORT_TURN, ROLE_STATS, aiControls, cannonAim, cannonGlow, cannonMuzzle, targetable } from '../src/sim/ai.js';
+import { CORE_FLAK, FORT_MINES, FORT_PULSE, FORT_TELL, FORT_TURN, ROLE_STATS, aiControls, cannonGlow, targetable } from '../src/sim/ai.js';
+import { ON_AIM, barrel, gunPoint } from '../src/sim/pivots.js';
 import { bossPool } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -72,7 +73,7 @@ test('a ringfort plan is flat or crossed: a core, two rings round it turning cou
     const p = planShip(createRng(seed), 'ringfort');
     designs.add(p.design);
     assert.ok(p.radius >= 55 && p.radius <= 65, `radius ${p.radius}`);
-    assert.equal(p.guns.length, 0);
+    assert.equal(p.guns.length, 2, 'its guns are its two core cannons');
     const rings = p.mounts.filter((m) => m.kind === 'ring'), pylons = p.mounts.filter((m) => m.kind === 'pylon');
     assert.equal(p.mounts.length, 5);
     assert.equal(rings.length, 2);
@@ -92,12 +93,26 @@ test('a ringfort plan is flat or crossed: a core, two rings round it turning cou
   assert.deepEqual([...designs].sort(), ['crossed', 'flat']);
 });
 
+/** A ringfort plan's core cannons from its gun mounts: each one's pivot, its barrel's length and its droop. */
+const cannonsOf = (p) => p.pivots.map((v, k) => ({ pivot: v.at, barrel: new Vector3(...v.at).distanceTo(new Vector3(...p.guns[k])), droop: -v.pitch[0] }));
+
+/** World direction `dir` in a fort's own frame. */
+const inFort = (boss, dir) => dir.applyQuaternion(boss.flight.quaternion.clone().invert());
+
+/** Turn a fort's cannon onto the player (its clock held off, so it fires nothing): its mount turns at its own rate. */
+function settle(sim, boss) {
+  for (let i = 0; i < 6 / DT; i++) {
+    boss.ai.cannon = 1;
+    aiControls(boss, sim, DT);
+  }
+}
+
 test("a ringfort's core carries a flak cannon in each cap: a drum, a wide barrel and a glowing muzzle about its pivot, upper and lower", () => {
   for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), 'ringfort');
-    assert.equal(p.cannons.length, 2);
-    const [upper, lower] = p.cannons;
-    for (const c of p.cannons) {
+    assert.equal(cannonsOf(p).length, 2);
+    const [upper, lower] = cannonsOf(p);
+    for (const c of cannonsOf(p)) {
       assert.equal(c.pivot[0], 0);
       assert.equal(c.pivot[2], 0);
       assert.ok(c.barrel > 0);
@@ -107,11 +122,11 @@ test("a ringfort's core carries a flak cannon in each cap: a drum, a wide barrel
     const towers = p.parts.filter((x) => x.kind === 'tower');
     assert.ok(upper.pivot[1] > Math.max(...towers.map((t) => t.pos[1])), 'seated on top of the upper cap');
     for (const k of [0, 1]) {
-      const own = p.parts.filter((x) => x.cannon === k), pivot = new Vector3(...p.cannons[k].pivot);
+      const own = p.parts.filter((x) => x.pivot === k), pivot = new Vector3(...cannonsOf(p)[k].pivot);
       assert.ok(own.some((x) => x.kind === 'drum') && own.some((x) => x.kind === 'bore') && own.some((x) => x.kind === 'muzzle' && x.material === 'glow'));
-      for (const x of own) assert.ok(new Vector3(...x.pos).distanceTo(pivot) <= p.cannons[k].barrel * 1.01, `its ${x.kind} lies about its pivot`);
+      for (const x of own) assert.ok(new Vector3(...x.pos).distanceTo(pivot) <= cannonsOf(p)[k].barrel * 1.01, `its ${x.kind} lies about its pivot`);
     }
-    const drum = p.parts.find((x) => x.kind === 'drum' && x.cannon === 0);
+    const drum = p.parts.find((x) => x.kind === 'drum' && x.pivot === 0);
     const top = new Vector3(0, upper.pivot[1] + drum.size[1] / 2, 0);
     assert.ok(hullOf(p).boxes.some((b) => Math.abs(top.y - b.center.y) <= b.half.y + 1e-9 && b.half.x > 0), "the drum's top is inside the core's hit shape");
   }
@@ -121,8 +136,8 @@ test("a cannon's barrel stands clear of its cap at any heading, dipped as far as
   for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), 'ringfort');
     const cap = p.parts.find((x) => x.kind === 'tower' && x.pos[1] > 0), face = cap.pos[1] + cap.size[1] / 2, half = cap.size[0] / 2;
-    const c = p.cannons[0], pivot = new Vector3(...c.pivot), drum = p.parts.find((x) => x.kind === 'drum' && x.cannon === 0);
-    const rim = p.parts.find((x) => x.kind === 'muzzle' && x.cannon === 0).size[0] / 2; // the barrel's widest
+    const c = cannonsOf(p)[0], pivot = new Vector3(...c.pivot), drum = p.parts.find((x) => x.kind === 'drum' && x.pivot === 0);
+    const rim = p.parts.find((x) => x.kind === 'muzzle' && x.pivot === 0).size[0] / 2; // the barrel's widest
     assert.ok(c.droop > 0.15, `seed ${seed}: it dips ${(c.droop / DEG).toFixed(1)}°`);
     assert.ok(c.pivot[1] - drum.size[1] / 2 < face, `seed ${seed}: its drum seated into the cap`);
     for (let h = 0; h < 360; h += 5) {
@@ -237,7 +252,9 @@ function firing(sim, boss, turrets, dir, range = 300) {
   const p = sim.player.flight;
   p.position.copy(dir).normalize().multiplyScalar(range).add(boss.flight.position);
   p.velocity.set(0, 0, 0);
-  return turrets.filter((t) => aiControls(t, sim, DT).fire);
+  const shooting = new Set(); // those that fire once they have turned (each turns at its own rate)
+  for (let i = 0; i < 4 / DT; i++) for (const t of turrets) if (aiControls(t, sim, DT).fire) shooting.add(t);
+  return [...shooting];
 }
 
 test('the gaps line up 9 s in, then every 18 s in phase 1, opening a blind lane down which no turret fires; elsewhere one does', () => {
@@ -475,7 +492,10 @@ test('at its cap the core holds its next shell, flaring only before one it will 
 
 // ---------- the core's flak cannon ----------
 
-/** A fort arena whose turrets are silenced, the player `range` out along `dir` from the core, flying `along` at cruise (60). */
+/**
+ * A fort arena whose turrets are silenced, the player `range` out along `dir` from the core, flying `along` at cruise
+ * (60), the cannon on their side turned onto them.
+ */
 function cannonArena({ dir = new Vector3(1, 0.4, 0), range = 400, along = new Vector3(0, 0, -1), speed = 60, seed = 5 } = {}) {
   const a = fortArena({ seed, at: new Vector3(0, 0, -600) });
   for (const t of a.turrets) t.alive = false;
@@ -483,6 +503,7 @@ function cannonArena({ dir = new Vector3(1, 0.4, 0), range = 400, along = new Ve
   p.position.copy(dir).normalize().multiplyScalar(range).add(a.boss.flight.position);
   p.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), along.clone().normalize());
   p.velocity.copy(along).normalize().multiplyScalar(speed);
+  settle(a.sim, a.boss); // its cannon turned onto them, as it would be by the time it fires
   return a;
 }
 
@@ -520,8 +541,8 @@ test('its core fires a flak shell from the cap on the player\'s side, every CORE
     assert.ok(first && Math.abs(first.at - CORE_FLAK.every * fire) < 2 * DT, `phase ${phase}: first at ${first?.at}`);
     const second = untilShell(sim, boss);
     assert.ok(Math.abs(second.at - CORE_FLAK.every * fire) < 2 * DT, `phase ${phase}: then ${second.at} apart`);
-    const cap = hullPoint(boss, new Vector3(...boss.plan.cannons[0].pivot), new Vector3());
-    assert.ok(Math.abs(second.pos.distanceTo(cap) - boss.plan.cannons[0].barrel) < 1e-6, 'from the upper cap\'s muzzle');
+    const cap = hullPoint(boss, new Vector3(...boss.plan.pivots[0].at), new Vector3());
+    assert.ok(Math.abs(second.pos.distanceTo(cap) - cannonsOf(boss.plan)[0].barrel) < 1e-6, 'from the upper cap\'s muzzle');
     assert.ok(Math.abs(second.shell.vel.clone().sub(boss.flight.velocity).length() - CORE_FLAK.speed) < 1e-6, `at ${CORE_FLAK.speed}`);
     assert.equal(second.shell.blast, CORE_FLAK.blast);
     assert.equal(second.shell.fuse, CORE_FLAK.fuse);
@@ -567,9 +588,10 @@ test("a shell that meets nothing bursts at the player's intercept, its life its 
 test("it leads on the player's motion relative to its own: a player flying alongside it is aimed at straight", () => {
   const { sim, boss } = cannonArena({ along: new Vector3(0, 0, -1) });
   boss.flight.velocity.copy(sim.player.flight.velocity); // the two fly together
+  settle(sim, boss);
   boss.ai.cannon = DT / 2;
   const shot = untilShell(sim, boss, 1);
-  const at = sim.player.flight.position.clone().sub(shot.pos).normalize(), aim = cannonAim(boss, boss.ai.cap, new Vector3());
+  const at = sim.player.flight.position.clone().sub(shot.pos).normalize(), aim = barrel(boss, boss.ai.cap, new Vector3());
   assert.ok(aim.angleTo(at) < 0.02, `aimed ${aim.angleTo(at).toFixed(4)} off the player`);
   assert.ok(untilBurst(sim).lost > 0, 'and it lands');
 });
@@ -587,13 +609,13 @@ test("a cannon holds its aim in the fort's own frame while the other fires, turn
   sim.invincible = true;
   boss.ai.cannon = 0.2;
   assert.ok(untilShell(sim, boss, 1, () => { sim.player.flight.velocity.set(0, 0, 0); return controls(sim); }));
-  const local = boss.ai.aims[0].clone(), q = boss.flight.quaternion.clone();
+  const local = inFort(boss, barrel(boss, 0, new Vector3())), q = boss.flight.quaternion.clone();
   const up = new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion);
   sim.player.flight.position.addScaledVector(up, -400); // now below: the lower cannon's
   for (let i = 0; i < Math.round(3 / DT); i++) { sim.step(DT, controls(sim)); sim.player.flight.velocity.set(0, 0, 0); }
   assert.equal(boss.ai.cap, 1);
   assert.ok(boss.flight.quaternion.angleTo(q) > 2 * DEG, 'the fort turned');
-  const now = cannonAim(boss, 0, new Vector3()), was = local.clone().applyQuaternion(boss.flight.quaternion);
+  const now = barrel(boss, 0, new Vector3()), was = local.clone().applyQuaternion(boss.flight.quaternion);
   assert.ok(now.distanceTo(was) < 1e-9, 'the upper cannon kept its aim on the fort');
 });
 
@@ -603,12 +625,13 @@ test('a cannon dips no further than its droop: a player low beside its cap gets 
   const up = new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion);
   const side = new Vector3(1, 0, 0).applyQuaternion(boss.flight.quaternion);
   sim.player.flight.position.copy(boss.flight.position).addScaledVector(side, boss.radius + 15).addScaledVector(up, 1); // just above its middle plane, close
+  settle(sim, boss);
   boss.ai.cannon = DT / 2;
   assert.equal(aiControls(boss, sim, DT).act, 'flak');
   assert.equal(boss.ai.cap, 0);
-  const { droop } = boss.plan.cannons[0];
-  assert.ok(Math.abs(boss.ai.aims[0].y + Math.sin(droop)) < 1e-9, `dipped ${(-Math.asin(boss.ai.aims[0].y) / DEG).toFixed(2)} of ${(droop / DEG).toFixed(2)} degrees`);
-  assert.ok(boss.ai.aims[0].x > 0.9 * Math.cos(droop), "still on the player's heading");
+  const { droop } = cannonsOf(boss.plan)[0], aim = inFort(boss, barrel(boss, 0, new Vector3()));
+  assert.ok(Math.abs(aim.y + Math.sin(droop)) < 1e-9, `dipped ${(-Math.asin(aim.y) / DEG).toFixed(2)} of ${(droop / DEG).toFixed(2)} degrees`);
+  assert.ok(aim.x > 0.9 * Math.cos(droop), "still on the player's heading");
 });
 
 test("the cap on its intercept's side fires: a player close beside the core diving through its middle plane is shot from below", () => {
@@ -618,15 +641,35 @@ test("the cap on its intercept's side fires: a player close beside the core divi
   const side = new Vector3(1, 0, 0).applyQuaternion(boss.flight.quaternion);
   sim.player.flight.position.copy(boss.flight.position).addScaledVector(side, boss.radius + 15).addScaledVector(up, 2); // just above its plane…
   sim.player.flight.velocity.copy(up).multiplyScalar(-80); // …and diving through it
+  settle(sim, boss);
   boss.ai.cannon = DT / 2;
   assert.equal(aiControls(boss, sim, DT).act, 'flak');
   assert.equal(boss.ai.cap, 1, 'shot from the cap on the side the player has left');
-  const { pivot, droop } = boss.plan.cannons[1];
-  assert.ok(boss.ai.aims[1].y < Math.sin(droop) - 1e-6, 'the lower cannon dipped as far as its droop: the pick gained nothing');
+  const { pivot, droop, barrel: length } = cannonsOf(boss.plan)[1];
+  assert.ok(inFort(boss, barrel(boss, 1, new Vector3())).y < Math.sin(droop) - 1e-6, 'the lower cannon dipped as far as its droop: the pick gained nothing');
   const from = hullPoint(boss, new Vector3(...pivot), new Vector3());
-  const intercept = from.clone().addScaledVector(cannonAim(boss, 1, new Vector3()), CORE_FLAK.speed * boss.ai.burst + boss.plan.cannons[1].barrel);
+  const intercept = from.clone().addScaledVector(barrel(boss, 1, new Vector3()), CORE_FLAK.speed * boss.ai.burst + length);
   const below = intercept.clone().sub(boss.flight.position).dot(up);
   assert.ok(below < 0, `its intercept ${below.toFixed(1)} off its plane`);
+});
+
+test('a player straight over a cap is shot at, the cannon turned all the way up onto them', () => {
+  const { sim, boss } = cannonArena({ speed: 0 });
+  sim.invincible = true;
+  const at = boss.flight.position.clone(), pose = boss.flight.quaternion.clone();
+  const over = at.clone().addScaledVector(new Vector3(0, 1, 0).applyQuaternion(pose), 400);
+  const hold = () => { // both held still: its aim is the player, not a lead
+    boss.flight.position.copy(at); boss.flight.velocity.set(0, 0, 0); boss.flight.quaternion.copy(pose);
+    sim.player.flight.position.copy(over); sim.player.flight.velocity.set(0, 0, 0);
+    return controls(sim);
+  };
+  hold();
+  settle(sim, boss);
+  const fired = untilShell(sim, boss, 6, hold);
+  assert.ok(fired, 'it fires');
+  assert.equal(boss.ai.cap, 0, 'from its upper cap');
+  const off = barrel(boss, boss.ai.cap, new Vector3()).angleTo(sim.player.flight.position.clone().sub(fired.pos));
+  assert.ok(off < ON_AIM, `its barrel ${(off / DEG).toFixed(2)}° off them`);
 });
 
 test('a player who changes course after the shell leaves is clear of its burst', () => {
@@ -666,14 +709,15 @@ test('the cap on the player\'s side fires; a player exactly in its middle plane 
     sim.player.flight.position.addScaledVector(up, -rel.dot(up) + (y === 0 ? 0 : Math.sign(y) * 150)); // exactly in, or well out of, its plane
     boss.ai.cannon = 0.2;
     const shot = untilShell(sim, boss, 2, () => { sim.player.flight.velocity.set(0, 0, 0); return controls(sim); });
-    const cap = hullPoint(boss, new Vector3(...boss.plan.cannons[k].pivot), new Vector3());
-    assert.ok(Math.abs(shot.pos.distanceTo(cap) - boss.plan.cannons[k].barrel) < 1e-6, `${label}: from cannon ${k}`);
+    const cap = hullPoint(boss, new Vector3(...boss.plan.pivots[k].at), new Vector3());
+    assert.ok(Math.abs(shot.pos.distanceTo(cap) - cannonsOf(boss.plan)[k].barrel) < 1e-6, `${label}: from cannon ${k}`);
   }
 });
 
 test('a player just outside its radius over a cap is shot from the cap\'s muzzle, outside its hull; inside its radius the cannon holds', () => {
   const { sim, boss } = cannonArena({ dir: new Vector3(0, 1, 0), range: 0, speed: 0 });
   sim.player.flight.position.copy(boss.flight.position).addScaledVector(new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion), boss.radius + 10);
+  settle(sim, boss);
   boss.ai.cannon = 0.2;
   const shot = untilShell(sim, boss, 2, () => { sim.player.flight.velocity.set(0, 0, 0); return controls(sim); });
   assert.ok(shot && hullGap(boss, shot.pos) > 0, 'its muzzle is outside the core');
@@ -700,36 +744,36 @@ test('a shell and a sowing due in one step go on successive steps', () => {
 test('with no lead to be had it aims at the player and its shell bursts at its reach', () => {
   const { sim, boss } = cannonArena({ dir: new Vector3(0, 0, 1), range: 300, along: new Vector3(0, 0, 1), speed: 300 });
   sim.invincible = true;
-  boss.ai.cannon = DT / 2;
   const before = sim.player.flight.position.clone();
+  settle(sim, boss);
+  boss.ai.cannon = DT / 2;
   const c = aiControls(boss, sim, DT);
   assert.equal(c.act, 'flak');
-  const k = boss.ai.cap, from = cannonMuzzle(boss, k, new Vector3());
-  assert.ok(cannonAim(boss, k, new Vector3()).angleTo(before.clone().sub(from)) < 1e-9, 'straight at the player from its muzzle, its barrel turned from the far side');
+  const k = boss.ai.cap, from = gunPoint(boss, k, new Vector3());
+  assert.ok(barrel(boss, k, new Vector3()).angleTo(before.clone().sub(from)) < 1e-6, 'straight at the player from its muzzle, its barrel turned from the far side');
   assert.ok(Math.abs(boss.ai.burst - CORE_FLAK.reach / CORE_FLAK.speed) < 1e-9, 'its life the whole reach');
 });
 
-test('drawn, each cannon is a group of its own about its pivot that turns to its aim, its muzzle lit apart from the belt', async () => {
+test('drawn, each cannon turns on a mount of its own at its pivot, its muzzle lit apart from the belt', async () => {
   const { buildShipMesh, shipGeometries } = await import('../src/render/ships.js');
   const { pickPalette } = await import('../src/gen/palettes.js');
   const plan = planShip(createRng(4), 'ringfort');
   const keys = Object.keys(shipGeometries(plan));
-  for (const k of [0, 1]) assert.ok(keys.includes(`glow@cannon${k}`) && keys.includes(`dark@cannon${k}`), `cannon ${k}'s parts: ${keys}`);
-  const mesh = buildShipMesh(plan, { ...pickPalette(createRng(4), 'raider', 'ringfort'), finish: 'flesh' }) // flesh: no canvas textures in node;
+  for (const k of [0, 1]) assert.ok(keys.includes(`glow@elev${k}`) && keys.includes(`dark@elev${k}`), `cannon ${k}'s barrel: ${keys}`);
+  const mesh = buildShipMesh(plan, { ...pickPalette(createRng(4), 'raider', 'ringfort'), finish: 'flesh' }); // flesh: no canvas textures in node
   for (const k of [0, 1]) {
-    const group = mesh.getObjectByName(`cannon${k}`);
+    const group = mesh.getObjectByName(`pivot${k}`);
     assert.ok(group && group.children.length > 0, `cannon ${k} drawn`);
-    assert.ok(group.position.distanceTo(new Vector3(...plan.cannons[k].pivot)) < 1e-9, 'at its pivot');
-    const dir = new Vector3(1, 1, -1).normalize();
-    mesh.userData.setCannon(k, dir, 1);
-    assert.ok(new Vector3(0, 0, -1).applyQuaternion(group.quaternion).distanceTo(dir) < 1e-9, 'its barrel along the aim');
+    assert.ok(group.position.distanceTo(new Vector3(...plan.pivots[k].at)) < 1e-9, 'at its pivot');
   }
-  const belt = mesh.children.find((m) => m.material?.name === 'glow').material, muzzle = mesh.getObjectByName('cannon0').children.find((m) => m.material.name === 'cannon0').material;
+  const muzzleOf = (k) => mesh.getObjectByName(`slide${k}`).children.find((m) => m.material.name === `pivot${k}`).material;
+  const belt = mesh.children.find((m) => m.material?.name === 'glow').material, muzzle = muzzleOf(0);
   const before = belt.color.getHex();
-  mesh.userData.setCannon(0, new Vector3(0, 0, -1), 1);
+  mesh.userData.setPivotGlow(0, 1);
   assert.equal(belt.color.getHex(), before, 'the belt stays as it was');
+  assert.notEqual(muzzle, muzzleOf(1), 'each muzzle lit on its own');
   const lit = muzzle.color.r;
-  mesh.userData.setCannon(0, new Vector3(0, 0, -1), 0);
+  mesh.userData.setPivotGlow(0, 0);
   assert.ok(muzzle.color.r < lit, 'the muzzle dims');
 });
 

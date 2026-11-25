@@ -8,6 +8,14 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **Boss guns turn and aim.** The carrier's and the ringfort's turrets, the
+  dreadnought's broadside batteries and the ringfort's two cannons now sit
+  fixed on the hull and swing their barrels after you at a limited rate,
+  yawing on their base and elevating the barrels. Every shot leaves the end
+  of a barrel along where it points, and the barrels kick back as each shot
+  goes. A gun fires only once its barrels are within 3° of you, so first
+  shots come a moment later and a fast, close crossing can outrun a turret's
+  traverse. A battery turns at most 60° either way; past that it holds fire.
 - **Mines no longer look like drops.** Every mine, a minelayer's, a mortar's,
   your own and your wing's, is now a dark ball with six horns whose tips glow
   in its owner's colour (red, teal or azure), with no halo. It rolls slowly

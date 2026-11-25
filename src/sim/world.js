@@ -21,8 +21,9 @@ import { createDamageable, applyDamage, loseHull, stepDamageable } from './damag
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
+import { barrel, createPivots, gunPoint, pivotOf } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
@@ -563,6 +564,7 @@ export function createSim({
       dmg,
       ai: ROLE_STATS[role] ? createAiState(role, rng) : null,
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
+      pivots: createPivots(shipPlan), // its gun mounts' turns and last shots (see pivots.js)
       stun: 0, // seconds an EMP leaves the ship drifting
       arrival: 0, // seconds left of its hyperspace arrival (see warpIn); 0 once it is here
       spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
@@ -2486,11 +2488,8 @@ export function createSim({
     return false;
   }
 
-  /** The ship's gun `k`, in world space, written to `out`. */
-  function muzzle(ship, k, out) {
-    const g = ship.plan.guns[k];
-    return out.set(g[0], g[1], g[2]).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
-  }
+  /** The ship's gun `k`, in world space, written to `out` (turned with its mount, if it is on one). */
+  const muzzle = gunPoint;
 
   /** The ship's next gun, in world space, written to `out` (the guns take turns). */
   const nextMuzzle = (ship, out) => muzzle(ship, ship.gunIndex++ % ship.plan.guns.length, out);
@@ -2801,27 +2800,31 @@ export function createSim({
   }
 
   /**
-   * An enemy's shot from its next gun, along `aim` (a turret's) or else its nose, spread a little: a bolt (at its
-   * role's `boltSpeed` and `spread` where it has them), or with `shot` (its kit primary's) that gun's bolt, slug or
-   * pellets (see fireKit). A rail slug spreads as a bolt does (unspread, it never missed); its glint is the warning.
+   * An enemy's shot from its next gun, along that gun's mount's barrel if it is on one, else along `aim` (a
+   * turret's) or its nose, spread a little: a bolt (at its role's `boltSpeed` and `spread` where it has them), or
+   * with `shot` (its kit primary's) that gun's bolt, slug or pellets (see fireKit). A rail slug spreads as a bolt does
+   * (unspread, it never missed); its glint is the warning. A mount that fires is stamped with the time (its kick).
    */
   function fireEnemy(ship, aim, shot = null) {
-    const f = ship.flight;
-    nextMuzzle(ship, _v);
+    const f = ship.flight, g = ship.gunIndex++ % ship.plan.guns.length, k = pivotOf(ship.plan, g);
+    muzzle(ship, g, _v);
     const stats = ROLE_STATS[ship.role];
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1);
-    spreadDirection(aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
-    if (shot) {
-      fireKit(ship, _v, _n, shot);
-      return;
+    spreadDirection(k >= 0 ? barrel(ship, k, _n) : aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
+    let fired;
+    if (shot) fired = fireKit(ship, _v, _n, shot);
+    else {
+      _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
+      fired = sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS, source: ship.id });
+      if (fired) emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
     }
-    _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
-    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS, source: ship.id })) {
-      emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
-    }
+    if (fired && k >= 0) ship.pivots[k].fired = sim.time;
   }
 
-  /** Kitted `ship`'s kit primary `shot` from `from` along `dir`, its side's: one bolt or slug, or its pellets' pattern. */
+  /**
+   * Kitted `ship`'s kit primary `shot` from `from` along `dir`, its side's: one bolt or slug, or its pellets' pattern.
+   * Returns whether anything left it.
+   */
   function fireKit(ship, from, dir, shot) {
     const owner = ownerOf(ship);
     let fired = false;
@@ -2837,6 +2840,7 @@ export function createSim({
       }
     }
     if (fired) emit({ type: 'shot', owner, id: ship.id, weapon: ship.kit.primary.id, pos: from.clone(), dir: dir.clone() });
+    return fired;
   }
 
   /**
@@ -4337,7 +4341,7 @@ export function createSim({
   function fireCoreFlak(ship) {
     const ai = ship.ai;
     const st = { damage: CORE_FLAK.damage * sim.difficulty.damage, blast: CORE_FLAK.blast, fuse: CORE_FLAK.fuse, speed: CORE_FLAK.speed };
-    sendFlak(ship, cannonMuzzle(ship, ai.cap, new Vector3()), cannonAim(ship, ai.cap, new Vector3()), st, ai.burst, kindOf('flak'));
+    if (sendFlak(ship, gunPoint(ship, ai.cap, new Vector3()), barrel(ship, ai.cap, new Vector3()), st, ai.burst, kindOf('flak'))) ship.pivots[ai.cap].fired = sim.time;
   }
 
   /**
