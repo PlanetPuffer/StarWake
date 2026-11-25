@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { glowTexture, hullTexture } from './textures.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
-import { RIMMED_FINISHES } from '../gen/palettes.js';
+import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 
@@ -21,7 +21,8 @@ const SURFACE = {        // per finish: the painted materials' roughness, metaln
 };
 const FLESH = { roughness: 0.42, metalness: 0, emissiveIntensity: 0.45 }; // a creature's skin: smooth and wet, no panels, faintly lit from within
 export const RIM_STRENGTH = 0.35; // an enemy's rim at the hull's very edge, as a share of its type colour
-// An elite's or ace's tell: white wingtip strobes, and its rim pulsing brighter (or flickering, a nova about to burst).
+// An elite's or ace's tell: white wingtip strobes (an elite wingman's in the ally colour), and its rim pulsing brighter
+// (or flickering, a nova about to burst).
 export const STROBE_EVERY = 1;     // each strobe flashes once this often (s), the right half a beat after the left…
 export const STROBE_ON = 0.08;     // …for this long
 const STROBE_SIZE = 0.45;          // a strobe's glow, as a share of the ship's radius
@@ -263,8 +264,14 @@ function materialsFor(palette) {
   };
 }
 
-/** A ship's mesh; an `elite` (or ace) also carries its wingtip strobes, driven by `userData.setElite`. */
-export function buildShipMesh(plan, palette, { elite = false } = {}) {
+/** The colour of a kitted ship's wingtip strobes: an elite wingman's the ally colour, an enemy elite's or ace's white. */
+export const strobeColor = (ship) => (ship.wing ? ALLY_COLOR : 0xffffff);
+
+/**
+ * A ship's mesh; an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
+ * `userData.setElite`.
+ */
+export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff } = {}) {
   const group = new THREE.Group();
   const materials = materialsFor(palette);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
@@ -309,7 +316,7 @@ export function buildShipMesh(plan, palette, { elite = false } = {}) {
 
   const strobes = elite ? [-1, 1].map((side) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(1, 1, 1).multiplyScalar(GLOW_BOOST),
+      map: glowTexture(), color: new THREE.Color(strobe).multiplyScalar(GLOW_BOOST),
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false,
     }));
     sprite.name = 'strobe';

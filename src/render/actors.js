@@ -4,7 +4,7 @@
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
 import { createFins } from './needlefins.js';
-import { buildShipMesh, cloakOpacity, mawLit, sacSwell, shellOpen, veilOpacity } from './ships.js';
+import { buildShipMesh, cloakOpacity, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
@@ -154,8 +154,9 @@ export function createActors(sim, root) {
   const markOf = (i) => marked[i] ?? (marked[i] = { pos: new THREE.Vector3(), radius: 0, breach: null });
 
   /**
-   * A kitted elite's or ace's tell (strobes, the pulsing rim; a flicker as a nova ace's shield nears breaking), and
-   * its module at work: its guns glowing hot under overdrive (back as built once it ends), green sparks under repair.
+   * A kitted elite's, ace's or wingman's tell (strobes, the pulsing rim; a flicker as a nova shield nears breaking),
+   * and its module at work: its guns glowing hot under overdrive (back as built once it ends), and an elite wingman's
+   * overdrive fins with them; green sparks under repair.
    */
   function eliteLook(entry, t, dt) {
     const { ship, mesh } = entry, kit = ship.kit, sup = kit.module, d = ship.dmg;
@@ -163,6 +164,7 @@ export function createActors(sim, root) {
     const hot = sup?.id === 'overdrive' && sup.active > 0;
     if (hot) mesh.userData.setGlow(1 + 0.4 * Math.sin(t * 12));
     else if (entry.hot) mesh.userData.setGlow(0);
+    if (hot !== Boolean(entry.hot)) mesh.userData.setHeat(hot ? 1 : 0); // the fins its kit's hardware carries, if any
     entry.hot = hot;
     if (sup?.id === 'repair' && sup.active > 0 && Math.random() < REPAIR_SPARKS * dt) effects.repairSparks(mesh.position);
   }
@@ -178,7 +180,7 @@ export function createActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone() });
       return;
     }
-    const mesh = buildShipMesh(ship.plan, ship.palette, { elite: Boolean(ship.kit) }); // a kitted elite or ace
+    const mesh = buildShipMesh(ship.plan, ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship) }); // a kitted elite, ace or wingman
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh,

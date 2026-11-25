@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { emitAlong } from './effects.js';
+import { ALLY_COLOR } from '../gen/palettes.js';
 
 const MAX_BEAMS = 4;
 const MAX_RINGS = 8;
@@ -13,18 +14,22 @@ const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) p
 const TRACER_SPACING = 2.5; // a flak shell's
 const MISSILE_GLOW = new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3);
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
-// Mines by owner: an enemy's in danger red, the player's in teal, dim while arming and pulsing once armed.
-const MINE = {
+const ALLY = new THREE.Color(ALLY_COLOR);
+// Mines by owner: an enemy's in danger red, the player's in teal, the wing's in the ally colour, dim while arming and
+// pulsing once armed.
+export const MINE_LOOKS = {
   enemy: { arming: new THREE.Color(0.6, 0.2, 0.15), armed: new THREE.Color(1.0, 0.15, 0.1).multiplyScalar(2.5) },
   player: { arming: new THREE.Color(0.12, 0.4, 0.4), armed: new THREE.Color(0.15, 0.9, 0.85).multiplyScalar(2.2) },
+  wing: { arming: ALLY.clone().multiplyScalar(0.4), armed: ALLY.clone().multiplyScalar(2.2) },
 };
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
 /** The hot puff along a missile's trail, either side's: its flame, which the radar's missile blips wear too. */
 export const MISSILE_FLAME = new THREE.Color(1.0, 0.6, 0.3);
-// Beams by owner: the player's lance blue-white, a sniper's red.
-const BEAM = {
+// Beams by owner: the player's lance blue-white, a sniper's red, an elite wingman's lance azure.
+export const BEAM_LOOKS = {
   player: { core: new THREE.Color(1.6, 1.8, 2.2), glow: new THREE.Color(0.25, 0.7, 1.4), flare: new THREE.Color(0.8, 1.3, 2.2) },
   enemy: { core: new THREE.Color(2.2, 1.3, 1.1), glow: new THREE.Color(1.4, 0.15, 0.1), flare: new THREE.Color(2.2, 0.6, 0.4) },
+  wing: { core: ALLY.clone().lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(2.2), glow: ALLY.clone().multiplyScalar(1.4), flare: ALLY.clone().multiplyScalar(2.2) },
 };
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
@@ -63,7 +68,7 @@ export function createOrdnanceView(scene, effects, max) {
   const tails = instanced(new THREE.SphereGeometry(0.32, 8, 6), additive(MISSILE_GLOW, 1), scene, max, 'missileTail');
   const shells = instanced(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ color: FLAK, toneMapped: false }), scene, max, 'shell');
   const mines = instanced(new THREE.OctahedronGeometry(1.4, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), scene, max, 'mine');
-  mines.setColorAt(0, MINE.player.arming); // the colour buffer exists from the start, so the first mine changes no shader
+  mines.setColorAt(0, MINE_LOOKS.player.arming); // the colour buffer exists from the start, so the first mine changes no shader
   const eggs = instanced(new THREE.SphereGeometry(1.6, 10, 8).scale(1, 1, 1.3), new THREE.MeshBasicMaterial({ color: EGG, toneMapped: false }), scene, max, 'egg');
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -80,8 +85,8 @@ export function createOrdnanceView(scene, effects, max) {
   // Beams: a bright core inside a wide glow, both open cylinders along +z, scaled to the beam.
   const tube = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).rotateX(Math.PI / 2);
   const beams = Array.from({ length: MAX_BEAMS }, () => {
-    const core = new THREE.Mesh(tube, additive(BEAM.player.core, 1));
-    const glow = new THREE.Mesh(tube, additive(BEAM.player.glow, 0.5));
+    const core = new THREE.Mesh(tube, additive(BEAM_LOOKS.player.core, 1));
+    const glow = new THREE.Mesh(tube, additive(BEAM_LOOKS.player.glow, 0.5));
     const group = new THREE.Group().add(core, glow);
     group.name = 'beam';
     group.visible = false;
@@ -117,9 +122,9 @@ export function createOrdnanceView(scene, effects, max) {
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
 
   return {
-    /** A beam from `from` to `to` in `owner`'s colours (the player's lance, or a sniper's). */
+    /** A beam from `from` to `to` in `owner`'s colours (the player's lance, a sniper's, or a wingman's). */
     beam(from, to, owner) {
-      const look = BEAM[owner];
+      const look = BEAM_LOOKS[owner];
       const b = beams.reduce((a, c) => (c.life < a.life ? c : a));
       b.core.material.color.copy(look.core);
       b.glow.material.color.copy(look.glow);
@@ -165,7 +170,7 @@ export function createOrdnanceView(scene, effects, max) {
           const pulse = armed ? 1 + 0.25 * Math.sin(time * 10 + o.index) : 0.8;
           m.compose(o.pos, q.setFromAxisAngle(Z, time * 1.5 + o.index), s.setScalar(pulse));
           mines.setMatrixAt(nn, m);
-          mines.setColorAt(nn, armed ? MINE[o.owner].armed : MINE[o.owner].arming);
+          mines.setColorAt(nn, armed ? MINE_LOOKS[o.owner].armed : MINE_LOOKS[o.owner].arming);
           nn++;
           return;
         }

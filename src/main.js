@@ -73,7 +73,8 @@ const DEBUG_KEYS = [
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
-  ['Shift+B', 'Call a beacon wing, spending no beacon'],
+  ['Shift+B', 'Call a beacon wing, spending no beacon (an elite one at its odds)'],
+  ['Shift+V', 'Call an elite beacon wing, spending no beacon'],
   ['Shift+G', 'Bring a distress call now: a freighter and its raid (in a sector, in space)'],
   ['P', 'Frame probe on / off: the worst recent frame, split by part'],
   ['M', 'Sound on / off'],
@@ -598,10 +599,10 @@ function debugKey(e) {
     debugFill();
     return;
   }
-  if (e.shiftKey && e.code === 'KeyB') {
+  if (e.shiftKey && (e.code === 'KeyB' || e.code === 'KeyV')) { // V: an elite one
     if (!sim.player.alive) return;
     run.assisted = true;
-    if (sim.callWing().length) hud.message(consumableText({ type: 'consumable', id: 'beacon', amount: sim.beacon.left }), 1.6);
+    if (sim.callWing(e.code === 'KeyV' ? { elite: true } : {}).length) hud.message(consumableText({ type: 'consumable', id: 'beacon', amount: sim.beacon.left }), 1.6);
     return;
   }
   if (e.shiftKey && e.code === 'KeyG') {

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ENEMY_SCALE, KITS, KIT_DPS, KIT_MODULES, kitSecondaryStats, kitShot } from '../src/sim/kits.js';
+import { KIT_SCALE, KITS, KIT_DPS, KIT_MODULES, kitSecondaryStats, kitShot } from '../src/sim/kits.js';
 import { createPrimary } from '../src/sim/guns.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
@@ -56,7 +56,7 @@ test("a kit primary deals KIT_DPS times its role's damage per second, whatever t
 });
 
 test("a kit secondary's numbers: scaled damage, one charge (two for an ace), slower locks and paints", () => {
-  assert.deepEqual({ ...ENEMY_SCALE }, { seeker: 0.8, swarm: 0.75, lance: 0.375, flak: 0.5, mines: 0.4 });
+  assert.deepEqual({ ...KIT_SCALE }, { seeker: 0.8, penetrator: 0.8, swarm: 0.75, lance: 0.375, flak: 0.5, mines: 0.4 });
   const seeker = kitSecondaryStats('seeker', 1, false, 1.5);
   near(seeker.damage, 45 * 0.8 * 1.5);
   assert.equal(seeker.charges, 1);
@@ -168,7 +168,7 @@ test('a kit seeker locks onto the player in its cone, slower than the player loc
   let missile = null;
   sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.owner === 'enemy') missile = o; });
   assert.ok(missile && missile.targetId === sim.player.id, 'the missile homes on the player');
-  near(missile.damage, 45 * ENEMY_SCALE.seeker * sim.difficulty.damage);
+  near(missile.damage, 45 * KIT_SCALE.seeker * sim.difficulty.damage);
   assert.equal(item.charges, 0, 'the charge is spent');
 
   const turned = arena();
@@ -281,7 +281,7 @@ test("a sniper's lance kit fires on its snipe in place of its beam, and hurts as
     beam = sim.drainEvents().find((ev) => ev.type === 'beam' && ev.owner === 'enemy') ?? null;
   }
   assert.ok(beam, 'it never sniped');
-  near(start - hp(), 120 * ENEMY_SCALE.lance * sim.difficulty.damage);
+  near(start - hp(), 120 * KIT_SCALE.lance * sim.difficulty.damage);
   assert.equal(s.e.kit.secondaries[0].charges, 0);
 });
 
@@ -299,7 +299,7 @@ test('a frigate with a seeker kit launches one roster missile on its launch', ()
   const missiles = [];
   sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.owner === 'enemy') missiles.push(o); });
   assert.equal(missiles.length, 1);
-  near(missiles[0].damage, 45 * ENEMY_SCALE.seeker * sim.difficulty.damage);
+  near(missiles[0].damage, 45 * KIT_SCALE.seeker * sim.difficulty.damage);
   assert.equal(f.e.kit.secondaries[0].charges, 0);
 });
 

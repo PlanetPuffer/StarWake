@@ -966,6 +966,47 @@ All notable changes to Starwake are recorded here. The format follows
   is still twisted one time in two; a given seed's cards keep the twists
   they had, except those a patrol takes. The debug `T` key's cycle
   includes it.
+- **Elite allies** (allies, the second part). An arrival of allies, a beacon
+  wing or an Allied patrol, is sometimes one elite wingman in place of two:
+  one time in four in sector 1, rising to one in two by sector 6. An elite
+  patrol says so as the sector opens ("ALLIED PATROL · AN ELITE WINGMAN FLIES
+  WITH YOU").
+  - An elite carries a kit from your own roster: a primary, a secondary, a
+    module and a shield, all at one level from 1 to 5, never the cloak or the
+    Wingman drone. Its ship carries that hardware, as yours does.
+  - It fights the kit at the enemy it is on, as enemy elites fight theirs at
+    you. Seekers, penetrators and the swarm lock or paint that enemy, the
+    lance charges and burns it, and flak fires at it dead ahead. A mine
+    drops for one behind it, and an EMP pulses once the enemy has sat inside
+    it or an enemy missile is on the elite. Repair starts at half its hull,
+    overdrive runs with an enemy in reach, flares go when an enemy missile
+    closes, and a nova shield bursts as it breaks. None of it touches you:
+    its EMP strips and stuns only enemies, and its missiles, mines, flak,
+    lance and nova hurt only them. Like its gun, it leaves ground targets to
+    you, and its swarm passes over a bounty's ace unless it is your target or
+    shot the elite.
+  - Going down to a surface and back up, an elite keeps its kit as it was
+    spent: its charges, its flares' throws and its nova, as yours does.
+  - Its hull is 1.5 times a plain wingman's, and its shield is its kit
+    shield's capacity and recharge times 0.8. Its gun hits 1.25 times as
+    hard a second as a plain wingman's, its secondaries hit as an enemy
+    elite's do, grown at the wing's rate, and each has one charge.
+  - It wears azure wingtip strobes and a pulsing azure rim. Its chevron is
+    doubled, and its kit is named on its roster line and under its chevron
+    within 400 ("ELITE · RAIL DRIVER · SWARM POD · REPAIR · BULWARK SHIELD").
+    Its mines and lance beam are azure.
+  - Your side's flares now work alike: a wingman's lure enemy missiles and
+    creatures, and soak enemy shots, as yours do. An enemy elite's flares
+    pull a wingman's missiles off it as they do yours, and an enemy EMP wipes
+    the wing's shots in it as it wipes yours. An enemy elite's EMP answers a
+    wingman's missile on it at once, as it answers yours.
+  - Over a surface, a wingman's place beside you is never inside the ground.
+    On a slope beside you it is lifted clear, where it used to fly into the
+    hillside.
+  - A given seed's beacon wings and patrols change: each arrival rolls for an
+    elite first, so its wingmen are drawn after that roll.
+  - The debug `Shift+V` calls an elite beacon wing without spending one (the
+    run is marked assisted).
 - Look refresh, the weapons:
   - Bolts are a hot core inside a tapered glow in the weapon's colour, dimmer
     than before so they read as colour rather than white. Slugs leave a wake.

@@ -530,6 +530,65 @@ the roles that take a quarry; it may come with any twist, and an ion storm slows
   belonging to the wave in flight, or to none between waves), marking the run assisted. Like a planned call it comes
   only to a sector's space, never to a planet's legs. G is the free letter; F is the consumables key.
 
+### PR 2: elite allies
+
+Numbers as above unless named here.
+
+- *(My call, while building)* **One arrival path.** `planWing(rng, kitRng, count, sector, taken, elite)` in `wing.js`
+  is what every arrival goes through (PR 3's `wingArrival` in `world.js`: the beacon's and the Allied patrol's). It
+  rolls `eliteOdds(sector)` from the `wing` stream, halves the count for an elite (`eliteCount`; none for no room),
+  then draws the pilots as PR 1 did, and each elite's kit from the `wing kits` stream. The roll is always drawn, even
+  when a caller forces it (the debug key), so forcing it never shifts the pilots' draws. A given seed's beacon wings
+  and patrols differ from before, since the roll comes first.
+- *(My call, while building)* **The ally pool** is `ALLY_KIT` in `kits.js`; `planKit(rng, 'wingman')` draws the
+  primary, the secondary, the module, the shield and then the level, in that order. `kitLoadout(kit)` makes a kit a
+  player loadout, so `planShip` builds its hardware through `hardwareParts` as it does yours.
+- *(My call, while building)* `ENEMY_SCALE` became `KIT_SCALE`, and gained the penetrator at 0.8 (the one
+  secondary no enemy role carried).
+- *(My call, while building)* **Its shield** is its kit shield's capacity and recharge rate at its level, times 0.8,
+  with the item's own delay; an ion storm slows the recharge as it does a plain wingman's.
+- *(My call, while building)* **Its gun** fires its kit primary at that gun's own rate, at `KIT_DPS` (1.25) times a
+  plain wingman's damage a second, grown at the wing's rate. Its reach is the
+  lesser of a plain wingman's 450 and the kit gun's own range (speed × life), and it leads with its kit shot's
+  speed.
+- *(My call, while building)* **The fire rules** mirror the enemy elites' with the wingman's current enemy (the one
+  it is fighting, if still fair) in your place. Seekers and penetrators lock, and the swarm paints, within the enemy
+  elites' 600 inside their 30° cone (`SEEK_RANGE`, `SEEK_CONE`); the lance charges at a foe ahead and releases once
+  charged with it inside your aim assist's cone; flak fires at it dead ahead; a mine drops for one behind it. The
+  swarm paints only what the wingman may hunt (`huntable`): never a ground target, and a bounty's ace only when it
+  is your target or shot this wingman, as PR 1's hunt and gun leave the bounty to you. A wing swarm's spread draws
+  from the sim's main stream, as yours and the enemy elites' do (PR 1: once a wing is out, the fight goes
+  differently).
+- *(My call, while building)* **Its EMP** has no wind-up (an enemy's telegraphs, so you can get clear; the wing
+  needs no warning). It fires once its enemy has sat inside the pulse for an enemy EMP's dwell, or at once when an
+  enemy missile is on it inside the pulse, even with no enemy to fight (the enemy elites' answer to a missile asks
+  no prey either). It strips and stuns the enemies off the ground, wipes their shots and flares, and wakes a dormant
+  mimic as its shots do (a veilwing stays yours to unveil). It never touches you, the wing or the ground targets,
+  which stay yours.
+- *(My call, while building)* **Turn-taking.** Enemy elites still take turns with their secondaries (`KIT_GAP`); an
+  elite wingman, like an ace, waits only on its own (`kit.shared`).
+- *(My call, while building)* **Sides, settled in one place** (PR 1's backlog asked for this). `ownerOf` names a
+  shooter's side (player, wing or enemy) and `rivals(a, b)` says whether two sides fight. Flares are by side: a
+  wingman's lure enemy missiles and creatures and soak enemy shots as yours do, and an enemy elite's lure your side's
+  missiles. An enemy EMP now wipes the wing's shots in it as it wipes yours. Your side's missiles, flak and mines
+  stop at a standing dome, as their bolts do; only yours break structures and derelicts. A wingman's mines are
+  limited by the item's `maxLive`, not the enemies' cap. Its nova hurts only enemies, at its kit's damage.
+- *(My call, while building)* **A spot over a surface** is lifted clear of the ground (its radius plus
+  `LOW_CLEARANCE`). PR 1 could put a wingman's place beside you inside a slope, so it flew into the hillside; the
+  elite roll moved one seed's draws onto that case.
+- *(My call, while building)* **The tell.** Its wingtip strobes are azure (`strobeColor`), and its rim pulses as an
+  enemy elite's does; an overdrive heats its fins as it does an enemy's. Its mines and lance beam are azure.
+- *(My call, while building)* **On the HUD** its chevron is doubled (a second chevron under the first) with the
+  callsign raised to make room, and its kit line ("ELITE · RAIL DRIVER · …", the enemy elites' `kitLine`) sits
+  under the chevron within 400 and under its roster line always.
+- *(My call, while building)* **Across legs** the carry keeps an elite's kit (`kit.plan`) with its hull, so it lands
+  with the same kit and hardware, and what it had spent (`kitState`: each secondary's charges and recharge, its
+  module's run, cooldown and flare throws, the nova's arming), as yours carries; a leg change never refits it.
+- *(My call, while building)* **An elite patrol** (PR 3 landed first) is one elite in place of the patrol's two,
+  and says so as the sector opens: "ALLIED PATROL · AN ELITE WINGMAN FLIES WITH YOU" in place of "TWO WINGMEN".
+- *(My call, while building)* The debug key is `Shift+V`: an elite beacon wing without spending a beacon, marking the
+  run assisted. `Shift+B` now rolls at the sector's odds. The sim's hook is `callWing({ elite, kit })`.
+
 ### PR 5: the Wingman drone, redrawn
 
 - The craft is plain data in `src/gen/droneplan.js`: `planDrone()`, one fixed design from the ship kit's `part`
