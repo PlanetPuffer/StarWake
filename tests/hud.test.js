@@ -51,6 +51,11 @@ test('the notice shows for 4 s, hides, and shows again only when it changes', ()
   assert.equal(clock.step('', 0), false);        // locked: nothing
   assert.equal(clock.step(RELOCK_NOTICE, 0), true); // refused again after Esc: a new line
   assert.equal(clock.step(LOCK_NOTICE, 5), true);   // a change shows again, whatever time passed
+  clock.step(LOCK_NOTICE, 10);                       // …and fades
+  assert.equal(clock.step('', 0), false);           // the notice clears…
+  assert.equal(clock.step(LOCK_NOTICE, 0), true);   // …and the same one, said again, shows afresh
+  assert.equal(clock.step(LOCK_NOTICE, 3.9), true);  // for its full time
+  assert.equal(clock.step(LOCK_NOTICE, 0.2), false);
 });
 
 test('secondaryRows lists each equipped secondary with the key of its slot, charges and recharge progress', () => {
