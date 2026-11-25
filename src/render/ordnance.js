@@ -1,5 +1,5 @@
 // What the secondaries look like: missiles (a built shape with a glowing tail, trailing smoke over a hot
-// flame), flak shells (hot tracers), mines, an ovarch's eggs and a leviathan's acid globs (instanced, synced from the
+// flame), flak shells (hot tracers), mines (dark horned balls with lit tips), an ovarch's eggs and a leviathan's acid globs (instanced, synced from the
 // sim's ordnance pool each frame), lance beams that flicker and fade with a flare at each end, and rings that grow out of
 // bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
@@ -16,13 +16,22 @@ const TRACER_SPACING = 2.5; // a flak shell's
 const MISSILE_GLOW = new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3);
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
 const ALLY = new THREE.Color(ALLY_COLOR);
-// Mines by owner: an enemy's in danger red, the player's in teal, the wing's in the ally colour, dim while arming and
-// pulsing once armed.
+// Mines by owner: an enemy's in danger red, the player's in teal, the wing's in the ally colour, dim and steady while
+// arming and flashing like a beacon once armed. The colour lights the horn tips; the body takes a dark share of it.
 export const MINE_LOOKS = {
   enemy: { arming: new THREE.Color(0.6, 0.2, 0.15), armed: new THREE.Color(1.0, 0.15, 0.1).multiplyScalar(2.5) },
   player: { arming: new THREE.Color(0.12, 0.4, 0.4), armed: new THREE.Color(0.15, 0.9, 0.85).multiplyScalar(2.2) },
   wing: { arming: ALLY.clone().multiplyScalar(0.4), armed: ALLY.clone().multiplyScalar(2.2) },
 };
+const MINE_BODY = 0.9;          // the body's radius…
+const MINE_HORN_BASE = 0.75;    // …each horn's base, inside it…
+const MINE_REACH = 1.9;         // …and its tip
+const MINE_DARK = [0.12, 0.26]; // the body facets' share of the owner colour, unlit to lit: under the bloom even armed
+const MINE_LIGHT = new THREE.Vector3(0.4, 0.8, 0.45).normalize(); // the facets' shading, baked
+const MINE_TURN = 0.6;          // rad/s about a tilted axis of the mine's own: its horns roll, they do not spin
+const FLASH_PERIOD = 0.9;       // an armed mine flashes full for FLASH_ON s of every FLASH_PERIOD, at FLASH_REST between
+const FLASH_ON = 0.15;
+const FLASH_REST = 0.35;
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
 const GLOB = ACID.clone().multiplyScalar(1.2); // a leviathan's glob (and an ovarch's lob), wobbling as it flies
 /** The hot puff along a missile's trail, either side's: its flame, which the radar's missile blips wear too. */
@@ -64,12 +73,48 @@ function missileGeometry() {
   return mergeGeometries(parts);
 }
 
+/**
+ * A mine: a flat-shaded ball with six horns along the axes, in vertex colours the instance's owner colour multiplies:
+ * the body dark and shaded, each horn running from that dark to full at its tip, so only the tips glow.
+ */
+export function mineGeometry() {
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const body = new THREE.IcosahedronGeometry(MINE_BODY, 0);
+  const pos = body.attributes.position;
+  const bodyColors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 3) { // one shade per facet
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+    const facing = c.sub(b).cross(a.sub(b)).normalize().dot(MINE_LIGHT);
+    bodyColors.fill(MINE_DARK[0] + (MINE_DARK[1] - MINE_DARK[0]) * Math.max(0, facing), i * 3, i * 3 + 9);
+  }
+  body.setAttribute('color', new THREE.BufferAttribute(bodyColors, 3));
+  const length = MINE_REACH - MINE_HORN_BASE;
+  const turns = [(g) => g, (g) => g.rotateX(Math.PI), (g) => g.rotateZ(-Math.PI / 2), (g) => g.rotateZ(Math.PI / 2), (g) => g.rotateX(Math.PI / 2), (g) => g.rotateX(-Math.PI / 2)];
+  const horns = turns.map((turn) => {
+    const g = turn(new THREE.ConeGeometry(0.28, length, 5, 1, true).translate(0, MINE_HORN_BASE + length / 2, 0)).toNonIndexed();
+    const p = g.attributes.position;
+    const colors = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) colors.fill(a.fromBufferAttribute(p, i).length() > MINE_REACH - 1e-4 ? 1 : MINE_DARK[1], i * 3, i * 3 + 3);
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return g;
+  });
+  const parts = [body, ...horns];
+  for (const g of parts) for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal' && key !== 'color') g.deleteAttribute(key);
+  return mergeGeometries(parts);
+}
+
+/** An armed mine's flash at `time`: full for a short beat of each period, dim between; `index` keeps a field out of step. */
+export function mineFlash(time, index) {
+  const phase = (((time + index * 0.29) % FLASH_PERIOD) + FLASH_PERIOD) % FLASH_PERIOD;
+  return phase < FLASH_ON ? 1 : FLASH_REST;
+}
+
 /** `max` is the sim's ordnance pool size, so every live missile, shell or mine has an instance. */
 export function createOrdnanceView(scene, effects, max) {
   const missiles = instanced(missileGeometry(), new THREE.MeshStandardMaterial({ color: 0x8d949b, roughness: 0.45, metalness: 0.65 }), scene, max, 'missile');
   const tails = instanced(new THREE.SphereGeometry(0.32, 8, 6), additive(MISSILE_GLOW, 1), scene, max, 'missileTail');
   const shells = instanced(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ color: FLAK, toneMapped: false }), scene, max, 'shell');
-  const mines = instanced(new THREE.OctahedronGeometry(1.4, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), scene, max, 'mine');
+  const mines = instanced(mineGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), scene, max, 'mine');
   mines.setColorAt(0, MINE_LOOKS.player.arming); // the colour buffer exists from the start, so the first mine changes no shader
   const eggs = instanced(new THREE.SphereGeometry(1.6, 10, 8).scale(1, 1, 1.3), new THREE.MeshBasicMaterial({ color: EGG, toneMapped: false }), scene, max, 'egg');
   const globs = instanced(new THREE.IcosahedronGeometry(1.8, 1), new THREE.MeshBasicMaterial({ color: GLOB, toneMapped: false }), scene, max, 'glob');
@@ -79,6 +124,8 @@ export function createOrdnanceView(scene, effects, max) {
   const d = new THREE.Vector3();
   const mid = new THREE.Vector3();
   const tail = new THREE.Vector3();
+  const axis = new THREE.Vector3();
+  const tint = new THREE.Color();
   // Per pool slot: where its trail was laid to, how far since its last puff, and which occupant that was.
   const last = Array.from({ length: max }, () => new THREE.Vector3());
   const carry = new Float32Array(max);
@@ -180,11 +227,11 @@ export function createOrdnanceView(scene, effects, max) {
           return;
         }
         if (o.kind === 'mine') {
-          const armed = o.arm <= 0;
-          const pulse = armed ? 1 + 0.25 * Math.sin(time * 10 + o.index) : 0.8;
-          m.compose(o.pos, q.setFromAxisAngle(Z, time * 1.5 + o.index), s.setScalar(pulse));
+          const look = MINE_LOOKS[o.owner];
+          axis.set(Math.sin(o.index), 2, Math.cos(o.index)).normalize();
+          m.compose(o.pos, q.setFromAxisAngle(axis, time * MINE_TURN + o.index), s.setScalar(1));
           mines.setMatrixAt(nn, m);
-          mines.setColorAt(nn, armed ? MINE_LOOKS[o.owner].armed : MINE_LOOKS[o.owner].arming);
+          mines.setColorAt(nn, o.arm <= 0 ? tint.copy(look.armed).multiplyScalar(mineFlash(time, o.index)) : look.arming);
           nn++;
           return;
         }

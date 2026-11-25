@@ -4,11 +4,6 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
-## Owner requests
-
-- Mines "look too close to perks to pickup": redraw the mines, the enemy minelayer's and the player's own (they share
-  one shape in `render/ordnance.js`, coloured by owner), so they never read as a pickup or a drop. A later PR.
-
 ## Bosses rework, part 2 (the leviathan)
 
 - The coil band ("at least as much hull to the body and the cloud in phase 3 as in phase 2") holds near zero, 0.3
@@ -325,8 +320,6 @@ it), and add new deferred findings here in the PR that defers them.
 - The frame rate was compared only with the browser pane hidden (the app throttled it to 6–25 FPS either way); the
   radar's own update measured 0.03–0.07 ms a frame. A check on a visible window in a missile-heavy fight is still
   to make.
-- Mines are left off the radar until their redraw (so they no longer look like drops); then decide whether they
-  belong on it.
 
 ## Allies, part 3
 
