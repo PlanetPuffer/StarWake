@@ -1,5 +1,6 @@
 // The dock: one screen between runs, and over the pause screen mid-run, with a tab per job. Shop (amber) sells
-// ships, upgrades, items, consumables and slots, with your ship turning beside the cards. Loadout (cyan) draws your
+// ships, upgrades, items, consumables and slots, with the viewed ship turning beside the cards: the one you fly, or
+// another picked by its name, whose own upgrades and slots the shop then sells. Loadout (cyan) draws your
 // ship from above as a blueprint, with a label on each open slot's hardware, the consumable kinds you carry under it
 // (fixed mid-run), and the chosen slot's cards and numbers under those.
 // Encounters (violet) lists every enemy and structure, ??? until you have destroyed one. The side pane shows the
@@ -10,7 +11,7 @@
 // and saving go through main.js, which hands the new progress back with `refresh`.
 import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
 import { NEXT_KEY, USE_KEY } from '../input/input.js';
-import { SHIPS, armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
+import { SHIPS, armedLoadout, ownedIds, ownsShip, shipStats } from '../sim/progress.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { ENCOUNTER_IDS } from '../sim/encounters.js';
 import { CLASS_NAMES, encounterFacts } from '../sim/encounterfacts.js';
@@ -63,11 +64,13 @@ function button(parent, cls, text, data, { pressed = null, disabled = false } = 
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
  * `onChooseShip(id)` and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
- * `refresh`. `onLoadout(loadout)` gets the re-armed loadout after every slot pick. `onLaunch()` starts a run and
+ * `refresh`. `onLoadout(loadout)` gets the flown ship's re-armed loadout after every slot pick. `onLaunch()` starts a run and
  * `onResume()` flies on mid-run. Esc is main.js's: mid-run it goes back to the pause screen.
  */
 export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunch, onResume, onLoadout }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
+  let loadouts = null;   // every owned ship's loadout (see progress.js mergeLoadouts); `draft` is the flown one's, armed
+  let viewed = null;     // the ship the Shop shows and sells upgrades for: the flown one until another is picked
   let carrying = null; // mid-run, the run's consumables as carried now (see consumables.js)
   let selected = { group: 'primary', index: 0 }; // the Loadout tab's chosen slot
   let cards = new Map(); // the shop's cards by key, as last drawn
@@ -145,13 +148,18 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     button(foot, 'dock-launch', midRun ? 'Resume' : 'Launch', { act: midRun ? 'resume' : 'launch' });
   }
 
-  /** The ship as it would launch, rebuilt in the preview only when it changed. */
+  /**
+   * The ship as it would launch, rebuilt in the preview only when it changed: on the Shop the viewed one with its own
+   * loadout, on the Loadout tab the flown one.
+   */
   function updateLook() {
-    const ship = shipStats(progress);
-    const key = JSON.stringify(['ship', ship.id, ship.seed, draft]);
+    const id = tab === 'shop' ? viewed : progress.ship;
+    const ship = shipStats(progress, id);
+    const loadout = id === progress.ship ? draft : armedLoadout(progress, loadouts[id] ?? null, id);
+    const key = JSON.stringify(['ship', ship.id, ship.seed, loadout]);
     if (key === shownKey) return;
     shownKey = key;
-    look = playerLook(ship, draft);
+    look = playerLook(ship, loadout);
     preview.show(look.plan, look.palette);
   }
 
@@ -175,8 +183,11 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   /** How many of `id` you have destroyed. */
   const defeatedCount = (id) => (Object.hasOwn(progress.defeated, id) ? progress.defeated[id] : 0);
 
-  /** The Shop pane's caption: your ship's name. (On Encounters the variant bar speaks for the pane.) */
-  const captionText = () => `${SHIPS[progress.ship].name} · as it launches`;
+  /** The Shop pane's caption: the viewed ship's name, and whether you fly it. (On Encounters the variant bar speaks for the pane.) */
+  function captionText() {
+    const state = viewed === progress.ship ? 'as it launches' : ownsShip(progress, viewed) ? 'as it would launch' : 'not owned';
+    return `${SHIPS[viewed].name} · ${state}`;
+  }
 
   /** The variant bar: the chosen entry and the variant shown, with arrows either side when it has several. */
   function drawBar() {
@@ -202,7 +213,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
 
   function drawShop() {
     cards = new Map();
-    for (const section of hangarSections(progress)) {
+    for (const section of hangarSections(progress, viewed)) {
       const sectionEl = el('section', 'dock-section', body);
       el('h3', null, sectionEl, section.title);
       const grid = el('div', 'dock-cards', sectionEl);
@@ -212,7 +223,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
         cardEl.classList.toggle('owned', c.owned);
         cardEl.classList.toggle('chosen', c.chosen);
         const top = el('div', 'card-top', cardEl); // the price up front, on the button that pays it
-        el('span', 'card-name', top, c.name);
+        if (c.viewed === undefined) el('span', 'card-name', top, c.name);
+        else { // a ship's name views it
+          cardEl.classList.toggle('viewed', c.viewed);
+          button(top, 'card-name hcard-view', c.name, { act: 'view', ship: c.key.slice('ship:'.length) }, { pressed: c.viewed })
+            .setAttribute('aria-label', `View the ${c.name}`);
+        }
         const b = button(top, 'hcard-buy', c.label, { act: c.action ?? 'none', key: c.key });
         b.disabled = c.action === null || (c.action === 'buy' && !c.affordable);
         if (c.maxLevel !== null) el('span', 'card-level', cardEl, c.level === null ? 'Locked' : `Level ${c.level}/${c.maxLevel}`);
@@ -497,8 +513,20 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
         confirming = false;
         render();
         break;
-      case 'buy': onBuy(cards.get(d.key).purchase); break;
-      case 'choose': onChooseShip(d.key.slice('ship:'.length)); break;
+      case 'buy': {
+        const purchase = cards.get(d.key).purchase;
+        if (purchase.kind === 'ship') viewed = purchase.id; // a ship bought is the one you look at next
+        onBuy(purchase);
+        break;
+      }
+      case 'choose':
+        viewed = d.key.slice('ship:'.length);
+        onChooseShip(viewed);
+        break;
+      case 'view':
+        viewed = d.ship;
+        render();
+        break;
       case 'slot':
         selected = { group: d.group, index: Number(d.index) };
         render();
@@ -524,7 +552,11 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
         break;
       case 'reset': confirming = true; drawFoot(); break;
       case 'reset-no': confirming = false; drawFoot(); break;
-      case 'reset-yes': confirming = false; onReset(); break;
+      case 'reset-yes':
+        confirming = false;
+        viewed = null;
+        onReset();
+        break;
       case 'launch': onLaunch(); break;
       case 'resume': onResume(); break;
     }
@@ -557,12 +589,14 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   return {
     get isOpen() { return !root.hidden; },
     /**
-     * Show the dock on `tab` for `p` (the player's progress) with `loadout`; `midRun` from the pause screen, with what
-     * the run carries now (`carrying`).
+     * Show the dock on `tab` for `p` (the player's progress) with `l`, every owned ship's loadout; `midRun` from the
+     * pause screen, with what the run carries now (`carrying`). The Shop opens on the flown ship.
      */
-    open({ progress: p, loadout, midRun: m, tab: t, carrying: c = null }) {
+    open({ progress: p, loadouts: l, midRun: m, tab: t, carrying: c = null }) {
       progress = p;
-      draft = armedLoadout(p, loadout);
+      loadouts = l;
+      viewed = p.ship;
+      draft = armedLoadout(p, l[p.ship]);
       midRun = m;
       carrying = c;
       tab = t;
@@ -573,10 +607,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       render();
       foot.querySelector('.dock-launch').focus();
     },
-    /** Redraw for changed progress and loadout (after a purchase, a ship choice or a reset). */
-    refresh(p, loadout) {
+    /** Redraw for changed progress and loadouts (after a purchase, a ship choice or a reset). */
+    refresh(p, l) {
+      viewed ??= p.ship; // after a reset, the flown ship
       progress = p;
-      draft = armedLoadout(p, loadout);
+      loadouts = l;
+      draft = armedLoadout(p, l[p.ship]);
       render();
     },
     close() {
