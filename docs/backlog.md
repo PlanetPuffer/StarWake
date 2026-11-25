@@ -275,6 +275,11 @@ it), and add new deferred findings here in the PR that defers them.
 - A wingman escorting you over a surface can graze the ground when you dive at it (seeds 9, 13, 14 and 16 in the
   wing clearance test's setup, and 12 at a 5.2 s hold): toward a low spot the pull-up's clearance drops to
   `LOW_CLEARANCE`. PR 1's pull-up tuning, not the elites'; the test keeps seeds 4–7, which clear it.
+- Right by reading but with no test of their own: a wingman's flares luring creatures and soaking enemy bolts
+  (`lureCreatures`, `soakBolts`), a wing elite's live mines held to the item's `maxLive` (`dropMine`), and an ion
+  storm slowing an elite's shield.
+- One assertion is weak: "an enemy elite's flares answer a wing missile" accepts `m.lured || !m.active`, which a
+  missile that simply hits also passes (its `flares` event check still makes the test mean something).
 - Not checked in the browser: the elite tell (azure strobes and pulsing rim, the hot fins on an overdrive), the kit
   hardware on ally ships, the doubled chevron and the kit line under it, the roster's kit line, and the azure mines
   and lance beam.

@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, statsFor } from '../src/sim/arsenal.js';
 import { ALLY_KIT, KIT_DPS, kitLoadout, kitSecondaryStats, planKit } from '../src/sim/kits.js';
-import { ELITE_WING_HULL, ELITE_WING_SHIELD, WING_GUN, WING_HULL, eliteCount, eliteOdds, planWing, wingGrowth } from '../src/sim/wing.js';
+import { ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, eliteCount, eliteOdds, planWing, wingGrowth } from '../src/sim/wing.js';
 import { createSim } from '../src/sim/world.js';
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { planShip } from '../src/gen/shipplan.js';
@@ -26,11 +26,22 @@ test('the elite odds: 1 in 4 in sector 1, rising a twentieth a sector to 1 in 2 
   near(eliteOdds(20), 0.5);
 });
 
-test('an elite arrival brings half the wingmen, rounded up, never fewer than one', () => {
+test('an elite arrival brings half the wingmen, rounded up, never fewer than one; with no room it brings none', () => {
   assert.equal(eliteCount(2), 1);
   assert.equal(eliteCount(4), 2);
   assert.equal(eliteCount(3), 2);
   assert.equal(eliteCount(1), 1);
+  assert.equal(eliteCount(0), 0);
+});
+
+test('an elite beacon wing with the wing full brings no one past the most at once', () => {
+  const sim = arena();
+  sim.invincible = true;
+  sim.callWing({ elite: false });
+  sim.callWing({ elite: false });
+  assert.equal(sim.wing.filter((w) => w.alive).length, MAX_WING);
+  sim.callWing({ elite: true });
+  assert.equal(sim.wing.filter((w) => w.alive).length, MAX_WING);
 });
 
 test('an arrival is elite as often as the odds say, rolled once from the wing\'s stream', () => {
@@ -216,6 +227,26 @@ test('an elite going down to a surface and back keeps its kit', () => {
   assert.deepEqual(orbit.wing[0].kit.plan, KIT);
 });
 
+test("an elite's spent kit stays spent across a descent: its charges, its flares' throws and its nova, as yours do", () => {
+  const run0 = { ...createRun(7), sector: 3, planet: true };
+  const space = createSim(sectorOptions(run0));
+  space.invincible = true;
+  const [w] = space.callWing({ kit: { ...KIT, secondaries: ['seeker'], module: 'flares', shield: 'nova' } });
+  run(space, 1, () => controls(space));
+  w.kit.secondaries[0].charges = 0;
+  w.kit.secondaries[0].rechargeT = 1.5;
+  w.kit.module.throws = 1;
+  w.kit.module.cooldown = 2;
+  w.kit.novaArmed = false;
+  const surface = createSim(sectorOptions(foldLeg(run0, space, 'surface')));
+  const kit = surface.wing[0].kit;
+  assert.equal(kit.secondaries[0].charges, 0);
+  assert.equal(kit.secondaries[0].rechargeT, 1.5);
+  assert.equal(kit.module.throws, 1);
+  assert.equal(kit.module.cooldown, 2);
+  assert.equal(kit.novaArmed, false);
+});
+
 // ---- The fire rules: each item at the enemy the elite fights, by the mirror of the enemy elites' ----
 
 /** A quiet arena, you held at the centre, a sitting dart at each of `foes`, and an elite wingman with `kit` at `at`. */
@@ -276,6 +307,48 @@ test("an elite's swarm paints the enemies in its nose and sends its micro-missil
   assert.deepEqual(targets, new Set(a.es));
 });
 
+test("an elite's swarm passes over a bounty's ace that is not your target, as its gun does, and paints it once it is", () => {
+  const a = armed({ secondaries: ['swarm'] }, { foes: [[0, 0, -300], [30, 0, -300]] });
+  a.es[1].ace = 'VEX';
+  const ord = ordnanceOf(a.sim, 'wing');
+  fly(a, 4, ord.look);
+  const targets = new Set(ord.all().filter((o) => o.kind === 'missile').map((o) => o.target));
+  assert.deepEqual(targets, new Set([a.es[0]]));
+  assert.equal(a.es[1].dmg.hull, a.es[1].dmg.hullMax, 'the ace is untouched');
+
+  const b = armed({ secondaries: ['swarm'] }, { foes: [[30, 0, -300], [0, 0, -300]] }); // the ace dead in your aim
+  b.es[1].ace = 'VEX';
+  const ordB = ordnanceOf(b.sim, 'wing');
+  fly(b, 4, ordB.look);
+  assert.equal(b.sim.player.target, b.es[1]);
+  assert.ok(ordB.all().some((o) => o.kind === 'missile' && o.target === b.es[1]), 'your target, ace or not, is fair');
+});
+
+test('an elite never fires a secondary at a hidden enemy, nor at a ground target', () => {
+  for (const hide of ['hidden', 'grounded']) {
+    for (const id of ['seeker', 'swarm', 'lance', 'flak', 'emp']) {
+      const a = armed({ secondaries: [id] }, { foes: [[0, 0, -120]] });
+      a.es[0][hide] = true;
+      const ord = ordnanceOf(a.sim, 'wing');
+      const events = fly(a, 3, ord.look);
+      assert.deepEqual(ord.all(), [], `${hide} ${id}`);
+      assert.ok(!events.some((e) => (e.type === 'beam' || e.type === 'emp') && e.owner === 'wing'), `${hide} ${id}`);
+    }
+  }
+});
+
+test("an elite's EMP answers an enemy missile on it at once, even with no enemy to fight, and wipes it", () => {
+  const a = armed({ secondaries: ['emp'] }, { foes: [] });
+  const m = a.sim.ordnance.spawn({
+    kind: 'missile', pos: new Vector3(0, 0, -100), vel: new Vector3(0, 0, 95), damage: 18, life: 6, turnRate: 1.2, speed: 95,
+    target: a.w, targetId: a.w.id, owner: 'enemy', source: -1,
+  });
+  const events = fly(a, 0.5);
+  assert.ok(events.some((ev) => ev.type === 'emp' && ev.owner === 'wing'));
+  assert.ok(!m.active, 'the missile is wiped');
+  assert.equal(a.w.dmg.hull, a.w.dmg.hullMax);
+});
+
 test('with no enemy to fight, an elite fires no secondary', () => {
   for (const id of ['seeker', 'swarm', 'lance', 'flak', 'mines', 'emp']) {
     const a = armed({ secondaries: [id] }, { foes: [] });
@@ -323,6 +396,18 @@ test("an elite's EMP, once its enemy has sat in the pulse, does what yours does:
   assert.ok(e.stun > 0 && e.stun <= st.stun, `the dart is stunned: ${e.stun}`);
   assert.equal(a.sim.player.dmg.shield, a.sim.player.dmg.shieldMax, 'your shield is untouched');
   assert.ok(mine.active, 'your mine is untouched');
+});
+
+test("an elite's EMP, like its guns, leaves the ground targets to you", () => {
+  const a = armed({ secondaries: ['emp'] }, { foes: [[0, 0, -120], [30, 0, -90]] });
+  const [, ground] = a.es;
+  ground.grounded = true;
+  ground.stun = 0;
+  ground.dmg.shield = ground.dmg.shieldMax = 50;
+  const events = fly(a, 2);
+  assert.ok(events.some((ev) => ev.type === 'emp' && ev.owner === 'wing'), 'it pulsed at the dart it fights');
+  assert.equal(ground.dmg.shield, 50, "the ground target keeps its shield");
+  assert.equal(ground.stun, 0, "and is not stunned");
 });
 
 test("an elite's repair starts at half its hull and patches it", () => {

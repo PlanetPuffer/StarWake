@@ -982,7 +982,11 @@ All notable changes to Starwake are recorded here. The format follows
     overdrive runs with an enemy in reach, flares go when an enemy missile
     closes, and a nova shield bursts as it breaks. None of it touches you:
     its EMP strips and stuns only enemies, and its missiles, mines, flak,
-    lance and nova hurt only them.
+    lance and nova hurt only them. Like its gun, it leaves ground targets to
+    you, and its swarm passes over a bounty's ace unless it is your target or
+    shot the elite.
+  - Going down to a surface and back up, an elite keeps its kit as it was
+    spent: its charges, its flares' throws and its nova, as yours does.
   - Its hull is 1.5 times a plain wingman's, and its shield is its kit
     shield's capacity and recharge times 0.8. Its gun hits 1.25 times as
     hard a second as a plain wingman's, its secondaries hit as an enemy
@@ -994,7 +998,8 @@ All notable changes to Starwake are recorded here. The format follows
   - Your side's flares now work alike: a wingman's lure enemy missiles and
     creatures, and soak enemy shots, as yours do. An enemy elite's flares
     pull a wingman's missiles off it as they do yours, and an enemy EMP wipes
-    the wing's shots in it as it wipes yours.
+    the wing's shots in it as it wipes yours. An enemy elite's EMP answers a
+    wingman's missile on it at once, as it answers yours.
   - Over a surface, a wingman's place beside you is never inside the ground.
     On a slope beside you it is lifted clear, where it used to fly into the
     hillside.

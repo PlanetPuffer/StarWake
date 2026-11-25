@@ -551,13 +551,19 @@ Numbers as above unless named here.
   lesser of a plain wingman's 450 and the kit gun's own range (speed × life), and it leads with its kit shot's
   speed.
 - *(My call, while building)* **The fire rules** mirror the enemy elites' with the wingman's current enemy (the one
-  it is fighting, if still fair) in your place. Seekers and penetrators lock, and the swarm paints, in the same
-  cone and range as yours; the lance charges at a foe ahead and releases once charged with it inside your aim
-  assist's cone; flak fires at it dead ahead; a mine drops for one behind it.
+  it is fighting, if still fair) in your place. Seekers and penetrators lock, and the swarm paints, within the enemy
+  elites' 600 inside their 30° cone (`SEEK_RANGE`, `SEEK_CONE`); the lance charges at a foe ahead and releases once
+  charged with it inside your aim assist's cone; flak fires at it dead ahead; a mine drops for one behind it. The
+  swarm paints only what the wingman may hunt (`huntable`): never a ground target, and a bounty's ace only when it
+  is your target or shot this wingman, as PR 1's hunt and gun leave the bounty to you. A wing swarm's spread draws
+  from the sim's main stream, as yours and the enemy elites' do (PR 1: once a wing is out, the fight goes
+  differently).
 - *(My call, while building)* **Its EMP** has no wind-up (an enemy's telegraphs, so you can get clear; the wing
   needs no warning). It fires once its enemy has sat inside the pulse for an enemy EMP's dwell, or at once when an
-  enemy missile is on it inside the pulse. It acts as yours does: it strips and stuns enemies, wipes their shots
-  and reveals them, and never touches you or the wing.
+  enemy missile is on it inside the pulse, even with no enemy to fight (the enemy elites' answer to a missile asks
+  no prey either). It strips and stuns the enemies off the ground, wipes their shots and flares, and wakes a dormant
+  mimic as its shots do (a veilwing stays yours to unveil). It never touches you, the wing or the ground targets,
+  which stay yours.
 - *(My call, while building)* **Turn-taking.** Enemy elites still take turns with their secondaries (`KIT_GAP`); an
   elite wingman, like an ace, waits only on its own (`kit.shared`).
 - *(My call, while building)* **Sides, settled in one place** (PR 1's backlog asked for this). `ownerOf` names a
@@ -575,7 +581,8 @@ Numbers as above unless named here.
   callsign raised to make room, and its kit line ("ELITE · RAIL DRIVER · …", the enemy elites' `kitLine`) sits
   under the chevron within 400 and under its roster line always.
 - *(My call, while building)* **Across legs** the carry keeps an elite's kit (`kit.plan`) with its hull, so it lands
-  with the same kit and hardware.
+  with the same kit and hardware, and what it had spent (`kitState`: each secondary's charges and recharge, its
+  module's run, cooldown and flare throws, the nova's arming), as yours carries; a leg change never refits it.
 - *(My call, while building)* The debug key is `Shift+V`: an elite beacon wing without spending a beacon, marking the
   run assisted. `Shift+B` now rolls at the sector's odds. The sim's hook is `callWing({ elite, kit })`.
 

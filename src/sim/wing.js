@@ -85,8 +85,8 @@ export function planArrival(rng, count, taken = { callsigns: [], spots: [] }) {
 /** How often an arrival of allies is elite in `sector`: 1 in 4 in sector 1, rising to 1 in 2 by sector 6. */
 export const eliteOdds = (sector) => Math.min(ELITE_ODDS_MAX, ELITE_ODDS + ELITE_ODDS_STEP * (sector - 1));
 
-/** How many elites an arrival of `count` wingmen brings: one elite for two, rounded up, never fewer than one. */
-export const eliteCount = (count) => Math.max(1, Math.ceil(count / 2));
+/** How many elites an arrival of `count` wingmen brings: one elite for two, rounded up (so one for one, none for none). */
+export const eliteCount = (count) => Math.ceil(count / 2);
 
 /**
  * An arrival of allies, as every caller brings one: it rolls elite at eliteOdds(`sector`) from the wing's stream `rng`
@@ -115,6 +115,12 @@ export const createMind = () => ({ doing: 'escort', foe: null, think: 0, spot: n
 /** Fair game for a wingman: alive, targetable (never hidden), flying (never a ground target or a boss's pinned part). */
 const fair = (e) => targetable(e) && !e.grounded;
 
+/**
+ * May wingman `w` go for `e` (`sim`'s): fair game, and if it is a bounty's ace, your target or the one that shot `w`
+ * (the bounty is yours to take). What it hunts (see weighed) and what its swarm paints.
+ */
+export const huntable = (w, e, sim) => fair(e) && (!e.ace || e === sim.player.target || e.id === w.attacker);
+
 /** The enemy `w` fights now (its attacker or its hunt), while it is fair game; null while it flies with you. */
 export const foeOf = (w) => (w.mind.foe && fair(w.mind.foe) ? w.mind.foe : null);
 
@@ -125,8 +131,7 @@ export const foeOf = (w) => (w.mind.foe && fair(w.mind.foe) ? w.mind.foe : null)
  */
 function weighed(w, e, sim) {
   const p = sim.player;
-  if (!fair(e) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam) return Infinity;
-  if (e.ace && e !== p.target && e.id !== w.attacker) return Infinity;
+  if (!huntable(w, e, sim) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam) return Infinity;
   let d = e.flight.position.distanceTo(w.flight.position);
   if (e === p.target) d *= NUDGE;
   if (sim.freighter && e.ai?.quarry === sim.freighter) d *= RESCUE;
@@ -275,7 +280,6 @@ export function wingControls(w, sim, dt) {
     const steer = steerFor(w, sim, to);
     const want = sim.player.flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
     const e = crossing(w, sim, reach);
-
     c = {
       ...steer, throttle: throttleFor(f, p, want), boost: d > BOOST_FAR && _fwd.angleTo(to) < BOOST_CONE,
       fire: e !== null, aim: e ? _fwd.clone() : null,

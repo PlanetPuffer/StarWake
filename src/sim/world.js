@@ -43,7 +43,7 @@ import {
   freighterControls, planCall, planDistress, rescueFor,
 } from './distress.js';
 import {
-  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, foeOf, planWing, think,
+  ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createMind, foeOf, huntable, planWing, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import {
@@ -147,25 +147,26 @@ const WING_SHARE = 0.25;   // a kill by the wing pays this share of its points, 
 const WING_BOUNTY = 0.5;   // …and an ace it kills this share of its bounty
                                   // (an elite here is a kitted ship: a creature in an elite wave gets only ELITE_HULL)
 export const RAIL_GLINT = 0.4;    // a kit rail driver glints this long before its slug leaves
-// When an enemy fires a kit secondary (stepEnemyKits; a sniper's lance and a frigate's missiles go on their acts):
-export const KIT_GAP = 1.5;       // the elites take turns: one kit secondary this often at most (an ace doesn't wait)
-const SEEK_RANGE = 600;           // a seeker or swarm locks or paints a player this close…
+// When a kitted ship fires a kit secondary (stepEnemyKits, at you; stepWingKits, an elite wingman at its enemy, with no
+// wind-up; a sniper's lance and a frigate's missiles go on their acts):
+export const KIT_GAP = 1.5;       // one kit secondary this often at most: the enemy elites take turns (an ace and a wingman wait on their own)
+const SEEK_RANGE = 600;           // a seeker or swarm locks or paints its prey this close…
 const SEEK_CONE = 30;             // …within this many degrees of its nose
-const FLAK_RANGE = 400;           // flak, at a player this close…
+const FLAK_RANGE = 400;           // flak, at its prey this close…
 const FLAK_CONE = 10;             // …this nearly dead ahead
-const MINE_BEHIND = 250;          // a mine, for a player this close behind
-const EMP_IN = 0.8;               // an EMP winds up once the player has been inside this share of its radius…
+const MINE_BEHIND = 250;          // a mine, for its prey this close behind
+const EMP_IN = 0.8;               // an EMP winds up once its prey has been inside this share of its radius…
 const EMP_DWELL = 0.5;            // …this long; the wind-up lasts…
 const EMP_WIND = 1;               // …this long before the pulse
 // A kit's module (kits.js KIT_MODULES), run by stepKitModule, and an ace's shield (ACE_SHIELDS; the nova's burst in hurt):
 const REPAIR_AT = 0.5;            // repair starts once its hull is down to this share
-const OVERDRIVE_RANGE = 500;      // overdrive starts with the player this close inside SEEK_CONE
-export const NOVA_SCALE = 0.5;    // a nova ace's burst deals this share of the item's damage (times the difficulty's)
+const OVERDRIVE_RANGE = 500;      // overdrive starts with its prey this close inside SEEK_CONE
+export const NOVA_SCALE = 0.5;    // a kit nova's burst deals this share of the item's damage (times kitDamage)
 export const ELITE_THROWS = 2;    // a flares module's throws: an elite's…
 export const ACE_THROWS = 3;      // …and an ace's, never recharged in the sector
 const FLARE_COUNT = 3;            // an elite's throw is this many flares…
 const FLARE_GAP = 8;              // …at least this far apart (a flare burns 4–6 s)…
-const FLARE_WARN = 1.2;           // …once one of the player's homing missiles is this many seconds from it…
+const FLARE_WARN = 1.2;           // …once one of the other side's homing missiles is this many seconds from it…
 const FLARE_REACT = 0.3;          // …and has been for this long
 const FLARE_RESERVE = ITEMS.flares.l5.count; // an elite's throw leaves this many flare slots free: the player's biggest throw
 /** Each role's kit items its own act fires (the sniper's snipe, the frigate's launch), not stepEnemyKits. */
@@ -1418,7 +1419,10 @@ export function createSim({
       attacker: -1, attackedAt: -Infinity, // the enemy that last hurt it (its id), and when (see hurt)
       mind: createMind(),
     });
-    if (kit) armKit(w, kit);
+    if (kit) {
+      armKit(w, kit);
+      if (spec.kitState) restoreKit(w.kit, spec.kitState);
+    }
     sim.wing.push(w);
     emit({ type: 'spawn', ship: w });
     emit({ type: 'wingIn', id: w.id, callsign: w.callsign, pos: at.clone() });
@@ -2220,8 +2224,15 @@ export function createSim({
       module, shield: kit.shield ?? null, shieldStats, novaArmed: kit.shield === 'nova',
       ace, shared: !ace && !e.wing, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
     };
-    if (ace && kit.shield === 'bulwark') bulwarkShield(e.dmg, shieldStats, kit.level); // a wingman's is built from its kit's (see addWingman)
+    if (!e.wing && kit.shield === 'bulwark') bulwarkShield(e.dmg, shieldStats, kit.level); // a wingman's is built from its kit's (see addWingman)
     kitGun(e); // its primary's shot filled now: the AI leads with its speed (see boltSpeed in ai.js)
+  }
+
+  /** Put back what an elite's kit had spent when it left the last leg (`state`, see foldLeg). */
+  function restoreKit(kit, { secondaries, module, novaArmed }) {
+    secondaries.forEach(({ charges, rechargeT }, i) => Object.assign(kit.secondaries[i], { charges, rechargeT }));
+    if (module) Object.assign(kit.module, module);
+    kit.novaArmed = novaArmed;
   }
 
   /**
@@ -2400,8 +2411,8 @@ export function createSim({
    * first); the lance charges the same way and lets go once charged with the enemy inside the aim assist; flak fires at
    * it within FLAK_RANGE inside FLAK_CONE, a mine drops for it within MINE_BEHIND behind, and an EMP pulses once it has
    * been within EMP_IN of the pulse's radius for EMP_DWELL, or at once with an enemy missile on the wingman inside it.
-   * With no enemy to fight it fires nothing. A wingman waits only on its own KIT_GAP, with no wind-up and no warning:
-   * nothing of it is aimed at you.
+   * With no enemy to fight it fires nothing but that answer to a missile. A wingman waits only on its own KIT_GAP, with
+   * no wind-up and no warning: nothing of it is aimed at you.
    */
   function stepWingKits(dt) {
     for (const w of sim.wing) {
@@ -3687,15 +3698,15 @@ export function createSim({
   }
 
   /**
-   * The foes of `shooter`'s side (see foesOf: yours are every enemy, the wing's those off the ground) inside `coneDeg`
-   * of `aimDir` from it and within targeting range, nearest the aim first (the swarm paints these).
+   * The foes `shooter` may go for (yours: every targetable enemy; a wingman's: those it may hunt, see huntable) inside
+   * `coneDeg` of `aimDir` from it and within targeting range, nearest the aim first (the swarm paints these).
    */
   function swarmCandidates(shooter, aimDir, coneDeg) {
     const pos = shooter.flight.position, cone = coneDeg * DEG;
     const found = [];
     if (stormy(pos)) return found;
     for (const e of foesOf(ownerOf(shooter))) {
-      if (!targetable(e) || stormy(e.flight.position)) continue;
+      if (!(shooter.wing ? huntable(shooter, e, sim) : targetable(e)) || stormy(e.flight.position)) continue;
       _v.copy(e.flight.position).sub(pos);
       const d = _v.length();
       if (d > TARGET_RANGE || d < 1e-6) continue;
@@ -3742,7 +3753,7 @@ export function createSim({
   const rivals = (a, b) => (a === 'enemy') !== (b === 'enemy');
 
   /**
-   * `shooter` (the player, or an enemy with a kit) carries out a secondary's shot; false when it couldn't (no room in
+   * `shooter` (the player, or a kitted enemy or wingman) carries out a secondary's shot; false when it couldn't (no room in
    * the ordnance pool), so no charge is spent.
    */
   function fireSecondary(shooter, st, shot) {
@@ -3785,8 +3796,9 @@ export function createSim({
   /**
    * The lance: an instant beam from `shooter`'s nose, or along `dir`. The player's runs straight at its target when it
    * sits inside the aim-assist cone, to its full range or to a hulk, prop, cover, planet, star or a ringfort's ring,
-   * hurting every ship, rock and structure it crosses (each once). An enemy's hurts the player and, like a sniper's
-   * beam, stops at the first rock too, cutting nothing.
+   * hurting every ship, rock and structure it crosses (each once). An enemy's hurts the player and the wing, and a
+   * wingman's runs at its enemy in the same cone and hurts the enemies off the ground; like a sniper's beam, both stop
+   * at the first rock too, cutting nothing.
    */
   function fireLance(shooter, st, kind, dir = null) {
     const f = shooter.flight, owner = ownerOf(shooter), mine = owner === 'player';
@@ -3902,7 +3914,7 @@ export function createSim({
       emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner: 'enemy' });
       return;
     }
-    for (const e of sim.enemies) {
+    for (const e of foesOf(owner)) {
       if (!e.alive || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome
       REVEALS[e.role]?.(e, owner);
       e.dmg.shield = 0;
@@ -4246,7 +4258,6 @@ export function createSim({
     wingmenControls.forEach((c, i) => { // the wing as it stood at the step's start (a wing called since flies next step)
       const w = sim.wing[i], gun = kitGun(w);
       if (trigger(w, c.fire, gun ? gun.period : 1 / WING_GUN.rate, dt) && w.alive) fireWing(w, c.aim, gun);
-
     });
     stepSecondaries(controls, dt);
     stepEnemyKits(dt);
