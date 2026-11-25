@@ -1,5 +1,6 @@
-// The dock's pure parts: its tabs, which ship the Shop views, how each slot is named, where on your ship each open slot's hardware sits (so the
-// Loadout tab's blueprint can pin a label to it), and the Encounters tab's tiles and kinds of damage.
+// The dock's pure parts: its tabs, which ship the Shop views, how each slot is named, where on your ship each open
+// slot's hardware sits (so the Loadout tab's blueprint can pin a label to it), and the Encounters tab's tiles and
+// kinds of damage.
 import { MODULE_KEYS } from '../input/input.js';
 import { loadoutRows } from './loadout.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../sim/encounters.js';
