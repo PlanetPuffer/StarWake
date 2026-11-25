@@ -608,6 +608,7 @@ export function createSim({
   const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
+    ship, // the ship flown (see progress.js shipStats): what a warp mends of it is read from here (see run.js advanceRun)
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)
     stowed: {},   // { [id]: count } consumables collected with no room in the carry, for the stock when the run banks

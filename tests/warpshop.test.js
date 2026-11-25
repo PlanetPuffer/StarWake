@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { advanceRun, createRun, endRun, routeCards, runCredits } from '../src/sim/run.js';
 import { buyOffer, drawOffers, offerRefusal, walletOf, warpOffers, warpPrice, warpShop } from '../src/sim/warpshop.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
-import { PRICES, startingProgress } from '../src/sim/progress.js';
+import { BASE_SHIP, PRICES, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
 
 /** The sim frozen in the warp at the end of a sector: only the fields the run and the shop read. */
 const warping = (run, over = {}, consumables = []) => ({
   score: run.score + 1500, kills: 5, cleared: true, chips: 25, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {},
-  plan: { environment: environmentOf(run.sectorSeed) }, scan: 0,
+  plan: { environment: environmentOf(run.sectorSeed) }, scan: 0, ship: BASE_SHIP,
   player: { alive: true, dmg: { hull: 60, hullMax: 100 }, secondaries: [], selected: 0, consumables, pick: 0, overcharge: 0 },
   ...over,
 });

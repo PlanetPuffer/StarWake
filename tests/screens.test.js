@@ -7,6 +7,13 @@ const summary = (over = {}) => ({
   fromScore: 434, fromSectors: 200, fromChips: 20, fromTwists: 0, spent: 0, assisted: false, ...over,
 });
 
+test('the run summary ends with the mastery the run earned its ship, and a rank reached', () => {
+  const line = (mastery) => summaryRows(summary({ mastery })).at(-1);
+  assert.deepEqual(line({ ship: 'wayfarer', gained: 2, points: 11, rank: 1, reached: true }), ['Mastery · Wayfarer', '+2 · rank 1 reached']);
+  assert.deepEqual(line({ ship: 'tendership', gained: 4, points: 14, rank: 1, reached: false }), ['Mastery · Tender', '+4 · 14 points']);
+  assert.deepEqual(line(null), ['From chips', '+20'], 'none earned: no line');
+});
+
 test("the controls list names the secondary and module keys of every slot a ship has, and the consumables' keys", () => {
   assert.deepEqual(controlKeys(), { secondaries: '1 / 2 / 3 / 4 · wheel', modules: 'Q / E / C', consumables: 'F / R' });
 });

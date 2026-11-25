@@ -8,7 +8,7 @@ import { CURVE_TOP, ELITE_FROM, advanceRun, createRun, eliteOdds, endRun, foldLe
 import { KITS, planKit } from '../src/sim/kits.js';
 import { Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
-import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
+import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { ENCOUNTER_SECTIONS, mergeElites } from '../src/sim/encounters.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
@@ -229,7 +229,7 @@ test('the run and the save carry the elites record', () => {
 
 function fakeSim() {
   return {
-    score: 0, kills: 0, defeated: {}, chips: 0, bounty: 0, cleared: false, stowed: {},
+    score: 0, kills: 0, defeated: {}, chips: 0, bounty: 0, cleared: false, stowed: {}, ship: BASE_SHIP,
     player: {
       dmg: { hull: 50, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], modules: [], selected: 0, novaArmed: false,
       consumables: [], pick: 0, overcharge: 0,
