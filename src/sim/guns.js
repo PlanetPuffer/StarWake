@@ -7,6 +7,9 @@ const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug' };
 const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the golden angle: sunflower spacing
 const DEG = Math.PI / 180;
 
+/** The stock gun: a ship's gun numbers (see primaryShot) with nothing changed. */
+export const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.freeze({ rail: 1, lance: 1 }) });
+
 /**
  * The primary `id` at `level`, armed: its catalogue numbers and the shot primaryShot refills every step. Projectiles
  * per pull, cone half-angle (degrees), ships each one may hit and its look never change, so they are set here.
@@ -23,22 +26,25 @@ export function createPrimary(id, level) {
  * The primary's shot this step — seconds between trigger pulls, damage per projectile, speed and life — written
  * into `primary.shot` (nothing is allocated) and returned. The pulse blasters' level-1 numbers are the tuning
  * panel's guns and their levels scale from them, read live so the sliders apply mid-flight; the scatter gun and
- * rail driver run on their own numbers. `boost` (overdrive) multiplies fire rate and damage.
+ * rail driver run on their own numbers. `boost` (overdrive) multiplies fire rate and damage. `gun` is the ship's
+ * (see progress.js shipStats): its fire rate and damage multiply, and its range lengthens each shot's life at the
+ * gun's own speed, the rail driver's by the ship's rail reach too. NO_GUN, the stock gun, for any ship without one.
  */
-export function primaryShot(primary, tuning, boost = null) {
+export function primaryShot(primary, tuning, boost = null, gun = NO_GUN) {
   const st = primary.stats, shot = primary.shot;
-  const rateMul = boost?.rateMul ?? 1, damageMul = boost?.damageMul ?? 1;
+  const rateMul = (boost?.rateMul ?? 1) * gun.fireRate, damageMul = (boost?.damageMul ?? 1) * gun.damage;
+  const reach = gun.range * (primary.id === 'rail' ? gun.reach.rail : 1);
   if (primary.id === 'pulse') {
     const l1 = ITEMS.pulse.l1;
     shot.period = 1 / (st.rate * (tuning.fireRate / l1.rate) * rateMul);
     shot.damage = st.damage * (tuning.boltDamage / l1.damage) * damageMul;
     shot.speed = tuning.boltSpeed;
-    shot.life = tuning.boltLife;
+    shot.life = tuning.boltLife * reach;
   } else {
     shot.period = 1 / (st.rate * rateMul);
     shot.damage = st.damage * damageMul;
     shot.speed = st.speed;
-    shot.life = st.range / st.speed;
+    shot.life = (st.range / st.speed) * reach;
   }
   return shot;
 }

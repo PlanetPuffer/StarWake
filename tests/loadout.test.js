@@ -214,3 +214,10 @@ test('the flares and the penetration missile show their numbers', async () => {
     ['Damage', '20'], ['Lock time', '0.9 s'], ['Breach', '×1.4'], ['Breach time (big)', '10 s'], ['Charges', '1'], ['Recharge', '8 s'],
   ]);
 });
+
+test("the loadout panel's primary numbers are the ship's gun", async () => {
+  const { loadoutRows } = await import('../src/ui/loadout.js');
+  const primary = (ship) => loadoutRows(mergeLoadout({ primary: { id: 'scatter', level: 1 } }), TUNING_DEFAULTS, ship).find((r) => r.group === 'primary').stats;
+  assert.deepEqual(primary(BASE_SHIP), [['Fire rate', '2.2 /s'], ['Damage per pellet', '6'], ['Pellets', '8'], ['Range', '300']]);
+  assert.deepEqual(primary({ ...BASE_SHIP, fireRate: 1.5, damage: 2, range: 1.2 }), [['Fire rate', '3.3 /s'], ['Damage per pellet', '12'], ['Pellets', '8'], ['Range', '360']]);
+});

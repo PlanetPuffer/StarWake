@@ -38,12 +38,12 @@ const SHOWN = {
 };
 
 /**
- * An item's numbers as `ship` gets them: a primary's shot at `tuning`, a shield at `tuning` scaled by the ship's
- * shield multiplier (as the sim arms it), anything else as catalogued.
+ * An item's numbers as `ship` gets them: a primary's shot at `tuning` through the ship's gun, a shield at `tuning`
+ * scaled by the ship's shield multiplier (as the sim arms them), anything else as catalogued.
  */
 function numbersOf(group, item, tuning, ship) {
   if (group === 'primary') {
-    const shot = primaryShot(createPrimary(item.id, item.level), tuning);
+    const shot = primaryShot(createPrimary(item.id, item.level), tuning, null, ship);
     return { ...shot, rate: 1 / shot.period, range: shot.speed * shot.life };
   }
   if (group === 'shield') {

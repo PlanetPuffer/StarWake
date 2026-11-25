@@ -4742,7 +4742,7 @@ export function createSim({
 
     stepVeils(dt);
     stepConsumables(controls, dt); // before the guns, so an overcharge used now drives this step's shot
-    const shot = primaryShot(player.primary, tuning, primaryBoost());
+    const shot = primaryShot(player.primary, tuning, primaryBoost(), ship);
     aimAtTarget(controls.aimDir, shot.speed);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
