@@ -323,5 +323,3 @@ it), and add new deferred findings here in the PR that defers them.
 - The pre-fleet branch of `mergeFleet` (`progress.js`) checks an old `ships` array against all six `SHIP_IDS`, so a
   hand-edited pre-fleet save naming the Mattock gets it free of credits and the leviathan; only the Interceptor and
   the Gunship existed then.
-- Patchwork is the one trait read with `traitOf(run.ship, ...)` in `run.js` rather than from the `shipStats` record,
-  because the run holds only the ship's id. Fold a `warpRepair` into `shipStats` if the run ever holds the record.
