@@ -432,24 +432,27 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
         tone('sine', 220, 660, t, 0.4, 0.06);
       }
     },
-    /** A soft hum that fades over the repair's three seconds. */
-    repair() {
+    /** A soft hum that fades over the repair's three seconds; `gain` its falloff (an elite's, from afar). */
+    repair(gain = 1) {
+      if (gain < 0.02) return;
       const t = ctx.currentTime;
-      tone('triangle', 196, 247, t, 3, 0.06);
-      tone('sine', 294, 370, t, 3, 0.04);
+      tone('triangle', 196, 247, t, 3, 0.06 * gain);
+      tone('sine', 294, 370, t, 3, 0.04 * gain);
     },
-    overdrive() {
+    overdrive(gain = 1) {
+      if (gain < 0.02) return;
       const t = ctx.currentTime;
-      tone('sawtooth', 110, 990, t, 0.45, 0.06);
-      burst(t, 0.45, 0.08, 'bandpass', 400, 4200);
+      tone('sawtooth', 110, 990, t, 0.45, 0.06 * gain);
+      burst(t, 0.45, 0.08 * gain, 'bandpass', 400, 4200);
     },
-    /** Flares thrown: a hiss under three quick pops. */
-    flares() {
+    /** Flares thrown: a hiss under three quick pops; `gain` its falloff (another ship's, from afar). */
+    flares(gain = 1) {
+      if (gain < 0.02) return;
       const t = ctx.currentTime;
-      burst(t, 0.5, 0.09, 'highpass', 5000, 2500);
+      burst(t, 0.5, 0.09 * gain, 'highpass', 5000, 2500);
       for (let k = 0; k < 3; k++) {
-        tone('square', 700 - k * 90, 250, t + k * 0.07, 0.04, 0.05);
-        burst(t + k * 0.07, 0.03, 0.08, 'bandpass', 1800, 900);
+        tone('square', 700 - k * 90, 250, t + k * 0.07, 0.04, 0.05 * gain);
+        burst(t + k * 0.07, 0.03, 0.08 * gain, 'bandpass', 1800, 900);
       }
     },
     /** A breaching hit: a metallic punch, a falling square ping over a low thud. */

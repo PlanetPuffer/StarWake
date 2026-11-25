@@ -80,16 +80,18 @@ test('muted follows setMuted, even when silent', () => {
 
 /**
  * A Web Audio stand-in that records every source and filter a sound builds, with its type (`log`), when each
- * source starts (`starts`, against the clock), and every gain fade's target (`targets`).
+ * source starts (`starts`, against the clock), every gain fade's target (`targets`), and every level a gain ramps
+ * to (`peaks`: an envelope's peak, then its floor).
  */
 function fakeContext() {
   const log = [];
   const starts = [];
   const targets = [];
+  const peaks = [];
   let clock = null;
-  const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime: (v) => targets.push(v) });
+  const param = (ramps = null) => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime: (v) => ramps?.push(v), linearRampToValueAtTime() {}, setTargetAtTime: (v) => targets.push(v) });
   const node = (kind, extra = {}) => {
-    const n = { kind, connect: (to) => to, disconnect() {}, start() {}, stop() {}, gain: param(), frequency: param(), detune: param(), Q: param(), ...extra };
+    const n = { kind, connect: (to) => to, disconnect() {}, start() {}, stop() {}, gain: param(peaks), frequency: param(), detune: param(), Q: param(), ...extra };
     return n;
   };
   class Ctx {
@@ -119,7 +121,7 @@ function fakeContext() {
       return s;
     }
   }
-  return { Ctx, log, starts, targets, clock: () => clock };
+  return { Ctx, log, starts, targets, peaks, clock: () => clock };
 }
 
 /** A timer the test drives by hand: `every` registers, `fire()` runs them all. */
@@ -186,7 +188,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     strongShieldHit: () => audio.hit(true, 1, 'strong'), weakShieldHit: () => audio.hit(true, 1, 'weak'),
     strongHullHit: () => audio.hit(false, 1, 'strong'), weakHullHit: () => audio.hit(false, 1, 'weak'),
     warp: () => audio.warp(), heatRoar: () => audio.heatRoar(),
-    flares: () => audio.flares(), breach: () => audio.breach(1),
+    flares: () => audio.flares(), breach: () => audio.breach(1), lockWarn: () => audio.lockWarn(0),
   };
   const prints = {};
   for (const [name, play] of Object.entries(sounds)) {
@@ -223,4 +225,45 @@ test("the same sector's music asked for again plays on instead of starting over 
   playFor(fake, timer, 0.5);
   assert.ok(fake.starts.length > 0);
   assert.ok(Math.min(...fake.starts.map((s) => s.t)) > queued - 1e-9, 'notes queued again over the ones already playing: it started over');
+});
+
+test("an elite's repair, overdrive and flares fall off with distance as its other sounds do, and are silent out of hearing", () => {
+  const fake = fakeContext();
+  const audio = createAudio(fake.Ctx);
+  const loudest = (play) => {
+    fake.log.length = 0;
+    fake.peaks.length = 0;
+    play();
+    return { made: fake.log.length, peak: Math.max(0, ...fake.peaks) };
+  };
+  for (const name of ['repair', 'overdrive', 'flares']) {
+    const near = loudest(() => audio[name]());
+    const far = loudest(() => audio[name](0.25));
+    assert.ok(near.made > 0, `${name} made no sound`);
+    assert.ok(Math.abs(far.peak - 0.25 * near.peak) < 1e-9, `${name}: ${far.peak} at a quarter, ${near.peak} near`);
+    assert.equal(loudest(() => audio[name](0)).made, 0, `${name} out of hearing`);
+  }
+});
+
+test("an enemy lock's warning beeps come faster as the lock lands, never closer than its gap", () => {
+  const fake = fakeContext();
+  const audio = createAudio(fake.Ctx);
+  const ctx = fake.clock();
+  const beeps = (progress, seconds) => {
+    const at = [];
+    const end = ctx.currentTime + seconds;
+    for (; ctx.currentTime < end; ctx.currentTime += 0.01) {
+      const before = fake.starts.length;
+      audio.lockWarn(progress);
+      if (fake.starts.length > before) at.push(ctx.currentTime);
+    }
+    return at;
+  };
+  const starting = beeps(0, 3);
+  ctx.currentTime += 1;
+  const landing = beeps(1, 3);
+  const gaps = (at) => at.slice(1).map((t, i) => t - at[i]);
+  for (const g of gaps(starting)) assert.ok(g >= 0.3 - 1e-9 && g < 0.32, `starting: ${g}`);
+  for (const g of gaps(landing)) assert.ok(g >= 0.08 - 1e-9 && g < 0.1, `landing: ${g}`);
+  assert.ok(landing.length > 3 * starting.length, `${landing.length} beeps landing, ${starting.length} starting`);
 });
