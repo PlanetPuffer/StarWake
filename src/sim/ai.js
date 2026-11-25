@@ -155,7 +155,7 @@ const LAY_SIDE = 130;          // …from this far out on one side to as far out
 export const LAY_TIME = 4;     // it lays for this long, a mine every MINE_GAP
 export const MINE_GAP = 0.9;
 export const RUN_UP = 8;       // at most this long flying to the start of a pass
-export const FRIGATE_RELOAD = [5, 7]; // seconds between a frigate's launches
+export const FRIGATE_RELOAD = Object.freeze([5, 7]); // seconds between a frigate's launches
 const FRIGATE_NEAR = 300, FRIGATE_FAR = 450, FRIGATE_REACH = 600;
 export const WARD_RADIUS = 70; // a shield drone wards the other enemies this close
 const WARD_GAP = 40;           // it sits this far beyond the ally it shelters, away from the player
