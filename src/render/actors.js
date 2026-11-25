@@ -34,6 +34,17 @@ const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radian
 const VOLLEY_TELL = 0.5; // a dreadnought's battery's eye flares over the last half second before each volley
 const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
 const SPIT_CONE = 0.35; // …within this of its line (radians)
+export const RECOIL_IN = 0.04;  // a mount's barrels slide back over this long (s) as a shot leaves…
+export const RECOIL_OUT = 0.25; // …and run out again over this long
+
+/**
+ * How far back a mount's barrels are slid `age` (s) after its last shot, as a share of its kick: back over RECOIL_IN,
+ * out again over RECOIL_OUT, at rest otherwise.
+ */
+export function recoil(age) {
+  if (!(age > 0) || age >= RECOIL_IN + RECOIL_OUT) return 0;
+  return age < RECOIL_IN ? age / RECOIL_IN : 1 - (age - RECOIL_IN) / RECOIL_OUT;
+}
 
 /**
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
@@ -69,9 +80,9 @@ const LOOKS = {
     mesh.userData.setGlow(0.6 + 0.4 * Math.sin(t * 3));
   },
   ringfort(ship, mesh, t) { // its belt hums, flaring over the last FORT_TELL before each pulse and (in the phase that sows) each shell
-    const { timer, pulse, aims, cap } = ship.ai, sows = Number.isFinite(phaseOf(ship).sow);
+    const { timer, pulse, cap } = ship.ai, sows = Number.isFinite(phaseOf(ship).sow);
     mesh.userData.setGlow(pulse < FORT_TELL || (sows && timer < FORT_TELL) ? 0.8 + 0.2 * Math.sin(t * 20) : 0.3 + 0.1 * Math.sin(t * 1.5));
-    aims.forEach((aim, k) => mesh.userData.setCannon(k, aim, k === cap ? cannonGlow(ship) : 0)); // its caps' cannons on their aims, the firing one's muzzle lighting before its shell
+    ship.pivots.forEach((_, k) => mesh.userData.setPivotGlow(k, k === cap ? cannonGlow(ship) : 0)); // the firing cap's muzzle lights before its shell
   },
   ring(ship, mesh, t) {
     mesh.userData.setGlow(0.45 + 0.1 * Math.sin(t * 2)); // the lit three quarters' strips; its gap stays dark
@@ -331,6 +342,7 @@ export function createActors(sim, root) {
         arrive(entry, alpha);
         mesh.userData.setEngines(ship.flight.throttle, ship.flight.boosting ? 1 : 0);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
+        ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
       }

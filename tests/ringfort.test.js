@@ -735,27 +735,26 @@ test('with no lead to be had it aims at the player and its shell bursts at its r
   assert.ok(Math.abs(boss.ai.burst - CORE_FLAK.reach / CORE_FLAK.speed) < 1e-9, 'its life the whole reach');
 });
 
-test('drawn, each cannon is a group of its own about its pivot that turns to its aim, its muzzle lit apart from the belt', async () => {
+test('drawn, each cannon turns on a mount of its own at its pivot, its muzzle lit apart from the belt', async () => {
   const { buildShipMesh, shipGeometries } = await import('../src/render/ships.js');
   const { pickPalette } = await import('../src/gen/palettes.js');
   const plan = planShip(createRng(4), 'ringfort');
   const keys = Object.keys(shipGeometries(plan));
-  for (const k of [0, 1]) assert.ok(keys.includes(`glow@cannon${k}`) && keys.includes(`dark@cannon${k}`), `cannon ${k}'s parts: ${keys}`);
-  const mesh = buildShipMesh(plan, { ...pickPalette(createRng(4), 'raider', 'ringfort'), finish: 'flesh' }) // flesh: no canvas textures in node;
+  for (const k of [0, 1]) assert.ok(keys.includes(`glow@elev${k}`) && keys.includes(`dark@elev${k}`), `cannon ${k}'s barrel: ${keys}`);
+  const mesh = buildShipMesh(plan, { ...pickPalette(createRng(4), 'raider', 'ringfort'), finish: 'flesh' }); // flesh: no canvas textures in node
   for (const k of [0, 1]) {
-    const group = mesh.getObjectByName(`cannon${k}`);
+    const group = mesh.getObjectByName(`pivot${k}`);
     assert.ok(group && group.children.length > 0, `cannon ${k} drawn`);
-    assert.ok(group.position.distanceTo(new Vector3(...plan.cannons[k].pivot)) < 1e-9, 'at its pivot');
-    const dir = new Vector3(1, 1, -1).normalize();
-    mesh.userData.setCannon(k, dir, 1);
-    assert.ok(new Vector3(0, 0, -1).applyQuaternion(group.quaternion).distanceTo(dir) < 1e-9, 'its barrel along the aim');
+    assert.ok(group.position.distanceTo(new Vector3(...plan.pivots[k].at)) < 1e-9, 'at its pivot');
   }
-  const belt = mesh.children.find((m) => m.material?.name === 'glow').material, muzzle = mesh.getObjectByName('cannon0').children.find((m) => m.material.name === 'cannon0').material;
+  const muzzleOf = (k) => mesh.getObjectByName(`slide${k}`).children.find((m) => m.material.name === `pivot${k}`).material;
+  const belt = mesh.children.find((m) => m.material?.name === 'glow').material, muzzle = muzzleOf(0);
   const before = belt.color.getHex();
-  mesh.userData.setCannon(0, new Vector3(0, 0, -1), 1);
+  mesh.userData.setPivotGlow(0, 1);
   assert.equal(belt.color.getHex(), before, 'the belt stays as it was');
+  assert.notEqual(muzzle, muzzleOf(1), 'each muzzle lit on its own');
   const lit = muzzle.color.r;
-  mesh.userData.setCannon(0, new Vector3(0, 0, -1), 0);
+  mesh.userData.setPivotGlow(0, 0);
   assert.ok(muzzle.color.r < lit, 'the muzzle dims');
 });
 
