@@ -13,7 +13,10 @@ import { planThrusters } from './thrusters.js';
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
-  carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6], broadside: [3.2, 3.6],
+  // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
+  // at, so they read as capital ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
+  // dreadnought's is planned at TURRET_SHARE of its host's radius.
+  carrier: [61, 70], turret: [2.4, 2.8], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [5.1, 5.8],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4],
   barbshell: [3.2, 4], leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
   ringfort: [55, 65], ring: [36, 65], pylon: [4, 5], // a ring is planned at its share of its fort's radius
@@ -768,6 +771,7 @@ function gunboatDesign(r) {
 /** The parts that make a carrier's shape: its hulls and what stands out of them (not windows, greebles, masts or engines). */
 const STRUCTURE = new Set(['hull', 'spike', 'keel', 'tower', 'deck', 'sponson', 'outrigger', 'boom', 'spine', 'barrel', 'fin', 'prong']);
 const TAPER_CUTS = 6; // a tapered part's hit box is cut this many times along its length
+export const TURRET_SHARE = 0.0625; // a carrier's or a dreadnought's turret is planned at this share of its host's radius
 
 /**
  * Hit boxes [x, y, z, hx, hy, hz] (a centre and half-sizes, in the ship's frame) holding its structural parts as
@@ -842,10 +846,10 @@ function carrierDesign(r) {
   }
   const belly = -top - 0.4;
   const mounts = [
-    { kind: 'turret', pos: [0, deckTop, -L * 0.3], normal: [0, 1, 0] },
-    { kind: 'turret', pos: [0, deckTop, L * 0.05], normal: [0, 1, 0] },
-    { kind: 'turret', pos: [W * 0.25, belly, -L * 0.15], normal: [0, -1, 0] },
-    { kind: 'turret', pos: [-W * 0.25, belly, -L * 0.15], normal: [0, -1, 0] },
+    { kind: 'turret', pos: [0, deckTop, -L * 0.3], normal: [0, 1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [0, deckTop, L * 0.05], normal: [0, 1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [W * 0.25, belly, -L * 0.15], normal: [0, -1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [-W * 0.25, belly, -L * 0.15], normal: [0, -1, 0], size: TURRET_SHARE },
     { kind: 'hangar', pos: [hangarX, 0, hangarZ], normal: [1, 0, 0] },
     { kind: 'hangar', pos: [-hangarX, 0, hangarZ], normal: [-1, 0, 0] },
   ];
@@ -960,10 +964,10 @@ function dreadnoughtDesign(r) {
   const side = nacelle(parts, [W * 0.3, 0, back + 0.5], 0.55, 1.3, { material: 'dark' });
   const ventZ = back - hullL * 0.22;
   const mounts = [
-    { kind: 'turret', pos: [W * 0.3, top, -L * 0.15], normal: [0, 1, 0] },
-    { kind: 'turret', pos: [-W * 0.3, top, -L * 0.15], normal: [0, 1, 0] },
-    { kind: 'turret', pos: [W * 0.25, belly, L * 0.05], normal: [0, -1, 0] },
-    { kind: 'turret', pos: [-W * 0.25, belly, L * 0.05], normal: [0, -1, 0] },
+    { kind: 'turret', pos: [W * 0.3, top, -L * 0.15], normal: [0, 1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [-W * 0.3, top, -L * 0.15], normal: [0, 1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [W * 0.25, belly, L * 0.05], normal: [0, -1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [-W * 0.25, belly, L * 0.05], normal: [0, -1, 0], size: TURRET_SHARE },
     { kind: 'vent', pos: [halfAt(hull, ventZ)[0], 0, ventZ], normal: [1, 0, 0] },
     { kind: 'vent', pos: [-halfAt(hull, ventZ)[0], 0, ventZ], normal: [-1, 0, 0] },
   ];

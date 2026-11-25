@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS, TURRET_SHARE, planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.js';
 import {
-  BEAM_CHARGE, BEAM_DAMAGE, BEAM_SWEEP, BEAM_TRACK, BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, emitterOf, shipGap,
+  BEAM_CHARGE, BEAM_DAMAGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, BEAM_WIDTH, BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, emitterOf, shipGap,
 } from '../src/sim/boss.js';
-import { SALVO_FIRST } from '../src/sim/ai.js';
+import { SALVO_FIRST, SALVO_REACH } from '../src/sim/ai.js';
 import { bossBar, incomingMissiles } from '../src/ui/hud.js';
 import { barrel, gunPoint } from '../src/sim/pivots.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -71,8 +71,17 @@ test("the batteries leave the dreadnought's hull, turrets and vents as they were
     const host = planShip(createRng(look), 'dreadnought'), parts = bossParts(host, look);
     const of = (kind) => parts.find((x) => x.role === kind).plan.design;
     assert.equal([host.design, of('turret'), of('vent')].join(' '), designs, `look ${look}`);
-    assert.ok(Math.abs(host.radius - radii[look]) < 1e-6, `look ${look}: radius ${host.radius}`);
+    const [lo, hi] = ROLE_RADIUS.dreadnought, drawn = lo + ((radii[look] - 44) / 6) * (hi - lo); // the same draw, in today's range (it was 44–50)
+    assert.ok(Math.abs(host.radius - drawn) < 1e-6, `look ${look}: radius ${host.radius}`);
   });
+});
+
+test('its distances from its centre keep their gap to a hull grown about 28; its beam widens with its emitter, its reach from the emitter kept', () => {
+  assert.deepEqual(BOSS_PHASES.dreadnought.map((p) => p.range), [510, 510, 390]);
+  assert.equal(SALVO_REACH, 680);
+  assert.equal(BEAM_WIDTH, 6.4);
+  assert.equal(BEAM_RANGE, 1100);
+  assert.equal(BEAM_TRACK, 52); // 55 at the old width: wider, a cruising ship must still get clear (see the cap's test)
 });
 
 // ---------- the sweep ----------

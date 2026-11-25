@@ -50,6 +50,10 @@ test('turrets have barrels forward; hangar bays have a glowing mouth facing forw
   }
 });
 
+test('the range it keeps from the player keeps its gap to a hull grown about 25', () => {
+  assert.deepEqual(BOSS_PHASES.carrier.map((p) => p.range), [445, 445, 325]);
+});
+
 // ---------- the fight ----------
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -240,7 +244,7 @@ test('at 60% and 30% of its hull the carrier enters a new phase, and its turrets
   const { sim, boss, parts } = bossArena();
   for (const t of parts) if (t.role === 'turret') t.stun = 0;
   const keep = over(sim, boss, 150);
-  const shots = () => ofType(run(sim, 9, keep), 'shot').filter((s) => s.owner === 'enemy').length;
+  const shots = () => { run(sim, 3, keep); return ofType(run(sim, 9, keep), 'shot').filter((s) => s.owner === 'enemy').length; }; // counted once the turrets are round on the player
   const slow = shots();
   const nudge = () => { intoBow(sim, boss, 10); return run(sim, 0.3, keep); };
   boss.dmg.shield = 0;
