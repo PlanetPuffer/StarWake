@@ -20,15 +20,23 @@ export function dockTabs({ midRun }) {
 }
 
 /**
- * The tab a key moves to from tab `id` along `tabs` (from dockTabs), as a tab bar's keys do: the arrows to the next
- * or previous open tab, wrapping round, Home and End to the first and last open one. Null for any other key.
+ * The tab a key moves to from tab `id` (open or closed: a click focuses a closed one) along `tabs` (from dockTabs), as
+ * a tab bar's keys do: the arrows to the next or previous open tab, wrapping round, Home and End to the first and
+ * last open one. Null for any other key.
  */
 export function tabStep(tabs, id, key) {
   const open = tabs.filter((t) => !t.disabled).map((t) => t.id);
-  const i = open.indexOf(id);
+  const step = (dir) => { // from tab `id`, open or not, to the next open one that way
+    const i = tabs.findIndex((t) => t.id === id);
+    for (let k = 1; k <= tabs.length; k++) {
+      const t = tabs[stepVariant(i, tabs.length, dir * k)];
+      if (!t.disabled) return t.id;
+    }
+    return null;
+  };
   switch (key) {
-    case 'ArrowRight': return open[(i + 1) % open.length];
-    case 'ArrowLeft': return open[(i - 1 + open.length) % open.length];
+    case 'ArrowRight': return step(1);
+    case 'ArrowLeft': return step(-1);
     case 'Home': return open[0];
     case 'End': return open.at(-1);
     default: return null;
@@ -113,7 +121,7 @@ export function pinLayout(points, width, height) {
     for (const i of list) ys.push(Math.max(points[i]?.[1] ?? -Infinity, (ys.at(-1) ?? -Infinity) + PIN_GAP, top)); // down from the top
     for (let k = ys.length - 1; k >= 0; k--) ys[k] = Math.min(ys[k], k === ys.length - 1 ? bottom : ys[k + 1] - PIN_GAP); // up from the foot
     const n = ys.length;
-    if (n && ys[0] < top) for (let k = 0; k < n; k++) ys[k] = n === 1 ? height / 2 : top + (k * (bottom - top)) / (n - 1); // more than fit
+    if (n && ys[0] < top) for (let k = 0; k < n; k++) ys[k] = n === 1 || bottom <= top ? height / 2 : top + (k * (bottom - top)) / (n - 1); // more than fit
     list.forEach((i, k) => { out[i] = { side, y: ys[k] }; });
   }
   return out;

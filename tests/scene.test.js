@@ -112,14 +112,16 @@ test("the corona's heat reaches into the field but not the spawn", () => {
   }
 });
 
-test("no planet's rings pass through the star", () => {
-  for (const env of ENVIRONMENTS) {
+test("no planet's rings pass through the star or another body, a planet sector's descent planet's too", () => {
+  for (const env of ENVIRONMENTS) for (const descent of [false, true]) {
     const seeds = env === 'corona' ? 2000 : 300; // a corona's star is big and close: the case that had it
     for (let seed = 1; seed <= seeds; seed++) {
-      const { planets, star } = planSector(seed, env);
+      const { planets, star } = planSector(seed, env, { descent });
       for (const p of planets.filter((q) => q.rings)) {
-        const gap = dist(p.pos, star.pos) - p.radius * RING_OUTER - star.radius;
-        assert.ok(gap > 0, `${env} seed ${seed}: rings ${(-gap).toFixed(0)} into the star`);
+        for (const o of [star, ...planets.filter((q) => q !== p)]) {
+          const gap = dist(p.pos, o.pos) - p.radius * RING_OUTER - o.radius;
+          assert.ok(gap > 0, `${env} seed ${seed}${descent ? ' (descent)' : ''}: rings ${(-gap).toFixed(0)} into ${o === star ? 'the star' : 'a planet'}`);
+        }
       }
     }
   }

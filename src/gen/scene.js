@@ -217,10 +217,10 @@ function planClouds(r) {
   });
 }
 
-/** How far planet `p` stays clear of the other `planets` (their rings included) and of the star's heat. */
+/** How far planet `p` stays clear of the star's heat, and with its rings of the star and the other `planets` (theirs included). */
 function bodyGap(p, planets, star) {
-  let gap = dist(p.pos, star.pos) - p.radius - star.radius * STAR_HEAT_RANGE;
-  for (const o of planets) if (o !== p) gap = Math.min(gap, dist(p.pos, o.pos) - p.radius - o.radius * (o.rings ? RING_OUTER : 1));
+  let gap = Math.min(dist(p.pos, star.pos) - p.radius - star.radius * STAR_HEAT_RANGE, clearance(p, [star]));
+  for (const o of planets) if (o !== p) gap = Math.min(gap, clearance(p, [o]));
   return gap;
 }
 

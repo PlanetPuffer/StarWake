@@ -75,6 +75,9 @@ test('the tab keys step through the open tabs, Home and End to the ends, and ski
   assert.equal(tabStep(mid, 'encounters', 'ArrowRight'), 'loadout', 'the arrows skip the closed shop');
   assert.equal(tabStep(mid, 'loadout', 'End'), 'encounters');
   assert.equal(tabStep(between, 'shop', 'Enter'), null);
+  // A click focuses the closed shop (aria-disabled, not disabled): the arrows step on from where it stands.
+  assert.equal(tabStep(mid, 'shop', 'ArrowRight'), 'loadout');
+  assert.equal(tabStep(mid, 'shop', 'ArrowLeft'), 'encounters');
 });
 
 test('a locked tile gives nothing away', () => {
@@ -211,7 +214,14 @@ test('a column with more labels than fit keeps them all inside the box', () => {
   for (let k = 1; k < ys.length; k++) assert.ok(ys[k] > ys[k - 1], 'out of order');
 });
 
-test('every full kit with a ship view is pinned tidily, on every ship', () => {
+test('a box shorter than a label holds every label at its middle', () => {
+  for (const height of [0, 30]) {
+    const layout = pinLayout([null, null, null], 600, height);
+    for (const { y } of layout) assert.equal(y, height / 2, `a label at ${y} of ${height}`);
+  }
+});
+
+test('every full kit, its hardware seen from straight above, is pinned tidily on every ship', () => {
   for (const id of SHIPS) for (const height of [260, 420]) {
     const ship = statsFor(id, 2);
     const { plan } = playerLook(ship, fullKit());
