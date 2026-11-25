@@ -69,6 +69,8 @@ const FLASH = new THREE.Color(2.2, 2.0, 1.7);
 const PULSE = new THREE.Color(0.4, 0.85, 1.8);
 export const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's acid spray, and a leviathan's globs and cloud
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
+const STREAM_DROPS = 4; // an acid stream's droplets a step…
+const STREAM_SPREAD = 0.012; // …within this (radians) of its line
 const _spray = new THREE.Vector3();
 const _side = new THREE.Vector3();
 const SHIELD_SPARK = new THREE.Color(0.5, 0.8, 1.6);
@@ -460,7 +462,21 @@ export function createEffects(scene) {
         light.spawn(p, r * Math.cos(a) * speed, r * Math.sin(a) * speed, z * speed, PULSE, 0.6, 0.55, 0);
       }
     },
-    /** An ovarch's acid: droplets flung from `p` along `dir`, within `cone` of it, out to `reach`. */
+    /**
+     * A step of an ovarch's acid stream: STREAM_DROPS droplets from `p` along `dir`, crossing `reach` in ACID_LIFE, so
+     * the stream draws as a hose of them bending with its sweep.
+     */
+    acidStream(p, dir, reach) {
+      const speed = reach / ACID_LIFE;
+      for (let k = 0; k < STREAM_DROPS; k++) {
+        const v = speed * (0.85 + 0.15 * Math.random()), a = Math.random() * Math.PI * 2, r = STREAM_SPREAD * Math.random();
+        _side.set(dir.y, -dir.x, 0);
+        if (_side.lengthSq() < 1e-9) _side.set(0, dir.z, -dir.y);
+        _spray.copy(dir).applyAxisAngle(_side.normalize(), r).applyAxisAngle(dir, a);
+        light.spawn(p, _spray.x * v, _spray.y * v, _spray.z * v, ACID, 1.6, ACID_LIFE, 0);
+      }
+    },
+    /** An acid fling (a leviathan's spit, an ovarch's lob and its stream starting): droplets from `p` along `dir`, within `cone` of it, out to `reach`. */
     acid(p, dir, reach, cone) {
       const speed = reach / ACID_LIFE;
       _side.set(dir.y, -dir.x, 0);

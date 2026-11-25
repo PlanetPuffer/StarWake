@@ -210,7 +210,7 @@ function route(ev) {
       break;
     case 'scramble': case 'clutch': audio.droneLaunch(); break;
     case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
-    case 'acid': case 'spit': audio.breach(falloff(ev.pos)); break; // an ovarch's spray, a leviathan's spit
+    case 'acid': case 'spit': audio.breach(falloff(ev.pos)); break; // an ovarch's stream starting, a leviathan's spit or an ovarch's lob
     case 'leechLatch':
       hud.message('LEECH · BOOST TO SHAKE IT OFF', 2);
       audio.hit(true);

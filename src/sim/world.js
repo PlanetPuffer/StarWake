@@ -22,7 +22,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { PUFF_RADIUS, createCloud } from './cloud.js';
@@ -60,7 +60,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
-  'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid',
+  'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -262,10 +262,6 @@ const EGG_SPREAD = (25 * Math.PI) / 180;
 /** …hatching this long after it is lobbed, unless shot first, into this many spores (those there is room for). */
 export const EGG_HATCH = 1.5;
 export const EGG_SPORES = 2;
-/** An ovarch's acid hurts a player this close to its maw and within ACID_CONE of where it holds its aim (times the damage scale). */
-export const ACID_DAMAGE = 20;
-export const ACID_REACH = 300;
-export const ACID_CONE = (20 * Math.PI) / 180;
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
 export const FLARE_STAGGER = 0.12; // a press releases its flares one after another, this many seconds apart…
 const FLARE_THROW = 40;        // …each leaving the ship's tail at this speed (the ship's own is not added: they fall behind)…
@@ -2916,16 +2912,44 @@ export function createSim({
   }
 
   /**
-   * An ovarch sprays acid from its maw along the way it faces (it has held its aim over ACID_TELL): a player within
-   * ACID_REACH of the maw and ACID_CONE of that line takes ACID_DAMAGE (times the damage scale).
+   * An ovarch's acid stream starts (see ACID_STREAM): its line (`ai.start`) the line from its maw to the player turned
+   * ACID_STREAM.behind back from their motion across it (theirs less its own), about `ai.sweep`, the way it sweeps
+   * (that line crossed with their motion; with no motion across it, or no player, a way drawn from its own stream).
    */
-  function sprayAcid(ship) {
-    const from = muzzle(ship, 0, new Vector3()), dir = forwardOf(ship.flight.quaternion, new Vector3());
-    emit({ type: 'acid', id: ship.id, pos: from.clone(), dir: dir.clone(), reach: ACID_REACH, cone: ACID_CONE });
-    if (!player.alive) return;
-    const to = player.flight.position.clone().sub(from), d = to.length();
-    if (d > ACID_REACH + player.radius || to.angleTo(dir) > ACID_CONE) return;
-    hurt(player, ACID_DAMAGE * sim.difficulty.damage, player.flight.position, dir.negate(), null);
+  function startStream(ship) {
+    const ai = ship.ai, from = muzzle(ship, 0, new Vector3()), to = new Vector3(), across = new Vector3();
+    if (player.alive) {
+      to.copy(player.flight.position).sub(from).normalize();
+      across.copy(player.flight.velocity).sub(ship.flight.velocity);
+      across.addScaledVector(to, -across.dot(to));
+    } else forwardOf(ship.flight.quaternion, to);
+    ai.sweep.crossVectors(to, across);
+    while (ai.sweep.lengthSq() < 1e-6) ai.sweep.crossVectors(to, randomUnit(ovarchRng, _v));
+    ai.sweep.normalize();
+    ai.start.copy(to).applyAxisAngle(ai.sweep, -ACID_STREAM.behind);
+    ai.line.copy(ai.start);
+    ai.burned = false;
+    emit({ type: 'acid', id: ship.id, pos: from, dir: ai.start.clone(), at: player.flight.position.clone() });
+  }
+
+  /**
+   * An ovarch's stream, a step on: its line (`ai.line`) swept from its start by ACID_STREAM.sweep for as long as it has
+   * streamed, from its maw out to ACID_STREAM.reach or the first rock, hulk, prop or body on it (`ai.reach`). It hurts
+   * a player on it once a stream.
+   */
+  function traceStream(ship) {
+    const ai = ship.ai, S = ACID_STREAM;
+    muzzle(ship, 0, _from);
+    ai.line.copy(ai.start).applyAxisAngle(ai.sweep, S.sweep * (S.time - ai.stream));
+    _to.copy(ai.line).multiplyScalar(S.reach).add(_from);
+    ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : S.reach;
+    _to.copy(ai.line).multiplyScalar(ai.reach).add(_from);
+    emit({ type: 'acidStream', id: ship.id, pos: _from.clone(), dir: ai.line.clone(), reach: ai.reach });
+    if (ai.burned || !player.alive) return;
+    const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + S.width);
+    if (t === null) return;
+    ai.burned = true;
+    hurt(player, S.damage * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.line).negate(), null);
   }
 
   /**
@@ -3057,7 +3081,7 @@ export function createSim({
     flak: fireCoreFlak,
     birth,
     clutch: layClutch,
-    spray: sprayAcid,
+    spray: startStream,
     hurl: hurlAcid,
     spit,
     volley,
@@ -4567,6 +4591,7 @@ export function createSim({
       if (c.act && e.alive) ACTS[c.act](e);
       if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
       if (e.role === 'dreadnought' && e.ai.mode !== 'idle' && e.alive) traceBeam(e);
+      if (e.role === 'ovarch' && e.ai.stream > 0 && e.alive) traceStream(e);
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
     wingmenControls.forEach((c, i) => { // the wing as it stood at the step's start (a wing called since flies next step)
