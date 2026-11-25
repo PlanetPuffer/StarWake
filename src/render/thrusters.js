@@ -56,3 +56,83 @@ export function jetLevels(thrusters, radius, omega, accel, out) {
   }
   return out;
 }
+
+const DECAY = 0.08;     // a jet falls back over this (s), so a short correction reads as a puff
+const FLAME = 4.5;      // a jet at full is this many nozzle widths long
+const LIT = 0.02;       // a jet below this level is not drawn
+export const MAX_JETS = 160; // drawn at most; the player's ship first, so a crowded fight drops the far ships' jets
+const COLOR = new THREE.Color(1.5, 1.7, 2.1); // a gas jet's cold blue-white, past 1 so the bloom catches it
+
+/** Each of `levels` toward its target in `targets` over `dt`: up to it at once, back down over DECAY. */
+export function easeLevels(levels, targets, dt) {
+  const k = Math.exp(-dt / DECAY);
+  for (let i = 0; i < levels.length; i++) levels[i] = Math.max(targets[i], levels[i] * k);
+}
+
+/** A flame along +Z from the nozzle at 0 to its tip at 1: white-hot at the nozzle, fading to black at the tip. */
+function flameGeometry() {
+  const g = new THREE.SphereGeometry(0.5, 10, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+  const p = g.attributes.position, colors = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) colors.fill((1 - Math.min(1, Math.max(0, p.getZ(i)))) ** 2, i * 3, i * 3 + 3);
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return g;
+}
+
+const _ship = new THREE.Matrix4();
+const _jet = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _s = new THREE.Vector3();
+const _p = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const _c = new THREE.Color();
+const ONE = new THREE.Vector3(1, 1, 1);
+const Z = new THREE.Vector3(0, 0, 1);
+
+/**
+ * The lit jets of every ship under `parent`, in one instanced mesh of at most `max`: one draw, no pass of its own,
+ * nothing allocated a frame. Each frame `begin()`, then `add(pose, thrusters, levels, seed, time)` for each ship (its
+ * drawn pose, its plan's jets and their levels; `seed` puts its shimmer out of step with the others'), which says
+ * whether all its lit jets found room, then `end()`.
+ */
+export function createThrusters(parent, max = MAX_JETS) {
+  const geometry = flameGeometry();
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  const mesh = new THREE.InstancedMesh(geometry, material, max);
+  mesh.name = 'thrusters';
+  mesh.frustumCulled = false;
+  mesh.setColorAt(0, COLOR); // the colour buffer exists from the start, so the first jet changes no shader
+  mesh.count = 0;
+  parent.add(mesh);
+  let n = 0;
+  return {
+    mesh,
+    begin() { n = 0; },
+    add(pose, thrusters, levels, seed, time) {
+      _ship.compose(pose.position, pose.quaternion, ONE);
+      for (let k = 0; k < thrusters.length; k++) {
+        const level = levels[k];
+        if (level < LIT) continue;
+        if (n >= max) return false;
+        const { at, dir, size } = thrusters[k];
+        const shimmer = 0.85 + 0.15 * Math.sin(time * 47 + seed * 1.7 + k * 2.3);
+        _q.setFromUnitVectors(Z, _d.set(dir[0], dir[1], dir[2]));
+        _jet.compose(_p.set(at[0], at[1], at[2]), _q, _s.set(1, 1, 1).multiplyScalar(size * (0.6 + 0.4 * level)).setZ(size * FLAME * level * shimmer));
+        mesh.setMatrixAt(n, _jet.premultiply(_ship));
+        mesh.setColorAt(n, _c.copy(COLOR).multiplyScalar(0.4 + 0.6 * level));
+        n++;
+      }
+      return true;
+    },
+    end() {
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+    },
+    dispose() {
+      parent.remove(mesh);
+      mesh.dispose();
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}

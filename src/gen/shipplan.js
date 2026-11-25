@@ -1773,18 +1773,18 @@ export function planShip(rng, role, radius = null, loadout = null) {
   const [lo, hi] = ROLE_RADIUS[role];
   radius ??= rng.range(lo, hi);
   const s = radius / natural;
-  const scaledParts = parts.map((p) => {
-    const scaled = { ...p, size: scale3(p.size, s), pos: scale3(p.pos, s) };
-    if (p.outline) scaled.outline = p.outline.map(([x, z]) => [x * s, z * s]);
-    return scaled;
-  });
   return {
     role,
     design,
     radius,
-    parts: scaledParts,
+    parts: parts.map((p) => {
+      const scaled = { ...p, size: scale3(p.size, s), pos: scale3(p.pos, s) };
+      if (p.outline) scaled.outline = p.outline.map(([x, z]) => [x * s, z * s]);
+      return scaled;
+    }),
     engines: engines.map((e) => scale3(e, s)),
-    thrusters: engines.length > 0 ? planThrusters(scaledParts, radius) : [], // an engined ship's manoeuvring jets
+    // An engined ship's manoeuvring jets, placed on what it is sized by, so nothing fitted moves them.
+    thrusters: engines.length > 0 ? planThrusters(sized.map((p) => ({ ...p, size: scale3(p.size, s), pos: scale3(p.pos, s) })), radius) : [],
     guns: guns.map((g) => scale3(g, s)),
     ...(boxes && { boxes: boxes.map((b) => b.map((v, i) => (i < 6 ? v * s : v))) }), // a box's yaw stays
     ...(mounts && { mounts: mounts.map((m) => ({ ...m, pos: scale3(m.pos ?? [0, 0, 0], s) })) }),

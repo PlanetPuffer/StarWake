@@ -112,3 +112,58 @@ test('a step of no time is no motion', () => {
   shipMotion(new Quaternion(), new Quaternion(0, 0.1, 0, 1).normalize(), new Vector3(), new Vector3(5, 0, 0), 0, omega, accel);
   assert.deepEqual([omega.toArray(), accel.toArray()], [[0, 0, 0], [0, 0, 0]]);
 });
+
+// ---------- the pool that draws them ----------
+const { Group, Matrix4, Object3D } = await import('three');
+const { MAX_JETS, createThrusters, easeLevels } = await import('../src/render/thrusters.js');
+
+test('the pool never draws more than its maximum, however many ships fire every jet', () => {
+  const view = createThrusters(new Group(), 50), pose = new Object3D(), full = new Float32Array(FIGHTER.thrusters.length).fill(1);
+  view.begin();
+  let added = 0;
+  for (let i = 0; i < 40; i++) if (view.add(pose, FIGHTER.thrusters, full, i, 0)) added++;
+  view.end();
+  assert.equal(view.mesh.count, 50);
+  assert.ok(added < 40, 'every ship was taken');
+  assert.ok(MAX_JETS >= 100 && MAX_JETS <= 200, `MAX_JETS ${MAX_JETS}`);
+  view.dispose();
+});
+
+test('a jet at rest draws nothing, and a lit one is drawn at its nozzle on the ship', () => {
+  const view = createThrusters(new Group()), pose = new Object3D();
+  pose.position.set(100, 0, 0);
+  const levels = new Float32Array(FIGHTER.thrusters.length);
+  view.begin();
+  view.add(pose, FIGHTER.thrusters, levels, 0, 0);
+  view.end();
+  assert.equal(view.mesh.count, 0, 'jets at rest are drawn');
+  levels[0] = 1;
+  view.begin();
+  view.add(pose, FIGHTER.thrusters, levels, 0, 0);
+  view.end();
+  assert.equal(view.mesh.count, 1);
+  const m = new Matrix4(), at = new Vector3();
+  view.mesh.getMatrixAt(0, m);
+  at.setFromMatrixPosition(m);
+  assert.ok(at.distanceTo(new Vector3(...FIGHTER.thrusters[0].at).add(pose.position)) < 1e-6, `drawn at ${at.toArray()}`);
+  view.dispose();
+});
+
+test('a jet lights at once and dies back over a moment: a puff, not a flicker', () => {
+  const levels = new Float32Array(2), targets = new Float32Array([1, 0]);
+  easeLevels(levels, targets, DT);
+  assert.deepEqual([...levels], [1, 0], 'lit at once');
+  targets[0] = 0;
+  easeLevels(levels, targets, DT);
+  assert.ok(levels[0] > 0.6 && levels[0] < 1, `one frame on: ${levels[0]}`);
+  for (let i = 0; i < 30; i++) easeLevels(levels, targets, DT);
+  assert.ok(levels[0] < 0.01, `half a second on: ${levels[0]}`);
+});
+
+test("what a player's ship has fitted never moves its jets", async () => {
+  const { mergeLoadout } = await import('../src/sim/loadout.js');
+  const stock = planShip(createRng(4), 'interceptor');
+  const fitted = planShip(createRng(4), 'interceptor', null, mergeLoadout({ secondarySlots: 4, secondaries: Array(4).fill({ id: 'missile', level: 1 }) }));
+  assert.notDeepEqual(fitted.parts, stock.parts, 'the fit changes nothing on the hull');
+  assert.deepEqual(fitted.thrusters, stock.thrusters);
+});
