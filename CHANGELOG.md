@@ -8,6 +8,21 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **The carrier and the dreadnought are capital ships now.** Both stand about
+  1.6 times their old size (the carrier about 61–70 across its radius, the
+  dreadnought 70–80), with their turrets, hangar bays, vents and broadside
+  batteries grown with them, and both are far more detailed: armour plates and
+  seams down their hulls, two rows of lit windows, a stepped command island
+  with a lit bridge, a mast with crossbars, beacons and a dish, heat sinks and
+  an engine housing at the stern. The carrier's flight deck has landing
+  stripes, chevrons and edge lights, and its bays have ribbed frames and lit
+  sills; a slim carrier carries a spine and banded, braced outriggers. The
+  dreadnought's spinal gun is banded with accelerator rings, a trident's
+  prongs are ribbed with glowing conduits between them, its vents carry heat
+  fins and its batteries armour that turns with them. Each keeps the same
+  standoff from you, so they fill more of the view. The dreadnought's beam is
+  wider (6.4, from 4), and to keep a ship cruising square across its line
+  getting clear, it turns after you a little slower (52 a second, from 55).
 - **The game starts with the sound off.** A new player starts muted, and a
   muted game builds no audio at all, so an open Starwake tab no longer shows
   up in the system's volume mixer. Turn the sound on with the **Sound off · M**
