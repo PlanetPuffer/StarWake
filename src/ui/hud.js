@@ -192,18 +192,19 @@ export function consumableLayout(rows) {
 }
 
 // 16-unit icons, one per consumable: a case with a cross (repair kit), a shield (shield cell), a cell with a bolt
-// (overcharge cell), a mast sending (wing beacon), rings round a dot (scanner pulse). Drawn even-odd, so the inner shapes are cut out.
+// (overcharge cell), a mast sending (wing beacon), a diamond round a spark (decoy), rings round a dot (scanner pulse). Drawn even-odd, so the inner shapes are cut out.
 export const CONSUMABLE_ICONS = {
   repairkit: 'M2 4h12v10H2Z M7 6h2v2.5h2.5v2H9V13H7v-2.5H4.5v-2H7Z M6 2h4v2H6Z',
   shieldcell: 'M8 1 L14 3.5 V8 Q14 13 8 15 Q2 13 2 8 V3.5 Z M8 4 L11 5.2 V8 Q11 11 8 12 Z',
   overcharge: 'M2 4h10v8H2Z M12 6.5h2v3h-2Z M7.5 5 L4.5 8.5 H6.5 L5.5 11 L9 7.5 H7 Z',
   beacon: 'M7 1h2v6H7Z M8 7 L12.5 15 H3.5 Z M3 3.2 L4.4 4.6 A5 5 0 0 0 4.4 9.4 L3 10.8 A7 7 0 0 1 3 3.2 Z M13 3.2 A7 7 0 0 1 13 10.8 L11.6 9.4 A5 5 0 0 0 11.6 4.6 Z',
+  decoy: 'M8 1 L14 8 L8 15 L2 8 Z M8 3.6 L4.6 8 L8 12.4 L11.4 8 Z M8 6 L9.6 8 L8 10 L6.4 8 Z',
   scanner: 'M8 1 A7 7 0 1 0 8 15 A7 7 0 1 0 8 1 Z M8 3 A5 5 0 1 0 8 13 A5 5 0 1 0 8 3 Z M8 5 A3 3 0 1 0 8 11 A3 3 0 1 0 8 5 Z M8 6.6 A1.4 1.4 0 1 0 8 9.4 A1.4 1.4 0 1 0 8 6.6 Z',
 };
 
 /** What a refused use (`consumableRefused`'s reason) says. */
 const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'SHIELD FULL', overcharge: 'OVERCHARGE RUNNING', scan: 'SCAN RUNNING',
-  wing: 'WING ALREADY OUT', phase: 'NO WING NOW',
+  wing: 'WING ALREADY OUT', phase: 'NO WING NOW', decoy: 'DECOY OUT',
 };
 
 /** The message a consumable's use or refusal shows: what it gave (hull, shield, or the seconds it runs), or why not. */

@@ -472,11 +472,18 @@ const QUARRY_YOU = 0.6;   // …counting your distance as this much of it, so it
 /** The roles that take a quarry: the rest stay on you, their mechanics built around your ship. */
 export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
 
-/** The ship on your side (a wingman, or a distress call's freighter) `ship`'s quarry is, while it lives; null when its quarry is you or it has none. */
-export const wingQuarry = (ship) => {
+/**
+ * What on your side, other than you, `ship` goes for: a live decoy within its reach, for a role that takes a quarry,
+ * whatever else is near (an override, not a rival in the pick: the pick and a raid's hold run on beneath it, so all
+ * comes back as it was once the decoy ends or `ship` leaves its reach); else the wingman or the distress call's
+ * freighter its quarry is, while that lives. Null when it goes for you or has no quarry.
+ */
+export function sideQuarry(ship, sim) {
+  const d = sim.decoy;
+  if (d?.alive && QUARRY_ROLES.includes(ship.role) && d.flight.position.distanceTo(ship.flight.position) < d.reach) return d;
   const q = ship.ai?.quarry;
   return q?.wing && q.alive ? q : null;
-};
+}
 
 /**
  * The nearest of the player (seen and alive, at QUARRY_YOU of their distance), the live wing and a distress call's
@@ -510,20 +517,20 @@ function stepQuarry(ship, sim, dt) {
 }
 
 /**
- * What `ship` flies at: its quarry while that is a wingman or the freighter, else what every enemy flies at (target):
- * so with neither out, the roles that take a quarry fly exactly as the rest.
+ * What `ship` flies at: the decoy, a wingman or the freighter while one is its side quarry (see sideQuarry), else what
+ * every enemy flies at (target): so with none out, the roles that take a quarry fly exactly as the rest.
  */
-export const quarry = (ship, sim) => wingQuarry(ship)?.flight ?? target(sim);
+export const quarry = (ship, sim) => sideQuarry(ship, sim)?.flight ?? target(sim);
 
 /**
- * `ship` can see what it flies at, and is not in a sandstorm itself (nothing sees into or out of one): a wingman it
- * has for its quarry, alive and out of any storm; else the player, alive and not unseen. Only then does it fire,
- * charge or boost at them.
+ * `ship` can see what it flies at, and is not in a sandstorm itself (nothing sees into or out of one): its side
+ * quarry (the decoy, a wingman or the freighter), out of any storm, cloaked player or not; else the player, alive and
+ * not unseen. Only then does it fire, charge or boost at them (and a rail elite's glint runs on).
  */
-const visible = (sim, ship) => {
+export const visible = (sim, ship) => {
   const p = ship.flight.position;
   if (inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z)) return false;
-  const w = wingQuarry(ship);
+  const w = sideQuarry(ship, sim);
   if (!w) return sim.player.alive && !sim.player.unseen;
   const q = w.flight.position;
   return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
@@ -1712,11 +1719,11 @@ export function pullUp(ship, sim, c, { params, goal, floats = false }) {
 
 /**
  * What a free ship flies to, for its pull-up, with how near its path must pass to count as meeting it and the least
- * clearance kept chasing it: a wingman it has for its quarry or the living player (met when the hulls touch;
- * LOW_CLEARANCE); null when the player is dead.
+ * clearance kept chasing it: its side quarry (the decoy, a wingman or the freighter) or the living player (met when
+ * the hulls touch; LOW_CLEARANCE); null when the player is dead.
  */
 function goalOf(ship, sim) {
-  const w = wingQuarry(ship);
+  const w = sideQuarry(ship, sim);
   if (w) return { position: w.flight.position, reach: w.radius, floor: LOW_CLEARANCE };
   const p = sim.player;
   return p.alive ? { position: p.flight.position, reach: p.radius, floor: LOW_CLEARANCE } : null;

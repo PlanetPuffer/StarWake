@@ -180,7 +180,11 @@ third secondary slots and the second module slot. It also sells
 **repair kit** (150: 40% of your hull at once), the **shield cell** (100: the
 shield full at once, ion storm or not), the **overcharge cell** (150: your
 primary's damage doubled for 8 s, on top of overdrive), the **wing beacon**
-(250: two wingmen for 40 s, below) and the **scanner pulse**
+(250: two wingmen for 40 s, below), the **decoy** (120: a beacon thrown out
+behind you that, for 6 s, the darts, strafers, rammers, gunboats and frigates
+within 800 of it go for instead of you, cloaked or not, and that enemy missiles
+within 250 of it turn for; nothing can shoot it down, and one is out at a time)
+and the **scanner pulse**
 (120: every enemy marked for 10 s, at any range, a dormant mimic or veiled
 veilwing with a dashed marker, though you still have to shoot it out). Its
 **Loadout** tab (also on the pause screen) shows your ship as a blueprint with a

@@ -403,3 +403,14 @@ it), and add new deferred findings here in the PR that defers them.
   lost, where a secondary's caller is told. Rare in a boss fight; hold the clock if play shows it.
 - The ace's jinks also take it off its run at the turrets, so the harness's ace takes fewer turret bolts than before
   the cannon; the turret numbers in its table aren't comparable across the change.
+
+## Consumables, part 4
+
+- An elite's kit secondaries (seekers, flak, mines, the EMP, and their locks and warnings) read the player, not the
+  enemy's side quarry: a decoyed elite flies at and shoots the decoy with its gun, but still locks and fires its
+  kit at you while you are seen. It predates the decoy (an elite on a wingman does the same). A seeker launched
+  within 250 of the decoy is turned for it. Sending kits at the side quarry would make the decoy draw them too; the
+  locks and warnings would then need a side-quarry target of their own.
+- The decoy's harmless pop is tested before the terrain test, as the foes' hits are, so a missile whose step clips
+  a rise just before reaching a decoy held low goes off at the decoy, not on the ground. Cosmetic; the foes' hits
+  share the order.

@@ -10,8 +10,8 @@ import { MAX_CONSUMABLE_KINDS, mergeLoadout } from '../src/sim/loadout.js';
 
 const rich = (more = {}) => ({ ...startingProgress(7), credits: 5000, ...more });
 
-test('five consumables, a kind of their own with no levels', () => {
-  assert.deepEqual(CONSUMABLE_IDS, ['repairkit', 'shieldcell', 'overcharge', 'beacon', 'scanner']);
+test('six consumables, a kind of their own with no levels', () => {
+  assert.deepEqual(CONSUMABLE_IDS, ['repairkit', 'shieldcell', 'overcharge', 'beacon', 'decoy', 'scanner']);
   for (const id of CONSUMABLE_IDS) {
     assert.equal(ITEMS[id].kind, 'consumable', id);
     assert.equal(ITEMS[id].l1, undefined, `${id} has levels`);
@@ -21,11 +21,12 @@ test('five consumables, a kind of their own with no levels', () => {
   assert.deepEqual(statsFor('overcharge', 1), { damageMul: 2, duration: 8 });
   assert.deepEqual(statsFor('scanner', 5), { duration: 10 });
   assert.deepEqual(statsFor('beacon', 1), { duration: 40 });
+  assert.deepEqual(statsFor('decoy', 4), { duration: 6, reach: 800, pull: 250 });
   assert.deepEqual(statsFor('shieldcell', 1), {});
 });
 
 test("the consumables' prices", () => {
-  assert.deepEqual(PRICES.consumable, { repairkit: 150, shieldcell: 100, overcharge: 150, beacon: 250, scanner: 120 });
+  assert.deepEqual(PRICES.consumable, { repairkit: 150, shieldcell: 100, overcharge: 150, beacon: 250, decoy: 120, scanner: 120 });
   for (const id of CONSUMABLE_IDS) assert.equal(priceOf(startingProgress(1), { kind: 'consumable', id }), PRICES.consumable[id]);
 });
 

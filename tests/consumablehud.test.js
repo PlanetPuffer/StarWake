@@ -30,12 +30,14 @@ test('a use and a refusal each say what happened in a short line', () => {
   assert.equal(consumableText({ type: 'consumable', id: 'overcharge', amount: 8 }), 'OVERCHARGE CELL · 8 S');
   assert.equal(consumableText({ type: 'consumable', id: 'scanner', amount: 10 }), 'SCANNER PULSE · 10 S');
   assert.equal(consumableText({ type: 'consumable', id: 'beacon', amount: 40 }), 'WING ON STATION · 40 S');
+  assert.equal(consumableText({ type: 'consumable', id: 'decoy', amount: 6 }), 'DECOY · 6 S');
   const refused = (id, reason) => consumableText({ type: 'consumableRefused', id, reason });
   assert.equal(refused(null, 'none'), 'NO CONSUMABLES CARRIED');
   assert.equal(refused('repairkit', 'hull'), 'HULL FULL');
   assert.equal(refused('shieldcell', 'shield'), 'SHIELD FULL');
   assert.equal(refused('overcharge', 'overcharge'), 'OVERCHARGE RUNNING');
   assert.equal(refused('scanner', 'scan'), 'SCAN RUNNING');
+  assert.equal(refused('decoy', 'decoy'), 'DECOY OUT');
   assert.equal(refused('beacon', 'wing'), 'WING ALREADY OUT');
   assert.equal(refused('beacon', 'phase'), 'NO WING NOW');
 });

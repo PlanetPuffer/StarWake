@@ -415,3 +415,55 @@ Still the designer's calls:
   PR gives its delivery its own timing.
 - *(My call, while building)* A salvage piece's roll is made only when the piece is sent (a clear spot found), as its
   hull-or-chip roll is.
+
+### PR 4: the decoy
+
+- Numbers as above; none moved in the build: 6 s, a reach of 800, a pull of 250, 120 in the hangar and 150 in the
+  warp shop. They are the item's `base` (`{ duration: 6, reach: 800, pull: 250 }`), copied onto the decoy when it is
+  thrown. The decoy sits before the scanner in `ITEMS`, as in the starter set's table, so the list reads repair,
+  shield, overcharge, beacon, decoy, scanner. With six kinds the warp shop's fourth offer (PR 2's 1 in 2) is drawn,
+  and drops and the distress call's gift draw their kind over six, so a given seed's consumable drops change kind.
+- *(My call, while building)* **The decoy in the sim** is `sim.decoy`, null or a ship-shaped record (`id`, `alive`,
+  `left`, `reach`, `pull`, `radius`, `flight`) that the missiles' homing can follow, but never in `foesOf`: no bolt,
+  missile, mine, blast, beam or flare touches it. Its id comes from the world's ship counter, so a missile's
+  `targetId` can never mistake it for a ship. It leaves your tail (1.2 ship radii back) at your velocity plus 15 back,
+  keeps 0.6 of its speed each second (about 2 s of your speed in all) and, over a surface, is held 3 above the
+  ground. It draws no random numbers.
+- *(My call, while building)* **The quarry is an override, not a pick.** `wingQuarry(ship)` became
+  `sideQuarry(ship, sim)`: a live decoy within its reach of a role that takes a quarry, else the wingman or freighter
+  its pick holds. Everything that read the quarry reads it: what the enemy flies at, whether it may fire (`visible`,
+  which asks nothing of you, so a cloak doesn't hide the decoy), its pull-up goal, the frigate's missiles and roster
+  seeker, and the wingmen's nudge toward an enemy on the freighter (an enemy the decoy has is not on the freighter).
+  The pick (`ai.quarry`, re-picked every 1.5 s) and a distress raid's hold on its freighter run on beneath it,
+  untouched, so the decoy takes hold the step it is out, lets go the step an enemy leaves its reach or it ends, and
+  what was there comes back exactly. Within its reach it wins whatever the distances, as the design asks.
+- *(My call, while building)* **The missile pull fits the seeking flares.** That redesign deleted the lure (`lured`
+  and every lure path), and none is revived: each step, before the ordnance pool homes, every live enemy missile with
+  a target within the pull has its `target` and `targetId` set to the decoy, and the pool homes it there as on any
+  ship. It turns whatever it was homing on (you, a wingman, the freighter), a boss's homing missiles too (the
+  dreadnought's salvo); flak, mines and a leviathan's globs are not missiles and are not pulled. Your side's missiles
+  are never pulled. A missile homing on the decoy that reaches it (within its radius, 1, plus `MISSILE_FUSE`) goes off
+  on it harmlessly; one still on its way when the decoy ends has lost its target (`targetable`) and flies on
+  unguided, as one whose target dies does. A missile on the decoy no longer homes on you, so the missile warning and
+  your flares let it go.
+- *(Found in review)* **Fire at an unseen player stays off.** A decoy makes `visible` true while you cloak, which
+  exposed two gaps that already stood for a wingman quarry: a frigate's swarm (which only ever seeks you) now holds
+  fire while you are unseen, and a rail elite's glint is called off when it can no longer see what it flies at
+  (`visible`, now exported from `ai.js`), not whenever you are unseen, so a decoyed rail elite fires at the decoy
+  while you cloak.
+- *(Ruling)* **An elite's kit secondaries stay on you,** as they did for an elite on a wingman: its seekers, flak,
+  mines and EMP lock and fire at you while you are seen, and only its gun goes for the decoy. A seeker launched
+  within the pull is turned. Sending kits at the side quarry is in the backlog.
+- *(My call, while building)* **A rammer that reaches the decoy goes off on it,** as on you: its blast hurts every
+  ship near it, either side's, and leaves the decoy whole. Otherwise a rammer would circle it for 6 s.
+- *(Ruling)* **The bosses don't take it.** Their behaviours are built round your ship and none takes a quarry; the
+  dreadnought, leviathan and ringfort reworks (#93, #95, #96) kept it so. Only their homing missiles inside the pull
+  are turned. The encounters show builds sims that carry no consumables, so it is unaffected.
+- *(Ruling)* **It shows on the radar,** as a ring in the ally colour (a wingman is an ally dot, an enemy elite a ring
+  in its own glow), after the freighter and before the drops, and it drops off past the rim, since past 800 of you
+  it fools nothing near you.
+- *(My call, while building)* **It stays in its leg.** A descent or a climb-out builds a new sim with none, and a warp
+  ends it, as a warp ends whatever runs. Your death doesn't end it.
+- *(My call, while building)* The use reads "DECOY · 6 S" and plays the pickup blip; the refusal, while one is out,
+  is "DECOY OUT". Its icon is a diamond round a spark. The beacon is a small spinning octahedron in the ally colour,
+  its core flashing twice a second in a soft halo, a thin ring turning round it, fading out over its last 0.5 s.

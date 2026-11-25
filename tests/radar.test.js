@@ -223,3 +223,14 @@ test('the red blip is the HUD’s own incoming missiles: an enemy missile homing
   const n = radarBlips(sim, me, incomingMissiles(sim), out);
   assert.deepEqual(out.slice(0, n).map((b) => b.shape), ['homing', 'dot', 'missile']);
 });
+
+test('a thrown decoy shows as a ring in the ally colour, after the ships, and drops off past the range', () => {
+  const sim = field({ enemies: [ship(0, 0, -100)] });
+  sim.decoy = { alive: true, flight: { position: new Vector3(0, 0, 200) } };
+  const out = blips(sim);
+  assert.equal(out.length, 2);
+  assert.deepEqual([out[1].shape, out[1].color, out[1].pinned], ['ring', ALLY_COLOR, false]);
+  near(out[1].y, -0.25);
+  sim.decoy.flight.position.set(0, 0, RADAR_RANGE + 100);
+  assert.equal(blips(sim).length, 1);
+});
