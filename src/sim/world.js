@@ -819,6 +819,8 @@ export function createSim({
      * A distress call now, its freighter and raid drawn from a stream of their own (debug): in a sector's space, with
      * no freighter out (see arriveDistress). Returns the freighter, or null.
      */
+    /** The ships `owner`'s shots can hurt, as a list of its own (tests; see foesOf). */
+    foesOf: (owner) => foesOf(owner),
     callDistress() {
       if (!callable || !player.alive) return null;
       const call = planCall(createRng(seed).fork('distress debug'), sector.number, plan.environment);
@@ -827,25 +829,19 @@ export function createSim({
     step,
   };
   const player = sim.player;
-  const enemyFoes = [];
-  const wingFoes = [];
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies;
    * the wing's the enemies but the ground targets, which stay yours; the enemies' the player, the live wing and a
-   * distress call's freighter.
+   * distress call's freighter. The wing's and the enemies' are a list of their own each call, so one held while ships
+   * are hurt never changes under its holder; the player's is the enemies' own list.
    */
   function foesOf(owner) {
     if (owner === 'player') return sim.enemies;
-    if (owner === 'wing') {
-      wingFoes.length = 0;
-      for (const e of sim.enemies) if (!e.grounded) wingFoes.push(e);
-      return wingFoes;
-    }
-    enemyFoes.length = 0;
-    if (player.alive) enemyFoes.push(player);
-    for (const w of sim.wing) if (w.alive) enemyFoes.push(w);
-    if (sim.freighter?.alive) enemyFoes.push(sim.freighter);
-    return enemyFoes;
+    if (owner === 'wing') return sim.enemies.filter((e) => !e.grounded);
+    const foes = player.alive ? [player] : [];
+    for (const w of sim.wing) if (w.alive) foes.push(w);
+    if (sim.freighter?.alive) foes.push(sim.freighter);
+    return foes;
   }
   /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
   const credit = (owner) => (owner === 'enemy' ? null : owner);

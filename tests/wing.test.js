@@ -112,6 +112,19 @@ test('a beacon wing is two wingmen, each in its own ship, beside you', () => {
 
 // ---- Friend and foe ----
 
+test("each side's foes come as a list of their own: a later ask never changes one held", () => {
+  const { sim, wing: [w] } = winged();
+  const dart = sittingDart(sim, [0, 0, -200]);
+  const enemyFoes = sim.foesOf('enemy'), wingFoes = sim.foesOf('wing');
+  assert.ok(enemyFoes.includes(sim.player) && enemyFoes.includes(w));
+  assert.deepEqual(wingFoes, [dart]);
+  w.alive = false;
+  dart.grounded = true;
+  assert.ok(!sim.foesOf('enemy').includes(w) && sim.foesOf('wing').length === 0);
+  assert.ok(enemyFoes.includes(w), 'the list held is as it was');
+  assert.deepEqual(wingFoes, [dart]);
+});
+
 test('your bolts pass through a wingman, and a wingman\'s pass through you', () => {
   const { sim, wing: [w] } = winged({ mortal: true });
   hold(w, [0, 0, -60]);
