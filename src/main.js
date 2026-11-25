@@ -16,8 +16,7 @@ import { createSim, ARRIVE_TIME, BOSS_DELAY, CHIP_CREDITS, MAX_ENEMIES } from '.
 import { nextEnvironment, seedFor } from './gen/scene.js';
 import { BIOMES } from './gen/terrain.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
-import { mergeLoadout } from './sim/loadout.js';
-import { armedLoadout, buy, chooseShip, launchCarry, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
+import { armedLoadout, buy, chooseShip, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addDefeats } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, sectorOptions } from './sim/run.js';
@@ -84,9 +83,12 @@ const DEBUG_KEYS = [
 const canvas = document.getElementById('game');
 const storage = createStorage('starwake');
 const tuning = mergeTuning(storage.get('tuning', null));
-let loadout = mergeLoadout(storage.get('loadout', null));
 let progress = mergeProgress(storage.get('progress', null), randomSeed());
 storage.set('progress', progress); // at once, so a newly rolled ship seed sticks
+// A loadout per owned ship; a save from before them has one 'loadout', which every owned ship takes (and which is
+// read only until 'loadouts' is written, at once).
+let loadouts = mergeLoadouts(storage.get('loadouts', null), storage.get('loadout', null), progress);
+storage.set('loadouts', loadouts);
 const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
 const audio = createAudio();
 audio.setMuted(storage.get('muted', false) === true);
@@ -119,6 +121,15 @@ function saveProgress() {
   storage.set('progress', progress);
 }
 
+/** The flown ship's loadout (the ship is fixed for a run, so mid-run this is the run's). */
+const flownLoadout = () => loadouts[progress.ship];
+
+/** Give every owned ship a loadout (a ship just bought starts on the default) and save them. */
+function saveLoadouts() {
+  loadouts = mergeLoadouts(loadouts, null, progress);
+  storage.set('loadouts', loadouts);
+}
+
 /** Put `next` on screen in place of the current sim. The tuning object is shared, so panel changes carry over. */
 function show(next) {
   if (view) view.dispose();
@@ -133,7 +144,7 @@ function show(next) {
 
 /** A still sector behind the title and the hangar, with your ship in it: a new one, or sector `seed` again. */
 function showBackdrop(seed = randomSeed()) {
-  show(createSim({ seed, tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress) }));
+  show(createSim({ seed, tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress) }));
   frame(0, 1); // places the chase camera so the screen sits over the sector
 }
 
@@ -143,7 +154,7 @@ function showBackdrop(seed = randomSeed()) {
  * unannounced: its boss warning speaks for it.
  */
 function buildSector({ biome } = {}) {
-  show(createSim({ tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress), ...sectorOptions(run, { biome }) }));
+  show(createSim({ tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress), ...sectorOptions(run, { biome }) }));
   if (sim.terrain || run.leg !== 'orbit') hud.message(arrivalText(sim), ARRIVE_TIME);
 }
 
@@ -416,13 +427,13 @@ function play() {
 function openHangar() {
   setMode('hangar');
   screens.hide();
-  dock.open({ progress, loadout, midRun: false, tab: 'shop' });
+  dock.open({ progress, loadouts, midRun: false, tab: 'shop' });
 }
 
 /** Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks). */
 function launch() {
   dock.close();
-  run = createRun(randomSeed(), launchCarry(progress, loadout));
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship);
   buildSector();
   play();
 }
@@ -581,7 +592,7 @@ function debugKey(e) {
     if (liveRun()) run.assisted = true;
     progress = { ...progress, credits: progress.credits + CHEAT_CREDITS };
     saveProgress();
-    if (mode === 'hangar') dock.refresh(progress, loadout);
+    if (mode === 'hangar') dock.refresh(progress, loadouts);
     else hud.message(`+${scoreText(CHEAT_CREDITS)} CREDITS`, 1.2);
     return;
   }
@@ -678,26 +689,27 @@ const dock = createDock(document.getElementById('dock'), {
     if (!r.ok) return;
     progress = r.progress;
     saveProgress();
-    dock.refresh(progress, loadout);
+    saveLoadouts();
+    dock.refresh(progress, loadouts);
     showBackdrop(sim.seed); // a bought slot or level can change the hardware: the same sector, re-armed
   },
   onChooseShip(id) {
     progress = chooseShip(progress, id);
     saveProgress();
-    dock.refresh(progress, loadout);
+    dock.refresh(progress, loadouts);
     showBackdrop(); // the ship behind the dock is the one you fly
   },
   onLoadout(next) {
-    loadout = next;
-    storage.set('loadout', loadout);
+    loadouts = { ...loadouts, [progress.ship]: next };
+    storage.set('loadouts', loadouts);
     if (mode === 'hangar') showBackdrop(sim.seed); // mid-run the change waits for the next sector
   },
   onReset() {
-    progress = resetProgress(progress, randomSeed()); // the encounters are kept
-    loadout = mergeLoadout(null);
+    progress = resetProgress(progress, randomSeed()); // the encounters and mastery are kept
+    loadouts = {};
     saveProgress();
-    storage.set('loadout', loadout);
-    dock.refresh(progress, loadout);
+    saveLoadouts();
+    dock.refresh(progress, loadouts);
     showBackdrop();
   },
   onLaunch: launch,
@@ -716,7 +728,7 @@ function openLoadout() {
   screens.hide();
   const defeated = addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated));
   const elites = addDefeats(progress.elites, addDefeats(run.elites, sim.elites));
-  dock.open({ progress: { ...progress, defeated, elites }, loadout, midRun: true, tab: 'loadout', carrying: sim.player.consumables });
+  dock.open({ progress: { ...progress, defeated, elites }, loadouts, midRun: true, tab: 'loadout', carrying: sim.player.consumables });
 }
 screens.setQuality(gfx.quality);
 screens.setMuted(audio.muted);

@@ -1,8 +1,9 @@
 // The shop's stock: a card for every ship, upgrade track, item, consumable and slot, each with what it costs or what
-// it is, in the sections the dock's Shop tab draws (see ui/dock.js).
+// it is, in the sections the dock's Shop tab draws (see ui/dock.js). The tracks and slots are the viewed ship's own:
+// the one flown, or another picked in the Ships section.
 import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from '../sim/arsenal.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
-import { PRICES, SHIPS, SHIP_IDS, TRACKS, TRACK_IDS, priceOf } from '../sim/progress.js';
+import { PRICES, SHIPS, SHIP_IDS, TRACKS, TRACK_IDS, ownsShip, priceOf, shipRecord } from '../sim/progress.js';
 import { MODULE_KEYS } from '../input/input.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 
@@ -13,20 +14,22 @@ function offer(progress, purchase, verb) {
   return { purchase, price, affordable: progress.credits >= price, action: 'buy', label: `${verb} ${price}` };
 }
 
-function shipCard(progress, id) {
-  const owned = progress.ships.includes(id);
+/** A card's fields when it can't be bought because the viewed ship is not owned. */
+const LOCKED = Object.freeze({ owned: false, purchase: null, price: null, affordable: false, action: null, label: 'Locked' });
+
+function shipCard(progress, id, viewed) {
+  const owned = ownsShip(progress, id);
   const chosen = progress.ship === id;
-  const base = { key: `ship:${id}`, name: SHIPS[id].name, blurb: SHIPS[id].blurb, level: null, maxLevel: null, owned, chosen };
+  const base = { key: `ship:${id}`, name: SHIPS[id].name, blurb: SHIPS[id].blurb, level: null, maxLevel: null, owned, chosen, viewed: id === viewed };
   if (chosen) return { ...base, purchase: null, price: null, affordable: false, action: null, label: 'Flying' };
   if (owned) return { ...base, purchase: null, price: null, affordable: false, action: 'choose', label: 'Fly this' };
   return { ...base, ...offer(progress, { kind: 'ship', id }, 'Buy') };
 }
 
-function trackCard(progress, id) {
-  return {
-    key: `track:${id}`, name: TRACKS[id].name, blurb: TRACKS[id].blurb, level: progress.tracks[id], maxLevel: MAX_LEVEL,
-    owned: true, chosen: false, ...offer(progress, { kind: 'track', id }, 'Upgrade'),
-  };
+function trackCard(progress, ship, id) {
+  const base = { key: `track:${id}`, name: TRACKS[id].name, blurb: TRACKS[id].blurb, level: shipRecord(progress, ship).tracks[id], maxLevel: MAX_LEVEL, chosen: false };
+  if (!ownsShip(progress, ship)) return { ...base, ...LOCKED };
+  return { ...base, owned: true, ...offer(progress, { kind: 'track', ship, id }, 'Upgrade') };
 }
 
 function itemCard(progress, id) {
@@ -52,16 +55,21 @@ const SLOT_GROUPS = [
   { group: 'module', field: 'moduleSlots', max: MAX_MODULE_SLOTS, name: 'Module slot', key: (n) => MODULE_KEYS[n - 1].slice(3) },
 ];
 
-/** One card per slot you can buy: owned, the next one on sale, or a later one waiting for it. */
-function slotCards(progress) {
+/**
+ * One card per slot `ship` can buy: owned, the next one on sale, or a later one waiting for it; for a ship not owned,
+ * each locked until the ship is bought.
+ */
+function slotCards(progress, ship) {
+  const owned = ownsShip(progress, ship);
   return SLOT_GROUPS.flatMap(({ group, field, max, name, key }) => {
-    const open = progress[field];
+    const open = shipRecord(progress, ship)[field];
     const cards = [];
     for (let n = 2; n <= max; n++) {
       const base = { key: `slot:${group}:${n}`, name: `${name} ${n}`, level: null, maxLevel: null, chosen: false };
       const blurb = `Another ${group} on key ${key(n)}.`;
-      if (n <= open) cards.push({ ...base, blurb, owned: true, purchase: null, price: null, affordable: false, action: null, label: 'Owned' });
-      else if (n === open + 1) cards.push({ ...base, blurb, owned: false, ...offer(progress, { kind: 'slot', group }, 'Buy') });
+      if (!owned) cards.push({ ...base, blurb: `Buy the ${SHIPS[ship].name} first.`, ...LOCKED });
+      else if (n <= open) cards.push({ ...base, blurb, owned: true, purchase: null, price: null, affordable: false, action: null, label: 'Owned' });
+      else if (n === open + 1) cards.push({ ...base, blurb, owned: false, ...offer(progress, { kind: 'slot', ship, group }, 'Buy') });
       else {
         const price = PRICES.slot[group][n - 2];
         cards.push({ ...base, blurb: `Buy slot ${n - 1} first.`, owned: false, purchase: null, price, affordable: false, action: null, label: `Buy ${price}` });
@@ -71,17 +79,21 @@ function slotCards(progress) {
   });
 }
 
-/** The shop's sections in order, each with its cards as the dock's Shop tab draws them. */
-export function hangarSections(progress) {
+/**
+ * The shop's sections in order, each with its cards as the dock's Shop tab draws them; the Upgrades and Slots are
+ * `viewed`'s (a ship id: the flown ship unless another is being viewed), and say whose in their titles.
+ */
+export function hangarSections(progress, viewed = progress.ship) {
   const items = (ids) => ids.map((id) => itemCard(progress, id));
+  const whose = SHIPS[viewed].name;
   return [
-    { title: 'Ships', cards: SHIP_IDS.map((id) => shipCard(progress, id)) },
-    { title: 'Upgrades', cards: TRACK_IDS.map((id) => trackCard(progress, id)) },
+    { title: 'Ships', cards: SHIP_IDS.map((id) => shipCard(progress, id, viewed)) },
+    { title: `Upgrades · ${whose}`, cards: TRACK_IDS.map((id) => trackCard(progress, viewed, id)) },
     { title: 'Primaries', cards: items(PRIMARY_IDS) },
     { title: 'Secondaries', cards: items(SECONDARY_IDS) },
     { title: 'Shields', cards: items(SHIELD_IDS) },
     { title: 'Modules', cards: items(MODULE_IDS) },
     { title: 'Consumables', cards: CONSUMABLE_IDS.map((id) => consumableCard(progress, id)) },
-    { title: 'Slots', cards: slotCards(progress) },
+    { title: `Slots · ${whose}`, cards: slotCards(progress, viewed) },
   ];
 }

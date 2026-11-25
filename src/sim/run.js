@@ -1,11 +1,11 @@
 // A run: a chain of sectors that get harder until you die. Each sector is its own sim, built from a seed drawn from
 // the run seed and the route chosen at each warp, so a run replays from its seed and its choices. The run record
 // carries what crosses a warp (score, kills, defeats, hull, the selected secondary, what twists have paid, the
-// consumables carried and the one selected, what the warp shop was paid) and banks the run into saved progress once,
-// when it ends.
+// consumables carried and the one selected, what the warp shop was paid, the ship it was launched in) and banks the
+// run into saved progress once, when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
-import { cleanAmount, isRecord } from './progress.js';
+import { SHIP_IDS, cleanAmount, isRecord } from './progress.js';
 import { addDefeats } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
@@ -273,10 +273,11 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
 
 /**
  * A new run from `seed`: sector 1 in one of the OPENING environments, against a boss drawn from sector 1's pool,
- * carrying `consumables` (`[{ id, count }]`, see progress.js launchCarry) with the first selected. What it took is
- * recorded, so the stock is settled only when the run banks (see endRun).
+ * carrying `consumables` (`[{ id, count }]`, see progress.js launchCarry) with the first selected, in the ship `ship`
+ * (its id; the ship is fixed for the run). What it took is recorded, so the stock is settled only when the run banks
+ * (see endRun).
  */
-export function createRun(seed, consumables = NONE) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer') {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return {
@@ -300,6 +301,7 @@ export function createRun(seed, consumables = NONE) {
     took: Object.fromEntries(consumables.map(({ id, count }) => [id, count])), // what the run took from the stock at launch
     stowed: {},    // consumables collected with no room in the carry, `{ [id]: count }`, for the stock when the run banks
     spent: 0,      // credits paid in the warp shop, taken from what the run earns when it banks (see runCredits)
+    ship,          // the ship it was launched in, which its mastery goes to (see masteryGained)
   };
 }
 
@@ -452,10 +454,29 @@ const net = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + e.
 export const runCredits = (run, sim) => net(earnings(run, sim));
 
 /**
+ * The mastery the run earns its ship if it ends now in `sim`'s sector: 1 for each sector cleared and 1 for each boss
+ * downed (a cleared sector has downed its boss, so it is worth 2; a boss you die after, 1). An assisted run earns
+ * none, so the debug keys can't farm it.
+ */
+export function masteryGained(run, sim) {
+  if (run.assisted) return 0;
+  const defeated = addDefeats(run.defeated, sim.defeated);
+  const bosses = Object.keys(BOSS_FROM).reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0);
+  return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
+}
+
+/** `mastery` with `gain` more points on ship `ship` (a known one; unchanged otherwise, or for no gain). */
+function addMastery(mastery, ship, gain) {
+  if (gain <= 0 || !SHIP_IDS.includes(ship)) return mastery;
+  const points = (Object.hasOwn(mastery, ship) ? mastery[ship].points : 0) + gain;
+  return { ...mastery, [ship]: { ...mastery[ship], points } };
+}
+
+/**
  * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
  * earned); the best score rises unless the run was assisted; what the run defeated is added to the record; the
- * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock). Null when the
- * run was already banked.
+ * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); the ship it
+ * was launched in gains its masteryGained. Null when the run was already banked.
  */
 export function endRun(run, sim, progress) {
   if (run.over) return null;
@@ -471,6 +492,7 @@ export function endRun(run, sim, progress) {
       stock: bankStock(progress.stock, run.took, sim.player.consumables, addDefeats(run.stowed, sim.stowed)),
       defeated: addDefeats(progress.defeated, addDefeats(run.defeated, sim.defeated)),
       elites: addDefeats(progress.elites, addDefeats(run.elites, sim.elites)),
+      mastery: addMastery(progress.mastery, run.ship, masteryGained(run, sim)),
     },
     summary: {
       score, best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),

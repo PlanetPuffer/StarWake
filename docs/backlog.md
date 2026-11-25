@@ -396,3 +396,14 @@ it), and add new deferred findings here in the PR that defers them.
   from `pickups.js` and test against that.
 - The same file hard-codes the body's top shade (0.26, `MINE_DARK[1]`) and the bloom threshold (0.72, inline in
   `render/renderer.js`), so a retune of either does not reach the "under the bloom" check. Export both.
+
+## Ships, part 1
+
+- The old single `loadout` storage key is never retired. It is read only while no `loadouts` record exists, but if
+  that record is ever unreadable the old fit goes to every owned ship again, ships bought since included.
+  `storage.set('loadout', null)` after the first migration in `main.js` would retire it (the plan's "storage has no
+  remove" was wrong: a stored null reads back as the fallback).
+- Which ship and loadout the Shop's preview shows, and its caption's three states, live in `dock.js` untested. Move
+  them into `dockmodel.js` with a test when PR 2 adds the ship sheet there.
+- `createRun`'s `ship` defaults to the Wayfarer for the many `createRun(seed)` test calls, so a new caller that
+  forgets it would credit the Wayfarer's mastery. `main.js` is the only caller and passes `progress.ship`.

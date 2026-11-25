@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playerLook } from '../src/gen/playerlook.js';
 import { isHardware, splitHardware } from '../src/gen/hardware.js';
-import { PIN_GAP, blueprintSlots, bossPhases, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, pinLayout, slotAnchors, stepVariant, tabStep, variantBar } from '../src/ui/dockmodel.js';
+import { PIN_GAP, blueprintSlots, bossPhases, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, pinLayout, slotAnchors, stepVariant, tabStep, variantBar, viewAfter } from '../src/ui/dockmodel.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { createSim } from '../src/sim/world.js';
-import { armedLoadout, shipStats, startingProgress } from '../src/sim/progress.js';
+import { armedLoadout, buy, chooseShip, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { KINDS } from '../src/sim/matchups.js';
@@ -231,4 +231,22 @@ test('every full kit, its hardware seen from straight above, is pinned tidily on
     const at = slots.map((s) => [w / 2 + (s.anchor[0] / r) * 100, height / 2 + (s.anchor[2] / r) * (height / 2 - 10)]);
     assertTidy(pinLayout(at, w, height), height, `${id} at ${height}`);
   }
+});
+
+test('the Shop views a ship once it is bought, and the flown ship once a reset sells the one viewed', () => {
+  const start = { ...startingProgress(1), credits: 5000 };
+  const bought = buy(start, { kind: 'ship', id: 'gunship' }).progress;
+  assert.equal(viewAfter('wayfarer', start, bought), 'gunship', 'a ship just bought');
+  assert.equal(viewAfter('interceptor', start, bought), 'gunship', 'whatever was viewed before');
+  const refused = buy({ ...start, credits: 0 }, { kind: 'ship', id: 'gunship' });
+  assert.equal(refused.ok, false);
+  assert.equal(viewAfter('wayfarer', start, start), 'wayfarer', 'a refused purchase changes nothing');
+  const upgraded = buy(bought, { kind: 'track', ship: 'gunship', id: 'hull' }).progress;
+  assert.equal(viewAfter('gunship', bought, upgraded), 'gunship', 'an upgrade keeps the view');
+  assert.equal(viewAfter('interceptor', bought, upgraded), 'interceptor', 'a ship not owned stays viewed');
+  const flying = chooseShip(bought, 'gunship');
+  const reset = resetProgress(flying, 2);
+  assert.equal(viewAfter('gunship', flying, reset), 'wayfarer', 'a reset sold the ship viewed: the flown one');
+  assert.equal(viewAfter('wayfarer', flying, reset), 'wayfarer');
+  assert.equal(viewAfter('interceptor', flying, reset), 'interceptor', 'a ship never owned stays viewed');
 });

@@ -171,11 +171,15 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   summary shows your score, your best, and the credits earned: a tenth of the
   score, 100 per sector cleared, and the chips you picked up.
 
-Between runs you are in the dock, with your ship beside it as it will launch.
+Between runs you are in the dock, with the ship you are viewing beside it as
+it will launch (the one you fly, unless you pick another).
 On its **Shop** tab, credits buy the **Interceptor** (fast, thin hull) and the
 **Gunship** (slow, tough), three upgrade tracks (Hull, Engines, Boost, five
 levels each), every weapon, shield and module, their levels, and the second and
-third secondary slots and the second module slot. It also sells
+third secondary slots and the second module slot. The tracks and slots belong
+to each ship, as does its loadout, while item levels are shared: pick a ship's
+name to view it and buy its upgrades, flown or not; a ship you buy starts at
+level 1 with one slot of each. It also sells
 **consumables**, single-use and bought one at a time into your stock: the
 **repair kit** (150: 40% of your hull at once), the **shield cell** (100: the
 shield full at once, ion storm or not), the **overcharge cell** (150: your
@@ -201,8 +205,8 @@ of its lights (each enemy type has one, by what it does), its weaknesses and
 where it is found, in five sections (ships, creatures, satellites, ground and
 bosses); a raider's entry gains an Elite badge once you shoot down one of its
 elites. **Reset progress** asks before it clears
-everything but your encounters. Progress and the loadout are saved in the
-browser.
+everything but your encounters (and the mastery your ships are recording for a
+later update). Progress and each ship's loadout are saved in the browser.
 
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line

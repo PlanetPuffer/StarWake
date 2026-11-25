@@ -1,5 +1,6 @@
-// The dock's pure parts: its tabs, how each slot is named, where on your ship each open slot's hardware sits (so the
-// Loadout tab's blueprint can pin a label to it), and the Encounters tab's tiles and kinds of damage.
+// The dock's pure parts: its tabs, which ship the Shop views, how each slot is named, where on your ship each open
+// slot's hardware sits (so the Loadout tab's blueprint can pin a label to it), and the Encounters tab's tiles and
+// kinds of damage.
 import { MODULE_KEYS } from '../input/input.js';
 import { loadoutRows } from './loadout.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../sim/encounters.js';
@@ -7,6 +8,7 @@ import { encounterFacts } from '../sim/encounterfacts.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
+import { SHIP_IDS, ownsShip } from '../sim/progress.js';
 
 const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 
@@ -41,6 +43,16 @@ export function tabStep(tabs, id, key) {
     case 'End': return open.at(-1);
     default: return null;
   }
+}
+
+/**
+ * The ship the Shop views (`viewed`, a ship id) once the progress changes from `before` to `after`: a ship just
+ * bought; else the flown ship if the one viewed was sold (a reset); else the one viewed, owned or not.
+ */
+export function viewAfter(viewed, before, after) {
+  const bought = SHIP_IDS.find((id) => ownsShip(after, id) && !ownsShip(before, id));
+  if (bought) return bought;
+  return ownsShip(before, viewed) && !ownsShip(after, viewed) ? after.ship : viewed;
 }
 
 const keyName = (slot) => MODULE_KEYS[slot].slice(3);
