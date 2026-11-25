@@ -19,7 +19,7 @@ import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { armedLoadout, buy, chooseShip, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addCounts } from './sim/encounters.js';
-import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, sectorOptions } from './sim/run.js';
+import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf } from './sim/flight.js';
 import { gustStrength } from './sim/hazards.js';
@@ -547,7 +547,7 @@ function debugSurface() {
 
 /**
  * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to
- * this one again from `seed`, with what the run carried into it. It marks the run assisted. Once the ship is
+ * this one again from `seed`, as the run entered it (see restartSector). It marks the run assisted. Once the ship is
  * destroyed it does nothing, since a new sector would revive the ship and drop the summary. True if it rebuilt.
  */
 function debugRebuild(seed) {
@@ -557,21 +557,21 @@ function debugRebuild(seed) {
     run = advanceRun(run, sim, routeCards(run)[0]);
     buildSector();
   } else {
-    run = { ...run, sectorSeed: seed, leg: 'space', carry: null };
+    run = restartSector(run, { sectorSeed: seed });
     buildSector();
   }
   return true;
 }
 
 /**
- * Debug: this sector again from its space leg with the next twist in TWIST_IDS order, then none, then the first;
- * says which. Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ * Debug: this sector again from its space leg, as the run entered it, with the next twist in TWIST_IDS order, then
+ * none, then the first; says which. Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugTwist() {
   if (!sim.player.alive) return;
   run.assisted = true;
   const order = [...TWIST_IDS, null];
-  run = { ...run, twist: order[(order.indexOf(run.twist) + 1) % order.length], leg: 'space', carry: null };
+  run = restartSector(run, { twist: order[(order.indexOf(run.twist) + 1) % order.length] });
   buildSector();
   if (!run.twist) hud.message('NO TWIST', 1.5);
 }

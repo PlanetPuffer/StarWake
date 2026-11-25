@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CURVE_TOP, OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, mixShift, roleMix, surfaceMix, planWaves, createRun, advanceRun, endRun, masteryGained, mergeSummary,
-  WAVE_WEIGHT, foldLeg, sectorOptions,
+  WAVE_WEIGHT, foldLeg, restartSector, sectorOptions,
 } from '../src/sim/run.js';
 import { environmentOf, planSector } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
@@ -286,12 +286,14 @@ test('advanceRun carries score, kills and hull with the 20% repair, counts only 
     assisted: false, over: false, defeated: {}, elites: {}, planet: false, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer',
+    entry: { kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0 },
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
   assert.deepEqual(next, {
     ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 50, slot: 1,
     sectorSeed: card.sectorSeed, boss: card.boss, planet: false, route: [1], lastPlanet: 0, twist: card.twist, sectorScore: 1200,
+    entry: { ...run.entry, kills: 5, chips: 25, hull: 50, slot: 1 },
   });
   assert.equal(advanceRun({ ...next, sector: 4, planet: true }, sectorSim(), first(next)).lastPlanet, 4, 'a planet sector flown is remembered');
   assert.equal(run.sector, 1, 'the run passed in is unchanged');
@@ -448,6 +450,16 @@ test('a leg hands the next one its score, hull (unrepaired), shield, boost, comb
   const last = sectorSim({ kills: 2, chips: 0, score: 3000 });
   assert.equal(advanceRun(next, last, first(next)).kills, 17, 'kills counted once across the legs');
   assert.equal(endRun(next, last, startingProgress(1)).summary.kills, 17);
+});
+
+test('restarting a sector from its space leg leaves the run as it entered the sector: no leg counts twice', () => {
+  const entered = advanceRun(createRun(5), sectorSim({ score: 900, kills: 10, chips: 50, bounty: 30, rescue: 20, defeated: { dart: 4 } }), { ...first(createRun(5)), planet: true });
+  const surfaced = foldLeg(entered, legSim({ score: 2000, kills: 6, chips: 40, bounty: 70, rescue: 15, defeated: { dart: 3 } }), 'surface');
+  const again = restartSector(surfaced, { twist: 'ion' });
+  assert.deepEqual(again, { ...entered, twist: 'ion' });
+  assert.deepEqual(restartSector(entered, { sectorSeed: 7 }), { ...entered, sectorSeed: 7 }, 'on the space leg it is the same sector again');
+  const flown = advanceRun(again, sectorSim({ score: 1500, kills: 4 }), first(again));
+  assert.equal(flown.kills, entered.kills + 4, 'the first leg\'s kills counted once');
 });
 
 test("sectorOptions builds a sector's legs from the run, on the sector's seed: a planet sector's surface on its descent planet", () => {
