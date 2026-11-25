@@ -52,6 +52,7 @@ function exercise(audio) {
     audio.waveHorn();
     audio.gateChime();
     audio.warp();
+    audio.arrival(0.5);
     audio.pickup('hull');
     audio.pickup('credits');
     audio.setMusic(3, 'nebula');
