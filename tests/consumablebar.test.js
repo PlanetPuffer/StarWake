@@ -2,13 +2,14 @@
 // skips the kinds that are out, and a kind that gets stock back is selectable again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DROP_LIFE, createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { launchCarry, shipStats, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { addOne, carryRefusal, cleanPick, nextPick, spendOne } from '../src/sim/consumables.js';
 import { buyOffer, warpOffers } from '../src/sim/warpshop.js';
-import { consumableRows, consumableText } from '../src/ui/hud.js';
+import { SUPPLY_FLASH, consumableRows, consumableText } from '../src/ui/hud.js';
 import { DT, controls, run } from './simkit.js';
 
 const carry = (...kinds) => kinds.map(([id, count]) => ({ id, count }));
@@ -134,4 +135,12 @@ test('banking a run that took none of a kind and picked one up returns it to the
   const sim = sectorSim(r, progress);
   sim.player.consumables = carry(['repairkit', 0], ['scanner', 1]);
   assert.deepEqual(endRun(r, sim, progress).progress.stock, { scanner: 1 });
+});
+
+test("the row's flash for a use is styled only on the row, so no other rule (a hit flash's opacity 0) hides it", () => {
+  const css = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
+  const selectors = [...css.matchAll(/^([^{}@\n][^{}\n]*)\{/gm)].flatMap((m) => m[1].split(',').map((s) => s.trim()));
+  const styling = selectors.filter((s) => new RegExp(`\\.${SUPPLY_FLASH}(?![\\w-])`).test(s));
+  assert.ok(styling.length > 0, 'the flash is styled');
+  assert.deepEqual(styling.filter((s) => s !== `.supplies.${SUPPLY_FLASH}`), []);
 });

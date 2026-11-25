@@ -204,6 +204,12 @@ export const CONSUMABLE_ICONS = {
   scanner: 'M8 1 A7 7 0 1 0 8 15 A7 7 0 1 0 8 1 Z M8 3 A5 5 0 1 0 8 13 A5 5 0 1 0 8 3 Z M8 5 A3 3 0 1 0 8 11 A3 3 0 1 0 8 5 Z M8 6.6 A1.4 1.4 0 1 0 8 9.4 A1.4 1.4 0 1 0 8 6.6 Z',
 };
 
+/**
+ * The class the consumables row takes to flash for a use, and keeps until the next. A name of its own: the hit
+ * flashes' bare `flash` is hidden (opacity 0), and once took the row with it for the rest of the run.
+ */
+export const SUPPLY_FLASH = 'supply-flash';
+
 /** What a refused use (`consumableRefused`'s reason) says. */
 const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'SHIELD FULL', overcharge: 'OVERCHARGE RUNNING', scan: 'SCAN RUNNING',
   wing: 'WING ALREADY OUT', phase: 'NO WING NOW', decoy: 'DECOY OUT',
@@ -860,7 +866,7 @@ export function createHud(root) {
     },
     /** A consumable was used: the consumables row flashes, and a scanner pulse sweeps its ring out from the ship. */
     consumableUsed(id) {
-      for (const [target, cls] of [[supplyBar, 'flash'], ...(id === 'scanner' ? [[scanRing, 'sweep']] : [])]) {
+      for (const [target, cls] of [[supplyBar, SUPPLY_FLASH], ...(id === 'scanner' ? [[scanRing, 'sweep']] : [])]) {
         target.classList.remove(cls);
         void target.offsetWidth; // restart the animation
         target.classList.add(cls);
