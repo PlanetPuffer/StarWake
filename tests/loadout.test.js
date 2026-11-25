@@ -209,7 +209,7 @@ test('the flares and the penetration missile show their numbers', async () => {
   const { loadoutRows } = await import('../src/ui/loadout.js');
   const l = mergeLoadout({ secondarySlots: 1, secondaries: [{ id: 'penetrator', level: 1 }, null, null], moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] });
   const rows = loadoutRows(l, TUNING_DEFAULTS, BASE_SHIP);
-  assert.deepEqual(rows.find((r) => r.id === 'flares').stats, [['Flares', '6'], ['Cooldown', '18 s'], ['Burn time', '4 s'], ['Lure radius', '250']]);
+  assert.deepEqual(rows.find((r) => r.id === 'flares').stats, [['Flares', '6'], ['Cooldown', '18 s'], ['Burn time', '4 s'], ['Seek range', '250'], ['Damage', '12']]);
   assert.deepEqual(rows.find((r) => r.id === 'penetrator').stats, [
     ['Damage', '20'], ['Lock time', '0.9 s'], ['Breach', '×1.4'], ['Breach time (big)', '10 s'], ['Charges', '1'], ['Recharge', '8 s'],
   ]);

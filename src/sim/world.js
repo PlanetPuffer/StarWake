@@ -166,7 +166,7 @@ export const ELITE_THROWS = 2;    // a flares module's throws: an elite's…
 export const ACE_THROWS = 3;      // …and an ace's, never recharged in the sector
 const FLARE_COUNT = 3;            // an elite's throw is this many flares…
 const FLARE_GAP = 8;              // …at least this far apart (a flare burns 4–6 s)…
-const FLARE_WARN = 1.2;           // …once one of the other side's homing missiles is this many seconds from it…
+const FLARE_WARN = 1.6;           // …once one of the other side's homing missiles is this many seconds from it…
 const FLARE_REACT = 0.3;          // …and has been for this long
 const FLARE_RESERVE = ITEMS.flares.l5.count; // an elite's throw leaves this many flare slots free: the player's biggest throw
 /** Each role's kit items its own act fires (the sniper's snipe, the frigate's launch), not stepEnemyKits. */
@@ -259,11 +259,17 @@ export const ACID_DAMAGE = 20;
 export const ACID_REACH = 300;
 export const ACID_CONE = (20 * Math.PI) / 180;
 const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
-const FLARE_THROW = 40;        // a flare leaves the ship's tail at this speed (the ship's own is not added: they fall behind)…
-const FLARE_ARC = 140;         // …spread evenly over this many degrees centred on straight back, in the wing plane…
-const FLARE_TILT = 10;         // …each this many degrees up from it
+export const FLARE_STAGGER = 0.12; // a press releases its flares one after another, this many seconds apart…
+const FLARE_THROW = 40;        // …each leaving the ship's tail at this speed (the ship's own is not added: they fall behind)…
+const FLARE_SPLAY = 20;        // …straight back, turned this many degrees to the left and the right in turn…
+const FLARE_TILT = 10;         // …and this many up
+const FLARE_SPEED = 160;       // a flare flies at what it seeks at up to this speed (above a leech's, a missile's or a seeker's)…
+const FLARE_ACCEL = 240;       // …gaining this much speed a second…
+const FLARE_TURN = 6;          // …and turning at most this fast (rad/s): out of the tail, round for a threat ahead in time
 const FLARE_LIFT = 1;          // over a surface a flare is held at least this high above the ground
-const FLARE_TOUCH = ITEMS.flares.base.touch; // an enemy shot this close to a flare goes off on it
+const FLARE_TOUCH = ITEMS.flares.base.touch; // a flare meets what comes this close (past a ship's radius); an enemy shot this close goes off on it
+const FLARE_DAMAGE = ITEMS.flares.base.damage; // a flare's burn on a creature and its hit as a small missile (an enemy's times the sector's damage)
+const _rel0 = new Vector3(), _rel1 = new Vector3(), ORIGIN = new Vector3(); // flareOn's paths, relative to a flare's
 const UNTYPED = Object.freeze({ shield: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
 export const WARD_FACTOR = 0.25; // an enemy a shield drone wards takes this share of the damage
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
@@ -1079,118 +1085,228 @@ export function createSim({
     player.cloaked = player.alive && player.modules.some((m) => m.id === 'cloak' && m.active > 0);
   }
 
+  const flareStreams = []; // presses still releasing their flares: { shooter, st, owner, left, sent, next }
+
+  /** How many flares queued presses have still to release: room in the pool they have taken. */
+  function queuedFlares() {
+    let n = 0;
+    for (const s of flareStreams) n += s.left;
+    return n;
+  }
+
   /**
-   * A flares module's press: `count` flares from `shooter`'s tail, fanned over FLARE_ARC degrees centred on straight
-   * back in the wing plane and tilted FLARE_TILT up. The player's throws as many as the pool has room for, and sheds
-   * every latched leech; an elite's (an enemy's or a wingman's) throws all or none, and only while FLARE_RESERVE slots
-   * stay free for the player's. Throwing flares is no weapon fire: a running cloak holds. Returns how many were thrown.
+   * A flares module's press: `count` flares queued to leave `shooter`'s tail one after another (see releaseFlares).
+   * The player's queues as many as the pool has room for, counting those still queued; an elite's (an enemy's or a
+   * wingman's) queues all or none, and only while FLARE_RESERVE slots stay free for the player's. Throwing flares is no
+   * weapon fire: a running cloak holds. Returns how many were queued.
    */
   function throwFlares(shooter, st, count = st.count) {
     const owner = ownerOf(shooter);
-    if (owner !== 'player' && sim.flares.max - sim.flares.activeCount - count < FLARE_RESERVE) return 0;
+    const room = sim.flares.max - sim.flares.activeCount - queuedFlares();
+    const n = owner !== 'player' ? (room - count < FLARE_RESERVE ? 0 : count) : Math.min(count, room);
+    if (n <= 0) return 0;
+    flareStreams.push({ shooter, st, owner, left: n, sent: 0, next: 0 });
     const f = shooter.flight;
+    emit({ type: 'flares', id: shooter.id, owner, pos: forwardOf(f.quaternion, new Vector3()).multiplyScalar(-shooter.radius).add(f.position), count: n });
+    return n;
+  }
+
+  /**
+   * Each queued press releases a flare at once and then one every FLARE_STAGGER, until its count is out. A flare leaves
+   * the tail at FLARE_THROW, straight back but FLARE_SPLAY to the left and the right in turn and FLARE_TILT up, to fly
+   * at up to FLARE_SPEED. A press whose shooter is gone releases no more.
+   */
+  function releaseFlares(dt) {
+    let keep = 0;
+    for (const s of flareStreams) {
+      if (!s.shooter.alive || s.shooter.stun > 0) continue; // gone, or stunned (an EMP ends a press)
+      for (; s.left > 0 && s.next <= 1e-9; s.next += FLARE_STAGGER) {
+        if (releaseFlare(s)) {
+          s.left--;
+          s.sent++;
+        } else s.left = 0; // no room after all: the press is spent
+      }
+      s.next -= dt;
+      if (s.left > 0) flareStreams[keep++] = s;
+    }
+    flareStreams.length = keep;
+  }
+
+  /** One flare of press `s` out of its shooter's tail; null when the pool is full. */
+  function releaseFlare(s) {
+    const shooter = s.shooter, f = shooter.flight;
     forwardOf(f.quaternion, _fwd);
     rightOf(f.quaternion, _right);
     upOf(f.quaternion, _up);
     _from.copy(_fwd).multiplyScalar(-shooter.radius).add(f.position);
-    const tilt = FLARE_TILT * DEG;
-    let thrown = 0;
-    for (let i = 0; i < count; i++) {
-      const a = count > 1 ? (i / (count - 1) - 0.5) * FLARE_ARC * DEG : 0;
-      _dir.copy(_fwd).multiplyScalar(-Math.cos(a)).addScaledVector(_right, Math.sin(a)).multiplyScalar(Math.cos(tilt))
-        .addScaledVector(_up, Math.sin(tilt)).multiplyScalar(FLARE_THROW);
-      if (!sim.flares.spawn({ pos: _from, vel: _dir, life: st.burn, lure: st.lure, owner })) break;
-      thrown++;
-    }
-    if (thrown === 0) return 0;
-    emit({ type: 'flares', id: shooter.id, owner, pos: _from.clone(), count: thrown });
-    if (shooter === player) for (const e of sim.enemies) if (e.alive && e.role === 'leech' && e.ai.mode === 'latched') shed(e, 0); // unstunned, so the flares lure it at once
-    return thrown;
-  }
-
-  /**
-   * A flare is gone: `soaked` when a shot went off on it, else it burnt out. The missiles it lured are spent with it:
-   * each pops harmlessly where it is, so none comes back for the side it was thrown against.
-   */
-  function flareOut(fl, soaked) {
-    emit({ type: 'flareOut', pos: fl.flight.position.clone(), soaked });
-    sim.flares.kill(fl);
-    sim.ordnance.forEachActive((o) => {
-      if (!o.lured || o.targetId !== fl.id) return;
-      emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
-      sim.ordnance.kill(o);
+    const a = (s.sent % 2 === 0 ? 1 : -1) * FLARE_SPLAY * DEG, tilt = FLARE_TILT * DEG;
+    _dir.copy(_fwd).multiplyScalar(-Math.cos(a)).addScaledVector(_right, Math.sin(a)).multiplyScalar(Math.cos(tilt))
+      .addScaledVector(_up, Math.sin(tilt)).multiplyScalar(FLARE_THROW);
+    return sim.flares.spawn({
+      pos: _from, vel: _dir, life: s.st.burn, owner: s.owner, from: shooter, seek: s.st.seek,
+      speed: FLARE_SPEED, accel: FLARE_ACCEL, turnRate: FLARE_TURN,
     });
   }
 
-  /** The first of your side's burning flares (yours or the wing's) the segment p0→p1 passes within `reach` of, or null. */
-  function flareOn(p0, p1, reach) {
+  /** A flare is gone: `soaked` when it met something (or a shot went off on it), else it burnt out. */
+  function flareOut(fl, soaked) {
+    emit({ type: 'flareOut', pos: fl.flight.position.clone(), soaked });
+    sim.flares.kill(fl);
+  }
+
+  /**
+   * The first burning flare of the other side's from a shot of `owner`'s (see rivals) whose path this step passes
+   * within `reach` of the shot's path p0→p1 over the same step (both taken as straight lines), or null: a head-on
+   * meeting between steps still counts.
+   */
+  function flareOn(p0, p1, reach, owner) {
     let hit = null;
     sim.flares.forEachAlive((fl) => {
-      if (!hit && fl.owner !== 'enemy' && segmentSphereHit(p0, p1, fl.flight.position, reach) !== null) hit = fl;
+      if (hit || !rivals(fl.owner, owner)) return;
+      _rel0.copy(p0).sub(fl.prev);
+      _rel1.copy(p1).sub(fl.flight.position);
+      if (segmentSphereHit(_rel0, _rel1, ORIGIN, reach) !== null) hit = fl;
     });
     return hit;
   }
 
-  /** The nearest burning flare of the other side's from `owner` (see rivals) whose lure radius reaches `pos`, or null. */
-  function nearestLure(pos, owner) {
-    let best = null, bestD = Infinity;
-    sim.flares.forEachAlive((fl) => {
-      if (!rivals(fl.owner, owner)) return;
-      const d = fl.flight.position.distanceTo(pos);
-      if (d <= fl.lure && d < bestD) { best = fl; bestD = d; }
-    });
-    return best;
+  /** A creature that threatens the player, for your side's flares (yours and the wing's) to meet: a leech (latched or coming), a spore, a running needlefin not yet past. */
+  const threatens = (e) => targetable(e) && (e.role === 'leech' || e.role === 'spore'
+    || (e.role === 'needlefin' && e.ai.shoal?.mode === 'run' && !e.ai.past));
+  /** Is `o` a missile of the other side's (see rivals) homing on flare `fl`'s thrower. */
+  const missileThreat = (o, fl) => o.active && o.kind === 'missile' && rivals(o.owner, fl.owner) && fl.from !== null
+    && o.target === fl.from && o.targetId === fl.fromId;
+  /**
+   * Is `t` fair game for flare `fl`'s strike: for your side's (yours or a wingman's), a targetable enemy off the ground
+   * and out of a storm; for an enemy elite's, the player while seen, or a live wingman.
+   */
+  const strikeable = (fl, t) => (fl.owner !== 'enemy'
+    ? targetable(t) && !t.grounded && !stormy(t.flight.position)
+    : t === player ? player.alive && !player.unseen : t.alive);
+  /** Does `fl` still hold its target: a missile threat still live and on its thrower, a creature still a threat, a strike target still fair game. */
+  function holds(fl) {
+    const t = fl.target;
+    if (!t) return false;
+    if (!t.flight) return t.serial === fl.targetId && missileThreat(t, fl);
+    if (t.id !== fl.targetId) return false;
+    return fl.threat ? fl.owner !== 'enemy' && threatens(t) : strikeable(fl, t);
+  }
+  /** How many live flares hold `t` as their threat. */
+  function takers(t) {
+    taking.t = t;
+    taking.n = 0;
+    sim.flares.forEachAlive(countTaker);
+    return taking.n;
+  }
+  const taking = { t: null, n: 0 }; // takers' count (a fixed function and record: nothing allocated per call)
+  function countTaker(fl) {
+    if (fl.threat && fl.target === taking.t) taking.n++;
+  }
+  /** Flare `fl` flies at `t` (a missile, known by its serial, or a ship, by its id), as a threat or a strike. */
+  function aimAt(fl, t, threat) {
+    fl.target = t;
+    fl.targetId = t.flight ? t.id : t.serial;
+    fl.threat = threat;
   }
 
+  const _missiles = []; // this step's live homing missiles, for the flares
   /**
-   * Every homing missile not yet lured, inside the lure radius of a flare of the other side's (an enemy missile yours
-   * or the wing's, yours and the wing's an enemy elite's), turns for the nearest such flare.
+   * The flares pick what to fly at, before they move. A flare keeps a threat it holds. Else it takes the threat in its
+   * seek range (a missile of the other side's on its thrower; for the player's, a creature that threatens it) that the
+   * fewest flares hold, the nearest of those: so flares spread over the threats and double up only once each is held.
+   * With none, it strikes: it keeps a target it holds, or takes the nearest fair one in its seek range. Each homes on
+   * its target's lead point; one with nothing slows.
    */
-  function lureMissiles() {
+  function aimFlares() {
     if (sim.flares.activeCount === 0) return;
-    sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'missile' || o.lured) return;
-      const best = nearestLure(o.pos, o.owner);
-      if (!best) return;
-      o.target = best;
-      o.targetId = best.id;
-      o.lured = true;
-    });
+    _missiles.length = 0;
+    sim.ordnance.forEachActive(gatherMissile);
+    sim.flares.forEachAlive(dropLost);
+    sim.flares.forEachAlive(aimFlare);
+  }
+  function gatherMissile(o) {
+    if (o.kind === 'missile' && o.target) _missiles.push(o);
+  }
+  /** A flare that no longer holds its target lets it go. */
+  function dropLost(fl) {
+    if (holds(fl)) return;
+    fl.target = null;
+    fl.targetId = -1;
+    fl.threat = false;
+  }
+  /** One flare's pick (see aimFlares), and its goal: its target's lead point. */
+  function aimFlare(fl) {
+    if (!fl.threat) pickThreat(fl);
+    else {
+      const others = takers(fl.target) - 1;
+      if (others > 0) pickThreat(fl, others); // sharing it: move to one fewer others hold
+    }
+    if (!fl.target) pickStrike(fl);
+    const t = fl.target;
+    fl.homing = t !== null;
+    if (!t) return;
+    const at = t.flight ? t.flight.position : t.pos, vel = t.flight ? t.flight.velocity : t.vel;
+    if (!leadTarget(fl.flight.position, at, vel, fl.speed, fl.goal)) fl.goal.copy(at);
   }
 
-  /** The creatures a flare lures: spores, and leeches not latched on. */
-  const lurable = (e) => e.alive && (e.role === 'spore' || e.role === 'needlefin' || (e.role === 'leech' && e.ai.mode !== 'latched'));
-  /** The flare creature `e` is lured to while it burns, or null (gone, or its slot reused by a later flare). */
-  const lureOf = (e) => (e.ai.lure?.alive && e.ai.lure.id === e.ai.lureId ? e.ai.lure : null);
-
-  /**
-   * Before the enemies decide, each step: a creature's lure ends with its flare, and a lurable creature not lured,
-   * inside a flare's lure radius (yours or the wing's), turns for the nearest such flare. One whose flare is gone comes
-   * back for the player.
-   */
-  function lureCreatures() {
-    for (const e of sim.enemies) {
-      if (!lurable(e)) continue;
-      e.ai.lure = lureOf(e) ?? (sim.flares.activeCount > 0 ? nearestLure(e.flight.position, 'enemy') : null);
-      e.ai.lureId = e.ai.lure?.id ?? 0;
+  /** The threat `fl` should take, if any in its seek range: the fewest-held, then the nearest. */
+  function pickThreat(fl, below = Infinity) {
+    pick.best = null;
+    pick.n = Infinity;
+    pick.d = Infinity;
+    for (const o of _missiles) if (missileThreat(o, fl)) consider(fl, o, o.pos);
+    if (fl.owner !== 'enemy') for (const e of sim.enemies) if (threatens(e)) consider(fl, e, e.flight.position);
+    if (pick.best && pick.n < below) aimAt(fl, pick.best, true);
+  }
+  const pick = { best: null, n: Infinity, d: Infinity }; // pickThreat's best so far
+  function consider(fl, t, at) {
+    const d = at.distanceTo(fl.flight.position);
+    if (d > fl.seek) return;
+    const n = takers(t);
+    if (n < pick.n || (n === pick.n && d < pick.d)) {
+      pick.best = t;
+      pick.n = n;
+      pick.d = d;
     }
   }
 
-  /** A lured creature that reaches its flare burns on it, as a kill of the flare's thrower's (yours or the wing's), and the flare goes. */
-  function burnOnLure(e) {
-    const fl = lureOf(e);
-    if (!fl || e.flight.position.distanceTo(fl.flight.position) > e.radius + FLARE_TOUCH) return false;
-    destroy(e, credit(fl.owner));
-    flareOut(fl, true);
-    return true;
+  /** The nearest fair strike target in `fl`'s seek range, if any. */
+  function pickStrike(fl) {
+    let best = null, bestD = Infinity;
+    for (const t of foesOf(fl.owner)) {
+      if (!strikeable(fl, t)) continue;
+      const d = t.flight.position.distanceTo(fl.flight.position);
+      if (d <= fl.seek && d < bestD) { best = t; bestD = d; } // the first of equally near ones, as pickThreat
+    }
+    if (best) aimAt(fl, best, false);
   }
 
-  /** An enemy missile or mine that touches one of your side's flares (yours or a wingman's) goes off on it (a mine with its blast as usual), and the flare goes. */
+  /**
+   * A flare whose path this step passes within a ship target's radius plus FLARE_TOUCH meets it (a missile it meets in
+   * soakOrdnance): a latched leech is shed first, then the ship takes FLARE_DAMAGE (an elite's or a wingman's flare's
+   * times its kit's damage scale; see kitDamage), credited to the flare's side, and the flare goes.
+   */
+  function meetFlares() {
+    sim.flares.forEachAlive((fl) => {
+      const t = fl.target;
+      if (!t?.flight || !t.alive) return;
+      if (segmentSphereHit(fl.prev, fl.flight.position, t.flight.position, t.radius + FLARE_TOUCH) === null) return;
+      if (fl.threat && t.role === 'leech' && t.ai.mode === 'latched') shed(t);
+      const at = fl.flight.position.clone();
+      hurt(t, FLARE_DAMAGE * (fl.owner === 'player' ? 1 : kitDamage(fl.from)), at, _w.copy(fl.prev).sub(t.flight.position).normalize(), credit(fl.owner), null, fl.fromId);
+      flareOut(fl, true);
+    });
+  }
+
+  /**
+   * A missile that touches a flare of the other side's goes off on it harmlessly, as does an enemy mine that touches one
+   * of your side's (with its blast as usual), and the flare goes.
+   */
   function soakOrdnance() {
     if (sim.flares.activeCount === 0) return;
     sim.ordnance.forEachActive((o) => {
-      if (o.owner !== 'enemy' || (o.kind !== 'missile' && o.kind !== 'mine')) return;
-      const fl = o.kind === 'mine' ? flareOn(o.pos, o.pos, FLARE_TOUCH) : flareOn(o.prev, o.pos, FLARE_TOUCH);
+      if (o.kind !== 'missile' && !(o.kind === 'mine' && o.owner === 'enemy')) return;
+      const fl = flareOn(o.prev, o.pos, FLARE_TOUCH, o.owner);
       if (!fl) return;
       if (o.kind === 'mine') burst(o, fl.flight.position, 'mine');
       else {
@@ -1206,23 +1322,30 @@ export function createSim({
     if (sim.flares.activeCount === 0) return;
     sim.projectiles.forEachActive((b) => {
       if (b.owner !== 'enemy') return;
-      const fl = flareOn(b.prev, b.pos, FLARE_TOUCH + b.radius);
+      const fl = flareOn(b.prev, b.pos, FLARE_TOUCH + b.radius, b.owner);
       if (!fl) return;
       sim.projectiles.kill(b);
       flareOut(fl, true);
     });
   }
 
-  /** The flares drift and burn; over a surface none sinks below FLARE_LIFT above the ground. */
+  /**
+   * The flares: queued ones come out, each picks its target, they fly and burn (over a surface none sinks below
+   * FLARE_LIFT above the ground), and those that reach a ship meet it.
+   */
   function stepFlares(dt) {
+    releaseFlares(dt);
+    aimFlares();
     sim.flares.step(dt, (fl) => flareOut(fl, false));
-    if (!terrain) return;
-    sim.flares.forEachAlive((fl) => {
-      const p = fl.flight.position, floor = terrain.surfaceAt(p.x, p.z) + FLARE_LIFT;
-      if (p.y >= floor) return;
-      p.y = floor;
-      if (fl.flight.velocity.y < 0) fl.flight.velocity.y = 0;
-    });
+    if (terrain) {
+      sim.flares.forEachAlive((fl) => {
+        const p = fl.flight.position, floor = terrain.surfaceAt(p.x, p.z) + FLARE_LIFT;
+        if (p.y >= floor) return;
+        p.y = floor;
+        if (fl.flight.velocity.y < 0) fl.flight.velocity.y = 0;
+      });
+    }
+    meetFlares();
   }
 
   /** The player fired a weapon: a running cloak breaks (its cooldown starts). */
@@ -2299,14 +2422,13 @@ export function createSim({
   }
 
   /**
-   * Is one of the other side's homing missiles (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, not
-   * lured away, within `reach(missile)` of it.
+   * Is one of the other side's homing missiles (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, within `reach(missile)` of it.
    */
   function missileOn(e, reach) {
     const side = ownerOf(e);
     let on = false;
     sim.ordnance.forEachActive((o) => {
-      if (!on && rivals(o.owner, side) && o.kind === 'missile' && !o.lured && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
+      if (!on && rivals(o.owner, side) && o.kind === 'missile' && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
     });
     return on;
   }
@@ -2852,12 +2974,11 @@ export function createSim({
     for (const e of sim.enemies) {
       if (!e.alive) continue;
       const touching = (gap) => player.alive && e.flight.position.distanceTo(p.position) < player.radius + e.radius + gap;
-      if (lurable(e) && burnOnLure(e)) continue;
       if (e.role === 'leech') {
         const ai = e.ai;
         ai.cooldown = Math.max(0, ai.cooldown - dt);
         if (ai.mode !== 'latched') {
-          if (ai.cooldown > 0 || e.stun > 0 || riders >= LEECH_MAX || player.unseen || lureOf(e) || !touching(LATCH_GAP)) continue;
+          if (ai.cooldown > 0 || e.stun > 0 || riders >= LEECH_MAX || player.unseen || !touching(LATCH_GAP)) continue;
           ai.mode = 'latched';
           ai.shake = 0;
           ai.offset.set(rng.range(-0.4, 0.4), 0.55, rng.range(0.15, 0.6)).multiplyScalar(player.radius);
@@ -2879,7 +3000,7 @@ export function createSim({
         } else if (e.ai.life <= 0) destroy(e, null);
       } else if (e.role === 'needlefin') {
         const s = e.ai.shoal;
-        if (s.mode === 'run' && !e.ai.lure && e.ai.nipped !== s.run && touching(FIN_GAP)) { // once a run, flying on
+        if (s.mode === 'run' && e.ai.nipped !== s.run && touching(FIN_GAP)) { // once a run, flying on
           e.ai.nipped = s.run;
           hurt(player, FIN_NIP * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), null);
         }
@@ -2921,13 +3042,13 @@ export function createSim({
     }
   }
 
-  /** A leech comes off: flung away from the hull, stunned for `stun`, and unable to latch again for RELATCH. */
-  function shed(e, stun = SHED_STUN) {
+  /** A leech comes off: flung away from the hull, stunned for SHED_STUN, and unable to latch again for RELATCH. */
+  function shed(e) {
     const p = player.flight;
     const out = _w.copy(e.ai.offset).applyQuaternion(p.quaternion).normalize();
     e.ai.mode = 'seek';
     e.ai.cooldown = RELATCH;
-    e.stun = Math.max(e.stun, stun);
+    e.stun = Math.max(e.stun, SHED_STUN);
     e.flight.position.copy(p.position).addScaledVector(out, player.radius + e.radius + LATCH_GAP + 1);
     e.flight.velocity.copy(p.velocity).addScaledVector(out, SHED_SPEED);
     emit({ type: 'leechShed', id: e.id });
@@ -3928,7 +4049,7 @@ export function createSim({
     sim.ordnance.forEachActive((o) => {
       if (o.owner === 'enemy' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o);
     });
-    sim.flares.forEachAlive((fl) => { if (fl.owner === 'enemy' && fl.flight.position.distanceTo(c) <= st.radius) flareOut(fl, true); }); // the missiles they lured pop with them
+    sim.flares.forEachAlive((fl) => { if (fl.owner === 'enemy' && fl.flight.position.distanceTo(c) <= st.radius) flareOut(fl, true); });
     emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner });
   }
 
@@ -4083,9 +4204,7 @@ export function createSim({
    * plus MISSILE_FUSE; flak shells burst beside the first foe they pass within their fuse; armed mines blow for a foe
    * within their fuse. Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
    * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
-   * side's (yours and the wing's) stops at a standing dome, as its bolts do. A missile a flare lured has no foe left:
-   * an enemy one goes off on your side's flare (see soakOrdnance) or with it, yours or the wing's with the enemy
-   * elite's flare that took it.
+   * side's (yours and the wing's) stops at a standing dome, as its bolts do.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
@@ -4100,7 +4219,7 @@ export function createSim({
         return;
       }
       const td = stop ? stop.t : null;
-      for (const e of o.lured ? NONE : foesOf(o.owner)) {
+      for (const e of foesOf(o.owner)) {
         if (!e.alive) continue;
         const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
         if (t === null || (td !== null && t >= td)) continue;
@@ -4198,7 +4317,6 @@ export function createSim({
     if (sim.boss) countFighters(sim.boss);
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
     player.stormed = stormy(player.flight.position);
-    lureCreatures();
     const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
     const wingmenControls = sim.wing.map((w) => {
       think(w, sim, wingRng, dt);
@@ -4274,7 +4392,6 @@ export function createSim({
     soakBolts();
     collideBolts();
     sim.ordnance.step(dt, expireOrdnance);
-    lureMissiles();
     soakOrdnance();
     collideOrdnance();
     detonateRammers();

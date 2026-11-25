@@ -458,15 +458,18 @@ test("an elite's overdrive runs with its enemy in reach ahead, and fires its gun
   assert.ok(Math.abs(a.w.kit.primary.shot.period * statsFor('overdrive', 3).rateMul - period) < 1e-9);
 });
 
-test("an elite throws flares at an enemy missile closing on it, and the missile goes for them", () => {
+test("an elite throws flares at an enemy missile closing on it, and they fly out and meet it", () => {
   const a = armed({ module: 'flares' }, { foes: [] });
   const m = a.sim.ordnance.spawn({
-    kind: 'missile', pos: new Vector3(0, 0, -160), vel: new Vector3(0, 0, 95), damage: 18, life: 6, turnRate: 1.2, speed: 95,
+    kind: 'missile', pos: new Vector3(0, 0, -260), vel: new Vector3(0, 0, 95), damage: 18, life: 6, turnRate: 1.2, speed: 95,
     target: a.w, targetId: a.w.id, owner: 'enemy', source: -1,
-  });
-  const events = fly(a, 1);
+  }); // 200 off the wingman's nose: its flares leave its tail and turn back to meet it
+  const hull = a.w.dmg.hull + a.w.dmg.shield;
+  const events = fly(a, 3);
   assert.ok(events.some((ev) => ev.type === 'flares' && ev.owner === 'wing' && ev.id === a.w.id));
-  assert.ok(m.lured, 'the missile took a flare');
+  assert.ok(!m.active, 'the missile is still flying');
+  assert.ok(events.some((ev) => ev.type === 'ordnanceHit' && ev.targetId === null), 'no flare met it');
+  assert.equal(a.w.dmg.hull + a.w.dmg.shield, hull, 'the missile hit the wingman');
 });
 
 test("an elite's nova shield bursts as it breaks, hurting the enemies by it and never you", () => {
@@ -485,7 +488,20 @@ test("an elite's nova shield bursts as it breaks, hurting the enemies by it and 
   assert.equal(a.sim.player.dmg.shield, a.sim.player.dmg.shieldMax);
 });
 
-test("an enemy elite's flares answer a wing missile on it as they do yours", () => {
+test("a wingman's flare never stops your missile", () => {
+  const a = armed({ module: 'flares' });
+  const [e] = a.es;
+  const m = a.sim.ordnance.spawn({
+    kind: 'missile', pos: new Vector3(0, 0, -100), vel: new Vector3(0, 0, -140), damage: 45, life: 6, turnRate: 2.5, speed: 140,
+    target: e, targetId: e.id, owner: 'player', source: -1,
+  });
+  const fl = a.sim.flares.spawn({ pos: new Vector3(0, 0, -110), vel: new Vector3(), life: 5, owner: 'wing', from: a.w });
+  fly(a, 0.2);
+  assert.ok(fl.alive, "your missile went off on the wingman's flare");
+  assert.ok(m.active && m.owner === 'player', 'your missile stopped');
+});
+
+test("an enemy elite's flares meet a wing missile on it as they do yours", () => {
   const sim = arena();
   hold(sim.player, [0, 0, 0]);
   const e = sim.spawnEnemy('strafer', new Vector3(0, 0, -400));
@@ -494,13 +510,15 @@ test("an enemy elite's flares answer a wing missile on it as they do yours", () 
     kind: 'missile', pos: new Vector3(0, 0, -250), vel: new Vector3(0, 0, -140), damage: 30, life: 6, turnRate: 2.5, speed: 140,
     target: e, targetId: e.id, owner: 'wing', source: -1,
   });
-  const events = run(sim, 0.6, () => {
+  const hull = e.dmg.hull + e.dmg.shield;
+  const events = run(sim, 2, () => {
     hold(sim.player, [0, 0, 0]);
     hold(e, [0, 0, -400]);
     return controls(sim);
   });
   assert.ok(events.some((ev) => ev.type === 'flares' && ev.owner === 'enemy'));
-  assert.ok(m.lured || !m.active, 'the wing missile went for the flares');
+  assert.ok(events.some((ev) => ev.type === 'ordnanceHit' && ev.targetId === null), 'no flare met the wing missile');
+  assert.equal(e.dmg.hull + e.dmg.shield, hull, 'the wing missile hit it');
 });
 
 test("an enemy elite's EMP wipes your side's shots in it, the wing's too", () => {

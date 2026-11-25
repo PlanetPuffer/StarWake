@@ -307,7 +307,7 @@ test('each burning flare glows, and its smoke is laid by time: 30 or 240 frames 
   const smokeAt = (fps) => {
     const scene = new Group(), fx = createEffects(scene), pool = createFlares(8);
     const view = createFlaresView(scene, fx, pool.max);
-    for (let i = 0; i < 3; i++) pool.spawn({ pos: new Vector3(i * 10, 0, 0), vel: new Vector3(), life: 10, lure: 0 });
+    for (let i = 0; i < 3; i++) pool.spawn({ pos: new Vector3(i * 10, 0, 0), vel: new Vector3(), life: 10 });
     for (let k = 0; k < fps; k++) view.sync(pool, 1 / fps, k / fps);
     return { smoke: fx.liveSmoke, glowing: view.glowing };
   };
@@ -320,7 +320,7 @@ test('each burning flare glows, and its smoke is laid by time: 30 or 240 frames 
 test('a burnt-out flare stops glowing', () => {
   const scene = new Group(), pool = createFlares(4);
   const view = createFlaresView(scene, createEffects(scene), pool.max);
-  const f = pool.spawn({ pos: new Vector3(), vel: new Vector3(), life: 10, lure: 0 });
+  const f = pool.spawn({ pos: new Vector3(), vel: new Vector3(), life: 10 });
   view.sync(pool, 1 / 60, 0);
   assert.equal(view.glowing, 1);
   pool.kill(f);

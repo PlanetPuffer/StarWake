@@ -579,12 +579,6 @@ function closeOn(ship, sim, point, velocity, params, avoidWeight) {
   return { ...steer(ship, sim, _desired.normalize(), avoidWeight), throttle: throttleFor(f, params, speed), boost: false, fire: false };
 }
 
-/** A creature lured by a flare (the world sets `ai.lure`, and burns it there) makes for the flare. */
-const toLure = (ship, sim, avoidWeight) => {
-  const fl = ship.ai.lure.flight;
-  return closeOn(ship, sim, fl.position, fl.velocity, ROLE_STATS[ship.role].flight, avoidWeight);
-};
-
 /**
  * A sniper holds a station well ahead of the player and off to one side, then aims: its aim swings after the
  * player with a lag, locks for the last LOCK_TIME, and the beam fires along it (`act`: `cue` when a charge
@@ -1024,11 +1018,10 @@ function seek(ship, sim, avoidWeight) {
 
 /**
  * A leech flies straight at the player; the world latches it on contact and pins it while it rides. With LEECH_MAX
- * already latched it waits LEECH_WAIT off. Lured by a flare, it makes for the flare instead.
+ * already latched it waits LEECH_WAIT off.
  */
 function leech(ship, sim) {
   if (ship.ai.mode === 'latched') return HOLD;
-  if (ship.ai.lure) return toLure(ship, sim, 0.5);
   const riders = sim.enemies.filter((e) => e.alive && e.role === 'leech' && e.ai.mode === 'latched').length;
   if (riders < LEECH_MAX) return seek(ship, sim, 0.5);
   const t = target(sim);
@@ -1176,11 +1169,9 @@ function ringPlace(s, sim, slot, spread, out) {
  * A needlefin flies with its shoal (see stepShoal): circling, to its own place on the ring (see ringPlace); bunching,
  * to the shoal's place itself with the others, so the ball draws tight as it turns; running, leaving the ball
  * RUN_STAGGER after the fin before it and boosting at the player until it is close and past them, then straight on.
- * Lured by a flare it leaves the shoal for it.
  */
 function needlefin(ship, sim, dt) {
   const ai = ship.ai, s = ai.shoal, f = ship.flight, params = ROLE_STATS.needlefin.flight;
-  if (ai.lure) return toLure(ship, sim, 0.3);
   stepShoal(s, sim, dt);
   const ball = () => flyTo(ship, sim, ringPlace(s, sim, 0, 0, _c), params, 0.3);
   if (s.mode === 'run') {
@@ -1368,14 +1359,14 @@ function roleState(role, rng) {
   if (role === 'battery') return { timer: rng.range(2, 4) };
   if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };
   if (role === 'relay') return { flash: 0 };
-  if (role === 'needlefin') return { shoal: null, slot: 0, nipped: -1, run: -1, past: false, lure: null, lureId: 0 }; // the world joins it to its shoal
+  if (role === 'needlefin') return { shoal: null, slot: 0, nipped: -1, run: -1, past: false }; // the world joins it to its shoal
   if (role === 'tender') return { timer: rng.range(1, 2) };
   if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1) };
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: 0 }; // turned along `track` to `target` since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4) };
-  if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3(), lure: null, lureId: 0 };
+  if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3() };
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
-  if (role === 'spore') return { life: SPORE_LIFE, lure: null, lureId: 0 };
+  if (role === 'spore') return { life: SPORE_LIFE };
   if (role === 'mimic') return { mode: 'dormant', timer: MIMIC_SLEEP, axis: randomUnit(rng, new Vector3()) };
   if (role === 'barbshell') return { mode: 'shut', timer: SHELL_EVERY, perch: null };
   if (role === 'veilwing') return { mode: 'glide', timer: VEIL_EVERY, shown: 0, side: rng.chance(0.5) ? 1 : -1, past: false, struck: false };
@@ -1387,7 +1378,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,
-  leech, needlefin, jelly, spore: (ship, sim) => (ship.ai.lure ? toLure(ship, sim, 0.3) : seek(ship, sim, 0.3)), mimic, veilwing, barbshell,
+  leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
@@ -1459,13 +1450,10 @@ export function pullUp(ship, sim, c, { params, goal, floats = false }) {
 
 /**
  * What a free ship flies to, for its pull-up, with how near its path must pass to count as meeting it and the least
- * clearance kept chasing it: a lured creature's flare (its path ends where it passes nearest the flare, hit or miss: it
- * turns for the flare and never flies on past it; no clearance, since it must reach the flare to burn), else a wingman it
- * has for its quarry or the living player (met when the hulls touch; LOW_CLEARANCE); null when the player is dead.
+ * clearance kept chasing it: a wingman it has for its quarry or the living player (met when the hulls touch;
+ * LOW_CLEARANCE); null when the player is dead.
  */
 function goalOf(ship, sim) {
-  const fl = ship.ai.lure;
-  if (fl) return { position: fl.flight.position, reach: Infinity, floor: 0 };
   const w = wingQuarry(ship);
   if (w) return { position: w.flight.position, reach: w.radius, floor: LOW_CLEARANCE };
   const p = sim.player;

@@ -286,7 +286,7 @@ test('no salvo in phase 1; from phase 2 a salvo of three homing missiles every `
   assert.ok(BOSS_PHASES.dreadnought[2].salvo < BOSS_PHASES.dreadnought[1].salvo, 'faster in phase 3');
 });
 
-test("a salvo's missiles take a flare, as any enemy missile's", () => {
+test("a salvo's missiles are met by flares, as any enemy missile's", () => {
   const { sim, boss, hold } = beamArena();
   boss.phase = 2;
   boss.ai.salvo = DT / 2;
@@ -295,9 +295,13 @@ test("a salvo's missiles take a flare, as any enemy missile's", () => {
   sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.owner === 'enemy') missiles.push(o); });
   assert.equal(missiles.length, 3);
   const home = sim.player.flight.position;
-  sim.flares.spawn({ pos: home.clone().add(new Vector3(0, -40, -60)), vel: new Vector3(), life: 6, lure: 250 });
-  fly(sim, hold, 2, () => { boss.ai.timer = 1e9; });
-  for (const m of missiles) assert.ok(!m.active || m.lured, 'a salvo missile ignored the flare');
+  for (const dx of [0, 4, 8]) {
+    sim.flares.spawn({ pos: home.clone().add(new Vector3(dx, -10, 0)), vel: new Vector3(), life: 8, from: sim.player, seek: 250, speed: 160, accel: 240, turnRate: 6 });
+  }
+  const ev = fly(sim, hold, 5, () => { boss.ai.timer = 1e9; });
+  for (const m of missiles) assert.ok(!m.active, 'a salvo missile is still flying');
+  assert.equal(ev.filter((e) => e.type === 'playerHit').length, 0, 'a salvo missile got past the flares');
+  assert.equal(ev.filter((e) => e.type === 'flareOut' && e.soaked).length, 3, 'three flares, three missiles');
 });
 
 test('a salvo waits while the player is beyond its reach, and goes as they come back', () => {

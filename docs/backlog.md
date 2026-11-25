@@ -141,8 +141,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Elites 2 (modules and flares) review
 - An elite's flare throw plays the player's flares sound at full volume wherever the elite is; like the ace's repair and overdrive, it should fall off with distance.
-- In stepKitModule the module is still named `sup` (from the support item it replaced); rename it `mod`. `missileOn` checks `!o.lured` though a lured missile's target is no longer the elite, so the check is redundant but harmless.
-- Test gaps: no test that a stunned EMP elite holds its answer, or that an elite's throw sheds no leech latched on the player.
+- In stepKitModule the module is still named `sup` (from the support item it replaced); rename it `mod`.
+- Test gaps: no test that a stunned EMP elite holds its answer.
 
 ## Elites 3 (lone elites) review
 - Kits are drawn in wave order from one `kits` stream, so a lone elite in an early wave changes the twist wave's and the ace's kits for the same seed. Reproducible within a build; a fork per group would make each kit independent.
@@ -352,3 +352,15 @@ it), and add new deferred findings here in the PR that defers them.
 - Tests cover the freighter against bolts and a rammer only; missiles, mines, flak and a nova reach it through the
   same `foesOf`, untested on it.
 - The spec's body still says 500/100 for the freighter's hull and shield; the Built notes say 220/60.
+
+## Flares redesign
+
+- Flares stay off the radar. A striking elite flare comes at you like a small missile but shows only in the world;
+  decide whether the radar (or the missile warning) should show one striking you.
+- A press when a missile is 100 u or less from dead ahead (about 1 s out) is too late: the flares leave the tail and
+  cannot turn back in time (met from 120 u, with `FLARE_TURN` 6). Releasing a flare toward its threat, not
+  straight back, would close it, but changes the look of the release.
+- Test gaps: the player's last resort skipping a target in a sandstorm, and an elite's flare holding off a stormed
+  (not cloaked) player, are untested; only the ground-target and cloak cases are.
+- `takers` counts every live flare for each candidate threat (flares² × threats a step). It is cheap at 32 flares,
+  but a per-step count kept as flares take and drop threats would make it linear.

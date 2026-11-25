@@ -1,4 +1,4 @@
-// The needlefin shoal: six small fins that circle, bunch and stream through you; flares lure and burn them.
+// The needlefin shoal: six small fins that circle, bunch and stream through you; flares meet and burn them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -110,18 +110,17 @@ test('a shoal of one fin still bunches and runs, so it never stalls a wave', () 
   assert.ok(seen.has('run'));
 });
 
-test('a flare lures fins out of the shoal and burns one for each flare, as kills; the rest keep with the shoal', () => {
+test('a flare meets a running fin as a threat and burns it, as a kill; the rest fly on', () => {
   const sim = ringed();
   const fins = shoalAt(sim, 120);
-  const nearest = fins[0].flight.position.clone();
-  const fl = sim.flares.spawn({ pos: nearest.clone().add(new Vector3(30, 0, 0)), vel: new Vector3(), life: 8, lure: 250 });
+  fins[0].ai.shoal.mode = 'run';
+  const fl = sim.flares.spawn({ pos: fins[0].flight.position.clone().add(new Vector3(30, 0, 0)), vel: new Vector3(), life: 8, from: sim.player, seek: 250, speed: 160, accel: 240, turnRate: 4 });
   sim.step(DT, controls(sim));
-  assert.ok(fins.some((f) => f.ai.lure === fl), 'no fin lured');
-  hold(sim, 6);
-  assert.ok(!fl.alive, 'the flare never burned');
+  assert.ok(fl.threat && fins.includes(fl.target), 'the flare took no running fin as a threat');
+  hold(sim, 3);
+  assert.ok(!fl.alive, 'the flare never met it');
   assert.equal(fins.filter((f) => !f.alive).length, 1, 'one flare, one fin');
   assert.equal(sim.defeated.needlefin, 1);
-  assert.ok(fins.filter((f) => f.alive).every((f) => f.ai.lure === null), 'a fin still chases a burnt flare');
 });
 
 test("a fin is drawn from the needlefin's plan at radius 1, so it fills its collision sphere as a ship does; amber Creatures", async () => {
@@ -201,24 +200,6 @@ test('a run streams through a still player in a line: fins reach and nip you, on
     for (const l of lost) assert.ok(l >= 3 * nip - 1e-6 && l <= SHOAL_SIZE * nip + 1e-6, `seed ${seed}: a run took ${l} (${nip} a nip)`);
     assert.ok(long > 2 * wide, `seed ${seed}: the run is ${long.toFixed(0)} long and ${wide.toFixed(0)} wide`);
   }
-});
-
-test('a fin lured off leaves the shoal and does not nip on a run', () => {
-  const sim = ringed(4, 3, false);
-  const fins = shoalAt(sim);
-  const shoal = fins[0].ai.shoal;
-  const far = sim.player.flight.position.clone().add(new Vector3(0, 400, 0));
-  const fl = sim.flares.spawn({ pos: far, vel: new Vector3(), life: 30, lure: 5 });
-  const lured = fins[5];
-  hold(sim, 2, () => { lured.ai.lure = fl; lured.ai.lureId = fl.id; });
-  assert.ok(lured.flight.position.distanceTo(fins[0].flight.position) > 60, 'a lured fin kept with the shoal');
-  shoal.mode = 'run';
-  shoal.timer = SHOAL_RUN;
-  for (const f of fins.slice(0, 5)) f.alive = false;
-  sim.player.dmg.shield = 0;
-  const before = health(sim);
-  hold(sim, 0.3, () => { lured.ai.lure = fl; lured.ai.lureId = fl.id; lured.flight.position.copy(sim.player.flight.position); });
-  assert.equal(health(sim), before);
 });
 
 test('room is counted whole: a fin left of a shoal takes a ship\'s room, and the director holds a shoal until two are free', () => {
