@@ -237,6 +237,7 @@ const lobScale = (o) => (isLob(o) ? ACID_LOB.size : 1);
 const shootReach = (o) => SHOOT_REACH[o.kind] * lobScale(o);
 export const SNIPE_DAMAGE = 30; // a sniper's beam (times the sector's damage scale)…
 const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
+const RAIL_SHOVE = 40;         // a rail shot shoves the player it hurts this fast along its line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
 const TOWER_DAMAGE = 34;       // …and its beam burns a ship on it once a shot for this (times the sector's damage scale),
 const TOWER_BEAM = 2;          // within its radius plus this of the line
@@ -798,6 +799,10 @@ export function createSim({
       const s = standStructure(i, piece);
       rebuildObstacleGrid();
       return s;
+    },
+    /** Ship `ship` fires a rail shot of `spec`'s numbers from `from` along `dir` now (see fireRail). */
+    fireRail(ship, from, dir, spec) {
+      fireRail(ship, from, dir, spec);
     },
     /** Ship `ship` sends a shockwave of `wave`'s numbers now (see emitWave). */
     emitWave(ship, wave) {
@@ -3002,6 +3007,25 @@ export function createSim({
     if (t === null) return;
     ai.burned = true;
     hurt(player, BEAM_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), null);
+  }
+
+  /**
+   * A rail shot (see the Ironmaw's railgun; `spec` is `{ reach, width, damage }`): a line from `from` along `dir` (a
+   * unit vector) out to `reach`, or to the first rock, hulk, prop or body on it, which it does not cut. It hurts a
+   * player within `width` of it (past their radius) once, for `damage` times the damage scale, shoving them along it
+   * at RAIL_SHOVE, and shows as a heavy beam.
+   */
+  function fireRail(ship, from, dir, spec) {
+    _to.copy(dir).multiplyScalar(spec.reach).add(from);
+    if (hitsTerrain(from, _to, _v)) _to.copy(_v);
+    if (player.alive) {
+      const t = segmentSphereHit(from, _to, player.flight.position, player.radius * HIT_SCALE + spec.width);
+      if (t !== null) {
+        player.flight.velocity.addScaledVector(dir, RAIL_SHOVE); // before the hurt (see the mimic's bite)
+        hurt(player, spec.damage * sim.difficulty.damage, _w.copy(from).lerp(_to, t), dir.clone().negate(), null, null, ship.id);
+      }
+    }
+    emit({ type: 'beam', from: from.clone(), to: _to.clone(), owner: 'enemy', heavy: true });
   }
 
   /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */

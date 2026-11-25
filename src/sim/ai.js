@@ -384,11 +384,8 @@ const _across = new Vector3();
  * target's place then. A target that isn't turning gets the straight lead (see leadTarget); null when it can't be met.
  */
 export function leadCurve(shooterPos, targetPos, targetVel, targetAccel, speed, out) {
-  const v2 = targetVel.lengthSq();
-  if (v2 > 1e-6) _spin.crossVectors(targetVel, targetAccel).divideScalar(v2); // the velocity's turn: its axis, at its rate
-  const w = v2 > 1e-6 ? _spin.length() : 0;
+  const w = turnRate(targetVel, targetAccel);
   if (w < 1e-6) return leadTarget(shooterPos, targetPos, targetVel, speed, out);
-  _across.crossVectors(_spin, targetVel).divideScalar(w); // the way it turns toward, as fast as it flies
   let lo = 0, hi = 0;
   for (let t = CURVE_SCAN; t <= CURVE_HORIZON + 1e-9; t += CURVE_SCAN) {
     if (curveShort(shooterPos, targetPos, targetVel, w, speed, t, out) <= 0) { hi = t; break; }
@@ -401,6 +398,28 @@ export function leadCurve(shooterPos, targetPos, targetVel, targetAccel, speed, 
     else lo = mid;
   }
   return curveAt(targetPos, targetVel, w, hi, out);
+}
+
+/**
+ * How fast (radians a second) a target's velocity `vel` is turning under its acceleration `accel`, setting
+ * `_across` to the way it turns toward, as fast as it flies (0, and `_across` left, when it isn't turning).
+ */
+function turnRate(vel, accel) {
+  const v2 = vel.lengthSq();
+  if (v2 <= 1e-6) return 0;
+  _spin.crossVectors(vel, accel).divideScalar(v2); // the velocity's turn: its axis, at its rate
+  const w = _spin.length();
+  if (w >= 1e-6) _across.crossVectors(_spin, vel).divideScalar(w);
+  return w;
+}
+
+/**
+ * Where a target at `pos` flying at `vel` and turning under `accel` (as leadCurve reads it) will be `t` from now,
+ * into `out`: along its circle, or straight on when it isn't turning. A rail locks its aim on this (see the Ironmaw).
+ */
+export function curveAhead(pos, vel, accel, t, out) {
+  const w = turnRate(vel, accel);
+  return w < 1e-6 ? out.copy(pos).addScaledVector(vel, t) : curveAt(pos, vel, w, t, out);
 }
 
 /** Where a target turning at `w` (toward _across) is `t` from now, into `out`. */
