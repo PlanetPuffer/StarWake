@@ -157,6 +157,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 @keyframes supply-flash { from { filter: brightness(2.2) drop-shadow(0 0 8px var(--hud)); } }
 .supply { display: flex; align-items: center; gap: 4px; opacity: 0.55; }
 .supply.selected { opacity: 1; }
+.supply.out { opacity: 0.3; }
+.supply.out .supply-icon { fill: var(--hud-dim); }
+.supply.out .supply-count { color: var(--hud-dim); }
 .supply::before { content: attr(data-key); min-width: 7px; font-family: var(--font-mono); font-size: 11px; color: var(--hud); }
 .supply-dial { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--hud-dim); border-radius: 4px; }
 .supply.selected .supply-dial { border-color: var(--ink); box-shadow: 0 0 10px var(--hud); }

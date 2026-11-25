@@ -33,9 +33,9 @@ test('a kind not carried has room while a kind slot is free; with every slot tak
 
 test('adding one raises a carried kind in place, and a new kind joins at the end', () => {
   const c = carry(['repairkit', 1], ['scanner', 2]);
-  addOne(c, 'scanner');
+  addOne(c, 'scanner', caps);
   assert.deepEqual(c, carry(['repairkit', 1], ['scanner', 3]));
-  addOne(c, 'overcharge');
+  addOne(c, 'overcharge', caps);
   assert.deepEqual(c, carry(['repairkit', 1], ['scanner', 3], ['overcharge', 1]));
 });
 

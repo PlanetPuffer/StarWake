@@ -148,15 +148,15 @@ test('R steps through the kinds carried and wraps; one kind, or none, stays put'
   assert.equal(none.player.pick, 0);
 });
 
-test('using the last of a kind frees its slot, and the selection moves on to the next kind', () => {
+test('using the last of a kind keeps it at 0, and the selection moves on to the next kind with one left', () => {
   const sim = carrying([['repairkit', 1], ['scanner', 1], ['overcharge', 1]]);
   sim.player.pick = 1;
   useOne(sim);
-  assert.deepEqual(counts(sim), [['repairkit', 1], ['overcharge', 1]]);
-  assert.equal(sim.player.pick, 1, 'the next kind slides into the selection');
+  assert.deepEqual(counts(sim), [['repairkit', 1], ['scanner', 0], ['overcharge', 1]]);
+  assert.equal(sim.player.pick, 2, 'on to the next kind');
   useOne(sim);
-  assert.deepEqual(counts(sim), [['repairkit', 1]]);
-  assert.equal(sim.player.pick, 0, 'the last kind used: the selection wraps to the first');
+  assert.deepEqual(counts(sim), [['repairkit', 1], ['scanner', 0], ['overcharge', 0]]);
+  assert.equal(sim.player.pick, 0, 'round to the first, past the empty scanner');
 });
 
 test('a sector takes the run carry as its own copy, with its selection; a later leg goes on with what runs', () => {

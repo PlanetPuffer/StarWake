@@ -299,7 +299,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer') {
     sectorScore: 0, // the score when this sector began, so its twist's reward counts the whole sector
     twistCredits: 0, // credits twists have paid: rewards of cleared sectors, and bounties
     rescueCredits: 0, // credits saved freighters have paid (see distress.js)
-    consumables: copyCarry(consumables), // carried now, `[{ id, count }]`, a kind only while one is left
+    consumables: copyCarry(consumables), // carried now, `[{ id, count }]`, a kind run out at 0
     pick: 0,       // the selected one, an index into `consumables`
     took: Object.fromEntries(consumables.map(({ id, count }) => [id, count])), // what the run took from the stock at launch
     stowed: {},    // consumables collected with no room in the carry, `{ [id]: count }`, for the stock when the run banks
@@ -426,7 +426,7 @@ export function sectorOptions(run, { biome = null } = {}) {
  */
 function bankStock(stock, took, left, stowed) {
   const next = addDefeats(stock, stowed);
-  for (const [id, count] of Object.entries(took)) next[id] -= count;
+  for (const [id, count] of Object.entries(took)) next[id] = (next[id] ?? 0) - count;
   for (const { id, count } of left) next[id] = (next[id] ?? 0) + count;
   return Object.fromEntries(Object.entries(next).filter(([, count]) => count > 0));
 }

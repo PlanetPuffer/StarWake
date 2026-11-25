@@ -318,13 +318,13 @@ export function shipStats(progress, id = progress.ship) {
 }
 
 /**
- * What a run launched now carries: for each kind slot the ship has, in order, the loadout's kind if you hold one of it,
- * as many as you hold up to the ship's cap of each (`[{ id, count }]`). The stock is not touched: the run banks what
+ * What a run launched now carries: for each kind slot the ship has, in order, the loadout's kind, as many as you hold
+ * up to the ship's cap of each (`[{ id, count }]`), a kind you hold none of at 0 so the HUD shows it out. The stock is not touched: the run banks what
  * it took and what is left when it ends (see run.js endRun).
  */
 export function launchCarry(progress, loadout) {
   const { kinds, each } = shipStats(progress).carry;
   return mergeLoadout(loadout).consumables.slice(0, kinds)
-    .filter((id) => id !== null && (progress.stock[id] ?? 0) > 0)
-    .map((id) => ({ id, count: Math.min(each, progress.stock[id]) }));
+    .filter((id) => id !== null)
+    .map((id) => ({ id, count: Math.min(each, progress.stock[id] ?? 0) }));
 }

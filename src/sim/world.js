@@ -1458,9 +1458,9 @@ export function createSim({
   };
 
   /**
-   * The consumables' timers run down; then, alive, R's press selects the next kind carried and F's uses the selected
-   * one: its effect at once and one spent, or, when it would change nothing (or nothing is carried), a refusal that
-   * spends nothing. Each press comes once (see input.js), so holding F uses one.
+   * The consumables' timers run down; then, alive, R's press selects the next kind with one left and F's uses the
+   * selected one: its effect at once and one spent, or, when it would change nothing (or nothing is carried, or the
+   * selected kind is out), a refusal that spends nothing. Each press comes once (see input.js), so holding F uses one.
    */
   function stepConsumables(controls, dt) {
     player.overcharge = Math.max(0, player.overcharge - dt);
@@ -1469,7 +1469,7 @@ export function createSim({
     if (controls.nextConsumable) player.pick = nextPick(player.consumables, player.pick);
     if (!controls.useConsumable) return;
     const c = player.consumables[player.pick];
-    const reason = c ? CONSUMABLES[c.id].refused() : 'none';
+    const reason = !c ? 'none' : c.count === 0 ? 'out' : CONSUMABLES[c.id].refused();
     if (reason) {
       emit({ type: 'consumableRefused', id: c?.id ?? null, reason });
       return;
@@ -2307,15 +2307,16 @@ export function createSim({
 
   /**
    * One consumable of `id` for the player: into the carry when it has room under the ship's caps (see consumables.js
-   * carryRefusal), a kind not carried at the end; otherwise stowed, for the stock when the run banks. A drop is never
-   * wasted. True when it was stowed.
+   * carryRefusal and addOne), the selection moving onto it when the selected kind is out; otherwise stowed, for the
+   * stock when the run banks. A drop is never wasted. True when it was stowed.
    */
   function supply(id) {
     if (carryRefusal(player.consumables, id, ship.carry)) {
       sim.stowed[id] = (sim.stowed[id] ?? 0) + 1;
       return true;
     }
-    addOne(player.consumables, id);
+    addOne(player.consumables, id, ship.carry);
+    player.pick = cleanPick(player.consumables, player.pick);
     return false;
   }
 

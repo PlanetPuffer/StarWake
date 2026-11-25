@@ -8,8 +8,8 @@
 // closes onto the seeker's target, paint marks for the swarm and a charge ring
 // for the lance. Modules (Q/E) get a row above it: an icon per module with its
 // cooldown sweep and the seconds left; the screen edge goes cool blue while cloaked.
-// Consumables get a row beside the modules: an icon per kind carried with its count,
-// the selected one keyed F (R switches). A scanner pulse sweeps a ring out and marks
+// Consumables get a row beside the modules: an icon per kind carried with its count, greyed at 0,
+// the selected one keyed F (R switches, when another kind has one left). A scanner pulse sweeps a ring out and marks
 // every enemy while it runs, hidden ones dashed. An enemy lock on you blinks LOCK with a chevron on the locker; a
 // missile homing on you blinks MISSILE with its time to impact, a diamond on it and an edge arrow, until it is gone.
 // The wing gets an azure chevron with its callsign over each wingman, an ally edge arrow off screen, and a roster at
@@ -181,9 +181,11 @@ export const MODULE_ICONS = {
   flares: 'M4 1 L8 6 L12 1 L8 3.5 Z M1.2 11 A1.8 1.8 0 1 0 4.8 11 A1.8 1.8 0 1 0 1.2 11 Z M6.2 13.5 A1.8 1.8 0 1 0 9.8 13.5 A1.8 1.8 0 1 0 6.2 13.5 Z M11.2 11 A1.8 1.8 0 1 0 14.8 11 A1.8 1.8 0 1 0 11.2 11 Z',
 };
 
-/** One row per consumable kind carried, in carry order: its id, name, count and whether F uses it. */
+/** One row per consumable kind carried, in carry order: its id, name, count, whether it is out and whether F uses it. */
 export function consumableRows(player) {
-  return player.consumables.map((c, i) => ({ id: c.id, name: ITEMS[c.id].name.toUpperCase(), count: c.count, selected: i === player.pick }));
+  return player.consumables.map((c, i) => ({
+    id: c.id, name: ITEMS[c.id].name.toUpperCase(), count: c.count, out: c.count === 0, selected: i === player.pick,
+  }));
 }
 
 /** What the consumables row is built from; it is rebuilt only when this changes (counts and the selection are drawn every frame). */
@@ -209,8 +211,8 @@ const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'S
 
 /** The message a consumable's use or refusal shows: what it gave (hull, shield, or the seconds it runs), or why not. */
 export function consumableText(ev) {
-  if (ev.type === 'consumableRefused') return REFUSALS[ev.reason];
-  const name = ITEMS[ev.id].name.toUpperCase();
+  const name = ev.id ? ITEMS[ev.id].name.toUpperCase() : '';
+  if (ev.type === 'consumableRefused') return ev.reason === 'out' ? `${name} · NONE LEFT` : REFUSALS[ev.reason];
   if (ev.id === 'repairkit') return `${name} · +${Math.round(ev.amount)} HULL`;
   if (ev.id === 'shieldcell') return `${name} · +${Math.round(ev.amount)} SHIELD`;
   if (ev.id === 'beacon') return `WING ON STATION · ${Math.round(ev.amount)} S`;
@@ -772,6 +774,7 @@ export function createHud(root) {
 
   let shownSupplies = '';
   let supplyUi = [];
+  let supplyNext = null;
   function updateSupplies(player) {
     const rows = consumableRows(player);
     const layout = consumableLayout(rows);
@@ -786,11 +789,13 @@ export function createHud(root) {
         svg('path', { d: CONSUMABLE_ICONS[r.id] }, icon);
         return { cell, count: el('span', 'supply-count', cell) };
       });
-      if (rows.length > 1) el('span', 'supply-next', supplyBar, NEXT_KEY.slice(3)); // R switches, when there is a choice
+      supplyNext = rows.length > 1 ? el('span', 'supply-next', supplyBar, NEXT_KEY.slice(3)) : null;
     }
+    if (supplyNext) supplyNext.hidden = rows.filter((r) => !r.out).length < 2; // R switches, when there is a choice
     rows.forEach((r, i) => {
       const ui = supplyUi[i];
       ui.cell.classList.toggle('selected', r.selected);
+      ui.cell.classList.toggle('out', r.out);
       ui.cell.dataset.key = r.selected ? USE_KEY.slice(3) : '';
       ui.count.textContent = `×${r.count}`;
     });

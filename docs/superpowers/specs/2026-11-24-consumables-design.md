@@ -151,11 +151,14 @@ pause, or the dock. A refused use spends nothing and says why in a short message
   design lands every ship carries 3 kinds of 3.
 - **What you carry is chosen in the Loadout tab:** a Consumables row with one kind slot per kind you may carry, each
   showing how many you hold. Each ship's loadout keeps its own kinds (the ships design gives every ship its own
-  loadout). A kind chosen with none held is not carried. *(My call)*
-- **A kind slot is taken only while its kind has at least one left.** The run's carry is a count per kind, at most
-  the kind cap of kinds, each kept only while it has at least one. Using the last one of a kind frees its slot, so the
-  warp shop or a pickup can bring in a new kind. *(My call: otherwise a run launched with three kinds could never try
-  a fourth.)*
+  loadout). A kind chosen with none held is carried at 0, so the HUD shows it out. *(Owner, after PR 4: the bar must
+  show all the time; it was "not carried")*
+- **A kind used up keeps its place at 0.** The run's carry is a count per kind, at most the kind cap of kinds; the HUD
+  greys a kind at 0, and R and the selection after a use skip it (with every kind out the selection stays put, and F
+  says the kind has none left). A pickup or a purchase of it brings it back. A kind not carried joins at the end while
+  a kind slot is free, else takes the place of the first kind that is out, so a run launched with three kinds can still
+  try a fourth. *(Owner, after PR 4: the bar vanished once its kinds ran out, in that sector and every one after; it
+  was "a kind slot is taken only while its kind has at least one left")*
 - **At launch** the run takes up to the cap of each chosen kind from your stock. **Unused ones stay yours:** when the
   run banks, whatever is left goes back to the stock, dying included. *(Owner)*
 - **Nothing is saved until the run banks,** as with credits today: closing the page banks the run (`pagehide` →
@@ -322,7 +325,8 @@ Still the designer's calls:
    them targetable, and leaves boss parts hidden.
 3. **A use that would do nothing is refused and not spent.**
 4. **What you carry is chosen per ship in the Loadout tab,** fixed for the run except through the warp shop and
-   pickups; a kind whose last one is used frees its slot.
+   pickups; a kind whose last one is used stays on the bar at 0, and a new kind takes its place only when no kind slot
+   is free.
    - **The decoy overrides** every other quarry within 800, while you cloak too.
    - **Three offers** in the warp shop while the list has fewer than six kinds.
 5. **Nothing is saved until the run banks,** so a crash leaves the stock as it was at launch.
