@@ -302,11 +302,6 @@ const SHAKE_TIME = 0.5;        // seconds of boost that throw a leech off…
 const SHED_SPEED = 50;         // …flung away this fast,
 const SHED_STUN = 1.5;         // …stunned this long,
 const RELATCH = 4;             // …and unable to latch again for this long
-const RING_MAX = 110;          // a jelly's shock ring grows to this radius…
-const RING_SPEED = 70;         // …at this speed,
-export const RING_DAMAGE = 12; // …hitting once (times the damage scale) as it passes within the ship's radius plus RING_BAND,
-const RING_BAND = 3;
-const RING_SHOVE = 35;         // …and shoving it outward this fast
 export const BROOD = 3;        // a jelly bursts into this many spores…
 const BROOD_SPEED = 25;        // …thrown out this fast
 const BROOD_RISE = 1.5;        // a ground target's brood is thrown up, within asin(1 / 1.5) (about 42°) of the sky's up
@@ -641,7 +636,7 @@ export function createSim({
     decoy: null, // a thrown decoy while it is out (see throwDecoy): shaped like a ship for the missiles' homing, never a foe
     loadout: armed,
     enemies: [],
-    rings: [],          // the jellies' shock rings: { center, r, hit }
+    rings: [],          // the shockwaves' shells: { center, r, hit, ...its wave } (see emitWave)
     player: makeShip('player', flown.plan, flown.palette, playerParams, null, startPoint, new Quaternion()),
     sector: sector ? sector.number : null,
     stage, // the leg of a planet sector (space, surface, orbit), or null
@@ -803,6 +798,10 @@ export function createSim({
       const s = standStructure(i, piece);
       rebuildObstacleGrid();
       return s;
+    },
+    /** Ship `ship` sends a shockwave of `wave`'s numbers now (see emitWave). */
+    emitWave(ship, wave) {
+      emitWave(ship, wave);
     },
     /** The boss's phase follows its hull, as after a hit: a new phase is announced and sheds what it sheds. */
     updateBossPhase() {
@@ -3330,10 +3329,7 @@ export function createSim({
     brood: (ship) => {
       if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },
-    pulse: (ship) => {
-      sim.rings.push({ center: ship.flight.position.clone(), r: 0, hit: false });
-      emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: RING_MAX, speed: RING_SPEED });
-    },
+    pulse: (ship) => emitWave(ship, ROLE_STATS[ship.role].wave),
   };
 
   /** An enemy's shield refills, but one with a `shieldFrom` (a ringfort's) only while one of those parts stands. */
@@ -3479,20 +3475,40 @@ export function createSim({
     emit({ type: 'mimicWake', id: e.id, pos: e.flight.position.clone() });
   }
 
-  /** The jellies' shock rings grow; each hits the player once as its shell passes them, shoving them outward. */
+  /** Ship `ship` sends a shockwave of `wave`'s numbers (see JELLY_WAVE in ai.js) out from where it is. */
+  function emitWave(ship, wave) {
+    sim.rings.push({ ...wave, center: ship.flight.position.clone(), r: 0, hit: false });
+    emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: wave.max, speed: wave.speed });
+  }
+
+  /**
+   * The shockwaves grow, each at its own speed to its own reach. Each hits the player once as its shell passes them
+   * (within their radius plus its band), shoving them outward; one that discharges sets off every missile its shell
+   * passes this step, of either side: it goes off there, hurting nothing.
+   */
   function stepRings(dt) {
     const p = player.flight;
     for (const ring of sim.rings) {
-      ring.r += RING_SPEED * dt;
+      const inner = ring.r - ring.band;
+      ring.r += ring.speed * dt;
+      if (ring.discharge) {
+        sim.ordnance.forEachActive((o) => {
+          if (o.kind !== 'missile') return;
+          const d = o.pos.distanceTo(ring.center);
+          if (d < inner || d > ring.r + ring.band) return;
+          emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
+          sim.ordnance.kill(o);
+        });
+      }
       if (ring.hit || !player.alive) continue;
       const d = p.position.distanceTo(ring.center);
-      if (Math.abs(d - ring.r) > player.radius + RING_BAND) continue;
+      if (Math.abs(d - ring.r) > player.radius + ring.band) continue;
       ring.hit = true;
       const out = _w.copy(p.position).sub(ring.center).normalize();
-      p.velocity.addScaledVector(out, RING_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
-      hurt(player, RING_DAMAGE * sim.difficulty.damage, null, out.clone().negate(), null);
+      p.velocity.addScaledVector(out, ring.shove); // before the hurt: a nova it sets off reuses the scratch vectors
+      hurt(player, ring.damage * sim.difficulty.damage, null, out.clone().negate(), null);
     }
-    sim.rings = sim.rings.filter((ring) => ring.r < RING_MAX);
+    sim.rings = sim.rings.filter((ring) => ring.r < ring.max);
   }
 
   /**

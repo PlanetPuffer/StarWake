@@ -20,7 +20,16 @@ import {
   BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, phaseOf,
 } from './boss.js';
 
-// `class`: what a role is to the player's weapons (see matchups.js). `big`: a penetration missile's breach on it
+/**
+ * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
+ * within their radius plus `band`, for `damage` (times the damage scale) and shoving them outward at `shove`; with
+ * `discharge`, every missile its shell passes goes off there, harmlessly. This is the jelly's, which the ringfort's
+ * core pulses too.
+ */
+export const JELLY_WAVE = Object.freeze({ max: 110, speed: 70, damage: 12, shove: 35, band: 3, discharge: false });
+
+// `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
+// (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed` and `spread` (degrees): a role whose bolts fly faster or truer
 // than the tuning's enemy bolt.
 export const ROLE_STATS = {
@@ -82,7 +91,7 @@ export const ROLE_STATS = {
   // ring stops there, for it never breaks and passes nothing on, `relay` 0, and it is never a target), turrets riding
   // them, and shield pylons (its guards) that keep its core's shield refilling (`shieldFrom`, at `regenRate`).
   ringfort: {
-    class: 'structure', big: true, hull: 1500, shield: 200, fireInterval: Infinity, regenRate: 10, shieldFrom: 'pylon',
+    class: 'structure', big: true, hull: 1500, shield: 200, fireInterval: Infinity, regenRate: 10, shieldFrom: 'pylon', wave: JELLY_WAVE,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 6, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
   },
   ring: { class: 'structure', hull: 1, shield: 0, fireInterval: Infinity, relay: 0, untargeted: true, flight: FLIGHT_DEFAULTS },
@@ -102,7 +111,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 115, minSpeed: 10, accel: 70, pitchRate: 2.4, yawRate: 2.2, rollRate: 3.0, alignRate: 3.5 },
   },
   jelly: {
-    class: 'creature', hull: 70, shield: 0, fireInterval: Infinity, brood: 'spore', creature: true,
+    class: 'creature', hull: 70, shield: 0, fireInterval: Infinity, brood: 'spore', creature: true, wave: JELLY_WAVE,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 22, minSpeed: 0, accel: 10, pitchRate: 0.8, yawRate: 0.8, rollRate: 1.0, alignRate: 1.0 },
   },
   spore: {
@@ -1147,6 +1156,25 @@ function aimFortCannon(ship, sim, dt) {
 
 /** How lit a ringfort's firing cannon's muzzle is: from 0 at CORE_FLAK.tell before its next shell, to 1 as it fires. */
 export const cannonGlow = (ship) => Math.min(1, Math.max(0, 1 - ship.ai.cannon / CORE_FLAK.tell));
+
+/**
+ * A shockwave emitter's clock (`ai.pulse`; its `pulse` is `{ every, tell }`), run a step: true when it pulses now,
+ * its clock then set to `every`. It runs while it `may` pulse; otherwise it holds no lower than `tell`, so its glow
+ * comes only before a pulse it will send (the ringfort's sowing rule).
+ */
+export function pulseClock(ai, pulse, may, dt) {
+  if (!may) {
+    ai.pulse = Math.max(ai.pulse - dt, pulse.tell);
+    return false;
+  }
+  ai.pulse -= dt;
+  if (ai.pulse > 0) return false;
+  ai.pulse = pulse.every;
+  return true;
+}
+
+/** How lit an emitter is before its pulse: from 0 at its `tell` off to 1 as it pulses. */
+export const pulseGlow = (ai, pulse) => Math.min(1, Math.max(0, 1 - ai.pulse / pulse.tell));
 
 /**
  * Whether a ringfort's next shell of mines is due this step, in a phase that sows: its clock runs while fewer than

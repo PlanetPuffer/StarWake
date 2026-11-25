@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
-  AIM_TIME, FRIGATE_RELOAD, JELLY_PULSE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RUN_UP, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
+  AIM_TIME, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RUN_UP, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
   SHOAL_TELL, SNIPER_REST, SPORE_LIFE,
 } from '../src/sim/ai.js';
 import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
-  BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RING_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
+  BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
 import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, bossSoak, cost, groupCost, sectorWaves } from './curvekit.js';
 
@@ -74,7 +74,7 @@ test("the threat table is the sim's own numbers: a cycle's damage over the cycle
     minelayer: ((ENEMY_MINE.damage * Math.ceil(LAY_TIME / MINE_GAP)) / (LAY_TIME + RUN_UP)) * LANDS.mine, // the first mine as the lay starts
     frigate: ((2 * ENEMY_MISSILE.damage) / mid(FRIGATE_RELOAD)) * LANDS.missile,
     leech: LEECH_DRAIN * LANDS.latch,
-    jelly: (RING_DAMAGE / JELLY_PULSE) * LANDS.ring,
+    jelly: (JELLY_WAVE.damage / JELLY_PULSE) * LANDS.ring,
     spore: (SPORE_DAMAGE / (SPORE_LIFE / 2)) * LANDS.contact,
     mimic: (BITE_DAMAGE / (MIMIC_GAP + LUNGE_TIME)) * LANDS.contact,
   };
