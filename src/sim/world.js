@@ -2491,27 +2491,27 @@ export function createSim({
    * Each then waits out its cooldown. A nova shield re-arms once it is full again.
    */
   function stepKitModule(e, prey, dt) {
-    const kit = e.kit, sup = kit.module;
+    const kit = e.kit, mod = kit.module;
     if (kit.shield === 'nova' && !kit.novaArmed && e.dmg.shield >= e.dmg.shieldMax) kit.novaArmed = true;
-    if (sup?.id === 'flares') stepFlareModule(e, sup, dt);
-    if (!sup || (sup.id !== 'repair' && sup.id !== 'overdrive')) return;
-    sup.cooldown = Math.max(0, sup.cooldown - dt);
-    if (sup.active > 0) {
-      const run = Math.min(dt, sup.active);
-      if (sup.id === 'repair') {
+    if (mod?.id === 'flares') stepFlareModule(e, mod, dt);
+    if (!mod || (mod.id !== 'repair' && mod.id !== 'overdrive')) return;
+    mod.cooldown = Math.max(0, mod.cooldown - dt);
+    if (mod.active > 0) {
+      const run = Math.min(dt, mod.active);
+      if (mod.id === 'repair') {
         const d = e.dmg;
-        d.hull = Math.min(d.hullMax, d.hull + ((sup.stats.amount / tuning.playerHull) * d.hullMax * run) / sup.stats.duration);
+        d.hull = Math.min(d.hullMax, d.hull + ((mod.stats.amount / tuning.playerHull) * d.hullMax * run) / mod.stats.duration);
       }
-      sup.active -= run;
-      if (sup.active <= 0) emit({ type: 'kitModule', id: e.id, item: sup.id, on: false });
+      mod.active -= run;
+      if (mod.active <= 0) emit({ type: 'kitModule', id: e.id, item: mod.id, on: false });
       return;
     }
-    if (sup.cooldown > 0) return;
-    const start = sup.id === 'repair' ? e.dmg.hull <= REPAIR_AT * e.dmg.hullMax : prey !== null && inSight(e, prey, OVERDRIVE_RANGE, SEEK_CONE);
+    if (mod.cooldown > 0) return;
+    const start = mod.id === 'repair' ? e.dmg.hull <= REPAIR_AT * e.dmg.hullMax : prey !== null && inSight(e, prey, OVERDRIVE_RANGE, SEEK_CONE);
     if (!start) return;
-    sup.active = sup.stats.duration;
-    sup.cooldown = sup.stats.duration + sup.stats.cooldown;
-    emit({ type: 'kitModule', id: e.id, item: sup.id, on: true, pos: e.flight.position.clone() });
+    mod.active = mod.stats.duration;
+    mod.cooldown = mod.stats.duration + mod.stats.cooldown;
+    emit({ type: 'kitModule', id: e.id, item: mod.id, on: true, pos: e.flight.position.clone() });
   }
 
   /**

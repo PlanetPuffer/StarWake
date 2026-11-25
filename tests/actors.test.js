@@ -86,3 +86,128 @@ test('dispose leaves nothing under the root', () => {
   actors.dispose();
   assert.deepEqual(root.children.map((c) => c.type), []);
 });
+
+/** The EMP wind-up rings drawn this frame under `root`. */
+const windRings = (root) => {
+  const out = [];
+  root.traverse((o) => { if (o.name === 'empWindRing' && o.visible) out.push(o); });
+  return out;
+};
+
+/** A shielder with an EMP kit 80 ahead of the player, held there facing them. */
+function empElite(sim) {
+  const p = sim.player.flight;
+  const e = sim.spawnEnemy('shielder', p.position.clone().add(new THREE.Vector3(0, 0, -80)));
+  sim.armKit(e, { primary: null, secondaries: ['emp'], level: 1 });
+  const hold = () => {
+    p.velocity.set(0, 0, 0);
+    e.flight.position.copy(p.position).add(new THREE.Vector3(0, 0, -80));
+    e.flight.velocity.set(0, 0, 0);
+  };
+  return { e, hold };
+}
+
+/** Step and draw until `done()`, or `seconds` pass; the time reached. */
+function until(sim, actors, root, hold, done, seconds, t0 = 0) {
+  let t = t0;
+  for (let i = 0; i < Math.round(seconds / DT) && !done(); i++) {
+    hold();
+    step(sim, actors);
+    t += DT;
+    frame(actors, t);
+  }
+  return t;
+}
+
+test("an elite's EMP wind-up ring is drawn on the elite as it moves, grows toward its reach, and goes if the elite dies mid-wind", () => {
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  const { e, hold } = empElite(sim);
+  frame(actors, 0);
+  let t = until(sim, actors, root, hold, () => e.kit.empWind > 0, 2);
+  assert.ok(e.kit.empWind > 0, 'it never wound up');
+  t = until(sim, actors, root, hold, () => e.kit.empWind < 0.7, 1, t);
+  e.flight.position.add(new THREE.Vector3(30, 0, 0)); // it moves mid-wind: the ring goes with it
+  t = until(sim, actors, root, () => {}, () => false, DT, t);
+  let rings = windRings(root);
+  assert.equal(rings.length, 1, 'one ring while it winds');
+  assert.ok(rings[0].position.distanceTo(actors.poseOf(e).position) < 1e-6, 'drawn where the elite is drawn');
+  const early = rings[0].scale.x;
+  t = until(sim, actors, root, () => {}, () => e.kit.empWind < 0.3, 1, t);
+  rings = windRings(root);
+  assert.equal(rings.length, 1);
+  assert.ok(rings[0].scale.x > early, 'it grows');
+  assert.ok(rings[0].scale.x <= e.kit.secondaries[0].stats.radius + 1e-6, 'within its reach');
+  e.alive = false;
+  e.dmg.dead = true;
+  until(sim, actors, root, () => {}, () => false, 2 * DT, t);
+  assert.equal(windRings(root).length, 0, 'the ring stays after the elite died');
+  actors.dispose();
+});
+
+test('an EMP wind-up called off (the elite stunned) takes its ring with it', () => {
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  const { e, hold } = empElite(sim);
+  frame(actors, 0);
+  let t = until(sim, actors, root, hold, () => e.kit.empWind > 0, 2);
+  t = until(sim, actors, root, hold, () => false, 0.2, t);
+  assert.equal(windRings(root).length, 1);
+  e.stun = 3;
+  until(sim, actors, root, hold, () => false, 2 * DT, t);
+  assert.equal(windRings(root).length, 0);
+  actors.dispose();
+});
+
+/** Every call to `mesh.userData[name]` from now on, by its arguments. */
+function spy(mesh, name) {
+  const calls = [];
+  const real = mesh.userData[name];
+  mesh.userData[name] = (...args) => { calls.push(args); return real(...args); };
+  return calls;
+}
+
+test("an elite's overdrive glows its guns hot while it runs and puts them back as built once it ends", () => {
+  const sim = arena();
+  const actors = createActors(sim, new THREE.Group());
+  const e = sim.spawnEnemy('strafer', new THREE.Vector3(0, 0, -300));
+  sim.armKit(e, { primary: null, secondaries: [], module: 'overdrive', level: 1 });
+  frame(actors, 0);
+  const mesh = actors.meshOf(e);
+  const glow = spy(mesh, 'setGlow'), heat = spy(mesh, 'setHeat');
+  e.kit.module.active = 1;
+  frame(actors, DT);
+  assert.ok(glow.length === 1 && glow[0][0] > 0.5, `hot: ${JSON.stringify(glow)}`);
+  assert.deepEqual(heat, [[1]], 'its fins heat with it');
+  e.kit.module.active = 0;
+  frame(actors, 2 * DT);
+  assert.deepEqual(glow.at(-1), [0], 'its guns are not put back');
+  assert.deepEqual(heat.at(-1), [0]);
+  frame(actors, 3 * DT);
+  assert.equal(glow.length, 2, 'a cold elite is left alone after');
+  actors.dispose();
+});
+
+test("a nova elite's rim flickers only while its armed shield is low and still up", () => {
+  const sim = arena();
+  const actors = createActors(sim, new THREE.Group());
+  const e = sim.spawnEnemy('strafer', new THREE.Vector3(0, 0, -300));
+  e.ace = 'VEX';
+  sim.armKit(e, { primary: null, secondaries: [], shield: 'nova', level: 1 });
+  frame(actors, 0);
+  const elite = spy(actors.meshOf(e), 'setElite');
+  const d = e.dmg;
+  const flicker = (shield, armed = true) => {
+    d.shield = shield;
+    e.kit.novaArmed = armed;
+    frame(actors, DT);
+    return elite.at(-1)[1];
+  };
+  assert.equal(flicker(d.shieldMax), false, 'full');
+  assert.equal(flicker(0.2 * d.shieldMax), true, 'low');
+  assert.equal(flicker(0), false, 'broken');
+  assert.equal(flicker(0.2 * d.shieldMax, false), false, 'spent');
+  actors.dispose();
+});
