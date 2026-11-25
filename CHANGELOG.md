@@ -33,11 +33,11 @@ All notable changes to Starwake are recorded here. The format follows
 - **Each ship keeps its own upgrades, slots and loadout.** The Hull, Engines
   and Boost levels and the open secondary and module slots now belong to each
   ship you own, and so does what it carries: changing ships no longer hands the
-  new one the old one's fit. A ship you buy arrives at level 1 with one
-  secondary and one module slot. In the Shop, pick a ship's name to view it:
-  the Upgrades and Slots sections (titled with its name) and the turning ship
-  beside them are that ship's, and you can upgrade a ship you own without
-  flying it. **Your save carries over:** every ship you already own gets the
+  new one the old one's fit. A ship you buy arrives at level 1 with the slots
+  it opens with (one secondary and one module on most). In the Shop, pick a
+  ship's name to view it: the Upgrades and Slots sections (titled with its
+  name) and the turning ship beside them are that ship's, and you can upgrade
+  a ship you own without flying it. **Your save carries over:** every ship you already own gets the
   levels and slots you had bought, and the loadout you had, so nothing paid
   for is lost. Item levels stay shared. Each ship also starts recording
   mastery from the runs it flies (a point per sector cleared and per boss

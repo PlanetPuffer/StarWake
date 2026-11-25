@@ -144,11 +144,15 @@ test('the score is grouped in thousands, the combo shows from ×2, and the gate 
   assert.equal(gateText(12.2), 'GATE 12');
 });
 
-test('an empty slot key says whether the slot is still to buy or just has nothing in it', () => {
+test('an empty slot key says whether the slot is still to buy, just has nothing in it, or is past the ship', () => {
   const loadout = mergeLoadout(null); // one secondary slot open
-  assert.equal(slotHint(1, loadout), 'SLOT 2 LOCKED · BUY IT IN THE HANGAR');
-  assert.equal(slotHint(2, loadout), 'SLOT 3 LOCKED · BUY IT IN THE HANGAR');
-  assert.equal(slotHint(1, { ...loadout, secondarySlots: 2 }), 'SLOT 2 EMPTY · PICK A WEAPON IN LOADOUT');
+  assert.equal(slotHint(1, loadout, 'wayfarer'), 'SLOT 2 LOCKED · BUY IT IN THE HANGAR');
+  assert.equal(slotHint(2, loadout, 'wayfarer'), 'SLOT 3 LOCKED · BUY IT IN THE HANGAR');
+  assert.equal(slotHint(1, { ...loadout, secondarySlots: 2 }, 'wayfarer'), 'SLOT 2 EMPTY · PICK A WEAPON IN LOADOUT');
+  // key 4 on a ship that can never open a fourth slot: nothing to buy
+  assert.equal(slotHint(3, loadout, 'wayfarer'), 'THE WAYFARER HAS NO SLOT 4');
+  assert.equal(slotHint(2, { ...loadout, secondarySlots: 2 }, 'nightjar'), 'THE NIGHTJAR HAS NO SLOT 3');
+  assert.equal(slotHint(3, { ...loadout, secondarySlots: 3 }, 'mattock'), 'SLOT 4 LOCKED · BUY IT IN THE HANGAR');
 });
 
 test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED while a bay stands, and the phase marks', () => {

@@ -62,7 +62,7 @@ const percent = (v) => `${Math.round(v * 100)}%`;
  * The eight numbers the ship sheet shows, in its order: each its label, its value on a shipStats record (a multiple of
  * the stock Wayfarer's) and the tracks that raise it.
  */
-export const SHEET_STATS = [
+const SHEET_STATS = [
   { stat: 'hull', label: 'Hull', tracks: ['hull'] },
   { stat: 'shield', label: 'Shield', tracks: ['plating'] },
   { stat: 'speed', label: 'Speed', tracks: ['engines'] },
@@ -86,7 +86,7 @@ const SIGNATURE_MEASURES = {
 const measuresOf = (id) => [...SHEET_STATS.filter((row) => row.tracks.includes(id)), ...(SIGNATURE_MEASURES[id] ? [SIGNATURE_MEASURES[id]] : [])];
 
 /** `progress` with ship `ship`'s tracks set as `tracks` (`{ [id]: level }`) says, owned or not, for its numbers there. */
-export function withTracks(progress, ship, tracks) {
+function withTracks(progress, ship, tracks) {
   const record = shipRecord(progress, ship);
   return { ...progress, fleet: { ...progress.fleet, [ship]: { ...record, tracks: { ...record.tracks, ...tracks } } } };
 }

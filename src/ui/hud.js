@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { ROLE_STATS, SHOAL_SIZE, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
+import { SHIPS } from '../sim/progress.js';
 import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { BOSS_PHASES } from '../sim/boss.js';
@@ -78,9 +79,13 @@ export const RELOCK_NOTICE = 'CLICK TO LOCK THE MOUSE';
 export const CENTRE_HINT = 'BRING THE CURSOR INTO THE RING TO STEER';
 const NOTICE_SECONDS = 4; // the lock notice shows this long, then fades until it changes
 
-/** Why a number key did nothing: secondary slot `slot` (0-based) is still to buy, or open with nothing in it. */
-export function slotHint(slot, loadout) {
+/**
+ * Why a number key did nothing: secondary slot `slot` (0-based) is past what the flown `ship` can ever open, still to
+ * buy, or open with nothing in it.
+ */
+export function slotHint(slot, loadout, ship) {
   const n = slot + 1;
+  if (slot >= SHIPS[ship].slots.secondary[1]) return `THE ${SHIPS[ship].name.toUpperCase()} HAS NO SLOT ${n}`;
   return slot >= loadout.secondarySlots ? `SLOT ${n} LOCKED · BUY IT IN THE HANGAR` : `SLOT ${n} EMPTY · PICK A WEAPON IN LOADOUT`;
 }
 

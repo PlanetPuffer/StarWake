@@ -305,4 +305,14 @@ it), and add new deferred findings here in the PR that defers them.
   path down, and reacts only once the predicted gap is under the clearance, too late to climb a spire. The clearance
   test in `tests/wing.test.js` passed on seeds 4 to 7 only because of which ships the three-way draw picked; it now
   runs seeds 6, 7, 10 and 11. The fix belongs in `pullUp`: check the path the steering will fly, or allow for the
-  climb a ship can make in the time it has.
+  climb a ship can make in the time it has. The six-ship draw makes it show more often: seeds 1, 9, 12, 13 and 14
+  dip with a Wayfarer-only or three-ship wing, and 2, 4, 5 and 8 join them with six (a Nightjar wing reaches under
+  the ground on 2 and 8).
+- On a narrow window (820px or less) the Shop's sheet is the compact band: it drops the slot layout, the carry ("4
+  kinds of 4"), the signature track line and the outlines to level 5, and hovering a track card lights nothing
+  (`lightSheet` in `dock.js` looks only in the pane's sheet). Draw the full sheet's rows there, or light the band too.
+- The pre-fleet branch of `mergeFleet` (`progress.js`) checks an old `ships` array against all six `SHIP_IDS`, so a
+  hand-edited pre-fleet save naming the Mattock gets it free of credits and the leviathan; only the Interceptor and
+  the Gunship existed then.
+- Patchwork is the one trait read with `traitOf(run.ship, ...)` in `run.js` rather than from the `shipStats` record,
+  because the run holds only the ship's id. Fold a `warpRepair` into `shipStats` if the run ever holds the record.

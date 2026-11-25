@@ -8,7 +8,7 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the golden angle: sunflower spac
 const DEG = Math.PI / 180;
 
 /** The stock gun: a ship's gun numbers (see primaryShot) with nothing changed. */
-export const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.freeze({ rail: 1, lance: 1 }) });
+const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.freeze({ rail: 1, lance: 1 }) });
 
 /**
  * The primary `id` at `level`, armed: its catalogue numbers and the shot primaryShot refills every step. Projectiles
