@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock, gaugeText } from '../src/ui/hud.js';
 import { createSim } from '../src/sim/world.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
@@ -144,11 +144,15 @@ test('the score is grouped in thousands, the combo shows from ×2, and the gate 
   assert.equal(gateText(12.2), 'GATE 12');
 });
 
-test('an empty slot key says whether the slot is still to buy or just has nothing in it', () => {
+test('an empty slot key says whether the slot is still to buy, just has nothing in it, or is past the ship', () => {
   const loadout = mergeLoadout(null); // one secondary slot open
-  assert.equal(slotHint(1, loadout), 'SLOT 2 LOCKED · BUY IT IN THE HANGAR');
-  assert.equal(slotHint(2, loadout), 'SLOT 3 LOCKED · BUY IT IN THE HANGAR');
-  assert.equal(slotHint(1, { ...loadout, secondarySlots: 2 }), 'SLOT 2 EMPTY · PICK A WEAPON IN LOADOUT');
+  assert.equal(slotHint(1, loadout, 'wayfarer'), 'SLOT 2 LOCKED · BUY IT IN THE HANGAR');
+  assert.equal(slotHint(2, loadout, 'wayfarer'), 'SLOT 3 LOCKED · BUY IT IN THE HANGAR');
+  assert.equal(slotHint(1, { ...loadout, secondarySlots: 2 }, 'wayfarer'), 'SLOT 2 EMPTY · PICK A WEAPON IN LOADOUT');
+  // key 4 on a ship that can never open a fourth slot: nothing to buy
+  assert.equal(slotHint(3, loadout, 'wayfarer'), 'THE WAYFARER HAS NO SLOT 4');
+  assert.equal(slotHint(2, { ...loadout, secondarySlots: 2 }, 'nightjar'), 'THE NIGHTJAR HAS NO SLOT 3');
+  assert.equal(slotHint(3, { ...loadout, secondarySlots: 3 }, 'mattock'), 'SLOT 4 LOCKED · BUY IT IN THE HANGAR');
 });
 
 test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED while a bay stands, and the phase marks', () => {
@@ -338,4 +342,11 @@ test('the enemy lock: the first live ship locking the player, and how far the fu
   const dead = { ...ship(5, lock('locking', 1)), alive: false };
   assert.equal(enemyLock({ lockingPlayer: [dead] }), null);
   assert.equal(enemyLock({ lockingPlayer: [dead, a] }).ship, a);
+});
+
+test("a gauge's number rounds a part left up, so a sliver of hull still shows, but never a hair over a whole one", () => {
+  assert.equal(gaugeText(0.2), '1');
+  assert.equal(gaugeText(99.4), '100');
+  assert.equal(gaugeText(1.1 * 100), '110', "the Tender's shield, 110.00000000000001 in floating point");
+  assert.equal(gaugeText(0), '0');
 });

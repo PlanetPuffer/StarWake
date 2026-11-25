@@ -129,7 +129,7 @@ export function createInput(element, { tuning, aim }) {
     viewport: { width: window.innerWidth, height: window.innerHeight },
     fire: false,
     secondary: false, // right mouse: the selected secondary's trigger
-    selectSlot: null, // a secondary slot asked for by 1 / 2 / 3, until the next step takes it
+    selectSlot: null, // a secondary slot asked for by 1 to 4, until the next step takes it
     selectStep: 0,    // the wheel's +1 / -1 through the equipped secondaries, likewise
     useConsumable: false,  // F was pressed, until the next step takes it
     nextConsumable: false, // R was pressed, likewise
@@ -165,8 +165,8 @@ export function createInput(element, { tuning, aim }) {
 
   window.addEventListener('keydown', (e) => {
     down.add(e.code);
-    // 1 / 2 / 3 pick a secondary slot; with Shift they are debug keys (main.js).
-    if (input.active && !e.shiftKey && !e.repeat && /^Digit[123]$/.test(e.code)) input.selectSlot = Number(e.code.slice(5)) - 1;
+    // 1 to 4 pick a secondary slot; with Shift they are debug keys (main.js).
+    if (input.active && !e.shiftKey && !e.repeat && /^Digit[1234]$/.test(e.code)) input.selectSlot = Number(e.code.slice(5)) - 1;
     // F uses the selected consumable and R picks the next one, once a press; Shift+R is a debug key (main.js).
     if (input.active && !e.shiftKey && !e.repeat && e.code === USE_KEY) input.useConsumable = true;
     if (input.active && !e.shiftKey && !e.repeat && e.code === NEXT_KEY) input.nextConsumable = true;

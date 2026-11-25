@@ -6,10 +6,10 @@ import { BASE_SHIP, SHIPS, armedLoadout, startingProgress } from '../src/sim/pro
 
 // Everything but the secondaries, as a loadout with nothing else saved gets it.
 const REST = {
-  primary: { id: 'pulse', level: 1 }, shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null],
-  consumables: [null, null, null],
+  primary: { id: 'pulse', level: 1 }, shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null, null],
+  consumables: [null, null, null, null],
 };
-const DEFAULT = { ...REST, secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, null, null] };
+const DEFAULT = { ...REST, secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, null, null, null] };
 
 test('nothing saved gives a mutable copy of the default', () => {
   for (const saved of [undefined, null, 'garbage', 42, [], {}]) {
@@ -24,13 +24,13 @@ test('nothing saved gives a mutable copy of the default', () => {
     l.modules[1] = { id: 'drone', level: 1 };
   }
   assert.deepEqual(DEFAULT_LOADOUT, DEFAULT);
-  assert.equal(MAX_SECONDARY_SLOTS, 3);
-  assert.equal(MAX_MODULE_SLOTS, 2);
+  assert.equal(MAX_SECONDARY_SLOTS, 4);
+  assert.equal(MAX_MODULE_SLOTS, 3);
 });
 
 test("an Arsenal I save keeps its secondaries and gets today's defaults for the rest", () => {
   const old = { secondarySlots: 2, secondaries: [{ id: 'lance', level: 3 }, { id: 'emp', level: 2 }, null] };
-  assert.deepEqual(mergeLoadout(old), { ...REST, secondarySlots: 2, secondaries: [{ id: 'lance', level: 3 }, { id: 'emp', level: 2 }, null] });
+  assert.deepEqual(mergeLoadout(old), { ...REST, secondarySlots: 2, secondaries: [{ id: 'lance', level: 3 }, { id: 'emp', level: 2 }, null, null] });
 });
 
 test('bad primary, shield and module entries fall back one by one', () => {
@@ -41,48 +41,48 @@ test('bad primary, shield and module entries fall back one by one', () => {
   assert.deepEqual(l.primary, { id: 'pulse', level: 1 }, 'a secondary is not a primary');
   assert.deepEqual(l.shield, { id: 'nova', level: 5 });
   assert.equal(l.moduleSlots, 2);
-  assert.deepEqual(l.modules, [{ id: 'drone', level: 1 }, null], 'a repeated module keeps only its first slot');
+  assert.deepEqual(l.modules, [{ id: 'drone', level: 1 }, null, null], 'a repeated module keeps only its first slot');
   assert.deepEqual(mergeLoadout({ primary: { id: 'rail', level: 3.7 } }).primary, { id: 'rail', level: 3 });
   assert.deepEqual(mergeLoadout({ shield: 'bulwark' }).shield, { id: 'standard', level: 1 });
-  assert.deepEqual(mergeLoadout({ modules: [null, { id: 'nope', level: 1 }] }).modules, [null, null], 'module slots may be empty');
-  assert.deepEqual(mergeLoadout({ modules: [{ id: 'cloak', level: 2 }] }).modules, [{ id: 'cloak', level: 2 }, null]);
+  assert.deepEqual(mergeLoadout({ modules: [null, { id: 'nope', level: 1 }] }).modules, [null, null, null], 'module slots may be empty');
+  assert.deepEqual(mergeLoadout({ modules: [{ id: 'cloak', level: 2 }] }).modules, [{ id: 'cloak', level: 2 }, null, null]);
   assert.deepEqual(mergeLoadout({ modules: 'cloak' }).modules, REST.modules, 'not a list: the default modules');
-  for (const n of [0, 3, 1.5, '2', null]) assert.equal(mergeLoadout({ moduleSlots: n }).moduleSlots, 1, String(n));
+  for (const n of [0, 4, 1.5, '2', null]) assert.equal(mergeLoadout({ moduleSlots: n }).moduleSlots, 1, String(n));
 });
 
 test('a saved loadout keeps valid slots and repairs bad ones one by one', () => {
   const keep = mergeLoadout({ secondarySlots: 3, secondaries: [{ id: 'lance', level: 4 }, { id: 'flak', level: 1 }, { id: 'emp', level: 5 }] });
-  assert.deepEqual(keep, { ...REST, secondarySlots: 3, secondaries: [{ id: 'lance', level: 4 }, { id: 'flak', level: 1 }, { id: 'emp', level: 5 }] });
+  assert.deepEqual(keep, { ...REST, secondarySlots: 3, secondaries: [{ id: 'lance', level: 4 }, { id: 'flak', level: 1 }, { id: 'emp', level: 5 }, null] });
 
   const fixed = mergeLoadout({ secondarySlots: 2, secondaries: [{ id: 'railgun', level: 3 }, { id: 'swarm', level: 9 }, { id: 'mines', level: 2.5 }] });
-  assert.deepEqual(fixed.secondaries, [{ id: 'seeker', level: 1 }, { id: 'swarm', level: 5 }, { id: 'mines', level: 2 }]);
+  assert.deepEqual(fixed.secondaries, [{ id: 'seeker', level: 1 }, { id: 'swarm', level: 5 }, { id: 'mines', level: 2 }, null]);
 
   const odd = mergeLoadout({ secondarySlots: 3, secondaries: [{ id: 'flak', level: '3' }, 'emp', { id: 'emp', level: -2 }] });
-  assert.deepEqual(odd.secondaries, [{ id: 'flak', level: 1 }, null, { id: 'emp', level: 1 }]);
+  assert.deepEqual(odd.secondaries, [{ id: 'flak', level: 1 }, null, { id: 'emp', level: 1 }, null]);
 
   const noArray = mergeLoadout({ secondarySlots: 2, secondaries: { 0: { id: 'lance', level: 2 } } });
-  assert.deepEqual(noArray, { ...REST, secondarySlots: 2, secondaries: [{ id: 'seeker', level: 1 }, null, null] });
+  assert.deepEqual(noArray, { ...REST, secondarySlots: 2, secondaries: [{ id: 'seeker', level: 1 }, null, null, null] });
 
   const short = mergeLoadout({ secondarySlots: 2, secondaries: [null] });
-  assert.deepEqual(short.secondaries, [{ id: 'seeker', level: 1 }, null, null]);
+  assert.deepEqual(short.secondaries, [{ id: 'seeker', level: 1 }, null, null, null]);
 
-  const long = mergeLoadout({ secondarySlots: 3, secondaries: [{ id: 'emp', level: 1 }, null, null, { id: 'flak', level: 1 }] });
-  assert.equal(long.secondaries.length, 3);
+  const long = mergeLoadout({ secondarySlots: 3, secondaries: [{ id: 'emp', level: 1 }, null, null, null, { id: 'flak', level: 1 }] });
+  assert.equal(long.secondaries.length, 4);
 });
 
 test('a repeated item keeps only its first slot', () => {
   const l = mergeLoadout({ secondarySlots: 3, secondaries: [{ id: 'flak', level: 2 }, { id: 'flak', level: 5 }, { id: 'lance', level: 1 }] });
-  assert.deepEqual(l.secondaries, [{ id: 'flak', level: 2 }, null, { id: 'lance', level: 1 }]);
+  assert.deepEqual(l.secondaries, [{ id: 'flak', level: 2 }, null, { id: 'lance', level: 1 }, null]);
   // Slot 0's fallback seeker counts too.
   const f = mergeLoadout({ secondarySlots: 2, secondaries: [{ id: 'nope', level: 1 }, { id: 'seeker', level: 3 }, null] });
-  assert.deepEqual(f.secondaries, [{ id: 'seeker', level: 1 }, null, null]);
+  assert.deepEqual(f.secondaries, [{ id: 'seeker', level: 1 }, null, null, null]);
 });
 
-test('slot counts outside 1–3 fall back to 1', () => {
-  for (const n of [0, 4, -1, 2.5, '2', null, NaN]) {
+test('slot counts outside 1–4 fall back to 1', () => {
+  for (const n of [0, 5, -1, 2.5, '2', null, NaN]) {
     assert.equal(mergeLoadout({ secondarySlots: n, secondaries: [{ id: 'seeker', level: 1 }, null, null] }).secondarySlots, 1, String(n));
   }
-  for (const n of [1, 2, 3]) assert.equal(mergeLoadout({ secondarySlots: n }).secondarySlots, n);
+  for (const n of [1, 2, 3, 4]) assert.equal(mergeLoadout({ secondarySlots: n }).secondarySlots, n);
 });
 
 test('loadoutRows lists primary, secondaries, shield and modules in panel order', async () => {
@@ -129,7 +129,7 @@ test('editLoadout applies one secondary pick as closing the panel would save it'
   const { editLoadout } = await import('../src/ui/loadout.js');
   const start = mergeLoadout({ secondarySlots: 3, secondaries: [{ id: 'seeker', level: 1 }, { id: 'flak', level: 2 }, { id: 'emp', level: 1 }] });
   const l = editLoadout(start, { group: 'secondary', slot: 0, id: 'flak' });
-  assert.deepEqual(l.secondaries, [{ id: 'flak', level: 1 }, null, { id: 'emp', level: 1 }], 'the duplicate in slot 2 is gone, as it would be on close');
+  assert.deepEqual(l.secondaries, [{ id: 'flak', level: 1 }, null, { id: 'emp', level: 1 }, null], 'the duplicate in slot 2 is gone, as it would be on close');
   assert.equal(editLoadout(l, { group: 'secondary', slot: 2, id: '' }).secondaries[2], null, 'the Empty card');
   assert.deepEqual(start.secondaries[1], { id: 'flak', level: 2 }, 'the loadout passed in is not changed');
   const full = mergeLoadout({ primary: { id: 'rail', level: 2 }, shield: { id: 'nova', level: 3 }, moduleSlots: 2, modules: [null, { id: 'drone', level: 4 }] });
@@ -145,11 +145,11 @@ test('editLoadout handles every group', async () => {
   l = editLoadout(l, { group: 'shield', slot: 0, id: 'nova' });
   assert.deepEqual(l.shield, { id: 'nova', level: 1 });
   l = editLoadout({ ...l, moduleSlots: 2 }, { group: 'module', slot: 1, id: 'drone' });
-  assert.deepEqual(l.modules, [{ id: 'cloak', level: 1 }, { id: 'drone', level: 1 }]);
-  assert.deepEqual(editLoadout(l, { group: 'module', slot: 1, id: 'cloak' }).modules, [{ id: 'cloak', level: 1 }, null],
+  assert.deepEqual(l.modules, [{ id: 'cloak', level: 1 }, { id: 'drone', level: 1 }, null]);
+  assert.deepEqual(editLoadout(l, { group: 'module', slot: 1, id: 'cloak' }).modules, [{ id: 'cloak', level: 1 }, null, null],
     'a module already in the other slot is dropped, as a repeated secondary is');
   l = editLoadout(l, { group: 'module', slot: 0, id: '' });
-  assert.deepEqual(l.modules, [null, { id: 'drone', level: 1 }], 'any module slot may be empty');
+  assert.deepEqual(l.modules, [null, { id: 'drone', level: 1 }, null], 'any module slot may be empty');
   assert.deepEqual(l.secondaries, start.secondaries, 'the secondaries are untouched');
   assert.deepEqual(start, mergeLoadout(null), 'the loadout passed in is not changed');
 });
@@ -158,13 +158,13 @@ test('editLoadout picks a consumable kind for a kind slot, or none, each kind on
   const { editLoadout } = await import('../src/ui/loadout.js');
   const start = mergeLoadout(null);
   let l = editLoadout(start, { group: 'consumable', slot: 1, id: 'scanner' });
-  assert.deepEqual(l.consumables, [null, 'scanner', null]);
+  assert.deepEqual(l.consumables, [null, 'scanner', null, null]);
   l = editLoadout(l, { group: 'consumable', slot: 0, id: 'repairkit' });
-  assert.deepEqual(l.consumables, ['repairkit', 'scanner', null]);
-  assert.deepEqual(editLoadout(l, { group: 'consumable', slot: 2, id: 'repairkit' }).consumables, ['repairkit', 'scanner', null], 'a kind already carried is not carried twice');
-  assert.deepEqual(editLoadout(l, { group: 'consumable', slot: 1, id: '' }).consumables, ['repairkit', null, null], 'the Empty card');
+  assert.deepEqual(l.consumables, ['repairkit', 'scanner', null, null]);
+  assert.deepEqual(editLoadout(l, { group: 'consumable', slot: 2, id: 'repairkit' }).consumables, ['repairkit', 'scanner', null, null], 'a kind already carried is not carried twice');
+  assert.deepEqual(editLoadout(l, { group: 'consumable', slot: 1, id: '' }).consumables, ['repairkit', null, null, null], 'the Empty card');
   assert.deepEqual([l.primary, l.modules, l.secondaries], [start.primary, start.modules, start.secondaries], 'the rest is untouched');
-  assert.deepEqual(start.consumables, [null, null, null], 'the loadout passed in is not changed');
+  assert.deepEqual(start.consumables, [null, null, null, null], 'the loadout passed in is not changed');
 });
 
 test("the Consumables row: between runs each kind slot's kind with what you hold and what a run takes; mid-run what is carried", async () => {
@@ -192,7 +192,7 @@ test("the loadout panel's draft never holds more than you own", async () => {
   const progress = startingProgress(1);
   const draft = armedLoadout(progress, mergeLoadout(null));
   const picked = armedLoadout(progress, editLoadout(draft, { group: 'secondary', slot: 0, id: 'lance' }));
-  assert.deepEqual(picked.secondaries, [{ id: 'seeker', level: 1 }, null, null], 'the lance is not owned, so the seeker stays');
+  assert.deepEqual(picked.secondaries, [{ id: 'seeker', level: 1 }, null, null, null], 'the lance is not owned, so the seeker stays');
   const owning = { ...progress, items: { ...progress.items, lance: 3 } };
   const lance = armedLoadout(owning, editLoadout(draft, { group: 'secondary', slot: 0, id: 'lance' }));
   assert.deepEqual(lance.secondaries[0], { id: 'lance', level: 3 }, 'an owned pick comes at its owned level');
@@ -213,4 +213,21 @@ test('the flares and the penetration missile show their numbers', async () => {
   assert.deepEqual(rows.find((r) => r.id === 'penetrator').stats, [
     ['Damage', '20'], ['Lock time', '0.9 s'], ['Breach', '×1.4'], ['Breach time (big)', '10 s'], ['Charges', '1'], ['Recharge', '8 s'],
   ]);
+});
+
+test("the loadout panel's primary numbers are the ship's gun", async () => {
+  const { loadoutRows } = await import('../src/ui/loadout.js');
+  const primary = (ship) => loadoutRows(mergeLoadout({ primary: { id: 'scatter', level: 1 } }), TUNING_DEFAULTS, ship).find((r) => r.group === 'primary').stats;
+  assert.deepEqual(primary(BASE_SHIP), [['Fire rate', '2.2 /s'], ['Damage per pellet', '6'], ['Pellets', '8'], ['Range', '300']]);
+  assert.deepEqual(primary({ ...BASE_SHIP, fireRate: 1.5, damage: 2, range: 1.2 }), [['Fire rate', '3.3 /s'], ['Damage per pellet', '12'], ['Pellets', '8'], ['Range', '360']]);
+});
+
+test("the loadout panel's secondary and module numbers are the ship's, as the sim arms them", async () => {
+  const { loadoutRows } = await import('../src/ui/loadout.js');
+  const { shipStats } = await import('../src/sim/progress.js');
+  const l = mergeLoadout({ secondaries: [{ id: 'seeker', level: 1 }, null, null, null], modules: [{ id: 'cloak', level: 1 }, null, null] });
+  const shown = (id) => loadoutRows(l, TUNING_DEFAULTS, shipStats(startingProgress(0), id)).filter((r) => r.id === 'seeker' || r.id === 'cloak').map((r) => r.stats);
+  assert.deepEqual(shown('wayfarer'), [[['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '2'], ['Recharge', '5 s']], [['Duration', '4 s'], ['Cooldown', '20 s']]]);
+  assert.deepEqual(shown('mattock')[0], [['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '3'], ['Recharge', '5 s']], 'Deep racks: one more charge');
+  assert.deepEqual(shown('nightjar')[1], [['Duration', '4 s'], ['Cooldown', '10 s']], 'Shade: the cloak cools in half');
 });

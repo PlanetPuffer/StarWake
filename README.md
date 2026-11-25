@@ -35,8 +35,8 @@ Then open <http://localhost:5173> and click to start.
 | Mouse | Aim: the ship flies where the circle points. The game holds the mouse until Esc where the browser allows it (Chrome and Edge do). Where it can't, bring the cursor to the centre ring, then hold it off-centre to turn; once you're steering, a dot marks the cursor |
 | Left click | Fire the primary weapon |
 | Right click | Secondary weapon: hold to lock, paint or charge, release to fire (flak, mines and the EMP fire on the click) |
-| 1 / 2 / 3, wheel | Pick a secondary slot by number (a slot not yet bought, or empty, says so), or cycle through them |
-| Q / E | Start the module in slot 1 / 2 (cloak, repair, overdrive, wingman drone or flares) |
+| 1 – 4, wheel | Pick a secondary slot by number (a slot not yet bought, or empty, says so), or cycle through them |
+| Q / E / C | Start the module in slot 1 / 2 / 3 (cloak, repair, overdrive, wingman drone or flares) |
 | F | Use the selected consumable (a use that would change nothing, such as a repair kit at full hull, is refused and spends nothing) |
 | R | Select the next consumable you carry |
 | W / S | Throttle up / down |
@@ -67,7 +67,7 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   under them, kill the glands to strip its armour, shoot its eggs before they
   hatch and get behind it when its maw lights). When the boss dies a
   **warp gate** opens, marked on the HUD. Your hull carries over, with 20%
-  repaired by the jump.
+  repaired by the jump (30% in the Wayfarer).
 - Through the gate you are in the **warp tunnel**, and the **route screen**
   offers the next sector's cards: each names its environment, its planet if it
   is a planet sector, and its boss. Click one or press its number; the screen
@@ -173,13 +173,22 @@ sectors that get harder until your ship is destroyed. There is no respawn.
 
 Between runs you are in the dock, with the ship you are viewing beside it as
 it will launch (the one you fly, unless you pick another).
-On its **Shop** tab, credits buy the **Interceptor** (fast, thin hull) and the
-**Gunship** (slow, tough), three upgrade tracks (Hull, Engines, Boost, five
-levels each), every weapon, shield and module, their levels, and the second and
-third secondary slots and the second module slot. The tracks and slots belong
-to each ship, as does its loadout, while item levels are shared: pick a ship's
-name to view it and buy its upgrades, flown or not; a ship you buy starts at
-level 1 with one slot of each. It also sells
+On its **Shop** tab, credits buy ships: the **Interceptor** (fast, thin hull,
+its rail and Lance reaching a third further) and the **Gunship** (slow, tough,
+no hit taking more than 20% of its hull), and once you have downed their boss
+the **Tender** (the carrier: support, its modules running longer and cutting
+each other's cooldowns, carrying four consumable kinds of 4), the **Nightjar**
+(the dreadnought: stealth, its cloak cooling in half the time and its shots
+hitting 50% harder for 2 s after it) and the **Mattock** (the leviathan: a heavy
+missile carrier with up to four secondaries, each holding one more charge).
+Each ship has seven upgrade tracks of five levels: Hull, Engines, Boost, the
+primary's Fire rate, Range and Damage, and its own signature track; and its
+own secondary and module slots to open. The tracks and slots belong to each
+ship, as does its loadout, while item levels are shared: pick a ship's name to
+view it and buy its upgrades, flown or not; a ship you buy starts at level 1
+with only its first slots open. Beside the cards, the ship sheet shows the
+viewed ship's role, traits and eight numbers against the fleet, and each
+track card says what its next level does. It also sells
 **consumables**, single-use and bought one at a time into your stock: the
 **repair kit** (150: 40% of your hull at once), the **shield cell** (100: the
 shield full at once, ion storm or not), the **overcharge cell** (150: your
@@ -191,11 +200,11 @@ within 250 of it turn for; nothing can shoot it down, and one is out at a time)
 and the **scanner pulse**
 (120: every enemy marked for 10 s, at any range, a dormant mimic or veiled
 veilwing with a dashed marker, though you still have to shoot it out). Its
-**Loadout** tab (also on the pause screen) shows your ship as a blueprint with a
+**Loadout** tab (also on the pause screen) shows your ship's sheet over its blueprint, with a
 label on each slot: pick one to choose what it carries from what you own. What
 you equip shows on the ship, in flight too. Changes apply at launch, or at the
 next sector once you are flying. Under the blueprint, **Consumables** picks the
-three kinds a run carries: each launch takes up to 3 of each from your stock,
+three kinds a run carries (the Tender four): each launch takes up to 3 of each (the Tender 4) from your stock,
 and whatever is left when the run ends goes back to it, even if you were
 destroyed. On the HUD they sit beside the modules, the selected one keyed F;
 using the last of a kind frees its place. Mid-run the row only shows what you

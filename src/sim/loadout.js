@@ -5,21 +5,22 @@
 // repairs it field by field and slot by slot rather than throwing it all away.
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 
-export const MAX_SECONDARY_SLOTS = 3;
-export const MAX_MODULE_SLOTS = 2;
-/** The consumable kinds a ship carries (see progress.js shipStats): one kind slot each in the loadout. */
-export const MAX_CONSUMABLE_KINDS = 3;
+/** The most slots any ship has (each ship's own most is in progress.js SHIPS): the loadout keeps a pick for each. */
+export const MAX_SECONDARY_SLOTS = 4;
+export const MAX_MODULE_SLOTS = 3;
+/** The most consumable kinds any ship carries (see progress.js shipStats): one kind slot each in the loadout. */
+export const MAX_CONSUMABLE_KINDS = 4;
 
 const item = (id) => Object.freeze({ id, level: MIN_LEVEL });
 
 export const DEFAULT_LOADOUT = Object.freeze({
   primary: item('pulse'),
   secondarySlots: 1,
-  secondaries: Object.freeze([item('seeker'), null, null]),
+  secondaries: Object.freeze([item('seeker'), null, null, null]),
   shield: item('standard'),
   moduleSlots: 1,
-  modules: Object.freeze([item('cloak'), null]),
-  consumables: Object.freeze([null, null, null]),
+  modules: Object.freeze([item('cloak'), null, null]),
+  consumables: Object.freeze([null, null, null, null]),
 });
 
 /** A level is a number, floored and clamped to 1–5; anything else is level 1. */

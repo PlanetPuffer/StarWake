@@ -29,10 +29,10 @@ import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { PUFF_RADIUS, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
-import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
+import { createSecondary, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
-import { createModule, endModule, shieldFor, stepModule } from './modules.js';
+import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
@@ -882,6 +882,7 @@ export function createSim({
   player.shield = null;         // the equipped shield's numbers on this ship (see modules.js shieldFor)
   player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
   player.cloaked = false;       // a cloak is running
+  player.shade = 0;             // seconds left of a Nightjar's Shade window, open since its cloak ended (see shadeMul)
   player.stormed = false;       // the player was in a sandstorm at this step's start
   player.consumables = copyCarry(sector?.consumables ?? NONE); // what the player carries (see consumables.js)
   player.pick = cleanPick(player.consumables, sector?.pick); // the one F uses
@@ -1105,7 +1106,7 @@ export function createSim({
   /**
    * Arm `sim.loadout` at the sector start: the primary; the hull (full, or as carried over) and a full shield; the
    * secondaries with full charges, selecting the carried-over slot if it is filled (else the first weapon); and
-   * the modules, ready.
+   * the modules, ready. The hull's hit cap, the secondaries' and the modules' numbers are the ship's.
    */
   function armLoadout() {
     const { primary, secondarySlots, secondaries, shield } = sim.loadout;
@@ -1115,16 +1116,18 @@ export function createSim({
     player.shield = s;
     player.dmg = createDamageable({
       hull: tuning.playerHull * ship.hull, shield: s.capacity, regenDelay: s.regenDelay, regenRate: s.regenRate * (twist === 'ion' ? ION_REGEN : 1),
+      hitCap: ship.hitCap,
     });
     if (sector && sector.hull != null) player.dmg.hull = Math.min(sector.hull, player.dmg.hullMax);
     player.novaArmed = true;
     // Empty slots arm nothing, but each weapon keeps its slot: the number keys follow the loadout screen.
-    player.secondaries = secondaries.slice(0, secondarySlots).flatMap((s, slot) => (s ? [createSecondary(s.id, s.level, slot)] : []));
+    player.secondaries = secondaries.slice(0, secondarySlots).flatMap((s, slot) => (s ? [createSecondary(s.id, s.level, slot, secondaryStats(s.id, s.level, ship))] : []));
     const slot = sector?.slot ?? 0;
     player.selected = Math.max(0, player.secondaries.findIndex((w) => w.slot === slot));
     const { moduleSlots, modules } = sim.loadout;
-    player.modules = modules.slice(0, moduleSlots).flatMap((m, slot) => (m ? [createModule(m.id, m.level, slot)] : []));
+    player.modules = modules.slice(0, moduleSlots).flatMap((m, slot) => (m ? [createModule(m.id, m.level, slot, moduleStats(m.id, m.level, ship))] : []));
     player.cloaked = false;
+    player.shade = 0;
   }
 
   /** Drop holds and make every trigger and module key be let go before it counts again (a pause, death). */
@@ -1133,6 +1136,18 @@ export function createSim({
     for (const m of player.modules) m.wasHeld = true;
   }
 
+  /**
+   * Module `m`'s run is over, by its time or the shot that broke it (not by death: see endModules): a Tender's Relay
+   * cuts the others' cooldowns, and a cloak's end opens a Nightjar's Shade window.
+   */
+  function ranOut(m) {
+    if (ship.modules.relay > 0) relayCooldowns(player.modules, m, ship.modules.relay);
+    if (m.id === 'cloak' && ship.cloak.shade) player.shade = ship.cloak.shade.window;
+  }
+
+  /** What a Nightjar's Shade multiplies its shots' damage by: its window's, while cloaked or with the window open. */
+  const shadeMul = () => (ship.cloak.shade && (player.cloaked || player.shade > 0) ? ship.cloak.shade.damageMul : 1);
+
   /** A module started or stopped; the cloak also says so on its own, for the cues that only care about it. */
   function announce(m, on) {
     emit({ type: 'module', id: m.id, slot: m.slot, on });
@@ -1140,14 +1155,16 @@ export function createSim({
   }
 
   /**
-   * Step every module (key Q is slot 0, E slot 1), announce starts and ends, and apply their effects: repair
-   * heals, and the cloak hides the player while it runs.
+   * Step every module (key Q is slot 0, E slot 1, C slot 2), announce starts and ends, and apply their effects: repair
+   * heals, and the cloak hides the player while it runs. A Shade window closes with time.
    */
   function stepModules(controls, dt) {
+    player.shade = Math.max(0, player.shade - dt);
     for (const m of player.modules) {
       const held = player.alive && controls.modules?.[m.slot] === true;
       const r = stepModule(m, held, dt);
       if (r) announce(m, r === 'start');
+      if (r === 'end') ranOut(m);
       if (r === 'start' && m.id === 'flares') throwFlares(player, m.stats);
       if (m.id === 'repair' && m.active > 0 && player.alive) {
         const d = player.dmg;
@@ -1424,19 +1441,23 @@ export function createSim({
     meetFlares();
   }
 
-  /** The player fired a weapon: a running cloak breaks (its cooldown starts). */
+  /** The player fired a weapon: a running cloak breaks (its cooldown starts), and its run is over (see ranOut). */
   function breakCloak() {
     if (!player.cloaked) return;
-    for (const m of player.modules) if (m.id === 'cloak' && endModule(m)) announce(m, false);
     player.cloaked = false;
+    for (const m of player.modules) {
+      if (m.id !== 'cloak' || !endModule(m)) continue;
+      announce(m, false);
+      ranOut(m);
+    }
   }
 
   const _boost = { rateMul: 1, damageMul: 1 };
-  /** The primary's multipliers this step: a running overdrive's, its damage times a running overcharge's. */
+  /** The primary's multipliers this step: a running overdrive's, its damage times a running overcharge's and Shade's. */
   function primaryBoost() {
     const m = player.modules.find((x) => x.id === 'overdrive' && x.active > 0);
     _boost.rateMul = m ? m.stats.rateMul : 1;
-    _boost.damageMul = (m ? m.stats.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1);
+    _boost.damageMul = (m ? m.stats.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1) * shadeMul();
     return _boost;
   }
 
@@ -1553,10 +1574,11 @@ export function createSim({
     });
   }
 
-  /** The ship died: every running module stops. */
+  /** The ship died: every running module stops, with no Relay and no Shade. */
   function endModules() {
     for (const m of player.modules) if (endModule(m)) announce(m, false);
     player.cloaked = false;
+    player.shade = 0;
   }
 
   /**
@@ -2428,7 +2450,7 @@ export function createSim({
   }
 
   /**
-   * Drops drift and slow, are pulled to a ship within MAGNET, are collected on touch, and fade at the end of their life.
+   * Drops drift and slow, are pulled to a ship within MAGNET (times the ship's Tractor), are collected on touch, and fade at the end of their life.
    * Salvage does not slow: it keeps closing on the ship at SALVAGE_DRIFT, relative to the ship, until the magnet has it.
    */
   function stepPickups(dt) {
@@ -2445,7 +2467,7 @@ export function createSim({
         collect(p);
         continue;
       }
-      if (d < MAGNET) p.vel.lerp(_w.copy(_v).multiplyScalar(PICKUP_PULL / d).add(f.velocity), 1 - Math.exp(-PICKUP_STEER * dt));
+      if (d < MAGNET * ship.magnet) p.vel.lerp(_w.copy(_v).multiplyScalar(PICKUP_PULL / d).add(f.velocity), 1 - Math.exp(-PICKUP_STEER * dt));
       else if (p.salvage && player.alive) p.vel.copy(_v).multiplyScalar(SALVAGE_DRIFT / d).add(f.velocity);
       else p.vel.multiplyScalar(Math.exp(-PICKUP_DRAG * dt));
       p.pos.addScaledVector(p.vel, dt);
@@ -4179,6 +4201,12 @@ export function createSim({
     return found.sort((a, b) => a.angle - b.angle).map((f) => f.e);
   }
 
+  /** A secondary's numbers as fired now: its damage times Shade's while it holds (see shadeMul). */
+  function shaded(st) {
+    const mul = shadeMul();
+    return mul === 1 || st.damage === undefined ? st : { ...st, damage: st.damage * mul };
+  }
+
   /** Step every secondary (all recharge; only the selected one sees the trigger), and carry out what they fire. */
   function stepSecondaries(controls, dt) {
     const list = player.secondaries;
@@ -4200,7 +4228,7 @@ export function createSim({
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (s.painted.length > paintedBefore) emit({ type: 'paint', targetId: s.painted[s.painted.length - 1].id });
-      if (shot && fireSecondary(player, s.stats, shot)) {
+      if (shot && fireSecondary(player, shaded(s.stats), shot)) {
         spendCharge(s);
         breakCloak();
       }
@@ -4742,7 +4770,7 @@ export function createSim({
 
     stepVeils(dt);
     stepConsumables(controls, dt); // before the guns, so an overcharge used now drives this step's shot
-    const shot = primaryShot(player.primary, tuning, primaryBoost());
+    const shot = primaryShot(player.primary, tuning, primaryBoost(), ship);
     aimAtTarget(controls.aimDir, shot.speed);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {

@@ -250,8 +250,8 @@ it), and add new deferred findings here in the PR that defers them.
   that record is ever unreadable the old fit goes to every owned ship again, ships bought since included.
   `storage.set('loadout', null)` after the first migration in `main.js` would retire it (the plan's "storage has no
   remove" was wrong: a stored null reads back as the fallback).
-- Which ship and loadout the Shop's preview shows, and its caption's three states, live in `dock.js` untested. Move
-  them into `dockmodel.js` with a test when PR 2 adds the ship sheet there.
+- Which ship and loadout the Shop's preview shows lives in `dock.js` untested (`updateLook`). Move it into
+  `dockmodel.js` with a test. (Its caption's three states moved there in Ships PR 2: `paneCaption`.)
 - `createRun`'s `ship` defaults to the Wayfarer for the many `createRun(seed)` test calls, so a new caller that
   forgets it would credit the Wayfarer's mastery. `main.js` is the only caller and passes `progress.ship`.
 
@@ -296,3 +296,23 @@ it), and add new deferred findings here in the PR that defers them.
 - At desktop sizes the corner sound toggle (`#btn-sound`, top right) sits across the hangar dock frame's top-right
   border (at 1000×640 the frame starts at 16 px, the button at 12 px). Cosmetic; the button could drop inside the
   frame in the hangar, or the dock could leave its top-right corner to it.
+
+## Ships, part 2
+
+- A wingman's ground pull-up (`pullUp` in `ai.js`) misses steep rocky spires: escorting you 25 over a rocky surface,
+  wingmen dip under `LOW_CLEARANCE` on 6 of seeds 1 to 14, and some touch the ground, whichever of the six ships they
+  fly (the Wayfarer included). It predicts a straight line along the velocity while the escort steering bends the
+  path down, and reacts only once the predicted gap is under the clearance, too late to climb a spire. The clearance
+  test in `tests/wing.test.js` passed on seeds 4 to 7 only because of which ships the three-way draw picked; it now
+  runs seeds 6, 7, 10 and 11. The fix belongs in `pullUp`: check the path the steering will fly, or allow for the
+  climb a ship can make in the time it has. The six-ship draw makes it show more often: seeds 1, 9, 12, 13 and 14
+  dip with a Wayfarer-only or three-ship wing, and 2, 4, 5 and 8 join them with six (a Nightjar wing reaches under
+  the ground on 2 and 8).
+- On a narrow window (820px or less) the Shop's sheet is the compact band: it drops the slot layout, the carry ("4
+  kinds of 4"), the signature track line and the outlines to level 5, and hovering a track card lights nothing
+  (`lightSheet` in `dock.js` looks only in the pane's sheet). Draw the full sheet's rows there, or light the band too.
+- The pre-fleet branch of `mergeFleet` (`progress.js`) checks an old `ships` array against all six `SHIP_IDS`, so a
+  hand-edited pre-fleet save naming the Mattock gets it free of credits and the leviathan; only the Interceptor and
+  the Gunship existed then.
+- Patchwork is the one trait read with `traitOf(run.ship, ...)` in `run.js` rather than from the `shipStats` record,
+  because the run holds only the ship's id. Fold a `warpRepair` into `shipStats` if the run ever holds the record.

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, statsFor } from '../src/sim/arsenal.js';
 import {
-  PRICES, armedLoadout, buy, launchCarry, mergeProgress, ownedIds, priceOf, resetProgress, shipStats, startingProgress,
+  PRICES, SHIP_IDS, armedLoadout, buy, launchCarry, mergeProgress, ownedIds, priceOf, resetProgress, shipStats, startingProgress,
 } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
 import { MAX_CONSUMABLE_KINDS, mergeLoadout } from '../src/sim/loadout.js';
@@ -73,19 +73,19 @@ test('buying a consumable adds one to the stock and pays its price; nothing else
 });
 
 test("the loadout keeps a kind or none in each kind slot, each kind once; an old loadout carries none", () => {
-  assert.equal(MAX_CONSUMABLE_KINDS, 3);
-  assert.deepEqual(mergeLoadout(null).consumables, [null, null, null]);
-  assert.deepEqual(mergeLoadout({}).consumables, [null, null, null], 'an old loadout carries none');
-  assert.deepEqual(mergeLoadout({ consumables: ['scanner', 'pulse', 'scanner', 'repairkit'] }).consumables, ['scanner', null, null]);
-  assert.deepEqual(mergeLoadout({ consumables: [null, 'overcharge', 'shieldcell'] }).consumables, [null, 'overcharge', 'shieldcell']);
-  assert.deepEqual(mergeLoadout({ consumables: 'repairkit' }).consumables, [null, null, null]);
-  const l = mergeLoadout({ consumables: ['repairkit', null, 'scanner'] });
-  assert.deepEqual(armedLoadout(startingProgress(1), l).consumables, ['repairkit', null, 'scanner'], 'arming keeps the kinds whatever you hold');
+  assert.equal(MAX_CONSUMABLE_KINDS, 4);
+  assert.deepEqual(mergeLoadout(null).consumables, [null, null, null, null]);
+  assert.deepEqual(mergeLoadout({}).consumables, [null, null, null, null], 'an old loadout carries none');
+  assert.deepEqual(mergeLoadout({ consumables: ['scanner', 'pulse', 'scanner', 'repairkit'] }).consumables, ['scanner', null, null, 'repairkit']);
+  assert.deepEqual(mergeLoadout({ consumables: [null, 'overcharge', 'shieldcell'] }).consumables, [null, 'overcharge', 'shieldcell', null], 'a three-slot loadout fits');
+  assert.deepEqual(mergeLoadout({ consumables: 'repairkit' }).consumables, [null, null, null, null]);
+  const l = mergeLoadout({ consumables: ['repairkit', null, 'scanner', 'decoy'] });
+  assert.deepEqual(armedLoadout(startingProgress(1), l).consumables, ['repairkit', null, 'scanner', 'decoy'], 'arming keeps the kinds whatever you hold');
 });
 
-test('every ship carries 3 kinds of 3', () => {
-  for (const ship of ['wayfarer', 'interceptor', 'gunship']) {
-    assert.deepEqual(shipStats(startingProgress(1), ship).carry, { kinds: 3, each: 3 }, ship);
+test('every ship carries 3 kinds of 3 but the Tender, whose Quartermaster carries 4 of 4', () => {
+  for (const ship of SHIP_IDS) {
+    assert.deepEqual(shipStats(startingProgress(1), ship).carry, ship === 'tendership' ? { kinds: 4, each: 4 } : { kinds: 3, each: 3 }, ship);
   }
 });
 

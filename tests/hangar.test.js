@@ -1,12 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hangarSections } from '../src/ui/hangar.js';
-import { startingProgress } from '../src/sim/progress.js';
+import { PRICES, SHIPS, SHIP_IDS, shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
+import { trackEffect } from '../src/ui/dockmodel.js';
 
 const card = (sections, title, name) => sections.find((s) => s.title === title).cards.find((c) => c.name === name);
 const UPGRADES = 'Upgrades · Wayfarer';
 const SLOTS = 'Slots · Wayfarer';
-const SHIP = (hull = 1, engines = 1, boost = 1, secondarySlots = 1, moduleSlots = 1) => ({ tracks: { hull, engines, boost }, secondarySlots, moduleSlots });
+/** A fleet record for ship `id`: its tracks at 1 but hull, engines and boost, and its slots open. */
+const SHIP = (hull = 1, engines = 1, boost = 1, secondarySlots = 1, moduleSlots = 1, id = 'wayfarer') => ({
+  tracks: { ...Object.fromEntries(trackIds(id).map((t) => [t, 1])), hull, engines, boost }, secondarySlots, moduleSlots,
+});
 
 test('the hangar lists ships, tracks, items and slots with their prices', () => {
   const sections = hangarSections({ ...startingProgress(1), credits: 500 });
@@ -77,7 +81,7 @@ test("an item's card says what it is strong and weak against, from the matchups"
 test('owned and maxed cards offer no purchase', () => {
   const p = startingProgress(1);
   const sections = hangarSections({
-    ...p, credits: 5000, fleet: { wayfarer: SHIP(5, 1, 1, 2), gunship: SHIP() }, items: { ...p.items, seeker: 5 },
+    ...p, credits: 5000, fleet: { wayfarer: SHIP(5, 1, 1, 2), gunship: SHIP(1, 1, 1, 1, 1, 'gunship') }, items: { ...p.items, seeker: 5 },
   });
   const hull = card(sections, UPGRADES, 'Hull');
   assert.deepEqual([hull.label, hull.purchase, hull.price, hull.action, hull.level], ['Max', null, null, null, 5]);
@@ -92,7 +96,7 @@ test('owned and maxed cards offer no purchase', () => {
 });
 
 test('the Upgrades and Slots follow the viewed ship', () => {
-  const p = { ...startingProgress(1), credits: 5000, fleet: { wayfarer: SHIP(), gunship: SHIP(4, 1, 1, 2) } };
+  const p = { ...startingProgress(1), credits: 5000, fleet: { wayfarer: SHIP(), gunship: SHIP(4, 1, 1, 2, 1, 'gunship') } };
   const sections = hangarSections(p, 'gunship');
   assert.deepEqual(sections.map((s) => s.title).filter((t) => t.includes('·')), ['Upgrades · Gunship', 'Slots · Gunship']);
   const hull = card(sections, 'Upgrades · Gunship', 'Hull');
@@ -118,4 +122,62 @@ test('a ship not owned shows its stock levels, locked', () => {
   assert.equal(card(sections, 'Slots · Interceptor', 'Secondary slot 3').blurb, 'Buy the Interceptor first.');
   const interceptor = card(sections, 'Ships', 'Interceptor');
   assert.deepEqual([interceptor.viewed, interceptor.label], [true, 'Buy 1200']);
+});
+
+test("a ship's Upgrades are its seven tracks, the gun tracks on their own price ladder", () => {
+  for (const id of SHIP_IDS) {
+    const progress = { ...startingProgress(1), credits: 5000, fleet: { wayfarer: SHIP(), [id]: SHIP(1, 1, 1, SHIPS[id].slots.secondary[0], SHIPS[id].slots.module[0], id) } };
+    const cards = hangarSections(progress, id).find((s) => s.title.startsWith('Upgrades')).cards;
+    assert.deepEqual(cards.map((c) => c.key), trackIds(id).map((t) => `track:${t}`), id);
+    for (const c of cards) {
+      const gun = ['rate', 'range', 'damage'].includes(c.key.slice(6));
+      assert.equal(c.price, (gun ? PRICES.gunTrack : PRICES.track)[0], `${id} ${c.key}`);
+    }
+  }
+});
+
+test("a ship's slot cards run from its first slot past the stock ones to its most, keyed 1-4 and Q/E/C", () => {
+  const slots = (id) => {
+    const s = SHIPS[id].slots;
+    const progress = { ...startingProgress(1), credits: 9000, fleet: { wayfarer: SHIP(), [id]: SHIP(1, 1, 1, s.secondary[0], s.module[0], id) } };
+    return hangarSections(progress, id).find((x) => x.title.startsWith('Slots')).cards.map((c) => [c.name, c.blurb, c.label]);
+  };
+  assert.deepEqual(slots('mattock'), [
+    ['Secondary slot 3', 'Another secondary on key 3.', 'Buy 1400'],
+    ['Secondary slot 4', 'Buy slot 3 first.', 'Buy 2200'],
+  ], 'the Mattock opens with 2 secondaries and 1 module, its most');
+  assert.deepEqual(slots('tendership'), [
+    ['Secondary slot 2', 'Another secondary on key 2.', 'Buy 600'],
+    ['Module slot 3', 'Another module on key C.', 'Buy 1800'],
+  ]);
+  assert.equal(slots('wayfarer').length, 3, 'secondary 2 and 3, module 2');
+});
+
+test('a ship behind its milestone shows its price, disabled, and the boss to down first', () => {
+  const rich = { ...startingProgress(1), credits: 9000 };
+  const ships = (p) => hangarSections(p).find((s) => s.title === 'Ships').cards;
+  const tender = ships(rich).find((c) => c.name === 'Tender');
+  assert.deepEqual([tender.blurb, tender.price, tender.label, tender.action, tender.purchase, tender.affordable], ['Down the carrier first.', 1800, 'Buy 1800', null, null, false]);
+  assert.equal(ships(rich).find((c) => c.name === 'Mattock').blurb, 'Down the leviathan first.');
+  const downed = ships({ ...rich, defeated: { carrier: 1 } }).find((c) => c.name === 'Tender');
+  assert.deepEqual([downed.blurb, downed.action, downed.affordable], [SHIPS.tendership.blurb, 'buy', true]);
+});
+
+test("a track card's effect line matches the next level's shipStats", () => {
+  const progress = { ...startingProgress(1), fleet: { wayfarer: { ...SHIP(1, 3), tracks: { ...SHIP(1, 3).tracks, tractor: 5 } } } };
+  assert.equal(trackEffect(progress, 'wayfarer', 'engines'), 'Engines 3 → 4 · Speed 110% → 115% · Turn 110% → 115%');
+  assert.equal(trackEffect(progress, 'wayfarer', 'tractor'), 'Tractor 5 · Pickup reach 180%', 'at its most, no next level');
+  const pct = (v) => `${Math.round(v * 100)}%`;
+  for (const id of SHIP_IDS) {
+    const now = shipStats(startingProgress(1), id);
+    const fleet = { ...startingProgress(1).fleet, [id]: { ...SHIP(1, 1, 1, 1, 1, id), tracks: { ...SHIP(1, 1, 1, 1, 1, id).tracks, rate: 2 } } };
+    const next = shipStats({ ...startingProgress(1), fleet }, id);
+    assert.equal(trackEffect(startingProgress(1), id, 'rate'), `Fire rate 1 → 2 · Fire rate ${pct(now.fireRate)} → ${pct(next.fireRate)}`, id);
+  }
+  const card = hangarSections(progress).find((s) => s.title.startsWith('Upgrades')).cards.find((c) => c.key === 'track:engines');
+  assert.equal(card.effect, trackEffect(progress, 'wayfarer', 'engines'));
+  assert.equal(trackEffect(startingProgress(1), 'nightjar', 'baffles'), 'Baffles 1 → 2 · Cloak time +0 s → +0.5 s');
+  assert.equal(trackEffect(startingProgress(1), 'tendership', 'workshop'), 'Workshop 1 → 2 · Module cooldowns 100% → 95%');
+  assert.equal(trackEffect(startingProgress(1), 'interceptor', 'afterburner'), 'Afterburner 1 → 2 · Boost speed 115% → 120%');
+  assert.equal(trackEffect(startingProgress(1), 'gunship', 'plating'), 'Plating 1 → 2 · Shield 120% → 127%');
 });

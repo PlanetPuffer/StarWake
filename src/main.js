@@ -387,7 +387,7 @@ function step(dt) {
   view.beforeStep();
   if (sim.terrain) aim.level(SKY_UP, AIM_LEVEL_RATE, dt);
   const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
-  if (controls.emptySlot !== null && sim.player.alive) hud.message(slotHint(controls.emptySlot, sim.loadout), 1.8);
+  if (controls.emptySlot !== null && sim.player.alive) hud.message(slotHint(controls.emptySlot, sim.loadout, run.ship), 1.8);
   sim.step(dt, controls);
   if (passage !== null && (passage += dt) >= ENTRY_TIME) passage = null;
   if (probe) probe.simMs += performance.now() - t0;

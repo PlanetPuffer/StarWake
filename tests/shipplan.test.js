@@ -4,7 +4,7 @@ import { createRng } from '../src/core/rng.js';
 import { planShip, ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { pickPalette, typeColor, TYPE_COLORS, ALLY_COLOR } from '../src/gen/palettes.js';
 
-const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
+const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
 const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'carrier', 'turret', 'hangar', 'dreadnought', 'vent', 'ringfort', 'ring', 'pylon', 'ovarch', 'plate', 'gland', 'generator', 'flak', ...CREATURES];
 const ALLIES = ['freighter'];
@@ -16,7 +16,7 @@ test('planShip is deterministic per seed', () => {
 
 test('radius stays inside the role range', () => {
   assert.deepEqual(ROLE_RADIUS, {
-    wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+    wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
     sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
     carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6], broadside: [3.2, 3.6],
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
@@ -175,6 +175,18 @@ test('the ships look different: the Interceptor long and narrow with one engine,
     assert.ok(aspect(g) < aspect(w) && aspect(w) < aspect(i), `seed ${seed}: ${aspect(g)} ${aspect(w)} ${aspect(i)}`);
     assert.equal(i.engines.length, 1);
     assert.equal(g.guns.length, 4);
+  }
+});
+
+test('the new ships read apart: the Nightjar flat, the Tender tall, the Mattock the longest hull of all', () => {
+  const hull = (role, seed) => {
+    const h = planShip(createRng(seed), role).parts.find((x) => x.kind === 'hull');
+    return { tall: h.size[1] / h.size[0], len: h.size[2] };
+  };
+  for (let seed = 0; seed < 40; seed++) {
+    const [w, t, n, m] = ['wayfarer', 'tendership', 'nightjar', 'mattock'].map((role) => hull(role, seed));
+    assert.ok(n.tall < w.tall && w.tall < t.tall, `seed ${seed}: height over width ${n.tall} ${w.tall} ${t.tall}`);
+    for (const role of ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar']) assert.ok(m.len > hull(role, seed).len, `seed ${seed}: the ${role} is longer`);
   }
 });
 

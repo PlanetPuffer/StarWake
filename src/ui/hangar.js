@@ -2,10 +2,10 @@
 // it is, in the sections the dock's Shop tab draws (see ui/dock.js). The tracks and slots are the viewed ship's own:
 // the one flown, or another picked in the Ships section.
 import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from '../sim/arsenal.js';
-import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
-import { PRICES, SHIPS, SHIP_IDS, TRACKS, TRACK_IDS, ownsShip, priceOf, shipRecord } from '../sim/progress.js';
+import { PRICES, SHIPS, SHIP_IDS, TRACKS, milestoneMet, ownsShip, priceOf, shipRecord, trackIds } from '../sim/progress.js';
 import { MODULE_KEYS } from '../input/input.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
+import { trackEffect } from './dockmodel.js';
 
 /** A card's purchase fields: what buying it would cost, whether you can, and the button that says so. */
 function offer(progress, purchase, verb) {
@@ -23,11 +23,18 @@ function shipCard(progress, id, viewed) {
   const base = { key: `ship:${id}`, name: SHIPS[id].name, blurb: SHIPS[id].blurb, level: null, maxLevel: null, owned, chosen, viewed: id === viewed };
   if (chosen) return { ...base, purchase: null, price: null, affordable: false, action: null, label: 'Flying' };
   if (owned) return { ...base, purchase: null, price: null, affordable: false, action: 'choose', label: 'Fly this' };
+  if (!milestoneMet(progress, id)) { // its price shown, but not on sale until its boss is down
+    const price = PRICES.ship[id];
+    return { ...base, blurb: `Down the ${SHIPS[id].milestone} first.`, purchase: null, price, affordable: false, action: null, label: `Buy ${price}` };
+  }
   return { ...base, ...offer(progress, { kind: 'ship', id }, 'Buy') };
 }
 
 function trackCard(progress, ship, id) {
-  const base = { key: `track:${id}`, name: TRACKS[id].name, blurb: TRACKS[id].blurb, level: shipRecord(progress, ship).tracks[id], maxLevel: MAX_LEVEL, chosen: false };
+  const base = {
+    key: `track:${id}`, name: TRACKS[id].name, blurb: TRACKS[id].blurb, effect: trackEffect(progress, ship, id),
+    level: shipRecord(progress, ship).tracks[id], maxLevel: MAX_LEVEL, chosen: false,
+  };
   if (!ownsShip(progress, ship)) return { ...base, ...LOCKED };
   return { ...base, owned: true, ...offer(progress, { kind: 'track', ship, id }, 'Upgrade') };
 }
@@ -51,20 +58,21 @@ function consumableCard(progress, id) {
 }
 
 const SLOT_GROUPS = [
-  { group: 'secondary', field: 'secondarySlots', max: MAX_SECONDARY_SLOTS, name: 'Secondary slot', key: (n) => String(n) },
-  { group: 'module', field: 'moduleSlots', max: MAX_MODULE_SLOTS, name: 'Module slot', key: (n) => MODULE_KEYS[n - 1].slice(3) },
+  { group: 'secondary', field: 'secondarySlots', name: 'Secondary slot', key: (n) => String(n) },
+  { group: 'module', field: 'moduleSlots', name: 'Module slot', key: (n) => MODULE_KEYS[n - 1].slice(3) },
 ];
 
 /**
- * One card per slot `ship` can buy: owned, the next one on sale, or a later one waiting for it; for a ship not owned,
- * each locked until the ship is bought.
+ * One card per slot `ship` can buy, from the first past those it comes with to its most: owned, the next one on sale,
+ * or a later one waiting for it; for a ship not owned, each locked until the ship is bought.
  */
 function slotCards(progress, ship) {
   const owned = ownsShip(progress, ship);
-  return SLOT_GROUPS.flatMap(({ group, field, max, name, key }) => {
+  return SLOT_GROUPS.flatMap(({ group, field, name, key }) => {
     const open = shipRecord(progress, ship)[field];
+    const [stock, most] = SHIPS[ship].slots[group];
     const cards = [];
-    for (let n = 2; n <= max; n++) {
+    for (let n = stock + 1; n <= most; n++) {
       const base = { key: `slot:${group}:${n}`, name: `${name} ${n}`, level: null, maxLevel: null, chosen: false };
       const blurb = `Another ${group} on key ${key(n)}.`;
       if (!owned) cards.push({ ...base, blurb: `Buy the ${SHIPS[ship].name} first.`, ...LOCKED });
@@ -88,7 +96,7 @@ export function hangarSections(progress, viewed = progress.ship) {
   const whose = SHIPS[viewed].name;
   return [
     { title: 'Ships', cards: SHIP_IDS.map((id) => shipCard(progress, id, viewed)) },
-    { title: `Upgrades · ${whose}`, cards: TRACK_IDS.map((id) => trackCard(progress, viewed, id)) },
+    { title: `Upgrades · ${whose}`, cards: trackIds(viewed).map((id) => trackCard(progress, viewed, id)) },
     { title: 'Primaries', cards: items(PRIMARY_IDS) },
     { title: 'Secondaries', cards: items(SECONDARY_IDS) },
     { title: 'Shields', cards: items(SHIELD_IDS) },

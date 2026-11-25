@@ -11,7 +11,7 @@
 // and saving go through main.js, which hands the new progress back with `refresh`.
 import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
 import { NEXT_KEY, USE_KEY } from '../input/input.js';
-import { SHIPS, armedLoadout, ownedIds, ownsShip, shipStats } from '../sim/progress.js';
+import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { ENCOUNTER_IDS, addCounts } from '../sim/encounters.js';
 import { CLASS_NAMES, encounterFacts } from '../sim/encounterfacts.js';
@@ -21,7 +21,10 @@ import { createShowView } from '../render/show.js';
 import { encounterVariants } from '../sim/encountervariants.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, consumableSlots, editLoadout, loadoutRows } from './loadout.js';
-import { SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, pinLayout, stepVariant, tabStep, timesDefeated, variantBar, viewAfter } from './dockmodel.js';
+import {
+  SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, paneCaption,
+  pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
+} from './dockmodel.js';
 import { scoreText } from './hud.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
@@ -59,6 +62,50 @@ function button(parent, cls, text, data, { pressed = null, disabled = false } = 
   if (pressed !== null) b.setAttribute('aria-pressed', String(pressed));
   b.disabled = disabled;
   return b;
+}
+
+/**
+ * A ship sheet (see dockmodel.js shipSheet) into `parent`. In full, its slots and carry, its traits as callouts and its
+ * signature track over the bars, each with an outline to what level 5 gives; `compact` (the Loadout tab's band), its
+ * traits as chips naming their rule on hover and focus, and the bars without outlines. Each bar is scaled to the
+ * fleet's best, with a tick at the fleet's average base.
+ */
+function drawSheet(parent, sheet, compact) {
+  const head = el('div', 'sheet-head', parent);
+  el('span', 'sheet-name', head, sheet.name);
+  el('span', 'sheet-role', head, sheet.role);
+  if (compact) {
+    const chips = el('div', 'sheet-chips', parent);
+    for (const t of sheet.traits) {
+      const chip = el('span', 'sheet-chip', chips, t.name);
+      chip.tabIndex = 0;
+      chip.dataset.rule = t.rule;
+      chip.setAttribute('aria-label', `${t.name}: ${t.rule}`);
+    }
+  } else {
+    el('span', 'sheet-layout', head, [sheet.layout, sheet.carry].filter(Boolean).join(' · '));
+    for (const t of sheet.traits) {
+      const callout = el('div', 'sheet-trait', parent);
+      el('span', 'sheet-trait-name', callout, t.name);
+      el('span', 'sheet-trait-rule', callout, t.rule);
+    }
+    el('div', 'sheet-signature', parent, sheet.signature);
+  }
+  const rows = el('div', 'sheet-rows', parent);
+  for (const r of sheet.rows) {
+    const row = el('div', `sheet-row${r.above ? ' above' : ''}`, rows);
+    row.dataset.stat = r.stat;
+    el('span', 'sheet-label', row, r.label);
+    const bar = el('span', 'sheet-bar', row);
+    bar.setAttribute('aria-hidden', 'true');
+    const at = (v) => `${(v / r.scale) * 100}%`;
+    if (!compact) el('span', 'bar-most', bar).style.width = at(r.most);
+    el('span', 'bar-base', bar).style.width = at(r.base);
+    Object.assign(el('span', 'bar-now', bar).style, { left: at(r.base), width: at(r.now - r.base) });
+    el('span', 'bar-next', bar).style.left = at(r.now);
+    el('span', 'bar-mean', bar).style.left = at(r.mean);
+    el('span', 'sheet-value', row, r.value);
+  }
 }
 
 /**
@@ -113,6 +160,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   const phases = el('div', 'enc-phases', pane); // Encounters: a boss's phase stepper (empty for anything else)
   const cardBox = el('div', 'enc-card', pane);  // Encounters: the chosen entry's card, scrolling on its own
   cardBox.id = 'enc-card';
+  const sheetBox = el('div', 'dock-sheet', pane); // Shop: the viewed ship's sheet, under it
+  let paneSheet = null; // the sheet drawn there (see dockmodel.js shipSheet), for lightSheet
   const foot = el('div', 'dock-foot', box);
   const sizes = new ResizeObserver(() => fit());
 
@@ -194,10 +243,27 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   /** How many of `id` you have destroyed. */
   const defeatedCount = (id) => timesDefeated(seen.defeated, id);
 
-  /** The Shop pane's caption: the viewed ship's name, and whether you fly it. (On Encounters the variant bar speaks for the pane.) */
-  function captionText() {
-    const state = viewed === progress.ship ? 'as it launches' : ownsShip(progress, viewed) ? 'as it would launch' : 'not owned';
-    return `${SHIPS[viewed].name} · ${state}`;
+  /** The Shop pane's ship sheet, for the viewed ship, under the turning ship. */
+  function drawPaneSheet() {
+    sheetBox.replaceChildren();
+    sheetBox.hidden = tab !== 'shop';
+    paneSheet = tab === 'shop' ? shipSheet(progress, viewed) : null;
+    if (paneSheet) drawSheet(sheetBox, paneSheet, false);
+  }
+
+  /**
+   * Light the part of the pane sheet's bars the next level of `track` would add (a track card hovered or focused), or
+   * none for null.
+   */
+  function lightSheet(track) {
+    if (!paneSheet) return;
+    for (const rowEl of sheetBox.querySelectorAll('.sheet-row')) {
+      const r = paneSheet.rows.find((x) => x.stat === rowEl.dataset.stat);
+      const next = track ? r.next[track] : undefined;
+      const lit = next !== undefined && next > r.now;
+      rowEl.classList.toggle('lit', lit);
+      rowEl.querySelector('.bar-next').style.width = lit ? `${((next - r.now) / r.scale) * 100}%` : '0';
+    }
   }
 
   /** The variant bar: the chosen entry and the variant shown, with arrows either side when it has several. */
@@ -222,6 +288,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
 
   function drawShop() {
     cards = new Map();
+    drawSheet(el('div', 'dock-band shop-band', body), shipSheet(progress, viewed), true); // a narrow window's sheet, the pane being short
     for (const section of hangarSections(progress, viewed)) {
       const sectionEl = el('section', 'dock-section', body);
       el('h3', null, sectionEl, section.title);
@@ -229,6 +296,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       for (const c of section.cards) {
         cards.set(c.key, c);
         const cardEl = el('div', 'hcard', grid);
+        if (c.key.startsWith('track:')) cardEl.dataset.track = c.key.slice('track:'.length); // its hover lights the sheet
         cardEl.classList.toggle('owned', c.owned);
         cardEl.classList.toggle('chosen', c.chosen);
         const top = el('div', 'card-top', cardEl); // the price up front, on the button that pays it
@@ -243,6 +311,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
         if (c.maxLevel !== null) el('span', 'card-level', cardEl, c.level === null ? 'Locked' : `Level ${c.level}/${c.maxLevel}`);
         if (c.held !== undefined) el('span', 'card-level', cardEl, `Held: ${c.held}`);
         el('span', 'card-blurb', cardEl, c.blurb);
+        if (c.effect) el('span', 'card-effect', cardEl, c.effect);
         if (c.matchup) el('span', 'card-matchup', cardEl, c.matchup);
       }
     }
@@ -413,6 +482,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     el('p', 'dock-note', body, midRun
       ? 'Pick a slot on your ship to change what is in it. Changes apply at the next sector.'
       : 'Pick a slot on your ship to change what is in it: the items you own. Unlock and level them up in the Shop.');
+    drawSheet(el('div', 'dock-band', body), shipSheet(progress, progress.ship), true);
     const blueprint = el('div', 'dock-blueprint', body);
     svg('svg', blueprint, { class: 'dock-leads', 'aria-hidden': 'true' });
     if (unavailable()) el('p', 'dock-blueprint-note', blueprint, unavailable());
@@ -503,8 +573,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     const t = TABS[tab];
     if (tab === 'encounters') chooseEntry();
     pane.hidden = !t.pane;
-    caption.textContent = captionText();
+    caption.textContent = paneCaption(progress, viewed);
     drawPaneNote();
+    drawPaneSheet();
     drawTabs();
     preview.setView(t.view);
     t.update();
@@ -566,6 +637,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       case 'resume': onResume(); break;
     }
   });
+
+  // A track card hovered or focused lights what its next level adds on the sheet; leaving it puts the sheet back.
+  const lightFrom = (e) => lightSheet(e.target.closest?.('.hcard[data-track]')?.dataset.track ?? null);
+  body.addEventListener('pointerover', lightFrom);
+  body.addEventListener('focusin', lightFrom);
+  body.addEventListener('pointerleave', () => lightSheet(null));
+  body.addEventListener('focusout', (e) => { if (!body.contains(e.relatedTarget)) lightSheet(null); });
 
   // The arrows, Home and End move between the open tabs, as a tab bar's keys do (see tabStep).
   tabBar.addEventListener('keydown', (e) => {

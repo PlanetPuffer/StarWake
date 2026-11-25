@@ -5,6 +5,8 @@ import { Vector3 } from 'three';
 import { createPrimary, primaryShot, scatterPattern } from '../src/sim/guns.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { forwardOf } from '../src/sim/flight.js';
+import { BASE_SHIP, SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
+import { kitShot } from '../src/sim/kits.js';
 import { DT, arena, controls, dartAhead, run } from './simkit.js';
 
 const DEG = Math.PI / 180;
@@ -37,6 +39,34 @@ test('an overdrive boost multiplies rate and damage', () => {
   const s = primaryShot(createPrimary('pulse', 1), TUNING_DEFAULTS, { rateMul: 1.6, damageMul: 1.25 });
   close(s.period, 1 / 12.8, 'period');
   assert.equal(s.damage, 12.5);
+});
+
+test("a ship's gun numbers: rate divides the period, damage multiplies (with overdrive's), range lengthens a shot's life at its own speed", () => {
+  const gun = { fireRate: 1.25, range: 1.5, damage: 2, reach: { rail: 1, lance: 1 } };
+  for (const [id, level] of [['pulse', 1], ['scatter', 1], ['rail', 5]]) {
+    const plain = { ...primaryShot(createPrimary(id, level), TUNING_DEFAULTS) };
+    const s = primaryShot(createPrimary(id, level), TUNING_DEFAULTS, { rateMul: 1.6, damageMul: 1.25 }, gun);
+    close(s.period, plain.period / (1.25 * 1.6), `${id} period`);
+    close(s.damage, plain.damage * 2 * 1.25, `${id} damage`);
+    close(s.life, plain.life * 1.5, `${id} life`);
+    assert.equal(s.speed, plain.speed, `${id} speed`);
+  }
+});
+
+test("the Interceptor's rail reaches a third further on top of its range: 1400 x 1.15 x 4/3", () => {
+  const r = primaryShot(createPrimary('rail', 5), TUNING_DEFAULTS, null, shipStats(startingProgress(0), 'interceptor'));
+  close(r.speed * r.life, 1400 * SHIPS.interceptor.range * (4 / 3), 'rail range');
+  const pulse = primaryShot(createPrimary('pulse', 1), TUNING_DEFAULTS, null, shipStats(startingProgress(0), 'interceptor'));
+  close(pulse.life, 1.1 * SHIPS.interceptor.range, 'the pulse gets the range only');
+});
+
+test("no gun given is the stock gun: the Wayfarer's numbers, and an elite's kit gun unchanged", () => {
+  for (const id of ['pulse', 'scatter', 'rail']) {
+    assert.deepEqual({ ...primaryShot(createPrimary(id, 3), TUNING_DEFAULTS) }, { ...primaryShot(createPrimary(id, 3), TUNING_DEFAULTS, null, BASE_SHIP) }, id);
+  }
+  const kit = kitShot(createPrimary('pulse', 1), TUNING_DEFAULTS, 20);
+  close(kit.period, 1 / 8, 'kit period');
+  assert.equal(kit.life, 1.1);
 });
 
 test('the scatter pattern stays inside the cone, has no repeats and turns with turn', () => {

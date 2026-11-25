@@ -12,7 +12,7 @@ import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RING_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, bossSoak, cost, groupCost, sectorWaves } from './curvekit.js';
+import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, bossSoak, cost, groupCost, sectorWaves } from './curvekit.js';
 
 const LAST = 15;
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
@@ -117,4 +117,10 @@ test('the mix earns its place: sector 12\'s maxed attrition is at least 5% above
 
 test('upgrades matter: a stock Wayfarer\'s attrition in sector 8 is at least 3× the reference', () => {
   assert.ok(x(at(8).stock.attrition, ref.attrition) >= 3, `${x(at(8).stock.attrition, ref.attrition).toFixed(2)}×`);
+});
+
+test("the gun tracks leave the curve standing: sector 12 costs a Wayfarer maxed with its guns maxed too at least the reference's attrition", () => {
+  const gunned = cost(12, GUNNED, { waves: sectorWaves(12), boss: bossSoak(12) });
+  assert.ok(GUNNED.dps > MAXED.dps, 'the gun tracks add damage per second');
+  assert.ok(x(gunned.attrition, ref.attrition) >= 1, `sector 12: attrition ${x(gunned.attrition, ref.attrition).toFixed(2)}× the reference`);
 });

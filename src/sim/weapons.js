@@ -8,7 +8,19 @@ import { targetable } from './ai.js';
 const HOLD_PHASE = { lock: 'locking', paint: 'painting', charge: 'charging' };
 
 /**
- * A secondary in loadout slot `slot` (0–2, which is also its number key), full of charges; `stats` are the item's at
+ * Secondary `id`'s numbers at `level` on `ship` (see progress.js shipStats): the ship's extra charges, its recharge
+ * time scaled, and the Lance's range times the ship's Lance reach.
+ */
+export function secondaryStats(id, level, ship) {
+  const st = { ...statsFor(id, level) };
+  st.charges += ship.secondaries.charges;
+  st.recharge *= ship.secondaries.recharge;
+  if (id === 'lance') st.range *= ship.reach.lance;
+  return st;
+}
+
+/**
+ * A secondary in loadout slot `slot` (0–3, which is also its number key), full of charges; `stats` are the item's at
  * `level` unless given (an enemy kit's). `phase` is idle, locking, locked, painting or charging. `wasHeld` is the
  * trigger last step, so a press and a release can be told apart.
  */
