@@ -39,7 +39,7 @@ function play(show, seconds, each = () => {}) {
 /** The acts: events an encounter's weapons, launches and contacts send. */
 const ACTS = new Set([
   'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid', 'acidStream',
-  'leechLatch', 'mimicWake', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
+  'leechLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
 /** The encounter's own ships among the staged: those of its role, and a boss's parts (not a shield drone's darts). */
@@ -125,11 +125,9 @@ test('every encounter, at every variant, acts within 20 s, and nothing staged di
       const events = play(show, 20, (ev) => {
         if (actedAt !== null) return;
         const unveiled = own.some((e) => hidden.has(e.id) && !e.hidden);
-        const ran = own.some((e) => e.ai?.shoal?.mode === 'run'); // a needlefin shoal's run at the stand-in
-        const warded = start.ships.some((e) => e.alive && ownIds.has(e.wardedBy)); // a shield drone warding its darts
         const hit = UNARMED.has(id) && (ev.some((e) => e.type === 'hit' && ownIds.has(e.targetId)) || start.structures.some((s) => s.hp < s.hpMax));
         const died = DIES.has(id) && [...own, ...start.structures, ...start.rocks].some((t) => !t.alive); // dying is its act
-        if (ev.some((e) => isAct(e, own)) || unveiled || ran || warded || hit || died) actedAt = show.sim.time;
+        if (ev.some((e) => isAct(e, own)) || unveiled || hit || died) actedAt = show.sim.time;
       });
       assert.ok(actedAt !== null, `${id} ${variant.key}: no act in 20 s (${[...new Set(events.map((e) => e.type))].join(', ')})`);
       if (!show.ended) play(show, SHOW_LOOP - 20);

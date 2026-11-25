@@ -244,7 +244,7 @@ export function createShowView({ compile = () => {}, ...options }) {
       }
       if (stage.show.ended) restage();
       const { sim } = stage.show;
-      stage.actors.sync(dt, acc / FIXED_DT, sim.time, camera); // its events go no further
+      stage.actors.sync(dt, acc / FIXED_DT, sim.time); // its events go no further
       for (const rocks of stage.rocks ?? []) rocks.update(sim.time);
       placeCamera(width / height, dt);
       stage.actors.draw(dt, camera, height);

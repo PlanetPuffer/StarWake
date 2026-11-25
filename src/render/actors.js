@@ -141,8 +141,8 @@ function toLocal(flight, p) {
 }
 
 /**
- * The actors of `sim` under `root`, in a group of their own. Each frame, after the sim's steps: `sync(dt, alpha, time,
- * camera)` drains the sim's events and draws them, poses every ship between its last two steps (`alpha` of the way)
+ * The actors of `sim` under `root`, in a group of their own. Each frame, after the sim's steps: `sync(dt, alpha,
+ * time)` drains the sim's events and draws them, poses every ship between its last two steps (`alpha` of the way)
  * and returns the events, for whoever composes the actors to handle the rest; once the camera is placed, `draw(dt,
  * camera, heightPx)` turns what faces the camera to it (`heightPx` is the canvas's height in device pixels). Call
  * `beforeStep()` before every sim step. `poseOf(ship)` is where a ship is drawn, `meshOf(ship)` its mesh (or null),
@@ -160,8 +160,10 @@ export function createActors(sim, root) {
   const drone = createDroneView(group);
   const flares = createFlaresView(group, effects, sim.flares.max);
   const marks = createBreachMarks(group);
-  // The breached targets this frame, for the marks: entries kept and reused so a frame allocates nothing.
+  // The breached targets this frame, for the marks (drawn facing the camera once it is placed): entries kept and
+  // reused so a frame allocates nothing.
   const marked = [];
+  let markTime = 0;
   const markOf = (i) => marked[i] ?? (marked[i] = { pos: new THREE.Vector3(), radius: 0, breach: null });
 
   /**
@@ -282,7 +284,7 @@ export function createActors(sim, root) {
         entry.prevQuat.copy(entry.ship.flight.quaternion);
       }
     },
-    sync(dt, alpha, time, camera) {
+    sync(dt, alpha, time) {
       const events = sim.drainEvents();
       for (const ev of events) handle(ev);
       sites?.sync();
@@ -331,7 +333,7 @@ export function createActors(sim, root) {
         m.breach = s.breach;
       }
       marked.length = n;
-      marks.sync(marked, time, camera);
+      markTime = time;
 
       lines.begin();
       raiderLines(lines, sim, poseOf, time);
@@ -343,6 +345,7 @@ export function createActors(sim, root) {
       return events;
     },
     draw(dt, camera, heightPx) {
+      marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera);
       effects.update(dt, heightPx, camera);
     },

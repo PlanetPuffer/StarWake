@@ -150,7 +150,7 @@ export function createView(sim, gfx) {
     frame(dt, alpha, aimQuaternion, shake = 0) {
       time += dt;
       if (warping) return warpFrame(dt, aimQuaternion);
-      const events = actors.sync(dt, alpha, time, camera);
+      const events = actors.sync(dt, alpha, time);
       for (const ev of events) handle(ev);
 
       const player = sim.player;

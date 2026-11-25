@@ -61,7 +61,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
-  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
+  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'wingIn', 'wingOut', 'wingLeaving', 'wingDown',
@@ -3171,6 +3171,7 @@ export function createSim({
   /** The one-off actions an enemy's controls can ask for (`act`). */
   const ACTS = {
     cue: (ship) => emit({ type: 'snipe', id: ship.id, pos: ship.flight.position.clone() }),
+    shoalRun: (ship) => emit({ type: 'shoalRun', id: ship.id, pos: ship.flight.position.clone() }),
     snipe: fireSnipe,
     mine: layEnemyMine,
     launch: launchEnemyMissiles,
@@ -3389,14 +3390,25 @@ export function createSim({
     broods.length = 0;
   }
 
-  /** Each enemy is warded by the first live, unstunned shield drone within WARD_RADIUS of it, if any. */
+  /**
+   * Each enemy is warded by the first live, unstunned shield drone within WARD_RADIUS of it, if any. A drone that
+   * starts to shelter some (none the step before) sends a `ward`.
+   */
   function ward() {
     for (const e of sim.enemies) e.wardedBy = null;
     for (const d of sim.enemies) {
-      if (d.role !== 'shielder' || !d.alive || d.stun > 0) continue;
-      for (const e of sim.enemies) {
-        if (e !== d && e.alive && !e.hidden && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) e.wardedBy = d.id;
+      if (d.role !== 'shielder') continue;
+      let sheltered = 0;
+      if (d.alive && d.stun <= 0) {
+        for (const e of sim.enemies) {
+          if (e !== d && e.alive && !e.hidden && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) {
+            e.wardedBy = d.id;
+            sheltered++;
+          }
+        }
       }
+      if (sheltered > 0 && !d.ai.warding) emit({ type: 'ward', id: d.id, pos: d.flight.position.clone() });
+      d.ai.warding = sheltered > 0;
     }
   }
 

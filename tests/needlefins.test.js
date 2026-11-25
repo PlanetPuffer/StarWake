@@ -249,3 +249,19 @@ test('a needlefin spawned on its own (spawnEnemy) is a shoal of one: it flies, b
   for (let i = 0; i < MAX_SHOALS; i++) shoalAt(full, SHOAL_RANGE + 40 * i);
   assert.equal(full.spawnEnemy('needlefin', full.player.flight.position.clone().add(new Vector3(0, 0, SHOAL_RANGE))), null, 'past MAX_SHOALS');
 });
+
+test('a shoal sends one run event as it starts each run, from a fin of it', () => {
+  const sim = createSim({ seed: 3, environment: 'ringed' });
+  sim.invincible = true;
+  const fins = shoalAt(sim);
+  const runs = [];
+  for (let t = 0; t < SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN + SHOAL_EVERY + SHOAL_TELL + 0.5; t += DT) {
+    sim.step(DT, controls(sim));
+    for (const e of sim.drainEvents()) if (e.type === 'shoalRun') runs.push({ ...e, at: sim.time, mode: fins[0].ai.shoal.mode });
+  }
+  assert.equal(runs.length, 2);
+  for (const r of runs) {
+    assert.equal(r.mode, 'run');
+    assert.ok(fins.some((f) => f.id === r.id), 'not a fin of the shoal');
+  }
+});

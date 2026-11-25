@@ -1390,13 +1390,14 @@ export function createShoal(fins, axis, mother = null) {
 /**
  * A shoal's clock, run once a step by whichever fin flies with it first: it circles for SHOAL_EVERY, bunches for
  * SHOAL_TELL, then runs SHOAL_RUN (`run` counts them); all the while its place on the ring turns round the player.
+ * True as a run starts, for the fin that stepped it.
  */
 function stepShoal(shoal, sim, dt) {
-  if (shoal.at === sim.time) return;
+  if (shoal.at === sim.time) return false;
   shoal.at = sim.time;
   shoal.angle += SHOAL_TURN * dt;
   shoal.timer -= dt;
-  if (shoal.timer > 0) return;
+  if (shoal.timer > 0) return false;
   if (shoal.mode === 'circle') {
     shoal.mode = 'bunch';
     shoal.timer = SHOAL_TELL;
@@ -1404,11 +1405,13 @@ function stepShoal(shoal, sim, dt) {
     shoal.mode = 'run';
     shoal.timer = SHOAL_RUN;
     shoal.run++;
+    return true;
   } else {
     shoal.mode = 'circle';
     shoal.timer = SHOAL_EVERY;
     shoal.around = NO_OBSTACLES;
   }
+  return false;
 }
 
 /**
@@ -1429,17 +1432,18 @@ function ringPlace(s, sim, slot, spread, out) {
  * A needlefin flies with its shoal (see stepShoal): circling, to its own place on the ring (see ringPlace); bunching,
  * to the shoal's place itself with the others, so the ball draws tight as it turns; running, leaving the ball
  * RUN_STAGGER after the fin before it (all at once in the run it is born in) and boosting at the player until it is
- * close and past them, then straight on.
+ * close and past them, then straight on. The fin that starts a run tells of it (`shoalRun`; a shoal born in its run
+ * has its birth instead).
  */
 function needlefin(ship, sim, dt) {
   const ai = ship.ai, s = ai.shoal, f = ship.flight, params = ROLE_STATS.needlefin.flight;
-  stepShoal(s, sim, dt);
+  const started = stepShoal(s, sim, dt);
   const ball = () => flyTo(ship, sim, ringPlace(s, sim, 0, 0, _c), params, 0.3);
   if (s.mode === 'run') {
     if (ai.run !== s.run) { ai.run = s.run; ai.past = false; }
     const born = s.around !== NO_OBSTACLES;
-    if (!born && SHOAL_RUN - s.timer < ai.slot * RUN_STAGGER) return ball();
-    return runAt(ship, sim, s.around);
+    const c = !born && SHOAL_RUN - s.timer < ai.slot * RUN_STAGGER ? ball() : runAt(ship, sim, s.around);
+    return started ? { ...c, act: 'shoalRun' } : c;
   }
   if (s.mode === 'bunch') return ball();
   return flyTo(ship, sim, ringPlace(s, sim, ai.slot, 1, _c), params, 0.6);
@@ -1604,7 +1608,7 @@ function roleState(role, rng) {
   if (role === 'minelayer') return { mode: 'run', timer: RUN_UP, gap: 0, side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'frigate') return { timer: rng.range(2, 4), axis: randomUnit(rng, new Vector3()) };
   if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()), turret: new Vector3() };
-  if (role === 'shielder') return {};
+  if (role === 'shielder') return { warding: false };
   if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()) };
   if (role === 'dreadnought') {
     return {
