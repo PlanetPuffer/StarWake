@@ -7,7 +7,7 @@ import { createRng } from '../src/core/rng.js';
 import { MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, statsFor } from '../src/sim/arsenal.js';
 import { ALLY_KIT, KIT_DPS, kitLoadout, kitSecondaryStats, planKit } from '../src/sim/kits.js';
 import { ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, eliteCount, eliteOdds, planWing, wingGrowth } from '../src/sim/wing.js';
-import { createSim } from '../src/sim/world.js';
+import { ION_REGEN, createSim } from '../src/sim/world.js';
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { DT, arena, controls, run } from './simkit.js';
@@ -213,6 +213,12 @@ test("an elite wingman: 1.5× a plain one's hull, its kit shield's numbers × 0.
   assert.equal(w.kit.shield, 'bulwark');
 });
 
+test("an ion storm slows an elite wingman's shield as it does yours", () => {
+  const storm = createSim({ seed: 5, environment: 'belt', sector: { number: 3, boss: 'dreadnought', hull: null, score: 0, slot: 0, twist: 'ion' } });
+  const [w] = storm.callWing({ kit: KIT });
+  assert.equal(w.dmg.regenRate, statsFor('bulwark', 3).regenRate * ELITE_WING_SHIELD * ION_REGEN);
+});
+
 test("an elite wingman's ship carries its kit's hardware, and is sized as a plain one", () => {
   const sim = arena();
   const [w] = sim.callWing({ kit: KIT });
@@ -414,6 +420,22 @@ test("an elite drops a mine for the enemy it fights behind it, the wing's mine",
   assert.ok(ord.all().some((o) => o.kind === 'mine'));
 });
 
+test("an elite's live mines are held to its item's limit: at it, the oldest of the wing's goes as the next drops", () => {
+  const a = armed({ secondaries: ['mines'] }, { foes: [[0, 0, 100]] });
+  const { maxLive } = statsFor('mines', KIT.level);
+  // The pool reuses its records: a shot is told by its slot and that slot's serial.
+  const key = (o) => `${o.index}:${o.serial}`;
+  const laid = () => { const out = []; a.sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'wing') out.push(key(o)); }); return out; };
+  const old = Array.from({ length: maxLive }, (_, i) => key(a.sim.ordnance.spawn({
+    kind: 'mine', pos: new Vector3(200 + 20 * i, 0, 300), vel: new Vector3(), damage: 1, blast: 5, fuse: 1, arm: 0, life: 20 + i, owner: 'wing', source: -1,
+  }))); // the first has the least life left: the oldest
+  fly(a, 2);
+  const now = laid();
+  assert.equal(now.length, maxLive);
+  assert.ok(!now.includes(old[0]), 'the oldest stayed');
+  assert.ok(now.some((k) => !old.includes(k)), 'it dropped none');
+});
+
 test("an elite's EMP, once its enemy has sat in the pulse, does what yours does: never to you", () => {
   const a = armed({ secondaries: ['emp'] }, { foes: [[0, 0, -120]] });
   const [e] = a.es;
@@ -499,6 +521,33 @@ test("a wingman's flare never stops your missile", () => {
   fly(a, 0.2);
   assert.ok(fl.alive, "your missile went off on the wingman's flare");
   assert.ok(m.active && m.owner === 'player', 'your missile stopped');
+});
+
+test("a wingman's flare goes for a creature that threatens you, over a nearer enemy to strike, and burns it, as yours does", () => {
+  const sim = arena();
+  hold(sim.player, [0, 0, 0]);
+  const [w] = sim.callWing({ kit: { ...KIT, module: 'flares' } });
+  hold(w, [0, 0, -60]);
+  const dart = sittingDart(sim, [40, 0, -30]); // 40 from the flare, the spore 110
+  const spore = sim.spawnEnemy('spore', new Vector3(0, 0, 80));
+  const hull = spore.dmg.hull;
+  sim.flares.spawn({ pos: new Vector3(0, 0, -30), vel: new Vector3(), life: 5, owner: 'wing', from: w, seek: 250, speed: 160, accel: 240, turnRate: 4 });
+  const events = run(sim, 2, () => (hold(sim.player, [0, 0, 0]), hold(w, [0, 0, -60]), hold(dart, [40, 0, -30]), controls(sim)));
+  assert.ok(events.some((ev) => ev.type === 'flareOut' && ev.soaked), 'no flare met the spore');
+  assert.ok(!spore.alive || spore.dmg.hull < hull, 'the spore was not burnt');
+  assert.equal(dart.dmg.hull, dart.dmg.hullMax, 'the flare struck the dart instead');
+});
+
+test("an enemy bolt that touches a wingman's flare stops on it, as on yours", () => {
+  const sim = arena();
+  hold(sim.player, [0, 0, 0]);
+  const [w] = sim.callWing({ kit: { ...KIT, module: 'flares' } });
+  const fl = sim.flares.spawn({ pos: new Vector3(0, 0, -30), vel: new Vector3(), life: 6, owner: 'wing', from: w });
+  sim.projectiles.spawn({ pos: new Vector3(0, 0, -60), vel: new Vector3(0, 0, 300), damage: 10, owner: 'enemy', life: 1, radius: 0.6 });
+  const events = run(sim, 0.3, () => (hold(sim.player, [0, 0, 0]), hold(w, [80, 0, 0]), controls(sim)));
+  assert.ok(!fl.alive);
+  assert.deepEqual(events.filter((ev) => ev.type === 'flareOut').map((ev) => ev.soaked), [true]);
+  assert.equal(sim.projectiles.activeCount, 0, 'the bolt flew on');
 });
 
 test("an enemy elite's flares meet a wing missile on it as they do yours", () => {
