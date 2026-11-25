@@ -165,3 +165,34 @@ The browser check runs on port 5194: a turret mid-turn and a battery firing, in 
 - Each design's pivot placement and part flags.
 - The kick's curve within RECOIL_IN and RECOIL_OUT.
 - How `turnPivot` handles a target outside the limits: it turns to the nearest limit and returns the angle left.
+
+## Built: PR 1
+
+The pivots module (`src/sim/pivots.js`), the view's mounts and kick, the carrier's and the ringfort's turrets, the
+dreadnought's batteries and the ringfort's cannons. The rates stand as designed, with no tuning:
+
+| Mount | Yaw | Pitch | Rate (yaw, pitch rad/s) | Kick |
+|---|---|---|---|---|
+| Turret | free | -5° to 85° | 1.5, 1 | 0.25 |
+| Battery | ±60° | ±60° | 1, 1 | 0.3 |
+| Ringfort cannon | free | -droop to 85° | 1.2, 0.8 | 0.3 of its drum, lit |
+
+The harness, before (origin/main 232bf38) and after. Every band passes in both.
+
+| Fight | Pilot, phase | Hull lost, before → after | Bolt hits, before → after |
+|---|---|---|---|
+| Dreadnought, sector 1 | strafer 1 / 2 / 3 | 55 / 260 / 462 → 45 / 217 / 445 | 15.7 / 25.0 / 36.2 → 15.3 / 23.3 / 35.5 |
+| | ace 1 / 2 / 3 | 0 / 0 / 0 → 0 / 0 / 0 | 2.5 / 2.3 / 4.2 → 1.7 / 2.0 / 3.2 |
+| | strafer 1, batteries destroyed | | 2.7 → 1.8 |
+| Ringfort, sector 4 | strafer 1 / 2 / 3 | 17 / 80 / 140 → 0 / 35 / 102 | 1.3 / 3.2 / 3.5 → 1.5 / 1.3 / 2.8 |
+| | ace 1 / 2 / 3 | 0 / 0 / 0 → 0 / 0 / 0 | 1.3 / 1.0 / 0.3 → 1.5 / 0.8 / 0.5 |
+
+The fights are a little easier, as the difficulty note expected: the batteries and turrets wait to come onto the
+pilot, and the ringfort's cannons fire a shell or two fewer a minute while they turn.
+
+Rulings:
+
+- `turnPivot` returns the angle left to the reachable aim, clamped to the mount's limits, not to the target. A
+  ringfort cannon at its droop still fires at its lowest, as before. A turret's or a battery's sight rules (its
+  mount's cone) keep it from firing past its limits.
+- The distress test's pinned carrier runs were re-pinned: the turrets' shots now wait on their turn.
