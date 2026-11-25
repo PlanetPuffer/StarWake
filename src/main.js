@@ -678,9 +678,9 @@ const screens = createScreens(document.getElementById('screen'), {
 });
 
 /**
- * The dock: the screen between runs (Shop and Loadout), and the Loadout tab over the pause screen mid-run. A slot
- * pick is saved at once; mid-flight it waits for the next sector, so a trip to the pause screen never swaps or
- * refills weapons.
+ * The dock: the screen between runs (Shop, Loadout and Encounters), and over the pause screen mid-run (Loadout and
+ * Encounters; the shop is closed). A slot pick is saved at once; mid-flight it waits for the next sector, so a trip to
+ * the pause screen never swaps or refills weapons.
  */
 const dock = createDock(document.getElementById('dock'), {
   tuning,
@@ -726,9 +726,8 @@ const dock = createDock(document.getElementById('dock'), {
 function openLoadout() {
   if (mode !== 'paused') return;
   screens.hide();
-  const defeated = addCounts(progress.defeated, addCounts(run.defeated, sim.defeated));
-  const elites = addCounts(progress.elites, addCounts(run.elites, sim.elites));
-  dock.open({ progress: { ...progress, defeated, elites }, loadouts, midRun: true, tab: 'loadout', carrying: sim.player.consumables });
+  const sofar = { defeated: addCounts(run.defeated, sim.defeated), elites: addCounts(run.elites, sim.elites) };
+  dock.open({ progress, loadouts, midRun: true, tab: 'loadout', carrying: sim.player.consumables, run: sofar });
 }
 screens.setQuality(gfx.quality);
 screens.setMuted(audio.muted);

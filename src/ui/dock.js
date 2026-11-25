@@ -13,7 +13,7 @@ import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
 import { NEXT_KEY, USE_KEY } from '../input/input.js';
 import { SHIPS, armedLoadout, ownedIds, ownsShip, shipStats } from '../sim/progress.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
-import { ENCOUNTER_IDS } from '../sim/encounters.js';
+import { ENCOUNTER_IDS, addCounts } from '../sim/encounters.js';
 import { CLASS_NAMES, encounterFacts } from '../sim/encounterfacts.js';
 import { playerLook } from '../gen/playerlook.js';
 import { createPreview } from '../render/preview.js';
@@ -21,13 +21,13 @@ import { createShowView } from '../render/show.js';
 import { encounterVariants } from '../sim/encountervariants.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, consumableSlots, editLoadout, loadoutRows } from './loadout.js';
-import { SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, pinLayout, stepVariant, tabStep, variantBar, viewAfter } from './dockmodel.js';
+import { SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, pinLayout, stepVariant, tabStep, timesDefeated, variantBar, viewAfter } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
-const UNAVAILABLE = {  // what the dock says for each preview status that shows no ship
-  none: 'Ship view unavailable: this browser has no WebGL.',
-  lost: 'Ship view unavailable: the graphics context was lost.',
+const UNAVAILABLE = {  // why the preview draws nothing, for each status that draws nothing
+  none: 'this browser has no WebGL.',
+  lost: 'the graphics context was lost.',
 };
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -71,6 +71,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let loadouts = null;   // every owned ship's loadout (see progress.js mergeLoadouts); `draft` is the flown one's, armed
   let viewed = null;     // the ship the Shop shows and sells upgrades for: the flown one until another is picked
+  let run = null;  // mid-run, what the run has destroyed so far ({ defeated, elites }), banked only when it ends
+  let seen = null; // what the Encounters tab counts: the banked record, with the run so far mid-run
   let carrying = null; // mid-run, the run's consumables as carried now (see consumables.js)
   let selected = { group: 'primary', index: 0 }; // the Loadout tab's chosen slot
   let cards = new Map(); // the shop's cards by key, as last drawn
@@ -98,15 +100,24 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   const pane = el('div', 'dock-pane', main);
   const stage = el('div', 'dock-stage', pane); // the preview's box on the Shop and Encounters tabs
   const caption = el('div', 'dock-pane-caption', pane);
-  const bar = el('div', 'enc-bar', pane);       // Encounters: the arrows, and the variant shown
-  bar.setAttribute('aria-live', 'polite');
+  const bar = el('div', 'enc-bar', pane);       // Encounters: the arrows, and the variant shown between them
+  const arrow = (text, dir, label) => {
+    const b = button(bar, 'enc-step', text, { act: 'variant', dir });
+    b.setAttribute('aria-label', label);
+    return b;
+  };
+  const prevArrow = arrow('‹', '-1', 'Previous variant');
+  const barLabel = el('span', 'enc-variant', bar); // the one live part: read out as it changes, without the arrows
+  barLabel.setAttribute('aria-live', 'polite');
+  const nextArrow = arrow('›', '1', 'Next variant');
   const phases = el('div', 'enc-phases', pane); // Encounters: a boss's phase stepper (empty for anything else)
   const cardBox = el('div', 'enc-card', pane);  // Encounters: the chosen entry's card, scrolling on its own
+  cardBox.id = 'enc-card';
   const foot = el('div', 'dock-foot', box);
   const sizes = new ResizeObserver(() => fit());
 
-  /** Why the ship can't be shown, or null when it can. */
-  const unavailable = () => UNAVAILABLE[preview.status] ?? null;
+  /** What this tab's preview can't show and why, or null when it can. */
+  const unavailable = () => (Object.hasOwn(UNAVAILABLE, preview.status) ? `${TABS[tab].subject} unavailable: ${UNAVAILABLE[preview.status]}` : null);
 
   /** The preview pane's note, while the ship can't be shown in it. */
   function drawPaneNote() {
@@ -164,7 +175,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   }
 
   /** The chosen entry's variants (none with no entry). */
-  const variantsOf = () => (entry ? encounterVariants(entry, progress.elites) : []);
+  const variantsOf = () => (entry ? encounterVariants(entry, seen.elites) : []);
 
   /**
    * The chosen entry's show at its current variant and phase (or nothing), against your ship as it would launch:
@@ -181,7 +192,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   }
 
   /** How many of `id` you have destroyed. */
-  const defeatedCount = (id) => (Object.hasOwn(progress.defeated, id) ? progress.defeated[id] : 0);
+  const defeatedCount = (id) => timesDefeated(seen.defeated, id);
 
   /** The Shop pane's caption: the viewed ship's name, and whether you fly it. (On Encounters the variant bar speaks for the pane.) */
   function captionText() {
@@ -191,12 +202,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
 
   /** The variant bar: the chosen entry and the variant shown, with arrows either side when it has several. */
   function drawBar() {
-    bar.replaceChildren();
     const variants = variantsOf();
-    const arrow = (text, dir, label) => button(bar, 'enc-step', text, { act: 'variant', dir }).setAttribute('aria-label', label);
-    if (variants.length > 1) arrow('‹', '-1', 'Previous variant');
-    el('span', 'enc-variant', bar, entry ? variantBar(encounterFacts(entry).name, variants, variant) : 'Nothing destroyed yet');
-    if (variants.length > 1) arrow('›', '1', 'Next variant');
+    prevArrow.hidden = nextArrow.hidden = variants.length < 2;
+    const text = entry ? variantBar(encounterFacts(entry).name, variants, variant) : 'Nothing destroyed yet';
+    if (barLabel.textContent !== text) barLabel.textContent = text; // written only when it changes, so read out only then
   }
 
   /** Under the bar, for a boss: a button per phase its show can be staged in, the one shown pressed. */
@@ -300,7 +309,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     for (const t of f.traits) el('span', 'enc-trait', traits, t);
     const color = colorChip(f);
     if (color) el('span', 'enc-color', traits, color.text).style.setProperty('--type', color.css);
-    const elite = eliteBadge(f, progress.elites);
+    const elite = eliteBadge(f, seen.elites);
     if (elite) el('span', 'enc-trait enc-elite', traits, elite.badge);
     el('p', 'enc-desc', card, f.description);
     el('h4', null, card, 'Weaknesses');
@@ -335,18 +344,22 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
    */
   function drawEncounters() {
     const head = el('div', 'enc-head', body);
-    el('span', 'enc-count', head, encounterHeader(progress.defeated));
+    el('span', 'enc-count', head, encounterHeader(seen.defeated));
     if (!entry) el('span', 'dock-note', head, 'Destroy an enemy or a structure to add it here.');
-    for (const section of encounterTiles(progress.defeated)) {
+    for (const section of encounterTiles(seen.defeated)) {
       const sectionEl = el('section', 'dock-section', body);
       el('h3', null, sectionEl, section.title);
       const grid = el('div', 'enc-tiles', sectionEl);
       for (const t of section.tiles) {
-        if (t.locked) {
-          button(grid, 'enc-tile locked', t.label, { act: 'none' }, { disabled: true });
+        if (t.locked) { // nothing to choose: a symbol, said in words
+          const lock = el('span', 'enc-tile locked', grid, t.label);
+          lock.setAttribute('role', 'img');
+          lock.setAttribute('aria-label', t.spoken);
           continue;
         }
         const b = button(grid, 'enc-tile', '', { act: 'entry', id: t.id }, { pressed: t.id === entry });
+        b.setAttribute('aria-label', t.spoken);
+        b.setAttribute('aria-controls', cardBox.id);
         el('span', 'enc-tile-name', b, t.label);
         el('span', 'enc-tile-count', b, times(t.count));
       }
@@ -446,12 +459,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
 
   /**
    * Each tab: what it draws in the body, whether the preview is in the side pane (else in the body's blueprint), how
-   * the preview draws, and what it shows (your ship, or the chosen entry).
+   * the preview draws, what it shows (your ship, or the chosen entry), and what it is called when it can't draw.
    */
   const TABS = {
-    shop: { draw: drawShop, pane: true, view: 'turn', update: updateLook },
-    loadout: { draw: drawLoadout, pane: false, view: 'blueprint', update: updateLook },
-    encounters: { draw: drawEncounters, pane: true, view: 'turn', update: updateShow },
+    shop: { draw: drawShop, pane: true, view: 'turn', update: updateLook, subject: 'Ship view' },
+    loadout: { draw: drawLoadout, pane: false, view: 'blueprint', update: updateLook, subject: 'Ship view' },
+    encounters: { draw: drawEncounters, pane: true, view: 'turn', update: updateShow, subject: 'Encounter view' },
   };
 
   /** Put the preview in this tab's box, turning in the side pane or drawn in the Loadout tab's blueprint. */
@@ -465,6 +478,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     if (t.view === 'turn') preview.start();
     else preview.stop();
   }
+
+  /** The record the Encounters tab counts: the banked one, with the run so far mid-run. */
+  const recordSeen = () => (run ? { defeated: addCounts(progress.defeated, run.defeated), elites: addCounts(progress.elites, run.elites) } : progress);
 
   /**
    * The entry the Encounters tab opens on: the one chosen before, while you have defeated it, else the first you have;
@@ -579,10 +595,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     get isOpen() { return !root.hidden; },
     /**
      * Show the dock on `tab` for `p` (the player's progress) with `l`, every owned ship's loadout; `midRun` from the
-     * pause screen, with what the run carries now (`carrying`). The Shop opens on the flown ship.
+     * pause screen, with what the run carries now (`carrying`) and what it has destroyed so far (`run`: `{ defeated,
+     * elites }`, which the Encounters tab counts with the banked record). The Shop opens on the flown ship.
      */
-    open({ progress: p, loadouts: l, midRun: m, tab: t, carrying: c = null }) {
+    open({ progress: p, loadouts: l, midRun: m, tab: t, carrying: c = null, run: r = null }) {
+      run = r;
       progress = p;
+      seen = recordSeen();
       loadouts = l;
       viewed = p.ship;
       draft = armedLoadout(p, l[p.ship]);
@@ -600,6 +619,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     refresh(p, l) {
       viewed = viewAfter(viewed, progress, p);
       progress = p;
+      seen = recordSeen();
       loadouts = l;
       draft = armedLoadout(p, l[p.ship]);
       render();

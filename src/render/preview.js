@@ -117,16 +117,16 @@ function blankPreview(canvas) {
  * shaders whenever it stages; the preview draws its scene through its camera, frames it each animation frame with the
  * canvas's size in device pixels, disposes of it when it is replaced, and stages it afresh when a lost context comes
  * back); `clear()` nothing; `setView('turn' | 'blueprint')` how a ship is drawn (a show has its own camera);
- * `resize(w, h)` its size in CSS pixels; `start()` / `stop()` its animation frames (a ship's turning, a show's
- * running); and `project(points)` where points of the ship's plan land on the canvas, in CSS pixels ([x, y], or null
- * when it cannot draw). `status` is 'ready', 'lost' (the context, until
- * it comes back) or 'none' (no WebGL); `onChange()` hears it change.
+ * `resize(w, h)` its size in CSS pixels (none: not shown); `start()` / `stop()` its animation frames (a ship's
+ * turning, a show's running); and `project(points)` where points of the ship's plan land on the canvas, in CSS pixels
+ * ([x, y], or null when it cannot draw). `status` is 'ready', 'lost' (the context, until it comes back) or 'none' (no
+ * WebGL); `onChange()` hears it change. `makeRenderer(canvas)` makes its renderer (a WebGL one; a test's stand-in).
  */
-export function createPreview({ onChange = () => {} } = {}) {
+export function createPreview({ onChange = () => {}, makeRenderer = (canvas) => new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }) } = {}) {
   const canvas = document.createElement('canvas');
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer = makeRenderer(canvas);
   } catch {
     return blankPreview(canvas);
   }
@@ -234,7 +234,10 @@ export function createPreview({ onChange = () => {} } = {}) {
       if (build) rebuild(); // a show is drawn the same either way
     },
     resize(w, h) {
-      if (!(w > 0 && h > 0)) return;
+      if (!(w > 0 && h > 0)) { // collapsed to nothing: not shown, so a show waits rather than stepping unseen
+        width = height = 0;
+        return;
+      }
       width = w;
       height = h;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));

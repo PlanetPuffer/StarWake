@@ -135,7 +135,7 @@ export const ROLE_STATS = {
   mortar: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   pointdef: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   radar: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, calls: true, flight: FLIGHT_DEFAULTS },
-  hive: { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, flight: FLIGHT_DEFAULTS },
+  hive: { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, sends: 'spore', flight: FLIGHT_DEFAULTS },
   // The hostile satellites stand outside the waves, `moored`: held where they stand in space, never counted toward
   // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
   relay: { class: 'structure', big: true, hull: 75, shield: 15, fireInterval: Infinity, calls: true, moored: true, flight: FLIGHT_DEFAULTS },

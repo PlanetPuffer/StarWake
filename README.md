@@ -199,7 +199,8 @@ three kinds a run carries: each launch takes up to 3 of each from your stock,
 and whatever is left when the run ends goes back to it, even if you were
 destroyed. On the HUD they sit beside the modules, the selected one keyed F;
 using the last of a kind frees its place. Mid-run the row only shows what you
-carry. Its **Encounters** tab lists every enemy and breakable
+carry. Its **Encounters** tab (also on the pause screen, where it counts what
+the run has destroyed so far) lists every enemy and breakable
 structure, each ??? until you have destroyed one, then what it is, the colour
 of its lights (each enemy type has one, by what it does), its weaknesses and
 where it is found, in five sections (ships, creatures, satellites, ground and

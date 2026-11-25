@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addCounts, isEncounter } from '../src/sim/encounters.js';
-import { encounterFacts } from '../src/sim/encounterfacts.js';
+import { countWords, encounterFacts, shareWords } from '../src/sim/encounterfacts.js';
+import { foundLine } from '../src/ui/dockmodel.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
+import { DART_PACK, PLANET_FROM } from '../src/sim/run.js';
+import { WARD_FACTOR, targetKinds } from '../src/sim/world.js';
 import { KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
@@ -150,11 +154,49 @@ test('where they are found', () => {
   assert.equal(found('flak').from, 3);
   for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7]]) {
     assert.equal(found(id).from, from, id);
-    assert.ok(found(id).places.some((p) => p.includes(`from sector ${from}`)), id);
+    assert.match(foundLine(encounterFacts(id)), new RegExp(`^From sector ${from}: `), id);
   }
   assert.ok(found('tank').places.some((p) => /outpost/i.test(p)) && found('tank').places.some((p) => /camp/i.test(p)));
   assert.ok(found('pod').places.some((p) => /nest/i.test(p)));
   assert.ok(found('spore').places.some((p) => /jell/i.test(p)) && found('spore').places.some((p) => /hive/i.test(p)));
+});
+
+test('a Found line names its first sector once, up front, and a later place its own', () => {
+  const line = (id) => foundLine(encounterFacts(id));
+  assert.equal(line('flak'), 'From sector 3: Planet surfaces, as a target · Outposts, camps and nests, standing guard from sector 4');
+  assert.equal(line('battery'), 'From sector 3: Planet surfaces, as a target · Outposts, camps and nests, standing guard');
+  assert.equal(line('dart'), 'Every environment · Elites from sector 4');
+  for (const id of ENCOUNTER_IDS) {
+    const f = encounterFacts(id);
+    const sectors = [...line(id).replace(/ · Elites from sector \d+$/, '').matchAll(/from sector (\d+)/gi)].map((m) => Number(m[1]));
+    assert.equal(new Set(sectors).size, sectors.length, `${id}: a sector twice in "${line(id)}"`);
+    assert.ok(sectors.every((s) => s >= f.found.from), `${id}: a place before its first sector`);
+  }
+});
+
+test("the ground targets' places are the world's target kinds", () => {
+  const sectors = Array.from({ length: 12 }, (_, i) => i + 1).filter((s) => s >= PLANET_FROM);
+  const kinds = new Set(sectors.flatMap((s) => targetKinds(s, true)));
+  for (const id of ENCOUNTER_SECTIONS.find((s) => s.title === 'Ground').ids) {
+    const target = encounterFacts(id).found.places.find((p) => p.includes('as a target'));
+    assert.equal(Boolean(target), kinds.has(id), id);
+    if (!target) continue;
+    const first = sectors.find((s) => targetKinds(s, true).includes(id));
+    assert.ok(encounterFacts(id).found.from <= first, id);
+    if (first > encounterFacts(id).found.from) assert.ok(target.endsWith(`from sector ${first}`), id);
+    assert.equal(target.includes('where creatures live'), !sectors.some((s) => targetKinds(s, false).includes(id)), id);
+  }
+});
+
+test("the prose's numbers are the game's", () => {
+  assert.equal(shareWords(0.25), 'a quarter');
+  assert.equal(shareWords(0.5), 'half');
+  assert.throws(() => shareWords(0.3));
+  assert.match(encounterFacts('dart').description, new RegExp(`packs of ${countWords(DART_PACK)}`));
+  assert.match(encounterFacts('shielder').description, new RegExp(`take ${shareWords(WARD_FACTOR)} of the damage`));
+  const coil = encounterFacts('leviathan').parts.find((p) => p.role === 'coil');
+  assert.match(coil.description, new RegExp(`${shareWords(ROLE_STATS.coil.relay)} of every hit`));
+  assert.match(encounterFacts('leviathan').tip, new RegExp(`passes ${shareWords(ROLE_STATS.coil.relay)} to the head`));
 });
 
 test("an entry names its type's colour; ground targets have none", async () => {

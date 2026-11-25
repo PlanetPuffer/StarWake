@@ -289,6 +289,15 @@ const BOSS_TRIES = 24;         // random directions tried when straight ahead is
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
 const isCreature = (role) => ROLE_STATS[role].creature === true; // a creature palette, not a raider's; floats on a surface
+
+/**
+ * The kinds of a surface's required targets in sector `sector`, `creatures` when its mix has some: generators and
+ * flak guns, hives among creatures, and missile batteries and beam towers from the sectors they stand guard from.
+ */
+export const targetKinds = (sector, creatures) => [
+  'generator', 'flak', ...(creatures ? ['hive'] : []),
+  ...['battery', 'beamtower'].filter((role) => sector >= GUARD_FROM[role]),
+];
 const LATCH_GAP = 1;           // a leech this close to the hull latches on
 export const LEECH_DRAIN = 10; // per second, a latched leech's drain on the shield…
 const LEECH_BITE = 3;          // …and on the hull once the shield is gone (times the sector's damage scale)
@@ -940,16 +949,12 @@ export function createSim({
 
   /**
    * The ground of a surface in a run, from `r`: the roles of its required targets, clamp(3 + ⌈sector / 3⌉, 4,
-   * MAX_TARGETS) of them (generators and flak guns in turn, hives where the sector's mix has creatures, and missile
-   * batteries and beam towers from the sectors they stand guard from), and how
-   * many mimics lie dormant on it (one or two where the mix has mimics). The mix is the surface's (see surfaceMix).
+   * MAX_TARGETS) of them (targetKinds in turn), and how many mimics lie dormant on it (one or two where the mix has
+   * mimics). The mix is the surface's (see surfaceMix).
    */
   function groundRoles(r) {
     const mix = surfaceMix(sector.number, plan.environment, surface.biome).map(([role]) => role);
-    const kinds = [
-      'generator', 'flak', ...(mix.some(isCreature) ? ['hive'] : []),
-      ...['battery', 'beamtower'].filter((role) => sector.number >= GUARD_FROM[role]),
-    ];
+    const kinds = targetKinds(sector.number, mix.some(isCreature));
     const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(sector.number / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     return { roles, mimics: mix.includes('mimic') ? r.int(1, 2) : 0 };
@@ -3192,7 +3197,7 @@ export function createSim({
       if (spores > 0) broods.push({ ship: ship.parts.findLast((p) => p.role === 'coil'), role: 'spore', count: spores }); // shed from its tail at the next hatch
     },
     brood: (ship) => {
-      if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: 'spore', count: 1, sent: true });
+      if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },
     pulse: (ship) => {
       sim.rings.push({ center: ship.flight.position.clone(), r: 0, hit: false });
