@@ -9,8 +9,8 @@
 // sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
-// hangar bay's `scramble`, a dreadnought's `charge`, a jelly's `pulse`, a hive's `brood`, an ovarch's `birth`,
-// `clutch` and `spray`).
+// hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike` and `spit`, a jelly's `pulse`, a hive's
+// `brood`, an ovarch's `birth`, `clutch` and `spray`).
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
@@ -168,8 +168,22 @@ const BOSS_CIRCLE = 150;       // a boss aims this far along its circle round th
 const WEAVE_PERIOD = 6;        // a leviathan swings from side to side of its circle this often…
 const WEAVE_WIDTH = 60;        // …this far
 const STRIKE_REACH = 400;      // it charges at a player this close…
-const STRIKE_CONE = (30 * Math.PI) / 180; // …boosting while its nose is this near them…
-const STRIKE_TIME = 4;         // …for at most this long
+const STRIKE_CONE = (30 * Math.PI) / 180; // …boosting while its nose is this near where it will meet them…
+const STRIKE_TIME = 6;         // …for at most this long
+export const SPIT_REACH = 500; // weaving, it spits at a player this close…
+const SPIT_FIRST = 3;          // …first this long after it arrives, then every its phase's `spit`
+const TURN_TRACK = 3;          // per second: how fast its read of the player's turn follows it (see readTurn)
+export const COIL_TURN = 1.6;  // in a phase that coils, between charges it boosts round the player, turning this fast
+                               // (radians a second; its usual flight turns at 0.85)…
+const COIL_PULL = 3;         // …closing on that ring at this many times its miss a second…
+const COIL_CLOSE = 60;         // …but never faster than this
+/**
+ * A leviathan's flight in a phase that coils, its charges from the coil included: its own, turning at COIL_TURN, its
+ * path following its nose faster, and its boost never running out.
+ */
+const COIL_FLIGHT = Object.freeze({ ...ROLE_STATS.leviathan.flight, pitchRate: COIL_TURN, yawRate: COIL_TURN, alignRate: 3, boostDrain: 0 });
+/** The flight a ship flies by this step: its role's, or a leviathan's in a phase that coils (see coil). */
+export const flightOf = (ship) => (ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT : ROLE_STATS[ship.role].flight);
 const TURRET_RANGE = 500;
 const BROADSIDE_RANGE = 650;   // a dreadnought's battery fires at a player this close on its flank…
 export const VOLLEY_SHOTS = 3; // …in volleys of this many bolts…
@@ -288,6 +302,8 @@ const _steer = new Vector3(); // steer()'s own scratch, so callers may pass _des
 const _avoid = new Vector3();
 const _aim = new Vector3();
 const _rel = new Vector3();
+const _turn = new Vector3();
+const _dq = new Quaternion();
 const _way = new Vector3();
 const _near = [];
 
@@ -317,6 +333,46 @@ export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
   if (!(t > 0)) return null;
   return out.copy(targetVel).multiplyScalar(t).add(targetPos);
 }
+
+const CURVE_SCAN = 0.25;   // leadCurve looks for the first meeting this often along the target's circle…
+const CURVE_HORIZON = 10; // …this far ahead…
+const CURVE_HALVES = 16;  // …then halves the step it lies in this many times
+const _spin = new Vector3();
+const _across = new Vector3();
+
+/**
+ * Where to aim so a projectile at `speed` meets a target turning steadily: its velocity turning at the rate and about
+ * the axis its acceleration `targetAccel` turns it now (both absolute), so it flies a circle. The first time within
+ * CURVE_HORIZON at which the shot could be where the target is (found every CURVE_SCAN, then halved down), and the
+ * target's place then. A target that isn't turning gets the straight lead (see leadTarget); null when it can't be met.
+ */
+export function leadCurve(shooterPos, targetPos, targetVel, targetAccel, speed, out) {
+  const v2 = targetVel.lengthSq();
+  if (v2 > 1e-6) _spin.crossVectors(targetVel, targetAccel).divideScalar(v2); // the velocity's turn: its axis, at its rate
+  const w = v2 > 1e-6 ? _spin.length() : 0;
+  if (w < 1e-6) return leadTarget(shooterPos, targetPos, targetVel, speed, out);
+  _across.crossVectors(_spin, targetVel).divideScalar(w); // the way it turns toward, as fast as it flies
+  let lo = 0, hi = 0;
+  for (let t = CURVE_SCAN; t <= CURVE_HORIZON + 1e-9; t += CURVE_SCAN) {
+    if (curveShort(shooterPos, targetPos, targetVel, w, speed, t, out) <= 0) { hi = t; break; }
+    lo = t;
+  }
+  if (hi === 0) return null;
+  for (let k = 0; k < CURVE_HALVES; k++) {
+    const mid = (lo + hi) / 2;
+    if (curveShort(shooterPos, targetPos, targetVel, w, speed, mid, out) <= 0) hi = mid;
+    else lo = mid;
+  }
+  return curveAt(targetPos, targetVel, w, hi, out);
+}
+
+/** Where a target turning at `w` (toward _across) is `t` from now, into `out`. */
+const curveAt = (targetPos, targetVel, w, t, out) =>
+  out.copy(targetPos).addScaledVector(targetVel, Math.sin(w * t) / w).addScaledVector(_across, (1 - Math.cos(w * t)) / w);
+
+/** How far short of that place a shot at `speed` falls at `t` (`out` is scratch). */
+const curveShort = (shooterPos, targetPos, targetVel, w, speed, t, out) =>
+  curveAt(targetPos, targetVel, w, t, out).distanceTo(shooterPos) - speed * t;
 
 /** Pitch/yaw toward a world direction in the ship's own frame, banking into the turn. */
 export function steerToward(flight, worldDir) {
@@ -728,29 +784,100 @@ function circle(ship, sim, sway = 0) {
 
 /**
  * A leviathan weaves round the player: it circles at its phase's range, swung WEAVE_WIDTH to either side of the
- * circle every WEAVE_PERIOD, so its body snakes. When its cooldown is up and a visible player is inside
- * STRIKE_REACH it charges (`act: 'strike'` as it starts): it turns on them, boosting while its nose is within
- * STRIKE_CONE of them, for up to STRIKE_TIME. The world ends the charge with a bite when its head reaches them.
+ * circle every WEAVE_PERIOD, so its body snakes. In a phase that coils it doesn't weave: it coils (`mode: 'coil'`;
+ * see coil), boosting round the player in a tight circle. When its cooldown is up and a visible player is inside
+ * STRIKE_REACH it charges (`act: 'strike'` as it starts; see strike). Weaving or coiling, it spits at a visible player
+ * inside SPIT_REACH every its phase's `spit` (`act: 'spit'`; the world fires the globs), its timer running through its
+ * charges, but not in a step a charge starts: that spit waits for the next.
  */
 function leviathan(ship, sim, dt) {
-  const ai = ship.ai;
+  const ai = ship.ai, phase = phaseOf(ship), t = target(sim);
   ai.clock += dt;
+  ai.spit -= dt;
+  readTurn(ai, t, dt);
   if (ai.mode === 'charge') {
     ai.timer -= dt;
-    if (ai.timer > 0 && visible(sim, ship)) {
-      const go = seek(ship, sim, 0);
-      go.boost = forwardOf(ship.flight.quaternion, _fwd).angleTo(_desired) < STRIKE_CONE;
-      return go;
-    }
-    ai.mode = 'weave';
-    ai.timer = phaseOf(ship).cooldown;
+    if (ai.timer > 0 && visible(sim, ship)) return strike(ship, sim);
+    ai.timer = phase.cooldown;
   }
-  const c = circle(ship, sim, WEAVE_WIDTH * Math.sin((ai.clock * 2 * Math.PI) / WEAVE_PERIOD));
+  ai.mode = phase.coil ? 'coil' : 'weave';
+  const c = phase.coil ? coil(ship, sim) : circle(ship, sim, WEAVE_WIDTH * Math.sin((ai.clock * 2 * Math.PI) / WEAVE_PERIOD));
   ai.timer -= dt;
-  if (ai.timer > 0 || !visible(sim, ship) || ship.flight.position.distanceTo(sim.player.flight.position) > STRIKE_REACH) return c;
-  ai.mode = 'charge';
-  ai.timer = STRIKE_TIME;
-  return { ...c, act: 'strike' };
+  const near = visible(sim, ship) ? ship.flight.position.distanceTo(sim.player.flight.position) : Infinity;
+  if (ai.timer <= 0 && near <= STRIKE_REACH) {
+    ai.mode = 'charge';
+    ai.timer = STRIKE_TIME;
+    return { ...c, act: 'strike' };
+  }
+  if (ai.spit > 0 || near > SPIT_REACH) return c;
+  ai.spit = phase.spit;
+  return { ...c, act: 'spit' };
+}
+
+/**
+ * A leviathan reads the player's turn (`ai.turn`: the pull bending their path, as leadCurve takes it) from how their
+ * ship turns: its rotation since last step, as a spin, crossed with their velocity, read steadily at TURN_TRACK. A
+ * shove (a bite, the body) moves them without turning them, so it reads as no turn. A player it can't see, or a dead
+ * one, isn't turning.
+ */
+function readTurn(ai, t, dt) {
+  _turn.set(0, 0, 0);
+  if (t.quaternion) {
+    ai.seen ??= t.quaternion.clone();
+    _dq.copy(t.quaternion).multiply(_inv.copy(ai.seen).invert()); // this step's rotation, in the world's frame
+    if (_dq.w < 0) _dq.set(-_dq.x, -_dq.y, -_dq.z, -_dq.w); // the short way round
+    const half = Math.acos(Math.min(1, _dq.w)), sin = Math.sin(half);
+    if (sin > 1e-9) _turn.set(_dq.x, _dq.y, _dq.z).multiplyScalar((2 * half) / (sin * dt)).cross(t.velocity); // spin × velocity
+    ai.seen.copy(t.quaternion);
+  }
+  ai.turn.lerp(_turn, 1 - Math.exp(-TURN_TRACK * dt));
+}
+
+/**
+ * A coiling leviathan boosts round the player its phase's range out, the way round them it already goes: its flight
+ * is the player's velocity plus, relative to them, a closing speed onto that ring (COIL_PULL times its miss, at most
+ * COIL_CLOSE) and as much speed round it as its boost leaves. It flies by COIL_FLIGHT, turning tightly enough to hold
+ * the ring round a still player (about 85 out at its range of 70, its path trailing its nose); round one cruising it
+ * swings wider on the side going against them.
+ */
+function coil(ship, sim) {
+  const f = ship.flight, t = target(sim), V = COIL_FLIGHT.boostSpeed;
+  _b.copy(f.position).sub(t.position); // out from them
+  const out = _b.length();
+  if (out < 1e-6) upOf(f.quaternion, _b);
+  _b.normalize();
+  _a.copy(f.velocity).sub(t.velocity); // round them: its motion relative to them, square to _b
+  _a.addScaledVector(_b, -_a.dot(_b));
+  if (_a.lengthSq() < 1e-6) _a.crossVectors(_b, upOf(f.quaternion, _a));
+  _a.normalize();
+  _c.copy(t.velocity).addScaledVector(_b, Math.max(-COIL_CLOSE, Math.min(COIL_CLOSE, COIL_PULL * (phaseOf(ship).range - out))));
+  const along = _c.dot(_a), round = -along + Math.sqrt(Math.max(0, along * along - _c.lengthSq() + V * V)); // |_c + round·_a| = V
+  _desired.copy(_c).addScaledVector(_a, Math.max(0, round)).normalize();
+  return { ...steer(ship, sim, onto(f, _desired), 0), throttle: 1, boost: true, fire: false };
+}
+
+/**
+ * The way to point a ship's nose so its flight turns onto `dir` (a unit vector, overwritten): past `dir` by as much as
+ * its flight trails it, since its velocity lags its nose as it turns.
+ */
+function onto(f, dir) {
+  if (f.velocity.lengthSq() > 1) dir.multiplyScalar(2).sub(_fwd.copy(f.velocity).normalize()).normalize();
+  return dir;
+}
+
+/**
+ * A charging leviathan turns its flight (see onto) on where it will meet the player (their lead at its boost speed,
+ * following their turn, or where they are when it can't catch them), boosting while its nose is within STRIKE_CONE of
+ * that. The world ends the charge with a bite when its head reaches them.
+ */
+function strike(ship, sim) {
+  const f = ship.flight, t = target(sim);
+  if (!leadCurve(f.position, t.position, t.velocity, ship.ai.turn, ROLE_STATS.leviathan.flight.boostSpeed, _aim)) _aim.copy(t.position);
+  _desired.copy(_aim).sub(f.position);
+  if (_desired.lengthSq() < 1e-12) forwardOf(f.quaternion, _desired);
+  _desired.normalize();
+  const boost = forwardOf(f.quaternion, _fwd).angleTo(_desired) < STRIKE_CONE;
+  return { ...steer(ship, sim, onto(f, _desired), 0), throttle: 1, boost, fire: false };
 }
 
 /**
@@ -1350,7 +1477,13 @@ function roleState(role, rng) {
       center: new Vector3(0, 0, -1), arcAxis: new Vector3(0, 1, 0), aim: new Vector3(0, 0, -1),
     };
   }
-  if (role === 'leviathan') return { axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD) };
+  if (role === 'leviathan') {
+    return {
+      axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD), spit: SPIT_FIRST,
+      seen: null, turn: new Vector3(), // the player's rotation last step; its read of their turn (see readTurn)
+    };
+  }
+  if (role === 'coil') return { lashed: -Infinity }; // when this segment last hurt the player (see the world)
   if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE };
   if (role === 'ovarch') return { brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST };
   if (role === 'turret' || role === 'flak') return { aim: new Vector3() };

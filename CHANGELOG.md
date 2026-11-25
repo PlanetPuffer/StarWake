@@ -8,6 +8,17 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **The leviathan fights back.** Its charge now steers for where you will be
+  and runs for up to 6 s, so flying straight or circling it no longer slips
+  it: turn across its path and boost. Every 6, 5 and 4 s by phase it spits a
+  fan of five slow acid globs at you (each 13, times the sector's damage);
+  shoot them down, since flares don't take them. Its head leaves an acid
+  cloud along its path that hurts while you are in it (12 a second) and
+  fades over 5 s, so chasing it down its wake costs you. Its body hurts to
+  fly into (12, with a shove). Nearly broken, it coils: it boosts round you
+  in a tight circle about 80 out, its head, body and fresh cloud sweeping
+  round you, and charges from the coil (the phase now reads COILING). Its
+  hull and nodes are unchanged. Its entry tells of all this.
 - **Relays, mine tenders, mimics, barbshells and veilwings are much easier
   to kill.** A level-1 seeker missile now takes one down in 2 hits in the
   first sector and at most 3 by sector 6 (a fully upgraded seeker, 1 or 2).

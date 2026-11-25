@@ -1,10 +1,10 @@
 // What the secondaries look like: missiles (a built shape with a glowing tail, trailing smoke over a hot
-// flame), flak shells (hot tracers), mines and an ovarch's eggs (instanced, synced from the sim's ordnance
-// pool each frame), lance beams that flicker and fade with a flare at each end, and rings that grow out of
+// flame), flak shells (hot tracers), mines, an ovarch's eggs and a leviathan's acid globs (instanced, synced from the
+// sim's ordnance pool each frame), lance beams that flicker and fade with a flare at each end, and rings that grow out of
 // bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { emitAlong } from './effects.js';
+import { ACID, emitAlong } from './effects.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 
 const MAX_BEAMS = 4;
@@ -23,6 +23,7 @@ export const MINE_LOOKS = {
   wing: { arming: ALLY.clone().multiplyScalar(0.4), armed: ALLY.clone().multiplyScalar(2.2) },
 };
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
+const GLOB = ACID.clone().multiplyScalar(1.2); // a leviathan's glob, wobbling as it flies
 /** The hot puff along a missile's trail, either side's: its flame, which the radar's missile blips wear too. */
 export const MISSILE_FLAME = new THREE.Color(1.0, 0.6, 0.3);
 // Beams by owner: the player's lance blue-white, a sniper's red, an elite wingman's lance azure.
@@ -70,6 +71,7 @@ export function createOrdnanceView(scene, effects, max) {
   const mines = instanced(new THREE.OctahedronGeometry(1.4, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), scene, max, 'mine');
   mines.setColorAt(0, MINE_LOOKS.player.arming); // the colour buffer exists from the start, so the first mine changes no shader
   const eggs = instanced(new THREE.SphereGeometry(1.6, 10, 8).scale(1, 1, 1.3), new THREE.MeshBasicMaterial({ color: EGG, toneMapped: false }), scene, max, 'egg');
+  const globs = instanced(new THREE.IcosahedronGeometry(1.8, 1), new THREE.MeshBasicMaterial({ color: GLOB, toneMapped: false }), scene, max, 'glob');
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
@@ -156,10 +158,16 @@ export function createOrdnanceView(scene, effects, max) {
     shockwave(pos, radius) {
       ring(pos, radius, SHOCK_RING, 0.5);
     },
-    /** Place every live missile, shell, mine and egg; missiles and shells lay their trails along where they flew. */
+    /** Place every live missile, shell, mine, egg and glob; missiles and shells lay their trails along where they flew. */
     sync(ordnance, time) {
-      let nm = 0, ns = 0, nn = 0, ne = 0;
+      let nm = 0, ns = 0, nn = 0, ne = 0, ng = 0;
       ordnance.forEachActive((o) => {
+        if (o.kind === 'glob') {
+          const wobble = 0.18 * Math.sin(time * 11 + o.index);
+          m.compose(o.pos, q.setFromUnitVectors(Z, d.copy(o.vel).normalize()), s.set(1 - wobble, 1 - wobble, 1 + 2 * wobble));
+          globs.setMatrixAt(ng++, m);
+          return;
+        }
         if (o.kind === 'egg') {
           m.compose(o.pos, q.setFromAxisAngle(Z, time * 0.8 + o.index), s.setScalar(1 + 0.15 * Math.sin(time * 8 + o.index)));
           eggs.setMatrixAt(ne++, m);
@@ -194,7 +202,7 @@ export function createOrdnanceView(scene, effects, max) {
         }
         last[i].copy(o.pos);
       });
-      for (const [mesh, n] of [[missiles, nm], [tails, nm], [shells, ns], [mines, nn], [eggs, ne]]) {
+      for (const [mesh, n] of [[missiles, nm], [tails, nm], [shells, ns], [mines, nn], [eggs, ne], [globs, ng]]) {
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -225,7 +233,7 @@ export function createOrdnanceView(scene, effects, max) {
       }
     },
     dispose() {
-      for (const mesh of [missiles, tails, shells, mines, eggs]) {
+      for (const mesh of [missiles, tails, shells, mines, eggs, globs]) {
         scene.remove(mesh);
         mesh.geometry.dispose();
         mesh.material.dispose();

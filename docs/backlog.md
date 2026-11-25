@@ -9,6 +9,16 @@ it), and add new deferred findings here in the PR that defers them.
 - Mines "look too close to perks to pickup": redraw the mines, the enemy minelayer's and the player's own (they share
   one shape in `render/ordnance.js`, coloured by owner), so they never read as a pickup or a drop. A later PR.
 
+## Bosses rework, part 2 (the leviathan)
+
+- The coil band ("at least as much hull to the body and the cloud in phase 3 as in phase 2") holds near zero, 0.3
+  hull a minute against phase 2's 0.1: a drifter circles the coil and hardly meets its body or cloud, nor in phase 2.
+  The owner to decide whether the band should require more, or measure a pilot that holds a line through the coil.
+- A drifter's hull comes mostly in phase 3 (12, 40 and 112 a minute by phase): its bite and spit come in bursts a
+  stock shield refills between. The owner to decide whether phases 1 and 2 should cost more.
+- The body's shove (`lash` in `world.js`) is added before the rocks and hulks are pushed out, so a player shoved
+  into a hulk also takes its crash (about 18 more), as a bite's shove already does. Left as the bite has it.
+
 ## Planets, part 2 (formations)
 
 - Pop-in margin is used up: a chunk is built when its centre is within `VIEW` = 1900 (render/surface.js), the fog ends

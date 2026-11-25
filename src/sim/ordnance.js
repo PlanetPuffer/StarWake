@@ -1,6 +1,6 @@
 // Preallocated pool for the heavier things secondaries fire: homing missiles, flak
-// shells, mines and an ovarch's eggs. Slots are reused; nothing is allocated per shot or per step.
-// The pool only moves them (homing, drag, arming, burning out); the world does
+// shells, mines, an ovarch's eggs and a leviathan's acid globs (flying straight). Slots are reused; nothing is
+// allocated per shot or per step. The pool only moves them (homing, drag, arming, burning out); the world does
 // fusing and damage.
 import { Vector3 } from 'three';
 import { leadTarget, targetable } from './ai.js';

@@ -74,14 +74,37 @@ const PILOTS = {
   },
 };
 
+/** The sources a leviathan's damage is put to (see sourcesOf). */
+export const LEVIATHAN_SOURCES = Object.freeze(['bite', 'glob', 'body', 'cloud', 'other']);
+
 /**
- * Fight a `role` boss in `phase` for FIGHT_TIME with pilot `name`, at its FIGHT_SECTORS difficulty, in a bare field: the boss's hull held
- * at the top of the phase's band (so it never leaves it), the player a stock Wayfarer, mortal, whose hull never runs
- * out. `setup(sim, boss)` runs once first. Returns a minute's worth: `taken` (damage before the shield) and `hull`
- * (hull lost), and the hits of each kind (`beam`, `missiles`, `bolts`) with the beam's `passes`.
+ * The sources of a step's losses against a leviathan, from its events: a bite, a glob (enemy ordnance on the player), a
+ * body hit, any other hit (a spore); with no hit at all, the cloud (its acid drains, as a leech does, with no hit). A
+ * step with a hit and the cloud both puts the cloud's drain to the hit, so the cloud is counted short, never long.
+ */
+function sourcesOf(events, playerId) {
+  const out = new Set();
+  let hit = false;
+  for (const ev of events) {
+    if (ev.type === 'leviathanBite') out.add('bite');
+    else if (ev.type === 'ordnanceHit' && ev.targetId === playerId) out.add('glob');
+    else if (ev.type === 'leviathanBody') out.add('body');
+    else if (ev.type === 'playerHit') hit = true;
+  }
+  if (out.size === 0) out.add(hit ? 'other' : 'cloud');
+  return [...out];
+}
+
+/**
+ * Fight a `role` boss in `phase` for FIGHT_TIME with `pilot` (a PILOTS name, or a pilot of their shape), at its
+ * FIGHT_SECTORS difficulty, in a bare field: the boss's hull held at the top of the phase's band (so it never leaves
+ * it), the player a stock Wayfarer, mortal, whose hull never runs out. `setup(sim, boss)` runs once first. Returns a
+ * minute's worth: `taken` (damage before the shield) and `hull` (hull lost), and the hits of each kind (`beam`,
+ * `missiles`, `bolts`) with the beam's `passes`. Against a leviathan, also each of LEVIATHAN_SOURCES' damage taken,
+ * hull lost and steps that hurt (`biteTaken`, `biteHull`, `biteHits`, …; a step put to two sources splits its loss).
  */
 function fight(role, phase, name, seed, setup = () => {}) {
-  const pilot = PILOTS[name];
+  const pilot = typeof name === 'string' ? PILOTS[name] : name;
   const sim = createSim({ seed, environment: 'belt', bare: {}, loadout: mergeLoadout(pilot.loadout) }); // open space: no rocks, no bodies' heat
   sim.difficulty = difficulty(FIGHT_SECTORS[role]);
   sim.invincible = false;
@@ -91,15 +114,27 @@ function fight(role, phase, name, seed, setup = () => {}) {
   d.hull = d.hullMax = DEEP;
   setup(sim, boss);
   const tally = { taken: 0, hull: 0, beam: 0, passes: 0, missiles: 0, bolts: 0 };
+  const bySource = role === 'leviathan';
+  if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
   let mode = null, pass = 0, burned = false;
   for (let i = 0; i < Math.round(FIGHT_TIME / DT); i++) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * top);
     boss.phase = phase;
-    const before = d.hull + d.shield;
+    const before = d.hull + d.shield, hullBefore = d.hull;
     sim.step(DT, pilot.fly(sim, boss));
-    tally.taken += Math.max(0, before - d.hull - d.shield);
+    const taken = Math.max(0, before - d.hull - d.shield);
+    tally.taken += taken;
+    const events = sim.drainEvents();
+    if (bySource && taken > 0) {
+      const from = sourcesOf(events, id);
+      for (const s of from) {
+        tally[`${s}Taken`] += taken / from.length;
+        tally[`${s}Hull`] += (hullBefore - d.hull) / from.length;
+        tally[`${s}Hits`]++;
+      }
+    }
     let hits = 0, beam = 0, missiles = 0;
-    for (const ev of sim.drainEvents()) {
+    for (const ev of events) {
       if (ev.type === 'hit' && ev.targetId === id) hits++;
       if (ev.type === 'ordnanceHit' && ev.targetId === id) missiles++;
     }

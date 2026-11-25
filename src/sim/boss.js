@@ -21,12 +21,12 @@ export const BEAM_WIDTH = 4;       // inside this of the beam's line
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
  * from the player. The carrier's: seconds between a bay's launches. The dreadnought's: seconds between sweeps, passes
  * per sweep, the arc's width (radians) and seconds between missile salvos (Infinity: none). The leviathan's: seconds
- * between charges and the spores its tail sheds as one starts (it has no turrets; `fire` keeps its parts' fire
- * interval a number). The ringfort's: how fast its rings turn (radians a second; 0, locked) and seconds between its
- * core's shells of mines (Infinity: none); its range is how far off it lets the player be before it drifts after
- * them. The ovarch's: seconds between the shoals it births, between its clutches of eggs and between its sprays of
- * acid (Infinity: none), and the part it `shed`s as the phase begins (its plates, in the third); its range is how far
- * off it hangs.
+ * between charges, the spores its tail sheds as one starts, seconds between its spits, and whether it `coil`s round
+ * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
+ * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);
+ * its range is how far off it lets the player be before it drifts after them. The ovarch's: seconds between the
+ * shoals it births, between its clutches of eggs and between its sprays of acid (Infinity: none), and the part it
+ * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs.
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
@@ -40,9 +40,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, salvo: 12, fire: 0.5, range: 360 }),
   ]),
   leviathan: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 7, spores: 0, fire: 1, range: 220 }),
-    Object.freeze({ at: 0.6, cooldown: 5.5, spores: 0, fire: 1, range: 200 }),
-    Object.freeze({ at: 0.3, cooldown: 4.5, spores: 3, fire: 1, range: 160 }),
+    Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),
+    Object.freeze({ at: 0.6, cooldown: 5.5, spores: 0, spit: 5, coil: false, fire: 1, range: 200 }),
+    Object.freeze({ at: 0.3, cooldown: 6, spores: 3, spit: 4, coil: true, fire: 1, range: 70 }),
   ]),
   ringfort: Object.freeze([
     Object.freeze({ at: 1, spin: (10 * Math.PI) / 180, sow: Infinity, fire: 1, range: 500 }),
