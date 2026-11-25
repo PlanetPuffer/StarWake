@@ -249,3 +249,36 @@ test("the player's thrusters fire as it turns and not as it flies straight at a 
   assert.ok(jets.count > 0, 'no jets fire in a hard turn');
   actors.dispose();
 });
+
+test('a hurt ship smokes and burns as it is drawn; a cloaked one shows nothing', () => {
+  const sim = arena();
+  const actors = createActors(sim, new THREE.Group());
+  const [dart] = sim.spawnGroup('dart', new THREE.Vector3(0, 0, -200), 1);
+  frame(actors, DT);
+  dart.dmg.hull = 0.2 * dart.dmg.hullMax;
+  for (let k = 1; k <= 60; k++) frame(actors, k * DT);
+  assert.ok(actors.effects.liveSmoke > 0, 'no smoke off a burning dart');
+  assert.ok(actors.effects.liveParticles > 0, 'no flame off a burning dart');
+  actors.dispose();
+
+  const quiet = arena();
+  const view = createActors(quiet, new THREE.Group());
+  quiet.player.dmg.hull = 0.05 * quiet.player.dmg.hullMax;
+  quiet.player.cloaked = true;
+  for (let k = 1; k <= 60; k++) frame(view, k * DT);
+  assert.equal(view.effects.liveSmoke + view.effects.liveParticles + view.effects.livePanels, 0, 'a cloaked ship gives itself away');
+  view.dispose();
+});
+
+test("a boss's phase mark tears panels off its hull", () => {
+  const sim = arena();
+  const actors = createActors(sim, new THREE.Group());
+  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'dreadnought');
+  frame(actors, DT);
+  boss.dmg.hull = 0.3 * boss.dmg.hullMax;
+  sim.updateBossPhase();
+  const events = frame(actors, 2 * DT);
+  assert.ok(events.some((e) => e.type === 'bossPhase'), 'no phase mark');
+  assert.ok(actors.effects.livePanels >= 8, `${actors.effects.livePanels} panels`);
+  actors.dispose();
+});

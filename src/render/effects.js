@@ -16,6 +16,13 @@ const SHIELD_LIFE = 0.35;
 const FLASH_LIFE = 0.07;
 const WAKE_SPACING = 1.6; // a rail slug's wake: one spark per this many units flown
 const BLAST_CAP = 5;      // explosions bigger than this grow in size, not in particle count
+const MAX_PANELS = 48;    // loose hull panels torn off a damaged ship (see damagelook.js)
+const PANEL_LIFE = 2.4;   // a panel tumbles away this long (varied), shrinking away over its last…
+const PANEL_FADE = 0.4;   // …this long
+// A particle is drawn this much bigger than its size in the scene: as tuned through the game's 70° camera (0.9 of the
+// view's height per unit at unit depth), held through any other camera, the encounters show's narrow one too.
+const POINT_OVERSIZE = 0.9 * 2 * Math.tan((35 * Math.PI) / 180);
+const ROOM = 0.7;         // a damaged ship's smoke and fire stand aside while either pool is fuller than this
 
 const PLAYER_BOLT = new THREE.Color(0x7fe6ff).multiplyScalar(3);
 const ENEMY_BOLT = new THREE.Color(0xff6a3a).multiplyScalar(3);
@@ -80,6 +87,13 @@ const TRAIL_SMOKE = new THREE.Color(0.38, 0.38, 0.4);
 const DUST = new THREE.Color(0.36, 0.31, 0.26);
 const SHARD = new THREE.Color(0.06, 0.055, 0.05);
 const WAKE = new THREE.Color(0.9, 0.75, 1.8);
+// A damaged ship's smoke, by how badly it burns (a creature's is its ichor).
+const DAMAGE_SMOKE = {
+  light: new THREE.Color(0.46, 0.46, 0.48),
+  dark: new THREE.Color(0.27, 0.26, 0.25),
+  black: new THREE.Color(0.15, 0.14, 0.13), // as dark as still shows against space
+  ichor: new THREE.Color(0.22, 0.05, 0.06),
+};
 // The colour sets bursts pick from, built once so no hit or blast allocates.
 const HOT = FIRE.slice(0, 2);
 const EMBERS = FIRE.slice(1);
@@ -222,8 +236,9 @@ function createParticles(scene, max, { smoke, name }) {
       life[i] = l; maxLife[i] = l; drag[i] = d; heat[i] = hot; grow[i] = g;
       dirty = true;
     },
-    update(dt, pixelHeight) {
-      material.uniforms.uScale.value = pixelHeight * 0.9;
+    /** Age every particle `dt`, sized for a view `pixelHeight` high through `camera`. */
+    update(dt, pixelHeight, camera) {
+      material.uniforms.uScale.value = (pixelHeight * camera.projectionMatrix.elements[5] * POINT_OVERSIZE) / 2;
       if (!dirty) return; // nothing alive and nothing just died: no upload
       for (let i = 0; i < max; i++) {
         if (life[i] <= 0) continue;
@@ -387,6 +402,46 @@ export function createEffects(scene) {
     return { mesh, target: null, local: new THREE.Vector3(), life: 0, roll: 0 };
   });
   const oldest = (list) => list.reduce((a, b) => (b.life < a.life ? b : a));
+
+  // Loose hull panels: one instanced plate, each tumbling away in its ship's colour; a full pool drops new ones.
+  const panelGeo = new THREE.BoxGeometry(1, 0.08, 0.7);
+  const panelMat = new THREE.MeshStandardMaterial({ roughness: 0.65, metalness: 0.5 });
+  const panelMesh = new THREE.InstancedMesh(panelGeo, panelMat, MAX_PANELS);
+  panelMesh.name = 'panels';
+  panelMesh.frustumCulled = false;
+  panelMesh.setColorAt(0, WHITE); // the colour buffer exists from the start, so the first panel changes no shader
+  panelMesh.count = 0;
+  scene.add(panelMesh);
+  const panels = Array.from({ length: MAX_PANELS }, () => ({
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(), axis: new THREE.Vector3(), quat: new THREE.Quaternion(),
+    color: new THREE.Color(), spin: 0, size: 1, life: 0,
+  }));
+  const pm = new THREE.Matrix4();
+  const pq = new THREE.Quaternion();
+  const ps = new THREE.Vector3();
+  let livePanels = 0;
+  /** Every loose panel a step on: drifting, slowing, tumbling, shrinking away at the end; the live ones drawn. */
+  function updatePanels(dt) {
+    let n = 0;
+    for (const b of panels) {
+      if (b.life <= 0) continue;
+      b.life -= dt;
+      if (b.life <= 0) {
+        livePanels--;
+        continue;
+      }
+      b.pos.addScaledVector(b.vel, dt);
+      b.vel.multiplyScalar(Math.exp(-0.3 * dt));
+      b.quat.multiply(pq.setFromAxisAngle(b.axis, b.spin * dt));
+      pm.compose(b.pos, b.quat, ps.setScalar(b.size * Math.min(1, b.life / PANEL_FADE)));
+      panelMesh.setMatrixAt(n, pm);
+      panelMesh.setColorAt(n, b.color);
+      n++;
+    }
+    panelMesh.count = n;
+    panelMesh.instanceMatrix.needsUpdate = true;
+    panelMesh.instanceColor.needsUpdate = true;
+  }
   /** A weak hit: a few small grey sparks and a wisp of grey smoke. */
   const dud = (p) => {
     burst(light, p, 3, 14, DULL, 0.5, 0.2, 2.5);
@@ -396,6 +451,39 @@ export function createEffects(scene) {
   return {
     get liveParticles() { return light.live; },
     get liveSmoke() { return smoke.live; },
+    get livePanels() { return livePanels; },
+    /** Whether a damaged ship may smoke and burn now: both pools keep room to spare for the fight's own effects. */
+    room() {
+      return light.live < MAX_PARTICLES * ROOM && smoke.live < MAX_SMOKE * ROOM;
+    },
+    /** A damaged ship's puff of smoke, `shade` light, dark, black or ichor, spreading as it lingers. */
+    damageSmoke(p, sz, l, shade) {
+      smoke.spawn(p, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, DAMAGE_SMOKE[shade], sz * (0.75 + Math.random() * 0.5), l * (0.8 + Math.random() * 0.4), 1.2, 0, 1.8);
+    },
+    /** A lick of flame venting from a damaged hull: short-lived, its size and colour flickering. */
+    damageFlame(p, sz) {
+      light.spawn(p, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, FIRE[Math.floor(Math.random() * FIRE.length)], sz * (0.6 + Math.random() * 0.7), 0.08 + Math.random() * 0.1, 2);
+    },
+    /** A small pop on a damaged hull, `sz` across: a flash, a few hot sparks and a puff of smoke. */
+    pop(p, sz) {
+      light.spawn(p, 0, 0, 0, FLASH, sz * 3, 0.08, 0);
+      burst(light, p, 8, 6 + sz * 6, HOT, Math.max(0.5, sz * 0.25), 0.35, 2.5);
+      burst(smoke, p, 1, 2, SMOKES, sz * 1.2, 0.9, 1.5, 0, 1.4);
+    },
+    /** A hull panel torn loose at `p`, flung at `vel`, of `color` (a hex or a Color) and `sz` across, tumbling away. */
+    panel(p, vel, color, sz) {
+      const b = panels.find((x) => x.life <= 0);
+      if (!b) return;
+      livePanels++;
+      b.pos.copy(p);
+      b.vel.copy(vel);
+      b.axis.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+      b.quat.setFromAxisAngle(_side.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), Math.random() * Math.PI);
+      b.spin = 2 + Math.random() * 5;
+      b.size = sz;
+      b.life = PANEL_LIFE * (0.7 + Math.random() * 0.5);
+      b.color.set(color).multiplyScalar(0.8);
+    },
     /** A ship or shell blowing up: a flash, a cooling fireball, sparks, smoke and dark shards. */
     explosion(p, sizeScale) {
       const s = sizeScale, k = Math.min(s, BLAST_CAP), root = Math.sqrt(s);
@@ -566,8 +654,9 @@ export function createEffects(scene) {
       }
     },
     update(dt, pixelHeight, camera) {
-      light.update(dt, pixelHeight);
-      smoke.update(dt, pixelHeight);
+      light.update(dt, pixelHeight, camera);
+      smoke.update(dt, pixelHeight, camera);
+      updatePanels(dt);
       for (const b of shields) {
         if (b.life <= 0) continue;
         b.life -= dt;
@@ -612,6 +701,10 @@ export function createEffects(scene) {
       }
       sphere.dispose();
       star.dispose();
+      scene.remove(panelMesh);
+      panelMesh.dispose();
+      panelGeo.dispose();
+      panelMat.dispose();
     },
   };
 }

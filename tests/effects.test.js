@@ -357,3 +357,14 @@ test('a breach mark is full while it holds and fades over its last second', () =
   t.left = 0.4;
   assert.equal(markOpacity(t), 0.4);
 });
+
+test("a particle keeps its size in the scene whatever the camera's field of view (the game's as tuned, the show's narrow one)", () => {
+  const scale = (fov) => {
+    const scene = new Group(), fx = createEffects(scene), cam = new PerspectiveCamera(fov, 1.5, 0.5, 2000);
+    fx.update(0.016, 720, cam);
+    return named(scene, 'light')[0].material.uniforms.uScale.value;
+  };
+  assert.ok(Math.abs(scale(70) - 720 * 0.9) < 1e-6, 'the game camera\'s particles changed size');
+  const focal = (fov) => 1 / Math.tan((fov * Math.PI) / 360);
+  assert.ok(Math.abs(scale(30) / scale(70) - focal(30) / focal(70)) < 1e-9, 'a narrow camera draws particles smaller than its meshes');
+});

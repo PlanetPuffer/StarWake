@@ -196,6 +196,17 @@ All notable changes to Starwake are recorded here. The format follows
   wingmen, the distress freighter and the carrier and dreadnought (fewer,
   larger jets) show them too; flying straight at a steady speed fires none.
   Creatures, ground targets and the ringfort and ovarch have none.
+- **Ships show their damage.** Every ship now looks as hurt as it is, by its
+  hull: at half its hull or less it trails a thin line of grey smoke; at a
+  quarter or less flames vent from its hull, sparks fly, small pops go off and
+  the smoke thickens and darkens; at a tenth or less it pours dark smoke from
+  three wounds and sheds loose hull panels. It holds for your ship, enemies,
+  elites, aces, wingmen, the freighter, bosses and each boss part, and in the
+  Encounters tab's show. A boss tears a ring of armour panels off its hull at
+  each new phase. A creature bleeds dark ichor instead of burning. A cloaked,
+  veiled or hidden ship shows nothing, so its damage never gives it away, and
+  your own ship's smoke stays small so it never clouds the view.
+
 - **Bosses, elite enemies and your allies jump in from hyperspace.** A boss
   (with its turrets, bays, rings and plates), a kitted elite or ace, a wingman
   and a distress call's freighter now arrive over 0.8 s: the ship rushes in
@@ -1382,6 +1393,13 @@ All notable changes to Starwake are recorded here. The format follows
     when storage is available.
 
 ### Fixed
+
+- **Effects in the Encounters tab's show are drawn at their true size.**
+  Smoke, sparks, flames and blasts there were drawn at about half the size
+  they have in play, because the show's narrow camera was sized like the
+  game's. They now keep their size through any camera. In play nothing
+  changes, except that while boosting (the view widens) they shrink with
+  everything else instead of holding their size on screen.
 
 - **Planet scenery no longer pops in at the edge of the fog.** The ground
   and its formations are built for everything drawn short of the fog,
