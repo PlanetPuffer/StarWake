@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CURVE_TOP, OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, mixShift, roleMix, surfaceMix, planWaves, createRun, advanceRun, endRun, mergeSummary,
+  CURVE_TOP, OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, mixShift, roleMix, surfaceMix, planWaves, createRun, advanceRun, endRun, masteryGained, mergeSummary,
   WAVE_WEIGHT, foldLeg, sectorOptions,
 } from '../src/sim/run.js';
 import { environmentOf, planSector } from '../src/gen/scene.js';
@@ -275,7 +275,7 @@ test('advanceRun carries score, kills and hull with the 20% repair, counts only 
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false, defeated: {}, elites: {}, planet: false, leg: 'space', carry: null,
     sectorSeed: run.sectorSeed, boss: run.boss, route: [], lastPlanet: 0, twist: null, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
-    consumables: [], pick: 0, took: {}, stowed: {}, spent: 0,
+    consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer',
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
@@ -325,6 +325,39 @@ test('an assisted run pays credits but sets no best', () => {
   assert.equal(r.summary.newBest, false);
   assert.equal(r.summary.best, 0);
   assert.equal(r.summary.assisted, true);
+});
+
+test('a run records the ship it was launched in', () => {
+  assert.equal(createRun(1, [], 'interceptor').ship, 'interceptor');
+  assert.equal(createRun(1).ship, 'wayfarer');
+});
+
+test('a banked run gives its ship 1 mastery per sector cleared and 1 per boss downed', () => {
+  const run = { ...createRun(1, [], 'gunship'), sectorsCleared: 2, defeated: { carrier: 1, dreadnought: 1, dart: 9 } };
+  const progress = { ...startingProgress(1), mastery: { gunship: { points: 4 }, wayfarer: { points: 2 } } };
+  const sim = sectorSim({ cleared: true, defeated: { leviathan: 1, rammer: 3 } });
+  assert.equal(masteryGained(run, sim), 6, 'three sectors cleared, three bosses downed');
+  const r = endRun(run, sim, progress);
+  assert.deepEqual(r.progress.mastery, { gunship: { points: 10 }, wayfarer: { points: 2 } });
+  assert.deepEqual(progress.mastery, { gunship: { points: 4 }, wayfarer: { points: 2 } }, 'the progress passed in is unchanged');
+  assert.deepEqual([r.progress.fleet, r.progress.ship], [progress.fleet, progress.ship], 'the fleet and the flown ship are untouched');
+  const fresh = endRun(createRun(2, [], 'interceptor'), sim, startingProgress(1)).progress.mastery;
+  assert.deepEqual(fresh, { interceptor: { points: 2 } }, "a ship's first mastery");
+});
+
+test('a boss you die after is worth 1 mastery', () => {
+  const r = endRun(createRun(1), sectorSim({ cleared: false, defeated: { carrier: 1 } }), startingProgress(1));
+  assert.deepEqual(r.progress.mastery, { wayfarer: { points: 1 } });
+});
+
+test('an assisted run, an empty run or an unknown ship earns no mastery', () => {
+  const progress = { ...startingProgress(1), mastery: { wayfarer: { points: 3 } } };
+  const sim = sectorSim({ cleared: true, defeated: { carrier: 1 } });
+  assert.equal(masteryGained({ ...createRun(1), assisted: true }, sim), 0);
+  assert.deepEqual(endRun({ ...createRun(1), assisted: true }, sim, progress).progress.mastery, progress.mastery, 'assisted');
+  assert.deepEqual(endRun(createRun(1), sectorSim({ cleared: false }), progress).progress.mastery, progress.mastery, 'nothing cleared, no boss');
+  assert.deepEqual(endRun(createRun(1, [], 'nope'), sim, progress).progress.mastery, progress.mastery, 'no such ship');
+  assert.deepEqual(endRun(createRun(1, [], 'toString'), sim, progress).progress.mastery, progress.mastery, 'no such ship');
 });
 
 test('a run banks once', () => {
