@@ -20,5 +20,8 @@ export const TWISTS = Object.freeze({
 /** The credits a bounty on sector `n`'s ace pays: about what a sector earns. */
 export const bountyFor = (n) => 100 + 100 * n;
 
-/** What `twist` (an id, or null for none) adds to a cleared sector that earned `credits`, rounded toward zero. */
-export const twistReward = (twist, credits) => (twist ? Math.trunc((TWISTS[twist].reward * credits) / 100) : 0);
+/**
+ * What `twist` (an id, or null for none) adds to a cleared sector that earned `credits`, rounded toward zero (a cut
+ * under a credit is a plain 0, not −0).
+ */
+export const twistReward = (twist, credits) => (twist ? Math.trunc((TWISTS[twist].reward * credits) / 100) + 0 : 0);

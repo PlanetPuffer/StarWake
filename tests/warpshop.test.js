@@ -150,6 +150,23 @@ test('buying never shifts the route cards: the next warp offers the same cards, 
   }
 });
 
+test("a few seeds' route cards, pinned: the test above holds only while routeCards reads neither the shop nor the carry", () => {
+  const cards = (seed, n) => routeCards(flown(seed, n)).map(({ sectorSeed, environment, planet, biome, boss, twist }) => [sectorSeed, environment, planet, biome, boss, twist]);
+  assert.deepEqual(cards(1, 0), [
+    [382030298, 'belt', false, null, 'dreadnought', 'bounty'],
+    [2439374863, 'ringed', false, null, 'dreadnought', null],
+  ]);
+  assert.deepEqual(cards(7, 3), [
+    [1753659813, 'nebula', false, null, 'leviathan', 'salvage'],
+    [449163200, 'wrecks', false, null, 'carrier', 'ambush'],
+  ]);
+  assert.deepEqual(cards(42, 5), [
+    [1906447511, 'nebula', true, 'ice', 'ringfort', null],
+    [2494309000, 'corona', true, 'desert', 'leviathan', null],
+    [1288484308, 'belt', false, null, 'leviathan', null],
+  ]);
+});
+
 test('whatever a run buys, the bank never falls below 0 once it banks', () => {
   const rng = createRng(2026);
   let fromBank = 0; // runs that spent more than they earned, so the bank paid

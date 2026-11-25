@@ -24,7 +24,7 @@ test('the Allied patrol is a sixth twist, and its reward is a cut of 30%', () =>
 test("the patrol's cut is 30% of a cleared sector's credits, rounded toward zero", () => {
   assert.equal(twistReward('patrol', 600), -180);
   assert.equal(twistReward('patrol', 205), -61, '−61.5 rounds toward zero, not down to −62');
-  assert.ok(twistReward('patrol', 3) === 0, 'a cut under a credit takes nothing');
+  assert.equal(twistReward('patrol', 3), 0, 'a cut under a credit takes nothing: a plain 0, not −0');
   assert.equal(twistReward('elite', 180), 63, 'a reward still rounds as it did');
 });
 
@@ -51,9 +51,9 @@ test('a cleared patrol sector pays 30% less; one not cleared costs nothing', () 
   assert.equal(summary.credits, endRun(plain, left(), startingProgress(1)).summary.credits - 61);
 });
 
-test("the patrol's card reads its cut, and the HUD tags it with its minus", () => {
+test("the patrol's card reads its cut as a line of its own kind (not a gain's), and the HUD tags it with its minus", () => {
   const card = { index: 0, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: 'patrol' };
-  assert.deepEqual(cardLines(card, 3).slice(-2), [{ kind: 'twist', text: 'ALLIED PATROL' }, { kind: 'reward', text: 'REWARD · −30% CREDITS' }]);
+  assert.deepEqual(cardLines(card, 3).slice(-2), [{ kind: 'twist', text: 'ALLIED PATROL' }, { kind: 'cut', text: 'REWARD · −30% CREDITS' }]);
   assert.deepEqual(cardLines({ ...card, twist: 'ion' }, 3).at(-1), { kind: 'reward', text: 'REWARD · +40% CREDITS' });
   assert.equal(twistTag({ twist: 'patrol', enemies: [] }), 'ALLIED PATROL · −30%');
   assert.equal(twistTag({ twist: 'ion', enemies: [] }), 'ION STORM · +40%');

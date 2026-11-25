@@ -8,7 +8,7 @@ const FADE = 0.6; // seconds the cards take to fade in, ending at ROUTE_DELAY
 const SVG = 'http://www.w3.org/2000/svg';
 /**
  * An icon per kind of line: a star for the environment, a ringed world for a planet, a warning diamond for the boss,
- * a bolt for the twist and a coin for its reward.
+ * a bolt for the twist, a coin for its reward and a struck-through coin for its cut.
  */
 const ICONS = {
   environment: [['path', { d: 'M12 2 L13.8 10.2 L22 12 L13.8 13.8 L12 22 L10.2 13.8 L2 12 L10.2 10.2 Z' }]],
@@ -16,6 +16,7 @@ const ICONS = {
   boss: [['path', { d: 'M12 2.5 L21.5 12 L12 21.5 L2.5 12 Z' }], ['path', { d: 'M12 7.5 V13.5 M12 15.8 V16.6' }]],
   twist: [['path', { d: 'M13.5 2 L5 13.5 H11 L10 22 L19 10 H13 Z' }]],
   reward: [['circle', { cx: 12, cy: 12, r: 8.5 }], ['path', { d: 'M12 7 V17 M9 9.5 H13.5 A2 2 0 0 1 13.5 12 H10.5 A2 2 0 0 0 10.5 14.5 H15' }]],
+  cut: [['circle', { cx: 12, cy: 12, r: 8.5 }], ['path', { d: 'M6 18 L18 6' }]],
 };
 
 const el = (tag, cls, parent, text) => {
@@ -49,6 +50,9 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
   let state = null;
   let wallet = null; // the strip's wallet line
   let offers = [];   // the strip's offer buttons, each { id, button, price, held, refusal }
+  // An offer that can't be bought is aria-disabled, not disabled: a disabled button drops the keyboard focus, so a
+  // Tab-and-Enter buyer whose purchase filled a kind would have to Tab back in. Its click buys nothing.
+  const refused = (button) => button.getAttribute('aria-disabled') === 'true';
 
   function choose(i) {
     const card = state?.choose(i) ?? null;
@@ -63,7 +67,7 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
       b.price.textContent = text.price;
       b.held.textContent = text.held ?? '';
       b.refusal.textContent = text.refusal ?? '';
-      b.button.disabled = text.refusal !== null;
+      b.button.setAttribute('aria-disabled', text.refusal !== null);
     }
   }
 
@@ -79,7 +83,7 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
       const held = el('span', 'route-offer-held', button);
       const refusal = el('span', 'route-offer-refusal', button);
       button.addEventListener('click', () => {
-        if (state?.open()) onBuy(offer.id);
+        if (state?.open() && !refused(button)) onBuy(offer.id);
       });
       // A held Enter repeats, and each repeat would click (buy) again: one press buys one.
       button.addEventListener('keydown', (e) => {
