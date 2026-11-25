@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { createSim } from '../src/sim/world.js';
+import { PD_TURN, createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ON_AIM, barrel, gunPoint, pivotPoint } from '../src/sim/pivots.js';
 import { aiControls } from '../src/sim/ai.js';
@@ -175,4 +175,44 @@ test("a beam tower's aim below its lens's floor is held to it: its beam goes onl
   for (let i = 0; i < 60; i++) aiControls(tower, sim, DT);
   assert.ok(Math.abs(tower.pivots[0].pitch + 30 * DEG) < 1e-9, `its lens at ${(tower.pivots[0].pitch / DEG).toFixed(1)}°`);
   assert.ok(tower.ai.aim.angleTo(barrel(tower, 0, new Vector3())) < 1e-9, 'its aim along its lens');
+});
+
+test("point defense's dwell starts only once its barrel is on the shot; its line leaves its turned muzzle, and it kicks", () => {
+  const { sim, gun: pd, local } = ground('pointdef');
+  const shot = sim.ordnance.spawn({ kind: 'missile', pos: local([40, 110, 140]), vel: new Vector3(), life: 20, owner: 'player' }); // behind it
+  const where = () => local([0, 400, -600]);
+  const { rate } = pd.plan.pivots[0];
+  const start = barrel(pd, 0, new Vector3()).angleTo(toward(pivotPoint(pd, 0, new Vector3()), shot.pos));
+  assert.ok(start > 100 * DEG, `it starts ${(start / DEG).toFixed(0)}° off`);
+  let onAim = null, hit = null;
+  steps(sim, where, 2, (events, i) => {
+    const t = (i + 1) * DT;
+    const ev = events.find((e) => e.type === 'intercept' && e.id === pd.id);
+    if (ev && hit === null) {
+      hit = t;
+      assert.ok(ev.from.distanceTo(gunPoint(pd, 0, new Vector3())) < 1e-9, 'from its muzzle as it stands');
+      assert.ok(ev.to.clone().sub(ev.from).angleTo(barrel(pd, 0, new Vector3())) < ON_AIM, 'along its barrel');
+      assert.equal(pd.pivots[0].fired, sim.time, 'its kick stamped');
+    }
+    if (onAim === null && shot.active && barrel(pd, 0, new Vector3()).angleTo(toward(pivotPoint(pd, 0, new Vector3()), shot.pos)) < ON_AIM) onAim = t;
+  });
+  assert.ok(onAim !== null && onAim >= (start - ON_AIM) / Math.hypot(...rate), `on aim at ${onAim}`);
+  assert.ok(hit !== null && hit - onAim >= PD_TURN - 1e-9, `brought down ${hit} s in, on aim at ${onAim}: under its ${PD_TURN} s tell`);
+});
+
+test('point defense switching to a nearer shot starts its dwell again', () => {
+  const { sim, gun: pd, local } = ground('pointdef');
+  const where = () => local([0, 400, -600]);
+  const first = sim.ordnance.spawn({ kind: 'missile', pos: local([0, 100, -150]), vel: new Vector3(), life: 20, owner: 'player' });
+  steps(sim, where, PD_TURN - 0.05); // on it, its dwell nearly over
+  assert.ok(first.active);
+  const second = sim.ordnance.spawn({ kind: 'mine', pos: local([120, 40, 60]), vel: new Vector3(), life: 20, owner: 'player' }); // nearer, well off its barrel
+  const at = second.pos.clone();
+  let hit = null, to = null;
+  steps(sim, where, 1, (events, i) => {
+    const ev = events.find((e) => e.type === 'intercept');
+    if (hit === null && ev) { hit = (i + 1) * DT; to = ev.to; }
+  });
+  assert.ok(to && to.distanceTo(at) < 1e-9, 'the nearer one first');
+  assert.ok(hit >= PD_TURN, `brought down ${hit} s after it came: its tell started again`);
 });

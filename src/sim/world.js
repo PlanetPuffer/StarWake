@@ -21,7 +21,7 @@ import { createDamageable, applyDamage, loseHull, stepDamageable } from './damag
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
-import { barrel, createPivots, gunPoint, pivotOf } from './pivots.js';
+import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
@@ -3211,11 +3211,11 @@ export function createSim({
   }
 
   /**
-   * Point defense turns to the nearest of the player's missiles and mines within PD_RANGE in clear sight of its barrel
-   * (`ai.track`, null with none), and brings it down once its timer has run out and it has been turned to that one
-   * shot for PD_TURN.
+   * Point defense turns its mount for `dt` toward the nearest of the player's missiles and mines within PD_RANGE in
+   * clear sight of its barrel (`ai.track`, from the mount's centre; null with none), and brings it down once its timer
+   * has run out and its barrel has been on that one shot (within ON_AIM) for PD_TURN.
    */
-  function intercept(ship) {
+  function intercept(ship, dt) {
     const ai = ship.ai;
     muzzle(ship, 0, _from);
     let best = null, bestD = PD_RANGE;
@@ -3225,16 +3225,19 @@ export function createSim({
       if (d < bestD && !hitsTerrain(_from, o.pos, _v)) { best = o; bestD = d; }
     });
     if (!best) { ai.track = null; ai.target = null; return; }
-    ai.track = (ai.track ?? new Vector3()).copy(best.pos).sub(_from).normalize();
-    if (best !== ai.target) { ai.target = best; ai.since = sim.time; }
+    ai.track = (ai.track ?? new Vector3()).copy(best.pos).sub(pivotPoint(ship, 0, _v)).normalize();
+    if (best !== ai.target) { ai.target = best; ai.since = Infinity; }
+    if (turnPivot(ship, 0, ai.track, dt) >= ON_AIM) ai.since = Infinity; // off it: its tell starts again once it is on
+    else if (ai.since === Infinity) ai.since = sim.time;
     if (ai.timer > 0 || sim.time - ai.since < PD_TURN - 1e-9) return;
-    emit({ type: 'intercept', id: ship.id, from: _from.clone(), to: best.pos.clone() });
+    emit({ type: 'intercept', id: ship.id, from: muzzle(ship, 0, _from).clone(), to: best.pos.clone() });
+    ship.pivots[0].fired = sim.time;
     sim.ordnance.kill(best);
     ai.target = null;
     ai.timer = PD_GAP;
   }
 
-  /** The one-off actions an enemy's controls can ask for (`act`). */
+  /** The one-off actions an enemy's controls can ask for (`act`), each given the ship and the step's `dt`. */
   const ACTS = {
     cue: (ship) => emit({ type: 'snipe', id: ship.id, pos: ship.flight.position.clone() }),
     shoalRun: (ship) => emit({ type: 'shoalRun', id: ship.id, pos: ship.flight.position.clone() }),
@@ -4788,7 +4791,7 @@ export function createSim({
           emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
         } else fireEnemy(e, c.aim, gun);
       }
-      if (c.act && e.alive) ACTS[c.act](e);
+      if (c.act && e.alive) ACTS[c.act](e, dt);
       if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
       if (e.role === 'dreadnought' && e.ai.mode !== 'idle' && e.alive) traceBeam(e);
       if (e.role === 'ovarch' && e.ai.stream > 0 && e.alive) traceStream(e);

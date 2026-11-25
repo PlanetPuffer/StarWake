@@ -239,7 +239,7 @@ test('point defense turns to a shot before it brings it down', () => {
   assert.equal(early.filter((e) => e.type === 'intercept').length, 0, 'it fired before turning');
   assert.ok(shot.active);
   assert.ok(pd.ai.track && pd.ai.track.dot(shot.pos.clone().sub(top).normalize()) > 0.9, 'it is not turned to the shot');
-  const late = watch(sim, 0.2, top.clone().add(new Vector3(0, 400, 600)));
+  const late = watch(sim, 0.8, top.clone().add(new Vector3(0, 400, 600))); // its barrel comes round, then its tell
   assert.equal(late.filter((e) => e.type === 'intercept').length, 1);
   assert.equal(shot.active, false);
 });
@@ -251,7 +251,7 @@ test('point defense shoots down player missiles and mines within 250, one every 
   const shots = [0, 1, 2].map((k) => sim.ordnance.spawn({
     kind: k === 2 ? 'mine' : 'missile', pos: top.clone().add(new Vector3(-30 + k * 30, 120, 120)), vel: new Vector3(), life: 20, owner: 'player',
   }));
-  const events = watch(sim, 1.2, top.clone().add(new Vector3(0, 400, 600)));
+  const events = watch(sim, 1.8, top.clone().add(new Vector3(0, 400, 600))); // its barrel comes round to each, then its tell
   for (const s of shots) assert.equal(s.active, false, `a player ${s.kind} survived`);
   assert.equal(events.filter((e) => e.type === 'intercept').length, 3);
 });

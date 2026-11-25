@@ -1593,8 +1593,9 @@ function lensOn(ship, aim) {
 }
 
 /**
- * Point defense watches for a shot of the player's every step (`act: 'intercept'`): the world turns it to the nearest,
- * and brings that down once its timer has run out and it has been turned to it long enough, then resets the timer.
+ * Point defense watches for a shot of the player's every step (`act: 'intercept'`): the world turns its mount to the
+ * nearest, and brings that down once its timer has run out and its barrel has been on it long enough, then resets the
+ * timer.
  */
 function pointdef(ship, sim, dt) {
   ship.ai.timer = Math.max(0, ship.ai.timer - dt);
@@ -1646,7 +1647,7 @@ function roleState(role, rng) {
   if (role === 'needlefin') return { shoal: null, slot: 0, nipped: -1, run: -1, past: false }; // the world joins it to its shoal
   if (role === 'tender') return { timer: rng.range(1, 2) };
   if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1) };
-  if (role === 'pointdef') return { timer: 0, track: null, target: null, since: 0 }; // turned along `track` to `target` since `since`
+  if (role === 'pointdef') return { timer: 0, track: null, target: null, since: Infinity }; // turning along `track` to `target`, on it since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3() };
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };

@@ -129,10 +129,6 @@ const LOOKS = {
   },
   pointdef(ship, mesh) {
     const { track, timer } = ship.ai;
-    if (track) { // the turret turns to the shot it means to bring down (the pose is set afresh each frame)
-      _local.copy(track).applyQuaternion(_inverse.copy(ship.flight.quaternion).invert());
-      mesh.rotateY(Math.atan2(-_local.x, -_local.z));
-    }
     mesh.userData.setGlow(timer > 0 ? 0.9 : track ? 0.45 : 0.15); // its eye wakes as it turns and flares as it fires
   },
   radar(ship, mesh, t) {
