@@ -3,10 +3,10 @@
 // ship's frame, `up` the axis it yaws about and `face` the way its barrels point at rest (defaults +Y and -Z),
 // `guns` which of the plan's guns it carries (their points planned at rest), `yaw` its limits about `up` ([min, max]
 // radians, or null all the way round) and `pitch` above and below its rest plane, `rate` how fast each turns
-// (radians a second; a mount set at once by aimPivot has none), `kick` how far its barrels slide back as it fires (out,
-// below 0: a hatch), `lit` whether its glow is its own and `stow` the pitch it starts at (level if not given). A ship with pivots carries `pivots`, one `{ yaw, pitch, fired }` each (`fired`: the sim time
-// of its last shot). Its frame is the ship's, turned to its rest frame, then by its yaw about its up and its pitch
-// about its right. Pure: nothing here draws random numbers.
+// (radians a second), `kick` how far its barrels slide back as it fires (out, below 0: a hatch), `lit` whether its
+// glow is its own and `stow` the pitch it starts at (level if not given). A ship with pivots carries `pivots`, one
+// `{ yaw, pitch, fired }` each (`fired`: the sim time of its last shot). Its frame is the ship's, turned to its rest
+// frame, then by its yaw about its up and its pitch about its right. Pure: nothing here draws random numbers.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 
 export const ON_AIM = (3 * Math.PI) / 180; // a mounted gun fires only with its barrel this near its aim
@@ -114,11 +114,4 @@ export function reachLeft(ship, k, want) {
   const p = ship.pivots[k];
   const [yaw, pitch] = anglesFor(ship, k, want, _angles);
   return between(p.yaw, p.pitch, yaw, pitch);
-}
-
-/** Set pivot `k` on world direction `want` (a unit vector) at once, inside its limits: a mount whose aim lags by its own rule. */
-export function aimPivot(ship, k, want) {
-  const [yaw, pitch] = anglesFor(ship, k, want, _angles), p = ship.pivots[k];
-  p.yaw = yaw;
-  p.pitch = pitch;
 }

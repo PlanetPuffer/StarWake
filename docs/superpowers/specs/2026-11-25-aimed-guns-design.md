@@ -209,7 +209,7 @@ The flak gun, the missile battery, the beam tower, point defense and the mortar,
 |---|---|---|---|---|
 | Flak gun | free | 15° to 90° | 1.6, 1.2 | 0.3 |
 | Battery launcher | free | 20° to 60°, stowed at its rails' planned tilt | 0.9, 0.6 | 0.35 |
-| Beam tower head | free | -30° to 90° | set at once on its aim | none |
+| Beam tower head | free | -30° to 90° | 3, 2.5, turning after its lagging aim | none |
 | Point defense | free | -10° to 90° | 5, 4 | 0.2 |
 | Mortar tube | fixed | fixed | none | 0.4, down its axis |
 
@@ -242,9 +242,11 @@ Rulings:
   so it leaves along the rail. Each missile still takes its two spread draws.
 - A mount may carry `stow`, the pitch it starts at: a battery's rails are planned level and start at their drawn tilt.
   Every mount starts inside its limits (a flak gun on its 15° floor).
-- The tower's `ai.aim` becomes its lens's barrel after each `aimPivot`, so its beam (in the sim) and its line (in the
-  view) go only where the lens points. `gunLocal` is the muzzle in the ship's frame, and the view's line places it by
-  the drawn pose.
+- The tower's head is not set at once on its aim, as designed. Its aim jumps onto the player at each cue, so a head
+  set on it snapped round in one step. Instead the head turns at 3 / 2.5 rad/s toward the lagging aim (`ai.want`), round
+  in about a second, well inside its 1.2 s before it locks. Its `ai.aim` is its lens's barrel, so its beam (in the sim)
+  and its line (in the view) go only where the lens points. There is no `aimPivot`. `gunLocal` is the muzzle in the
+  ship's frame, and the view's line places it by the drawn pose.
 - Point defense turns in the world's `intercept`, where it picks its target; the acts are now given the step's `dt`. Its
   tell restarts if its barrel drifts off its target or it picks a new one.
 - Every enemy `missile` event carries `mouths`, and the view flashes at each. That includes the frigate's pods and

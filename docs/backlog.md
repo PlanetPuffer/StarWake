@@ -9,6 +9,15 @@ it), and add new deferred findings here in the PR that defers them.
 - `render/actors.js` poses each ship's mounts with `ship.pivots.forEach((p, k) => …)` in the frame loop: a closure
   per ship per frame, where the rest of that loop allocates nothing. A plain `for` loop avoids it.
 
+## Aimed guns, part 2 (the ground guns)
+
+- Some of `tests/groundguns.test.js`'s bounds are one-sided. The battery's and point defense's turn rates are checked
+  only by how soon they first fire, not step by step as the flak gun's and the tower's are. The flak gun's "holds
+  fire until on aim" checks the first shot's time, not that every shot is within ON_AIM.
+- `tests/defenses.test.js`'s flak dead-on test ("puts every shot on a still player") runs close to its edge on a
+  quad. Its outer barrels sit about 2.8 to the side of the mount's centre, against a player radius of about 2.84; the
+  hit radius (0.9 of the radius plus the bolt's) still takes them. Test the miss against the hit radius instead.
+
 ## Bosses rework, part 2 (the leviathan)
 
 - The coil band ("at least as much hull to the body and the cloud in phase 3 as in phase 2") holds near zero, 0.3

@@ -60,7 +60,7 @@ and its dwell starts once it is on aim.
 
 ### Task 2: the flak gun turns
 
-**Files:** `src/sim/ai.js`; tests in `tests/aimedguns2.test.js`.
+**Files:** `src/sim/ai.js`; tests in `tests/groundguns.test.js`.
 
 - `flak = (ship, sim, dt) => sights(…) && track(ship, sim, dt) < ON_AIM ? FIRE : HOLD`.
 - Delete `gun()`, and flak's `ai.aim` (its role state becomes `{}`).
@@ -86,7 +86,7 @@ and its dwell starts once it is on aim.
 
 **Files:** `src/sim/ai.js` (`beamtower`), `src/render/lines.js`.
 
-- **AI:** after `ai.aim` lerps (or is set at the cue), call `aimPivot(ship, 0, ai.aim)` and then `ai.aim.copy(barrel(ship, 0))`. The beam (world) and the line (view) go along the lens.
+- **AI:** after `ai.want` lerps (or is set at the cue), turn the head toward it with `turnPivot` at TOWER_MOUNT's rate (3 / 2.5 rad/s), and set `ai.aim` to `barrel(ship, 0)`. The beam (world) and the line (view) go along the lens. (The final review found that setting the head at once, `aimPivot`, snapped it at each cue.)
 - **Lines:** the tower's line starts at `gunLocal` placed by the pose.
 - **Tests:**
   - the lens points along the aim;

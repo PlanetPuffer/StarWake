@@ -15,7 +15,7 @@ import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
-import { ON_AIM, aimPivot, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
+import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import {
   BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, phaseOf,
 } from './boss.js';
@@ -1553,7 +1553,8 @@ function tender(ship, sim, dt) {
  * A beam tower: resting, it waits out its timer; then at a visible player within TOWER_RANGE it aims (`act: 'cue'`
  * as it starts) for TOWER_AIM, its aim following them with a lag until it locks for the last TOWER_LOCK, and fires
  * (`act: 'lance'` as it starts; `mode` 'fire': the world burns along the held aim) for TOWER_BURN. Losing sight of
- * them while it aims, it rests a moment and starts again. Its head is set on its aim as the aim moves (see lensOn).
+ * them while it aims, it rests a moment and starts again. What it aims at (`ai.want`) is where its head turns (see
+ * lensOn); its aim (`ai.aim`), along which it fires, is where its lens points.
  */
 function beamtower(ship, sim, dt) {
   const ai = ship.ai;
@@ -1570,7 +1571,7 @@ function beamtower(ship, sim, dt) {
     if (!visible(sim, ship)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }
     ai.charge = Math.min(1, ai.charge + dt / TOWER_AIM);
     ai.locked = ai.charge > 1 - TOWER_LOCK / TOWER_AIM;
-    if (!ai.locked && d > 1e-6) lensOn(ship, ai.aim.lerp(_b.divideScalar(d), 1 - Math.exp(-TOWER_TRACK * dt)).normalize());
+    if (!ai.locked && d > 1e-6) lensOn(ship, ai.want.lerp(_b.divideScalar(d), 1 - Math.exp(-TOWER_TRACK * dt)).normalize(), dt);
     if (ai.charge < 1) return HOLD;
     ai.mode = 'fire';
     ai.charge = 0;
@@ -1582,14 +1583,14 @@ function beamtower(ship, sim, dt) {
   if (ai.timer > 0 || !visible(sim, ship) || d > TOWER_RANGE || d < 1e-6) return HOLD;
   ai.mode = 'aim';
   ai.charge = 0;
-  lensOn(ship, ai.aim.copy(_b).divideScalar(d));
+  lensOn(ship, ai.want.copy(_b).divideScalar(d), dt);
   return { ...HOLD, act: 'cue' };
 }
 
-/** Set a beam tower's head on its aim `aim` at once, inside its limits, and its aim to where its lens then points. */
-function lensOn(ship, aim) {
-  aimPivot(ship, 0, aim);
-  barrel(ship, 0, aim);
+/** Turn a beam tower's head toward `want` for `dt` at its mount's rates, inside its limits; its aim is where its lens then points. */
+function lensOn(ship, want, dt) {
+  turnPivot(ship, 0, want, dt);
+  barrel(ship, 0, ship.ai.aim);
 }
 
 /**
@@ -1638,7 +1639,7 @@ function roleState(role, rng) {
       stream: 0, start: new Vector3(0, 0, -1), sweep: new Vector3(0, 1, 0), line: new Vector3(0, 0, -1), reach: 0, burned: false, // its stream (see the world's startStream)
     };
   }
-  if (role === 'turret') return {};
+  if (role === 'turret' || role === 'flak') return {};
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
@@ -1646,7 +1647,7 @@ function roleState(role, rng) {
   if (role === 'relay') return { flash: 0 };
   if (role === 'needlefin') return { shoal: null, slot: 0, nipped: -1, run: -1, past: false }; // the world joins it to its shoal
   if (role === 'tender') return { timer: rng.range(1, 2) };
-  if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1) };
+  if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1), want: new Vector3(0, 0, -1) };
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: Infinity }; // turning along `track` to `target`, on it since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3() };

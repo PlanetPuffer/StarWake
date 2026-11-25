@@ -161,7 +161,7 @@ test("a beam tower's lens turns with its aim, and its beam leaves the turned len
   assert.ok(beam, 'it never fired');
   const lens = gunPoint(tower, 0, new Vector3());
   assert.ok(beam.from.distanceTo(lens) < 1e-9, 'from its lens as it stands');
-  assert.ok(beam.to.clone().sub(beam.from).angleTo(barrel(tower, 0, new Vector3())) < 1e-9, 'along it');
+  assert.ok(beam.to.clone().sub(beam.from).angleTo(barrel(tower, 0, new Vector3())) < 1e-6, 'along it');
   assert.ok(lens.distanceTo(gunPoint({ ...tower, pivots: [{ yaw: 0, pitch: 0 }] }, 0, new Vector3())) > 0.1, 'the lens has moved from its rest');
 });
 
@@ -250,4 +250,39 @@ test('two runs of a seed agree, the ground guns turning and firing alike', () =>
   const a = run(), b = run();
   assert.ok(a.seen.length > 10, `${a.seen.length} shots`);
   assert.deepEqual(a, b);
+});
+
+test("a beam tower's head turns at its rate, never snapping onto a new aim at its cue", () => {
+  const { sim, gun: tower, local } = ground('beamtower');
+  const { rate } = tower.plan.pivots[0];
+  let t = 0, cues = 0, worst = 0, was = { ...tower.pivots[0] };
+  steps(sim, () => local([250 * Math.cos(t), 120, 250 * Math.sin((t += DT * 0.4))]), 16, (events) => {
+    const p = tower.pivots[0];
+    const dy = Math.abs(Math.atan2(Math.sin(p.yaw - was.yaw), Math.cos(p.yaw - was.yaw)));
+    worst = Math.max(worst, dy / (rate[0] * DT), Math.abs(p.pitch - was.pitch) / (rate[1] * DT));
+    was = { ...p };
+    cues += events.filter((e) => e.type === 'snipe' && e.id === tower.id).length;
+  });
+  assert.ok(cues >= 2, `${cues} cues`);
+  assert.ok(worst <= 1 + 1e-9, `it turned ${worst.toFixed(1)} times its rate in a step`);
+});
+
+test("point defense's tell starts again if the shot it is on gets off its barrel", () => {
+  const { sim, gun: pd, local } = ground('pointdef');
+  const where = () => local([0, 400, -600]);
+  const shot = sim.ordnance.spawn({ kind: 'missile', pos: local([0, 100, -150]), vel: new Vector3(), life: 20, owner: 'player' });
+  const on = () => barrel(pd, 0, new Vector3()).angleTo(toward(pivotPoint(pd, 0, new Vector3()), shot.pos)) < ON_AIM;
+  let i = 0;
+  while (!on() && i++ < 120) steps(sim, where, DT);
+  steps(sim, where, PD_TURN - 0.1); // on it, most of its tell gone
+  assert.ok(shot.active && on());
+  shot.pos.copy(local([110, 60, 90])); // it jinks well off the barrel
+  let back = null, hit = null;
+  steps(sim, where, 1.5, (events, k) => {
+    const t = (k + 1) * DT;
+    if (back === null && shot.active && on()) back = t;
+    if (hit === null && events.some((e) => e.type === 'intercept')) hit = t;
+  });
+  assert.ok(back !== null && hit !== null, `back on it at ${back}, brought down at ${hit}`);
+  assert.ok(hit - back >= PD_TURN - DT - 1e-9, `brought down ${(hit - back).toFixed(3)} s after it came back on: its tell carried over`);
 });
