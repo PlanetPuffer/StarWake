@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { CONSUMABLE_ICONS, consumableLayout, consumableRows, consumableText, scanMark, supplyText } from '../src/ui/hud.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
 
-test('the panel: one row per kind carried with its count, the selected one keyed F; R shows only with a choice', () => {
-  const player = { consumables: [{ id: 'repairkit', count: 2 }, { id: 'scanner', count: 1 }], pick: 1 };
+test('the panel: one row per kind carried with its count, out at 0, the selected one keyed F; R shows only with a choice', () => {
+  const player = { consumables: [{ id: 'repairkit', count: 0 }, { id: 'scanner', count: 1 }], pick: 1 };
   assert.deepEqual(consumableRows(player), [
-    { id: 'repairkit', name: 'REPAIR KIT', count: 2, selected: false },
-    { id: 'scanner', name: 'SCANNER PULSE', count: 1, selected: true },
+    { id: 'repairkit', name: 'REPAIR KIT', count: 0, out: true, selected: false },
+    { id: 'scanner', name: 'SCANNER PULSE', count: 1, out: false, selected: true },
   ]);
   assert.deepEqual(consumableRows({ consumables: [], pick: 0 }), []);
 });

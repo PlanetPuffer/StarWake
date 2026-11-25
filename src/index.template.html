@@ -153,7 +153,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 /* Consumables: an icon per kind carried with its count; the selected one is lit and keyed F, and R switches. */
 .supplies { display: flex; align-items: center; gap: 10px; }
 .supplies:empty { display: none; }
-.supplies.flash { animation: supply-flash 0.5s ease-out; }
+.supplies.supply-flash { animation: supply-flash 0.5s ease-out; }
 @keyframes supply-flash { from { filter: brightness(2.2) drop-shadow(0 0 8px var(--hud)); } }
 .supply { display: flex; align-items: center; gap: 4px; opacity: 0.55; }
 .supply.selected { opacity: 1; }
@@ -163,6 +163,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .supply-icon { width: 16px; height: 16px; fill: var(--hud); fill-rule: evenodd; }
 .supply.selected .supply-icon { fill: var(--ink); }
 .supply-count { font-family: var(--font-mono); font-size: 11px; color: var(--ink); }
+.supply.out { opacity: 0.3; } /* a kind at 0, selected or not: after the selected rules, so it greys them too */
+.supply.out .supply-icon { fill: var(--hud-dim); }
+.supply.out .supply-count { color: var(--hud-dim); }
 .supply-next { padding: 0 3px; border: 1px solid var(--hud-dim); font-family: var(--font-mono); font-size: 10px; color: var(--hud-dim); }
 /* Modules: key, an icon dial that a dark sweep empties as the cooldown runs out, and the seconds left. */
 .modules { display: flex; justify-content: flex-end; gap: 14px; }

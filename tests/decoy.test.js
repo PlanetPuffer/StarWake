@@ -74,7 +74,7 @@ test('one at a time: a press while one is out says DECOY OUT and spends nothing;
   run(sim, 6.1, () => controls(sim));
   assert.equal(sim.decoy, null);
   assert.deepEqual(used(useOne(sim)), [{ type: 'consumable', id: 'decoy', amount: 6 }]);
-  assert.deepEqual(sim.player.consumables, []);
+  assert.deepEqual(sim.player.consumables, [{ id: 'decoy', count: 0 }], 'used up, it stays on the bar at 0');
 });
 
 test('it lasts 6 s', () => {

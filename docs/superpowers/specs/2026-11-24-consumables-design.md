@@ -151,11 +151,14 @@ pause, or the dock. A refused use spends nothing and says why in a short message
   design lands every ship carries 3 kinds of 3.
 - **What you carry is chosen in the Loadout tab:** a Consumables row with one kind slot per kind you may carry, each
   showing how many you hold. Each ship's loadout keeps its own kinds (the ships design gives every ship its own
-  loadout). A kind chosen with none held is not carried. *(My call)*
-- **A kind slot is taken only while its kind has at least one left.** The run's carry is a count per kind, at most
-  the kind cap of kinds, each kept only while it has at least one. Using the last one of a kind frees its slot, so the
-  warp shop or a pickup can bring in a new kind. *(My call: otherwise a run launched with three kinds could never try
-  a fourth.)*
+  loadout). A kind chosen with none held is carried at 0, so the HUD shows it out. *(My call, after PR 4, so the bar
+  shows from launch as the owner asked; it was "not carried")*
+- **A kind used up keeps its place at 0.** The run's carry is a count per kind, at most the kind cap of kinds; the HUD
+  greys a kind at 0, and R and the selection after a use skip it (with every kind out the selection stays put, and F
+  says the kind has none left). A pickup or a purchase of it brings it back. *(Owner, after PR 4: the bar must show all
+  the time, and switching skips the kinds that are out; it was "a kind slot is taken only while its kind has at least
+  one left")* A kind not carried joins at the end while a kind slot is free, else takes the place of the first kind
+  that is out, so a run launched with three kinds can still try a fourth. *(My call)*
 - **At launch** the run takes up to the cap of each chosen kind from your stock. **Unused ones stay yours:** when the
   run banks, whatever is left goes back to the stock, dying included. *(Owner)*
 - **Nothing is saved until the run banks,** as with credits today: closing the page banks the run (`pagehide` →
@@ -171,8 +174,9 @@ pause, or the dock. A refused use spends nothing and says why in a short message
 
 - **A consumables panel** beside the module row: one icon per kind carried, with its count, the selected one outlined
   and keyed **F**, and a small **R** to switch. *(Owner: show the selected one and the counts; My call: the look.)*
-- **R** steps through the kinds you carry. A kind leaves the panel when its last one is used, since it no longer holds
-  a slot, and the selection moves to the next kind. *(My call)*
+- **R** steps through the kinds you carry with one left. A kind stays on the panel at 0, greyed, when its last one is
+  used, and the selection moves to the next kind with one left; with every kind out it stays put. *(Owner, after PR 4;
+  it was "a kind leaves the panel when its last one is used")*
 - **A use** flashes the panel and shows a short message: "REPAIR KIT · +40 HULL", "SCANNER PULSE · 10 S".
 
 ### The hangar
@@ -195,7 +199,8 @@ pause, or the dock. A refused use spends nothing and says why in a short message
 - **The price:** 1.25× the base price, rounded up to a multiple of 5: the beacon 315, the repair kit and the overcharge
   cell 190, the shield cell 125, the decoy and the scanner 150. *(Owner: 1.25×; My call: the rounding.)*
 - **Buying:** a click buys one. An offer can be bought again while you can carry it: under its kind's cap, and, for a
-  kind you don't carry, while you have a free kind slot (it then joins your carried kinds). What you buy goes into the
+  kind you don't carry, while you have a free kind slot or a kind that is out (it then joins your carried kinds, in
+  the out kind's place when no slot is free). What you buy goes into the
   run's carry at once. *(My call)*
 - **The keys:** the route cards keep 1–3. The shop is clicked, or reached with Tab and Enter; it has no number keys,
   so picking a card never buys by accident. *(My call)*
@@ -239,7 +244,7 @@ pause, or the dock. A refused use spends nothing and says why in a short message
 - **Which one:** evenly from the whole list, so a drop can bring a kind you have never tried. *(My call)*
 - **Where it goes:** a pickup (a new `kind` in the pickup pool, with the consumable's id), pulled in by the magnet and
   fading after `DROP_LIFE` like other drops. Picked up, it joins your carry if the kind is under its cap, or takes a
-  free kind slot. If neither, it goes to your stock, banked with the run like a chip, dying included. A drop is never
+  free kind slot, or the place of a kind that is out. If none, it goes to your stock, banked with the run like a chip, dying included. A drop is never
   wasted. *(My call)*
 
 ### The economy, checked
@@ -322,7 +327,8 @@ Still the designer's calls:
    them targetable, and leaves boss parts hidden.
 3. **A use that would do nothing is refused and not spent.**
 4. **What you carry is chosen per ship in the Loadout tab,** fixed for the run except through the warp shop and
-   pickups; a kind whose last one is used frees its slot.
+   pickups; a kind whose last one is used stays on the bar at 0, and a new kind takes its place only when no kind slot
+   is free.
    - **The decoy overrides** every other quarry within 800, while you cloak too.
    - **Three offers** in the warp shop while the list has fewer than six kinds.
 5. **Nothing is saved until the run banks,** so a crash leaves the stock as it was at launch.
@@ -404,7 +410,8 @@ Still the designer's calls:
 - *(My call, while building)* **No room in the carry** (its kind at the cap of each, or not carried with every kind
   slot taken, the check the warp shop makes, now `carryRefusal` in `consumables.js`) **stows it:** `sim.stowed`, then
   `run.stowed` across warps and legs, as the chips are kept, and the stock gains it when the run banks, dying included.
-  A kind with room joins the carry at the end, the selection unchanged, as a purchase does.
+  A kind with room joins the carry at the end (or in the place of a kind that is out), the selection unchanged unless
+  the selected kind is out, when it moves onto one with one left (after PR 4).
 - *(My call, while building)* **The boss's delivery** comes when the sector's own boss falls and clears the sector, in
   space or on a planet's orbit leg, right after the clear is paid; a debug boss clears nothing and delivers nothing.
   It is one `supply` event, its message shown between the clear's line and the gate's: "+1 REPAIR KIT", or

@@ -53,8 +53,8 @@ export function walletOf(run, sim, progress) {
 
 /**
  * Why one of `id` can't be bought now, or null when it can: 'unknown' when this warp doesn't offer it, 'full' when
- * the kind is carried at the ship's cap of each, 'slots' when it is not carried and every kind slot is taken (see
- * consumables.js carryRefusal), and 'credits' when its price is above the wallet. The carry is checked first, since no
+ * the kind is carried at the ship's cap of each, 'slots' when it is not carried, every kind slot is taken and every kind
+ * carried has one left (see consumables.js carryRefusal), and 'credits' when its price is above the wallet. The carry is checked first, since no
  * credits would get past it.
  */
 export function offerRefusal(run, sim, progress, id) {
@@ -79,13 +79,13 @@ export function warpShop(run, sim, progress) {
 
 /**
  * Buy one of `id` in the warp of `run`, frozen in `sim`: `{ ok: true, run, consumables }`, the run with the price
- * added to what it spent and the carry with one more (a kind not carried joins at the end), or `{ ok: false, reason }`
- * (see offerRefusal). Nothing passed in is changed, saved progress included.
+ * added to what it spent and the carry with one more (a kind not carried joins at the end, or takes the place of one
+ * that is out), or `{ ok: false, reason }` (see offerRefusal). Nothing passed in is changed, saved progress included.
  */
 export function buyOffer(run, sim, progress, id) {
   const reason = offerRefusal(run, sim, progress, id);
   if (reason) return { ok: false, reason };
   const consumables = copyCarry(sim.player.consumables);
-  addOne(consumables, id);
+  addOne(consumables, id, shipStats(progress).carry);
   return { ok: true, run: { ...run, spent: run.spent + warpPrice(id) }, consumables };
 }

@@ -89,13 +89,13 @@ test('every ship carries 3 kinds of 3', () => {
   }
 });
 
-test('the carry at launch: up to 3 of each chosen kind you hold, in kind-slot order, none of a kind you hold none of', () => {
+test('the carry at launch: up to 3 of each chosen kind you hold, in kind-slot order, a kind you hold none of at 0', () => {
   const p = rich({ stock: { repairkit: 5, scanner: 2, overcharge: 0 } });
   const l = (consumables) => mergeLoadout({ consumables });
   assert.deepEqual(launchCarry(p, l(['scanner', 'repairkit', null])), [{ id: 'scanner', count: 2 }, { id: 'repairkit', count: 3 }]);
-  assert.deepEqual(launchCarry(p, l(['overcharge', 'shieldcell', 'repairkit'])), [{ id: 'repairkit', count: 3 }], 'kinds held at 0 are not carried');
+  assert.deepEqual(launchCarry(p, l(['overcharge', 'shieldcell', 'repairkit'])), [{ id: 'overcharge', count: 0 }, { id: 'shieldcell', count: 0 }, { id: 'repairkit', count: 3 }], 'kinds held at 0 are carried at 0');
   assert.deepEqual(launchCarry(p, l([null, null, null])), []);
-  assert.deepEqual(launchCarry(startingProgress(1), l(['repairkit', 'scanner', 'shieldcell'])), [], 'nothing held, nothing carried');
+  assert.deepEqual(launchCarry(startingProgress(1), l(['repairkit', null, 'shieldcell'])), [{ id: 'repairkit', count: 0 }, { id: 'shieldcell', count: 0 }], 'nothing held: every chosen kind at 0');
 });
 
 // The run: what it took, carried across warps and legs, banked back into the stock.
