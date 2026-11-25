@@ -36,6 +36,14 @@ All notable changes to Starwake are recorded here. The format follows
   barrel is on it. The mortar's tube kicks down as each mine leaves it.
   The beam tower's lens tips no lower than 30° under level, so close under
   its head you are out of its line.
+- **Raider guns turn and aim.** A gunboat's domes now carry twin barrels and
+  turn on their own after you, each about its own centre, wherever its nose
+  points; a dome fires once its barrels are on you, so it holds fire while it
+  comes round and at a player well below it. A missile frigate's pods and a
+  dreadnought's tubes launch along themselves, the frigate's forward and the
+  dreadnought's straight up out of its back, before the missiles turn after
+  you; the pods kick back and the dreadnought's hatches pop out as they fire,
+  with a flash at each mouth. Your support drone's bolts leave its nose.
 - **Mines no longer look like drops.** Every mine, a minelayer's, a mortar's,
   your own and your wing's, is now a dark ball with six horns whose tips glow
   in its owner's colour (red, teal or azure), with no halo. It rolls slowly

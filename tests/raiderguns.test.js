@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { ON_AIM, barrel, gunPoint, pivotPoint } from '../src/sim/pivots.js';
+import { createSim } from '../src/sim/world.js';
 import { DT, arena, controls } from './simkit.js';
 
 const DEG = Math.PI / 180;
@@ -124,4 +125,25 @@ test("a frigate's missiles leave each pod's mouth along the pod, the launch flas
   sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === frigate.id) missiles.push(o); });
   assert.equal(missiles.length, 2);
   for (const o of missiles) assert.ok(o.vel.angleTo(pod) < 4 * DEG + 1.2 * DT + 1e-6, `${(o.vel.angleTo(pod) / DEG).toFixed(1)}° off its pod`);
+});
+
+test("two runs of a seed turn and fire the raiders' guns alike", () => {
+  const trace = () => {
+    const sim = createSim({ seed: 11, environment: 'belt' });
+    sim.invincible = true;
+    for (const a of sim.asteroids) a.pos.multiplyScalar(50);
+    sim.obstacleGrid.clear();
+    const ships = [['gunboat', -120, 20, -250, MONITOR], ['gunboat', 140, -10, -280, BASTION], ['frigate', 0, 40, -320, 3]]
+      .map(([role, x, y, z, look]) => sim.spawnEnemy(role, new Vector3(x, y, z), new Quaternion(), look));
+    const out = [];
+    for (let i = 0; i < 60 * 8; i++) {
+      sim.step(DT, controls(sim, { throttle: 0.5 }));
+      for (const e of sim.drainEvents()) if (e.type === 'shot' || e.type === 'missile') out.push(e.type, ...(e.pos ?? e.mouths[0]).toArray().map((v) => v.toFixed(6)));
+      for (const s of ships) for (const p of s.pivots) out.push(p.yaw.toFixed(9), p.pitch.toFixed(9), p.fired);
+    }
+    return out;
+  };
+  const a = trace();
+  assert.ok(a.filter((x) => x === 'shot').length > 20 && a.includes('missile'), 'the run covers their fire');
+  assert.deepEqual(trace(), a);
 });

@@ -256,3 +256,46 @@ Rulings:
   point defense's two tests allow for the turn. The surface fliers' pinned trace (`tests/wing.test.js`) is re-pinned:
   the ground guns' spread draws now fall elsewhere.
 
+## Built: PR 3
+
+The gunboat's domes, the frigate's pods, the dreadnought's tubes and the drone:
+
+| Mount | Yaw | Pitch | Rate (yaw, pitch rad/s) | Kick |
+|---|---|---|---|---|
+| Gunboat dome (two a ship, twin barrels each) | free | -20° to 90° | 1.4, 1 | 0.2 |
+| Frigate pods (one fixed mount for both) | fixed | fixed | none | 0.15 |
+| Dreadnought hatches (one fixed mount, facing up) | fixed | fixed | none | -0.3: they pop out |
+
+The drone's bolt leaves DRONE_RADIUS ahead of it along the shot; it faces its target, so that is its nose.
+
+Numbers, before (`origin/main` 0abf48d) and after. The raiders have no fight harness in the tests, so they come from
+a scripted run: each raider flies its own AI at a player circling for 40 s, over six seeds.
+
+| Raider, the player's circle | Fired, before → after | Bolt or missile hits | Damage to the player |
+|---|---|---|---|
+| Gunboat, radius 600, 50 u/s | 99.2 → 79.7 bolts | 3.7 → 3.7 | 6.0 → 3.0 |
+| Gunboat, radius 150, 70 u/s | 111.2 → 98.2 bolts | 4.3 → 3.7 | 3.4 → 2.0 |
+| Frigate, radius 600, 50 u/s | 12.0 → 12.0 missiles | 4.0 → 4.0 | 16.1 → 15.4 |
+| Frigate, radius 150, 70 u/s | 12.3 → 12.3 missiles | 8.3 → 7.0 | 26.3 → 23.7 |
+
+The dreadnought's harness (`tests/dreadnoughtfight.test.js`), whose bands all pass in both:
+
+| Pilot, phase | Damage taken, before → after | Missile hits, before → after |
+|---|---|---|
+| Strafer 1 / 2 / 3 | 229 / 506 / 701 → 229 / 497 / 692 | 0 / 12.0 / 15.0 → 0 / 11.5 / 14.5 |
+| Ace 1 / 2 / 3 | 12 / 29 / 21 → 12 / 16 / 24 | 0 / 1.0 / 0 → 0 / 0.3 / 0 |
+
+The gunboat fires a fifth fewer bolts, since a dome waits to come round onto you, but lands as many. The frigate's
+and the dreadnought's missiles take an arc out of their tubes and land a little less often.
+
+Rulings:
+
+- The gunboat's domes elevate to 90°, not the designed 80°: PR 1's rule, no blind spot overhead.
+- `track` turns every mount a ship has, each from its own centre, and returns the next gun's angle left; it takes
+  what to aim at (the gunboat's quarry, a wingman or the freighter when it has one). The domes turn whenever the
+  gunboat sees its quarry, so they come into range already turned, and fire only inside GUNBOAT_RANGE.
+- With the gunboat's domes on mounts, no controls carry `aim`, so `fireEnemy` no longer takes one: a gun on a mount
+  fires along its barrel, and any other along the nose.
+- A bastion's one mirrored dome became two explicit domes, one each side, so each turns on its own.
+- The no-wing quarry trace (`tests/wing.test.js`) is re-pinned: the gunboat's shots, and the spread draws after them,
+  now fall elsewhere. Its flight is unchanged.
