@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { PD_TURN, createSim } from '../src/sim/world.js';
 import { MORTAR_FLASH, SALVO_TELL } from '../src/sim/ai.js';
+import { gunPoint } from '../src/sim/pivots.js';
 import { DT, controls, run } from './simkit.js';
 
 /** A quiet surface sim (no sector, so nothing spawns), the player invincible unless asked. */
@@ -163,11 +164,11 @@ test('a beam tower aims for 1.5 s, then burns a player still on its line once', 
   assert.ok(lost > 20 && lost < 60, `lost ${lost.toFixed(1)}`);
 });
 
-test('a beam tower aims from its emitter, where the beam leaves, not from its centre', () => {
+test('a beam tower aims from its turned lens, where the beam leaves, not from its centre', () => {
   const { sim, tower, at } = towerField();
   watch(sim, 1.5, at);
   assert.equal(tower.ai.mode, 'aim');
-  const emitter = new Vector3(...tower.plan.guns[0]).applyQuaternion(tower.flight.quaternion).add(tower.flight.position);
+  const emitter = gunPoint(tower, 0, new Vector3());
   const want = at.clone().sub(emitter).normalize();
   assert.ok(tower.ai.aim.angleTo(want) < 0.002, `off by ${tower.ai.aim.angleTo(want)} rad`);
 });

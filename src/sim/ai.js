@@ -15,7 +15,7 @@ import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
-import { ON_AIM, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
+import { ON_AIM, aimPivot, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import {
   BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, phaseOf,
 } from './boss.js';
@@ -1553,7 +1553,7 @@ function tender(ship, sim, dt) {
  * A beam tower: resting, it waits out its timer; then at a visible player within TOWER_RANGE it aims (`act: 'cue'`
  * as it starts) for TOWER_AIM, its aim following them with a lag until it locks for the last TOWER_LOCK, and fires
  * (`act: 'lance'` as it starts; `mode` 'fire': the world burns along the held aim) for TOWER_BURN. Losing sight of
- * them while it aims, it rests a moment and starts again.
+ * them while it aims, it rests a moment and starts again. Its head is set on its aim as the aim moves (see lensOn).
  */
 function beamtower(ship, sim, dt) {
   const ai = ship.ai;
@@ -1570,7 +1570,7 @@ function beamtower(ship, sim, dt) {
     if (!visible(sim, ship)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }
     ai.charge = Math.min(1, ai.charge + dt / TOWER_AIM);
     ai.locked = ai.charge > 1 - TOWER_LOCK / TOWER_AIM;
-    if (!ai.locked && d > 1e-6) ai.aim.lerp(_b.divideScalar(d), 1 - Math.exp(-TOWER_TRACK * dt)).normalize();
+    if (!ai.locked && d > 1e-6) lensOn(ship, ai.aim.lerp(_b.divideScalar(d), 1 - Math.exp(-TOWER_TRACK * dt)).normalize());
     if (ai.charge < 1) return HOLD;
     ai.mode = 'fire';
     ai.charge = 0;
@@ -1582,8 +1582,14 @@ function beamtower(ship, sim, dt) {
   if (ai.timer > 0 || !visible(sim, ship) || d > TOWER_RANGE || d < 1e-6) return HOLD;
   ai.mode = 'aim';
   ai.charge = 0;
-  ai.aim.copy(_b).divideScalar(d);
+  lensOn(ship, ai.aim.copy(_b).divideScalar(d));
   return { ...HOLD, act: 'cue' };
+}
+
+/** Set a beam tower's head on its aim `aim` at once, inside its limits, and its aim to where its lens then points. */
+function lensOn(ship, aim) {
+  aimPivot(ship, 0, aim);
+  barrel(ship, 0, aim);
 }
 
 /**

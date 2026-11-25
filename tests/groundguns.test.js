@@ -7,6 +7,7 @@ import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ON_AIM, barrel, gunPoint, pivotPoint } from '../src/sim/pivots.js';
+import { aiControls } from '../src/sim/ai.js';
 import { DT, controls } from './simkit.js';
 
 const DEG = Math.PI / 180;
@@ -146,4 +147,32 @@ test('a battery still fires on a player low on the horizon, under its rails\' 20
   steps(sim, where, 10, (events) => { salvos += events.filter((e) => e.type === 'missile' && e.owner === 'enemy').length; });
   assert.ok(salvos >= 1, 'it never fired');
   assert.ok(Math.abs(battery.pivots[0].pitch - 20 * DEG) < 1e-9, 'its rails on their floor');
+});
+
+test("a beam tower's lens turns with its aim, and its beam leaves the turned lens along it", () => {
+  const { sim, gun: tower, local } = ground('beamtower');
+  const where = () => local([220, 90, -260]);
+  tower.ai.timer = 0.1;
+  let beam = null;
+  steps(sim, where, 3, (events) => {
+    if (tower.ai.mode !== 'idle') assert.ok(barrel(tower, 0, new Vector3()).angleTo(tower.ai.aim) < 1e-9, 'its lens along its aim');
+    beam ??= events.find((e) => e.type === 'beam' && e.owner === 'enemy') ?? null;
+  });
+  assert.ok(beam, 'it never fired');
+  const lens = gunPoint(tower, 0, new Vector3());
+  assert.ok(beam.from.distanceTo(lens) < 1e-9, 'from its lens as it stands');
+  assert.ok(beam.to.clone().sub(beam.from).angleTo(barrel(tower, 0, new Vector3())) < 1e-9, 'along it');
+  assert.ok(lens.distanceTo(gunPoint({ ...tower, pivots: [{ yaw: 0, pitch: 0 }] }, 0, new Vector3())) > 0.1, 'the lens has moved from its rest');
+});
+
+test("a beam tower's aim below its lens's floor is held to it: its beam goes only where its lens points", () => {
+  const { sim, gun: tower } = ground('beamtower');
+  tower.ai.mode = 'aim';
+  tower.ai.charge = 0;
+  const head = pivotPoint(tower, 0, new Vector3());
+  sim.player.flight.position.copy(head).add(new Vector3(6, -14, 0).applyQuaternion(tower.flight.quaternion)); // 67° under it
+  sim.player.flight.velocity.set(0, 0, 0);
+  for (let i = 0; i < 60; i++) aiControls(tower, sim, DT);
+  assert.ok(Math.abs(tower.pivots[0].pitch + 30 * DEG) < 1e-9, `its lens at ${(tower.pivots[0].pitch / DEG).toFixed(1)}°`);
+  assert.ok(tower.ai.aim.angleTo(barrel(tower, 0, new Vector3())) < 1e-9, 'its aim along its lens');
 });
