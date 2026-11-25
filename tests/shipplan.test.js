@@ -211,11 +211,14 @@ test('your ships are worn and lopsided: one-sided parts, a patch of other paint,
   }
 });
 
-test("the enemies' ships are built clean: every part mirrored or on the centre line, no patches, and an eye", () => {
+test("the enemies' ships are built clean: every part mirrored, on the centre line or listed with its twin, no patches, and an eye", () => {
+  // A twin: the same part at -x (a gunboat's two domes, each on a gun mount of its own, are listed side by side).
+  const twinned = (x, parts) => parts.some((y) => y !== x && y.kind === x.kind && y.shape === x.shape && Math.abs(y.pos[0] + x.pos[0]) < 1e-9
+    && Math.abs(y.pos[1] - x.pos[1]) < 1e-9 && Math.abs(y.pos[2] - x.pos[2]) < 1e-9 && y.size.every((v, i) => Math.abs(v - x.size[i]) < 1e-9));
   for (const role of ENEMIES) for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), role);
     for (const x of p.parts) {
-      if (!x.mirror) assert.ok(Math.abs(x.pos[0]) < 1e-9, `${role} ${p.design}: one-sided ${x.kind} at x=${x.pos[0]}`);
+      if (!x.mirror) assert.ok(Math.abs(x.pos[0]) < 1e-9 || twinned(x, p.parts), `${role} ${p.design}: one-sided ${x.kind} at x=${x.pos[0]}`);
       assert.notEqual(x.material, 'patch', `${role} ${p.design}: patched`);
     }
     assert.ok(p.parts.some((x) => (x.kind === 'eye' || x.kind === 'core') && x.material === 'glow'), `${role} ${p.design}: no eye`);
@@ -264,7 +267,7 @@ test('isSimplePolygon tells a crossed outline from a clean one', async () => {
   assert.equal(isSimplePolygon([[0, 0], [1, 0], [2, 0], [2, 1], [0, 1]]), true, 'collinear neighbours are fine');
 });
 
-test('raiders read apart: one barrel for a sniper, launch points for a frigate, turrets for a gunboat, no guns for the rest', () => {
+test('raiders read apart: one barrel for a sniper, launch points for a frigate, twin-barrelled turrets for a gunboat, no guns for the rest', () => {
   for (let seed = 0; seed < 20; seed++) {
     const plan = (role) => planShip(createRng(seed), role);
     const sniper = plan('sniper');
@@ -273,7 +276,7 @@ test('raiders read apart: one barrel for a sniper, launch points for a frigate, 
     assert.ok(sniper.guns[0][2] < -sniper.radius * 0.8, 'at the far end of a long nose');
     assert.equal(plan('frigate').guns.length, 2);
     const gunboat = plan('gunboat');
-    assert.equal(gunboat.guns.length, 2);
+    assert.equal(gunboat.guns.length, 4, 'twin barrels on each of its two domes');
     assert.ok(gunboat.parts.filter((x) => x.kind === 'turret' && x.shape === 'sphere').length >= 1);
     for (const role of ['minelayer', 'shielder']) assert.equal(plan(role).guns.length, 0, role);
   }

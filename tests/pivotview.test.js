@@ -36,7 +36,7 @@ function drawnGun(mesh, plan, k, g) {
   return barrels.localToWorld(new Vector3(...plan.guns[g]));
 }
 
-const ROLES = ['turret', 'broadside', 'ringfort', 'flak', 'battery', 'beamtower', 'pointdef', 'mortar'];
+const ROLES = ['turret', 'broadside', 'ringfort', 'flak', 'battery', 'beamtower', 'pointdef', 'mortar', 'gunboat', 'frigate', 'dreadnought'];
 
 test("each mount's drawn barrels lie where the sim fires from, at any turn", () => {
   for (const role of ROLES) for (let seed = 0; seed < 8; seed++) {
@@ -54,15 +54,16 @@ test("each mount's drawn barrels lie where the sim fires from, at any turn", () 
 test('the parts on each mount are drawn under it, the turning body apart from the elevating barrels', () => {
   for (const role of ROLES) {
     const plan = planShip(createRng(2), role), keys = Object.keys(shipGeometries(plan));
-    plan.pivots.forEach((_, k) => {
-      assert.ok(keys.some((key) => key.endsWith(`@pivot${k}`)), `${role}: pivot ${k}'s body in ${keys}`);
+    plan.pivots.forEach((v, k) => {
+      const fixed = v.yaw !== null && [...v.yaw, ...v.pitch].every((a) => a === 0); // a launcher that only kicks may have no body
+      if (!fixed) assert.ok(keys.some((key) => key.endsWith(`@pivot${k}`)), `${role}: pivot ${k}'s body in ${keys}`);
       assert.ok(keys.some((key) => key.endsWith(`@elev${k}`)), `${role}: pivot ${k}'s barrels in ${keys}`);
     });
     assert.ok(!keys.some((key) => key.includes('@cannon')), 'no cannon groups left');
   }
 });
 
-test('a kick slides the barrels back along their barrel, their body staying put', () => {
+test('a kick slides the barrels back along their barrel (a hatch, out along it), their body staying put', () => {
   for (const role of ROLES) {
     const { plan, ship, mesh } = posed(role, 3);
     plan.pivots.forEach((v, k) => {
@@ -71,12 +72,13 @@ test('a kick slides the barrels back along their barrel, their body staying put'
       mesh.userData.setPivot(k, yaw, pitch, 0);
       const body = mesh.getObjectByName(`pivot${k}`).children.find((c) => c.isMesh);
       mesh.updateMatrixWorld(true);
-      const rest = drawnGun(mesh, plan, k, g), bodyAt = body.localToWorld(new Vector3(1, 2, 3));
+      const rest = drawnGun(mesh, plan, k, g), bodyAt = body?.localToWorld(new Vector3(1, 2, 3)); // a fixed launcher has no body
       mesh.userData.setPivot(k, yaw, pitch, v.kick);
       const kicked = drawnGun(mesh, plan, k, g), moved = kicked.clone().sub(rest);
-      assert.ok(Math.abs(moved.length() - v.kick) < 1e-9, `${role}: kicked ${moved.length()} of ${v.kick}`);
-      assert.ok(moved.normalize().angleTo(barrel(ship, k, new Vector3()).negate()) < 1e-6, `${role}: straight back along the barrel`);
-      assert.ok(body.localToWorld(new Vector3(1, 2, 3)).distanceTo(bodyAt) < 1e-12, `${role}: its body stays put`);
+      assert.ok(Math.abs(moved.length() - Math.abs(v.kick)) < 1e-9, `${role}: kicked ${moved.length()} of ${v.kick}`);
+      const back = barrel(ship, k, new Vector3()).multiplyScalar(-Math.sign(v.kick));
+      assert.ok(moved.normalize().angleTo(back) < 1e-6, `${role}: straight ${v.kick > 0 ? 'back' : 'out'} along the barrel`);
+      if (body) assert.ok(body.localToWorld(new Vector3(1, 2, 3)).distanceTo(bodyAt) < 1e-12, `${role}: its body stays put`);
     });
   }
 });

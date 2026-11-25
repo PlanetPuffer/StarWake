@@ -694,17 +694,18 @@ function frigateDesign(r) {
   if (broadside) {
     pl = L * 0.45; pz = L * 0.1; py = 0;
     px = halfAt(hull, pz - pl / 2)[0] + 0.2;
-    parts.push(part('pod', 'chamfer', [0.6, 0.6, pl], [px, py, pz], { mirror: true, material: 'accent' }));
+    parts.push(part('pod', 'chamfer', [0.6, 0.6, pl], [px, py, pz], { mirror: true, material: 'accent', ...KICKS }));
   } else {
     pl = 2.0; pz = L * 0.15 + 0.3; py = -0.1;
     px = r.range(1.4, 1.7);
     parts.push(plate('wing', [[0.3, -0.3], [px, 0.1], [px, 0.7], [0.3, 0.9]], 0.08, py, { mirror: true }));
-    parts.push(part('pod', 'cylinder', [0.45, 0.45, pl], [px, py, pz], { mirror: true, material: 'accent' }));
+    parts.push(part('pod', 'cylinder', [0.45, 0.45, pl], [px, py, pz], { mirror: true, material: 'accent', ...KICKS }));
   }
   const mouth = pz - pl / 2;
-  for (const dy of [-0.13, 0.13]) parts.push(part('tube', 'cylinder', [0.15, 0.15, 0.12], [px, py + dy, mouth], { mirror: true, material: 'dark' }));
+  for (const dy of [-0.13, 0.13]) parts.push(part('tube', 'cylinder', [0.15, 0.15, 0.12], [px, py + dy, mouth], { mirror: true, material: 'dark', ...KICKS }));
   const engine = nacelle(parts, [0.35, 0, L / 2 + 0.25], 0.32, 0.6, { material: 'dark' });
-  return { design: broadside ? 'broadside' : 'outrigger', parts, engines: pair(...engine), guns: pair(px, py, mouth - 0.3) };
+  const pivots = [{ ...POD_MOUNT, at: [0, py, pz], guns: [0, 1] }]; // its pods launch along themselves and kick back
+  return { design: broadside ? 'broadside' : 'outrigger', parts, engines: pair(...engine), guns: pair(px, py, mouth - 0.3), pivots };
 }
 
 /** A shield drone: a small core with a glowing emitter on top, inside a ring standing up (a halo) or lying flat (a gyro). */
@@ -746,17 +747,18 @@ function gunboatDesign(r) {
     eye(0.2, [0, H / 2 + 0.38, L * 0.25 - 0.61]),
   ];
   const monitor = r.chance(0.5);
-  const spots = monitor ? [[0, -L * 0.28], [0, -L * 0.04]] : [[W * 0.3, -L * 0.12]];
-  const guns = [];
-  for (const [x, z] of spots) {
-    const y = topAt(hull, x, z), mirror = x > 0;
-    parts.push(part('turret', 'ring', [1.0, 1.0, 0.12], [x, y + 0.02, z], { rot: [Math.PI / 2, 0, 0], mirror, material: 'dark' }));
-    parts.push(part('turret', 'sphere', [0.9, 0.9, 0.9], [x, y + 0.1, z], { mirror }));
-    parts.push(part('eye', 'box', [0.36, 0.07, 0.04], [x, y + 0.3, z - 0.42], { mirror, material: 'glow' }));
-    guns.push(...(mirror ? pair(x, y + 0.55, z) : [[x, y + 0.55, z]]));
-  }
+  const spots = monitor ? [[0, -L * 0.28], [0, -L * 0.04]] : [[W * 0.3, -L * 0.12], [-W * 0.3, -L * 0.12]];
+  const guns = [], pivots = [];
+  spots.forEach(([x, z], k) => { // each dome a gun mount of its own (GUNBOAT_MOUNT), its ring staying on the hull
+    const y = topAt(hull, x, z), on = { pivot: k }, axis = y + 0.2;
+    parts.push(part('turret', 'ring', [1.0, 1.0, 0.12], [x, y + 0.02, z], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
+    parts.push(part('turret', 'sphere', [0.9, 0.9, 0.9], [x, y + 0.1, z], on));
+    parts.push(part('eye', 'box', [0.36, 0.07, 0.04], [x, y + 0.3, z - 0.42], { material: 'glow', ...on }));
+    for (const dx of [-0.16, 0.16]) guns.push(cannon(parts, [x + dx, axis, z - 0.5], 0.7, 0.05, { mirror: false, rings: 1, pivot: k }));
+    pivots.push({ ...GUNBOAT_MOUNT, at: [x, axis, z], guns: [guns.length - 2, guns.length - 1] });
+  });
   const engine = nacelle(parts, [W * 0.3, 0, L / 2 + 0.3], 0.45, 0.8, { material: 'dark' });
-  return { design: monitor ? 'monitor' : 'bastion', parts, engines: pair(...engine), guns };
+  return { design: monitor ? 'monitor' : 'bastion', parts, engines: pair(...engine), guns, pivots };
 }
 
 // ---------- the carrier and its parts ----------
@@ -908,7 +910,11 @@ const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate:
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
 const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0 }); // round in about a second, inside its aim
 const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [5, 4], kick: 0.2 }); // quick: it turns to each shot it brings down
+const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [1.4, 1], kick: 0.2 }); // a dome, overhead included
+const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.15 }); // a frigate's pods: they only kick
+const HATCH_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: -0.3 }); // a dreadnought's hatches pop out
 const TUBE_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.4 }); // a mortar's: it stands, and only kicks
+const KICKS = Object.freeze({ pivot: 0, elevates: true }); // a part that slides on its ship's one fixed launch mount as it fires
 const BROADSIDE_AT = [0.25, 0.47]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
 const BROADSIDE_LOW = -0.25;     // …this far under its flank's middle, clear of the windows…
 const BROADSIDE_CONE = 0.5;      // …and fire at a player within acos(0.5), 60°, of straight out from their flank
@@ -960,12 +966,13 @@ function dreadnoughtDesign(r) {
     { kind: 'vent', pos: [-halfAt(hull, ventZ)[0], 0, ventZ], normal: [-1, 0, 0] },
   ];
   const guns = TUBES_AT.map((at) => [0, topAt(deck, 0, L * at) + 0.1, L * at]);
-  for (const [x, y, z] of guns) parts.push(part('hatch', 'chamfer', [0.45, 0.14, 0.5], [x, y - 0.05, z], { material: 'dark' }));
+  for (const [x, y, z] of guns) parts.push(part('hatch', 'chamfer', [0.45, 0.14, 0.5], [x, y - 0.05, z], { material: 'dark', ...KICKS }));
+  const pivots = [{ ...HATCH_MOUNT, at: guns[1], guns: guns.map((_, k) => k) }]; // its tubes launch straight up, the hatches popping out
   for (const at of BROADSIDE_AT) {
     const z = front + hullL * at, x = halfAt(hull, z)[0];
     for (const side of [1, -1]) mounts.push({ kind: 'broadside', pos: [side * x, BROADSIDE_LOW, z], normal: [side, 0, 0], cone: BROADSIDE_CONE });
   }
-  return { design: monitor ? 'monitor' : 'trident', parts, engines: [centre, ...pair(...side)], guns, boxes: hitBoxes(parts), mounts, emitter: [0, 0, tip] };
+  return { design: monitor ? 'monitor' : 'trident', parts, engines: [centre, ...pair(...side)], guns, boxes: hitBoxes(parts), mounts, emitter: [0, 0, tip], pivots };
 }
 
 /**
