@@ -227,6 +227,13 @@ const FORT_FIRST_SOW = 2;        // …and in the phase that sows, its core sows
 export const FORT_TELL = 1;      // …glowing over the last this many seconds before each…
 export const FORT_MINES = 12;    // …while fewer than this many of its own are live
 export const FORT_PULSE = 3;     // with the player inside its radius, its core sends a jelly's shock ring this often (glowing over the last FORT_TELL first)
+/**
+ * A ringfort core's flak cannon: a shell every `every` seconds (times its phase's `fire`), its muzzle glowing over
+ * the last `tell`; the shell (the player's flak cannon's) flies at `speed` to burst at the player's intercept, at most
+ * `reach` out, hurting all in its `blast` (`damage` times the damage scale) or bursting beside the player within its
+ * `fuse` first.
+ */
+export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach: 650, blast: 28, fuse: 10, damage: 6 });
 export const BROOD_FIRST = 5;    // an ovarch births its first shoal this long after it arrives (then its phase's `brood` apart)…
 export const SAC_TELL = 2;       // …its sac swelling over the last this many seconds before each…
 export const CLUTCH_FIRST = 2;   // …in the phase that lobs eggs, its first clutch comes this long into it…
@@ -304,6 +311,9 @@ const _aim = new Vector3();
 const _rel = new Vector3();
 const _turn = new Vector3();
 const _dq = new Quaternion();
+const _up = new Vector3();
+const _ago = new Vector3();
+const _barrel = new Vector3();
 const _way = new Vector3();
 const _near = [];
 
@@ -1018,32 +1028,105 @@ function endVolley(ship) {
  * otherwise it slows to a stop, turning FORT_TURN a second about its upright axis, so the line its rings' gaps open
  * along comes round. While it sees the player inside its radius (inside its rings, where no turret faces) its core
  * pulses (`act: 'pulse'`, a jelly's shock ring) every FORT_PULSE they stay, the first FORT_PULSE after they come in.
- * In a phase that sows (the third) its core sows a shell of mines (`act: 'sow'`) every `sow` seconds, the first
+ * Outside its radius and within CORE_FLAK.reach its core's flak cannon fires (`act: 'flak'`, see fortCannon). In a
+ * phase that sows (the third) its core sows a shell of mines (`act: 'sow'`) every `sow` seconds, the first
  * FORT_FIRST_SOW into the phase; while FORT_MINES of its own are live its next shell waits FORT_TELL off, so its glow
- * comes only before a shell it will sow.
+ * comes only before a shell it will sow. One act a step: a sowing due with a shell goes the step after.
  */
 function ringfort(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, params = ROLE_STATS.ringfort.flight, phase = phaseOf(ship), t = target(sim);
-  const d = t.position.distanceTo(f.position);
+  const d = t.position.distanceTo(f.position), seen = visible(sim, ship);
   const c = d > phase.range
     ? flyTo(ship, sim, t.position, params, 0.5)
     : { ...HOLD, yaw: FORT_TURN / params.yawRate, throttle: throttleFor(f, params, 0) };
-  if (d > ship.radius || !visible(sim, ship)) ai.pulse = FORT_PULSE;
+  if (d > ship.radius || !seen) ai.pulse = FORT_PULSE;
   else if ((ai.pulse -= dt) <= 0) {
     ai.pulse = FORT_PULSE;
     return { ...c, act: 'pulse' };
   }
-  if (!Number.isFinite(phase.sow)) return c;
+  const shell = fortCannon(ship, sim, seen && d > ship.radius && d <= CORE_FLAK.reach, dt);
+  const sow = sowDue(ship, sim, phase, dt);
+  if (shell) {
+    ai.cannon = CORE_FLAK.every * phase.fire;
+    return { ...c, act: 'flak' };
+  }
+  if (!sow) return c;
+  ai.timer = phase.sow;
+  return { ...c, act: 'sow' };
+}
+
+/**
+ * A ringfort core's flak cannon, its clock run a step: whether a shell is due. While it `may` fire (it sees the player
+ * outside its radius and within CORE_FLAK.reach) it aims (aimFortCannon) and its clock runs; otherwise the clock holds
+ * a tell's length off, so its muzzle glows only before a shell it will fire.
+ */
+function fortCannon(ship, sim, may, dt) {
+  const ai = ship.ai;
+  if (!may) {
+    ai.cannon = Math.max(ai.cannon, CORE_FLAK.tell);
+    return false;
+  }
+  aimFortCannon(ship, sim);
+  return (ai.cannon -= dt) <= 0;
+}
+
+/**
+ * Aim a ringfort's cannon: the cap on the player's side of its middle plane (`ai.cap`: 0 the upper, the upper too for a
+ * player in the plane) turns on the player's intercept at CORE_FLAK.speed from its muzzle, or on the player with none
+ * to be had, dipping at most its `droop` below its cap's face (`ai.aims[cap]`, a direction in the fort's own frame;
+ * the other cap holds its last). The shell leaves the muzzle, its `barrel` along the aim from the pivot: as if it had
+ * left the pivot `head` sooner, at the player as they were then, so the intercept is led from the pivot. `ai.burst` is
+ * the shell's life: its flight there, at most CORE_FLAK.reach.
+ */
+function aimFortCannon(ship, sim) {
+  const ai = ship.ai, f = ship.flight, t = target(sim), most = CORE_FLAK.reach / CORE_FLAK.speed;
+  ai.cap = _rel.copy(t.position).sub(f.position).dot(upOf(f.quaternion, _up)) >= 0 ? 0 : 1;
+  const { pivot, barrel, droop } = ship.plan.cannons[ai.cap], head = barrel / CORE_FLAK.speed;
+  const from = hullPoint(ship, _c.fromArray(pivot), _c);
+  _rel.copy(t.velocity).sub(f.velocity);
+  const led = leadTarget(from, _ago.copy(t.position).addScaledVector(_rel, -head), _rel, CORE_FLAK.speed, _aim);
+  if (!led) _aim.copy(t.position);
+  ai.burst = led ? Math.min(most, _aim.distanceTo(from) / CORE_FLAK.speed - head) : most;
+  bear(ai.aims[ai.cap], _aim.sub(from).applyQuaternion(_inv.copy(f.quaternion).invert()).normalize(), ai.cap, droop);
+}
+
+/**
+ * Cannon `k`'s aim (into `out`) on `want` (a unit direction in the fort's frame), dipped at most `droop` below its
+ * cap's face: lower, it keeps the heading at its droop.
+ */
+function bear(out, want, k, droop) {
+  const side = k === 0 ? 1 : -1;
+  if (want.y * side >= -Math.sin(droop)) return out.copy(want);
+  const heading = Math.atan2(want.x, -want.z);
+  return out.set(Math.sin(heading) * Math.cos(droop), -side * Math.sin(droop), -Math.cos(heading) * Math.cos(droop));
+}
+
+/** Which way a ringfort's cannon `k` (0 the upper) is aimed, in the world (into `out`). */
+export const cannonAim = (ship, k, out) => out.copy(ship.ai.aims[k]).applyQuaternion(ship.flight.quaternion);
+
+/** Where a ringfort's cannon `k` (0 the upper) has its muzzle, at the end of its barrel along its aim (into `out`). */
+export function cannonMuzzle(ship, k, out) {
+  const c = ship.plan.cannons[k];
+  return hullPoint(ship, out.fromArray(c.pivot), out).addScaledVector(cannonAim(ship, k, _barrel), c.barrel);
+}
+
+/** How lit a ringfort's firing cannon's muzzle is: from 0 at CORE_FLAK.tell before its next shell, to 1 as it fires. */
+export const cannonGlow = (ship) => Math.min(1, Math.max(0, 1 - ship.ai.cannon / CORE_FLAK.tell));
+
+/**
+ * Whether a ringfort's next shell of mines is due this step, in a phase that sows: its clock runs while fewer than
+ * FORT_MINES of its own are live, and holds FORT_TELL off while they are.
+ */
+function sowDue(ship, sim, phase, dt) {
+  const ai = ship.ai;
+  if (!Number.isFinite(phase.sow)) return false;
   let mine = 0;
   sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === ship.id) mine++; });
   if (mine >= FORT_MINES) {
     ai.timer = Math.max(ai.timer, FORT_TELL);
-    return c;
+    return false;
   }
-  ai.timer -= dt;
-  if (ai.timer > 0) return c;
-  ai.timer = phase.sow;
-  return { ...c, act: 'sow' };
+  return (ai.timer -= dt) <= 0;
 }
 
 /**
@@ -1484,7 +1567,7 @@ function roleState(role, rng) {
     };
   }
   if (role === 'coil') return { lashed: -Infinity }; // when this segment last hurt the player (see the world)
-  if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE };
+  if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE, cannon: CORE_FLAK.every, cap: 0, aims: [new Vector3(0, 0, -1), new Vector3(0, 0, -1)], burst: 0 };
   if (role === 'ovarch') return { brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST };
   if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
   if (role === 'broadside') return { aim: new Vector3(), timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };

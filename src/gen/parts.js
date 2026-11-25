@@ -7,14 +7,16 @@
  * `seed`). `taper` [x, y] narrows the part toward its nose end (-Z) to that share of its width and height. A part
  * that `turns` is drawn on the ship's turning head, about its upright axis (a radar's dish on its mast); one that is
  * `hinged` on its lid, which swings about the ship's sideways axis through the plan's `hinge` (a barbshell's valve); one
- * that `swells` on its sac, which the view scales about the plan's `sac` (an ovarch's egg sac).
+ * that `swells` on its sac, which the view scales about the plan's `sac` (an ovarch's egg sac); one with a `cannon` (0 or
+ * 1) on that cannon of the plan's `cannons`, which the view turns about its pivot to its aim (a ringfort's core cannons).
  */
-export const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null, seed = null, turns = false, hinged = false, swells = false } = {}) => {
+export const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null, seed = null, turns = false, hinged = false, swells = false, cannon = null } = {}) => {
   const p = { kind, shape, size, pos, rot, mirror, material };
   if (taper) p.taper = taper;
   if (turns) p.turns = true;
   if (hinged) p.hinged = true;
   if (swells) p.swells = true;
+  if (cannon !== null) p.cannon = cannon;
   if (outline) p.outline = outline;
   if (seed !== null) p.seed = seed;
   return p;

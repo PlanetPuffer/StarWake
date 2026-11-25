@@ -19,6 +19,17 @@ All notable changes to Starwake are recorded here. The format follows
   in a tight circle about 80 out, its head, body and fresh cloud sweeping
   round you, and charges from the coil (the phase now reads COILING). Its
   hull and nodes are unchanged. Its entry tells of all this.
+- **The ringfort has a flak cannon in its core.** A cannon is built into each
+  of the core's caps, above and below, and the one on your side fires a flak
+  shell about every 3 s, faster as the ringfort is hurt (with its turrets),
+  out to about 650. A shell leads you and bursts where you were heading, or
+  beside you if it passes close, hurting you and your wing in the burst. Its
+  muzzle glows for 0.8 s before each shell, and the barrel turns to follow
+  you. Change course once the shell leaves and it bursts behind you. It holds
+  fire while you are inside its rings, where its core's pulse throws you
+  back out. Before, its turrets were its only weapon at range, and a stock
+  shield soaked every hit. Its health, its rings, its pylons and its phase 3
+  mines are unchanged.
 - **Relays, mine tenders, mimics, barbshells and veilwings are much easier
   to kill.** A level-1 seeker missile now takes one down in 2 hits in the
   first sector and at most 3 by sector 6 (a fully upgraded seeker, 1 or 2).

@@ -3,14 +3,15 @@
 // design, The harness).
 import { Vector3 } from 'three';
 import { difficulty } from '../src/sim/run.js';
-import { BOSS_PHASES } from '../src/sim/boss.js';
+import { BOSS_PHASES, shipGap } from '../src/sim/boss.js';
+import { CORE_FLAK } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, controls } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ dreadnought: 1, leviathan: 3 });
+export const FIGHT_SECTORS = Object.freeze({ dreadnought: 1, leviathan: 3, ringfort: 4 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
@@ -22,6 +23,8 @@ const NEAR = 250;               // the ace, closing on a battery, turns back to 
 const FIRE_CONE = 0.998;        // …and fires with its nose this near its target (the cosine)
 const FLARE_NEAR = 160;         // it throws flares at a missile homing on it this close
 const ACE_LOADOUT = Object.freeze({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] });
+const JINK = 1.5;               // the ace, as a ringfort's shell leaves, turns off its line and boosts this long
+const HIT_SCALE = 0.9;          // a blast reaches a ship this far into its radius (world.js's)
 
 /** The way round the boss on the ring, steering back onto it (into `out`). */
 function roundTheRing(sim, boss, out) {
@@ -41,12 +44,15 @@ function missileClose(sim) {
 }
 
 /**
- * The pilots, each `(sim, boss) => controls`, with the loadout each flies (merged over the stock one):
+ * The pilots, each `(sim, boss, mind) => controls` (`mind` is the pilot's own, one a fight), with the loadout each
+ * flies (merged over the stock one):
  * - the strafer circles at cruise, never shooting, never reacting to anything;
  * - the ace reads every tell: as a dreadnought's beam charges, it turns square to the beam's plane (the arc's axis,
- *   the way it already leans) and boosts until the sweep ends; with an enemy missile homing on it close, it throws
- *   flares; otherwise it shoots the dreadnought's nearest standing battery, turning back to the ring when it gets
- *   NEAR the boss, and circles once none stands.
+ *   the way it already leans) and boosts until the sweep ends; as a ringfort's shell leaves (its cannon's clock
+ *   jumping back up), it turns square to its own motion and the line to the core, on the side of its last jink,
+ *   and boosts for JINK; with an enemy missile homing on it close, it throws flares; otherwise it shoots the nearest
+ *   standing battery (a dreadnought's) or turret (a ringfort's), turning back to the ring when it gets NEAR the
+ *   boss, and circles once none stands.
  */
 const PILOTS = {
   strafer: {
@@ -55,14 +61,24 @@ const PILOTS = {
   },
   ace: {
     loadout: ACE_LOADOUT,
-    fly(sim, boss) {
+    fly(sim, boss, mind) {
       const p = sim.player.flight, modules = [missileClose(sim)];
       if (boss.role === 'dreadnought' && boss.ai.mode !== 'idle') {
         const square = boss.ai.arcAxis.clone();
         if (square.dot(p.velocity) < 0) square.negate();
         return controls(sim, { aimDir: square, throttle: 1, boost: true, modules });
       }
-      const battery = boss.parts.filter((x) => x.alive && x.role === 'broadside')
+      if (boss.role === 'ringfort') {
+        const cannon = boss.ai.cannon, fired = cannon > (mind.cannon ?? Infinity) + CORE_FLAK.tell; // more than its hold could raise it
+        mind.cannon = cannon;
+        if (fired) {
+          const square = p.velocity.clone().cross(boss.flight.position.clone().sub(p.position)).normalize();
+          mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square; // the same side as its last
+          mind.until = sim.time + JINK;
+        }
+        if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true, modules });
+      }
+      const battery = boss.parts.filter((x) => x.alive && x.role === (boss.role === 'ringfort' ? 'turret' : 'broadside'))
         .sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0];
       if (!battery || p.position.distanceTo(boss.flight.position) < NEAR) {
         return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1, modules });
@@ -102,6 +118,8 @@ function sourcesOf(events, playerId) {
  * minute's worth: `taken` (damage before the shield) and `hull` (hull lost), and the hits of each kind (`beam`,
  * `missiles`, `bolts`) with the beam's `passes`. Against a leviathan, also each of LEVIATHAN_SOURCES' damage taken,
  * hull lost and steps that hurt (`biteTaken`, `biteHull`, `biteHits`, …; a step put to two sources splits its loss).
+ * And the enemy's flak `shells` fired, with how many `landed` (burst with the player in their blast; not counted
+ * among the bolts).
  */
 function fight(role, phase, name, seed, setup = () => {}) {
   const pilot = typeof name === 'string' ? PILOTS[name] : name;
@@ -113,15 +131,16 @@ function fight(role, phase, name, seed, setup = () => {}) {
   const d = sim.player.dmg, id = sim.player.id;
   d.hull = d.hullMax = DEEP;
   setup(sim, boss);
-  const tally = { taken: 0, hull: 0, beam: 0, passes: 0, missiles: 0, bolts: 0 };
+  const tally = { taken: 0, hull: 0, beam: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0 };
   const bySource = role === 'leviathan';
   if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
+  const mind = {}; // the pilot's own, for this fight
   let mode = null, pass = 0, burned = false;
   for (let i = 0; i < Math.round(FIGHT_TIME / DT); i++) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * top);
     boss.phase = phase;
     const before = d.hull + d.shield, hullBefore = d.hull;
-    sim.step(DT, pilot.fly(sim, boss));
+    sim.step(DT, pilot.fly(sim, boss, mind));
     const taken = Math.max(0, before - d.hull - d.shield);
     tally.taken += taken;
     const events = sim.drainEvents();
@@ -133,10 +152,12 @@ function fight(role, phase, name, seed, setup = () => {}) {
         tally[`${s}Hits`]++;
       }
     }
-    let hits = 0, beam = 0, missiles = 0;
+    let hits = 0, beam = 0, missiles = 0, landed = 0;
     for (const ev of events) {
       if (ev.type === 'hit' && ev.targetId === id) hits++;
       if (ev.type === 'ordnanceHit' && ev.targetId === id) missiles++;
+      if (ev.type === 'flakFire' && ev.owner === 'enemy') tally.shells++;
+      if (ev.type === 'burst' && ev.kind === 'flak' && shipGap(sim.player, ev.pos, HIT_SCALE) < ev.radius) landed++; // the pilots fire no flak
     }
     const ai = boss.ai;
     if (role === 'dreadnought' && ai.mode === 'sweep') {
@@ -147,7 +168,8 @@ function fight(role, phase, name, seed, setup = () => {}) {
     pass = ai.pass;
     tally.beam += beam;
     tally.missiles += missiles;
-    tally.bolts += hits - beam - missiles;
+    tally.landed += landed;
+    tally.bolts += hits - beam - missiles - landed;
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;

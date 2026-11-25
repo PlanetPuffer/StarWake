@@ -1243,6 +1243,10 @@ const RING_CONE = Math.cos(Math.PI / 3); // …and fire only at a player within 
 const FORT_RINGS = [0.66, 1];        // a ringfort's inner and outer rings' radii, as shares of its own
 const FORT_PYLON = 0.71;             // its pylons stand this far out (between the rings' bands)…
 const FORT_PYLON_TILT = (40 * Math.PI) / 180; // …tipped this far out of its middle plane, up and down by turns
+const CANNON_DRUM = 0.3;    // its core's flak cannons: the drum's radius, as a share of the core's half-width…
+const CANNON_SEAT = 0.8;    // …its centre this many of its radii above its cap's face…
+const CANNON_BORE = 0.14;   // …the barrel's width…
+const CANNON_LENGTH = 0.7;  // …and its length out of the drum, reaching past the cap's corners
 
 /** A cylinder part along the line from `a` to `b` ([x, y, z] points), `d` across. */
 function strut(kind, a, b, d, opts) {
@@ -1271,6 +1275,7 @@ function ringfortDesign(r) {
     part('band', 'chamfer', [C * 2 + 0.03, H * 0.4, C * 2 + 0.03], [0, -H * 0.6, 0], { material: 'dark' }),
   ];
   for (const [x, z] of [[0, -1], [0, 1], [1, 0]]) parts.push(eye(0.08, [x * (C + 0.012), H * 0.45, z * (C + 0.012)], { rot: [0, x === 0 ? 0 : Math.PI / 2, 0], mirror: x > 0 }));
+  const cannons = fortCannons(parts, C, H);
   const mounts = [
     { kind: 'ring', normal: [0, 1, 0], size: FORT_RINGS[0], turn: 1, spin: Math.PI / 2 },
     { kind: 'ring', normal: crossed ? [1, 0, 0] : [0, 1, 0], size: FORT_RINGS[1], turn: -1, spin: -Math.PI / 2 },
@@ -1282,7 +1287,34 @@ function ringfortDesign(r) {
     if (k < 2) parts.push(strut('spoke', from, at, 0.03, { material: 'dark', mirror: k === 0 }));
     mounts.push({ kind: 'pylon', pos: at, normal: n });
   }
-  return { design: crossed ? 'crossed' : 'flat', parts, engines: [], guns: [], boxes: hitBoxes(parts), mounts, reach: 1 };
+  const drums = cannons.map(({ pivot }) => [...pivot, C * CANNON_DRUM, C * CANNON_DRUM, C * CANNON_DRUM]); // a hit on a drum is a hit on the core
+  return { design: crossed ? 'crossed' : 'flat', parts, engines: [], guns: [], boxes: [...hitBoxes(parts), ...drums], mounts, reach: 1, cannons };
+}
+
+/**
+ * A ringfort core's flak cannon, one in each of its caps (the core's `C` and `H` as in ringfortDesign): an armoured
+ * drum seated into the cap's face, banded dark as the core is, a wide barrel out of it along -Z reaching past the
+ * cap's corners, and a glowing muzzle ring at the barrel's end. Its parts carry `cannon` (0 the upper, 1 the lower)
+ * and are drawn turned about its pivot, the drum's centre, to the cannon's aim. Pushed onto `parts`; returns each
+ * cannon's `{ pivot, barrel, droop }`: how far its muzzle is from its pivot, and how far below its cap's face it may
+ * dip (the most whose barrel, its muzzle ring the widest of it, clears the cap's corners). Its sizes are shares of
+ * the core's, so it takes no draws.
+ */
+function fortCannons(parts, C, H) {
+  const D = C * CANNON_DRUM, bore = C * CANNON_BORE, length = C * CANNON_LENGTH, barrel = D * 0.6 + length;
+  const face = H * 1.425, corner = C * 0.55 * Math.SQRT2; // the cap's face (its centre H * 1.2 out, and half its height) and its corners' reach
+  const droop = Math.atan((D * CANNON_SEAT - bore * 0.65) / corner);
+  return [1, -1].map((side, cannon) => {
+    const pivot = [0, side * (face + D * CANNON_SEAT), 0];
+    const at = (dz) => [0, pivot[1], -dz];
+    parts.push(
+      part('drum', 'sphere', [D * 2, D * 2, D * 2], pivot, { cannon }),
+      part('drumband', 'ring', [D * 2.04, D * 2.04, D * 0.2], pivot, { rot: [Math.PI / 2, 0, 0], material: 'dark', cannon }),
+      part('bore', 'cylinder', [bore, bore, length], at(D * 0.6 + length / 2), { material: 'dark', cannon }),
+      part('muzzle', 'ring', [bore * 1.3, bore * 1.3, bore * 0.3], at(barrel), { material: 'glow', cannon }),
+    );
+    return { pivot, barrel, droop };
+  });
 }
 
 /**
@@ -1490,15 +1522,15 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * about its upright axis when turned) and `mounts` (`{ kind, pos, normal }`: where its parts sit, and which way each
  * faces, with whatever else the mount carries; see createMount); a dreadnought's, `emitter`
  * (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
- * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from). `radius`, if given, is the
- * ship's radius in place of one from the role's range (a leviathan's segments taper). `loadout` (armed; the player's
- * ships only) adds the hardware for what is equipped, and null gives the stock guns alone; the ship is never
- * sized by it, so neither its hull nor its radius depends on what you fit. A design is sized by how far its parts
- * reach, or by its own `reach` (a ringfort, whose rings are parts of their own).
+ * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from); a ringfort's, `cannons` (see
+ * fortCannons). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
+ * taper). `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
+ * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
+ * design is sized by how far its parts reach, or by its own `reach` (a ringfort, whose rings are parts of their own).
  */
 export function planShip(rng, role, radius = null, loadout = null) {
   const built = rng.pick(DESIGNS[role])(rng);
-  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge, reach, sac } = built;
+  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge, reach, sac, cannons } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -1533,5 +1565,6 @@ export function planShip(rng, role, radius = null, loadout = null) {
     ...(foot !== undefined && { foot: foot * s }),
     ...(hinge && { hinge: scale3(hinge, s) }),
     ...(sac && { sac: scale3(sac, s) }),
+    ...(cannons && { cannons: cannons.map((c) => ({ ...c, pivot: scale3(c.pivot, s), barrel: c.barrel * s })) }),
   };
 }
