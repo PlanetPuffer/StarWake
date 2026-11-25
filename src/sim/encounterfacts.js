@@ -145,7 +145,7 @@ const ENTRIES = {
   },
   dreadnought: {
     name: 'Dreadnought', description: 'A capital ship that circles you, then charges and sweeps a wide beam across your path, the beam turning to follow you as it goes. Batteries on its flanks fire volleys at you while you are off its side. Hurt, it launches salvos of homing missiles; nearly broken, its beam sweeps wider and twice, and its guns fire faster.',
-    tip: 'Its hull is armoured while a vent stands. Destroy the vents: each one tears into the hull. When the beam charges, boost across its line: it turns after you slower than you boost. Flare its missiles, and stay off its flanks, or break its batteries.',
+    tip: 'Its hull is armoured while a vent stands. Destroy the vents: each one tears into the hull. When the beam charges, turn square across its line and hold, or boost: it turns after you slower than you fly. Flare its missiles, and stay off its flanks, or break its batteries.',
   },
   leviathan: {
     name: 'Leviathan', description: 'A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it.',

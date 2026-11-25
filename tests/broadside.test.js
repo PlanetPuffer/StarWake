@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { designsOf, planShip } from '../src/gen/shipplan.js';
 import { ROLE_STATS, VOLLEY_REST, VOLLEY_SHOTS } from '../src/sim/ai.js';
-import { BOSS_ARMOR } from '../src/sim/boss.js';
+import { BOSS_ARMOR, BOSS_PHASES } from '../src/sim/boss.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { POINTS } from '../src/sim/world.js';
 import { bossBar } from '../src/ui/hud.js';
@@ -91,13 +91,32 @@ test('a battery fires volleys of VOLLEY_SHOTS at a player on its flank, resting 
   const gap = ROLE_STATS.broadside.fireInterval;
   const long = gaps.filter((g) => g > gap * 2);
   assert.ok(long.every((g) => g > VOLLEY_REST && g < VOLLEY_REST + gap * 2), `rests ${long.map((g) => g.toFixed(2))}`);
+  assert.ok(long.length >= 2, `${long.length} rests in 12 s`);
   let run = 1;
   const volleys = [];
   for (const g of gaps) { if (g > gap * 2) { volleys.push(run); run = 1; } else run++; }
-  assert.ok(volleys.every((n) => n === VOLLEY_SHOTS), `volleys of ${volleys}`);
+  assert.ok(volleys.length >= 2 && volleys.every((n) => n === VOLLEY_SHOTS), `volleys of ${volleys}`);
   const toPlayer = sim.player.flight.position.clone().sub(battery.flight.position).normalize();
   const barrels = new Vector3(0, 0, -1).applyQuaternion(battery.flight.quaternion);
   assert.ok(barrels.angleTo(toPlayer) < 0.1, 'it has turned its barrels onto them');
+});
+
+test("a battery faces out from its flank, its top on its host's up, and keeps it so as it aims across its cone", () => {
+  const { sim, boss, battery, hold } = batteryArena();
+  const hostUp = () => new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion);
+  const top = () => new Vector3(0, 1, 0).applyQuaternion(battery.flight.quaternion);
+  const barrels = () => new Vector3(0, 0, -1).applyQuaternion(battery.flight.quaternion);
+  const rest = new Quaternion().copy(boss.flight.quaternion).multiply(battery.mount.rest);
+  assert.ok(new Vector3(0, 0, -1).applyQuaternion(rest).angleTo(battery.mount.up) < 1e-6, 'at rest its barrels face straight out');
+  let was = null, worst = 0;
+  for (let deg = -50; deg <= 50; deg += 0.5) { // the player swept along the hull, through straight out from the battery
+    shotsOver(sim, battery, hold, outFrom(battery, 300, (deg * Math.PI) / 180), DT);
+    assert.ok(top().dot(hostUp()) > 0.99, `at ${deg}°: its top tipped off its host's up`);
+    if (was) worst = Math.max(worst, was.angleTo(battery.flight.quaternion));
+    was = battery.flight.quaternion.clone();
+  }
+  assert.ok(worst < 0.05, `it turned ${worst.toFixed(3)} rad in one step`);
+  assert.ok(barrels().angleTo(sim.player.flight.position.clone().sub(battery.flight.position).normalize()) < 0.1);
 });
 
 test('a battery holds its fire at a player off its flank (more than 60° round from it), and beyond its range', () => {
@@ -123,8 +142,37 @@ test("a battery's rest runs only while it could fire, and it fires twice as fast
     return shotsOver(a.sim, a.battery, a.hold, outFrom(a.battery, 300), 20).length;
   };
   const one = count(1), three = count(3);
+  assert.ok(one <= (20 / VOLLEY_REST + 1) * VOLLEY_SHOTS, `${one} shots in 20 s: it rests between volleys`);
   assert.ok(three > 1.8 * one, `${three} shots in phase 3 against ${one} in phase 1`);
   assert.ok(boss.alive);
+});
+
+test('a player leaving its flank cuts a volley short and starts its rest; a stun spoils a volley the same way', () => {
+  for (const spoil of ['leave', 'stun']) {
+    const { sim, boss, battery, hold } = batteryArena();
+    battery.ai.timer = 0;
+    shotsOver(sim, battery, hold, outFrom(battery, 300), DT); // a volley starts
+    assert.ok(battery.ai.volley > 0 && battery.ai.sees);
+    if (spoil === 'stun') battery.stun = 1;
+    const later = shotsOver(sim, battery, hold, outFrom(battery, 300, spoil === 'leave' ? Math.PI / 2 : 0), 0.5);
+    assert.equal(later.length, 0, `${spoil}: no more of that volley`);
+    assert.equal(battery.ai.volley, 0, spoil);
+    assert.ok(Math.abs(battery.ai.timer - VOLLEY_REST * BOSS_PHASES.dreadnought[boss.phase - 1].fire) < 1e-9, `${spoil}: a full rest`);
+    assert.equal(battery.ai.sees, false, `${spoil}: its eye no longer tells of a volley`);
+  }
+});
+
+test("a dreadnought's batteries sit clear of its turrets, its vents and each other, on every hull", () => {
+  for (let look = 0; look < 16; look++) {
+    const sim = arena({}, {}, look);
+    const boss = sim.spawnBoss(new Vector3(0, 0, -400), 'dreadnought');
+    const of = (role) => boss.parts.filter((p) => p.role === role);
+    for (const b of of('broadside')) for (const q of [...of('turret'), ...of('vent'), ...of('broadside')]) {
+      if (q === b) continue;
+      const gap = b.flight.position.distanceTo(q.flight.position) - b.radius - q.radius;
+      assert.ok(gap > 0, `look ${look} (${boss.plan.design}): a battery ${gap.toFixed(2)} from a ${q.role}`);
+    }
+  }
 });
 
 test('destroying a battery tears nothing off the hull, and the hull stays armoured while a vent stands', () => {

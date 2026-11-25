@@ -19,17 +19,20 @@ All notable changes to Starwake are recorded here. The format follows
   hull, and a shut barbshell still shrugs off most of a hit. What each one
   does is unchanged.
 - **The dreadnought fights harder.** Its health is unchanged.
-  - Its beam turns to follow you as it charges and sweeps, as fast as you
-    cruise: boost across its line to get out of it.
-  - Four **broadside batteries** sit low on its flanks, two a side. Each fires
-    volleys of fast, tight bolts at you while you are off its side, and its
-    eye flares just before each volley. They are armoured and can be
+  - Its beam turns to follow you as it charges and sweeps, a little slower
+    than you cruise: turn square across its line and hold, or boost, to get
+    out of it.
+  - Four **broadside batteries** face out from its flanks, two a side. Each
+    fires volleys of fast, tight bolts at you while you are off its side, and
+    its eye flares just before each volley. They are armoured and can be
     destroyed, but destroying one does not tear into the hull.
   - From its second phase it launches salvos of three homing missiles from
-    tubes on its spine, every 15 seconds (12 in its last phase). The missile
-    warning lists them and flares break them off.
+    tubes on its spine, every 15 seconds (12 in its last phase), while you are
+    within 650 of it. The missile warning lists them and flares break them
+    off. The note as the phase begins reads MISSILES ARMED (it read BEAM
+    OVERCHARGED).
   - In its last phase its beam sweeps a wider arc, 120° (it was 80°), and its
-    guns fire faster.
+    batteries fire twice as often.
   - Its entry in the dock tells of all this, with a tip, and the batteries
     have their own entry.
   - The dreadnought now has 16 variants in the show (it had 8).

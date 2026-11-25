@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
+import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
@@ -17,6 +18,12 @@ const ofType = (events, type) => events.filter((e) => e.type === type);
 const total = (d) => d.hull + d.shield;
 
 // ---------- the plan and the sector ----------
+
+/** The half width and height of tapered part `p` at ship z (its taper runs from its front, -Z, to full at its back). */
+function halfOf(p, z) {
+  const t = Math.min(1, Math.max(0, (z - p.pos[2]) / p.size[2] + 0.5)), [fx, fy] = p.taper ?? [1, 1];
+  return [(p.size[0] / 2) * (fx + (1 - fx) * t), (p.size[1] / 2) * (fy + (1 - fy) * t)];
+}
 
 test('a dreadnought plan is a monitor or a trident, with four turrets, two vents and four batteries facing out, and an emitter at its prow', () => {
   const designs = new Set();
@@ -42,8 +49,14 @@ test('a dreadnought plan is a monitor or a trident, with four turrets, two vents
     assert.ok(Math.abs(x) < 1e-9 && Math.abs(y) < 1e-9, 'on the centre line');
     assert.ok(z <= Math.min(...p.boxes.map((b) => b[2] - b[5])) + 1e-6, 'at the tip of the prow');
     assert.equal(p.guns.length, 3, 'three launch tubes');
-    const deck = Math.max(...p.boxes.map((b) => b[1] + b[4]));
-    for (const [gx, gy] of p.guns) assert.ok(Math.abs(gx) < 1e-9 && gy > 0 && gy <= deck + 1e-6, 'along its spine, on top');
+    for (const [gx, gy, gz] of p.guns) { // each on its hatch, the hatch lying on the hull's (or a monitor's spine's) top
+      assert.ok(Math.abs(gx) < 1e-9, 'along its spine');
+      const hatch = p.parts.find((q) => q.kind === 'hatch' && Math.abs(q.pos[2] - gz) < 1e-9);
+      const under = p.parts.find((q) => q.kind === (p.design === 'monitor' ? 'spine' : 'hull'));
+      const [, hh] = halfOf(under, gz);
+      assert.ok(Math.abs(hatch.pos[1] - hatch.size[1] / 2 - (under.pos[1] + hh)) < 0.15, `seed ${seed}: a hatch sits on the top, not over it`);
+      assert.ok(gy > hatch.pos[1], 'its tube on the hatch');
+    }
     checkBoxes(assert, p, `seed ${seed}`);
   }
   assert.deepEqual([...designs].sort(), ['monitor', 'trident']);
@@ -138,13 +151,13 @@ function across(speed) {
   const { sim, boss, hold } = beamArena();
   fly(sim, hold, DT); // the charge starts and the arc is set
   const way = boss.ai.arcAxis.clone(), home = sim.player.flight.position.clone();
-  let t = 0, worst = 0, was = boss.ai.center.clone();
-  const ev = fly(sim, hold, BEAM_CHARGE + BEAM_SWEEP + 0.3, () => { // the turn over the step just taken, then the move
-    const d = sim.player.flight.position.distanceTo(emitterOf(boss, new Vector3()));
+  let t = 0, worst = 0, was = boss.ai.center.clone(), d = home.distanceTo(emitterOf(boss, new Vector3()));
+  const ev = fly(sim, hold, BEAM_CHARGE + BEAM_SWEEP + 0.3, () => { // the turn over the step just taken (at `d`, where the player was), then the move
     if (boss.ai.mode !== 'idle') worst = Math.max(worst, boss.ai.center.angleTo(was) / ((BEAM_TRACK / d) * DT));
     was = boss.ai.center.clone();
     t += DT;
     sim.player.flight.position.copy(home).addScaledVector(way, speed * t);
+    d = sim.player.flight.position.distanceTo(emitterOf(boss, new Vector3()));
   });
   return { ev, boss, worst };
 }
@@ -163,6 +176,11 @@ test("a player crossing the arc's plane faster than BEAM_TRACK gets away: the ce
   assert.ok(Math.abs(slow.boss.ai.arcAxis.dot(slow.boss.ai.center)) < 1e-9, 'the axis stays square to the centre');
 });
 
+test("the cap is under a stock ship's cruise: one cruising square across the line, without boost, gets clear", () => {
+  assert.ok(BEAM_TRACK < FLIGHT_DEFAULTS.maxSpeed);
+  assert.equal(ofType(across(FLIGHT_DEFAULTS.maxSpeed).ev, 'playerHit').length, 0);
+});
+
 test('a rock between the dreadnought and the player shields them, and stops the beam without breaking', () => {
   const { sim, boss, hold } = beamArena();
   const rock = sim.asteroids[0];
@@ -172,6 +190,34 @@ test('a rock between the dreadnought and the player shields them, and stops the 
   const ev = fly(sim, hold, BEAM_CHARGE + BEAM_SWEEP + 0.3);
   assert.equal(ofType(ev, 'playerHit').length, 0);
   assert.ok(rock.alive && rock.hp === rock.hpMax);
+});
+
+test("a beam's arc is set as its charge starts: a phase that changes under it doesn't move its line", () => {
+  const { sim, boss, hold } = beamArena();
+  fly(sim, hold, DT); // a phase-1 charge starts
+  assert.equal(boss.ai.mode, 'charge');
+  boss.phase = 3;
+  fly(sim, hold, DT);
+  assert.ok(Math.abs(boss.ai.aim.angleTo(boss.ai.center) - arcOf(1) / 2) < 1e-6, 'still the start of the 80° arc');
+});
+
+test("the arc's centre and axis stay unit and square with the player straight behind the emitter, or right at it", () => {
+  const ok = (boss, what) => {
+    const { center, arcAxis } = boss.ai;
+    assert.ok([...center.toArray(), ...arcAxis.toArray()].every(Number.isFinite), `${what}: a NaN`);
+    assert.ok(Math.abs(center.length() - 1) < 1e-6 && Math.abs(arcAxis.length() - 1) < 1e-6, `${what}: not unit`);
+    assert.ok(Math.abs(center.dot(arcAxis)) < 1e-6, `${what}: not square`);
+  };
+  for (const [what, place] of [
+    ['behind', (boss) => emitterOf(boss, new Vector3()).addScaledVector(boss.ai.center, -400)],
+    ['along its axis, right at it', (boss) => emitterOf(boss, new Vector3()).addScaledVector(boss.ai.arcAxis, 0.5)],
+  ]) {
+    const { sim, boss, hold } = beamArena();
+    fly(sim, hold, DT);
+    const at = place(boss);
+    fly(sim, () => { hold(); sim.player.flight.position.copy(at); }, 0.5);
+    ok(boss, what);
+  }
 });
 
 test('in phase 3 the beam sweeps back across a wider arc, and each pass can hurt', () => {
@@ -252,6 +298,19 @@ test("a salvo's missiles take a flare, as any enemy missile's", () => {
   sim.flares.spawn({ pos: home.clone().add(new Vector3(0, -40, -60)), vel: new Vector3(), life: 6, lure: 250 });
   fly(sim, hold, 2, () => { boss.ai.timer = 1e9; });
   for (const m of missiles) assert.ok(!m.active || m.lured, 'a salvo missile ignored the flare');
+});
+
+test('a salvo waits while the player is beyond its reach, and goes as they come back', () => {
+  const { sim, boss, hold } = beamArena();
+  boss.phase = 2;
+  boss.ai.salvo = DT / 2;
+  const home = sim.player.flight.position.clone();
+  const far = boss.flight.position.clone().add(home.clone().sub(boss.flight.position).setLength(900));
+  const away = () => { hold(); boss.ai.timer = 1e9; sim.player.flight.position.copy(far); };
+  assert.equal(ofType(fly(sim, away, 1), 'missile').length, 0, 'none at 900');
+  assert.ok(boss.ai.salvo <= 0, 'it waits ready');
+  const ev = fly(sim, hold, DT, () => { boss.ai.timer = 1e9; });
+  assert.equal(ofType(ev, 'missile').length, 1, 'it goes as soon as they are back');
 });
 
 test('a salvo due on the step a charge starts goes the step after', () => {

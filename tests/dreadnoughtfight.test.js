@@ -23,10 +23,10 @@ test('the table', () => {
   console.log(`dreadnought, sector ${FIGHT_SECTORS.dreadnought}, a minute a phase (pilot, phase: damage taken, hull lost, beam hits/passes, bolt and missile hits)\n${rows.join('\n')}`);
 });
 
-test('the beam lands on at least half the strafer\'s passes, in every phase', () => {
+test("the beam lands on at least 40% of the strafer's passes, in every phase", () => {
   for (const phase of PHASES) {
     const r = of('strafer', phase);
-    assert.ok(share(r) >= 0.5, `phase ${phase}: ${r.beam.toFixed(1)} of ${r.passes.toFixed(1)} passes`);
+    assert.ok(share(r) >= 0.4, `phase ${phase}: ${r.beam.toFixed(1)} of ${r.passes.toFixed(1)} passes`);
   }
 });
 

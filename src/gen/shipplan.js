@@ -723,7 +723,7 @@ function hangarDesign(r) {
  * spine, a long barrel down the prow, radiator fins and a small tower aft; a trident's prow splits into three prongs, the
  * emitter in the middle one, with a command tower aft.
  */
-const BROADSIDE_AT = [0.3, 0.55]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
+const BROADSIDE_AT = [0.25, 0.47]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
 const BROADSIDE_LOW = -0.25;     // …this far under its flank's middle, clear of the windows…
 const BROADSIDE_CONE = 0.5;      // …and fire at a player within acos(0.5), 60°, of straight out from their flank
 const TUBES_AT = [-0.22, -0.17, -0.12]; // its missile tubes (its `guns`) along its spine, these shares of its length from the middle
@@ -741,9 +741,10 @@ function dreadnoughtDesign(r) {
     const z = front + hullL * (0.12 + i * 0.1);
     parts.push(part('eye', 'box', [0.05, 0.1, 0.32], [halfAt(hull, z)[0] + 0.01, top - 0.22, z], { mirror: true, material: 'glow' }));
   }
-  let tip;
+  let tip, deck = hull; // deck: the part its missile tubes lie along the top of
   if (monitor) {
-    parts.push(part('spine', 'chamfer', [W * 0.35, 0.8, L * 0.7], [0, top + 0.35, L * 0.1], { material: 'accent', taper: [0.5, 0.8] }));
+    deck = part('spine', 'chamfer', [W * 0.35, 0.8, L * 0.7], [0, top + 0.35, L * 0.1], { material: 'accent', taper: [0.5, 0.8] });
+    parts.push(deck);
     parts.push(part('barrel', 'chamfer', [0.7, 0.7, 4], [0, 0, front - 2], { material: 'dark' }));
     for (const z of [L * 0.28, L * 0.38]) parts.push(part('fin', 'chamfer', [0.12, 1.6, 2.2], [W * 0.3, top + 0.6, z], { mirror: true, material: 'dark' }));
     greebles(r, parts, 6, hull, (q) => [q.range(W * 0.2, W * 0.4), q.range(-L * 0.4, L * 0.1)], { mirror: true });
@@ -772,8 +773,7 @@ function dreadnoughtDesign(r) {
     { kind: 'vent', pos: [halfAt(hull, ventZ)[0], 0, ventZ], normal: [1, 0, 0] },
     { kind: 'vent', pos: [-halfAt(hull, ventZ)[0], 0, ventZ], normal: [-1, 0, 0] },
   ];
-  const deck = monitor ? top + 0.75 : top; // the spine's top, or the hull's
-  const guns = TUBES_AT.map((at) => [0, deck + 0.1, L * at]);
+  const guns = TUBES_AT.map((at) => [0, topAt(deck, 0, L * at) + 0.1, L * at]);
   for (const [x, y, z] of guns) parts.push(part('hatch', 'chamfer', [0.45, 0.14, 0.5], [x, y - 0.05, z], { material: 'dark' }));
   for (const at of BROADSIDE_AT) {
     const z = front + hullL * at, x = halfAt(hull, z)[0];
@@ -783,23 +783,24 @@ function dreadnoughtDesign(r) {
 }
 
 /**
- * A dreadnought's broadside battery, its top (+Y) out of the hull and its barrels along -Z (it turns to aim, as a
- * turret does): a casemate (a wedge-fronted block with three barrels abreast) or a sponson (a drum on a collar with
- * two long barrels, one over the other).
+ * A dreadnought's broadside battery, facing -Z out of the hull (it turns to aim, its top kept to the hull's up), its
+ * back (+Z) on a mounting plate against the hull: a casemate (a wedge-fronted block with three barrels abreast) or a
+ * sponson (a drum in a collar with two long barrels, one over the other).
  */
 function broadsideDesign(r) {
   const casemate = r.chance(0.5);
-  const parts = [part('base', 'chamfer', [2.4, 0.3, 2.4], [0, 0, 0], { material: 'dark' })];
+  const parts = [];
   const guns = [];
   if (casemate) {
-    parts.push(part('turret', 'chamfer', [2.2, 1.0, 1.8], [0, 0.6, 0.15], { taper: [0.75, 0.7] }));
-    parts.push(eye(0.3, [0, 1.0, -0.72]));
-    for (const x of [-0.55, 0, 0.55]) guns.push(cannon(parts, [x, 0.5, -0.9], 1.4, 0.1, { mirror: false, rings: 1 }));
+    parts.push(part('base', 'chamfer', [2.4, 2.0, 0.3], [0, 0, 0.75], { material: 'dark' }));
+    parts.push(part('turret', 'chamfer', [2.2, 1.4, 1.2], [0, 0, 0], { taper: [0.75, 0.7] }));
+    parts.push(eye(0.3, [0, 0.3, -0.62]));
+    for (const x of [-0.55, 0, 0.55]) guns.push(cannon(parts, [x, -0.15, -1.3], 1.4, 0.1, { mirror: false, rings: 1 }));
   } else {
-    parts.push(part('collar', 'ring', [2.0, 2.0, 0.3], [0, 0.2, 0], { rot: [Math.PI / 2, 0, 0], material: 'accent' }));
-    parts.push(part('turret', 'sphere', [1.8, 1.3, 1.8], [0, 0.65, 0]));
-    parts.push(eye(0.3, [0, 1.1, -0.7]));
-    for (const y of [0.45, 0.85]) guns.push(cannon(parts, [0, y, -0.8], 1.9, 0.1, { mirror: false, rings: 2 }));
+    parts.push(part('collar', 'ring', [2.0, 2.0, 0.3], [0, 0, 0.7], { material: 'accent' }));
+    parts.push(part('turret', 'sphere', [1.8, 1.8, 1.3], [0, 0, 0.1]));
+    parts.push(eye(0.3, [0, 0.55, -0.43]));
+    for (const y of [0.2, -0.2]) guns.push(cannon(parts, [0, y, -1.45], 1.9, 0.1, { mirror: false, rings: 2 }));
   }
   return { design: casemate ? 'casemate' : 'sponson', parts, engines: [], guns };
 }

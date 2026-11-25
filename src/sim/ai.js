@@ -789,8 +789,8 @@ function sweepBeam(ship, sim, dt) {
     const d = _rel.length();
     if (d > BEAM_RANGE || d < 1e-6) return false;
     ai.center.copy(_rel).divideScalar(d);
-    do ai.arcAxis.crossVectors(ai.center, randomUnit(sim.rng, _aim)); while (ai.arcAxis.lengthSq() < 1e-6);
-    ai.arcAxis.normalize();
+    squareAxis(ai, sim);
+    ai.arc = phaseOf(ship).arc;
     ai.mode = 'charge';
     ai.charge = 0;
     ai.pass = 1;
@@ -823,8 +823,15 @@ function sweepBeam(ship, sim, dt) {
   return false;
 }
 
-/** Aim a dreadnought's beam `u` (-0.5 to 0.5) of the way across its phase's arc. */
-const aimAcross = (ship, u) => ship.ai.aim.copy(ship.ai.center).applyAxisAngle(ship.ai.arcAxis, u * phaseOf(ship).arc);
+/** Aim a dreadnought's beam `u` (-0.5 to 0.5) of the way across its arc (`ai.arc`, its phase's as the charge started). */
+const aimAcross = (ship, u) => ship.ai.aim.copy(ship.ai.center).applyAxisAngle(ship.ai.arcAxis, u * ship.ai.arc);
+
+/** Make a dreadnought's arc axis square to its centre again: a random one when it has come to lie along it. */
+function squareAxis(ai, sim) {
+  ai.arcAxis.addScaledVector(ai.center, -ai.arcAxis.dot(ai.center));
+  while (ai.arcAxis.lengthSq() < 1e-6) ai.arcAxis.crossVectors(ai.center, randomUnit(sim.rng, _aim));
+  ai.arcAxis.normalize();
+}
 
 /**
  * A dreadnought's arc follows the player: its centre turns toward their direction from the emitter by at most
@@ -843,9 +850,7 @@ function trackBeam(ship, sim, dt) {
     if (_b.lengthSq() < 1e-12) _b.copy(ai.arcAxis); // straight behind it: turn about the arc's own axis
     ai.center.applyAxisAngle(_b.normalize(), Math.min(angle, (BEAM_TRACK / d) * dt)).normalize();
   }
-  ai.arcAxis.addScaledVector(ai.center, -ai.arcAxis.dot(ai.center));
-  if (ai.arcAxis.lengthSq() < 1e-12) ai.arcAxis.crossVectors(ai.center, randomUnit(sim.rng, _b)); // the axis can't lie along the centre
-  ai.arcAxis.normalize();
+  squareAxis(ai, sim);
 }
 
 /**
@@ -858,25 +863,33 @@ const turret = (ship, sim) => gun(ship, sim, ship.mount.up, TURRET_RANGE, ship.m
  * A dreadnought's broadside battery fires at the player while they are within BROADSIDE_RANGE on its flank (within
  * its mount's cone), in volleys: VOLLEY_SHOTS bolts at its fire interval (held as `fire` for that long: `ai.volley`
  * counts it down), then a rest of VOLLEY_REST (`ai.timer`). Both scale with its host's phase `fire`. Its rest runs
- * only while it could fire, and a player leaving its flank cuts a volley short and starts its rest.
+ * only while it could fire (`ai.sees`), and a player leaving its flank, or a stun, cuts a volley short and starts
+ * its rest.
  */
 function broadside(ship, sim, dt) {
   const ai = ship.ai, scale = phaseOf(ship.mount.host).fire;
   const c = gun(ship, sim, ship.mount.up, BROADSIDE_RANGE, ship.mount.cone);
+  ai.sees = c.fire;
   if (!c.fire) {
-    if (ai.volley > 0) { ai.volley = 0; ai.timer = VOLLEY_REST * scale; }
+    if (ai.volley > 0) endVolley(ship);
     return c;
   }
   if (ai.volley > 0) {
     ai.volley -= dt;
     if (ai.volley > 0) return c;
-    ai.timer = VOLLEY_REST * scale;
+    endVolley(ship);
     return HOLD;
   }
   ai.timer -= dt;
   if (ai.timer > 0) return HOLD;
   ai.volley = (VOLLEY_SHOTS - 0.5) * ROLE_STATS.broadside.fireInterval * scale; // its first bolt goes now, the last before it ends
   return c;
+}
+
+/** End a battery's volley (done, or cut short) and start its rest. */
+function endVolley(ship) {
+  ship.ai.volley = 0;
+  ship.ai.timer = VOLLEY_REST * phaseOf(ship.mount.host).fire;
 }
 
 /**
@@ -1342,7 +1355,7 @@ function roleState(role, rng) {
   if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()) };
   if (role === 'dreadnought') {
     return {
-      axis: randomUnit(rng, new Vector3()), mode: 'idle', timer: rng.range(3, 5), salvo: SALVO_FIRST, charge: 0, sweep: 0, pass: 0, burned: false, reach: 0,
+      axis: randomUnit(rng, new Vector3()), mode: 'idle', timer: rng.range(3, 5), salvo: SALVO_FIRST, charge: 0, sweep: 0, pass: 0, arc: 0, burned: false, reach: 0,
       center: new Vector3(0, 0, -1), arcAxis: new Vector3(0, 1, 0), aim: new Vector3(0, 0, -1),
     };
   }
@@ -1350,7 +1363,7 @@ function roleState(role, rng) {
   if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE };
   if (role === 'ovarch') return { brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST };
   if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
-  if (role === 'broadside') return { aim: new Vector3(), timer: rng.range(0.5, VOLLEY_REST), volley: 0 };
+  if (role === 'broadside') return { aim: new Vector3(), timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
   if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };
@@ -1394,6 +1407,7 @@ const INTERRUPTS = {
   veilwing(ai) { if (ai.mode !== 'glide') endRake(ai); },
   barbshell(ai) { if (ai.mode === 'tell') { ai.mode = 'open'; ai.timer = SHELL_OPEN; } }, // its volley spoilt, it gapes
   beamtower(ai) { if (ai.mode !== 'idle') { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; } },
+  broadside(ai, ship) { if (ai.volley > 0) endVolley(ship); ai.sees = false; },
 };
 
 /** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire. */
@@ -1401,7 +1415,7 @@ const STUNNED = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: f
 
 export function aiControls(ship, sim, dt) {
   if (ship.stun > 0) {
-    INTERRUPTS[ship.role]?.(ship.ai);
+    INTERRUPTS[ship.role]?.(ship.ai, ship);
     return STUNNED;
   }
   if (QUARRY_ROLES.includes(ship.role)) stepQuarry(ship, sim, dt);

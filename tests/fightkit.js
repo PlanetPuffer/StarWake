@@ -1,5 +1,6 @@
 // Shared helpers for the boss-fight harness (not a test file itself): a boss fought in each of its phases by scripted
-// pilots at the damage scale of the sector it is first met in, and what got through to them (see the boss rework's design, The harness).
+// pilots at the damage scale of the sector it is first met in, and what got through to them (see the boss rework's
+// design, The harness).
 import { Vector3 } from 'three';
 import { difficulty } from '../src/sim/run.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
@@ -10,8 +11,8 @@ import { DT, controls } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
 export const FIGHT_SECTORS = Object.freeze({ dreadnought: 1, leviathan: 3 });
-export const FIGHT_TIME = 60;   // …each phase is fought this long…
-export const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
+const FIGHT_TIME = 60;   // …each phase is fought this long…
+const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
 const START = new Vector3(0, 0, -420); // the boss spawns this far ahead of the player
 const RING = 400;               // the pilots circle the boss this far out…
@@ -47,7 +48,7 @@ function missileClose(sim) {
  *   flares; otherwise it shoots the dreadnought's nearest standing battery, turning back to the ring when it gets
  *   NEAR the boss, and circles once none stands.
  */
-export const PILOTS = {
+const PILOTS = {
   strafer: {
     loadout: {},
     fly: (sim, boss) => controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 }),
@@ -79,7 +80,7 @@ export const PILOTS = {
  * out. `setup(sim, boss)` runs once first. Returns a minute's worth: `taken` (damage before the shield) and `hull`
  * (hull lost), and the hits of each kind (`beam`, `missiles`, `bolts`) with the beam's `passes`.
  */
-export function fight(role, phase, name, seed, setup = () => {}) {
+function fight(role, phase, name, seed, setup = () => {}) {
   const pilot = PILOTS[name];
   const sim = createSim({ seed, environment: 'belt', bare: {}, loadout: mergeLoadout(pilot.loadout) }); // open space: no rocks, no bodies' heat
   sim.difficulty = difficulty(FIGHT_SECTORS[role]);
