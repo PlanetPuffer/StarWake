@@ -171,6 +171,20 @@ test("the ringfort's entry names its core's flak cannon and how to slip a shell"
   assert.match(tip, /change course/i);
 });
 
+test("the ovarch's entry names its lobs and their clouds, its shoals sent at you and its stream, and how to meet each", () => {
+  const { description, tip } = encounterFacts('ovarch');
+  assert.match(description, /lob/);
+  assert.match(description, /cloud/);
+  assert.match(description, /straight at you/);
+  assert.match(description, /stream/);
+  assert.doesNotMatch(description, /sprays acid/, 'the spray is gone');
+  assert.match(tip, /change course/i);
+  assert.match(tip, /shoot/);
+  assert.match(tip, /head-on/);
+  assert.match(tip, /square/);
+  assert.doesNotMatch(tip, /get behind it/, 'the stream sweeps; there is no safe side to get to');
+});
+
 test('a boss lists its parts, each with its own weaknesses', () => {
   const parts = (id) => encounterFacts(id).parts.map((p) => p.role);
   assert.deepEqual(parts('carrier'), ['turret', 'hangar']);

@@ -375,6 +375,19 @@ it), and add new deferred findings here in the PR that defers them.
 - `takers` counts every live flare for each candidate threat (flares² × threats a step). It is cheap at 32 flares,
   but a per-step count kept as flares take and drop threats would make it linear.
 
+## Bosses rework, part 4
+
+- The far strafer (500 out) loses no hull in phase 3: the stream reaches 450, and its lobs come once a stream cycle
+  (its maw is busy through the tell and the stream), so a stock shield refills between them. Phases 1 and 2 carry
+  its band (41 and 97 a minute). The owner to decide whether hanging back should cost in phase 3 too.
+- In phase 3 the lob's 3.5 s clock waits out the stream's tell and the stream, so it lobs about 9 a minute, not 17.
+  Left so: the maw lights for one thing at a time.
+- The strafer's hull lost a minute rises steeply: 27, 113 and 391 by phase. Phase 3's hits (a stream every 6 s and
+  the lobs between) come under 3 s apart, so a stock shield never starts to refill. At the spec's lob gaps (6, 5, 4 s)
+  it lost 0, 0 and 89. Softening phase 3 means the stream's damage or its cadence.
+- A lob leaves the maw at the player wherever they are, so with the player behind it the lob flies back through
+  its own body. Rare: its maw turns onto the player faster than one cruising round it at 260.
+
 ## Bosses rework, part 3
 
 - The cannon fires from the cap on the player's side of the fort's middle plane, and dips at most its droop (about

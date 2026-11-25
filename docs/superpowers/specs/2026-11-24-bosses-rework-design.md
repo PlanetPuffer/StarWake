@@ -772,3 +772,65 @@ The designer's calls, approved with the document on 2026-11-24:
   quicken as it is hurt stays in the description, with the rest of what its phases change ("Hurt, its rings turn
   faster and its guns fire faster"), rather than in the tip as the design had it *(My call)*: the tip keeps to what
   to do.
+
+## Built: PR 4 (the ovarch)
+
+- **The harness** (`tests/ovarchfight.test.js`, on PR 1's `fightkit.js`), at sector 6's damage scale (1.3×), 60 s a
+  phase over six seeds (damage taken, hull lost, lobs that splashed the pilot of those lobbed, streams that crossed
+  it of those streamed, other hits, each a minute):
+
+  | pilot, phase | before: taken | hull | streams | hits | after: taken | hull | lobs | streams | hits |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | strafer 1 | 102 | 0 | 0/0 | 19.7 | 304 | 27 | 15/15 | 0/0 | 14.7 |
+  | strafer 2 | 102 | 0 | 0/0 | 19.7 | 292 | 113 | 17/17 | 0/0 | 6.7 |
+  | strafer 3 | 114 | 0 | 0/10 | 21.8 | 560 | 391 | 9/9 | 10/10 | 27.3 |
+  | far 1 | 82 | 0 | 0/0 | 15.8 | 305 | 41 | 14/15 | 0/0 | 19.7 |
+  | far 2 | 82 | 0 | 0/0 | 15.8 | 289 | 97 | 16/17 | 0/0 | 11.2 |
+  | far 3 | 91 | 0 | 0/10 | 17.5 | 244 | 0 | 8/9 | 1/10 | 21.7 |
+  | ace 1 | 16 | 0 | 0/0 | 3.0 | 10 | 0 | 0/15 | 0/0 | 1.8 |
+  | ace 2 | 11 | 0 | 0/0 | 2.2 | 2 | 0 | 0/17 | 0/0 | 0.3 |
+  | ace 3 | 62 | 0 | 0/10 | 4.5 | 7 | 0 | 0/9 | 0/10 | 1.3 |
+
+  Before, the code failed the strafer, far strafer and stream-landing bands (its old spray crossed no one: "streams"
+  there counts its sprays). Every band passes now: the strafer loses 177 hull a minute on average, the far strafer
+  46, and the ace none. The kit gained the ovarch's ring (260), the far strafer (500), the ace's ovarch branch (a
+  jink square to each new lob's line, flight along the stream's sweep axis, shooting the running fins and eggs), and
+  the `lobs`, `splashed`, `streams` and `crossed` tallies.
+- **The lob:** `ACID_LOB` in `ai.js`: first 2 s in, a 0.5 s tell, reach 650, speed 180, fuse 6, a splash of 10 over
+  18, drawn twice a glob's size. It is the leviathan's `glob` with a `blast` (`isLob` in `world.js`), in the same
+  pool and `MAX_GLOBS`, and it bursts through the flak shells' `burst` (kind `acid`), whether it meets the player or
+  the wing, ends its life where it was led, is shot, or is caught in the player's blast. Its cloud is 7 of the
+  leviathan's puffs (`splashAcid`), unchanged: 9 apart along the lob's flight, a way square to it and the third.
+  Its lead is `leadCurve` along the turn the ovarch reads them flying (`readTurn`, the leviathan's).
+- **Lobs every 4, 3.5 and 3.5 s by phase** (about 6, 5 and 4 in the design). A lob every 6 s lands on the strafer
+  every time, but a stock shield refills 3 s after its last hit, so at the design's gaps the strafer lost 0, 0 and
+  89 hull a minute and the far strafer none. The lob's rate is the ovarch's own number to raise (the puff is
+  shared), so the rate moved, not the splash or the puff. At 3, 2.5 and 2 s it lost 264, 283 and 391.
+- **One act a step, and the maw lights for one thing at a time** *(My call)*: the acts go spray, birth, clutch,
+  lob, a due one waiting a step behind another. The lob's clock runs down no lower than its tell while its maw is
+  lit for a stream or streaming, or while the player is out of sight or reach (the sac's rule), so in phase 3 it
+  lobs about once a stream cycle (9 a minute).
+- **The shoals** burst from the sac in their first run (`createShoal(fins, axis, mother)`), leaving together at
+  their boost speed (that run is unstaggered). The sac lies behind the body, so each fin leaves along the line to
+  the player turned just clear of the ovarch's body (`clearOf`), and steers round her through that run. Without
+  that they rammed her back and stuck. Every fin nips a player who sits still in that first run.
+- **The eggs** hatch 1.5 s after they leave, still 100–170 off (they fly faster to get there).
+- **The stream:** `ACID_STREAM` in `ai.js`: 2.5 s, reach 450, starting 20° behind the player, sweeping at 30°/s,
+  width 4, damage 25 once a stream. The world's `spray` act (`startStream`) fixes its start and its sweep's axis
+  (the line to the player crossed with their motion across it, theirs less the ovarch's; with none, a way from the
+  ovarch's own fork), and `traceStream` sweeps it each step, stops it at rocks (`hitsTerrain`, as the beam does) and
+  hurts once. The ovarch holds still through it, its maw lit. It crosses the strafer on all of its streams and the
+  ace on none. The old spray (`ACID_DAMAGE`, `ACID_REACH`, `ACID_CONE`) is gone.
+- **Flares and a lob** *(My call, a ruling)*: a flare neither seeks a lob nor stops one. The flares redesign (#94)
+  has flares seek threats that home or hunt (missiles on their thrower, leeches, spores, running needlefins); a lob
+  is aimed fire, answered by a change of course or a shot. It is the leviathan's glob, which PR 2 ruled passes
+  flares, so one ordnance kind keeps one rule and the leviathan's fight doesn't move. Pinned by a test.
+- **Its look:** a lob is the glob drawn twice as big, acid green, wobbling; its burst flings acid all round and a
+  ring of the acid's glow (`acidBurst`), with no smoke; the stream is a few droplets a step along its line
+  (`acidStream`), bending as it sweeps; the maw lights before a lob, before a stream and through it. The launch
+  and the stream's start fling acid at the maw with the spit's sound; the burst has the burst's.
+- **Its entry** tells of the lobs and their clouds, the shoals that run straight at you, and the stream sweeping
+  across your path. Its tip says to change course once a lob leaves or shoot it down, meet a shoal head-on, and
+  turn square to the stream's sweep and boost. "Get behind it when its maw lights" is gone: the stream sweeps.
+- **A test that moved:** the scripted kill in `tests/ovarch.test.js` now has 600 s, not 420. Its lobs fly down the
+  pilot's line of fire and take its bolts, so the pilot is slower (seed 3: 444 s, from 331).

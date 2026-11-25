@@ -156,8 +156,8 @@ const ENTRIES = {
     tip: 'A cannon muzzle glows before each shell: change course once the shell leaves and it bursts behind you. Its core is armoured, and its shield refills, while a pylon stands. Take the pylons first, then wait for the lane and fly down it.',
   },
   ovarch: {
-    name: 'Ovarch', description: 'A swollen, plated creature that hangs off you, turning slowly to keep its maw to you, its egg sac swelling and bursting into a needlefin shoal of its own every few seconds. Hurt, it lobs clutches of eggs that hatch into spores; nearly broken, it sheds its plates and sprays acid from its maw.',
-    tip: 'It is armoured while a gland stands, and each gland lies under a plate on its back or flanks. Flank it: explosives crack the plates, kinetic tears the glands. Shoot eggs before they hatch, and get behind it when its maw lights.',
+    name: 'Ovarch', description: 'A swollen, plated creature that hangs off you, turning slowly to keep its maw to you. Every few seconds it lobs a glob of acid at where you are heading, which bursts into a lingering acid cloud. Its egg sac swells and bursts into a needlefin shoal of its own that runs straight at you as it is born. Hurt, it lobs clutches of eggs that soon hatch into spores; nearly broken, it sheds its plates and streams acid from its maw, sweeping the stream across your path.',
+    tip: 'It is armoured while a gland stands, and each gland lies under a plate on its back or flanks. Flank it: explosives crack the plates, kinetic tears the glands. When its maw glows, change course once the lob leaves, or shoot the lob down. Meet a shoal head-on as it bursts from the sac, and shoot eggs before they hatch. When the stream starts, turn square to its sweep and boost.',
   },
   // A boss's parts, described in its entry.
   plate: { name: 'Carapace plate', description: "Armour on the ovarch's back or flank, over a gland. Breaking it bares the gland; while it stands, whatever reaches the gland lands on it." },
