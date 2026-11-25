@@ -613,7 +613,7 @@ function debugKey(e) {
   if (e.shiftKey && (e.code === 'KeyB' || e.code === 'KeyV')) { // V: an elite one
     if (!sim.player.alive) return;
     run.assisted = true;
-    if (sim.callWing(e.code === 'KeyV' ? { elite: true } : {}).length) hud.message(consumableText({ type: 'consumable', id: 'beacon', amount: sim.beacon.left }), 1.6);
+    sim.callBeacon(e.code === 'KeyV' ? { elite: true } : {}); // its use or refusal shows as F's does
     return;
   }
   if (e.shiftKey && e.code === 'KeyG') {

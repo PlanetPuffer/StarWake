@@ -794,10 +794,27 @@ export function createSim({
     /** Drop every lock, paint and charge in progress (the game pauses); the trigger must be let go before it counts again. */
     cancelHolds,
     /**
-     * A beacon's wing, as the beacon brings it but spending none (debug, tests): `elite` (true or false) in place of its
-     * roll, or a `kit` for an elite arrival to carry. Returns the wingmen that came.
+     * A beacon's wing, as the beacon brings it but spending none and refused by nothing (tests): `elite` (true or false)
+     * in place of its roll, or a `kit` for an elite arrival to carry. Returns the wingmen that came.
      */
     callWing: ({ elite = null, kit = null } = {}) => beaconWing(statsFor('beacon').duration, kit ? true : elite, kit),
+    /**
+     * A beacon used now, as F uses one but spending none (debug): refused as a carried one would be (its wing still out,
+     * or no fight left), else its wing comes, `elite` (true or false) in place of its roll; the use or the refusal is
+     * emitted as F's is. Returns the wingmen that came.
+     */
+    callBeacon({ elite = null } = {}) {
+      if (!player.alive) return [];
+      const reason = CONSUMABLES.beacon.refused();
+      if (reason) {
+        emit({ type: 'consumableRefused', id: 'beacon', reason });
+        return [];
+      }
+      const { duration } = statsFor('beacon');
+      const came = beaconWing(duration, elite);
+      emit({ type: 'consumable', id: 'beacon', amount: duration });
+      return came;
+    },
     /**
      * A distress call now, its freighter and raid drawn from a stream of their own (debug): in a sector's space, with
      * no freighter out (see arriveDistress). Returns the freighter, or null.
