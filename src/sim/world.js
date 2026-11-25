@@ -638,7 +638,7 @@ export function createSim({
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's and the landmark's here.
     clearings: terrain ? [{ x: 0, z: 0, r: PROP_START_CLEAR }, ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : [])] : [],
-    landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid
+    landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid; null where none fits
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
     domes: [],          // a city's one-way shield domes: { center (on the ground), radius, generator (its id), up }

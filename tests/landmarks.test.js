@@ -90,6 +90,29 @@ test('a wreck is a hulk for the hulk renderer; no other kind has one', () => {
   }
 });
 
+test("a wreck's broken-off stern lies beside its bow, never through it", () => {
+  let sterns = 0;
+  for (let seed = 1; seed <= 150; seed++) {
+    const { terrain, sites } = surface('rocky', seed, false);
+    const l = planLandmark(terrain, seed, { start: START, sites });
+    if (l.wreck.pieces.length < 2) continue;
+    sterns++;
+    const [bow, stern] = l.wreck.pieces;
+    for (const a of bow.centers) for (const b of stern.centers) {
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      assert.ok(d >= bow.radius + stern.radius, `seed ${seed}: the stern cuts ${(bow.radius + stern.radius - d).toFixed(1)} into the bow`);
+    }
+  }
+  assert.ok(sterns >= 30, `only ${sterns} sterns`);
+});
+
+test('a surface with no room for its landmark has none, as one with no room for a site has fewer', () => {
+  const { terrain } = surface('desert', 3, false);
+  const everywhere = []; // a site every 150 units: nowhere is clear of them all
+  for (let x = -2000; x <= 2000; x += 150) for (let z = -2000; z <= 2000; z += 150) everywhere.push({ x, z });
+  assert.equal(planLandmark(terrain, 3, { start: START, sites: everywhere }), null);
+});
+
 // ---------- in the sim ----------
 
 const v3 = (a) => new Vector3(...a);

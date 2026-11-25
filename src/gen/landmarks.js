@@ -41,7 +41,7 @@ export function barSpheres({ a, b, r0, r1 }) {
  * is solid with ([{ pos, radius }]), reaching `reach` out from its centre (x, z); its top stands `height` over the
  * ground there; `legs` ([{ x, z }]) are where it rests on the floor. Of the spots tried in the ring round the start,
  * clear of the sites and of each of `clear` ([{ x, z, r }]: a city's domes and plazas), it takes the most level (a
- * rig or platform: the most over the liquid).
+ * rig or platform: the most over the liquid); null when none fits in MAX_TRIES, and the surface has no landmark.
  */
 export function planLandmark(terrain, seed, { start, sites, clear = [] }) {
   const kind = LANDMARKS[terrain.plan.biome], wet = WET.has(kind), r = createRng(seed).fork('landmark');
@@ -55,8 +55,7 @@ export function planLandmark(terrain, seed, { start, sites, clear = [] }) {
     const score = judge(terrain, landmark, wet);
     if (!best || score < best.score) best = { score, landmark };
   }
-  if (!best) throw new Error(`no room for a ${kind} on this surface`);
-  return best.landmark;
+  return best?.landmark ?? null;
 }
 
 /** The landmark of `kind` built at (x, z) facing `yaw`, or null where it cannot stand. */
@@ -163,8 +162,8 @@ const BUILD = {
     const legs = [leg(u0, 0)], pieces = [bow];
     if (r.chance(0.5)) {
       // The stern, lying beside the bow with both ends buried a quarter of its radius, its spheres at most a hulk's
-      // spacing apart from end to end.
-      const side = r.chance(0.5) ? 1 : -1, turn = r.range(-0.6, 0.6), span = r.int(3, 5) * step;
+      // spacing apart from end to end, and swung out from the bow (swung in, it would cut into it).
+      const side = r.chance(0.5) ? 1 : -1, turn = r.range(0, 0.6), span = r.int(3, 5) * step;
       const v0 = side * 2.4 * radius, u1 = u0 + Math.cos(turn) * span, v1 = v0 + Math.sin(turn) * side * span;
       const start = P(u0, floor(u0, v0) - 0.25 * radius, v0), end = P(u1, floor(u1, v1) - 0.25 * radius, v1);
       const m = Math.ceil(dist(start, end) / step) + 1, gap = dist(start, end) / (m - 1), dir = normalize(add(end, scale(start, -1)));
