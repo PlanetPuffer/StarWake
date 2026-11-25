@@ -171,7 +171,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   summary shows your score, your best, and the credits earned: a tenth of the
   score, 100 per sector cleared, and the chips you picked up.
 
-Between runs you are in the dock, with your ship beside it as it will launch.
+Between runs you are in the dock, with the ship you are viewing beside it as
+it will launch (the one you fly, unless you pick another).
 On its **Shop** tab, credits buy the **Interceptor** (fast, thin hull) and the
 **Gunship** (slow, tough), three upgrade tracks (Hull, Engines, Boost, five
 levels each), every weapon, shield and module, their levels, and the second and

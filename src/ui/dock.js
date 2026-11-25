@@ -21,7 +21,7 @@ import { createShowView } from '../render/show.js';
 import { encounterVariants } from '../sim/encountervariants.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, consumableSlots, editLoadout, loadoutRows } from './loadout.js';
-import { SLOT_GROUPS, blueprintSlots, bossPhases, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, pinLayout, stepVariant, tabStep, variantBar } from './dockmodel.js';
+import { SLOT_GROUPS, blueprintSlots, bossPhases, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, pinLayout, stepVariant, tabStep, variantBar, viewAfter } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
@@ -513,12 +513,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
         confirming = false;
         render();
         break;
-      case 'buy': {
-        const purchase = cards.get(d.key).purchase;
-        if (purchase.kind === 'ship') viewed = purchase.id; // a ship bought is the one you look at next
-        onBuy(purchase);
-        break;
-      }
+      case 'buy': onBuy(cards.get(d.key).purchase); break;
       case 'choose':
         viewed = d.key.slice('ship:'.length);
         onChooseShip(viewed);
@@ -552,11 +547,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
         break;
       case 'reset': confirming = true; drawFoot(); break;
       case 'reset-no': confirming = false; drawFoot(); break;
-      case 'reset-yes':
-        confirming = false;
-        viewed = null;
-        onReset();
-        break;
+      case 'reset-yes': confirming = false; onReset(); break;
       case 'launch': onLaunch(); break;
       case 'resume': onResume(); break;
     }
@@ -607,9 +598,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
       render();
       foot.querySelector('.dock-launch').focus();
     },
-    /** Redraw for changed progress and loadouts (after a purchase, a ship choice or a reset). */
+    /** Redraw for changed progress and loadouts (after a purchase, a ship choice or a reset; see viewAfter). */
     refresh(p, l) {
-      viewed ??= p.ship; // after a reset, the flown ship
+      viewed = viewAfter(viewed, progress, p);
       progress = p;
       loadouts = l;
       draft = armedLoadout(p, l[p.ship]);

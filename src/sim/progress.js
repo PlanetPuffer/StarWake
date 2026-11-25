@@ -162,7 +162,7 @@ export function mergeProgress(saved, shipSeed) {
     credits: cleanAmount(src.credits),
     best: cleanAmount(src.best),
     shipSeed: isU32(src.shipSeed) ? src.shipSeed : shipSeed,
-    ship: SHIP_IDS.includes(src.ship) && Object.hasOwn(fleet, src.ship) ? src.ship : 'wayfarer',
+    ship: Object.hasOwn(fleet, src.ship) ? src.ship : 'wayfarer',
     fleet,
     mastery: mergeMastery(src.mastery),
     items,
