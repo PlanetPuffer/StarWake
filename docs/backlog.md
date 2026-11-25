@@ -4,11 +4,6 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
-## Owner requests
-
-- Mines "look too close to perks to pickup": redraw the mines, the enemy minelayer's and the player's own (they share
-  one shape in `render/ordnance.js`, coloured by owner), so they never read as a pickup or a drop. A later PR.
-
 ## Bosses rework, part 2 (the leviathan)
 
 - The coil band ("at least as much hull to the body and the cloud in phase 3 as in phase 2") holds near zero, 0.3
@@ -306,8 +301,6 @@ it), and add new deferred findings here in the PR that defers them.
 - The frame rate was compared only with the browser pane hidden (the app throttled it to 6–25 FPS either way); the
   radar's own update measured 0.03–0.07 ms a frame. A check on a visible window in a missile-heavy fight is still
   to make.
-- Mines are left off the radar until their redraw (so they no longer look like drops); then decide whether they
-  belong on it.
 
 ## Allies, part 3
 
@@ -395,3 +388,11 @@ it), and add new deferred findings here in the PR that defers them.
 - The decoy's harmless pop is tested before the terrain test, as the foes' hits are, so a missile whose step clips
   a rise just before reaching a decoy held low goes off at the decoy, not on the ground. Cosmetic; the foes' hits
   share the order.
+
+## Mines redraw
+
+- `tests/mines-look.test.js` compares the mine's outline against its own `OctahedronGeometry(1.3)`, not the drop's
+  real gem, so a change to the drop's shape in `render/pickups.js` would not reach it. Export the gem's geometry
+  from `pickups.js` and test against that.
+- The same file hard-codes the body's top shade (0.26, `MINE_DARK[1]`) and the bloom threshold (0.72, inline in
+  `render/renderer.js`), so a retune of either does not reach the "under the bloom" check. Export both.
