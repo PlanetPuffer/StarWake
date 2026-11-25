@@ -151,7 +151,12 @@ it), and add new deferred findings here in the PR that defers them.
 - `sim.spawnEnemy('needlefin')` makes a fin with no shoal (`ai.shoal` null), which crashes its behaviour; only `spawnGroup` makes shoals, and nothing calls it that way today. A fin made outside a shoal should be refused or made a shoal of one.
 - Balance, for the owner: a shoal killed inside the combo window pays 30 × (1+…+6) = 630 rather than 180, and lifts the combo for the next kill; six fins make six drop rolls (about 1.3 expected drops against a ship's 0.22).
 - Pre-existing: `extraGroup` checks `WAVE_CAP` against the wave's remaining queue, so a relay's call can add a second shoal to a wave whose shoal has already spawned (`MAX_SHOALS` still bounds it).
-- A moving player is not yet tested against a run (the run test holds the player still); the fin model, the glint and how hard a run is to dodge are not yet checked in play.
+- For the owner: a run misses a moving player. Probed (seeds 1–4, rocks cleared, the player flying straight across
+  at a held pace, three runs each): still, every fin reaches (0–1 off) and a run nips 28; at 20 to 40 u/s the fins
+  pass 3 to 22 off and about one run in three nips; at 60 (the player's top cruise speed) the shoal falls further
+  behind each cycle (its ring moves at the player's pace plus its turn, past a fin's 90) and its runs end 140 to 320
+  off. A run steers onto where you are, with no lead. Whether a fin should lead its run, or keep up at cruise, is a
+  tuning call; the fin model and the glint are not yet checked in play either.
 
 ## Space 4 (ringfort) review
 - Balance, for the owner: the core's pulse (12 every 3 s, and a shove) is what keeps the inside of the rings from being a safe place to fight from; whether it throws a player out hard enough, or punishes one flying the lane in too close, is not yet judged in play.

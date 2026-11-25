@@ -675,10 +675,12 @@ export function createSim({
     /**
      * Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player),
      * unless MAX_ENEMIES already fly. `look` seeds its design and livery: one number from the sim's stream unless
-     * given, so a design never shifts the sim's later draws.
+     * given, so a design never shifts the sim's later draws. A needlefin flies only in a shoal: one alone is a shoal
+     * of one, under the shoals' rule (see spawnShoal), else null.
      */
     spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff)) {
       if (freeEnemies() >= MAX_ENEMIES) return null;
+      if (role === 'needlefin') return spawnShoal(position, quaternion, look, { size: 1 })[0] ?? null;
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
       return addEnemy(role, pos, quaternion, look);
@@ -1967,16 +1969,16 @@ export function createSim({
   }
 
   /**
-   * A needlefin shoal of SHOAL_SIZE fins of one look round `at` (a spawn point if none), whole or not at all (see
+   * A needlefin shoal of `size` fins of one look round `at` (a spawn point if none), whole or not at all (see
    * roomForShoal). Born of `mother` (a ship), it bursts out in its first run at `prey` (a point), each fin leaving at
    * its boost speed along the line to them, turned just clear of her body (see clearOf).
    */
-  function spawnShoal(at, quaternion, look, mother = null, prey = null) {
+  function spawnShoal(at, quaternion, look, { mother = null, prey = null, size = SHOAL_SIZE } = {}) {
     if (!roomForShoal()) return [];
     const center = at ?? findSpawnPoint();
     if (!center) return [];
     const fins = [];
-    for (let i = 0; i < SHOAL_SIZE; i++) {
+    for (let i = 0; i < size; i++) {
       const p = center.clone().add(_v.set(((i % 3) - 1) * 6, rng.range(-3, 3), (Math.floor(i / 3) - 0.5) * 6));
       const fin = addEnemy('needlefin', p, quaternion, look);
       if (mother) {
@@ -2923,7 +2925,7 @@ export function createSim({
    */
   function birth(ship) {
     const at = ventOf(ship, new Vector3());
-    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook, player.alive ? ship : null, enemyAim(sim).position);
+    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook, { mother: player.alive ? ship : null, prey: enemyAim(sim).position });
     if (fins.length === 0) return;
     for (const f of fins) f.parent = ship.id;
     emit({ type: 'birth', id: ship.id, pos: at });
