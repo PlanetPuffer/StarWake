@@ -11,6 +11,7 @@ import {
 } from '../src/sim/boss.js';
 import { SALVO_FIRST } from '../src/sim/ai.js';
 import { bossBar, incomingMissiles } from '../src/ui/hud.js';
+import { barrel, gunPoint } from '../src/sim/pivots.js';
 import { DT, arena, controls, landed } from './simkit.js';
 import { checkBoxes, pilot } from './bosskit.js';
 
@@ -302,6 +303,28 @@ test("a salvo's missiles are met by flares, as any enemy missile's", () => {
   for (const m of missiles) assert.ok(!m.active, 'a salvo missile is still flying');
   assert.equal(ev.filter((e) => e.type === 'playerHit').length, 0, 'a salvo missile got past the flares');
   assert.equal(ev.filter((e) => e.type === 'flareOut' && e.soaked).length, 3, 'three flares, three missiles');
+});
+
+test("a salvo's missiles leave each hatch straight up its tube, the hatches popping out, and still come down on the player", () => {
+  const { sim, boss, hold } = beamArena();
+  boss.phase = 2;
+  boss.ai.salvo = DT / 2;
+  const ev = fly(sim, hold, DT, () => { boss.ai.timer = 1e9; });
+  const launch = ofType(ev, 'missile')[0];
+  assert.ok(launch, 'it never launched');
+  assert.equal(boss.pivots[0].fired, sim.time, 'its hatches stamped');
+  assert.ok(boss.plan.pivots[0].kick < 0, 'the hatches pop out');
+  assert.equal(launch.mouths.length, 3);
+  launch.mouths.forEach((m, g) => assert.ok(m.distanceTo(gunPoint(boss, g, new Vector3())) < 1e-9, `tube ${g}'s mouth`));
+  const tube = barrel(boss, 0, new Vector3());
+  assert.ok(tube.angleTo(new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion)) < 1e-9, 'its tubes stand up out of its back');
+  const missiles = [];
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === boss.id) missiles.push(o); });
+  assert.equal(missiles.length, 3);
+  for (const o of missiles) assert.ok(o.vel.angleTo(tube) < 4 * DEG + 1.2 * DT + 1e-6, `${(o.vel.angleTo(tube) / DEG).toFixed(1)}° off its tube`);
+  boss.ai.salvo = Infinity; // only this salvo
+  const after = fly(sim, hold, 8, () => { boss.ai.timer = 1e9; });
+  assert.equal(ofType(after, 'playerHit').length, 3, 'each missile turned over and came down on the player');
 });
 
 test('a salvo waits while the player is beyond its reach, and goes as they come back', () => {

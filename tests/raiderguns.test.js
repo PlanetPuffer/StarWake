@@ -99,3 +99,29 @@ test("a gunboat holds fire at a player below its domes' floor", () => {
   assert.equal(shots, 0);
   assert.ok(boat.pivots.every((p) => Math.abs(p.pitch + 20 * DEG) < 1e-9), 'each dome down at its floor');
 });
+
+test("a frigate's missiles leave each pod's mouth along the pod, the launch flashing there, and the pods kick", () => {
+  const sim = arena({}, {});
+  const frigate = sim.spawnEnemy('frigate', new Vector3(0, 0, -300), new Quaternion());
+  const at = frigate.flight.position.clone(), pose = frigate.flight.quaternion.clone();
+  const hold = () => {
+    frigate.flight.position.copy(at);
+    frigate.flight.velocity.set(0, 0, 0);
+    frigate.flight.quaternion.copy(pose);
+    sim.player.flight.position.set(120, 40, -100); // off to one side: a fan toward them would leave the pods' line
+    sim.player.flight.velocity.set(0, 0, 0);
+  };
+  frigate.ai.timer = 0;
+  let launch = null;
+  steps(sim, hold, DT, (events) => { launch = events.find((e) => e.type === 'missile' && e.owner === 'enemy') ?? null; });
+  assert.ok(launch, 'it never launched');
+  assert.equal(frigate.pivots[0].fired, sim.time, 'its kick stamped');
+  assert.ok(frigate.plan.pivots[0].kick > 0, 'the pods kick back');
+  assert.equal(launch.mouths.length, 2);
+  launch.mouths.forEach((m, g) => assert.ok(m.distanceTo(gunPoint(frigate, g, new Vector3())) < 1e-9, `pod ${g}'s mouth`));
+  const pod = barrel(frigate, 0, new Vector3());
+  const missiles = [];
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === frigate.id) missiles.push(o); });
+  assert.equal(missiles.length, 2);
+  for (const o of missiles) assert.ok(o.vel.angleTo(pod) < 4 * DEG + 1.2 * DT + 1e-6, `${(o.vel.angleTo(pod) / DEG).toFixed(1)}° off its pod`);
+});
