@@ -7,7 +7,7 @@
 // at you to latch on, Spore jellies drift near and pulse, Spores home in, and Mimic rocks sit still until they wake,
 // then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
 // sends spores, a shield generator only waits to be destroyed.
-// Controls may carry `aim` (a world direction the guns fire along instead of the nose: a flak gun's, a gunboat's) and `act` (a
+// Controls may carry `aim` (a world direction the guns fire along instead of the nose: a gunboat's) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
 // hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike` and `spit`, a jelly's `pulse`, a hive's
 // `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`).
@@ -1201,8 +1201,8 @@ function ovarch(ship, sim, dt) {
   return { ...c, act: 'hurl' };
 }
 
-/** A flak gun fires at the player above it. */
-const flak = (ship, sim) => gun(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE);
+/** A flak gun turns its mount after the player above it, and fires once its barrel is on them. */
+const flak = (ship, sim, dt) => (sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE) && track(ship, sim, dt) < ON_AIM ? FIRE : HOLD);
 
 /**
  * Whether a gun on `ship` sees the player within `range`, their direction from it more than `minDot` along `up` (the
@@ -1213,16 +1213,6 @@ function sights(ship, sim, up, range, minDot) {
   _rel.copy(target(sim).position).sub(ship.flight.position);
   const d = _rel.length();
   return d <= range && _rel.dot(up) > minDot * d;
-}
-
-/** A fixed gun fires at the player's lead point while it sees them (see sights). */
-function gun(ship, sim, up, range, minDot) {
-  if (!sights(ship, sim, up, range, minDot)) return HOLD;
-  const f = ship.flight, t = target(sim);
-  _rel.copy(t.velocity).sub(f.velocity);
-  const from = gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _c); // the barrel its next shot leaves
-  if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
-  return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(from).normalize() };
 }
 
 /**
@@ -1637,7 +1627,6 @@ function roleState(role, rng) {
     };
   }
   if (role === 'turret') return {};
-  if (role === 'flak') return { aim: new Vector3() };
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };

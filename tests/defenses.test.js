@@ -328,15 +328,16 @@ test("the objective's mix gains the battery from sector 3 and the beam tower fro
   assert.ok(at(6).has('battery') && at(6).has('beamtower'));
 });
 
-test('a flak gun aims each shot from the barrel it leaves, so a still player is hit dead on', () => {
+test('a flak gun, its barrels come round, puts every shot on a still player', () => {
   const sim = createSim({ seed: 3, surface: { biome: 'ice' }, tuning: { ...TUNING_DEFAULTS, enemySpread: 0 } });
   sim.invincible = true;
   const flak = sim.spawnGround('flak', dryX(sim), 0);
   const at = flak.flight.position.clone().add(new Vector3(0, 250, 100));
+  watch(sim, 2, at); // its barrels turn onto them
   const shots = watch(sim, 3, at).filter((e) => e.type === 'shot' && e.id === flak.id);
-  assert.ok(shots.length >= 2, 'it never fired');
+  assert.ok(shots.length >= 4, 'it never fired');
   for (const s of shots) {
-    const off = s.dir.angleTo(at.clone().sub(s.pos));
-    assert.ok(off < 0.003, `off by ${off.toFixed(4)} rad`);
+    const to = at.clone().sub(s.pos), miss = to.length() * Math.sin(s.dir.angleTo(to)); // how far wide it passes
+    assert.ok(miss < sim.player.radius, `wide by ${miss.toFixed(2)}`);
   }
 });

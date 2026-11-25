@@ -1,0 +1,94 @@
+// The ground guns on their mounts (see the aimed guns design): the flak gun, the missile battery, the beam tower,
+// point defense and the mortar. Each turns at its rate (the tower's head is set on its lagging aim), fires only once
+// on its aim, from its turned muzzle along its barrel, and stamps its mount as it fires (its kick).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { createSim } from '../src/sim/world.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { ON_AIM, barrel, gunPoint, pivotPoint } from '../src/sim/pivots.js';
+import { DT, controls } from './simkit.js';
+
+const DEG = Math.PI / 180;
+
+/** A quiet surface (nothing spawns), the player invincible, ground guns' shots unspread; and one `role` on dry ground. */
+function ground(role, seed = 3) {
+  const sim = createSim({ seed, surface: { biome: 'ice' }, tuning: { ...TUNING_DEFAULTS, enemySpread: 0 } });
+  sim.invincible = true;
+  let x = 0;
+  while (sim.terrain.liquidAt(x, 0)) x += 25;
+  const gun = sim.spawnGround(role, x, 0);
+  /** The world point `[right, up, back]` of the gun's own frame from its foot. */
+  const local = (v) => new Vector3(...v).applyQuaternion(gun.flight.quaternion).add(gun.flight.position);
+  return { sim, gun, local };
+}
+
+/** Step `seconds` with the player held still at `where()`; `each(events, i)` sees every step's events. */
+function steps(sim, where, seconds, each = () => {}) {
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    sim.player.flight.position.copy(where());
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    each(sim.drainEvents(), i);
+  }
+}
+
+const toward = (from, at) => at.clone().sub(from).normalize();
+
+test("a flak gun's shot leaves its turned muzzle along its barrel, stamping its mount's fired time", () => {
+  const { sim, gun, local } = ground('flak');
+  const where = () => local([150, 250, 80]);
+  let shots = 0;
+  steps(sim, where, 5, (events) => {
+    for (const ev of events) {
+      if (ev.type !== 'shot' || ev.id !== gun.id) continue;
+      shots++;
+      const g = (gun.gunIndex - 1) % gun.plan.guns.length;
+      assert.ok(ev.pos.distanceTo(gunPoint(gun, g, new Vector3())) < 1e-9, 'from its muzzle as it stands');
+      assert.ok(ev.dir.angleTo(barrel(gun, 0, new Vector3())) < 1e-9, 'along its barrel');
+      assert.equal(gun.pivots[0].fired, sim.time, 'its kick stamped');
+    }
+  });
+  assert.ok(shots >= 4, `${shots} shots`);
+});
+
+test('a flak gun turns toward the player at its rate, and holds fire until its barrel is on them', () => {
+  const { sim, gun, local } = ground('flak');
+  const where = () => local([300, 200, 150]); // off its side and behind: a long way round from its rest
+  const { rate } = gun.plan.pivots[0];
+  const centre = pivotPoint(gun, 0, new Vector3());
+  const start = barrel(gun, 0, new Vector3()).angleTo(toward(centre, where()));
+  assert.ok(start > 60 * DEG, `it starts ${(start / DEG).toFixed(0)}° off`);
+  assert.ok(Math.abs(gun.pivots[0].pitch - 15 * DEG) < 1e-12, 'it starts on its 15° floor');
+  let first = null, was = { ...gun.pivots[0] };
+  steps(sim, where, 4, (events, i) => {
+    const p = gun.pivots[0];
+    const dy = Math.abs(Math.atan2(Math.sin(p.yaw - was.yaw), Math.cos(p.yaw - was.yaw)));
+    assert.ok(dy <= rate[0] * DT + 1e-12 && Math.abs(p.pitch - was.pitch) <= rate[1] * DT + 1e-12, 'no faster than its rates');
+    assert.ok(p.pitch >= 15 * DEG - 1e-12 && p.pitch <= 90 * DEG + 1e-12, 'inside its limits');
+    was = { ...p };
+    if (first === null && events.some((e) => e.type === 'shot' && e.id === gun.id)) first = (i + 1) * DT;
+  });
+  const soonest = (start - ON_AIM) / Math.hypot(...rate);
+  assert.ok(first !== null && first >= soonest, `first shot at ${first}, the turn takes at least ${soonest.toFixed(2)}`);
+  assert.ok(barrel(gun, 0, new Vector3()).angleTo(toward(centre, where())) < ON_AIM, 'and it is on them');
+});
+
+test('a flak gun with the player straight overhead holds its yaw, and fires up at them', () => {
+  const { sim, gun, local } = ground('flak');
+  const where = () => local([0, 300, 0]);
+  steps(sim, where, 2);
+  let travel = 0, was = gun.pivots[0].yaw, shots = 0;
+  steps(sim, where, 4, (events) => {
+    travel += Math.abs(gun.pivots[0].yaw - was);
+    was = gun.pivots[0].yaw;
+    for (const ev of events) {
+      if (ev.type !== 'shot' || ev.id !== gun.id) continue;
+      shots++;
+      assert.ok(ev.dir.angleTo(toward(ev.pos, where())) < ON_AIM + 0.01, `${(ev.dir.angleTo(toward(ev.pos, where())) / DEG).toFixed(2)}° off them`);
+    }
+  });
+  assert.ok(travel < 0.5, `its yaw travelled ${travel.toFixed(2)} rad`);
+  assert.ok(gun.pivots[0].pitch > 84 * DEG, `its barrels up at ${(gun.pivots[0].pitch / DEG).toFixed(1)}°`);
+  assert.ok(shots >= 3, `${shots} shots`);
+});

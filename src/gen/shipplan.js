@@ -904,10 +904,10 @@ const DEG = Math.PI / 180;
 const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
 const BROADSIDE_MOUNT = Object.freeze({ yaw: [-60 * DEG, 60 * DEG], pitch: [-60 * DEG, 60 * DEG], rate: [1, 1], kick: 0.3 }); // its cone, BROADSIDE_CONE
 const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8], lit: true }); // its pitch from its droop, its kick from its drum
-const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 85 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up
+const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
-const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 85 * DEG], kick: 0 }); // set at once on its lagging aim (aimPivot)
-const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 85 * DEG], rate: [5, 4], kick: 0.2 });
+const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], kick: 0 }); // set at once on its lagging aim (aimPivot)
+const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [5, 4], kick: 0.2 });
 const TUBE_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.4 }); // a mortar's: it stands, and only kicks
 const BROADSIDE_AT = [0.25, 0.47]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
 const BROADSIDE_LOW = -0.25;     // …this far under its flank's middle, clear of the windows…
@@ -1204,7 +1204,7 @@ function generatorDesign(r) {
 /**
  * A flak gun: a plinth on a ring under a turret with two barrels (a twin) or four (a quad), and a sensor eye. The
  * turret and its eye turn on its one gun mount (FLAK_MOUNT), which yaws all the way round, the barrels elevating from
- * 15° to 85°; the plinth stays on the ground.
+ * 15° to straight up; the plinth stays on the ground.
  */
 function flakDesign(r) {
   const twin = r.chance(0.5);
@@ -1291,7 +1291,7 @@ function batteryDesign(r) {
 /**
  * A beam tower: a tall tapering mast on a buttressed plinth, collars up it, and at its top a lens in a ring (the
  * beam's emitter, its one gun) on a head. The head turns on its one gun mount (TOWER_MOUNT), the lens elevating on it
- * from 30° under level to 85°, set at once on the tower's aim; the mast stays on the ground.
+ * from 30° under level to straight up, set at once on the tower's aim; the mast stays on the ground.
  */
 function beamTowerDesign(r) {
   const tall = r.range(7, 8.5);
@@ -1336,7 +1336,7 @@ function mortarDesign(r) {
 /**
  * Point defense: a small round turret on a post, one long thin barrel and a wide sensor eye. The turret and its eye
  * turn on its one gun mount (PD_MOUNT), quickly and all the way round, the barrel elevating from 10° under level to
- * 85°; the post stays on the ground.
+ * straight up; the post stays on the ground.
  */
 function pointDefenseDesign(r) {
   const len = r.range(2.2, 2.8);
