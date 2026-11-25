@@ -16,7 +16,7 @@ import { createRng } from '../src/core/rng.js';
 import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { advanceRun, createRun, difficulty, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
-import { ATTACKER_TIME, CROWD, LEASH, SWITCH, TEMPER, WING_GUN, WING_HULL, WING_SHIELD, planArrival } from '../src/sim/wing.js';
+import { ATTACKER_TIME, CROWD, LEASH, NUDGE, SWITCH, TEMPER, WING_GUN, WING_HULL, WING_SHIELD, planArrival } from '../src/sim/wing.js';
 
 const at = (v) => [v.x, v.y, v.z].map((x) => Math.round(x * 1000) / 1000);
 const flying = (sim) => sim.enemies.filter((e) => e.alive && !e.grounded).map((e) => [e.role, ...at(e.flight.position)]);
@@ -437,8 +437,11 @@ const holding = (sim, seconds, es, also = () => {}) => run(sim, seconds, () => {
   return controls(sim);
 });
 
-test('the nudge: a hunting wingman picks your target over an enemy as near', () => {
-  const { sim, w, es: [b, a] } = fight([150, 0, -150], [[0, 0, -300], [300, 0, 0]]);
+test('the nudge: a hunting wingman picks your target over an enemy nearer to it', () => {
+  // Your target is 1.31× as far as the other (240 against 184): nudged to 0.78× of it, a margin either side.
+  const { sim, w, es: [b, a] } = fight([170, 0, -130], [[0, 0, -300], [300, 0, 0]]);
+  const far = (e) => e.flight.position.distanceTo(w.flight.position);
+  assert.ok(far(b) > 1.25 * far(a) && far(b) * NUDGE < 0.8 * far(a));
   assert.equal(sim.player.target, b);
   holding(sim, DT, [a, b]);
   assert.equal(w.mind.doing, 'hunt');
