@@ -47,3 +47,68 @@ test('a big ship plans fewer jets: no wingtip set', () => {
   assert.equal(plan.thrusters.length, 10);
   assert.equal(jets(plan, [0, 0, -1]).length, 2, 'retros');
 });
+
+// ---------- what fires them: the flight's own motion over a step ----------
+const { Quaternion, Vector3 } = await import('three');
+const { FLIGHT_DEFAULTS: P, createFlightState, stepFlight } = await import('../src/sim/flight.js');
+const { jetLevels, shipMotion } = await import('../src/render/thrusters.js');
+const DT = 1 / 60;
+const FIGHTER = planShip(createRng(2), 'dart');
+const HOLD = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false };
+
+/** A fighter's jet levels over one step of `controls`, after `settle` steps of the same (so a turn is under way). */
+function levelsOver(controls, { settle = 30, setup = () => {} } = {}) {
+  const s = createFlightState();
+  setup(s);
+  for (let i = 0; i < settle; i++) stepFlight(s, controls, P, DT);
+  const q = s.quaternion.clone(), v = s.velocity.clone();
+  stepFlight(s, controls, P, DT);
+  const omega = new Vector3(), accel = new Vector3();
+  shipMotion(q, s.quaternion, v, s.velocity, DT, omega, accel);
+  return jetLevels(FIGHTER.thrusters, FIGHTER.radius, omega, accel, new Float32Array(FIGHTER.thrusters.length));
+}
+const fore = (at) => at[2] < 0, aft = (at) => at[2] > 0;
+/** The highest level among the jets exhausting along `dir` where `where` holds. */
+const lit = (levels, dir, where) => Math.max(...jets(FIGHTER, dir, where).map((t) => levels[t.k]));
+
+test("a turn fires a jet on the side opposite it: a yaw right lights the nose's left jet, not its right", () => {
+  const levels = levelsOver({ ...HOLD, yaw: 1 });
+  assert.ok(lit(levels, [-1, 0, 0], fore) > 0.5, `the nose's left jet at ${lit(levels, [-1, 0, 0], fore)}`);
+  assert.equal(lit(levels, [1, 0, 0], fore), 0, "the nose's right jet fires");
+});
+
+test("a pitch up lights the nose's bottom jet, and a roll right the right wingtip's up jet", () => {
+  const up = levelsOver({ ...HOLD, pitch: 1 });
+  assert.ok(lit(up, [0, -1, 0], fore) > 0.5, "the nose's bottom jet");
+  assert.equal(lit(up, [0, 1, 0], fore), 0, "the nose's top jet fires");
+  const roll = levelsOver({ ...HOLD, roll: 1 });
+  const span = Math.max(...FIGHTER.thrusters.map((t) => Math.abs(t.at[0])));
+  assert.ok(lit(roll, [0, 1, 0], (at) => near(at[0], span)) > 0.5, "the right tip's up jet");
+  assert.equal(lit(roll, [0, -1, 0], (at) => near(at[0], span)), 0, "the right tip's down jet fires");
+});
+
+test('a brake fires the retros', () => {
+  const levels = levelsOver({ ...HOLD, throttle: -1 }, { settle: 2, setup: (s) => { s.throttle = 1; s.velocity.set(0, 0, -P.maxSpeed); } });
+  assert.ok(lit(levels, [0, 0, -1], () => true) > 0.5, 'the retros');
+  FIGHTER.thrusters.forEach((t, k) => { if (t.dir[2] === 0) assert.equal(levels[k], 0, `a ${t.dir} jet fires on a straight brake`); });
+});
+
+test('a sideways push fires the jets on the far side, at the nose and the tail', () => {
+  // Drifting left of the nose: the velocity is pulled round to the right, a push to the right.
+  const levels = levelsOver(HOLD, { settle: 0, setup: (s) => s.velocity.set(-25, 0, -30) });
+  assert.ok(lit(levels, [-1, 0, 0], fore) > 0.5, "the nose's left jet");
+  assert.ok(lit(levels, [-1, 0, 0], aft) > 0.5, "the tail's left jet");
+  assert.equal(lit(levels, [1, 0, 0], fore), 0);
+  assert.equal(lit(levels, [1, 0, 0], aft), 0);
+});
+
+test('flying straight at a steady speed fires none', () => {
+  const levels = levelsOver(HOLD, { settle: 120 });
+  assert.deepEqual([...levels], [...levels].map(() => 0));
+});
+
+test('a step of no time is no motion', () => {
+  const omega = new Vector3(1, 1, 1), accel = new Vector3(1, 1, 1);
+  shipMotion(new Quaternion(), new Quaternion(0, 0.1, 0, 1).normalize(), new Vector3(), new Vector3(5, 0, 0), 0, omega, accel);
+  assert.deepEqual([omega.toArray(), accel.toArray()], [[0, 0, 0], [0, 0, 0]]);
+});
