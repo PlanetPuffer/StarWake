@@ -86,3 +86,22 @@ test('lava is fogged by distance and its glow pulses with the time', () => {
   assert.ok(glow.size >= 3, `the lava's colour took ${glow.size} values`);
   world.dispose();
 });
+
+test('a still frame redrawn after a quality change shows that quality: the paused view takes it, as a frame would', () => {
+  const sim = surfaceSim('ocean');
+  let renders = 0;
+  const gfx = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() { renders++; } };
+  const view = createView(sim, gfx);
+  view.frame(1 / 60, 1, new THREE.Quaternion());
+  const meshes = [];
+  gfx.scene.traverse((m) => { if (m.isMesh) meshes.push(m); });
+  const ground = groundUniforms(meshes.find((m) => m.geometry.index && m.geometry.attributes.position.count === 33 * 33).material);
+  const sea = meshes.find((m) => m.material.isShaderMaterial && m.material.uniforms.uFine).material.uniforms;
+  assert.deepEqual([ground.uFine.value, sea.uFine.value], [1, 1]);
+  gfx.quality = 'low'; // paused: no frame runs
+  const before = renders;
+  view.redraw();
+  assert.equal(renders, before + 1, 'not drawn again');
+  assert.deepEqual([ground.uFine.value, sea.uFine.value], [0, 0], 'the fine detail is still drawn');
+  view.dispose();
+});

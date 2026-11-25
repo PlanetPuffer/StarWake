@@ -501,9 +501,9 @@ function openTuning() {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
-/** Show the frozen frame again after something cleared the canvas (resize, quality change). */
+/** Show the frozen frame again after something cleared the canvas or changed what it shows (resize, quality change). */
 function redrawIfStill() {
-  if (mode !== 'playing') gfx.render();
+  if (mode !== 'playing') view.redraw();
 }
 
 function setMuted(m) {

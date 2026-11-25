@@ -171,6 +171,14 @@ export function createView(sim, gfx) {
       gfx.render();
       return events;
     },
+    /**
+     * The frame again as it stands, the sim and the time still (paused, or after a resize cleared the canvas): the
+     * world first takes what changed meanwhile, the quality among it.
+     */
+    redraw() {
+      if (!warping) world.update(time, camera, gfx.quality);
+      gfx.render();
+    },
     dispose() {
       actors.dispose();
       world.dispose();
