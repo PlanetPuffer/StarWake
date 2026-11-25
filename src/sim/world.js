@@ -228,7 +228,7 @@ const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 2.5 }
 const isLob = (o) => o.kind === 'glob' && o.blast > 0;
 const lobScale = (o) => (isLob(o) ? ACID_LOB.size : 1);
 const shootReach = (o) => SHOOT_REACH[o.kind] * lobScale(o);
-export const SNIPE_DAMAGE = 30;       // a sniper's beam (times the sector's damage scale)…
+export const SNIPE_DAMAGE = 30; // a sniper's beam (times the sector's damage scale)…
 const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
 const TOWER_DAMAGE = 34;       // …and its beam burns a ship on it once a shot for this (times the sector's damage scale),
@@ -288,7 +288,7 @@ const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
 const isCreature = (role) => ROLE_STATS[role].creature === true; // a creature palette, not a raider's; floats on a surface
 const LATCH_GAP = 1;           // a leech this close to the hull latches on
-export const LEECH_DRAIN = 10;        // per second, a latched leech's drain on the shield…
+export const LEECH_DRAIN = 10; // per second, a latched leech's drain on the shield…
 const LEECH_BITE = 3;          // …and on the hull once the shield is gone (times the sector's damage scale)
 const SHAKE_TIME = 0.5;        // seconds of boost that throw a leech off…
 const SHED_SPEED = 50;         // …flung away this fast,
@@ -296,19 +296,19 @@ const SHED_STUN = 1.5;         // …stunned this long,
 const RELATCH = 4;             // …and unable to latch again for this long
 const RING_MAX = 110;          // a jelly's shock ring grows to this radius…
 const RING_SPEED = 70;         // …at this speed,
-export const RING_DAMAGE = 12;        // …hitting once (times the damage scale) as it passes within the ship's radius plus RING_BAND,
+export const RING_DAMAGE = 12; // …hitting once (times the damage scale) as it passes within the ship's radius plus RING_BAND,
 const RING_BAND = 3;
 const RING_SHOVE = 35;         // …and shoving it outward this fast
 export const BROOD = 3;        // a jelly bursts into this many spores…
 const BROOD_SPEED = 25;        // …thrown out this fast
 const BROOD_RISE = 1.5;        // a ground target's brood is thrown up, within asin(1 / 1.5) (about 42°) of the sky's up
 const SPORE_POP = 2;           // a spore this close to the hull pops…
-export const SPORE_DAMAGE = 8;        // …for this (times the damage scale)
+export const SPORE_DAMAGE = 8; // …for this (times the damage scale)
 const MIMIC_WAKE = 130;        // a dormant mimic wakes when the player comes this close
 const LURK_NEAR = 250, LURK_FAR = 400; // a mimic lurks this far ahead of the player…
 const LURK_CONE = 40 * Math.PI / 180;  // …within this of their heading
 const BITE_GAP = 2;            // a lunging mimic this close to the hull bites…
-export const BITE_DAMAGE = 16;        // …for this (times the damage scale)…
+export const BITE_DAMAGE = 16; // …for this (times the damage scale)…
 const BITE_SHOVE = 30;         // …shoving the player this fast
 export const VEIL_NEAR = 90;   // a veiled veilwing this close to the player shows itself
 const RAKE_GAP = 2;            // a raking veilwing this close to the hull rakes it, once a pass…
@@ -2938,14 +2938,15 @@ export function createSim({
 
   /**
    * An ovarch lobs a clutch of EGG_CLUTCH eggs (those that keep it under EGG_MAX in flight) from its vent, each to hatch
-   * EGG_REACH off within EGG_SPREAD of the line to the player (or the way it faces, with none), all from its own
-   * stream: launched at the speed the mines' drag slows to reach there EGG_HATCH later, as it hatches (see hatchEgg).
+   * EGG_REACH off within EGG_SPREAD of the line to the player as the enemies see them (see enemyAim; or the way it
+   * faces, with no player), all from its own stream: launched at the speed the mines' drag slows to reach there
+   * EGG_HATCH later, as it hatches (see hatchEgg).
    */
   function layClutch(ship) {
     let live = 0;
     sim.ordnance.forEachActive((o) => { if (o.kind === 'egg' && o.source === ship.id) live++; });
     const from = ventOf(ship, new Vector3()), aim = new Vector3(), off = new Vector3();
-    if (player.alive) aim.copy(player.flight.position).sub(from).normalize();
+    if (player.alive) aim.copy(enemyAim(sim).position).sub(from).normalize();
     else forwardOf(ship.flight.quaternion, aim);
     let laid = 0;
     for (let k = 0; k < EGG_CLUTCH && live + laid < EGG_MAX; k++) {

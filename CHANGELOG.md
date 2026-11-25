@@ -1266,6 +1266,23 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Fixed
 
+- **Ground targets no longer wear an enemy type's colour.** A flak gun,
+  generator, missile battery, beam tower, mortar, point defense, radar dish or
+  hive glowed in a random raider or creature light, which could be a type's
+  colour (a flak gun glowing dart-red). Their lights are now white, salmon,
+  rose, indigo, cyan, teal or sea green, clear of every type colour, your
+  wing's blue and your own ship's lights.
+- **No hitch at the first rock in an asteroid field.** The rocks' shader was
+  built on the frame they first drew, not when the sector loaded, which could
+  stall that frame on some systems.
+- **The ringfort's cannon fires from the cap on the side you are heading
+  for.** It chose its cap by the side of its middle plane you were on, so
+  diving past close to its core got you a shell from the far cap, dipped as low
+  as it goes, that could pass you by. It now fires from the cap on the side of
+  where it leads you to.
+- **The ovarch's eggs no longer find you through your cloak.** Its clutch was
+  thrown at where you were, cloaked or not; it now goes where it last saw you,
+  as its acid and its shoals do.
 - **An elite's EMP wind-up ring now stays on the elite.** It was drawn where
   the elite began to wind up and kept growing there even if the elite died or
   was stunned; it now rides on the elite as it fills the pulse's reach and is

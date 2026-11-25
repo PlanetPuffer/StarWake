@@ -284,8 +284,8 @@ Every ruling below is *(My call, while building)*, settled by the harness.
 - **Threat** is a table of each role's damage per second on the field, one cycle of its attack over the cycle's
   length, times the share that lands on a moving player (bolts 25%, a sniper's beam 50%, missiles 40%, mines 15%, a
   rammer's blast 30%, a latched leech 30%, contact and bites 50%, a jelly's ring 60%, barbs 20%), counted once a
-  ship (a needlefin by its own nip). A lone elite deals 1.75× its role's. The constants the sim does not export are
-  copied into the table with their names.
+  ship (a needlefin by its own nip). A lone elite deals 1.75× its role's. The table reads each role's numbers from the
+  sim's own exports (world.js and ai.js), so a retune reaches it.
 - **Attrition** sums, for each wave, its kill time times the threat of the field it keeps (its ships against
   `MAX_ENEMIES`, a shoal by its fins), over the player's hull and shield.
 - **Seeds:** 120 per sector in each of the five environments, through the world's own `waves` and `elites` forks;
