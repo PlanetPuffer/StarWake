@@ -329,3 +329,22 @@ test('a shield drone shelters a cluster even when its allies are spread far apar
   run(sim, 12, undefined, () => { hold(); if (a.wardedBy === drone.id || b.wardedBy === drone.id) warded++; });
   assert.ok(warded > 60 * 4, `warded for only ${warded} steps`);
 });
+
+test('a shield drone sends a ward as it starts to shelter, once until it shelters none', () => {
+  const sim = arena();
+  const drone = raider(sim, 'shielder', 400, 0);
+  const dart = raider(sim, 'dart', 400, 40);
+  const hold = () => {
+    for (const [e, side] of [[drone, 0], [dart, 40]]) { e.flight.position.copy(ahead(sim, 400, side)); e.flight.velocity.set(0, 0, 0); }
+  };
+  const wards = (ev) => ev.filter((e) => e.type === 'ward');
+  const first = wards(run(sim, 0.5, undefined, hold));
+  assert.equal(first.length, 1);
+  assert.equal(first[0].id, drone.id);
+  assert.ok(first[0].pos.isVector3, 'a ward has no place');
+  assert.equal(wards(run(sim, 0.5, undefined, hold)).length, 0, 'it warded again while warding');
+  drone.stun = 1; // it shelters none while stunned
+  run(sim, 0.2, undefined, hold);
+  drone.stun = 0;
+  assert.equal(wards(run(sim, 0.5, undefined, hold)).length, 1, 'no ward as it took up warding again');
+});

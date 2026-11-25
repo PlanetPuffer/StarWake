@@ -6,21 +6,27 @@ import * as THREE from 'three';
 import { buildShipMesh, shipGeometries } from './ships.js';
 import { splitHardware } from '../gen/hardware.js';
 
-const FOV = 30;              // degrees, vertical
+export const FOV = 30;       // degrees, vertical
 const MARGIN = 0.82;         // the ship's sphere fills this much of the narrower half-view
 export const TURN_SPEED = 0.35; // rad/s
 const BLUEPRINT = 0x9fe2ff;  // the HUD's cyan
 const EDGE_ANGLE = 30;       // degrees between faces before an edge is drawn
-const TURN_FROM = new THREE.Vector3(0.62, 0.42, 0.66).normalize(); // behind (+z), above and to the right
+// Where the camera turns from: behind (+z), above and to the right.
+export const TURN_FROM = Object.freeze(new THREE.Vector3(0.62, 0.42, 0.66).normalize());
+
+/** How far off the camera sits for a sphere of `radius` to fit a canvas of `aspect` (width / height) at FOV. */
+export function fitDistance(radius, aspect) {
+  const half = THREE.MathUtils.degToRad(FOV / 2);
+  const narrow = Math.min(half, Math.atan(Math.tan(half) * aspect));
+  return radius / Math.sin(narrow) / MARGIN;
+}
 
 /**
  * Where the preview's camera sits for a ship of `radius` on a canvas of `aspect` (width / height): `turn` from
  * behind and above, `blueprint` straight down with the nose up the screen. The whole ship fits either way.
  */
 export function previewCamera(radius, aspect, view) {
-  const half = THREE.MathUtils.degToRad(FOV / 2);
-  const narrow = Math.min(half, Math.atan(Math.tan(half) * aspect));
-  const d = radius / Math.sin(narrow) / MARGIN;
+  const d = fitDistance(radius, aspect);
   if (view === 'blueprint') return { position: [0, d, 0], target: [0, 0, 0], up: [0, 0, -1], fov: FOV };
   return { position: TURN_FROM.clone().multiplyScalar(d).toArray(), target: [0, 0, 0], up: [0, 1, 0], fov: FOV };
 }
@@ -117,16 +123,16 @@ function blankPreview(canvas) {
  * shaders whenever it stages; the preview draws its scene through its camera, frames it each animation frame with the
  * canvas's size in device pixels, disposes of it when it is replaced, and stages it afresh when a lost context comes
  * back); `clear()` nothing; `setView('turn' | 'blueprint')` how a ship is drawn (a show has its own camera);
- * `resize(w, h)` its size in CSS pixels; `start()` / `stop()` its animation frames (a ship's turning, a show's
- * running); and `project(points)` where points of the ship's plan land on the canvas, in CSS pixels ([x, y], or null
- * when it cannot draw). `status` is 'ready', 'lost' (the context, until
- * it comes back) or 'none' (no WebGL); `onChange()` hears it change.
+ * `resize(w, h)` its size in CSS pixels (none: not shown); `start()` / `stop()` its animation frames (a ship's
+ * turning, a show's running); and `project(points)` where points of the ship's plan land on the canvas, in CSS pixels
+ * ([x, y], or null when it cannot draw). `status` is 'ready', 'lost' (the context, until it comes back) or 'none' (no
+ * WebGL); `onChange()` hears it change. `makeRenderer(canvas)` makes its renderer (a WebGL one; a test's stand-in).
  */
-export function createPreview({ onChange = () => {} } = {}) {
+export function createPreview({ onChange = () => {}, makeRenderer = (canvas) => new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }) } = {}) {
   const canvas = document.createElement('canvas');
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer = makeRenderer(canvas);
   } catch {
     return blankPreview(canvas);
   }
@@ -234,7 +240,10 @@ export function createPreview({ onChange = () => {} } = {}) {
       if (build) rebuild(); // a show is drawn the same either way
     },
     resize(w, h) {
-      if (!(w > 0 && h > 0)) return;
+      if (!(w > 0 && h > 0)) { // collapsed to nothing: not shown, so a show waits rather than stepping unseen
+        width = height = 0;
+        return;
+      }
       width = w;
       height = h;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));

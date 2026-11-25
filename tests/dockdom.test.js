@@ -1,0 +1,114 @@
+// The dock's DOM, driven through a stand-in (see domkit.js): the Encounters tab's tiles, scroll rules, variant bar and
+// phase stepper, its note with no WebGL, and the run so far counted mid-run.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeElement, installDom } from './domkit.js';
+
+installDom();
+const { createDock } = await import('../src/ui/dock.js');
+const { mergeLoadouts, startingProgress } = await import('../src/sim/progress.js');
+const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
+const { encounterVariants } = await import('../src/sim/encountervariants.js');
+
+const noop = () => {};
+/** A dock open on `tab` with `defeated` (and `elites`), between runs unless `midRun`; with its parts to hand. */
+function openDock({ defeated = { dart: 12, carrier: 1, flak: 1 }, elites = {}, midRun = false, run = null, tab = 'encounters' } = {}) {
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  const progress = { ...startingProgress(1), defeated, elites };
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun, tab, run });
+  const q = (s) => root.querySelector(s);
+  return {
+    root, dock, progress,
+    body: q('.dock-body'), card: q('.enc-card'), bar: q('.enc-bar'), phases: q('.enc-phases'),
+    tile: (id) => root.querySelectorAll('.enc-tile').find((t) => t.dataset.id === id),
+    tiles: () => root.querySelectorAll('.enc-tile'),
+  };
+}
+
+test('a locked tile is no button: it says what it is to a screen reader and gives nothing away', () => {
+  const { tiles } = openDock();
+  const locked = tiles().filter((t) => t.classList.contains('locked'));
+  assert.ok(locked.length > 0);
+  for (const t of locked) {
+    assert.notEqual(t.tagName, 'BUTTON');
+    assert.equal(t.dataset.act, undefined, 'a locked tile acts');
+    assert.equal(t.dataset.id, undefined, 'a locked tile names its encounter');
+    assert.equal(t.textContent, '???');
+    assert.equal(t.getAttribute('aria-label'), 'Locked: not yet destroyed');
+  }
+});
+
+test('a defeated tile reads its name and count in words, and says it opens the card', () => {
+  const { tile, card } = openDock();
+  assert.equal(tile('dart').getAttribute('aria-label'), 'Dart: destroyed 12 times');
+  assert.equal(tile('carrier').getAttribute('aria-label'), 'Carrier: destroyed once');
+  assert.ok(card.id, 'the card has no id');
+  assert.equal(tile('dart').getAttribute('aria-controls'), card.id);
+});
+
+test("a tile click keeps the tiles' scroll; the card starts at its top only for a new entry", () => {
+  const { body, card, tile, bar } = openDock();
+  body.scrollTop = 140;
+  card.scrollTop = 60;
+  tile('dart').click(); // the entry shown already
+  assert.equal(body.scrollTop, 140, 'the tiles jumped');
+  assert.equal(card.scrollTop, 60, 'the same entry went back to its top');
+  bar.querySelector('[data-dir="1"]').click(); // a new variant: the same entry
+  assert.equal(card.scrollTop, 60);
+  tile('carrier').click();
+  assert.equal(body.scrollTop, 140, 'the tiles jumped');
+  assert.equal(card.scrollTop, 0, 'a new entry kept the last one\'s scroll');
+});
+
+test('the variant bar keeps one live label, outside its arrows, set only when it changes', () => {
+  const { bar, tile } = openDock();
+  assert.equal(bar.getAttribute('aria-live'), null, 'the whole bar is live');
+  const live = bar.querySelectorAll('[aria-live="polite"]');
+  assert.equal(live.length, 1);
+  const label = live[0];
+  assert.equal(label.querySelectorAll('button').length, 0, 'the arrows are read out with the label');
+  assert.match(label.textContent, /^Dart · /);
+  let writes = 0;
+  const desc = Object.getOwnPropertyDescriptor(FakeElement.prototype, 'textContent');
+  Object.defineProperty(label, 'textContent', { get: desc.get, set(v) { writes++; desc.set.call(this, v); } });
+  tile('dart').click(); // a redraw that changes nothing
+  assert.equal(writes, 0, 'the label was written again unchanged');
+  bar.querySelector('[data-dir="1"]').click();
+  assert.equal(writes, 1);
+  assert.equal(bar.querySelectorAll('[aria-live="polite"]')[0], label, 'the label was rebuilt');
+  tile('carrier').click(); // choosing a tile announces its entry
+  assert.match(label.textContent, /^Carrier · /);
+});
+
+test("a boss's phase stepper: its three phases, the one shown pressed, back to the first on a new entry; none for anything else", () => {
+  const { phases, tile } = openDock();
+  const pressed = () => phases.querySelectorAll('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.phase);
+  assert.equal(phases.children.length, 0, 'a dart has a phase stepper');
+  tile('carrier').click();
+  assert.deepEqual(phases.querySelectorAll('button').map((b) => b.dataset.phase), ['1', '2', '3']);
+  assert.deepEqual(pressed(), ['1']);
+  phases.querySelector('[data-phase="3"]').click();
+  assert.deepEqual(pressed(), ['3']);
+  tile('dart').click();
+  assert.equal(phases.children.length, 0);
+  tile('carrier').click();
+  assert.deepEqual(pressed(), ['1'], 'a new entry kept the last phase');
+});
+
+test('with no WebGL the Encounters pane says its show cannot be drawn, not a ship view', () => {
+  const { root } = openDock();
+  assert.equal(root.querySelector('.dock-pane-note').textContent, 'Encounter view unavailable: this browser has no WebGL.');
+});
+
+test('mid-run the tab counts the run so far with the banked record, which it is handed apart', () => {
+  const run = { defeated: { dart: 3, silo: 2 }, elites: { dart: 1 } };
+  const { tile, root, progress } = openDock({ defeated: { dart: 12 }, midRun: true, run, tab: 'loadout' });
+  root.querySelector('[data-tab="encounters"]').click(); // the pause screen opens on the loadout
+  assert.equal(tile('dart').getAttribute('aria-label'), 'Dart: destroyed 15 times');
+  assert.equal(tile('silo').getAttribute('aria-label'), 'Silo: destroyed 2 times');
+  assert.match(root.querySelector('.enc-count').textContent, /^2 \//);
+  assert.ok(root.querySelector('.enc-elite'), "the run's elite is not counted");
+  assert.match(root.querySelector('[aria-live="polite"]').textContent, new RegExp(`of ${encounterVariants('dart', run.elites).length}$`));
+  assert.deepEqual(progress.defeated, { dart: 12 }, 'the banked record changed');
+});

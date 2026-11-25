@@ -12,12 +12,15 @@ import { designLooks, encounterVariants } from '../src/sim/encountervariants.js'
 const SHIPS = ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids;
 const BOSSES = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
 
-/** The designs a boss's look builds: its host's, then each part kind's, in bossParts order. */
+/**
+ * The designs a boss's look builds, each tagged with its place (the host's, then each part kind's, in bossParts
+ * order), so a look that mounted other kinds, or in another order, builds different strings.
+ */
 function bossDesigns(role, look) {
   const host = planShip(createRng(look), role);
   const parts = bossParts(host, look);
   const kinds = [...new Set(parts.map((p) => p.role))];
-  return [host.design, ...kinds.map((k) => parts.find((p) => p.role === k).plan.design)];
+  return [`host:${host.design}`, ...kinds.map((k) => `${k}:${parts.find((p) => p.role === k).plan.design}`)];
 }
 
 test('every encounter has variants, each with its own key', () => {
@@ -61,10 +64,13 @@ test("a boss's variants are every combination of its designs, once each, a step 
   for (const id of BOSSES) {
     const variants = encounterVariants(id, {});
     const built = variants.map((v) => bossDesigns(id, v.look));
-    variants.forEach((v, i) => assert.deepEqual(v.design, built[i], `${id}: ${v.key} builds another`));
-    const slots = built[0].map((_, k) => new Set(built.map((d) => d[k])).size);
-    assert.ok(slots.every((n) => n >= 2), `${id}: a kind with one design (${slots})`);
-    assert.equal(variants.length, slots.reduce((a, b) => a * b, 1), `${id}: missing combinations`);
+    variants.forEach((v, i) => assert.deepEqual(v.design, built[i].map((d) => d.split(':')[1]), `${id}: ${v.key} builds another`));
+    // Every design each place comes in, read from the looks themselves, not from the variants under test.
+    const scanned = Array.from({ length: 512 }, (_, look) => bossDesigns(id, look));
+    const slots = scanned[0].map((_, k) => new Set(scanned.map((d) => d[k])));
+    assert.ok(slots.every((s) => s.size >= 2), `${id}: a kind with one design (${slots.map((s) => s.size)})`);
+    slots.forEach((s, k) => assert.deepEqual(new Set(built.map((d) => d[k])), s, `${id}: place ${k}'s designs`));
+    assert.equal(variants.length, slots.reduce((a, s) => a * s.size, 1), `${id}: missing combinations`);
     assert.equal(new Set(built.map((d) => d.join())).size, variants.length, `${id}: a combination twice`);
     for (let i = 1; i < built.length; i++) {
       const changed = built[i].filter((d, k) => d !== built[i - 1][k]).length;
@@ -86,4 +92,13 @@ test("the derelict's variants are its satellite designs; a structure has one", (
   for (const id of ['tank', 'pod', 'mast', 'silo']) {
     assert.deepEqual(encounterVariants(id, {}).map((v) => v.design), [id], id);
   }
+});
+
+test("an entry's variants are worked out once for each elite state, and cannot be changed", () => {
+  for (const id of ['dart', 'jelly', 'carrier', 'derelict', 'silo']) {
+    assert.equal(encounterVariants(id, {}), encounterVariants(id, {}), `${id}: built again`);
+    assert.ok(Object.isFrozen(encounterVariants(id, {})) && encounterVariants(id, {}).every(Object.isFrozen), `${id}: can be changed`);
+  }
+  assert.equal(encounterVariants('dart', { dart: 1 }), encounterVariants('dart', { dart: 7 }), 'built again for another count');
+  assert.notEqual(encounterVariants('dart', { dart: 1 }), encounterVariants('dart', {}));
 });

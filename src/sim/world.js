@@ -61,7 +61,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
-  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
+  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'wingIn', 'wingOut', 'wingLeaving', 'wingDown',
@@ -427,6 +427,15 @@ const _hostile = []; // the enemy missiles, mines, eggs and globs live this step
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+/**
+ * The kinds of a surface's required targets in sector `sector`, `creatures` when its mix has some: generators and
+ * flak guns, hives among creatures, and missile batteries and beam towers from the sectors they stand guard from.
+ */
+export const targetKinds = (sector, creatures) => [
+  'generator', 'flak', ...(creatures ? ['hive'] : []),
+  ...['battery', 'beamtower'].filter((role) => sector >= GUARD_FROM[role]),
+];
 
 function randomUnit(rng, out) {
   const z = rng.range(-1, 1), a = rng.range(0, Math.PI * 2), s = Math.sqrt(1 - z * z);
@@ -940,16 +949,12 @@ export function createSim({
 
   /**
    * The ground of a surface in a run, from `r`: the roles of its required targets, clamp(3 + ⌈sector / 3⌉, 4,
-   * MAX_TARGETS) of them (generators and flak guns in turn, hives where the sector's mix has creatures, and missile
-   * batteries and beam towers from the sectors they stand guard from), and how
-   * many mimics lie dormant on it (one or two where the mix has mimics). The mix is the surface's (see surfaceMix).
+   * MAX_TARGETS) of them (targetKinds in turn), and how many mimics lie dormant on it (one or two where the mix has
+   * mimics). The mix is the surface's (see surfaceMix).
    */
   function groundRoles(r) {
     const mix = surfaceMix(sector.number, plan.environment, surface.biome).map(([role]) => role);
-    const kinds = [
-      'generator', 'flak', ...(mix.some(isCreature) ? ['hive'] : []),
-      ...['battery', 'beamtower'].filter((role) => sector.number >= GUARD_FROM[role]),
-    ];
+    const kinds = targetKinds(sector.number, mix.some(isCreature));
     const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(sector.number / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     return { roles, mimics: mix.includes('mimic') ? r.int(1, 2) : 0 };
@@ -3166,6 +3171,7 @@ export function createSim({
   /** The one-off actions an enemy's controls can ask for (`act`). */
   const ACTS = {
     cue: (ship) => emit({ type: 'snipe', id: ship.id, pos: ship.flight.position.clone() }),
+    shoalRun: (ship) => emit({ type: 'shoalRun', id: ship.id, pos: ship.flight.position.clone() }),
     snipe: fireSnipe,
     mine: layEnemyMine,
     launch: launchEnemyMissiles,
@@ -3192,7 +3198,7 @@ export function createSim({
       if (spores > 0) broods.push({ ship: ship.parts.findLast((p) => p.role === 'coil'), role: 'spore', count: spores }); // shed from its tail at the next hatch
     },
     brood: (ship) => {
-      if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: 'spore', count: 1, sent: true });
+      if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },
     pulse: (ship) => {
       sim.rings.push({ center: ship.flight.position.clone(), r: 0, hit: false });
@@ -3384,14 +3390,25 @@ export function createSim({
     broods.length = 0;
   }
 
-  /** Each enemy is warded by the first live, unstunned shield drone within WARD_RADIUS of it, if any. */
+  /**
+   * Each enemy is warded by the first live, unstunned shield drone within WARD_RADIUS of it, if any. A drone that
+   * starts to shelter some (none the step before) sends a `ward`.
+   */
   function ward() {
     for (const e of sim.enemies) e.wardedBy = null;
     for (const d of sim.enemies) {
-      if (d.role !== 'shielder' || !d.alive || d.stun > 0) continue;
-      for (const e of sim.enemies) {
-        if (e !== d && e.alive && !e.hidden && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) e.wardedBy = d.id;
+      if (d.role !== 'shielder') continue;
+      let sheltered = 0;
+      if (d.alive && d.stun <= 0) {
+        for (const e of sim.enemies) {
+          if (e !== d && e.alive && !e.hidden && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) {
+            e.wardedBy = d.id;
+            sheltered++;
+          }
+        }
       }
+      if (sheltered > 0 && !d.ai.warding) emit({ type: 'ward', id: d.id, pos: d.flight.position.clone() });
+      d.ai.warding = sheltered > 0;
     }
   }
 

@@ -125,3 +125,30 @@ test('no WebGL leaves a working, empty preview', () => {
   });
   assert.deepEqual(preview.project([[0, 0, 0], [1, 0, 0]]), [null, null]);
 });
+
+test('a pane collapsed to nothing is not shown: its show waits, then goes on when it has a size again', () => {
+  const frames = [];
+  globalThis.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.window ??= { devicePixelRatio: 1 };
+  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, render() { renderer.drawn++; }, compile() {}, drawn: 0 };
+  const preview = createPreview({ makeRenderer: () => renderer });
+  const stepped = [];
+  preview.play(() => ({ scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), frame: (dt) => stepped.push(dt), dispose() {} }));
+  preview.resize(400, 300);
+  preview.start();
+  let now = performance.now();
+  const tick = () => { now += 16; frames.shift()(now); };
+  tick();
+  assert.ok(stepped.at(-1) > 0, 'a shown show did not step');
+  preview.resize(0, 0);
+  const steps = stepped.length, draws = renderer.drawn;
+  tick();
+  tick();
+  assert.equal(stepped.length, steps, 'a collapsed show stepped unseen');
+  assert.equal(renderer.drawn, draws, 'a collapsed preview drew');
+  preview.resize(400, 300);
+  tick();
+  assert.ok(stepped.at(-1) > 0, 'the show did not go on once shown again');
+  preview.stop();
+});

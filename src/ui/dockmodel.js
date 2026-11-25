@@ -140,26 +140,32 @@ export function pinLayout(points, width, height) {
 }
 
 /** How many of encounter `id` the record `defeated` holds (0 for any other id). */
-const timesDefeated = (defeated, id) => (Object.hasOwn(defeated, id) && defeated[id] > 0 ? defeated[id] : 0);
+export const timesDefeated = (defeated, id) => (Object.hasOwn(defeated, id) && defeated[id] > 0 ? defeated[id] : 0);
 
 /**
  * The Encounters tab's tiles by section: one you have defeated shows its name and how many you have destroyed; one
- * you have not is `???` and carries nothing else, so a locked tile gives nothing away.
+ * you have not is `???` and carries nothing else, so a locked tile gives nothing away. `spoken` is what a screen
+ * reader says for it.
  */
 export function encounterTiles(defeated) {
   return ENCOUNTER_SECTIONS.map(({ title, ids }) => ({
     title,
     tiles: ids.map((id) => {
       const count = timesDefeated(defeated, id);
-      return count ? { id, locked: false, label: encounterFacts(id).name, count } : { id, locked: true, label: '???' };
+      if (!count) return { id, locked: true, label: '???', spoken: 'Locked: not yet destroyed' };
+      const { name } = encounterFacts(id);
+      return { id, locked: false, label: name, count, spoken: `${name}: destroyed ${count === 1 ? 'once' : `${count} times`}` };
     }),
   }));
 }
 
-/** An entry's Found line (`f` from encounterFacts): its places, from which sector (a boss's names its own), and its elites'. */
+/**
+ * An entry's Found line (`f` from encounterFacts): from which sector it is first met (a boss's place names its own),
+ * then its places (one met later names its own sector), and its elites'.
+ */
 export function foundLine(f) {
-  const from = f.found.from > 1 && f.section !== 'Bosses' ? ` · from sector ${f.found.from}` : '';
-  return `${f.found.places.join(' · ')}${from}${f.elite ? ` · Elites from sector ${f.elite.from}` : ''}`;
+  const from = f.found.from > 1 && f.section !== 'Bosses' ? `From sector ${f.found.from}: ` : '';
+  return `${from}${f.found.places.join(' · ')}${f.elite ? ` · Elites from sector ${f.elite.from}` : ''}`;
 }
 
 /** An entry's colour chip (`f` from encounterFacts): its lights' name and meaning, and the colour as CSS. Null with none. */

@@ -60,27 +60,6 @@ it), and add new deferred findings here in the PR that defers them.
   wiring (`water.setQuality`/`setTime`, `detail.setTime`, lava's material) is untested; `noticeClock` has no notice →
   '' → same notice case.
 
-## Encounters (PR #37)
-
-- Some entry facts are hand-written copies of the game's numbers: flak "standing guard from sector 4" (sites.js's
-  inline `sector < 4`), the ground targets (world.js's `groundRoles` kinds), the spore's and mimic's places, and
-  numbers in the prose (packs of three, a quarter of the damage, half of every hit). Export `FLAK_FROM` and the
-  ground target kinds and derive them; pin the flak sector with a test.
-- Flak's Found line reads two different "from sector" values (its guard sector and the planet sector).
-- Tile accessibility: locked tiles are disabled buttons named "???" (make them non-interactive with an
-  `aria-label`), a defeated tile reads "Dart×12" (add an `aria-label`), choosing a tile announces nothing (polite
-  live region or `aria-controls`), the ×1 hits and "???" are low contrast, and "strong" green is a literal
-  (`--strong` token).
-- With no WebGL or a lost context, the pane note says "Ship view unavailable" on an enemy's entry.
-- Mid-run, main.js hands the dock a made-up progress record (`{ ...progress, defeated: … }`); pass the run's
-  defeats as their own `open()` option.
-- Stale words: main.js's dock comment (Shop and Loadout only, Loadout mid-run), the README's "Loadout tab (also on
-  the pause screen)" (Encounters is too, and counts the run so far), the reflowed comments in preview.js's header
-  and JSDoc, and progress.js's overlong header line.
-- `defeatedCount` (dock.js) and `timesDefeated` (dockmodel.js) are one helper twice.
-- Test gaps: a rammer hitting the player and a popped spore are not counted (only a withering spore is tested);
-  the locked tile's DOM is not tested (only its model).
-
 ## Surfaces: sites and landmarks (PRs #26, #27)
 
 - Every site shares one `polygonOffset` material, so the paving and the structures share one depth bias.
@@ -144,21 +123,6 @@ it), and add new deferred findings here in the PR that defers them.
 - Balance, for the owner: the step into sector 6 is 29% for a maxed ship (a bigger fourth wave and the first lone elite at 45%), in the sectors the curve leaves as they are, beside the steep step at sector 4 the design already notes.
 - Balance, for the owner: past sector 16 a nebula's mix has no darts or strafers (creatures at 1.5× fill their room); darts come only from picks past a creature's wave cap.
 
-## Encounters, part 1
-
-- No test drives the dock's DOM, so neither scroll rule is guarded: the body's scroll kept on a tile click, and the
-  card's box back at its top only for a new entry (both checked in the browser only). The spec's PR 1 asks for the
-  first; it needs a small DOM stand-in for dock.js that the tests do not have yet.
-- The variant bar is one polite live region holding the arrows, rebuilt on every render (tile clicks, preview
-  redraws), so a screen reader may announce it again each time. Keep one live span for the label and set its text
-  only when it changes.
-- `bossCombos` files designs by position, from the kinds of the last look it scanned: a hull design that mounted
-  other part kinds, or in another order, would put designs in the wrong slots without an error. It stops early once
-  every combination of the designs seen after 32 looks has one, so a design first seen later would be missed; and
-  the test's product check is worked out from the variants under test (only the hard-coded counts are outside it).
-- `variantsOf` (dock.js) rebuilds the list up to three times a render, each re-running `planShip` for a role's
-  designs; cache it per entry and elite count.
-
 ## Consumables, part 2
 - The warp shop's layout either side of the 1100 px stacking point is not yet checked in the browser (its look and
   the refused offers' dimming are, at 1024 px).
@@ -172,27 +136,17 @@ it), and add new deferred findings here in the PR that defers them.
   the barbshell flies unperched for the rest of the loop.
 - The stand-in rarely lands hits on fast fliers (in 40 s: a strafer 4, a veilwing 2). The show still reads, since
   the act is theirs, but a lead on its aim would make the exchange two-sided.
-- The act test still counts a needlefin shoal's run and a shield drone's ward by their state, since neither sends
-  an event; an event for each would let the test read the event stream alone.
 - The beam tower takes the stand-in to its floor at about 16 s with its real beam. Nothing breaks (the floor holds),
   but its show spends its last 24 s at the floor; a shorter pass under the beam, or a loop sized per entry, would fix it.
 
 ## Encounters, part 3
 
-- The game's breach marks face the camera of the frame before (they are synced before the chase camera moves), as they
-  did before the actors were cut out of the view; the split kept it, to stay a move of code. Moving `marks.sync` into
-  `actors.draw` would face them to this frame's camera.
-- No test drives the dock's DOM, so the phase stepper (its buttons, its reset on a new entry, its row hidden for
-  anything but a boss) is checked in the browser only, like the scroll rules in part 1.
 - The frame costs were read with the browser pane hidden, at a pumped 60 frames a second: CPU time only. The dock's
   real frame rate on a visible pane, and the GPU's time for the ringfort's 64 draw calls, are not yet measured.
-- The show's camera allocates every frame (`membersOf`, `sphereOf`, the held keys, a clone of the target), where
-  `actors.js` and `view.js` allocate nothing a frame. Reused entries and vectors would take it off the collector.
-- The rammer's glow and the needlefins' pose-only entries are still branches in `actors.js`'s ship loop and `addShip`
-  rather than `LOOKS` entries (moved as they were). Folding them in would leave `LOOKS` the one place a role's look
-  lives.
-- The preview's `resize` ignores a zero size, so a pane collapsed to nothing keeps its last size and a show keeps
-  stepping unseen until the dock closes or the tab changes. Treat a zero size as not shown.
+- The needlefins' pose-only entry is still a branch in `actors.js`'s `addShip` (the rammer's glow is a `LOOKS` entry
+  now). `LOOKS` holds how a role moves and glows each frame; a needlefin's is how it is built (no mesh of its own, the
+  fins drawn as one by `createFins`), so folding it in means giving `LOOKS` entries a build as well as a frame. The
+  owner to decide whether `LOOKS` should be the one place for both.
 - A show's restage costs one frame about 28 ms in the browser (no shader compiles: those are kept across it), most
   of it `createActors` building its effect pools afresh (8-10 ms in node). Every 40 s, and a few seconds after a
   rammer, spore, derelict or row ends. Keeping the pools across a restage, or staging over two frames, would hide it.
@@ -344,3 +298,13 @@ it), and add new deferred findings here in the PR that defers them.
 ## Consumables bar
 - `addOne` (consumables.js) trusts its documented precondition: called for a kind not carried with every kind slot taken and none out, it writes `carry[-1]`. Both callers check `carryRefusal` first, so it cannot happen today; a throw there would catch a future caller that skips the check.
 - Not checked in the browser: the warp shop strip with a kind at 0 (its "held 0" and a purchase that takes an out kind's place). The bar itself was checked in play: greyed kinds at ×0 from launch, after every use and into the next sector, and a pickup re-selecting.
+
+## Encounters backlog batch
+
+- A spore's Found line names a dying jelly and hives, but not the leviathan's tail (it sheds spores as it charges in
+  its last phase) or the ovarch's egg clutches (they hatch into spores). Both come from code paths, not data, so
+  deriving them needs a field like the hive's `sends`.
+- `--hud-dim` (about 2.3:1 on the void) still colours text across the HUD and the dock: section labels, the phase
+  label, card headings, notes. The Encounters tab's ×1 hits and ??? moved to `--hud-soft`; the rest would too.
+- The dock's DOM tests (`tests/dockdom.test.js`, on `tests/domkit.js`) cover the Encounters tab only; the Shop's and
+  Loadout's clicks, the tab bar's arrow keys and the variant arrows' keys are still checked in the browser only.

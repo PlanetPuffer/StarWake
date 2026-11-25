@@ -3,24 +3,41 @@
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
 import { createRng } from '../core/rng.js';
 import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
 import { planShip } from '../gen/shipplan.js';
 import { GUARD_FROM, LAYOUTS, STRUCTURES } from '../gen/sites.js';
-import { ROLE_STATS } from './ai.js';
+import { ROLE_STATS, SHOAL_SIZE } from './ai.js';
 import { bossParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { ACE_ROLES, ELITE_FROM, PLANET_FROM, bossPool, roleMix } from './run.js';
+import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
-import { POINTS, rockHp } from './world.js';
+import { POINTS, WARD_FACTOR, rockHp, targetKinds } from './world.js';
 import { SATELLITE_COUNTS, SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { HOSTILE_RANGE, RELAY_FROM, TENDER_FIELDS, TENDER_FROM } from './hostiles.js';
+
+/** A count as the prose writes it. */
+export function countWords(n) {
+  const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  if (!Number.isInteger(n) || !words[n]) throw new Error(`no words for ${n}`);
+  return words[n];
+}
+
+/** A share as the prose writes it ("a quarter of the damage"). */
+export function shareWords(x) {
+  const words = { 0.25: 'a quarter', 0.5: 'half', 0.75: 'three quarters' };
+  if (!Object.hasOwn(words, x)) throw new Error(`no words for ${x}`);
+  return words[x];
+}
+
+const COIL_PASS = shareWords(ROLE_STATS.coil.relay);
 
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
 const ENTRIES = {
   dart: {
-    name: 'Dart', description: 'Raider fighters that come in packs of three. They dive in, fire a burst, then break away and swing round for another pass.',
+    name: 'Dart', description: `Raider fighters that come in packs of ${countWords(DART_PACK)}. They dive in, fire a burst, then break away and swing round for another pass.`,
     tip: 'Light ships take extra from energy weapons. Catch them as they swing back round.',
   },
   strafer: {
@@ -44,7 +61,7 @@ const ENTRIES = {
     tip: 'Close in on it. Flares fly out and meet its missiles.',
   },
   shielder: {
-    name: 'Shield drone', description: 'Shelters the ships around it: while it lives they take a quarter of the damage.',
+    name: 'Shield drone', description: `Shelters the ships around it: while it lives they take ${shareWords(WARD_FACTOR)} of the damage.`,
     tip: 'Kill the drone first, then its friends.',
   },
   gunboat: {
@@ -76,7 +93,7 @@ const ENTRIES = {
     tip: 'Hit it while it is open, kinetic best. A penetration missile\'s breach lets your fire through the closed shell, and flares set its barbs off.',
   },
   needlefin: {
-    name: 'Needlefin', description: 'Small, quick, silver-finned creatures that fly as one shoal of six. The shoal circles you, bunches into a ball, then streams through you in a line: each fin that touches you nips and flies on.',
+    name: 'Needlefin', description: `Small, quick, silver-finned creatures that fly as one shoal of ${countWords(SHOAL_SIZE)}. The shoal circles you, bunches into a ball, then streams through you in a line: each fin that touches you nips and flies on.`,
     tip: 'The ball tightens and its fins glint together just before the run. Scatter or flak into the ball, or throw flares as they run: each flare meets and burns a fin.',
   },
   derelict: {
@@ -149,7 +166,7 @@ const ENTRIES = {
   },
   leviathan: {
     name: 'Leviathan', description: 'A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it. It charges where you are going, spits fans of slow acid globs, and leaves a trail of acid cloud behind its head; its body hurts to fly into. Nearly broken, it coils round you between charges, its head, body and fresh cloud sweeping round you.',
-    tip: 'Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes half to the head. Fight it from the side: turn across its charge and boost, shoot its globs down, and stay out of its wake. When it starts to coil, break away early.',
+    tip: `Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes ${COIL_PASS} to the head. Fight it from the side: turn across its charge and boost, shoot its globs down, and stay out of its wake. When it starts to coil, break away early.`,
   },
   ringfort: {
     name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. A flak cannon in each cap of its core lobs shells that burst where you are heading. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Come inside its rings and its core pulses you back out. Hurt, its rings turn faster and its guns fire faster; nearly broken, the rings lock and its core sows mines.',
@@ -168,24 +185,12 @@ const ENTRIES = {
   hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters. Destroying it tears into the hull." },
   vent: { name: 'Vent', description: "A weak point on the dreadnought's hull. Destroying it tears into the hull." },
   broadside: { name: 'Broadside battery', description: "A gun casemate low on the dreadnought's flank. It fires volleys at you while you are off its side of the ship. Destroying it silences it, but does not tear into the hull." },
-  coil: { name: 'Body', description: "The leviathan's trailing segments. They never break, but half of every hit passes to the head, and flying into one hurts." },
+  coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
   node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
 };
 
 export const CLASS_NAMES = Object.freeze({ light: 'Light ship', armoured: 'Armoured', creature: 'Creature', structure: 'Structure' });
 const LAYOUT_NAMES = { outpost: 'Outposts', camp: 'Mining camps', nest: 'Nests round hives' };
-const guarding = (id) => `Outposts, camps and nests, standing guard from sector ${GUARD_FROM[id]}`;
-/** Where each ground role stands, and the sector it is first met from. */
-const GROUND_PLACES = {
-  generator: { from: PLANET_FROM, places: ['Planet surfaces, as a target'] },
-  flak: { from: PLANET_FROM, places: ['Planet surfaces, as a target', guarding('flak')] },
-  hive: { from: PLANET_FROM, places: ['Planet surfaces where creatures live, as a target'] },
-  battery: { from: GUARD_FROM.battery, places: [`Planet surfaces, as a target from sector ${GUARD_FROM.battery}`, guarding('battery')] },
-  beamtower: { from: GUARD_FROM.beamtower, places: [`Planet surfaces, as a target from sector ${GUARD_FROM.beamtower}`, guarding('beamtower')] },
-  mortar: { from: GUARD_FROM.mortar, places: [guarding('mortar')] },
-  pointdef: { from: GUARD_FROM.pointdef, places: [guarding('pointdef')] },
-  radar: { from: GUARD_FROM.radar, places: [guarding('radar')] },
-};
 const LAST_SECTOR = 12; // how far ahead "where found" looks for an encounter's first sector
 
 /** What an enemy of role `id` (or a structure of that kind) is to the player's weapons, and what it pays. */
@@ -207,10 +212,39 @@ const weaknessesOf = ({ shield, class: cls, relay }) => (relay === 0 ? [] : [...
 
 const sectorsWhere = (test) => Array.from({ length: LAST_SECTOR }, (_, i) => i + 1).filter(test);
 
+/**
+ * Places, each `{ from, text }`, as an entry's `found`: the first sector any is met from, and each place's text, naming
+ * its own sector when that is later (see foundLine).
+ */
+function placesFrom(list) {
+  const from = Math.min(...list.map((p) => p.from));
+  return { from, places: list.map((p) => (p.from > from ? `${p.text} from sector ${p.from}` : p.text)) };
+}
+
+const planetSectors = (test) => sectorsWhere((s) => s >= PLANET_FROM && test(s));
+
+/**
+ * Where a ground role or structure stands: as a surface's target (targetKinds; where creatures live, if only there),
+ * on guard at the sites (GUARD_FROM), and in the sites' layouts.
+ */
+function groundPlaces(id) {
+  const list = [];
+  const target = planetSectors((s) => targetKinds(s, true).includes(id));
+  if (target.length) {
+    const anywhere = planetSectors((s) => targetKinds(s, false).includes(id)).length > 0;
+    list.push({ from: target[0], text: anywhere ? 'Planet surfaces, as a target' : 'Planet surfaces where creatures live, as a target' });
+  }
+  if (Object.hasOwn(GUARD_FROM, id)) list.push({ from: Math.max(PLANET_FROM, GUARD_FROM[id]), text: 'Outposts, camps and nests, standing guard' });
+  for (const [name, l] of Object.entries(LAYOUTS)) {
+    if ([...l.pieces, ...l.rows].some(([kind]) => kind === id)) list.push({ from: PLANET_FROM, text: `${LAYOUT_NAMES[name]} on planet surfaces` });
+  }
+  return placesFrom(list);
+}
+
 /** Where an encounter in `section` is met, and from which sector. */
 function foundOf(id, section) {
-  if (id === 'relay') return { from: RELAY_FROM, places: [`Any space sector from sector ${RELAY_FROM}, in about a third of them`, `Standing ${HOSTILE_RANGE.relay.join('–')} from where you arrive`] };
-  if (id === 'tender') return { from: TENDER_FROM, places: [`In ${TENDER_FIELDS.map((e) => ENVIRONMENT_NAMES[e].toLowerCase()).join(' and ')} sectors from sector ${TENDER_FROM}, about a quarter of those without a relay`, 'Out where the fight passes, nearer than a relay stands'] };
+  if (id === 'relay') return { from: RELAY_FROM, places: ['Any space sector, in about a third of them', `Standing ${HOSTILE_RANGE.relay.join('–')} from where you arrive`] };
+  if (id === 'tender') return { from: TENDER_FROM, places: [`In ${TENDER_FIELDS.map((e) => ENVIRONMENT_NAMES[e].toLowerCase()).join(' and ')} sectors, about a quarter of those without a relay`, 'Out where the fight passes, nearer than a relay stands'] };
   if (section === 'Satellites') {
     const byCount = Object.keys(SATELLITE_COUNTS).sort((a, b) => SATELLITE_COUNTS[b][1] - SATELLITE_COUNTS[a][1]);
     return { from: 1, places: ['Every environment', `Most in a ${ENVIRONMENT_NAMES[byCount[0]].toLowerCase()}, fewest in a ${ENVIRONMENT_NAMES[byCount.at(-1)].toLowerCase()}`, 'Twice as many in a salvage field'] };
@@ -219,20 +253,26 @@ function foundOf(id, section) {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
     return { from, places: [from === 1 ? 'The boss of any sector, drawn for each run' : `The boss of any sector from ${from}, drawn for each run`] };
   }
-  if (section === 'Ground') {
-    if (Object.hasOwn(GROUND_PLACES, id)) return { ...GROUND_PLACES[id] };
-    const layouts = Object.entries(LAYOUTS).filter(([, l]) => [...l.pieces, ...l.rows].some(([kind]) => kind === id));
-    return { from: PLANET_FROM, places: layouts.map(([name]) => `${LAYOUT_NAMES[name]} on planet surfaces`) };
-  }
+  if (section === 'Ground') return groundPlaces(id);
   if (id === 'spore') {
     const parents = Object.keys(ROLE_STATS).filter((role) => ROLE_STATS[role].brood === id);
-    return { from: foundOf(parents[0], 'Creatures').from, places: [...parents.map((role) => `Burst from a dying ${ENTRIES[role].name.toLowerCase()}`), 'Sent by hives'] };
+    const senders = Object.keys(ROLE_STATS).filter((role) => ROLE_STATS[role].sends === id);
+    return placesFrom([
+      ...parents.map((role) => ({ from: foundOf(role, 'Creatures').from, text: `Burst from a dying ${ENTRIES[role].name.toLowerCase()}` })),
+      ...senders.map((role) => ({ from: foundOf(role, 'Ground').from, text: `Sent by ${ENTRIES[role].name.toLowerCase()}s` })),
+    ]);
   }
   const firstIn = (env) => sectorsWhere((s) => roleMix(s, env).some(([role]) => role === id))[0];
   const envs = ENVIRONMENTS.filter((env) => firstIn(env) !== undefined);
   const from = Math.min(...envs.map(firstIn));
   if (section === 'Ships') return { from, places: envs.length === ENVIRONMENTS.length ? ['Every environment'] : envs.map((e) => ENVIRONMENT_NAMES[e]) };
-  return { from, places: [...envs.map((e) => ENVIRONMENT_NAMES[e]), ...(id === 'mimic' ? ['Lying dormant on planet surfaces'] : [])] };
+  // A mimic lies dormant on a surface whose mix has mimics (see world.js's groundRoles; surfaceMix keeps creatures off
+  // a city).
+  const dormant = id === 'mimic' ? planetSectors((s) => ENVIRONMENTS.some((env) => BIOMES.some((b) => surfaceMix(s, env, b).some(([role]) => role === id)))) : [];
+  return {
+    from,
+    places: [...envs.map((e) => ENVIRONMENT_NAMES[e]), ...(dormant.length ? [dormant[0] > from ? `Lying dormant on planet surfaces from sector ${dormant[0]}` : 'Lying dormant on planet surfaces'] : [])],
+  };
 }
 
 /** `ids` by item name, lower case but for a name in capitals (EMP), as "a, b or c". */

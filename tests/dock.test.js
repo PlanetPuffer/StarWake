@@ -86,15 +86,15 @@ test('a locked tile gives nothing away', () => {
   assert.deepEqual(sections.map((s) => s.title), ['Ships', 'Creatures', 'Satellites', 'Ground', 'Bosses']);
   const tiles = sections.flatMap((s) => s.tiles);
   assert.equal(tiles.length, 35);
-  for (const t of tiles) assert.deepEqual(t, { id: t.id, locked: true, label: '???' });
+  for (const t of tiles) assert.deepEqual(t, { id: t.id, locked: true, label: '???', spoken: 'Locked: not yet destroyed' });
   const text = JSON.stringify(sections);
   for (const id of ENCOUNTER_IDS) assert.ok(!text.includes(encounterFacts(id).name), `${id}'s name shows while locked`);
 });
 
 test('a defeated tile shows its name and how many were destroyed', () => {
   const tiles = encounterTiles({ dart: 12, silo: 1 }).flatMap((s) => s.tiles);
-  assert.deepEqual(tiles.find((t) => t.id === 'dart'), { id: 'dart', locked: false, label: 'Dart', count: 12 });
-  assert.deepEqual(tiles.find((t) => t.id === 'silo'), { id: 'silo', locked: false, label: 'Silo', count: 1 });
+  assert.deepEqual(tiles.find((t) => t.id === 'dart'), { id: 'dart', locked: false, label: 'Dart', count: 12, spoken: 'Dart: destroyed 12 times' });
+  assert.deepEqual(tiles.find((t) => t.id === 'silo'), { id: 'silo', locked: false, label: 'Silo', count: 1, spoken: 'Silo: destroyed once' });
   assert.equal(tiles.filter((t) => !t.locked).length, 2);
 });
 

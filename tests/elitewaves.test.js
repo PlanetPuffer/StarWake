@@ -281,7 +281,7 @@ test('the Found line names where elites join a kit role', () => {
   assert.match(foundLine(encounterFacts('strafer')), / · Elites from sector 4$/);
   assert.doesNotMatch(foundLine(encounterFacts('jelly')), /Elites/);
   assert.equal(foundLine(encounterFacts('carrier')), 'The boss of any sector, drawn for each run');
-  assert.equal(foundLine(encounterFacts('jelly')), 'Star corona · Nebula · from sector 2');
+  assert.equal(foundLine(encounterFacts('jelly')), 'From sector 2: Star corona · Nebula');
 });
 
 /** The damage per second `role` deals to a still player with a huge hull over `seconds` (60: a secondary has time to recharge; kitted with `kit`, if any). */

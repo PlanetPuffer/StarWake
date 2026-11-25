@@ -28,7 +28,7 @@ function step(sim, actors) {
 
 /** One frame: the actors synced and drawn; the events they drained. */
 function frame(actors, time, alpha = 1) {
-  const events = actors.sync(DT, alpha, time, camera);
+  const events = actors.sync(DT, alpha, time);
   actors.draw(DT, camera, 800);
   return events;
 }
@@ -209,5 +209,24 @@ test("a nova elite's rim flickers only while its armed shield is low and still u
   assert.equal(flicker(0.2 * d.shieldMax), true, 'low');
   assert.equal(flicker(0), false, 'broken');
   assert.equal(flicker(0.2 * d.shieldMax, false), false, 'spent');
+  actors.dispose();
+});
+
+test("a breach's mark faces the camera the frame is drawn through, not the one before it moved", async () => {
+  const { applyBreach } = await import('../src/sim/breach.js');
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  const dart = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new THREE.Vector3(0, 0, -200)));
+  applyBreach(dart.breach, 1.5, sim.time, false);
+  step(sim, actors);
+  const placed = new THREE.PerspectiveCamera(); // the camera as it is placed for the frame, after the sync
+  actors.sync(DT, 1, sim.time);
+  placed.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 1.2);
+  actors.draw(DT, placed, 800);
+  const rings = [];
+  root.traverse((o) => { if (o.isLineLoop && o.visible) rings.push(o); });
+  assert.equal(rings.length, 1);
+  assert.ok(rings[0].quaternion.angleTo(placed.quaternion) < 1e-9, 'the mark faces the camera as it was');
   actors.dispose();
 });

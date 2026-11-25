@@ -476,8 +476,8 @@ The show's sim, in node only. `src/sim/show.js` (`stageShow`, `OPENING`, `SHOW_L
 - **What the tests count as an act,** always the encounter's own (its role's ships, or a boss's parts; never a
   shield drone's darts or a launched fighter): an event of its weapons, launches and contacts (the list in
   `tests/show.test.js`) sent by its id or starting at it; a launch, a spawn whose parent it is (a hive's spores); it
-  showing itself (a veilwing unveiling); a needlefin shoal's run and a shield drone's ward, which have no event of
-  their own; for an encounter with no weapon (generator, radar, relay, mast, silo), the stand-in's hits on it; for one
+  showing itself (a veilwing unveiling); a needlefin shoal's run and a shield drone's ward (their `shoalRun` and
+  `ward` events); for an encounter with no weapon (generator, radar, relay, mast, silo), the stand-in's hits on it; for one
   whose act is to die (rammer, spore, tank, pod, derelict), its death. A hit on the stand-in is not counted: it may be
   the ground's or a rock's.
 

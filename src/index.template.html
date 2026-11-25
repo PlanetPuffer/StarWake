@@ -10,6 +10,10 @@
   --ink: #e6edf7;
   --hud: #9fe2ff;
   --hud-dim: rgba(159, 226, 255, 0.32);
+  /* the HUD's cyan dimmed, but still readable as text (over 4.5:1 on the void) */
+  --hud-soft: rgba(159, 226, 255, 0.62);
+  /* a kind of damage strong against a layer (the Encounters tab); --danger for one weak against it */
+  --strong: #8dffb0;
   --shield: #5fb2ff;
   --hull: #ffb24a;
   --boost: #c4a2ff;
@@ -412,7 +416,7 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .enc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
 .enc-tile { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 8px 10px; text-align: left; letter-spacing: normal; text-transform: none; border-color: var(--accent-dim); background: var(--accent-wash); }
 .enc-tile[aria-pressed="true"] { color: var(--void); background: var(--accent); border-color: var(--accent); }
-.enc-tile.locked { justify-content: center; color: var(--hud-dim); background: none; border-style: dashed; border-color: rgba(159, 226, 255, 0.16); font: 600 13px var(--font-mono); letter-spacing: 0.3em; cursor: default; }
+.enc-tile.locked { justify-content: center; color: var(--hud-soft); background: none; border: 1px dashed rgba(159, 226, 255, 0.16); font: 600 13px var(--font-mono); letter-spacing: 0.3em; }
 .enc-tile-name { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .enc-tile-count { font: 11px var(--font-mono); opacity: 0.75; }
 .enc-entry { padding: 14px 16px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
@@ -432,8 +436,8 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .enc-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; }
 .enc-stat-value { font: 14px var(--font-mono); color: var(--ink); }
 .enc-layer-name { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); }
-.enc-hit { font: 11px var(--font-mono); color: var(--hud-dim); }
-.enc-hit.strong { color: #8dffb0; }
+.enc-hit { font: 11px var(--font-mono); color: var(--hud-soft); }
+.enc-hit.strong { color: var(--strong); }
 .enc-hit.weak { color: var(--danger); }
 .enc-kinds { display: grid; gap: 2px; margin-top: 8px; }
 .enc-kind { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; margin: 0; font: 11px/1.5 var(--font-mono); color: var(--ink); opacity: 0.75; }
