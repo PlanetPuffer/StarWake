@@ -111,6 +111,23 @@ test('formations stand where the ground suggests', () => {
   }
 });
 
+test("a sea-stack line's stacks stand 35 to 40 apart along it (or a whole number of steps, past a spot no stack could take)", () => {
+  let lines = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    for (const f of formationsOf(all(createProps(terrain('ocean', seed), seed, []))).filter((g) => g.anchor.group === 'sea-stack line')) {
+      lines++;
+      const far = f.pieces.reduce((a, b) => (Math.hypot(b.x - f.anchor.x, b.z - f.anchor.z) > Math.hypot(a.x - f.anchor.x, a.z - f.anchor.z) ? b : a));
+      const d = Math.hypot(far.x - f.anchor.x, far.z - f.anchor.z), ux = (far.x - f.anchor.x) / d, uz = (far.z - f.anchor.z) / d;
+      const along = f.pieces.map((p) => (p.x - f.anchor.x) * ux + (p.z - f.anchor.z) * uz).sort((a, b) => a - b);
+      for (let k = 1; k < along.length; k++) {
+        const gap = along[k] - along[k - 1], steps = Math.max(1, Math.round(gap / 37.5));
+        assert.ok(gap >= 35 * steps - 1e-6 && gap <= 40 * steps + 1e-6, `seed ${seed}: neighbours ${gap.toFixed(1)} apart along the line`);
+      }
+    }
+  }
+  assert.ok(lines >= 10, `only ${lines} lines`);
+});
+
 test('the great arch: at most two a map, often none, thick-legged', () => {
   const counts = [];
   for (let seed = 1; seed <= 20; seed++) {
@@ -136,10 +153,24 @@ test("no piece of a formation stands inside another's footprint", () => {
   }
 });
 
-test('no two pieces share proportions', () => {
+test('every piece draws its own proportions: each kind ranges widely over a map, and no formation is scaled copies', () => {
+  const aspect = (p) => p.height / p.size;
   for (const biome of WILDS) {
-    const keys = all(createProps(terrain(biome), 7, [])).filter((p) => p.big).map((p) => `${p.shape} ${p.size.toFixed(2)} ${p.height.toFixed(2)}`);
-    assert.equal(new Set(keys).size, keys.length, biome);
+    for (const seed of [7, 8]) {
+      const fs = formationsOf(all(createProps(terrain(biome, seed), seed, [])));
+      const kinds = Map.groupBy(fs.flatMap((f) => f.pieces), (p) => p.kind);
+      for (const [kind, pieces] of kinds) {
+        if (pieces.length < 6) continue;
+        const a = pieces.map(aspect), mean = a.reduce((s, v) => s + v, 0) / a.length;
+        const cv = Math.sqrt(a.reduce((s, v) => s + (v - mean) ** 2, 0) / a.length) / mean;
+        assert.ok(cv >= 0.1, `${biome} seed ${seed}: ${pieces.length} ${kind}s keep one height for their size (spread ${(cv * 100).toFixed(1)}%)`);
+      }
+      for (const f of fs) {
+        const a = f.pieces.filter((p) => p.role === 'satellite').map(aspect);
+        if (a.length < 3) continue;
+        assert.ok(Math.max(...a) / Math.min(...a) >= 1.01, `${biome} seed ${seed}: a ${f.anchor.group}'s ${a.length} satellites are scaled copies`);
+      }
+    }
   }
 });
 

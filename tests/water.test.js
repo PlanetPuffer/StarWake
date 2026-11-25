@@ -18,6 +18,13 @@ test('the water is its own shader: fogged, transparent, with time, sun, sky and 
   assert.equal(w.material.uniforms.uFine.value, 1);
 });
 
+test('the shader reads its time and quality: the ripples drift with uTime, and the fine ones come only with uFine', () => {
+  const { fragmentShader } = water().material;
+  const body = fragmentShader.slice(fragmentShader.indexOf('#include <fog_pars_fragment>')); // past the declarations
+  assert.match(body, /wnoise\(p \/ period \+ drift \* uTime\)/, 'the ripples stand still');
+  assert.match(body, /if \(uFine > 0\.5\) h \+= layer\(p, 3\.5,[^;]*layer\(p, 1\.3,/, 'the fine ripples ignore the quality');
+});
+
 test('the water is fogged by distance per pixel, as every surface material is', () => {
   const { material } = water();
   const shader = { vertexShader: material.vertexShader, fragmentShader: material.fragmentShader, uniforms: material.uniforms };

@@ -317,6 +317,28 @@ async function biomeProps() {
   });
 }
 
+test("a chunk's props are drawn within PROP_REACH of its centre: what the surface builds a chunk for", async () => {
+  const THREE = await import('three');
+  const { propsGeometry } = await import('../src/render/props.js');
+  const { BUILDING_SHAPES, buildingsGeometry } = await import('../src/render/buildings.js');
+  const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
+  const { PROP_CHUNK, PROP_REACH, createProps, fieldChunks } = await import('../src/gen/props.js');
+  for (const biome of BIOMES) for (const seed of [7, 8]) {
+    const terrain = createTerrain(planSurface(seed, biome)), [low, high, steep] = terrain.plan.ground.map((c) => new THREE.Color(c));
+    const colors = { low, high, steep, glow: new THREE.Color(0xff6a20) }, props = createProps(terrain, seed, []);
+    let worst = 0;
+    for (const [i, j] of fieldChunks(2000)) {
+      // A formation's pieces and rubble, and a city's buildings (the small scatter stands inside its chunk).
+      const all = props.chunk(i, j).filter((p) => p.big || p.formation), cx = (i + 0.5) * PROP_CHUNK, cz = (j + 0.5) * PROP_CHUNK;
+      for (const geo of [propsGeometry(all.filter((p) => !BUILDING_SHAPES.has(p.shape)), colors), buildingsGeometry(all.filter((p) => BUILDING_SHAPES.has(p.shape)))]) {
+        const pos = geo?.attributes.position;
+        for (let k = 0; k < (pos?.count ?? 0); k++) worst = Math.max(worst, Math.hypot(pos.getX(k) - cx, pos.getZ(k) - cz));
+      }
+    }
+    assert.ok(worst <= PROP_REACH, `${biome} seed ${seed}: a prop is drawn ${worst.toFixed(1)} from its chunk's centre, past ${PROP_REACH.toFixed(1)}`);
+  }
+});
+
 test("a big piece's spheres end where its drawn top does: no invisible rock over it, none drawn but not solid", async () => {
   const { propsGeometry } = await import('../src/render/props.js');
   for (const { biome, colors, all } of await biomeProps()) {
@@ -329,16 +351,58 @@ test("a big piece's spheres end where its drawn top does: no invisible rock over
   }
 });
 
-test("a slab's drawn base stays on the rows of its spheres", async () => {
+test("a broken column's spheres stay under its broken top: no invisible rock over the break", async () => {
   const { propsGeometry } = await import('../src/render/props.js');
-  const { feetOf } = await import('../src/gen/formations.js');
+  let broken = 0;
+  for (const { biome, colors, all } of await biomeProps()) {
+    for (const p of all.filter((q) => q.big && q.shape === 'column' && q.broken)) {
+      broken++;
+      const pos = propsGeometry([p], colors).attributes.position, [tx, tz] = p.tilt;
+      let cap = -Infinity; // the break's middle: the top cap's centre, on the axis (roughening moves no corner there)
+      for (let i = 0; i < pos.count; i++) {
+        const up = pos.getY(i) - p.y;
+        if (Math.hypot(pos.getX(i) - p.x - tx * up, pos.getZ(i) - p.z - tz * up) < 1e-3) cap = Math.max(cap, pos.getY(i));
+      }
+      const top = p.spheres.at(-1), solid = top.pos[1] + top.radius;
+      assert.ok(solid <= cap + 0.05 * top.radius, `${biome}: a ${p.kind}'s spheres rise ${(solid - cap).toFixed(2)} over its break`);
+    }
+  }
+  assert.ok(broken > 0, 'no broken column');
+});
+
+test("a column's drawn base stands on the ground all round: none of its rough foot floats", async () => {
+  const { propsGeometry } = await import('../src/render/props.js');
+  const THREE = await import('three');
+  const { WILDS, createTerrain, planSurface } = await import('../src/gen/terrain.js');
+  const { createProps, fieldChunks } = await import('../src/gen/props.js');
+  for (const biome of WILDS) for (const seed of [6, 7]) { // rocky seed 6 has a spire whose foot reached past the ground sampled under it
+    const terrain = createTerrain(planSurface(seed, biome)), [low, high, steep] = terrain.plan.ground.map((c) => new THREE.Color(c));
+    const colors = { low, high, steep }, props = createProps(terrain, seed, []);
+    let worst = -Infinity, what = '';
+    for (const p of fieldChunks(2000).flatMap(([i, j]) => props.chunk(i, j).filter((q) => q.big && q.shape === 'column'))) {
+      const pos = propsGeometry([p], colors).attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.abs(pos.getY(i) - p.y) > 1e-3) continue; // the foot's ring
+        const air = p.y - terrain.heightAt(pos.getX(i), pos.getZ(i));
+        if (air > worst) { worst = air; what = p.kind; }
+      }
+    }
+    assert.ok(worst <= 0.05, `${biome} seed ${seed}: a ${what}'s foot floats ${worst.toFixed(2)} over the ground`);
+  }
+});
+
+test("a slab's drawn base stays on the rows of its spheres: within its roughening of the line through them", async () => {
+  const { propsGeometry } = await import('../src/render/props.js');
+  const { ROUGH, feetOf } = await import('../src/gen/formations.js');
   for (const { biome, colors, all } of await biomeProps()) {
     for (const p of all.filter((q) => q.big && q.shape === 'slab')) {
-      const pos = propsGeometry([p], colors).attributes.position, feet = feetOf(p);
+      const pos = propsGeometry([p], colors).attributes.position, feet = feetOf(p), [ax, az, r] = feet[0], [bx, bz] = feet.at(-1);
+      const len2 = (bx - ax) ** 2 + (bz - az) ** 2;
       for (let i = 0; i < pos.count; i++) {
         if (pos.getY(i) > p.y + 0.5) continue;
-        const off = Math.min(...feet.map(([x, z, r]) => Math.hypot(pos.getX(i) - x, pos.getZ(i) - z) / r));
-        assert.ok(off <= 1.25, `${biome}: a ${p.kind}'s base drawn ${off.toFixed(2)} row radii out`);
+        const x = pos.getX(i), z = pos.getZ(i), t = len2 ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / len2)) : 0;
+        const off = Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)) / r;
+        assert.ok(off <= 1 + ROUGH + 0.01, `${biome}: a ${p.kind}'s base drawn ${off.toFixed(2)} row radii out`);
       }
     }
   }
@@ -411,8 +475,13 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   }
   const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 6, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
   const root = new THREE.Group(), sites = createSites(sim, root);
-  assert.equal(root.children.length, sim.sites.length);
-  const counts = () => root.children.map((m) => m.geometry.attributes.position.count);
+  // Every site's paving in one mesh, drawn in front of the levelled ground it lies on; each site's structures in one
+  // of their own, with no such depth bias.
+  const [paving, ...standing] = root.children;
+  assert.equal(standing.length, sim.sites.length);
+  assert.ok(paving.material.polygonOffset, 'the paving is not drawn in front of the ground under it');
+  for (const m of standing) assert.equal(m.material.polygonOffset, false, "a site's structures share the paving's depth bias");
+  const counts = () => standing.map((m) => m.geometry.attributes.position.count);
   const before = counts(), gone = sim.structures.find((s) => s.site === 1);
   gone.alive = false;
   sites.remove(gone.id);
@@ -421,7 +490,7 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   assert.equal(before[1] - after[1], sitesGeometry(gone).attributes.position.count, 'the fallen structure is still drawn');
   assert.deepEqual([after[0], after[2]], [before[0], before[2]], 'another site changed');
   // A chain of blasts in one frame: its site is rebuilt once, at sync, and not again while nothing else falls.
-  const [a, b] = sim.structures.filter((s) => s.site === 0 && s.alive), mesh = root.children[0], drawn = mesh.geometry;
+  const [a, b] = sim.structures.filter((s) => s.site === 0 && s.alive), mesh = standing[0], drawn = mesh.geometry;
   for (const s of [a, b]) { s.alive = false; sites.remove(s.id); }
   assert.equal(mesh.geometry, drawn, 'rebuilt before the frame drew it');
   sites.sync();
@@ -430,6 +499,9 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   assert.equal(before[0] - rebuilt.attributes.position.count, sitesGeometry(a).attributes.position.count + sitesGeometry(b).attributes.position.count);
   sites.sync();
   assert.equal(mesh.geometry, rebuilt, 'rebuilt with nothing new down');
+  for (const s of sim.structures.filter((q) => q.site === 0 && q.alive)) { s.alive = false; sites.remove(s.id); }
+  sites.sync();
+  assert.equal(mesh.geometry.attributes.position.count, 0, 'a site with nothing left standing still draws a structure');
   sites.dispose();
   assert.equal(root.children.length, 0);
 });
@@ -544,14 +616,29 @@ test('a big piece is rough: its corners stray from a clean shape', async () => {
   }
 });
 
-test("desert's stacks and arches are layered in colour", async () => {
-  const { propsGeometry } = await import('../src/render/props.js');
+test("desert's stacks, slabs and arches are layered in colour: their bands differ, as an unlayered piece's do not", async () => {
+  const { BAND, propsGeometry } = await import('../src/render/props.js');
   const { colors, all } = (await biomeProps()).find((b) => b.biome === 'desert');
-  const p = all.find((q) => q.big && q.shape === 'stack');
-  const col = propsGeometry([p], colors).attributes.color;
-  const lum = [];
-  for (let i = 0; i < col.count; i++) lum.push(0.2126 * col.getX(i) + 0.7152 * col.getY(i) + 0.0722 * col.getZ(i));
-  assert.ok(Math.max(...lum) - Math.min(...lum) > 0.08, `a hoodoo's colours span ${(Math.max(...lum) - Math.min(...lum)).toFixed(3)}`);
+  /** How far apart the colours of `p`'s bands are, each band's colour the mean of its corners'. */
+  const bandSpread = (p) => {
+    const { color: col, position: pos } = propsGeometry([p], colors).attributes, bands = new Map();
+    for (let i = 0; i < col.count; i++) {
+      const b = Math.floor((pos.getY(i) - p.y) / BAND), m = bands.get(b) ?? [0, 0, 0, 0];
+      m[0] += col.getX(i); m[1] += col.getY(i); m[2] += col.getZ(i); m[3]++;
+      bands.set(b, m);
+    }
+    const means = [...bands.values()].filter((m) => m[3] >= 12).map(([r, g, b, n]) => [r / n, g / n, b / n]);
+    let far = 0;
+    for (const a of means) for (const b of means) far = Math.max(far, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+    return far;
+  };
+  const kinds = new Set();
+  for (const p of all.filter((q) => q.big && ['hoodoo', 'sandstone slab', 'great arch'].includes(q.kind)).slice(0, 12)) {
+    kinds.add(p.kind);
+    const layered = bandSpread(p), plain = bandSpread({ ...p, kind: 'plain stone' });
+    assert.ok(layered >= 0.05 && layered >= 3 * plain, `a ${p.kind}'s bands differ by ${layered.toFixed(3)}, an unlayered one's by ${plain.toFixed(3)}`);
+  }
+  assert.ok(kinds.has('hoodoo') && kinds.has('sandstone slab'), [...kinds].join(', '));
 });
 
 test("a city's buildings are drawn inside their spheres: a tower or a dome within 1, a slab block within half its depth's radius; each as tall as it stands", async () => {

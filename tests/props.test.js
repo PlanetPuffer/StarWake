@@ -5,7 +5,7 @@ import { Quaternion, Vector3 } from 'three';
 import { BIOMES, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
-import { DT, bossAt, controls, run } from './simkit.js';
+import { DT, controls, run } from './simkit.js';
 import { PROP_CHUNK, createProps, fieldChunks } from '../src/gen/props.js';
 
 const terrain = (biome, seed = 7) => createTerrain(planSurface(seed, biome));
@@ -110,7 +110,7 @@ test('no big prop floats: the base of every foot (both legs of an arch) is under
 
 const surface = (biome = 'rocky', seed = 7) => createSim({ seed, surface: { biome } });
 const surfaceRun = (biome, n, seed = 1, environment = 'belt') =>
-  createSim({ seed, environment, surface: { biome }, sector: { number: n, boss: bossAt(n), hull: null, score: 0, slot: 0 } });
+  createSim({ seed, environment, surface: { biome }, sector: { number: n, boss: 'carrier', hull: null, score: 0, slot: 0 } });
 /** A tall column prop of `sim` standing on open ground, and its middle sphere. */
 function spire(sim) {
   const p = sim.props.find((q) => q.shape === 'column' && q.height > 60 && Math.hypot(q.x, q.z) < 1500);

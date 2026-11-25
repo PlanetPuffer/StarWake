@@ -16,63 +16,29 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Planets, part 2 (formations)
 
-- Pop-in margin is used up: a chunk is built when its centre is within `VIEW` = 1900 (render/surface.js), the fog ends
-  at 1600, and formation pieces reach up to ~313 from their chunk's centre (a few appear at ~99% fog). Derive `VIEW` as
-  fog end + CHUNK·√2/2 + the formation overhang.
-- The sim reads `big()` over `fieldChunks` (to ±2560); formations anchored one chunk further out put drawn pieces as
-  close as ~±2410 that the sim does not know. Widen the sim's field by one ring, or say so in `big`'s doc.
-- An ocean surface with a run's real clearings (start, landmark, sites, spots) can land 13 formations, under the
-  15 the count test asks with empty clearings.
-- Chunk generation is ~4× slower at worst (desert ~6.6 ms a chunk, warm); in dry biomes both groups score the same
-  `groundSuit`, computed once per group: compute it once. And with the strict `>`, the first group in the drawn
-  order always wins in a dry biome, so the ground never picks the group: it is a coin flip.
-- Sea-stack offsets are `±ceil(k/2)·d_k` with each `d_k` drawn alone, so neighbours stand 30–50 apart, not the
-  ruling's 35–40; cumulative offsets would match it.
-- A broken column's top sphere stands up to ~1.2× its top radius over the low side of the break; a tilted column's
-  rough base reaches 1.2r while `relief` samples 1.1r (up to 1.4 of float).
-- "No two pieces share proportions" cannot fail (sizes are continuous draws), and the layered-colour test's 0.08 bar
-  is nearly reachable from corner shading alone: neither measures what it names.
+- Owner to decide: an ocean surface with a run's real clearings (start, landmark, sites, spots) can land 14
+  formations (sector 6, seed 11; the other biomes land 17 or more), under the 15 the count test asks with empty
+  clearings. Lower the ocean's floor, or give the sea more room.
+- Owner to decide: in a dry biome both groups score the same ground, and the strict `>` in `proposal`
+  (gen/props.js) keeps the first in the drawn order, so the ground never picks the group: it is a coin flip.
 
 ## Routes, part 2 (twists)
 
-- Debug `T` (like `Shift+N`) rebuilds a planet sector from its space leg on a run that already holds the earlier
-  legs' score, kills, chips and bounty, so they count twice (the run is marked assisted).
 - Balance to watch: an elite wave has fewer kills, so less score for its reward to multiply; an ace can take its role
   past `WAVE_CAP`.
 
 ## Routes, part 1
 
-- No test covers closing the page on the route screen: `finishRun` banking the cleared sector on `pagehide`
-  (src/main.js) is wiring the unit tests do not reach.
-- The sector built from a card is checked to carry the card's boss (`options.sector.boss`), not flown to its boss
-  stage; the boss stage itself is covered by `stageSim(n, boss)` in the dreadnought and leviathan tests.
-- The `phaseLabel` and `createSim` doc comments were reflowed raggedly.
-- On the route screen the engine and boost sound stay at the values of the gate crossing while the picture is at full
-  boost, and sound keeps playing when the tab is hidden (the hangar does the same).
-- `bossAt(n)` in `tests/simkit.js` keeps the deleted boss rotation alive in the tests; literal boss names per test
-  would read more honestly.
-
-## Planets fixes (PR #38)
-
-- The steer hint's fixed `top: calc(50% + 48px)` overlaps the pulsing ring once the window's shorter side passes
-  1600 px; offset it from the ring's radius.
-- Weak tests: the water test pins `uFine`/`uTime` values but not that the shader reads them; `createSurfaceWorld`'s
-  wiring (`water.setQuality`/`setTime`, `detail.setTime`, lava's material) is untested; `noticeClock` has no notice →
-  '' → same notice case.
-
-## Surfaces: sites and landmarks (PRs #26, #27)
-
-- Every site shares one `polygonOffset` material, so the paving and the structures share one depth bias.
-- `hitsTerrain` (sim/world.js) returns `false`, `true` or an obstacle entry: three types from one function.
-- No room for a landmark throws (`planLandmark`), where `planHulks` and `planSites` degrade; 0 failures in 1,500
-  surfaces tried.
-- A wreck's broken-off stern can cut into its bow (its turn may swing back across the bow's line).
+- Left as its own piece of work (needs a main.js harness): no test covers closing the page on the route screen:
+  `finishRun` banking the cleared sector on `pagehide` (src/main.js) is wiring the unit tests do not reach.
+- Left as its own piece of work (main.js audio wiring, no harness to test it first): on the route screen the engine
+  and boost sound stay at the values of the gate crossing while the picture is at full boost, and sound keeps playing
+  when the tab is hidden (the hangar does the same).
 
 ## Surfaces: ground detail and props (PRs #24, #25)
 
 - The spec's `gfx.compile` test for the ground detail became string checks: compiling needs a WebGL context,
   which no node test has.
-- A quality toggle while paused leaves the frozen frame's fine detail stale until play resumes.
 - The pull-up weakness behind the surface-fight test's seed change: ships pulling up late over rising ground.
 
 ## Space, look and sound (earlier PRs)
@@ -80,11 +46,6 @@ it), and add new deferred findings here in the PR that defers them.
 - On Low quality (no bloom) the star reads as a pale disc with little glow.
 - A landing scatter volley sends 8 hit events in one step, so 8 hit sounds stack; needs a listen before changing
   the mix.
-
-## Tests
-
-## The city (PR 4a review)
-- Avenues run into the arcology's base and across site and district pads: neither is snapped to the block grid, so asphalt and its dashes run under them. Snap them to a block's lot, or have the streets shader skip a pad.
 
 ## Waterspouts and rockfall (PR 5b review)
 - A boulder's knock is mostly downward, so a low ship it hits may then take crash damage on top of the hit. A design call.
@@ -308,3 +269,9 @@ it), and add new deferred findings here in the PR that defers them.
   label, card headings, notes. The Encounters tab's ×1 hits and ??? moved to `--hud-soft`; the rest would too.
 - The dock's DOM tests (`tests/dockdom.test.js`, on `tests/domkit.js`) cover the Encounters tab only; the Shop's and
   Loadout's clicks, the tab bar's arrow keys and the variant arrows' keys are still checked in the browser only.
+
+## Backlog: world items (planets, routes, surfaces)
+
+- Found in passing: debug `L` to a city surface before CITY_FROM (sector 1, say) throws in `planShip`: no ground
+  role that early is a district target (`TARGETS` in gen/districts.js), so the target's role is `undefined`. Normal
+  play reaches no city that early; a city could skip a target it has no role for, or debug `L` skip the city.

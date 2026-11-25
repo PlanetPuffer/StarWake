@@ -21,6 +21,8 @@ const SPACING = 1.2;      // spheres in a chain are at most this many times thei
 export const NECK = Math.sqrt(1 - (SPACING / 2) ** 2);
 export const ARCH_LEG = 0.15; // a great arch's legs are this share of its span in radius (0.3 of it across)
 export const CONE_TOP = 0.22; // a cinder cone's flat top is this share of its base's radius (its crater)
+export const ROUGH = 0.2;     // a piece is drawn rough, in or out by up to this share of its radius (src/render/props.js)
+export const BREAK = 0.7;     // a broken column's top slants down across it by this share of its top's radius
 const COAST = [20, 40, 60]; // rings round a point searched for the other side of the shore
 const SUIT_RING = 60;     // groundSuit samples the ground on a ring this far out…
 const SUIT_POINTS = 16;
@@ -66,15 +68,16 @@ function coastNear(terrain, x, z, wet) {
 
 /**
  * How well (x, z) suits `group`, in [0, 1]: a sea-stack line wants shallows in sight of the shore, coastal rocks dry
- * ground in sight of the water, a great arch level open ground, and the rest groundSuit.
+ * ground in sight of the water, a great arch level open ground, and the rest `ground()`, groundSuit there (so a
+ * caller scoring several groups at one spot can score its ground once).
  */
-export function groupSuit(terrain, group, x, z, wetDepth) {
+export function groupSuit(terrain, group, x, z, wetDepth, ground) {
   const depth = (terrain.plan.liquid?.level ?? -Infinity) - terrain.heightAt(x, z);
   switch (group) {
     case 'sea-stack line': return depth >= wetDepth && depth <= 14 && coastNear(terrain, x, z, false) ? 1 : 0;
     case 'coastal rocks': return depth <= 0 && coastNear(terrain, x, z, true) ? 1 : 0;
     case 'great arch': return depth <= 0 && normalUp(terrain, x, z) >= FOOT_LEVEL ? 1 : 0;
-    default: return groundSuit(terrain, x, z);
+    default: return ground();
   }
 }
 
@@ -118,7 +121,10 @@ export const reachOf = (p) => (p.shape === 'arch' ? p.size * (1 + 2 * ARCH_LEG) 
 export function spheresOf(p) {
   const { x, y, z } = p;
   switch (p.shape) {
-    case 'column': return chain(x, y, z, p.size, p.height - p.size * p.taper, p.taper, p.tilt);
+    case 'column': { // a broken one's top sphere meets the middle of its break, where the slant crosses its axis
+      const top = p.size * p.taper;
+      return chain(x, y, z, p.size, p.height - top - (p.broken ? (BREAK * top) / 2 : 0), p.taper, p.tilt);
+    }
     case 'block': // a city's slab block stands as a slab of stone does
     case 'slab': { // a row of chains across its width, as thick as the slab
       const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw);
@@ -330,9 +336,9 @@ export function buildFormation(group, at, rng, ground) {
       if (!a) return [];
       const t = ground.terrain, gx = t.heightAt(at.x + 10, at.z) - t.heightAt(at.x - 10, at.z), gz = t.heightAt(at.x, at.z + 10) - t.heightAt(at.x, at.z - 10);
       const g = Math.hypot(gx, gz) || 1, dx = -gz / g, dz = gx / g; // along the shore: across the depth's gradient
-      const sats = [];
+      const sats = [], reach = [0, 0]; // how far along the line each side has come, a stack or a spot none could take at a time
       for (let k = 1; sats.length < n - 1 && k <= 6; k++) {
-        const o = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * rng.range(35, 40);
+        const side = k % 2, o = (side ? 1 : -1) * (reach[side] += rng.range(35, 40));
         if (Math.abs(o) > FORMATION_REACH) continue;
         const p = sat(column('sea stack', at.x + dx * o, at.z + dz * o, rng.range(10, 16), under(rng, a, 40, 90), { wet: true, tilt: randomTilt(rng, 0, 0.08) }));
         if (p) sats.push(p);

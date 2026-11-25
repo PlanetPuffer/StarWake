@@ -7,7 +7,7 @@ import { CITY_FROM } from './scene.js';
 import { GUARD_FROM } from './sites.js';
 
 export const DOME_RADIUS = [150, 250]; // a dome's radius over its district's centre
-const MAX_DISTRICTS = 5;
+export const MAX_DISTRICTS = 5;
 const ARENA = 1700;      // every dome stands inside this each way…
 const START_GAP = 300;   // …this clear of the start past its radius…
 const DOME_GAP = 100;    // …and this clear of every other dome

@@ -4,6 +4,7 @@
 // One shader for every biome: a biome's look is its uniforms, and a part with no strength draws nothing.
 import * as THREE from 'three';
 import { AVENUE, CITY_BLOCK } from '../gen/city.js';
+import { MAX_DISTRICTS } from '../gen/districts.js';
 
 /**
  * Per biome: grain (± brightness), colour patches (scale in units, the shade they turn toward as a multiplier of
@@ -41,12 +42,21 @@ export const GROUND_DETAIL = Object.freeze({
   },
 });
 
-/** The detail shader's uniforms for `terrain`, three-style ({ value }); a part the biome lacks has no strength. */
-export function detailUniforms(terrain) {
+/** How many plots the streets shader reads: the most districts a city has, two pads each (dome and generator), and its landmark. */
+export const PLOTS = 2 * MAX_DISTRICTS + 1;
+
+/**
+ * The detail shader's uniforms for `terrain`, three-style ({ value }); a part the biome lacks has no strength. A
+ * city's streets stop short of its plots (`uPlots`, PLOTS of [x, z, r], unused ones r 0): each of its levelled pads
+ * (out halfway across its rim) and the foot of its `landmark` (out to its reach), so no asphalt runs under them.
+ */
+export function detailUniforms(terrain, landmark) {
   const { plan } = terrain;
   const d = GROUND_DETAIL[plan.biome];
   const { strata, ripples, snow, crust, streets } = d;
   const shore = plan.liquid && d.shore, sea = plan.liquid && d.sea;
+  const plots = streets ? [...terrain.pads.map((p) => [p.x, p.z, p.radius + p.rim / 2]), ...(landmark ? [[landmark.x, landmark.z, landmark.reach]] : [])] : [];
+  if (plots.length > PLOTS) throw new Error(`${plots.length} plots for the streets to stop at, past PLOTS`);
   return {
     uFine: { value: 1 },
     uGrain: { value: d.grain },
@@ -59,6 +69,7 @@ export function detailUniforms(terrain) {
     uCrust: { value: new THREE.Vector4(crust?.scale ?? 1, crust?.width ?? 0, crust?.glow ?? 0, plan.liquid?.level ?? 0) },
     uSea: { value: new THREE.Vector4(plan.liquid?.level ?? 0, sea ? sea.depth : 1, sea ? sea.foam : 0, 0) },
     uStreet: { value: new THREE.Vector3(streets?.block ?? 1, streets?.width ?? 0, streets ? 1 : 0) },
+    uPlots: { value: Array.from({ length: PLOTS }, (_, k) => new THREE.Vector3(...(plots[k] ?? [0, 0, 0]))) },
     uSeaShallow: { value: new THREE.Color(...(d.sea?.shallow ?? [0, 0, 0])) },
     uSeaDeep: { value: new THREE.Color(...(d.sea?.deep ?? [0, 0, 0])) },
     uTime: { value: 0 },
@@ -90,6 +101,7 @@ uniform vec4 uSea;
 uniform vec3 uSeaShallow;
 uniform vec3 uSeaDeep;
 uniform vec3 uStreet;
+uniform vec3 uPlots[${PLOTS}];
 uniform float uTime;
 
 // Cheap 3D value noise in [0, 1]: eight hashed corners, smoothly blended.
@@ -158,9 +170,12 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     vec2 off = abs(p.xz - uStreet.x * floor(p.xz / uStreet.x + 0.5));
     float edge = max(footprint, 0.5);
     vec2 road = 1.0 - smoothstep(uStreet.y * 0.5 - edge, uStreet.y * 0.5 + edge, off);
+    float open = 0.0; // inside a plot (a pad, the landmark's foot), no street: it ends at the plot's edge
+    for (int k = 0; k < ${PLOTS}; k++) open = max(open, 1.0 - smoothstep(uPlots[k].z - 2.0 - edge, uPlots[k].z, length(p.xz - uPlots[k].xy)));
+    road *= 1.0 - open;
     float asphalt = max(road.x, road.y);
     col = mix(col, vec3(0.2, 0.2, 0.22) * (0.9 + 0.2 * dnoise(p * 0.3)), asphalt);
-    vec2 dash = step(0.5, fract(p.zx / 12.0)) * (1.0 - smoothstep(0.35, 0.35 + edge, off)) * (1.0 - vec2(road.y, road.x));
+    vec2 dash = step(0.5, fract(p.zx / 12.0)) * (1.0 - smoothstep(0.35, 0.35 + edge, off)) * (1.0 - vec2(road.y, road.x)) * (1.0 - open);
     col = mix(col, vec3(0.85, 0.8, 0.55), max(dash.x, dash.y) * fade(6.0));
   }
   float grain = (dnoise(p / 12.0) - 0.5) * fade(12.0);
@@ -176,12 +191,12 @@ function patch(source, anchor, text) {
 }
 
 /**
- * `material` (a MeshLambertMaterial) with the ground's detail for `terrain`, after any patch it already has (the
- * radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples) off at 'low' by uniform, with no
- * recompile, and `setTime` moves the foam.
+ * `material` (a MeshLambertMaterial) with the ground's detail for `terrain` (and its `landmark`, see detailUniforms),
+ * after any patch it already has (the radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples)
+ * off at 'low' by uniform, with no recompile, and `setTime` moves the foam.
  */
-export function groundDetail(material, terrain) {
-  const uniforms = detailUniforms(terrain);
+export function groundDetail(material, terrain, landmark) {
+  const uniforms = detailUniforms(terrain, landmark);
   const before = material.onBeforeCompile;
   // three keys a program on onBeforeCompile's source, and this wrapper's source is the same whatever it wraps: key on
   // the wrapped patch's own key too, so two materials wrapping different patches never share a program.

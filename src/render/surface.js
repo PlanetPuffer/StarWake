@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { SURFACE, smooth } from '../gen/terrain.js';
 import { cloudTexture } from './textures.js';
 import { groundDetail } from './grounddetail.js';
-import { PROP_CHUNK, createProps } from '../gen/props.js';
+import { PROP_CHUNK, PROP_REACH, createProps } from '../gen/props.js';
 import { propsGeometry } from './props.js';
 import { BUILDING_SHAPES, buildingsGeometry, withWindows } from './buildings.js';
 import { createWater } from './water.js';
@@ -13,7 +13,7 @@ import { radialFog } from './fog.js';
 
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
 const CELLS = 32;        // …in this many cells a side
-const VIEW = 1900;       // chunks are kept within this of the camera (the ground reaches past the fog's end)…
+const VIEW = SURFACE.fog[1] + PROP_REACH; // chunks are kept within this of the camera: all it draws short of the fog's end…
 const DROP = VIEW + CHUNK; // …and dropped beyond this
 const BUILDS = 2;        // chunks built per frame at most, nearest first
 const SKY_RADIUS = 6000;
@@ -162,18 +162,15 @@ export function createSurfaceWorld(sim, root, scene) {
   root.add(new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75));
   root.add(new THREE.AmbientLight(0xffffff, 0.1));
 
-  const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain);
+  const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain, sim.landmark);
   const ground = detail.material;
   const buildingMaterial = withWindows(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   const props = createProps(terrain, sim.seed, sim.clearings);
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
-  let cell = null;
 
+  /** The chunks round the camera at (x, z) now, nearest first, and those gone past DROP freed. */
   function want(x, z) {
-    const at = chunkKey(Math.floor(x / CHUNK), Math.floor(z / CHUNK));
-    if (at === cell) return;
-    cell = at;
     wanted = chunksAround(x, z, VIEW, CHUNK);
     for (const [key, meshes] of chunks) {
       const [i, j] = key.split(',').map(Number);

@@ -1,7 +1,7 @@
-// Sites on screen: each site's paving and standing structures merged into one flat-shaded, vertex-coloured mesh (one
-// draw a site), rebuilt without a structure when it goes down. A structure's shape is built from its kind, sized to
-// cover the spheres the sim meets it with (see gen/sites.js structureSpheres), and painted as a built thing, not in
-// the ground's colours.
+// Sites on screen: every site's paving in one flat-shaded, vertex-coloured mesh, drawn in front of the levelled ground
+// it lies on, and each site's standing structures merged into one more (one draw a site), rebuilt without a structure
+// when it goes down. A structure's shape is built from its kind, sized to cover the spheres the sim meets it with (see
+// gen/sites.js structureSpheres), and painted as a built thing, not in the ground's colours.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAD_RADIUS } from '../gen/sites.js';
@@ -73,11 +73,26 @@ export function sitesGeometry({ kind, x, y, z, yaw }) {
   return merged;
 }
 
-/** A site's paving and its `standing` structures as one geometry; `ground` is the ground's low colour. */
-function siteGeometry(site, standing, ground) {
-  const paving = new THREE.Color(PAVING[site.kind]).lerp(ground, PAD_BLEND);
-  const pad = paint(new THREE.CircleGeometry(PAD_RADIUS - 2, PAD_SIDES).rotateX(-Math.PI / 2).translate(site.x, site.pad.level + PAD_LIFT, site.z), paving);
-  const parts = [pad, ...standing.map(sitesGeometry)];
+/** Every one of `sites`' paving as one geometry; `ground` is the ground's low colour. */
+function pavingGeometry(sites, ground) {
+  const parts = sites.map((site) => paint(
+    new THREE.CircleGeometry(PAD_RADIUS - 2, PAD_SIDES).rotateX(-Math.PI / 2).translate(site.x, site.pad.level + PAD_LIFT, site.z),
+    new THREE.Color(PAVING[site.kind]).lerp(ground, PAD_BLEND),
+  ));
+  const merged = mergeGeometries(parts);
+  for (const g of parts) g.dispose();
+  merged.computeBoundingSphere();
+  return merged;
+}
+
+/** A site's `standing` structures as one geometry: an empty one once none stands. */
+function standingGeometry(standing) {
+  if (standing.length === 0) {
+    const empty = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal', 'color']) empty.setAttribute(name, new THREE.BufferAttribute(new Float32Array(0), 3));
+    return empty;
+  }
+  const parts = standing.map(sitesGeometry);
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   merged.computeBoundingSphere();
@@ -85,16 +100,18 @@ function siteGeometry(site, standing, ground) {
 }
 
 /**
- * The sites of `sim` (on a surface) under `root`, a mesh each: `remove(id)` marks structure `id`'s site for a redraw
- * without what has gone down, and `sync()` redraws each marked site once (a chain of blasts can fell several in a
- * frame); `dispose()` frees them.
+ * The sites of `sim` (on a surface) under `root`: their paving, and a mesh each for their structures. `remove(id)`
+ * marks structure `id`'s site for a redraw without what has gone down, and `sync()` redraws each marked site once (a
+ * chain of blasts can fell several in a frame); `dispose()` frees them.
  */
 export function createSites(sim, root) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);
-  const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  const pavingMaterial = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
-  const meshes = sim.sites.map((site, i) => new THREE.Mesh(siteGeometry(site, standing(i), ground), material));
-  if (meshes.length) root.add(...meshes);
+  const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial) : null;
+  const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i)), material));
+  if (paving) root.add(paving, ...meshes);
   const stale = new Set(); // sites with a structure down since the last sync
   return {
     remove(id) {
@@ -104,15 +121,16 @@ export function createSites(sim, root) {
       for (const i of stale) {
         const mesh = meshes[i];
         mesh.geometry.dispose();
-        mesh.geometry = siteGeometry(sim.sites[i], standing(i), ground);
+        mesh.geometry = standingGeometry(standing(i));
       }
       stale.clear();
     },
     dispose() {
-      for (const mesh of meshes) {
+      for (const mesh of paving ? [paving, ...meshes] : []) {
         root.remove(mesh);
         mesh.geometry.dispose();
       }
+      pavingMaterial.dispose();
       material.dispose();
     },
   };

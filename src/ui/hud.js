@@ -99,6 +99,12 @@ const cursorSteers = ({ locked, lockPending }) => !locked && !lockPending;
 /** The hint while cursor steering waits for the cursor to come to the centre, or ''. */
 export const steerHint = (input) => (cursorSteers(input) && !input.steerArmed ? CENTRE_HINT : '');
 
+const HINT_UNDER = 84; // px: the steer hint stands at least this far under the centre, below the warnings…
+const HINT_GAP = 12;   // …and this far below the dead zone's ring
+
+/** Where the steer hint's top stands, in px from the top of a `width` × `height` window: clear of the ring. */
+export const steerHintTop = (width, height) => height / 2 + Math.max(HINT_UNDER, (STEER_DEAD_ZONE * Math.min(width, height)) / 2 + HINT_GAP);
+
 /** Which steering marks show: the ring only while it calls the cursor in, the cursor's dot while the cursor steers. */
 export function steerMarks(input) {
   const steering = cursorSteers(input);
@@ -488,9 +494,9 @@ export function runLabel(sim) {
 
 /**
  * The line beneath it: where the sector stands. A wave keeps its number through the breather after it, and on a planet
- * sector's space leg says the descent follows; on a surface
- * it is the height over the ground (or water) below. On a planet sector's surface leg it says to climb once the
- * targets are down, and warns near the ceiling while they stand that climbing leaves anyway.
+ * sector's space leg says the descent follows; on a surface it is the height over the ground (or water) below. On a
+ * planet sector's surface leg it says to climb once the targets are down, and warns near the ceiling while they stand
+ * that climbing leaves anyway.
  */
 export function phaseLabel(sim) {
   switch (sim.phase) {
@@ -935,6 +941,7 @@ export function createHud(root) {
       const hint = steerHint(input);
       hintEl.textContent = hint;
       hintEl.classList.toggle('show', hint !== '');
+      hintEl.style.top = `${steerHintTop(width, height)}px`;
       const dz = STEER_DEAD_ZONE * Math.min(width, height) / 2;
       deadZone.setAttribute('cx', cx); deadZone.setAttribute('cy', cy); deadZone.setAttribute('r', dz);
       deadZone.style.display = marks.ring ? '' : 'none';

@@ -6,7 +6,7 @@ import { PAD_RADIUS, PAD_RIM, planSites } from '../src/gen/sites.js';
 import { Vector3 } from 'three';
 import { LANDMARKS, planLandmark } from '../src/gen/landmarks.js';
 import { SPOT_CLEAR, createSim } from '../src/sim/world.js';
-import { bossAt, controls, run } from './simkit.js';
+import { controls, run } from './simkit.js';
 
 const ROLES = ['generator', 'generator', 'flak', 'hive', 'generator', 'flak'];
 const START = { x: 0, z: 0 };
@@ -90,11 +90,34 @@ test('a wreck is a hulk for the hulk renderer; no other kind has one', () => {
   }
 });
 
+test("a wreck's broken-off stern lies beside its bow, never through it", () => {
+  let sterns = 0;
+  for (let seed = 1; seed <= 150; seed++) {
+    const { terrain, sites } = surface('rocky', seed, false);
+    const l = planLandmark(terrain, seed, { start: START, sites });
+    if (l.wreck.pieces.length < 2) continue;
+    sterns++;
+    const [bow, stern] = l.wreck.pieces;
+    for (const a of bow.centers) for (const b of stern.centers) {
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      assert.ok(d >= bow.radius + stern.radius, `seed ${seed}: the stern cuts ${(bow.radius + stern.radius - d).toFixed(1)} into the bow`);
+    }
+  }
+  assert.ok(sterns >= 30, `only ${sterns} sterns`);
+});
+
+test('a surface with no room for its landmark has none, as one with no room for a site has fewer', () => {
+  const { terrain } = surface('desert', 3, false);
+  const everywhere = []; // a site every 150 units: nowhere is clear of them all
+  for (let x = -2000; x <= 2000; x += 150) for (let z = -2000; z <= 2000; z += 150) everywhere.push({ x, z });
+  assert.equal(planLandmark(terrain, 3, { start: START, sites: everywhere }), null);
+});
+
 // ---------- in the sim ----------
 
 const v3 = (a) => new Vector3(...a);
 const surfaceSim = (biome, seed = 7) => createSim({ seed, surface: { biome } });
-const surfaceRun = (biome, n, seed = 1) => createSim({ seed, surface: { biome }, sector: { number: n, boss: bossAt(n), hull: null, score: 0, slot: 0 } });
+const surfaceRun = (biome, n, seed = 1) => createSim({ seed, surface: { biome }, sector: { number: n, boss: 'carrier', hull: null, score: 0, slot: 0 } });
 /** The landmark's highest sphere. */
 const crown = (l) => l.spheres.reduce((a, b) => (b.pos[1] + b.radius > a.pos[1] + a.radius ? b : a));
 
@@ -153,7 +176,7 @@ test('no big prop stands in the landmark', () => {
 test("no mimic lies in the landmark: the ground spots keep out of every clearing", () => {
   // Surfaces where a mimic once lay inside the landmark.
   for (const [biome, seed, n] of [['rocky', 9, 7], ['desert', 4, 7], ['desert', 5, 4], ['lava', 4, 7]]) {
-    const sim = createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: n, boss: bossAt(n), hull: null, score: 0, slot: 0 } });
+    const sim = createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: n, boss: 'carrier', hull: null, score: 0, slot: 0 } });
     const l = sim.landmark, mimics = sim.enemies.filter((e) => e.role === 'mimic');
     assert.ok(mimics.length > 0, `${biome} seed ${seed}: no mimics`);
     for (const m of mimics) {

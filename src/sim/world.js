@@ -396,6 +396,8 @@ const GATE_TURNS = [
   ['yaw', 0], ['yaw', 30], ['yaw', -30], ['yaw', 60], ['yaw', -60], ['pitch', 30], ['pitch', -30],
   ['yaw', 90], ['yaw', -90], ['pitch', 60], ['pitch', -60], ['yaw', 135], ['yaw', -135], ['yaw', 180],
 ];
+// What hitsTerrain met when it was a big body or the ground: no obstacle of the grid, so no rock or structure to hurt.
+const BODY_OR_GROUND = Object.freeze({});
 
 const UP = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1); // a ship's nose, in its own frame
@@ -460,15 +462,15 @@ export function spreadDirection(dir, degrees, rng, out) {
 }
 
 /**
- * `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. `environment` (one of the
- * scene's ENVIRONMENTS) overrides the one the seed picks. `ship` is the player's ship and upgrades (see
- * progress.js shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight
- * numbers, hull and shield without touching the tuning itself. `sector` (`{ number, boss, hull, score, slot }`,
- * see run.js) makes this a sector of a run: its waves come from the number, it ends with `boss`, and the hull, selected secondary
- * and consumables (`consumables` and the selected `pick`, see consumables.js) carry over from the last sector. Without
- * one nothing spawns on its own, and the player carries no consumables. `surface` (`{ biome, ground }`, one of the
- * terrain's BIOMES and optionally its palette) puts the sim on a planet's surface instead of in space: a heightfield (`sim.terrain`) in
- * place of the rocks, hulks and bodies, a square arena under a ceiling, and atmospheric flight.
+ * `loadout` is a valid loadout (see mergeLoadout); the player is armed from it. `environment` (one of the scene's
+ * ENVIRONMENTS) overrides the one the seed picks. `ship` is the player's ship and upgrades (see progress.js
+ * shipStats): its design and paint come from its seed, and its multipliers scale the tuning's flight numbers, hull and
+ * shield without touching the tuning itself. `sector` (`{ number, boss, hull, score, slot }`, see run.js) makes this
+ * a sector of a run: its waves come from the number, it ends with `boss`, and the hull, selected secondary and
+ * consumables (`consumables` and the selected `pick`, see consumables.js) carry over from the last sector. Without one
+ * nothing spawns on its own, and the player carries no consumables. `surface` (`{ biome, ground }`, one of the
+ * terrain's BIOMES and optionally its palette) puts the sim on a planet's surface instead of in space: a heightfield
+ * (`sim.terrain`) in place of the rocks, hulks and bodies, a square arena under a ceiling, and atmospheric flight.
  *
  * A planet sector (`sector.planet`) is flown in legs, one sim each (`sector.stage`): `space` (one wave, then the
  * descent: diving into the planet's atmosphere ends the leg), `surface` (climbing past the ceiling ends it) and
@@ -638,7 +640,7 @@ export function createSim({
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's and the landmark's here.
     clearings: terrain ? [{ x: 0, z: 0, r: PROP_START_CLEAR }, ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : [])] : [],
-    landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid
+    landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid; null where none fits
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
     domes: [],          // a city's one-way shield domes: { center (on the ground), radius, generator (its id), up }
@@ -4492,13 +4494,13 @@ export function createSim({
 
   /**
    * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body or the
-   * ground, written to `out`: what it met in the obstacle grid, or true for a body or the ground; false if none.
+   * ground, written to `out`: what it met in the obstacle grid, or BODY_OR_GROUND; null if none.
    */
   function hitsTerrain(p0, p1, out) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
     obstacleGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
-    let first = Infinity, met = true;
+    let first = Infinity, met = null;
     for (const a of _near) {
       if (!a.alive) continue;
       const t = segmentSphereHit(p0, p1, a.pos, a.radius);
@@ -4506,14 +4508,13 @@ export function createSim({
     }
     for (const b of bodies) {
       const t = segmentSphereHit(p0, p1, b.pos, b.radius);
-      if (t !== null && t < first) { first = t; met = true; }
+      if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
     if (terrain) {
       const t = groundHit(p0, p1);
-      if (t !== null && t < first) { first = t; met = true; }
+      if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
-    if (first === Infinity) return false;
-    out.copy(p0).lerp(p1, first);
+    if (met) out.copy(p0).lerp(p1, first);
     return met;
   }
 

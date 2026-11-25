@@ -4,10 +4,10 @@ import { Vector3 } from 'three';
 import { WILDS } from '../src/gen/terrain.js';
 import { createSim, EVENT_TYPES, SURFACE_BONUS } from '../src/sim/world.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { DT, bossAt, controls, run } from './simkit.js';
+import { DT, controls, run } from './simkit.js';
 
 const surfaceRun = (biome, n, seed = 1, environment = 'belt') =>
-  createSim({ seed, environment, surface: { biome }, sector: { number: n, boss: bossAt(n), hull: null, score: 0, slot: 0 } });
+  createSim({ seed, environment, surface: { biome }, sector: { number: n, boss: 'carrier', hull: null, score: 0, slot: 0 } });
 const targetsOf = (sim) => sim.enemies.filter((e) => e.alive && e.objective); // the required ones
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 

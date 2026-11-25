@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock } from '../src/ui/hud.js';
 import { createSim } from '../src/sim/world.js';
+import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
@@ -25,6 +26,15 @@ test('the centre hint shows only until the cursor has been to the centre', () =>
   assert.equal(steerHint(state({ steerArmed: false, locked: true })), '');
 });
 
+test('the steer hint stands clear below the ring and the warnings, whatever the window', () => {
+  for (const [w, h] of [[800, 600], [1920, 1080], [3840, 2160], [5120, 2880], [7680, 4320], [1200, 3000]]) {
+    const ring = (STEER_DEAD_ZONE * Math.min(w, h)) / 2, below = steerHintTop(w, h) - h / 2;
+    assert.ok(below >= ring + 8, `${w}×${h}: the hint ${below}px under the centre, the ring ${ring}px round it`);
+    assert.ok(below >= 84, `${w}×${h}: the hint ${below}px under the centre, among the warnings`);
+  }
+  assert.equal(steerHintTop(1920, 1080), 540 + 84, 'as before where the ring is small');
+});
+
 test('steering marks: the ring only before steering, then only the dot; nothing while locked or locking', () => {
   assert.deepEqual(steerMarks(state({ steerArmed: false })), { ring: true, dot: true });
   assert.deepEqual(steerMarks(state()), { ring: false, dot: true });
@@ -41,6 +51,11 @@ test('the notice shows for 4 s, hides, and shows again only when it changes', ()
   assert.equal(clock.step('', 0), false);        // locked: nothing
   assert.equal(clock.step(RELOCK_NOTICE, 0), true); // refused again after Esc: a new line
   assert.equal(clock.step(LOCK_NOTICE, 5), true);   // a change shows again, whatever time passed
+  clock.step(LOCK_NOTICE, 10);                       // …and fades
+  assert.equal(clock.step('', 0), false);           // the notice clears…
+  assert.equal(clock.step(LOCK_NOTICE, 0), true);   // …and the same one, said again, shows afresh
+  assert.equal(clock.step(LOCK_NOTICE, 3.9), true);  // for its full time
+  assert.equal(clock.step(LOCK_NOTICE, 0.2), false);
 });
 
 test('secondaryRows lists each equipped secondary with the key of its slot, charges and recharge progress', () => {

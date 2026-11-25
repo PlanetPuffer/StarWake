@@ -283,7 +283,7 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
 export function createRun(seed, consumables = NONE, ship = 'wayfarer') {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
-  return {
+  return entering({
     seed, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false,
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
@@ -305,8 +305,20 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer') {
     stowed: {},    // consumables collected with no room in the carry, `{ [id]: count }`, for the stock when the run banks
     spent: 0,      // credits paid in the warp shop, taken from what the run earns when it banks (see runCredits)
     ship,          // the ship it was launched in, which its mastery goes to (see masteryGained)
-  };
+  });
 }
+
+/** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
+const BANKED = ['kills', 'defeated', 'elites', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick'];
+
+/** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
+const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
+
+/**
+ * The run back at the start of its sector, on its space leg, with `changes` (a twist, a seed: debug): what its legs
+ * since banked (see foldLeg) is dropped, so a sector flown again counts once.
+ */
+export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: 'space', carry: null, ...changes });
 
 /**
  * What the twist of the run's sector pays as the sector in `sim` ends: the ace's bounty if it fell, and if the sector
@@ -321,7 +333,7 @@ const twistPaid = (run, sim) => sim.bounty + (sim.cleared ? twistReward(run.twis
  */
 export function advanceRun(run, sim, card) {
   const { hull, hullMax } = sim.player.dmg;
-  return {
+  return entering({
     ...run,
     planet: card.planet,
     boss: card.boss,
@@ -347,7 +359,7 @@ export function advanceRun(run, sim, card) {
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
     pick: sim.player.pick,
-  };
+  });
 }
 
 /**
