@@ -9,6 +9,7 @@ import { targetable } from '../src/sim/ai.js';
 import { createSim } from '../src/sim/world.js';
 import { DT, arena, controls, run } from './simkit.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
+import { slideOffset } from '../src/render/arrival.js';
 
 const ARRIVAL_STEPS = Math.round(HYPERSPACE_TIME / DT);
 const typed = (events, type) => events.filter((e) => e.type === type);
@@ -148,4 +149,12 @@ test('an arriving boss and wing show on the radar from the start of their arriva
   const shown = out.slice(0, n);
   assert.equal(shown[0].shape, 'diamond', 'the boss is on the disc');
   assert.ok(shown.length >= 1 + wing.length, 'and its wing');
+});
+
+test('drawn, an arriving ship slides in from 24 radii and 60 behind its spot, braking into it', () => {
+  assert.equal(slideOffset(HYPERSPACE_TIME, 5), 24 * 5 + 60);
+  assert.equal(slideOffset(0, 5), 0);
+  const steps = Array.from({ length: 9 }, (_, k) => slideOffset((HYPERSPACE_TIME * (8 - k)) / 8, 5));
+  assert.ok(steps.every((d, k) => k === 0 || d < steps[k - 1]), 'always closing');
+  assert.ok(steps[3] < 0.25 * steps[0], 'most of the way in the first third, then braking');
 });

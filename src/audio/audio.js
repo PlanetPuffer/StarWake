@@ -7,6 +7,7 @@
 // interface is returned, so the game never has to check.
 
 import { STEPS, STEP_DUR, createScheduler, layerGains, notesAt, planMusic } from './music.js';
+import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
 
 const MASTER = 0.7;
 const MUSIC_LEVEL = 0.32;       // the band under the effects, about -10 dB
@@ -27,7 +28,7 @@ function silent() {
     lockTick: NOOP, lockTone: NOOP, lockWarn: NOOP, missileWarn: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
     flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
     scatter: NOOP, rail: NOOP, cloak: NOOP, repair: NOOP, overdrive: NOOP, droneLaunch: NOOP,
-    flares: NOOP, breach: NOOP, waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, heatRoar: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP, setWind: NOOP,
+    flares: NOOP, breach: NOOP, waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, arrival: NOOP, heatRoar: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP, setWind: NOOP,
     setMuted(m) { a.muted = !!m; },
   };
   return a;
@@ -504,6 +505,13 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
       const t = ctx.currentTime;
       burst(t, 1.1, 0.22, 'bandpass', 300, 5200);
       tone('sine', 880, 55, t, 1.1, 0.16);
+    },
+    /** A ship in from hyperspace: a rush falling over its arrival, landing on a low thump as it arrives (`gain` by distance). */
+    arrival(gain = 1) {
+      const t = ctx.currentTime;
+      burst(t, HYPERSPACE_TIME, 0.16 * gain, 'bandpass', 4200, 260);
+      tone('sine', 1300, 160, t, HYPERSPACE_TIME, 0.05 * gain);
+      tone('sine', 120, 45, t + HYPERSPACE_TIME, 0.35, 0.2 * gain);
     },
     /** Through a planet's atmosphere: a low roar swelling and dying away under the hiss of the air. */
     heatRoar() {

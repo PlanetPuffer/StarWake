@@ -52,9 +52,13 @@ whole, and it costs almost nothing to draw.
   parts) plus 60 units. So it covers most of the way in the first third and visibly brakes into place.
 - **Streak.** A line of short-lived blue-white light particles laid along the drawn path every frame (spaced by the
   ship's radius), fading over about a third of a second: the tail of the jump.
+- **Head.** A bright light 2.5 radii across riding the drawn ship, shrinking with the arrival to nothing at the snap.
+  Added after the bench check: a boss or an elite spawns facing you, so its jump comes straight at you and its streak
+  is end-on, a dot; the head makes it read as a star rushing in that collapses into the ship.
 - **Snap.** As the arrival ends: a flash sized to the ship and a ripple ring of a few radii.
 - **Sound.** As it starts: a falling rush (bandpass noise sweeping down) that lands on a low thump at the snap, by
-  distance like the other world sounds.
+  distance like the other world sounds but never under 0.3 of full, and a boss's at full (a boss arrives 600 out,
+  where the world's 650 hearing range would leave it all but silent).
 
 ## The rule during the arrival (builder's call on the timing)
 
@@ -74,6 +78,14 @@ The sim stays deterministic: the arrival draws nothing from any stream; it is a 
 
 The show's mini-fight stages bosses through `spawnBoss`, so a boss entry opens with its arrival. An elite variant of
 a ship entry is staged the way the director makes one, so it jumps in too. Nothing else in the show changes.
+
+## For the owner's bench: the wing's arrival is out of sight
+
+The allies design has a wing warp in about 60 behind you, and the chase camera sits 11 behind the ship, so a wing's
+jump (and an Allied patrol's at a sector's start) happens behind the camera: you see the wing only as it overtakes
+you, as before. The arrival rule still holds for it. Moving the wing's arrival spot alongside you would put the
+jump on screen, but that changes the allies design's arrival layout (and a lone elite wingman needs a side to arrive
+on), so it is left for the owner to call. A distress call's freighter arrives off your side, in view.
 
 ## Non-goals
 

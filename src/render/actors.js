@@ -12,6 +12,9 @@ import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
 import { FORT_TELL, RELAY_FLASH, SALVO_TELL, TENDER_TELL, cannonGlow } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
+import { forwardOf } from '../sim/flight.js';
+import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
+import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
 import { createOrdnanceView } from './ordnance.js';
@@ -137,6 +140,7 @@ const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
 const MAX_LINES = 16;  // aim lines and tethers: more than eight enemies can draw
 
 const _local = new THREE.Vector3();
+const _ahead = new THREE.Vector3();
 const _inverse = new THREE.Quaternion();
 
 /** World point `p` in the frame of a ship's flight state (where the sim had it when the event happened). */
@@ -189,6 +193,25 @@ export function createActors(sim, root) {
     if (mod?.id === 'repair' && mod.active > 0 && Math.random() < REPAIR_SPARKS * dt) effects.repairSparks(mesh.position);
   }
 
+  /**
+   * Ship `entry` while it arrives from hyperspace: drawn back along its heading by slideOffset (a boss's part by its
+   * boss's, along the boss's heading, so the boss arrives whole), the streak laid along the way it came (a part lays
+   * none: its boss's covers it).
+   */
+  function arrive(entry, alpha) {
+    const { ship, mesh } = entry, lead = ship.mount?.host ?? ship;
+    const left = entry.prevArrival + (ship.arrival - entry.prevArrival) * alpha, back = slideOffset(left, lead.radius);
+    if (back <= 0) {
+      entry.streak = null;
+      return;
+    }
+    mesh.position.addScaledVector(forwardOf(lead.flight.quaternion, _ahead), -back);
+    if (ship.mount) return;
+    if (entry.streak) entry.carry = effects.arrivalStreak(entry.streak, mesh.position, ship.radius, entry.carry, left / HYPERSPACE_TIME);
+    else entry.streak = new THREE.Vector3();
+    entry.streak.copy(mesh.position);
+  }
+
   const ships = new Map();
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
   group.add(fins.object);
@@ -197,7 +220,7 @@ export function createActors(sim, root) {
     if (ship.role === 'needlefin') {
       const pose = new THREE.Object3D();
       Object.assign(pose.userData, FIN_LOOKS);
-      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone() });
+      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
       return;
     }
     const mesh = buildShipMesh(ship.plan, ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship) }); // a kitted elite, ace or wingman
@@ -205,6 +228,7 @@ export function createActors(sim, root) {
     ships.set(ship.id, {
       ship, mesh,
       prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(),
+      prevArrival: ship.arrival, streak: null, carry: 0, // its hyperspace arrival as last stepped, and its streak's last point
     });
   }
   function removeShip(id) {
@@ -222,7 +246,11 @@ export function createActors(sim, root) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
-      case 'wingIn': case 'wingOut': case 'distress': case 'freighterSafe': effects.warpFlash(ev.pos); break;
+      case 'wingOut': case 'freighterSafe': effects.warpFlash(ev.pos); break; // an ally leaves
+      case 'arrived': // a ship in from hyperspace
+        effects.arrivalFlash(ev.pos, ev.radius);
+        ordnance.ripple(ev.pos, ev.radius * RIPPLE_RADII);
+        break;
       case 'structureDown': sites.remove(ev.id); break;
       case 'shot': {
         const entry = ev.drone ? null : ships.get(ev.id);
@@ -286,6 +314,7 @@ export function createActors(sim, root) {
       for (const entry of ships.values()) {
         entry.prevPos.copy(entry.ship.flight.position);
         entry.prevQuat.copy(entry.ship.flight.quaternion);
+        entry.prevArrival = entry.ship.arrival;
       }
     },
     sync(dt, alpha, time) {
@@ -299,6 +328,7 @@ export function createActors(sim, root) {
         if (!ship.alive) continue;
         mesh.position.lerpVectors(entry.prevPos, ship.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
+        arrive(entry, alpha);
         mesh.userData.setEngines(ship.flight.throttle, ship.flight.boosting ? 1 : 0);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
