@@ -7,7 +7,7 @@ import { createRng } from '../core/rng.js';
 import { createNoise3D } from '../core/noise.js';
 import { SURFACE } from './terrain.js';
 import { CHUNK_BLOCKS, CITY_BLOCK, createCity } from './city.js';
-import { FORMATIONS, FORMATION_GAP, FORMATION_REACH, buildFormation, feetOf, groupSuit, normalUp, reachOf, spheresOf } from './formations.js';
+import { FORMATIONS, FORMATION_GAP, FORMATION_REACH, buildFormation, feetOf, groundSuit, groupSuit, normalUp, reachOf, spheresOf } from './formations.js';
 
 /** The side of the square chunks props are scattered in (the surface's drawn chunks are the same). */
 export const PROP_CHUNK = 320;
@@ -139,9 +139,10 @@ export function createProps(terrain, seed, clearings) {
 
   /**
    * Chunk (i, j)'s proposal: the best-suited of CANDIDATES spots in it and the group it suits (its biome's groups in a
-   * drawn order, the first best winning), built there (its pieces, anchor first), with a priority (its suit, plus up to
-   * OUTRANK of chance) and the rng its rubble draws on; null when nowhere suits (SUIT_MIN) or it cannot stand there.
-   * A great arch's chunk proposes the arch and outranks any rival.
+   * drawn order, the first best winning: a dry biome's two groups both score the ground, alike, so there the order
+   * alone picks the group), built there (its pieces, anchor first), with a priority (its suit, plus up to OUTRANK of
+   * chance) and the rng its rubble draws on; null when nowhere suits (SUIT_MIN) or it cannot stand there. A great
+   * arch's chunk proposes the arch and outranks any rival.
    */
   function proposal(i, j) {
     const key = `${i},${j}`;
@@ -153,8 +154,10 @@ export function createProps(terrain, seed, clearings) {
     for (let t = 0; t < CANDIDATES; t++) {
       const x = (i + rng.next()) * PROP_CHUNK, z = (j + rng.next()) * PROP_CHUNK;
       if (cleared(x, z, FORMATION_REACH)) continue;
+      let ground = null;
+      const groundAt = () => (ground ??= groundSuit(terrain, x, z)); // scored once for the spot, whichever groups ask
       for (const group of groups) {
-        const suit = groupSuit(terrain, group, x, z, WET_BIG_DEPTH);
+        const suit = groupSuit(terrain, group, x, z, WET_BIG_DEPTH, groundAt);
         if (suit >= SUIT_MIN && (!best || suit > best.suit)) best = { x, z, suit, group };
       }
     }
