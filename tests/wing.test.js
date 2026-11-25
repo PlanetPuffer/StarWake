@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ACE_POINTS, ARRIVE_TIME, BOSS_BONUS, BOSS_DELAY, BREATHER, ELITE_POINTS, POINTS, createSim } from '../src/sim/world.js';
 import { bountyFor } from '../src/sim/twists.js';
-import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS } from '../src/gen/palettes.js';
+import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS, pickPalette } from '../src/gen/palettes.js';
 import { ALLY_ARROW_RANGE, rosterLayout, rosterRows, wingText } from '../src/ui/hud.js';
 import { DT, arena, controls, inRun, run } from './simkit.js';
 import { boxContact } from '../src/sim/boss.js';
@@ -756,6 +756,13 @@ test('a wingman wears the ally livery: your worn paints, the azure lights and a 
   }
   assert.ok(RIMMED_FINISHES.includes('worn'), 'the view keeps a rimmed worn hull ready');
   for (const c of Object.values(TYPE_COLORS)) assert.notEqual(c.hex, ALLY_COLOR);
+});
+
+test("the ally livery is your paint for the same draw, only its lights and rim the ally colour", () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const yours = pickPalette(createRng(seed), 'player');
+    assert.deepEqual(pickPalette(createRng(seed), 'ally'), { ...yours, glow: ALLY_COLOR, rim: ALLY_COLOR });
+  }
 });
 
 test('the wing\'s bolts and muzzle flashes are its own, in the ally colour', async () => {
