@@ -1266,6 +1266,18 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Fixed
 
+- **An elite's EMP wind-up ring now stays on the elite.** It was drawn where
+  the elite began to wind up and kept growing there even if the elite died or
+  was stunned; it now rides on the elite as it fills the pulse's reach and is
+  gone the moment the elite dies or the wind-up is called off.
+- **Elites' repair, overdrive and flares are heard by how far off they are.**
+  They played at full volume wherever the elite was; like the other enemy
+  sounds, they now fall off with distance and are silent out of hearing.
+- **RELAY ACTIVE · REINFORCEMENTS comes down once the warp gate opens**, when a
+  relay still standing can call nothing more, and a relay shot down stops
+  calling at once rather than at the next step.
+- **The warp gate no longer opens on top of a relay or mine tender** still
+  standing where it would go.
 - **The leviathan's acid globs no longer lead you wildly after you uncloak.**
   It read every turn you made while cloaked as one sudden turn the moment it
   saw you again, so a fan soon after could go far off your path. It now reads

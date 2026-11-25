@@ -119,44 +119,19 @@ it), and add new deferred findings here in the PR that defers them.
 ## Waterspouts and rockfall (PR 5b review)
 - A boulder's knock is mostly downward, so a low ship it hits may then take crash damage on top of the hit. A design call.
 
-## Elites 1a (kits) review
-- An elite EMP's wind-up ring is drawn where the elite was when it began, and keeps growing if the elite dies mid-wind; the pulse comes from where it is a second later. The ring is the EMP's tell and stays: draw it on the elite, and drop it if the elite dies mid-wind.
-- Test gaps: no test of a kit swarm (paint, LOCK, release after one paint interval) or of a lock held while waiting on KIT_GAP; the DPS rule is tested on kitShot, not measured on the world's spawned bolts; the EMP test's "the player still steers" would pass even with a player stun.
-
-## Elites 1b (support items and tells) review
-- An ace's repair and overdrive play the player's own module sounds at full volume wherever the ace is; they should fall off with distance (audio.repair/overdrive take no gain yet).
-- The player's EMP strips a nova ace's shield with no burst (as an enemy EMP does the player's nova); the nova stays armed and bursts when its regrown shield next breaks. Untested, as is the player's nova breaking it.
-- Test gaps: no test of a kill mid-repair or of an overdrive while stunned; lockWarn is only exercised silent (its tone and throttle untested, and it is not in the "every sound distinct" test); the view's eliteLook (the overdrive glow ending, the nova flicker) has no test.
-
-## Elites 2 (modules and flares) review
-- An elite's flare throw plays the player's flares sound at full volume wherever the elite is; like the ace's repair and overdrive, it should fall off with distance.
-- In stepKitModule the module is still named `sup` (from the support item it replaced); rename it `mod`.
-- Test gaps: no test that a stunned EMP elite holds its answer.
-
 ## Elites 3 (lone elites) review
-- Kits are drawn in wave order from one `kits` stream, so a lone elite in an early wave changes the twist wave's and the ace's kits for the same seed. Reproducible within a build; a fork per group would make each kit independent.
-- `.enc-elite` uses a literal white (#ffffff, rgba) rather than a CSS variable; it is meant to stay apart from the bosses' gold.
 - The arrival message replaces the wave's toast when a lone elite spawns in its wave's first step; the wave number stays in the phase line.
 
 ## Space 1 (derelict satellites) review
-- Test gaps: the renderer's bookkeeping is untested (`asteroids.js` skipping derelicts in its counts and slots, `satellites.js` hiding a broken one, and the order of its lights). The lance's rock pass reaching a derelict is untested; it is the same `hurtRock` call a bolt makes.
 - A derelict breaking still throws debris at half its radius beside its sparks; check in play that it reads as cracking open rather than as a rock breaking.
 
 ## Space 2 (hostile satellites) review
 - Test gap: nothing pins that a sector without a hostile satellite plays exactly as before (checked by hand against main over 147 sectors: identical). A golden run per environment would catch a later draw moved onto the main stream.
-- `sim.calls` is read at the start of a step, so a relay killed mid-step still counts for the rest of that step; and `RELAY ACTIVE · REINFORCEMENTS` stays up through the gate phase, when it can no longer call anything.
 - The relay and tender models and their animations are not yet checked in play.
 
 ## Space 3a (needlefin shoal) review
-- `sim.spawnEnemy('needlefin')` makes a fin with no shoal (`ai.shoal` null), which crashes its behaviour; only `spawnGroup` makes shoals, and nothing calls it that way today. A fin made outside a shoal should be refused or made a shoal of one.
 - Balance, for the owner: a shoal killed inside the combo window pays 30 × (1+…+6) = 630 rather than 180, and lifts the combo for the next kill; six fins make six drop rolls (about 1.3 expected drops against a ship's 0.22).
-- Pre-existing: `extraGroup` checks `WAVE_CAP` against the wave's remaining queue, so a relay's call can add a second shoal to a wave whose shoal has already spawned (`MAX_SHOALS` still bounds it).
-- For the owner: a run misses a moving player. Probed (seeds 1–4, rocks cleared, the player flying straight across
-  at a held pace, three runs each): still, every fin reaches (0–1 off) and a run nips 28; at 20 to 40 u/s the fins
-  pass 3 to 22 off and about one run in three nips; at 60 (the player's top cruise speed) the shoal falls further
-  behind each cycle (its ring moves at the player's pace plus its turn, past a fin's 90) and its runs end 140 to 320
-  off. A run steers onto where you are, with no lead. Whether a fin should lead its run, or keep up at cruise, is a
-  tuning call; the fin model and the glint are not yet checked in play either.
+- For the owner: a run misses a moving player. Probed (seeds 1–4, rocks cleared, the player flying straight across at a held pace, three runs each): still, every fin reaches (0–1 off) and a run nips 28; at 20 to 40 u/s the fins pass 3 to 22 off and about one run in three nips; at 60 (the player's top cruise speed) the shoal falls further behind each cycle (its ring moves at the player's pace plus its turn, past a fin's 90) and its runs end 140 to 320 off. A run steers onto where you are, with no lead. Whether a fin should lead its run, or keep up at cruise, is a tuning call; the fin model and the glint are not yet checked in play either.
 
 ## Space 4 (ringfort) review
 - Balance, for the owner: the core's pulse (12 every 3 s, and a shove) is what keeps the inside of the rings from being a safe place to fight from; whether it throws a player out hard enough, or punishes one flying the lane in too close, is not yet judged in play.
@@ -164,12 +139,10 @@ it), and add new deferred findings here in the PR that defers them.
 - The ringfort's models (core, rings, pylons, the pylon beams), the rings' turning, the tells and the frame rate with 14 ships and 12 mines are not yet checked in play or on the perf overlay.
 
 ## Satellites doubled review
-- Pre-existing: the warp gate's room (`gateRoom` in sim/world.js) counts only what is in `obstacleGrid` (rocks, derelicts, hulks, props, sites) and the bodies, never a ship, so a relay or tender still standing when the gate opens can overlap it; at double size (radius up to 19) more easily. Count a standing moored enemy in `gateRoom`.
 - `isClearSpawn`'s 20 of room past a rock's collision radius covers its drawn bulge (`ROCK_EXTENT`, at most 0.15 × 45 = 6.75) only by margin; count the drawn reach directly if rocks ever grow past about 130 (the hull-clearance test in hostiles.test.js would catch it).
 - Derelicts and the hostile satellites at double size are not yet seen in play: how they read, and how long a radius-20 derelict (hull about 143) takes to open.
 
 ## Space 5 (the ovarch) review
-- `hurt`'s covered-gland redirect (a hit on a gland under a standing plate lands on the plate) is reached by no path today: the plate's sphere encloses the gland's, so bolts, blasts, the lance and missiles all meet the plate first and land there through `oneBody` and list order. It is kept as the rule's one choke point; a test for it needs a path that meets the gland first, which only a change of shape would make.
 - Its hit boxes still leave a little skin uncovered (under 10% more than 1 outside, at most about 2 at its shoulders), and their corners reach about 1 past it: a box hull over a curved body. A hull of turned boxes (boxes yaw only today) would fit it closer.
 - Balance, for the owner: a frontal fight cracks its back plates slowly (the body shades them in part), the acid reaches 300 against its 260 station, and its shoals and eggs together may crowd MAX_ENEMIES in phase 2; none is judged in play yet.
 - The ovarch's models (body, sac and its swell, plates and glands, eggs, the acid spray), its tells and the frame rate with 9 ships, a shoal and 6 eggs are not yet checked in play or on the perf overlay (High and Low).
