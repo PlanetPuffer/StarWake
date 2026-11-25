@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   startingProgress, mergeProgress, mergeLoadouts, resetProgress, priceOf, buy, chooseShip, ownedIds, armedLoadout, shipStats,
-  STARTING_ITEMS, SHIP_IDS, SHIPS, BASE_SHIP,
+  STARTING_ITEMS, SHIP_IDS, SHIPS, BASE_SHIP, trackIds,
 } from '../src/sim/progress.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { mergeSummary } from '../src/sim/run.js';
@@ -10,13 +10,15 @@ import { mergeSummary } from '../src/sim/run.js';
 const rich = (credits, more = {}) => ({ ...startingProgress(7), credits, ...more });
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 /** A ship's record in the fleet. */
-const SHIP = (hull = 1, engines = 1, boost = 1, secondarySlots = 1, moduleSlots = 1) => ({ tracks: { hull, engines, boost }, secondarySlots, moduleSlots });
+const SHIP = (id, hull = 1, engines = 1, boost = 1, secondarySlots = 1, moduleSlots = 1) => ({
+  tracks: { ...Object.fromEntries(trackIds(id).map((t) => [t, 1])), hull, engines, boost }, secondarySlots, moduleSlots,
+});
 /** Progress owning `fleet` (and a stock Wayfarer unless it says otherwise). */
-const owning = (fleet, more = {}) => ({ ...startingProgress(7), ...more, fleet: { wayfarer: SHIP(), ...fleet } });
+const owning = (fleet, more = {}) => ({ ...startingProgress(7), ...more, fleet: { wayfarer: SHIP('wayfarer'), ...fleet } });
 
 test('starting progress owns the Wayfarer with stock tracks and one slot of each', () => {
   assert.deepEqual(startingProgress(7), {
-    credits: 0, best: 0, shipSeed: 7, ship: 'wayfarer', fleet: { wayfarer: SHIP() }, mastery: {},
+    credits: 0, best: 0, shipSeed: 7, ship: 'wayfarer', fleet: { wayfarer: SHIP('wayfarer') }, mastery: {},
     items: STARTING_ITEMS, stock: {}, defeated: {}, elites: {},
   });
   assert.deepEqual(STARTING_ITEMS, { pulse: 1, seeker: 1, standard: 1, cloak: 1 });
@@ -39,9 +41,9 @@ const OLD = [OLD_ONE, OLD_ALL, OLD_GARBAGE];
 
 test('an old save gives every owned ship its tracks and slots', () => {
   const one = mergeProgress(structuredClone(OLD_ONE), 1);
-  assert.deepEqual(one.fleet, { wayfarer: SHIP(3, 2, 4, 2, 2) });
+  assert.deepEqual(one.fleet, { wayfarer: SHIP('wayfarer', 3, 2, 4, 2, 2) });
   const all = mergeProgress(structuredClone(OLD_ALL), 1);
-  assert.deepEqual(all.fleet, { wayfarer: SHIP(5, 5, 5, 3, 2), interceptor: SHIP(5, 5, 5, 3, 2), gunship: SHIP(5, 5, 5, 3, 2) }, 'a save owning all three gains, never loses');
+  assert.deepEqual(all.fleet, { wayfarer: SHIP('wayfarer', 5, 5, 5, 3, 2), interceptor: SHIP('interceptor', 5, 5, 5, 3, 2), gunship: SHIP('gunship', 5, 5, 5, 3, 2) }, 'a save owning all three gains, never loses');
   assert.notEqual(all.fleet.wayfarer.tracks, all.fleet.gunship.tracks, 'each ship has its own record');
   assert.equal(all.ship, 'gunship');
   assert.deepEqual(
@@ -50,7 +52,7 @@ test('an old save gives every owned ship its tracks and slots', () => {
     'everything else is kept, and an old save starts with no mastery',
   );
   for (const key of ['tracks', 'ships', 'secondarySlots', 'moduleSlots']) assert.equal(key in all, false, `no old ${key}`);
-  assert.deepEqual(mergeProgress(OLD_GARBAGE, 1).fleet, { wayfarer: SHIP(), gunship: SHIP() }, 'the old fields cleaned as before');
+  assert.deepEqual(mergeProgress(OLD_GARBAGE, 1).fleet, { wayfarer: SHIP('wayfarer'), gunship: SHIP('gunship') }, 'the old fields cleaned as before');
 });
 
 test('a garbage save repairs to the starting progress', () => {
@@ -65,7 +67,7 @@ test('a garbage save repairs to the starting progress', () => {
   assert.equal('bogus' in p.items, false);
   assert.equal('rail' in p.items, false, 'an item without a numeric level is not owned');
   assert.equal(p.items.seeker, 1, 'the starting items are always owned');
-  assert.deepEqual(p.fleet, { wayfarer: SHIP(), gunship: SHIP() });
+  assert.deepEqual(p.fleet, { wayfarer: SHIP('wayfarer'), gunship: SHIP('gunship') });
   assert.equal(p.ship, 'wayfarer');
   assert.equal(p.shipSeed, 11);
   assert.deepEqual(p.mastery, {});
@@ -74,18 +76,18 @@ test('a garbage save repairs to the starting progress', () => {
 test('a garbage ship record is repaired or dropped, and the Wayfarer is always there', () => {
   const p = mergeProgress({
     ship: 'gunship',
-    fleet: { gunship: 5, nope: SHIP(), toString: SHIP(), interceptor: { tracks: { hull: 'x', engines: 9 }, secondarySlots: 0, moduleSlots: 9 } },
+    fleet: { gunship: 5, nope: SHIP('wayfarer'), toString: SHIP('wayfarer'), interceptor: { tracks: { hull: 'x', engines: 9 }, secondarySlots: 0, moduleSlots: 9 } },
   }, 1);
-  assert.deepEqual(p.fleet, { wayfarer: SHIP(), interceptor: SHIP(1, 5, 1, 1, 1) });
+  assert.deepEqual(p.fleet, { wayfarer: SHIP('wayfarer'), interceptor: SHIP('interceptor', 1, 5, 1, 1, 1) });
   assert.equal(p.ship, 'wayfarer', 'the saved ship is not owned');
-  assert.deepEqual(mergeProgress({ fleet: { wayfarer: { tracks: 'x', secondarySlots: 2.5 } } }, 1).fleet, { wayfarer: SHIP() });
-  assert.deepEqual(mergeProgress({ fleet: {}, ships: ['gunship'], tracks: { hull: 4 } }, 1).fleet, { wayfarer: SHIP() }, 'a fleet record wins over the old fields');
+  assert.deepEqual(mergeProgress({ fleet: { wayfarer: { tracks: 'x', secondarySlots: 2.5 } } }, 1).fleet, { wayfarer: SHIP('wayfarer') });
+  assert.deepEqual(mergeProgress({ fleet: {}, ships: ['gunship'], tracks: { hull: 4 } }, 1).fleet, { wayfarer: SHIP('wayfarer') }, 'a fleet record wins over the old fields');
 });
 
 test('a new-shape save keeps every field, and merging twice changes nothing', () => {
   const p = {
     credits: 4321, best: 98765, shipSeed: 2 ** 32 - 1, ship: 'interceptor',
-    fleet: { wayfarer: SHIP(3, 5, 2, 3, 2), interceptor: SHIP(1, 2, 3, 2, 1), gunship: SHIP(5, 1, 1, 1, 2) },
+    fleet: { wayfarer: SHIP('wayfarer', 3, 5, 2, 3, 2), interceptor: SHIP('interceptor', 1, 2, 3, 2, 1), gunship: SHIP('gunship', 5, 1, 1, 1, 2) },
     mastery: { gunship: { points: 12 }, wayfarer: { points: 1 } },
     items: { pulse: 2, rail: 4, seeker: 1, lance: 3, emp: 5, standard: 1, nova: 2, cloak: 4, drone: 1 },
     stock: { repairkit: 2, scanner: 7 }, defeated: { dart: 14, carrier: 2, silo: 1 }, elites: { dart: 3 },
@@ -107,9 +109,9 @@ test('prices follow the tables, at the levels of the ship named', () => {
   const p = startingProgress(1);
   const hull = { kind: 'track', ship: 'wayfarer', id: 'hull' };
   assert.equal(priceOf(p, hull), 150);
-  assert.equal(priceOf(owning({ wayfarer: SHIP(4) }), hull), 900);
-  assert.equal(priceOf(owning({ wayfarer: SHIP(5) }), hull), null);
-  assert.equal(priceOf(owning({ gunship: SHIP(4) }), { ...hull, ship: 'gunship' }), 900, 'the gunship at its own level');
+  assert.equal(priceOf(owning({ wayfarer: SHIP('wayfarer', 4) }), hull), 900);
+  assert.equal(priceOf(owning({ wayfarer: SHIP('wayfarer', 5) }), hull), null);
+  assert.equal(priceOf(owning({ gunship: SHIP('gunship', 4) }), { ...hull, ship: 'gunship' }), 900, 'the gunship at its own level');
   assert.equal(priceOf(p, { kind: 'level', id: 'seeker' }), 120);
   assert.equal(priceOf({ ...p, items: { ...p.items, seeker: 4 } }, { kind: 'level', id: 'seeker' }), 750);
   assert.equal(priceOf(p, { kind: 'level', id: 'rail' }), null, 'locked');
@@ -123,11 +125,11 @@ test('prices follow the tables, at the levels of the ship named', () => {
   const secondary = { kind: 'slot', ship: 'wayfarer', group: 'secondary' };
   const module = { kind: 'slot', ship: 'wayfarer', group: 'module' };
   assert.equal(priceOf(p, secondary), 600);
-  assert.equal(priceOf(owning({ wayfarer: SHIP(1, 1, 1, 2) }), secondary), 1400);
-  assert.equal(priceOf(owning({ wayfarer: SHIP(1, 1, 1, 3) }), secondary), null);
+  assert.equal(priceOf(owning({ wayfarer: SHIP('wayfarer', 1, 1, 1, 2) }), secondary), 1400);
+  assert.equal(priceOf(owning({ wayfarer: SHIP('wayfarer', 1, 1, 1, 3) }), secondary), null);
   assert.equal(priceOf(p, module), 1000);
-  assert.equal(priceOf(owning({ wayfarer: SHIP(1, 1, 1, 1, 2) }), module), null);
-  assert.equal(priceOf(owning({ gunship: SHIP(1, 1, 1, 2) }), { ...secondary, ship: 'gunship' }), 1400, 'the gunship at its own slots');
+  assert.equal(priceOf(owning({ wayfarer: SHIP('wayfarer', 1, 1, 1, 1, 2) }), module), null);
+  assert.equal(priceOf(owning({ gunship: SHIP('gunship', 1, 1, 1, 2) }), { ...secondary, ship: 'gunship' }), 1400, 'the gunship at its own slots');
   assert.equal(priceOf(p, { kind: 'ship', id: 'gunship' }), 1200);
   assert.equal(priceOf(p, { kind: 'ship', id: 'interceptor' }), 1200);
   assert.equal(priceOf(p, { kind: 'ship', id: 'wayfarer' }), null);
@@ -154,7 +156,7 @@ test('buy deducts credits and raises what you bought', () => {
 });
 
 test('track and slot purchases name their ship, and only that ship changes', () => {
-  const p = owning({ gunship: SHIP() }, { credits: 5000 });
+  const p = owning({ gunship: SHIP('gunship') }, { credits: 5000 });
   const t = buy(p, { kind: 'track', ship: 'gunship', id: 'hull' }).progress;
   assert.deepEqual([t.fleet.gunship.tracks.hull, t.fleet.wayfarer.tracks.hull, t.credits], [2, 1, 4850]);
   const s = buy(p, { kind: 'slot', ship: 'gunship', group: 'module' }).progress;
@@ -166,19 +168,19 @@ test('track and slot purchases name their ship, and only that ship changes', () 
 });
 
 test('buying a ship gives it a fresh record, not the upgrades of the others', () => {
-  const p = owning({ wayfarer: SHIP(5, 5, 5, 3, 2) }, { credits: 1200 });
+  const p = owning({ wayfarer: SHIP('wayfarer', 5, 5, 5, 3, 2) }, { credits: 1200 });
   const r = buy(p, { kind: 'ship', id: 'gunship' }).progress;
-  assert.deepEqual(r.fleet.gunship, SHIP());
-  assert.deepEqual(r.fleet.wayfarer, SHIP(5, 5, 5, 3, 2));
-  assert.deepEqual(Object.keys(buy({ ...r, credits: 1200 }, { kind: 'ship', id: 'interceptor' }).progress.fleet), SHIP_IDS, 'the fleet keeps the catalogue order');
+  assert.deepEqual(r.fleet.gunship, SHIP('gunship'));
+  assert.deepEqual(r.fleet.wayfarer, SHIP('wayfarer', 5, 5, 5, 3, 2));
+  assert.deepEqual(Object.keys(buy({ ...r, credits: 1200 }, { kind: 'ship', id: 'interceptor' }).progress.fleet), SHIP_IDS.slice(0, 3), 'the fleet keeps the catalogue order');
 });
 
 test('buy refuses what you cannot afford, already own, have maxed or have not unlocked', () => {
   assert.deepEqual(buy(rich(100), { kind: 'track', ship: 'wayfarer', id: 'hull' }), { ok: false, reason: 'credits' });
   assert.deepEqual(buy(rich(5000), { kind: 'unlock', id: 'pulse' }), { ok: false, reason: 'owned' });
   assert.deepEqual(buy(rich(5000), { kind: 'ship', id: 'wayfarer' }), { ok: false, reason: 'owned' });
-  assert.deepEqual(buy(owning({ wayfarer: SHIP(5) }, { credits: 5000 }), { kind: 'track', ship: 'wayfarer', id: 'hull' }), { ok: false, reason: 'max' });
-  assert.deepEqual(buy(owning({ wayfarer: SHIP(1, 1, 1, 3) }, { credits: 5000 }), { kind: 'slot', ship: 'wayfarer', group: 'secondary' }), { ok: false, reason: 'max' });
+  assert.deepEqual(buy(owning({ wayfarer: SHIP('wayfarer', 5) }, { credits: 5000 }), { kind: 'track', ship: 'wayfarer', id: 'hull' }), { ok: false, reason: 'max' });
+  assert.deepEqual(buy(owning({ wayfarer: SHIP('wayfarer', 1, 1, 1, 3) }, { credits: 5000 }), { kind: 'slot', ship: 'wayfarer', group: 'secondary' }), { ok: false, reason: 'max' });
   assert.deepEqual(buy(rich(5000), { kind: 'level', id: 'lance' }), { ok: false, reason: 'locked' });
   assert.deepEqual(buy(rich(5000), { kind: 'x' }), { ok: false, reason: 'unknown' });
   assert.deepEqual(buy(rich(5000), { kind: 'unlock', id: 'bogus' }), { ok: false, reason: 'unknown' });
@@ -186,7 +188,7 @@ test('buy refuses what you cannot afford, already own, have maxed or have not un
 });
 
 test('buy never changes the progress passed in', () => {
-  const p = owning({ gunship: SHIP() }, { credits: 5000 });
+  const p = owning({ gunship: SHIP('gunship') }, { credits: 5000 });
   const before = structuredClone(p);
   for (const purchase of [
     { kind: 'track', ship: 'gunship', id: 'boost' }, { kind: 'track', ship: 'wayfarer', id: 'hull' }, { kind: 'unlock', id: 'rail' },
@@ -204,23 +206,23 @@ test('armedLoadout never arms more than you own', () => {
   };
   const armed = armedLoadout(startingProgress(1), sandbox);
   assert.deepEqual(armed, {
-    primary: { id: 'pulse', level: 1 }, secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, null, null],
-    shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null], consumables: [null, null, null],
+    primary: { id: 'pulse', level: 1 }, secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, null, null, null],
+    shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null, null], consumables: [null, null, null, null],
   }, 'an unowned item in the first slot falls back to the starting one: the seeker, and the cloak');
   const emptyFirst = armedLoadout(startingProgress(1), { ...sandbox, modules: [null, { id: 'cloak', level: 2 }] });
-  assert.deepEqual(emptyFirst.modules, [null, { id: 'cloak', level: 1 }], 'a module slot left empty stays empty');
+  assert.deepEqual(emptyFirst.modules, [null, { id: 'cloak', level: 1 }, null], 'a module slot left empty stays empty');
   // Owned items arm at the owned level, whatever the loadout says.
-  const p = { ...owning({ wayfarer: SHIP(1, 1, 1, 2) }), items: { ...STARTING_ITEMS, rail: 3, lance: 2 } };
+  const p = { ...owning({ wayfarer: SHIP('wayfarer', 1, 1, 1, 2) }), items: { ...STARTING_ITEMS, rail: 3, lance: 2 } };
   const a = armedLoadout(p, sandbox);
   assert.deepEqual(a.primary, { id: 'rail', level: 3 });
   assert.equal(a.secondarySlots, 2);
-  assert.deepEqual(a.secondaries, [{ id: 'lance', level: 2 }, { id: 'seeker', level: 1 }, null]);
+  assert.deepEqual(a.secondaries, [{ id: 'lance', level: 2 }, { id: 'seeker', level: 1 }, null, null]);
   assert.deepEqual(armedLoadout(p, null), { ...mergeLoadout(null), secondarySlots: 2 }, 'a missing loadout arms the default');
 });
 
 test("shipStats and armedLoadout read the named ship's record", () => {
   assert.deepEqual(shipStats(startingProgress(5)), { ...BASE_SHIP, seed: 5 });
-  const p = { ...owning({ gunship: SHIP(5, 3, 2, 3, 2) }), shipSeed: 5, ship: 'gunship' };
+  const p = { ...owning({ gunship: SHIP('gunship', 5, 3, 2, 3, 2) }), shipSeed: 5, ship: 'gunship' };
   const s = shipStats(p);
   assert.equal(s.id, 'gunship');
   assert.equal(s.seed, 5);
@@ -235,7 +237,7 @@ test("shipStats and armedLoadout read the named ship's record", () => {
   const full = { secondarySlots: 3, secondaries: [{ id: 'seeker', level: 1 }], moduleSlots: 2, modules: [{ id: 'cloak', level: 1 }] };
   assert.deepEqual([armedLoadout(p, full).secondarySlots, armedLoadout(p, full).moduleSlots], [3, 2], 'the flown gunship opens its slots');
   assert.deepEqual([armedLoadout(p, full, 'wayfarer').secondarySlots, armedLoadout(p, full, 'wayfarer').moduleSlots], [1, 1], "the Wayfarer's own");
-  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship']);
+  assert.deepEqual(SHIP_IDS.slice(0, 3), ['wayfarer', 'interceptor', 'gunship'], 'the three you know come first');
   for (const id of SHIP_IDS) assert.ok(SHIPS[id].name && SHIPS[id].blurb, id);
 });
 
@@ -243,13 +245,13 @@ test('chooseShip flies an owned ship and ignores one you do not own', () => {
   const p = startingProgress(1);
   assert.equal(chooseShip(p, 'gunship'), p);
   assert.equal(chooseShip(p, 'toString'), p);
-  const owned = owning({ gunship: SHIP() });
+  const owned = owning({ gunship: SHIP('gunship') });
   assert.equal(chooseShip(owned, 'gunship').ship, 'gunship');
   assert.equal(owned.ship, 'wayfarer', 'the progress passed in is unchanged');
 });
 
 test('reset keeps the mastery earned, with the encounters', () => {
-  const p = { ...owning({ gunship: SHIP(5) }), credits: 900, mastery: { gunship: { points: 9 } }, defeated: { dart: 2 } };
+  const p = { ...owning({ gunship: SHIP('gunship', 5) }), credits: 900, mastery: { gunship: { points: 9 } }, defeated: { dart: 2 } };
   assert.deepEqual(resetProgress(p, 5), { ...startingProgress(5), mastery: { gunship: { points: 9 } }, defeated: { dart: 2 } });
 });
 
@@ -278,9 +280,9 @@ test('the flown ship arms exactly what the old build armed', () => {
   const loadouts = mergeLoadouts(null, structuredClone(LEGACY), p);
   assert.deepEqual(armedLoadout(p, loadouts[p.ship]), {
     primary: { id: 'rail', level: 3 }, secondarySlots: 3,
-    secondaries: [{ id: 'lance', level: 2 }, { id: 'seeker', level: 1 }, { id: 'emp', level: 1 }],
-    shield: { id: 'standard', level: 1 }, moduleSlots: 2, modules: [{ id: 'drone', level: 2 }, { id: 'cloak', level: 1 }],
-    consumables: ['repairkit', null, 'scanner'],
+    secondaries: [{ id: 'lance', level: 2 }, { id: 'seeker', level: 1 }, { id: 'emp', level: 1 }, null],
+    shield: { id: 'standard', level: 1 }, moduleSlots: 2, modules: [{ id: 'drone', level: 2 }, { id: 'cloak', level: 1 }, null],
+    consumables: ['repairkit', null, 'scanner', null], // the same picks, in the longer arrays
   });
   const s = shipStats(p);
   assert.equal(s.id, 'gunship');
@@ -301,7 +303,7 @@ test('a save from a page closed mid-run survives the update', () => {
   const p = mergeProgress(structuredClone(banked), 1);
   assert.deepEqual(p, {
     credits: 2450, best: 13000, shipSeed: 77, ship: 'interceptor',
-    fleet: { wayfarer: SHIP(2, 3, 1, 2, 1), interceptor: SHIP(2, 3, 1, 2, 1) }, mastery: {},
+    fleet: { wayfarer: SHIP('wayfarer', 2, 3, 1, 2, 1), interceptor: SHIP('interceptor', 2, 3, 1, 2, 1) }, mastery: {},
     items: banked.items, stock: banked.stock, defeated: banked.defeated, elites: banked.elites,
   });
   const loadouts = mergeLoadouts(null, structuredClone(legacy), p);
@@ -311,7 +313,7 @@ test('a save from a page closed mid-run survives the update', () => {
 });
 
 test('saved loadouts are kept per ship, and a ship with none starts on the default', () => {
-  const p = owning({ gunship: SHIP() });
+  const p = owning({ gunship: SHIP('gunship') });
   const a = { ...LEGACY, primary: { id: 'pulse', level: 1 } };
   const b = { ...LEGACY, shield: { id: 'nova', level: 1 } };
   assert.deepEqual(mergeLoadouts({ wayfarer: a, gunship: b, interceptor: LEGACY }, null, p), { wayfarer: mergeLoadout(a), gunship: mergeLoadout(b) }, 'only owned ships');
@@ -320,7 +322,7 @@ test('saved loadouts are kept per ship, and a ship with none starts on the defau
 });
 
 test('garbage loadouts repair, and merging twice changes nothing', () => {
-  const p = owning({ gunship: SHIP() });
+  const p = owning({ gunship: SHIP('gunship') });
   for (const junk of [[], 'x', 5]) assert.deepEqual(mergeLoadouts(junk, LEGACY, p), { wayfarer: mergeLoadout(LEGACY), gunship: mergeLoadout(LEGACY) }, `${JSON.stringify(junk)} is no record`);
   const once = mergeLoadouts({ wayfarer: 'junk', gunship: { primary: { id: 'nope' } }, toString: LEGACY }, null, p);
   assert.deepEqual(once, { wayfarer: mergeLoadout(null), gunship: mergeLoadout({ primary: { id: 'nope' } }) });

@@ -3,7 +3,7 @@
 // the one flown, or another picked in the Ships section.
 import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from '../sim/arsenal.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
-import { PRICES, SHIPS, SHIP_IDS, TRACKS, TRACK_IDS, ownsShip, priceOf, shipRecord } from '../sim/progress.js';
+import { PRICES, SHIPS, SHIP_IDS, TRACKS, ownsShip, priceOf, shipRecord, trackIds } from '../sim/progress.js';
 import { MODULE_KEYS } from '../input/input.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 
@@ -88,7 +88,7 @@ export function hangarSections(progress, viewed = progress.ship) {
   const whose = SHIPS[viewed].name;
   return [
     { title: 'Ships', cards: SHIP_IDS.map((id) => shipCard(progress, id, viewed)) },
-    { title: `Upgrades · ${whose}`, cards: TRACK_IDS.map((id) => trackCard(progress, viewed, id)) },
+    { title: `Upgrades · ${whose}`, cards: trackIds(viewed).map((id) => trackCard(progress, viewed, id)) },
     { title: 'Primaries', cards: items(PRIMARY_IDS) },
     { title: 'Secondaries', cards: items(SECONDARY_IDS) },
     { title: 'Shields', cards: items(SHIELD_IDS) },
