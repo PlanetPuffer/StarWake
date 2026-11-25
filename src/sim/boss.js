@@ -25,7 +25,8 @@ export const BEAM_WIDTH = 4;       // inside this of the beam's line
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
  * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);
  * its range is how far off it lets the player be before it drifts after them. The ovarch's: seconds between the
- * shoals it births, between its clutches of eggs and between its sprays of acid (Infinity: none), and the part it
+ * shoals it births, between its clutches of eggs, between its sprays of acid (Infinity: none) and between its acid
+ * lobs, and the part it
  * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs.
  */
 export const BOSS_PHASES = Object.freeze({
@@ -50,9 +51,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, spin: 0, sow: 8, fire: 0.5, range: 500 }),
   ]),
   ovarch: Object.freeze([
-    Object.freeze({ at: 1, brood: 12, clutch: Infinity, spray: Infinity, fire: 1, range: 260 }),
-    Object.freeze({ at: 0.6, brood: 10, clutch: 8, spray: Infinity, fire: 1, range: 260 }),
-    Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, spray: 6, shed: 'plate', fire: 1, range: 260 }),
+    Object.freeze({ at: 1, brood: 12, clutch: Infinity, spray: Infinity, lob: 4, fire: 1, range: 260 }),
+    Object.freeze({ at: 0.6, brood: 10, clutch: 8, spray: Infinity, lob: 3.5, fire: 1, range: 260 }),
+    Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, spray: 6, lob: 3.5, shed: 'plate', fire: 1, range: 260 }),
   ]),
 });
 const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3 }; // a part sits this many of its radii out from its mount, along the mount's normal

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, emitAlong } from './effects.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
+import { ACID_LOB } from '../sim/ai.js';
 
 const MAX_BEAMS = 4;
 const MAX_RINGS = 8;
@@ -23,7 +24,7 @@ export const MINE_LOOKS = {
   wing: { arming: ALLY.clone().multiplyScalar(0.4), armed: ALLY.clone().multiplyScalar(2.2) },
 };
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
-const GLOB = ACID.clone().multiplyScalar(1.2); // a leviathan's glob, wobbling as it flies
+const GLOB = ACID.clone().multiplyScalar(1.2); // a leviathan's glob (and an ovarch's lob), wobbling as it flies
 /** The hot puff along a missile's trail, either side's: its flame, which the radar's missile blips wear too. */
 export const MISSILE_FLAME = new THREE.Color(1.0, 0.6, 0.3);
 // Beams by owner: the player's lance blue-white, a sniper's red, an elite wingman's lance azure.
@@ -145,6 +146,11 @@ export function createOrdnanceView(scene, effects, max) {
       effects.explosion(pos, Math.max(0.8, radius / 14));
       ring(pos, radius, BURST_RING, 0.4);
     },
+    /** An ovarch's lob bursting: acid flung all round, out to `radius`, and a ring of the acid's glow. */
+    acidBurst(pos, radius) {
+      effects.acid(pos, Z, radius, Math.PI);
+      ring(pos, radius, GLOB, 0.4);
+    },
     emp(pos, radius) {
       ring(pos, radius, EMP_RING, 0.6);
       ring(pos, radius * 0.6, EMP_RING, 0.45);
@@ -162,9 +168,9 @@ export function createOrdnanceView(scene, effects, max) {
     sync(ordnance, time) {
       let nm = 0, ns = 0, nn = 0, ne = 0, ng = 0;
       ordnance.forEachActive((o) => {
-        if (o.kind === 'glob') {
-          const wobble = 0.18 * Math.sin(time * 11 + o.index);
-          m.compose(o.pos, q.setFromUnitVectors(Z, d.copy(o.vel).normalize()), s.set(1 - wobble, 1 - wobble, 1 + 2 * wobble));
+        if (o.kind === 'glob') { // a leviathan's glob, or an ovarch's lob (a glob with a blast), bigger
+          const wobble = 0.18 * Math.sin(time * 11 + o.index), size = o.blast > 0 ? ACID_LOB.size : 1;
+          m.compose(o.pos, q.setFromUnitVectors(Z, d.copy(o.vel).normalize()), s.set(1 - wobble, 1 - wobble, 1 + 2 * wobble).multiplyScalar(size));
           globs.setMatrixAt(ng++, m);
           return;
         }

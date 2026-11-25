@@ -38,7 +38,7 @@ function play(show, seconds, each = () => {}) {
 
 /** The acts: events an encounter's weapons, launches and contacts send. */
 const ACTS = new Set([
-  'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid',
+  'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid', 'acidStream',
   'leechLatch', 'mimicWake', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
@@ -322,6 +322,18 @@ test('the leviathan spits and leaves its acid cloud in its show, at every varian
     const events = play(show, 20, () => { puffs = Math.max(puffs, show.sim.cloud.activeCount); });
     assert.ok(events.some((e) => e.type === 'spit'), `${variant.key} phase ${phase}: it spat`);
     assert.ok(puffs > 0, `${variant.key} phase ${phase}: it left a cloud`);
+  }
+});
+
+test('the ovarch lobs acid that bursts into its cloud in its show, at every variant, in every phase, and streams in phase 3', () => {
+  for (const [variant, phase] of variantsOf('ovarch').flatMap((v) => [1, 2, 3].map((n) => [v, n]))) {
+    const show = stage('ovarch', variant, phase);
+    let puffs = 0;
+    const events = play(show, 20, () => { puffs = Math.max(puffs, show.sim.cloud.activeCount); });
+    assert.ok(events.some((e) => e.type === 'spit' && e.id === show.sim.boss.id), `${variant.key} phase ${phase}: it lobbed`);
+    assert.ok(events.some((e) => e.type === 'burst' && e.kind === 'acid'), `${variant.key} phase ${phase}: a lob burst`);
+    assert.ok(puffs > 0, `${variant.key} phase ${phase}: its cloud`);
+    assert.equal(events.some((e) => e.type === 'acidStream'), phase === 3, `${variant.key} phase ${phase}: it streams only in phase 3`);
   }
 });
 

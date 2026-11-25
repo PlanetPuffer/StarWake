@@ -30,6 +30,21 @@ All notable changes to Starwake are recorded here. The format follows
   back out. Before, its turrets were its only weapon at range, and a stock
   shield soaked every hit. Its health, its rings, its pylons and its phase 3
   mines are unchanged.
+- **The ovarch reaches you.** Every 4 s (3.5 s once it is hurt) it lobs a big
+  glob of acid from its maw, out to about 650, at where you will be if you
+  hold your turn. Its maw glows for half a second first. The lob bursts on
+  you (a splash of 10, times the sector's damage) or where you were heading,
+  and leaves a cloud of acid about 36 across that hurts while you are in it
+  and fades over 5 s. Change course once it leaves, or shoot it down: shot,
+  it bursts where it was hit. Flares don't take it. The shoals it births now
+  burst from its sac already running straight at you, and its eggs hatch in
+  1.5 s (was 3). Nearly broken, its acid spray is now a stream: after its
+  maw glows, it streams acid out to 450 for 2.5 s, sweeping across your path
+  from behind you and through you (25 once a stream, times the sector's
+  damage). Rocks stop it, and a lob that hits a rock bursts there. Cloaked,
+  you draw its stream and its shoals to where it last saw you, not to you.
+  Turn square to its sweep and boost to slip it. Before, its spray never landed and a stock shield soaked everything else.
+  Its health, plates and glands are unchanged. Its entry tells of all this.
 - **Relays, mine tenders, mimics, barbshells and veilwings are much easier
   to kill.** A level-1 seeker missile now takes one down in 2 hits in the
   first sector and at most 3 by sector 6 (a fully upgraded seeker, 1 or 2).
@@ -1216,6 +1231,10 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Fixed
 
+- **The leviathan's acid globs no longer lead you wildly after you uncloak.**
+  It read every turn you made while cloaked as one sudden turn the moment it
+  saw you again, so a fan soon after could go far off your path. It now reads
+  you afresh when you reappear.
 - **The missile warning now lasts until the missile is gone.** LOCK showed only
   while an enemy locked on, and went out as its missile launched, so a missile
   in flight looked like safety until it hit. Now, while any missile homes on

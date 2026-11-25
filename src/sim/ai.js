@@ -10,7 +10,7 @@
 // Controls may carry `aim` (a world direction the guns fire along instead of the nose: turrets) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
 // hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike` and `spit`, a jelly's `pulse`, a hive's
-// `brood`, an ovarch's `birth`, `clutch` and `spray`).
+// `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`).
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
@@ -237,8 +237,23 @@ export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach:
 export const BROOD_FIRST = 5;    // an ovarch births its first shoal this long after it arrives (then its phase's `brood` apart)…
 export const SAC_TELL = 2;       // …its sac swelling over the last this many seconds before each…
 export const CLUTCH_FIRST = 2;   // …in the phase that lobs eggs, its first clutch comes this long into it…
-export const ACID_FIRST = 3;     // …and in the phase that sprays, its first spray this long into it…
-export const ACID_TELL = 1.2;    // …its maw lit, and its aim held, over the last this many seconds before each
+export const ACID_FIRST = 3;     // …and in the phase that streams, its first stream this long into it…
+export const ACID_TELL = 1.2;    // …its maw lit, and it holding still, over the last this many seconds before each
+/**
+ * An ovarch's acid lob: the first `first` seconds after it arrives, then every its phase's `lob`, its maw lit over the
+ * last `tell`, at a player within `reach` of its maw. The lob (the leviathan's glob, drawn `size` times as big) flies
+ * at `speed` for where they will be along their turn, bursting there (or passing within `fuse` of them first): a
+ * splash of `splash` (times the damage scale) over `blast`, and an acid cloud (see the world's splashAcid).
+ */
+export const ACID_LOB = Object.freeze({ first: 2, tell: 0.5, reach: 650, speed: 180, fuse: 6, blast: 18, splash: 10, size: 2 });
+/**
+ * An ovarch's acid stream, in its phase that sprays: for `time` after its tell, from its maw out to `reach` (or the
+ * first rock), its line starting `behind` (radians) the player along their motion across its view and sweeping
+ * forward through them at `sweep` (radians a second), in a plane fixed as it starts; a player within `width` of the
+ * line (past their radius) takes `damage` (times the damage scale), once a stream. (See the world's startStream and
+ * traceStream.)
+ */
+export const ACID_STREAM = Object.freeze({ time: 2.5, reach: 450, behind: (20 * Math.PI) / 180, sweep: (30 * Math.PI) / 180, width: 4, damage: 25 });
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
 const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last
@@ -514,8 +529,8 @@ const visible = (sim, ship) => {
   return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
 };
 
-function steer(ship, sim, seekDir, avoidWeight) {
-  _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid), avoidWeight);
+function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
+  _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid, also), avoidWeight);
   if (_steer.lengthSq() < 1e-12) _steer.copy(seekDir); // avoidance cancelled the seek exactly: just seek
   return steerToward(ship.flight, _steer.normalize());
 }
@@ -825,10 +840,11 @@ function leviathan(ship, sim, dt) {
 }
 
 /**
- * A leviathan reads the player's turn (`ai.turn`: the pull bending their path, as leadCurve takes it) from how their
- * ship turns: its rotation since last step, as a spin, crossed with their velocity, read steadily at TURN_TRACK. A
- * shove (a bite, the body) moves them without turning them, so it reads as no turn. A player it can't see, or a dead
- * one, isn't turning.
+ * A leviathan (or an ovarch, leading its lobs) reads the player's turn (`ai.turn`: the pull bending their path, as
+ * leadCurve takes it) from how their ship turns: its rotation since last step, as a spin, crossed with their velocity,
+ * read steadily at TURN_TRACK. A shove (a bite, the body) moves them without turning them, so it reads as no turn. A
+ * player it can't see, or a dead one, isn't turning, and it forgets their rotation (`ai.seen`), so how they turned
+ * unseen isn't read as a step's spin once it sees them again.
  */
 function readTurn(ai, t, dt) {
   _turn.set(0, 0, 0);
@@ -839,7 +855,7 @@ function readTurn(ai, t, dt) {
     const half = Math.acos(Math.min(1, _dq.w)), sin = Math.sin(half);
     if (sin > 1e-9) _turn.set(_dq.x, _dq.y, _dq.z).multiplyScalar((2 * half) / (sin * dt)).cross(t.velocity); // spin × velocity
     ai.seen.copy(t.quaternion);
-  }
+  } else ai.seen = null;
   ai.turn.lerp(_turn, 1 - Math.exp(-TURN_TRACK * dt));
 }
 
@@ -1133,13 +1149,18 @@ function sowDue(ship, sim, phase, dt) {
  * An ovarch hangs off the player: beyond its phase's range it closes, its maw (its nose) on them; inside it, it slows
  * to a stop and turns its maw slowly onto them. Each of its acts runs on its own clock, one act a step (one that comes
  * due with another goes the step after):
- * - `spray`: in a phase that sprays, acid every `spray` seconds, the first ACID_FIRST into the phase. Over the last
- *   ACID_TELL before each its maw is lit and it holds its aim, neither turning nor moving, so a player crossing it can
- *   slip out of the spray.
+ * - `spray`: in a phase that sprays, an acid stream (see ACID_STREAM) every `spray` seconds, the first ACID_FIRST into
+ *   the phase. Over the last ACID_TELL before each its maw is lit and it holds its aim, neither turning nor moving,
+ *   and it holds so through the stream (`ai.stream`: the seconds of it left), its maw still lit; the world sets the
+ *   stream's line and sweeps it.
  * - `birth`: a needlefin shoal from its sac every `brood` seconds, the first BROOD_FIRST after it arrives. While a
  *   shoal of its own flies, or there is no room for one (`sim.roomForShoal`), its clock runs no lower than SAC_TELL,
  *   so its sac swells only before a shoal it will birth.
  * - `clutch`: in a phase that lobs eggs, a clutch every `clutch` seconds, the first CLUTCH_FIRST into the phase.
+ * - `hurl`: an acid lob (see ACID_LOB) every its phase's `lob` seconds, the first ACID_LOB.first after it arrives, led
+ *   along the turn it reads the player flying (`ai.turn`, read as a leviathan reads it: see readTurn). Its clock runs
+ *   no lower than ACID_LOB.tell unless it sees them within ACID_LOB.reach of its maw and its maw is free (not lit for
+ *   a stream, nor streaming), so its maw lights only before a lob it will hurl.
  */
 function ovarch(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, params = ROLE_STATS.ovarch.flight, phase = phaseOf(ship), t = target(sim);
@@ -1148,8 +1169,13 @@ function ovarch(ship, sim, dt) {
   if (sprays) ai.spray -= dt;
   ai.brood = own || !sim.roomForShoal() ? Math.max(ai.brood - dt, SAC_TELL) : ai.brood - dt;
   if (clutches) ai.clutch -= dt;
+  readTurn(ai, t, dt);
+  ai.stream = Math.max(0, ai.stream - dt);
+  const spraying = ai.stream > 0 || (sprays && ai.spray < ACID_TELL);
+  const lobs = !spraying && visible(sim, ship) && gunAt(ship, 0, _c).distanceTo(t.position) <= ACID_LOB.reach;
+  ai.lob = lobs ? ai.lob - dt : Math.max(ai.lob - dt, ACID_LOB.tell);
   let c;
-  if (sprays && ai.spray < ACID_TELL) c = { ...HOLD, throttle: throttleFor(f, params, 0) };
+  if (spraying) c = { ...HOLD, throttle: throttleFor(f, params, 0) };
   else {
     _a.copy(t.position).sub(f.position);
     const d = _a.length();
@@ -1160,15 +1186,20 @@ function ovarch(ship, sim, dt) {
   }
   if (sprays && ai.spray <= 0) {
     ai.spray = phase.spray;
+    ai.stream = ACID_STREAM.time;
     return { ...c, act: 'spray' };
   }
   if (ai.brood <= 0) {
     ai.brood = phase.brood;
     return { ...c, act: 'birth' };
   }
-  if (!clutches || ai.clutch > 0) return c;
-  ai.clutch = phase.clutch;
-  return { ...c, act: 'clutch' };
+  if (clutches && ai.clutch <= 0) {
+    ai.clutch = phase.clutch;
+    return { ...c, act: 'clutch' };
+  }
+  if (ai.lob > 0) return c;
+  ai.lob = phase.lob;
+  return { ...c, act: 'hurl' };
 }
 
 /** A flak gun fires at the player above it. */
@@ -1331,9 +1362,16 @@ function mortar(ship, sim, dt) {
   return { ...HOLD, act: 'lob' };
 }
 
-/** A new needlefin shoal of `fins` (its ships), circling round `axis`. Each fin's `ai.shoal` is it. */
-export function createShoal(fins, axis) {
-  const shoal = { fins, axis: axis.clone().normalize(), mode: 'circle', timer: SHOAL_EVERY, angle: 0, run: 0, at: -1 };
+/**
+ * A new needlefin shoal of `fins` (its ships), circling round `axis`. One born of a `mother` (an ovarch, as an
+ * obstacle: `{ pos, radius }`) starts in its first run, its fins leaving together as they burst out (unstaggered)
+ * and steering round her body (`around`) until that run ends. Each fin's `ai.shoal` is it.
+ */
+export function createShoal(fins, axis, mother = null) {
+  const shoal = {
+    fins, axis: axis.clone().normalize(), mode: mother ? 'run' : 'circle', timer: mother ? SHOAL_RUN : SHOAL_EVERY, angle: 0, run: mother ? 1 : 0, at: -1,
+    around: mother ? [mother] : NO_OBSTACLES,
+  };
   fins.forEach((f, i) => { f.ai.shoal = shoal; f.ai.slot = i; });
   return shoal;
 }
@@ -1358,6 +1396,7 @@ function stepShoal(shoal, sim, dt) {
   } else {
     shoal.mode = 'circle';
     shoal.timer = SHOAL_EVERY;
+    shoal.around = NO_OBSTACLES;
   }
 }
 
@@ -1378,7 +1417,8 @@ function ringPlace(s, sim, slot, spread, out) {
 /**
  * A needlefin flies with its shoal (see stepShoal): circling, to its own place on the ring (see ringPlace); bunching,
  * to the shoal's place itself with the others, so the ball draws tight as it turns; running, leaving the ball
- * RUN_STAGGER after the fin before it and boosting at the player until it is close and past them, then straight on.
+ * RUN_STAGGER after the fin before it (all at once in the run it is born in) and boosting at the player until it is
+ * close and past them, then straight on.
  */
 function needlefin(ship, sim, dt) {
   const ai = ship.ai, s = ai.shoal, f = ship.flight, params = ROLE_STATS.needlefin.flight;
@@ -1386,8 +1426,9 @@ function needlefin(ship, sim, dt) {
   const ball = () => flyTo(ship, sim, ringPlace(s, sim, 0, 0, _c), params, 0.3);
   if (s.mode === 'run') {
     if (ai.run !== s.run) { ai.run = s.run; ai.past = false; }
-    if (SHOAL_RUN - s.timer < ai.slot * RUN_STAGGER) return ball();
-    return runAt(ship, sim);
+    const born = s.around !== NO_OBSTACLES;
+    if (!born && SHOAL_RUN - s.timer < ai.slot * RUN_STAGGER) return ball();
+    return runAt(ship, sim, s.around);
   }
   if (s.mode === 'bunch') return ball();
   return flyTo(ship, sim, ringPlace(s, sim, ai.slot, 1, _c), params, 0.6);
@@ -1396,14 +1437,14 @@ function needlefin(ship, sim, dt) {
 /**
  * A run through the player (a needlefin's, a veilwing's rake): boosting at them until within RUN_NEAR and past them
  * (`ai.past`), then straight on. It steers its path, not its nose, onto them: at a run's speed the path lags the
- * nose, so the nose leads the path past them by the drift.
+ * nose, so the nose leads the path past them by the drift. It steers round the obstacles `also` names too.
  */
-function runAt(ship, sim) {
+function runAt(ship, sim, also = NO_OBSTACLES) {
   const ai = ship.ai, f = ship.flight;
   _a.copy(target(sim).position).sub(f.position);
   if (!ai.past && _a.length() < RUN_NEAR && _a.dot(f.velocity) < 0) ai.past = true;
   const dir = ai.past ? _b.copy(f.velocity).normalize() : _a.normalize().multiplyScalar(2).sub(_b.copy(f.velocity).normalize()).normalize();
-  return { ...steer(ship, sim, dir, 0.3), throttle: 1, boost: true, fire: false };
+  return { ...steer(ship, sim, dir, 0.3, also), throttle: 1, boost: true, fire: false };
 }
 
 /**
@@ -1568,7 +1609,12 @@ function roleState(role, rng) {
   }
   if (role === 'coil') return { lashed: -Infinity }; // when this segment last hurt the player (see the world)
   if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE, cannon: CORE_FLAK.every, cap: 0, aims: [new Vector3(0, 0, -1), new Vector3(0, 0, -1)], burst: 0 };
-  if (role === 'ovarch') return { brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST };
+  if (role === 'ovarch') {
+    return {
+      brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST, lob: ACID_LOB.first, seen: null, turn: new Vector3(),
+      stream: 0, start: new Vector3(0, 0, -1), sweep: new Vector3(0, 1, 0), line: new Vector3(0, 0, -1), reach: 0, burned: false, // its stream (see the world's startStream)
+    };
+  }
   if (role === 'turret' || role === 'flak') return { aim: new Vector3() };
   if (role === 'broadside') return { aim: new Vector3(), timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };

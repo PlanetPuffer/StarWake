@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import {
-  ACID_CONE, ACID_DAMAGE, ACID_REACH, ARRIVE_TIME, BOSS_DELAY, BREATHER, EGG_CLUTCH, EGG_HATCH, EGG_MAX, EGG_SPORES, MAX_ENEMIES, POINTS, createSim,
+  ARRIVE_TIME, CLOUD_DPS, FIN_NIP, BOSS_DELAY, BREATHER, EGG_CLUTCH, EGG_HATCH, EGG_MAX, EGG_SPORES, MAX_ENEMIES, POINTS, createSim,
 } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, hullGap } from '../src/sim/boss.js';
-import { ACID_FIRST, ACID_TELL, BROOD_FIRST, CLUTCH_FIRST, ROLE_STATS, SAC_TELL, targetable } from '../src/sim/ai.js';
+import { ACID_FIRST, ACID_LOB, ACID_STREAM, ACID_TELL, BROOD_FIRST, CLUTCH_FIRST, ROLE_STATS, SAC_TELL, SHOAL_RUN, SHOAL_SIZE, targetable } from '../src/sim/ai.js';
+import { CLOUD_LIFE, PUFF_RADIUS } from '../src/sim/cloud.js';
 import { bossPool } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls } from './simkit.js';
@@ -70,7 +71,7 @@ function ovarchArena({ seed = 5, at = new Vector3(0, 0, -260) } = {}) {
 }
 
 /** Hold its brood, eggs and acid off, so a test sees only what it asks for. */
-const quiet = (boss) => { boss.ai.brood = boss.ai.clutch = boss.ai.spray = Infinity; return boss; };
+const quiet = (boss) => { boss.ai.brood = boss.ai.clutch = boss.ai.spray = boss.ai.lob = Infinity; return boss; };
 
 const steps = (sim, seconds, make = () => controls(sim)) => {
   const events = [];
@@ -198,7 +199,8 @@ test('it births a shoal from its sac BROOD_FIRST in, its sac swelling for SAC_TE
   const { sim, boss } = ovarchArena();
   sim.invincible = true;
   let swelling = 0;
-  const events = steps(sim, BROOD_FIRST + 0.2, () => { if (boss.ai.brood < SAC_TELL) swelling++; return still(sim)(); });
+  const events = [];
+  while (ofType(events, 'birth').length === 0 && sim.time < BROOD_FIRST + 0.2) events.push(...steps(sim, DT, () => { if (boss.ai.brood < SAC_TELL) swelling++; return still(sim)(); }));
   const births = ofType(events, 'birth');
   assert.equal(births.length, 1);
   assert.ok(Math.abs(swelling * DT - SAC_TELL) < 0.25, `its sac swelled ${swelling * DT} s`);
@@ -307,7 +309,7 @@ test("an egg left unshot hatches EGG_HATCH after it is lobbed into EGG_SPORES sp
   const hatched = spores(sim, boss);
   assert.equal(hatched.length, (EGG_CLUTCH - 1) * EGG_SPORES);
   assert.equal(EGG_SPORES, 2);
-  assert.equal(EGG_HATCH, 3);
+  assert.equal(EGG_HATCH, 1.5);
   for (const s of hatched) assert.ok(lay.some((p) => p.distanceTo(s.flight.position) < 15), 'where its egg lay');
   assert.equal(eggsOf(sim, boss).length, 0);
 });
@@ -349,42 +351,6 @@ test('at most EGG_MAX of its eggs at once, an egg hatches only the spores there 
 
 /** The ovarch's maw in the world. */
 const mawOf = (boss) => new Vector3(...boss.plan.guns[0]).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
-/** Put the player `d` from the maw, `angle` off its nose (about its up), at rest. */
-function placeOff(sim, boss, d, angle) {
-  const up = new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion);
-  sim.player.flight.position.copy(nose(boss).applyAxisAngle(up, angle).multiplyScalar(d).add(mawOf(boss)));
-  sim.player.flight.velocity.set(0, 0, 0);
-}
-
-test('in phase 3 its maw lights ACID_TELL before each spray, its aim held; the spray hurts a player in its cone and reach, 20 × the damage scale', () => {
-  assert.deepEqual(BOSS_PHASES.ovarch.map((p) => p.spray), [Infinity, Infinity, 6]);
-  assert.equal(ACID_DAMAGE, 20);
-  const { sim, boss } = ovarchArena();
-  boss.ai.brood = boss.ai.clutch = Infinity;
-  boss.phase = 3;
-  for (const p of boss.parts) if (p.role === 'plate') p.alive = false;
-  boss.ai.spray = ACID_TELL + 0.2;
-  const dmg = sim.player.dmg;
-  placeOff(sim, boss, 150, ACID_CONE * 0.5);
-  steps(sim, 0.2 + DT, still(sim));
-  assert.ok(boss.ai.spray < ACID_TELL, 'its maw is lit');
-  const aim = nose(boss), before = dmg.hull;
-  const events = steps(sim, ACID_TELL + 0.05, still(sim));
-  assert.equal(ofType(events, 'acid').length, 1);
-  const held = aim.angleTo(new Vector3().copy(ofType(events, 'acid')[0].dir));
-  assert.ok(held < 1e-6, `it sprays where it aimed as its maw lit (off by ${held})`);
-  assert.ok(Math.abs(before - dmg.hull - ACID_DAMAGE * sim.difficulty.damage) < 1e-6, `hurt ${before - dmg.hull}`);
-  assert.ok(Math.abs(boss.ai.spray - 6) < 0.1, `the next in 6 s: ${boss.ai.spray}`);
-  for (const [label, d, angle] of [['behind it', 150, Math.PI], ['out of its cone', 150, ACID_CONE * 1.6], ['out of its reach', ACID_REACH + 40, 0]]) {
-    placeOff(sim, boss, d, angle);
-    boss.ai.spray = DT / 2;
-    const h = dmg.hull;
-    const ev = steps(sim, DT, still(sim));
-    assert.equal(ofType(ev, 'acid').length, 1, label);
-    assert.equal(dmg.hull, h, `${label}: untouched`);
-  }
-  assert.ok(ACID_FIRST > 0);
-});
 
 test('it hangs about 260 off, turning its maw slowly onto the player; farther off, it closes', () => {
   const { sim, boss } = ovarchArena();
@@ -450,8 +416,10 @@ test('the ovarch fight ends: a pilot that shoots its glands (through their plate
     const sim = stageSim(6, 'ovarch', seed);
     assert.equal(sim.boss?.role, 'ovarch');
     let opened = false;
-    for (let i = 0; i < 420 / DT && !opened; i++) {
-      sim.step(DT, pilot(sim, { close: 80 })); // it holds still, so the pilot comes round rather than sitting on it
+    // It holds still, so the pilot comes round rather than sitting on it. Its lobs fly down the pilot's line of fire
+    // and take its bolts, so the pilot is slower than it was before them (seed 3: about 444 s, from 331).
+    for (let i = 0; i < 600 / DT && !opened; i++) {
+      sim.step(DT, pilot(sim, { close: 80 }));
       opened = ofType(sim.drainEvents(), 'gateOpen').length > 0;
     }
     assert.ok(opened, `seed ${seed}: the ovarch still stands`);
@@ -461,8 +429,8 @@ test('the ovarch fight ends: a pilot that shoots its glands (through their plate
 
 // ---------- drawn ----------
 
-test('drawn, its sac and veins swell together on a glow of their own: SAC_TELL before a birth; its maw lights in the spray tell', async () => {
-  const { buildShipMesh, mawLit, sacSwell } = await import('../src/render/ships.js');
+test('drawn, its sac and veins swell together on a glow of their own: SAC_TELL before a birth', async () => {
+  const { buildShipMesh, sacSwell } = await import('../src/render/ships.js');
   const { pickPalette } = await import('../src/gen/palettes.js');
   const plan = planShip(createRng(2), 'ovarch');
   const mesh = buildShipMesh(plan, pickPalette(createRng(2), 'creature', 'ovarch'));
@@ -482,10 +450,6 @@ test('drawn, its sac and veins swell together on a glow of their own: SAC_TELL b
   assert.ok(Math.abs(sacSwell({ ai: { brood: SAC_TELL / 2 } }) - 0.5) < 1e-9);
   assert.equal(sacSwell({ ai: { brood: 0 } }), 1);
   assert.equal(sacSwell({ ai: { brood: Infinity } }), 0);
-  const ship = (phase, spray) => ({ role: 'ovarch', phase, ai: { spray } });
-  assert.equal(mawLit(ship(3, ACID_TELL - 0.1)), true);
-  assert.equal(mawLit(ship(3, ACID_TELL + 0.1)), false);
-  assert.equal(mawLit(ship(2, 0.5)), false, 'only in the phase that sprays');
   mesh.userData.dispose();
 });
 
@@ -510,12 +474,12 @@ test('its eggs draw instanced, glowing, apart from the flak shells, and lay no t
   view.dispose();
 });
 
-test('its acid draws as a spray filling its cone', async () => {
+test('its stream draws as acid droplets along its line, a few each step', async () => {
   const { Group } = await import('three');
   const { createEffects } = await import('../src/render/effects.js');
   const fx = createEffects(new Group());
-  fx.acid(new Vector3(), new Vector3(0, 0, -1), ACID_REACH, ACID_CONE);
-  assert.ok(fx.liveParticles > 40, `a spray: ${fx.liveParticles}`);
+  fx.acidStream(new Vector3(), new Vector3(0, 0, -1), ACID_STREAM.reach);
+  assert.ok(fx.liveParticles > 0 && fx.liveParticles <= 12, `droplets: ${fx.liveParticles}`);
 });
 
 test('an egg hatching in the step its mother dies hatches nothing', () => {
@@ -630,4 +594,447 @@ test('an egg drifts through ships and flares, fusing on nothing; the EMP clears 
   steps(sim, DT, () => controls(sim, { secondary: true }));
   assert.equal(egg.active, false, 'the EMP clears it');
   assert.equal(spores(sim, boss).length, 0);
+});
+
+// ---------- the lob ----------
+
+/** Its lobs in flight: the leviathan's globs with a blast. */
+const lobsOf = (sim, boss) => {
+  const out = [];
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'glob' && o.blast > 0 && o.source === boss.id) out.push(o); });
+  return out;
+};
+/** Circle round the ovarch at its station (about `axis`), at cruise, steering back onto the ring. */
+const circling = (sim, boss, ring = 260, axis = new Vector3(0, 1, 0)) => () => {
+  const out = sim.player.flight.position.clone().sub(boss.flight.position);
+  const d = out.length();
+  out.divideScalar(d);
+  return controls(sim, { aimDir: new Vector3().crossVectors(axis, out).normalize().addScaledVector(out, (ring - d) / 100).normalize(), throttle: 1 });
+};
+/** A lone lob, the rest of its acts quiet: the boss in `phase`, its lob due in `due`. */
+function lobArena(phase = 1, due = DT / 2) {
+  const { sim, boss } = ovarchArena();
+  quiet(boss);
+  boss.phase = phase;
+  if (phase === 3) for (const p of boss.parts) if (p.role === 'plate') p.alive = false;
+  boss.ai.lob = due;
+  return { sim, boss };
+}
+
+test('it lobs acid every 4, 3.5 and 3.5 s by phase at a player within its reach, its maw lit for ACID_LOB.tell first', () => {
+  assert.deepEqual(BOSS_PHASES.ovarch.map((p) => p.lob), [4, 3.5, 3.5]);
+  assert.equal(ACID_LOB.reach, 650);
+  for (const phase of [1, 2, 3]) {
+    const { sim, boss } = lobArena(phase, 1);
+    sim.invincible = true;
+    const every = BOSS_PHASES.ovarch[phase - 1].lob;
+    let lit = 0;
+    const at = ofType(timeline(sim, 1 + 2 * every + 0.2, () => { if (boss.ai.lob < ACID_LOB.tell) lit++; return still(sim)(); }), 'spit').map((e) => e.t);
+    assert.equal(at.length, 3, `phase ${phase}: ${at}`);
+    for (let k = 1; k < at.length; k++) assert.ok(Math.abs(at[k] - at[k - 1] - every) < 0.05, `phase ${phase}: ${at}`);
+    assert.ok(Math.abs(lit * DT - 3 * ACID_LOB.tell) < 0.1, `phase ${phase}: lit ${lit * DT} s`);
+  }
+});
+
+test("a lob flies at its speed for the player's lead along their turn, and bursts on them: a splash of 10 × the damage scale and a cloud of 7 puffs", () => {
+  assert.equal(ACID_LOB.speed, 180);
+  assert.equal(ACID_LOB.splash, 10);
+  const { sim, boss } = lobArena(1, 10); // once they have settled into their circle
+  const fly = circling(sim, boss);
+  steps(sim, 10 - DT, fly);
+  const d = sim.player.dmg;
+  let lob = null, burst = null, lost = 0;
+  for (let i = 0; i < 4 / DT && !burst; i++) {
+    const before = d.hull;
+    sim.step(DT, fly());
+    const events = sim.drainEvents();
+    lob ??= lobsOf(sim, boss)[0] ?? null;
+    if (lob?.active) assert.ok(Math.abs(lob.vel.length() - ACID_LOB.speed) < 1e-6, `at ${lob.vel.length()}`);
+    burst = events.find((e) => e.type === 'burst' && e.kind === 'acid') ?? null;
+    if (burst) lost = before - d.hull;
+  }
+  assert.ok(burst, 'it burst');
+  assert.ok(burst.pos.distanceTo(sim.player.flight.position) < ACID_LOB.fuse + sim.player.radius + 2, `on them: ${burst.pos.distanceTo(sim.player.flight.position)}`);
+  const full = ACID_LOB.splash * sim.difficulty.damage;
+  assert.ok(lost >= full * 0.5 && lost <= full + 1, `splashed ${lost} (full ${full})`);
+  const puffs = [];
+  sim.cloud.forEachActive((p) => puffs.push(p.pos.clone().sub(burst.pos)));
+  assert.equal(puffs.length, 7);
+  const out = puffs.filter((v) => v.length() > 1e-6);
+  assert.equal(out.length, 6, 'one on the point');
+  for (const v of out) {
+    assert.ok(Math.abs(v.length() - PUFF_RADIUS) < 1e-6, `${v.length()} out`);
+    assert.ok(out.every((w) => w === v || Math.abs(v.dot(w)) < 1e-6 || Math.abs(v.dot(w) + PUFF_RADIUS ** 2) < 1e-6), 'along the six ways of a frame');
+  }
+});
+
+test("a lob that meets nothing bursts where it was led, at its life's end, its cloud there", () => {
+  const { sim, boss } = lobArena(1, DT / 2);
+  const p = sim.player.flight;
+  const at = p.position.clone();
+  steps(sim, 2 * DT, still(sim));
+  const [lob] = lobsOf(sim, boss);
+  assert.ok(lob, 'lobbed');
+  const life = lob.life;
+  p.position.add(new Vector3(120, 0, 0)); // they move off after it leaves
+  const hull = sim.player.dmg.hull;
+  const events = timeline(sim, life + 0.1, still(sim));
+  const burst = events.find((e) => e.type === 'burst' && e.kind === 'acid');
+  assert.ok(burst, 'it burst');
+  assert.ok(burst.pos.distanceTo(at) < 2, `where they were: ${burst.pos.distanceTo(at)} off`);
+  assert.equal(sim.player.dmg.hull, hull, 'clear of it');
+  assert.equal(sim.cloud.activeCount, 7);
+});
+
+test("a lob shot down, or caught in the player's blast, bursts there, its cloud with it", () => {
+  for (const how of ['shot', 'blast']) {
+    const { sim, boss } = lobArena(1, DT / 2);
+    sim.invincible = true;
+    steps(sim, 2 * DT, still(sim));
+    const [lob] = lobsOf(sim, boss);
+    const at = lob.pos.clone();
+    let events;
+    if (how === 'shot') {
+      const ahead = at.clone().addScaledVector(lob.vel, 1.5 * DT); // where it will be as the bolt arrives
+      events = shootAt(sim, ahead.clone().add(new Vector3(0, 20, 0)), ahead, 1);
+    } else {
+      sim.ordnance.spawn({ kind: 'flak', pos: at.clone().addScaledVector(lob.vel, DT), vel: new Vector3(), life: DT / 2, blast: 20, damage: 5, owner: 'player' });
+      events = steps(sim, 2 * DT, still(sim));
+    }
+    const burst = events.find((e) => e.type === 'burst' && e.kind === 'acid');
+    assert.ok(burst, `${how}: it burst`);
+    assert.equal(lob.active, false, how);
+    assert.ok(burst.pos.distanceTo(at) < ACID_LOB.speed * 0.3, `${how}: near where it was`);
+    assert.equal(sim.cloud.activeCount, 7, `${how}: its cloud`);
+  }
+});
+
+test('a lob that meets a rock on its way bursts there, its cloud with it', () => {
+  const place = (sim, boss) => {
+    quiet(boss);
+    sim.invincible = true;
+    sim.player.flight.position.copy(nose(boss).multiplyScalar(300).add(mawOf(boss)));
+    boss.ai.lob = DT / 2;
+  };
+  const open = createSim({ seed: 5, environment: 'belt', bare: { rocks: [] } });
+  const b0 = open.spawnBoss(new Vector3(0, 0, -260), 'ovarch');
+  place(open, b0);
+  const maw = mawOf(b0), toward = open.player.flight.position.clone().sub(maw).normalize();
+  const rock = { pos: maw.clone().addScaledVector(toward, 100), radius: 25 };
+  const sim = createSim({ seed: 5, environment: 'belt', bare: { rocks: [{ pos: rock.pos.toArray(), radius: rock.radius }] } });
+  const boss = sim.spawnBoss(new Vector3(0, 0, -260), 'ovarch');
+  place(sim, boss);
+  const events = steps(sim, 1.5, still(sim));
+  assert.equal(ofType(events, 'spit').length, 1, 'it lobbed');
+  const burst = events.find((e) => e.type === 'burst' && e.kind === 'acid');
+  assert.ok(burst, 'it burst');
+  assert.ok(Math.abs(burst.pos.distanceTo(rock.pos) - rock.radius) < ACID_LOB.speed * DT + 1, `on the rock: ${burst.pos.distanceTo(rock.pos)} from its middle`);
+  assert.equal(sim.cloud.activeCount, 7, 'its cloud');
+  assert.equal(lobsOf(sim, boss).length, 0);
+});
+
+test('a player past its reach, cloaked, or dead, gets no lob: its clock holds a tell off', () => {
+  const { sim, boss } = lobArena(1, 0.3);
+  sim.invincible = true;
+  sim.player.flight.position.copy(boss.flight.position).add(new Vector3(0, 0, 900));
+  let events = steps(sim, 3, still(sim));
+  assert.equal(ofType(events, 'spit').length, 0, 'out of reach');
+  assert.ok(Math.abs(boss.ai.lob - ACID_LOB.tell) < 1e-9, `held at ${boss.ai.lob}`);
+  sim.player.flight.position.copy(boss.flight.position).add(new Vector3(0, 0, 260));
+  events = steps(sim, 3, () => { sim.player.cloaked = true; return still(sim)(); });
+  assert.equal(ofType(events, 'spit').length, 0, 'cloaked');
+  assert.ok(Math.abs(boss.ai.lob - ACID_LOB.tell) < 1e-9, `held at ${boss.ai.lob}`);
+  sim.player.alive = false;
+  events = steps(sim, 3, still(sim));
+  assert.equal(ofType(events, 'spit').length, 0, 'dead');
+  assert.ok(boss.ai.lob >= ACID_LOB.tell);
+});
+
+test('a player who turned while cloaked is read as flying straight once seen again, as they are: its lead takes no phantom turn', () => {
+  const { sim, boss } = ovarchArena();
+  quiet(boss);
+  sim.invincible = true;
+  const p = sim.player.flight;
+  const straight = (cloaked) => () => {
+    sim.player.cloaked = cloaked;
+    const way = new Vector3(0, 0, -1).applyQuaternion(p.quaternion);
+    p.velocity.copy(way).multiplyScalar(60);
+    return controls(sim, { aimDir: way, throttle: 1 });
+  };
+  steps(sim, 1, straight(false));
+  assert.ok(boss.ai.turn.length() < 1, `straight, seen: ${boss.ai.turn.length()}`);
+  steps(sim, 0.2, straight(true));
+  p.quaternion.premultiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (160 * Math.PI) / 180)); // it turns round, unseen
+  steps(sim, 0.3, straight(true));
+  steps(sim, DT, straight(false));
+  assert.ok(boss.ai.turn.length() < 1, `straight again, seen: ${boss.ai.turn.length()}`);
+});
+
+test('a flare neither seeks a lob nor stops one: the lob flies through it', () => {
+  const { sim, boss } = lobArena(1, DT / 2);
+  sim.invincible = true;
+  steps(sim, 2 * DT, still(sim));
+  const [lob] = lobsOf(sim, boss);
+  const flare = sim.flares.spawn({ pos: lob.pos.clone().addScaledVector(lob.vel, 0.2), vel: new Vector3(), life: 5, owner: 'player', from: sim.player, seek: 250, speed: 160, accel: 240, turnRate: 4 });
+  steps(sim, 0.4, still(sim));
+  assert.equal(flare.alive, true, 'the flare burns on');
+  assert.notEqual(flare.target, lob, 'never its target');
+  assert.ok(lob.active, 'the lob flies on');
+});
+
+test('no lob while its maw is lit for the spray; a lob due with a birth goes the step after', () => {
+  const { sim, boss } = lobArena(3, 0.1);
+  sim.invincible = true;
+  boss.ai.spray = ACID_TELL - DT;
+  steps(sim, ACID_TELL / 2, still(sim));
+  assert.ok(boss.ai.lob >= ACID_LOB.tell, `held through the tell: ${boss.ai.lob}`);
+  const two = lobArena(1, DT / 2);
+  two.boss.ai.brood = DT / 2;
+  two.sim.invincible = true;
+  const first = steps(two.sim, DT, still(two.sim));
+  assert.equal(ofType(first, 'birth').length, 1);
+  assert.equal(ofType(first, 'spit').length, 0, 'one act a step');
+  assert.equal(ofType(steps(two.sim, DT, still(two.sim)), 'spit').length, 1, 'then the lob');
+});
+
+test("its cloud is the leviathan's puffs, unchanged", () => {
+  assert.equal(PUFF_RADIUS, 9);
+  assert.equal(CLOUD_LIFE, 5);
+  assert.equal(CLOUD_DPS, 12);
+});
+
+// ---------- its shoals, sent at the player ----------
+
+test('a shoal it births bursts from its sac already running at the player: every fin nips them in that first run, then the shoal circles', () => {
+  const { sim, boss } = ovarchArena();
+  quiet(boss);
+  boss.ai.brood = DT / 2;
+  steps(sim, DT, still(sim));
+  const fins = brood(sim, boss), shoal = fins[0].ai.shoal;
+  assert.equal(fins.length, SHOAL_SIZE);
+  assert.equal(shoal.mode, 'run', 'running as it is born');
+  const at = sim.player.flight.position, body = boss.flight.position;
+  for (const f of fins) { // at them, turned just clear of its body
+    const p = f.flight.position, to = at.clone().sub(p).normalize(), way = nose(f);
+    const edge = Math.asin(Math.min(1, (boss.radius + f.radius) / body.distanceTo(p)));
+    assert.ok(way.angleTo(to) <= edge + 1e-6, `aimed at them: ${way.angleTo(to)} off, past an edge ${edge}`);
+    const along = body.clone().sub(p).dot(way);
+    assert.ok(along <= 0 || body.clone().sub(p).addScaledVector(way, -along).length() >= boss.radius + f.radius - 1e-6, 'its line clears the body');
+    assert.ok(f.flight.velocity.dot(way) > ROLE_STATS.needlefin.flight.maxSpeed, `leaving fast: ${f.flight.velocity.dot(way)}`);
+  }
+  const d = sim.player.dmg, hull = d.hull;
+  steps(sim, SHOAL_RUN + 0.1, still(sim));
+  assert.ok(fins.every((f) => f.ai.nipped === shoal.run), `${fins.filter((f) => f.ai.nipped === shoal.run).length} of ${fins.length} nipped`);
+  assert.ok(Math.abs(hull - d.hull - SHOAL_SIZE * FIN_NIP * sim.difficulty.damage) < 1e-6, `nipped for ${hull - d.hull}`);
+  assert.equal(shoal.mode, 'circle', 'then it circles as every shoal does');
+});
+
+test('a shoal born while the player is cloaked runs at where it last saw them, not where they are', () => {
+  const { sim, boss } = ovarchArena();
+  quiet(boss);
+  steps(sim, DT, still(sim));
+  const seen = sim.player.flight.position.clone();
+  sim.player.flight.position.add(new Vector3(0, 200, 0));
+  boss.ai.brood = DT / 2;
+  steps(sim, DT, () => { sim.player.cloaked = true; return still(sim)(); });
+  const fins = brood(sim, boss), at = sim.player.flight.position;
+  assert.equal(fins.length, SHOAL_SIZE);
+  for (const f of fins) {
+    const toSeen = nose(f).angleTo(seen.clone().sub(f.flight.position)), toThem = nose(f).angleTo(at.clone().sub(f.flight.position));
+    assert.ok(toSeen < toThem, `aimed ${toSeen} off where they were seen, ${toThem} off them`);
+  }
+});
+
+test('a shoal of a wave is born circling, as before', () => {
+  const sim = arena();
+  const fins = sim.spawnGroup('needlefin', new Vector3(0, 0, -300), Infinity);
+  assert.equal(fins[0].ai.shoal.mode, 'circle');
+});
+
+// ---------- the stream ----------
+
+const DEG = Math.PI / 180;
+/** A phase-3 ovarch whose stream starts in `due`, its other acts quiet, and a player `d` before its maw. */
+function streamArena({ due = DT / 2, d = 200, rocks } = {}) {
+  const sim = rocks ? createSim({ seed: 5, environment: 'belt', bare: { rocks } }) : arena({}, {}, 5);
+  const boss = sim.spawnBoss(new Vector3(0, 0, -260), 'ovarch');
+  sim.invincible = false;
+  const dmg = sim.player.dmg;
+  dmg.hull = dmg.hullMax = 10000;
+  dmg.shield = dmg.shieldMax = 0;
+  quiet(boss);
+  boss.phase = 3;
+  for (const p of boss.parts) if (p.role === 'plate') p.alive = false;
+  sim.player.flight.position.copy(nose(boss).multiplyScalar(d).add(mawOf(boss)));
+  boss.ai.spray = due;
+  return { sim, boss };
+}
+/** Cruise across the ovarch's view (along `way`) at `speed`, nose along it. */
+const cruising = (sim, way = new Vector3(1, 0, 0), speed = 60) => () => {
+  const p = sim.player.flight;
+  p.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), way);
+  p.velocity.copy(way).multiplyScalar(speed);
+  return controls(sim, { aimDir: way.clone(), throttle: 1 });
+};
+
+test('in phase 3, ACID_TELL after its maw lights, it streams acid for 2.5 s out to 450, sweeping 30°/s from 20° behind the player through them', () => {
+  assert.equal(ACID_STREAM.time, 2.5);
+  assert.equal(ACID_STREAM.reach, 450);
+  assert.ok(Math.abs(ACID_STREAM.behind - 20 * DEG) < 1e-9 && Math.abs(ACID_STREAM.sweep - 30 * DEG) < 1e-9);
+  const { sim, boss } = streamArena();
+  const fly = cruising(sim);
+  fly();
+  const events = timeline(sim, ACID_STREAM.time + 0.5, fly);
+  assert.equal(ofType(events, 'acid').length, 1, 'it starts once');
+  const stream = ofType(events, 'acidStream');
+  assert.ok(Math.abs(stream.length * DT - ACID_STREAM.time) < DT * 1.5, `streams ${stream.length * DT} s`);
+  assert.ok(stream.every((e) => Math.abs(e.reach - ACID_STREAM.reach) < 1e-6), 'out to its reach');
+  const first = ofType(events, 'acid')[0], last = stream.at(-1);
+  assert.ok(new Vector3().copy(stream[0].dir).angleTo(first.dir) < 1e-9, 'its first step is along the line it starts on');
+  const swept = new Vector3().copy(first.dir).angleTo(last.dir);
+  assert.ok(Math.abs(swept - ACID_STREAM.sweep * (ACID_STREAM.time - DT)) < 0.01, `swept ${swept / DEG}°`);
+  // As it starts, its line lies 20° behind the player (where they were then: `at`) along their motion across its view.
+  const to = sim.player.flight.position.clone(), at = first.at;
+  const off = new Vector3().copy(first.dir).angleTo(at.clone().sub(first.pos).normalize());
+  assert.ok(Math.abs(off - ACID_STREAM.behind) < 0.01, `${off / DEG}° off them`);
+  assert.ok(new Vector3().copy(first.dir).sub(at.clone().sub(first.pos).normalize()).dot(new Vector3(1, 0, 0)) < 0, 'behind them');
+  assert.ok(to.x > at.x, 'they were moving along +x');
+  assert.equal(boss.ai.stream, 0, 'then it is over');
+});
+
+test('the stream hurts a drifter it crosses once a stream, 25 × the damage scale; one who turns square to its plane and boosts is clear', () => {
+  assert.equal(ACID_STREAM.damage, 25);
+  {
+    const { sim } = streamArena();
+    const hull = sim.player.dmg.hull, fly = cruising(sim);
+    fly();
+    steps(sim, ACID_STREAM.time + 0.2, fly);
+    assert.ok(Math.abs(hull - sim.player.dmg.hull - ACID_STREAM.damage * sim.difficulty.damage) < 1e-6, `hurt ${hull - sim.player.dmg.hull}`);
+  }
+  {
+    const { sim, boss } = streamArena();
+    const hull = sim.player.dmg.hull;
+    let fly = cruising(sim);
+    fly();
+    steps(sim, DT, fly); // it starts
+    assert.ok(boss.ai.stream > 0);
+    fly = cruising(sim, boss.ai.sweep.clone(), 160); // square to its plane, boosting
+    steps(sim, ACID_STREAM.time, fly);
+    assert.equal(sim.player.dmg.hull, hull, 'clear');
+  }
+});
+
+test('at a player sitting still its plane is drawn from its own fork, the same each time, and it still crosses them', () => {
+  const axes = [];
+  for (let k = 0; k < 2; k++) {
+    const { sim, boss } = streamArena();
+    const hull = sim.player.dmg.hull;
+    steps(sim, ACID_STREAM.time + 0.2, still(sim));
+    axes.push(boss.ai.sweep.clone());
+    assert.ok(hull - sim.player.dmg.hull > 0, 'it crossed them');
+  }
+  assert.ok(axes[0].distanceTo(axes[1]) < 1e-12, 'the same draw');
+});
+
+test('a rock on its line stops the stream: it reaches the rock, not the player past it', () => {
+  const { sim, boss } = streamArena({ d: 300, rocks: [] });
+  const maw = mawOf(boss), toward = sim.player.flight.position.clone().sub(maw).normalize();
+  const { sim: rocky, boss: b2 } = streamArena({ d: 300, rocks: [{ pos: maw.clone().addScaledVector(toward, 120).toArray(), radius: 40 }] });
+  for (const [s, label] of [[sim, 'open'], [rocky, 'rock']]) {
+    const hull = s.player.dmg.hull;
+    const events = steps(s, ACID_STREAM.time + 0.2, still(s));
+    const shortest = Math.min(...ofType(events, 'acidStream').map((e) => e.reach));
+    if (label === 'open') assert.ok(hull > s.player.dmg.hull, 'open: it crossed them');
+    else {
+      assert.ok(shortest < 120, `stopped at the rock: ${shortest}`);
+      assert.equal(s.player.dmg.hull, hull, 'nothing past it');
+    }
+  }
+  assert.ok(b2);
+});
+
+test('at a cloaked player it streams from 20° behind where it last saw them, not where they are', () => {
+  const { sim } = streamArena({ due: 0.3 });
+  steps(sim, 0.1, still(sim));
+  const seen = sim.player.flight.position.clone();
+  sim.player.flight.position.add(new Vector3(150, 0, 0));
+  const events = timeline(sim, 0.4, () => { sim.player.cloaked = true; return still(sim)(); });
+  const [start] = ofType(events, 'acid');
+  assert.ok(start, 'it streamed');
+  assert.ok(start.at.distanceTo(seen) < 1e-9, `at ${start.at.toArray()}, seen at ${seen.toArray()}`);
+  const off = new Vector3().copy(start.dir).angleTo(seen.clone().sub(start.pos).normalize());
+  assert.ok(Math.abs(off - ACID_STREAM.behind) < 0.01, `${off / DEG}° off where they were seen`);
+});
+
+test('it holds still through its stream, and no lob leaves its maw', () => {
+  const { sim, boss } = streamArena({ due: ACID_TELL + DT });
+  steps(sim, ACID_TELL + 2 * DT, still(sim)); // its tell, then its stream starts
+  assert.ok(boss.ai.stream > 0);
+  boss.ai.lob = 0.1;
+  const was = nose(boss), at = boss.flight.position.clone();
+  const events = steps(sim, ACID_STREAM.time - 0.1, still(sim));
+  assert.ok(nose(boss).angleTo(was) < 1e-3, `turned ${nose(boss).angleTo(was)}`);
+  assert.ok(boss.flight.position.distanceTo(at) < 1, 'held');
+  assert.equal(ofType(events, 'spit').length, 0, 'no lob');
+});
+
+test('killed mid-stream, its stream ends, and its lobs in flight go with it unburst', () => {
+  const { sim, boss } = streamArena();
+  steps(sim, 0.5, still(sim));
+  assert.ok(boss.ai.stream > 0);
+  sim.ordnance.spawn({ kind: 'glob', pos: mawOf(boss), vel: new Vector3(0, 0, 180), life: 2, fuse: ACID_LOB.fuse, blast: ACID_LOB.blast, damage: 13, owner: 'enemy', source: boss.id });
+  sim.killAllEnemies();
+  const events = steps(sim, 1, still(sim));
+  assert.equal(ofType(events, 'acidStream').length, 0, 'no more stream');
+  assert.equal(ofType(events, 'burst').filter((e) => e.kind === 'acid').length, 0, 'no lob bursts');
+  assert.equal(lobsOf(sim, boss).length, 0);
+});
+
+// ---------- its lobs and stream drawn ----------
+
+test("its lob draws among the leviathan's globs, ACID_LOB.size times as big", async () => {
+  const { Group, Matrix4, Vector3: V } = await import('three');
+  const { createEffects } = await import('../src/render/effects.js');
+  const { createOrdnanceView } = await import('../src/render/ordnance.js');
+  const { createOrdnance } = await import('../src/sim/ordnance.js');
+  const scene = new Group();
+  const view = createOrdnanceView(scene, createEffects(scene), 8);
+  const ord = createOrdnance(8);
+  const globs = scene.children.find((o) => o.name === 'glob');
+  const drawn = (spec) => { // its size drawn, alone in the pool's one slot it takes (so it wobbles the same)
+    const o = ord.spawn({ kind: 'glob', pos: new Vector3(), vel: new Vector3(0, 0, -80), life: 3, owner: 'enemy', ...spec });
+    view.sync(ord, 0.3);
+    assert.equal(globs.count, 1, "in the globs' pool");
+    const m = new Matrix4();
+    globs.getMatrixAt(0, m);
+    ord.kill(o);
+    return new V().setFromMatrixScale(m).x;
+  };
+  const glob = drawn({ fuse: 4 }), lob = drawn({ fuse: ACID_LOB.fuse, blast: ACID_LOB.blast });
+  assert.ok(Math.abs(lob / glob - ACID_LOB.size) < 1e-6, `${lob / glob} times`);
+  view.dispose();
+});
+
+test("a lob's burst splashes acid, with no flak burst's smoke", async () => {
+  const { Group } = await import('three');
+  const { createEffects } = await import('../src/render/effects.js');
+  const { createOrdnanceView } = await import('../src/render/ordnance.js');
+  const scene = new Group();
+  const fx = createEffects(scene);
+  const view = createOrdnanceView(scene, fx, 8);
+  const lights = fx.liveParticles, smoke = fx.liveSmoke;
+  view.acidBurst(new Vector3(), ACID_LOB.blast);
+  assert.ok(fx.liveParticles > lights + 20, `a splash: ${fx.liveParticles - lights}`);
+  assert.equal(fx.liveSmoke, smoke, 'no smoke');
+  view.dispose();
+});
+
+test('drawn, its maw is lit before a lob and through a stream, as before a stream', async () => {
+  const { mawLit } = await import('../src/render/ships.js');
+  const ship = (phase, ai) => ({ role: 'ovarch', phase, ai: { spray: Infinity, lob: Infinity, stream: 0, ...ai } });
+  assert.equal(mawLit(ship(1, { lob: ACID_LOB.tell - 0.1 })), true, 'before a lob');
+  assert.equal(mawLit(ship(1, { lob: ACID_LOB.tell + 0.1 })), false);
+  assert.equal(mawLit(ship(3, { spray: ACID_TELL - 0.1 })), true, 'before a stream');
+  assert.equal(mawLit(ship(3, { spray: 5, stream: 1 })), true, 'through it');
+  assert.equal(mawLit(ship(2, { spray: 0.5 })), false, 'only in the phase that streams');
 });
