@@ -148,8 +148,8 @@ const ENTRIES = {
     tip: 'Its hull is armoured while a vent stands. Destroy the vents: each one tears into the hull. When the beam charges, turn square across its line and hold, or boost: it turns after you slower than you fly. Flare its missiles, and stay off its flanks, or break its batteries.',
   },
   leviathan: {
-    name: 'Leviathan', description: 'A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it.',
-    tip: 'Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes half to the head.',
+    name: 'Leviathan', description: 'A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it. It charges where you are going, spits fans of slow acid globs, and leaves a trail of acid cloud behind its head; its body hurts to fly into. Nearly broken, it coils round you between charges, its head, body and fresh cloud sweeping round you.',
+    tip: 'Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes half to the head. Fight it from the side: turn across its charge and boost, shoot its globs down, and stay out of its wake. When it starts to coil, break away early.',
   },
   ringfort: {
     name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Come inside its rings and its core pulses you back out. Hurt, its rings turn faster; nearly broken, they lock and its core sows mines.',
@@ -168,7 +168,7 @@ const ENTRIES = {
   hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters. Destroying it tears into the hull." },
   vent: { name: 'Vent', description: "A weak point on the dreadnought's hull. Destroying it tears into the hull." },
   broadside: { name: 'Broadside battery', description: "A gun casemate low on the dreadnought's flank. It fires volleys at you while you are off its side of the ship. Destroying it silences it, but does not tear into the hull." },
-  coil: { name: 'Body', description: "The leviathan's trailing segments. They never break, but half of every hit passes to the head." },
+  coil: { name: 'Body', description: "The leviathan's trailing segments. They never break, but half of every hit passes to the head, and flying into one hurts." },
   node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
 };
 

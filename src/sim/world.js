@@ -22,9 +22,10 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
+import { FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
+import { createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
@@ -60,7 +61,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid',
-  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite',
+  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'wingIn', 'wingOut', 'wingLeaving', 'wingDown',
@@ -218,8 +219,11 @@ const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus thi
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
 const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
-/** A player bolt passing this close to an enemy missile destroys it, to an enemy mine sets it off, to an ovarch's egg bursts it. */
-const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5 });
+/**
+ * A player bolt passing this close to an enemy missile destroys it, to an enemy mine sets it off, to an ovarch's egg
+ * bursts it, to a leviathan's glob brings it down.
+ */
+const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 2.5 });
 const SNIPE_DAMAGE = 30;       // a sniper's beam (times the sector's damage scale)…
 const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
@@ -321,6 +325,28 @@ const BARB_RADIUS = 0.9;       // …and this big (a bolt is 0.6)
 const JAWS_GAP = 3;            // a charging leviathan's head bites a player this close (past both radii)…
 const JAWS_DAMAGE = 30;        // …for this (times the sector's damage scale)…
 const JAWS_SHOVE = 45;         // …shoving them this fast
+/**
+ * A leviathan spits a fan of GLOB_FAN globs GLOB_SPREAD apart, centred on the player's lead point and spread along
+ * their path, from just ahead of its jaws; each flies straight at GLOB_SPEED for GLOB_LIFE and hurts a ship it
+ * reaches (inside its radius plus GLOB_RADIUS) for GLOB_DAMAGE (times the damage scale). At most MAX_GLOBS fly: a spit
+ * past that fires fewer.
+ */
+export const GLOB_FAN = 5;
+export const GLOB_SPREAD = 2.5 * DEG;
+export const GLOB_SPEED = 80;
+const GLOB_LIFE = 6;
+export const GLOB_DAMAGE = 13;
+const GLOB_RADIUS = 4;
+export const MAX_GLOBS = 16;
+/** A player inside its acid cloud takes this a second (times the damage scale), as acid: no hit, no shove. */
+export const CLOUD_DPS = 12;
+/**
+ * Flying into one of its body segments hurts the player BODY_DAMAGE (times the damage scale) and shoves them out at
+ * BODY_SHOVE; that segment then rests BODY_REST before it can hurt them again.
+ */
+export const BODY_DAMAGE = 12;
+export const BODY_SHOVE = 30;
+export const BODY_REST = 1;
 const START_HEIGHT = 250;      // on a surface the player starts this high over the centre…
 const START_THROTTLE = 0.7;    // …at this throttle, level
 const ORBIT_GAP = 60;          // a planet sector's orbit leg starts this far outside the planet's atmosphere…
@@ -390,7 +416,7 @@ const _nose = new Vector3(); // a wingman's nose, as its swarm paints along it
 const _pattern = [];
 const _prevPos = new Vector3();
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
-const _hostile = []; // the enemy missiles and mines live this step, which the player's bolts can shoot
+const _hostile = []; // the enemy missiles, mines, eggs and globs live this step, which the player's bolts can shoot
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -575,6 +601,7 @@ export function createSim({
     distress,     // the sector's distress call as planned (see planDistress), or null; read only
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
+    cloud: createCloud(), // a leviathan's acid wake (see cloud.js)
     flares: createFlares(MAX_FLARES), // the flares module's burning flares
     scan: 0, // seconds left of a running scanner pulse, while the HUD marks every enemy (hidden ones too)
     loadout: armed,
@@ -666,6 +693,7 @@ export function createSim({
       if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
       for (const p of parts) addPart(host, p.plan, mountOn(p.mount, host.parts));
       sim.boss = host;
+      sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       return host;
     },
@@ -2045,13 +2073,14 @@ export function createSim({
   }
 
   /**
-   * The boss is down: its parts go with it (unscored), and so do the eggs an ovarch has in flight, unhatched; its hull
-   * breaks up. (The director clears the sector.)
+   * The boss is down: its parts go with it (unscored), and so do the eggs an ovarch has in flight, unhatched, a
+   * leviathan's globs and its acid cloud; its hull breaks up. (The director clears the sector.)
    */
   function bossDown(boss) {
     for (const part of boss.parts) destroy(part, null);
+    sim.cloud.clear();
     sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'egg' || o.source !== boss.id) return;
+      if ((o.kind !== 'egg' && o.kind !== 'glob') || o.source !== boss.id) return;
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
       sim.ordnance.kill(o);
     });
@@ -2867,6 +2896,33 @@ export function createSim({
     hurt(player, ACID_DAMAGE * sim.difficulty.damage, player.flight.position, dir.negate(), null);
   }
 
+  /**
+   * A leviathan spits (see GLOB_FAN): the fan's middle glob flies for the player's lead point at GLOB_SPEED, along the
+   * turn it reads them flying (see leadCurve; or where they are, with none), and the rest turn from it in steps of
+   * GLOB_SPREAD along the player's path across that line (or across it level, when they fly along it or sit still), so
+   * the fan spans where they may be when it arrives.
+   */
+  function spit(ship) {
+    let live = 0;
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'glob') live++; });
+    const count = Math.min(GLOB_FAN, MAX_GLOBS - live);
+    if (count <= 0 || !player.alive) return;
+    const p = player.flight, f = ship.flight;
+    const from = forwardOf(f.quaternion, new Vector3()).multiplyScalar(ship.radius + GLOB_RADIUS + 1).add(f.position);
+    const aim = new Vector3();
+    if (!leadCurve(from, p.position, p.velocity, ship.ai.turn, GLOB_SPEED, aim)) aim.copy(p.position);
+    aim.sub(from).normalize();
+    const across = p.velocity.clone().addScaledVector(aim, -p.velocity.dot(aim)); // their path, square to the line
+    if (across.lengthSq() < 1e-6) across.crossVectors(aim, UP);
+    if (across.lengthSq() < 1e-6) across.set(1, 0, 0);
+    const turn = new Vector3().crossVectors(aim, across).normalize(); // turning about this swings the fan along `across`
+    emit({ type: 'spit', id: ship.id, pos: from.clone(), dir: aim.clone(), at: p.position.clone(), vel: p.velocity.clone() });
+    for (let k = 0; k < count; k++) {
+      const vel = aim.clone().applyAxisAngle(turn, (k - (GLOB_FAN - 1) / 2) * GLOB_SPREAD).multiplyScalar(GLOB_SPEED);
+      sim.ordnance.spawn({ kind: 'glob', pos: from, vel, life: GLOB_LIFE, fuse: GLOB_RADIUS, damage: GLOB_DAMAGE * sim.difficulty.damage, owner: 'enemy', source: ship.id });
+    }
+  }
+
   /** A ringfort's core sows a shell of FORT_SOW mines, FORT_SHELL out, while fewer than FORT_MINES of its own are live. */
   function sowMines(ship) {
     let live = 0, sown = 0;
@@ -2929,6 +2985,7 @@ export function createSim({
     birth,
     clutch: layClutch,
     spray: sprayAcid,
+    spit,
     volley,
     lance: (ship) => { // a beam tower's burn starts: its line as it stands
       traceTower(ship);
@@ -3021,7 +3078,7 @@ export function createSim({
         p.velocity.addScaledVector(away, RAKE_SHOVE); // before the hurt (see the mimic's bite)
         hurt(player, RAKE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null);
       } else if (e.role === 'leviathan' && e.ai.mode === 'charge' && touching(JAWS_GAP)) {
-        e.ai.mode = 'weave';
+        e.ai.mode = phaseOf(e).coil ? 'coil' : 'weave';
         e.ai.timer = phaseOf(e).cooldown;
         const away = _w.copy(p.position).sub(e.flight.position).normalize();
         p.velocity.addScaledVector(away, JAWS_SHOVE); // before the hurt (see the mimic's bite)
@@ -3029,6 +3086,16 @@ export function createSim({
         hurt(player, JAWS_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null);
       }
     }
+  }
+
+  /**
+   * The acid cloud ages, a leviathan's head lays its wake (see cloud.js), and a player inside any puff is drained
+   * CLOUD_DPS (times the damage scale), once a step however many puffs reach them.
+   */
+  function stepCloud(dt) {
+    sim.cloud.step(dt);
+    if (sim.boss?.role === 'leviathan') sim.cloud.trace(sim.boss.flight.position);
+    if (player.alive && sim.cloud.touches(player.flight.position, player.radius)) drain(CLOUD_DPS * sim.difficulty.damage * dt);
   }
 
   /** Each latched leech rides its spot on the player's hull. */
@@ -3247,6 +3314,20 @@ export function createSim({
     ship.outside = outside;
   }
 
+  /**
+   * A leviathan's body segment the player flew into (and was pushed out of) hurts them BODY_DAMAGE (times the damage
+   * scale) and shoves them on out at BODY_SHOVE, unless it hurt them within BODY_REST.
+   */
+  function lash(b) {
+    if (sim.time - b.ai.lashed < BODY_REST - 1e-9) return;
+    b.ai.lashed = sim.time;
+    const p = player.flight, away = _w.copy(p.position).sub(b.flight.position).normalize();
+    p.velocity.addScaledVector(away, BODY_SHOVE); // before the hurt (see the mimic's bite)
+    const at = b.flight.position.clone().addScaledVector(away, b.radius);
+    emit({ type: 'leviathanBody', id: b.id, pos: at.clone() });
+    hurt(player, BODY_DAMAGE * sim.difficulty.damage, at, away.clone().negate(), null);
+  }
+
   /** Push a ship out of a sphere; returns what shove does (-1 if it wasn't touching). */
   function pushOut(ship, center, radius) {
     const f = ship.flight;
@@ -3297,16 +3378,18 @@ export function createSim({
   };
 
   /**
-   * A boss breaks every rock it touches; any other ship is nudged aside by a leviathan's head and body (no crash:
-   * its bite is its attack), then pushed out of the rocks, hulks, props and boss hull it meets. On a surface the
-   * ground then has the last word; in space the bodies and the star's heat do.
+   * A boss breaks every rock it touches; any other ship is nudged aside by a leviathan's head and body (no crash: its
+   * bite is the head's attack, and its body lashes the player, see lash), then pushed out of the rocks, hulks, props
+   * and boss hull it meets. On a surface the ground then has the last word; in space the bodies and the star's heat do.
    */
   function collideTerrain(ship, dt) {
     if (ship.hull || ship === sim.boss) grind(ship);
     else {
       if (sim.boss && !sim.boss.hull) {
         pushOut(ship, sim.boss.flight.position, sim.boss.radius);
-        for (const b of sim.boss.parts) if (b.alive && b.role === 'coil') pushOut(ship, b.flight.position, b.radius);
+        for (const b of sim.boss.parts) {
+          if (b.alive && b.role === 'coil' && pushOut(ship, b.flight.position, b.radius) >= 0 && ship === player) lash(b);
+        }
       }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
@@ -4053,9 +4136,18 @@ export function createSim({
     emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner });
   }
 
-  /** Blast damage (of `kind`, fired by ship `source`) to `owner`'s foes, falling off linearly from full at the centre to half at the edge. */
+  /**
+   * Blast damage (of `kind`, fired by ship `source`) to `owner`'s foes, falling off linearly from full at the centre to
+   * half at the edge. The player's blasts bring down the leviathan's globs in them too.
+   */
   function blast(center, radius, damage, owner, kind = null, source = -1) {
     blastShips(foesOf(owner), center, radius, damage, credit(owner), kind, source);
+    if (owner !== 'player') return;
+    sim.ordnance.forEachActive((o) => {
+      if (o.kind !== 'glob' || o.pos.distanceTo(center) >= radius + GLOB_RADIUS) return;
+      emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
+      sim.ordnance.kill(o);
+    });
   }
 
   /**
@@ -4205,6 +4297,8 @@ export function createSim({
    * within their fuse. Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
    * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
    * side's (yours and the wing's) stops at a standing dome, as its bolts do.
+   * A leviathan's glob, flying straight, hits the first foe it passes within its fuse as a missile does; no flare
+   * takes it.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
@@ -4338,7 +4432,7 @@ export function createSim({
     sim.enemies.forEach((e, i) => {
       if (anchored(e)) return;
       const fly = terrain && !isCreature(e.role) ? stepAtmosphere : stepFlight; // creatures float
-      fly(e.flight, enemyControls[i], ROLE_STATS[e.role].flight, dt);
+      fly(e.flight, enemyControls[i], flightOf(e), dt);
       pull(e.flight, dt);
       keepInside(e, dt);
     });
@@ -4350,6 +4444,7 @@ export function createSim({
     });
     stepFreighter(dt);
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
+    stepCloud(dt);
     if (sim.boss) turnRings(sim.boss, dt);
     for (const e of sim.enemies) if (e.mount) pin(e);
     pinLeeches();

@@ -3,8 +3,13 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.js';
-import { BOSS_ARMOR, GUARD_TEAR, SPACING, along, createTrail, follow, phaseOf } from '../src/sim/boss.js';
+import {
+  ARRIVE_TIME, BODY_DAMAGE, BODY_REST, BODY_SHOVE, BOSS_DELAY, BREATHER, CLOUD_DPS, GLOB_DAMAGE, GLOB_FAN, GLOB_SPEED, GLOB_SPREAD, MAX_GLOBS, createSim,
+} from '../src/sim/world.js';
+import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, SPACING, along, createTrail, follow, phaseOf } from '../src/sim/boss.js';
+import { COIL_TURN, ROLE_STATS, SPIT_REACH, flightOf, leadCurve, leadTarget } from '../src/sim/ai.js';
+import { forwardOf } from '../src/sim/flight.js';
+import { CLOUD_STEP } from '../src/sim/cloud.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls } from './simkit.js';
 import { pilot } from './bosskit.js';
@@ -152,17 +157,47 @@ test('a blast on the body hurts the head once, by the segment it lands hardest o
   assert.ok(Math.abs(before - total(boss.dmg) - 30 * 0.5 * BOSS_ARMOR) < 1e-6, `the head took ${before - total(boss.dmg)}`);
 });
 
-test('the body nudges the player aside without hurting them', () => {
+test('flying into the body hurts the player and shoves them out; a segment rests a second before it hurts again', () => {
   const { sim, boss } = lairArena();
-  boss.ai.timer = Infinity;
+  boss.ai.timer = boss.ai.spit = Infinity; // no charge, no spit
   const coil = boss.parts.filter((p) => p.role === 'coil')[3], p = sim.player;
   const out = new Vector3(0, 1, 0), reach = p.radius * 0.8;
-  p.flight.position.copy(coil.flight.position).addScaledVector(out, coil.radius + reach - 1);
-  p.flight.velocity.copy(out).multiplyScalar(-30); // flying into the body
+  const into = () => {
+    p.flight.position.copy(coil.flight.position).addScaledVector(out, coil.radius + reach - 1);
+    p.flight.velocity.copy(out).multiplyScalar(-30); // flying into the body
+  };
+  into();
   const hull = total(p.dmg);
   sim.step(DT, controls(sim));
-  assert.equal(total(p.dmg), hull, 'no crash damage');
+  assert.equal(ofType(sim.drainEvents(), 'leviathanBody').length, 1);
+  assert.ok(Math.abs(hull - total(p.dmg) - BODY_DAMAGE * sim.difficulty.damage) < 1e-6, `took ${hull - total(p.dmg)}`);
   assert.ok(p.flight.position.distanceTo(coil.flight.position) > coil.radius + reach - 1, 'pushed out');
+  assert.ok(p.flight.velocity.dot(out) > BODY_SHOVE * 0.9, `shoved out at ${p.flight.velocity.dot(out).toFixed(1)}`);
+  let hits = 0;
+  for (let i = 0; i < Math.round(BODY_REST / DT) - 2; i++) {
+    into();
+    sim.step(DT, controls(sim));
+    hits += ofType(sim.drainEvents(), 'leviathanBody').length;
+  }
+  assert.equal(hits, 0, 'it rests');
+  for (let i = 0; i < 4; i++) {
+    into();
+    sim.step(DT, controls(sim));
+    hits += ofType(sim.drainEvents(), 'leviathanBody').length;
+  }
+  assert.equal(hits, 1, 'then hurts again');
+});
+
+test('the head only nudges a player it touches outside a charge', () => {
+  const { sim, boss } = lairArena();
+  boss.ai.timer = boss.ai.spit = Infinity;
+  const p = sim.player, out = new Vector3(0, 1, 0), reach = p.radius * 0.8;
+  p.flight.position.copy(boss.flight.position).addScaledVector(out, boss.radius + reach - 1);
+  p.flight.velocity.copy(out).multiplyScalar(-30);
+  const hull = total(p.dmg);
+  sim.step(DT, controls(sim));
+  assert.equal(total(p.dmg), hull, 'no hurt');
+  assert.ok(p.flight.position.distanceTo(boss.flight.position) > boss.radius + reach - 1, 'pushed out');
 });
 
 test('the body never pushes the player into a hulk: the hulk has the last word', () => {
@@ -206,30 +241,91 @@ test('each node destroyed breaches 12% of the head; with all four gone the head 
   assert.ok(Math.abs(before - total(boss.dmg) - 100) < 1e-6, `took ${before - total(boss.dmg)}`);
 });
 
-test('the leviathan charges when its cooldown is up: announced, boosting, it bites once for 30 and weaves again for its phase\'s cooldown', () => {
+test("the leviathan charges when its cooldown is up: announced, boosting, it bites once for 30 and weaves again for its phase's cooldown", () => {
   const { sim, boss } = lairArena();
   boss.ai.timer = 0;
-  const hull = sim.player.dmg.hull;
+  boss.ai.spit = Infinity; // its bite alone
   const events = [];
-  let boosted = false, bitAt = -1;
+  let boosted = false, bite = null;
   for (let i = 0; i < 6 / DT; i++) {
     sim.player.flight.velocity.set(0, 0, 0);
+    const hull = sim.player.dmg.hull;
     sim.step(DT, controls(sim));
     const ev = sim.drainEvents();
     events.push(...ev);
     boosted ||= boss.flight.boosting;
-    if (bitAt < 0 && ofType(ev, 'leviathanBite').length) bitAt = i;
+    if (!bite && ofType(ev, 'leviathanBite').length) bite = { took: hull - sim.player.dmg.hull, cooldown: boss.ai.timer, mode: boss.ai.mode };
   }
   assert.equal(ofType(events, 'leviathanCharge').length, 1);
   assert.ok(boosted, 'it boosted');
   assert.equal(ofType(events, 'leviathanBite').length, 1);
-  assert.ok(bitAt >= 0);
-  assert.ok(Math.abs(hull - sim.player.dmg.hull - 30 * sim.difficulty.damage) < 1e-6, `took ${hull - sim.player.dmg.hull}`);
-  assert.equal(boss.ai.mode, 'weave');
-  assert.ok(boss.ai.timer > phaseOf(boss).cooldown - 6 && boss.ai.timer <= phaseOf(boss).cooldown, `cooldown ${boss.ai.timer}`);
+  assert.ok(bite, 'it bit');
+  assert.ok(Math.abs(bite.took - 30 * sim.difficulty.damage) < 1e-6, `took ${bite.took}`);
+  assert.equal(bite.mode, 'weave');
+  assert.ok(Math.abs(bite.cooldown - phaseOf(boss).cooldown) < 1e-9, `cooldown ${bite.cooldown}`);
 });
 
-test('the cooldown after a charge shortens by phase: 7 s, 5.5 s, 4.5 s; the range it weaves at closes in', () => {
+test('its charge leads: it turns for where a crossing player will be, not where they are', () => {
+  const { sim, boss } = lairArena();
+  sim.invincible = true;
+  boss.ai.spit = Infinity;
+  const p = sim.player.flight, v = new Vector3(60, 0, 0), start = p.position.clone();
+  boss.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), start.clone().sub(boss.flight.position).normalize()); // facing them
+  boss.ai.timer = 0;
+  let seen = null;
+  for (let i = 0; i < Math.round(1.5 / DT); i++) {
+    p.position.copy(start).addScaledVector(v, i * DT);
+    p.velocity.copy(v);
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+  }
+  assert.equal(boss.ai.mode, 'charge');
+  const head = boss.flight.position, fwd = forwardOf(boss.flight.quaternion, new Vector3());
+  const lead = leadTarget(head, p.position, v, ROLE_STATS.leviathan.flight.boostSpeed, new Vector3());
+  seen = { toLead: fwd.angleTo(lead.clone().sub(head)), toThem: fwd.angleTo(p.position.clone().sub(head)) };
+  assert.ok(seen.toLead < seen.toThem, `nose ${(seen.toLead * 180 / Math.PI).toFixed(1)}° off the lead, ${(seen.toThem * 180 / Math.PI).toFixed(1)}° off them`);
+  assert.ok(seen.toLead < (10 * Math.PI) / 180, 'on the lead');
+});
+
+test("it reads the player's turn from how they turn, not from a shove", () => {
+  const { sim, boss } = lairArena();
+  sim.invincible = true;
+  boss.ai.timer = boss.ai.spit = Infinity;
+  const p = sim.player.flight;
+  for (let i = 0; i < 1 / DT; i++) { sim.step(DT, controls(sim, { throttle: 1 })); sim.drainEvents(); }
+  p.velocity.add(new Vector3(45, 0, 0)); // a bite's shove, square to their flight
+  let most = 0;
+  for (let i = 0; i < 1 / DT; i++) {
+    sim.step(DT, controls(sim, { throttle: 1 }));
+    sim.drainEvents();
+    most = Math.max(most, boss.ai.turn.length());
+  }
+  assert.ok(most < 5, `a shove read as a turn of ${most.toFixed(0)}`);
+  const right = () => new Vector3(1, 0, -1).normalize().applyQuaternion(p.quaternion); // always off their nose: a steady turn
+  for (let i = 0; i < 3 / DT; i++) { sim.step(DT, controls(sim, { aimDir: right(), throttle: 1 })); sim.drainEvents(); }
+  const bend = p.velocity.length() * 0.5; // their turn's pull at half a radian a second
+  assert.ok(boss.ai.turn.length() > bend, `a steady turn read as ${boss.ai.turn.length().toFixed(1)} (over ${bend.toFixed(1)})`);
+});
+
+test('a charge that never reaches the player runs out after 6 s', () => {
+  const { sim, boss } = lairArena();
+  sim.invincible = true;
+  boss.ai.spit = Infinity;
+  boss.ai.timer = 0;
+  let start = -1, end = -1;
+  for (let i = 0; i < 9 / DT && end < 0; i++) {
+    const fwd = forwardOf(boss.flight.quaternion, new Vector3());
+    sim.player.flight.position.copy(boss.flight.position).addScaledVector(fwd, 300); // always ahead of it
+    sim.player.flight.velocity.copy(boss.flight.velocity);
+    sim.step(DT, controls(sim));
+    if (ofType(sim.drainEvents(), 'leviathanCharge').length) start = i;
+    if (start >= 0 && end < 0 && boss.ai.mode === 'weave') end = i;
+  }
+  assert.ok(start >= 0 && end > 0, 'it charged and stopped');
+  assert.ok(Math.abs((end - start) * DT - 6) < 0.05, `charged for ${((end - start) * DT).toFixed(2)} s`);
+});
+
+test("the cooldown after a charge shortens by phase, 7 s then 5.5 s, and is its coil's 6 s in the last; the range it flies at closes in, to its coil's 70", () => {
   const { sim, boss } = lairArena();
   sim.invincible = true;
   const seen = [1, 2, 3].map((phase) => {
@@ -238,10 +334,10 @@ test('the cooldown after a charge shortens by phase: 7 s, 5.5 s, 4.5 s; the rang
     boss.ai.timer = DT / 2; // the charge runs out this step
     sim.step(DT, controls(sim));
     sim.drainEvents();
-    assert.equal(boss.ai.mode, 'weave');
+    assert.equal(boss.ai.mode, phase === 3 ? 'coil' : 'weave');
     return [Math.round((boss.ai.timer + DT) * 100) / 100, phaseOf(boss).range];
   });
-  assert.deepEqual(seen, [[7, 220], [5.5, 200], [4.5, 160]]);
+  assert.deepEqual(seen, [[7, 220], [5.5, 200], [6, 70]]);
 });
 
 test('in phase 3 its charge sheds three spores from its tail', () => {
@@ -268,6 +364,229 @@ test('the leviathan breaks the rocks its body passes through', () => {
   sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
   sim.step(DT, controls(sim));
   assert.equal(rock.alive, false);
+});
+
+// ---------- the spit ----------
+
+const globs = (sim) => {
+  const out = [];
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'glob') out.push(o); });
+  return out;
+};
+
+/** Step until the leviathan spits (at most `seconds`), calling `each(i)` before each step; that step's spit event, or null. */
+function untilSpit(sim, seconds, each = () => {}) {
+  for (let i = 0; i < seconds / DT; i++) {
+    each(i);
+    sim.step(DT, controls(sim));
+    const spit = ofType(sim.drainEvents(), 'spit')[0];
+    if (spit) return { ...spit, step: i };
+  }
+  return null;
+}
+
+test('it first spits 3 s after it arrives, a fan of 5 slow globs, then every 6 s, 5 s, 4 s by phase', () => {
+  const { sim, boss } = lairArena();
+  sim.invincible = true;
+  boss.ai.timer = Infinity;
+  const spit = untilSpit(sim, 4);
+  assert.ok(spit, 'it spat');
+  assert.ok(Math.abs((spit.step + 1) * DT - 3) < 0.05, `at ${((spit.step + 1) * DT).toFixed(2)} s`);
+  assert.equal(spit.id, boss.id);
+  const fan = globs(sim);
+  assert.equal(fan.length, GLOB_FAN);
+  for (const g of fan) {
+    assert.ok(Math.abs(g.vel.length() - GLOB_SPEED) < 1e-6, `at ${g.vel.length()}`);
+    assert.equal(g.source, boss.id);
+    assert.equal(g.owner, 'enemy');
+  }
+  assert.deepEqual(BOSS_PHASES.leviathan.map((p) => p.spit), [6, 5, 4]);
+  assert.equal(boss.ai.spit, phaseOf(boss).spit);
+});
+
+test('it spits only at a player within reach, and never in the step a charge starts', () => {
+  const { sim, boss } = lairArena({ at: new Vector3(0, 0, -(SPIT_REACH + 150)) });
+  sim.invincible = true;
+  boss.ai.timer = Infinity;
+  boss.ai.spit = 0;
+  const away = () => {
+    const out = sim.player.flight.position.clone().sub(boss.flight.position).normalize();
+    sim.player.flight.position.copy(boss.flight.position).addScaledVector(out, SPIT_REACH + 150);
+  };
+  assert.equal(untilSpit(sim, 1, away), null, 'out of reach');
+  const { sim: s2, boss: b2 } = lairArena();
+  s2.invincible = true;
+  b2.ai.timer = 0;
+  b2.ai.spit = 0;
+  s2.step(DT, controls(s2));
+  const ev = s2.drainEvents();
+  assert.equal(ofType(ev, 'leviathanCharge').length, 1);
+  assert.equal(ofType(ev, 'spit').length, 0, 'the charge first');
+});
+
+test("its fan is centred on a moving player's lead point and spread along their path", () => {
+  const { sim, boss } = lairArena();
+  sim.invincible = true;
+  boss.ai.timer = Infinity;
+  boss.ai.spit = DT / 2;
+  const p = sim.player.flight, v = new Vector3(60, 0, 0);
+  const spit = untilSpit(sim, 0.1, () => p.velocity.copy(v));
+  assert.ok(spit, 'it spat');
+  const fan = globs(sim).map((g) => g.vel.clone().normalize());
+  const lead = leadCurve(spit.pos, spit.at, spit.vel, boss.ai.turn, GLOB_SPEED, new Vector3()).sub(spit.pos).normalize();
+  const mid = fan[(GLOB_FAN - 1) / 2];
+  assert.ok(mid.angleTo(lead) < 1e-6, `the middle glob ${mid.angleTo(lead)} off the lead`);
+  for (let k = 1; k < GLOB_FAN; k++) assert.ok(Math.abs(fan[k].angleTo(fan[k - 1]) - GLOB_SPREAD) < 1e-6, 'evenly fanned');
+  const across = fan[GLOB_FAN - 1].clone().sub(fan[0]).normalize();
+  const path = spit.vel.clone().addScaledVector(mid, -spit.vel.dot(mid)).normalize(); // their path, square to the fan's line
+  assert.ok(Math.abs(across.dot(path)) > 0.99, 'along their path');
+});
+
+test("a glob that reaches the player hurts them for its damage (times the damage scale) and is spent", () => {
+  const { sim, boss } = lairArena({ at: new Vector3(0, 0, -150) });
+  boss.ai.timer = Infinity;
+  boss.ai.spit = DT / 2;
+  const hull = sim.player.dmg.hull;
+  let hits = 0;
+  for (let i = 0; i < 3 / DT; i++) {
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    hits += sim.drainEvents().filter((e) => e.type === 'ordnanceHit' && e.targetId === sim.player.id).length;
+    if (i === 0) boss.ai.spit = Infinity; // one spit
+  }
+  assert.ok(hits >= 1, 'it was hit');
+  assert.ok(Math.abs(hull - sim.player.dmg.hull - hits * GLOB_DAMAGE * sim.difficulty.damage) < 1e-6, `${hits} hits took ${hull - sim.player.dmg.hull}`);
+  assert.equal(globs(sim).length, GLOB_FAN - hits, 'the rest fly on');
+});
+
+/** A glob of `boss`'s hanging still at `at`. */
+const hangGlob = (sim, boss, at) => sim.ordnance.spawn({ kind: 'glob', pos: at, vel: new Vector3(), life: 6, fuse: 1.5, damage: GLOB_DAMAGE, owner: 'enemy', source: boss.id });
+
+test("the player's bolts and blasts bring a glob down; flares leave it be", () => {
+  const { sim, boss } = lairArena();
+  sim.invincible = true;
+  boss.ai.timer = boss.ai.spit = Infinity;
+  const at = new Vector3(60, 0, -60);
+  const shot = hangGlob(sim, boss, at);
+  shoot(sim, at, 10);
+  assert.equal(shot.active, false, 'shot down');
+  const blown = hangGlob(sim, boss, at.clone().add(new Vector3(0, 20, 0)));
+  sim.ordnance.spawn({ kind: 'flak', pos: blown.pos.clone().add(new Vector3(4, 0, 0)), vel: new Vector3(0, 0, -1), damage: 30, blast: 15, fuse: 0, life: 0.001, owner: 'player' });
+  for (let i = 0; i < 3; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.equal(blown.active, false, 'blown down');
+  const flared = hangGlob(sim, boss, at.clone().add(new Vector3(0, -20, 0)));
+  sim.flares.spawn({ pos: flared.pos.clone(), vel: new Vector3(), life: 3, from: sim.player, seek: 250, speed: 160, accel: 240, turnRate: 4 });
+  for (let i = 0; i < 10; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.equal(flared.active, true, 'a flare takes no glob');
+});
+
+test('at most 16 globs fly: a spit past that fires fewer', () => {
+  const { sim, boss } = lairArena();
+  sim.invincible = true;
+  boss.ai.timer = Infinity;
+  for (let k = 0; k < MAX_GLOBS - 2; k++) hangGlob(sim, boss, new Vector3(200 + 5 * k, 300, 0));
+  boss.ai.spit = DT / 2;
+  assert.ok(untilSpit(sim, 0.1), 'it spat');
+  assert.equal(globs(sim).length, MAX_GLOBS);
+});
+
+test('its globs and its cloud go with it', () => {
+  const { sim, boss } = lairArena();
+  sim.invincible = true;
+  boss.ai.timer = Infinity;
+  for (let i = 0; i < 3.5 / DT; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.ok(globs(sim).length > 0 && sim.cloud.activeCount > 0, 'it spat and left a cloud');
+  for (const n of boss.parts.filter((p) => p.role === 'node')) n.dmg.hull = 0.001;
+  boss.dmg.hull = 0.001;
+  shoot(sim, boss.flight.position, 1000);
+  assert.equal(boss.alive, false);
+  assert.equal(globs(sim).length, 0);
+  assert.equal(sim.cloud.activeCount, 0);
+});
+
+// ---------- the cloud ----------
+
+test('its head leaves a cloud along its path: a puff every 20 of its travel, the newest close behind it', () => {
+  const { sim, boss } = lairArena();
+  sim.invincible = true;
+  boss.ai.timer = boss.ai.spit = Infinity;
+  let flown = 0;
+  const was = boss.flight.position.clone();
+  for (let i = 0; i < 3 / DT; i++) {
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    flown += boss.flight.position.distanceTo(was);
+    was.copy(boss.flight.position);
+  }
+  const puffs = [];
+  sim.cloud.forEachActive((p) => puffs.push(p));
+  assert.ok(Math.abs(puffs.length - flown / CLOUD_STEP) <= 1, `${puffs.length} puffs over ${flown.toFixed(0)}`);
+  const newest = puffs.reduce((a, b) => (b.age < a.age ? b : a));
+  assert.ok(newest.pos.distanceTo(boss.flight.position) <= CLOUD_STEP + 1e-6, 'close behind its head');
+});
+
+test('a player in the cloud takes 12 a second (times the damage scale) as acid, once a step however many puffs overlap', () => {
+  const { sim, boss } = lairArena();
+  boss.ai.timer = boss.ai.spit = Infinity;
+  const p = sim.player;
+  for (let k = 0; k < 3; k++) sim.cloud.lay(p.flight.position.clone().add(new Vector3(k, 0, 0)));
+  const hull = p.dmg.hull;
+  sim.step(DT, controls(sim));
+  const ev = sim.drainEvents();
+  assert.ok(Math.abs(hull - p.dmg.hull - CLOUD_DPS * sim.difficulty.damage * DT) < 1e-9, `took ${hull - p.dmg.hull}`);
+  assert.equal(ofType(ev, 'playerHit').length, 0, 'no hit: acid');
+});
+
+test('no other boss leaves a cloud', () => {
+  const sim = arena({}, {}, 5);
+  sim.spawnBoss(new Vector3(0, 0, -400), 'carrier');
+  for (let i = 0; i < 3 / DT; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.equal(sim.cloud.activeCount, 0);
+});
+
+// ---------- the coil ----------
+
+test("in its last phase it coils: it boosts round the player at its phase's range between charges, then charges from the coil", () => {
+  const { sim, boss } = lairArena({ at: new Vector3(0, 0, -160) });
+  sim.invincible = true;
+  boss.dmg.hull = 0.3 * boss.dmg.hullMax;
+  sim.updateBossPhase();
+  assert.equal(boss.phase, 3);
+  boss.ai.spit = Infinity;
+  boss.ai.timer = phaseOf(boss).cooldown;
+  const out = [], speed = [];
+  let charged = -1, swept = 0;
+  const was = boss.flight.position.clone().normalize();
+  for (let i = 0; i < (phaseOf(boss).cooldown + 0.5) / DT && charged < 0; i++) {
+    sim.player.flight.position.set(0, 0, 0);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    if (ofType(sim.drainEvents(), 'leviathanCharge').length) charged = i;
+    else assert.equal(boss.ai.mode, 'coil');
+    out.push(boss.flight.position.length());
+    speed.push(boss.flight.velocity.length());
+    const now = boss.flight.position.clone().normalize();
+    swept += now.angleTo(was);
+    was.copy(now);
+  }
+  assert.ok(charged > 0 && Math.abs((charged + 1) * DT - phaseOf(boss).cooldown) < 0.05, `charged at ${((charged + 1) * DT).toFixed(2)} s`);
+  const last = (xs) => xs.slice(-Math.round(2 / DT));
+  const range = phaseOf(boss).range;
+  for (const d of last(out)) assert.ok(Math.abs(d - range) < 20, `its last 2 s's ring ${d.toFixed(0)} from them (its range ${range})`); // its path trails its nose: about 85
+  for (const v of last(speed)) assert.ok(Math.abs(v - ROLE_STATS.leviathan.flight.boostSpeed) < 1, `boosting (${v.toFixed(0)})`);
+  assert.ok(swept > 2 * Math.PI, `round them ${(swept / (2 * Math.PI)).toFixed(1)} times`);
+});
+
+test('it turns at the coil turn through its coiling phase, its charges included, and at its own before it', () => {
+  const { sim, boss } = lairArena();
+  assert.equal(flightOf(boss).yawRate, ROLE_STATS.leviathan.flight.yawRate);
+  boss.dmg.hull = 0.3 * boss.dmg.hullMax;
+  sim.updateBossPhase();
+  for (const mode of ['coil', 'charge']) {
+    boss.ai.mode = mode;
+    assert.equal(flightOf(boss).yawRate, COIL_TURN);
+    assert.equal(flightOf(boss).boostDrain, 0, 'its boost lasts the coil');
+  }
 });
 
 // ---------- the boss stage ----------
@@ -299,13 +618,13 @@ test('a sector planned with a leviathan ends with one, named in its warning and 
   assert.equal(sim.enemies.filter((e) => e.alive).length, 0, 'its body and nodes go with it');
 });
 
-test('the leviathan fight ends: a pilot that shoots the nodes, then the head, brings a sector-5 leviathan down', () => {
+test('the leviathan fight ends: a pilot that shoots the nodes, then the head, on the lead, brings a sector-5 leviathan down', () => {
   for (const seed of [1, 2, 3]) {
     const { sim } = stageSim(5, 'leviathan', seed);
     assert.equal(sim.boss?.role, 'leviathan');
     let opened = false;
     for (let i = 0; i < 420 / DT && !opened; i++) {
-      sim.step(DT, pilot(sim));
+      sim.step(DT, pilot(sim, { lead: true })); // its coil sweeps its nodes round the pilot: it aims on the lead
       opened = ofType(sim.drainEvents(), 'gateOpen').length > 0;
     }
     assert.ok(opened, `seed ${seed}: the leviathan still flies`);

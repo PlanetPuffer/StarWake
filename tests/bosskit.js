@@ -1,8 +1,9 @@
 // Shared helpers for the boss tests (not a test file itself): a boss plan's drawn structure and its hit boxes,
 // and a crude pilot that fights a boss.
 import { Vector3 } from 'three';
-import { ROLE_STATS } from '../src/sim/ai.js';
+import { ROLE_STATS, leadTarget } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { controls } from './simkit.js';
 
 /** The parts that make a boss's shape: its hulls and what stands out of them (not windows, greebles, masts or engines). */
@@ -57,16 +58,20 @@ export function checkBoxes(assert, plan, label, slack = 1.12) {
 /**
  * An aim-and-fire pilot: at the nearest enemy, or in the boss stage at the boss's first standing guard, then its hull.
  * With a `close`, it flies off when that near what it fights, to come round again, so it never sits against a boss
- * that holds still (the ovarch).
+ * that holds still (the ovarch). With `lead`, it aims at where its bolts will meet what it fights, as a player on the
+ * lead marker does, so it hits a boss part that sweeps round it (the leviathan's coil).
  */
-export function pilot(sim, { close = 0 } = {}) {
+export function pilot(sim, { close = 0, lead = false } = {}) {
   const p = sim.player.flight;
   const fwd = forwardOf(p.quaternion, new Vector3());
   const guard = sim.boss?.parts.find((x) => x.alive && ROLE_STATS[x.role].guard);
   const target = sim.boss ? (guard ?? sim.boss) : sim.enemies.filter((e) => e.alive)
     .reduce((a, e) => (a && a.flight.position.distanceTo(p.position) <= e.flight.position.distanceTo(p.position) ? a : e), null);
   const range = target ? target.flight.position.distanceTo(p.position) : Infinity;
-  const toward = target ? target.flight.position.clone().sub(p.position).normalize()
+  const at = target && lead
+    ? leadTarget(p.position, target.flight.position, target.flight.velocity.clone().sub(p.velocity), TUNING_DEFAULTS.boltSpeed, new Vector3()) ?? target.flight.position
+    : target?.flight.position;
+  const toward = target ? at.clone().sub(p.position).normalize()
     : p.position.length() > 600 ? p.position.clone().negate().normalize() : fwd;
   const fire = toward.dot(fwd) > 0.97 && range < 450;
   const aimDir = range < close ? toward.clone().negate() : toward;

@@ -39,7 +39,7 @@ function play(show, seconds, each = () => {}) {
 /** The acts: events an encounter's weapons, launches and contacts send. */
 const ACTS = new Set([
   'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid',
-  'leechLatch', 'mimicWake', 'leviathanCharge', 'leviathanBite', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
+  'leechLatch', 'mimicWake', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
 /** The encounter's own ships among the staged: those of its role, and a boss's parts (not a shield drone's darts). */
@@ -313,6 +313,16 @@ test("a boss's phase is entered through the sim's own phase change: the ovarch's
   assert.ok(show.sim.boss.parts.filter((p) => p.role === 'plate').every((p) => !p.alive));
   assert.ok(!show.staged.ships.some((e) => e.role === 'plate'), 'no shed plate is staged');
   assert.ok(stage('ovarch', variantsOf('ovarch')[0], 2).staged.ships.some((e) => e.role === 'plate'), 'phase 2 keeps them');
+});
+
+test('the leviathan spits and leaves its acid cloud in its show, at every variant, in every phase', () => {
+  for (const [variant, phase] of variantsOf('leviathan').flatMap((v) => [1, 2, 3].map((n) => [v, n]))) {
+    const show = stage('leviathan', variant, phase);
+    let puffs = 0;
+    const events = play(show, 20, () => { puffs = Math.max(puffs, show.sim.cloud.activeCount); });
+    assert.ok(events.some((e) => e.type === 'spit'), `${variant.key} phase ${phase}: it spat`);
+    assert.ok(puffs > 0, `${variant.key} phase ${phase}: it left a cloud`);
+  }
 });
 
 test("a latched leech's drain never takes the stand-in under its floor", () => {

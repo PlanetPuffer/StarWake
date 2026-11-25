@@ -665,3 +665,60 @@ The designer's calls, approved with the document on 2026-11-24:
   tells of the tracking beam, the batteries and the salvos, and the tip of turning square or boosting, of flares and
   of its flanks. The batteries have their own part entry, and there are 16 variants (the batteries' two designs
   double them).
+
+## Built: PR 2
+
+- **The harness**, at sector 3's damage scale (1.12×), 60 s a phase over six seeds (damage taken and hull lost a
+  minute, and the sources a drifter's and a chaser's come from):
+
+  | pilot, phase | before: taken | hull | after: taken | hull | from |
+  | --- | --- | --- | --- | --- | --- |
+  | strafer 1 | 0 | 0 | 307 | 12 | bites 157, globs 150 (12 hull) |
+  | strafer 2 | 0 | 0 | 473 | 37 | bites 179, globs 294 (37 hull) |
+  | strafer 3 | 5 | 0 | 533 | 113 | bites 134 (27 hull), globs 398 (86 hull) |
+  | ace 1 | 0 | 0 | 5 | 0 | globs |
+  | ace 2 | 0 | 0 | 12 | 0 | globs |
+  | ace 3 | 0 | 0 | 59 | 1 | globs 51, bites 6 |
+  | follower 1 | 0 | 0 | 257 | 81 | cloud 146 (40 hull), globs 88, body 23 |
+  | follower 2 | 0 | 0 | 395 | 195 | cloud 213 (107 hull), globs 178, body 5 |
+  | follower 3 | 3 | 0 | 701 | 492 | cloud 55 (37 hull), globs 488, bites 157 |
+
+  The strafer loses 54.0 hull a minute averaged over the phases, the follower 61.3 to the cloud alone, and the ace at
+  most 1.1 in any phase. Before, every band but the ace's and the coil's failed.
+- **What it settled on, against the "about" numbers:**
+  - **Its charge** leads with `leadCurve`, which follows a player who is turning (their turn read from how their
+    ship turns, so a bite's or the body's shove reads as no turn), not `leadTarget`, and it steers its *flight* onto that point rather than its nose: its
+    velocity trails its nose as it turns, and a charge that only pointed its nose passed 25 to 60 off. Now nearly
+    every charge in phases 1 and 2 bites a player who only circles. `STRIKE_TIME` is 6.
+  - **The spit** is every 6, 5 and 4 s within 500, first 3 s after it arrives, its timer running through charges:
+    five globs at 80, 2.5° apart along the player's path across the lead, living 6 s, hitting within 4 of a ship,
+    `MAX_GLOBS` 16. **Each glob hurts 13** (about 10 in the design): at 10 the strafer lost 28 hull a minute, at 12
+    37, under its band. A slow glob fired from 200 rarely lands on a player who drifts (5–10% of spits from past 120): over
+    its 3 s flight they drift 30 off any lead. Its globs land from the coil's range and in the spit that follows a
+    bite.
+  - **The cloud** is a puff every 20 of the head's travel, 18 across, 12 a second inside, `MAX_PUFFS` 48, but it
+    **fades over 5 s** (about 4): at 4 s the follower lost 21 hull a minute to it, at 4.5 s 30, on the edge of its
+    band.
+  - **Its body** hurts 12 and shoves 30, a segment resting 1 s after it hurts.
+  - **The coil:** phase 3's cooldown is 6 s and its range 70, the coil's ring (it no longer weaves there). The whole
+    phase flies by the coil's flight, turning at 1.6 rad/s with its boost never running out, its charges from the
+    coil included: at its usual 0.85 a charge from the coil swung wide and missed. Its path trails its nose, so it
+    holds about 85 out round a still player and about 80 to 90 round one cruising at 60. A circle of 70 round a
+    player at 60 would need about 3.9 rad/s on the side going against them. The phase-3 note reads COILING.
+- **The bands that measure less than they say.** A drifter's hull comes mostly in phase 3 (113 a minute; 12 and 37
+  in phases 1 and 2): a bite and its spit land about every 11 s, and a stock shield refills between them. The coil
+  band, "at least as much hull to the body and the cloud in phase 3 as in phase 2", holds at zero: a drifter fights
+  from the side in phase 2, and in phase 3 it circles the coil rather than holding a line through it, so it never
+  meets either. The coil bites through its charge and spit instead.
+- **The arena** is empty (`bare`, as the dreadnought's harness has it): no field, hulks or bodies, so a pilot that
+  drifts far is never hurt by a star's heat and counted against the boss.
+- **The pilots:** the strafer circles the head about the dreadnought harness's axis at its phase's range. The ace
+  also shoots the spores. The follower keeps the path it watched the head fly, since the boss's own trail ends at its
+  tail, and lets its boost go when it runs dry so it can boost again.
+- **The fight test's pilot** aims on the lead (`pilot(sim, { lead: true })`): the coil sweeps its nodes round a pilot
+  too fast for one that aims straight at them.
+- **Its look:** globs are acid-green, wobbling as they fly, in the ovarch's acid's colour. The cloud is one
+  instanced mesh of additive puffs, shrinking and thinning as they fade. A spit flings acid at its jaws with the
+  acid spray's sound, and a body hit sparks. The entry tells of the leading charge, the spit, the cloud, the body
+  and the coil, and the tip of fighting it from the side, shooting its globs, keeping out of its wake and breaking
+  away from the coil early.

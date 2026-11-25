@@ -1,6 +1,7 @@
-// The sim's actors in the scene: its ships with their looks, the effects, ordnance, drone, flares, breach marks, aim
-// lines and tethers, and on a surface its sites and domes, with the handling of every event they draw. The game's view
-// composes them with a sector's world (see view.js); the encounters show with a tiny scene of its own (see show.js).
+// The sim's actors in the scene: its ships with their looks, the effects, ordnance, a leviathan's acid cloud, drone,
+// flares, breach marks, aim lines and tethers, and on a surface its sites and domes, with the handling of every event
+// they draw. The game's view composes them with a sector's world (see view.js); the encounters show with a tiny scene
+// of its own (see show.js).
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
 import { createFins } from './needlefins.js';
@@ -14,6 +15,7 @@ import { phaseOf } from '../sim/boss.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
 import { createOrdnanceView } from './ordnance.js';
+import { createCloudView } from './cloud.js';
 import { createLines, raiderLines } from './lines.js';
 import { createSites } from './sites.js';
 import { createDomes } from './domes.js';
@@ -27,6 +29,8 @@ const HIVE_TELL = 1;   // a hive's pores swell over the last second before it se
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
 const VOLLEY_TELL = 0.5; // a dreadnought's battery's eye flares over the last half second before each volley
+const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
+const SPIT_CONE = 0.35; // …within this of its line (radians)
 
 /**
  * How each creature, lit ground target and lit boss part moves and glows, per frame: `t` is the time, offset per ship
@@ -151,6 +155,7 @@ export function createActors(sim, root) {
   const domes = sim.domes.length ? createDomes(sim, group) : null;
   const effects = createEffects(group);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
+  const cloud = createCloudView(group, sim.cloud.max);
   const drone = createDroneView(group);
   const flares = createFlaresView(group, effects, sim.flares.max);
   const marks = createBreachMarks(group);
@@ -243,6 +248,8 @@ export function createActors(sim, root) {
       case 'mineArm': case 'scramble': case 'clutch': effects.sparks(ev.pos, false); break;
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
       case 'acid': effects.acid(ev.pos, ev.dir, ev.reach, ev.cone); break;
+      case 'spit': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a leviathan's spit: a burst at its jaws
+      case 'leviathanBody': effects.sparks(ev.pos, false); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': ordnance.jellyRing(ev.pos, ev.radius, ev.radius / ev.wind); break; // an elite's EMP, filling its reach
@@ -323,6 +330,7 @@ export function createActors(sim, root) {
       lines.end();
       effects.syncBolts(sim.projectiles);
       ordnance.sync(sim.ordnance, time);
+      cloud.sync(sim.cloud, time);
       domes?.update(dt, time);
       return events;
     },
@@ -340,6 +348,7 @@ export function createActors(sim, root) {
       sites?.dispose();
       domes?.dispose();
       ordnance.dispose();
+      cloud.dispose();
       lines.dispose();
       drone.dispose();
       flares.dispose();

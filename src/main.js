@@ -44,7 +44,7 @@ const BOSS_AHEAD_DEBUG = 350;
 const BOSS_PHASE_NOTES = {
   carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
   dreadnought: { 2: 'MISSILES ARMED', 3: 'ALL GUNS' },
-  leviathan: { 2: 'ENRAGED', 3: 'FRENZY' },
+  leviathan: { 2: 'ENRAGED', 3: 'COILING' },
   ringfort: { 2: 'RINGS ACCELERATING', 3: 'CORE BREACHED' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
 };
@@ -210,7 +210,7 @@ function route(ev) {
       break;
     case 'scramble': case 'clutch': audio.droneLaunch(); break;
     case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
-    case 'acid': audio.breach(falloff(ev.pos)); break;
+    case 'acid': case 'spit': audio.breach(falloff(ev.pos)); break; // an ovarch's spray, a leviathan's spit
     case 'leechLatch':
       hud.message('LEECH · BOOST TO SHAKE IT OFF', 2);
       audio.hit(true);
