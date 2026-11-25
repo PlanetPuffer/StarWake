@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { applyBreach, breachFactor, createBreach, isBig, stepBreach, structureBig } from '../src/sim/breach.js';
 import { BOSS_ARMOR, GUARD_TEAR } from '../src/sim/boss.js';
-import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf } from './simkit.js';
+import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed } from './simkit.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
@@ -197,7 +197,7 @@ test('a ward still applies under a breach', () => {
 
 test("a segment's hit reaches a breached head boosted", () => {
   const sim = arena();
-  const boss = sim.spawnBoss(new Vector3(0, 0, -300), 'leviathan');
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -300), 'leviathan'));
   boss.ai.timer = Infinity;
   applyBreach(boss.breach, FACTOR, 10, true);
   const coils = boss.parts.filter((p) => p.role === 'coil');
@@ -220,7 +220,7 @@ test('a breached structure takes the factor from every player hit', () => {
 
 test("a guard's death tears the same share of its boss as before, breach or not", () => {
   const sim = arena();
-  const boss = sim.spawnBoss(new Vector3(0, 0, -250));
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -250)));
   for (const e of sim.enemies) e.stun = 1000;
   applyBreach(boss.breach, 1.6, 10, true);
   const bay = boss.parts.find((p) => p.role === 'hangar');
@@ -236,7 +236,7 @@ test("a guard's death tears the same share of its boss as before, breach or not"
 
 test('a timed breach runs down in the sim', () => {
   const sim = arena();
-  const boss = sim.spawnBoss(new Vector3(0, 0, -250));
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -250)));
   for (const e of sim.enemies) e.stun = 1000;
   applyBreach(boss.breach, FACTOR, 10, true);
   run(sim, 9.9, () => controls(sim));

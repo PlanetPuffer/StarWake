@@ -48,6 +48,7 @@ const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
 const SHOCK_RING = new THREE.Color(1.6, 1.2, 0.8);
 const JELLY_RING = new THREE.Color(0.7, 1.5, 1.3);
+const WARP_RING = new THREE.Color(0.9, 1.3, 2.2); // a hyperspace arrival's ripple
 const Z = new THREE.Vector3(0, 0, 1);
 
 function instanced(geometry, material, scene, max, name) {
@@ -228,6 +229,10 @@ export function createOrdnanceView(scene, effects, max) {
       mesh.scale.setScalar(radius * Math.max(share, 0.01));
       mesh.material.opacity = 1 - share * share;
       mesh.visible = true;
+    },
+    /** A ripple out to `radius` where a ship arrived from hyperspace. */
+    ripple(pos, radius) {
+      ring(pos, radius, WARP_RING, 0.6);
     },
     /** A shockwave ring out to `radius` where a ship blew up. */
     shockwave(pos, radius) {

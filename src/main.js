@@ -38,6 +38,7 @@ import { createRouteScreen } from './ui/route.js';
 import { createFrameStats, probeText } from './ui/perf.js';
 
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
+const ARRIVAL_HEARD = 0.3; // a jump in from hyperspace is heard at least this loud however far (a boss's at full)
 const SPAWN_AHEAD = 150;
 const BOSS_AHEAD_DEBUG = 350;
 const BOSS_PHASE_NOTES = {
@@ -209,6 +210,7 @@ function route(ev) {
       break;
     case 'bounty': hud.message(bountyText(ev), 2.5); break;
     case 'eliteArrive': hud.message(eliteText(ev), 2.5); break;
+    case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
     case 'sectorClear': hud.message(`${BOSS_NAMES[ev.role]} DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
     case 'bossWarning':
       hud.message(`WARNING · ${BOSS_NAMES[ev.role]} INBOUND`, BOSS_DELAY);

@@ -136,6 +136,17 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Bosses, elite enemies and your allies jump in from hyperspace.** A boss
+  (with its turrets, bays, rings and plates), a kitted elite or ace, a wingman
+  and a distress call's freighter now arrive over 0.8 s: the ship rushes in
+  along its heading from far behind its spot as a bright light trailing a
+  blue-white streak, brakes into place, and arrives with a flash, a ripple and
+  a thump (a boss's is heard at full). Until it has arrived it holds its
+  course and fires at nothing, and nothing can lock onto it, hit it or hurt
+  it; its edge arrow and radar blip show from the start. Its first attack
+  comes as long after it arrives as it did after it appeared. Ordinary
+  enemies, creatures and a raid still just appear. The encounters show opens
+  a boss entry and an elite variant with the arrival too.
 - The sector run and the hangar, the game's core loop: title → hangar → a run
   of sectors → run summary → hangar.
   - A run is a chain of sectors from one seed and the route you choose (see

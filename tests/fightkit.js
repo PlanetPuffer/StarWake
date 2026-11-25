@@ -9,7 +9,7 @@ import { forwardOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
-import { DT, controls } from './simkit.js';
+import { DT, controls, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
 export const FIGHT_SECTORS = Object.freeze({ dreadnought: 1, leviathan: 3, ringfort: 4, ovarch: 6 });
@@ -194,7 +194,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
   const sim = createSim({ seed, environment: 'belt', bare: {}, loadout: mergeLoadout(pilot.loadout) }); // open space: no rocks, no bodies' heat
   sim.difficulty = difficulty(FIGHT_SECTORS[role]);
   sim.invincible = false;
-  const boss = sim.spawnBoss(START.clone(), role);
+  const boss = landed(sim.spawnBoss(START.clone(), role));
   const top = BOSS_PHASES[role][phase - 1].at;
   const d = sim.player.dmg, id = sim.player.id;
   d.hull = d.hullMax = DEEP;

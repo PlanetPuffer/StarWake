@@ -10,7 +10,7 @@ import { MAX_WING } from '../src/sim/wing.js';
 import { arrivalText, rosterRows, twistNote, twistTag } from '../src/ui/hud.js';
 import { cardLines } from '../src/ui/routemodel.js';
 import { summaryRows } from '../src/ui/screens.js';
-import { DT, controls, run } from './simkit.js';
+import { DT, controls, landed, run } from './simkit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 
@@ -150,7 +150,7 @@ test('a patrol sector arrives with two wingmen beside you, staying the sector; a
   }
   assert.equal(sim.beacon, null);
   const ev = sim.drainEvents();
-  assert.equal(typed(ev, 'wingIn').length, 2);
+  assert.equal(typed(ev, 'warpIn').length, 2, 'they jump in from hyperspace');
   assert.deepEqual(rosterRows(sim).map((r) => r.left), [null, null], 'the roster shows no seconds for them');
   assert.equal(arrivalText(sim).split('\n')[1], 'ALLIED PATROL · TWO WINGMEN FLY WITH YOU');
   run(sim, 60, () => controls(sim));
@@ -183,6 +183,7 @@ test('a beacon in a patrol sector adds its own wing, up to four, and its warp-ou
 
 test('a patrol wingman shot down is gone for the sector', () => {
   const { sim } = sector('patrol');
+  landed(sim.wing);
   sim.wing[0].dmg.hull = 1;
   sim.wing[0].dmg.shield = 0;
   const [lost, kept] = sim.wing;

@@ -54,7 +54,7 @@ function lend(id, loadout) {
 
 /**
  * The ships of `id`'s variant staged in `sim`: its usual group (a hostile satellite alone, moored where it spawns),
- * with what it needs beside it, its lead kitted if elite.
+ * with what it needs beside it, its lead kitted (and jumping in from hyperspace) if elite.
  */
 function stageGroup(sim, id, variant) {
   const at = new Vector3(0, 0, -AHEAD);
@@ -68,6 +68,7 @@ function stageGroup(sim, id, variant) {
   if (variant.elite) {
     sim.makeElite(group[0]);
     sim.armKit(group[0], planKit(createRng(hashSeed('encounter show', id, variant.key)).fork('kit'), id));
+    sim.warpIn(group[0]); // as the director's kitted elite jumps in
   }
 }
 

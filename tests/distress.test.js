@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ION_REGEN, createSim } from '../src/sim/world.js';
-import { DT, controls, run } from './simkit.js';
+import { DT, controls, run, landed } from './simkit.js';
 import { createRng } from '../src/core/rng.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { rightOf } from '../src/sim/flight.js';
@@ -27,7 +27,8 @@ import {
   planDistress, raidMix, rescueFor,
 } from '../src/sim/distress.js';
 
-// ---- With no distress call planned, a sector is exactly as before: traces pinned on main before the freighter ----
+// ---- With no distress call planned, a sector is exactly as before: traces pinned on main before the freighter, and
+// pinned again when the boss and the kitted elites came to jump in from hyperspace (they hold still as they arrive) ----
 
 /**
  * Sector `number` of `seed` flown to its boss: the player invincible at a third of the throttle, each wave skipped 6 s
@@ -56,11 +57,11 @@ function trace(seed, number, environment, twist) {
 }
 
 const PINNED = [
-  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: -788.47, shots: 129, spawns: 33, next: 0.2089570288080722 }],
-  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -3683.61, shots: 127, spawns: 37, next: 0.9514928762800992 }],
-  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 3725.55, shots: 90, spawns: 44, next: 0.49883821117691696 }],
-  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: 2729.13, shots: 80, spawns: 50, next: 0.8604862461797893 }],
-  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: -18.2, shots: 111, spawns: 57, next: 0.05106153944507241 }],
+  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: -954.2, shots: 137, spawns: 33, next: 0.7472554265987128 }],
+  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -4377.15, shots: 129, spawns: 37, next: 0.5756067910697311 }],
+  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 2124.63, shots: 95, spawns: 45, next: 0.019365522312000394 }],
+  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: -5566.73, shots: 89, spawns: 50, next: 0.00038585253059864044 }],
+  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: 421.8, shots: 106, spawns: 57, next: 0.6436572570819408 }],
 ];
 
 test('a sector with no distress call flies exactly as before', () => {
@@ -178,6 +179,7 @@ function distressed(n = 3, { nth = 0, sector = {} } = {}) {
   const sim = createSim({ seed, sector: sectorOf(n, sector) });
   sim.invincible = true;
   const events = flyUntil(sim, (ev) => ev.some((e) => e.type === 'distress'));
+  landed(sim.freighter);
   return { sim, plan, seed, events };
 }
 
@@ -375,7 +377,7 @@ test('a hunting wingman counts an enemy on the freighter nearer, at 0.8 of its d
     const { sim } = distressed();
     deep(sim.freighter);
     sim.killAllEnemies();
-    const [w] = sim.callWing();
+    const [w] = landed(sim.callWing());
     const at = (x) => {
       const e = sim.spawnEnemy('dart', w.flight.position.clone().add(new Vector3(x, 0, 0)));
       e.flight.velocity.set(0, 0, 0);
@@ -504,7 +506,7 @@ test('one freighter at a time: a call while one is out is lost, the debug call a
   const sim = createSim({ seed, sector: sectorOf(3) });
   sim.invincible = true;
   run(sim, 0.1, () => controls(sim));
-  const first = deep(sim.callDistress());
+  const first = deep(landed(sim.callDistress()));
   assert.ok(first, 'the debug call comes in the first wave');
   assert.equal(sim.callDistress(), null, 'a second is refused');
   first.left = Infinity; // out until the planned wave
@@ -568,7 +570,7 @@ test('its credits are banked by the run: across a warp, a leg, the end, and a de
 
 test('the roster: a line for the freighter after the wingmen, with its hull, shield and seconds to its jump; none once it is gone', () => {
   const { sim } = distressed();
-  const [w] = sim.callWing();
+  const [w] = landed(sim.callWing());
   const f = sim.freighter;
   f.dmg.hull = f.dmg.hullMax / 2;
   f.left = 12.3;

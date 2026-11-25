@@ -92,6 +92,11 @@ const GREYS = [new THREE.Color(0.3, 0.3, 0.32)];                              //
 const SHIELD_SPARKS = [SHIELD_SPARK];
 const REPAIR_SPARKS = [new THREE.Color(0.4, 2.0, 0.6), new THREE.Color(0.8, 1.8, 0.9)]; // an ace's repair at work
 const WARP_SPARKS = [new THREE.Color(ALLY_COLOR).multiplyScalar(2.2), new THREE.Color(0.9, 1.4, 2.2)]; // a wingman's warp
+const STREAK = new THREE.Color(1.1, 1.5, 2.4); // a hyperspace arrival's streak…
+const STREAK_SPARKS = [STREAK, new THREE.Color(1.8, 1.9, 2.2)]; // …and its flash's sparks
+const STREAK_LIFE = 0.35; // a streak's light fades over this
+const HEAD_RADII = 2.5;   // its head, this many of the ship's radii across…
+const HEAD_LIFE = 0.06;   // …lit a frame or so at a time, so it rides the ship in
 
 // White hot, yellow, orange, red, then nearly black: every channel only falls as the particle ages, so it
 // never brightens while it cools.
@@ -352,6 +357,9 @@ export function createEffects(scene) {
   // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, which occupant that was.
   let wake = null;
   const wakeSpark = (q) => light.spawn(q, 0, 0, 0, WAKE, 0.7, 0.25, 0);
+  // An arrival's streak: one spark function for every streak, sized for the ship laying it (set per call).
+  let streakSize = 1;
+  const streakSpark = (q) => light.spawn(q, 0, 0, 0, STREAK, streakSize, STREAK_LIFE, 0);
 
   // Shield bubbles: one shared sphere; each bubble rides with the ship it is on.
   const sphere = new THREE.SphereGeometry(1, 24, 16);
@@ -415,6 +423,22 @@ export function createEffects(scene) {
     warpFlash(p) {
       light.spawn(p, 0, 0, 0, FLASH, 10, 0.16, 0);
       burst(light, p, 28, 38, WARP_SPARKS, 0.9, 0.35, 3);
+    },
+    /**
+     * A hyperspace arrival's streak along the way a ship of `radius` was drawn from `from` to `to` this frame, a light
+     * every half radius fading over STREAK_LIFE, and its bright head at `to`, `left` (the share of the arrival still to
+     * go) of its full size, so a ship jumping in straight at you, its streak end-on, still reads as a star rushing in
+     * and shrinking into it; `carry` as emitAlong's, returned.
+     */
+    arrivalStreak(from, to, radius, carry, left) {
+      light.spawn(to, 0, 0, 0, STREAK, radius * HEAD_RADII * left, HEAD_LIFE, 0);
+      streakSize = Math.max(1.2, radius * 0.7);
+      return emitAlong(from, to, Math.max(1, radius * 0.5), carry, streakSpark);
+    },
+    /** A ship of `radius` arriving from hyperspace at `p`: a blue-white flash its size and a spray of sparks. */
+    arrivalFlash(p, radius) {
+      light.spawn(p, 0, 0, 0, FLASH, 6 + radius * 2.5, 0.22, 0);
+      burst(light, p, 32, 30 + radius * 3, STREAK_SPARKS, Math.max(0.9, radius * 0.25), 0.4, 3);
     },
     /** A few green sparks off a hull under repair (an ace's repair item, while it runs). */
     repairSparks(p) {

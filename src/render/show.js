@@ -8,6 +8,7 @@
 // ends. Its events are its actors' alone: nothing reaches the game.
 import * as THREE from 'three';
 import { OPENING, stageShow } from '../sim/show.js';
+import { arriving } from '../sim/hyperspace.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { advanceAccumulator } from '../platform/loop.js';
 import { createActors } from './actors.js';
@@ -63,7 +64,8 @@ const memberAt = (out, n) => (out[n] ??= { key: 0, at: new THREE.Vector3(), r: 0
 
 /**
  * What the camera keeps in view, into `out`'s first entries (see memberAt; their count is returned): a boss whole (its
- * hull and parts), as drawn; else the lead of the group staged (the first of it still flying: a pack breaking away
+ * hull and parts), as drawn (or, while it is still jumping in, where it is arriving: the camera waits for it there,
+ * not chasing its slide); else the lead of the group staged (the first of it still flying: a pack breaking away
  * spreads far too wide to frame whole, and its others pass through the lead's frame), or its structures, or a
  * derelict. Each `key` is its own (a ship's, a structure's or a rock's), so a change in what is framed shows.
  */
@@ -73,7 +75,7 @@ function membersOf({ sim, staged }, poseOf, out) {
     if (!e.alive) continue;
     const m = memberAt(out, n++);
     m.key = e.id * 3;
-    m.at.copy(poseOf(e).position);
+    m.at.copy(arriving(e) ? e.flight.position : poseOf(e).position);
     m.r = e.radius;
     if (!sim.boss) break;
   }

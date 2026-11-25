@@ -12,7 +12,7 @@ import { ACID_FIRST, ACID_LOB, ACID_STREAM, ACID_TELL, BROOD_FIRST, CLUTCH_FIRST
 import { CLOUD_LIFE, PUFF_RADIUS } from '../src/sim/cloud.js';
 import { bossPool } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 import { pilot } from './bosskit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -62,7 +62,7 @@ test("an ovarch's parts: its plates, then its glands, each kind sharing a design
 /** A quiet arena with an ovarch 260 ahead of the player, facing them; the player mortal with a deep hull. */
 function ovarchArena({ seed = 5, at = new Vector3(0, 0, -260) } = {}) {
   const sim = arena({}, {}, seed);
-  const boss = sim.spawnBoss(at, 'ovarch');
+  const boss = landed(sim.spawnBoss(at, 'ovarch'));
   sim.invincible = false;
   const d = sim.player.dmg;
   d.hull = d.hullMax = 10000;
@@ -415,7 +415,7 @@ function stageSim(n, boss, seed = 3) {
 
 test('its brood outlives it and never holds the gate', () => {
   const sim = stageSim(6, 'ovarch');
-  const boss = sim.boss;
+  const boss = landed(sim.boss);
   assert.equal(boss?.role, 'ovarch');
   steps(sim, BROOD_FIRST + 0.2);
   const fins = brood(sim, boss);
@@ -564,7 +564,7 @@ test('its hit boxes fill its drawn body: little of its skin stands more than 1 o
   let worst = 0, over = 0, n = 0;
   for (let seed = 0; seed < 6; seed++) {
     const sim = arena({}, {}, seed);
-    const boss = sim.spawnBoss(new Vector3(0, 0, -600), 'ovarch');
+    const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'ovarch'));
     const [hx, hy, hz] = boss.plan.parts.find((p) => p.kind === 'hull').size.map((v) => v / 2);
     for (let i = 0; i < 30; i++) for (let j = 0; j < 60; j++) {
       const th = Math.acos(1 - (2 * (i + 0.5)) / 30), ph = (j / 60) * Math.PI * 2;
@@ -598,7 +598,7 @@ test('in phase 3 its first spray comes ACID_FIRST in, its maw lit for ACID_TELL 
 
 test('an egg drifts through ships and flares, fusing on nothing; the EMP clears it unhatched', () => {
   const sim = arena({ secondarySlots: 1, secondaries: [{ id: 'emp', level: 1 }] });
-  const boss = sim.spawnBoss(new Vector3(0, 0, -300), 'ovarch');
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -300), 'ovarch'));
   quiet(boss);
   const p = sim.player.flight.position;
   const hull = sim.player.dmg.hull;
@@ -732,12 +732,12 @@ test('a lob that meets a rock on its way bursts there, its cloud with it', () =>
     boss.ai.lob = DT / 2;
   };
   const open = createSim({ seed: 5, environment: 'belt', bare: { rocks: [] } });
-  const b0 = open.spawnBoss(new Vector3(0, 0, -260), 'ovarch');
+  const b0 = landed(open.spawnBoss(new Vector3(0, 0, -260), 'ovarch'));
   place(open, b0);
   const maw = mawOf(b0), toward = open.player.flight.position.clone().sub(maw).normalize();
   const rock = { pos: maw.clone().addScaledVector(toward, 100), radius: 25 };
   const sim = createSim({ seed: 5, environment: 'belt', bare: { rocks: [{ pos: rock.pos.toArray(), radius: rock.radius }] } });
-  const boss = sim.spawnBoss(new Vector3(0, 0, -260), 'ovarch');
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -260), 'ovarch'));
   place(sim, boss);
   const events = steps(sim, 1.5, still(sim));
   assert.equal(ofType(events, 'spit').length, 1, 'it lobbed');
@@ -890,7 +890,7 @@ const DEG = Math.PI / 180;
 /** A phase-3 ovarch whose stream starts in `due`, its other acts quiet, and a player `d` before its maw. */
 function streamArena({ due = DT / 2, d = 200, rocks } = {}) {
   const sim = rocks ? createSim({ seed: 5, environment: 'belt', bare: { rocks } }) : arena({}, {}, 5);
-  const boss = sim.spawnBoss(new Vector3(0, 0, -260), 'ovarch');
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -260), 'ovarch'));
   sim.invincible = false;
   const dmg = sim.player.dmg;
   dmg.hull = dmg.hullMax = 10000;

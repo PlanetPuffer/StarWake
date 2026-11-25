@@ -14,6 +14,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
+import { arriving } from './hyperspace.js';
 import {
   BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, hullPoint, phaseOf,
 } from './boss.js';
@@ -498,7 +499,7 @@ function pickQuarry(ship, sim) {
   let best = null, bestD = Infinity;
   if (p.alive && !p.unseen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * QUARRY_YOU];
   const nearer = (w) => {
-    if (!w?.alive) return;
+    if (!w?.alive || arriving(w)) return; // a ship still jumping in is no one's quarry yet
     const d = w.flight.position.distanceTo(pos);
     if (d < bestD) [best, bestD] = [w, d];
   };
@@ -527,14 +528,15 @@ export const quarry = (ship, sim) => sideQuarry(ship, sim)?.flight ?? target(sim
 
 /**
  * `ship` can see what it flies at, and is not in a sandstorm itself (nothing sees into or out of one): its side
- * quarry (the decoy, a wingman or the freighter), out of any storm, cloaked player or not; else the player, alive and
- * not unseen. Only then does it fire, charge or boost at them (and a rail elite's glint runs on).
+ * quarry (the decoy, a wingman or the freighter), arrived (not still jumping in) and out of any storm, cloaked player
+ * or not; else the player, alive and not unseen. Only then does it fire, charge or boost at them (and a rail elite's glint runs on).
  */
 export const visible = (sim, ship) => {
   const p = ship.flight.position;
   if (inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z)) return false;
   const w = sideQuarry(ship, sim);
   if (!w) return sim.player.alive && !sim.player.unseen;
+  if (arriving(w)) return false;
   const q = w.flight.position;
   return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
 };
@@ -1496,8 +1498,8 @@ function endRake(ai) {
   ai.shown = Math.max(ai.shown, VEIL_AFTER);
 }
 
-/** A ship the player's guns, locks, paint and missiles may take as their target: alive and not hiding. */
-export const targetable = (ship) => ship.alive && !ship.hidden && !ROLE_STATS[ship.role]?.untargeted;
+/** A ship guns, locks, paint and missiles may take as their target: alive, not hiding and not still jumping in. */
+export const targetable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && !ROLE_STATS[ship.role]?.untargeted;
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';

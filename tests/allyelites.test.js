@@ -10,7 +10,7 @@ import { ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, elit
 import { ION_REGEN, createSim } from '../src/sim/world.js';
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { DT, arena, controls, run } from './simkit.js';
+import { DT, arena, controls, run, landed } from './simkit.js';
 
 const NONE_TAKEN = { callsigns: [], spots: [] };
 
@@ -37,10 +37,10 @@ test('an elite arrival brings half the wingmen, rounded up, never fewer than one
 test('an elite beacon wing with the wing full brings no one past the most at once', () => {
   const sim = arena();
   sim.invincible = true;
-  sim.callWing({ elite: false });
-  sim.callWing({ elite: false });
+  landed(sim.callWing({ elite: false }));
+  landed(sim.callWing({ elite: false }));
   assert.equal(sim.wing.filter((w) => w.alive).length, MAX_WING);
-  sim.callWing({ elite: true });
+  landed(sim.callWing({ elite: true }));
   assert.equal(sim.wing.filter((w) => w.alive).length, MAX_WING);
 });
 
@@ -197,7 +197,7 @@ test("the beacon rolls its elite from the wing's stream, at the sector's odds", 
 
 test("an elite wingman: 1.5× a plain one's hull, its kit shield's numbers × 0.8, its kit at its level", () => {
   const sim = arena();
-  const [w] = sim.callWing({ kit: KIT });
+  const [w] = landed(sim.callWing({ kit: KIT }));
   const bulwark = statsFor('bulwark', 3);
   assert.equal(w.dmg.hullMax, ELITE_WING_HULL * WING_HULL * wingGrowth(sim.difficulty.hull));
   assert.equal(w.dmg.hull, w.dmg.hullMax);
@@ -221,7 +221,7 @@ test("an ion storm slows an elite wingman's shield as it does yours", () => {
 
 test("an elite wingman's ship carries its kit's hardware, and is sized as a plain one", () => {
   const sim = arena();
-  const [w] = sim.callWing({ kit: KIT });
+  const [w] = landed(sim.callWing({ kit: KIT }));
   const items = new Set(w.plan.parts.map((p) => p.item).filter(Boolean));
   assert.ok(items.has('flak') && items.has('repair'), [...items].join());
   const bare = planShip(createRng(w.look).fork('ship'), w.shipId);
@@ -232,7 +232,7 @@ test("an elite's primary fires its kit gun at KIT_DPS times a plain wingman's da
   const sim = arena();
   hold(sim.player, [0, 0, 0]);
   const e = sittingDart(sim, [0, 0, -200]);
-  const [w] = sim.callWing({ kit: { ...KIT, primary: 'rail', secondaries: ['mines'] } });
+  const [w] = landed(sim.callWing({ kit: { ...KIT, primary: 'rail', secondaries: ['mines'] } }));
   const shots = [];
   run(sim, 2, () => {
     hold(sim.player, [0, 0, 0]);
@@ -252,7 +252,7 @@ test('an elite going down to a surface and back keeps its kit', () => {
   const run0 = { ...createRun(7), sector: 3, planet: true };
   const space = createSim(sectorOptions(run0));
   space.invincible = true;
-  space.callWing({ kit: KIT });
+  landed(space.callWing({ kit: KIT }));
   run(space, 1, () => controls(space));
   const down = foldLeg(run0, space, 'surface');
   assert.deepEqual(down.carry.wing[0].kit, KIT);
@@ -268,7 +268,7 @@ test("an elite's spent kit stays spent across a descent: its charges, its flares
   const run0 = { ...createRun(7), sector: 3, planet: true };
   const space = createSim(sectorOptions(run0));
   space.invincible = true;
-  const [w] = space.callWing({ kit: { ...KIT, secondaries: ['seeker'], module: 'flares', shield: 'nova' } });
+  const [w] = landed(space.callWing({ kit: { ...KIT, secondaries: ['seeker'], module: 'flares', shield: 'nova' } }));
   run(space, 1, () => controls(space));
   w.kit.secondaries[0].charges = 0;
   w.kit.secondaries[0].rechargeT = 1.5;
@@ -291,7 +291,7 @@ function armed(kit, { foes = [[0, 0, -300]], at = [0, 0, -60] } = {}) {
   const sim = arena();
   hold(sim.player, [0, 0, 0]);
   const es = foes.map((p) => sittingDart(sim, p));
-  const [w] = sim.callWing({ kit: { ...KIT, ...kit } });
+  const [w] = landed(sim.callWing({ kit: { ...KIT, ...kit } }));
   hold(w, at);
   return { sim, w, es, at };
 }
@@ -590,8 +590,8 @@ test("an enemy elite's EMP wipes your side's shots in it, the wing's too", () =>
 test("an elite wingman's roster line names its kit, as an enemy elite's bracket does; a plain one's has none", async () => {
   const { kitLine, rosterRows } = await import('../src/ui/hud.js');
   const sim = arena();
-  const [w] = sim.callWing({ kit: KIT });
-  const [plain] = sim.callWing({ elite: false });
+  const [w] = landed(sim.callWing({ kit: KIT }));
+  const [plain] = landed(sim.callWing({ elite: false }));
   const rows = rosterRows(sim);
   assert.equal(rows.find((r) => r.id === w.id).kit, kitLine(w));
   assert.equal(kitLine(w), 'ELITE · SCATTER GUN · FLAK CANNON · REPAIR · BULWARK SHIELD');
@@ -601,7 +601,7 @@ test("an elite wingman's roster line names its kit, as an enemy elite's bracket 
 test("an elite's chevron is doubled, with its kit under it within 400 of you; a plain wingman's is single, with none", async () => {
   const { ALLY_KIT_RANGE, kitLine, wingLabel } = await import('../src/ui/hud.js');
   const sim = arena();
-  const [w] = sim.callWing({ kit: KIT });
+  const [w] = landed(sim.callWing({ kit: KIT }));
   assert.equal(ALLY_KIT_RANGE, 400);
   assert.deepEqual(wingLabel(w, 399), { callsign: w.callsign, elite: true, kit: kitLine(w) });
   assert.deepEqual(wingLabel(w, 401), { callsign: w.callsign, elite: true, kit: '' });
@@ -615,7 +615,7 @@ test("an elite wingman's tell is in the ally colour: azure strobes, where an ene
   const { buildShipMesh, strobeColor } = await import('../src/render/ships.js');
   const { ALLY_COLOR } = await import('../src/gen/palettes.js');
   const sim = arena();
-  const [w] = sim.callWing({ kit: KIT });
+  const [w] = landed(sim.callWing({ kit: KIT }));
   assert.equal(strobeColor(w), ALLY_COLOR);
   const e = sim.spawnEnemy('strafer', new Vector3(0, 0, -300));
   sim.armKit(e, { primary: 'pulse', secondaries: ['flak'], module: 'repair', shield: null, level: 1 });

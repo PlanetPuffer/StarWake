@@ -9,7 +9,7 @@ import { QUARRY_ROLES, quarry, sideQuarry } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { think } from '../src/sim/wing.js';
 import { createRng } from '../src/core/rng.js';
-import { DT, arena, controls, inRun, run } from './simkit.js';
+import { DT, arena, controls, inRun, landed, run } from './simkit.js';
 
 /** Hold ship `s` at `pos`, at rest, facing -z. */
 const hold = (s, [x, y, z]) => {
@@ -185,7 +185,7 @@ test('a decoyed rail elite fires its slugs at the decoy while you cloak', () => 
 test('enemies outside 800 of it keep their quarry: you, or a wingman nearer them', () => {
   const sim = decoyArena();
   const far = hold(sim.spawnEnemy('dart', new Vector3(0, 0, -300)), [0, 0, -300]); // 1100 from it
-  const [w, other] = sim.callWing({ elite: false });
+  const [w, other] = landed(sim.callWing({ elite: false }));
   hold(other, [0, 0, 5000]);
   hold(w, [-900, 0, -100]);
   const onWing = hold(sim.spawnEnemy('strafer', new Vector3(-900, 0, -200)), [-900, 0, -200]); // 100 from the wingman, 1400 from it

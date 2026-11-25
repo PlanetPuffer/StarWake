@@ -24,6 +24,7 @@ import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
+import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { PUFF_RADIUS, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
@@ -64,7 +65,7 @@ export const EVENT_TYPES = [
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
-  'wingIn', 'wingOut', 'wingLeaving', 'wingDown',
+  'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown',
   'distress', 'freighterSafe', 'freighterLost',
 ];
 export { BOUNDARY_RADIUS };
@@ -563,6 +564,7 @@ export function createSim({
       ai: ROLE_STATS[role] ? createAiState(role, rng) : null,
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       stun: 0, // seconds an EMP leaves the ship drifting
+      arrival: 0, // seconds left of its hyperspace arrival (see warpIn); 0 once it is here
       spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss)
@@ -701,9 +703,9 @@ export function createSim({
     },
     /**
      * A boss of `role` (the carrier by default) arrives at `position` (or BOSS_AHEAD from the player, inside the
-     * arena and clear of the big bodies) with its parts pinned on, in its livery. Null if a boss already flies,
-     * if the sim is on a surface, or if there is no room. `look` builds it, hull and parts; without one, spawnEnemy
-     * draws it from the sim's stream.
+     * arena and clear of the big bodies) with its parts pinned on, in its livery, jumping in from hyperspace (see
+     * warpIn). Null if a boss already flies, if the sim is on a surface, or if there is no room. `look` builds it,
+     * hull and parts; without one, spawnEnemy draws it from the sim's stream.
      */
     spawnBoss(position, role = 'carrier', look) {
       if (sim.boss || terrain) return null; // bosses stay in space
@@ -720,7 +722,12 @@ export function createSim({
       sim.boss = host;
       sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
+      warpIn(host);
       return host;
+    },
+    /** Ship `ship` jumps in from hyperspace now, as a boss, a kitted elite or an ally does (see warpIn). */
+    warpIn(ship) {
+      warpIn(ship);
     },
     /**
      * Spawn a role's usual group: darts fly in packs of three of one design and livery, others alone.
@@ -846,15 +853,16 @@ export function createSim({
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies;
    * the wing's the enemies but the ground targets, which stay yours; the enemies' the player, the live wing and a
-   * distress call's freighter. The wing's and the enemies' are a list of their own each call, so one held while ships
-   * are hurt never changes under its holder; the player's is the enemies' own list.
+   * distress call's freighter. A ship still jumping in is none of them: what is fired passes through it. The wing's
+   * and the enemies' are a list of their own each call, so one held while ships are hurt never changes under its
+   * holder; the player's is the enemies' own list, or a list of its own while one of them is still jumping in.
    */
   function foesOf(owner) {
-    if (owner === 'player') return sim.enemies;
-    if (owner === 'wing') return sim.enemies.filter((e) => !e.grounded);
+    if (owner === 'player') return sim.enemies.some(arriving) ? sim.enemies.filter((e) => !arriving(e)) : sim.enemies;
+    if (owner === 'wing') return sim.enemies.filter((e) => !e.grounded && !arriving(e));
     const foes = player.alive ? [player] : [];
-    for (const w of sim.wing) if (w.alive) foes.push(w);
-    if (sim.freighter?.alive) foes.push(sim.freighter);
+    for (const w of sim.wing) if (w.alive && !arriving(w)) foes.push(w);
+    if (sim.freighter?.alive && !arriving(sim.freighter)) foes.push(sim.freighter);
     return foes;
   }
   /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
@@ -1664,8 +1672,32 @@ export function createSim({
     }
     sim.wing.push(w);
     emit({ type: 'spawn', ship: w });
-    emit({ type: 'wingIn', id: w.id, callsign: w.callsign, pos: at.clone() });
+    warpIn(w);
     return w;
+  }
+
+  /**
+   * Ship `ship` jumps in from hyperspace: for HYPERSPACE_TIME it holds its course and takes no part in the fight (see
+   * hyperspace.js), a boss's parts on its clock. Its `warpIn` says so as it starts and its `arrived` as it ends.
+   */
+  function warpIn(ship) {
+    ship.arrival = HYPERSPACE_TIME;
+    for (const p of ship.parts ?? []) p.arrival = HYPERSPACE_TIME;
+    emit({ type: 'warpIn', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
+  }
+
+  /** Every arrival runs down; a ship (not a part) that has arrived says so. */
+  function stepArrivals(dt) {
+    const tick = (ship) => {
+      if (!arriving(ship)) return;
+      ship.arrival -= dt;
+      if (ship.arrival > 1e-9) return;
+      ship.arrival = 0; // on the step its time is up, not one later for the float's error
+      if (ship.alive && !ship.mount) emit({ type: 'arrived', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
+    };
+    sim.enemies.forEach(tick);
+    sim.wing.forEach(tick);
+    if (sim.freighter) tick(sim.freighter);
   }
 
   /** Wingman `w` warps out, its job done: gone with a flash, unhurt. */
@@ -1763,6 +1795,7 @@ export function createSim({
     });
     sim.freighter = f;
     emit({ type: 'spawn', ship: f });
+    warpIn(f);
     emit({ type: 'distress', id: f.id, pos: position.clone() });
     const across = rightOf(heading, new Vector3());
     call.raid.forEach((g, i) => {
@@ -1791,14 +1824,14 @@ export function createSim({
     return null;
   }
 
-  /** The freighter flies its course; its time up, it jumps clear. Its clock stops once you are destroyed: it never jumps for a dead pilot. */
+  /** The freighter flies its course; its time up, it jumps clear. Its clock starts once it has arrived and stops once you are destroyed: it never jumps for a dead pilot. */
   function stepFreighter(dt) {
     const f = sim.freighter;
     if (!f?.alive) return;
-    stepFlight(f.flight, freighterControls(f, sim), FREIGHTER_FLIGHT, dt);
+    stepFlight(f.flight, arriving(f) ? holdCourse(f) : freighterControls(f, sim), FREIGHTER_FLIGHT, dt);
     pull(f.flight, dt);
     keepInside(f, dt);
-    if (!player.alive) return;
+    if (!player.alive || arriving(f)) return; // its clock starts once it is here
     f.left = Math.max(0, f.left - dt);
     if (f.left === 0) freighterSafe(f);
   }
@@ -2225,7 +2258,7 @@ export function createSim({
    * takes none: the hit lands on the plate over it.
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
-    if (!ship.alive) return;
+    if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
     if (ship === player && sim.invincible) return;
     if (covered(ship)) {
       hurt(ship.mount.under, amount, hitPos, fromDir, by, kind, source);
@@ -2636,7 +2669,7 @@ export function createSim({
     const seen = player.alive && !player.unseen;
     for (const e of sim.enemies) {
       const kit = e.kit;
-      if (!e.alive || !kit) continue;
+      if (!e.alive || !kit || arriving(e)) continue;
       kit.cool = Math.max(0, kit.cool - dt);
       const able = seen && !(e.stun > 0);
       stepKitModule(e, able ? player : null, dt);
@@ -2693,7 +2726,7 @@ export function createSim({
   function stepWingKits(dt) {
     for (const w of sim.wing) {
       const kit = w.kit;
-      if (!w.alive || !kit) continue;
+      if (!w.alive || !kit || arriving(w)) continue;
       kit.cool = Math.max(0, kit.cool - dt);
       const foe = foeOf(w);
       stepKitModule(w, foe, dt);
@@ -3294,7 +3327,7 @@ export function createSim({
    */
   function stepCloud(dt) {
     sim.cloud.step(dt);
-    if (sim.boss?.role === 'leviathan') sim.cloud.trace(sim.boss.flight.position);
+    if (sim.boss?.role === 'leviathan' && !arriving(sim.boss)) sim.cloud.trace(sim.boss.flight.position); // no wake from a jump
     if (player.alive && sim.cloud.touches(player.flight.position, player.radius)) drain(CLOUD_DPS * sim.difficulty.damage * dt);
   }
 
@@ -3401,9 +3434,9 @@ export function createSim({
     for (const d of sim.enemies) {
       if (d.role !== 'shielder') continue;
       let sheltered = 0;
-      if (d.alive && d.stun <= 0) {
+      if (d.alive && d.stun <= 0 && !arriving(d)) {
         for (const e of sim.enemies) {
-          if (e !== d && e.alive && !e.hidden && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) {
+          if (e !== d && e.alive && !e.hidden && !arriving(e) && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) {
             e.wardedBy = d.id;
             sheltered++;
           }
@@ -3596,17 +3629,18 @@ export function createSim({
   function collideTerrain(ship, dt) {
     if (ship.hull || ship === sim.boss) grind(ship);
     else {
-      if (sim.boss && !sim.boss.hull) {
-        pushOut(ship, sim.boss.flight.position, sim.boss.radius);
-        for (const b of sim.boss.parts) {
+      const boss = sim.boss && !arriving(sim.boss) ? sim.boss : null; // a boss still jumping in touches nothing
+      if (boss && !boss.hull) {
+        pushOut(ship, boss.flight.position, boss.radius);
+        for (const b of boss.parts) {
           if (b.alive && b.role === 'coil' && pushOut(ship, b.flight.position, b.radius) >= 0 && ship === player) lash(b);
         }
       }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
-      if (sim.boss?.hull) pushOutOfHull(ship, sim.boss);
-      if (sim.boss) for (const b of sim.boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a ringfort's rings
+      if (boss?.hull) pushOutOfHull(ship, boss);
+      if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a ringfort's rings
       for (const dome of sim.domes) if (dome.up) pushOut(ship, dome.center, dome.radius); // pushed back, as at the edge: no crash
     }
     if (terrain) {
@@ -3890,7 +3924,7 @@ export function createSim({
    */
   function detonateRammers() {
     for (const r of sim.enemies) {
-      if (r.role !== 'rammer' || !r.alive) continue;
+      if (r.role !== 'rammer' || !r.alive || arriving(r)) continue;
       const reaches = (s) => s?.alive && r.flight.position.distanceTo(s.flight.position) < RAMMER_TRIGGER;
       if (!foesOf('enemy').some(reaches) && !reaches(sim.decoy)) continue;
       const center = r.flight.position.clone();
@@ -3998,6 +4032,7 @@ export function createSim({
           e.ace = aceRng.pick(ACE_NAMES);
         }
         if (next.kit && (!next.lead || e === lead)) armKit(e, next.kit);
+        if (e.kit) warpIn(e); // a kitted elite or an ace jumps in; a creature or a plain mate appears
       }
       if (lead) {
         next.lead = false; // the rest of the group, if it waits for room, flies plain
@@ -4624,7 +4659,7 @@ export function createSim({
 
   /** What the hazard `h` does to `ship` this step (see weather). */
   function weatherOn(ship, h, dt) {
-    if (!ship.alive) return;
+    if (!ship.alive || arriving(ship)) return; // a ship still jumping in is out of the weather
     const p = ship.flight.position, pad = ship.radius * COLLIDE_SCALE;
     if (inFire(h, p.x, p.y, p.z, pad)) hurt(ship, GEYSER.dps * dt, null, _w.set(0, -1, 0), null);
     const spout = inSpout(h, p.x, p.y, p.z, pad);
@@ -4657,11 +4692,13 @@ export function createSim({
       if (sim.comboTimer === 0) sim.combo = 1;
     }
 
+    stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
     if (sim.boss) countFighters(sim.boss);
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
     player.stormed = stormy(player.flight.position);
-    const enemyControls = sim.enemies.map((e) => aiControls(e, sim, dt));
+    const enemyControls = sim.enemies.map((e) => (arriving(e) ? holdCourse(e) : aiControls(e, sim, dt)));
     const wingmenControls = sim.wing.map((w) => {
+      if (arriving(w)) return holdCourse(w);
       think(w, sim, wingRng, dt);
       return wingControls(w, sim, dt);
     });

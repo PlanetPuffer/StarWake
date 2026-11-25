@@ -6,7 +6,7 @@ import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim, MAX_ENEMIES } from '../src/sim/world.js';
 import { GUARD_TEAR, BOSS_ARMOR, CARRIER_FIGHTERS, BOSS_PHASES, bossPhase, hullPoint, shipGap, shipHit } from '../src/sim/boss.js';
 import { rightOf, upOf } from '../src/sim/flight.js';
-import { DT, arena, controls, killPlayer, run } from './simkit.js';
+import { DT, arena, controls, killPlayer, run, landed } from './simkit.js';
 import { checkBoxes, halfAt, pilot, structure, samples } from './bosskit.js';
 
 // ---------- the plans ----------
@@ -63,7 +63,7 @@ const stun = (ships) => { for (const e of ships) e.stun = 1000; };
  */
 function bossArena({ seed = 5, loadout = {}, at = new Vector3(0, 0, -250), yaw = Math.PI / 2 } = {}) {
   const sim = arena(loadout, {}, seed);
-  const boss = sim.spawnBoss(at);
+  const boss = landed(sim.spawnBoss(at));
   boss.flight.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), yaw);
   stun(sim.enemies);
   run(sim, DT, hold(sim));
@@ -347,7 +347,7 @@ test('a mine that kills the carrier still hits the dart beside it', () => {
   for (const lethal of [false, true]) {
     const sim = stageSim();
     run(sim, BOSS_DELAY + 0.1, hold(sim));
-    const boss = sim.boss, up = upOfBoss(boss);
+    const boss = landed(sim.boss), up = upOfBoss(boss);
     const at = topOf(boss, boss.hull.boxes.length - 1).addScaledVector(up, 4);
     const dart = sim.spawnEnemy('dart', at.clone().addScaledVector(up, 6));
     for (const e of sim.enemies) { e.stun = 1000; e.flight.velocity.set(0, 0, 0); }
@@ -379,7 +379,7 @@ test('a carrier killed after the player died clears nothing: no bonus, no gate',
 
 test("a debug carrier that flies when the boss stage begins opens no gate; the stage's own carrier comes after it", () => {
   const sim = stageSim();
-  const debug = sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)));
+  const debug = landed(sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400))));
   sim.drainEvents(); // its own arrival
   let ev = run(sim, BOSS_DELAY + 0.5, hold(sim));
   assert.equal(sim.boss, debug, 'the stage waits while it flies');
