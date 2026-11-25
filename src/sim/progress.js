@@ -1,8 +1,10 @@
 // What the player owns between runs, what it costs, and what it arms. Saved progress holds what you own (credits,
-// best score, ships, upgrade tracks, item levels, open slots, the consumables in stock, what you have defeated); the
-// loadout says what you equip and which consumables you carry. The sim is armed
-// from the two combined, so a stale or sandbox loadout can never arm more than you own. A saved record may come from
-// an older build or be garbage, so mergeProgress repairs it field by field, as mergeLoadout does.
+// best score, item levels, the consumables in stock, what you have defeated) and the fleet: a record per owned ship
+// with its own upgrade tracks and open slots, so buying a ship never hands it another's upgrades. Each ship also earns
+// mastery from the runs it flies (see run.js endRun). A loadout per ship says what it equips and which consumables it
+// carries. The sim is armed from the flown ship's record and its loadout combined, so a stale or sandbox loadout can
+// never arm more than you own. A saved record may come from an older build or be garbage, so mergeProgress and
+// mergeLoadouts repair it field by field, as mergeLoadout does.
 import { CONSUMABLE_IDS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, MAX_CONSUMABLE_KINDS, MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites } from './encounters.js';
@@ -54,20 +56,33 @@ export const BASE_SHIP = Object.freeze({ id: 'wayfarer', seed: 0, speed: 1, turn
 const IDS_BY_KIND = { primary: PRIMARY_IDS, secondary: SECONDARY_IDS, shield: SHIELD_IDS, module: MODULE_IDS };
 const SLOT_FIELD = { secondary: 'secondarySlots', module: 'moduleSlots' };
 
+/** A ship's record as it arrives: every track at level 1, one secondary slot and one module slot open. */
+function newShip() {
+  return { tracks: Object.fromEntries(TRACK_IDS.map((id) => [id, MIN_LEVEL])), secondarySlots: 1, moduleSlots: 1 };
+}
+
+/** Whether you own ship `id` (it has a record in the fleet). */
+export const ownsShip = (progress, id) => SHIP_IDS.includes(id) && Object.hasOwn(progress.fleet, id);
+
+/** Ship `id`'s record in the fleet (`{ tracks, secondarySlots, moduleSlots }`), or the one it would arrive with. */
+export const shipRecord = (progress, id = progress.ship) => (ownsShip(progress, id) ? progress.fleet[id] : newShip());
+
 export function startingProgress(shipSeed) {
   return {
-    credits: 0, best: 0, shipSeed, ships: ['wayfarer'], ship: 'wayfarer',
-    tracks: { hull: MIN_LEVEL, engines: MIN_LEVEL, boost: MIN_LEVEL }, items: { ...STARTING_ITEMS },
-    secondarySlots: 1, moduleSlots: 1, stock: {}, defeated: {}, elites: {},
+    credits: 0, best: 0, shipSeed, ship: 'wayfarer', fleet: { wayfarer: newShip() }, mastery: {},
+    items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {},
   };
 }
 
 /**
- * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated;
- * the consumables in stock go with the rest of what you bought.
+ * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated
+ * and the mastery your ships earned, none of which was bought; the consumables in stock go with the rest.
  */
 export function resetProgress(progress, shipSeed) {
-  return { ...startingProgress(shipSeed), defeated: { ...progress.defeated }, elites: { ...progress.elites } };
+  return {
+    ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
+    defeated: { ...progress.defeated }, elites: { ...progress.elites },
+  };
 }
 
 export const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -88,11 +103,53 @@ function mergeStock(saved) {
   return stock;
 }
 
+/** One ship's record from whatever was saved: each track a level (1–5, else 1), each slot count in range (else 1). */
+function mergeShip(saved) {
+  const tracks = {};
+  for (const id of TRACK_IDS) tracks[id] = isRecord(saved.tracks) && isLevel(saved.tracks[id]) ? cleanLevel(saved.tracks[id]) : MIN_LEVEL;
+  return {
+    tracks,
+    secondarySlots: cleanCount(saved.secondarySlots, MAX_SECONDARY_SLOTS),
+    moduleSlots: cleanCount(saved.moduleSlots, MAX_MODULE_SLOTS),
+  };
+}
+
+/**
+ * The fleet from whatever was saved, the Wayfarer always in it. A save with a `fleet` record keeps each known ship
+ * with a record. An older save (before the fleet) had one set of tracks and slots shared by the ships in its `ships`
+ * list, so each of those ships gets its own copy of them: everything bought stays bought on every ship it was on.
+ */
+function mergeFleet(src) {
+  const fleet = {};
+  if (isRecord(src.fleet)) {
+    for (const id of SHIP_IDS) {
+      if (Object.hasOwn(src.fleet, id) && isRecord(src.fleet[id])) fleet[id] = mergeShip(src.fleet[id]);
+      else if (id === 'wayfarer') fleet[id] = newShip();
+    }
+    return fleet;
+  }
+  const ships = Array.isArray(src.ships) ? src.ships : [];
+  for (const id of SHIP_IDS) if (id === 'wayfarer' || ships.includes(id)) fleet[id] = mergeShip(src);
+  return fleet;
+}
+
+/** Each known ship's mastery from whatever was saved: whole points above 0 (`{ points }`), else none. */
+function mergeMastery(saved) {
+  const mastery = {};
+  if (!isRecord(saved)) return mastery;
+  for (const id of SHIP_IDS) {
+    const points = Object.hasOwn(saved, id) && isRecord(saved[id]) ? cleanAmount(saved[id].points) : 0;
+    if (points > 0) mastery[id] = { points };
+  }
+  return mastery;
+}
+
 /**
  * A fresh, valid progress record from whatever was saved. Known items with a numeric level stay owned (levels
  * clamped to 1–5); a consumable is never owned at a level, only held in the stock (see mergeStock). The starting
- * items and the Wayfarer are always owned. `shipSeed` is used only when the saved one is not a u32. Of the defeats,
- * only known ids with a whole count above 0 stay.
+ * items and the Wayfarer are always owned; the fleet is repaired as mergeFleet says, and the ship flown is the saved
+ * one if owned, else the Wayfarer. `shipSeed` is used only when the saved one is not a u32. Of the defeats, only
+ * known ids with a whole count above 0 stay.
  */
 export function mergeProgress(saved, shipSeed) {
   const src = isRecord(saved) ? saved : {};
@@ -100,32 +157,38 @@ export function mergeProgress(saved, shipSeed) {
   if (isRecord(src.items)) {
     for (const id of LEVELLED_IDS) if (isLevel(src.items[id])) items[id] = cleanLevel(src.items[id]);
   }
-  const tracks = {};
-  for (const id of TRACK_IDS) tracks[id] = isRecord(src.tracks) && isLevel(src.tracks[id]) ? cleanLevel(src.tracks[id]) : MIN_LEVEL;
-  const savedShips = Array.isArray(src.ships) ? src.ships : [];
-  const ships = SHIP_IDS.filter((id) => id === 'wayfarer' || savedShips.includes(id));
+  const fleet = mergeFleet(src);
   return {
     credits: cleanAmount(src.credits),
     best: cleanAmount(src.best),
     shipSeed: isU32(src.shipSeed) ? src.shipSeed : shipSeed,
-    ships,
-    ship: ships.includes(src.ship) ? src.ship : 'wayfarer',
-    tracks,
+    ship: SHIP_IDS.includes(src.ship) && Object.hasOwn(fleet, src.ship) ? src.ship : 'wayfarer',
+    fleet,
+    mastery: mergeMastery(src.mastery),
     items,
-    secondarySlots: cleanCount(src.secondarySlots, MAX_SECONDARY_SLOTS),
-    moduleSlots: cleanCount(src.moduleSlots, MAX_MODULE_SLOTS),
     stock: mergeStock(src.stock),
     defeated: mergeDefeats(src.defeated),
     elites: mergeElites(src.elites),
   };
 }
 
-/** What a purchase costs, or why it can't be bought. */
+/** The record of the ship a track or slot purchase names (`{ record }`), or why it has none (`{ reason }`). */
+function namedShip(progress, ship) {
+  if (!SHIP_IDS.includes(ship)) return { reason: 'unknown' };
+  return ownsShip(progress, ship) ? { record: progress.fleet[ship] } : { reason: 'locked' };
+}
+
+/**
+ * What a purchase costs, or why it can't be bought. A track or a slot is bought for the ship it names (`ship`),
+ * flown or not, at that ship's own level or slot count; a ship you don't own has neither ('locked').
+ */
 function quote(progress, purchase) {
-  const { kind, id, group } = isRecord(purchase) ? purchase : {};
+  const { kind, id, group, ship } = isRecord(purchase) ? purchase : {};
   if (kind === 'track') {
     if (!TRACK_IDS.includes(id)) return { reason: 'unknown' };
-    const level = progress.tracks[id];
+    const { record, reason } = namedShip(progress, ship);
+    if (reason) return { reason };
+    const level = record.tracks[id];
     return level >= MAX_LEVEL ? { reason: 'max' } : { price: PRICES.track[level - 1] };
   }
   if (kind === 'level') {
@@ -140,12 +203,14 @@ function quote(progress, purchase) {
   }
   if (kind === 'slot') {
     if (!Object.hasOwn(SLOT_FIELD, group)) return { reason: 'unknown' };
-    const price = PRICES.slot[group][progress[SLOT_FIELD[group]] - 1];
+    const { record, reason } = namedShip(progress, ship);
+    if (reason) return { reason };
+    const price = PRICES.slot[group][record[SLOT_FIELD[group]] - 1];
     return price === undefined ? { reason: 'max' } : { price };
   }
   if (kind === 'ship') {
     if (!SHIP_IDS.includes(id)) return { reason: 'unknown' };
-    return progress.ships.includes(id) ? { reason: 'owned' } : { price: PRICES.ship[id] };
+    return ownsShip(progress, id) ? { reason: 'owned' } : { price: PRICES.ship[id] };
   }
   if (kind === 'consumable') return CONSUMABLE_IDS.includes(id) ? { price: PRICES.consumable[id] } : { reason: 'unknown' };
   return { reason: 'unknown' };
@@ -161,20 +226,27 @@ export function buy(progress, purchase) {
   const { price, reason } = quote(progress, purchase);
   if (reason) return { ok: false, reason };
   if (progress.credits < price) return { ok: false, reason: 'credits' };
-  const next = { ...progress, credits: progress.credits - price, tracks: { ...progress.tracks }, items: { ...progress.items } };
-  const { kind, id, group } = purchase;
-  if (kind === 'track') next.tracks[id]++;
+  const next = { ...progress, credits: progress.credits - price, items: { ...progress.items } };
+  const { kind, id, group, ship } = purchase;
+  /** The fleet with `ship`'s record changed by `change` (given a copy of it). */
+  const refit = (change) => {
+    const record = { ...progress.fleet[ship], tracks: { ...progress.fleet[ship].tracks } };
+    change(record);
+    return { ...progress.fleet, [ship]: record };
+  };
+  if (kind === 'track') next.fleet = refit((r) => { r.tracks[id]++; });
   else if (kind === 'level') next.items[id]++;
   else if (kind === 'unlock') next.items[id] = MIN_LEVEL;
-  else if (kind === 'slot') next[SLOT_FIELD[group]]++;
-  else if (kind === 'ship') next.ships = SHIP_IDS.filter((s) => s === id || progress.ships.includes(s));
-  else if (kind === 'consumable') next.stock = { ...progress.stock, [id]: (progress.stock[id] ?? 0) + 1 };
+  else if (kind === 'slot') next.fleet = refit((r) => { r[SLOT_FIELD[group]]++; });
+  else if (kind === 'ship') {
+    next.fleet = Object.fromEntries(SHIP_IDS.filter((s) => s === id || ownsShip(progress, s)).map((s) => [s, s === id ? newShip() : progress.fleet[s]]));
+  } else if (kind === 'consumable') next.stock = { ...progress.stock, [id]: (progress.stock[id] ?? 0) + 1 };
   return { ok: true, progress: next };
 }
 
 /** Fly an owned ship; anything else leaves the progress as it is. */
 export function chooseShip(progress, id) {
-  return progress.ships.includes(id) && progress.ship !== id ? { ...progress, ship: id } : progress;
+  return ownsShip(progress, id) && progress.ship !== id ? { ...progress, ship: id } : progress;
 }
 
 /** The owned items of one kind ('primary', 'secondary', 'shield' or 'module'), in catalogue order; none of any other kind. */
@@ -183,21 +255,23 @@ export function ownedIds(progress, kind) {
 }
 
 /**
- * A valid loadout using only what you own: owned levels and owned slot counts. An unowned item becomes what the
- * starting loadout has in its place (the pulse blasters, the seeker in secondary slot 1, the standard shield, the
- * cloak in module slot 1; empty elsewhere), all of which are always owned. A slot left empty stays empty. The
- * consumable kinds stay as chosen: what you hold of them is counted at launch (see launchCarry).
+ * A valid loadout for `ship` (the flown one unless named) using only what you own: owned levels and that ship's open
+ * slot counts. An unowned item becomes what the starting loadout has in its place (the pulse blasters, the seeker in
+ * secondary slot 1, the standard shield, the cloak in module slot 1; empty elsewhere), all of which are always owned.
+ * A slot left empty stays empty. The consumable kinds stay as chosen: what you hold of them is counted at launch (see
+ * launchCarry).
  */
-export function armedLoadout(progress, loadout) {
+export function armedLoadout(progress, loadout, ship = progress.ship) {
   const l = mergeLoadout(loadout);
   const own = (entry, start) => (entry && progress.items[entry.id] === undefined ? start : entry);
   const d = DEFAULT_LOADOUT;
+  const slots = shipRecord(progress, ship);
   const merged = mergeLoadout({
     primary: own(l.primary, d.primary),
-    secondarySlots: progress.secondarySlots,
+    secondarySlots: slots.secondarySlots,
     secondaries: l.secondaries.map((s, i) => own(s, d.secondaries[i])),
     shield: own(l.shield, d.shield),
-    moduleSlots: progress.moduleSlots,
+    moduleSlots: slots.moduleSlots,
     modules: l.modules.map((m, i) => own(m, d.modules[i])),
     consumables: l.consumables,
   });
@@ -212,15 +286,16 @@ export function armedLoadout(progress, loadout) {
 }
 
 /**
- * The chosen ship's multipliers combined with the upgrade tracks, the ship seed its look comes from, and what it
- * carries of consumables (`carry`: how many kinds, and how many of each).
+ * Ship `id`'s multipliers (the flown ship's unless named) combined with its own upgrade tracks (stock for a ship not
+ * owned), the ship seed its look comes from, and what it carries of consumables (`carry`: how many kinds, and how
+ * many of each).
  */
-export function shipStats(progress) {
-  const s = SHIPS[progress.ship];
-  const t = progress.tracks;
-  const step = (id) => 1 + TRACKS[id].step * (t[id] - MIN_LEVEL);
+export function shipStats(progress, id = progress.ship) {
+  const s = SHIPS[id];
+  const t = shipRecord(progress, id).tracks;
+  const step = (track) => 1 + TRACKS[track].step * (t[track] - MIN_LEVEL);
   return {
-    id: progress.ship, seed: progress.shipSeed,
+    id, seed: progress.shipSeed,
     speed: s.speed * step('engines'), turn: s.turn * step('engines'), boost: s.boost * step('boost'),
     hull: s.hull * step('hull'), shield: s.shield, carry: CARRY,
   };

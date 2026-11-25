@@ -85,7 +85,7 @@ test("the loadout keeps a kind or none in each kind slot, each kind once; an old
 
 test('every ship carries 3 kinds of 3', () => {
   for (const ship of ['wayfarer', 'interceptor', 'gunship']) {
-    assert.deepEqual(shipStats({ ...startingProgress(1), ships: ['wayfarer', 'interceptor', 'gunship'], ship }).carry, { kinds: 3, each: 3 }, ship);
+    assert.deepEqual(shipStats(startingProgress(1), ship).carry, { kinds: 3, each: 3 }, ship);
   }
 });
 

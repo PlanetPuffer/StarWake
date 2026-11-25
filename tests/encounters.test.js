@@ -38,7 +38,7 @@ test('an older save starts with nothing defeated, and bad counts are dropped', (
 });
 
 test('reset keeps the encounters', () => {
-  const p = { ...startingProgress(1), credits: 900, best: 4000, ships: ['wayfarer', 'gunship'], defeated: { dart: 2 } };
+  const p = { ...startingProgress(1), credits: 900, best: 4000, fleet: { ...startingProgress(1).fleet, gunship: startingProgress(1).fleet.wayfarer }, defeated: { dart: 2 } };
   const r = resetProgress(p, 5);
   assert.deepEqual(r, { ...startingProgress(5), defeated: { dart: 2 } });
   assert.notEqual(r.defeated, p.defeated, 'the record is its own');
