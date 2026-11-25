@@ -12,6 +12,7 @@ import { MAX_ENEMIES } from '../sim/world.js';
 const MAX_BEAMS = 4;
 const MAX_RINGS = 8;
 const BEAM_LIFE = 0.35;
+const HEAVY_BEAM = 3; // a heavy beam (an Ironmaw's rail shot) is drawn this many times as wide
 const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) per this many units flown
 const TRACER_SPACING = 2.5; // a flak shell's
 const MISSILE_GLOW = new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3);
@@ -144,7 +145,7 @@ export function createOrdnanceView(scene, effects, max) {
     group.name = 'beam';
     group.visible = false;
     scene.add(group);
-    return { group, core, glow, life: 0 };
+    return { group, core, glow, life: 0, width: 1 };
   });
 
   const ringGeo = new THREE.TorusGeometry(1, 0.03, 6, 64);
@@ -186,9 +187,10 @@ export function createOrdnanceView(scene, effects, max) {
 
   return {
     /** A beam from `from` to `to` in `owner`'s colours (the player's lance, a sniper's, or a wingman's). */
-    beam(from, to, owner) {
+    beam(from, to, owner, heavy = false) {
       const look = BEAM_LOOKS[owner];
       const b = beams.reduce((a, c) => (c.life < a.life ? c : a));
+      b.width = heavy ? HEAVY_BEAM : 1;
       b.core.material.color.copy(look.core);
       b.glow.material.color.copy(look.glow);
       d.copy(to).sub(from);
@@ -297,8 +299,9 @@ export function createOrdnanceView(scene, effects, max) {
         const t = Math.max(0, b.life / BEAM_LIFE);
         const flicker = 0.85 + 0.15 * Math.sin(clock * 95);
         b.group.visible = b.life > 0;
-        b.core.scale.set((0.5 * t + 0.1) * flicker, (0.5 * t + 0.1) * flicker, 1);
-        b.glow.scale.set(2.2 * t + 0.4, 2.2 * t + 0.4, 1);
+        const core = (0.5 * t + 0.1) * flicker * b.width, glow = (2.2 * t + 0.4) * b.width;
+        b.core.scale.set(core, core, 1);
+        b.glow.scale.set(glow, glow, 1);
         b.core.material.opacity = t;
         b.glow.material.opacity = 0.5 * t * flicker;
       }

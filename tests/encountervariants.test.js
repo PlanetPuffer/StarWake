@@ -78,7 +78,7 @@ test("a boss's variants are every combination of its designs, once each, a step 
     }
     counts[id] = variants.length;
   }
-  assert.deepEqual(counts, { carrier: 8, dreadnought: 16, leviathan: 8, ringfort: 16, ovarch: 8 });
+  assert.deepEqual(counts, { carrier: 8, dreadnought: 16, leviathan: 8, ringfort: 16, ovarch: 8, ironmaw: 16 });
   assert.equal(encounterVariants('carrier', {})[0].label.split(' · ').length, 3);
   assert.match(encounterVariants('carrier', {})[0].label, /^[A-Z][a-z]+ hull · [a-z]+ turrets · [a-z]+ bays$/);
   assert.match(encounterVariants('dreadnought', {})[0].label, /^[A-Z][a-z]+ hull · [a-z]+ turrets · [a-z]+ vents · [a-z]+ batteries$/);

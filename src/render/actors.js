@@ -5,12 +5,12 @@
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
 import { createFins } from './needlefins.js';
-import { buildShipMesh, cloakOpacity, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
+import { bankLit, buildShipMesh, cloakOpacity, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
-import { FORT_TELL, RELAY_FLASH, SALVO_TELL, TENDER_TELL, cannonGlow } from '../sim/ai.js';
+import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, pulseGlow } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -95,6 +95,19 @@ const LOOKS = {
   ovarch(ship, mesh, t) { // its sac swells and glows before each birth; its maw and eyes flare before each lob, and before and through each stream
     mesh.userData.setSwell(sacSwell(ship));
     mesh.userData.setGlow(mawLit(ship) ? 0.8 + 0.2 * Math.sin(t * 22) : 0.2 + 0.1 * Math.sin(t * 1.8));
+  },
+  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt; its rail's muzzle gathers through the charge and blazes through the lock
+    const { dmg, ai } = ship, lock = ai.charge.mode === 'lock';
+    mesh.userData.setHeat(0.35 + 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3));
+    mesh.userData.setGlow(lock ? 0.8 + 0.2 * Math.sin(t * 30) : 0.25);
+    mesh.userData.setPivotGlow(0, lock ? 1 : ai.charge.mode === 'charge' ? 0.5 * ai.charge.charge : 0);
+  },
+  capacitor(ship, mesh, t) {
+    mesh.userData.setGlow(bankLit(ship) ? 0.9 + 0.1 * Math.sin(t * 18) : 0.06); // lit in its turn as the rail charges
+  },
+  pulser(ship, mesh, t) { // its emitter gathers and flickers over the tell before each pulse
+    const g = pulseGlow(ship.ai, ROLE_STATS.pulser.pulse);
+    mesh.userData.setGlow(g > 0 ? 0.3 + 0.7 * g * (0.75 + 0.25 * Math.sin(t * 34)) : 0.2);
   },
   gland(ship, mesh, t) {
     mesh.userData.setGlow(0.5 + 0.3 * Math.sin(t * 4)); // a bared gland throbs
@@ -318,7 +331,7 @@ export function createActors(sim, root) {
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
       case 'flakFire': effects.sparks(ev.pos, false); break;
-      case 'beam': ordnance.beam(ev.from, ev.to, ev.owner); break;
+      case 'beam': ordnance.beam(ev.from, ev.to, ev.owner, ev.heavy); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst': if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius); else ordnance.burst(ev.pos, ev.radius); break;
       case 'mineArm': case 'scramble': case 'clutch': effects.sparks(ev.pos, false); break;

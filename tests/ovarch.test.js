@@ -397,7 +397,8 @@ test('it hangs about 260 off, turning its maw slowly onto the player; farther of
 
 test('the ovarch joins the boss pool from sector 6', () => {
   assert.ok(!bossPool(5).includes('ovarch'));
-  for (const s of [6, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch']);
+  for (const s of [6, 7]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch']);
+  for (const s of [8, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch', 'ironmaw']);
 });
 
 /** A run of sector `n` planned with `boss`, its waves skipped, up to the boss's arrival (invincible). */

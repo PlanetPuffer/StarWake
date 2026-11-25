@@ -1930,29 +1930,35 @@ const BANK_LEAN = 0.5;             // …leaning out by this much of their up (t
  * its belly (`heat` parts) and a bank of engines astern. Its mounts: two vents set in its belly (its guards, the
  * furnace's grates), six capacitor banks along its spine, a pair across it at each of BANKS_AT from the stern forward
  * (their `order`, the way they light), and three sockets for its shock machines (`detach`: they ride there until
- * it launches them), on its flanks and its back aft. One design.
+ * it launches them), on its flanks and its back aft. Two designs, alike but for the head: the thresher's wide, tapering
+ * head, its stacks aft, or the crusher's blunt, tall one under a heavy brow, its stacks forward of the engines and
+ * taller; its mounts are the same on both.
  */
-function ironmawDesign() {
+function ironmawDesign(r) {
+  const crusher = r.chance(0.5);
   const W = 6, H = 3, L = 15, top = H / 2;
   const hull = part('hull', 'chamfer', [W, H, L], [0, 0, 2], { taper: [0.92, 0.9] });
-  const head = part('deck', 'chamfer', [8, 4, 5], [0, 0.2, -7.5], { taper: [0.9, 0.85], material: 'accent' });
+  const [hw, hh, hl, hz] = crusher ? [8.4, 4.6, 4.4, -7.3] : [8, 4, 5, -7.5], front = hz - hl / 2;
+  const head = part('deck', 'chamfer', [hw, hh, hl], [0, 0.2, hz], { taper: crusher ? [0.75, 0.95] : [0.9, 0.85], material: 'accent' });
   const spine = part('spine', 'chamfer', [2, 1.2, 12], [0, top + 0.55, 2.5], { taper: [0.8, 1] });
   const parts = [
     hull, head, spine,
     part('keel', 'chamfer', [3.4, 0.6, 11], [0, -top - 0.25, 2.5], { material: 'dark' }),
-    part('maw', 'disc', [6, 2.6, 0.01], [0, 0.1, -10.01], { rot: [0, Math.PI, 0], material: 'heat' }), // the mouth's furnace glow
-    part('lip', 'chamfer', [7, 0.5, 0.8], [0, 1.6, -9.9], { material: 'dark' }),
-    part('lip', 'chamfer', [7, 0.5, 0.8], [0, -1.4, -9.9], { material: 'dark' }),
+    part('maw', 'disc', crusher ? [6.4, 3.2, 0.01] : [6, 2.6, 0.01], [0, 0.1, front - 0.01], { rot: [0, Math.PI, 0], material: 'heat' }), // the mouth's furnace glow
+    part('lip', 'chamfer', [7, 0.5, 0.8], [0, crusher ? 1.9 : 1.6, front + 0.1], { material: 'dark' }),
+    part('lip', 'chamfer', [7, 0.5, 0.8], [0, crusher ? -1.7 : -1.4, front + 0.1], { material: 'dark' }),
     part('furnace', 'box', [2.4, 0.06, 7], [0, -top - 0.56, 2.5], { material: 'heat' }), // the belly's glow along the keel
   ];
-  for (const z of [-9, -6.5]) parts.push(part('eye', 'box', [0.06, 0.18, 0.9], [4.02, 1.3, z], { mirror: true, material: 'glow' }));
+  if (crusher) parts.push(part('brow', 'chamfer', [8.6, 0.8, 1.6], [0, 2.5, front + 0.9], { material: 'dark' }));
+  for (const z of [front + 1, front + 3.5]) parts.push(part('eye', 'box', [0.06, 0.18, 0.9], [hw / 2 + 0.02, 1.3, z], { mirror: true, material: 'glow' }));
   for (const z of [-2, 2, 6]) { // piston rams along each flank: a cylinder and its rod
     parts.push(part('piston', 'cylinder', [0.7, 0.7, 2.4], [3.15, -0.3, z], { mirror: true, material: 'dark' }));
     parts.push(part('rod', 'cylinder', [0.3, 0.3, 1.6], [3.15, -0.3, z - 1.9], { mirror: true, material: 'accent' }));
   }
   for (const z of [0, 4]) parts.push(part('cog', 'ring', [1.6, 1.6, 0.35], [3.05, 0.55, z], { rot: [0, Math.PI / 2, 0], mirror: true, material: 'dark' }));
-  parts.push(part('stack', 'cylinder', [0.8, 0.8, 1.8], [1.9, top + 0.9, 7.8], { rot: UPRIGHT, mirror: true, material: 'dark' })); // exhaust stacks aft…
-  parts.push(part('stack', 'disc', [0.6, 0.6, 0.01], [1.9, top + 1.81, 7.8], { rot: [-Math.PI / 2, 0, 0], mirror: true, material: 'heat' })); // …glowing at their mouths
+  const [sz, sh] = crusher ? [5.6, 2.6] : [7.8, 1.8];
+  parts.push(part('stack', 'cylinder', [0.8, 0.8, sh], [1.9, top + sh / 2, sz], { rot: UPRIGHT, mirror: true, material: 'dark' })); // exhaust stacks…
+  parts.push(part('stack', 'disc', [0.6, 0.6, 0.01], [1.9, top + sh + 0.01, sz], { rot: [-Math.PI / 2, 0, 0], mirror: true, material: 'heat' })); // …glowing at their mouths
   // The railgun: a drum on the spine, its long barrel railed down both sides along -Z, the muzzle lit as it locks.
   const at = [0, top + 1.75, 0], on = { pivot: 0 }, barrel = 7.5;
   parts.push(part('drum', 'sphere', [2, 1.4, 2.4], at, on));
@@ -1975,37 +1981,53 @@ function ironmawDesign() {
     { kind: 'pulser', pos: [-W / 2, 0.6, -3.6], normal: [-1, 0, 0], detach: true },
     { kind: 'pulser', pos: [0, top, 9], normal: [0, 1, 0], detach: true },
   );
-  return { design: 'thresher', parts, engines, guns, boxes: hitBoxes(parts), mounts, pivots: [{ ...RAIL_MOUNT, at, guns: [0] }] };
+  return { design: crusher ? 'crusher' : 'thresher', parts, engines, guns, boxes: hitBoxes(parts), mounts, pivots: [{ ...RAIL_MOUNT, at, guns: [0] }] };
 }
 
 /**
- * An Ironmaw's capacitor bank, its top facing out: a squat can on a dark collar, ringed by three glowing coils (lit
- * as its turn in the charge comes: see the view) under an insulator cap.
+ * An Ironmaw's capacitor bank, its top facing out, its glow (its `core`) lit as its turn in the charge comes (see the
+ * view): a squat can on a dark collar ringed by three glowing coils under an insulator cap, or a square cell, a
+ * glowing strip down each face under a flat cap.
  */
-function capacitorDesign() {
+function capacitorDesign(r) {
+  if (r.chance(0.5)) {
+    const parts = [
+      part('collar', 'cylinder', [1.8, 1.8, 0.3], [0, -0.75, 0], { rot: UPRIGHT, material: 'dark' }),
+      part('can', 'cylinder', [1.4, 1.4, 1.5], [0, 0, 0], { rot: UPRIGHT }),
+      part('cap', 'cone', [1.0, 1.0, 0.6], [0, 1.05, 0], { rot: [-Math.PI / 2, 0, 0], material: 'accent' }),
+    ];
+    for (const y of [-0.4, 0, 0.4]) parts.push(part('core', 'ring', [1.55, 1.55, 0.16], [0, y, 0], { rot: UPRIGHT, material: 'glow' }));
+    return { design: 'can', parts, engines: [], guns: [] };
+  }
   const parts = [
-    part('collar', 'cylinder', [1.8, 1.8, 0.3], [0, -0.75, 0], { rot: UPRIGHT, material: 'dark' }),
-    part('can', 'cylinder', [1.4, 1.4, 1.5], [0, 0, 0], { rot: UPRIGHT }),
-    part('cap', 'cone', [1.0, 1.0, 0.6], [0, 1.05, 0], { rot: [-Math.PI / 2, 0, 0], material: 'accent' }),
+    part('collar', 'box', [1.8, 0.3, 1.8], [0, -0.75, 0], { material: 'dark' }),
+    part('cell', 'chamfer', [1.3, 1.5, 1.3], [0, 0, 0]),
+    part('cap', 'chamfer', [1.1, 0.3, 1.1], [0, 0.9, 0], { material: 'accent' }),
+    part('core', 'box', [0.06, 1.2, 0.3], [0.66, 0, 0], { mirror: true, material: 'glow' }),
+    part('core', 'box', [0.3, 1.2, 0.06], [0, 0, 0.66], { material: 'glow' }),
+    part('core', 'box', [0.3, 1.2, 0.06], [0, 0, -0.66], { material: 'glow' }),
   ];
-  for (const y of [-0.4, 0, 0.4]) parts.push(part('coil', 'ring', [1.55, 1.55, 0.16], [0, y, 0], { rot: UPRIGHT, material: 'glow' }));
-  return { design: 'can', parts, engines: [], guns: [] };
+  return { design: 'cell', parts, engines: [], guns: [] };
 }
 
 /**
- * An Ironmaw's shock machine, facing -Z: a squat armoured body with an emitter dish at its front (glowing before each
- * pulse), clamps where it rides its socket and a small engine astern for when it flies free.
+ * An Ironmaw's shock machine, facing -Z: a squat armoured body with its emitter at its front (glowing before each
+ * pulse), a wide dish or a long horn, clamps where it rides its socket and a small engine astern for when it flies
+ * free.
  */
-function pulserDesign() {
+function pulserDesign(r) {
+  const horn = r.chance(0.5);
   const parts = [
     part('body', 'chamfer', [1.8, 1.1, 1.8], [0, 0, 0.1], { taper: [0.85, 0.85] }),
-    part('dish', 'cone', [1.7, 1.7, 0.5], [0, 0, -0.95], { rot: [0, Math.PI, 0], material: 'accent' }),
-    part('core', 'sphere', [0.6, 0.6, 0.6], [0, 0, -1.15], { material: 'glow' }),
-    part('ring', 'ring', [1.9, 1.9, 0.14], [0, 0, -0.8], { material: 'glow' }),
+    horn
+      ? part('horn', 'cone', [1.2, 1.2, 1.4], [0, 0, -1.4], { rot: [0, Math.PI, 0], material: 'accent' })
+      : part('dish', 'cone', [1.7, 1.7, 0.5], [0, 0, -0.95], { rot: [0, Math.PI, 0], material: 'accent' }),
+    part('core', 'sphere', horn ? [0.45, 0.45, 0.45] : [0.6, 0.6, 0.6], [0, 0, horn ? -2.1 : -1.15], { material: 'glow' }),
+    part('ring', 'ring', horn ? [1.4, 1.4, 0.14] : [1.9, 1.9, 0.14], [0, 0, horn ? -0.75 : -0.8], { material: 'glow' }),
     part('clamp', 'chamfer', [0.3, 0.5, 0.9], [1.0, -0.2, 0.3], { mirror: true, material: 'dark' }),
   ];
   const engine = nacelle(parts, [0, 0, 1.2], 0.35, 0.6, { material: 'dark' });
-  return { design: 'dish', parts, engines: [engine], guns: [] };
+  return { design: horn ? 'horn' : 'dish', parts, engines: [engine], guns: [] };
 }
 
 const DESIGNS = {
