@@ -1,12 +1,16 @@
 // The Ironmaw (docs/superpowers/specs/2026-11-27-ironmaw-boss-design.md): its plan and parts, then its fight's rules.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
-import { ROLE_STATS } from '../src/sim/ai.js';
+import { LAUNCH_FIRST, RAIL, ROLE_STATS } from '../src/sim/ai.js';
+import { BOSS_PHASES } from '../src/sim/boss.js';
 import { bossParts } from '../src/sim/bossparts.js';
+import { pivotPoint } from '../src/sim/pivots.js';
 import { POINTS } from '../src/sim/world.js';
+import { DT, arena, controls, landed } from './simkit.js';
 
 const plans = [1, 2, 3, 4, 5].map((seed) => planShip(createRng(seed), 'ironmaw'));
 
@@ -27,6 +31,7 @@ test('its parts: two belly vents, six capacitor banks lighting stern first in tu
       assert.ok(Math.sign(banks[k].mount.pos[0]) !== Math.sign(banks[k + 1].mount.pos[0]), 'alternating sides');
       if (k % 2 === 1) assert.ok(banks[k + 1].mount.pos[2] < banks[k].mount.pos[2], 'stern (+z) first');
     }
+    for (const m of parts) assert.ok(Math.abs(Math.hypot(...m.mount.normal) - 1) < 1e-9, 'unit normals');
     for (const v of parts.filter((x) => x.role === 'vent')) assert.ok(v.mount.normal[1] < 0, 'on its belly');
     assert.ok(parts.filter((x) => x.role === 'pulser').every((m) => m.mount.detach === true));
     assert.ok(parts.length + 1 <= 17, 'within the draw cost');
@@ -62,4 +67,198 @@ test('its paint is gunmetal and rust whatever its look; its lights a boss\'s', (
   assert.equal(a.body, b.body);
   assert.equal(a.accent, b.accent);
   assert.equal(a.glow, pickPalette(createRng(1), 'raider', 'ovarch').glow);
+});
+
+// ---------- the fight ----------
+
+/** A quiet arena with an Ironmaw `ahead` in front of the player; the player mortal with a deep hull. */
+function ironmawArena({ seed = 5, ahead = 600 } = {}) {
+  const sim = arena({}, {}, seed);
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -ahead), 'ironmaw'));
+  sim.invincible = false;
+  const d = sim.player.dmg;
+  d.hull = d.hullMax = 10000;
+  d.shield = d.shieldMax = 0;
+  return { sim, boss, banks: boss.parts.filter((p) => p.role === 'capacitor'), machines: boss.parts.filter((p) => p.role === 'pulser') };
+}
+
+/** Step `seconds` with controls from `make`; every event, stamped with the time it came (`t`). */
+const steps = (sim, seconds, make = () => controls(sim)) => {
+  const events = [];
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    sim.step(DT, make(i));
+    for (const e of sim.drainEvents()) events.push({ ...e, t: (i + 1) * DT });
+  }
+  return events;
+};
+const still = (sim) => () => { sim.player.flight.velocity.set(0, 0, 0); return controls(sim); };
+const ofType = (events, type) => events.filter((e) => e.type === type);
+const rails = (events) => ofType(events, 'beam').filter((b) => b.heavy);
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} not within ${tol} of ${b}`);
+
+/** Destroy `part` with one overwhelming player bolt from `out` off it along its mount's normal. */
+function shatter(sim, part, out = 30) {
+  const from = part.flight.position.clone().addScaledVector(part.mount.up, out);
+  const dir = part.flight.position.clone().sub(from).normalize();
+  sim.projectiles.spawn({ pos: from, vel: dir.multiplyScalar(800), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  for (let i = 0; i < 12 && part.alive; i++) sim.step(DT, controls(sim));
+  sim.drainEvents();
+  assert.equal(part.alive, false, `the ${part.role} is down`);
+}
+
+test('its rail charges RAIL.first after it lands, locks RAIL.time on, fires RAIL.lock after, and the shot nearly kills', () => {
+  const { sim, boss } = ironmawArena();
+  boss.ai.launch = Infinity;
+  const hull = sim.player.dmg.hull;
+  const ev = steps(sim, RAIL.first + RAIL.time + RAIL.lock + 0.5, still(sim));
+  const [charge] = ofType(ev, 'railCharge'), [lock] = ofType(ev, 'railLock');
+  near(charge.t, RAIL.first, 2 * DT, 'the charge');
+  near(lock.t, RAIL.first + RAIL.time, 3 * DT, 'the lock');
+  assert.equal(rails(ev).length, 1);
+  near(rails(ev)[0].t, RAIL.first + RAIL.time + RAIL.lock, 3 * DT, 'the shot');
+  near(hull - sim.player.dmg.hull, RAIL.damage * sim.difficulty.damage, 1e-6, 'a still player takes the whole shot');
+  assert.ok(RAIL.damage >= 100, 'nearly lethal to a stock ship');
+});
+
+test('half its banks down, the charge takes twice as long', () => {
+  const { sim, boss, banks } = ironmawArena();
+  boss.ai.launch = Infinity;
+  for (const b of banks.filter((x) => x.mount.order % 2 === 1)) shatter(sim, b);
+  boss.ai.charge.timer = 0.5;
+  const ev = steps(sim, 0.5 + 2 * RAIL.time + RAIL.lock + 0.5, still(sim));
+  const [charge] = ofType(ev, 'railCharge'), [lock] = ofType(ev, 'railLock');
+  near(lock.t - charge.t, 2 * RAIL.time, 3 * DT, 'three of six banks');
+  assert.equal(rails(ev).length, 1);
+});
+
+test('every bank lost mid-charge, its charge holds where it was and it never locks or fires', () => {
+  const { sim, boss, banks } = ironmawArena();
+  boss.ai.launch = Infinity;
+  boss.ai.charge.timer = 0.2;
+  steps(sim, 0.2 + RAIL.time / 2, still(sim));
+  assert.equal(boss.ai.charge.mode, 'charge');
+  near(boss.ai.charge.charge, 0.5, 0.02, 'half charged');
+  for (const b of banks) shatter(sim, b);
+  const at = boss.ai.charge.charge;
+  const ev = steps(sim, 30, still(sim));
+  assert.equal(ofType(ev, 'railLock').length + rails(ev).length, 0, 'no lock, no shot');
+  near(boss.ai.charge.charge, at, 1e-9, 'its charge holds');
+});
+
+test('locked, its aim leads a player flying straight across it, and the shot lands where they fly into it', () => {
+  const { sim, boss } = ironmawArena();
+  boss.ai.launch = Infinity;
+  const hull = sim.player.dmg.hull;
+  let aimed = null;
+  for (let i = 0; i < Math.round((RAIL.first + RAIL.time + RAIL.lock + 0.3) / DT); i++) {
+    sim.player.flight.velocity.set(60, 0, 0);
+    sim.step(DT, controls(sim));
+    for (const e of sim.drainEvents()) {
+      if (e.type !== 'railLock') continue;
+      const p = sim.player.flight, from = pivotPoint(boss, 0, new Vector3());
+      const lead = p.position.clone().addScaledVector(p.velocity, RAIL.lock).sub(from).normalize();
+      aimed = { lead: boss.ai.aim.angleTo(lead), at: boss.ai.aim.angleTo(p.position.clone().sub(from).normalize()) };
+    }
+  }
+  assert.ok(aimed, 'it locked');
+  assert.ok(aimed.lead < 0.01, `on the lead: ${aimed.lead}`);
+  assert.ok(aimed.at > 10 * aimed.lead, `not on the player: ${aimed.at}`);
+  near(hull - sim.player.dmg.hull, RAIL.damage * sim.difficulty.damage, 1e-6, 'the shot lands');
+});
+
+test('a rock between them stops the rail', () => {
+  const { sim, boss } = ironmawArena();
+  boss.ai.launch = Infinity;
+  const rock = sim.asteroids[0];
+  rock.pos.set(0, 8, -150);
+  rock.radius = 30;
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+  const hull = sim.player.dmg.hull;
+  const ev = steps(sim, RAIL.first + RAIL.time + RAIL.lock + 0.5, still(sim));
+  assert.equal(rails(ev).length, 1, 'it fired');
+  assert.equal(sim.player.dmg.hull, hull, 'into the rock');
+});
+
+test('it launches a machine LAUNCH_FIRST after it lands, then each phase\'s launch, never more flying than the phase\'s machines', () => {
+  const { sim, boss, machines } = ironmawArena();
+  boss.ai.charge.timer = Infinity;
+  for (const m of machines) m.ai.pulse = Infinity;
+  const ev = steps(sim, LAUNCH_FIRST + BOSS_PHASES.ironmaw[0].launch + 1, still(sim));
+  const out = ofType(ev, 'scramble');
+  assert.equal(out.length, 1, 'phase 1: one flying');
+  near(out[0].t, LAUNCH_FIRST, 2 * DT, 'the first launch');
+  assert.equal(out[0].id, machines[0].id, 'the oldest riding first');
+  assert.equal(machines[0].mount.free, true);
+  boss.phase = 3;
+  const more = ofType(steps(sim, 3 * BOSS_PHASES.ironmaw[2].launch, still(sim)), 'scramble');
+  assert.equal(more.length, 2, 'phase 3: all three out');
+  assert.ok(machines.every((m) => m.mount.free));
+});
+
+test('a launched machine leaves along its socket\'s normal and flies itself off the hull; it stands off the player and pulses', () => {
+  const { sim, boss, machines } = ironmawArena({ ahead: 400 });
+  boss.ai.charge.timer = Infinity;
+  boss.ai.launch = Infinity;
+  const m = machines[0], socket = m.flight.position.clone();
+  assert.equal(sim.launchPart(boss), m);
+  assert.ok(m.flight.velocity.clone().sub(boss.flight.velocity).normalize().dot(m.mount.up) > 0.99, 'out along the normal');
+  const hull = sim.player.dmg.hull;
+  const ev = steps(sim, 12, still(sim));
+  assert.ok(m.flight.position.distanceTo(socket) > 100, 'it flew');
+  near(m.flight.position.distanceTo(sim.player.flight.position), 90, 25, 'it stands off the player');
+  assert.ok(ofType(ev, 'shockRing').some((r) => r.max === ROLE_STATS.pulser.wave.max), 'it pulsed');
+  assert.ok(hull - sim.player.dmg.hull >= ROLE_STATS.pulser.wave.damage * sim.difficulty.damage - 1e-6, 'its wave hurt');
+});
+
+test('a machine riding its socket pulses at a player within its wave\'s reach, after its tell', () => {
+  const { sim, boss, machines } = ironmawArena({ ahead: 400 });
+  boss.ai.charge.timer = Infinity;
+  boss.ai.launch = Infinity;
+  const m = machines[0];
+  const hold = () => {
+    sim.player.flight.position.copy(m.flight.position).addScaledVector(m.mount.up, 60);
+    sim.player.flight.velocity.set(0, 0, 0);
+    return controls(sim);
+  };
+  hold();
+  const ev = steps(sim, ROLE_STATS.pulser.pulse.every + 0.5, hold);
+  assert.ok(ofType(ev, 'shockRing').length >= 1, 'it pulsed');
+  assert.equal(m.mount.free, false, 'still riding');
+});
+
+test('a dead machine\'s socket rebuilds its role\'s rebuild later, riding, while the Ironmaw stands', () => {
+  const { sim, boss, machines } = ironmawArena({ ahead: 400 });
+  boss.ai.charge.timer = Infinity;
+  boss.ai.launch = Infinity;
+  for (const x of machines) x.ai.pulse = Infinity;
+  const m = machines[0];
+  sim.launchPart(boss);
+  steps(sim, 1, still(sim));
+  shatter(sim, m, -20);
+  const n = boss.parts.length;
+  steps(sim, ROLE_STATS.pulser.rebuild - 0.3, still(sim));
+  assert.equal(boss.parts.length, n, 'not yet');
+  steps(sim, 0.5, still(sim));
+  assert.equal(boss.parts.length, n + 1);
+  const fresh = boss.parts.at(-1);
+  assert.equal(fresh.role, 'pulser');
+  assert.equal(fresh.mount.free, false);
+  assert.deepEqual(fresh.mount.offset.toArray(), m.mount.offset.toArray(), 'on its socket');
+  assert.deepEqual([sim.launchPart(boss), sim.launchPart(boss), sim.launchPart(boss)], [machines[1], machines[2], fresh], 'it launches again, last of those riding');
+});
+
+test('its machines go with it: none flies on, and no socket rebuilds, once it is down', () => {
+  const { sim, boss, machines } = ironmawArena({ ahead: 400 });
+  boss.ai.charge.timer = Infinity;
+  sim.launchPart(boss);
+  steps(sim, 0.5, still(sim));
+  boss.dmg.hull = 0.001;
+  boss.dmg.shield = 0;
+  sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, 400, 0)), vel: new Vector3(0, -800, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  steps(sim, 1, still(sim));
+  assert.equal(boss.alive, false);
+  assert.ok(machines.every((m) => !m.alive), 'flying or riding');
+  const n = boss.parts.length;
+  steps(sim, ROLE_STATS.pulser.rebuild + 1, still(sim));
+  assert.equal(boss.parts.length, n);
 });

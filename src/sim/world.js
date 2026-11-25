@@ -24,7 +24,7 @@ import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, s
 import { createProjectiles } from './projectiles.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
@@ -726,9 +726,13 @@ export function createSim({
       host.fighters = 0;
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.parts = [];
+      host.sockets = []; // its mounts that can detach, each with the part it last had (see rebuildSockets)
       const parts = bossParts(host.plan, host.look);
       if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
-      for (const p of parts) addPart(host, p.plan, mountOn(p.mount, host.parts));
+      for (const p of parts) {
+        const ship = addPart(host, p.plan, mountOn(p.mount, host.parts));
+        if (p.mount.detach) host.sockets.push({ part: p, ship, down: null });
+      }
       sim.boss = host;
       sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
@@ -800,6 +804,10 @@ export function createSim({
       const s = standStructure(i, piece);
       rebuildObstacleGrid();
       return s;
+    },
+    /** `host` launches the oldest part riding a mount that can detach (see launchPart); null with none. */
+    launchPart(host) {
+      return launchPart(host);
     },
     /** Ship `ship` fires a rail shot of `spec`'s numbers from `from` along `dir` now (see fireRail). */
     fireRail(ship, from, dir, spec) {
@@ -2875,6 +2883,35 @@ export function createSim({
     if (launched > 0) emit({ type: 'scramble', id: bay.id, pos: f.position.clone() });
   }
 
+  /**
+   * The oldest part of `host`'s riding a mount that can detach is launched: `free` from then on, no longer pinned or
+   * held, it flies by its own AI, leaving along its mount's normal at LAUNCH_SPEED on top of its host's velocity. Its
+   * socket stays its until it dies (see rebuildSockets). Null with none riding.
+   */
+  function launchPart(host) {
+    const part = host.parts.find((p) => p.alive && p.mount.detach && !p.mount.free);
+    if (!part) return null;
+    part.mount.free = true;
+    part.flight.velocity.copy(host.flight.velocity).addScaledVector(part.mount.up, LAUNCH_SPEED);
+    emit({ type: 'scramble', id: part.id, pos: part.flight.position.clone() });
+    return part;
+  }
+
+  /**
+   * Each socket of `host`'s (a mount that can detach) whose part has died gets a new one on the same mount, of the
+   * same plan, its role's `rebuild` seconds after, while the host stands.
+   */
+  function rebuildSockets(host) {
+    if (!host.alive) return; // its parts went with it
+    for (const socket of host.sockets) {
+      if (socket.ship.alive) continue;
+      socket.down ??= sim.time;
+      if (sim.time - socket.down < ROLE_STATS[socket.part.role].rebuild - 1e-9) continue;
+      socket.ship = addPart(host, socket.part.plan, mountOn(socket.part.mount, host.parts));
+      socket.down = null;
+    }
+  }
+
   /** A ringfort's rings turn at its phase's rate, each the way its mount turns (they are pinned after; see pin). */
   function turnRings(boss, dt) {
     const rate = phaseOf(boss).spin;
@@ -3355,6 +3392,13 @@ export function createSim({
       if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },
     pulse: (ship) => emitWave(ship, ROLE_STATS[ship.role].wave),
+    railCharge: (ship) => emit({ type: 'railCharge', id: ship.id, pos: ship.flight.position.clone() }),
+    railLock: (ship) => emit({ type: 'railLock', id: ship.id, pos: ship.flight.position.clone() }),
+    rail: (ship) => { // an Ironmaw's rail shot, from its muzzle along its barrel
+      ship.pivots[0].fired = sim.time;
+      fireRail(ship, gunPoint(ship, 0, _from), barrel(ship, 0, _dir), RAIL);
+    },
+    detach: (ship) => launchPart(ship),
   };
 
   /** An enemy's shield refills, but one with a `shieldFrom` (a ringfort's) only while one of those parts stands. */
@@ -3367,7 +3411,7 @@ export function createSim({
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
    * leech, a dormant mimic, a clamped barbshell.
    */
-  const anchored = (e) => e.mount !== null || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || (e.role === 'leech' && e.ai.mode === 'latched');
+  const anchored = (e) => (e.mount !== null && !e.mount.free) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || (e.role === 'leech' && e.ai.mode === 'latched');
 
   /**
    * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
@@ -4882,7 +4926,7 @@ export function createSim({
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);
     if (sim.boss) turnRings(sim.boss, dt);
-    for (const e of sim.enemies) if (e.mount) pin(e);
+    for (const e of sim.enemies) if (e.mount && !e.mount.free) pin(e);
     pinLeeches();
 
     stepVeils(dt);
@@ -4936,6 +4980,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && (e.role === 'coil' || e.role === 'ring')) grind(e); // a leviathan's body and a ringfort's rings break the rocks they pass through
     if (sim.hazards) weather(dt);
     hatch();
+    if (sim.boss) rebuildSockets(sim.boss);
     compactEnemies();
     stepBeacon(dt);
     for (const w of sim.wing) if (w.alive) stepDamageable(w.dmg, dt);

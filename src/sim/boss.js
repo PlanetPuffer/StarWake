@@ -27,7 +27,9 @@ export const BEAM_WIDTH = 6.4;     // inside this of the beam's line (its muzzle
  * its range is how far off it lets the player be before it drifts after them. The ovarch's: seconds between the
  * shoals it births, between its clutches of eggs, between its sprays of acid (Infinity: none) and between its acid
  * lobs, and the part it
- * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs.
+ * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The Ironmaw's: seconds its
+ * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying; its
+ * range is how far off it closes to.
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
@@ -49,6 +51,11 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 1, spin: (10 * Math.PI) / 180, sow: Infinity, fire: 1, range: 500 }),
     Object.freeze({ at: 0.6, spin: (18 * Math.PI) / 180, sow: Infinity, fire: 0.7, range: 500 }),
     Object.freeze({ at: 0.3, spin: 0, sow: 8, fire: 0.5, range: 500 }),
+  ]),
+  ironmaw: Object.freeze([
+    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, fire: 1, range: 380 }),
+    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, fire: 0.7, range: 380 }),
+    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 3, fire: 0.5, range: 300 }),
   ]),
   ovarch: Object.freeze([
     Object.freeze({ at: 1, brood: 12, clutch: Infinity, spray: Infinity, lob: 4, fire: 1, range: 260 }),
@@ -184,7 +191,7 @@ const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland', 'c
  * then it is `free`, no longer pinned, and flies (see the world's launchPart).
  */
 export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false }) {
-  const n = new Vector3(...normal).normalize();
+  const n = new Vector3(...normal);
   return {
     host, kind, on, under, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false,
     rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n),

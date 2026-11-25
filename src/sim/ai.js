@@ -15,6 +15,7 @@ import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
+import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import {
   BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, phaseOf,
@@ -281,6 +282,14 @@ export const ACID_LOB = Object.freeze({ first: 2, tell: 0.5, reach: 650, speed: 
  * line (past their radius) takes `damage` (times the damage scale), once a stream. (See the world's startStream and
  * traceStream.)
  */
+/**
+ * The Ironmaw's railgun (a capacitor-charged weapon: see charge.js), its first charge `first` after it arrives, a
+ * charge of `time` with every bank standing and a `lock` before the shot; the shot reaches `reach`, hurting within
+ * `width` for `damage` (times the damage scale; see the world's fireRail).
+ */
+export const RAIL = Object.freeze({ first: 4, time: 6, lock: 0.8, reach: 1500, width: 5, damage: 110 });
+export const LAUNCH_FIRST = 6; // it launches its first shock machine this long after it arrives
+const PULSER_STAND = 90;       // a free shock machine stands this far off the player
 export const ACID_STREAM = Object.freeze({ time: 2.5, reach: 450, behind: (20 * Math.PI) / 180, sweep: (30 * Math.PI) / 180, width: 4, damage: 25 });
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
@@ -1282,6 +1291,64 @@ function ovarch(ship, sim, dt) {
   return { ...c, act: 'hurl' };
 }
 
+/**
+ * The Ironmaw closes to its phase's range, its front (its nose) on the player, and inside it slows and turns its
+ * front onto them. Its acts, one a step:
+ * - its railgun (see charge.js, by RAIL and its phase's `rail` rest), fed by its capacitor banks: while it sees the
+ *   player within RAIL.reach its rest runs; then it charges (`act: 'railCharge'`), its standing banks lighting in
+ *   their order, its mount turning after where the player will be RAIL.lock on; with the last lit it locks
+ *   (`act: 'railLock'`), its aim (`ai.aim`) fixed on that point along the turn it reads them flying (curveAhead,
+ *   readTurn); then it fires along its barrel (`act: 'rail'`). With no bank standing it never charges.
+ * - `detach`: every its phase's `launch` seconds, the first LAUNCH_FIRST after it arrives, while fewer than its
+ *   `machines` of its own fly free and one rides a socket, it launches the oldest that rides (see the world's
+ *   launchPart); a launch due without room waits for it.
+ */
+function ironmaw(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, params = ROLE_STATS.ironmaw.flight, phase = phaseOf(ship), t = target(sim);
+  readTurn(ai, t, dt);
+  _a.copy(t.position).sub(f.position);
+  const d = _a.length();
+  _a.normalize();
+  const c = d > phase.range
+    ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a, -phase.range), params, 0.5)
+    : { ...steer(ship, sim, _a, 0), throttle: throttleFor(f, params, 0), boost: false, fire: false };
+  let banks = 0, standing = 0, flying = 0, riding = 0;
+  for (const p of ship.parts) {
+    if (p.role === 'capacitor') {
+      banks++;
+      if (p.alive) standing++;
+    } else if (p.alive && p.mount.detach) {
+      if (p.mount.free) flying++;
+      else riding++;
+    }
+  }
+  const may = visible(sim, ship) && d <= RAIL.reach;
+  const act = stepCharge(ai.charge, ai.charge.mode === 'idle' && !may ? 0 : standing, banks, RAIL, phase.rail, dt);
+  const from = pivotPoint(ship, 0, _c);
+  if (act === 'lock') ai.aim.copy(curveAhead(t.position, t.velocity, ai.turn, RAIL.lock, _aim)).sub(from).normalize();
+  if (ai.charge.mode === 'lock') turnPivot(ship, 0, ai.aim, dt);
+  else turnPivot(ship, 0, (ai.charge.mode === 'charge' ? curveAhead(t.position, t.velocity, ai.turn, RAIL.lock, _aim) : _aim.copy(t.position)).sub(from).normalize(), dt);
+  ai.launch = Math.max(0, ai.launch - dt);
+  if (act) return { ...c, act: act === 'charge' ? 'railCharge' : act === 'lock' ? 'railLock' : 'rail' };
+  if (ai.launch > 0 || flying >= phase.machines || riding === 0) return c;
+  ai.launch = phase.launch;
+  return { ...c, act: 'detach' };
+}
+
+/**
+ * An Ironmaw's shock machine pulses its role's `wave` on its `pulse` clock (see pulseClock) whenever it sees the
+ * player within the wave's reach: riding its socket, so its host's hull guards itself, or flown free, standing
+ * PULSER_STAND off the player on its own side of them.
+ */
+function pulser(ship, sim, dt) {
+  const stats = ROLE_STATS.pulser, t = target(sim), f = ship.flight;
+  _a.copy(f.position).sub(t.position);
+  const d = _a.length();
+  if (d < 1e-6) _a.set(0, 0, 1);
+  const c = ship.mount.free ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a.normalize(), PULSER_STAND), stats.flight) : HOLD;
+  return pulseClock(ship.ai, stats.pulse, visible(sim, ship) && d <= stats.wave.max, dt) ? { ...c, act: 'pulse' } : c;
+}
+
 /** A flak gun turns its mount after the player above it, and fires once its barrel is on them. */
 const flak = (ship, sim, dt) => (sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE) && track(ship, sim, dt) < ON_AIM ? FIRE : HOLD);
 
@@ -1719,6 +1786,8 @@ function roleState(role, rng) {
   }
   if (role === 'coil') return { lashed: -Infinity }; // when this segment last hurt the player (see the world)
   if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE, cannon: CORE_FLAK.every, cap: 0, burst: 0 };
+  if (role === 'ironmaw') return { charge: createCharge(RAIL.first), aim: new Vector3(0, 0, -1), launch: LAUNCH_FIRST, seen: null, turn: new Vector3() };
+  if (role === 'pulser') return { pulse: ROLE_STATS.pulser.pulse.every };
   if (role === 'ovarch') {
     return {
       brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST, lob: ACID_LOB.first, seen: null, turn: new Vector3(),
@@ -1750,6 +1819,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,
+  ironmaw, capacitor: () => HOLD, pulser,
   leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
