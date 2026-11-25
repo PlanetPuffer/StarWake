@@ -331,9 +331,9 @@ export function buildFormation(group, at, rng, ground) {
       if (!a) return [];
       const t = ground.terrain, gx = t.heightAt(at.x + 10, at.z) - t.heightAt(at.x - 10, at.z), gz = t.heightAt(at.x, at.z + 10) - t.heightAt(at.x, at.z - 10);
       const g = Math.hypot(gx, gz) || 1, dx = -gz / g, dz = gx / g; // along the shore: across the depth's gradient
-      const sats = [];
+      const sats = [], reach = [0, 0]; // how far along the line each side has come, a stack or a spot none could take at a time
       for (let k = 1; sats.length < n - 1 && k <= 6; k++) {
-        const o = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * rng.range(35, 40);
+        const side = k % 2, o = (side ? 1 : -1) * (reach[side] += rng.range(35, 40));
         if (Math.abs(o) > FORMATION_REACH) continue;
         const p = sat(column('sea stack', at.x + dx * o, at.z + dz * o, rng.range(10, 16), under(rng, a, 40, 90), { wet: true, tilt: randomTilt(rng, 0, 0.08) }));
         if (p) sats.push(p);
