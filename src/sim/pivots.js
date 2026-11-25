@@ -1,0 +1,100 @@
+// Gun mounts that turn (see docs/superpowers/specs/2026-11-25-aimed-guns-design.md). A plan's `pivots` each carry
+// some of its guns: `{ at, up, face, guns, yaw, pitch, rate, kick, lit }`, where `at` is the mount's centre in the
+// ship's frame, `up` the axis it yaws about and `face` the way its barrels point at rest (defaults +Y and -Z),
+// `guns` which of the plan's guns it carries (their points planned at rest), `yaw` its limits about `up` ([min, max]
+// radians, or null all the way round) and `pitch` above and below its rest plane, `rate` how fast each turns
+// (radians a second), `kick` how far its barrels slide back as it fires (out, below 0: a hatch) and `lit` whether
+// its glow is its own. A ship with pivots carries `pivots`, one `{ yaw, pitch, fired }` each (`fired`: the sim time
+// of its last shot). Its frame is the ship's, turned to its rest frame, then by its yaw about its up and its pitch
+// about its right. Pure: nothing here draws random numbers.
+import { Matrix4, Quaternion, Vector3 } from 'three';
+
+export const ON_AIM = (3 * Math.PI) / 180; // a mounted gun fires only with its barrel this near its aim
+
+const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), NOSE = new Vector3(0, 0, -1);
+const rests = new WeakMap();
+const _q = new Quaternion(), _r = new Quaternion(), _t = new Quaternion(), _f = new Quaternion(), _v = new Vector3(), _w = new Vector3();
+
+/** A pivot's rest frame in its ship's: its face turned to -Z and its up to +Y (cached per pivot). */
+export function restOf(spec) {
+  let q = rests.get(spec);
+  if (!q) {
+    const face = new Vector3().fromArray(spec.face ?? [0, 0, -1]).normalize(), up = new Vector3().fromArray(spec.up ?? [0, 1, 0]).normalize();
+    q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(face, up), up, face.negate()));
+    rests.set(spec, q);
+  }
+  return q;
+}
+
+/** A ship's pivots as they start: at rest, never fired. */
+export const createPivots = (plan) => (plan.pivots ?? []).map(() => ({ yaw: 0, pitch: 0, fired: -Infinity }));
+
+/** The pivot carrying gun `g` of `plan`, or -1. */
+export function pivotOf(plan, g) {
+  const pivots = plan.pivots;
+  if (!pivots) return -1;
+  for (let k = 0; k < pivots.length; k++) if (pivots[k].guns.includes(g)) return k;
+  return -1;
+}
+
+/** Pivot `k`'s turn from its rest frame (into `out`): its yaw about its up, then its pitch about its right. */
+const turnOf = (ship, k, out) => out.setFromAxisAngle(Y, ship.pivots[k].yaw).multiply(_r.setFromAxisAngle(X, ship.pivots[k].pitch));
+
+/** Pivot `k`'s frame in the world (into `out`). */
+const frameOf = (ship, k, out) => out.copy(ship.flight.quaternion).multiply(restOf(ship.plan.pivots[k])).multiply(turnOf(ship, k, _t));
+
+/** Gun `g`'s muzzle in the world (into `out`): its planned point, turned with its pivot about its centre if it has one. */
+export function gunPoint(ship, g, out) {
+  const plan = ship.plan, f = ship.flight;
+  out.fromArray(plan.guns[g]);
+  const k = pivotOf(plan, g);
+  if (k >= 0) {
+    const spec = plan.pivots[k], rest = restOf(spec);
+    _w.fromArray(spec.at);
+    out.sub(_w).applyQuaternion(_q.copy(rest).invert()).applyQuaternion(turnOf(ship, k, _t)).applyQuaternion(rest).add(_w);
+  }
+  return out.applyQuaternion(f.quaternion).add(f.position);
+}
+
+/** Pivot `k`'s barrel direction in the world (into `out`). */
+export const barrel = (ship, k, out) => out.copy(NOSE).applyQuaternion(frameOf(ship, k, _f));
+
+const clamp = (v, [lo, hi]) => (v < lo ? lo : v > hi ? hi : v);
+const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)); // into [-pi, pi]
+
+/**
+ * Pivot `k`'s yaw and pitch for world direction `want`, inside its limits (into `out` as [yaw, pitch]): along its up
+ * there is no heading to turn to, so its yaw holds.
+ */
+function anglesFor(ship, k, want, out) {
+  const spec = ship.plan.pivots[k], p = ship.pivots[k];
+  const l = _v.copy(want).applyQuaternion(_q.copy(ship.flight.quaternion).multiply(restOf(spec)).invert());
+  const flat = Math.hypot(l.x, l.z);
+  const yaw = flat < 1e-6 ? p.yaw : Math.atan2(-l.x, -l.z);
+  out[0] = spec.yaw ? clamp(yaw, spec.yaw) : yaw;
+  out[1] = clamp(Math.atan2(l.y, flat), spec.pitch);
+  return out;
+}
+
+const _angles = [0, 0];
+
+/**
+ * Turn pivot `k` toward world direction `want` (a unit vector) for `dt`: each of its yaw and pitch at most its rate,
+ * inside its limits, an unlimited yaw the short way round. Returns the angle left between its barrel and `want`.
+ */
+export function turnPivot(ship, k, want, dt) {
+  const spec = ship.plan.pivots[k], p = ship.pivots[k];
+  const [yaw, pitch] = anglesFor(ship, k, want, _angles);
+  const dy = spec.yaw ? yaw - p.yaw : wrap(yaw - p.yaw), most = spec.rate[0] * dt;
+  p.yaw = spec.yaw ? p.yaw + clamp(dy, [-most, most]) : wrap(p.yaw + clamp(dy, [-most, most]));
+  const dp = pitch - p.pitch, up = spec.rate[1] * dt;
+  p.pitch += clamp(dp, [-up, up]);
+  return barrel(ship, k, _w).angleTo(want);
+}
+
+/** Set pivot `k` on world direction `want` at once, inside its limits; returns the angle left. */
+export function aimPivot(ship, k, want) {
+  const p = ship.pivots[k];
+  [p.yaw, p.pitch] = anglesFor(ship, k, want, _angles);
+  return barrel(ship, k, _w).angleTo(want);
+}
