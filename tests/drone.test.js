@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Vector3 } from 'three';
+import { DRONE_RADIUS } from '../src/gen/droneplan.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { DT, arena, controls, dartAhead, killPlayer, placeAhead, run } from './simkit.js';
 
@@ -44,6 +45,21 @@ test("the drone shoots the player's target and its bolts count for the player", 
   run(sim, 1, hold);
   assert.equal(dart.alive, false);
   assert.equal(sim.kills, 1);
+});
+
+test("the drone's bolts leave its nose, a craft's radius ahead of it along the shot", () => {
+  const sim = arena({ modules: [{ id: 'drone', level: 1 }] });
+  const dart = dartAhead(sim, 200);
+  press(sim, E);
+  let shots = 0;
+  for (let i = 0; i < Math.round(2 / DT); i++) {
+    for (const e of droneShots(run(sim, DT, () => (placeAhead(sim, dart, 200, 30), controls(sim))))) {
+      shots++;
+      const from = sim.drone.pos.clone().addScaledVector(e.dir, DRONE_RADIUS);
+      assert.ok(e.pos.distanceTo(from) < 1e-9, `${e.pos.distanceTo(sim.drone.pos).toFixed(3)} from its centre`);
+    }
+  }
+  assert.ok(shots >= 4, `${shots} drone shots`);
 });
 
 test('the drone holds fire while the player is cloaked', () => {

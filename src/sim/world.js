@@ -8,6 +8,7 @@ import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { pickPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
+import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { isEncounter } from './encounters.js';
 import { bossParts, mountOn, trailLength } from './bossparts.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
@@ -1616,8 +1617,8 @@ export function createSim({
 
   /**
    * The wingman drone, while its module runs: it keeps station beside the player (moving with them and easing
-   * onto the station point) and fires player bolts at the player's target, led, when it is in range. It holds
-   * fire while the player is cloaked. Nothing hits it and it hits nothing but with its bolts.
+   * onto the station point) and fires player bolts at the player's target, led, when it is in range: from its nose,
+   * DRONE_RADIUS ahead of it along the shot (it faces its target). It holds fire while the player is cloaked. Nothing hits it and it hits nothing but with its bolts.
    */
   function stepDrone(dt) {
     const d = sim.drone;
@@ -1647,8 +1648,9 @@ export function createSim({
     if (leadTarget(d.pos, t.flight.position, _rel, tuning.boltSpeed, _gunLead)) _n.copy(_gunLead).sub(d.pos).normalize();
     else _n.copy(t.flight.position).sub(d.pos).normalize();
     _w.copy(_n).multiplyScalar(tuning.boltSpeed).add(d.vel);
-    if (sim.projectiles.spawn({ pos: d.pos, vel: _w, damage: st.damage, owner: 'player', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: kindOf('drone') })) {
-      emit({ type: 'shot', owner: 'player', id: -1, drone: true, pos: d.pos.clone(), dir: _n.clone() });
+    _v.copy(d.pos).addScaledVector(_n, DRONE_RADIUS);
+    if (sim.projectiles.spawn({ pos: _v, vel: _w, damage: st.damage, owner: 'player', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: kindOf('drone') })) {
+      emit({ type: 'shot', owner: 'player', id: -1, drone: true, pos: _v.clone(), dir: _n.clone() });
     }
   }
 
