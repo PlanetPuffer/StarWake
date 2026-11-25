@@ -36,7 +36,7 @@ export function summaryRows(s) {
   return rows;
 }
 
-export function createScreens(root, { onStart, onResume, onQuality, onMute, onLoadout, onEndRun, onContinue }) {
+export function createScreens(root, { onStart, onResume, onQuality, onLoadout, onEndRun, onContinue }) {
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
@@ -47,7 +47,6 @@ export function createScreens(root, { onStart, onResume, onQuality, onMute, onLo
   const summary = root.querySelector('#summary');
   const summaryList = summary.querySelector('dl');
   const quality = root.querySelector('#btn-quality');
-  const mute = root.querySelector('#btn-mute');
   let onTitle = true;
 
   root.addEventListener('click', () => {
@@ -55,7 +54,6 @@ export function createScreens(root, { onStart, onResume, onQuality, onMute, onLo
   });
   root.querySelector('#btn-resume').addEventListener('click', onResume);
   quality.addEventListener('click', onQuality);
-  mute.addEventListener('click', onMute);
   root.querySelector('#btn-loadout').addEventListener('click', onLoadout);
   root.querySelector('#btn-endrun').addEventListener('click', onEndRun);
   root.querySelector('#btn-continue').addEventListener('click', (e) => {
@@ -107,9 +105,6 @@ export function createScreens(root, { onStart, onResume, onQuality, onMute, onLo
     },
     setQuality(q) {
       quality.textContent = `Quality: ${q === 'low' ? 'Low' : 'High'}`;
-    },
-    setMuted(m) {
-      mute.textContent = m ? 'Sound: Off' : 'Sound: On';
     },
   };
 }

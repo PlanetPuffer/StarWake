@@ -290,3 +290,9 @@ it), and add new deferred findings here in the PR that defers them.
   wing's stay is long and the beacon's timer is its use's, not its arrival's. Start it at the arrival if play shows it.
 - The wing arrives about 60 behind you, behind the chase camera, so its jump is out of sight (see the spec's "For the
   owner's bench"). The owner to decide whether the wing should arrive alongside instead.
+
+## Sound off by default
+
+- At desktop sizes the corner sound toggle (`#btn-sound`, top right) sits across the hangar dock frame's top-right
+  border (at 1000×640 the frame starts at 16 px, the button at 12 px). Cosmetic; the button could drop inside the
+  frame in the hangar, or the dock could leave its top-right corner to it.

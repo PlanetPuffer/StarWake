@@ -27,11 +27,12 @@ import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
 import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
-import { createAudio } from './audio/audio.js';
+import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
 import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
+import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
 import { createRouteScreen } from './ui/route.js';
@@ -91,8 +92,7 @@ storage.set('progress', progress); // at once, so a newly rolled ship seed stick
 let loadouts = mergeLoadouts(storage.get('loadouts', null), storage.get('loadout', null), progress);
 storage.set('loadouts', loadouts);
 const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') === 'low' ? 'low' : 'high' });
-const audio = createAudio();
-audio.setMuted(storage.get('muted', false) === true);
+const audio = createAudio(globalThis.AudioContext, { muted: startsMuted(storage) });
 const aim = createAimFrame(); // where the player tells the ship to fly; the camera follows it
 const input = createInput(canvas, { tuning, aim });
 const hud = createHud(document.getElementById('hud'));
@@ -510,8 +510,8 @@ function redrawIfStill() {
 
 function setMuted(m) {
   audio.setMuted(m);
-  storage.set('muted', audio.muted);
-  screens.setMuted(audio.muted);
+  storage.set(MUTED_KEY, audio.muted);
+  soundToggle.set(audio.muted);
 }
 
 function spawnAhead(role) {
@@ -670,7 +670,6 @@ const screens = createScreens(document.getElementById('screen'), {
     screens.setQuality(gfx.quality);
     redrawIfStill();
   },
-  onMute: () => setMuted(!audio.muted),
   onLoadout: openLoadout,
   onEndRun: finishRun,
   onContinue() {
@@ -733,7 +732,8 @@ function openLoadout() {
   dock.open({ progress, loadouts, midRun: true, tab: 'loadout', carrying: sim.player.consumables, run: sofar });
 }
 screens.setQuality(gfx.quality);
-screens.setMuted(audio.muted);
+const soundToggle = createSoundToggle([...document.querySelectorAll('.sound-toggle')], () => setMuted(!audio.muted));
+soundToggle.set(audio.muted);
 
 const panel = createTuningPanel(document.getElementById('tuning'), {
   tuning,

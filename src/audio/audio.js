@@ -2,9 +2,12 @@
 // the engine hum, blasters, hits, explosions, boost, the shield-down alarm, and the
 // secondaries (lock ticks and tone, missiles, the lance's charge and beam, flak,
 // mines and the EMP), the scatter gun and rail driver, and the modules (cloak on
-// and off, the repair hum, overdrive, the drone's launch). Without an
-// AudioContext (or if it refuses to start) a silent stand-in with the same
-// interface is returned, so the game never has to check.
+// and off, the repair hum, overdrive, the drone's launch).
+//
+// createAudio owns whether any of it exists: while the sound is off there is no AudioContext at all (so a muted tab
+// is no source in the system's volume mixer), and every sound is a no-op. Turning it on builds the context then, on
+// that click or key; turning it off closes it. Without an AudioContext (or if it refuses to start) the sound stays
+// silent behind the same interface, so the game never has to check.
 
 import { STEPS, STEP_DUR, createScheduler, layerGains, notesAt, planMusic } from './music.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -19,19 +22,77 @@ const LOCK_TICK_GAP = [0.12, 0.05]; // s between lock ticks as a lock starts and
 const LOCK_WARN_GAP = [0.3, 0.08];  // s between an enemy lock's warning beeps as it starts and as it lands
 const MISSILE_WARN_GAP = [0.22, 0.09]; // s between a homing missile's warning chirps, and in its last second
 const NOOP = () => {};
+const SOUNDS = [
+  'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
+  'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'beam',
+  'flak', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch',
+  'flares', 'breach', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
+];
 
-function silent() {
-  const a = {
-    muted: false,
-    resume: NOOP, suspend: NOOP, blaster: NOOP, enemyBlaster: NOOP, hit: NOOP,
-    explosion: NOOP, boost: NOOP, shieldDown: NOOP, setEngine: NOOP,
-    lockTick: NOOP, lockTone: NOOP, lockWarn: NOOP, missileWarn: NOOP, paint: NOOP, missile: NOOP, setCharge: NOOP, beam: NOOP,
-    flak: NOOP, mineDrop: NOOP, mineArm: NOOP, emp: NOOP,
-    scatter: NOOP, rail: NOOP, cloak: NOOP, repair: NOOP, overdrive: NOOP, droneLaunch: NOOP,
-    flares: NOOP, breach: NOOP, waveHorn: NOOP, bossAlarm: NOOP, gateChime: NOOP, warp: NOOP, arrival: NOOP, heatRoar: NOOP, pickup: NOOP, setMusic: NOOP, setIntensity: NOOP, setWind: NOOP,
-    setMuted(m) { a.muted = !!m; },
+/** Where the sound setting is saved: `true` muted, `false` on. */
+export const MUTED_KEY = 'muted';
+
+/** Whether the game starts muted: it does unless the player saved the sound on. */
+export function startsMuted(storage) {
+  return storage.get(MUTED_KEY, true) !== false;
+}
+
+/**
+ * The game's sound. `muted` (true by default) is the player's setting; `resume()` and `suspend()` say whether the
+ * game is being played (its menus are silent). The AudioContext is built only when the sound is on and wanted: when
+ * it is turned on, or when the game plays with it on. `every(fn, ms)` runs the music's scheduler on a timer and
+ * returns its cancel (tests pass their own to drive it by hand).
+ */
+export function createAudio(Ctx = globalThis.AudioContext, { muted = true, every = repeat } = {}) {
+  let sound = null; // the built sound, while it is on
+  let inPlay = false; // between resume() and suspend()
+  let music = null; // this sector's music, played again by a sound built mid-sector
+  function start() {
+    if (sound || audio.muted || typeof Ctx !== 'function') return;
+    let ctx;
+    try {
+      ctx = new Ctx();
+    } catch {
+      return; // refused: silent
+    }
+    sound = buildSound(ctx, every);
+    if (music) sound.setMusic(music.seed, music.environment);
+    if (!inPlay) sound.suspend();
+  }
+  const audio = {
+    muted: !!muted,
+    resume() {
+      inPlay = true;
+      start();
+      sound?.resume();
+    },
+    suspend() {
+      inPlay = false;
+      sound?.suspend();
+    },
+    /** This sector's music, from its seed and environment, kept for a sound built later in the sector. */
+    setMusic(seed, environment) {
+      music = { seed, environment };
+      sound?.setMusic(seed, environment);
+    },
+    setMuted(m) {
+      audio.muted = !!m;
+      if (!audio.muted) start();
+      else if (sound) {
+        sound.close();
+        sound = null;
+      }
+    },
   };
-  return a;
+  // Three arguments at most, passed as they are (a default fills in an undefined one): no array per call, as the
+  // setters are called every frame.
+  for (const name of SOUNDS) audio[name] = (a, b, c) => sound?.[name](a, b, c);
+  return audio;
+}
+
+function repeat(fn, ms) {
+  const id = setInterval(fn, ms);
+  return () => clearInterval(id);
 }
 
 function noiseBuffer(ctx, seconds, brown) {
@@ -48,16 +109,8 @@ function noiseBuffer(ctx, seconds, brown) {
   return buf;
 }
 
-/** `every(fn, ms)` runs the music's scheduler on a timer (tests pass their own to drive it by hand). */
-export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) => setInterval(fn, ms) } = {}) {
-  if (typeof Ctx !== 'function') return silent();
-  let ctx;
-  try {
-    ctx = new Ctx();
-  } catch {
-    return silent();
-  }
-
+/** Every sound, built on `ctx`; `close()` lets go of the context and the music's timer. */
+function buildSound(ctx, every) {
   const master = ctx.createGain();
   master.gain.value = MASTER;
   const comp = ctx.createDynamicsCompressor();
@@ -161,7 +214,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
       for (const n of notesAt(plan, Math.floor(i / STEPS), i % STEPS, intensity)) voices[n.voice](n, t);
     },
   });
-  let ticking = false;
+  let stopTicking = null;
 
   // Engine: brown noise and a low saw through a lowpass that opens with throttle.
   const engFilter = ctx.createBiquadFilter();
@@ -214,8 +267,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
   let lastLockTick = -1;
   let lastLockWarn = -1;
   let lastMissileWarn = -1;
-  const audio = {
-    muted: false,
+  return {
     resume() {
       if (ctx.state !== 'running') ctx.resume().catch(NOOP);
     },
@@ -526,17 +578,16 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
       tone('triangle', f, f * 1.5, t, 0.08, 0.07);
       tone('triangle', f * 1.5, f * 2, t + 0.07, 0.08, 0.05);
     },
-    /** This sector's music, from its seed and environment, from its first bar; the music already playing plays on. */
+    /** This sector's music, from its first bar; the music already playing plays on. */
     setMusic(seed, environment) {
       if (seed === playing.seed && environment === playing.environment) return;
       Object.assign(playing, { seed, environment });
       plan = planMusic(seed, environment);
       scheduler.start();
-      if (ticking) return;
-      ticking = true;
+      if (stopTicking) return;
       // A timer rather than the game loop, so a slow frame never starves the queue; while the context is
       // suspended (pause, menus) nothing is queued.
-      every(() => {
+      stopTicking = every(() => {
         if (ctx.state === 'running') scheduler.tick();
       }, MUSIC_TICK);
     },
@@ -546,10 +597,9 @@ export function createAudio(Ctx = globalThis.AudioContext, { every = (fn, ms) =>
       intensity = next;
       setLayers(ctx.currentTime);
     },
-    setMuted(m) {
-      audio.muted = !!m;
-      master.gain.setTargetAtTime(audio.muted ? 0 : MASTER, ctx.currentTime, 0.03);
+    close() {
+      stopTicking?.();
+      ctx.close().catch(NOOP);
     },
   };
-  return audio;
 }
