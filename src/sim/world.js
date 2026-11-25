@@ -406,6 +406,8 @@ const _w = new Vector3();
 const _n = new Vector3();
 const _g = new Vector3();
 const _near = [];
+/** What hitsTerrain met when it was a big body or the ground: no obstacle of the grid, so no rock or structure to hurt. */
+const BODY_OR_GROUND = Object.freeze({});
 const _home = new Vector3();
 const _homeUp = new Vector3();
 const _rel = new Vector3();
@@ -4492,13 +4494,13 @@ export function createSim({
 
   /**
    * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body or the
-   * ground, written to `out`: what it met in the obstacle grid, or true for a body or the ground; false if none.
+   * ground, written to `out`: what it met in the obstacle grid, or BODY_OR_GROUND; null if none.
    */
   function hitsTerrain(p0, p1, out) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
     obstacleGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
-    let first = Infinity, met = true;
+    let first = Infinity, met = null;
     for (const a of _near) {
       if (!a.alive) continue;
       const t = segmentSphereHit(p0, p1, a.pos, a.radius);
@@ -4506,14 +4508,13 @@ export function createSim({
     }
     for (const b of bodies) {
       const t = segmentSphereHit(p0, p1, b.pos, b.radius);
-      if (t !== null && t < first) { first = t; met = true; }
+      if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
     if (terrain) {
       const t = groundHit(p0, p1);
-      if (t !== null && t < first) { first = t; met = true; }
+      if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
-    if (first === Infinity) return false;
-    out.copy(p0).lerp(p1, first);
+    if (met) out.copy(p0).lerp(p1, first);
     return met;
   }
 
