@@ -57,7 +57,7 @@ test('with no wing, the roles that take a quarry fly and fire at you exactly as 
     sim.step(DT, controls(sim));
     hits += sim.drainEvents().filter((e) => e.type === 'playerHit').length;
   }
-  assert.equal(hits, 10); // re-pinned when the gunboat's domes came to turn and fire only on their aim: its shots, and the strafer's spread draws after them, fell elsewhere
+  assert.equal(hits, 8); // re-pinned when the gunboat's domes came to turn and fire only on their aim: it fires fewer shots, so the rolls after its spread draws (the strafer's orbit timers) fell elsewhere
   assert.deepEqual(flying(sim), [
     ['frigate', 239.965, -236.204, -130.435], ['gunboat', 222.241, -0.131, -375.587], ['strafer', 80.512, 54.331, -514.491], ['dart', -17.102, 5.842, -541.576],
   ]);

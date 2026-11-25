@@ -2,14 +2,59 @@
 // ground guns, the gunboat's domes, and the fixed launchers of the frigate and the dreadnought.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
+import { createPivots, gunLocal, pivotPoint } from '../src/sim/pivots.js';
 
 const ROLES = ['turret', 'broadside', 'ringfort', 'flak', 'battery', 'beamtower', 'pointdef', 'mortar', 'gunboat', 'frigate', 'dreadnought'];
 
 /** Whether a mount never turns: it only kicks (a launcher's pod or hatch). */
 const fixed = (v) => v.yaw !== null && v.yaw.every((a) => a === 0) && v.pitch.every((a) => a === 0);
+
+/** The height of a box or chamfer part's top over ship z (its taper narrowing it toward the front). */
+function deckAt(p, z) {
+  const t = Math.min(1, Math.max(0, (z - p.pos[2]) / p.size[2] + 0.5)), [fx, fy] = p.taper ?? [1, 1];
+  return [p.pos[1] + (p.size[1] / 2) * (fy + (1 - fy) * t), (p.size[0] / 2) * (fx + (1 - fx) * t)];
+}
+
+/** The nearest point to `c` on the segment from `a` to `b`. */
+const nearest = (a, b, c) => {
+  const ab = b.clone().sub(a), t = Math.min(1, Math.max(0, c.clone().sub(a).dot(ab) / ab.lengthSq()));
+  return a.clone().addScaledVector(ab, t);
+};
+
+test("a gunboat's barrels clear its deck, its other dome and its bridge at every turn its domes can take", () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const plan = planShip(createRng(seed), 'gunboat'), at = `gunboat seed ${seed} (${plan.design})`;
+    const ship = { plan, pivots: createPivots(plan), flight: { position: new Vector3(), quaternion: new Quaternion() } };
+    const hull = plan.parts.find((x) => x.kind === 'hull'), bridge = plan.parts.find((x) => x.kind === 'bridge');
+    const domes = plan.parts.filter((x) => x.kind === 'turret' && x.shape === 'sphere');
+    const [lo, hi] = plan.pivots[0].pitch;
+    plan.pivots.forEach((v, k) => {
+      const clear = Math.max(...plan.parts.filter((x) => x.kind === 'gun' && x.pivot === k).map((x) => x.size[0])) / 2; // its widest gun part
+      for (let yaw = -Math.PI; yaw < Math.PI; yaw += Math.PI / 18) for (const pitch of [lo, lo / 2, 0, 0.5, hi]) {
+        Object.assign(ship.pivots[k], { yaw, pitch });
+        const from = pivotPoint(ship, k, new Vector3());
+        for (const g of v.guns) {
+          const tip = gunLocal(ship, g, new Vector3()), where = `${at}, dome ${k} at ${(yaw * 57.3).toFixed(0)}°, ${(pitch * 57.3).toFixed(0)}° up`;
+          const [deck, half] = deckAt(hull, tip.z);
+          if (Math.abs(tip.z - hull.pos[2]) < hull.size[2] / 2 && Math.abs(tip.x) < half) assert.ok(tip.y - deck >= clear, `${where}: its muzzle ${(deck - tip.y).toFixed(3)} into the deck`);
+          for (const d of domes) {
+            if (d.pivot === k) continue;
+            const c = new Vector3(...d.pos);
+            assert.ok(nearest(from, tip, c).distanceTo(c) >= d.size[0] / 2 + clear, `${where}: its barrel into the other dome`);
+          }
+          for (let i = 0; i <= 10; i++) {
+            const q = from.clone().lerp(tip, i / 10);
+            const inside = [0, 1, 2].every((j) => Math.abs(q.getComponent(j) - bridge.pos[j]) < bridge.size[j] / 2 + clear);
+            assert.ok(!inside, `${where}: its barrel into the bridge`);
+          }
+        }
+      }
+    });
+  }
+});
 
 test("turrets, batteries, the ringfort's cannons and the ground guns each carry pivots whose guns are their barrels' muzzles", () => {
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {

@@ -732,8 +732,9 @@ function shielderDesign(r) {
 
 /**
  * A gunboat: a heavy armoured slab with a prow, a bridge with a visor of eyes, and two turret domes with glowing
- * slits, fore and aft on the centre line (a monitor) or side by side on sponsons (a bastion). Its guns are the
- * turrets, which aim on their own.
+ * slits, fore and aft on the centre line (a monitor) or side by side on sponsons (a bastion). Each dome is a gun mount
+ * of its own with twin barrels, its guns their muzzles: set high on the dome and short enough to clear the deck at its
+ * lowest, and a monitor's domes far enough apart that neither's barrels reach the other dome (or the bridge).
  */
 function gunboatDesign(r) {
   const W = r.range(2.6, 3.0), H = 1.3, L = r.range(5, 5.8);
@@ -747,14 +748,14 @@ function gunboatDesign(r) {
     eye(0.2, [0, H / 2 + 0.38, L * 0.25 - 0.61]),
   ];
   const monitor = r.chance(0.5);
-  const spots = monitor ? [[0, -L * 0.28], [0, -L * 0.04]] : [[W * 0.3, -L * 0.12], [-W * 0.3, -L * 0.12]];
+  const spots = monitor ? [[0, -L * 0.31], [0, -L * 0.04]] : [[W * 0.3, -L * 0.12], [-W * 0.3, -L * 0.12]];
   const guns = [], pivots = [];
   spots.forEach(([x, z], k) => { // each dome a gun mount of its own (GUNBOAT_MOUNT), its ring staying on the hull
-    const y = topAt(hull, x, z), on = { pivot: k }, axis = y + 0.2;
+    const y = topAt(hull, x, z), on = { pivot: k }, axis = y + 0.35;
     parts.push(part('turret', 'ring', [1.0, 1.0, 0.12], [x, y + 0.02, z], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
     parts.push(part('turret', 'sphere', [0.9, 0.9, 0.9], [x, y + 0.1, z], on));
-    parts.push(part('eye', 'box', [0.36, 0.07, 0.04], [x, y + 0.3, z - 0.42], { material: 'glow', ...on }));
-    for (const dx of [-0.16, 0.16]) guns.push(cannon(parts, [x + dx, axis, z - 0.5], 0.7, 0.05, { mirror: false, rings: 1, pivot: k }));
+    parts.push(part('eye', 'box', [0.36, 0.07, 0.04], [x, y + 0.2, z - 0.43], { material: 'glow', ...on })); // under its barrels
+    for (const dx of [-0.16, 0.16]) guns.push(cannon(parts, [x + dx, axis, z - 0.36], 0.55, 0.05, { mirror: false, rings: 1, pivot: k }));
     pivots.push({ ...GUNBOAT_MOUNT, at: [x, axis, z], guns: [guns.length - 2, guns.length - 1] });
   });
   const engine = nacelle(parts, [W * 0.3, 0, L / 2 + 0.3], 0.45, 0.8, { material: 'dark' });

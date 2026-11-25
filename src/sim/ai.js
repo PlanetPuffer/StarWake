@@ -784,18 +784,36 @@ function shielder(ship, sim) {
   return flyTo(ship, sim, _way, ROLE_STATS.shielder.flight);
 }
 
-/**
- * A gunboat holds station off its quarry's side. While it sees the quarry its domes turn after its lead, wherever its
- * nose points, and inside its range each fires once its next barrel is on it.
- */
-function gunboat(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
+/** A gunboat holds station off its quarry's side; its domes are its guns pass's (see gunboatGuns). */
+function gunboat(ship, sim) {
+  const ai = ship.ai, t = quarry(ship, sim);
   playerFrame(t, ai.axis);
   _way.copy(t.position).addScaledVector(_right, GUNBOAT_SIDE * ai.side);
-  const c = flyTo(ship, sim, _way, ROLE_STATS.gunboat.flight, 2);
-  if (!visible(sim, ship)) return c;
-  const left = track(ship, sim, dt, t);
-  return t.position.distanceTo(f.position) <= GUNBOAT_RANGE && left < ON_AIM ? { ...c, fire: true } : c;
+  return flyTo(ship, sim, _way, ROLE_STATS.gunboat.flight, 2);
+}
+
+/**
+ * A gunboat's domes: while it sees its quarry they turn after its lead, wherever its nose points, and inside its range
+ * it fires once its next barrel is on it.
+ */
+function gunboatGuns(ship, sim, dt) {
+  if (!visible(sim, ship)) return false;
+  const t = quarry(ship, sim), left = track(ship, sim, dt, t);
+  return t.position.distanceTo(ship.flight.position) <= GUNBOAT_RANGE && left < ON_AIM;
+}
+
+/** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's domes. */
+const GUNS = { gunboat: gunboatGuns };
+
+/**
+ * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks
+ * once every ship has flown, just before they fire: so a mount turns on its ship's pose as the shot leaves, and a hull
+ * turning under it takes nothing off its aim. A stunned ship, or one still jumping in, turns nothing and holds fire.
+ */
+export function aiGuns(ship, sim, dt) {
+  const guns = GUNS[ship.role];
+  if (!guns) return null;
+  return ship.stun <= 0 && !arriving(ship) && guns(ship, sim, dt);
 }
 
 /** A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. */

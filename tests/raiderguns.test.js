@@ -1,10 +1,11 @@
 // The raiders' guns on their mounts (see the aimed guns design): the gunboat's domes turn and fire on aim from their
-// twin barrels; the frigate's pods and the dreadnought's tubes launch along themselves and kick; the drone fires
-// from its nose.
+// twin barrels, and the frigate's pods launch along themselves and kick. The dreadnought's tubes are in
+// dreadnought.test.js, the drone's nose in drone.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { ON_AIM, barrel, gunPoint, pivotPoint } from '../src/sim/pivots.js';
+import { ROLE_STATS, leadTarget } from '../src/sim/ai.js';
 import { createSim } from '../src/sim/world.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -91,6 +92,28 @@ test("a bastion's two domes, side by side, each turn on their own about their ow
     const off = barrel(boat, k, new Vector3()).angleTo(toward(pivotPoint(boat, k, new Vector3()), local([0, 2, -8])));
     assert.ok(off < ON_AIM, `dome ${k} ${(off / DEG).toFixed(1)}° off the player`);
   }
+});
+
+test("a gunboat's domes aim on its pose as it fires, so its hull turning under them takes nothing off their aim", () => {
+  const { sim, boat, hold } = boatArena(MONITOR, [60, 40, -160]);
+  let shots = 0, turned = 0, worst = 0;
+  for (let i = 0; i < Math.round(5 / DT); i++) {
+    hold(); // its steering turns it through each step from here
+    const was = boat.flight.quaternion.clone();
+    sim.step(DT, controls(sim));
+    turned = Math.max(turned, boat.flight.quaternion.angleTo(was));
+    for (const ev of sim.drainEvents()) {
+      if (ev.type !== 'shot' || ev.id !== boat.id || i * DT < 1) continue; // its domes have come round by then
+      shots++;
+      const k = ((boat.gunIndex - 1) % boat.plan.guns.length) >> 1, from = pivotPoint(boat, k, new Vector3()), p = sim.player.flight;
+      const rel = p.velocity.clone().sub(boat.flight.velocity), lead = new Vector3();
+      if (!leadTarget(from, p.position, rel, ROLE_STATS.gunboat.boltSpeed ?? sim.tuning.enemyBoltSpeed, lead)) lead.copy(p.position);
+      worst = Math.max(worst, ev.dir.angleTo(toward(from, lead))); // its lead on the player, from where it stands as it fires
+    }
+  }
+  assert.ok(turned > 1 * DEG, `its hull turned at most ${(turned / DEG).toFixed(2)}° a step`);
+  assert.ok(shots >= 6, `${shots} shots`);
+  assert.ok(worst < 0.5 * DEG, `a shot ${(worst / DEG).toFixed(2)}° off its lead`);
 });
 
 test("a gunboat holds fire at a player below its domes' floor", () => {
