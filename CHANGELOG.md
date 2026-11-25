@@ -1277,9 +1277,9 @@ All notable changes to Starwake are recorded here. The format follows
   stall that frame on some systems.
 - **The ringfort's cannon fires from the cap on the side you are heading
   for.** It chose its cap by the side of its middle plane you were on, so
-  diving past close to its core got you a shell from the far cap, dipped as low
-  as it goes, that could pass you by. It now fires from the cap on the side of
-  where it leads you to.
+  diving through that plane close to its core got you a shell from the cap you
+  were leaving, dipped as low as it goes, that could pass you by. It now fires
+  from the cap on the side where it leads you to.
 - **The ovarch's eggs no longer find you through your cloak.** Its clutch was
   thrown at where you were, cloaked or not; it now goes where it last saw you,
   as its acid and its shoals do.
