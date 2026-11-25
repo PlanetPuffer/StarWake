@@ -2881,17 +2881,17 @@ export function createSim({
   }
 
   /**
-   * An enemy's shot from its next gun, along that gun's mount's barrel if it is on one, else along `aim` (a
-   * turret's) or its nose, spread a little: a bolt (at its role's `boltSpeed` and `spread` where it has them), or
-   * with `shot` (its kit primary's) that gun's bolt, slug or pellets (see fireKit). A rail slug spreads as a bolt does
+   * An enemy's shot from its next gun, along that gun's mount's barrel if it is on one, else along its nose, spread a
+   * little: a bolt (at its role's `boltSpeed` and `spread` where it has them), or with `shot` (its kit primary's) that
+   * gun's bolt, slug or pellets (see fireKit). A rail slug spreads as a bolt does
    * (unspread, it never missed); its glint is the warning. A mount that fires is stamped with the time (its kick).
    */
-  function fireEnemy(ship, aim, shot = null) {
+  function fireEnemy(ship, shot = null) {
     const f = ship.flight, g = ship.gunIndex++ % ship.plan.guns.length, k = pivotOf(ship.plan, g);
     muzzle(ship, g, _v);
     const stats = ROLE_STATS[ship.role];
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1);
-    spreadDirection(k >= 0 ? barrel(ship, k, _n) : aim ? _n.copy(aim) : forwardOf(f.quaternion, _n), spread, rng, _n);
+    spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, rng, _n);
     let fired;
     if (shot) fired = fireKit(ship, _v, _n, shot);
     else {
@@ -4850,12 +4850,12 @@ export function createSim({
     sim.enemies.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = kitGun(e);
       if (kit?.glint > 0 && (e.stun > 0 || !visible(sim, e))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible)
-      if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, c.aim, gun); // a rail slug, its glint over
+      if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, gun); // a rail slug, its glint over
       if (trigger(e, c.fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt)) { // a rail's next glint waits for its slug
         if (kit?.primary?.id === 'rail') {
           kit.glint = RAIL_GLINT;
           emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
-        } else fireEnemy(e, c.aim, gun);
+        } else fireEnemy(e, gun);
       }
       if (c.act && e.alive) ACTS[c.act](e, dt);
       if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
