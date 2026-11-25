@@ -1978,8 +1978,9 @@ export function createSim({
     const center = at ?? findSpawnPoint();
     if (!center) return [];
     const fins = [];
+    const cols = Math.min(3, size), rows = Math.ceil(size / 3); // rows of three, 6 apart, centred on `center`
     for (let i = 0; i < size; i++) {
-      const p = center.clone().add(_v.set(((i % 3) - 1) * 6, rng.range(-3, 3), (Math.floor(i / 3) - 0.5) * 6));
+      const p = center.clone().add(_v.set(((i % 3) - (cols - 1) / 2) * 6, rng.range(-3, 3), (Math.floor(i / 3) - (rows - 1) / 2) * 6));
       const fin = addEnemy('needlefin', p, quaternion, look);
       if (mother) {
         const to = clearOf(p, prey, mother.flight.position, mother.radius + fin.radius, new Vector3());
@@ -2617,7 +2618,7 @@ export function createSim({
               kit.empNear = 0;
               kit.empWind = EMP_WIND;
               kitFired(e, EMP_WIND + KIT_GAP); // no other item within KIT_GAP of the pulse
-              emit({ type: 'empWind', id: e.id, pos: e.flight.position.clone(), radius: s.stats.radius, wind: EMP_WIND });
+              emit({ type: 'empWind', id: e.id, radius: s.stats.radius, wind: EMP_WIND });
             }
           }
         } else if (s.id === 'flak') held = able && free && s.charges > 0 && inSight(e, player, FLAK_RANGE, FLAK_CONE);

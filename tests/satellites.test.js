@@ -293,7 +293,7 @@ test("the rocks' view gives a derelict no slot and counts none: every rock insta
 
 test("the satellites' view hides a broken derelict and its light, and each light blinks on its own derelict", async () => {
   const { Matrix4, Quaternion: Q } = await import('three');
-  const { createSatellites } = await import('../src/render/satellites.js');
+  const { BLINK_EVERY, BLINK_ON, BLINK_STAGGER, createSatellites } = await import('../src/render/satellites.js');
   const sim = createSim({ seed: 9, environment: 'wrecks' });
   sim.invincible = true;
   const view = createSatellites(sim);
@@ -306,12 +306,12 @@ test("the satellites' view hides a broken derelict and its light, and each light
   };
   const all = derelicts(sim);
   assert.ok(all.length >= 2, 'too few derelicts to tell their lights apart');
-  // A time at which only derelict `a`'s light is on (each blinks 0.25 s of every 2.4, 0.37 s on per index: satellites.js).
+  // A time at which only derelict `a`'s light is on.
   for (const a of all) {
     let t = null;
     for (let k = 0; k < 2400 && t === null; k++) {
       const at = k * 0.001;
-      const on = (d) => (at + d.index * 0.37) % 2.4 < 0.25;
+      const on = (d) => (at + d.index * BLINK_STAGGER) % BLINK_EVERY < BLINK_ON;
       if (on(a) && all.every((d) => d === a || !on(d))) t = at;
     }
     assert.ok(t !== null, `no time when derelict ${a.index}'s light alone is on`);

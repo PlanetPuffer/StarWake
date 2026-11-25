@@ -7,10 +7,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, emitAlong } from './effects.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { ACID_LOB } from '../sim/ai.js';
+import { MAX_ENEMIES } from '../sim/world.js';
 
 const MAX_BEAMS = 4;
 const MAX_RINGS = 8;
-const MAX_WIND_RINGS = 8; // elites winding up an EMP at once: no more than MAX_ENEMIES fly
 const BEAM_LIFE = 0.35;
 const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) per this many units flown
 const TRACER_SPACING = 2.5; // a flak shell's
@@ -156,7 +156,7 @@ export function createOrdnanceView(scene, effects, max) {
   });
   // An elite's EMP wind-up, drawn each frame it lasts from the elite's own state (see windRing), so it rides on the
   // elite and is gone the frame the wind is called off or the elite dies.
-  const windRings = Array.from({ length: MAX_WIND_RINGS }, () => {
+  const windRings = Array.from({ length: MAX_ENEMIES }, () => { // only an enemy elite winds up, and no more than MAX_ENEMIES fly
     const mesh = new THREE.Mesh(ringGeo, additive(JELLY_RING, 1));
     mesh.name = 'empWindRing';
     mesh.visible = false;

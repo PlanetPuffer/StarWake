@@ -47,7 +47,7 @@ function planDigest(s, kits) {
   return h.toString(16);
 }
 
-test('sectors 1–6 are unchanged: every plan and its lone elites as before the curve (digests from that build), and their kits', () => {
+test('sectors 1–6 are unchanged: every plan and its lone elites as before the curve (digests from that build); their kits as drawn group by group', () => {
   assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, false)), ['a36079af', 'd6e49e78', 'cde9b9e', '699f4591', 'b448d6c9', '64c58920']);
   // Kits are drawn group by group from forks of the kits stream since the backlog fixes (a lone elite shifts no other
   // group's kit), so these come from that build.
