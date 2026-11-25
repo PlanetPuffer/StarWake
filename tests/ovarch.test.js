@@ -132,6 +132,21 @@ test('a covered gland is never hurt: a bolt, a piercing slug and a blast at it a
   assert.equal(ofType(events, 'hit').filter((e) => e.targetId === plate.id).length, 1, 'once');
 });
 
+test('whatever meets a covered gland first still lands on its plate (the plate shrunk inside it, so a blast meets the gland first)', () => {
+  const { sim, boss, plates, glands } = ovarchArena();
+  quiet(boss);
+  const [plate, gland] = [plates[2], glands[2]];
+  plate.radius = 0.01; // a shape no ovarch has: the gland now stands out past its plate
+  const deep = gland.flight.position.clone().addScaledVector(gland.mount.up, -0.9 * gland.radius); // under the gland, past its plate's centre
+  assert.ok(deep.distanceTo(gland.flight.position) < gland.radius && deep.distanceTo(plate.flight.position) > plate.radius, 'the blast meets the gland first');
+  const [p0, g0] = [plate.dmg.hull, gland.dmg.hull];
+  sim.ordnance.spawn({ kind: 'flak', pos: deep, vel: new Vector3(0, 0, -1), damage: 10, blast: 0.5, fuse: 0, life: 0.001, owner: 'player' });
+  const events = steps(sim, 3 * DT);
+  assert.equal(gland.dmg.hull, g0, 'the covered gland was hurt');
+  assert.ok(plate.dmg.hull < p0, 'its plate took nothing');
+  assert.equal(ofType(events, 'hit').filter((e) => e.targetId === gland.id).length, 0);
+});
+
 test("a plate's fall bares its gland, which then takes hits as itself; the plate pays its points", () => {
   const { sim, boss, plates, glands } = ovarchArena();
   quiet(boss);
