@@ -324,3 +324,18 @@ it), and add new deferred findings here in the PR that defers them.
   in sector 5 (both take 2 level-1 seekers there too). Scoring each from its own first sector would read truer.
 - Not checked in play: the new hulls against the owner's own feel, an elite one (about twice the hits) and a shut
   barbshell included.
+
+## Allies, part 4
+
+- A warp before the freighter's jump pays and delivers, but its messages never show: the route screen hides
+  `.message` and `show()` clears the timers. The wallet and carry are right; show the rescue on the route if it reads
+  wrong in play.
+- A raid group refused at `MAX_ENEMIES` is lost (wave groups wait in the queue), and raid spots skip `isClearSpawn`,
+  so a raider could spawn in a rock. Rare; queue the raid with its wave if play shows it.
+- The raid's AI draws come from the sim stream once it spawns (as any enemy's do), so a sector with a call flies
+  differently from its arrival on; only a sector with none is pinned to today's.
+- Wingmen have no keepApart or avoidance against the freighter, so they can fly through it.
+- The left column grows with the freighter's roster line; see the Radar entry on short windows.
+- Tests cover the freighter against bolts and a rammer only; missiles, mines, flak and a nova reach it through the
+  same `foesOf`, untested on it.
+- The spec's body still says 500/100 for the freighter's hull and shield; the Built notes say 220/60.

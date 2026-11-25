@@ -30,7 +30,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { createAudio } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
+import { BOSS_NAMES, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -52,6 +52,7 @@ const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan'
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const SUPPLY_NOTE_DELAY = 1.4; // the boss's consumable is announced between the two
+const RESCUE_NOTE = 2.2;       // a saved freighter's pay is shown this long, then its consumable as long
 const DOME_NOTE_DELAY = 2;   // a dome's message follows its generator's target-down one
 const CHEAT_CREDITS = 1000;
 const WING_SHOT = 0.4; // a wingman's shot sounds as loud as the drone's, close by, and fades with distance
@@ -73,6 +74,7 @@ const DEBUG_KEYS = [
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
   ['Shift+B', 'Call a beacon wing, spending no beacon'],
+  ['Shift+G', 'Bring a distress call now: a freighter and its raid (in a sector, in space)'],
   ['P', 'Frame probe on / off: the worst recent frame, split by part'],
   ['M', 'Sound on / off'],
   ['`', 'Open / close this panel'],
@@ -254,12 +256,16 @@ function route(ev) {
       hud.message(ev.kind === 'consumable' ? supplyText(ev.item, ev.stowed) : ev.kind === 'hull' ? 'HULL PATCHED' : `+${CHIP_CREDITS} CREDITS`, 1.2);
       audio.pickup(ev.kind);
       break;
-    case 'supply': // only the boss's yet, as the sector clears: timed between the clear's line and the gate's
-      after(SUPPLY_NOTE_DELAY, () => {
-        hud.message(supplyText(ev.id, ev.stowed), GATE_NOTE_DELAY - SUPPLY_NOTE_DELAY);
+    case 'supply': { // the boss's, as the sector clears, between the clear's line and the gate's; a freighter's after its pay
+      const boss = ev.from === 'boss';
+      after(boss ? SUPPLY_NOTE_DELAY : RESCUE_NOTE, () => {
+        hud.message(supplyText(ev.id, ev.stowed), boss ? GATE_NOTE_DELAY - SUPPLY_NOTE_DELAY : RESCUE_NOTE);
         audio.pickup('consumable');
       });
       break;
+    }
+    case 'distress': case 'freighterLost': hud.message(distressText(ev), 2.5); break;
+    case 'freighterSafe': hud.message(distressText(ev), RESCUE_NOTE); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'missile': audio.missile(ev.count); break; // one homing on you is warned of for its whole flight (hud.js)
@@ -596,6 +602,12 @@ function debugKey(e) {
     if (!sim.player.alive) return;
     run.assisted = true;
     if (sim.callWing().length) hud.message(consumableText({ type: 'consumable', id: 'beacon', amount: sim.beacon.left }), 1.6);
+    return;
+  }
+  if (e.shiftKey && e.code === 'KeyG') {
+    if (!sim.player.alive) return;
+    run.assisted = true;
+    if (!sim.callDistress()) hud.message(sim.freighter ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE', 1.5);
     return;
   }
   if (e.shiftKey && BOSS_KEYS[e.code]) {

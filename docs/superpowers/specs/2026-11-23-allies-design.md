@@ -480,6 +480,56 @@ Numbers as above unless named here.
   does, once the sector is cleared.
 - *(For PR 2)* The arrival line says "TWO WINGMEN"; an elite patrol will need its own line.
 
+### PR 4: the distress call
+
+Numbers as above unless named here. The rulings in the design stand: it stays a space event; its raid comes only from
+the roles that take a quarry; it may come with any twist, and an ion storm slows the freighter's shield (at the same
+`ION_REGEN` as yours and the wing's).
+
+- *(My call, while building)* **Streams.** The whole call is planned as the sim is built, from
+  `createRng(seed).fork('distress')` (`planDistress` in the new `src/sim/distress.js`): whether, which wave, which side,
+  the freighter's look, the raid's groups and each group's look, and the consumable it gives. No other stream draws
+  for it. Spawning the raid still draws each raider's AI state from the sim's stream, as every spawn does (and a dart
+  pack's mates' placing), so in a sector with a call the sim's later draws move, as a wing's fight moves them. A
+  sector with none plans nothing and is exactly as before: seeds traced on main before the change are pinned.
+- *(My call, while building)* **The raid's size** is counted as a wave's (a gunboat for two) and built by the waves'
+  own planner (`planWave`, its caps and its dart fallback), so it is two to four "wave places", not ships. Its groups
+  are plain: no elites, kits or aces. They arrive 150 behind the freighter on its course, 30 apart across its wake,
+  facing it, and belong to the wave, which does not clear while they fly. Their quarry is held on the freighter until
+  it jumps or dies (`quarryT` Infinity), then they re-pick as any enemy does.
+- *(My call, while building)* **Where it comes out:** 350 off the side the plan names, turned 0°, 25° and 50° toward
+  your nose and tail in turn (then the other side) until the spot is clear and the line it flies for 40 s ends inside
+  the arena and out of the bodies' heat. Its course is straight out from you, round rocks and bodies (the enemies'
+  `avoidance`). It is slow to turn and to speed up, never boosts, and has no guns.
+- *(My call, while building)* **Toughness: a hull of 220 and a shield of 60, not 500 and 100.** With you invincible
+  and ignoring it, at 500 and 100 no raid sank it in 24 tries across sectors 2, 4 and 7; at 220 and 60 about 4 in 10
+  do, the bigger raids (a gunboat or a frigate with company) inside 20–30 s, while two darts leave it nearly whole.
+  So it asks for protecting, and saving it is your work. Its hull grows with the sector at the wing's half rate; its
+  shield does not, as a wingman's does not. The shield recharges at 10/s after 4 s unhurt.
+- *(My call, while building)* **On your side, not in the wing.** The freighter is `sim.freighter`, a ship flagged
+  `wing: true` (your side) and `freighter: true`, never in `sim.wing`: so the enemies' shots, missiles, mines, blasts
+  and rammers hurt it and their quarry may pick it, while the beacon, `MAX_WING`, the wingmen's roster lines and the
+  leg carry never count it. It never crosses a leg (no planet sector has one), but `foldLeg` banks its pay as it does
+  a bounty.
+- *(My call, while building)* **The wingmen's nudge** counts an enemy whose quarry is the freighter at 0.8× its
+  distance: that is how "an enemy shooting it" is read.
+- *(My call, while building)* **The pay** is `rescueFor(n)`, half of `bountyFor(n)`. The run keeps it in its own
+  `rescueCredits` (a warp, a leg, the end, dying included), not in `twistCredits`, and the summary shows it as "From
+  rescues". So when the Allied patrol lands, its cut applies to the sector's own credits only, as the design says.
+- *(My call, while building)* **The jump:** "FREIGHTER SAFE · +N CREDITS" with a warp flash, a hull patch where it
+  was, then its consumable's line ("+1 SCANNER", or "· TO STOCK" with no room) 2.2 s later. The `supply` event now
+  names its source (`from: 'boss'` or `'freighter'`), so `main.js` times each. A warp before its jump pays the same,
+  just before the warp. Lost, it explodes ("FREIGHTER LOST") and pays nothing. Its clock stops once you are
+  destroyed: it never jumps, or pays, for a dead pilot. One freighter at a time: a call while one is out is lost.
+- *(My call, while building)* **On the HUD:** an open azure box of four corners with its hull bar under it, an azure
+  edge arrow at any range, a roster line after the wingmen (FREIGHTER, its hull and shield, its seconds to the jump),
+  and on the radar a square in the ally colour, kept at any range (held in at the rim, faded) as the boss is.
+- *(My call, while building)* The freighter is not added to the encounters: they list what you destroy, and the
+  design names no entry for it. The encounters show builds bare sims with no sector, so it plans no call.
+- *(My call, while building)* The debug key is `Shift+G`: a call now (its own `distress debug` stream, the raid
+  belonging to the wave in flight, or to none between waves), marking the run assisted. Like a planned call it comes
+  only to a sector's space, never to a planet's legs. G is the free letter; F is the consumables key.
+
 ### PR 5: the Wingman drone, redrawn
 
 - The craft is plain data in `src/gen/droneplan.js`: `planDrone()`, one fixed design from the ship kit's `part`

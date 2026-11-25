@@ -201,8 +201,11 @@ function withLoneElite(rng, groups) {
 /** A bounty's ace is the first of these the sector's mix holds: the toughest raider about. */
 export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer']);
 
-/** One wave of `size` from `mix`: a dart pack of up to three, or one of any other role. */
-function planWave(rng, mix, size) {
+/**
+ * One wave of `size` from `mix`: a dart pack of up to three, or one of any other role. A role past its WAVE_CAP, or
+ * heavier than what is left (by WAVE_WEIGHT), becomes a dart pack.
+ */
+export function planWave(rng, mix, size) {
   const groups = [];
   const flown = {};
   for (let left = size; left > 0;) {
@@ -291,6 +294,7 @@ export function createRun(seed, consumables = NONE) {
     twist: null,   // this sector's twist (see twists.js); sector 1 has none
     sectorScore: 0, // the score when this sector began, so its twist's reward counts the whole sector
     twistCredits: 0, // credits twists have paid: rewards of cleared sectors, and bounties
+    rescueCredits: 0, // credits saved freighters have paid (see distress.js)
     consumables: copyCarry(consumables), // carried now, `[{ id, count }]`, a kind only while one is left
     pick: 0,       // the selected one, an index into `consumables`
     took: Object.fromEntries(consumables.map(({ id, count }) => [id, count])), // what the run took from the stock at launch
@@ -319,6 +323,7 @@ export function advanceRun(run, sim, card) {
     twist: card.twist,
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
+    rescueCredits: run.rescueCredits + sim.rescue,
     route: [...run.route, card.index],
     lastPlanet: run.planet ? run.sector : run.lastPlanet,
     leg: 'space',
@@ -359,7 +364,8 @@ export function foldLeg(run, sim, leg) {
     elites: addDefeats(run.elites, sim.elites),
     chips: run.chips + sim.chips,
     stowed: addDefeats(run.stowed, sim.stowed),
-    twistCredits: run.twistCredits + sim.bounty, // a bounty is kept like chips
+    twistCredits: run.twistCredits + sim.bounty, // a bounty is kept like chips…
+    rescueCredits: run.rescueCredits + sim.rescue, // …and so is a saved freighter's pay
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -415,8 +421,8 @@ function bankStock(stock, took, left, stowed) {
 
 /**
  * What the run has earned if it ended now in `sim`'s sector, by source: score ÷ 10 (rounded down), 100 per sector
- * cleared (the one in `sim` too, once cleared), the credit chips, and what twists paid; and `spent`, what the warp
- * shop was paid.
+ * cleared (the one in `sim` too, once cleared), the credit chips, what twists paid, and what saved freighters paid;
+ * and `spent`, what the warp shop was paid.
  */
 function earnings(run, sim) {
   return {
@@ -424,11 +430,12 @@ function earnings(run, sim) {
     fromSectors: SECTOR_CREDITS * (run.sectorsCleared + (sim.cleared ? 1 : 0)),
     fromChips: run.chips + sim.chips,
     fromTwists: run.twistCredits + twistPaid(run, sim),
+    fromRescues: run.rescueCredits + sim.rescue,
     spent: run.spent,
   };
 }
 
-const net = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists - e.spent;
+const net = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + e.fromRescues - e.spent;
 
 /**
  * The credits the run would bank if it ended now in `sim`'s sector: what it has earned (see earnings) less what it
@@ -481,6 +488,6 @@ export function mergeSummary(saved) {
     score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: cleanWhole(saved.fromTwists),
-    spent: n('spent'), assisted: saved.assisted === true,
+    fromRescues: n('fromRescues'), spent: n('spent'), assisted: saved.assisted === true,
   };
 }
