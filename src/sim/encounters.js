@@ -18,8 +18,8 @@ const KNOWN = new Set(ENCOUNTER_IDS);
 /** Whether `id` is one of the encounters (a name every object has, such as `toString`, is not). */
 export const isEncounter = (id) => KNOWN.has(id);
 
-/** The sum of two defeat records; neither is changed. */
-export function addDefeats(a, b) {
+/** The sum of two count records (`{ [id]: count }`: defeats, or stowed consumables); neither is changed. */
+export function addCounts(a, b) {
   const sum = { ...a };
   for (const [id, n] of Object.entries(b)) sum[id] = (sum[id] ?? 0) + n;
   return sum;

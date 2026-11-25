@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addDefeats, isEncounter } from '../src/sim/encounters.js';
+import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addCounts, isEncounter } from '../src/sim/encounters.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
@@ -19,12 +19,12 @@ test('the encounters are 35, in five sections, each once', () => {
   for (const id of ['turret', 'coil', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
 });
 
-test('addDefeats sums two records and changes neither', () => {
+test('addCounts sums two count records and changes neither', () => {
   const a = { dart: 2 }, b = { dart: 1, silo: 3 };
-  assert.deepEqual(addDefeats(a, b), { dart: 3, silo: 3 });
+  assert.deepEqual(addCounts(a, b), { dart: 3, silo: 3 });
   assert.deepEqual(a, { dart: 2 });
   assert.deepEqual(b, { dart: 1, silo: 3 });
-  assert.deepEqual(addDefeats({}, {}), {});
+  assert.deepEqual(addCounts({}, {}), {});
 });
 
 test('an older save starts with nothing defeated, and bad counts are dropped', () => {
