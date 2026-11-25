@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
-import { BIG_RADIUS } from '../src/gen/thrusters.js';
+import { Euler, Quaternion as Q, Vector3 as V } from 'three';
+import { APPENDAGES, BIG_RADIUS } from '../src/gen/thrusters.js';
 
 const SEEDS = Array.from({ length: 12 }, (_, i) => i);
 const near = (a, b) => Math.abs(a - b) < 1e-9;
@@ -16,7 +17,7 @@ test('every design with engines plans thrusters, those without plan none, and th
   for (const role of Object.keys(ROLE_RADIUS)) {
     for (const seed of SEEDS) {
       const plan = planShip(createRng(seed), role), at = `${role} (${plan.design}) seed ${seed}`;
-      const want = plan.engines.length === 0 ? 0 : plan.radius >= BIG_RADIUS ? 10 : 14;
+      const want = plan.engines.length === 0 ? 0 : plan.radius >= BIG_RADIUS ? 12 : 14;
       assert.equal(plan.thrusters.length, want, `${at}: ${plan.thrusters.length} jets`);
       for (const t of plan.thrusters) {
         assert.ok(near(Math.hypot(...t.dir), 1), `${at}: a jet's exhaust is not a unit direction`);
@@ -42,22 +43,50 @@ test("a fighter's jets: a side, top and bottom jet at its nose and its tail, two
   }
 });
 
-test('a big ship plans fewer jets: no wingtip set', () => {
-  const plan = planShip(createRng(1), 'dreadnought');
-  assert.equal(plan.thrusters.length, 10);
-  assert.equal(jets(plan, [0, 0, -1]).length, 2, 'retros');
+test('a big ship plans fewer jets: no top or bottom jet at its tail', () => {
+  for (const role of ['carrier', 'dreadnought']) for (const seed of SEEDS.slice(0, 4)) {
+    const plan = planShip(createRng(seed), role), at = `${role} (${plan.design}) seed ${seed}`;
+    assert.equal(plan.thrusters.length, 12, at);
+    assert.equal(jets(plan, [0, 0, -1]).length, 2, `${at}: retros`);
+    assert.equal(plan.thrusters.filter((t) => t.axis === 2).length, 4, `${at}: wingtip jets`);
+    assert.equal(jets(plan, [0, 1, 0], (p) => p[2] > 0).filter((t) => t.axis !== 2).length, 0, `${at}: a top jet at the tail`);
+  }
+});
+
+/** How far point `p` is from part `part`'s box (its rotation taken in), the nearer of it and its mirror image. */
+function offPart(p, part) {
+  const q = new Q().setFromEuler(new Euler(...part.rot)), inv = q.clone().invert(), h = part.size.map((v) => v / 2);
+  let best = Infinity;
+  for (const m of part.mirror ? [1, -1] : [1]) {
+    const local = new V(p[0] - m * part.pos[0], p[1] - part.pos[1], p[2] - part.pos[2]);
+    if (m < 0) local.x = -local.x; // a mirror image is the part reflected in x
+    local.applyQuaternion(inv);
+    best = Math.min(best, Math.hypot(...[local.x, local.y, local.z].map((v, i) => Math.max(0, Math.abs(v) - h[i]))));
+  }
+  return best;
+}
+
+test('every jet sits on the hull: a turning or braking jet on a body (not a fin, wing or gun), a wingtip jet on its tip', () => {
+  for (const role of Object.keys(ROLE_RADIUS)) for (const seed of SEEDS) {
+    const plan = planShip(createRng(seed), role), at = `${role} (${plan.design}) seed ${seed}`;
+    const bodies = plan.parts.filter((p) => !APPENDAGES.has(p.kind));
+    for (const t of plan.thrusters) {
+      const on = t.axis === 2 ? plan.parts : bodies, off = Math.min(...on.map((p) => offPart(t.at, p)));
+      assert.ok(off <= plan.radius * 0.02, `${at}: the jet at ${t.at.map((v) => v.toFixed(2))} exhausting ${t.dir} floats ${(off / plan.radius).toFixed(3)} R off the hull`);
+    }
+  }
 });
 
 // ---------- what fires them: the flight's own motion over a step ----------
-const { Quaternion, Vector3 } = await import('three');
+const Quaternion = Q, Vector3 = V;
 const { FLIGHT_DEFAULTS: P, createFlightState, stepFlight } = await import('../src/sim/flight.js');
 const { jetLevels, shipMotion } = await import('../src/render/thrusters.js');
 const DT = 1 / 60;
 const FIGHTER = planShip(createRng(2), 'dart');
 const HOLD = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false };
 
-/** A fighter's jet levels over one step of `controls`, after `settle` steps of the same (so a turn is under way). */
-function levelsOver(controls, { settle = 30, setup = () => {} } = {}) {
+/** A ship's jet levels (a fighter's, or `plan`'s) over one step of `controls`, after `settle` steps of the same (so a turn is under way). */
+function levelsOver(controls, { settle = 30, setup = () => {}, plan = FIGHTER } = {}) {
   const s = createFlightState();
   setup(s);
   for (let i = 0; i < settle; i++) stepFlight(s, controls, P, DT);
@@ -65,7 +94,7 @@ function levelsOver(controls, { settle = 30, setup = () => {} } = {}) {
   stepFlight(s, controls, P, DT);
   const omega = new Vector3(), accel = new Vector3();
   shipMotion(q, s.quaternion, v, s.velocity, DT, omega, accel);
-  return jetLevels(FIGHTER.thrusters, FIGHTER.radius, omega, accel, new Float32Array(FIGHTER.thrusters.length));
+  return jetLevels(plan.thrusters, plan.radius, omega, accel, new Float32Array(plan.thrusters.length));
 }
 const fore = (at) => at[2] < 0, aft = (at) => at[2] > 0;
 /** The highest level among the jets exhausting along `dir` where `where` holds. */
@@ -102,6 +131,19 @@ test('a sideways push fires the jets on the far side, at the nose and the tail',
   assert.equal(lit(levels, [1, 0, 0], aft), 0);
 });
 
+test('a turn fires only the jets for its own axis: no retro, and no jet for another axis', () => {
+  const small = Object.keys(ROLE_RADIUS).flatMap((role) => SEEDS.slice(0, 4).map((seed) => planShip(createRng(seed), role)))
+    .filter((p) => p.thrusters.length > 0 && p.radius < BIG_RADIUS);
+  for (const plan of small) for (const [turn, axis] of [['pitch', 0], ['yaw', 1], ['roll', 2]]) {
+    const levels = levelsOver({ ...HOLD, [turn]: 1 }, { plan }), at = `${plan.role} (${plan.design}) ${turn}`;
+    plan.thrusters.forEach((t, k) => {
+      if (levels[k] === 0) return;
+      assert.ok(t.axis === axis || (t.push && t.dir[2] === 0 && axis !== 2), `${at}: the jet at ${t.at.map((v) => v.toFixed(2))} exhausting ${t.dir} fires at ${levels[k].toFixed(2)}`);
+    });
+    assert.ok(Math.max(...levels) > 0.5, `${at}: nothing fires`);
+  }
+});
+
 test('flying straight at a steady speed fires none', () => {
   const levels = levelsOver(HOLD, { settle: 120 });
   assert.deepEqual([...levels], [...levels].map(() => 0));
@@ -120,11 +162,9 @@ const { MAX_JETS, createThrusters, easeLevels } = await import('../src/render/th
 test('the pool never draws more than its maximum, however many ships fire every jet', () => {
   const view = createThrusters(new Group(), 50), pose = new Object3D(), full = new Float32Array(FIGHTER.thrusters.length).fill(1);
   view.begin();
-  let added = 0;
-  for (let i = 0; i < 40; i++) if (view.add(pose, FIGHTER.thrusters, full, i, 0)) added++;
+  for (let i = 0; i < 40; i++) view.add(pose, FIGHTER.thrusters, full, i, 0);
   view.end();
   assert.equal(view.mesh.count, 50);
-  assert.ok(added < 40, 'every ship was taken');
   assert.ok(MAX_JETS >= 100 && MAX_JETS <= 200, `MAX_JETS ${MAX_JETS}`);
   view.dispose();
 });

@@ -237,9 +237,8 @@ test("the player's thrusters fire as it turns and not as it flies straight at a 
   const actors = createActors(sim, root);
   const jets = root.getObjectByName('thrusters');
   assert.ok(jets, 'no thrusters drawn');
-  for (let i = 0; i < 300; i++) step(sim, actors); // up to its cruising speed
+  for (let i = 0; i < 60; i++) step(sim, actors); // flying straight on at its cruising speed
   frame(actors, DT);
-  for (let i = 0; i < 30; i++) frame(actors, DT); // any puff from the climb to speed dies back
   assert.equal(jets.count, 0, 'jets fire in straight, steady flight');
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(sim.player.flight.quaternion);
   for (let i = 0; i < 10; i++) {

@@ -13,7 +13,7 @@ import { breachFactor } from '../sim/breach.js';
 import { FORT_TELL, RELAY_FLASH, SALVO_TELL, TENDER_TELL, cannonGlow } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 import { forwardOf } from '../sim/flight.js';
-import { HYPERSPACE_TIME, arriving } from '../sim/hyperspace.js';
+import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
@@ -151,7 +151,7 @@ const _local = new THREE.Vector3();
 const _ahead = new THREE.Vector3();
 const _inverse = new THREE.Quaternion();
 const _omega = new THREE.Vector3();
-const _accel = new THREE.Vector3();
+const _push = new THREE.Vector3();
 
 /** World point `p` in the frame of a ship's flight state (where the sim had it when the event happened). */
 function toLocal(flight, p) {
@@ -208,34 +208,35 @@ export function createActors(sim, root) {
   /**
    * Ship `entry` while it arrives from hyperspace: drawn back along its heading by slideOffset (a boss's part by its
    * boss's, along the boss's heading, so the boss arrives whole), the streak laid along the way it came (a part lays
-   * none: its boss's covers it).
+   * none: its boss's covers it). Whether it is still drawn sliding in.
    */
   function arrive(entry, alpha) {
     const { ship, mesh } = entry, lead = ship.mount?.host ?? ship;
     const left = entry.prevArrival + (ship.arrival - entry.prevArrival) * alpha, back = slideOffset(left, lead.radius);
     if (back <= 0) {
       entry.streak = null;
-      return;
+      return false;
     }
     mesh.position.addScaledVector(forwardOf(lead.flight.quaternion, _ahead), -back);
-    if (ship.mount) return;
+    if (ship.mount) return true;
     if (entry.streak) entry.carry = effects.arrivalStreak(entry.streak, mesh.position, ship.radius, entry.carry, left / HYPERSPACE_TIME);
     else entry.streak = new THREE.Vector3();
     entry.streak.copy(mesh.position);
+    return true;
   }
 
   /**
    * Ship `entry`'s manoeuvring jets this frame: lit for what its flight did over the sim's last step `stepDt` long
-   * (none while it arrives from hyperspace or is cloaked), eased into puffs over the frame's `dt`, and drawn.
+   * (none while it is drawn `sliding` in from hyperspace, or cloaked), eased into puffs over the frame's `dt`, and drawn.
    */
-  function fireJets(entry, stepDt, dt, time) {
+  function fireJets(entry, sliding, stepDt, dt, time) {
     const { ship, mesh, jets } = entry, f = ship.flight;
-    if (arriving(ship) || ship.cloaked) {
+    if (sliding || ship.cloaked) {
       jets.levels.fill(0);
       return;
     }
-    shipMotion(entry.prevQuat, f.quaternion, jets.prevVel, f.velocity, stepDt, _omega, _accel);
-    jetLevels(ship.plan.thrusters, ship.plan.radius, _omega, _accel, jets.targets);
+    shipMotion(entry.prevQuat, f.quaternion, jets.prevVel, f.velocity, stepDt, _omega, _push);
+    jetLevels(ship.plan.thrusters, ship.plan.radius, _omega, _push, jets.targets);
     easeLevels(jets.levels, jets.targets, dt);
     thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time);
   }
@@ -367,8 +368,8 @@ export function createActors(sim, root) {
         if (!ship.alive) continue;
         mesh.position.lerpVectors(entry.prevPos, ship.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
-        arrive(entry, alpha);
-        if (entry.jets) fireJets(entry, stepDt, dt, time);
+        const sliding = arrive(entry, alpha);
+        if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         mesh.userData.setEngines(ship.flight.throttle, ship.flight.boosting ? 1 : 0);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves

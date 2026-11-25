@@ -4,26 +4,27 @@
 // player's does.
 import * as THREE from 'three';
 
-const SPIN_DEAD = 0.6;  // a turn lights a jet from this speed at the hull (u/s, the turn's rate times the radius)…
+const SPIN_DEAD = 0.6;  // a turn lights its jets from this speed at the hull (u/s, the turn's rate times the radius)…
 const SPIN_FULL = 3;    // …fully from this
-const PUSH_DEAD = 4;    // a push lights a jet from this acceleration (u/s², on a fighter)…
+const PUSH_DEAD = 4;    // a push lights its jets from this acceleration (u/s², on a fighter)…
 const PUSH_FULL = 30;   // …fully from this
 const PUSH_RADIUS = 3;  // a ship bigger than this needs less push to light its jets: by √(this / its radius)
 
 const _dq = new THREE.Quaternion();
 const _inv = new THREE.Quaternion();
 const _f = new THREE.Vector3();
-const _r = new THREE.Vector3();
 const _t = new THREE.Vector3();
 
 /**
  * What a flight did over a step of `dt` from (`prevQuat`, `prevVel`) to (`quat`, `vel`), in the ship's own frame:
- * its angular velocity (rad/s) into `omega` and its acceleration (u/s²) into `accel`. Both zero for no time.
+ * its angular velocity (rad/s) into `omega`, and into `push` (u/s²) its acceleration across the nose (x and y) and
+ * its deceleration, the speed it lost (z, back, as a brake pushes). The engines' push along the nose, and the turn of
+ * the velocity onto it at a steady speed, are not in `push`: no jet does those. Both zero for no time.
  */
-export function shipMotion(prevQuat, quat, prevVel, vel, dt, omega, accel) {
+export function shipMotion(prevQuat, quat, prevVel, vel, dt, omega, push) {
   if (!(dt > 0)) {
     omega.set(0, 0, 0);
-    accel.set(0, 0, 0);
+    push.set(0, 0, 0);
     return;
   }
   _dq.copy(prevQuat).invert().multiply(quat); // the turn on the ship's own axes (the flight turns it on them)
@@ -31,7 +32,8 @@ export function shipMotion(prevQuat, quat, prevVel, vel, dt, omega, accel) {
   const s = Math.hypot(_dq.x, _dq.y, _dq.z), angle = 2 * Math.atan2(s, _dq.w);
   if (s < 1e-12) omega.set(0, 0, 0);
   else omega.set(_dq.x, _dq.y, _dq.z).multiplyScalar(angle / (s * dt));
-  accel.copy(vel).sub(prevVel).divideScalar(dt).applyQuaternion(_inv.copy(quat).invert());
+  push.copy(vel).sub(prevVel).divideScalar(dt).applyQuaternion(_inv.copy(quat).invert());
+  push.z = (prevVel.length() - vel.length()) / dt;
 }
 
 /** `x` ramped from 0 at `dead` to 1 at `full`, keeping its sign (so a jet's turn and push can cancel). */
@@ -39,19 +41,21 @@ const ramp = (x, dead, full) => Math.sign(x) * Math.min(1, Math.max(0, (Math.abs
 
 /**
  * How hard each of `thrusters` (a plan's, on a ship of `radius`) fires, 0–1, for a ship turning at `omega` and
- * accelerating at `accel` (both in its own frame; see shipMotion), into `out`, which is returned. A jet pushes the
- * ship against its exhaust and turns it about its lever: it fires as far as that turn lines up with the ship's (at the
- * speed it gives the hull) plus as far as that push lines up with the ship's, the two ramped, summed and clamped.
+ * pushed by `push` (both in its own frame; see shipMotion), into `out`, which is returned. A jet pushes the ship
+ * against its exhaust and turns it about its lever. It answers only for what it is for: as far as the ship turns about
+ * the jet's own axis the way the jet turns it (at the speed that gives the hull), and, if it pushes, as far as its
+ * push lines up with the ship's; the two ramped, summed and clamped.
  */
-export function jetLevels(thrusters, radius, omega, accel, out) {
-  const push = Math.min(1, Math.sqrt(PUSH_RADIUS / radius));
+export function jetLevels(thrusters, radius, omega, push, out) {
+  const scale = Math.min(1, Math.sqrt(PUSH_RADIUS / radius));
   for (let k = 0; k < thrusters.length; k++) {
-    const { at, dir } = thrusters[k];
+    const { at, dir, axis } = thrusters[k];
     _f.set(-dir[0], -dir[1], -dir[2]);
-    _t.crossVectors(_r.set(at[0], at[1], at[2]), _f);
-    const lever = _t.length();
-    const spin = lever > 1e-9 ? (_t.dot(omega) / lever) * radius : 0;
-    const level = ramp(spin, SPIN_DEAD, SPIN_FULL) + ramp(_f.dot(accel), PUSH_DEAD * push, PUSH_FULL * push);
+    let level = thrusters[k].push ? ramp(_f.dot(push), PUSH_DEAD * scale, PUSH_FULL * scale) : 0;
+    if (axis >= 0) {
+      const lever = _t.set(at[0], at[1], at[2]).cross(_f).getComponent(axis); // the jet's turn about its axis
+      if (lever !== 0) level += ramp(Math.sign(lever) * omega.getComponent(axis) * radius, SPIN_DEAD, SPIN_FULL);
+    }
     out[k] = Math.min(1, Math.max(0, level));
   }
   return out;
@@ -60,7 +64,7 @@ export function jetLevels(thrusters, radius, omega, accel, out) {
 const DECAY = 0.08;     // a jet falls back over this (s), so a short correction reads as a puff
 const FLAME = 4.5;      // a jet at full is this many nozzle widths long
 const LIT = 0.02;       // a jet below this level is not drawn
-export const MAX_JETS = 160; // drawn at most; the player's ship first, so a crowded fight drops the far ships' jets
+export const MAX_JETS = 160; // drawn at most; the player's ship first, then the others as they arrived (the latest dropped first)
 const COLOR = new THREE.Color(1.5, 1.7, 2.1); // a gas jet's cold blue-white, past 1 so the bloom catches it
 
 /** Each of `levels` toward its target in `targets` over `dt`: up to it at once, back down over DECAY. */
@@ -91,8 +95,8 @@ const Z = new THREE.Vector3(0, 0, 1);
 /**
  * The lit jets of every ship under `parent`, in one instanced mesh of at most `max`: one draw, no pass of its own,
  * nothing allocated a frame. Each frame `begin()`, then `add(pose, thrusters, levels, seed, time)` for each ship (its
- * drawn pose, its plan's jets and their levels; `seed` puts its shimmer out of step with the others'), which says
- * whether all its lit jets found room, then `end()`.
+ * drawn pose, its plan's jets and their levels; `seed` puts its shimmer out of step with the others'; once the mesh is
+ * full the rest are dropped), then `end()`.
  */
 export function createThrusters(parent, max = MAX_JETS) {
   const geometry = flameGeometry();
@@ -112,7 +116,7 @@ export function createThrusters(parent, max = MAX_JETS) {
       for (let k = 0; k < thrusters.length; k++) {
         const level = levels[k];
         if (level < LIT) continue;
-        if (n >= max) return false;
+        if (n >= max) return;
         const { at, dir, size } = thrusters[k];
         const shimmer = 0.85 + 0.15 * Math.sin(time * 47 + seed * 1.7 + k * 2.3);
         _q.setFromUnitVectors(Z, _d.set(dir[0], dir[1], dir[2]));
@@ -121,7 +125,6 @@ export function createThrusters(parent, max = MAX_JETS) {
         mesh.setColorAt(n, _c.copy(COLOR).multiplyScalar(0.4 + 0.6 * level));
         n++;
       }
-      return true;
     },
     end() {
       mesh.count = n;
