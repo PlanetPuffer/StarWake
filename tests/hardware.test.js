@@ -7,9 +7,10 @@ import { createRng } from '../src/core/rng.js';
 import { designsOf, planShip } from '../src/gen/shipplan.js';
 import { isHardware } from '../src/gen/hardware.js';
 import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
-import { armedLoadout, startingProgress } from '../src/sim/progress.js';
+import { SHIPS as SHIP_DATA, SHIP_IDS, armedLoadout, startingProgress } from '../src/sim/progress.js';
 
-const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
+const SHIPS = SHIP_IDS;
+const OLD = SHIP_IDS.slice(0, 3); // the three ships from before hardpoints
 
 /** A plan's fingerprint: its parts in any order, its engines, guns and radius. */
 const hash = (p) => createHash('sha256').update(JSON.stringify({
@@ -51,13 +52,13 @@ const TODAY = {
 };
 
 test('with no loadout, a player ship plans exactly as it did before hardpoints', () => {
-  for (const ship of SHIPS) for (let seed = 0; seed < 40; seed++) {
+  for (const ship of OLD) for (let seed = 0; seed < 40; seed++) {
     assert.equal(hash(planShip(createRng(seed), ship)), TODAY[ship][seed], `${ship} seed ${seed}`);
   }
 });
 
 test('a player design gives its guns as hardpoints and no gun parts', () => {
-  const count = { wayfarer: 1, interceptor: 1, gunship: 2 };
+  const count = { wayfarer: 1, interceptor: 1, gunship: 2, tendership: 1, nightjar: 1, mattock: 1 };
   for (const ship of SHIPS) for (let seed = 0; seed < 10; seed++) {
     for (const design of designsOf(ship)) {
       const d = design(createRng(seed));
@@ -73,7 +74,7 @@ const kit = (primary) => ({ ...armedDefault, primary: { id: primary, level: 1 } 
 const barrels = (plan, kind) => plan.parts.filter((p) => p.kind === kind && p.shape === 'cylinder');
 
 test('the pulse blasters are today\'s guns', () => {
-  for (const ship of SHIPS) for (let seed = 0; seed < 10; seed++) {
+  for (const ship of OLD) for (let seed = 0; seed < 10; seed++) {
     const gunsOnly = { primary: { id: 'pulse', level: 1 } }; // no slots open, no shield: the guns alone
     assert.equal(hash(planShip(createRng(seed), ship, null, gunsOnly)), TODAY[ship][seed], `${ship} seed ${seed}`);
   }
@@ -121,14 +122,15 @@ const SECONDARY_IDS = ['seeker', 'penetrator', 'swarm', 'lance', 'flak', 'mines'
 const SHIELD_IDS = ['standard', 'rapid', 'bulwark', 'nova'];
 const MODULE_IDS = ['cloak', 'repair', 'overdrive', 'drone', 'flares'];
 const item = (id) => ({ id, level: 1 });
-/** Every slot open and filled: pulse, seeker · swarm · flak, standard, cloak · repair. */
-const fullKit = () => ({
-  primary: item('pulse'), secondarySlots: 3, secondaries: [item('seeker'), item('swarm'), item('flak')],
-  shield: item('standard'), moduleSlots: 2, modules: [item('cloak'), item('repair')],
+const most = (ship, group) => SHIP_DATA[ship].slots[group][1];
+/** Every slot `ship` can open, open and filled: pulse, seeker · swarm · flak · mines, standard, cloak · repair · overdrive. */
+const fullKit = (ship = 'wayfarer') => ({
+  primary: item('pulse'), secondarySlots: most(ship, 'secondary'), secondaries: ['seeker', 'swarm', 'flak', 'mines'].slice(0, most(ship, 'secondary')).map(item),
+  shield: item('standard'), moduleSlots: most(ship, 'module'), modules: ['cloak', 'repair', 'overdrive'].slice(0, most(ship, 'module')).map(item),
 });
-/** The full kit with one item swapped in at `group`'s `slot` (0-based). */
-function withItem(group, slot, id) {
-  const k = fullKit();
+/** `ship`'s full kit with one item swapped in at `group`'s `slot` (0-based). */
+function withItem(ship, group, slot, id) {
+  const k = fullKit(ship);
   if (group === 'primary') k.primary = item(id);
   else if (group === 'shield') k.shield = item(id);
   else {
@@ -139,18 +141,19 @@ function withItem(group, slot, id) {
   }
   return k;
 }
-/** Every single-item variation of the full kit, as [label, loadout]. */
-const VARIANTS = [
-  ...['pulse', 'scatter', 'rail'].map((id) => [id, withItem('primary', 0, id)]),
-  ...SECONDARY_IDS.flatMap((id) => [0, 1, 2].map((s) => [`${id}@${s + 1}`, withItem('secondary', s, id)])),
-  ...SHIELD_IDS.map((id) => [id, withItem('shield', 0, id)]),
-  ...MODULE_IDS.flatMap((id) => [0, 1].map((s) => [`${id}@${s + 1}`, withItem('module', s, id)])),
+const upTo = (n) => Array.from({ length: n }, (_, k) => k);
+/** Every single-item variation of `ship`'s full kit, in every slot it can open, as [label, loadout]. */
+const variants = (ship) => [
+  ...['pulse', 'scatter', 'rail'].map((id) => [id, withItem(ship, 'primary', 0, id)]),
+  ...SECONDARY_IDS.flatMap((id) => upTo(most(ship, 'secondary')).map((s) => [`${id}@${s + 1}`, withItem(ship, 'secondary', s, id)])),
+  ...SHIELD_IDS.map((id) => [id, withItem(ship, 'shield', 0, id)]),
+  ...MODULE_IDS.flatMap((id) => upTo(most(ship, 'module')).map((s) => [`${id}@${s + 1}`, withItem(ship, 'module', s, id)])),
 ];
 
 test('every item puts its part on its slot', () => {
   for (const ship of SHIPS) {
     const pulse = planShip(createRng(4), ship, null, { primary: item('pulse') });
-    for (const [label, kit] of VARIANTS) {
+    for (const [label, kit] of variants(ship)) {
       const plan = planShip(createRng(4), ship, null, kit);
       const wanted = [
         ...kit.secondaries.map((x, k) => x && ['hw-secondary', x.id, `secondary-${k + 1}`]),
@@ -160,13 +163,13 @@ test('every item puts its part on its slot', () => {
       for (const [kind, id, slot] of wanted) {
         const mine = plan.parts.filter((p) => p.kind === kind && p.item === id && p.slot === slot);
         assert.ok(mine.length > 0, `${ship} ${label}: no part for ${id} in ${slot}`);
-        if (kind === 'hw-module') {
+        if (kind === 'hw-module' && slot !== 'module-3') { // module 1 to the left, 2 to the right; a third sits on the centre line
           for (const p of mine) assert.ok(slot === 'module-1' ? p.pos[0] < 0 : p.pos[0] > 0, `${ship} ${label}: ${id} on the wrong side`);
         }
       }
       // Slot 2 sits on top of the ship and slots 1 and 3 hang underneath: compare with the hull's own middle.
       const hullMid = pulse.parts.find((p) => p.kind === 'hull').pos[1];
-      for (const [slot, below] of [['secondary-1', true], ['secondary-2', false], ['secondary-3', true]]) {
+      for (const [slot, below] of [['secondary-1', true], ['secondary-2', false], ['secondary-3', true], ['secondary-4', false]]) {
         const mine = plan.parts.filter((p) => p.slot === slot);
         if (!mine.length) continue;
         const centre = mine.reduce((a, p) => a + p.pos[1], 0) / mine.length;
@@ -196,7 +199,7 @@ function toSegment(p, a, b) {
 }
 
 test('hardware stays on the ship: inside its radius, clear of the exhausts and the lines of fire', () => {
-  for (const ship of SHIPS) for (let seed = 0; seed < 6; seed++) for (const [label, kit] of VARIANTS) {
+  for (const ship of SHIPS) for (let seed = 0; seed < 6; seed++) for (const [label, kit] of variants(ship)) {
     const plan = planShip(createRng(seed), ship, null, kit);
     const where = `${ship} seed ${seed} ${label}`;
     const sides = (p) => (p.mirror ? [p.pos, [-p.pos[0], p.pos[1], p.pos[2]]] : [p.pos]);
@@ -228,8 +231,8 @@ const overlaps = (a, b) => [0, 1, 2].every((k) => a[0][k] < b[1][k] - 1e-6 && b[
 
 test("no slot's hardware cuts into another slot's", () => {
   // Every variation under every shield: a shield reaches round the hull, past the other slots.
-  const kits = SHIELD_IDS.flatMap((shield) => VARIANTS.map(([label, kit]) => [`${label} + ${shield}`, { ...kit, shield: item(shield) }]));
-  for (const ship of SHIPS) for (const seed of [0, 3, 7]) for (const [label, kit] of kits) {
+  const kits = (ship) => SHIELD_IDS.flatMap((shield) => variants(ship).map(([label, kit]) => [`${label} + ${shield}`, { ...kit, shield: item(shield) }]));
+  for (const ship of SHIPS) for (const seed of [0, 3, 7]) for (const [label, kit] of kits(ship)) {
     const parts = planShip(createRng(seed), ship, null, kit).parts.filter((p) => p.slot);
     for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
       const a = parts[i], b = parts[j];
@@ -242,7 +245,7 @@ test("no slot's hardware cuts into another slot's", () => {
 
 test('no hardware floats: every part touches the ship', async () => {
   const { looseParts } = await import('./shipkit.js');
-  for (const ship of SHIPS) for (const seed of [0, 1]) for (const [label, kit] of VARIANTS) {
+  for (const ship of SHIPS) for (const seed of [0, 1]) for (const [label, kit] of variants(ship)) {
     const loose = looseParts(planShip(createRng(seed), ship, null, kit));
     assert.deepEqual(loose, [], `${ship} seed ${seed} ${label}: ${[...new Set(loose)]} float free`);
   }
@@ -268,7 +271,7 @@ test('an id that names a built-in property of every object is unknown, as any ot
 });
 
 test('hardware is deterministic', () => {
-  for (const ship of SHIPS) assert.deepEqual(planShip(createRng(9), ship, null, fullKit()), planShip(createRng(9), ship, null, fullKit()));
+  for (const ship of SHIPS) assert.deepEqual(planShip(createRng(9), ship, null, fullKit(ship)), planShip(createRng(9), ship, null, fullKit(ship)));
 });
 
 test('enemies ignore a loadout', () => {

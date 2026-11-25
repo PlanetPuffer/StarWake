@@ -296,3 +296,13 @@ it), and add new deferred findings here in the PR that defers them.
 - At desktop sizes the corner sound toggle (`#btn-sound`, top right) sits across the hangar dock frame's top-right
   border (at 1000×640 the frame starts at 16 px, the button at 12 px). Cosmetic; the button could drop inside the
   frame in the hangar, or the dock could leave its top-right corner to it.
+
+## Ships, part 2
+
+- A wingman's ground pull-up (`pullUp` in `ai.js`) misses steep rocky spires: escorting you 25 over a rocky surface,
+  wingmen dip under `LOW_CLEARANCE` on 6 of seeds 1 to 14, and some touch the ground, whichever of the six ships they
+  fly (the Wayfarer included). It predicts a straight line along the velocity while the escort steering bends the
+  path down, and reacts only once the predicted gap is under the clearance, too late to climb a spire. The clearance
+  test in `tests/wing.test.js` passed on seeds 4 to 7 only because of which ships the three-way draw picked; it now
+  runs seeds 6, 7, 10 and 11. The fix belongs in `pullUp`: check the path the steering will fly, or allow for the
+  climb a ship can make in the time it has.

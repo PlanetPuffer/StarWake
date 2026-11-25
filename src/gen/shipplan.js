@@ -1,6 +1,6 @@
 // Parts-based ship designs as plain data, built from a kit of parts: bevelled hulls, outline plates (wings,
 // fins), tapered fuselages, gun barrels with shrouds and cooling rings, engine nacelles with glowing nozzles.
-// The player's three ships are worn and lopsided (a radiator on one side, an antenna on the other, patch
+// The player's six ships are worn and lopsided (a radiator on one side, an antenna on the other, patch
 // panels, bolt-on boxes); the enemies are clean and mirrored, with glowing sensor eyes, and each enemy role
 // has several designs. Proportions come from the rng, then the whole design is scaled so its bounding
 // radius lands inside the role's range.
@@ -287,6 +287,176 @@ function gunshipDesign(r) {
         const x = podX + 0.14, z = podZ + podL * 0.3;
         return { at: [side * x, topAt(podCan, x, z) - SINK, z], dir: 1 };
       }),
+    },
+  };
+}
+
+/**
+ * The Tender: a tall, blunt work hull with a crane boom on its deck, a fuel tank on a strut either side, twin rear
+ * engines, and housings for three modules: one on each tank and one on the deck.
+ */
+function tendershipDesign(r) {
+  const len = r.range(4.8, 5.6), w = r.range(1.7, 2.0), h = r.range(1.5, 1.8);
+  const tankR = r.range(0.42, 0.52), tankL = r.range(2.4, 2.9), tankX = w * 0.5 + tankR + r.range(0.6, 0.8);
+  const tankY = -h * 0.15, tankZ = len * 0.05;
+  const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.85, 0.7] });
+  const deck = part('deck', 'chamfer', [w * 0.86, 0.14, len * 0.56], [0, h * 0.5, len * 0.14], { material: 'accent' });
+  const strut = part('wing', 'chamfer', [tankX - w * 0.45, 0.28, r.range(1.1, 1.4)], [(tankX + w * 0.45) / 2, tankY, tankZ], { mirror: true });
+  const tank = part('tank', 'cylinder', [tankR * 2, tankR * 2, tankL], [tankX, tankY, tankZ], { mirror: true, taper: [0.9, 0.9] });
+  const parts = [
+    hull,
+    deck,
+    part('cockpit', 'chamfer', [w * 0.5, h * 0.26, len * 0.2], [0, h * 0.5, -len * 0.3], { material: 'glass', taper: [0.8, 0.6] }),
+    part('cockpit', 'chamfer', [w * 0.54, 0.06, 0.06], [0, h * 0.5 + h * 0.13, -len * 0.26], { material: 'dark' }),
+    strut,
+    tank,
+    part('tank', 'sphere', [tankR * 1.8, tankR * 1.8, tankR * 1.2], [tankX, tankY, tankZ - tankL / 2], { mirror: true }),
+    part('tank', 'ring', [tankR * 2.06, tankR * 2.06, tankR * 0.25], [tankX, tankY, tankZ], { mirror: true, material: 'dark' }),
+  ];
+  // The crane on one side of the deck: a mast and its boom reaching forward and out.
+  const s = r.chance(0.5) ? 1 : -1;
+  const craneX = s * w * 0.32, craneZ = len * 0.02, mast = r.range(0.6, 0.8), deckTop = topAt(deck, 0, craneZ) - SINK;
+  parts.push(part('boom', 'chamfer', [0.12, mast, 0.12], [craneX, deckTop + mast / 2, craneZ], { material: 'dark' }));
+  const boom = r.range(1.1, 1.4), lift = 0.35;
+  parts.push(part('boom', 'chamfer', [0.09, 0.09, boom], [craneX, deckTop + mast - 0.04 + (boom / 2) * Math.sin(lift), craneZ - (boom / 2) * Math.cos(lift)], { rot: [lift, 0, 0], material: 'accent' })); // its back end on the mast's top
+  const rear = nacelle(parts, [w * 0.3, 0, len * 0.5], 0.46, 1.0, { material: 'dark', ring: 'accent' });
+  const chin = { at: [w * 0.3, -h * 0.3, -len * 0.48], len: 1.1, r: 0.075, rings: 2 }; // under the nose, its shroud on the hull
+  lopsided(r, parts, hull, s, {
+    finAt: [w * 0.38, len * 0.36],
+    antennaAt: [w * 0.3, -len * 0.14],
+    patches: [
+      sidePanel('patch', hull, -s, r.range(-h * 0.2, h * 0.1), r.range(-len * 0.2, len * 0.2), h * 0.45, r.range(0.8, 1.2), { material: 'patch' }),
+      part('patch', 'chamfer', [tankR * 0.9, 0.04, r.range(0.6, 0.9)], [s * tankX, topAt(tank, tankX, tankZ - tankL * 0.1) - 0.01, tankZ - tankL * 0.1], { material: 'patch' }),
+    ],
+  });
+  greebles(r, parts, r.int(8, 13), hull, (q) => [q.range(-w * 0.38, w * 0.38), q.range(-len * 0.45, -len * 0.16)]);
+  const modZ = tankZ + tankL * 0.28, modX = tankX + 0.1;
+  return {
+    design: 'tendership', parts,
+    engines: pair(...rear),
+    hardpoints: {
+      guns: [chin], unit: 1.15,
+      secondary: [
+        { at: [(w * 0.5 + tankX - tankR) / 2, tankY - 0.14 + SINK, tankZ], mirror: true, dir: -1 }, // under the struts
+        { at: [0, topAt(deck, 0, -len * 0.06) - SINK, -len * 0.06], dir: 1 },
+      ],
+      shield: {
+        tip: [tankX, topAt(tank, tankX, tankZ - tankL * 0.3) - SINK, tankZ - tankL * 0.3],
+        edge: [[w * 0.55, tankY + 0.14 - SINK, tankZ - strut.size[2] / 2 + 0.12], [tankX - tankR - 0.05, tankY + 0.14 - SINK, tankZ - strut.size[2] / 2 + 0.12]],
+        flank: flankAt(hull, -len * 0.18, h * 0.05, h * 0.4, len * 0.24),
+        collar: collarAt(hull, len * 0.42),
+      },
+      module: [
+        ...[-1, 1].map((side) => ({ at: [side * modX, topAt(tank, modX, modZ) - SINK, modZ], dir: 1 })),
+        { at: [0, topAt(deck, 0, len * 0.25) - SINK, len * 0.25], dir: 1 }, // the third, on the deck
+      ],
+    },
+  };
+}
+
+/** The Nightjar: a flat flying wing with a serrated trailing edge, engines buried in the wing and a slit canopy. */
+function nightjarDesign(r) {
+  const len = r.range(4.2, 4.8), w = r.range(1.1, 1.3), h = r.range(0.45, 0.55);
+  const span = r.range(2.6, 3.0), sweep = r.range(0.55, 0.75), teeth = r.int(3, 4);
+  const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.3, 0.5] });
+  const parts = [
+    hull,
+    part('cockpit', 'chamfer', [w * 0.42, 0.07, len * 0.24], [0, topAt(hull, 0, -len * 0.16) - SINK + 0.035, -len * 0.16], { material: 'glass', taper: [0.5, 1] }), // a slit on the hull's top
+  ];
+  const root = w * 0.42, lead = [root, -len * 0.3], tip = [root + span, lead[1] + span * sweep];
+  const tipTrail = [tip[0], tip[1] + 0.45], rootTrail = [root, len * 0.46];
+  // The trailing edge runs from the tip back to the root in a saw of `teeth` notches.
+  const saw = [];
+  for (let k = 1; k < teeth * 2; k++) {
+    const t = k / (teeth * 2), x = tipTrail[0] + (rootTrail[0] - tipTrail[0]) * t, z = tipTrail[1] + (rootTrail[1] - tipTrail[1]) * t;
+    saw.push([x, k % 2 ? z - 0.3 : z]);
+  }
+  const wingY = -h * 0.05;
+  parts.push(plate('wing', [lead, tip, tipTrail, ...saw, rootTrail], 0.14, wingY, { mirror: true }));
+  parts.push(fin('fin', [[0, 0], [0.4, 0.3], [0.4, 0.55], [0, 0.7]], 0.05, [tip[0] - 0.12, wingY + 0.07 - SINK, tip[1] - 0.05], 0.2, { mirror: true, material: 'accent' }));
+  const engineX = root + 0.42, engineZ = len * 0.3;
+  const engine = nacelle(parts, [engineX, wingY, engineZ], 0.26, 1.3, { material: 'dark' });
+  const gunZ = zAt(lead, tip, root + 0.7) - 0.35;
+  const gun = { at: [root + 0.7, wingY - 0.02, gunZ], len: 1.3, r: 0.055, rings: 2 };
+  const s = r.chance(0.5) ? 1 : -1;
+  lopsided(r, parts, hull, s, {
+    finAt: [w * 0.1, len * 0.2],
+    antennaAt: [w * 0.12, len * 0.05],
+    patches: [part('patch', 'chamfer', [r.range(0.35, 0.55), 0.04, r.range(0.4, 0.6)], [s * r.range(root + span * 0.45, root + span * 0.65), wingY + 0.07, r.range(len * 0.05, len * 0.2)], { material: 'patch' })],
+  });
+  greebles(r, parts, r.int(6, 10), hull, (q) => [q.range(-w * 0.12, w * 0.12), q.range(len * 0.05, len * 0.4)]);
+  const under = wingY - 0.07 + SINK, over = wingY + 0.07 - SINK; // the wing plate is 0.14 thick
+  const mid = (x) => (zAt(lead, tip, x) + zAt(rootTrail, tipTrail, x)) / 2;
+  const edge = (t) => { const x = root + span * t; return [x, over, zAt(lead, tip, x) + 0.12]; };
+  const s1 = root + span * 0.62, tipX = root + span * 0.82, modX = root + span * 0.4, modZ = mid(modX) + 0.1;
+  return {
+    design: 'nightjar', parts,
+    engines: pair(...engine),
+    hardpoints: {
+      guns: [gun], unit: 0.85,
+      secondary: [
+        { at: [s1, under, mid(s1)], mirror: true, dir: -1 },
+        { at: [0, topAt(hull, 0, len * 0.12) - SINK, len * 0.12], dir: 1 },
+      ],
+      shield: { tip: [tipX, over, mid(tipX)], edge: [edge(0.2), edge(0.7)], flank: flankAt(hull, -len * 0.05, 0, h * 0.5, len * 0.14), collar: collarAt(hull, len * 0.34) },
+      module: [-1, 1].map((side) => ({ at: [side * modX, over, modZ], dir: 1 })),
+    },
+  };
+}
+
+/**
+ * The Mattock: a long blunt-nosed hull with box missile racks down both flanks, two heavy engines, chin guns, and
+ * four secondary hardpoints (two on its back, the racks' undersides and its belly) and one module.
+ */
+function mattockDesign(r) {
+  const len = r.range(7.2, 8.2), w = r.range(1.5, 1.8), h = r.range(1.1, 1.3);
+  const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.75, 0.7] });
+  const rackW = r.range(0.5, 0.6), rackX = w * 0.5 + rackW * 0.5 - 0.04, rackZ = -len * 0.02;
+  const rack = part('rack', 'chamfer', [rackW, h * 0.6, len * 0.52], [rackX, -h * 0.05, rackZ], { mirror: true, material: 'accent' });
+  const parts = [
+    hull,
+    rack,
+    part('cockpit', 'sphere', [w * 0.56, h * 0.5, len * 0.18], [0, h * 0.44, -len * 0.33], { material: 'glass' }),
+    part('cockpit', 'chamfer', [0.05, 0.05, len * 0.16], [0, h * 0.68, -len * 0.33], { material: 'dark' }),
+    part('nose', 'chamfer', [w * 0.8, h * 0.5, 0.3], [0, -h * 0.08, -len * 0.5], { material: 'dark' }),
+  ];
+  // The racks' tube mouths, a row of dark discs on each rack's front.
+  const mouths = r.int(3, 4), front = rackZ - rack.size[2] / 2;
+  for (let k = 0; k < mouths; k++) {
+    const y = rack.pos[1] - rack.size[1] * 0.3 + (k * rack.size[1] * 0.6) / Math.max(1, mouths - 1);
+    parts.push(part('rack', 'cylinder', [rackW * 0.36, rackW * 0.36, 0.08], [rackX, y, front - 0.02], { mirror: true, material: 'dark' }));
+  }
+  const engine = nacelle(parts, [w * 0.32, 0, len * 0.5], 0.55, 1.5, { material: 'dark', ring: 'accent' });
+  const chin = { at: [w * 0.28, -h * 0.3, -len * 0.47], len: 1.3, r: 0.085, rings: 2 }; // under the nose, its shroud on the hull
+  const s = r.chance(0.5) ? 1 : -1;
+  lopsided(r, parts, hull, s, {
+    finAt: [w * 0.3, len * 0.36],
+    antennaAt: [w * 0.25, -len * 0.22],
+    patches: [
+      sidePanel('patch', rack, -s, r.range(-h * 0.1, h * 0.1), r.range(-len * 0.1, len * 0.1), h * 0.35, r.range(0.8, 1.3), { material: 'patch' }),
+      topPanel('patch', hull, r.range(-0.2, 0.2), r.range(len * 0.3, len * 0.4), r.range(0.4, 0.6), 0.6, { material: 'patch' }),
+    ],
+  });
+  greebles(r, parts, r.int(10, 15), hull, (q) => [q.range(-w * 0.32, w * 0.32), q.range(len * 0.3, len * 0.45)]);
+  const rackBottom = rack.pos[1] - rack.size[1] / 2, modZ = len * 0.16;
+  return {
+    design: 'mattock', parts,
+    engines: pair(...engine),
+    hardpoints: {
+      guns: [chin], unit: 1.2,
+      secondary: [
+        { at: [rackX, rackBottom + SINK, -len * 0.08], mirror: true, dir: -1 }, // under the racks
+        { at: [0, topAt(hull, 0, -len * 0.14) - SINK, -len * 0.14], dir: 1 },
+        { at: [0, -halfAt(hull, len * 0.1)[1] + SINK, len * 0.1], dir: -1 },
+        { at: [0, topAt(hull, 0, len * 0.18) - SINK, len * 0.18], dir: 1 },
+      ],
+      shield: {
+        tip: [rackX, topAt(rack, rackX, -len * 0.17) - SINK, -len * 0.17],
+        edge: [[rackX, topAt(rack, rackX, -len * 0.22) - SINK, -len * 0.22], [rackX, topAt(rack, rackX, len * 0.04) - SINK, len * 0.04]],
+        flank: { ...flankAt(rack, len * 0.05, -h * 0.05, h * 0.4, len * 0.2), at: [rackX + halfAt(rack, len * 0.05)[0] - 0.01, -h * 0.05, len * 0.05] }, // on the rack's outer face
+        collar: collarAt(hull, len * 0.38),
+      },
+      module: [{ at: [-rackX, topAt(rack, rackX, modZ) - SINK, modZ], dir: 1 }], // on the left rack
     },
   };
 }
@@ -1517,6 +1687,7 @@ export const designsOf = (role) => DESIGNS[role];
 
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
+  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign],
   dart: [arrowheadDart, needleDart, crescentDart],
   strafer: [bladeStrafer, twinBoomStrafer, ringWingStrafer],
   rammer: [spikeBallRammer, wedgeRammer],
