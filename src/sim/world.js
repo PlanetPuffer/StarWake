@@ -25,6 +25,7 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, cutPlan, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
+import { reflectBolt } from './reflect.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
@@ -110,6 +111,7 @@ export const POINTS = Object.freeze({
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, ringfort: 3000, pylon: 250, ovarch: 3500, plate: 150, gland: 250,
   ironmaw: 4500, capacitor: 200, pulser: 100,
   maelstrom: 3200, clamp: 250,
+  reflector: 200,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -433,6 +435,7 @@ const _nose = new Vector3(); // a wingman's nose, as its swarm paints along it
 const _pattern = [];
 const _prevPos = new Vector3();
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
+const _at = new Vector3(), _bounce = new Vector3(); // where a reflected shot turns, and its way back
 const _hostile = []; // the enemy missiles, mines, eggs and globs live this step, which the player's bolts can shoot
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
@@ -605,6 +608,7 @@ export function createSim({
   const salvageRng = createRng(seed).fork('salvage');
   const supplyRng = createRng(seed).fork('supply drops'); // consumable drops, drawn after the drops they join, so they shift none
   const aceRng = createRng(seed).fork('ace');
+  const reflectRng = createRng(seed).fork('reflect'); // a reflected shot's stray, so a mirror shifts no other draw
   const wingRng = createRng(seed).fork('wing'); // the wing's arrivals and its pilots' choices, so a wing shifts no other draw
   const wingKitRng = createRng(seed).fork('wing kits'); // elite wingmen's kits, so a kit shifts no plain wingman's draw
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
@@ -4193,6 +4197,15 @@ export function createSim({
         _v.copy(b.prev).lerp(b.pos, _hitTs[i]);
         _w.copy(b.prev).sub(ship.flight.position).normalize();
         if (b.hits.includes(oneBody(ship).id)) continue; // a nearer part of this body took the hit
+        const mirror = b.owner === 'enemy' ? null : ROLE_STATS[ship.role]?.reflect;
+        if (mirror) { // turned back the way it came (see reflect.js), the mirror taking its share
+          _at.copy(_v);
+          spreadDirection(_bounce.copy(b.vel).normalize().negate(), mirror.spread, reflectRng, _bounce);
+          hurt(ship, b.damage * mirror.takes, _at, _w, credit(b.owner), b.damageKind, b.source);
+          reflectBolt(b, _at, _bounce, mirror, ship.id);
+          _hitShips.fill(null, 0, n);
+          return;
+        }
         b.hits.push(oneBody(ship).id);
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on

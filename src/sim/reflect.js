@@ -1,0 +1,25 @@
+// A reflector, as a part any ship can carry by data: a role whose ROLE_STATS has `reflect` turns your side's unguided
+// shots (the projectile pool's bolts, pellets and slugs, yours and the wing's) back as they meet it. Its rule:
+// `takes` (the share of the shot's damage it takes itself, as a hit), `damage` (the share the shot carries back),
+// `spread` (degrees the return strays from straight back) and `life` (seconds the return flies). Missiles, mines,
+// flak, blasts and the lance are not unguided shots: they hurt it as any ship. Pure: the world finds the hit, hurts
+// the reflector and picks the return's direction (see collideBolts).
+
+/**
+ * Turn pool slot `bolt` at `at` onto unit direction `dir` at its own speed, as an enemy shot from ship `source` under
+ * `rule`: its damage `rule.damage` of what it was and untyped (every hit on your side is), one ship left to hit and
+ * none hit yet, `rule.life` seconds to fly. Its look (`kind`) stays.
+ */
+export function reflectBolt(bolt, at, dir, rule, source) {
+  const speed = bolt.vel.length();
+  bolt.pos.copy(at);
+  bolt.prev.copy(at);
+  bolt.vel.copy(dir).multiplyScalar(speed);
+  bolt.owner = 'enemy';
+  bolt.damage *= rule.damage;
+  bolt.damageKind = null;
+  bolt.pierce = 1;
+  bolt.hits.length = 0;
+  bolt.source = source;
+  bolt.life = rule.life;
+}

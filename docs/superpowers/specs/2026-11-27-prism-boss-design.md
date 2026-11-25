@@ -188,7 +188,7 @@ Each is data on whoever carries it; the Prism is the first to carry all three.
 - **Mirror plates:** three reflectors, one on each of its three front facets (facing −Z and 60° to either side),
   covering the middle 70% of the facet's height and 85% of its width. Its three back facets, its points and the
   edges between facets are bare. Each plate: hull 180, no shield, class `armoured`, `reflect: { takes: 0.25,
-  damage: 0.75, spread: 2, life: 1.6 }`, points 200. *(My call)*
+  damage: 0.75, spread: 0.5, life: 1.6 }`, points 200. *(My call)*
   - So spraying at its face sends a quarter of the damage into the mirrors and three quarters of it back along the
     line it came. Missiles and blasts break the plates; so does the lance; so, slowly, do bolts.
   - None is a guard: breaking one opens that facet, it doesn't tear into the body. *(My call)*

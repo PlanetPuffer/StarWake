@@ -23,6 +23,7 @@ export const ROLE_RADIUS = {
   ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4],
   ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], // the biggest boss, twice the ringfort
   maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
+  reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
@@ -2034,6 +2035,27 @@ function clampDesign(r) {
   return { design: vice ? 'vice' : 'lattice', parts, engines: [], guns: [] };
 }
 
+/**
+ * A reflector (a mirror plate), its face (+Y) out from what it is mounted on, its width along X and its height along Z:
+ * a pale mirror on a dark backing, its top and bottom edges lit (a pane), or a mirror set in a frame with a light at
+ * each corner (framed). Its hit shape is one flat box round it.
+ */
+function reflectorDesign(r) {
+  const framed = r.chance(0.5);
+  const W = 2, H = 2.6;
+  const parts = [part('backing', 'chamfer', [W * 0.92, 0.14, H * 0.92], [0, -0.08, 0], { material: 'dark' })];
+  if (framed) {
+    parts.push(part('mirror', 'box', [W * 0.9, 0.08, H * 0.9], [0, 0, 0], { material: 'accent' }));
+    parts.push(part('frame', 'chamfer', [0.16, 0.18, H], [W / 2 - 0.08, 0.02, 0], { mirror: true }));
+    for (const z of [-1, 1]) parts.push(part('frame', 'chamfer', [W, 0.18, 0.16], [0, 0.02, z * (H / 2 - 0.08)]));
+    for (const z of [-1, 1]) parts.push(spot(0.14, [W / 2 - 0.08, 0.12, z * (H / 2 - 0.08)], { mirror: true }));
+  } else {
+    parts.push(part('mirror', 'chamfer', [W, 0.1, H], [0, 0, 0], { material: 'accent' }));
+    for (const z of [-1, 1]) parts.push(part('edge', 'box', [W * 0.94, 0.03, 0.06], [0, 0.06, z * (H / 2 - 0.04)], { material: 'glow' }));
+  }
+  return { design: framed ? 'framed' : 'pane', parts, engines: [], guns: [], boxes: [[0, -0.02, 0, W / 2 + 0.02, 0.12, H / 2 + 0.02]] };
+}
+
 /** A needlefin: a slim silver body, a tall dorsal fin and two swept side fins. (A shoal's fins draw instanced from it; see render/needlefins.js.) */
 function needlefinDesign(r) {
   const L = r.range(2.6, 3.0);
@@ -2221,6 +2243,7 @@ const DESIGNS = {
   ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
   ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign],
   maelstrom: [maelstromDesign], clamp: [clampDesign],
+  reflector: [reflectorDesign],
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
