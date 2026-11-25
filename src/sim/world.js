@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
-import { pickPalette } from '../gen/palettes.js';
+import { factionOf, pickPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { isEncounter } from './encounters.js';
@@ -1977,7 +1977,7 @@ export function createSim({
     const tough = sim.difficulty.hull;
     const looks = createRng(look);
     const shipPlan = planShip(looks, role);
-    const palette = pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role);
+    const palette = pickPalette(looks, factionOf(role, isCreature(role)), role);
     if (stats.disguised) palette.rock = plan.material;
     const enemy = makeShip(role, shipPlan, palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate }), pos, heading);
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
