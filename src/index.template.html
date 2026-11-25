@@ -342,12 +342,27 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .bar-most { box-sizing: border-box; border: 1px solid var(--accent-dim); }
 .bar-base { background: var(--accent-dim); }
 .bar-now { background: var(--accent); }
+.bar-cut { box-sizing: border-box; border: 1px dashed var(--danger); opacity: 0.7; } /* what a perk takes off the base */
 .bar-next { width: 0; background: var(--ink); }
 .sheet-bar > .bar-mean { top: -3px; bottom: -3px; width: 1px; background: var(--ink); opacity: 0.6; }
 /* The Loadout tab's band: the flown ship's name, role and trait chips over its bars, two rows of four, no outlines. */
 .dock-band { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
 .dock-band .sheet-rows { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 16px; margin-top: 10px; }
 .dock-band .sheet-row { grid-template-columns: 66px minmax(0, 1fr) 36px; }
+/* The viewed ship's mastery: its bar toward the next rank, then each rank's two perks as toggles. */
+.mastery { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--accent-dim); }
+.mastery-head { font: 600 11px var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.mastery-bar { position: relative; height: 6px; margin-top: 6px; border: 1px solid var(--accent-dim); }
+.mastery-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--accent); }
+.mastery-text { margin-top: 4px; font: 500 11px var(--font-mono); color: var(--hud-dim); }
+.mastery-rank { margin-top: 8px; }
+.mastery-rank-name { font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud-dim); }
+.mastery-perks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+.mastery-perk { display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; text-align: left; color: var(--ink); background: none; border: 1px solid var(--accent-dim); cursor: pointer; }
+.mastery-perk[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); }
+.mastery-perk:disabled { opacity: 0.45; cursor: default; }
+.perk-name { font: 600 11px var(--font-mono); color: var(--accent); }
+.perk-rule { font: 400 10px/1.4 var(--font-mono); color: var(--hud-dim); }
 .sheet-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .sheet-chip { position: relative; padding: 3px 8px; font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); cursor: help; }
 .sheet-chip:hover::after, .sheet-chip:focus-visible::after { /* the rule, on hover and focus */

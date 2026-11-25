@@ -23,7 +23,7 @@ import { hangarSections } from './hangar.js';
 import { SLOTTED, consumableSlots, editLoadout, loadoutRows } from './loadout.js';
 import {
   SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, paneCaption,
-  pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
+  masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
@@ -68,7 +68,7 @@ function button(parent, cls, text, data, { pressed = null, disabled = false } = 
  * A ship sheet (see dockmodel.js shipSheet) into `parent`. In full, its slots and carry, its traits as callouts and its
  * signature track over the bars, each with an outline to what level 5 gives; `compact` (the Loadout tab's band), its
  * traits as chips naming their rule on hover and focus, and the bars without outlines. Each bar is scaled to the
- * fleet's best, with a tick at the fleet's average base.
+ * fleet's best, with a tick at the fleet's average base; what a perk takes off the base shows as a cut.
  */
 function drawSheet(parent, sheet, compact) {
   const head = el('div', 'sheet-head', parent);
@@ -100,21 +100,49 @@ function drawSheet(parent, sheet, compact) {
     bar.setAttribute('aria-hidden', 'true');
     const at = (v) => `${(v / r.scale) * 100}%`;
     if (!compact) el('span', 'bar-most', bar).style.width = at(r.most);
-    el('span', 'bar-base', bar).style.width = at(r.base);
-    Object.assign(el('span', 'bar-now', bar).style, { left: at(r.base), width: at(r.now - r.base) });
+    el('span', 'bar-base', bar).style.width = at(Math.min(r.base, r.now));
+    Object.assign(el('span', 'bar-now', bar).style, { left: at(r.base), width: at(Math.max(0, r.now - r.base)) });
+    Object.assign(el('span', 'bar-cut', bar).style, { left: at(r.now), width: at(Math.max(0, r.base - r.now)) }); // what a perk costs it
     el('span', 'bar-next', bar).style.left = at(r.now);
     el('span', 'bar-mean', bar).style.left = at(r.mean);
     el('span', 'sheet-value', row, r.value);
   }
 }
+/**
+ * Ship `ship`'s mastery panel (see dockmodel.js masteryPanel) into `parent`, its toggles told apart from another
+ * copy's by `where`: the bar toward the next rank with its line, then each rank with its two perks as toggles, the
+ * chosen one pressed, a rank not reached greyed with the mastery it comes at.
+ */
+function drawMastery(parent, panel, ship, where) {
+  const box = el('div', 'mastery', parent);
+  el('div', 'mastery-head', box, 'Mastery');
+  const bar = el('div', 'mastery-bar', box);
+  bar.setAttribute('aria-hidden', 'true');
+  el('span', 'mastery-fill', bar).style.width = `${panel.fill * 100}%`;
+  el('div', 'mastery-text', box, panel.text);
+  for (const r of panel.ranks) {
+    const rank = el('div', `mastery-rank${r.reached ? '' : ' unreached'}`, box);
+    const name = el('div', 'mastery-rank-name', rank, r.reached ? `Rank ${r.rank}` : `Rank ${r.rank} · At ${r.at} mastery`);
+    name.id = `mastery-${where}-${r.rank}`;
+    const perks = el('div', 'mastery-perks', rank);
+    perks.setAttribute('role', 'group');
+    perks.setAttribute('aria-labelledby', name.id);
+    for (const p of r.perks) {
+      const data = { act: 'perk', key: `perk:${where}:${r.rank}:${p.choice}`, ship, rank: String(r.rank), choice: p.choice };
+      const b = button(perks, 'mastery-perk', undefined, data, { pressed: p.chosen, disabled: !r.reached });
+      el('span', 'perk-name', b, p.name);
+      el('span', 'perk-rule', b, p.rule);
+    }
+  }
+}
 
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
- * `onChooseShip(id)` and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
+ * `onChooseShip(id)`, `onChoosePerk(ship, rank, choice)` and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
  * `refresh`. `onLoadout(loadout)` gets the flown ship's re-armed loadout after every slot pick. `onLaunch()` starts a run and
  * `onResume()` flies on mid-run. Esc is main.js's: mid-run it goes back to the pause screen.
  */
-export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunch, onResume, onLoadout }) {
+export function createDock(root, { tuning, onBuy, onChooseShip, onChoosePerk, onReset, onLaunch, onResume, onLoadout }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let loadouts = null;   // every owned ship's loadout (see progress.js mergeLoadouts); `draft` is the flown one's, armed
   let viewed = null;     // the ship the Shop shows and sells upgrades for: the flown one until another is picked
@@ -160,7 +188,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   const phases = el('div', 'enc-phases', pane); // Encounters: a boss's phase stepper (empty for anything else)
   const cardBox = el('div', 'enc-card', pane);  // Encounters: the chosen entry's card, scrolling on its own
   cardBox.id = 'enc-card';
-  const sheetBox = el('div', 'dock-sheet', pane); // Shop: the viewed ship's sheet, under it
+  const sheetBox = el('div', 'dock-sheet', pane); // Shop: the viewed ship's sheet and mastery, under it
   let paneSheet = null; // the sheet drawn there (see dockmodel.js shipSheet), for lightSheet
   const foot = el('div', 'dock-foot', box);
   const sizes = new ResizeObserver(() => fit());
@@ -199,7 +227,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     }
     const actions = el('div', 'dock-actions', foot);
     if (!midRun && confirming) {
-      el('span', 'dock-confirm', actions, 'Really reset? Credits, ships and upgrades all go. Encounters are kept.');
+      el('span', 'dock-confirm', actions, 'Really reset? Credits, ships and upgrades all go. Encounters and mastery are kept.');
       button(actions, 'dock-yes', 'Yes', { act: 'reset-yes' });
       button(actions, null, 'No', { act: 'reset-no' }).focus();
     } else if (!midRun) {
@@ -243,12 +271,14 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   /** How many of `id` you have destroyed. */
   const defeatedCount = (id) => timesDefeated(seen.defeated, id);
 
-  /** The Shop pane's ship sheet, for the viewed ship, under the turning ship. */
+  /** The Shop pane's ship sheet and mastery panel, for the viewed ship, under the turning ship. */
   function drawPaneSheet() {
     sheetBox.replaceChildren();
     sheetBox.hidden = tab !== 'shop';
     paneSheet = tab === 'shop' ? shipSheet(progress, viewed) : null;
-    if (paneSheet) drawSheet(sheetBox, paneSheet, false);
+    if (!paneSheet) return;
+    drawSheet(sheetBox, paneSheet, false);
+    drawMastery(sheetBox, masteryPanel(progress, viewed), viewed, 'pane');
   }
 
   /**
@@ -288,7 +318,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
 
   function drawShop() {
     cards = new Map();
-    drawSheet(el('div', 'dock-band shop-band', body), shipSheet(progress, viewed), true); // a narrow window's sheet, the pane being short
+    const band = el('div', 'dock-band shop-band', body); // a narrow window's sheet and mastery, the pane being short
+    drawSheet(band, shipSheet(progress, viewed), true);
+    drawMastery(band, masteryPanel(progress, viewed), viewed, 'band');
     for (const section of hangarSections(progress, viewed)) {
       const sectionEl = el('section', 'dock-section', body);
       el('h3', null, sectionEl, section.title);
@@ -599,6 +631,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
         render();
         break;
       case 'buy': onBuy(cards.get(d.key).purchase); break;
+      case 'perk': onChoosePerk(d.ship, Number(d.rank), d.choice); break;
       case 'choose':
         viewed = d.key.slice('ship:'.length);
         onChooseShip(viewed);
