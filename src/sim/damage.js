@@ -1,10 +1,11 @@
 // Shields soak damage first and recharge after a quiet period; hull does not recharge. A hull `floor` (a share of
-// the hull, 0 by default) is as low as damage ever takes it: a floored ship takes every hit and never dies of one.
+// the hull, 0 by default) is as low as damage ever takes it: a floored ship takes every hit and never dies of one. A
+// `hitCap` (a share of the hull, 1 by default) is the most one hit takes off it; an infinite hit (a crash) is no hit.
 
 const NO_MATCHUP = Object.freeze({ shield: 1, hull: 1 });
 
-export function createDamageable({ hull, shield = 0, regenDelay = 3, regenRate = 25, floor = 0 }) {
-  return { hull, hullMax: hull, shield, shieldMax: shield, regenDelay, regenRate, regenTimer: 0, floor, dead: false };
+export function createDamageable({ hull, shield = 0, regenDelay = 3, regenRate = 25, floor = 0, hitCap = 1 }) {
+  return { hull, hullMax: hull, shield, shieldMax: shield, regenDelay, regenRate, regenTimer: 0, floor, hitCap, dead: false };
 }
 
 /**
@@ -19,7 +20,8 @@ export function loseHull(d, amount) {
 
 /**
  * Deal `amount` of raw damage to `d`: the shield takes it at `mult.shield`, and what is left once the shield is
- * gone (the raw remainder, not the shield-scaled amount) reaches the hull at `mult.hull` (see matchups.js).
+ * gone (the raw remainder, not the shield-scaled amount) reaches the hull at `mult.hull` (see matchups.js), up to
+ * `d`'s hit cap.
  */
 export function applyDamage(d, amount, mult = NO_MATCHUP) {
   if (d.dead || amount <= 0) return { shieldDamage: 0, hullDamage: 0, destroyed: false, shieldBroken: false };
@@ -28,7 +30,8 @@ export function applyDamage(d, amount, mult = NO_MATCHUP) {
   const shieldDamage = Math.min(d.shield, scaled);
   d.shield -= shieldDamage;
   const rest = scaled > shieldDamage ? amount - shieldDamage / mult.shield : 0; // none when the shield soaked it whole
-  const hullDamage = loseHull(d, rest * mult.hull);
+  const hit = rest * mult.hull;
+  const hullDamage = loseHull(d, hit === Infinity ? hit : Math.min(hit, d.hitCap * d.hullMax));
   d.regenTimer = Math.max(d.regenTimer, d.regenDelay); // a hit restarts the wait, but never cuts short a longer hold (an EMP)
   return { shieldDamage, hullDamage, destroyed: d.dead, shieldBroken: hadShield && d.shield <= 0 };
 }

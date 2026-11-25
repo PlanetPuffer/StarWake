@@ -1,10 +1,11 @@
 // The loadout's rows and picks, as the dock's Loadout tab shows and edits them: the primary, what sits in each open
 // secondary and module slot, and the shield, with each item's numbers as the ship gets them (the pulse blasters and
 // the shields follow the tuning panel); and the consumable kinds carried into a run. See ui/dock.js.
-import { ITEMS, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
+import { ITEMS, MIN_LEVEL } from '../sim/arsenal.js';
 import { mergeLoadout } from '../sim/loadout.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
-import { shieldFor } from '../sim/modules.js';
+import { moduleStats, shieldFor } from '../sim/modules.js';
+import { secondaryStats } from '../sim/weapons.js';
 
 const round2 = (v) => String(Math.round(v * 100) / 100);
 const seconds = (v) => `${round2(v)} s`;
@@ -38,8 +39,9 @@ const SHOWN = {
 };
 
 /**
- * An item's numbers as `ship` gets them: a primary's shot at `tuning` through the ship's gun, a shield at `tuning`
- * scaled by the ship's shield multiplier (as the sim arms them), anything else as catalogued.
+ * An item's numbers as `ship` gets them, as the sim arms them: a primary's shot at `tuning` through the ship's gun, a
+ * shield at `tuning` scaled by the ship's shield multiplier, a secondary's and a module's the ship's (see
+ * weapons.js secondaryStats, modules.js moduleStats).
  */
 function numbersOf(group, item, tuning, ship) {
   if (group === 'primary') {
@@ -50,7 +52,7 @@ function numbersOf(group, item, tuning, ship) {
     const s = shieldFor(item, tuning);
     return { ...s, capacity: s.capacity * ship.shield };
   }
-  return statsFor(item.id, item.level);
+  return group === 'secondary' ? secondaryStats(item.id, item.level, ship) : moduleStats(item.id, item.level, ship);
 }
 
 function row(group, slot, item, tuning, ship) {

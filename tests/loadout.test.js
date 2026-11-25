@@ -221,3 +221,13 @@ test("the loadout panel's primary numbers are the ship's gun", async () => {
   assert.deepEqual(primary(BASE_SHIP), [['Fire rate', '2.2 /s'], ['Damage per pellet', '6'], ['Pellets', '8'], ['Range', '300']]);
   assert.deepEqual(primary({ ...BASE_SHIP, fireRate: 1.5, damage: 2, range: 1.2 }), [['Fire rate', '3.3 /s'], ['Damage per pellet', '12'], ['Pellets', '8'], ['Range', '360']]);
 });
+
+test("the loadout panel's secondary and module numbers are the ship's, as the sim arms them", async () => {
+  const { loadoutRows } = await import('../src/ui/loadout.js');
+  const { shipStats } = await import('../src/sim/progress.js');
+  const l = mergeLoadout({ secondaries: [{ id: 'seeker', level: 1 }, null, null, null], modules: [{ id: 'cloak', level: 1 }, null, null] });
+  const shown = (id) => loadoutRows(l, TUNING_DEFAULTS, shipStats(startingProgress(0), id)).filter((r) => r.id === 'seeker' || r.id === 'cloak').map((r) => r.stats);
+  assert.deepEqual(shown('wayfarer'), [[['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '2'], ['Recharge', '5 s']], [['Duration', '4 s'], ['Cooldown', '20 s']]]);
+  assert.deepEqual(shown('mattock')[0], [['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '3'], ['Recharge', '5 s']], 'Deep racks: one more charge');
+  assert.deepEqual(shown('nightjar')[1], [['Duration', '4 s'], ['Cooldown', '10 s']], 'Shade: the cloak cools in half');
+});

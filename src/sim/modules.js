@@ -21,12 +21,35 @@ export function shieldFor(shield, tuning) {
 }
 
 /**
- * A module in loadout slot `slot` (0 is key Q, 1 is key E: see input.js MODULE_KEYS), ready. `active` and `cooldown` are seconds left of
- * the effect and of the wait after it. `wasHeld` is the key last step; it starts true, so a key already down
- * when the module is armed must be let go before it counts.
+ * Module `id`'s numbers at `level` on `ship` (see progress.js shipStats): its run (and repair's hull with it) times
+ * the ship's module run, its cooldown times the ship's module cooldown; the cloak's run longer by the ship's cloak
+ * time first, and its cooldown times the ship's cloak cooldown too.
  */
-export function createModule(id, level, slot = 0) {
-  return { id, level, slot, stats: statsFor(id, level), active: 0, cooldown: 0, wasHeld: true };
+export function moduleStats(id, level, ship) {
+  const st = { ...statsFor(id, level) }, { run, cooldown } = ship.modules;
+  if (id === 'cloak') {
+    st.duration += ship.cloak.time;
+    st.cooldown *= ship.cloak.cooldown;
+  }
+  if (st.duration > 0) st.duration *= run;
+  if (id === 'repair') st.amount *= run;
+  st.cooldown *= cooldown;
+  return st;
+}
+
+/** A Relay: `ended`'s run is over, so every other module in `modules` has `seconds` off its cooldown (none below 0). */
+export function relayCooldowns(modules, ended, seconds) {
+  for (const m of modules) if (m !== ended) m.cooldown = Math.max(0, m.cooldown - seconds);
+}
+
+/**
+ * A module in loadout slot `slot` (0 is key Q, 1 is key E, 2 is key C: see input.js MODULE_KEYS), ready; `stats` are
+ * the item's at `level` unless given (a ship's: see moduleStats). `active` and `cooldown` are seconds left of the
+ * effect and of the wait after it. `wasHeld` is the key last step; it starts true, so a key already down when the
+ * module is armed must be let go before it counts.
+ */
+export function createModule(id, level, slot = 0, stats = statsFor(id, level)) {
+  return { id, level, slot, stats, active: 0, cooldown: 0, wasHeld: true };
 }
 
 /**

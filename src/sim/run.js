@@ -5,7 +5,7 @@
 // run into saved progress once, when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
-import { SHIP_IDS, cleanAmount, isRecord } from './progress.js';
+import { SHIP_IDS, cleanAmount, isRecord, traitOf } from './progress.js';
 import { addCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
@@ -24,7 +24,7 @@ const HULL_STEP = 0.12;    // the enemies' hull grows this much a sector to CURV
 const HULL_LATE = 0.06;    // …and this much after it…
 const HULL_CAP = 2.5;      // …up to this
 const DAMAGE_STEP = 0.06;  // their damage grows this much a sector to CURVE_TOP
-const WARP_REPAIR = 0.2; // of the maximum hull
+const WARP_REPAIR = 0.2; // of the maximum hull (a Wayfarer's Patchwork mends more: see progress.js SHIPS)
 const SECTOR_CREDITS = 100;
 const NONE = Object.freeze([]);
 
@@ -355,7 +355,7 @@ export function advanceRun(run, sim, card) {
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
-    hull: Math.min(hullMax, hull + WARP_REPAIR * hullMax),
+    hull: Math.min(hullMax, hull + (traitOf(run.ship, 'patchwork')?.repair ?? WARP_REPAIR) * hullMax),
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
     pick: sim.player.pick,

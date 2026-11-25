@@ -307,7 +307,7 @@ test('difficulty: the hull grows 12% a sector to sector 6 and 6% after it, to 2.
   for (const s of [7, 12, 20, 40]) assert.ok(near(difficulty(s).damage, 1.3), `sector ${s}: ${difficulty(s).damage}`);
 });
 
-test('advanceRun carries score, kills and hull with the 20% repair, counts only cleared sectors, and flies the chosen card', () => {
+test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer: Patchwork, 30%), counts only cleared sectors, and flies the chosen card', () => {
   const run = createRun(42);
   assert.deepEqual(run, {
     seed: 42, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
@@ -319,9 +319,9 @@ test('advanceRun carries score, kills and hull with the 20% repair, counts only 
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
   assert.deepEqual(next, {
-    ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 50, slot: 1,
+    ...run, sector: 2, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 60, slot: 1,
     sectorSeed: card.sectorSeed, boss: card.boss, planet: false, route: [1], lastPlanet: 0, twist: card.twist, sectorScore: 1200,
-    entry: { ...run.entry, kills: 5, chips: 25, hull: 50, slot: 1 },
+    entry: { ...run.entry, kills: 5, chips: 25, hull: 60, slot: 1 },
   });
   assert.equal(advanceRun({ ...next, sector: 4, planet: true }, sectorSim(), first(next)).lastPlanet, 4, 'a planet sector flown is remembered');
   assert.equal(run.sector, 1, 'the run passed in is unchanged');
