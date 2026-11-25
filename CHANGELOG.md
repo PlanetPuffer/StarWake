@@ -1251,6 +1251,21 @@ All notable changes to Starwake are recorded here. The format follows
   It read every turn you made while cloaked as one sudden turn the moment it
   saw you again, so a fan soon after could go far off your path. It now reads
   you afresh when you reappear.
+- **The ship behind the dock carries what you pick.** A slot pick or a
+  purchase between runs now re-arms the ship behind the dock in the same
+  sector, where it kept its old hardware until Launch.
+- **The Loadout blueprint keeps every label inside it.** Labels crowded at the
+  foot of the blueprint no longer push the top one half out of view, and
+  without a ship view (no WebGL) the labels share both columns instead of
+  stacking down the left one.
+- **The dock fits a landscape phone.** On a short narrow window the ship view
+  shrinks (to 120 px at 360 px high) so the cards keep room to scroll.
+- **The dock's tab bar works with a screen reader and the keyboard.** Home and
+  End jump to the first and last open tab, each tab names the panel it
+  controls, and the Shop tab mid-run is announced as unavailable rather than
+  skipped.
+- **A star corona's ringed planet keeps its rings out of the star.** The rings
+  could pass through the star in about 1 corona sector in 200.
 - **The missile warning now lasts until the missile is gone.** LOCK showed only
   while an enemy locked on, and went out as its missile launched, so a missile
   in flight looked like safety until it hit. Now, while any missile homes on

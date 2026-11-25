@@ -20,17 +20,18 @@ import { createShowView } from '../render/show.js';
 import { encounterVariants } from '../sim/encountervariants.js';
 import { hangarSections } from './hangar.js';
 import { SLOTTED, consumableSlots, editLoadout, loadoutRows } from './loadout.js';
-import { SLOT_GROUPS, blueprintSlots, bossPhases, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, stepVariant, variantBar } from './dockmodel.js';
+import { SLOT_GROUPS, blueprintSlots, bossPhases, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, pinLayout, stepVariant, tabStep, variantBar } from './dockmodel.js';
 import { scoreText } from './hud.js';
 
-const PIN_GAP = 40;    // px between the centres of labels stacked on one side of the blueprint
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
-const CENTRE_PX = 6;   // px either side of the ship's centre line that count as on it
 const UNAVAILABLE = {  // what the dock says for each preview status that shows no ship
   none: 'Ship view unavailable: this browser has no WebGL.',
   lost: 'Ship view unavailable: the graphics context was lost.',
 };
 const SVG = 'http://www.w3.org/2000/svg';
+
+/** A tab's element id, which the tab panel is labelled by. */
+const tabId = (id) => `dock-tab-${id}`;
 
 /** A multiplier as the Encounters tab writes it: ×1.5, ×0.75, ×1. */
 const times = (m) => `×${m}`;
@@ -89,6 +90,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
   tabBar.setAttribute('role', 'tablist');
   const main = el('div', 'dock-main', box);
   const body = el('div', 'dock-body', main);
+  body.id = 'dock-panel';
   body.setAttribute('role', 'tabpanel');
   const pane = el('div', 'dock-pane', main);
   const stage = el('div', 'dock-stage', pane); // the preview's box on the Shop and Encounters tabs
@@ -109,14 +111,19 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     if (unavailable()) el('p', 'dock-pane-note', stage, unavailable());
   }
 
+  /** The tab bar. A closed tab (the shop mid-run) is aria-disabled rather than disabled, so a screen reader still names it. */
   function drawTabs() {
     tabBar.replaceChildren();
     for (const t of dockTabs({ midRun })) {
-      const b = button(tabBar, 'dock-tab', t.label, { act: 'tab', tab: t.id }, { disabled: t.disabled });
+      const b = button(tabBar, 'dock-tab', t.label, { act: 'tab', tab: t.id });
+      b.id = tabId(t.id);
       b.setAttribute('role', 'tab');
+      b.setAttribute('aria-controls', body.id);
       b.setAttribute('aria-selected', String(t.id === tab));
+      if (t.disabled) b.setAttribute('aria-disabled', 'true');
       b.tabIndex = t.id === tab ? 0 : -1;
     }
+    body.setAttribute('aria-labelledby', tabId(tab));
   }
 
   function drawFoot() {
@@ -222,7 +229,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     const g = SLOT_GROUPS[group];
     const [list, count] = SLOTTED[group] ?? [];
     const others = list ? draft[list].slice(0, draft[count]) : [];
-    const sectionEl = el('section', 'dock-section dock-slot', body);
+    const sectionEl = el('section', 'dock-section', body);
     el('h3', null, sectionEl, g.title(slot));
     const grid = el('div', 'dock-cards', sectionEl);
     for (const id of ownedIds(progress, group)) {
@@ -354,7 +361,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
 
   /** The chosen kind slot: a card per consumable with how many you hold (one in another kind slot is disabled), and Empty. */
   function drawKind(kind) {
-    const sectionEl = el('section', 'dock-section dock-slot', body);
+    const sectionEl = el('section', 'dock-section', body);
     el('h3', null, sectionEl, `Consumable ${kind.slot + 1}`);
     const grid = el('div', 'dock-cards', sectionEl);
     for (const id of CONSUMABLE_IDS) {
@@ -394,52 +401,26 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     else drawSlot(rows.find((r) => r.group === selected.group && r.slot === selected.index));
   }
 
-  /**
-   * Pin the blueprint's labels: each in a column at the blueprint's left or right edge (the side its hardware is
-   * on; one on the centre line goes to the emptier side), stacked without overlapping in the order of their
-   * hardware down the ship, with a lead line to the hardware. A label with nowhere to point (no WebGL) still
-   * stacks in the left column, so every slot stays one click away.
-   */
+  /** Pin the blueprint's labels where pinLayout puts them, with a lead line from each to its hardware. */
   function placePins() {
     const blueprint = body.querySelector('.dock-blueprint');
     if (!blueprint) return;
     const leads = blueprint.querySelector('.dock-leads');
     leads.replaceChildren();
-    const w = blueprint.clientWidth, h = blueprint.clientHeight;
+    const w = blueprint.clientWidth;
     const { offsetLeft: ox, offsetTop: oy } = preview.canvas; // the ship is drawn between the label columns
-    const at = preview.project(pins.map((p) => p.anchor ?? [0, 0, 0])).map((q) => q && [q[0] + ox, q[1] + oy]);
-    const sides = { left: [], right: [] };
-    const middle = [];
-    pins.forEach((p, i) => {
-      p.at = p.anchor ? at[i] : null;
-      if (!p.at) sides.left.push(p);
-      else if (p.at[0] < w / 2 - CENTRE_PX) sides.left.push(p);
-      else if (p.at[0] > w / 2 + CENTRE_PX) sides.right.push(p);
-      else middle.push(p);
+    const at = preview.project(pins.map((p) => p.anchor ?? [0, 0, 0])).map((q, i) => (q && pins[i].anchor ? [q[0] + ox, q[1] + oy] : null));
+    pinLayout(at, w, blueprint.clientHeight).forEach(({ side, y }, i) => {
+      const p = pins[i];
+      p.button.style.top = `${y}px`;
+      p.button.classList.toggle('right', side === 'right');
+      if (!at[i]) return;
+      const [x0, y0] = at[i];
+      const edge = side === 'left' ? PIN_INSET + p.button.offsetWidth + 4 : w - PIN_INSET - p.button.offsetWidth - 4;
+      const cls = p.on ? 'on' : '';
+      svg('polyline', leads, { points: `${edge},${y} ${(edge + x0) / 2},${y} ${x0},${y0}`, class: cls });
+      svg('circle', leads, { cx: x0, cy: y0, r: 3, class: cls });
     });
-    middle.sort((a, b) => a.at[1] - b.at[1]);
-    for (const p of middle) (sides.left.length <= sides.right.length ? sides.left : sides.right).push(p);
-    for (const [side, list] of Object.entries(sides)) {
-      list.sort((a, b) => (a.at?.[1] ?? Infinity) - (b.at?.[1] ?? Infinity));
-      const ys = [];
-      let prev = -Infinity;
-      for (const p of list) {
-        const y = Math.max(p.at?.[1] ?? -Infinity, prev + PIN_GAP, PIN_GAP / 2);
-        ys.push(y);
-        prev = y;
-      }
-      const over = prev - (h - PIN_GAP / 2);
-      list.forEach((p, k) => {
-        const y = over > 0 ? ys[k] - over : ys[k];
-        p.button.style.top = `${y}px`;
-        p.button.classList.toggle('right', side === 'right');
-        if (!p.at) return;
-        const edge = side === 'left' ? PIN_INSET + p.button.offsetWidth + 4 : w - PIN_INSET - p.button.offsetWidth - 4;
-        const cls = p.on ? 'on' : '';
-        svg('polyline', leads, { points: `${edge},${y} ${(edge + p.at[0]) / 2},${y} ${p.at[0]},${p.at[1]}`, class: cls });
-        svg('circle', leads, { cx: p.at[0], cy: p.at[1], r: 3, class: cls });
-      });
-    }
   }
 
   /** Size the preview to the room its box gives it, then re-pin the labels over it. */
@@ -507,7 +488,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
 
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
-    if (!b || !root.contains(b) || b.disabled) return;
+    if (!b || !root.contains(b) || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
     const d = b.dataset;
     switch (d.act) {
       case 'tab':
@@ -549,16 +530,17 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onReset, onLaunc
     }
   });
 
-  // Arrow keys move between the open tabs, as a tab bar does.
+  // The arrows, Home and End move between the open tabs, as a tab bar's keys do (see tabStep).
   tabBar.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const open = [...tabBar.querySelectorAll('[role="tab"]:not(:disabled)')];
-    const i = open.indexOf(document.activeElement);
-    if (i < 0) return;
+    const from = document.activeElement?.dataset?.tab;
+    const to = from && tabStep(dockTabs({ midRun }), from, e.key);
+    if (!to) return;
     e.preventDefault();
-    tab = open[(i + (e.key === 'ArrowRight' ? 1 : -1) + open.length) % open.length].dataset.tab;
-    confirming = false;
-    render();
+    if (to !== tab) {
+      tab = to;
+      confirming = false;
+      render();
+    }
     tabBar.querySelector(`[data-tab="${tab}"]`).focus();
   });
 

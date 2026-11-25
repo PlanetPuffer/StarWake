@@ -112,6 +112,19 @@ test("the corona's heat reaches into the field but not the spawn", () => {
   }
 });
 
+test("no planet's rings pass through the star", () => {
+  for (const env of ENVIRONMENTS) {
+    const seeds = env === 'corona' ? 2000 : 300; // a corona's star is big and close: the case that had it
+    for (let seed = 1; seed <= seeds; seed++) {
+      const { planets, star } = planSector(seed, env);
+      for (const p of planets.filter((q) => q.rings)) {
+        const gap = dist(p.pos, star.pos) - p.radius * RING_OUTER - star.radius;
+        assert.ok(gap > 0, `${env} seed ${seed}: rings ${(-gap).toFixed(0)} into the star`);
+      }
+    }
+  }
+});
+
 test('a nebula has no planet', () => {
   assert.equal(planSector(4, 'nebula').planets.length, 0);
 });

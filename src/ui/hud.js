@@ -872,9 +872,11 @@ export function createHud(root) {
     },
     /**
      * Markers are placed on ships as drawn (`view.poseOf`), so they stay glued to the interpolated meshes.
-     * `input` gives the lock state and cursor for the unlocked steer marker and the lock notice.
+     * `input` gives the lock state and cursor for the unlocked steer marker and the lock notice. `lock` and
+     * `incoming` are this frame's enemyLock (null once the player is gone) and incomingMissiles, which main.js
+     * reads for its warning tones too.
      */
-    update(sim, view, camera, fps, dt, input) {
+    update(sim, view, camera, fps, dt, input, { lock, incoming }) {
       const width = window.innerWidth, height = window.innerHeight;
       overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
@@ -891,7 +893,6 @@ export function createHud(root) {
       comboFill.style.transform = `scaleX(${(sim.comboTimer / COMBO_WINDOW).toFixed(3)})`;
       lowEl.classList.toggle('on', sim.low?.on === true);
       lockWarnEl.textContent = lockWarning(sim);
-      const incoming = incomingMissiles(sim);
       missileWarnEl.textContent = missileWarning(incoming);
       missileWarnEl.classList.toggle('urgent', incoming[0]?.urgent === true);
       fpsEl.textContent = `${Math.round(fps)} FPS`;
@@ -1055,7 +1056,7 @@ export function createHud(root) {
         freighterHull.setAttribute('width', 2 * half * (freighter.dmg.hull / freighter.dmg.hullMax));
       } else if (freighter) edgeArrow(freighterArrow, fs, cx, cy);
 
-      const locker = p.alive ? enemyLock(sim)?.ship : undefined;
+      const locker = lock?.ship;
       const ls = locker ? projectToScreen(view.poseOf(locker).position, camera, width, height) : null;
       const lockSeen = locker && onScreen(ls, width, height);
       lockChevron.style.display = lockSeen ? '' : 'none';

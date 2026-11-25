@@ -19,6 +19,22 @@ export function dockTabs({ midRun }) {
   ];
 }
 
+/**
+ * The tab a key moves to from tab `id` along `tabs` (from dockTabs), as a tab bar's keys do: the arrows to the next
+ * or previous open tab, wrapping round, Home and End to the first and last open one. Null for any other key.
+ */
+export function tabStep(tabs, id, key) {
+  const open = tabs.filter((t) => !t.disabled).map((t) => t.id);
+  const i = open.indexOf(id);
+  switch (key) {
+    case 'ArrowRight': return open[(i + 1) % open.length];
+    case 'ArrowLeft': return open[(i - 1 + open.length) % open.length];
+    case 'Home': return open[0];
+    case 'End': return open.at(-1);
+    default: return null;
+  }
+}
+
 const keyName = (slot) => MODULE_KEYS[slot].slice(3);
 
 /**
@@ -65,6 +81,42 @@ export function blueprintSlots(loadout, plan, tuning, ship) {
     const slot = slotTag(row);
     return { slot, group: row.group, index: row.slot, title: SLOT_GROUPS[row.group].title(row.slot), name: row.name, anchor: anchors[slot] ?? null };
   });
+}
+
+export const PIN_GAP = 40;   // px between the centres of labels stacked on one side of the blueprint
+const CENTRE_PX = 6;         // px either side of the ship's centre line that count as on it
+
+/**
+ * Where the blueprint's labels go in a `width` × `height` box: for each of `points` (where its hardware is drawn,
+ * [x, y] in px, or null with none) its column, `left` or `right`, and the y of its centre. Each label goes to the
+ * side its hardware is on, stacked in the order of their hardware down the ship, as near level with it as the
+ * labels above and below allow. One on the centre line, and one with nowhere to point (no WebGL, after those in
+ * the panel's order), goes to the emptier side, so every slot stays one click away. Every label stays inside the
+ * box; only a column with more labels than fit in it overlaps, evenly.
+ */
+export function pinLayout(points, width, height) {
+  const out = points.map(() => null);
+  const sides = { left: [], right: [] };
+  const middle = [], free = [];
+  points.forEach((at, i) => {
+    if (!at) free.push(i);
+    else if (at[0] < width / 2 - CENTRE_PX) sides.left.push(i);
+    else if (at[0] > width / 2 + CENTRE_PX) sides.right.push(i);
+    else middle.push(i);
+  });
+  middle.sort((a, b) => points[a][1] - points[b][1]);
+  for (const i of [...middle, ...free]) (sides.left.length <= sides.right.length ? sides.left : sides.right).push(i);
+  const top = PIN_GAP / 2, bottom = height - PIN_GAP / 2;
+  for (const [side, list] of Object.entries(sides)) {
+    list.sort((a, b) => (points[a]?.[1] ?? Infinity) - (points[b]?.[1] ?? Infinity)); // stable: the free ones keep their order, last
+    const ys = [];
+    for (const i of list) ys.push(Math.max(points[i]?.[1] ?? -Infinity, (ys.at(-1) ?? -Infinity) + PIN_GAP, top)); // down from the top
+    for (let k = ys.length - 1; k >= 0; k--) ys[k] = Math.min(ys[k], k === ys.length - 1 ? bottom : ys[k + 1] - PIN_GAP); // up from the foot
+    const n = ys.length;
+    if (n && ys[0] < top) for (let k = 0; k < n; k++) ys[k] = n === 1 ? height / 2 : top + (k * (bottom - top)) / (n - 1); // more than fit
+    list.forEach((i, k) => { out[i] = { side, y: ys[k] }; });
+  }
+  return out;
 }
 
 /** How many of encounter `id` the record `defeated` holds (0 for any other id). */

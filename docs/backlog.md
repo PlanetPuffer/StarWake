@@ -95,21 +95,6 @@ it), and add new deferred findings here in the PR that defers them.
 - Test gaps: a rammer hitting the player and a popped spore are not counted (only a withering spore is tested);
   the locked tile's DOM is not tested (only its model).
 
-## The dock (PR #36)
-
-- The ship behind the dock keeps its old hardware after a slot pick or a slot purchase until Launch (onLoadout and
-  onBuy do not refresh the backdrop, as onChooseShip does).
-- With no ship view (no WebGL, or a lost context) a full kit's 7 labels stack in the left column and the first can
-  be half clipped at the top of the narrow (260 px) blueprint.
-- A landscape phone (740x360) gets a 200 px preview pane and about 50 px of scrolling cards; a max-height query
-  could shrink or hide the pane.
-- Tab bar accessibility: no aria-controls / aria-labelledby ids, no Home and End keys, and the mid-run Shop tab
-  uses disabled rather than aria-disabled, so screen readers skip it.
-- The dock-slot class on the Loadout's slot section has no CSS and nothing queries it.
-- The blueprint label layout (placePins) is pure arithmetic once the points are projected, and is tested only in
-  the browser; it could move to dockmodel.js with node tests (no overlaps, inside the box, centre-line labels
-  spread, labels with no anchor in the left column).
-
 ## Surfaces: sites and landmarks (PRs #26, #27)
 
 - Every site shares one `polygonOffset` material, so the paving and the structures share one depth bias.
@@ -128,7 +113,6 @@ it), and add new deferred findings here in the PR that defers them.
 ## Space, look and sound (earlier PRs)
 
 - On Low quality (no bloom) the star reads as a pale disc with little glow.
-- A corona's ringed planet can have its rings pass through the star (11 of 2,000 corona seeds).
 - A landing scatter volley sends 8 hit events in one step, so 8 hit sounds stack; needs a listen before changing
   the mix.
 
@@ -266,9 +250,6 @@ it), and add new deferred findings here in the PR that defers them.
 - Consumable pickups share the 12-slot pool (`MAX_PICKUPS`); in a crowded salvage-field fight a gem can take the slot a chip or hull patch would have had. If play shows it, give the pool a few more slots.
 
 ## HUD missile warning
-- `incomingMissiles(sim)` runs twice a frame, once in `main.js` for the chirp and once in `hud.update` (each walks the
-  160 ordnance slots, allocates and sorts). Cheap, and it follows `enemyLock`'s pattern; computing it once in
-  `frame()` and passing it to `hud.update` would halve it, and could take `enemyLock` with it.
 - `.missile-mark` carries a `filter: drop-shadow` on up to 8 blinking SVG diamonds, which repaints on each blink; the
   lock chevron has none. Not measured: if the frame probe shows it in a missile-heavy fight, drop the filter.
 
