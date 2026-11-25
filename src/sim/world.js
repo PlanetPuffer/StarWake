@@ -2993,7 +2993,7 @@ export function createSim({
 
   /**
    * A mine mortar's mine, lobbed from its tube to a point MORTAR_HANG over the ground within MORTAR_SPREAD of the
-   * mortar: launched at the speed the mines' drag brings to rest there, armed once it has risen.
+   * mortar: launched at the speed the mines' drag brings to rest there, armed once it has risen. Its tube kicks.
    */
   function lobMine(ship) {
     muzzle(ship, 0, _from);
@@ -3004,6 +3004,7 @@ export function createSim({
     const m = ENEMY_MINE;
     if (sim.ordnance.spawn({ kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: m.life, owner: 'enemy', source: ship.id })) {
       ship.ai.flash = MORTAR_FLASH;
+      ship.pivots[0].fired = sim.time; // its tube kicks
       emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
     }
   }
