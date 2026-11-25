@@ -131,9 +131,9 @@ function show(next) {
   audio.setMusic(sim.seed, sim.plan.environment);
 }
 
-/** A still sector behind the title and the hangar, with your ship in it. */
-function showBackdrop() {
-  show(createSim({ seed: randomSeed(), tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress) }));
+/** A still sector behind the title and the hangar, with your ship in it: a new one, or sector `seed` again. */
+function showBackdrop(seed = randomSeed()) {
+  show(createSim({ seed, tuning, loadout: armedLoadout(progress, loadout), ship: shipStats(progress) }));
   frame(0, 1); // places the chase camera so the screen sits over the sector
 }
 
@@ -333,11 +333,11 @@ function frame(dt, alpha, interval = null) {
   const sec = p.alive ? p.secondaries[p.selected] : null;
   audio.setCharge(sec?.phase === 'charging' ? sec.chargeT / sec.stats.chargeTime : 0);
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
-  const locked = p.alive ? enemyLock(sim) : null;
-  if (locked) audio.lockWarn(locked.progress);
+  const lock = p.alive ? enemyLock(sim) : null;
+  if (lock) audio.lockWarn(lock.progress);
   const incoming = incomingMissiles(sim);
   if (incoming.length > 0) audio.missileWarn(incoming[0].urgent);
-  hud.update(sim, view, gfx.camera, fps, dt, input);
+  hud.update(sim, view, gfx.camera, fps, dt, input, { lock, incoming });
   hud.setEntry(wash);
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
@@ -679,6 +679,7 @@ const dock = createDock(document.getElementById('dock'), {
     progress = r.progress;
     saveProgress();
     dock.refresh(progress, loadout);
+    showBackdrop(sim.seed); // a bought slot or level can change the hardware: the same sector, re-armed
   },
   onChooseShip(id) {
     progress = chooseShip(progress, id);
@@ -689,6 +690,7 @@ const dock = createDock(document.getElementById('dock'), {
   onLoadout(next) {
     loadout = next;
     storage.set('loadout', loadout);
+    if (mode === 'hangar') showBackdrop(sim.seed); // mid-run the change waits for the next sector
   },
   onReset() {
     progress = resetProgress(progress, randomSeed()); // the encounters are kept

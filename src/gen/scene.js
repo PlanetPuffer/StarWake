@@ -99,8 +99,11 @@ function bodyDirection(r, avoid = null) {
   return dir;
 }
 
-/** The smallest gap between `body` and any of `others` (negative when they overlap). */
-const clearance = (body, others) => Math.min(Infinity, ...others.map((o) => dist(o.pos, body.pos) - o.radius - body.radius));
+/** How far out a body reaches: a ringed planet's rings, else its surface. */
+const reach = (body) => body.radius * (body.rings ? RING_OUTER : 1);
+
+/** The smallest gap between `body` and any of `others`, rings included (negative when they overlap). */
+const clearance = (body, others) => Math.min(Infinity, ...others.map((o) => dist(o.pos, body.pos) - reach(o) - reach(body)));
 
 /**
  * A planet of `type`: a gas giant in one of its palettes, a world with a surface in its biome's palette `ground`.
@@ -214,10 +217,10 @@ function planClouds(r) {
   });
 }
 
-/** How far planet `p` stays clear of the other `planets` (their rings included) and of the star's heat. */
+/** How far planet `p` stays clear of the star's heat, and with its rings of the star and the other `planets` (theirs included). */
 function bodyGap(p, planets, star) {
-  let gap = dist(p.pos, star.pos) - p.radius - star.radius * STAR_HEAT_RANGE;
-  for (const o of planets) if (o !== p) gap = Math.min(gap, dist(p.pos, o.pos) - p.radius - o.radius * (o.rings ? RING_OUTER : 1));
+  let gap = Math.min(dist(p.pos, star.pos) - p.radius - star.radius * STAR_HEAT_RANGE, clearance(p, [star]));
+  for (const o of planets) if (o !== p) gap = Math.min(gap, clearance(p, [o]));
   return gap;
 }
 

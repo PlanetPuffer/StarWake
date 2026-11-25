@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playerLook } from '../src/gen/playerlook.js';
 import { isHardware, splitHardware } from '../src/gen/hardware.js';
-import { blueprintSlots, bossPhases, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, slotAnchors, stepVariant, variantBar } from '../src/ui/dockmodel.js';
+import { PIN_GAP, blueprintSlots, bossPhases, damageKinds, dockTabs, encounterHeader, encounterTiles, focusKey, pinLayout, slotAnchors, stepVariant, tabStep, variantBar } from '../src/ui/dockmodel.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { createSim } from '../src/sim/world.js';
@@ -63,6 +63,21 @@ test('the shop is closed mid-run; the encounters never close', () => {
     { id: 'encounters', label: 'Encounters', disabled: false },
   ]);
   assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['encounters', false]]);
+});
+
+test('the tab keys step through the open tabs, Home and End to the ends, and skip the closed shop', () => {
+  const between = dockTabs({ midRun: false }), mid = dockTabs({ midRun: true });
+  assert.equal(tabStep(between, 'shop', 'ArrowRight'), 'loadout');
+  assert.equal(tabStep(between, 'shop', 'ArrowLeft'), 'encounters', 'the arrows wrap round');
+  assert.equal(tabStep(between, 'loadout', 'Home'), 'shop');
+  assert.equal(tabStep(between, 'shop', 'End'), 'encounters');
+  assert.equal(tabStep(mid, 'loadout', 'Home'), 'loadout', 'Home skips the closed shop');
+  assert.equal(tabStep(mid, 'encounters', 'ArrowRight'), 'loadout', 'the arrows skip the closed shop');
+  assert.equal(tabStep(mid, 'loadout', 'End'), 'encounters');
+  assert.equal(tabStep(between, 'shop', 'Enter'), null);
+  // A click focuses the closed shop (aria-disabled, not disabled): the arrows step on from where it stands.
+  assert.equal(tabStep(mid, 'shop', 'ArrowRight'), 'loadout');
+  assert.equal(tabStep(mid, 'shop', 'ArrowLeft'), 'encounters');
 });
 
 test('a locked tile gives nothing away', () => {
@@ -152,4 +167,68 @@ test('a boss has a phase stepper of its three phases; nothing else has one', () 
   const bosses = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
   assert.ok(bosses.length >= 5);
   for (const id of ENCOUNTER_IDS) assert.deepEqual(bossPhases(id), bosses.includes(id) ? [1, 2, 3] : [], id);
+});
+
+/** The labels of `layout` on `side`, top to bottom. */
+const column = (layout, side) => layout.filter((l) => l.side === side).map((l) => l.y).sort((a, b) => a - b);
+
+/** Every label inside the `height` box (its centre at least half a gap from either edge) and none overlapping another. */
+function assertTidy(layout, height, where) {
+  for (const side of ['left', 'right']) {
+    const ys = column(layout, side);
+    for (const y of ys) assert.ok(y >= PIN_GAP / 2 - 1e-9 && y <= height - PIN_GAP / 2 + 1e-9, `${where}: a ${side} label at ${y} of ${height}`);
+    for (let k = 1; k < ys.length; k++) assert.ok(ys[k] - ys[k - 1] >= PIN_GAP - 1e-9, `${where}: ${side} labels ${ys[k - 1]} and ${ys[k]} overlap`);
+  }
+}
+
+test('a label sits level with its hardware, on its side', () => {
+  const layout = pinLayout([[100, 120], [500, 200], [90, 300]], 600, 420);
+  assert.deepEqual(layout, [{ side: 'left', y: 120 }, { side: 'right', y: 200 }, { side: 'left', y: 300 }]);
+});
+
+test("labels on the centre line spread to the emptier side, in their hardware's order down the ship", () => {
+  const layout = pinLayout([[300, 100], [302, 200], [298, 300], [100, 250]], 600, 420);
+  assert.deepEqual(layout.map((l) => l.side), ['right', 'left', 'right', 'left']);
+});
+
+test('labels crowded at the foot of the blueprint stay inside it, the top one too', () => {
+  const height = 260;
+  const layout = pinLayout([[100, 20], [100, 60], [100, 250]], 600, height);
+  assertTidy(layout, height, 'crowded foot');
+  assert.equal(layout[0].y, PIN_GAP / 2, 'the top label moved off its hardware with room to stay');
+});
+
+test("with no ship view a full kit's labels share both columns, all inside the narrow blueprint", () => {
+  const height = 260; // the narrow layout's blueprint at its smallest
+  const layout = pinLayout(Array(7).fill(null), 343, height);
+  assertTidy(layout, height, 'no ship view');
+  assert.deepEqual([column(layout, 'left').length, column(layout, 'right').length], [4, 3]);
+  assert.deepEqual(layout.map((l) => l.side), ['left', 'right', 'left', 'right', 'left', 'right', 'left'], 'they alternate in the panel order');
+});
+
+test('a column with more labels than fit keeps them all inside the box', () => {
+  const height = 150;
+  const layout = pinLayout([[10, 10], [10, 20], [10, 30], [10, 40], [10, 50]], 600, height);
+  for (const { y } of layout) assert.ok(y >= PIN_GAP / 2 && y <= height - PIN_GAP / 2, `a label at ${y}`);
+  const ys = column(layout, 'left');
+  for (let k = 1; k < ys.length; k++) assert.ok(ys[k] > ys[k - 1], 'out of order');
+});
+
+test('a box shorter than a label holds every label at its middle', () => {
+  for (const height of [0, 30]) {
+    const layout = pinLayout([null, null, null], 600, height);
+    for (const { y } of layout) assert.equal(y, height / 2, `a label at ${y} of ${height}`);
+  }
+});
+
+test('every full kit, its hardware seen from straight above, is pinned tidily on every ship', () => {
+  for (const id of SHIPS) for (const height of [260, 420]) {
+    const ship = statsFor(id, 2);
+    const { plan } = playerLook(ship, fullKit());
+    const slots = blueprintSlots(fullKit(), plan, TUNING_DEFAULTS, ship);
+    // The ship from above, scaled into the box between the label columns: x across, y down the ship (its z).
+    const r = plan.radius, w = 600;
+    const at = slots.map((s) => [w / 2 + (s.anchor[0] / r) * 100, height / 2 + (s.anchor[2] / r) * (height / 2 - 10)]);
+    assertTidy(pinLayout(at, w, height), height, `${id} at ${height}`);
+  }
 });
