@@ -528,8 +528,8 @@ export const quarry = (ship, sim) => sideQuarry(ship, sim)?.flight ?? target(sim
 
 /**
  * `ship` can see what it flies at, and is not in a sandstorm itself (nothing sees into or out of one): its side
- * quarry (the decoy, a wingman or the freighter), out of any storm, cloaked player or not; else the player, alive and
- * not unseen. Only then does it fire, charge or boost at them (and a rail elite's glint runs on).
+ * quarry (the decoy, a wingman or the freighter), arrived (not still jumping in) and out of any storm, cloaked player
+ * or not; else the player, alive and not unseen. Only then does it fire, charge or boost at them (and a rail elite's glint runs on).
  */
 export const visible = (sim, ship) => {
   const p = ship.flight.position;
