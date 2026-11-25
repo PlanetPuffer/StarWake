@@ -8,11 +8,12 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the golden angle: sunflower spac
 const DEG = Math.PI / 180;
 
 /** The stock gun: a ship's gun numbers (see primaryShot) with nothing changed. */
-const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.freeze({ rail: 1, lance: 1 }) });
+const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.freeze({ rail: 1, lance: 1 }), rail: Object.freeze({ pierce: 0, rate: 1 }) });
 
 /**
  * The primary `id` at `level`, armed: its catalogue numbers and the shot primaryShot refills every step. Projectiles
- * per pull, cone half-angle (degrees), ships each one may hit and its look never change, so they are set here.
+ * per pull, cone half-angle (degrees) and its look never change, so they are set here; the ships each one may hit
+ * start at the catalogue's, which primaryShot adds a ship's Needle to.
  */
 export function createPrimary(id, level) {
   const st = statsFor(id, level);
@@ -23,17 +24,20 @@ export function createPrimary(id, level) {
 }
 
 /**
- * The primary's shot this step — seconds between trigger pulls, damage per projectile, speed and life — written
+ * The primary's shot this step — seconds between trigger pulls, damage per projectile, speed, life and pierce — written
  * into `primary.shot` (nothing is allocated) and returned. The pulse blasters' level-1 numbers are the tuning
  * panel's guns and their levels scale from them, read live so the sliders apply mid-flight; the scatter gun and
  * rail driver run on their own numbers. `boost` (overdrive) multiplies fire rate and damage. `gun` is the ship's
  * (see progress.js shipStats): its fire rate and damage multiply, and its range lengthens each shot's life at the
- * gun's own speed, the rail driver's by the ship's rail reach too. NO_GUN, the stock gun, for any ship without one.
+ * gun's own speed, the rail driver's by the ship's rail reach too, its fire rate times the ship's rail rate and its
+ * pierce added to (Needle). NO_GUN, the stock gun, for any ship without one.
  */
 export function primaryShot(primary, tuning, boost = null, gun = NO_GUN) {
   const st = primary.stats, shot = primary.shot;
-  const rateMul = (boost?.rateMul ?? 1) * gun.fireRate, damageMul = (boost?.damageMul ?? 1) * gun.damage;
-  const reach = gun.range * (primary.id === 'rail' ? gun.reach.rail : 1);
+  const rail = primary.id === 'rail';
+  const rateMul = (boost?.rateMul ?? 1) * gun.fireRate * (rail ? gun.rail.rate : 1), damageMul = (boost?.damageMul ?? 1) * gun.damage;
+  const reach = gun.range * (rail ? gun.reach.rail : 1);
+  shot.pierce = (st.pierce ?? 1) + (rail ? gun.rail.pierce : 0);
   if (primary.id === 'pulse') {
     const l1 = ITEMS.pulse.l1;
     shot.period = 1 / (st.rate * (tuning.fireRate / l1.rate) * rateMul);

@@ -106,7 +106,7 @@ export const wingGrowth = (k) => 1 + (k - 1) / 2;
 /** A wingman's flight multipliers: its ship's (see progress.js SHIPS), not your upgrades, so no Afterburner. */
 export const wingShip = (shipId) => {
   const s = SHIPS[shipId];
-  return { speed: s.speed, turn: s.turn, boost: s.boost, boostSpeed: 1 };
+  return { speed: s.speed, turn: s.turn, boost: s.boost, boostSpeed: 1, boostRefill: 1 };
 };
 
 /** A wingman's mind at arrival: what it is doing, and when it next reconsiders. */
