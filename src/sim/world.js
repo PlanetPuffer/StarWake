@@ -22,10 +22,10 @@ import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchup
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
+import { ACID_LOB, CORE_FLAK, FORT_MINES, aiControls, cannonAim, cannonMuzzle, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, wingQuarry } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
-import { createCloud } from './cloud.js';
+import { PUFF_RADIUS, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
@@ -221,9 +221,13 @@ const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose,
 const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
 /**
  * A player bolt passing this close to an enemy missile destroys it, to an enemy mine sets it off, to an ovarch's egg
- * bursts it, to a leviathan's glob brings it down.
+ * bursts it, to a leviathan's glob brings it down (an ovarch's lob: see shootReach).
  */
 const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 2.5 });
+/** An ovarch's lob is a glob with a blast: it bursts into acid (see splashAcid), ACID_LOB.size times a glob's size. */
+const isLob = (o) => o.kind === 'glob' && o.blast > 0;
+const lobScale = (o) => (isLob(o) ? ACID_LOB.size : 1);
+const shootReach = (o) => SHOOT_REACH[o.kind] * lobScale(o);
 const SNIPE_DAMAGE = 30;       // a sniper's beam (times the sector's damage scale)…
 const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
@@ -2923,6 +2927,46 @@ export function createSim({
     }
   }
 
+  /**
+   * An ovarch hurls an acid lob (see ACID_LOB) from its maw for the player's lead along the turn it reads them flying
+   * (or where they are, with none), its life its flight there, at most ACID_LOB.reach: a glob with a blast, sharing the
+   * leviathan's MAX_GLOBS (none goes past them).
+   */
+  function hurlAcid(ship) {
+    let live = 0;
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'glob') live++; });
+    if (live >= MAX_GLOBS || !player.alive) return;
+    const p = player.flight, L = ACID_LOB;
+    const from = muzzle(ship, 0, new Vector3()), aim = new Vector3();
+    if (!leadCurve(from, p.position, p.velocity, ship.ai.turn, L.speed, aim)) aim.copy(p.position);
+    const d = aim.distanceTo(from);
+    if (d < 1e-6) forwardOf(ship.flight.quaternion, aim);
+    else aim.sub(from).divideScalar(d);
+    emit({ type: 'spit', id: ship.id, pos: from.clone(), dir: aim.clone(), at: p.position.clone(), vel: p.velocity.clone() });
+    sim.ordnance.spawn({
+      kind: 'glob', pos: from, vel: aim.multiplyScalar(L.speed), life: Math.min(d, L.reach) / L.speed,
+      fuse: L.fuse, blast: L.blast, damage: L.splash * sim.difficulty.damage, owner: 'enemy', source: ship.id,
+    });
+  }
+
+  /**
+   * An ovarch's lob bursts at `at`: its splash (a blast: see burst), then its acid cloud, seven of the leviathan's
+   * puffs, one on the point and one PUFF_RADIUS out along each of the six ways of the lob's own frame (its flight, a
+   * way square to it, and the third), so they overlap with no gap.
+   */
+  function splashAcid(o, at) {
+    const center = at.clone(), f = o.vel.clone();
+    if (f.lengthSq() < 1e-12) f.set(0, 0, -1);
+    f.normalize();
+    const r = new Vector3().crossVectors(f, UP);
+    if (r.lengthSq() < 1e-6) r.crossVectors(f, new Vector3(1, 0, 0));
+    r.normalize();
+    const u = new Vector3().crossVectors(r, f);
+    burst(o, center, 'acid');
+    sim.cloud.lay(center);
+    for (const way of [f, r, u]) for (const sign of [1, -1]) sim.cloud.lay(way.clone().multiplyScalar(sign * PUFF_RADIUS).add(center));
+  }
+
   /** A ringfort's core sows a shell of FORT_SOW mines, FORT_SHELL out, while fewer than FORT_MINES of its own are live. */
   function sowMines(ship) {
     let live = 0, sown = 0;
@@ -2986,6 +3030,7 @@ export function createSim({
     birth,
     clutch: layClutch,
     spray: sprayAcid,
+    hurl: hurlAcid,
     spit,
     volley,
     lance: (ship) => { // a beam tower's burn starts: its line as it stands
@@ -3619,7 +3664,7 @@ export function createSim({
       if (b.owner === 'player') {
         for (const o of _hostile) {
           if (!o.active) continue;
-          const t = segmentSphereHit(b.prev, b.pos, o.pos, SHOOT_REACH[o.kind] + b.radius);
+          const t = segmentSphereHit(b.prev, b.pos, o.pos, shootReach(o) + b.radius);
           if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
         }
       }
@@ -3661,6 +3706,7 @@ export function createSim({
       }
       if (shot) {
         if (shot.kind === 'mine') burst(shot, shot.pos, 'mine');
+        else if (isLob(shot)) splashAcid(shot, shot.pos);
         else {
           emit({ type: 'ordnanceHit', targetId: null, pos: shot.pos.clone() });
           sim.ordnance.kill(shot);
@@ -4155,13 +4201,17 @@ export function createSim({
 
   /**
    * Blast damage (of `kind`, fired by ship `source`) to `owner`'s foes, falling off linearly from full at the centre to
-   * half at the edge. The player's blasts bring down the leviathan's globs in them too.
+   * half at the edge. The player's blasts bring down the leviathan's globs in them too, and burst the ovarch's lobs.
    */
   function blast(center, radius, damage, owner, kind = null, source = -1) {
     blastShips(foesOf(owner), center, radius, damage, credit(owner), kind, source);
     if (owner !== 'player') return;
     sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'glob' || o.pos.distanceTo(center) >= radius + GLOB_RADIUS) return;
+      if (o.kind !== 'glob' || o.pos.distanceTo(center) >= radius + GLOB_RADIUS * lobScale(o)) return;
+      if (isLob(o)) {
+        splashAcid(o, o.pos);
+        return;
+      }
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
       sim.ordnance.kill(o);
     });
@@ -4234,6 +4284,7 @@ export function createSim({
 
   const expireOrdnance = (o) => {
     if (o.kind === 'flak') burst(o, o.pos, 'flak'); // a shell that met nothing bursts at the end of its range
+    else if (isLob(o)) splashAcid(o, o.pos); // …and a lob where it was led
     else if (o.kind === 'egg') hatchEgg(o);
   };
 
@@ -4314,8 +4365,8 @@ export function createSim({
    * within their fuse. Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
    * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
    * side's (yours and the wing's) stops at a standing dome, as its bolts do.
-   * A leviathan's glob, flying straight, hits the first foe it passes within its fuse as a missile does; no flare
-   * takes it.
+   * A leviathan's glob, flying straight, hits the first foe it passes within its fuse as a missile does, and an
+   * ovarch's lob bursts there (see splashAcid); no flare takes either.
    */
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
@@ -4337,6 +4388,10 @@ export function createSim({
         _v.copy(o.prev).lerp(o.pos, t);
         if (o.kind === 'flak') {
           burst(o, _v, 'flak');
+          return;
+        }
+        if (isLob(o)) {
+          splashAcid(o, _v);
           return;
         }
         emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
