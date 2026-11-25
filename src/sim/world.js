@@ -260,7 +260,7 @@ export const EGG_MAX = 6;
 const EGG_REACH = Object.freeze([100, 170]);
 const EGG_SPREAD = (25 * Math.PI) / 180;
 /** …hatching this long after it is lobbed, unless shot first, into this many spores (those there is room for). */
-export const EGG_HATCH = 3;
+export const EGG_HATCH = 1.5;
 export const EGG_SPORES = 2;
 /** An ovarch's acid hurts a player this close to its maw and within ACID_CONE of where it holds its aim (times the damage scale). */
 export const ACID_DAMAGE = 20;
@@ -396,6 +396,7 @@ const GATE_TURNS = [
 ];
 
 const UP = new Vector3(0, 1, 0);
+const NOSE = new Vector3(0, 0, -1); // a ship's nose, in its own frame
 const _m = new Matrix4();
 const _q = new Quaternion();
 const _v = new Vector3();
@@ -1914,18 +1915,44 @@ export function createSim({
     return shoals.size < MAX_SHOALS && MAX_ENEMIES - freeEnemies() >= roomFor('needlefin', 1);
   }
 
-  /** A needlefin shoal of SHOAL_SIZE fins of one look round `at` (a spawn point if none), whole or not at all (see roomForShoal). */
-  function spawnShoal(at, quaternion, look) {
+  /**
+   * A needlefin shoal of SHOAL_SIZE fins of one look round `at` (a spawn point if none), whole or not at all (see
+   * roomForShoal). Born of `mother` (a ship), it bursts out in its first run at `prey` (a point), each fin leaving at
+   * its boost speed along the line to them, turned just clear of her body (see clearOf).
+   */
+  function spawnShoal(at, quaternion, look, mother = null, prey = null) {
     if (!roomForShoal()) return [];
     const center = at ?? findSpawnPoint();
     if (!center) return [];
     const fins = [];
     for (let i = 0; i < SHOAL_SIZE; i++) {
       const p = center.clone().add(_v.set(((i % 3) - 1) * 6, rng.range(-3, 3), (Math.floor(i / 3) - 0.5) * 6));
-      fins.push(addEnemy('needlefin', p, quaternion, look));
+      const fin = addEnemy('needlefin', p, quaternion, look);
+      if (mother) {
+        const to = clearOf(p, prey, mother.flight.position, mother.radius + fin.radius, new Vector3());
+        fin.flight.quaternion.setFromUnitVectors(NOSE, to);
+        fin.flight.velocity.copy(to).multiplyScalar(ROLE_STATS.needlefin.flight.boostSpeed);
+      }
+      fins.push(fin);
     }
-    createShoal(fins, randomUnit(rng, new Vector3()));
+    createShoal(fins, randomUnit(rng, new Vector3()), mother && { pos: mother.flight.position, radius: mother.radius });
     return fins;
+  }
+
+  /**
+   * Into `out`: the way from `from` toward `to`, turned (in the plane they make with `center`) just enough to pass the
+   * sphere of `radius` round `center`; straight out from it when `from` is inside it.
+   */
+  function clearOf(from, to, center, radius, out) {
+    out.copy(to).sub(from).normalize();
+    const c = _v.copy(center).sub(from), d = c.length();
+    if (d <= radius) return out.copy(from).sub(center).normalize();
+    c.divideScalar(d);
+    const edge = Math.asin(radius / d);
+    if (c.angleTo(out) >= edge) return out;
+    const n = _w.crossVectors(c, out);
+    if (n.lengthSq() < 1e-12) n.crossVectors(c, Math.abs(c.y) < 0.9 ? UP : _right.set(1, 0, 0));
+    return out.copy(c).applyAxisAngle(n.normalize(), edge);
   }
 
   /** `sim.calls`: the first standing enemy whose role `calls` reinforcements, or null. Several never stack. */
@@ -2844,11 +2871,12 @@ export function createSim({
 
   /**
    * An ovarch births a needlefin shoal (see spawnShoal) at its vent, its fighters' look, marked as its own (`parent`)
-   * and outside any wave. (It waits for room before its tell: see the ovarch in ai.js.)
+   * and outside any wave, already running at the player (or, with none to run at, circling). (It waits for room
+   * before its tell: see the ovarch in ai.js.)
    */
   function birth(ship) {
     const at = ventOf(ship, new Vector3());
-    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook);
+    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook, player.alive ? ship : null, player.flight.position);
     if (fins.length === 0) return;
     for (const f of fins) f.parent = ship.id;
     emit({ type: 'birth', id: ship.id, pos: at });

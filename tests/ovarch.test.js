@@ -5,10 +5,10 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import {
-  ACID_CONE, ACID_DAMAGE, ACID_REACH, ARRIVE_TIME, CLOUD_DPS, BOSS_DELAY, BREATHER, EGG_CLUTCH, EGG_HATCH, EGG_MAX, EGG_SPORES, MAX_ENEMIES, POINTS, createSim,
+  ACID_CONE, ACID_DAMAGE, ACID_REACH, ARRIVE_TIME, CLOUD_DPS, FIN_NIP, BOSS_DELAY, BREATHER, EGG_CLUTCH, EGG_HATCH, EGG_MAX, EGG_SPORES, MAX_ENEMIES, POINTS, createSim,
 } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, hullGap } from '../src/sim/boss.js';
-import { ACID_FIRST, ACID_LOB, ACID_TELL, BROOD_FIRST, CLUTCH_FIRST, ROLE_STATS, SAC_TELL, targetable } from '../src/sim/ai.js';
+import { ACID_FIRST, ACID_LOB, ACID_TELL, BROOD_FIRST, CLUTCH_FIRST, ROLE_STATS, SAC_TELL, SHOAL_RUN, SHOAL_SIZE, targetable } from '../src/sim/ai.js';
 import { CLOUD_LIFE, PUFF_RADIUS } from '../src/sim/cloud.js';
 import { bossPool } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
@@ -199,7 +199,8 @@ test('it births a shoal from its sac BROOD_FIRST in, its sac swelling for SAC_TE
   const { sim, boss } = ovarchArena();
   sim.invincible = true;
   let swelling = 0;
-  const events = steps(sim, BROOD_FIRST + 0.2, () => { if (boss.ai.brood < SAC_TELL) swelling++; return still(sim)(); });
+  const events = [];
+  while (ofType(events, 'birth').length === 0 && sim.time < BROOD_FIRST + 0.2) events.push(...steps(sim, DT, () => { if (boss.ai.brood < SAC_TELL) swelling++; return still(sim)(); }));
   const births = ofType(events, 'birth');
   assert.equal(births.length, 1);
   assert.ok(Math.abs(swelling * DT - SAC_TELL) < 0.25, `its sac swelled ${swelling * DT} s`);
@@ -308,7 +309,7 @@ test("an egg left unshot hatches EGG_HATCH after it is lobbed into EGG_SPORES sp
   const hatched = spores(sim, boss);
   assert.equal(hatched.length, (EGG_CLUTCH - 1) * EGG_SPORES);
   assert.equal(EGG_SPORES, 2);
-  assert.equal(EGG_HATCH, 3);
+  assert.equal(EGG_HATCH, 1.5);
   for (const s of hatched) assert.ok(lay.some((p) => p.distanceTo(s.flight.position) < 15), 'where its egg lay');
   assert.equal(eggsOf(sim, boss).length, 0);
 });
@@ -793,4 +794,36 @@ test("its cloud is the leviathan's puffs, unchanged", () => {
   assert.equal(PUFF_RADIUS, 9);
   assert.equal(CLOUD_LIFE, 5);
   assert.equal(CLOUD_DPS, 12);
+});
+
+// ---------- its shoals, sent at the player ----------
+
+test('a shoal it births bursts from its sac already running at the player: every fin nips them in that first run, then the shoal circles', () => {
+  const { sim, boss } = ovarchArena();
+  quiet(boss);
+  boss.ai.brood = DT / 2;
+  steps(sim, DT, still(sim));
+  const fins = brood(sim, boss), shoal = fins[0].ai.shoal;
+  assert.equal(fins.length, SHOAL_SIZE);
+  assert.equal(shoal.mode, 'run', 'running as it is born');
+  const at = sim.player.flight.position, body = boss.flight.position;
+  for (const f of fins) { // at them, turned just clear of its body
+    const p = f.flight.position, to = at.clone().sub(p).normalize(), way = nose(f);
+    const edge = Math.asin(Math.min(1, (boss.radius + f.radius) / body.distanceTo(p)));
+    assert.ok(way.angleTo(to) <= edge + 1e-6, `aimed at them: ${way.angleTo(to)} off, past an edge ${edge}`);
+    const along = body.clone().sub(p).dot(way);
+    assert.ok(along <= 0 || body.clone().sub(p).addScaledVector(way, -along).length() >= boss.radius + f.radius - 1e-6, 'its line clears the body');
+    assert.ok(f.flight.velocity.dot(way) > ROLE_STATS.needlefin.flight.maxSpeed, `leaving fast: ${f.flight.velocity.dot(way)}`);
+  }
+  const d = sim.player.dmg, hull = d.hull;
+  steps(sim, SHOAL_RUN + 0.1, still(sim));
+  assert.ok(fins.every((f) => f.ai.nipped === shoal.run), `${fins.filter((f) => f.ai.nipped === shoal.run).length} of ${fins.length} nipped`);
+  assert.ok(Math.abs(hull - d.hull - SHOAL_SIZE * FIN_NIP * sim.difficulty.damage) < 1e-6, `nipped for ${hull - d.hull}`);
+  assert.equal(shoal.mode, 'circle', 'then it circles as every shoal does');
+});
+
+test('a shoal of a wave is born circling, as before', () => {
+  const sim = arena();
+  const fins = sim.spawnGroup('needlefin', new Vector3(0, 0, -300), Infinity);
+  assert.equal(fins[0].ai.shoal.mode, 'circle');
 });

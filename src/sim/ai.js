@@ -521,8 +521,8 @@ const visible = (sim, ship) => {
   return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
 };
 
-function steer(ship, sim, seekDir, avoidWeight) {
-  _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid), avoidWeight);
+function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
+  _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid, also), avoidWeight);
   if (_steer.lengthSq() < 1e-12) _steer.copy(seekDir); // avoidance cancelled the seek exactly: just seek
   return steerToward(ship.flight, _steer.normalize());
 }
@@ -1350,9 +1350,16 @@ function mortar(ship, sim, dt) {
   return { ...HOLD, act: 'lob' };
 }
 
-/** A new needlefin shoal of `fins` (its ships), circling round `axis`. Each fin's `ai.shoal` is it. */
-export function createShoal(fins, axis) {
-  const shoal = { fins, axis: axis.clone().normalize(), mode: 'circle', timer: SHOAL_EVERY, angle: 0, run: 0, at: -1 };
+/**
+ * A new needlefin shoal of `fins` (its ships), circling round `axis`. One born of a `mother` (an ovarch, as an
+ * obstacle: `{ pos, radius }`) starts in its first run, its fins leaving together as they burst out (unstaggered)
+ * and steering round her body (`around`) until that run ends. Each fin's `ai.shoal` is it.
+ */
+export function createShoal(fins, axis, mother = null) {
+  const shoal = {
+    fins, axis: axis.clone().normalize(), mode: mother ? 'run' : 'circle', timer: mother ? SHOAL_RUN : SHOAL_EVERY, angle: 0, run: mother ? 1 : 0, at: -1,
+    around: mother ? [mother] : NO_OBSTACLES,
+  };
   fins.forEach((f, i) => { f.ai.shoal = shoal; f.ai.slot = i; });
   return shoal;
 }
@@ -1377,6 +1384,7 @@ function stepShoal(shoal, sim, dt) {
   } else {
     shoal.mode = 'circle';
     shoal.timer = SHOAL_EVERY;
+    shoal.around = NO_OBSTACLES;
   }
 }
 
@@ -1397,7 +1405,8 @@ function ringPlace(s, sim, slot, spread, out) {
 /**
  * A needlefin flies with its shoal (see stepShoal): circling, to its own place on the ring (see ringPlace); bunching,
  * to the shoal's place itself with the others, so the ball draws tight as it turns; running, leaving the ball
- * RUN_STAGGER after the fin before it and boosting at the player until it is close and past them, then straight on.
+ * RUN_STAGGER after the fin before it (all at once in the run it is born in) and boosting at the player until it is
+ * close and past them, then straight on.
  */
 function needlefin(ship, sim, dt) {
   const ai = ship.ai, s = ai.shoal, f = ship.flight, params = ROLE_STATS.needlefin.flight;
@@ -1405,8 +1414,9 @@ function needlefin(ship, sim, dt) {
   const ball = () => flyTo(ship, sim, ringPlace(s, sim, 0, 0, _c), params, 0.3);
   if (s.mode === 'run') {
     if (ai.run !== s.run) { ai.run = s.run; ai.past = false; }
-    if (SHOAL_RUN - s.timer < ai.slot * RUN_STAGGER) return ball();
-    return runAt(ship, sim);
+    const born = s.around !== NO_OBSTACLES;
+    if (!born && SHOAL_RUN - s.timer < ai.slot * RUN_STAGGER) return ball();
+    return runAt(ship, sim, s.around);
   }
   if (s.mode === 'bunch') return ball();
   return flyTo(ship, sim, ringPlace(s, sim, ai.slot, 1, _c), params, 0.6);
@@ -1415,14 +1425,14 @@ function needlefin(ship, sim, dt) {
 /**
  * A run through the player (a needlefin's, a veilwing's rake): boosting at them until within RUN_NEAR and past them
  * (`ai.past`), then straight on. It steers its path, not its nose, onto them: at a run's speed the path lags the
- * nose, so the nose leads the path past them by the drift.
+ * nose, so the nose leads the path past them by the drift. It steers round the obstacles `also` names too.
  */
-function runAt(ship, sim) {
+function runAt(ship, sim, also = NO_OBSTACLES) {
   const ai = ship.ai, f = ship.flight;
   _a.copy(target(sim).position).sub(f.position);
   if (!ai.past && _a.length() < RUN_NEAR && _a.dot(f.velocity) < 0) ai.past = true;
   const dir = ai.past ? _b.copy(f.velocity).normalize() : _a.normalize().multiplyScalar(2).sub(_b.copy(f.velocity).normalize()).normalize();
-  return { ...steer(ship, sim, dir, 0.3), throttle: 1, boost: true, fire: false };
+  return { ...steer(ship, sim, dir, 0.3, also), throttle: 1, boost: true, fire: false };
 }
 
 /**
