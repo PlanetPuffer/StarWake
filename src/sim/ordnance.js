@@ -30,7 +30,6 @@ export function createOrdnance(max = 160) {
     index, serial: 0, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
-    lured: false, // a missile the other side's flare took: it chases that flare and goes with it (see the world's flares)
     breachFactor: 0, breachTime: 0, // a penetration missile's breach on what it hits (see breach.js); 0: none
     source: -1, // the id of the ship that made it (a mortar's mines, an enemy's missiles and flak); -1: none (a dropped mine)
   }));
@@ -88,7 +87,6 @@ export function createOrdnance(max = 160) {
       s.targetId = spec.targetId ?? -1;
       s.owner = spec.owner ?? 'player';
       s.damageKind = spec.damageKind ?? null;
-      s.lured = false;
       s.breachFactor = spec.breachFactor ?? 0;
       s.breachTime = spec.breachTime ?? 0;
       s.source = spec.source ?? -1;

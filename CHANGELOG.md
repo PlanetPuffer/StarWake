@@ -36,6 +36,28 @@ All notable changes to Starwake are recorded here. The format follows
   - Its entry in the dock tells of all this, with a tip, and the batteries
     have their own entry.
   - The dreadnought now has 16 variants in the show (it had 8).
+- **Flares fly out to meet what is coming at you** instead of hanging behind
+  you as lures. A press releases its flares one after another, 0.12 s apart.
+  Each flies (up to 160 u/s, turning sharply) at the nearest threat no other
+  flare has taken yet: an enemy missile homing on you, a leech (latched or
+  coming), a spore or a needlefin on its run. Flares spread over the threats
+  and double up only when there are more flares than threats. A flare that
+  meets a missile destroys it harmlessly, and one that meets a creature burns
+  it for 12 (a latched leech is shaken off first). With no threat within its
+  seek range (250 at level 1 to 350 at level 5, the old lure radius), a flare
+  flies at the nearest enemy off the ground as a small missile and hits it
+  for 12. Hidden enemies are never sought, and nor, as a last resort, is one
+  in a sandstorm. Nothing chases a flare any more, and the press no longer
+  sheds leeches by itself: the flare that meets one does. Enemy shots that
+  touch one of your flares still go off on it. An elite wingman's flares work
+  as yours do, for the missiles homing on it. An enemy elite's flares follow
+  the same rules: they fly out to meet your side's missiles homing on it, and
+  with none, strike you (never while you are cloaked or in a sandstorm) or a
+  wingman, for 12 times the sector's damage. An elite throws its flares a
+  little sooner (as a missile comes within 1.6 s of it, not 1.2 s), so they
+  reach the missile even when it comes at the elite's nose, and a stun or
+  your EMP ends a throw still coming out. The loadout shows the flares' Seek
+  range and Damage in place of the Lure radius.
 - **The Wingman drone is a small craft now**, not a glowing octahedron: a
   dark dart about the size of half a fighter, with a lit sensor eye at its
   nose, two swept stub wings, two small tail fins, cyan glow lines along its

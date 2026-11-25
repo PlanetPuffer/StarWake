@@ -86,7 +86,7 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   with a kit from your own roster, a primary, a secondary fired with a tell
   (LOCK blinks under the reticle while one locks onto you, then MISSILE with
   its time to impact for as long as its missile homes on you) and a module:
-  flares that pull your missiles off it, repair or overdrive (+35%); an
+  flares that fly out to meet your missiles, repair or overdrive (+35%); an
   **ambush** skips the quiet arrival and brings the first wave in from both
   sides at once (+25%); a **bounty** sends a named ace with four times the hull,
   a stronger kit and a bulwark or nova shield, marked in red, that pays 100
@@ -107,10 +107,10 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   belt's rocks and wake when you come close; nebulas are full of spore
   jellies, whose shock rings knock you about, and leeches, which latch onto
   your back and drain your shield until you **boost** or throw flares to shake
-  them off (flares also lure leeches and spores in, to burn on them);
+  them off (flares fly out to leeches and spores, and burn them);
   wreck fields have leeches and mimics. Round ringed giants and in star
   coronas, **needlefin shoals** circle you, bunch into a glinting ball and
-  stream through you; flares lure and burn their fins one by one. In nebulas
+  stream through you; flares meet and burn running fins one by one. In nebulas
   and coronas, **veilwings** glide veiled behind you, show themselves and
   rake across you; the EMP, coming close or any hit unveils one. In wreck
   fields and belts, **barbshells** clamp to hulks and big rocks, shrug off
@@ -235,7 +235,7 @@ stands on a plaza just outside it; shoot the generator down and the dome falls.
 
 The ground fights back. Besides flak guns, sites stand **ground defenses** that
 unlock by sector: missile batteries (from 3; their rails glow before a salvo,
-and flares fool the missiles), radar dishes (from 4; while one stands, enemy
+and flares meet the missiles), radar dishes (from 4; while one stands, enemy
 groups arrive sooner and ground guns aim better, and the HUD shows `RADAR
 ACTIVE`), mine mortars (from 5), beam towers (from 6; put the ground or a rock
 between you, or cross the line once it locks) and point defense (from 7; it

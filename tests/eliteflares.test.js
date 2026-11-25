@@ -1,7 +1,7 @@
 // Elites answering the player's missiles: an elite's flares, thrown as a missile closes, and a kit EMP's answering pulse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
 import { ACE_THROWS, ELITE_THROWS } from '../src/sim/world.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -49,22 +49,65 @@ function stamped(sim, seconds, hold = () => {}, extra = {}) {
 const throwsOf = (events, e) => events.filter((ev) => ev.type === 'flares' && ev.id === e.id);
 const enemyFlares = (sim) => { let n = 0; sim.flares.forEachAlive((fl) => { if (fl.owner === 'enemy') n++; }); return n; };
 
-test('a flare elite throws as your missile closes, and the missile chases its flare and pops: the elite is unhurt', () => {
+test('a flare elite throws as your missile closes, and its flares fly out and meet the missile: the elite is unhurt', () => {
   const sim = arena();
   const { e, hold } = elite(sim, 'frigate', 400);
   const hull = e.dmg.hull + e.dmg.shield;
   assert.equal(throwsOf(stamped(sim, 2, hold), e).length, 0, 'it threw with no missile coming');
-  missileAt(sim, e, 300);
-  const events = stamped(sim, 6, hold);
+  const m = missileAt(sim, e, 300);
+  let met = false;
+  const events = stamped(sim, 6, () => {
+    hold();
+    sim.flares.forEachAlive((fl) => { if (fl.owner === 'enemy' && fl.target === m) met = true; });
+  });
+  assert.ok(met, 'no flare of its went for the missile');
   const thrown = throwsOf(events, e);
   assert.equal(thrown.length, 1, 'no throw');
   assert.equal(thrown[0].owner, 'enemy');
   assert.equal(thrown[0].count, 3);
   const st = statsFor('seeker', 1);
-  assert.ok(thrown[0].at > (300 - 1.2 * st.speed) / st.speed, `it threw too soon: at ${thrown[0].at}`);
+  assert.ok(thrown[0].at > (300 - 1.6 * st.speed) / st.speed, `it threw too soon: at ${thrown[0].at}`);
   assert.equal(e.dmg.hull + e.dmg.shield, hull, 'the missile hit it');
   assert.equal(sim.ordnance.countKind('missile'), 0, 'the missile is still flying');
   assert.equal(e.kit.module.throws, ELITE_THROWS - 1);
+});
+
+test('an elite facing your missile, or side-on to it, still meets it and is unhurt', () => {
+  for (const turn of [0, Math.PI / 2]) {
+    const sim = arena();
+    const { e, hold } = elite(sim, 'frigate', 400);
+    const facing = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(e.flight.position, sim.player.flight.position, new Vector3(0, 1, 0)))
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn));
+    const keep = () => { hold(); e.flight.quaternion.copy(facing); };
+    keep();
+    const hull = e.dmg.hull + e.dmg.shield;
+    missileAt(sim, e, 300);
+    const events = stamped(sim, 4, keep);
+    assert.equal(throwsOf(events, e).length, 1, 'no throw');
+    assert.equal(e.dmg.hull + e.dmg.shield, hull, `turned ${turn.toFixed(2)}: the missile hit it`);
+    assert.equal(sim.ordnance.countKind('missile', 'player'), 0, 'your missile is still flying'); // the frigate's own salvo may be
+  }
+});
+
+test("a stunned elite's flares stop coming out: your EMP ends its press", () => {
+  const sim = arena();
+  const { e, hold } = elite(sim, 'frigate', 400);
+  missileAt(sim, e, 150);
+  for (let i = 0; i < 1 / DT && enemyFlares(sim) === 0; i++) stamped(sim, DT, hold);
+  assert.equal(enemyFlares(sim), 1, 'the first flare did not come out alone');
+  e.stun = 2;
+  stamped(sim, 0.5, hold);
+  assert.ok(enemyFlares(sim) <= 1, 'a stunned elite kept throwing');
+});
+
+test("an elite's flare strikes a wingman when you are out of its reach", () => {
+  const sim = arena();
+  const [w] = sim.callWing();
+  const { e, hold } = elite(sim, 'frigate', 2000, { module: 'repair' });
+  w.flight.position.copy(e.flight.position).add(new Vector3(0, 60, 0));
+  const fl = sim.flares.spawn({ pos: e.flight.position.clone(), vel: new Vector3(), life: 5, owner: 'enemy', from: e, speed: 160, accel: 240, turnRate: 4, seek: 250 });
+  stamped(sim, DT, hold);
+  assert.equal(fl.target, w, 'it did not go for the wingman');
 });
 
 test('an ace carries ACE_THROWS; each throw spends one, at least the gap apart, until none is left', () => {
@@ -96,21 +139,60 @@ test('a stunned elite throws nothing; a dead one throws nothing', () => {
   assert.equal(throwsOf(stamped(sim, 0.6, b.hold), b.e).length, 0, 'a dead elite threw');
 });
 
-test("an elite's flares lure only your missiles: an enemy bolt flies through them", () => {
+test("an enemy bolt flies through an elite's flare", () => {
+  const sim = arena();
+  const { e, hold } = elite(sim, 'frigate', 400);
+  const at = e.flight.position.clone().add(new Vector3(0, 600, 0));
+  const flare = sim.flares.spawn({ pos: at, vel: new Vector3(), life: 5, owner: 'enemy', from: e });
+  sim.projectiles.spawn({ pos: at.clone().add(new Vector3(0, 0, -20)), vel: new Vector3(0, 0, 300), damage: 1, owner: 'enemy', life: 0.3, radius: 0.6 });
+  stamped(sim, 0.1, hold);
+  assert.ok(flare.alive, 'an enemy bolt soaked an enemy flare');
+});
+
+test("a dead elite's flares stop coming out", () => {
   const sim = arena();
   const { e, hold } = elite(sim, 'frigate', 400);
   missileAt(sim, e, 150);
-  stamped(sim, 0.6, hold);
-  assert.equal(enemyFlares(sim), 3);
-  let flare = null;
-  sim.flares.forEachAlive((fl) => { if (fl.owner === 'enemy') flare ??= fl; });
-  const from = flare.flight.position.clone().add(new Vector3(0, 0, -20));
-  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, 0, 300), damage: 1, owner: 'enemy', life: 0.3, radius: 0.6 });
-  stamped(sim, 0.1, hold);
-  assert.equal(enemyFlares(sim), 3, 'an enemy bolt soaked an enemy flare');
+  for (let i = 0; i < 1 / DT && enemyFlares(sim) === 0; i++) stamped(sim, DT, hold);
+  assert.equal(enemyFlares(sim), 1, 'the first flare did not come out alone');
+  e.alive = false;
+  stamped(sim, 0.5, hold);
+  assert.ok(enemyFlares(sim) <= 1, 'a dead elite kept throwing');
 });
 
-test("your EMP douses an elite's flares in its reach, and the missiles they lured pop", () => {
+test("with nothing of yours coming, an elite's flare strikes you, but never while you are cloaked", () => {
+  const strike = (cloak) => {
+    const sim = arena(cloak ? { moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null] } : {});
+    const { e, hold } = elite(sim, 'frigate', 150, { module: 'repair' });
+    if (cloak) {
+      stamped(sim, DT, hold);
+      stamped(sim, DT, hold, { modules: [true] });
+    }
+    const fl = sim.flares.spawn({ pos: e.flight.position.clone(), vel: new Vector3(), life: 5, owner: 'enemy', from: e, speed: 160, accel: 240, turnRate: 4, seek: 250 });
+    stamped(sim, DT, hold);
+    return { sim, fl };
+  };
+  const seen = strike(false);
+  assert.equal(seen.fl.target, seen.sim.player, 'it did not go for you');
+  assert.equal(seen.fl.threat, false);
+  const cloaked = strike(true);
+  assert.ok(cloaked.sim.player.cloaked, 'not cloaked: the test proves nothing');
+  assert.equal(cloaked.fl.target, null, 'it sought you through your cloak');
+});
+
+test("an elite's flare that strikes you hurts you a modest share, scaled by the sector's damage", () => {
+  const sim = arena();
+  sim.invincible = false;
+  const { e, hold } = elite(sim, 'frigate', 120, { module: 'repair' });
+  const before = sim.player.dmg.hull + sim.player.dmg.shield;
+  sim.flares.spawn({ pos: e.flight.position.clone(), vel: new Vector3(), life: 5, owner: 'enemy', from: e, speed: 160, accel: 240, turnRate: 4, seek: 250 });
+  const events = stamped(sim, 2, hold);
+  assert.ok(events.some((ev) => ev.type === 'flareOut' && ev.soaked), 'it never struck');
+  const lost = before - sim.player.dmg.hull - sim.player.dmg.shield;
+  assert.ok(Math.abs(lost - statsFor('flares', 1).damage * sim.difficulty.damage) < 1e-9, `lost ${lost}`);
+});
+
+test("your EMP douses an elite's flares in its reach", () => {
   const sim = arena({ secondarySlots: 1, secondaries: [{ id: 'emp', level: 1 }, null, null] });
   const { e, hold } = elite(sim, 'frigate', 120);
   missileAt(sim, e, 100);
@@ -119,14 +201,13 @@ test("your EMP douses an elite's flares in its reach, and the missiles they lure
   const events = stamped(sim, DT, hold, { secondary: true });
   assert.ok(events.some((ev) => ev.type === 'emp' && ev.owner === 'player'), 'no EMP');
   assert.equal(enemyFlares(sim), 0, 'the flares burn on');
-  assert.equal(sim.ordnance.countKind('missile'), 0);
 });
 
 test("a full flare pool refuses an elite's throw, never the room your own throw needs", () => {
   const sim = arena();
   const { e, hold } = elite(sim, 'frigate', 400);
   const room = sim.flares.max - 12;
-  for (let i = 0; i < room - 2; i++) sim.flares.spawn({ pos: new Vector3(0, 9000, 0), vel: new Vector3(), life: 60, lure: 0, owner: 'player' });
+  for (let i = 0; i < room - 2; i++) sim.flares.spawn({ pos: new Vector3(0, 9000, 0), vel: new Vector3(), life: 60, owner: 'player' });
   missileAt(sim, e, 150);
   assert.equal(throwsOf(stamped(sim, 0.6, hold), e).length, 0, 'it threw into the reserve');
   assert.equal(e.kit.module.throws, ELITE_THROWS, 'a refused throw spent one');
@@ -157,27 +238,27 @@ test('with you inside its reach, an EMP elite fires only after its wind-up, miss
   assert.equal(events.filter((ev) => ev.type === 'emp' && ev.owner === 'enemy').length, 0, 'it pulsed with no wind-up');
 });
 
-test('your own flares never take your missile', () => {
+test('your own flares never meet your missile', () => {
   const sim = arena();
   const { e, hold } = elite(sim, 'frigate', 400, { module: 'repair' });
-  const mid = sim.player.flight.position.clone().lerp(e.flight.position, 0.5);
-  sim.flares.spawn({ pos: mid, vel: new Vector3(), life: 10, lure: 400, owner: 'player' });
   const mine = missileAt(sim, e, 300);
-  stamped(sim, DT, hold);
-  assert.equal(mine.lured, false);
-  assert.equal(mine.target, e, 'your flare took your missile');
+  const fl = sim.flares.spawn({ pos: mine.pos.clone().addScaledVector(mine.vel.clone().normalize(), 10), vel: new Vector3(), life: 10, owner: 'player', from: sim.player });
+  stamped(sim, 0.2, hold);
+  assert.ok(mine.active && fl.alive, 'your flare met your missile');
+  assert.equal(mine.target, e);
 });
 
-test("an elite's flares never take its own side's missile", () => {
+test("an elite's flares never meet its own side's missile", () => {
   const sim = arena();
   const { e, hold } = elite(sim, 'frigate', 400, { module: 'repair' });
   const theirs = sim.ordnance.spawn({
     kind: 'missile', pos: e.flight.position.clone(), vel: new Vector3(0, 0, 0), damage: 1, life: 6, turnRate: 2.5, speed: 140,
     target: sim.player, targetId: sim.player.id, owner: 'enemy', damageKind: 'explosive', breachFactor: 0, breachTime: 0,
   });
-  sim.flares.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(), life: 10, lure: 400, owner: 'enemy' });
-  stamped(sim, DT, hold);
-  assert.equal(theirs.lured, false, "an elite's flare took its own side's missile");
+  const fl = sim.flares.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(), life: 10, owner: 'enemy', from: e });
+  stamped(sim, 0.3, hold);
+  assert.notEqual(fl.target, theirs, "an elite's flare went for its own side's missile");
+  assert.ok(theirs.active, "an elite's flare met its own side's missile");
   assert.equal(theirs.target, sim.player);
 });
 
@@ -199,7 +280,7 @@ test('at the reserve an elite may still throw, one slot past it may not; your bi
   const fill = (n) => {
     const sim = arena({ moduleSlots: 1, modules: [{ id: 'flares', level: 5 }, null] });
     const { e, hold } = elite(sim, 'frigate', 400);
-    for (let i = 0; i < n; i++) sim.flares.spawn({ pos: new Vector3(0, 9000, 0), vel: new Vector3(), life: 60, lure: 0, owner: 'enemy' });
+    for (let i = 0; i < n; i++) sim.flares.spawn({ pos: new Vector3(0, 9000, 0), vel: new Vector3(), life: 60, owner: 'enemy' });
     missileAt(sim, e, 150);
     return { sim, threw: throwsOf(stamped(sim, 0.6, hold), e).length };
   };

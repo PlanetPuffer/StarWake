@@ -41,7 +41,7 @@ const SPEC_II = {
   repair: [{ amount: 25, duration: 3, cooldown: 30 }, { amount: 50, cooldown: 20 }],
   overdrive: [{ duration: 5, cooldown: 25, rateMul: 1.6, damageMul: 1.25 }, { duration: 8, cooldown: 15 }],
   drone: [{ duration: 15, cooldown: 30 }, { duration: 25, cooldown: 20 }],
-  flares: [{ count: 6, cooldown: 18, burn: 4, lure: 250, touch: 4, duration: 0 }, { count: 12, cooldown: 10, burn: 6, lure: 350 }],
+  flares: [{ count: 6, cooldown: 18, burn: 4, seek: 250, touch: 4, duration: 0, damage: 12 }, { count: 12, cooldown: 10, burn: 6, seek: 350 }],
 };
 
 test("every primary, shield and module's level 1 and level 5 stats match the spec", () => {

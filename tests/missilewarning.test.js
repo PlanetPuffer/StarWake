@@ -59,15 +59,15 @@ test("an elite seeker's warning lasts from its lock through the missile's flight
   assert.equal(last.text, '');
 });
 
-test('the warning ends when the missile takes a flare', () => {
+test('the warning ends when a flare meets the missile', () => {
   const sim = arena({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] });
   const m = enemyMissile(sim, along(sim, -150));
   run(sim, DT, () => controls(sim));
   assert.equal(incomingMissiles(sim).length, 1);
   run(sim, DT, () => controls(sim, { modules: [true] }));
-  for (let i = 0; i < 0.5 / DT && !m.lured; i++) run(sim, DT, () => controls(sim));
-  assert.ok(m.lured, 'no flare took it');
-  assert.deepEqual(incomingMissiles(sim), [], 'a lured missile still warns');
+  for (let i = 0; i < 1.5 / DT && m.active; i++) run(sim, DT, () => controls(sim));
+  assert.ok(!m.active, 'no flare met it');
+  assert.deepEqual(incomingMissiles(sim), [], 'a met missile still warns');
 });
 
 test('the warning ends when the missile is shot down', () => {

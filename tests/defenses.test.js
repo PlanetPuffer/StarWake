@@ -64,17 +64,31 @@ test("a battery's rails light only for a salvo that is coming: backing off reset
   assert.ok(salvo - back >= SALVO_TELL - 1e-6, `a salvo ${(salvo - back).toFixed(2)} s after coming back, under its tell`);
 });
 
-test('battery missiles take a flare', () => {
-  const sim = field();
+test('flares meet battery missiles', () => {
+  const sim = field('ice', 3, { invincible: false });
   const battery = sim.spawnGround('battery', dryX(sim), 0);
   const near = battery.flight.position.clone().add(new Vector3(0, 250, 300));
   battery.ai.timer = DT;
   watch(sim, 0.1, near);
   const missiles = liveOrdnance(sim, (o) => o.kind === 'missile' && o.owner === 'enemy');
   assert.equal(missiles.length, 3);
-  sim.flares.spawn({ pos: near.clone().add(new Vector3(0, -40, -60)), vel: new Vector3(), life: 6, lure: 250 });
-  watch(sim, 2, near);
-  for (const m of missiles) assert.ok(!m.active || m.lured, 'a battery missile ignored the flare');
+  for (let i = 0; i < 3; i++) {
+    sim.flares.spawn({ pos: near.clone().add(new Vector3(i * 4, -10, 0)), vel: new Vector3(), life: 6, from: sim.player, seek: 250, speed: 160, accel: 240, turnRate: 4 });
+  }
+  const ev = watch(sim, 4, near);
+  for (const m of missiles) assert.ok(!m.active, 'a battery missile is still flying');
+  assert.equal(ev.filter((e) => e.type === 'playerHit').length, 0, 'a battery missile got past the flares');
+  assert.equal(ev.filter((e) => e.type === 'flareOut' && e.soaked).length, 3, 'three flares, three missiles');
+});
+
+test("the player's flares never strike a ground target", () => {
+  const sim = field();
+  const battery = sim.spawnGround('battery', dryX(sim), 0);
+  battery.ai.timer = 1e9; // it holds its salvo
+  const at = battery.flight.position.clone().add(new Vector3(0, 60, 0));
+  const fl = sim.flares.spawn({ pos: at, vel: new Vector3(), life: 6, from: sim.player, seek: 250, speed: 160, accel: 240, turnRate: 4 });
+  watch(sim, DT, at.clone().add(new Vector3(0, 400, 0)));
+  assert.equal(fl.target, null, 'a flare sought a ground target');
 });
 
 test('a battery holds fire at a cloaked player', () => {

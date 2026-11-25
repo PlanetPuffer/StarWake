@@ -41,7 +41,7 @@ const ENTRIES = {
   },
   frigate: {
     name: 'Missile frigate', description: 'Keeps its distance, circling, and launches homing missiles.',
-    tip: 'Close in on it. Flares throw its missiles off.',
+    tip: 'Close in on it. Flares fly out and meet its missiles.',
   },
   shielder: {
     name: 'Shield drone', description: 'Shelters the ships around it: while it lives they take a quarter of the damage.',
@@ -53,7 +53,7 @@ const ENTRIES = {
   },
   leech: {
     name: 'Leech', description: 'Flies straight at you and latches on, draining your shield, then your hull.',
-    tip: 'Boost to shake it off: it is flung away, stunned. Or throw flares: they shake it off and lure it, and it burns on a flare.',
+    tip: 'Boost to shake it off: it is flung away, stunned. Or throw flares: they fly to it, shake it off and burn it.',
   },
   jelly: {
     name: 'Spore jelly', description: 'Drifts near you and pulses a shock ring that hurts and shoves. It bursts into spores when it dies.',
@@ -61,7 +61,7 @@ const ENTRIES = {
   },
   spore: {
     name: 'Spore', description: 'A small creature that homes in and pops against your hull. It soon withers.',
-    tip: 'Shoot them as they come, outfly them until they wither, or throw flares: a spore burns on the flare it chases.',
+    tip: 'Shoot them as they come, outfly them until they wither, or throw flares: each flies out and burns a spore.',
   },
   mimic: {
     name: 'Mimic', description: 'Looks like a rock and lies still until you come close, then circles you and lunges.',
@@ -77,7 +77,7 @@ const ENTRIES = {
   },
   needlefin: {
     name: 'Needlefin', description: 'Small, quick, silver-finned creatures that fly as one shoal of six. The shoal circles you, bunches into a ball, then streams through you in a line: each fin that touches you nips and flies on.',
-    tip: 'The ball tightens and its fins glint together just before the run. Scatter or flak into the ball, or throw flares: each flare lures and burns a fin.',
+    tip: 'The ball tightens and its fins glint together just before the run. Scatter or flak into the ball, or throw flares as they run: each flare meets and burns a fin.',
   },
   derelict: {
     name: 'Derelict satellite', description: 'A dead satellite tumbling through the sector, one white light still blinking. Shoot it open and it leaves a hull patch one time in three, else a credit chip. Its hull grows with its size.',
@@ -241,7 +241,7 @@ function orList(ids) {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0];
 }
 
-const ELITE_TIP = 'An elite with flares throws them as your missile closes: spend one missile to draw a throw, or use guns, the lance or an EMP, which douses its flares.';
+const ELITE_TIP = 'An elite with flares throws them as your missile closes, and they fly out to meet it: spend one missile to draw a throw, or use guns, the lance or an EMP, which douses its flares.';
 const EMP_TIP = ' Its EMP wipes a missile closing on it while you are outside its reach.';
 
 /**

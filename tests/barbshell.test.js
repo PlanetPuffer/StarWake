@@ -303,7 +303,7 @@ test('barbs are enemy shots: a flare on their path sets them off', () => {
   const fan = barbs(sim);
   const centre = fan.reduce((best, p) => (p.vel.clone().normalize().angleTo(sim.player.flight.position.clone().sub(b.flight.position)) < best.vel.clone().normalize().angleTo(sim.player.flight.position.clone().sub(b.flight.position)) ? p : best));
   const on = centre.pos.clone().addScaledVector(centre.vel.clone().normalize(), 60);
-  sim.flares.spawn({ pos: on, vel: new Vector3(), life: 5, lure: 0 });
+  sim.flares.spawn({ pos: on, vel: new Vector3(), life: 5 });
   const events = hold(sim, 1);
   assert.ok(!centre.active || centre.kind !== 'barb', 'the barb flew through the flare');
   assert.ok(events.some((e) => e.type === 'flareOut' && e.soaked), 'no flare went off');

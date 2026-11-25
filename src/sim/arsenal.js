@@ -142,10 +142,10 @@ export const ITEMS = {
   },
   flares: {
     kind: 'module', name: 'Flares',
-    blurb: 'Throw a fan of flares behind you: enemy missiles, leeches and spores chase them, enemy shots that touch one go off on it, and the throw shakes off latched leeches. Elites throw flares too, to pull your missiles off them: your EMP douses theirs.',
-    base: { duration: 0, touch: 4 },
-    l1: { count: 6, cooldown: 18, burn: 4, lure: 250 },
-    l5: { count: 12, cooldown: 10, burn: 6, lure: 350 },
+    blurb: 'Release a stream of flares that fly out to meet what is coming at you: each takes its own enemy missile, leech, spore or running needlefin, destroying a missile and burning a creature (a latched leech is shaken off). With nothing coming, a flare flies at the nearest enemy as a small missile. Enemy shots that touch a flare go off on it. Elites throw flares too, to meet your missiles: your EMP douses theirs.',
+    base: { duration: 0, touch: 4, damage: 12 },
+    l1: { count: 6, cooldown: 18, burn: 4, seek: 250 },
+    l5: { count: 12, cooldown: 10, burn: 6, seek: 350 },
   },
   repairkit: {
     kind: 'consumable', name: 'Repair kit',
