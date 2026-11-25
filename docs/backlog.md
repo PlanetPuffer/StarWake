@@ -4,6 +4,11 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## Aimed guns, part 1 (the pivots and the bosses)
+
+- `render/actors.js` poses each ship's mounts with `ship.pivots.forEach((p, k) => …)` in the frame loop: a closure
+  per ship per frame, where the rest of that loop allocates nothing. A plain `for` loop avoids it.
+
 ## Bosses rework, part 2 (the leviathan)
 
 - The coil band ("at least as much hull to the body and the cloud in phase 3 as in phase 2") holds near zero, 0.3

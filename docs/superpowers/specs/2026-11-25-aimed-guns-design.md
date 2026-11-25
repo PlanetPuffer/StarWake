@@ -173,26 +173,30 @@ dreadnought's batteries and the ringfort's cannons. The rates stand as designed,
 
 | Mount | Yaw | Pitch | Rate (yaw, pitch rad/s) | Kick |
 |---|---|---|---|---|
-| Turret | free | -5° to 85° | 1.5, 1 | 0.25 |
+| Turret | free | -5° to 90° | 1.5, 1 | 0.25 |
 | Battery | ±60° | ±60° | 1, 1 | 0.3 |
-| Ringfort cannon | free | -droop to 85° | 1.2, 0.8 | 0.3 of its drum, lit |
+| Ringfort cannon | free | -droop to 90° | 1.2, 0.8 | 0.3 of its drum, lit |
 
 The harness, before (origin/main 232bf38) and after. Every band passes in both.
 
 | Fight | Pilot, phase | Hull lost, before → after | Bolt hits, before → after |
 |---|---|---|---|
-| Dreadnought, sector 1 | strafer 1 / 2 / 3 | 55 / 260 / 462 → 45 / 217 / 445 | 15.7 / 25.0 / 36.2 → 15.3 / 23.3 / 35.5 |
-| | ace 1 / 2 / 3 | 0 / 0 / 0 → 0 / 0 / 0 | 2.5 / 2.3 / 4.2 → 1.7 / 2.0 / 3.2 |
-| | strafer 1, batteries destroyed | | 2.7 → 1.8 |
-| Ringfort, sector 4 | strafer 1 / 2 / 3 | 17 / 80 / 140 → 0 / 35 / 102 | 1.3 / 3.2 / 3.5 → 1.5 / 1.3 / 2.8 |
-| | ace 1 / 2 / 3 | 0 / 0 / 0 → 0 / 0 / 0 | 1.3 / 1.0 / 0.3 → 1.5 / 0.8 / 0.5 |
+| Dreadnought, sector 1 | strafer 1 / 2 / 3 | 55 / 260 / 462 → 56 / 223 / 425 | 15.7 / 25.0 / 36.2 → 16.8 / 22.0 / 34.3 |
+| | ace 1 / 2 / 3 | 0 / 0 / 0 → 0 / 0 / 0 | 2.5 / 2.3 / 4.2 → 2.0 / 1.8 / 3.5 |
+| | strafer 1, batteries destroyed | | 2.7 → 1.5 |
+| Ringfort, sector 4 | strafer 1 / 2 / 3 | 17 / 80 / 140 → 0 / 34 / 116 | 1.3 / 3.2 / 3.5 → 1.3 / 1.5 / 3.5 |
+| | ace 1 / 2 / 3 | 0 / 0 / 0 → 0 / 0 / 0 | 1.3 / 1.0 / 0.3 → 1.5 / 0.0 / 0.5 |
 
 The fights are a little easier, as the difficulty note expected: the batteries and turrets wait to come onto the
 pilot, and the ringfort's cannons fire a shell or two fewer a minute while they turn.
 
 Rulings:
 
-- `turnPivot` returns the angle left to the reachable aim, clamped to the mount's limits, not to the target. A
-  ringfort cannon at its droop still fires at its lowest, as before. A turret's or a battery's sight rules (its
-  mount's cone) keep it from firing past its limits.
+- `turnPivot` returns the angle left to the target, as designed, so a gun at its limit holds fire at what lies past
+  it (a battery's lead running past its 60°). The ringfort cannon alone fires by what it can reach (`reachLeft`):
+  a player below its droop is shot at its lowest, as before.
+- A turret and a ringfort cannon elevate to 90°, not the designed 85°: straight up stays in reach, as it was before
+  the guns turned, so neither has a blind spot overhead.
+- A mount aims from its centre, not its next gun's muzzle: a player straight over a turret holds its yaw (from the
+  muzzle, off the axis, it spun at full rate), and its guns side by side share one aim.
 - The distress test's pinned carrier runs were re-pinned: the turrets' shots now wait on their turn.

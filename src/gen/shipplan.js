@@ -731,7 +731,7 @@ function hangarDesign(r) {
  */
 const DEG = Math.PI / 180;
 // Gun mounts (see sim/pivots.js): how far each turns and how fast (radians a second), and its kick (plan units).
-const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 85 * DEG], rate: [1.5, 1], kick: 0.25 });
+const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
 const BROADSIDE_MOUNT = Object.freeze({ yaw: [-60 * DEG, 60 * DEG], pitch: [-60 * DEG, 60 * DEG], rate: [1, 1], kick: 0.3 }); // its cone, BROADSIDE_CONE
 const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8], lit: true }); // its pitch from its droop, its kick from its drum
 const BROADSIDE_AT = [0.25, 0.47]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
@@ -1329,7 +1329,7 @@ function fortCannons(parts, C, H) {
       part('muzzle', 'ring', [bore * 1.3, bore * 1.3, bore * 0.3], at(barrel), { material: 'glow', pivot, elevates: true }),
     );
     guns.push(at(barrel));
-    pivots.push({ ...FORT_CANNON_MOUNT, at: centre, up: [0, side, 0], pitch: [-droop, 85 * DEG], kick: D * 0.3, guns: [pivot] });
+    pivots.push({ ...FORT_CANNON_MOUNT, at: centre, up: [0, side, 0], pitch: [-droop, 90 * DEG], kick: D * 0.3, guns: [pivot] });
   });
   return { guns, pivots };
 }

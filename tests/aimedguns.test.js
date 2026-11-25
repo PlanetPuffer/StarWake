@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { aiControls } from '../src/sim/ai.js';
 import { ON_AIM, barrel, gunPoint } from '../src/sim/pivots.js';
+import { leadTarget } from '../src/sim/ai.js';
 import { DT, arena, controls } from './simkit.js';
 
 const DEG = Math.PI / 180;
@@ -88,6 +89,52 @@ test("a turret's base stays on its mount whatever it aims at, straight overhead 
   const rest = new Quaternion().copy(boss.flight.quaternion).multiply(turret.mount.rest);
   assert.ok(turret.flight.quaternion.angleTo(rest) < 1e-6, 'its ring on the hull');
   assert.ok(turret.pivots[0].pitch > 80 * DEG, `its barrels up at ${(turret.pivots[0].pitch / DEG).toFixed(1)}°`);
+});
+
+test('a turret with the player straight overhead holds its yaw, and fires up at them', () => {
+  const { sim, hold, turret, where } = turretArena(0, 200);
+  steps(sim, hold, where, 2);
+  let travel = 0, was = turret.pivots[0].yaw, shots = 0;
+  steps(sim, hold, where, 6, (events) => {
+    travel += Math.abs(turret.pivots[0].yaw - was);
+    was = turret.pivots[0].yaw;
+    for (const ev of events) {
+      if (ev.type !== 'shot' || ev.id !== turret.id) continue;
+      shots++;
+      assert.ok(ev.dir.angleTo(where().sub(ev.pos)) < ON_AIM, `${(ev.dir.angleTo(where().sub(ev.pos)) / DEG).toFixed(2)}° off them`);
+    }
+  });
+  assert.ok(travel < 0.5, `its yaw travelled ${travel.toFixed(2)} rad`);
+  assert.ok(shots >= 3, `${shots} shots`);
+});
+
+test("a battery at its limit holds fire at a lead past it, though the player is inside its cone", () => {
+  const a = bossArena('dreadnought', (parts) => [parts.find((p) => p.role === 'broadside')]);
+  const { sim, boss, live: [battery] } = a;
+  const nose = new Vector3(0, 0, -1).applyQuaternion(boss.flight.quaternion), out = battery.mount.up;
+  const deg = 50 * DEG, at = boss.flight.position.clone(), pose = boss.flight.quaternion.clone();
+  const start = battery.flight.position.clone().addScaledVector(out, 300 * Math.cos(deg)).addScaledVector(nose, 300 * Math.sin(deg));
+  steps(sim, a.hold, () => start, 2); // its barrels on the player, held still at 50° round its flank
+  battery.ai.timer = 0; // a volley due as soon as it is on them
+  const vel = nose.clone().multiplyScalar(200); // then flying on round it: their lead lies past the 60° limit
+  let shots = 0, pinned = 0;
+  for (let i = 0; i < Math.round(0.45 / DT); i++) {
+    boss.ai.timer = 1e9; boss.ai.salvo = 1e9;
+    boss.flight.position.copy(at); boss.flight.velocity.set(0, 0, 0); boss.flight.quaternion.copy(pose);
+    sim.player.flight.velocity.copy(vel);
+    const p = sim.player.flight.position.clone();
+    sim.step(DT, controls(sim));
+    if (Math.abs(battery.pivots[0].yaw) > 60 * DEG - 1e-9) pinned++;
+    for (const ev of sim.drainEvents()) {
+      if (ev.type !== 'shot' || ev.id !== battery.id) continue;
+      shots++;
+      const lead = leadTarget(ev.pos, p, vel, 420, new Vector3()) ?? p;
+      const off = ev.dir.angleTo(lead.clone().sub(ev.pos));
+      assert.ok(off < ON_AIM + 1.6 * DEG, `a bolt ${(off / DEG).toFixed(2)}° off the lead`); // its own 1° spread, and a step's lag
+    }
+  }
+  assert.ok(pinned > 10, `at its limit ${pinned} steps`);
+  assert.ok(new Vector3().subVectors(sim.player.flight.position, battery.flight.position).normalize().dot(out) > 0.5, 'still inside its cone');
 });
 
 test("a dreadnought's battery turns no further than its 60° limit and holds fire past its cone", () => {

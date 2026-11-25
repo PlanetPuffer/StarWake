@@ -7,7 +7,7 @@ import { bossParts } from '../src/sim/bossparts.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, boxContact, createMount, hullGap, hullOf, hullPoint, phaseOf, pin, shipHit } from '../src/sim/boss.js';
 import { CORE_FLAK, FORT_MINES, FORT_PULSE, FORT_TELL, FORT_TURN, ROLE_STATS, aiControls, cannonGlow, targetable } from '../src/sim/ai.js';
-import { barrel, gunPoint } from '../src/sim/pivots.js';
+import { ON_AIM, barrel, gunPoint } from '../src/sim/pivots.js';
 import { bossPool } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -651,6 +651,25 @@ test("the cap on its intercept's side fires: a player close beside the core divi
   const intercept = from.clone().addScaledVector(barrel(boss, 1, new Vector3()), CORE_FLAK.speed * boss.ai.burst + length);
   const below = intercept.clone().sub(boss.flight.position).dot(up);
   assert.ok(below < 0, `its intercept ${below.toFixed(1)} off its plane`);
+});
+
+test('a player straight over a cap is shot at, the cannon turned all the way up onto them', () => {
+  const { sim, boss } = cannonArena({ speed: 0 });
+  sim.invincible = true;
+  const at = boss.flight.position.clone(), pose = boss.flight.quaternion.clone();
+  const over = at.clone().addScaledVector(new Vector3(0, 1, 0).applyQuaternion(pose), 400);
+  const hold = () => { // both held still: its aim is the player, not a lead
+    boss.flight.position.copy(at); boss.flight.velocity.set(0, 0, 0); boss.flight.quaternion.copy(pose);
+    sim.player.flight.position.copy(over); sim.player.flight.velocity.set(0, 0, 0);
+    return controls(sim);
+  };
+  hold();
+  settle(sim, boss);
+  const fired = untilShell(sim, boss, 6, hold);
+  assert.ok(fired, 'it fires');
+  assert.equal(boss.ai.cap, 0, 'from its upper cap');
+  const off = barrel(boss, boss.ai.cap, new Vector3()).angleTo(sim.player.flight.position.clone().sub(fired.pos));
+  assert.ok(off < ON_AIM, `its barrel ${(off / DEG).toFixed(2)}° off them`);
 });
 
 test('a player who changes course after the shell leaves is clear of its burst', () => {

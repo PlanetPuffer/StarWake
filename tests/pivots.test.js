@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { ON_AIM, aimPivot, barrel, createPivots, gunPoint, pivotOf, turnPivot } from '../src/sim/pivots.js';
+import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from '../src/sim/pivots.js';
 
 const DEG = Math.PI / 180;
 
@@ -59,15 +59,17 @@ test('an unlimited yaw takes the short way round', () => {
   assert.ok(Math.abs(ship.pivots[0].yaw) <= Math.PI + 1e-12, 'kept within one turn');
 });
 
-test('a target outside its limits takes it to the nearest limit, where it has nothing left to turn', () => {
+test('a target outside its limits takes it to the nearest limit, still far off the target, with nothing left to reach', () => {
   const ship = shipWith({ yaw: [-60 * DEG, 60 * DEG], pitch: [-60 * DEG, 60 * DEG] });
   const behind = dirOf(ship, [-0.3, 0, 1]); // behind it, a little to its left
   const first = turnPivot(ship, 0, behind, 0.1);
-  assert.ok(Math.abs(first - (60 * DEG - 0.15)) < 1e-9, `left ${first}: to its limit, not to the target`);
+  assert.ok(Math.abs(first - barrel(ship, 0, new Vector3()).angleTo(behind)) < 1e-9, `left ${first}: the angle to the target`);
+  assert.ok(Math.abs(reachLeft(ship, 0, behind) - (60 * DEG - 0.15)) < 1e-9, 'and to its limit, what it can still reach');
   let left = Infinity;
   for (let i = 0; i < 100; i++) left = turnPivot(ship, 0, behind, 0.1);
   assert.ok(Math.abs(ship.pivots[0].yaw - 60 * DEG) < 1e-12, `yaw ${ship.pivots[0].yaw / DEG}`);
-  assert.ok(left < 1e-9, `left ${left}`);
+  assert.ok(left > 1, `left ${left}: a gun at its limit is not on a target past it`);
+  assert.ok(reachLeft(ship, 0, behind) < 1e-9, 'it has reached all it can');
   assert.ok(barrel(ship, 0, new Vector3()).angleTo(behind) > 1, 'still far off the target');
   const high = dirOf(ship, [0, 1, -0.1]);
   for (let i = 0; i < 100; i++) turnPivot(ship, 0, high, 0.1);
@@ -107,11 +109,9 @@ test('a vertical tube faces up its ship', () => {
   assert.ok(gunPoint(ship, 0, new Vector3()).distanceTo(world(ship, [0, 2, 0])) < 1e-9);
 });
 
-test('aimPivot sets it at once; pivotOf maps a gun to its pivot', () => {
+test('pivotOf maps a gun to its pivot; pivotPoint is its centre in the world', () => {
   const ship = shipWith({});
-  const want = dirOf(ship, [1, 1, -1]);
-  aimPivot(ship, 0, want);
-  assert.ok(barrel(ship, 0, new Vector3()).angleTo(want) < 1e-9);
+  assert.ok(pivotPoint(ship, 0, new Vector3()).distanceTo(world(ship, [0, 0.4, 0])) < 1e-12);
   assert.equal(pivotOf(ship.plan, 1), 0);
   assert.equal(pivotOf(ship.plan, 2), -1);
   assert.equal(pivotOf({ guns: [[0, 0, 0]] }, 0), -1);

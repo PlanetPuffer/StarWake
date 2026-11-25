@@ -13,7 +13,7 @@ export const ON_AIM = (3 * Math.PI) / 180; // a mounted gun fires only with its 
 
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), NOSE = new Vector3(0, 0, -1);
 const rests = new WeakMap();
-const _q = new Quaternion(), _r = new Quaternion(), _t = new Quaternion(), _f = new Quaternion(), _v = new Vector3(), _w = new Vector3();
+const _q = new Quaternion(), _r = new Quaternion(), _t = new Quaternion(), _f = new Quaternion(), _v = new Vector3(), _w = new Vector3(), _b = new Vector3();
 
 /** A pivot's rest frame in its ship's: its face turned to -Z and its up to +Y (cached per pivot). */
 export function restOf(spec) {
@@ -56,6 +56,9 @@ export function gunPoint(ship, g, out) {
   return out.applyQuaternion(f.quaternion).add(f.position);
 }
 
+/** Pivot `k`'s centre (its `at`) in the world (into `out`): where it aims from. */
+export const pivotPoint = (ship, k, out) => out.fromArray(ship.plan.pivots[k].at).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
+
 /** Pivot `k`'s barrel direction in the world (into `out`). */
 export const barrel = (ship, k, out) => out.copy(NOSE).applyQuaternion(frameOf(ship, k, _f));
 
@@ -86,9 +89,8 @@ function between(yaw, pitch, yaw2, pitch2) {
 
 /**
  * Turn pivot `k` toward world direction `want` (a unit vector) for `dt`: each of its yaw and pitch at most its rate,
- * inside its limits, an unlimited yaw the short way round. Returns the angle left to turn: between its barrel and
- * `want`, or for a `want` outside its limits the nearest aim inside them (where it stops). Whether a gun may fire at
- * what lies outside them is its own rule (a turret's side of the hull; a ringfort cannon fires at its lowest).
+ * inside its limits, an unlimited yaw the short way round. Returns the angle left between its barrel and `want`: a
+ * `want` outside its limits stays that far off, however long it turns.
  */
 export function turnPivot(ship, k, want, dt) {
   const spec = ship.plan.pivots[k], p = ship.pivots[k];
@@ -97,11 +99,15 @@ export function turnPivot(ship, k, want, dt) {
   p.yaw = spec.yaw ? p.yaw + clamp(dy, [-most, most]) : wrap(p.yaw + clamp(dy, [-most, most]));
   const dp = pitch - p.pitch, up = spec.rate[1] * dt;
   p.pitch += clamp(dp, [-up, up]);
-  return between(p.yaw, p.pitch, yaw, pitch);
+  return barrel(ship, k, _b).angleTo(want);
 }
 
-/** Set pivot `k` on world direction `want` at once, inside its limits (where it stops short of `want`). */
-export function aimPivot(ship, k, want) {
+/**
+ * The angle left between pivot `k`'s barrel and the nearest aim inside its limits to world direction `want`: what it
+ * can still turn toward it (0 once it has reached its limit, for a `want` past it).
+ */
+export function reachLeft(ship, k, want) {
   const p = ship.pivots[k];
-  [p.yaw, p.pitch] = anglesFor(ship, k, want, _angles);
+  const [yaw, pitch] = anglesFor(ship, k, want, _angles);
+  return between(p.yaw, p.pitch, yaw, pitch);
 }
