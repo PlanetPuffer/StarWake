@@ -92,12 +92,15 @@ test('a ringfort plan is flat or crossed: a core, two rings round it turning cou
   assert.deepEqual([...designs].sort(), ['crossed', 'flat']);
 });
 
+/** A ringfort plan's core cannons from its gun mounts: each one's pivot, its barrel's length and its droop. */
+const cannonsOf = (p) => p.pivots.map((v, k) => ({ pivot: v.at, barrel: new Vector3(...v.at).distanceTo(new Vector3(...p.guns[k])), droop: -v.pitch[0] }));
+
 test("a ringfort's core carries a flak cannon in each cap: a drum, a wide barrel and a glowing muzzle about its pivot, upper and lower", () => {
   for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), 'ringfort');
-    assert.equal(p.cannons.length, 2);
-    const [upper, lower] = p.cannons;
-    for (const c of p.cannons) {
+    assert.equal(cannonsOf(p).length, 2);
+    const [upper, lower] = cannonsOf(p);
+    for (const c of cannonsOf(p)) {
       assert.equal(c.pivot[0], 0);
       assert.equal(c.pivot[2], 0);
       assert.ok(c.barrel > 0);
@@ -107,11 +110,11 @@ test("a ringfort's core carries a flak cannon in each cap: a drum, a wide barrel
     const towers = p.parts.filter((x) => x.kind === 'tower');
     assert.ok(upper.pivot[1] > Math.max(...towers.map((t) => t.pos[1])), 'seated on top of the upper cap');
     for (const k of [0, 1]) {
-      const own = p.parts.filter((x) => x.cannon === k), pivot = new Vector3(...p.cannons[k].pivot);
+      const own = p.parts.filter((x) => x.pivot === k), pivot = new Vector3(...cannonsOf(p)[k].pivot);
       assert.ok(own.some((x) => x.kind === 'drum') && own.some((x) => x.kind === 'bore') && own.some((x) => x.kind === 'muzzle' && x.material === 'glow'));
-      for (const x of own) assert.ok(new Vector3(...x.pos).distanceTo(pivot) <= p.cannons[k].barrel * 1.01, `its ${x.kind} lies about its pivot`);
+      for (const x of own) assert.ok(new Vector3(...x.pos).distanceTo(pivot) <= cannonsOf(p)[k].barrel * 1.01, `its ${x.kind} lies about its pivot`);
     }
-    const drum = p.parts.find((x) => x.kind === 'drum' && x.cannon === 0);
+    const drum = p.parts.find((x) => x.kind === 'drum' && x.pivot === 0);
     const top = new Vector3(0, upper.pivot[1] + drum.size[1] / 2, 0);
     assert.ok(hullOf(p).boxes.some((b) => Math.abs(top.y - b.center.y) <= b.half.y + 1e-9 && b.half.x > 0), "the drum's top is inside the core's hit shape");
   }
@@ -121,8 +124,8 @@ test("a cannon's barrel stands clear of its cap at any heading, dipped as far as
   for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), 'ringfort');
     const cap = p.parts.find((x) => x.kind === 'tower' && x.pos[1] > 0), face = cap.pos[1] + cap.size[1] / 2, half = cap.size[0] / 2;
-    const c = p.cannons[0], pivot = new Vector3(...c.pivot), drum = p.parts.find((x) => x.kind === 'drum' && x.cannon === 0);
-    const rim = p.parts.find((x) => x.kind === 'muzzle' && x.cannon === 0).size[0] / 2; // the barrel's widest
+    const c = cannonsOf(p)[0], pivot = new Vector3(...c.pivot), drum = p.parts.find((x) => x.kind === 'drum' && x.pivot === 0);
+    const rim = p.parts.find((x) => x.kind === 'muzzle' && x.pivot === 0).size[0] / 2; // the barrel's widest
     assert.ok(c.droop > 0.15, `seed ${seed}: it dips ${(c.droop / DEG).toFixed(1)}°`);
     assert.ok(c.pivot[1] - drum.size[1] / 2 < face, `seed ${seed}: its drum seated into the cap`);
     for (let h = 0; h < 360; h += 5) {

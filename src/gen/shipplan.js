@@ -678,21 +678,27 @@ function carrierDesign(r) {
   return { design: bulwark ? 'bulwark' : 'spindle', parts, engines, guns: [], boxes: hitBoxes(parts), mounts };
 }
 
-/** A carrier's turret: a dome on a ring with twin barrels (a twin), or a squat block with four (a quad). Up is +Y. */
+/**
+ * A carrier's (or a ringfort's) turret: a dome on a ring with twin barrels (a twin), or a squat block with four (a
+ * quad). Up is +Y. The dome or block and its eye turn on its one gun mount, which yaws all the way round, the barrels
+ * elevating from just under level to nearly straight up (TURRET_MOUNT); the ring stays on the hull.
+ */
 function turretDesign(r) {
   const parts = [part('base', 'ring', [2.2, 2.2, 0.25], [0, 0, 0], { rot: [Math.PI / 2, 0, 0], material: 'dark' })];
   const twin = r.chance(0.5);
   const guns = [];
+  const on = { pivot: 0 };
   if (twin) {
-    parts.push(part('turret', 'sphere', [1.8, 1.2, 1.8], [0, 0.3, 0]));
-    parts.push(eye(0.3, [0, 0.62, -0.78]));
-    guns.push(cannon(parts, [0.35, 0.4, -0.6], 1.6, 0.11, { rings: 2 }));
+    parts.push(part('turret', 'sphere', [1.8, 1.2, 1.8], [0, 0.3, 0], on));
+    parts.push(eye(0.3, [0, 0.62, -0.78], on));
+    guns.push(cannon(parts, [0.35, 0.4, -0.6], 1.6, 0.11, { rings: 2, ...on }));
   } else {
-    parts.push(part('turret', 'chamfer', [1.8, 0.9, 1.6], [0, 0.35, 0.1], { taper: [0.8, 0.8] }));
-    parts.push(eye(0.3, [0, 0.62, -0.68]));
-    guns.push(cannon(parts, [0.3, 0.3, -0.6], 1.2, 0.09, { rings: 1 }), cannon(parts, [0.7, 0.3, -0.6], 1.2, 0.09, { rings: 1 }));
+    parts.push(part('turret', 'chamfer', [1.8, 0.9, 1.6], [0, 0.35, 0.1], { taper: [0.8, 0.8], ...on }));
+    parts.push(eye(0.3, [0, 0.62, -0.68], on));
+    guns.push(cannon(parts, [0.3, 0.3, -0.6], 1.2, 0.09, { rings: 1, ...on }), cannon(parts, [0.7, 0.3, -0.6], 1.2, 0.09, { rings: 1, ...on }));
   }
-  return { design: twin ? 'twin' : 'quad', parts, engines: [], guns: guns.flatMap((g) => pair(...g)) };
+  const all = guns.flatMap((g) => pair(...g));
+  return { design: twin ? 'twin' : 'quad', parts, engines: [], guns: all, pivots: [{ ...TURRET_MOUNT, at: [0, twin ? 0.4 : 0.3, 0], guns: all.map((_, k) => k) }] };
 }
 
 /** A carrier's hangar bay, facing -Z: a hood over a glowing mouth (a clam), or a wide slot crossed by ribs (a slot). */
@@ -723,6 +729,11 @@ function hangarDesign(r) {
  * spine, a long barrel down the prow, radiator fins and a small tower aft; a trident's prow splits into three prongs, the
  * emitter in the middle one, with a command tower aft.
  */
+const DEG = Math.PI / 180;
+// Gun mounts (see sim/pivots.js): how far each turns and how fast (radians a second), and its kick (plan units).
+const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 85 * DEG], rate: [1.5, 1], kick: 0.25 });
+const BROADSIDE_MOUNT = Object.freeze({ yaw: [-60 * DEG, 60 * DEG], pitch: [-60 * DEG, 60 * DEG], rate: [1, 1], kick: 0.3 }); // its cone, BROADSIDE_CONE
+const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8], lit: true }); // its pitch from its droop, its kick from its drum
 const BROADSIDE_AT = [0.25, 0.47]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
 const BROADSIDE_LOW = -0.25;     // …this far under its flank's middle, clear of the windows…
 const BROADSIDE_CONE = 0.5;      // …and fire at a player within acos(0.5), 60°, of straight out from their flank
@@ -783,26 +794,29 @@ function dreadnoughtDesign(r) {
 }
 
 /**
- * A dreadnought's broadside battery, facing -Z out of the hull (it turns to aim, its top kept to the hull's up), its
- * back (+Z) on a mounting plate against the hull: a casemate (a wedge-fronted block with three barrels abreast) or a
- * sponson (a drum in a collar with two long barrels, one over the other).
+ * A dreadnought's broadside battery, facing -Z out of the hull, its back (+Z) on a mounting plate against the hull: a
+ * casemate (a wedge-fronted block with three barrels abreast) or a sponson (a drum in a collar with two long barrels,
+ * one over the other). The block or drum, its eye and its barrels turn on its one gun mount, across its cone
+ * (BROADSIDE_MOUNT), the barrels elevating; the plate or collar stays on the hull.
  */
 function broadsideDesign(r) {
   const casemate = r.chance(0.5);
   const parts = [];
   const guns = [];
+  const on = { pivot: 0 };
   if (casemate) {
     parts.push(part('base', 'chamfer', [2.4, 2.0, 0.3], [0, 0, 0.75], { material: 'dark' }));
-    parts.push(part('turret', 'chamfer', [2.2, 1.4, 1.2], [0, 0, 0], { taper: [0.75, 0.7] }));
-    parts.push(eye(0.3, [0, 0.3, -0.62]));
-    for (const x of [-0.55, 0, 0.55]) guns.push(cannon(parts, [x, -0.15, -1.3], 1.4, 0.1, { mirror: false, rings: 1 }));
+    parts.push(part('turret', 'chamfer', [2.2, 1.4, 1.2], [0, 0, 0], { taper: [0.75, 0.7], ...on }));
+    parts.push(eye(0.3, [0, 0.3, -0.62], on));
+    for (const x of [-0.55, 0, 0.55]) guns.push(cannon(parts, [x, -0.15, -1.3], 1.4, 0.1, { mirror: false, rings: 1, ...on }));
   } else {
     parts.push(part('collar', 'ring', [2.0, 2.0, 0.3], [0, 0, 0.7], { material: 'accent' }));
-    parts.push(part('turret', 'sphere', [1.8, 1.8, 1.3], [0, 0, 0.1]));
-    parts.push(eye(0.3, [0, 0.55, -0.43]));
-    for (const y of [0.2, -0.2]) guns.push(cannon(parts, [0, y, -1.45], 1.9, 0.1, { mirror: false, rings: 2 }));
+    parts.push(part('turret', 'sphere', [1.8, 1.8, 1.3], [0, 0, 0.1], on));
+    parts.push(eye(0.3, [0, 0.55, -0.43], on));
+    for (const y of [0.2, -0.2]) guns.push(cannon(parts, [0, y, -1.45], 1.9, 0.1, { mirror: false, rings: 2, ...on }));
   }
-  return { design: casemate ? 'casemate' : 'sponson', parts, engines: [], guns };
+  const pivots = [{ ...BROADSIDE_MOUNT, at: [0, 0, casemate ? 0 : 0.1], guns: guns.map((_, k) => k) }];
+  return { design: casemate ? 'casemate' : 'sponson', parts, engines: [], guns, pivots };
 }
 
 /** A dreadnought's heat vent, facing -Z: a frame round a glowing radiator crossed by slats, across (a grille) or upright (a louvre). */
@@ -1287,34 +1301,37 @@ function ringfortDesign(r) {
     if (k < 2) parts.push(strut('spoke', from, at, 0.03, { material: 'dark', mirror: k === 0 }));
     mounts.push({ kind: 'pylon', pos: at, normal: n });
   }
-  const drums = cannons.map(({ pivot }) => [...pivot, C * CANNON_DRUM, C * CANNON_DRUM, C * CANNON_DRUM]); // a hit on a drum is a hit on the core
-  return { design: crossed ? 'crossed' : 'flat', parts, engines: [], guns: [], boxes: [...hitBoxes(parts), ...drums], mounts, reach: 1, cannons };
+  const drums = cannons.pivots.map(({ at }) => [...at, C * CANNON_DRUM, C * CANNON_DRUM, C * CANNON_DRUM]); // a hit on a drum is a hit on the core
+  return { design: crossed ? 'crossed' : 'flat', parts, engines: [], guns: cannons.guns, boxes: [...hitBoxes(parts), ...drums], mounts, reach: 1, pivots: cannons.pivots };
 }
 
 /**
  * A ringfort core's flak cannon, one in each of its caps (the core's `C` and `H` as in ringfortDesign): an armoured
  * drum seated into the cap's face, banded dark as the core is, a wide barrel out of it along -Z reaching past the
- * cap's corners, and a glowing muzzle ring at the barrel's end. Its parts carry `cannon` (0 the upper, 1 the lower)
- * and are drawn turned about its pivot, the drum's centre, to the cannon's aim. Pushed onto `parts`; returns each
- * cannon's `{ pivot, barrel, droop }`: how far its muzzle is from its pivot, and how far below its cap's face it may
- * dip (the most whose barrel, its muzzle ring the widest of it, clears the cap's corners). Its sizes are shares of
- * the core's, so it takes no draws.
+ * cap's corners, and a glowing muzzle ring at the barrel's end. Each is a gun mount (FORT_CANNON_MOUNT; 0 the upper,
+ * yawing about +Y, 1 the lower, about -Y) centred on its drum, which turns with it, its barrel and muzzle elevating:
+ * no lower than its droop under its cap's face (the most whose barrel, its muzzle ring the widest of it, clears the
+ * cap's corners). Pushed onto `parts`; returns `{ guns, pivots }`, its muzzles and its mounts. Its sizes are shares
+ * of the core's, so it takes no draws.
  */
 function fortCannons(parts, C, H) {
   const D = C * CANNON_DRUM, bore = C * CANNON_BORE, length = C * CANNON_LENGTH, barrel = D * 0.6 + length;
   const face = H * 1.425, corner = C * 0.55 * Math.SQRT2; // the cap's face (its centre H * 1.2 out, and half its height) and its corners' reach
   const droop = Math.atan((D * CANNON_SEAT - bore * 0.65) / corner);
-  return [1, -1].map((side, cannon) => {
-    const pivot = [0, side * (face + D * CANNON_SEAT), 0];
-    const at = (dz) => [0, pivot[1], -dz];
+  const guns = [], pivots = [];
+  [1, -1].forEach((side, pivot) => {
+    const centre = [0, side * (face + D * CANNON_SEAT), 0];
+    const at = (dz) => [0, centre[1], -dz];
     parts.push(
-      part('drum', 'sphere', [D * 2, D * 2, D * 2], pivot, { cannon }),
-      part('drumband', 'ring', [D * 2.04, D * 2.04, D * 0.2], pivot, { rot: [Math.PI / 2, 0, 0], material: 'dark', cannon }),
-      part('bore', 'cylinder', [bore, bore, length], at(D * 0.6 + length / 2), { material: 'dark', cannon }),
-      part('muzzle', 'ring', [bore * 1.3, bore * 1.3, bore * 0.3], at(barrel), { material: 'glow', cannon }),
+      part('drum', 'sphere', [D * 2, D * 2, D * 2], centre, { pivot }),
+      part('drumband', 'ring', [D * 2.04, D * 2.04, D * 0.2], centre, { rot: [Math.PI / 2, 0, 0], material: 'dark', pivot }),
+      part('bore', 'cylinder', [bore, bore, length], at(D * 0.6 + length / 2), { material: 'dark', pivot, elevates: true }),
+      part('muzzle', 'ring', [bore * 1.3, bore * 1.3, bore * 0.3], at(barrel), { material: 'glow', pivot, elevates: true }),
     );
-    return { pivot, barrel, droop };
+    guns.push(at(barrel));
+    pivots.push({ ...FORT_CANNON_MOUNT, at: centre, up: [0, side, 0], pitch: [-droop, 85 * DEG], kick: D * 0.3, guns: [pivot] });
   });
+  return { guns, pivots };
 }
 
 /**
@@ -1522,15 +1539,15 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * about its upright axis when turned) and `mounts` (`{ kind, pos, normal }`: where its parts sit, and which way each
  * faces, with whatever else the mount carries; see createMount); a dreadnought's, `emitter`
  * (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
- * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from); a ringfort's, `cannons` (see
- * fortCannons). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
+ * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from); a plan with gun mounts, `pivots`
+ * (see sim/pivots.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
  * taper). `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a ringfort, whose rings are parts of their own).
  */
 export function planShip(rng, role, radius = null, loadout = null) {
   const built = rng.pick(DESIGNS[role])(rng);
-  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge, reach, sac, cannons } = built;
+  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge, reach, sac, pivots } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -1565,6 +1582,6 @@ export function planShip(rng, role, radius = null, loadout = null) {
     ...(foot !== undefined && { foot: foot * s }),
     ...(hinge && { hinge: scale3(hinge, s) }),
     ...(sac && { sac: scale3(sac, s) }),
-    ...(cannons && { cannons: cannons.map((c) => ({ ...c, pivot: scale3(c.pivot, s), barrel: c.barrel * s })) }),
+    ...(pivots && { pivots: pivots.map((p) => ({ ...p, at: scale3(p.at, s), kick: p.kick * s })) }),
   };
 }
