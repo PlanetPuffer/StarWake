@@ -6,7 +6,7 @@ import { FakeElement, installDom } from './domkit.js';
 
 installDom();
 const { createDock } = await import('../src/ui/dock.js');
-const { startingProgress } = await import('../src/sim/progress.js');
+const { mergeLoadouts, startingProgress } = await import('../src/sim/progress.js');
 const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
 const { encounterVariants } = await import('../src/sim/encountervariants.js');
 
@@ -16,7 +16,7 @@ function openDock({ defeated = { dart: 12, carrier: 1, flak: 1 }, elites = {}, m
   const root = new FakeElement('aside');
   const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
   const progress = { ...startingProgress(1), defeated, elites };
-  dock.open({ progress, loadout: null, midRun, tab, run });
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun, tab, run });
   const q = (s) => root.querySelector(s);
   return {
     root, dock, progress,
