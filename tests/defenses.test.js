@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { PD_TURN, createSim } from '../src/sim/world.js';
 import { MORTAR_FLASH, SALVO_TELL } from '../src/sim/ai.js';
+import { gunPoint } from '../src/sim/pivots.js';
 import { DT, controls, run } from './simkit.js';
 
 /** A quiet surface sim (no sector, so nothing spawns), the player invincible unless asked. */
@@ -68,6 +69,8 @@ test('flares meet battery missiles', () => {
   const sim = field('ice', 3, { invincible: false });
   const battery = sim.spawnGround('battery', dryX(sim), 0);
   const near = battery.flight.position.clone().add(new Vector3(0, 250, 300));
+  battery.ai.timer = 1e9;
+  watch(sim, 4, near); // its launcher comes round onto them
   battery.ai.timer = DT;
   watch(sim, 0.1, near);
   const missiles = liveOrdnance(sim, (o) => o.kind === 'missile' && o.owner === 'enemy');
@@ -161,11 +164,11 @@ test('a beam tower aims for 1.5 s, then burns a player still on its line once', 
   assert.ok(lost > 20 && lost < 60, `lost ${lost.toFixed(1)}`);
 });
 
-test('a beam tower aims from its emitter, where the beam leaves, not from its centre', () => {
+test('a beam tower aims from its turned lens, where the beam leaves, not from its centre', () => {
   const { sim, tower, at } = towerField();
   watch(sim, 1.5, at);
   assert.equal(tower.ai.mode, 'aim');
-  const emitter = new Vector3(...tower.plan.guns[0]).applyQuaternion(tower.flight.quaternion).add(tower.flight.position);
+  const emitter = gunPoint(tower, 0, new Vector3());
   const want = at.clone().sub(emitter).normalize();
   assert.ok(tower.ai.aim.angleTo(want) < 0.002, `off by ${tower.ai.aim.angleTo(want)} rad`);
 });
@@ -236,7 +239,7 @@ test('point defense turns to a shot before it brings it down', () => {
   assert.equal(early.filter((e) => e.type === 'intercept').length, 0, 'it fired before turning');
   assert.ok(shot.active);
   assert.ok(pd.ai.track && pd.ai.track.dot(shot.pos.clone().sub(top).normalize()) > 0.9, 'it is not turned to the shot');
-  const late = watch(sim, 0.2, top.clone().add(new Vector3(0, 400, 600)));
+  const late = watch(sim, 0.8, top.clone().add(new Vector3(0, 400, 600))); // its barrel comes round, then its tell
   assert.equal(late.filter((e) => e.type === 'intercept').length, 1);
   assert.equal(shot.active, false);
 });
@@ -248,7 +251,7 @@ test('point defense shoots down player missiles and mines within 250, one every 
   const shots = [0, 1, 2].map((k) => sim.ordnance.spawn({
     kind: k === 2 ? 'mine' : 'missile', pos: top.clone().add(new Vector3(-30 + k * 30, 120, 120)), vel: new Vector3(), life: 20, owner: 'player',
   }));
-  const events = watch(sim, 1.2, top.clone().add(new Vector3(0, 400, 600)));
+  const events = watch(sim, 1.8, top.clone().add(new Vector3(0, 400, 600))); // its barrel comes round to each, then its tell
   for (const s of shots) assert.equal(s.active, false, `a player ${s.kind} survived`);
   assert.equal(events.filter((e) => e.type === 'intercept').length, 3);
 });
@@ -328,15 +331,16 @@ test("the objective's mix gains the battery from sector 3 and the beam tower fro
   assert.ok(at(6).has('battery') && at(6).has('beamtower'));
 });
 
-test('a flak gun aims each shot from the barrel it leaves, so a still player is hit dead on', () => {
+test('a flak gun, its barrels come round, puts every shot on a still player', () => {
   const sim = createSim({ seed: 3, surface: { biome: 'ice' }, tuning: { ...TUNING_DEFAULTS, enemySpread: 0 } });
   sim.invincible = true;
   const flak = sim.spawnGround('flak', dryX(sim), 0);
   const at = flak.flight.position.clone().add(new Vector3(0, 250, 100));
+  watch(sim, 2, at); // its barrels turn onto them
   const shots = watch(sim, 3, at).filter((e) => e.type === 'shot' && e.id === flak.id);
-  assert.ok(shots.length >= 2, 'it never fired');
+  assert.ok(shots.length >= 4, 'it never fired');
   for (const s of shots) {
-    const off = s.dir.angleTo(at.clone().sub(s.pos));
-    assert.ok(off < 0.003, `off by ${off.toFixed(4)} rad`);
+    const to = at.clone().sub(s.pos), miss = to.length() * Math.sin(s.dir.angleTo(to)); // how far wide it passes
+    assert.ok(miss < sim.player.radius, `wide by ${miss.toFixed(2)}`);
   }
 });

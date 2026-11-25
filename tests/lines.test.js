@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Group, Vector3, Color } from 'three';
 import { createLines, raiderLines } from '../src/render/lines.js';
 import { createSim } from '../src/sim/world.js';
+import { gunPoint } from '../src/sim/pivots.js';
 
 test('the lines pool draws what it is given up to its size, its colour buffer there from the start', () => {
   const scene = new Group();
@@ -87,4 +88,19 @@ test("a dreadnought draws a thin charge line, then a wide beam round a core whil
   raiderLines(sink, sim, poseOf, 0);
   assert.equal(drawn.length, 2, 'a glow and a core');
   assert.ok(Math.min(...drawn.map((l) => l.width)) > 0.25 * 2, 'both wider than the charge line');
+});
+
+test("an aiming beam tower's line starts at its turned lens", () => {
+  const sim = createSim({ seed: 3, surface: { biome: 'ice' } });
+  let x = 0;
+  while (sim.terrain.liquidAt(x, 0)) x += 25;
+  const tower = sim.spawnGround('beamtower', x, 0);
+  Object.assign(tower.ai, { mode: 'aim', charge: 0.5, reach: 300 });
+  tower.pivots[0].yaw = 1.1;
+  tower.pivots[0].pitch = 0.4;
+  const drawn = [];
+  raiderLines({ add: (from, to) => drawn.push({ from: from.clone(), to: to.clone() }) }, sim, (ship) => ship.flight, 0);
+  const line = drawn.find((l) => Math.abs(l.from.distanceTo(l.to) - 300) < 1e-6);
+  assert.ok(line, 'no aim line');
+  assert.ok(line.from.distanceTo(gunPoint(tower, 0, new Vector3())) < 1e-9, `from ${line.from.toArray()}`);
 });

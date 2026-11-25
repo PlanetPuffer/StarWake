@@ -200,3 +200,59 @@ Rulings:
 - A mount aims from its centre, not its next gun's muzzle: a player straight over a turret holds its yaw (from the
   muzzle, off the axis, it spun at full rate), and its guns side by side share one aim.
 - The distress test's pinned carrier runs were re-pinned: the turrets' shots now wait on their turn.
+
+## Built: PR 2
+
+The flak gun, the missile battery, the beam tower, point defense and the mortar, each on a gun mount:
+
+| Mount | Yaw | Pitch | Rate (yaw, pitch rad/s) | Kick |
+|---|---|---|---|---|
+| Flak gun | free | 15° to 90° | 1.6, 1.2 | 0.3 |
+| Battery launcher | free | 20° to 60°, stowed at its rails' planned tilt | 0.9, 0.6 | 0.35 |
+| Beam tower head | free | -30° to 90° | 3, 2.5, turning after its lagging aim | none |
+| Point defense | free | -10° to 90° | 5, 4 | 0.2 |
+| Mortar tube | fixed | fixed | none | 0.4, down its axis |
+
+There is no surface fight harness in the tests, so these numbers come from a scripted run: a player circling each gun
+for 40 s over six seeds (on `origin/main` 5cd0197, then on this branch). The beam tower circled at radius 300, height
+150, 40 u/s, and the mortar at radius 250, height 150, 60 u/s.
+
+| Gun, circle | Fired, before → after | Damage to the player, before → after |
+|---|---|---|
+| Flak, radius 220, height 260, 60 u/s | 72.3 → 70.3 bolts | 2.0 → 1.0 |
+| Flak, radius 60, height 120, 60 u/s (close, fast) | 70.8 → 66.0 bolts | 6.0 → 4.4 |
+| Battery, radius 300, height 200 | 7.0 → 7.0 salvos | 26.3 → 25.3 |
+| Battery, radius 380, height 40 (about 6° up) | 4.8 → 4.8 salvos | (the circle meets the ground) |
+| Beam tower | 6.0 → 6.0 beams | 0 → 0 |
+| Mortar | 11.0 → 11.0 lobs | 0 → 0 |
+| Point defense, a player missile a second from 200 out | 200 → 200 of 240 downed | |
+
+The flak gun fires a few bolts fewer while it turns, and loses a close, fast circle a little. The rest fire as often as
+before: a battery's salvo waits a moment for its launcher, and point defense turns fast enough to keep its rhythm. The
+difficulty-curve tests (`tests/curve.test.js`) are built from the threat tables, not the sim, and pass unchanged.
+
+Rulings:
+
+- The flak gun, point defense and the tower head elevate to 90°, not the designed 85°. This is PR 1's rule: nothing
+  has a blind spot straight overhead (the flak gun fires within 70° of straight up).
+- A battery fires a due salvo once it is within 6° of as near the player as its rails can turn (`reachLeft`), not
+  within 6° of the player. Its missiles home, and with its 20° floor a player low on the horizon would otherwise never
+  be fired on.
+- A missile off a launcher's rail leaves within 4° of the rail (`RAIL_SPREAD`) instead of the 20° fan toward its prey,
+  so it leaves along the rail. Each missile still takes its two spread draws.
+- A mount may carry `stow`, the pitch it starts at: a battery's rails are planned level and start at their drawn tilt.
+  Every mount starts inside its limits (a flak gun on its 15° floor).
+- The tower's head is not set at once on its aim, as designed. Its aim jumps onto the player at each cue, so a head
+  set on it snapped round in one step. Instead the head turns at 3 / 2.5 rad/s toward the lagging aim (`ai.want`), round
+  in about a second, well inside its 1.2 s before it locks. Its `ai.aim` is its lens's barrel, so its beam (in the sim)
+  and its line (in the view) go only where the lens points. There is no `aimPivot`. `gunLocal` is the muzzle in the
+  ship's frame, and the view's line places it by the drawn pose.
+- Point defense turns in the world's `intercept`, where it picks its target; the acts are now given the step's `dt`. Its
+  tell restarts if its barrel drifts off its target or it picks a new one.
+- Every enemy `missile` event carries `mouths`, and the view flashes at each. That includes the frigate's pods and
+  the dreadnought's tubes, ahead of PR 3, which turns their missiles along their tubes.
+- Tests changed for the turn: the flak gun's dead-on test lets it come round first and asks that every shot pass
+  within the player's radius (guns side by side share one aim from the mount's centre). The battery's flares test and
+  point defense's two tests allow for the turn. The surface fliers' pinned trace (`tests/wing.test.js`) is re-pinned:
+  the ground guns' spread draws now fall elsewhere.
+

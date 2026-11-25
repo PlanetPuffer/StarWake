@@ -1,12 +1,12 @@
 // Gun mounts that turn (see docs/superpowers/specs/2026-11-25-aimed-guns-design.md). A plan's `pivots` each carry
-// some of its guns: `{ at, up, face, guns, yaw, pitch, rate, kick, lit }`, where `at` is the mount's centre in the
+// some of its guns: `{ at, up, face, guns, yaw, pitch, rate, kick, lit, stow }`, where `at` is the mount's centre in the
 // ship's frame, `up` the axis it yaws about and `face` the way its barrels point at rest (defaults +Y and -Z),
 // `guns` which of the plan's guns it carries (their points planned at rest), `yaw` its limits about `up` ([min, max]
 // radians, or null all the way round) and `pitch` above and below its rest plane, `rate` how fast each turns
-// (radians a second), `kick` how far its barrels slide back as it fires (out, below 0: a hatch) and `lit` whether
-// its glow is its own. A ship with pivots carries `pivots`, one `{ yaw, pitch, fired }` each (`fired`: the sim time
-// of its last shot). Its frame is the ship's, turned to its rest frame, then by its yaw about its up and its pitch
-// about its right. Pure: nothing here draws random numbers.
+// (radians a second), `kick` how far its barrels slide back as it fires (out, below 0: a hatch), `lit` whether its
+// glow is its own and `stow` the pitch it starts at (level if not given). A ship with pivots carries `pivots`, one
+// `{ yaw, pitch, fired }` each (`fired`: the sim time of its last shot). Its frame is the ship's, turned to its rest
+// frame, then by its yaw about its up and its pitch about its right. Pure: nothing here draws random numbers.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 
 export const ON_AIM = (3 * Math.PI) / 180; // a mounted gun fires only with its barrel this near its aim
@@ -26,8 +26,10 @@ export function restOf(spec) {
   return q;
 }
 
-/** A ship's pivots as they start: at rest, never fired. */
-export const createPivots = (plan) => (plan.pivots ?? []).map(() => ({ yaw: 0, pitch: 0, fired: -Infinity }));
+const clamp = (v, [lo, hi]) => (v < lo ? lo : v > hi ? hi : v);
+
+/** A ship's pivots as they start: facing ahead at their stow pitch inside their limits, never fired. */
+export const createPivots = (plan) => (plan.pivots ?? []).map((spec) => ({ yaw: 0, pitch: clamp(spec.stow ?? 0, spec.pitch), fired: -Infinity }));
 
 /** The pivot carrying gun `g` of `plan`, or -1. */
 export function pivotOf(plan, g) {
@@ -43,9 +45,9 @@ const turnOf = (ship, k, out) => out.setFromAxisAngle(Y, ship.pivots[k].yaw).mul
 /** Pivot `k`'s frame in the world (into `out`). */
 const frameOf = (ship, k, out) => out.copy(ship.flight.quaternion).multiply(restOf(ship.plan.pivots[k])).multiply(turnOf(ship, k, _t));
 
-/** Gun `g`'s muzzle in the world (into `out`): its planned point, turned with its pivot about its centre if it has one. */
-export function gunPoint(ship, g, out) {
-  const plan = ship.plan, f = ship.flight;
+/** Gun `g`'s muzzle in its ship's frame (into `out`): its planned point, turned with its pivot about its centre if it has one. */
+export function gunLocal(ship, g, out) {
+  const plan = ship.plan;
   out.fromArray(plan.guns[g]);
   const k = pivotOf(plan, g);
   if (k >= 0) {
@@ -53,8 +55,11 @@ export function gunPoint(ship, g, out) {
     _w.fromArray(spec.at);
     out.sub(_w).applyQuaternion(_q.copy(rest).invert()).applyQuaternion(turnOf(ship, k, _t)).applyQuaternion(rest).add(_w);
   }
-  return out.applyQuaternion(f.quaternion).add(f.position);
+  return out;
 }
+
+/** Gun `g`'s muzzle in the world (into `out`): gunLocal placed by its ship's flight. */
+export const gunPoint = (ship, g, out) => gunLocal(ship, g, out).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 
 /** Pivot `k`'s centre (its `at`) in the world (into `out`): where it aims from. */
 export const pivotPoint = (ship, k, out) => out.fromArray(ship.plan.pivots[k].at).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
@@ -62,7 +67,6 @@ export const pivotPoint = (ship, k, out) => out.fromArray(ship.plan.pivots[k].at
 /** Pivot `k`'s barrel direction in the world (into `out`). */
 export const barrel = (ship, k, out) => out.copy(NOSE).applyQuaternion(frameOf(ship, k, _f));
 
-const clamp = (v, [lo, hi]) => (v < lo ? lo : v > hi ? hi : v);
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)); // into [-pi, pi]
 
 /**

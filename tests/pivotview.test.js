@@ -36,7 +36,7 @@ function drawnGun(mesh, plan, k, g) {
   return barrels.localToWorld(new Vector3(...plan.guns[g]));
 }
 
-const ROLES = ['turret', 'broadside', 'ringfort'];
+const ROLES = ['turret', 'broadside', 'ringfort', 'flak', 'battery', 'beamtower', 'pointdef', 'mortar'];
 
 test("each mount's drawn barrels lie where the sim fires from, at any turn", () => {
   for (const role of ROLES) for (let seed = 0; seed < 8; seed++) {
@@ -66,6 +66,7 @@ test('a kick slides the barrels back along their barrel, their body staying put'
   for (const role of ROLES) {
     const { plan, ship, mesh } = posed(role, 3);
     plan.pivots.forEach((v, k) => {
+      if (!v.kick) return; // a tower's head has none
       const { yaw, pitch } = ship.pivots[k], g = v.guns[0];
       mesh.userData.setPivot(k, yaw, pitch, 0);
       const body = mesh.getObjectByName(`pivot${k}`).children.find((c) => c.isMesh);

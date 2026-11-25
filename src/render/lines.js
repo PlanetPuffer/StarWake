@@ -2,6 +2,7 @@
 // locks), a shield drone's tether to each ship it wards (blue), and a dreadnought's beam (its red charge line,
 // then a wide red-orange glow round a hot core while it sweeps). One instanced open tube, scaled per line.
 import * as THREE from 'three';
+import { gunLocal } from '../sim/pivots.js';
 
 const AIM = new THREE.Color(1.6, 0.18, 0.12);
 const TETHER = new THREE.Color(0.25, 0.6, 1.4);
@@ -87,8 +88,8 @@ export function raiderLines(lines, sim, poseOf, time) {
       }
     }
     if (e.role === 'beamtower' && e.ai.mode !== 'idle') {
-      const pose = poseOf(e), g = e.plan.guns[0];
-      _from.set(g[0], g[1], g[2]).applyQuaternion(pose.quaternion).add(pose.position);
+      const pose = poseOf(e);
+      gunLocal(e, 0, _from).applyQuaternion(pose.quaternion).add(pose.position); // its lens, turned on its head
       _to.copy(e.ai.aim).multiplyScalar(e.ai.reach).add(_from);
       if (e.ai.mode === 'aim') {
         const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;

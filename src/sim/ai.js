@@ -7,7 +7,7 @@
 // at you to latch on, Spore jellies drift near and pulse, Spores home in, and Mimic rocks sit still until they wake,
 // then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
 // sends spores, a shield generator only waits to be destroyed.
-// Controls may carry `aim` (a world direction the guns fire along instead of the nose: a flak gun's, a gunboat's) and `act` (a
+// Controls may carry `aim` (a world direction the guns fire along instead of the nose: a gunboat's) and `act` (a
 // role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a frigate's `launch`, a
 // hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike` and `spit`, a jelly's `pulse`, a hive's
 // `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`).
@@ -15,7 +15,7 @@ import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
-import { ON_AIM, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
+import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import {
   BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, phaseOf,
 } from './boss.js';
@@ -196,7 +196,8 @@ const FLAK_RANGE = 650;        // a flak gun fires at a player this close…
 const FLAK_CONE = Math.cos((70 * Math.PI) / 180); // …and within 70° of straight up from it
 const BATTERY_RANGE = 600;     // a missile battery fires a salvo at a player this close…
 const SALVO_GAP = [5.5, 6.5];  // …this often (its timer runs only while it could fire)
-export const SALVO_TELL = 1;   // its rails glow over the last this many seconds before a salvo, and every salvo has them all
+export const SALVO_TELL = 1;   // its rails glow over the last this many seconds before a salvo, and every salvo has them all…
+const SALVO_AIM = (6 * Math.PI) / 180; // …and a due one waits, lit, until its rails are this near the player (as near as they can turn)
 const MORTAR_REACH = 700;      // a mine mortar lobs at a player this close…
 export const MORTAR_GAP = 3;   // …this often…
 export const MORTAR_MINES = 6; // …while fewer than this many of its own mines are live
@@ -1201,8 +1202,8 @@ function ovarch(ship, sim, dt) {
   return { ...c, act: 'hurl' };
 }
 
-/** A flak gun fires at the player above it. */
-const flak = (ship, sim) => gun(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE);
+/** A flak gun turns its mount after the player above it, and fires once its barrel is on them. */
+const flak = (ship, sim, dt) => (sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE) && track(ship, sim, dt) < ON_AIM ? FIRE : HOLD);
 
 /**
  * Whether a gun on `ship` sees the player within `range`, their direction from it more than `minDot` along `up` (the
@@ -1213,16 +1214,6 @@ function sights(ship, sim, up, range, minDot) {
   _rel.copy(target(sim).position).sub(ship.flight.position);
   const d = _rel.length();
   return d <= range && _rel.dot(up) > minDot * d;
-}
-
-/** A fixed gun fires at the player's lead point while it sees them (see sights). */
-function gun(ship, sim, up, range, minDot) {
-  if (!sights(ship, sim, up, range, minDot)) return HOLD;
-  const f = ship.flight, t = target(sim);
-  _rel.copy(t.velocity).sub(f.velocity);
-  const from = gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _c); // the barrel its next shot leaves
-  if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
-  return { ...HOLD, fire: true, aim: ship.ai.aim.copy(_aim).sub(from).normalize() };
 }
 
 /**
@@ -1345,9 +1336,11 @@ function lunge(ship, sim) {
 }
 
 /**
- * A missile battery fires a salvo (`act: 'launch'`, one missile from each of its rails) every SALVO_GAP at a player
- * within BATTERY_RANGE. Its timer runs only while it could fire, and while it cannot it is held back to a full
- * SALVO_TELL, so its rails' glow (see the view) always means a salvo is coming, and every salvo has its whole tell.
+ * A missile battery turns its launcher after a player within BATTERY_RANGE (straight at them: its missiles home) and
+ * fires a salvo (`act: 'launch'`, one missile from each of its rails) every SALVO_GAP, a due one waiting, lit, until
+ * its rails are within SALVO_AIM of as near the player as they can turn. Its timer runs only while it could fire, and
+ * while it cannot it is held back to a full SALVO_TELL, so its rails' glow (see the view) always means a salvo is
+ * coming, and every salvo has its whole tell.
  */
 function battery(ship, sim, dt) {
   const ai = ship.ai;
@@ -1355,8 +1348,10 @@ function battery(ship, sim, dt) {
     ai.timer = Math.max(ai.timer, SALVO_TELL);
     return HOLD;
   }
-  ai.timer -= dt;
-  if (ai.timer > 0) return HOLD;
+  const want = _aim.copy(target(sim).position).sub(pivotPoint(ship, 0, _c)).normalize();
+  turnPivot(ship, 0, want, dt);
+  ai.timer = Math.max(0, ai.timer - dt);
+  if (ai.timer > 0 || reachLeft(ship, 0, want) >= SALVO_AIM) return HOLD;
   ai.timer = sim.rng.range(...SALVO_GAP);
   return { ...HOLD, act: 'launch' };
 }
@@ -1558,7 +1553,8 @@ function tender(ship, sim, dt) {
  * A beam tower: resting, it waits out its timer; then at a visible player within TOWER_RANGE it aims (`act: 'cue'`
  * as it starts) for TOWER_AIM, its aim following them with a lag until it locks for the last TOWER_LOCK, and fires
  * (`act: 'lance'` as it starts; `mode` 'fire': the world burns along the held aim) for TOWER_BURN. Losing sight of
- * them while it aims, it rests a moment and starts again.
+ * them while it aims, it rests a moment and starts again. What it aims at (`ai.want`) is where its head turns (see
+ * lensOn); its aim (`ai.aim`), along which it fires, is where its lens points.
  */
 function beamtower(ship, sim, dt) {
   const ai = ship.ai;
@@ -1575,7 +1571,7 @@ function beamtower(ship, sim, dt) {
     if (!visible(sim, ship)) { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; return HOLD; }
     ai.charge = Math.min(1, ai.charge + dt / TOWER_AIM);
     ai.locked = ai.charge > 1 - TOWER_LOCK / TOWER_AIM;
-    if (!ai.locked && d > 1e-6) ai.aim.lerp(_b.divideScalar(d), 1 - Math.exp(-TOWER_TRACK * dt)).normalize();
+    if (!ai.locked && d > 1e-6) lensOn(ship, ai.want.lerp(_b.divideScalar(d), 1 - Math.exp(-TOWER_TRACK * dt)).normalize(), dt);
     if (ai.charge < 1) return HOLD;
     ai.mode = 'fire';
     ai.charge = 0;
@@ -1587,13 +1583,20 @@ function beamtower(ship, sim, dt) {
   if (ai.timer > 0 || !visible(sim, ship) || d > TOWER_RANGE || d < 1e-6) return HOLD;
   ai.mode = 'aim';
   ai.charge = 0;
-  ai.aim.copy(_b).divideScalar(d);
+  lensOn(ship, ai.want.copy(_b).divideScalar(d), dt);
   return { ...HOLD, act: 'cue' };
 }
 
+/** Turn a beam tower's head toward `want` for `dt` at its mount's rates, inside its limits; its aim is where its lens then points. */
+function lensOn(ship, want, dt) {
+  turnPivot(ship, 0, want, dt);
+  barrel(ship, 0, ship.ai.aim);
+}
+
 /**
- * Point defense watches for a shot of the player's every step (`act: 'intercept'`): the world turns it to the nearest,
- * and brings that down once its timer has run out and it has been turned to it long enough, then resets the timer.
+ * Point defense watches for a shot of the player's every step (`act: 'intercept'`): the world turns its mount to the
+ * nearest, and brings that down once its timer has run out and its barrel has been on it long enough, then resets the
+ * timer.
  */
 function pointdef(ship, sim, dt) {
   ship.ai.timer = Math.max(0, ship.ai.timer - dt);
@@ -1636,8 +1639,7 @@ function roleState(role, rng) {
       stream: 0, start: new Vector3(0, 0, -1), sweep: new Vector3(0, 1, 0), line: new Vector3(0, 0, -1), reach: 0, burned: false, // its stream (see the world's startStream)
     };
   }
-  if (role === 'turret') return {};
-  if (role === 'flak') return { aim: new Vector3() };
+  if (role === 'turret' || role === 'flak') return {};
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
@@ -1645,8 +1647,8 @@ function roleState(role, rng) {
   if (role === 'relay') return { flash: 0 };
   if (role === 'needlefin') return { shoal: null, slot: 0, nipped: -1, run: -1, past: false }; // the world joins it to its shoal
   if (role === 'tender') return { timer: rng.range(1, 2) };
-  if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1) };
-  if (role === 'pointdef') return { timer: 0, track: null, target: null, since: 0 }; // turned along `track` to `target` since `since`
+  if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1), want: new Vector3(0, 0, -1) };
+  if (role === 'pointdef') return { timer: 0, track: null, target: null, since: Infinity }; // turning along `track` to `target`, on it since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4) };
   if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3() };
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };

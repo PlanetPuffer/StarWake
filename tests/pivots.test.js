@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from '../src/sim/pivots.js';
+import { ON_AIM, barrel, createPivots, gunLocal, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from '../src/sim/pivots.js';
 
 const DEG = Math.PI / 180;
 
@@ -116,4 +116,21 @@ test('pivotOf maps a gun to its pivot; pivotPoint is its centre in the world', (
   assert.equal(pivotOf(ship.plan, 2), -1);
   assert.equal(pivotOf({ guns: [[0, 0, 0]] }, 0), -1);
   assert.ok(ON_AIM > 2.9 * DEG && ON_AIM < 3.1 * DEG);
+});
+
+test('a mount starts at its stow pitch, or level, inside its limits', () => {
+  assert.equal(shipWith({ pitch: [15 * DEG, 85 * DEG] }).pivots[0].pitch, 15 * DEG, 'level is under its floor: it starts on its floor');
+  assert.equal(shipWith({ pitch: [20 * DEG, 60 * DEG], stow: 0.5 }).pivots[0].pitch, 0.5, 'stowed where it was planned');
+  assert.equal(shipWith({ pitch: [20 * DEG, 60 * DEG], stow: 1.5 }).pivots[0].pitch, 60 * DEG, 'a stow past its limits is held to them');
+  assert.equal(shipWith({}).pivots[0].pitch, 0);
+});
+
+test("gunLocal is the muzzle in its ship's frame: gunPoint placed by the flight", () => {
+  const ship = shipWith({});
+  ship.pivots[0].yaw = 0.7;
+  ship.pivots[0].pitch = 0.4;
+  for (const g of [0, 1]) {
+    const local = gunLocal(ship, g, new Vector3());
+    assert.ok(local.applyQuaternion(ship.flight.quaternion).add(ship.flight.position).distanceTo(gunPoint(ship, g, new Vector3())) < 1e-9);
+  }
 });

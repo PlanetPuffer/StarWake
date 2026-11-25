@@ -904,6 +904,11 @@ const DEG = Math.PI / 180;
 const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
 const BROADSIDE_MOUNT = Object.freeze({ yaw: [-60 * DEG, 60 * DEG], pitch: [-60 * DEG, 60 * DEG], rate: [1, 1], kick: 0.3 }); // its cone, BROADSIDE_CONE
 const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8], lit: true }); // its pitch from its droop, its kick from its drum
+const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
+const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
+const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0 }); // round in about a second, inside its aim
+const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [5, 4], kick: 0.2 }); // quick: it turns to each shot it brings down
+const TUBE_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.4 }); // a mortar's: it stands, and only kicks
 const BROADSIDE_AT = [0.25, 0.47]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
 const BROADSIDE_LOW = -0.25;     // …this far under its flank's middle, clear of the windows…
 const BROADSIDE_CONE = 0.5;      // …and fire at a player within acos(0.5), 60°, of straight out from their flank
@@ -1196,23 +1201,29 @@ function generatorDesign(r) {
   return { design: pylon ? 'pylon' : 'dish', parts, engines: [], guns: [], foot };
 }
 
-/** A flak gun: a plinth on a ring under a turret with two barrels (a twin) or four (a quad), and a sensor eye. */
+/**
+ * A flak gun: a plinth on a ring under a turret with two barrels (a twin) or four (a quad), and a sensor eye. The
+ * turret and its eye turn on its one gun mount (FLAK_MOUNT), which yaws all the way round, the barrels elevating from
+ * 15° to straight up; the plinth stays on the ground.
+ */
 function flakDesign(r) {
   const twin = r.chance(0.5);
+  const on = { pivot: 0 };
   const parts = [
     part('base', 'ring', [3.2, 3.2, 0.35], [0, 0.18, 0], { rot: [Math.PI / 2, 0, 0], material: 'dark' }),
     part('plinth', 'chamfer', [2.4, 1.1, 2.4], [0, 0.55, 0], { taper: [0.85, 0.85] }),
-    part('turret', twin ? 'sphere' : 'chamfer', [1.9, 1.1, 1.9], [0, 1.55, 0.1], twin ? {} : { taper: [0.8, 0.8] }),
-    eye(0.36, [0, 1.95, -0.85]),
+    part('turret', twin ? 'sphere' : 'chamfer', [1.9, 1.1, 1.9], [0, 1.55, 0.1], twin ? on : { taper: [0.8, 0.8], ...on }),
+    eye(0.36, [0, 1.95, -0.85], on),
   ];
-  const len = r.range(1.6, 2);
+  const len = r.range(1.6, 2), y = twin ? 1.7 : 1.6;
   const guns = twin
-    ? [cannon(parts, [0.4, 1.7, -0.7], len, 0.12, { rings: 2 })]
-    : [cannon(parts, [0.35, 1.6, -0.7], len * 0.8, 0.1, { rings: 1 }), cannon(parts, [0.8, 1.6, -0.7], len * 0.8, 0.1, { rings: 1 })];
+    ? [cannon(parts, [0.4, y, -0.7], len, 0.12, { rings: 2, ...on })]
+    : [cannon(parts, [0.35, y, -0.7], len * 0.8, 0.1, { rings: 1, ...on }), cannon(parts, [0.8, y, -0.7], len * 0.8, 0.1, { rings: 1, ...on })];
   parts.push(part('box', 'chamfer', [0.5, 0.5, 0.7], [1.05, 0.9, 0.5], { mirror: true, material: 'dark' }));
   const all = guns.flatMap((g) => pair(...g));
   const foot = sink(parts, all, 0.9);
-  return { design: twin ? 'twin' : 'quad', parts, engines: [], guns: all, foot };
+  const pivots = [{ ...FLAK_MOUNT, at: [0, y - foot, 0], guns: all.map((_, k) => k) }]; // on its barrels' axis
+  return { design: twin ? 'twin' : 'quad', parts, engines: [], guns: all, foot, pivots };
 }
 
 /**
@@ -1252,30 +1263,35 @@ const UPRIGHT = [Math.PI / 2, 0, 0]; // a cylinder, cone, ring or disc stood upr
 
 /**
  * A missile battery: a squat housing on a ring, its launcher (three rails side by side, each with a glowing strip
- * that lights before a salvo) tipped up toward the sky. Its guns are the rails' mouths.
+ * that lights before a salvo) on struts. Its guns are the rails' mouths. The housing, its eye and the struts turn on
+ * its one gun mount (LAUNCHER_MOUNT), which yaws all the way round, the rails (planned level) elevating from 20° to
+ * 60°; they stand at `tilt` until it first turns. The ring stays on the ground.
  */
 function batteryDesign(r) {
-  const tilt = r.range(0.45, 0.7), lift = Math.sin(tilt), reach = Math.cos(tilt);
+  const tilt = r.range(0.45, 0.7), y = 1.9;
+  const on = { pivot: 0 }, rails = { pivot: 0, elevates: true };
   const parts = [
     part('base', 'ring', [3.4, 3.4, 0.35], [0, 0.18, 0], { rot: UPRIGHT, material: 'dark' }),
-    part('housing', 'chamfer', [2.8, 1.2, 2.6], [0, 0.7, 0.2], { taper: [0.9, 0.9] }),
-    eye(0.4, [0, 1.1, -1.12]),
+    part('housing', 'chamfer', [2.8, 1.2, 2.6], [0, 0.7, 0.2], { taper: [0.9, 0.9], ...on }),
+    eye(0.4, [0, 1.1, -1.12], on),
   ];
   const guns = [];
   for (const x of [-0.75, 0, 0.75]) {
-    const y = 1.9, z = -0.2;
-    parts.push(part('rail', 'box', [0.55, 0.4, 2.8], [x, y, z], { rot: [tilt, 0, 0], material: 'dark' }));
-    parts.push(part('rail', 'box', [0.2, 0.06, 2.4], [x, y + 0.24 * reach, z + 0.24 * lift], { rot: [tilt, 0, 0], material: 'glow' }));
-    guns.push([x, y + 1.4 * lift, z - 1.4 * reach]);
+    const z = -0.2;
+    parts.push(part('rail', 'box', [0.55, 0.4, 2.8], [x, y, z], { material: 'dark', ...rails }));
+    parts.push(part('rail', 'box', [0.2, 0.06, 2.4], [x, y + 0.24, z], { material: 'glow', ...rails }));
+    guns.push([x, y, z - 1.4]);
   }
-  parts.push(part('strut', 'chamfer', [0.4, 1.2, 0.4], [1.2, 1.4, 0.3], { mirror: true, material: 'dark' }));
+  parts.push(part('strut', 'chamfer', [0.4, 1.2, 0.4], [1.2, 1.4, 0.3], { mirror: true, material: 'dark', ...on }));
   const foot = sink(parts, guns, 0.9);
-  return { design: 'battery', parts, engines: [], guns, foot };
+  const pivots = [{ ...LAUNCHER_MOUNT, at: [0, y - foot, 0], stow: tilt, guns: guns.map((_, k) => k) }];
+  return { design: 'battery', parts, engines: [], guns, foot, pivots };
 }
 
 /**
  * A beam tower: a tall tapering mast on a buttressed plinth, collars up it, and at its top a lens in a ring (the
- * beam's emitter, its one gun) under a cap.
+ * beam's emitter, its one gun) on a head. The head turns on its one gun mount (TOWER_MOUNT), the lens elevating on it
+ * from 30° under level to straight up, turning after the tower's aim; the mast stays on the ground.
  */
 function beamTowerDesign(r) {
   const tall = r.range(7, 8.5);
@@ -1286,42 +1302,55 @@ function beamTowerDesign(r) {
   ];
   for (let k = 0; k < 3; k++) parts.push(part('collar', 'ring', [1.2 - k * 0.15, 1.2 - k * 0.15, 0.18], [0, 2 + k * tall * 0.25, 0], { rot: UPRIGHT, material: 'dark' }));
   const top = 0.9 + tall;
-  parts.push(part('head', 'sphere', [1.4, 1.2, 1.4], [0, top + 0.4, 0]));
-  parts.push(part('lens', 'ring', [1.1, 1.1, 0.2], [0, top + 0.4, -0.62], { material: 'accent' }));
-  parts.push(spot(0.6, [0, top + 0.4, -0.66]));
+  const lens = { pivot: 0, elevates: true };
+  parts.push(part('head', 'sphere', [1.4, 1.2, 1.4], [0, top + 0.4, 0], { pivot: 0 }));
+  parts.push(part('lens', 'ring', [1.1, 1.1, 0.2], [0, top + 0.4, -0.62], { material: 'accent', ...lens }));
+  parts.push(spot(0.6, [0, top + 0.4, -0.66], lens));
   const guns = [[0, top + 0.4, -0.8]];
   const foot = sink(parts, guns, 0.9);
-  return { design: 'tower', parts, engines: [], guns, foot };
+  const pivots = [{ ...TOWER_MOUNT, at: [0, top + 0.4 - foot, 0], guns: [0] }];
+  return { design: 'tower', parts, engines: [], guns, foot, pivots };
 }
 
-/** A mine mortar: a low drum on a ring with a wide tube standing up out of it, a glowing band round its mouth. */
+/**
+ * A mine mortar: a low drum on a ring with a wide tube standing up out of it, a glowing band round its mouth. Its tube
+ * stands on a gun mount that never turns (TUBE_MOUNT): it only kicks down into the drum as a mine leaves.
+ */
 function mortarDesign(r) {
   const tube = r.range(1.9, 2.4);
+  const kicks = { pivot: 0, elevates: true };
   const parts = [
     part('base', 'ring', [3.6, 3.6, 0.35], [0, 0.18, 0], { rot: UPRIGHT, material: 'dark' }),
-    part('drum', 'cylinder', [3, 3, 1.2], [0, 0.6, 0], { rot: UPRIGHT }),
-    part('tube', 'cylinder', [1.4, 1.4, tube], [0, 1.2 + tube / 2, 0], { rot: UPRIGHT, material: 'dark' }),
-    part('mouth', 'ring', [1.6, 1.6, 0.22], [0, 1.2 + tube, 0], { rot: UPRIGHT, material: 'glow' }),
+    part('drum', 'cylinder', [3, 3, 1.2], [0, 0.6, 0], { rot: UPRIGHT, pivot: 0 }),
+    part('tube', 'cylinder', [1.4, 1.4, tube], [0, 1.2 + tube / 2, 0], { rot: UPRIGHT, material: 'dark', ...kicks }),
+    part('mouth', 'ring', [1.6, 1.6, 0.22], [0, 1.2 + tube, 0], { rot: UPRIGHT, material: 'glow', ...kicks }),
     part('box', 'chamfer', [0.7, 0.6, 0.9], [1.5, 0.9, 0.4], { mirror: true, material: 'dark' }),
     eye(0.36, [0, 0.9, -1.5]),
   ];
   const guns = [[0, 1.3 + tube, 0]];
   const foot = sink(parts, guns, 0.6);
-  return { design: 'mortar', parts, engines: [], guns, foot };
+  const pivots = [{ ...TUBE_MOUNT, at: [0, 1.2 - foot, 0], guns: [0] }]; // at the tube's foot, in the drum's top
+  return { design: 'mortar', parts, engines: [], guns, foot, pivots };
 }
 
-/** Point defense: a small round turret on a post, one long thin barrel and a wide sensor eye. */
+/**
+ * Point defense: a small round turret on a post, one long thin barrel and a wide sensor eye. The turret and its eye
+ * turn on its one gun mount (PD_MOUNT), quickly and all the way round, the barrel elevating from 10° under level to
+ * straight up; the post stays on the ground.
+ */
 function pointDefenseDesign(r) {
   const len = r.range(2.2, 2.8);
+  const on = { pivot: 0 };
   const parts = [
     part('base', 'ring', [2.4, 2.4, 0.3], [0, 0.15, 0], { rot: UPRIGHT, material: 'dark' }),
     part('post', 'cylinder', [0.9, 0.9, 1.4], [0, 0.85, 0], { rot: UPRIGHT, material: 'dark' }),
-    part('turret', 'sphere', [1.6, 1.1, 1.6], [0, 1.75, 0]),
-    eye(0.6, [0, 1.95, -0.72]),
+    part('turret', 'sphere', [1.6, 1.1, 1.6], [0, 1.75, 0], on),
+    eye(0.6, [0, 1.95, -0.72], on),
   ];
-  const guns = [cannon(parts, [0, 1.65, -0.9], len, 0.08, { mirror: false, rings: 2 })];
+  const guns = [cannon(parts, [0, 1.65, -0.9], len, 0.08, { mirror: false, rings: 2, ...on })];
   const foot = sink(parts, guns, 0.8);
-  return { design: 'pointdef', parts, engines: [], guns, foot };
+  const pivots = [{ ...PD_MOUNT, at: [0, 1.65 - foot, 0], guns: [0] }]; // on its barrel's axis
+  return { design: 'pointdef', parts, engines: [], guns, foot, pivots };
 }
 
 /** A radar dish: a wide dish on a yoke over a mast, a feed horn on struts before it, on a plinth. No guns. The yoke and all above it turn. */

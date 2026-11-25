@@ -38,9 +38,9 @@ test('with no wing, a surface\'s fliers pull up exactly as before', () => {
   const sim = createSim({ seed: 3, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0 } });
   sim.invincible = true;
   for (let i = 0; i < 60 * 20; i++) sim.step(DT, controls(sim));
-  assert.deepEqual(flying(sim), [
-    ['mimic', -583.41, 55.606, 501.114], ['mimic', 596.786, 46.035, -733.633], ['strafer', -67.172, 382.942, -980.752],
-    ['spore', 8.366, 299.601, -750.324], ['gunboat', 101.225, 244.9, -351.801], ['spore', 86.6, 158.385, -649.46],
+  assert.deepEqual(flying(sim), [ // re-pinned when the ground guns came to turn and fire only on their aim, so their spread draws fell elsewhere
+    ['mimic', -583.41, 55.606, 501.114], ['mimic', 596.786, 46.035, -733.633], ['strafer', -97.747, 380.604, -995.343],
+    ['spore', 13.911, 292.734, -741.556], ['gunboat', 101.225, 244.9, -351.801], ['spore', 86.6, 158.385, -649.46],
   ]);
 });
 

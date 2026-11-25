@@ -21,7 +21,7 @@ import { createDamageable, applyDamage, loseHull, stepDamageable } from './damag
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { createProjectiles } from './projectiles.js';
-import { barrel, createPivots, gunPoint, pivotOf } from './pivots.js';
+import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
@@ -266,7 +266,8 @@ const EGG_SPREAD = (25 * Math.PI) / 180;
 /** …hatching this long after it is lobbed, unless shot first, into this many spores (those there is room for). */
 export const EGG_HATCH = 1.5;
 export const EGG_SPORES = 2;
-export const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
+export const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 }); // spread: degrees off its line to its prey
+const RAIL_SPREAD = 4; // a missile off a launcher's rail (on a gun mount) leaves within this many degrees of along it
 export const FLARE_STAGGER = 0.12; // a press releases its flares one after another, this many seconds apart…
 const FLARE_THROW = 40;        // …each leaving the ship's tail at this speed (the ship's own is not added: they fall behind)…
 const FLARE_SPLAY = 20;        // …straight back, turned this many degrees to the left and the right in turn…
@@ -2956,8 +2957,9 @@ export function createSim({
   }
 
   /**
-   * A frigate's pair of homing missiles, one from each launcher, fanned out toward its quarry: its side quarry (the
-   * decoy, a wingman or the freighter), else the player.
+   * An enemy's homing missiles, one from each of its launchers, at its quarry: its side quarry (the decoy, a wingman
+   * or the freighter), else the player. One off a mount's rail (a battery's) leaves along the rail, kicking it; any
+   * other leaves fanned out toward the quarry. The launch flashes at each mouth.
    */
   function launchEnemyMissiles(ship) {
     const item = actItem(ship);
@@ -2973,22 +2975,25 @@ export function createSim({
     }
     const guns = ship.plan.guns.length;
     if (!prey.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
-    const m = ENEMY_MISSILE;
-    for (let k = 0; k < guns; k++) {
-      muzzle(ship, k, _from);
-      _dir.copy(prey.flight.position).sub(_from).normalize();
-      spreadDirection(_dir, m.spread, rng, _dir);
+    const m = ENEMY_MISSILE, mouths = [];
+    for (let g = 0; g < guns; g++) {
+      mouths.push(muzzle(ship, g, _from).clone());
+      const k = pivotOf(ship.plan, g);
+      if (k >= 0) {
+        spreadDirection(barrel(ship, k, _dir), RAIL_SPREAD, rng, _dir);
+        ship.pivots[k].fired = sim.time;
+      } else spreadDirection(_dir.copy(prey.flight.position).sub(_from).normalize(), m.spread, rng, _dir);
       sim.ordnance.spawn({
         kind: 'missile', pos: _from, vel: _dir.multiplyScalar(m.speed), damage: m.damage * sim.difficulty.damage, life: m.life,
         turnRate: m.turnRate, speed: m.speed, target: prey, targetId: prey.id, owner: 'enemy', source: ship.id,
       });
     }
-    emit({ type: 'missile', pos: ship.flight.position.clone(), count: guns, homing: true, owner: 'enemy' });
+    emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: guns, homing: true, owner: 'enemy' });
   }
 
   /**
    * A mine mortar's mine, lobbed from its tube to a point MORTAR_HANG over the ground within MORTAR_SPREAD of the
-   * mortar: launched at the speed the mines' drag brings to rest there, armed once it has risen.
+   * mortar: launched at the speed the mines' drag brings to rest there, armed once it has risen. Its tube kicks.
    */
   function lobMine(ship) {
     muzzle(ship, 0, _from);
@@ -2999,6 +3004,7 @@ export function createSim({
     const m = ENEMY_MINE;
     if (sim.ordnance.spawn({ kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: m.life, owner: 'enemy', source: ship.id })) {
       ship.ai.flash = MORTAR_FLASH;
+      ship.pivots[0].fired = sim.time; // its tube kicks
       emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
     }
   }
@@ -3206,11 +3212,11 @@ export function createSim({
   }
 
   /**
-   * Point defense turns to the nearest of the player's missiles and mines within PD_RANGE in clear sight of its barrel
-   * (`ai.track`, null with none), and brings it down once its timer has run out and it has been turned to that one
-   * shot for PD_TURN.
+   * Point defense turns its mount for `dt` toward the nearest of the player's missiles and mines within PD_RANGE in
+   * clear sight of its barrel (`ai.track`, from the mount's centre; null with none), and brings it down once its timer
+   * has run out and its barrel has been on that one shot (within ON_AIM) for PD_TURN.
    */
-  function intercept(ship) {
+  function intercept(ship, dt) {
     const ai = ship.ai;
     muzzle(ship, 0, _from);
     let best = null, bestD = PD_RANGE;
@@ -3220,16 +3226,19 @@ export function createSim({
       if (d < bestD && !hitsTerrain(_from, o.pos, _v)) { best = o; bestD = d; }
     });
     if (!best) { ai.track = null; ai.target = null; return; }
-    ai.track = (ai.track ?? new Vector3()).copy(best.pos).sub(_from).normalize();
-    if (best !== ai.target) { ai.target = best; ai.since = sim.time; }
+    ai.track = (ai.track ?? new Vector3()).copy(best.pos).sub(pivotPoint(ship, 0, _v)).normalize();
+    if (best !== ai.target) { ai.target = best; ai.since = Infinity; }
+    if (turnPivot(ship, 0, ai.track, dt) >= ON_AIM) ai.since = Infinity; // off it: its tell starts again once it is on
+    else if (ai.since === Infinity) ai.since = sim.time;
     if (ai.timer > 0 || sim.time - ai.since < PD_TURN - 1e-9) return;
-    emit({ type: 'intercept', id: ship.id, from: _from.clone(), to: best.pos.clone() });
+    emit({ type: 'intercept', id: ship.id, from: muzzle(ship, 0, _from).clone(), to: best.pos.clone() });
+    ship.pivots[0].fired = sim.time;
     sim.ordnance.kill(best);
     ai.target = null;
     ai.timer = PD_GAP;
   }
 
-  /** The one-off actions an enemy's controls can ask for (`act`). */
+  /** The one-off actions an enemy's controls can ask for (`act`), each given the ship and the step's `dt`. */
   const ACTS = {
     cue: (ship) => emit({ type: 'snipe', id: ship.id, pos: ship.flight.position.clone() }),
     shoalRun: (ship) => emit({ type: 'shoalRun', id: ship.id, pos: ship.flight.position.clone() }),
@@ -4280,7 +4289,7 @@ export function createSim({
         });
       }
     }
-    emit({ type: 'missile', pos: _from.clone(), count: n, homing: targets[0] !== null, owner });
+    emit({ type: 'missile', pos: _from.clone(), mouths: [_from.clone()], count: n, homing: targets[0] !== null, owner });
     return true;
   }
 
@@ -4783,7 +4792,7 @@ export function createSim({
           emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
         } else fireEnemy(e, c.aim, gun);
       }
-      if (c.act && e.alive) ACTS[c.act](e);
+      if (c.act && e.alive) ACTS[c.act](e, dt);
       if (e.role === 'sniper' && e.ai.mode === 'aim') traceAim(e);
       if (e.role === 'dreadnought' && e.ai.mode !== 'idle' && e.alive) traceBeam(e);
       if (e.role === 'ovarch' && e.ai.stream > 0 && e.alive) traceStream(e);

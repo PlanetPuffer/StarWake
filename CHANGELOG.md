@@ -24,6 +24,18 @@ All notable changes to Starwake are recorded here. The format follows
   goes. A gun fires only once its barrels are within 3° of you, so first
   shots come a moment later and a fast, close crossing can outrun a turret's
   traverse. A battery turns at most 60° either way; past that it holds fire.
+- **Ground guns turn and aim.** On a planet's surface the flak gun, the
+  missile battery and point defense now turn on their base and elevate their
+  barrels or rails after you at a limited rate, and the beam tower's head
+  turns its lens after its aim. Shots leave the end of the barrel along
+  where it points, and the barrels kick back as each one goes. A flak gun
+  fires once its barrels are on you. A battery holds a due salvo, its rails
+  lit, until its launcher has come round, then its missiles leave along the
+  rails, with a flash at each mouth, before they turn after you. Point
+  defense's tell before it shoots down one of your missiles starts once its
+  barrel is on it. The mortar's tube kicks down as each mine leaves it.
+  The beam tower's lens tips no lower than 30° under level, so close under
+  its head you are out of its line.
 - **Mines no longer look like drops.** Every mine, a minelayer's, a mortar's,
   your own and your wing's, is now a dark ball with six horns whose tips glow
   in its owner's colour (red, teal or azure), with no halo. It rolls slowly
