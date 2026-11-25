@@ -1352,6 +1352,18 @@ All notable changes to Starwake are recorded here. The format follows
   corona's ringed planet could pass its rings through the star (about 1 corona
   sector in 200), and a planet sector's ringed descent planet through the star
   or another planet.
+- **The Encounters tab reads right, to screen readers too.** Its Found line
+  names the first sector up front and a later place its own ("From sector 3:
+  Planet surfaces, as a target · Outposts, camps and nests, standing guard
+  from sector 4"), where a flak gun's read two sectors at once. A mimic's
+  dormant place now says sector 3 (planets start there), and a spore's says
+  hives send them from sector 3. A locked tile is no longer a disabled button:
+  a screen reader calls it "Locked: not yet destroyed", and a defeated one
+  reads "Dart: destroyed 12 times". Choosing a tile, or a variant, reads out
+  the new entry once, where the whole variant bar was read again on every
+  redraw. ×1 hits and ??? are brighter. With no WebGL, an entry's pane says
+  "Encounter view unavailable", not "Ship view". A show in a pane collapsed
+  to nothing waits instead of running unseen.
 - **The missile warning now lasts until the missile is gone.** LOCK showed only
   while an enemy locked on, and went out as its missile launched, so a missile
   in flight looked like safety until it hit. Now, while any missile homes on
