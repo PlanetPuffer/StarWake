@@ -361,3 +361,7 @@ it), and add new deferred findings here in the PR that defers them.
 - Scored where they first come in, the barbshell (sector 3) and the veilwing (sector 4) take 3 level-1 seekers, not
   the bar's 2 (`tests/toughness.test.js` shows it; the bar is set in sector 1, where none of the five comes). The
   owner to decide whether the bar should hold in each target's first sector, which means lower hulls for those two.
+
+## Consumables bar
+- `addOne` (consumables.js) trusts its documented precondition: called for a kind not carried with every kind slot taken and none out, it writes `carry[-1]`. Both callers check `carryRefusal` first, so it cannot happen today; a throw there would catch a future caller that skips the check.
+- Not checked in the browser: the warp shop strip with a kind at 0 (its "held 0" and a purchase that takes an out kind's place). The bar itself was checked in play: greyed kinds at ×0 from launch, after every use and into the next sector, and a pickup re-selecting.

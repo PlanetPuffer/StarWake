@@ -75,7 +75,7 @@ export function loadoutRows(loadout, tuning, ship) {
 /**
  * The Consumables row: one kind slot per kind `ship` carries (see progress.js shipStats), each with its kind (or
  * Empty) and a note. Between runs the note says how many you hold and how many a run will take (up to the ship's cap
- * of each), or that you hold none, so none is carried. Mid-run (`carrying`, the run's carry) the row shows what is
+ * of each), or that you hold none, so it is carried at 0. Mid-run (`carrying`, the run's carry) the row shows what is
  * carried and how many are left, whatever the loadout says: it is fixed for the run.
  */
 export function consumableSlots(loadout, progress, ship, carrying = null) {

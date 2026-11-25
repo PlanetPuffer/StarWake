@@ -276,9 +276,9 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
 
 /**
  * A new run from `seed`: sector 1 in one of the OPENING environments, against a boss drawn from sector 1's pool,
- * carrying `consumables` (`[{ id, count }]`, see progress.js launchCarry) with the first selected, in the ship `ship`
- * (its id; the ship is fixed for the run). What it took is recorded, so the stock is settled only when the run banks
- * (see endRun).
+ * carrying `consumables` (`[{ id, count }]`, see progress.js launchCarry) with the first selected (its sim moves that
+ * to the first kind with one left, see consumables.js cleanPick), in the ship `ship` (its id; the ship is fixed for the
+ * run). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
 export function createRun(seed, consumables = NONE, ship = 'wayfarer') {
   const rng = createRng(hashSeed(seed, 'opening'));

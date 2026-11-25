@@ -1299,13 +1299,14 @@ All notable changes to Starwake are recorded here. The format follows
 - **The warp gate no longer opens on top of a relay or mine tender** still
   standing where it would go.
 - **The consumables bar no longer disappears.** The bar (bottom right) went
-  invisible after your first use of a consumable and stayed hidden for the
-  rest of the run, in every sector after: its flash for a use shared a class
-  name with the hit flashes, which are hidden until hit. And once a kind ran
-  out it left the bar, so using everything up emptied it too. Now each kind
-  you carry stays on the bar, greyed at ×0, from launch (a kind you chose but
-  hold none of shows at ×0 too). R skips the kinds that are out, and with every kind out
-  the selection stays put and F says NONE LEFT. Picking one up or buying one
+  invisible after your first use of a consumable and stayed hidden in every
+  sector after, later runs too, until the page was reloaded: its flash for a
+  use shared a class name with the hit flashes, which are hidden until hit.
+  And once a kind ran out it left the bar, so using everything up emptied it
+  too. Now each kind you carry stays on the bar, greyed at ×0, from launch (a
+  kind you chose but hold none of shows at ×0 too). R skips the kinds that
+  are out, and with every kind out the selection stays put and F says NONE
+  LEFT. Picking one up or buying one
   in the warp shop makes it usable again, and selects it if the one selected
   was out. A new kind still gets in once every kind slot is taken: it takes
   the place of a kind that is out.
