@@ -535,10 +535,11 @@ the roles that take a quarry; it may come with any twist, and an ion storm slows
 Numbers as above unless named here.
 
 - *(My call, while building)* **One arrival path.** `planWing(rng, kitRng, count, sector, taken, elite)` in `wing.js`
-  is what any arrival calls (the beacon now; the patrol in PR 3): it rolls `eliteOdds(sector)` from the `wing`
-  stream, halves the count for an elite (`eliteCount`), then draws the pilots as PR 1 did, and each elite's kit from
-  the `wing kits` stream. The roll is always drawn, even when a caller forces it (the debug key), so forcing it never
-  shifts the pilots' draws. A given seed's beacon wings differ from PR 1's, since the roll comes first.
+  is what every arrival goes through (PR 3's `wingArrival` in `world.js`: the beacon's and the Allied patrol's). It
+  rolls `eliteOdds(sector)` from the `wing` stream, halves the count for an elite (`eliteCount`; none for no room),
+  then draws the pilots as PR 1 did, and each elite's kit from the `wing kits` stream. The roll is always drawn, even
+  when a caller forces it (the debug key), so forcing it never shifts the pilots' draws. A given seed's beacon wings
+  and patrols differ from before, since the roll comes first.
 - *(My call, while building)* **The ally pool** is `ALLY_KIT` in `kits.js`; `planKit(rng, 'wingman')` draws the
   primary, the secondary, the module, the shield and then the level, in that order. `kitLoadout(kit)` makes a kit a
   player loadout, so `planShip` builds its hardware through `hardwareParts` as it does yours.
@@ -583,6 +584,8 @@ Numbers as above unless named here.
 - *(My call, while building)* **Across legs** the carry keeps an elite's kit (`kit.plan`) with its hull, so it lands
   with the same kit and hardware, and what it had spent (`kitState`: each secondary's charges and recharge, its
   module's run, cooldown and flare throws, the nova's arming), as yours carries; a leg change never refits it.
+- *(My call, while building)* **An elite patrol** (PR 3 landed first) is one elite in place of the patrol's two,
+  and says so as the sector opens: "ALLIED PATROL · AN ELITE WINGMAN FLIES WITH YOU" in place of "TWO WINGMEN".
 - *(My call, while building)* The debug key is `Shift+V`: an elite beacon wing without spending a beacon, marking the
   run assisted. `Shift+B` now rolls at the sector's odds. The sim's hook is `callWing({ elite, kit })`.
 

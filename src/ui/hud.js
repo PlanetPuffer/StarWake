@@ -327,7 +327,7 @@ export function placeLabel(sim) {
  */
 export function arrivalText(sim) {
   const line = `SECTOR ${sim.sector} · ${sim.stage === 'space' ? 'PLANET SECTOR · CLEAR THE WAVE, THEN DESCEND' : placeLabel(sim)}`;
-  const note = twistNote(sim.twist);
+  const note = twistNote(sim.twist, sim.wing);
   return note ? `${line}
 ${note}` : line;
 }
@@ -430,14 +430,18 @@ export function kitLine(ship) {
   return [ship.ace ? 'ACE' : 'ELITE', ...items.filter(Boolean)].join(' · ');
 }
 
-/** What a twist does, said once under the arrival line; an ambush says itself with its wave instead ('' then, or with none). */
-export function twistNote(twist) {
+/**
+ * What a twist does, said once under the arrival line; an ambush says itself with its wave instead ('' then, or with
+ * none). A patrol says what came (from `wing`, the sim's, leaving out a beacon's): its two wingmen, or the one elite in
+ * their place (see planWing).
+ */
+export function twistNote(twist, wing = []) {
   switch (twist) {
     case 'ion': return 'ION STORM · SHIELDS RECHARGE AT HALF RATE';
     case 'elite': return `ELITE WAVE AHEAD · ${pct('elite')} CREDITS IF CLEARED`;
     case 'bounty': return 'BOUNTY · AN ACE FLIES WITH THE ENEMY';
     case 'salvage': return 'SALVAGE FIELD · MORE DROPS, AND SALVAGE DRIFTING IN';
-    case 'patrol': return 'ALLIED PATROL · TWO WINGMEN FLY WITH YOU';
+    case 'patrol': return wing.some((w) => w.kit && !w.beacon) ? 'ALLIED PATROL · AN ELITE WINGMAN FLIES WITH YOU' : 'ALLIED PATROL · TWO WINGMEN FLY WITH YOU';
     default: return '';
   }
 }

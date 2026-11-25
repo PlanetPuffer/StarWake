@@ -478,7 +478,7 @@ test('the roster: a line for the freighter after the wingmen, with its hull, shi
   const rows = rosterRows(sim);
   assert.deepEqual(rows.map((r) => r.callsign), [...sim.wing.map((x) => x.callsign), FREIGHTER_NAME]);
   assert.equal(rows[0].id, w.id);
-  assert.deepEqual(rows.at(-1), { id: f.id, callsign: 'FREIGHTER', hull: 0.5, shield: 1, left: 13 });
+  assert.deepEqual(rows.at(-1), { id: f.id, callsign: 'FREIGHTER', hull: 0.5, shield: 1, left: 13, kit: '' });
   f.dmg.shield = 0;
   boltDown(sim, f, 'enemy', { damage: 1e9 });
   run(sim, 0.1, () => controls(sim));

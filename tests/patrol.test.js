@@ -170,10 +170,13 @@ test('a beacon in a patrol sector adds its own wing, up to four, and its warp-ou
   const patrol = sim.wing.map((w) => w.id);
   const ev = run(sim, DT, () => controls(sim, { useConsumable: true }));
   assert.equal(typed(ev, 'consumableRefused').length, 0, 'the patrol does not hold the beacon back');
-  assert.equal(sim.wing.length, MAX_WING);
-  assert.equal(new Set(sim.wing.map((w) => w.callsign)).size, MAX_WING);
+  const added = sim.wing.filter((w) => w.beacon);
+  assert.equal(added.length, added[0].kit ? 1 : 2, 'its two wingmen, or one elite in their place (see planWing)');
+  assert.equal(sim.wing.length, patrol.length + added.length);
+  assert.ok(sim.wing.length <= MAX_WING);
+  assert.equal(new Set(sim.wing.map((w) => w.callsign)).size, sim.wing.length);
   const out = run(sim, 41, () => controls(sim));
-  assert.equal(typed(out, 'wingOut').length, 2);
+  assert.equal(typed(out, 'wingOut').length, added.length);
   assert.deepEqual(sim.wing.map((w) => w.id), patrol);
   assert.equal(sim.beacon, null);
 });

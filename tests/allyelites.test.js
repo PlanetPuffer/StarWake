@@ -158,6 +158,37 @@ test('a plain beacon wing is two wingmen with no kit; an elite one is one wingma
   assert.ok(elite[0].kit, 'an elite wingman is armed');
 });
 
+test('an Allied patrol rolls for an elite as a beacon wing does: one elite in place of its two, staying the sector', () => {
+  const seen = { elite: 0, plain: 0 };
+  for (let seed = 0; seed < 40; seed++) {
+    const sim = createSim(sectorOptions({ ...createRun(seed), sector: 3, twist: 'patrol' }));
+    if (sim.wing.length === 1) {
+      seen.elite++;
+      assert.ok(sim.wing[0].kit, `seed ${seed}: the lone patrol wingman is an elite`);
+      assert.equal(sim.wing[0].beacon, false);
+    } else {
+      seen.plain++;
+      assert.equal(sim.wing.length, 2);
+      assert.ok(sim.wing.every((w) => !w.kit));
+    }
+  }
+  assert.ok(seen.elite > 4 && seen.plain > 15, `${seen.elite} elite of 40 at 0.35`);
+});
+
+test('an elite patrol says so as the sector opens; a plain one says its two wingmen', async () => {
+  const { arrivalText } = await import('../src/ui/hud.js');
+  const patrol = (seed) => createSim(sectorOptions({ ...createRun(seed), sector: 3, twist: 'patrol' }));
+  let elite = null, plain = null;
+  for (let seed = 0; seed < 40 && !(elite && plain); seed++) {
+    const sim = patrol(seed);
+    if (sim.wing[0].kit) elite ??= sim;
+    else plain ??= sim;
+  }
+  const note = (sim) => arrivalText(sim).split(/\r?\n/)[1];
+  assert.equal(note(elite), 'ALLIED PATROL · AN ELITE WINGMAN FLIES WITH YOU');
+  assert.equal(note(plain), 'ALLIED PATROL · TWO WINGMEN FLY WITH YOU');
+});
+
 test("the beacon rolls its elite from the wing's stream, at the sector's odds", () => {
   let elites = 0;
   for (let seed = 0; seed < 60; seed++) if (createSim({ seed, environment: 'belt' }).callWing().length === 1) elites++;
