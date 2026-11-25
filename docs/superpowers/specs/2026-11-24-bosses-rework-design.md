@@ -673,18 +673,19 @@ The designer's calls, approved with the document on 2026-11-24:
 
   | pilot, phase | before: taken | hull | after: taken | hull | from |
   | --- | --- | --- | --- | --- | --- |
-  | strafer 1 | 0 | 0 | 307 | 12 | bites 157, globs 150 (12 hull) |
-  | strafer 2 | 0 | 0 | 473 | 37 | bites 179, globs 294 (37 hull) |
-  | strafer 3 | 5 | 0 | 533 | 113 | bites 134 (27 hull), globs 398 (86 hull) |
-  | ace 1 | 0 | 0 | 5 | 0 | globs |
-  | ace 2 | 0 | 0 | 12 | 0 | globs |
-  | ace 3 | 0 | 0 | 59 | 1 | globs 51, bites 6 |
-  | follower 1 | 0 | 0 | 257 | 81 | cloud 146 (40 hull), globs 88, body 23 |
-  | follower 2 | 0 | 0 | 395 | 195 | cloud 213 (107 hull), globs 178, body 5 |
-  | follower 3 | 3 | 0 | 701 | 492 | cloud 55 (37 hull), globs 488, bites 157 |
+  | strafer 1 | 0 | 0 | 316 | 12 | bites 168, globs 148 (12 hull) |
+  | strafer 2 | 0 | 0 | 460 | 40 | bites 190, globs 269 (40 hull) |
+  | strafer 3 | 3 | 0 | 516 | 112 | bites 118 (20 hull), globs 393 (92 hull) |
+  | ace 1 | 0 | 0 | 0 | 0 | — |
+  | ace 2 | 0 | 0 | 7 | 0 | globs |
+  | ace 3 | 0 | 0 | 59 | 1 | globs 49, bites 6, spores 4 |
+  | follower 1 | 0 | 0 | 279 | 83 | cloud 154 (32 hull), globs 110 (45 hull), body 9 |
+  | follower 2 | 0 | 0 | 311 | 132 | cloud 178 (72 hull), globs 117 (56 hull), body 16 (5 hull) |
+  | follower 3 | 7 | 0 | 719 | 521 | globs 478 (399 hull), bites 157 (82 hull), cloud 81 (40 hull) |
 
-  The strafer loses 54.0 hull a minute averaged over the phases, the follower 61.3 to the cloud alone, and the ace at
-  most 1.1 in any phase. Before, every band but the ace's and the coil's failed.
+  Both columns are on the dreadnought's shared harness (`tests/fightkit.js`), the boss held in its phase. The strafer
+  loses 54.6 hull a minute averaged over the phases, the follower 48.1 to the cloud alone, and the ace at most 1.1 in
+  any phase. Before, every band but the ace's and the coil's failed.
 - **What it settled on, against the "about" numbers:**
   - **Its charge** leads with `leadCurve`, which follows a player who is turning (their turn read from how their
     ship turns, so a bite's or the body's shove reads as no turn), not `leadTarget`, and it steers its *flight* onto that point rather than its nose: its
@@ -705,9 +706,9 @@ The designer's calls, approved with the document on 2026-11-24:
     coil included: at its usual 0.85 a charge from the coil swung wide and missed. Its path trails its nose, so it
     holds about 85 out round a still player and about 80 to 90 round one cruising at 60. A circle of 70 round a
     player at 60 would need about 3.9 rad/s on the side going against them. The phase-3 note reads COILING.
-- **The bands that measure less than they say.** A drifter's hull comes mostly in phase 3 (113 a minute; 12 and 37
+- **The bands that measure less than they say.** A drifter's hull comes mostly in phase 3 (112 a minute; 12 and 40
   in phases 1 and 2): a bite and its spit land about every 11 s, and a stock shield refills between them. The coil
-  band, "at least as much hull to the body and the cloud in phase 3 as in phase 2", holds at zero: a drifter fights
+  band, "at least as much hull to the body and the cloud in phase 3 as in phase 2", holds near zero (0.1 hull a minute in phase 2, 0.3 in phase 3): a drifter fights
   from the side in phase 2, and in phase 3 it circles the coil rather than holding a line through it, so it never
   meets either. The coil bites through its charge and spit instead.
 - **The arena** is empty (`bare`, as the dreadnought's harness has it): no field, hulks or bodies, so a pilot that

@@ -50,7 +50,7 @@ Delivery 2, "Left to the builder", and calls 6–9.
 - **Its flight is steered onto its aim, not its nose** (`onto`): its velocity trails its nose as it turns, so a charge
   that only pointed its nose at the lead passed 25 to 60 off.
 - **The coil band as written is met with nothing:** a drifter loses no hull to the body or cloud in phase 2 (it fights
-  from the side), so "at least as much in phase 3" holds at zero. Kept as the spec wrote it, and reported.
+  from the side), so "at least as much in phase 3" holds near zero. Kept as the spec wrote it, and reported.
 - **Globs are the player's only:** the cloud drains the player (as acid, no shove). Globs, being enemy ordnance, hit
   the wing as any enemy ordnance does.
 - **The boss's globs and cloud go with it** when it dies, as an ovarch's eggs do.
