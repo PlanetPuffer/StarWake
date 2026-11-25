@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, scoreText, comboText, gateText, targetText, targetDownText, objectiveText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, slotHint, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, arrivalText, descentMark, DESCENT_SHUT, twistTag, twistNote, waveText, bountyText, callsText, lockWarning, kitLine, enemyLock } from '../src/ui/hud.js';
 import { createSim } from '../src/sim/world.js';
+import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { createModule } from '../src/sim/modules.js';
@@ -23,6 +24,15 @@ test('the centre hint shows only until the cursor has been to the centre', () =>
   assert.equal(steerHint(state({ steerArmed: false })), CENTRE_HINT);
   assert.equal(steerHint(state()), '');
   assert.equal(steerHint(state({ steerArmed: false, locked: true })), '');
+});
+
+test('the steer hint stands clear below the ring and the warnings, whatever the window', () => {
+  for (const [w, h] of [[800, 600], [1920, 1080], [3840, 2160], [5120, 2880], [7680, 4320], [1200, 3000]]) {
+    const ring = (STEER_DEAD_ZONE * Math.min(w, h)) / 2, below = steerHintTop(w, h) - h / 2;
+    assert.ok(below >= ring + 8, `${w}×${h}: the hint ${below}px under the centre, the ring ${ring}px round it`);
+    assert.ok(below >= 84, `${w}×${h}: the hint ${below}px under the centre, among the warnings`);
+  }
+  assert.equal(steerHintTop(1920, 1080), 540 + 84, 'as before where the ring is small');
 });
 
 test('steering marks: the ring only before steering, then only the dot; nothing while locked or locking', () => {
