@@ -196,7 +196,8 @@ const FLAK_RANGE = 650;        // a flak gun fires at a player this close…
 const FLAK_CONE = Math.cos((70 * Math.PI) / 180); // …and within 70° of straight up from it
 const BATTERY_RANGE = 600;     // a missile battery fires a salvo at a player this close…
 const SALVO_GAP = [5.5, 6.5];  // …this often (its timer runs only while it could fire)
-export const SALVO_TELL = 1;   // its rails glow over the last this many seconds before a salvo, and every salvo has them all
+export const SALVO_TELL = 1;   // its rails glow over the last this many seconds before a salvo, and every salvo has them all…
+const SALVO_AIM = (6 * Math.PI) / 180; // …and a due one waits, lit, until its rails are this near the player (as near as they can turn)
 const MORTAR_REACH = 700;      // a mine mortar lobs at a player this close…
 export const MORTAR_GAP = 3;   // …this often…
 export const MORTAR_MINES = 6; // …while fewer than this many of its own mines are live
@@ -1335,9 +1336,11 @@ function lunge(ship, sim) {
 }
 
 /**
- * A missile battery fires a salvo (`act: 'launch'`, one missile from each of its rails) every SALVO_GAP at a player
- * within BATTERY_RANGE. Its timer runs only while it could fire, and while it cannot it is held back to a full
- * SALVO_TELL, so its rails' glow (see the view) always means a salvo is coming, and every salvo has its whole tell.
+ * A missile battery turns its launcher after a player within BATTERY_RANGE (straight at them: its missiles home) and
+ * fires a salvo (`act: 'launch'`, one missile from each of its rails) every SALVO_GAP, a due one waiting, lit, until
+ * its rails are within SALVO_AIM of as near the player as they can turn. Its timer runs only while it could fire, and
+ * while it cannot it is held back to a full SALVO_TELL, so its rails' glow (see the view) always means a salvo is
+ * coming, and every salvo has its whole tell.
  */
 function battery(ship, sim, dt) {
   const ai = ship.ai;
@@ -1345,8 +1348,10 @@ function battery(ship, sim, dt) {
     ai.timer = Math.max(ai.timer, SALVO_TELL);
     return HOLD;
   }
-  ai.timer -= dt;
-  if (ai.timer > 0) return HOLD;
+  const want = _aim.copy(target(sim).position).sub(pivotPoint(ship, 0, _c)).normalize();
+  turnPivot(ship, 0, want, dt);
+  ai.timer = Math.max(0, ai.timer - dt);
+  if (ai.timer > 0 || reachLeft(ship, 0, want) >= SALVO_AIM) return HOLD;
   ai.timer = sim.rng.range(...SALVO_GAP);
   return { ...HOLD, act: 'launch' };
 }

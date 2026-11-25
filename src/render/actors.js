@@ -290,7 +290,8 @@ export function createActors(sim, root) {
       case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
       case 'breach': effects.breachHit(ev.pos); break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
-      case 'missile': case 'flakFire': effects.sparks(ev.pos, false); break;
+      case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
+      case 'flakFire': effects.sparks(ev.pos, false); break;
       case 'beam': ordnance.beam(ev.from, ev.to, ev.owner); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst': if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius); else ordnance.burst(ev.pos, ev.radius); break;

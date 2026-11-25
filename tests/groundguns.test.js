@@ -92,3 +92,58 @@ test('a flak gun with the player straight overhead holds its yaw, and fires up a
   assert.ok(gun.pivots[0].pitch > 84 * DEG, `its barrels up at ${(gun.pivots[0].pitch / DEG).toFixed(1)}°`);
   assert.ok(shots >= 3, `${shots} shots`);
 });
+
+const SALVO_AIM = 6 * DEG; // a battery's due salvo waits until its rails are this near the player
+
+test('a due salvo waits, its rails lit, until its launcher has come round onto the player', () => {
+  const { sim, gun: battery, local } = ground('battery');
+  const where = () => local([0, 250, 350]); // behind it: a half turn from its rest
+  const { rate } = battery.plan.pivots[0];
+  const centre = pivotPoint(battery, 0, new Vector3());
+  const start = barrel(battery, 0, new Vector3()).angleTo(toward(centre, where()));
+  assert.ok(start > 100 * DEG, `it starts ${(start / DEG).toFixed(0)}° off`);
+  battery.ai.timer = 0.01; // its salvo all but due
+  let first = null;
+  steps(sim, where, 6, (events, i) => {
+    if (first !== null) return;
+    if (events.some((e) => e.type === 'missile' && e.owner === 'enemy')) {
+      first = (i + 1) * DT;
+      assert.ok(barrel(battery, 0, new Vector3()).angleTo(toward(centre, where())) < SALVO_AIM, 'it fired on the player');
+    } else if (i > 0) assert.equal(battery.ai.timer, 0, 'it waits due, its rails fully lit');
+  });
+  const soonest = (start - SALVO_AIM) / Math.hypot(...rate);
+  assert.ok(first !== null && first >= soonest, `first salvo at ${first}, the turn takes at least ${soonest.toFixed(2)}`);
+});
+
+test("a battery's missiles leave each rail's mouth along the rails, flashing at each mouth, and its rails kick", () => {
+  const { sim, gun: battery, local } = ground('battery');
+  const where = () => local([120, 300, -250]);
+  battery.ai.timer = 1e9;
+  steps(sim, where, 4); // onto them, holding its salvo
+  battery.ai.timer = 0;
+  let launch = null;
+  steps(sim, where, 0.5, (events) => {
+    launch ??= events.find((e) => e.type === 'missile' && e.owner === 'enemy') ?? null;
+    if (launch && launch.mouths && !launch.seen) {
+      launch.seen = true;
+      assert.equal(battery.pivots[0].fired, sim.time, 'its kick stamped');
+      assert.equal(launch.mouths.length, 3);
+      launch.mouths.forEach((m, g) => assert.ok(m.distanceTo(gunPoint(battery, g, new Vector3())) < 1e-9, `rail ${g}'s mouth`));
+      const rail = barrel(battery, 0, new Vector3());
+      const missiles = [];
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === battery.id) missiles.push(o); });
+      assert.equal(missiles.length, 3);
+      for (const o of missiles) assert.ok(o.vel.angleTo(rail) < 4 * DEG + 1.2 * DT + 1e-6, `${(o.vel.angleTo(rail) / DEG).toFixed(1)}° off its rail`);
+    }
+  });
+  assert.ok(launch?.seen, 'it never fired');
+});
+
+test('a battery still fires on a player low on the horizon, under its rails\' 20° floor', () => {
+  const { sim, gun: battery, local } = ground('battery');
+  const where = () => local([380, 35, 0]); // about 5° up
+  let salvos = 0;
+  steps(sim, where, 10, (events) => { salvos += events.filter((e) => e.type === 'missile' && e.owner === 'enemy').length; });
+  assert.ok(salvos >= 1, 'it never fired');
+  assert.ok(Math.abs(battery.pivots[0].pitch - 20 * DEG) < 1e-9, 'its rails on their floor');
+});

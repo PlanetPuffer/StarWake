@@ -68,6 +68,8 @@ test('flares meet battery missiles', () => {
   const sim = field('ice', 3, { invincible: false });
   const battery = sim.spawnGround('battery', dryX(sim), 0);
   const near = battery.flight.position.clone().add(new Vector3(0, 250, 300));
+  battery.ai.timer = 1e9;
+  watch(sim, 4, near); // its launcher comes round onto them
   battery.ai.timer = DT;
   watch(sim, 0.1, near);
   const missiles = liveOrdnance(sim, (o) => o.kind === 'missile' && o.owner === 'enemy');

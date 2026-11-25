@@ -266,7 +266,8 @@ const EGG_SPREAD = (25 * Math.PI) / 180;
 /** …hatching this long after it is lobbed, unless shot first, into this many spores (those there is room for). */
 export const EGG_HATCH = 1.5;
 export const EGG_SPORES = 2;
-export const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 });
+export const ENEMY_MISSILE = Object.freeze({ speed: 95, turnRate: 1.2, life: 6, damage: 18, spread: 20 }); // spread: degrees off its line to its prey
+const RAIL_SPREAD = 4; // a missile off a launcher's rail (on a gun mount) leaves within this many degrees of along it
 export const FLARE_STAGGER = 0.12; // a press releases its flares one after another, this many seconds apart…
 const FLARE_THROW = 40;        // …each leaving the ship's tail at this speed (the ship's own is not added: they fall behind)…
 const FLARE_SPLAY = 20;        // …straight back, turned this many degrees to the left and the right in turn…
@@ -2956,8 +2957,9 @@ export function createSim({
   }
 
   /**
-   * A frigate's pair of homing missiles, one from each launcher, fanned out toward its quarry: its side quarry (the
-   * decoy, a wingman or the freighter), else the player.
+   * An enemy's homing missiles, one from each of its launchers, at its quarry: its side quarry (the decoy, a wingman
+   * or the freighter), else the player. One off a mount's rail (a battery's) leaves along the rail, kicking it; any
+   * other leaves fanned out toward the quarry. The launch flashes at each mouth.
    */
   function launchEnemyMissiles(ship) {
     const item = actItem(ship);
@@ -2973,17 +2975,20 @@ export function createSim({
     }
     const guns = ship.plan.guns.length;
     if (!prey.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
-    const m = ENEMY_MISSILE;
-    for (let k = 0; k < guns; k++) {
-      muzzle(ship, k, _from);
-      _dir.copy(prey.flight.position).sub(_from).normalize();
-      spreadDirection(_dir, m.spread, rng, _dir);
+    const m = ENEMY_MISSILE, mouths = [];
+    for (let g = 0; g < guns; g++) {
+      mouths.push(muzzle(ship, g, _from).clone());
+      const k = pivotOf(ship.plan, g);
+      if (k >= 0) {
+        spreadDirection(barrel(ship, k, _dir), RAIL_SPREAD, rng, _dir);
+        ship.pivots[k].fired = sim.time;
+      } else spreadDirection(_dir.copy(prey.flight.position).sub(_from).normalize(), m.spread, rng, _dir);
       sim.ordnance.spawn({
         kind: 'missile', pos: _from, vel: _dir.multiplyScalar(m.speed), damage: m.damage * sim.difficulty.damage, life: m.life,
         turnRate: m.turnRate, speed: m.speed, target: prey, targetId: prey.id, owner: 'enemy', source: ship.id,
       });
     }
-    emit({ type: 'missile', pos: ship.flight.position.clone(), count: guns, homing: true, owner: 'enemy' });
+    emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: guns, homing: true, owner: 'enemy' });
   }
 
   /**
@@ -4280,7 +4285,7 @@ export function createSim({
         });
       }
     }
-    emit({ type: 'missile', pos: _from.clone(), count: n, homing: targets[0] !== null, owner });
+    emit({ type: 'missile', pos: _from.clone(), mouths: [_from.clone()], count: n, homing: targets[0] !== null, owner });
     return true;
   }
 
