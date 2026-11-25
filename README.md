@@ -187,8 +187,16 @@ own secondary and module slots to open. The tracks and slots belong to each
 ship, as does its loadout, while item levels are shared: pick a ship's name to
 view it and buy its upgrades, flown or not; a ship you buy starts at level 1
 with only its first slots open. Beside the cards, the ship sheet shows the
-viewed ship's role, traits and eight numbers against the fleet, and each
-track card says what its next level does. It also sells
+viewed ship's role, traits and eight numbers against the fleet (with its
+chosen perks), and each track card says what its next level does. Under the
+sheet is the ship's **mastery**. A ship earns 1 for each sector it clears and
+1 for each boss it downs (none in an assisted run). At 10, 30 and 60 mastery
+it reaches a rank, and each rank offers two perks, each with an upside and a
+downside. For example, the Gunship chooses between **Ablative** (+15% shield,
+but the shield waits 1 s longer to recharge) and **Quick seals** (the shield
+starts recharging 1 s sooner, but −10% shield). A new rank flies with its
+first perk until you pick one, and you can switch perks freely between runs.
+The run summary shows the mastery a run earned. It also sells
 **consumables**, single-use and bought one at a time into your stock: the
 **repair kit** (150: 40% of your hull at once), the **shield cell** (100: the
 shield full at once, ion storm or not), the **overcharge cell** (150: your
@@ -215,8 +223,8 @@ of its lights (each enemy type has one, by what it does), its weaknesses and
 where it is found, in five sections (ships, creatures, satellites, ground and
 bosses); a raider's entry gains an Elite badge once you shoot down one of its
 elites. **Reset progress** asks before it clears
-everything but your encounters (and the mastery your ships are recording for a
-later update). Progress and each ship's loadout are saved in the browser.
+everything but your encounters and your ships' mastery and perks. Progress
+and each ship's loadout are saved in the browser.
 
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line

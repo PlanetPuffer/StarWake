@@ -5,7 +5,7 @@
 // run into saved progress once, when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
-import { SHIP_IDS, cleanAmount, isRecord, traitOf } from './progress.js';
+import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf } from './progress.js';
 import { addCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
@@ -24,7 +24,6 @@ const HULL_STEP = 0.12;    // the enemies' hull grows this much a sector to CURV
 const HULL_LATE = 0.06;    // …and this much after it…
 const HULL_CAP = 2.5;      // …up to this
 const DAMAGE_STEP = 0.06;  // their damage grows this much a sector to CURVE_TOP
-const WARP_REPAIR = 0.2; // of the maximum hull (a Wayfarer's Patchwork mends more: see progress.js SHIPS)
 const SECTOR_CREDITS = 100;
 const NONE = Object.freeze([]);
 
@@ -355,7 +354,7 @@ export function advanceRun(run, sim, card) {
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
-    hull: Math.min(hullMax, hull + (traitOf(run.ship, 'patchwork')?.repair ?? WARP_REPAIR) * hullMax),
+    hull: Math.min(hullMax, hull + sim.ship.warpRepair * hullMax),
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
     pick: sim.player.pick,
@@ -367,7 +366,7 @@ export function advanceRun(run, sim, card) {
  * secondary and the consumables carried as across a warp, the leg's kills, defeats, chips and stowed consumables
  * banked, and in `carry` for the next leg's sim the shield, boost, combo and flawless state, the sector's loadout as it
  * was armed and left (each secondary's charges and recharge, each module running or cooling down, the nova), the
- * seconds left of a running overcharge and scan, and the wing out (each wingman's ship, look, callsign, temperament,
+ * seconds left of a running overcharge and scan, the once-a-sector perks used (Second wind, Spare parts), and the wing out (each wingman's ship, look, callsign, temperament,
  * hull and shield, an elite's kit as planned and as spent, as yours is, and whether the beacon brought it) with the
  * beacon's timer.
  */
@@ -390,7 +389,7 @@ export function foldLeg(run, sim, leg) {
     pick: sim.player.pick,
     carry: {
       shield: dmg.shield, boost: flight.boost, combo: sim.combo, comboTimer: sim.comboTimer, flawless: sim.flawless,
-      loadout: sim.loadout, novaArmed, overcharge, scan: sim.scan,
+      loadout: sim.loadout, novaArmed, overcharge, scan: sim.scan, perkUses: { ...sim.player.perkUses },
       secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       wing: sim.wing.filter((w) => w.alive).map((w) => ({
@@ -480,11 +479,23 @@ export function masteryGained(run, sim) {
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
 }
 
-/** `mastery` with `gain` more points on ship `ship` (a known one; unchanged otherwise, or for no gain). */
+/**
+ * `mastery` with `gain` more points on ship `ship` (a known one; unchanged otherwise, or for no gain): its perks kept,
+ * and a rank it reaches fitted with its first (see progress.js masteryEntry).
+ */
 function addMastery(mastery, ship, gain) {
   if (gain <= 0 || !SHIP_IDS.includes(ship)) return mastery;
-  const points = (Object.hasOwn(mastery, ship) ? mastery[ship].points : 0) + gain;
-  return { ...mastery, [ship]: { ...mastery[ship], points } };
+  const had = Object.hasOwn(mastery, ship) ? mastery[ship] : { points: 0, perks: [] };
+  return { ...mastery, [ship]: masteryEntry(had.points + gain, had.perks) };
+}
+
+/**
+ * The run summary's mastery line, once `gained` points have been added to ship `ship` in `mastery`: the ship, what it
+ * gained, its points and rank now, and whether this run `reached` that rank.
+ */
+function masteryLine(mastery, ship, gained) {
+  const { points } = mastery[ship], rank = rankOf(points);
+  return { ship, gained, points, rank, reached: rank > rankOf(points - gained) };
 }
 
 /**
@@ -500,6 +511,8 @@ export function endRun(run, sim, progress) {
   const credits = net(e);
   const newBest = !run.assisted && score > progress.best;
   const best = newBest ? score : progress.best;
+  const gained = masteryGained(run, sim);
+  const mastery = addMastery(progress.mastery, run.ship, gained);
   return {
     run: { ...run, over: true },
     progress: {
@@ -507,13 +520,21 @@ export function endRun(run, sim, progress) {
       stock: bankStock(progress.stock, run.took, sim.player.consumables, addCounts(run.stowed, sim.stowed)),
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
-      mastery: addMastery(progress.mastery, run.ship, masteryGained(run, sim)),
+      mastery,
     },
     summary: {
       score, best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
       kills: run.kills + sim.kills, credits, ...e, assisted: run.assisted,
+      mastery: mastery === progress.mastery ? null : masteryLine(mastery, run.ship, gained),
     },
   };
+}
+
+/** A saved summary's mastery line (see masteryLine), repaired; null when it names no known ship or no gain. */
+function mergeMasteryLine(saved) {
+  if (!isRecord(saved) || !SHIP_IDS.includes(saved.ship)) return null;
+  const gained = cleanAmount(saved.gained), points = cleanAmount(saved.points);
+  return gained > 0 ? { ship: saved.ship, gained, points, rank: rankOf(points), reached: saved.reached === true } : null;
 }
 
 /** A whole number from whatever was saved, toward 0, or 0 when it is not a finite number. */
@@ -522,8 +543,8 @@ const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.tr
 /**
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net
  * `credits` and `fromTwists` whole numbers of any sign (a run that spent more than it earned banks less than nothing,
- * and an Allied patrol's cut takes from the twists); the sector at least 1; flags only when true. Null when it is not
- * a record.
+ * and an Allied patrol's cut takes from the twists); the sector at least 1; flags only when true; the mastery line for
+ * a known ship that gained some, its rank as its points reach (else none). Null when it is not a record.
  */
 export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
@@ -533,5 +554,6 @@ export function mergeSummary(saved) {
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: cleanWhole(saved.fromTwists),
     fromRescues: n('fromRescues'), spent: n('spent'), assisted: saved.assisted === true,
+    mastery: mergeMasteryLine(saved.mastery),
   };
 }

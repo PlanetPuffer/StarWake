@@ -1,4 +1,5 @@
-// The dock's pure parts: its tabs, which ship the Shop views, what a track's next level does, how each slot is named,
+// The dock's pure parts: its tabs, which ship the Shop views, what a track's next level does, the ship sheet and the
+// mastery panel, how each slot is named,
 // where on your ship each open slot's hardware sits (so the Loadout tab's blueprint can pin a label to it), and the
 // Encounters tab's tiles and kinds of damage.
 import { MODULE_KEYS } from '../input/input.js';
@@ -8,7 +9,7 @@ import { encounterFacts } from '../sim/encounterfacts.js';
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
-import { BASE_SHIP, SHIPS, SHIP_IDS, TRACKS, ownsShip, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
+import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
 
 const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 
@@ -107,11 +108,21 @@ export function trackEffect(progress, ship, id) {
 /** `progress` with every track ship `id` has at its most, for what level 5 would give. */
 const maxedOut = (progress, id) => withTracks(progress, id, Object.fromEntries(trackIds(id).map((t) => [t, MAX_LEVEL])));
 
-/** The fleet's scale for each sheet row: its highest "most" (every ship maxed) and its average base. */
+/** Every choice of perks a ship with all three ranks can fly with ('a' or 'b' for each). */
+const PERK_CHOICES = Array.from({ length: 2 ** RANKS.length }, (_, n) => RANKS.map((_, i) => ((n >> i) & 1 ? 'b' : 'a')));
+
+/**
+ * The fleet's scale for each sheet row: its highest "most" (every ship maxed, with whichever perks raise it most) and
+ * its average base.
+ */
 const FLEET = Object.fromEntries(SHEET_STATS.map(({ stat }) => {
   const stock = startingProgress(0);
+  const best = (id) => Math.max(...PERK_CHOICES.map((perks) => {
+    const ranked = { ...stock, mastery: { [id]: { points: RANKS.at(-1), perks } } };
+    return shipStats(maxedOut(ranked, id), id)[stat];
+  }));
   return [stat, {
-    scale: Math.max(...SHIP_IDS.map((id) => shipStats(maxedOut(stock, id), id)[stat])),
+    scale: Math.max(...SHIP_IDS.map(best)),
     mean: SHIP_IDS.reduce((sum, id) => sum + SHIPS[id][stat], 0) / SHIP_IDS.length,
   }];
 }));
@@ -122,8 +133,9 @@ const layoutOf = ([stock, most], one, many) => `${stock === most ? '' : `${stock
 /**
  * Ship `id`'s sheet, as the dock draws it: its name and role; its slot layout; what it carries, where that is more than
  * every ship's; its traits, each with its rule; its signature track and what it does; and its eight stat rows
- * (SHEET_STATS). Each row has the ship's own multiplier (`base`), it with the levels bought (`now`: the base for a ship
- * you do not own), with every track that raises it at level 5 (`most`), what the next level of each track that raises
+ * (SHEET_STATS). Each row has the ship's own multiplier (`base`), it with the levels bought and the perks chosen
+ * (`now`: the base for a ship you do not own), with every track that raises it at level 5 and those perks (`most`, for
+ * a ship you do not own the perks its kept mastery would bring), what the next level of each track that raises
  * it would give (`next`, by track), the fleet's highest "most" and average base (`scale`, `mean`), whether the base is
  * above that average (`above`), and `now` as a percentage of the stock Wayfarer (`value`).
  */
@@ -151,6 +163,31 @@ export function shipSheet(progress, id) {
     traits: s.traits.map((t) => ({ name: t.name, rule: t.rule })),
     signature: `Signature track: ${sig.name}, ${does[0].toLowerCase()}${does.slice(1)}`,
     rows,
+  };
+}
+
+/**
+ * Ship `id`'s mastery panel: its `points` and `rank`, the points of its `next` rank (null at the last), how far its
+ * bar has filled from the last rank toward that (`fill`, 0–1), a line saying so (`text`), and each of its `ranks`: the
+ * points it comes at (`at`), whether it is `reached`, and its two perks, each its choice ('a' or 'b'), name and rule,
+ * and whether it is the one `chosen` (none on a rank not reached).
+ */
+export function masteryPanel(progress, id) {
+  const points = Object.hasOwn(progress.mastery, id) ? progress.mastery[id].points : 0;
+  const rank = rankOf(points), next = RANKS[rank] ?? null, from = RANKS[rank - 1] ?? 0;
+  const chosen = perksOf(progress, id);
+  const named = rank === 0 ? 'Unranked' : `Rank ${rank}`;
+  return {
+    points, rank, next,
+    fill: next === null ? 1 : (points - from) / (next - from),
+    text: next === null ? `${named} · ${points} mastery · mastered` : `${named} · ${points} / ${next} mastery`,
+    ranks: SHIPS[id].perks.map((pair, i) => ({
+      rank: i + 1, at: RANKS[i], reached: i < rank,
+      perks: pair.map((p, k) => {
+        const choice = k === 0 ? 'a' : 'b';
+        return { choice, name: p.name, rule: p.rule, chosen: chosen[i] === choice };
+      }),
+    })),
   };
 }
 

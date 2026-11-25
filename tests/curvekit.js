@@ -68,7 +68,7 @@ export const THREAT = Object.freeze({
  */
 export function pilot(level, guns = 1) {
   const tracks = { hull: level, engines: level, boost: level, tractor: level, rate: guns, range: guns, damage: guns };
-  const ship = shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 1, moduleSlots: 1 } } });
+  const ship = shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: {} });
   const shot = primaryShot(createPrimary('pulse', level), TUNING_DEFAULTS, null, ship);
   const shield = shieldFor({ id: 'standard', level }, TUNING_DEFAULTS).capacity * ship.shield;
   return { kind: kindOf('pulse'), dps: (shot.damage * shot.pellets) / shot.period, hull: TUNING_DEFAULTS.playerHull * ship.hull + shield };

@@ -16,7 +16,7 @@ import { createSim, ARRIVE_TIME, BOSS_DELAY, CHIP_CREDITS, MAX_ENEMIES } from '.
 import { nextEnvironment, seedFor } from './gen/scene.js';
 import { BIOMES } from './gen/terrain.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
-import { armedLoadout, buy, chooseShip, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
+import { armedLoadout, buy, choosePerk, chooseShip, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addCounts } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
@@ -700,6 +700,11 @@ const dock = createDock(document.getElementById('dock'), {
     saveProgress();
     dock.refresh(progress, loadouts);
     showBackdrop(); // the ship behind the dock is the one you fly
+  },
+  onChoosePerk(ship, rank, choice) {
+    progress = choosePerk(progress, ship, rank, choice);
+    saveProgress();
+    dock.refresh(progress, loadouts);
   },
   onLoadout(next) {
     loadouts = { ...loadouts, [progress.ship]: next };

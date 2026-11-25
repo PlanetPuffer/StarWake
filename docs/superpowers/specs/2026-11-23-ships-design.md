@@ -421,6 +421,35 @@ allies design (and so after consumables, which Quartermaster needs):
    caption moved into `dockmodel.js` as `paneCaption`.
 3. **Mastery and perks.** Ranks, the perk data and rules (the revised Ambusher included), the ship panel with its bar
    and perk toggles, the run summary's mastery line, and Reset keeping mastery.
+   **Built 2026-11-25** (plan `docs/superpowers/plans/2026-11-27-ships-3-mastery.md`); the ships design is complete.
+   The builder's calls:
+   - **How perks apply.** Perks are data on `SHIPS[id].perks`, each a list of edits to the ship record
+     (multiply, add or set a field). `shipStats` applies the chosen perks of an owned ship. The record carries
+     every field a perk touches, each neutral by default.
+   - **The warp repair** moved into the record as `warpRepair` (0.2, Patchwork 0.3, Field kit 0.45), and the
+     run reads it from `sim.ship`. A PR 1 save's `{ points }` gains the first perk of each rank it has reached.
+   - **Once-a-sector perks.** Second wind and Spare parts reset each sector. A planet sector's legs carry them
+     across. Spare parts skips the cooldown of the first module to start one; the flares' cooldown starts when
+     they are thrown.
+   - **Ram plate.** Its collisions are:
+     - crashes into rock and a boss's hull;
+     - touching a planet or moon;
+     - the ground's knock;
+     - a rammer's blast.
+
+     Scraping, lava and heat are not collisions. A crash into a boss's hull hurts the boss as much as the crash
+     would hurt you.
+   - **Marksman and Knife fighter** scale every hit you deal to a ship, but not to rocks or structures. "Beyond 600"
+     and "inside 200" are measured from you to the target.
+   - **Fortress and Momentum** also scale a leech's drain.
+   - **Barrage and Hard lock** touch the blasts of flak and mines, not the EMP's pulse.
+   - **Low signature** slows a kitted enemy's lock-on and its paint.
+   - **Vanish** drops the lock of every enemy missile homing on you when the cloak starts.
+   - **Quick seals** has no floor on the shield's wait: every shield waits at least 1.2 s, so it never reaches 0.
+   - **Perks can be swapped on any rank reached, between runs only:** the Shop is closed mid-run.
+   - **The sheet.** Its bars are scaled to the fleet's best over every choice of perks. A ship you do not own
+     shows the perks its kept mastery would bring. The run summary's mastery line appears only when the run
+     earned some.
 
 ## Left to the builder
 

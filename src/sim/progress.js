@@ -10,11 +10,23 @@ import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites } from './encounters.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
+
+/** The mastery points at which a ship reaches its ranks 1, 2 and 3. */
+export const RANKS = [10, 30, 60];
+
+/**
+ * A perk: its id, name and one-line rule, and what it does to the ship record (see shipStats) as edits, each
+ * `[path, op, value]` (`path` a field of the record, dotted; `op` 'mul', 'add' or 'set'), split into what it gives
+ * (`gain`) and what it costs (`cost`). Every perk has both.
+ */
+function perk(id, name, rule, gain, cost) {
+  return { id, name, rule, gain, cost };
+}
 /**
  * Each ship: its name, role and blurb; its multipliers on flight (speed, turn, boost), hull and shield, and on its
  * primary's fire rate, range and damage; its slots (`[open at purchase, most]` of each); its signature track; its
- * traits, each a passive rule with its numbers, read through shipStats (and traitOf); and the boss (`milestone`) that
- * must be down before it is sold, or null.
+ * traits, each a passive rule with its numbers, read through shipStats (and traitOf); its perks, two for each mastery
+ * rank (see RANKS and perk); and the boss (`milestone`) that must be down before it is sold, or null.
  */
 export const SHIPS = {
   wayfarer: {
@@ -22,18 +34,42 @@ export const SHIPS = {
     speed: 1, turn: 1, boost: 1, hull: 1, shield: 1, fireRate: 1, range: 1, damage: 1,
     slots: { secondary: [1, 3], module: [1, 2] }, signature: 'tractor', milestone: null,
     traits: [{ id: 'patchwork', name: 'Patchwork', rule: 'A warp repairs 30% of the hull, not 20%.', repair: 0.3 }],
+    perks: [
+      [perk('ballast', 'Ballast', '+10% hull; −5% speed.', [['hull', 'mul', 1.1]], [['speed', 'mul', 0.95]]),
+        perk('trim', 'Trim', '+5% speed and turn; −10% hull.', [['speed', 'mul', 1.05], ['turn', 'mul', 1.05]], [['hull', 'mul', 0.9]])],
+      [perk('scrapper', 'Scrapper', 'Hull patches mend 25%; chips pay 15.', [['drops.patch', 'mul', 0.25 / 0.15]], [['drops.chip', 'mul', 15 / 25]]),
+        perk('prospector', 'Prospector', 'Chips pay 40; hull patches mend 10%.', [['drops.chip', 'mul', 40 / 25]], [['drops.patch', 'mul', 0.1 / 0.15]])],
+      [perk('secondwind', 'Second wind', 'Once a sector, at 20% hull the shield refills; −10% shield.', [['secondWind', 'set', 0.2]], [['shield', 'mul', 0.9]]),
+        perk('fieldkit', 'Field kit', 'A warp repairs 45% of the hull; −10% boost refill.', [['warpRepair', 'set', 0.45]], [['boostRefill', 'mul', 0.9]])],
+    ],
   },
   interceptor: {
     name: 'Interceptor', role: 'Long-range striker', blurb: 'Long and light: faster, quicker to turn and boost, but a thinner hull.',
     speed: 1.15, turn: 1.15, boost: 1.2, hull: 0.75, shield: 1, fireRate: 0.9, range: 1.15, damage: 1.15,
     slots: { secondary: [1, 3], module: [1, 2] }, signature: 'afterburner', milestone: null,
     traits: [{ id: 'longreach', name: 'Long reach', rule: 'Its rail driver and Lance reach a third further.', reach: 4 / 3 }],
+    perks: [
+      [perk('needle', 'Needle', 'The rail driver pierces one more ship; −10% rail fire rate.', [['rail.pierce', 'add', 1]], [['rail.rate', 'mul', 0.9]]),
+        perk('hairtrigger', 'Hair trigger', 'The Lance charges 20% faster; −15% Lance damage.', [['lance.charge', 'mul', 1 / 1.2]], [['lance.damage', 'mul', 0.85]])],
+      [perk('slipstream', 'Slipstream', 'A kill while boosting refunds 20% of the boost; −5% hull.', [['slipstream', 'set', 0.2]], [['hull', 'mul', 0.95]]),
+        perk('dogfighter', 'Dogfighter', '+8% turn; −5% speed.', [['turn', 'mul', 1.08]], [['speed', 'mul', 0.95]])],
+      [perk('marksman', 'Marksman', '+20% damage beyond 600; −20% inside 200.', [['falloff.far', 'mul', 1.2]], [['falloff.near', 'mul', 0.8]]),
+        perk('knifefighter', 'Knife fighter', '+20% damage inside 200; −20% beyond 600.', [['falloff.near', 'mul', 1.2]], [['falloff.far', 'mul', 0.8]])],
+    ],
   },
   gunship: {
     name: 'Gunship', role: 'Brawler', blurb: 'Broad and armoured: half again the hull and a stronger shield, slower to fly.',
     speed: 0.88, turn: 0.85, boost: 1, hull: 1.5, shield: 1.2, fireRate: 1.1, range: 0.9, damage: 1.1,
     slots: { secondary: [1, 3], module: [1, 2] }, signature: 'plating', milestone: null,
     traits: [{ id: 'bulkheads', name: 'Bulkheads', rule: 'No single hit takes more than 20% of its maximum hull.', hitCap: 0.2 }],
+    perks: [
+      [perk('ablative', 'Ablative', '+15% shield; it waits 1 s longer to recharge.', [['shield', 'mul', 1.15]], [['shieldDelay', 'add', 1]]),
+        perk('quickseals', 'Quick seals', 'The shield recharges 1 s sooner; −10% shield.', [['shieldDelay', 'add', -1]], [['shield', 'mul', 0.9]])],
+      [perk('broadside', 'Broadside', '+10% primary fire rate; −15% boost.', [['fireRate', 'mul', 1.1]], [['boost', 'mul', 0.85]]),
+        perk('ramplate', 'Ram plate', "Crashes hurt you half as much, and hurt a boss's hull as much as they would have hurt you; −5% turn.", [['ram.taken', 'mul', 0.5], ['ram.dealt', 'set', 1]], [['turn', 'mul', 0.95]])],
+      [perk('fortress', 'Fortress', '−10% damage taken while not boosting; +10% while boosting.', [['brace.cruising', 'mul', 0.9]], [['brace.boosting', 'mul', 1.1]]),
+        perk('momentum', 'Momentum', '−10% damage taken while boosting; +10% while not.', [['brace.boosting', 'mul', 0.9]], [['brace.cruising', 'mul', 1.1]])],
+    ],
   },
   tendership: { // not `tender`: the mine tender satellite has that role
     name: 'Tender', role: 'Support', blurb: 'A tall work hull: three modules that feed each other, and room for more consumables.',
@@ -43,18 +79,42 @@ export const SHIPS = {
       { id: 'relay', name: 'Relay', rule: "When a module's run ends, the others' cooldowns drop by 3 s; its modules run 25% longer.", cut: 3, run: 1.25 },
       { id: 'quartermaster', name: 'Quartermaster', rule: 'It carries a fourth consumable kind and one more of each.', kinds: 4, each: 4 },
     ],
+    perks: [
+      [perk('longshift', 'Long shift', 'Modules run 25% longer; cooldowns +10%.', [['modules.run', 'mul', 1.25]], [['modules.cooldown', 'mul', 1.1]]),
+        perk('turnaround', 'Turnaround', 'Module cooldowns −15%; runs 20% shorter.', [['modules.cooldown', 'mul', 0.85]], [['modules.run', 'mul', 0.8]])],
+      [perk('deepweld', 'Deep weld', 'Repair heals 40% more; the drone does 20% less damage.', [['modules.repair', 'mul', 1.4]], [['modules.drone.damage', 'mul', 0.8]]),
+        perk('twinwing', 'Twin wing', 'The drone fires 30% faster; repair heals 20% less.', [['modules.drone.rate', 'mul', 1.3]], [['modules.repair', 'mul', 0.8]])],
+      [perk('spareparts', 'Spare parts', 'Once a sector, a module skips its cooldown; −1 charge on every secondary.', [['modules.spare', 'set', true]], [['secondaries.charges', 'add', -1]]),
+        perk('steadysupply', 'Steady supply', '+20% shield regen while a module runs; −10% hull.', [['modules.steady', 'mul', 1.2]], [['hull', 'mul', 0.9]])],
+    ],
   },
   nightjar: {
     name: 'Nightjar', role: 'Stealth', blurb: 'A flat flying wing: small and quick to fire, and deadliest as it leaves its cloak.',
     speed: 1.1, turn: 1.05, boost: 1.1, hull: 0.9, shield: 0.9, fireRate: 1.15, range: 1, damage: 1,
     slots: { secondary: [1, 2], module: [1, 2] }, signature: 'baffles', milestone: 'dreadnought',
     traits: [{ id: 'shade', name: 'Shade', rule: 'The cloak recharges in half the time; +50% damage for 2 s after it ends.', cooldown: 0.5, window: 2, damageMul: 1.5 }],
+    perks: [
+      [perk('deepshade', 'Deep shade', 'Cloak +1 s; cloak cooldown +20%.', [['cloak.time', 'add', 1]], [['cloak.cooldown', 'mul', 1.2]]),
+        perk('flicker', 'Flicker', 'Cloak cooldown −25%; cloak −1 s.', [['cloak.cooldown', 'mul', 0.75]], [['cloak.time', 'add', -1]])],
+      [perk('ambusher', 'Ambusher', "Shade's window lasts 4 s, not 2; −5% primary damage.", [['cloak.shade.window', 'set', 4]], [['damage', 'mul', 0.95]]),
+        perk('vanish', 'Vanish', "Cloaking drops every missile's lock on you; cloak −0.5 s.", [['cloak.vanish', 'set', true]], [['cloak.time', 'add', -0.5]])],
+      [perk('lowsignature', 'Low signature', 'Enemy locks on you take 25% longer; −10% hull.', [['lockSlow', 'mul', 1.25]], [['hull', 'mul', 0.9]]),
+        perk('nightrun', 'Night run', '+20% boost speed while cloaked; −10% shield.', [['cloak.boost', 'mul', 1.2]], [['shield', 'mul', 0.9]])],
+    ],
   },
   mattock: {
     name: 'Mattock', role: 'Heavy missile carrier', blurb: 'Long and blunt, with missile racks down both flanks: four secondaries, slow to turn and boost.',
     speed: 0.82, turn: 0.78, boost: 0.7, hull: 1.6, shield: 1, fireRate: 0.9, range: 1, damage: 1,
     slots: { secondary: [2, 4], module: [1, 1] }, signature: 'loaders', milestone: 'leviathan',
     traits: [{ id: 'deepracks', name: 'Deep racks', rule: 'Every secondary holds one more charge.', charges: 1 }],
+    perks: [
+      [perk('heavyloads', 'Heavy loads', '+10% secondary damage; +10% recharge time.', [['secondaries.damage', 'mul', 1.1]], [['secondaries.recharge', 'mul', 1.1]]),
+        perk('fastloaders', 'Fast loaders', '−15% secondary recharge time; −10% secondary damage.', [['secondaries.recharge', 'mul', 0.85]], [['secondaries.damage', 'mul', 0.9]])],
+      [perk('thickskin', 'Thick skin', '+15% hull; −10% boost.', [['hull', 'mul', 1.15]], [['boost', 'mul', 0.9]]),
+        perk('sprintmotors', 'Sprint motors', '+20% boost; −10% hull.', [['boost', 'mul', 1.2]], [['hull', 'mul', 0.9]])],
+      [perk('barrage', 'Barrage', 'Blasts 20% wider; −10% secondary damage.', [['secondaries.blast', 'mul', 1.2]], [['secondaries.damage', 'mul', 0.9]]),
+        perk('hardlock', 'Hard lock', 'Lock-ons 25% faster; blasts 10% smaller.', [['secondaries.lock', 'mul', 0.75]], [['secondaries.blast', 'mul', 0.9]])],
+    ],
   },
 };
 
@@ -103,6 +163,9 @@ export const PRICES = {
 
 /** What a ship carries into a run unless a trait says more: this many consumable kinds, at most this many of each. */
 const CARRY = Object.freeze({ kinds: 3, each: 3 });
+
+/** What a warp mends unless a trait or perk says more: this share of the maximum hull. */
+const WARP_REPAIR = 0.2;
 
 export const STARTING_ITEMS = Object.freeze({ pulse: 1, seeker: 1, standard: 1, cloak: 1 });
 
@@ -188,15 +251,54 @@ function mergeFleet(src) {
   return fleet;
 }
 
-/** Each known ship's mastery from whatever was saved: whole points above 0 (`{ points }`), else none. */
+/** How many ranks `points` of mastery reach (0–3; see RANKS). */
+export const rankOf = (points) => RANKS.filter((at) => points >= at).length;
+
+/**
+ * A ship's mastery entry: its `points`, and its perks, one per rank they reach, each 'a' or 'b' as `perks` (whatever
+ * was saved or chosen) says, else 'a', so a rank newly reached fits its first perk until you choose.
+ */
+export function masteryEntry(points, perks) {
+  const saved = Array.isArray(perks) ? perks : [];
+  return { points, perks: Array.from({ length: rankOf(points) }, (_, i) => (saved[i] === 'b' ? 'b' : 'a')) };
+}
+
+/** Each known ship's mastery from whatever was saved: whole points above 0 and their perks (see masteryEntry), else none. */
 function mergeMastery(saved) {
   const mastery = {};
   if (!isRecord(saved)) return mastery;
   for (const id of SHIP_IDS) {
-    const points = Object.hasOwn(saved, id) && isRecord(saved[id]) ? cleanAmount(saved[id].points) : 0;
-    if (points > 0) mastery[id] = { points };
+    const entry = Object.hasOwn(saved, id) && isRecord(saved[id]) ? saved[id] : {};
+    const points = cleanAmount(entry.points);
+    if (points > 0) mastery[id] = masteryEntry(points, entry.perks);
   }
   return mastery;
+}
+
+/** Ship `id`'s chosen perks, 'a' or 'b' for each rank it has reached (none for a ship with no mastery). */
+export const perksOf = (progress, id) => (Object.hasOwn(progress.mastery, id) ? progress.mastery[id].perks : []);
+
+/**
+ * Choose perk `choice` ('a' or 'b') for rank `rank` (1–3) of ship `ship`: a new progress record, or the one passed in
+ * when that rank is not reached, the ship or the choice is unknown, or it is chosen already. Swapping is free.
+ */
+export function choosePerk(progress, ship, rank, choice) {
+  const perks = SHIP_IDS.includes(ship) ? perksOf(progress, ship) : [];
+  if ((choice !== 'a' && choice !== 'b') || !Number.isInteger(rank) || rank < 1 || rank > perks.length || perks[rank - 1] === choice) return progress;
+  const next = [...perks];
+  next[rank - 1] = choice;
+  return { ...progress, mastery: { ...progress.mastery, [ship]: { ...progress.mastery[ship], perks: next } } };
+}
+
+/** The perks ship `id` flies with: those chosen for each rank it has reached, if you own it (else none). */
+const chosenPerks = (progress, id) => (ownsShip(progress, id) ? perksOf(progress, id).map((c, i) => SHIPS[id].perks[i][c === 'b' ? 1 : 0]) : []);
+
+/** Apply a perk's edit (`[path, op, value]`, see perk) to ship record `record`, in place. */
+function applyEdit(record, [path, op, value]) {
+  const keys = path.split('.');
+  const last = keys.pop();
+  const at = keys.reduce((o, k) => o[k], record);
+  at[last] = op === 'mul' ? at[last] * value : op === 'add' ? at[last] + value : value;
 }
 
 /**
@@ -380,6 +482,19 @@ export function armedLoadout(progress, loadout, ship = progress.ship) {
  * - `secondaries`: charges added to each (Deep racks) and their recharge time (Loaders).
  * - `hitCap`: the most of its maximum hull one hit takes (Bulkheads; 1 for no cap).
  * - `carry`: how many consumable kinds it carries, and how many of each (Quartermaster).
+ * - `warpRepair`: the share of its maximum hull a warp mends (Patchwork).
+ * Then the perks it flies with (see chosenPerks) edit the record, through these too, neutral unless a perk says:
+ * - `boostRefill` (the boost's refill on top of `boost`), `drops` (`patch`, `chip`: what a hull patch mends and a
+ *   chip pays, times the world's), `secondWind` (the share of the hull at which, once a sector, the shield refills;
+ *   0 for never), `slipstream` (the share of the boost a kill while boosting refunds);
+ * - `rail` (`pierce` added, `rate` times), `lance` (`charge` time, `damage`), `secondaries` `damage`, `blast` and
+ *   `lock` (lock and paint time); `falloff` (damage it deals `near` and `far`: see world.js);
+ * - `shieldDelay` (seconds added to the shield's wait), `ram` (crashes: what of their damage you take, `taken`, and a
+ *   boss's hull takes, `dealt`), `brace` (damage taken while `cruising` and while `boosting`), `lockSlow` (how much
+ *   longer enemy locks on it take);
+ * - `modules` `repair` (hull mended), `drone` (`damage`, `rate`), `spare` (once a sector a module skips its
+ *   cooldown) and `steady` (shield regen while a module runs); `cloak` `vanish` (cloaking drops missile locks) and
+ *   `boost` (boost top speed while cloaked).
  */
 export function shipStats(progress, id = progress.ship) {
   const s = SHIPS[id];
@@ -390,19 +505,35 @@ export function shipStats(progress, id = progress.ship) {
   const trait = (traitId) => traitOf(id, traitId);
   const reach = trait('longreach')?.reach ?? 1;
   const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster');
-  return {
+  const record = {
     id, seed: progress.shipSeed,
     speed: s.speed * lift('engines'), turn: s.turn * lift('engines'), boost: s.boost * lift('boost'), boostSpeed: lift('afterburner'),
-    hull: s.hull * lift('hull'), shield: s.shield * lift('plating'),
+    boostRefill: 1,
+    hull: s.hull * lift('hull'), shield: s.shield * lift('plating'), shieldDelay: 0,
     fireRate: s.fireRate * lift('rate'), range: s.range * lift('range'), damage: s.damage * lift('damage'),
     reach: { rail: reach, lance: reach },
+    rail: { pierce: 0, rate: 1 },
+    lance: { charge: 1, damage: 1 },
+    falloff: { near: 1, far: 1 },
     magnet: lift('tractor'),
-    modules: { run: relay?.run ?? 1, cooldown: lift('workshop'), relay: relay?.cut ?? 0 },
-    cloak: { cooldown: shade?.cooldown ?? 1, time: gain('baffles'), shade: shade ? { window: shade.window, damageMul: shade.damageMul } : null },
-    secondaries: { charges: trait('deepracks')?.charges ?? 0, recharge: lift('loaders') },
+    drops: { patch: 1, chip: 1 },
+    modules: { run: relay?.run ?? 1, cooldown: lift('workshop'), relay: relay?.cut ?? 0, repair: 1, drone: { damage: 1, rate: 1 }, spare: false, steady: 1 },
+    cloak: {
+      cooldown: shade?.cooldown ?? 1, time: gain('baffles'), shade: shade ? { window: shade.window, damageMul: shade.damageMul } : null,
+      vanish: false, boost: 1,
+    },
+    secondaries: { charges: trait('deepracks')?.charges ?? 0, recharge: lift('loaders'), damage: 1, blast: 1, lock: 1 },
     hitCap: trait('bulkheads')?.hitCap ?? 1,
+    ram: { taken: 1, dealt: 0 },
+    brace: { cruising: 1, boosting: 1 },
+    lockSlow: 1,
+    secondWind: 0,
+    slipstream: 0,
+    warpRepair: trait('patchwork')?.repair ?? WARP_REPAIR,
     carry: quartermaster ? { kinds: quartermaster.kinds, each: quartermaster.each } : CARRY,
   };
+  for (const p of chosenPerks(progress, id)) for (const edit of [...p.gain, ...p.cost]) applyEdit(record, edit);
+  return record;
 }
 
 /**

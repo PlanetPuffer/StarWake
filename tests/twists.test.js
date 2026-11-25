@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TWISTS, TWIST_IDS, bountyFor, twistReward } from '../src/sim/twists.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, routeCards, sectorOptions } from '../src/sim/run.js';
-import { startingProgress } from '../src/sim/progress.js';
+import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { ELITE_SHARE, WAVE_WEIGHT, difficulty, planWaves, waveSize } from '../src/sim/run.js';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
@@ -13,7 +13,7 @@ import { DT, controls } from './simkit.js';
 
 /** A stand-in for a finished sector's (or leg's) sim: only the fields the run reads. */
 const left = (over = {}) => ({
-  score: 4000, kills: 5, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' }, wing: [], beacon: null,
+  score: 4000, kills: 5, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' }, wing: [], beacon: null, ship: BASE_SHIP,
   player: {
     dmg: { hull: 30, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], selected: 0, modules: [], novaArmed: false,
     consumables: [], pick: 0, overcharge: 0,

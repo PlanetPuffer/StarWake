@@ -112,3 +112,45 @@ test('mid-run the tab counts the run so far with the banked record, which it is 
   assert.match(root.querySelector('[aria-live="polite"]').textContent, new RegExp(`of ${encounterVariants('dart', run.elites).length}$`));
   assert.deepEqual(progress.defeated, { dart: 12 }, 'the banked record changed');
 });
+
+test("the Shop pane's mastery panel: three ranks of two perk toggles, the chosen pressed, the unreached disabled; a click chooses", () => {
+  const root = new FakeElement('aside');
+  const chosen = [];
+  const dock = createDock(root, {
+    tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop,
+    onChoosePerk: (...args) => chosen.push(args),
+  });
+  const progress = { ...startingProgress(1), mastery: { wayfarer: { points: 14, perks: ['a'] } } };
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'shop', run: null });
+  const panel = root.querySelector('.dock-sheet').querySelector('.mastery');
+  assert.ok(panel, 'under the pane sheet');
+  assert.equal(panel.querySelector('.mastery-text').textContent, 'Rank 1 · 14 / 30 mastery');
+  const ranks = panel.querySelectorAll('.mastery-rank');
+  assert.equal(ranks.length, 3);
+  const toggles = (r) => ranks[r].querySelectorAll('button');
+  assert.deepEqual(toggles(0).map((b) => [b.getAttribute('aria-pressed'), b.disabled]), [['true', false], ['false', false]]);
+  assert.deepEqual(toggles(1).map((b) => b.disabled), [true, true], 'rank 2 not reached');
+  assert.match(ranks[1].querySelector('.mastery-rank-name').textContent, /At 30 mastery/);
+  toggles(0)[1].click();
+  assert.deepEqual(chosen, [['wayfarer', 1, 'b']]);
+  assert.ok(root.querySelector('.shop-band').querySelector('.mastery'), "the narrow window's band has it too");
+});
+
+test('the reset prompt says the encounters and mastery are kept', () => {
+  const { root } = openDock({ tab: 'shop' });
+  root.querySelector('[data-act="reset"]').click();
+  assert.equal(root.querySelector('.dock-confirm').textContent, 'Really reset? Credits, ships and upgrades all go. Encounters and mastery are kept.');
+});
+
+test("a sheet bar shows a cut only where a perk takes the number below the ship's base", () => {
+  const cuts = (mastery) => {
+    const root = new FakeElement('aside');
+    const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+    const progress = { ...startingProgress(1), mastery };
+    dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'shop', run: null });
+    return root.querySelector('.dock-sheet').querySelectorAll('.sheet-row')
+      .filter((row) => row.querySelector('.bar-cut')).map((row) => row.querySelector('.sheet-label').textContent);
+  };
+  assert.deepEqual(cuts({}), [], 'no perk, no cut');
+  assert.deepEqual(cuts({ wayfarer: { points: 10, perks: ['b'] } }), ['Hull'], 'Trim takes 10% off the hull');
+});

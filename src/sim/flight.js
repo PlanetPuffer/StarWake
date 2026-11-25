@@ -35,12 +35,13 @@ export const upOf = (q, out) => out.set(0, 1, 0).applyQuaternion(q);
 /** The tuning's flight keys each ship stat multiplies. */
 const SHIP_FLIGHT = Object.entries({
   speed: ['maxSpeed', 'boostSpeed', 'accel'], turn: ['pitchRate', 'yawRate', 'rollRate'], boost: ['boostMax', 'boostRefill'],
-  boostSpeed: ['boostSpeed'],
+  boostSpeed: ['boostSpeed'], boostRefill: ['boostRefill'],
 });
 
 /**
- * `params` (a tuning's numbers) with a ship's multipliers (`{ speed, turn, boost, boostSpeed }`) on its flight keys,
- * into `out`; a key two of them name (the boost's top speed: speed and boostSpeed) takes both.
+ * `params` (a tuning's numbers) with a ship's multipliers (`{ speed, turn, boost, boostSpeed, boostRefill }`) on its
+ * flight keys, into `out`; a key two of them name (the boost's top speed: speed and boostSpeed; its refill: boost and
+ * boostRefill) takes both.
  */
 export function scaledParams(params, ship, out = {}) {
   Object.assign(out, params);

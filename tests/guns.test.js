@@ -42,7 +42,7 @@ test('an overdrive boost multiplies rate and damage', () => {
 });
 
 test("a ship's gun numbers: rate divides the period, damage multiplies (with overdrive's), range lengthens a shot's life at its own speed", () => {
-  const gun = { fireRate: 1.25, range: 1.5, damage: 2, reach: { rail: 1, lance: 1 } };
+  const gun = { fireRate: 1.25, range: 1.5, damage: 2, reach: { rail: 1, lance: 1 }, rail: { pierce: 0, rate: 1 } };
   for (const [id, level] of [['pulse', 1], ['scatter', 1], ['rail', 5]]) {
     const plain = { ...primaryShot(createPrimary(id, level), TUNING_DEFAULTS) };
     const s = primaryShot(createPrimary(id, level), TUNING_DEFAULTS, { rateMul: 1.6, damageMul: 1.25 }, gun);

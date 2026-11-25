@@ -8,14 +8,24 @@ import { targetable } from './ai.js';
 const HOLD_PHASE = { lock: 'locking', paint: 'painting', charge: 'charging' };
 
 /**
- * Secondary `id`'s numbers at `level` on `ship` (see progress.js shipStats): the ship's extra charges, its recharge
- * time scaled, and the Lance's range times the ship's Lance reach.
+ * Secondary `id`'s numbers at `level` on `ship` (see progress.js shipStats): the ship's extra charges (at least 1
+ * left), its recharge time, damage, blast (a flak shell's or a mine's) and lock time (a seeker's or penetrator's
+ * lock, a swarm's paint) scaled; and the Lance's range times the ship's Lance reach, its charge time and damage
+ * times the ship's Lance numbers.
  */
 export function secondaryStats(id, level, ship) {
-  const st = { ...statsFor(id, level) };
-  st.charges += ship.secondaries.charges;
-  st.recharge *= ship.secondaries.recharge;
-  if (id === 'lance') st.range *= ship.reach.lance;
+  const st = { ...statsFor(id, level) }, s = ship.secondaries;
+  st.charges = Math.max(1, st.charges + s.charges);
+  st.recharge *= s.recharge;
+  if (st.damage !== undefined) st.damage *= s.damage;
+  if (st.blast !== undefined) st.blast *= s.blast;
+  if (st.lockTime !== undefined) st.lockTime *= s.lock;
+  if (st.paintInterval !== undefined) st.paintInterval *= s.lock;
+  if (id === 'lance') {
+    st.range *= ship.reach.lance;
+    st.chargeTime *= ship.lance.charge;
+    st.damage *= ship.lance.damage;
+  }
   return st;
 }
 
@@ -55,7 +65,8 @@ function recharge(s, dt) {
   }
 }
 
-function holdStep(s, target, candidates, dt) {
+/** A hold's step; `slow` stretches a lock's and a paint's time (an enemy's on a Low signature ship). */
+function holdStep(s, target, candidates, slow, dt) {
   if (s.use === 'lock') {
     const t = target && targetable(target) ? target : null;
     if (t !== s.lockTarget) { // a new target, or the old one died or hid: start over
@@ -64,12 +75,12 @@ function holdStep(s, target, candidates, dt) {
       s.phase = 'locking';
     }
     if (s.lockTarget) {
-      s.lockT = Math.min(s.stats.lockTime, s.lockT + dt);
+      s.lockT = Math.min(s.stats.lockTime, s.lockT + dt / slow);
       if (s.lockT >= s.stats.lockTime) s.phase = 'locked';
     }
   } else if (s.use === 'paint') {
     for (let i = s.painted.length - 1; i >= 0; i--) if (!targetable(s.painted[i])) s.painted.splice(i, 1);
-    s.paintT -= dt;
+    s.paintT -= dt / slow;
     if (s.paintT <= 0) {
       const next = s.painted.length < s.stats.targets ? candidates.find((e) => targetable(e) && !s.painted.includes(e)) : null;
       if (next) {
@@ -93,10 +104,11 @@ function releaseResult(s) {
 
 /**
  * One step of a secondary. `held` is the trigger; `target` is the player's current target (or null);
- * `candidates` are the enemies inside the swarm cone, nearest the aim first. Returns what to fire this step —
+ * `candidates` are the enemies inside the swarm cone, nearest the aim first; `slow` (1 unless given) stretches the
+ * time a lock or paint takes (see holdStep). Returns what to fire this step —
  * `{ fire: id }`, plus `target` (seeker; null flies straight) or `targets` (swarm) — or null.
  */
-export function stepSecondary(s, { held, target, candidates }, dt) {
+export function stepSecondary(s, { held, target, candidates, slow = 1 }, dt) {
   recharge(s, dt);
   const pressed = held && !s.wasHeld;
   s.wasHeld = held;
@@ -107,7 +119,7 @@ export function stepSecondary(s, { held, target, candidates }, dt) {
   }
   if (s.phase === 'idle') return null;
   if (held) {
-    holdStep(s, target, candidates, dt);
+    holdStep(s, target, candidates, slow, dt);
     return null;
   }
   const result = releaseResult(s); // a hold only ends by release or reset, so this is the release

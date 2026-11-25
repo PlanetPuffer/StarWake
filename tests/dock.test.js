@@ -7,7 +7,7 @@ import { PIN_GAP, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, 
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { createSim } from '../src/sim/world.js';
-import { armedLoadout, buy, chooseShip, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
+import { armedLoadout, buy, chooseShip, mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { KINDS } from '../src/sim/matchups.js';
@@ -325,6 +325,44 @@ test("the sheet's header: name, role, slots, the Tender's carry, every trait wit
   assert.equal(tender.signature, 'Signature track: Workshop, −5% module cooldowns');
   assert.equal(shipSheet(startingProgress(1), 'mattock').layout, '2–4 secondaries · 1 module');
   assert.equal(shipSheet(startingProgress(1), 'wayfarer').signature, 'Signature track: Tractor, drops pull in from 20% further');
+});
+
+/** Progress owning ship `id` (and the Wayfarer), flying it, with `points` of mastery on it and `perks` chosen. */
+const mastered = (id, points, perks = [], tracks = {}) => mergeProgress({ fleet: { wayfarer: {}, [id]: { tracks } }, ship: id, mastery: { [id]: { points, perks } } }, 1);
+
+test('the mastery panel: points, rank, the bar toward the next rank, and each rank with its two perks', async () => {
+  const { masteryPanel } = await import('../src/ui/dockmodel.js');
+  const { SHIPS: DATA } = await import('../src/sim/progress.js');
+  const none = masteryPanel(startingProgress(1), 'wayfarer');
+  assert.deepEqual([none.points, none.rank, none.next, none.fill, none.text], [0, 0, 10, 0, 'Unranked · 0 / 10 mastery']);
+  assert.deepEqual(none.ranks.map((r) => [r.rank, r.at, r.reached]), [[1, 10, false], [2, 30, false], [3, 60, false]]);
+  assert.ok(none.ranks.every((r) => r.perks.every((p) => !p.chosen)), 'nothing chosen below a rank');
+  const some = masteryPanel(mastered('gunship', 14, ['b']), 'gunship');
+  assert.deepEqual([some.rank, some.next, some.fill, some.text], [1, 30, 4 / 20, 'Rank 1 · 14 / 30 mastery']);
+  assert.deepEqual(some.ranks[0].perks.map((p) => [p.choice, p.name, p.rule, p.chosen]), DATA.gunship.perks[0].map((p, i) => [i ? 'b' : 'a', p.name, p.rule, i === 1]));
+  assert.deepEqual(some.ranks.map((r) => r.reached), [true, false, false]);
+  const two = masteryPanel(mastered('gunship', 30, ['b', 'a']), 'gunship');
+  assert.deepEqual([two.rank, two.fill, two.ranks[1].perks.map((p) => p.chosen)], [2, 0, [true, false]]);
+  const top = masteryPanel(mastered('gunship', 72, ['b', 'a', 'b']), 'gunship');
+  assert.deepEqual([top.rank, top.next, top.fill, top.text], [3, null, 1, 'Rank 3 · 72 mastery · mastered']);
+});
+
+test("the sheet's now folds in the chosen perks, and every bar stays within its scale whatever is chosen", async () => {
+  const { shipSheet } = await import('../src/ui/dockmodel.js');
+  const { SHIP_IDS, trackIds } = await import('../src/sim/progress.js');
+  const trim = mastered('wayfarer', 10, ['b']);
+  const sheet = shipSheet(trim, 'wayfarer'), stats = shipStats(trim);
+  for (const r of sheet.rows) assert.equal(r.now, stats[STAT_OF[r.label]], r.label);
+  const hull = sheet.rows.find((r) => r.label === 'Hull');
+  assert.deepEqual([hull.base, hull.value], [1, '90%'], 'Trim costs 10% of the hull');
+  assert.ok(Math.abs(hull.most - 1.6 * 0.9) < 1e-9, 'and of what level 5 gives');
+  for (const id of SHIP_IDS) {
+    for (let n = 0; n < 8; n++) {
+      const perks = [0, 1, 2].map((i) => ((n >> i) & 1 ? 'b' : 'a'));
+      const maxed = mastered(id, 60, perks, Object.fromEntries(trackIds(id).map((t) => [t, 5])));
+      for (const r of shipSheet(maxed, id).rows) assert.ok(r.now <= r.most + 1e-9 && r.most <= r.scale + 1e-9, `${id} ${perks} ${r.label}: ${r.now} ${r.most} ${r.scale}`);
+    }
+  }
 });
 
 test("the pane's caption names the viewed ship and whether you fly it, own it or not", async () => {

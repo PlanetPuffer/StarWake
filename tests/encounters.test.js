@@ -8,7 +8,7 @@ import { ROLE_STATS, SHOAL_SIZE } from '../src/sim/ai.js';
 import { DART_PACK, PLANET_FROM } from '../src/sim/run.js';
 import { WARD_FACTOR, targetKinds } from '../src/sim/world.js';
 import { KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
-import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
+import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
 
@@ -88,7 +88,7 @@ test('a death the player did not cause is not a defeat', () => {
 
 /** A stand-in for a finished sector's sim, as run.test.js has it, with its defeats. */
 const sectorSim = (defeated) => ({
-  score: 100, kills: 1, cleared: true, chips: 0, bounty: 0, defeated, elites: {}, stowed: {}, plan: { environment: 'belt' }, wing: [], beacon: null,
+  score: 100, kills: 1, cleared: true, chips: 0, bounty: 0, defeated, elites: {}, stowed: {}, plan: { environment: 'belt' }, wing: [], beacon: null, ship: BASE_SHIP,
   player: {
     dmg: { hull: 30, hullMax: 100, shield: 0 }, flight: { boost: 1 }, secondaries: [], selected: 0, modules: [], novaArmed: false,
     consumables: [], pick: 0, overcharge: 0,
