@@ -233,3 +233,21 @@ test("a mortar's tube kicks as each mine leaves it, from its standing mouth", ()
   assert.ok(lobs >= 1, 'it never lobbed');
   assert.deepEqual([mortar.pivots[0].yaw, mortar.pivots[0].pitch], [0, 0], 'it never turns');
 });
+
+test('two runs of a seed agree, the ground guns turning and firing alike', () => {
+  const run = () => {
+    const { sim, gun, local } = ground('flak', 7);
+    const roles = ['battery', 'beamtower', 'pointdef', 'mortar'];
+    const guns = [gun, ...roles.map((role, k) => sim.spawnGround(role, gun.flight.position.x + 60 * (k + 1), 0))];
+    sim.ordnance.spawn({ kind: 'missile', pos: local([90, 140, 40]), vel: new Vector3(0, 0, -20), life: 20, owner: 'player' });
+    const seen = [];
+    let t = 0;
+    steps(sim, () => local([200 * Math.sin(t), 260, -300 + 120 * Math.cos((t += DT) * 0.7)]), 8, (events) => {
+      for (const ev of events) if (['shot', 'missile', 'beam', 'intercept', 'mineDrop'].includes(ev.type)) seen.push([ev.type, +(ev.pos ?? ev.from).x.toFixed(9)]);
+    });
+    return { seen, mounts: guns.map((g) => g.pivots.map((p) => [+p.yaw.toFixed(12), +p.pitch.toFixed(12), p.fired])) };
+  };
+  const a = run(), b = run();
+  assert.ok(a.seen.length > 10, `${a.seen.length} shots`);
+  assert.deepEqual(a, b);
+});
