@@ -6,21 +6,26 @@ import * as THREE from 'three';
 import { buildShipMesh, shipGeometries } from './ships.js';
 import { splitHardware } from '../gen/hardware.js';
 
-const FOV = 30;              // degrees, vertical
+export const FOV = 30;       // degrees, vertical
 const MARGIN = 0.82;         // the ship's sphere fills this much of the narrower half-view
 export const TURN_SPEED = 0.35; // rad/s
 const BLUEPRINT = 0x9fe2ff;  // the HUD's cyan
 const EDGE_ANGLE = 30;       // degrees between faces before an edge is drawn
-const TURN_FROM = new THREE.Vector3(0.62, 0.42, 0.66).normalize(); // behind (+z), above and to the right
+export const TURN_FROM = Object.freeze(new THREE.Vector3(0.62, 0.42, 0.66).normalize()); // behind (+z), above and to the right
+
+/** How far off the camera sits for a sphere of `radius` to fit a canvas of `aspect` (width / height) at FOV. */
+export function fitDistance(radius, aspect) {
+  const half = THREE.MathUtils.degToRad(FOV / 2);
+  const narrow = Math.min(half, Math.atan(Math.tan(half) * aspect));
+  return radius / Math.sin(narrow) / MARGIN;
+}
 
 /**
  * Where the preview's camera sits for a ship of `radius` on a canvas of `aspect` (width / height): `turn` from
  * behind and above, `blueprint` straight down with the nose up the screen. The whole ship fits either way.
  */
 export function previewCamera(radius, aspect, view) {
-  const half = THREE.MathUtils.degToRad(FOV / 2);
-  const narrow = Math.min(half, Math.atan(Math.tan(half) * aspect));
-  const d = radius / Math.sin(narrow) / MARGIN;
+  const d = fitDistance(radius, aspect);
   if (view === 'blueprint') return { position: [0, d, 0], target: [0, 0, 0], up: [0, 0, -1], fov: FOV };
   return { position: TURN_FROM.clone().multiplyScalar(d).toArray(), target: [0, 0, 0], up: [0, 1, 0], fov: FOV };
 }

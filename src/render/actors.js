@@ -33,10 +33,14 @@ const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws
 const SPIT_CONE = 0.35; // …within this of its line (radians)
 
 /**
- * How each creature, lit ground target and lit boss part moves and glows, per frame: `t` is the time, offset per ship
- * so they do not beat together.
+ * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
+ * offset per ship so they do not beat together.
  */
 const LOOKS = {
+  rammer(ship, mesh, t) { // it glows as it closes on you (its charge), flickering faster the nearer it comes
+    const { charge } = ship.ai;
+    mesh.userData.setGlow(charge * (0.6 + 0.4 * Math.sin(t * (8 + charge * 20))));
+  },
   jelly(ship, mesh, t) {
     const beat = Math.sin(t * 2.6);
     mesh.scale.set(1 + 0.07 * beat, 1 + 0.07 * beat, 1 - 0.09 * beat);
@@ -296,8 +300,7 @@ export function createActors(sim, root) {
         mesh.position.lerpVectors(entry.prevPos, ship.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
         mesh.userData.setEngines(ship.flight.throttle, ship.flight.boosting ? 1 : 0);
-        if (ship.role === 'rammer') mesh.userData.setGlow(ship.ai.charge * (0.6 + 0.4 * Math.sin(time * (8 + ship.ai.charge * 20))));
-        else if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
+        if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
       }

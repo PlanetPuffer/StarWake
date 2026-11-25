@@ -16,7 +16,7 @@ import { createSatellites } from './satellites.js';
 import { createChaseRig, updateChaseCamera } from './camera.js';
 import { rimSwatches } from './ships.js';
 import { groundPatch } from './surface.js';
-import { TURN_SPEED, previewCamera, previewLights } from './preview.js';
+import { FOV, TURN_FROM, TURN_SPEED, fitDistance, previewLights } from './preview.js';
 
 export const EASE = 1.5;          // seconds after the opening over which a boss's or ground target's camera eases out
 const FIXED_DT = 1 / 60;          // the show steps at the game's rate…
@@ -29,7 +29,8 @@ const GROUND_FRAME = 45;          // a ground view frames this far round its tar
 const GROUND_FROM = new THREE.Vector3(0.45, 0.62, 0.64).normalize();
 const PATCH = 1.5;                // the ground patch reaches this many GROUND_FRAMEs from the target…
 const FADE_FROM = 0.7;            // …and fades out from this share of its radius
-const CHASE_CLIP = [0.5, 20000];  // the chase camera's near and far, as the game's
+const CHASE_CLIP = [0.5, 20000];  // the chase camera's near and far, as the game's…
+const NO_CLIP = [Infinity, 0];    // …and none of its own to widen the pair camera's (a flier's, a ground view's)
 const GROUND_FIRST = -10;         // the patch is drawn before everything see-through (smoke at -1 included): it is
                                   // see-through only at its fading edge, and the effects write no depth for it to test
 
@@ -55,33 +56,57 @@ function fadingGround(x, z, radius) {
   return material;
 }
 
+const STAND_IN = -1; // the stand-in's key among what is framed
+
+/** Entry `n` of `out`, made the first time it is needed and kept: `{ key, at, r }`. */
+const memberAt = (out, n) => (out[n] ??= { key: 0, at: new THREE.Vector3(), r: 0 });
+
 /**
- * What the camera keeps in view, each `{ key, at, r }`: a boss whole (its hull and parts), as drawn; else the lead of
- * the group staged (the first of it still flying: a pack breaking away spreads far too wide to frame whole, and its
- * others pass through the lead's frame), or its structures, or a derelict.
+ * What the camera keeps in view, into `out`'s first entries (see memberAt; their count is returned): a boss whole (its
+ * hull and parts), as drawn; else the lead of the group staged (the first of it still flying: a pack breaking away
+ * spreads far too wide to frame whole, and its others pass through the lead's frame), or its structures, or a
+ * derelict. Each `key` is its own (a ship's, a structure's or a rock's), so a change in what is framed shows.
  */
-function membersOf({ sim, staged }, poseOf) {
-  const out = [];
-  const ships = staged.ships.filter((e) => e.alive);
-  for (const e of sim.boss ? ships : ships.slice(0, 1)) {
-    out.push({ key: `s${e.id}`, at: poseOf(e).position, r: e.radius });
+function membersOf({ sim, staged }, poseOf, out) {
+  let n = 0;
+  for (const e of staged.ships) {
+    if (!e.alive) continue;
+    const m = memberAt(out, n++);
+    m.key = e.id * 3;
+    m.at.copy(poseOf(e).position);
+    m.r = e.radius;
+    if (!sim.boss) break;
   }
   for (const s of staged.structures) {
     if (!s.alive) continue;
-    const k = STRUCTURES[s.kind];
-    const at = new THREE.Vector3(s.x, s.y + k.height / 2, s.z);
-    out.push({ key: `k${s.id}`, at, r: Math.max(k.radius, k.height / 2) });
+    const k = STRUCTURES[s.kind], m = memberAt(out, n++);
+    m.key = s.id * 3 + 1;
+    m.at.set(s.x, s.y + k.height / 2, s.z);
+    m.r = Math.max(k.radius, k.height / 2);
   }
-  staged.rocks.forEach((r, i) => { if (r.alive && r.satellite) out.push({ key: `r${i}`, at: r.pos, r: r.radius }); });
-  return out;
+  for (let i = 0; i < staged.rocks.length; i++) {
+    const r = staged.rocks[i];
+    if (!r.alive || !r.satellite) continue;
+    const m = memberAt(out, n++);
+    m.key = i * 3 + 2;
+    m.at.copy(r.pos);
+    m.r = r.radius;
+  }
+  return n;
 }
 
-/** The middle of `members` and the radius about it that holds them all. */
-function sphereOf(members) {
-  const mid = new THREE.Vector3();
-  for (const m of members) mid.add(m.at);
-  mid.divideScalar(members.length);
-  return { mid, radius: Math.max(...members.map((m) => m.at.distanceTo(mid) + m.r)) };
+/** The middle of the first `n` of `members`, into `mid`. */
+function middleOf(members, n, mid) {
+  mid.set(0, 0, 0);
+  for (let i = 0; i < n; i++) mid.add(members[i].at);
+  return mid.divideScalar(n);
+}
+
+/** The radius about `at` that holds the first `n` of `members`. */
+function reachOf(members, n, at) {
+  let radius = 0;
+  for (let i = 0; i < n; i++) radius = Math.max(radius, members[i].at.distanceTo(at) + members[i].r);
+  return radius;
 }
 
 /**
@@ -103,8 +128,11 @@ export function createShowView({ compile = () => {}, ...options }) {
   let acc = 0;
 
   // The pair camera's state: the look point as an error from its target (so a moving target is followed without lag,
-  // and a jump in what is framed eases), the distance, and what it framed last.
-  const pair = { err: new THREE.Vector3(), look: new THREE.Vector3(), dist: 0, keys: '', radius: 0, held: null };
+  // and a jump in what is framed eases), the distance, and what it framed last (its keys, its target and radius; none
+  // until it has framed something). Its working entries and vectors are kept, so a frame allocates nothing.
+  const pair = { err: new THREE.Vector3(), look: new THREE.Vector3(), dist: 0, keys: [], radius: 0, held: new THREE.Vector3(), framed: false };
+  const members = [];
+  const mid = new THREE.Vector3(), target = new THREE.Vector3(), from = new THREE.Vector3();
   const orbit = new THREE.PerspectiveCamera(30, 1, 0.1, 4000); // the pair camera's pose
   const chase = new THREE.PerspectiveCamera(70, 1, ...CHASE_CLIP); // the chase camera's pose
   let rig = null;
@@ -138,8 +166,8 @@ export function createShowView({ compile = () => {}, ...options }) {
       scene.add(object);
       ground = { object, meshes, material };
     }
-    const first = membersOf(show, actors.poseOf);
-    stage = { show, root, actors, rocks, centre: first.length ? sphereOf(first).mid : new THREE.Vector3() };
+    const n = membersOf(show, actors.poseOf, members);
+    stage = { show, root, actors, rocks, centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -163,36 +191,45 @@ export function createShowView({ compile = () => {}, ...options }) {
    */
   function placePair(aspect, dt, withStandIn) {
     const { show, actors } = stage;
-    const members = membersOf(show, actors.poseOf);
-    if (members.length === 0 && !pair.held) return; // nothing ever framed: stay put
-    let target = pair.held, radius = pair.radius, keys = pair.keys;
-    if (members.length) {
-      const group = sphereOf(members);
+    const n = membersOf(show, actors.poseOf, members);
+    if (n === 0 && !pair.framed) return; // nothing ever framed: stay put
+    let changed = false; // whether what is framed changed
+    if (n) {
+      middleOf(members, n, mid);
       const standIn = actors.poseOf(show.sim.player).position;
-      const near = withStandIn && show.sim.player.alive && standIn.distanceTo(group.mid) < NEAR_RADII * group.radius;
-      target = near ? group.mid.clone().lerp(standIn, TOWARD) : group.mid;
-      const held = near ? [...members, { at: standIn, r: show.sim.player.radius }] : members;
-      radius = Math.max(...held.map((m) => m.at.distanceTo(target) + m.r));
-      keys = held.map((m) => m.key ?? 'stand-in').join();
+      const near = withStandIn && show.sim.player.alive && standIn.distanceTo(mid) < NEAR_RADII * reachOf(members, n, mid);
+      target.copy(mid);
+      if (near) target.lerp(standIn, TOWARD);
+      let radius = reachOf(members, n, target);
+      if (near) radius = Math.max(radius, standIn.distanceTo(target) + show.sim.player.radius);
+      const count = n + (near ? 1 : 0);
+      changed = count !== pair.keys.length;
+      for (let i = 0; i < count; i++) {
+        const key = i < n ? members[i].key : STAND_IN;
+        if (pair.keys[i] !== key) changed = true;
+        pair.keys[i] = key;
+      }
+      pair.keys.length = count;
+      pair.held.copy(target);
+      pair.radius = radius;
+      pair.framed = true;
     }
-    const fit = previewCamera(radius, aspect, 'turn');
-    const dist = Math.hypot(...fit.position);
+    const dist = fitDistance(pair.radius, aspect);
     const settle = 1 - Math.exp(-FOLLOW * dt);
     if (!ready) {
       pair.err.set(0, 0, 0);
       pair.dist = dist;
     } else {
-      if (keys !== pair.keys) pair.err.copy(pair.look).sub(target); // what is framed changed: ease from where it looked
+      if (changed) pair.err.copy(pair.look).sub(pair.held); // what is framed changed: ease from where it looked
       pair.err.multiplyScalar(1 - settle);
       pair.dist += (dist - pair.dist) * settle;
     }
-    pair.look.copy(target).add(pair.err);
-    Object.assign(pair, { held: target.clone(), radius, keys });
-    const from = new THREE.Vector3(...fit.position).normalize().applyAxisAngle(UP, TURN_SPEED * show.sim.time);
+    pair.look.copy(pair.held).add(pair.err);
+    from.copy(TURN_FROM).applyAxisAngle(UP, TURN_SPEED * show.sim.time);
     orbit.position.copy(pair.look).addScaledVector(from, pair.dist);
     orbit.up.copy(UP);
     orbit.lookAt(pair.look);
-    orbit.fov = fit.fov;
+    orbit.fov = FOV;
     orbit.near = Math.max(0.1, pair.dist * 0.02);
     orbit.far = Math.max(4000, pair.dist * 8);
   }
@@ -211,9 +248,8 @@ export function createShowView({ compile = () => {}, ...options }) {
       updateChaseCamera(chase, rig, p, _aim, dt, 0, 0);
       to = chase;
     } else if (show.sim.terrain) {
-      const fit = previewCamera(GROUND_FRAME, aspect, 'turn');
-      chase.fov = fit.fov;
-      chase.position.copy(stage.centre).addScaledVector(GROUND_FROM, Math.hypot(...fit.position));
+      chase.fov = FOV;
+      chase.position.copy(stage.centre).addScaledVector(GROUND_FROM, fitDistance(GROUND_FRAME, aspect));
       chase.up.copy(UP);
       chase.lookAt(stage.centre);
       to = chase;
@@ -222,9 +258,9 @@ export function createShowView({ compile = () => {}, ...options }) {
     camera.position.lerpVectors(orbit.position, to?.position ?? orbit.position, b);
     camera.quaternion.slerpQuaternions(orbit.quaternion, to?.quaternion ?? orbit.quaternion, b);
     camera.fov = THREE.MathUtils.lerp(orbit.fov, to?.fov ?? orbit.fov, b);
-    const clip = show.sim.boss ? CHASE_CLIP : [orbit.near, orbit.far];
-    camera.near = b > 0 ? Math.min(orbit.near, clip[0]) : orbit.near;
-    camera.far = Math.max(orbit.far, clip[1], show.sim.terrain ? chase.position.distanceTo(stage.centre) * 4 : 0);
+    const [near, far] = show.sim.boss ? CHASE_CLIP : NO_CLIP;
+    camera.near = b > 0 ? Math.min(orbit.near, near) : orbit.near;
+    camera.far = Math.max(orbit.far, far, show.sim.terrain ? chase.position.distanceTo(stage.centre) * 4 : 0);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     ready = true;
