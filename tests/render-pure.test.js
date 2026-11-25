@@ -317,6 +317,28 @@ async function biomeProps() {
   });
 }
 
+test("a chunk's props are drawn within PROP_REACH of its centre: what the surface builds a chunk for", async () => {
+  const THREE = await import('three');
+  const { propsGeometry } = await import('../src/render/props.js');
+  const { BUILDING_SHAPES, buildingsGeometry } = await import('../src/render/buildings.js');
+  const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
+  const { PROP_CHUNK, PROP_REACH, createProps, fieldChunks } = await import('../src/gen/props.js');
+  for (const biome of BIOMES) for (const seed of [7, 8]) {
+    const terrain = createTerrain(planSurface(seed, biome)), [low, high, steep] = terrain.plan.ground.map((c) => new THREE.Color(c));
+    const colors = { low, high, steep, glow: new THREE.Color(0xff6a20) }, props = createProps(terrain, seed, []);
+    let worst = 0;
+    for (const [i, j] of fieldChunks(2000)) {
+      // A formation's pieces and rubble, and a city's buildings (the small scatter stands inside its chunk).
+      const all = props.chunk(i, j).filter((p) => p.big || p.formation), cx = (i + 0.5) * PROP_CHUNK, cz = (j + 0.5) * PROP_CHUNK;
+      for (const geo of [propsGeometry(all.filter((p) => !BUILDING_SHAPES.has(p.shape)), colors), buildingsGeometry(all.filter((p) => BUILDING_SHAPES.has(p.shape)))]) {
+        const pos = geo?.attributes.position;
+        for (let k = 0; k < (pos?.count ?? 0); k++) worst = Math.max(worst, Math.hypot(pos.getX(k) - cx, pos.getZ(k) - cz));
+      }
+    }
+    assert.ok(worst <= PROP_REACH, `${biome} seed ${seed}: a prop is drawn ${worst.toFixed(1)} from its chunk's centre, past ${PROP_REACH.toFixed(1)}`);
+  }
+});
+
 test("a big piece's spheres end where its drawn top does: no invisible rock over it, none drawn but not solid", async () => {
   const { propsGeometry } = await import('../src/render/props.js');
   for (const { biome, colors, all } of await biomeProps()) {

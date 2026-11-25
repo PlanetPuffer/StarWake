@@ -29,8 +29,17 @@ const SUIT_MIN = 0.25;       // …if that suits it at least this well (see grou
 const OUTRANK = 0.25;        // a proposal's priority is its suit plus up to this much chance
 const RUBBLE = [6, 14];      // small props at a formation's foot…
 const RUBBLE_TRIES = 160;    // …from this many tries, round the foot of a piece…
-const RUBBLE_OUT = 3;        // …out to this many times its size
+const RUBBLE_OUT = 3;        // …out to this many times its size, and within this of the anchor
+const RUBBLE_REACH = 1.3 * FORMATION_REACH;
+const DRAWN_PAST = 20;       // nothing of a formation is drawn further than this past RUBBLE_REACH (a tilted top, a small prop's size)
 const ARCH_SLOTS = [[0, 0.3], [1, 0.4], [2, 0.3]]; // a desert map's great arches: how many, and how often
+
+/**
+ * The furthest from its chunk's centre anything of a chunk's props is drawn: a formation's anchor stands anywhere in
+ * its chunk, and the rest of it within RUBBLE_REACH and DRAWN_PAST of the anchor (a city's buildings stand inside
+ * their chunk). A view builds a chunk while its centre is within this of anything it shows.
+ */
+export const PROP_REACH = PROP_CHUNK * Math.SQRT1_2 + RUBBLE_REACH + DRAWN_PAST;
 
 const kind = (name, shape, size, { minUp = 0.85, wet = false } = {}) => ({ name, shape, size, minUp, wet });
 
@@ -46,7 +55,12 @@ export const PROP_KINDS = Object.freeze({
 /** A small prop's height for its shape and size: lumps are squat, cones and shrubs taller, all under 8. */
 const SMALL_HEIGHT = { lump: 1.1, cone: 2.4, shrub: 2.2 };
 
-/** The chunks [i, j] covering the arena square `half` each way, and one ring of chunks round it. */
+/**
+ * The chunks [i, j] covering the arena square `half` each way, and one ring of chunks round it: every chunk whose
+ * formation can reach into the arena (none reaches a chunk past its own), so the sim, reading `big` over these, meets
+ * every solid piece inside it. Past that ring the view draws pieces the sim does not know, from some 380 past `half`
+ * out, where nothing flies: a ship past the arena's edge is turned home.
+ */
 export function fieldChunks(half) {
   const lo = Math.floor(-half / PROP_CHUNK) - 1, hi = Math.floor(half / PROP_CHUNK) + 2; // hi is past the last
   const out = [];
@@ -177,7 +191,7 @@ export function createProps(terrain, seed, clearings) {
     for (let t = 0; t < RUBBLE_TRIES && rubble.length < want; t++) {
       const k = rng.pick(smallKinds), at = rng.pick(pieces), a = rng.range(0, Math.PI * 2), d = rng.range(at.size, at.size * RUBBLE_OUT);
       const x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d;
-      if (Math.hypot(x - anchor.x, z - anchor.z) > 1.3 * FORMATION_REACH) continue;
+      if (Math.hypot(x - anchor.x, z - anchor.z) > RUBBLE_REACH) continue;
       const q = small(k, x, z, rng.range(...k.size), rng.range(0, Math.PI * 2));
       if (q) rubble.push({ ...q, formation: id });
     }

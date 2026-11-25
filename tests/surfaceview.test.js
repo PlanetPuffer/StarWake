@@ -1,0 +1,88 @@
+// A surface on screen (src/render/surface.js and view.js): the chunks streamed round the camera, and what each frame
+// hands the ground, the sea and the lava. Node has no WebGL, so only the scene is checked, not a picture.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+
+// Enough of a 2D canvas for the cloud and glow textures (see showview.test.js).
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+globalThis.document ??= { createElement: canvas, createElementNS: canvas };
+
+const { createSurfaceWorld } = await import('../src/render/surface.js');
+const { createView } = await import('../src/render/view.js');
+const { createSim } = await import('../src/sim/world.js');
+const { SURFACE } = await import('../src/gen/terrain.js');
+const { PROP_CHUNK, PROP_REACH } = await import('../src/gen/props.js');
+
+const surfaceSim = (biome, seed = 3) => createSim({ seed, surface: { biome } });
+
+/** The chunks a surface world has built, as 'i,j' keys: each chunk's ground is the one indexed grid among its meshes. */
+function builtChunks(root) {
+  const out = new Set();
+  for (const m of root.children) {
+    if (!m.isMesh || !m.geometry.index || m.geometry.attributes.position.count !== 33 * 33) continue;
+    const pos = m.geometry.attributes.position;
+    out.add(`${Math.round(pos.getX(0) / PROP_CHUNK)},${Math.round(pos.getZ(0) / PROP_CHUNK)}`);
+  }
+  return out;
+}
+
+/** The uniforms the ground material's detail patch brings, as the renderer would hand them over. */
+function groundUniforms(material) {
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+  material.onBeforeCompile(shader);
+  return shader.uniforms;
+}
+
+const groundMaterial = (root) => root.children.find((m) => m.isMesh && m.geometry.index && m.geometry.attributes.position.count === 33 * 33).material;
+
+test('a chunk is built for anything drawn short of the fog, wherever the camera is in its cell', () => {
+  const sim = surfaceSim('rocky');
+  const root = new THREE.Group(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  const world = createSurfaceWorld(sim, root, scene);
+  const start = sim.player.flight.position;
+  // Across a cell and on: the chunks a frame wants are the ones round where the camera is then.
+  for (let k = 0; k <= 40; k++) {
+    camera.position.set(start.x + k * 15, start.y, start.z + k * 9);
+    for (let f = 0; f < 60; f++) world.update(k + f / 60, camera, 'high');
+    const built = builtChunks(root), { x, z } = camera.position;
+    for (let i = Math.floor((x - 2600) / PROP_CHUNK); i <= Math.floor((x + 2600) / PROP_CHUNK); i++) {
+      for (let j = Math.floor((z - 2600) / PROP_CHUNK); j <= Math.floor((z + 2600) / PROP_CHUNK); j++) {
+        const d = Math.hypot((i + 0.5) * PROP_CHUNK - x, (j + 0.5) * PROP_CHUNK - z);
+        if (d - PROP_REACH < SURFACE.fog[1]) assert.ok(built.has(`${i},${j}`), `chunk ${i},${j} (its centre ${d.toFixed(0)} off) is not built with the camera at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+      }
+    }
+  }
+  world.dispose();
+});
+
+test('each frame hands the ground and the sea the time and the quality', () => {
+  const sim = surfaceSim('ocean');
+  const root = new THREE.Group(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  const world = createSurfaceWorld(sim, root, scene);
+  camera.position.copy(sim.player.flight.position);
+  const ground = groundUniforms(groundMaterial(root));
+  const sea = root.children.find((m) => m.isMesh && m.material.isShaderMaterial && m.material.uniforms.uFine).material.uniforms;
+  world.update(7.25, camera, 'low');
+  assert.deepEqual([ground.uTime.value, ground.uFine.value, sea.uTime.value, sea.uFine.value], [7.25, 0, 7.25, 0]);
+  world.update(8.5, camera, 'high');
+  assert.deepEqual([ground.uTime.value, ground.uFine.value, sea.uTime.value, sea.uFine.value], [8.5, 1, 8.5, 1]);
+  world.dispose();
+});
+
+test('lava is fogged by distance and its glow pulses with the time', () => {
+  const sim = surfaceSim('lava');
+  const root = new THREE.Group(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  const world = createSurfaceWorld(sim, root, scene);
+  camera.position.copy(sim.player.flight.position);
+  const lava = root.children.find((m) => m.isMesh && m.material.isMeshBasicMaterial && m.position.y === sim.terrain.plan.liquid.level);
+  assert.ok(lava, 'no lava plane at the liquid level');
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
+  lava.material.onBeforeCompile(shader);
+  assert.ok(shader.fragmentShader.includes('float vFogDepth = length( vFogPosition );'), 'not the radial fog');
+  const glow = new Set();
+  for (const t of [0, 0.6, 1.2, 1.8]) { world.update(t, camera, 'high'); glow.add(lava.material.color.getHexString()); }
+  assert.ok(glow.size >= 3, `the lava's colour took ${glow.size} values`);
+  world.dispose();
+});
