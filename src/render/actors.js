@@ -245,7 +245,7 @@ export function createActors(sim, root) {
       case 'missile': case 'flakFire': effects.sparks(ev.pos, false); break;
       case 'beam': ordnance.beam(ev.from, ev.to, ev.owner); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
-      case 'burst': ordnance.burst(ev.pos, ev.radius); break;
+      case 'burst': if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius); else ordnance.burst(ev.pos, ev.radius); break;
       case 'mineArm': case 'scramble': case 'clutch': effects.sparks(ev.pos, false); break;
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
       case 'acid': case 'spit': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a fling at the jaws or maw: a leviathan's spit, an ovarch's lob or stream leaving

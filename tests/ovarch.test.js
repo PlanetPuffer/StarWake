@@ -429,8 +429,8 @@ test('the ovarch fight ends: a pilot that shoots its glands (through their plate
 
 // ---------- drawn ----------
 
-test('drawn, its sac and veins swell together on a glow of their own: SAC_TELL before a birth; its maw lights in the spray tell', async () => {
-  const { buildShipMesh, mawLit, sacSwell } = await import('../src/render/ships.js');
+test('drawn, its sac and veins swell together on a glow of their own: SAC_TELL before a birth', async () => {
+  const { buildShipMesh, sacSwell } = await import('../src/render/ships.js');
   const { pickPalette } = await import('../src/gen/palettes.js');
   const plan = planShip(createRng(2), 'ovarch');
   const mesh = buildShipMesh(plan, pickPalette(createRng(2), 'creature', 'ovarch'));
@@ -450,10 +450,6 @@ test('drawn, its sac and veins swell together on a glow of their own: SAC_TELL b
   assert.ok(Math.abs(sacSwell({ ai: { brood: SAC_TELL / 2 } }) - 0.5) < 1e-9);
   assert.equal(sacSwell({ ai: { brood: 0 } }), 1);
   assert.equal(sacSwell({ ai: { brood: Infinity } }), 0);
-  const ship = (phase, spray) => ({ role: 'ovarch', phase, ai: { spray } });
-  assert.equal(mawLit(ship(3, ACID_TELL - 0.1)), true);
-  assert.equal(mawLit(ship(3, ACID_TELL + 0.1)), false);
-  assert.equal(mawLit(ship(2, 0.5)), false, 'only in the phase that sprays');
   mesh.userData.dispose();
 });
 
@@ -625,8 +621,8 @@ function lobArena(phase = 1, due = DT / 2) {
   return { sim, boss };
 }
 
-test('it lobs acid every 6, 5 and 4 s by phase at a player within its reach, its maw lit for ACID_LOB.tell first', () => {
-  assert.deepEqual(BOSS_PHASES.ovarch.map((p) => p.lob), [6, 5, 4]);
+test('it lobs acid every 4, 3.5 and 3.5 s by phase at a player within its reach, its maw lit for ACID_LOB.tell first', () => {
+  assert.deepEqual(BOSS_PHASES.ovarch.map((p) => p.lob), [4, 3.5, 3.5]);
   assert.equal(ACID_LOB.reach, 650);
   for (const phase of [1, 2, 3]) {
     const { sim, boss } = lobArena(phase, 1);
@@ -916,4 +912,53 @@ test('killed mid-stream, its stream ends, and its lobs in flight go with it unbu
   assert.equal(ofType(events, 'acidStream').length, 0, 'no more stream');
   assert.equal(ofType(events, 'burst').filter((e) => e.kind === 'acid').length, 0, 'no lob bursts');
   assert.equal(lobsOf(sim, boss).length, 0);
+});
+
+// ---------- its lobs and stream drawn ----------
+
+test("its lob draws among the leviathan's globs, ACID_LOB.size times as big", async () => {
+  const { Group, Matrix4, Vector3: V } = await import('three');
+  const { createEffects } = await import('../src/render/effects.js');
+  const { createOrdnanceView } = await import('../src/render/ordnance.js');
+  const { createOrdnance } = await import('../src/sim/ordnance.js');
+  const scene = new Group();
+  const view = createOrdnanceView(scene, createEffects(scene), 8);
+  const ord = createOrdnance(8);
+  const globs = scene.children.find((o) => o.name === 'glob');
+  const drawn = (spec) => { // its size drawn, alone in the pool's one slot it takes (so it wobbles the same)
+    const o = ord.spawn({ kind: 'glob', pos: new Vector3(), vel: new Vector3(0, 0, -80), life: 3, owner: 'enemy', ...spec });
+    view.sync(ord, 0.3);
+    assert.equal(globs.count, 1, "in the globs' pool");
+    const m = new Matrix4();
+    globs.getMatrixAt(0, m);
+    ord.kill(o);
+    return new V().setFromMatrixScale(m).x;
+  };
+  const glob = drawn({ fuse: 4 }), lob = drawn({ fuse: ACID_LOB.fuse, blast: ACID_LOB.blast });
+  assert.ok(Math.abs(lob / glob - ACID_LOB.size) < 1e-6, `${lob / glob} times`);
+  view.dispose();
+});
+
+test("a lob's burst splashes acid, with no flak burst's smoke", async () => {
+  const { Group } = await import('three');
+  const { createEffects } = await import('../src/render/effects.js');
+  const { createOrdnanceView } = await import('../src/render/ordnance.js');
+  const scene = new Group();
+  const fx = createEffects(scene);
+  const view = createOrdnanceView(scene, fx, 8);
+  const lights = fx.liveParticles, smoke = fx.liveSmoke;
+  view.acidBurst(new Vector3(), ACID_LOB.blast);
+  assert.ok(fx.liveParticles > lights + 20, `a splash: ${fx.liveParticles - lights}`);
+  assert.equal(fx.liveSmoke, smoke, 'no smoke');
+  view.dispose();
+});
+
+test('drawn, its maw is lit before a lob and through a stream, as before a stream', async () => {
+  const { mawLit } = await import('../src/render/ships.js');
+  const ship = (phase, ai) => ({ role: 'ovarch', phase, ai: { spray: Infinity, lob: Infinity, stream: 0, ...ai } });
+  assert.equal(mawLit(ship(1, { lob: ACID_LOB.tell - 0.1 })), true, 'before a lob');
+  assert.equal(mawLit(ship(1, { lob: ACID_LOB.tell + 0.1 })), false);
+  assert.equal(mawLit(ship(3, { spray: ACID_TELL - 0.1 })), true, 'before a stream');
+  assert.equal(mawLit(ship(3, { spray: 5, stream: 1 })), true, 'through it');
+  assert.equal(mawLit(ship(2, { spray: 0.5 })), false, 'only in the phase that streams');
 });

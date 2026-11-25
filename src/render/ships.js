@@ -9,7 +9,7 @@ import { glowTexture, hullTexture } from './textures.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
 import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
-import { ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
+import { ACID_LOB, ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 
 const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
@@ -95,8 +95,11 @@ const SAC_SWELL = 0.25; // an ovarch's sac swells this much bigger as its brood 
 /** How swollen an ovarch's sac is drawn, 0 to 1: swelling over the SAC_TELL before its next birth. */
 export const sacSwell = (ship) => Math.min(1, Math.max(0, 1 - ship.ai.brood / SAC_TELL));
 
-/** Whether an ovarch's maw is lit: over the ACID_TELL before a spray, in the phase that sprays. */
-export const mawLit = (ship) => Number.isFinite(phaseOf(ship).spray) && ship.ai.spray < ACID_TELL;
+/**
+ * Whether an ovarch's maw is lit: over the ACID_LOB.tell before a lob, and in the phase that streams, over the
+ * ACID_TELL before a stream and through it.
+ */
+export const mawLit = (ship) => ship.ai.lob < ACID_LOB.tell || ship.ai.stream > 0 || (Number.isFinite(phaseOf(ship).spray) && ship.ai.spray < ACID_TELL);
 
 /** A veilwing's opacity at `time`: the cloak's shimmer while it is veiled, solid once it shows itself. */
 export const veilOpacity = (ship, time) => (ship.hidden ? cloakOpacity(time) : 1);
