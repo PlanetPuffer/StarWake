@@ -1274,8 +1274,7 @@ All notable changes to Starwake are recorded here. The format follows
   They played at full volume wherever the elite was; like the other enemy
   sounds, they now fall off with distance and are silent out of hearing.
 - **RELAY ACTIVE · REINFORCEMENTS comes down once the warp gate opens**, when a
-  relay still standing can call nothing more, and a relay shot down stops
-  calling at once rather than at the next step.
+  relay still standing can call nothing more.
 - **The warp gate no longer opens on top of a relay or mine tender** still
   standing where it would go.
 - **The leviathan's acid globs no longer lead you wildly after you uncloak.**
