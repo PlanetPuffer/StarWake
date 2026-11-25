@@ -63,6 +63,7 @@ export function createAsteroids(sim) {
   const meshes = counts.map((n, variant) => {
     const mesh = new THREE.InstancedMesh(rockGeometry(sim.seed * 31 + variant), material, n + HEADROOM);
     mesh.count = 0;
+    mesh.setColorAt(0, CHAR); // the colour buffer exists from the start, so the view compiles the shader the rocks draw with
     mesh.frustumCulled = false;
     group.add(mesh);
     return mesh;
@@ -108,7 +109,7 @@ export function createAsteroids(sim) {
       }
       for (const mesh of meshes) {
         mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.instanceColor.needsUpdate = true;
       }
     },
     dispose() {

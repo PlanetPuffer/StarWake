@@ -1,11 +1,15 @@
 // The difficulty curve's model (not a test file itself): each sector's waves and boss as work for the player's guns,
 // the threat of the field they keep full, and what a sector costs a stock or a maxed Wayfarer. It reads the real
 // planWaves, difficulty, ROLE_STATS, bossParts and ITEMS; the threat table below is the model's own, worked out from
-// each role's numbers. See the spec, docs/superpowers/specs/2026-11-24-difficulty-curve-design.md, "The harness".
+// each role's numbers as the sim exports them. See the spec, docs/superpowers/specs/2026-11-24-difficulty-curve-design.md, "The harness".
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
-import { ROLE_STATS, SHOAL_SIZE, SHOAL_EVERY, SHOAL_TELL, SHOAL_RUN, VEIL_EVERY, VEIL_TELL, SHELL_EVERY, SHELL_TELL, SHELL_OPEN, MIMIC_GAP } from '../src/sim/ai.js';
+import {
+  AIM_TIME, FRIGATE_RELOAD, JELLY_PULSE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RAKE_TIME, REARM_TIME, ROLE_STATS, RUN_UP,
+  SHELL_EVERY, SHELL_OPEN, SHELL_TELL, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL, SNIPER_REST, SPORE_LIFE, STRAFER_BURST_TIME,
+  STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL,
+} from '../src/sim/ai.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { classOf, kindOf, multiplier } from '../src/sim/matchups.js';
@@ -14,7 +18,8 @@ import { shipStats } from '../src/sim/progress.js';
 import { bossPool, difficulty, planWaves } from '../src/sim/run.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import {
-  BARB_COUNT, BARB_DAMAGE, BROOD, ELITE_HULL, FIN_NIP, FINS_PER_SLOT, MAX_ENEMIES, RAKE_DAMAGE,
+  BARB_COUNT, BARB_DAMAGE, BITE_DAMAGE, BROOD, ELITE_HULL, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, FINS_PER_SLOT, LEECH_DRAIN,
+  MAX_ENEMIES, RAKE_DAMAGE, RAMMER_BLAST_DAMAGE, RING_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
 
 /** The sector a stock Wayfarer finds fair today: every band is a multiple of its numbers there. */
@@ -27,31 +32,33 @@ export const NO_SHIFT = Object.freeze({ creatures: 1, secondElite: 0 });
 /** A lone elite deals up to this many times its role's damage: the elites design's kit budget. */
 const ELITE_THREAT = 1.75;
 /** Of what an attack deals, the share that lands on a player who keeps moving, by how it is dealt. */
-const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.15, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
+export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.15, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
 const BOLT = TUNING_DEFAULTS.enemyBoltDamage;
 const at = (damage, every, lands) => (damage / every) * LANDS[lands];
+const mid = ([lo, hi]) => (lo + hi) / 2;
+/** A dart's break-off and a strafer's attack run, as the model takes them: each ends early most times (see ai.js). */
+const DART_BREAK = 4;  // up to BREAK_TIME 8, most end once it is out past its range
+const STRAFER_RUN = 1.5; // up to RUN_TIME 3.5, most end when its burst is done or it closes
 /**
  * Each role's damage per second on the field, before the sector's damage multiplier: one cycle of its attack over the
- * cycle's length (the AI's numbers, in ai.js and world.js), times the share that lands. Not exported by the sim, and
- * so written here: SNIPE_DAMAGE 30, RAMMER_BLAST_DAMAGE 40, ENEMY_MINE 22, ENEMY_MISSILE 18, LEECH_DRAIN 10,
- * RING_DAMAGE 12, JELLY_PULSE 4, SPORE_DAMAGE 8, BITE_DAMAGE 16, and the cycles' timers.
+ * cycle's length (the sim's own numbers, from ai.js and world.js), times the share that lands.
  */
-const THREAT = Object.freeze({
-  dart: at(BOLT * (2 / ROLE_STATS.dart.fireInterval), 2 + 4, 'bolt'),      // attacks 2 s (REARM_TIME), breaks off about 4
-  strafer: at(BOLT * 4, 1.5 + 4, 'bolt'),                                  // a burst of four on a run, then 3–5 s on its ring
-  gunboat: at(BOLT, ROLE_STATS.gunboat.fireInterval, 'bolt'),              // its turret, held on the player
-  rammer: at(40, 8, 'blast'),                                              // one blast a run-up (RUN_UP 8 s)
-  sniper: at(30, 1.6 + 4, 'beam'),                                         // aims 1.6 s (AIM_TIME), rests 3–5
-  minelayer: at(22 * 4, 4 + 8, 'mine'),                                    // four mines a 4 s lay, then the run-up
-  frigate: at(2 * 18, 6, 'missile'),                                       // a pair of missiles a 5–7 s reload
-  shielder: 0,                                                             // it wards; it never fires
-  leech: at(10, 1, 'latch'),                                               // its drain while latched
-  jelly: at(12, 4, 'ring'),                                                // a shock ring each pulse
-  spore: at(8, 6, 'contact'),                                              // pops once, about halfway through its life
-  needlefin: at(FIN_NIP, SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN, 'contact'), // one fin's nip on each of its shoal's runs
-  veilwing: at(RAKE_DAMAGE, VEIL_EVERY + VEIL_TELL + 2.5, 'contact'),     // a rake a pass (RAKE_TIME 2.5)
+export const THREAT = Object.freeze({
+  dart: at(BOLT * (REARM_TIME / ROLE_STATS.dart.fireInterval), REARM_TIME + DART_BREAK, 'bolt'), // attacks REARM_TIME, then breaks off
+  strafer: at(BOLT * Math.round(STRAFER_BURST_TIME / ROLE_STATS.strafer.fireInterval), STRAFER_RUN + mid(STRAFER_ORBIT), 'bolt'), // a burst on a run, then its ring
+  gunboat: at(BOLT, ROLE_STATS.gunboat.fireInterval, 'bolt'),                   // its turret, held on the player
+  rammer: at(RAMMER_BLAST_DAMAGE, RUN_UP, 'blast'),                              // one blast a run-up
+  sniper: at(SNIPE_DAMAGE, AIM_TIME + mid(SNIPER_REST), 'beam'),                 // aims, then moves
+  minelayer: at(ENEMY_MINE.damage * Math.ceil(LAY_TIME / MINE_GAP), LAY_TIME + RUN_UP, 'mine'), // a lay's mines, the first as it starts, then the run-up
+  frigate: at(2 * ENEMY_MISSILE.damage, mid(FRIGATE_RELOAD), 'missile'),        // a pair of missiles a reload
+  shielder: 0,                                                                  // it wards; it never fires
+  leech: at(LEECH_DRAIN, 1, 'latch'),                                           // its drain while latched
+  jelly: at(RING_DAMAGE, JELLY_PULSE, 'ring'),                                  // a shock ring each pulse
+  spore: at(SPORE_DAMAGE, SPORE_LIFE / 2, 'contact'),                           // pops once, about halfway through its life
+  needlefin: at(FIN_NIP, SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN, 'contact'),      // one fin's nip on each of its shoal's runs
+  veilwing: at(RAKE_DAMAGE, VEIL_EVERY + VEIL_TELL + RAKE_TIME, 'contact'),     // a rake a pass
   barbshell: at(BARB_COUNT * BARB_DAMAGE, SHELL_EVERY + SHELL_TELL + SHELL_OPEN, 'barb'), // a volley each time it opens
-  mimic: at(16, MIMIC_GAP + 2.5, 'contact'),                               // a bite a lunge (LUNGE_TIME 2.5)
+  mimic: at(BITE_DAMAGE, MIMIC_GAP + LUNGE_TIME, 'contact'),                    // a bite a lunge
 });
 
 /**

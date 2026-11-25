@@ -141,7 +141,7 @@ export function mixShift(s) {
 /**
  * Sector `s`'s role odds in `environment`: the raiders', shrunk to make room for the field's creatures (each from its
  * sector), whose shares are multiplied by `growth` (mixShift's `creatures`), what they grow by coming out of the
- * darts' and strafers' shares alone.
+ * darts' and strafers' shares alone. They grow only as far as that room goes: a growth past it gives them all of it.
  */
 export function roleMix(s, environment = null, growth = mixShift(s).creatures) {
   const raiders = MIXES[Math.min(s, MIXES.length) - 1];
@@ -149,10 +149,11 @@ export function roleMix(s, environment = null, growth = mixShift(s).creatures) {
   const base = found.reduce((n, [, p]) => n + p, 0);
   const share = 1 - base;
   const light = share * raiders.reduce((n, [role, p]) => n + (GIVES_ROOM.has(role) ? p : 0), 0);
-  const keep = 1 - ((growth - 1) * base) / light; // of the darts' and strafers' shares
+  const grown = base > 0 ? Math.min(growth, 1 + light / base) : growth; // the creatures' shares fill the room at most
+  const keep = 1 - ((grown - 1) * base) / light; // of the darts' and strafers' shares
   return [
     ...raiders.map(([role, p]) => [role, p * share * (GIVES_ROOM.has(role) ? keep : 1)]),
-    ...found.map(([role, p]) => [role, p * growth]),
+    ...found.map(([role, p]) => [role, p * grown]),
   ];
 }
 

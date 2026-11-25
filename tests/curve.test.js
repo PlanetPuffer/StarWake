@@ -4,10 +4,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
-import { SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL } from '../src/sim/ai.js';
+import {
+  AIM_TIME, FRIGATE_RELOAD, JELLY_PULSE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RUN_UP, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
+  SHOAL_TELL, SNIPER_REST, SPORE_LIFE,
+} from '../src/sim/ai.js';
 import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
-import { FIN_NIP } from '../src/sim/world.js';
-import { MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, bossSoak, cost, groupCost, sectorWaves } from './curvekit.js';
+import {
+  BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RING_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
+} from '../src/sim/world.js';
+import { LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, bossSoak, cost, groupCost, sectorWaves } from './curvekit.js';
 
 const LAST = 15;
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
@@ -59,6 +64,21 @@ test('the model counts each ship\'s threat once: a shoal by its fins\' nips, a d
   assert.ok(Math.abs(shoal.threat - ((SHOAL_SIZE * FIN_NIP) / (SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN)) * 0.5) < 1e-9, `a shoal deals ${shoal.threat}/s`);
   assert.ok(Math.abs(groupCost({ role: 'dart', count: 3 }).threat - 3 * groupCost({ role: 'dart', count: 1 }).threat) < 1e-9);
   assert.equal(shoal.slots, 2);
+});
+
+test("the threat table is the sim's own numbers: a cycle's damage over the cycle's length, times the share that lands", () => {
+  const mid = ([lo, hi]) => (lo + hi) / 2;
+  const want = {
+    rammer: (RAMMER_BLAST_DAMAGE / RUN_UP) * LANDS.blast,
+    sniper: (SNIPE_DAMAGE / (AIM_TIME + mid(SNIPER_REST))) * LANDS.beam,
+    minelayer: ((ENEMY_MINE.damage * Math.ceil(LAY_TIME / MINE_GAP)) / (LAY_TIME + RUN_UP)) * LANDS.mine, // the first mine as the lay starts
+    frigate: ((2 * ENEMY_MISSILE.damage) / mid(FRIGATE_RELOAD)) * LANDS.missile,
+    leech: LEECH_DRAIN * LANDS.latch,
+    jelly: (RING_DAMAGE / JELLY_PULSE) * LANDS.ring,
+    spore: (SPORE_DAMAGE / (SPORE_LIFE / 2)) * LANDS.contact,
+    mimic: (BITE_DAMAGE / (MIMIC_GAP + LUNGE_TIME)) * LANDS.contact,
+  };
+  for (const [role, dps] of Object.entries(want)) assert.ok(Math.abs(THREAT[role] - dps) < 1e-9, `${role}: ${THREAT[role]} against the sim's ${dps}`);
 });
 
 test('a maxed Wayfarer can clear every sector to 12: attrition at most 1.5× the reference, kill time at most 1.8×', () => {

@@ -21,6 +21,12 @@ function instanceAt(view, pos, radius) {
 
 const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
+test('every rock mesh has its colour buffer from the start, so the view compiles the shader the first rock draws with', () => {
+  const view = createAsteroids(createSim({ seed: 1 }));
+  assert.ok(view.object.children.length > 0);
+  for (const mesh of view.object.children) assert.ok(mesh.instanceColor, 'a rock mesh gets its colour buffer (a new shader) on first draw');
+});
+
 test("a reused slot is drawn at the fragment's position and size", () => {
   const sim = createSim({ seed: 1 });
   sim.player.flight.position.set(0, 1500, 0);

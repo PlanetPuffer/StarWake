@@ -611,6 +611,24 @@ test('a cannon dips no further than its droop: a player low beside its cap gets 
   assert.ok(boss.ai.aims[0].x > 0.9 * Math.cos(droop), "still on the player's heading");
 });
 
+test("the cap on its intercept's side fires: a player close beside the core diving through its middle plane is shot from below", () => {
+  const { sim, boss } = cannonArena({ speed: 0 });
+  sim.invincible = true;
+  const up = new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion);
+  const side = new Vector3(1, 0, 0).applyQuaternion(boss.flight.quaternion);
+  sim.player.flight.position.copy(boss.flight.position).addScaledVector(side, boss.radius + 15).addScaledVector(up, 2); // just above its plane…
+  sim.player.flight.velocity.copy(up).multiplyScalar(-80); // …and diving through it
+  boss.ai.cannon = DT / 2;
+  assert.equal(aiControls(boss, sim, DT).act, 'flak');
+  assert.equal(boss.ai.cap, 1, 'shot from the cap on the side the player has left');
+  const { pivot, droop } = boss.plan.cannons[1];
+  assert.ok(boss.ai.aims[1].y < Math.sin(droop) - 1e-6, 'the lower cannon dipped as far as its droop: the pick gained nothing');
+  const from = hullPoint(boss, new Vector3(...pivot), new Vector3());
+  const intercept = from.clone().addScaledVector(cannonAim(boss, 1, new Vector3()), CORE_FLAK.speed * boss.ai.burst + boss.plan.cannons[1].barrel);
+  const below = intercept.clone().sub(boss.flight.position).dot(up);
+  assert.ok(below < 0, `its intercept ${below.toFixed(1)} off its plane`);
+});
+
 test('a player who changes course after the shell leaves is clear of its burst', () => {
   const { sim, boss } = cannonArena();
   boss.ai.cannon = 0.5;

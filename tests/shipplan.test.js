@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { planShip, ROLE_RADIUS } from '../src/gen/shipplan.js';
-import { pickPalette, typeColor, TYPE_COLORS } from '../src/gen/palettes.js';
+import { pickPalette, typeColor, TYPE_COLORS, ALLY_COLOR } from '../src/gen/palettes.js';
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
@@ -132,6 +132,20 @@ test("the type colours are far apart, and far from your own ship's lights", () =
   for (let s = 0; s < 3; s++) {
     const own = pickPalette(createRng(s), 'player').glow;
     for (const h of hexes) assert.ok(apart(h, own) >= 60, `${h.toString(16)} near the player's ${own.toString(16)}`);
+  }
+});
+
+test("a ground target's lights are far from every type colour, the ally colour and your own ship's lights", () => {
+  const taken = [...Object.values(TYPE_COLORS).map((c) => c.hex), ALLY_COLOR];
+  for (let s = 0; s < 3; s++) taken.push(pickPalette(createRng(s), 'player').glow);
+  const ground = { raider: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar'], creature: ['hive'] };
+  for (const [faction, roles] of Object.entries(ground)) {
+    for (const role of roles) {
+      for (let s = 0; s < 40; s++) {
+        const { glow } = pickPalette(createRng(s), faction, role);
+        for (const h of taken) assert.ok(apart(h, glow) >= 60, `a ${role}'s ${glow.toString(16)} near ${h.toString(16)}`);
+      }
+    }
   }
 });
 
