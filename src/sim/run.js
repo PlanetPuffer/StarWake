@@ -11,6 +11,7 @@ import { addCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
+import { drawTerritory } from './territory.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -38,10 +39,6 @@ const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least
 const TWIST_FROM = 2; // from this sector a card may have a twist…
 const TWIST_ODDS = 1 / 2; // …with these odds
-// The twists a card draws first, as it drew them before the patrol; then a patrol takes its share of the twisted
-// cards from a stream of its own, so the six share them evenly and a seed's other twists stay as they were.
-const DRAWN_TWISTS = TWIST_IDS.filter((t) => t !== 'patrol');
-const PATROL_SHARE = 1 / TWIST_IDS.length;
 
 /** The bosses sector `s` can be drawn from. */
 export const bossPool = (s) => Object.keys(BOSS_FROM).filter((b) => BOSS_FROM[b] <= s);
@@ -58,8 +55,9 @@ const descentBiome = (seed, sector) => {
  * so far, so a run replays from its seed and its choices. No two share an environment, none repeats the sector just
  * flown's, and none has its boss. From PLANET_FROM each card is a planet sector with PLANET_ODDS, never after a planet
  * sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type.
- * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest, and PATROL_SHARE
- * of the twisted cards are an Allied patrol, drawn apart again; `twist` is null for none.
+ * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
+ * for none. Each card's `territory` (who holds it, see territory.js) is drawn apart again, from the side the run flies
+ * for, so the rest of the card is the same whoever you fly for.
  */
 export function routeCards(run) {
   const k = run.sector + 1;
@@ -78,12 +76,14 @@ export function routeCards(run) {
   if (due && !planets.includes(true)) planets[rng.int(0, count - 1)] = true;
   const bosses = bossPool(k).filter((b) => b !== run.boss);
   const twists = createRng(hashSeed(run.seed, 'twist', k, route));
-  const patrols = createRng(hashSeed(run.seed, 'patrol', k, route));
+  const territories = createRng(hashSeed(run.seed, 'territory', k, route));
   return planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
-    const drawn = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(DRAWN_TWISTS) : null;
-    const twist = drawn && patrols.chance(PATROL_SHARE) ? 'patrol' : drawn;
-    return { index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses), twist };
+    const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
+    return {
+      index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss: rng.pick(bosses), twist,
+      territory: drawTerritory(territories, run.side, k),
+    };
   });
 }
 
@@ -206,6 +206,21 @@ function withLoneElite(rng, groups) {
   return groups.map((g) => (g === pick ? { ...g, lead: true } : g));
 }
 
+/**
+ * A front line's waves (your territory, see territory.js) grow with its wing: 1 + this much for each wingman times a
+ * solo sector's, so the more of your side fights, the bigger the battle.
+ */
+export const FRONT_STEP = 0.1;
+/** A border's raider groups fly for its second side this share of the time, its holder's the rest. */
+export const BORDER_SHARE = 1 / 3;
+/** From this sector a sector may hold a rogue raid… */
+export const RAID_FROM = 2;
+/** …with these odds: this many raiders (by WAVE_WEIGHT) jumping in at the end of its middle wave. */
+export const RAID_ODDS = 0.25;
+/** …or in open space, the rogues' own haunt, these. */
+export const OPEN_RAID_ODDS = 0.6;
+export const RAID_SIZE = 4;
+
 /** A bounty's ace is the first of these the sector's mix holds: the toughest raider about. */
 export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer']);
 
@@ -251,15 +266,25 @@ export function extraGroup(rng, mix, groups) {
  * where the role has one, each from a fork of its own by its place (wave and group), so one group's kit never shifts
  * another's: a lone elite drawn or not leaves the twist wave's and the ace's kits as they were. `shift` is the
  * sector's mix shift (see mixShift).
+ *
+ * With a `territory` (who holds the sector, see territory.js) each group flies for a `side`: a creature the Bloom's,
+ * the ace a rogue, any other the holder's (its first side), or on a border its second side's with BORDER_SHARE, drawn
+ * group by group from `sideRng`. A front line's waves are 1 + FRONT_STEP a wingman times as large. With `raidRng`,
+ * from RAID_FROM a sector has a rogue raid with RAID_ODDS (OPEN_RAID_ODDS in open space): RAID_SIZE of plain rogue
+ * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave. Neither stream shifts the waves' rosters.
  */
-export function planWaves(rng, s, environment = null, { planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s) } = {}) {
+export function planWaves(rng, s, environment = null, {
+  planet = false, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, sideRng = null, raidRng = null,
+} = {}) {
   const mix = roleMix(s, environment, shift.creatures);
   const total = waveCount(s, { planet });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
+  const front = territory?.kind === 'yours' ? 1 + FRONT_STEP * territory.wing : 1;
   for (let w = 0; w < total; w++) {
     const elite = w === eliteWave;
-    const groups = planWave(rng, mix, elite ? Math.round(ELITE_SHARE * waveSize(s, w)) : waveSize(s, w));
+    const size = Math.round(front * waveSize(s, w));
+    const groups = planWave(rng, mix, elite ? Math.round(ELITE_SHARE * size) : size);
     waves.push(elite ? groups.map((g) => ({ ...g, elite: true })) : groups);
   }
   if (twist === 'bounty') {
@@ -279,6 +304,15 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
       if (kit) g.kit = kit;
     }));
   }
+  if (territory) {
+    const [holder, other = holder] = territory.sides;
+    for (const g of waves.flat()) {
+      g.side = CREATURE_ROLES.has(g.role) ? 'bloom' : g.ace ? 'rogue' : territory.kind === 'border' && sideRng.chance(BORDER_SHARE) ? other : holder;
+    }
+  }
+  if (raidRng && s >= RAID_FROM && raidRng.chance(territory?.kind === 'open' ? OPEN_RAID_ODDS : RAID_ODDS)) {
+    waves[Math.floor(total / 2)].push(...planWave(raidRng, roleMix(s), RAID_SIZE).map((g) => ({ ...g, side: 'rogue', raid: true })));
+  }
   return waves;
 }
 
@@ -295,6 +329,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
   return entering({
     seed, sector: 1, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     assisted: false, over: false,
+    frontsCleared: 0, // front lines cleared (your territory, see territory.js), each a point of standing more
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
     elites: {},   // of those, the kitted ships, by role
     planet: false, // this sector centres on a planet
@@ -305,6 +340,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     route: [],     // the card chosen at each warp so far
     lastPlanet: 0, // the last planet sector flown (0: none)
     twist: null,   // this sector's twist (see twists.js); sector 1 has none
+    territory: drawTerritory(createRng(hashSeed(seed, 'territory', 1)), side, 1), // who holds this sector (see territory.js)
     arena: ARENA_RADIUS, // this sector's arena radius (see planSector): a fleet battle's is larger
     sectorScore: 0, // the score when this sector began, so its twist's reward counts the whole sector
     twistCredits: 0, // credits twists have paid: rewards of cleared sectors, and bounties
@@ -332,8 +368,8 @@ const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) =>
 export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: 'space', carry: null, ...changes });
 
 /**
- * What the twist of the run's sector pays as the sector in `sim` ends: the ace's bounty if it fell, and if the sector
- * was cleared its reward on the sector's credits (its score ÷ 10, rounded down, and its clear payment).
+ * What the twist of the run's sector pays as the sector in `sim` ends: the bounties paid (the ace's if it fell, and
+ * every rogue's, see sides.js ROGUE_BOUNTY), and if the sector was cleared its reward on the sector's credits (its score ÷ 10, rounded down, and its clear payment).
  */
 const twistPaid = (run, sim) => sim.bounty + (sim.cleared ? twistReward(run.twist, Math.floor((sim.score - run.sectorScore) / 10) + SECTOR_CREDITS) : 0);
 
@@ -349,6 +385,7 @@ export function advanceRun(run, sim, card) {
     planet: card.planet,
     boss: card.boss,
     twist: card.twist,
+    territory: card.territory,
     arena: ARENA_RADIUS,
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
@@ -365,6 +402,7 @@ export function advanceRun(run, sim, card) {
     defeated: addCounts(run.defeated, sim.defeated),
     elites: addCounts(run.elites, sim.elites),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
+    frontsCleared: frontsCleared(run, sim),
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
     hull: Math.min(hullMax, hull + sim.ship.warpRepair * hullMax),
@@ -437,7 +475,7 @@ export function sectorOptions(run, { biome = null } = {}) {
   return {
     seed,
     sector: {
-      number: run.sector, boss: run.boss, twist: run.twist, hull: run.hull, score: run.score, slot: run.slot,
+      number: run.sector, boss: run.boss, twist: run.twist, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       consumables: run.consumables, pick: run.pick,
     },
@@ -494,6 +532,15 @@ export function masteryGained(run, sim) {
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
 }
 
+/** The front lines the run has cleared if it ends now in `sim`'s sector: those behind, and this one once cleared. */
+const frontsCleared = (run, sim) => run.frontsCleared + (sim.cleared && run.territory?.kind === 'yours' ? 1 : 0);
+
+/**
+ * The standing the run earns its side if it ends now in `sim`'s sector: its masteryGained, plus a point for each front
+ * line cleared (the sides design, §1). None for an assisted run.
+ */
+const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + frontsCleared(run, sim));
+
 /**
  * `mastery` with `gain` more points on ship `ship` (a known one; unchanged otherwise, or for no gain): its perks kept,
  * and a rank it reaches fitted with its first (see progress.js masteryEntry).
@@ -536,7 +583,8 @@ function masteryLine(mastery, ship, gained) {
  * earned); the best score rises unless the run was assisted; what the run defeated is added to the record; the
  * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); the ship it
  * was launched in gains its masteryGained, and the side it was launched for as much standing (the sides design: a
- * side earns standing as a ship earns mastery). Null when the run was already banked.
+ * side earns standing as a ship earns mastery) and a point more for each front line cleared. Null when the run was
+ * already banked.
  */
 export function endRun(run, sim, progress) {
   if (run.over) return null;
@@ -547,7 +595,8 @@ export function endRun(run, sim, progress) {
   const best = newBest ? score : progress.best;
   const gained = masteryGained(run, sim);
   const mastery = addMastery(progress.mastery, run.ship, gained);
-  const standing = addStanding(progress.standing, run.side, gained);
+  const stood = standingGained(run, sim);
+  const standing = addStanding(progress.standing, run.side, stood);
   return {
     run: { ...run, over: true },
     progress: {
@@ -562,7 +611,7 @@ export function endRun(run, sim, progress) {
       score, best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
       kills: run.kills + sim.kills, credits, ...e, assisted: run.assisted,
       mastery: mastery === progress.mastery ? null : masteryLine(mastery, run.ship, gained),
-      standing: standing === progress.standing ? null : standingLine(standing, run.side, gained),
+      standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
     },
   };
 }
@@ -586,10 +635,9 @@ const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.tr
 
 /**
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net
- * `credits` and `fromTwists` whole numbers of any sign (a run that spent more than it earned banks less than nothing,
- * and an Allied patrol's cut takes from the twists); the sector at least 1; flags only when true; the mastery line for
- * a known ship that gained some, its rank as its points reach (else none), and the standing line likewise for a
- * playable side. Null when it is not a record.
+ * `credits` a whole number of any sign (a run that spent more than it earned banks less than nothing); the sector at
+ * least 1; flags only when true; the mastery line for a known ship that gained some, its rank as its points reach
+ * (else none), and the standing line likewise for a playable side. Null when it is not a record.
  */
 export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
@@ -597,7 +645,7 @@ export function mergeSummary(saved) {
   return {
     score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
-    fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: cleanWhole(saved.fromTwists),
+    fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
     fromRescues: n('fromRescues'), spent: n('spent'), assisted: saved.assisted === true,
     mastery: mergeMasteryLine(saved.mastery),
     standing: mergeStandingLine(saved.standing),

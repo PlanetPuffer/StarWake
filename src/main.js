@@ -32,8 +32,10 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, chargeState, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
+import { BOSS_NAMES, RAID_TEXT, chargeState, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
+import { SIDE_IDS } from './sim/sides.js';
+import { fillTerritory } from './sim/territory.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -85,7 +87,8 @@ const DEBUG_KEYS = [
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
-  ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, allied patrol, none)'],
+  ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, none)'],
+  ['Y', 'Rebuild this sector with the next territory (front line, rival space, border, open space)'],
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
@@ -225,7 +228,8 @@ function route(ev) {
       hud.message(waveText(ev), 2);
       audio.waveHorn();
       break;
-    case 'bounty': hud.message(bountyText(ev), 2.5); break;
+    case 'bounty': hud.message(bountyText(ev), ev.name ? 2.5 : 1.2); break; // a rogue's is small change, said briefly
+    case 'rogueRaid': hud.message(RAID_TEXT, 2.5); break;
     case 'eliteArrive': hud.message(eliteText(ev), 2.5); break;
     case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
     case 'landing': hud.message('LANDING', GLIDE_TIME); break;
@@ -748,6 +752,25 @@ function debugTwist() {
   if (!run.twist) hud.message('NO TWIST', 1.5);
 }
 
+/** The territories debug key Y cycles through (see debugTerritory): their map slots. */
+const DEBUG_SLOTS = Object.freeze(['yours', 'rival1', 'border', 'open']);
+
+/**
+ * Debug: this sector again from its space leg, as the run entered it, held by the next of DEBUG_SLOTS filled in for
+ * the run's side (a front line against your first rival, with a wing of three; see territory.js); says which. Marks
+ * the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ */
+function debugTerritory() {
+  if (!sim.player.alive) return;
+  run.assisted = true;
+  const front = { attacker: SIDE_IDS.find((id) => id !== run.side), wing: 3 };
+  const kinds = DEBUG_SLOTS.map((slot) => fillTerritory(slot, run.side, front));
+  const next = kinds.findIndex((t, i) => i > kinds.findIndex((u) => u.kind === run.territory.kind) && t.kind !== run.territory.kind);
+  run = restartSector(run, { territory: kinds[next === -1 ? 0 : next] }); // unaligned, "yours" fills as open space
+  buildSector();
+  hud.message(run.territory.kind === 'yours' ? 'FRONT LINE' : run.territory.kind.toUpperCase(), 1.5);
+}
+
 /**
  * Debug: this sector again from its space leg, as the run entered it, in a fleet battle's larger arena, or back in
  * the normal one from a larger; says which. Nothing draws a battle sector yet (see the fleet battles design), so
@@ -840,6 +863,9 @@ function debugKey(e) {
       break;
     case 'KeyT':
       debugTwist();
+      break;
+    case 'KeyY':
+      debugTerritory();
       break;
     case 'KeyO':
       debugArena();

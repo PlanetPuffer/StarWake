@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ACE_POINTS, ARRIVE_TIME, BOSS_DELAY, BREATHER, ELITE_POINTS, POINTS, createSim } from '../src/sim/world.js';
 import { bountyFor } from '../src/sim/twists.js';
+import { ROGUE_BOUNTY } from '../src/sim/sides.js';
 import { BOSS_CLEAR_SHARE, bossPay } from '../src/sim/bosspay.js';
 import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS } from '../src/gen/palettes.js';
 import { ALLY_ARROW_RANGE, rosterLayout, rosterRows, wingText } from '../src/ui/hud.js';
@@ -29,9 +30,10 @@ test('with no wing, a sector\'s enemies fly in space exactly as before', () => {
   sim.invincible = true;
   for (let i = 0; i < 60 * 20; i++) sim.step(DT, controls(sim));
   // Re-pinned when raiders came to wear their side's look (the sides design, §2 and §4): the first pack's darts, in
-  // their side's hulls, steer round each other a little differently.
+  // their side's hulls, steer round each other a little differently; and again when a sector no one holds came to be
+  // the rogues' (territory, §3), in the rogues' hulls.
   assert.deepEqual(flying(sim), [
-    ['dart', -50.598, 1.147, -866.162], ['dart', -11.031, 1.059, -891.291], ['dart', -14.859, 4.981, -881.527],
+    ['dart', -50.597, 1.162, -866.048], ['dart', -11.158, 1.05, -891.319], ['dart', -14.834, 4.972, -881.406],
     ['strafer', -104.123, 52.205, -822.494], ['barbshell', 253.906, 121.683, 96.923], ['barbshell', -113.903, -49.111, 271.15],
     ['dart', 35.969, -0.999, -975.393], ['dart', -38.171, -1.24, -975.484],
   ]);
@@ -43,10 +45,11 @@ test('with no wing, a surface\'s fliers pull up exactly as before', () => {
   for (let i = 0; i < 60 * 20; i++) sim.step(DT, controls(sim));
   // Re-pinned when the ground guns came to turn and fire only on their aim, so their spread draws fell elsewhere; and
   // when overlays came: this surface's crater field moves its first site's hive and guns, whose draws come before
-  // the waves' on the sim's stream, so two of the fliers drawn are frigates.
+  // the waves' on the sim's stream, so two of the fliers drawn are frigates. Re-pinned when a sector no one holds came
+  // to be the rogues' (territory, §3): the frigates, in the rogues' hulls, fly a little differently.
   assert.deepEqual(flying(sim), [
-    ['mimic', -583.41, 55.606, 501.114], ['mimic', 596.786, 46.035, -733.633], ['frigate', 333.959, 468.18, -629.44],
-    ['spore', 10.466, 285.257, -753.447], ['frigate', -16.905, 107.42, -476.45], ['spore', 99.109, 172.193, -660.693],
+    ['mimic', -583.41, 55.606, 501.114], ['mimic', 596.786, 46.035, -733.633], ['frigate', 334.47, 468.542, -629.094],
+    ['spore', 10.466, 285.257, -753.447], ['frigate', -17.065, 107.126, -476.413], ['spore', 99.109, 172.193, -660.693],
   ]);
 });
 
@@ -66,8 +69,9 @@ test('with no wing, the roles that take a quarry fly and fire at you exactly as 
   // Re-pinned when the gunboat took a belly dome and quicker domes (8 hits became 11): it fires 33 shots, not 29, so
   // the rolls after its spread draws (the strafer's orbit timers) fell elsewhere. Its own flight, the frigate's and the
   // dart's are unchanged. Re-pinned again when raiders came to wear their side's look (11 hits became 13): its
-  // designs' guns sit elsewhere on their hulls; every flight is unchanged.
-  assert.equal(hits, 13);
+  // designs' guns sit elsewhere on their hulls; every flight is unchanged. And again when a sector no one holds came
+  // to be the rogues' (territory, §3; 13 hits became 11), for the same reason in the rogues' hulls.
+  assert.equal(hits, 11);
   assert.deepEqual(flying(sim), [
     ['frigate', 239.965, -236.204, -130.435], ['gunboat', 222.241, -0.131, -375.587], ['strafer', 18.599, 50.19, -505.845], ['dart', -17.102, 5.842, -541.576],
   ]);
@@ -719,6 +723,7 @@ test('an elite or an ace the wing destroys pays a quarter of its rank\'s points,
   const { sim } = winged({ sector: SECTOR });
   const elite = sittingDart(sim, [0, 0, -400]);
   sim.armKit(elite, { primary: null, secondaries: [], level: 1 });
+  elite.elite = true; // as the director marks one
   const ace = sittingDart(sim, [60, 0, -400]);
   ace.ace = 'VEX';
   sim.armKit(ace, { primary: null, secondaries: [], level: 3 });
@@ -727,8 +732,10 @@ test('an elite or an ace the wing destroys pays a quarter of its rank\'s points,
   boltDown(sim, ace, 'wing', { damage: 1e6 });
   const ev = run(sim, DT, () => controls(sim));
   assert.equal(sim.score - score, (POINTS.dart * (ELITE_POINTS + ACE_POINTS)) / 4);
-  assert.equal(sim.bounty, Math.round(bountyFor(SECTOR.number) / 2));
-  assert.deepEqual(typed(ev, 'bounty').map((b) => b.credits), [Math.round(bountyFor(SECTOR.number) / 2)]);
+  // A sector no one holds is the rogues' (territory, §3): the elite is a rogue, and its bounty is paid whole.
+  assert.equal(elite.side, 'rogue');
+  assert.equal(sim.bounty, ROGUE_BOUNTY.elite + Math.round(bountyFor(SECTOR.number) / 2));
+  assert.deepEqual(typed(ev, 'bounty').map((b) => b.credits), [ROGUE_BOUNTY.elite, Math.round(bountyFor(SECTOR.number) / 2)]);
 });
 
 test('the wing\'s kills drop as yours do', () => {

@@ -93,10 +93,10 @@ export function leanRole(side, stats) {
 }
 
 /**
- * The human side a sector's raiders fly for (until territory decides it): one of the playable sides other than
- * `yours`, either of them for an unaligned pilot, drawn from `rng`.
+ * Every rogue carries a bounty (§3), paid when you or your wing down it (never when another side does), its red rings
+ * showing how big: ROGUE_RINGS by its rank, the bounty twist's ace's the most. A sector of rogues (open space, about
+ * twenty raiders) pays about one warp-shop consumable in bounties, so a rogue is small change: a plain one a third of
+ * a credit chip, an elite three times that. The ace pays its twist's bountyFor (see twists.js).
  */
-export function rivalSide(rng, yours) {
-  const rivals = SIDE_IDS.filter((id) => id !== yours);
-  return rivals.length === 1 ? rivals[0] : rng.pick(rivals);
-}
+export const ROGUE_BOUNTY = Object.freeze({ plain: 8, elite: 24 });
+export const ROGUE_RINGS = Object.freeze({ plain: 1, elite: 2, ace: 3 });

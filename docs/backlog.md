@@ -722,3 +722,24 @@ it), and add new deferred findings here in the PR that defers them.
 - Adjacent cleanup: ai.js `visible` and `goalOf` each restate `preyShip`'s rule ("its side quarry, else you if it may
   come for you"); they could call it.
 - Untested here: the freighter as a leech's host, and a leech on a host that leaves the arena.
+
+
+## Sides, PR 3 (territory on the route)
+
+- Owner to look at the route cards' territory lines and the front line on the bench build. Not checked in a browser
+  in the PR. Steps: launch a run for the Compact, warp once and read the cards (a front line's two lines, a rival's
+  space, open space); press `Y` in a sector to cycle front line, rival space, border and open space, and check the
+  wing's arrival note, the rogue rings and the "ROGUE BOUNTY" message. Press `P` in a front line with a wing of four
+  (up to 12 enemies) and in a border (up to 11) and compare the frame rate with a solo sector.
+- The Compact's refit edge over the territory map: ×1.148 against the Hegemony's ×1.021 at sector 12. Re-measure when
+  the Bloom holds territory.
+- The mix shift's gain (the owner's 2.5% band, #153) is 2.96% as the band measures it, 4.0–5.7% over the territory
+  map, but under 2.5% in some kinds alone (unaligned or Hegemony in rival space 2.3%). If the band should hold per
+  territory, the mix shift itself needs retuning (run.js `CREATURE_STEP`/`CREATURE_TOP`).
+- The harness models a front line's wing as `WING_UPTIME` = 0.5 of a wingman's guns and as quarry fire drawn off
+  you; it does not model wingmen dying or their elite roll. The front line's credits are the harness's model (a stock
+  pilot banks ×0.86–0.95 of a solo sector's), not measured in play.
+- A border before sector 7 is rival 1's space (`BORDER_FROM`), so an early run never sees one. Revisit once the mix
+  shift's creatures no longer make its sector-7 step a wall.
+- A raid is plain rogues only; an elite raid (two rings) and raids on a surface leg are not built.
+

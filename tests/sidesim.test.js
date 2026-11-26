@@ -13,7 +13,7 @@ import { DT, controls, landed, placeAhead, run } from './simkit.js';
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 const flying = (side) => shipStats({ ...startingProgress(1), side });
 
-/** A quiet belt sim flying for `side` against `raiders` (drawn when not given), rocks moved far away. */
+/** A quiet belt sim flying for `side` against `raiders` (the rogues when not given), rocks moved far away. */
 function field({ side = null, raiders, seed = 5 } = {}) {
   const sim = createSim({ seed, environment: 'belt', loadout: mergeLoadout({}), ship: flying(side), ...(raiders ? { raiders } : {}) });
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
@@ -32,18 +32,16 @@ function boltOn(sim, e, { side, damage = 10, damageKind = null }) {
 
 // ---- Who is on which side ----
 
-test("a sector's raiders are one rival side, drawn from its seed: never yours", () => {
-  for (const side of [null, ...SIDE_IDS]) {
-    for (let seed = 1; seed <= 12; seed++) {
-      const a = field({ side, seed }), b = field({ side, seed });
-      assert.ok(SIDE_IDS.includes(a.raiders) && a.raiders !== side, `${side} seed ${seed}: ${a.raiders}`);
-      assert.equal(a.raiders, b.raiders, 'the same seed draws the same side');
-    }
-  }
+test("a sim's raiders fly for its territory's holder (see territory.js), the rogues' with no territory", () => {
+  for (const side of [null, ...SIDE_IDS]) assert.equal(field({ side }).raiders, 'rogue', 'no one holds a sim with no sector');
+  const held = (territory) => createSim({ seed: 3, sector: { number: 2, boss: 'carrier', hull: null, score: 0, slot: 0, territory } });
+  assert.equal(held({ kind: 'rival', sides: ['hegemony'], wing: 0 }).raiders, 'hegemony');
+  assert.equal(held({ kind: 'yours', sides: ['compact'], wing: 2 }).raiders, 'compact', "a front line's holder is its attacker");
+  assert.equal(held({ kind: 'border', sides: ['compact', 'rogue'], wing: 0 }).raiders, 'compact');
 });
 
-test('raiders fly for the drawn side and creatures for the Bloom; you, your wing and the freighter for yours', () => {
-  const sim = field({ side: 'compact' });
+test("raiders fly for the holder's side and creatures for the Bloom; you, your wing and the freighter for yours", () => {
+  const sim = field({ side: 'compact', raiders: 'hegemony' });
   assert.equal(ahead(sim, 'dart', 200).side, 'hegemony');
   assert.equal(ahead(sim, 'leech', 250).side, 'bloom');
   assert.equal(sim.player.side, 'compact');
