@@ -79,8 +79,14 @@ launches the fighters you are fighting, and that later you can land on and fight
 
 - A rare solo sector in rival territory, marked on its route card as holding a capital ship: from about sector 6, at
   most one or two a run (builder's odds).
-- The capital is there from the start, caught with a thin escort (my call). The sector has no separate waves and no
-  other boss: its escort and the groups its bays launch are the fight, and crippling it clears the sector.
+- **The capital warps in as the sector opens (the owner's).** You see its arrival, at its size, and then you watch
+  it work: its waves are the groups its bays launch, in plain view, rather than ships warping in around you. It has a
+  limited number of ships aboard (builder's count), shown so you can see it running down.
+- **Repair and refill is its biggest point (the owner's).** A damaged fighter breaks off, flies back into a bay, and
+  comes out a little later repaired and rearmed. So a ship you only wound comes back: finish your kills, or cut the
+  bays. A fighter that is destroyed is gone from the count for good. This is what makes a capital different from a
+  boss that spawns adds.
+- There is no other boss and no waves from elsewhere; a thin escort arrives with it. Crippling it clears the sector.
 - Pay (my call): a raid-sector rule of its own, the top of that sector's boss-pay band (what a weight of 1 pays), so
   the existing bosses' places on the ladder and their pay do not move. It counts as a boss downed for mastery and
   standing, and has an entry in the Encounters tab.
