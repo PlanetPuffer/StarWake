@@ -147,7 +147,7 @@ test('the Encounters tab names the weapons of each kind of damage, so a weakness
   const kinds = damageKinds();
   assert.deepEqual(kinds.map((k) => k.kind), KINDS);
   assert.deepEqual(kinds.map((k) => k.name), ['Energy', 'Kinetic', 'Explosive']);
-  assert.deepEqual(kinds.find((k) => k.kind === 'kinetic').weapons, ['Scatter gun', 'Rail driver', 'Penetration missile']);
+  assert.deepEqual(kinds.find((k) => k.kind === 'kinetic').weapons, ['Scatter gun', 'Rail driver', 'Mass driver', 'Penetration missile']);
   const dealing = Object.values(ITEMS).filter((item) => item.damageKind).map((item) => item.name).sort();
   assert.deepEqual(kinds.flatMap((k) => k.weapons).sort(), dealing);
 });

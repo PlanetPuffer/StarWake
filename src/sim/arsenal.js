@@ -14,6 +14,8 @@ export const MAX_LEVEL = 5;
 //   charge hold to charge, release once charged to fire (early: nothing); held on past the charge it overcharges,
 //          building to `overcharge` times the shot over `overchargeTime` more, then holding there until released
 //   click  fire on press
+// `side` and `rank`: side gear (see the sides design, §6), sold only while you fly for that side (sides.js SIDE_IDS)
+// from that standing rank, and armed only while you fly for it (see progress.js usable). Every other item is anyone's.
 export const ITEMS = {
   pulse: {
     kind: 'primary', damageKind: 'energy', name: 'Pulse blasters',
@@ -35,6 +37,20 @@ export const ITEMS = {
     base: { speed: 1400, range: 1400 },
     l1: { rate: 1.4, damage: 55, pierce: 2 },
     l5: { rate: 2, damage: 90, pierce: 4 },
+  },
+  beamcarbine: {
+    kind: 'primary', damageKind: 'energy', side: 'compact', rank: 2, name: 'Beam carbine',
+    blurb: 'A short beam that strikes the instant it fires, with no lead to give, and burns hotter the longer you hold it on one target.',
+    base: { speed: 4000, range: 450, focus: 1.8, focusTime: 1.5 },
+    l1: { rate: 10, damage: 5 },
+    l5: { rate: 12, damage: 8.5 },
+  },
+  massdriver: {
+    kind: 'primary', damageKind: 'kinetic', side: 'hegemony', rank: 2, name: 'Mass driver',
+    blurb: 'Heavy slugs from a spinning feed: it opens slow, winds up to a hammering stream while you hold the trigger, and winds down when you let go.',
+    base: { speed: 700, range: 900, spinFloor: 0.3, spinUp: 1.5, spinDown: 0.8 },
+    l1: { rate: 6, damage: 16 },
+    l5: { rate: 8, damage: 24 },
   },
   seeker: {
     kind: 'secondary', damageKind: 'explosive', use: 'lock', name: 'Seeker missile',
@@ -85,6 +101,13 @@ export const ITEMS = {
     l1: { radius: 150, stun: 2, charges: 1, recharge: 18 },
     l5: { radius: 250, stun: 4, charges: 1, recharge: 11 },
   },
+  siegemortar: {
+    kind: 'secondary', damageKind: 'explosive', use: 'click', side: 'hegemony', rank: 4, name: 'Siege mortar',
+    blurb: 'Lobs a slow, heavy shell at the spot your target is headed for. It passes every ship on the way and bursts there, in a wide blast that wrecks armour and emplacements.',
+    base: { speed: 220, range: 900, blast: 60 },
+    l1: { damage: 90, charges: 2, recharge: 7 },
+    l5: { damage: 160, charges: 3, recharge: 5 },
+  },
   standard: {
     kind: 'shield', name: 'Standard shield',
     blurb: 'A balanced shield: fair capacity, back up a few seconds after the last hit.',
@@ -112,6 +135,13 @@ export const ITEMS = {
     base: { regenDelay: 3, novaRadius: 40 },
     l1: { capacity: 45, regenRate: 15, novaDamage: 40 },
     l5: { capacity: 70, regenRate: 22, novaDamage: 80 },
+  },
+  refractor: {
+    kind: 'shield', damageKind: 'energy', side: 'compact', rank: 4, name: 'Refractor shield',
+    blurb: 'While it holds, an enemy bolt that strikes it is turned back at the ship that fired it, as your own energy shot. Missiles, beams and blasts are not turned.',
+    base: { regenDelay: 3 },
+    l1: { capacity: 45, regenRate: 15, returnShare: 0.5 },
+    l5: { capacity: 70, regenRate: 22, returnShare: 0.8 },
   },
   cloak: {
     kind: 'module', name: 'Cloak',
@@ -186,6 +216,12 @@ export const SECONDARY_IDS = idsOf('secondary');
 export const SHIELD_IDS = idsOf('shield');
 export const MODULE_IDS = idsOf('module');
 export const CONSUMABLE_IDS = idsOf('consumable');
+/** The side gear (see `side` above), in catalogue order. */
+export const SIDE_GEAR = Object.keys(ITEMS).filter((id) => ITEMS[id].side !== undefined);
+/** Side `side`'s gear, in catalogue order. */
+export const gearOf = (side) => SIDE_GEAR.filter((id) => ITEMS[id].side === side);
+/** `ids` without the side gear: what anyone may carry, as the kits draw it. */
+export const commonIds = (ids) => ids.filter((id) => ITEMS[id].side === undefined);
 /** Every item owned at a level (all but the consumables), in catalogue order. */
 export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable');
 

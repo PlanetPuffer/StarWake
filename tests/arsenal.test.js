@@ -24,7 +24,7 @@ const SPEC = {
 };
 
 test("every secondary's level 1 and level 5 stats match the spec", () => {
-  assert.deepEqual([...SECONDARY_IDS].sort(), Object.keys(SPEC).sort());
+  assert.deepEqual([...SECONDARY_IDS].filter((id) => !ITEMS[id].side).sort(), Object.keys(SPEC).sort()); // side gear: tests/sidegear.test.js
   for (const [id, [l1, l5]] of Object.entries(SPEC)) {
     const a = statsFor(id, 1), b = statsFor(id, 5);
     for (const [k, v] of Object.entries(l1)) assert.equal(a[k], v, `${id} level 1 ${k}`);
@@ -62,10 +62,10 @@ test("every primary, shield and module's level 1 and level 5 stats match the spe
 });
 
 test('the id lists hold every item of their kind once, in catalogue order', () => {
-  assert.deepEqual(PRIMARY_IDS, ['pulse', 'scatter', 'rail']);
-  assert.deepEqual(SHIELD_IDS, ['standard', 'rapid', 'bulwark', 'nova']);
+  assert.deepEqual(PRIMARY_IDS, ['pulse', 'scatter', 'rail', 'beamcarbine', 'massdriver']);
+  assert.deepEqual(SHIELD_IDS, ['standard', 'rapid', 'bulwark', 'nova', 'refractor']);
   assert.deepEqual(MODULE_IDS, ['cloak', 'repair', 'overdrive', 'drone', 'flares']);
-  assert.deepEqual(SECONDARY_IDS, ['seeker', 'penetrator', 'swarm', 'lance', 'flak', 'mines', 'emp']);
+  assert.deepEqual(SECONDARY_IDS, ['seeker', 'penetrator', 'swarm', 'lance', 'flak', 'mines', 'emp', 'siegemortar']);
   for (const id of Object.keys(ITEMS)) assert.ok(typeof ITEMS[id].name === 'string' && typeof ITEMS[id].blurb === 'string', id);
 });
 
