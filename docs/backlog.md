@@ -460,3 +460,15 @@ it), and add new deferred findings here in the PR that defers them.
 - On a game build, cycling surfaces with the debug key L threw `Cannot read properties of undefined (reading
   'length')` from `pick` inside `spawnGround` while building the sim, and the next biome never loaded. It is in the
   sim, not the weather, and was not traced.
+
+## Terrain overlays, PR A (crater fields and river canyons)
+
+- `planSites` lays out every site from the one `sites` stream in turn (`layOut(site, r, …)`), so when an overlay
+  moves one site, the sites after it can be re-laid even where the overlay is far, and the run's later draws shift
+  with them. A per-site fork (`layout ${i}`) is the root fix; it re-lays every existing surface's sites once.
+- A river on a rocky, ice or desert surface has no wet shore, seabed tint or foam: `GROUND_DETAIL` gives `shore`
+  and `sea` to the ocean alone. Give those three biomes a river shore.
+- A rockfall's boulder that rolls into a river comes to rest on its water (`floor` is `surfaceAt`), not under it.
+  Only rivers put water under a rockfall, so it never showed before.
+- `tests/overlays.test.js`'s start-clearance check samples only the rings the river planner itself checks; a dense
+  check found the river's walls reach 0.22 inside START_CLEAR at worst. Check the planner on a denser ring.

@@ -1,0 +1,277 @@
+// Surface overlays: one per surface, picked by the seed, reshaping the ground itself: a crater field or a river canyon.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
+import { CRATER, OVERLAYS, RIVER, START_CLEAR, overlayReach, riverPoint } from '../src/gen/overlays.js';
+import { PAD_RADIUS, planSites } from '../src/gen/sites.js';
+import { PROP_CHUNK, createProps, fieldChunks } from '../src/gen/props.js';
+import { createSim } from '../src/sim/world.js';
+import { hashSeed } from '../src/core/rng.js';
+import { DT, controls, inRun, run } from './simkit.js';
+
+const OVERLAID = BIOMES.filter((b) => OVERLAYS[b].length > 0);
+/** The plan as it was before overlays: no overlay, and only the biome's own liquid (the lava's; a river's water is the overlay's). */
+const bare = (plan) => ({ ...plan, overlay: null, liquid: plan.biome === 'lava' ? plan.liquid : null });
+/** The first seeds from `from` whose `biome` surface has an overlay of `kind`. */
+function seedsWith(biome, kind, count, from = 1) {
+  const out = [];
+  for (let seed = from; out.length < count; seed++) if (planSurface(seed, biome).overlay?.kind === kind) out.push(seed);
+  return out;
+}
+function* grid(step, reach = SURFACE.half * 1.2) {
+  for (let x = -reach; x <= reach; x += step) for (let z = -reach; z <= reach; z += step) yield [x, z];
+}
+const ROLES = ['generator', 'flak', 'hive', 'generator', 'flak', 'battery'];
+
+test('each biome but the ocean and the city draws one overlay, the same every time, spread across its kinds', () => {
+  assert.deepEqual(OVERLAYS.ocean, []);
+  assert.deepEqual(OVERLAYS.city, []);
+  for (const biome of BIOMES) {
+    const seen = {};
+    for (let seed = 1; seed <= 200; seed++) {
+      const plan = planSurface(seed, biome);
+      assert.deepEqual(plan.overlay, planSurface(seed, biome).overlay, `${biome} seed ${seed}`);
+      const kind = plan.overlay?.kind ?? null;
+      seen[kind] = (seen[kind] ?? 0) + 1;
+    }
+    if (OVERLAYS[biome].length === 0) assert.deepEqual(seen, { null: 200 }, biome);
+    else for (const kind of OVERLAYS[biome]) assert.ok(seen[kind] >= 200 / OVERLAYS[biome].length - 30, `${biome}: ${JSON.stringify(seen)}`);
+  }
+});
+
+test("an overlay draws from its own stream: every surface's sky, ground colours, sun and wind are as before overlays", () => {
+  const parts = [];
+  for (const biome of BIOMES) for (let seed = 1; seed <= 50; seed++) {
+    const { overlay, liquid, ...rest } = planSurface(seed, biome);
+    parts.push(JSON.stringify(rest));
+  }
+  assert.equal(hashSeed(...parts), 3126683548); // these plans' hash before overlays were added
+});
+
+test('the ground is the base to the bit wherever the overlay is absent, and changed inside it', () => {
+  for (const biome of OVERLAID) for (let seed = 1; seed <= 24; seed++) {
+    const plan = planSurface(seed, biome), base = createTerrain(bare(plan)), over = createTerrain(plan);
+    let inside = 0, changed = 0;
+    for (const [x, z] of grid(53)) {
+      if (overlayReach(plan.overlay, x, z) > 0) assert.equal(over.heightAt(x, z), base.heightAt(x, z), `${biome} seed ${seed} (${x}, ${z})`);
+      else { inside++; if (over.heightAt(x, z) !== base.heightAt(x, z)) changed++; }
+    }
+    // A river's walls reach their furthest only through the highest ground, so not all of its reach is changed.
+    assert.ok(inside > 50 && changed > inside * 0.5, `${biome} seed ${seed}: ${changed} of ${inside} changed`);
+  }
+  for (const biome of ['ocean', 'city']) for (let seed = 1; seed <= 10; seed++) assert.equal(planSurface(seed, biome).overlay, null);
+});
+
+test('the start is as it was: no overlay reaches within START_CLEAR of it', () => {
+  for (const biome of OVERLAID) for (let seed = 1; seed <= 100; seed++) {
+    const { overlay } = planSurface(seed, biome);
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2;
+      for (const d of [0, START_CLEAR / 2, START_CLEAR]) assert.ok(overlayReach(overlay, Math.cos(a) * d, Math.sin(a) * d) >= 0, `${biome} seed ${seed}: ${overlay.kind} at ${d}`);
+    }
+  }
+});
+
+test('a crater field: up to 12 craters, never fewer than 5, one of them big', () => {
+  for (const biome of OVERLAID) for (let seed = 1; seed <= 1000; seed++) {
+    const { overlay } = planSurface(seed, biome);
+    if (overlay.kind !== 'craters') continue;
+    assert.ok(overlay.craters.length >= 5 && overlay.craters.length <= 12, `${biome} seed ${seed}: ${overlay.craters.length} craters`);
+    assert.ok(overlay.craters[0].radius >= CRATER.big, `${biome} seed ${seed}: no big crater`);
+  }
+});
+
+test('a crater: apart from the others, a floor sunk under the ground, a bowl and a rim in bounds', () => {
+  for (const biome of OVERLAID) for (const seed of seedsWith(biome, 'craters', 12)) {
+    const plan = planSurface(seed, biome), { craters } = plan.overlay, base = createTerrain(bare(plan)), t = createTerrain(plan);
+    const where = `${biome} seed ${seed}`;
+    for (const [i, c] of craters.entries()) {
+      assert.ok(c.radius >= CRATER.radius[0] && c.radius <= CRATER.radius[1], `${where}: radius ${c.radius}`);
+      assert.ok(c.depth >= CRATER.depth[0] * c.radius && c.depth <= CRATER.depth[1] * c.radius, `${where}: depth ${c.depth}`);
+      assert.ok(c.rim >= CRATER.rim[0] * c.radius && c.rim <= CRATER.rim[1] * c.radius, `${where}: rim ${c.rim}`);
+      for (const o of craters.slice(i + 1)) assert.ok(Math.hypot(c.x - o.x, c.z - o.z) >= (c.radius + o.radius) * (1 + CRATER.apron), `${where}: craters overlap`);
+      // Its floor lies `depth` under the ground, its rim crest `rim` over it, and nothing of it goes past those or its apron.
+      for (const s of [0, 0.5 * CRATER.floor, 0.99 * CRATER.floor]) {
+        const x = c.x + s * c.radius, z = c.z;
+        assert.ok(Math.abs(t.heightAt(x, z) - (base.heightAt(x, z) - c.depth)) < 1e-9, `${where}: the floor at ${s}`);
+      }
+      assert.ok(Math.abs(t.heightAt(c.x, c.z + c.radius) - (base.heightAt(c.x, c.z + c.radius) + c.rim)) < 1e-9, `${where}: the rim crest`);
+      for (let k = 0; k < 24; k++) for (const s of [0.1, 0.4, 0.7, 0.9, 1, 1.2, 1.45]) {
+        const a = (k / 24) * Math.PI * 2, x = c.x + Math.cos(a) * s * c.radius, z = c.z + Math.sin(a) * s * c.radius;
+        const dh = t.heightAt(x, z) - base.heightAt(x, z);
+        assert.ok(dh >= -c.depth - 1e-9 && dh <= c.rim + 1e-9, `${where}: ${dh.toFixed(1)} at ${s}`);
+      }
+      const past = (1 + CRATER.apron) * c.radius + 0.5;
+      assert.equal(t.heightAt(c.x + past, c.z), base.heightAt(c.x + past, c.z), `${where}: the ground past the apron moved`);
+    }
+  }
+});
+
+test('a river canyon crosses the whole field: a level floor, water of its depth along it, walls back to the ground', () => {
+  for (const biome of OVERLAID) for (const seed of seedsWith(biome, 'river', 12)) {
+    const plan = planSurface(seed, biome), o = plan.overlay, base = createTerrain(bare(plan)), t = createTerrain(plan);
+    const where = `${biome} seed ${seed}`;
+    assert.ok(o.half >= RIVER.half[0] && o.half <= RIVER.half[1], `${where}: half width ${o.half}`);
+    assert.ok(o.bank >= RIVER.bank[0] && o.bank <= RIVER.bank[1], `${where}: bank ${o.bank}`);
+    const depth = o.level - o.floor;
+    assert.ok(depth >= RIVER.water[0] && depth <= RIVER.water[1], `${where}: water ${depth.toFixed(1)} deep`);
+    assert.deepEqual(plan.liquid, biome === 'lava' ? { kind: 'lava', level: o.level } : { kind: 'water', level: o.level }, where);
+    let crossing = 0;
+    for (let u = -2400; u <= 2400; u += 40) {
+      const [x, z] = riverPoint(o, u);
+      if (Math.max(Math.abs(x), Math.abs(z)) <= SURFACE.half) crossing++;
+      assert.ok(t.heightAt(x, z) <= Math.max(o.floor, base.heightAt(x, z)) + 1e-9 && t.heightAt(x, z) >= Math.min(o.floor, base.heightAt(x, z)) - 1e-9, `${where}: the floor at ${u}`);
+      if (base.heightAt(x, z) >= o.floor) assert.equal(t.heightAt(x, z), o.floor, `${where}: the floor is not level at ${u}`);
+      assert.ok(t.liquidAt(x, z), `${where}: dry along the river at ${u}`);
+      // Across it (off the centreline in the river's own frame, where its width is measured along the normal, so
+      // at least as wide as across): wet over its floor, never over the ground, and the ground again past its reach.
+      const leaning = 1 / Math.cos(Math.atan(RIVER.slope)); // the most an offset across exceeds its distance along the normal
+      for (const side of [-1, 1]) {
+        for (let d = 0; d <= o.half * 0.95; d += 5) assert.ok(t.liquidAt(...riverPoint(o, u, d * side)), `${where}: dry ${d} across at ${u}`);
+        for (let d = 0; d <= o.reach * leaning; d += 15) {
+          const [px, pz] = riverPoint(o, u, d * side);
+          assert.ok(t.heightAt(px, pz) <= base.heightAt(px, pz) + 1e-9, `${where}: the canyon raised the ground`);
+        }
+        const [px, pz] = riverPoint(o, u, (o.reach * leaning + 1) * side);
+        assert.equal(t.heightAt(px, pz), base.heightAt(px, pz), `${where}: the ground past the canyon moved`);
+      }
+    }
+    assert.ok(crossing >= 40, `${where}: the river crosses only ${crossing * 40} of the field`);
+  }
+});
+
+test("a river's water lies only in its canyon: everywhere the overlay is absent the ground stays dry", () => {
+  for (const biome of ['rocky', 'ice', 'desert']) for (const seed of seedsWith(biome, 'river', 10)) {
+    const plan = planSurface(seed, biome), t = createTerrain(plan);
+    for (const [x, z] of grid(37)) if (overlayReach(plan.overlay, x, z) > 0) assert.equal(t.liquidAt(x, z), null, `${biome} seed ${seed} (${x}, ${z})`);
+  }
+});
+
+// Sites share one stream for their layouts, so a site the overlay moves can move or re-lay the ones after it: what
+// holds is that a surface whose sites the overlay reaches none of keeps every one exactly, and none loses a site.
+test('sites stand exactly as they did when the overlay reaches none of them, and never fewer', () => {
+  const opts = { roles: ROLES, sector: 6, start: { x: 0, z: 0 } };
+  const SAMPLED = PAD_RADIUS + 60; // a site judges its ground out to its pad's edge, and its approach 150 out
+  let untouched = 0, moved = 0;
+  for (const biome of OVERLAID) for (let seed = 1; seed <= 10; seed++) {
+    const plan = planSurface(seed, biome);
+    const before = planSites(createTerrain(bare(plan)), seed, opts), after = planSites(createTerrain(plan), seed, opts);
+    const where = `${biome} seed ${seed}`;
+    assert.equal(after.length, before.length, `${where}: lost a site`);
+    assert.equal(after.flatMap((s) => s.targets).length, before.flatMap((s) => s.targets).length, `${where}: lost a target`);
+    const touched = [...before, ...after].some((s) => overlayReach(plan.overlay, s.x, s.z) < SAMPLED);
+    if (touched) { moved++; continue; }
+    untouched++;
+    assert.deepEqual(after, before, `${where}: a site moved with the overlay nowhere near it`);
+  }
+  assert.ok(untouched >= 10 && moved >= 1, `${untouched} untouched, ${moved} moved`);
+});
+
+test('on an overlaid surface every site pad stays level, dry and open to the sky', () => {
+  for (const biome of OVERLAID) for (let seed = 1; seed <= 16; seed++) {
+    const plan = planSurface(seed, biome), raw = createTerrain(plan);
+    const sites = planSites(raw, seed, { roles: ROLES, sector: 6, start: { x: 0, z: 0 } });
+    const t = createTerrain(plan, sites.map((s) => s.pad));
+    assert.equal(sites.length, 3, `${biome} seed ${seed}`);
+    for (const s of sites) {
+      const where = `${biome} seed ${seed} site at (${s.x.toFixed(0)}, ${s.z.toFixed(0)})`;
+      for (let i = 0; i <= 10; i++) for (let k = 0; k < (i ? 48 : 1); k++) {
+        const a = ((k + 0.5) / 48) * Math.PI * 2, r = (PAD_RADIUS * i) / 10, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
+        assert.equal(t.heightAt(x, z), s.pad.level, `${where}: not level`);
+        assert.equal(t.liquidAt(x, z), null, `${where}: wet`);
+      }
+      assert.ok(s.pad.level < t.ceiling - 400, `${where}: the pad is near the ceiling`);
+      // Its open approach: the way out is no wall, the ground 150 out along it within a crater's depth and rim of the pad.
+      const out = t.surfaceAt(s.x + Math.cos(s.approach) * 150, s.z + Math.sin(s.approach) * 150);
+      assert.ok(out - s.pad.level < CRATER.radius[1] * (CRATER.depth[1] + CRATER.rim[1]), `${where}: walled in, ${(out - s.pad.level).toFixed(0)} up its approach`);
+    }
+  }
+});
+
+test('formations stand exactly as they did where the overlay leaves their ground alone; on overlaid ground every piece stands on it', () => {
+  // A chunk's formation is judged against its rivals' two chunks out, each sampling its ground some 250 past its spot.
+  const SAMPLED = 2.5 * PROP_CHUNK * Math.SQRT2 + 300;
+  const n = new Vector3();
+  let same = 0;
+  for (const biome of OVERLAID) for (let seed = 1; seed <= 8; seed++) {
+    const plan = planSurface(seed, biome), raw = createTerrain(bare(plan)), t = createTerrain(plan);
+    const before = createProps(raw, seed, []), after = createProps(t, seed, []);
+    for (const [i, j] of fieldChunks(SURFACE.half)) {
+      const pieces = after.big(i, j), where = `${biome} seed ${seed} chunk (${i}, ${j})`;
+      if (overlayReach(plan.overlay, (i + 0.5) * PROP_CHUNK, (j + 0.5) * PROP_CHUNK) > SAMPLED) {
+        assert.deepEqual(pieces, before.big(i, j), where);
+        same++;
+      }
+      for (const p of pieces) {
+        if (!p.wet) assert.equal(t.liquidAt(p.x, p.z), null, `${where}: a ${p.kind} in the liquid`);
+        assert.ok(p.y <= t.heightAt(p.x, p.z) + 1e-9, `${where}: a ${p.kind} floats`);
+        if (!p.wet) assert.ok(t.normalAt(p.x, p.z, n).y >= p.minUp - 1e-9, `${where}: a ${p.kind} on a slope`);
+      }
+    }
+  }
+  assert.ok(same > 200, `only ${same} chunks out of the overlays' reach`);
+});
+
+test("in a run on an overlaid surface every target stands on dry, level ground, as many as without it", () => {
+  const n = new Vector3();
+  for (const biome of OVERLAID) for (const kind of ['craters', 'river']) for (const seed of seedsWith(biome, kind, 2)) {
+    const sim = inRun(biome, 7, seed), where = `${biome} ${kind} seed ${seed}`;
+    const targets = sim.enemies.filter((e) => e.alive && e.objective);
+    assert.equal(targets.length, 6, where);
+    for (const e of targets) {
+      const p = e.flight.position;
+      assert.equal(sim.terrain.liquidAt(p.x, p.z), null, `${where}: a target in the liquid`);
+      assert.ok(sim.terrain.normalAt(p.x, p.z, n).y >= 0.85, `${where}: a target on a slope`);
+    }
+  }
+});
+
+test("the sim flies over the overlay's ground: it is the height it collides with and scores low flight over", () => {
+  const seed = seedsWith('rocky', 'craters', 1)[0];
+  const sim = createSim({ seed, surface: { biome: 'rocky' } });
+  sim.invincible = true;
+  sim.obstacleGrid.clear(); // the props a crater floor may hold, out of the way
+  const c = sim.terrain.plan.overlay.craters[0], base = createTerrain(bare(sim.terrain.plan));
+  const floor = sim.terrain.surfaceAt(c.x, c.z);
+  assert.ok(base.heightAt(c.x, c.z) - floor > 25, 'the crater is too shallow to tell');
+  // Held just under the crater's floor, the ship is lifted onto it; low over the floor it flies low.
+  const f = sim.player.flight;
+  f.position.set(c.x, floor + 1, c.z);
+  f.velocity.set(0, -5, 0);
+  sim.step(DT, controls(sim));
+  assert.ok(f.position.y >= floor + sim.player.radius * 0.8 - 0.2 && f.position.y < floor + sim.player.radius + 2, `lifted to ${(f.position.y - floor).toFixed(1)} over the floor`);
+  const along = (k) => () => {
+    f.position.set(c.x, sim.terrain.surfaceAt(c.x, c.z) + 25, c.z);
+    f.velocity.set(0.9 * sim.playerParams.maxSpeed, 0, 0);
+    f.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2);
+    f.throttle = 1;
+    return controls(sim);
+  };
+  const events = run(sim, 1.2, along());
+  assert.ok(events.some((e) => e.type === 'lowFlight' && e.on), 'not low over the crater floor');
+  // And over the ground the base had there, with the crater under it, it is high in the air: nothing to meet.
+  f.position.set(c.x, base.heightAt(c.x, c.z) + 1, c.z);
+  f.velocity.set(0, 0, 0);
+  sim.step(DT, controls(sim));
+  assert.ok(Math.abs(f.position.y - (base.heightAt(c.x, c.z) + 1)) < 1, 'it met ground the crater took away');
+});
+
+test('an overlay costs a height sample little, in every biome, the cheaper ice and lava noise included', () => {
+  const time = (t) => {
+    let best = Infinity;
+    for (let rep = 0; rep < 5; rep++) {
+      const t0 = performance.now();
+      let sum = 0;
+      for (let k = 0; k < 40000; k++) sum += t.heightAt(((k * 97) % 4000) - 2000, ((k * 61) % 4000) - 2000);
+      best = Math.min(best, performance.now() - t0);
+      if (!Number.isFinite(sum)) throw new Error('not finite');
+    }
+    return best;
+  };
+  for (const biome of OVERLAID) for (const kind of ['craters', 'river']) {
+    const plan = planSurface(seedsWith(biome, kind, 1)[0], biome);
+    const base = time(createTerrain(bare(plan))), over = time(createTerrain(plan));
+    assert.ok(over < base * 1.3, `${biome} ${kind}: ${over.toFixed(1)} ms against ${base.toFixed(1)} ms`);
+  }
+});

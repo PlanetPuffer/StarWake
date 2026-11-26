@@ -226,11 +226,113 @@ solid. It pays nothing: it is a place, not a target.
 
 - **Overlays:** one per surface, picked by the seed, changing the terrain itself: a crater field, a river canyon
   cut through the field, overgrowth spreading over the ground, ruins in the open. It makes two rocky surfaces
-  different places at the largest scale.
+  different places at the largest scale. Designed in "Built later: overlays" below.
 - **Weather:** particles in the air near the camera per biome: dust, snow, embers, sea spray. Cheap, and it sells
   speed.
 
 Each gets its own short design when its turn comes.
+
+### Built later: overlays
+
+Approved by the user on 2026-11-25 to build. Every call in this section is my own unless it says otherwise.
+
+**What an overlay is.** One per surface, picked by the seed: a large shape that changes the ground itself, laid
+over the biome's noise before anything is placed on it. It lives in a new `src/gen/overlays.js`; the surface's
+plan carries it (`plan.overlay`), and `createTerrain` folds it into the one height function every consumer shares.
+
+**Which biomes get which.** PR A builds the two that reshape the height field; PR B adds the two that stand on it.
+
+| Biome  | PR A                   | PR B adds               |
+|--------|------------------------|-------------------------|
+| rocky  | crater field, river    | overgrowth, ruins       |
+| ice    | crater field, river    | ruins                   |
+| desert | crater field, river    | ruins                   |
+| lava   | crater field, river    | none                    |
+| ocean  | none                   | overgrowth, ruins       |
+| city   | none, ever             | none, ever              |
+
+- **Ocean: none in PR A.** The sea already cuts its ground into islands: a crater field or a canyon would mostly
+  vanish under the water, and the islands are too small to hold either. The ocean's own come in PR B: overgrowth
+  on its islands and ruins in its shallows.
+- **City: none, ever.** Its ground is its districts' plots and avenues (see districts.js and city.js), levelled
+  and paved; a crater or a canyon would cut through domes and streets, and ruins are what a city already is.
+- **Lava: no PR B kind.** Nothing grows on it, and its derelict rig is already its ruin.
+- **Ice, desert: no overgrowth.** Nothing to grow on.
+
+**How the seed picks.** `planOverlay(seed, biome)` draws from `createRng(seed).fork('overlay')`, a new stream, so
+no existing stream shifts: the sky, palette, sun and wind (`surface`), the noise (`terrain`), the sites, props,
+hazards and landmark all draw as before. The kind is an even pick of the biome's list, then the kind's parameters
+from the same stream. When PR B lengthens a list, a seed's pick changes; nothing stores a pick, so that is fine.
+
+**The crater field.** A field of radius 650–950, its centre 450–900 from the start (so it keeps inside the
+arena), holding up to 12 craters: 7–12 are drawn, and one that finds no room in the field is left out (never
+fewer than 5 over the first thousand seeds). The first is big (radius 150–220), the rest mostly small (30–140,
+skewed small). A crater's profile, by `t` its distance over its radius: a floor `depth` (0.18–0.28 of its radius)
+under the ground out to 0.3, keeping the ground's own gentle relief; a bowl
+rising to a rim crest `rim` (0.05–0.09 of its radius) over the ground at 1; an apron falling back to the ground by
+1.5. Craters are kept apart by their aprons, so each point is in at most one, and its depth and rim are bounded.
+The profile is added to the ground, so a crater on a slope tilts with it, as real ones do. On lava a deep crater
+dips under the lava's level and fills with it.
+
+**The river canyon.** A winding band crossing the whole field: a centreline along a seed-drawn direction, offset
+from the start, meandering by two sine waves (amplitudes 120–250 and 30–60, wavelengths of some 2500–3800 and
+950–1400), never much more than 45° off its direction. Across it: a flat floor 25–45 either side of the centreline at a
+fixed `floor` level, then walls rising back to the ground over `bank` (90–140) plus 0.35 of their height, so a
+wall through a high ridge is wider and on average never steeper than about 2.9 rise over run, while one through a
+plain is a short bank. Its water is the surface's liquid:
+- **rocky, ice, desert** have none of their own, so a river brings water: `plan.liquid` becomes water at a level
+  just under the lowest the biome's noise can reach (its `low`), and the floor 8–16 under that. The water is the
+  same plane at the level an ocean's is, flown over the same way, and since no ground but the river's floor is
+  lower, only the river is wet. It has no wet shore, seabed tint or foam yet: the ground detail table gives those
+  to the ocean alone (backlog).
+- **lava** has its lava: the floor goes 8–16 under the lava's level, and the canyon fills with a lava river.
+
+The canyon only lowers the ground (it never raises a low under its floor).
+
+**How it combines.** `height = pads(overlay(noise))`. The overlay works on the biome's noise and its own canyon or
+crevasses: a crater on a canyon's floor is a crater in the canyon; the river cuts through the base canyon. The
+pads come last, so a site levels whatever ground it stands on, overlay and all.
+
+**Keeping what depends on the ground working.** Every consumer already samples the one terrain object
+(`heightAt`, `surfaceAt`, `liquidAt`, `normalAt`), so all of them see the overlay alike, and nothing else changes:
+- **Sites** are planned on the overlaid ground as on any other: a crater's rim or a canyon's wall is too steep for
+  a pad, so they stand round them, or on a big crater's floor where it is flat enough. Their pads stay level
+  because pads are applied after the overlay.
+- **The start stays as it was.** No overlay reaches within 300 of it, so the arrival, the start's height and a
+  bare sim's centre pad are unchanged.
+- **Ground targets, formations, props, hazards, the landmark** judge their ground through the terrain as they
+  do now: dry, level enough, the right depth. A vent stays off the lava river. A rockfall still falls where the
+  ground was already a cliff; the canyon's walls, kept under about 2.8 rise over run, seldom pass its 3.
+- **Low flight, collision, AI terrain-follow, bolts meeting the ground** all read `surfaceAt`, so a ship skims
+  the river's water and dives into a crater on the same height the view draws.
+- **The ground view and detail shader** read heights per vertex and the liquid's level as uniforms, so a canyon's
+  walls take the steep colour and strata.
+- **Determinism.** Where the overlay is absent the height is the base's to the bit. A formation whose ground the
+  overlay does not reach stands exactly where it did. Sites stand exactly as they did when the overlay reaches
+  none of them. When it moves one, the sites after it may move or be laid out differently even where the overlay
+  is far, because every site's layout draws from the one `sites` stream in turn (and the run's later draws with
+  them). A per-site stream is the root fix, but it would re-lay every existing surface's sites, so it waits
+  (backlog). Tests over many seeds prove what holds.
+
+**Cost.** The shapes are drawn once with the plan (some 50 µs). A height sample, which the sim takes every frame
+(collision, terrain-follow, shots meeting the ground), pays one distance check past the overlay: the craters'
+bounding circle, or the river's meander band, outside which it skips the meander's sines. Measured over 80,000
+samples, an overlaid sample costs 0.95–1.10 of the base's with craters and 1.15–1.19 with a river; a test holds it
+under 1.3 in every biome.
+
+**PR B: overgrowth and ruins (planned, not built).** These two stand on the ground rather than reshape it, so
+they go in through props, not the height function:
+- **Overgrowth:** a region (a noise mask, some 600–1000 across) where the small scatter thickens many times over
+  and switches to growth kinds (moss mounds, fern clumps, vines on formations), and the ground shader tints the
+  ground green under it. The mask is one more input to `createProps` and a uniform; no height change, so no
+  consumer's ground moves.
+- **Ruins:** a field of broken walls, columns and a toppled tower in the open (one cluster 400–700 across, 15–30
+  pieces), built as cover (`hp: Infinity`) in the obstacle grid like a site's walls, on small pads of their own
+  so they stand level. They keep clear of sites, the start and the landmark as the landmark does, and enter the
+  clearings so props and vents keep off them. Ocean ruins stand in the shallows, half drowned.
+- Both draw from the same `overlay` stream (the pick, then their parameters), so PR B shifts no existing stream
+  either. Tests as in PR A: the pick is spread and deterministic, nothing placed moves where the overlay is
+  absent, every ruin piece is solid and stands on its ground, the pilot still clears a planet sector.
 
 ## How it would be built (each PR leaves something playable)
 

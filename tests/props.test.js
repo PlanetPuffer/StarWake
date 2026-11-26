@@ -206,7 +206,7 @@ test('no enemy spawns inside a big prop', () => {
     const sim = surface(biome);
     sim.invincible = true;
     const spheres = sim.props.flatMap((p) => p.spheres).map((s) => ({ c: v3(s.pos), r: s.radius }));
-    const tall = sim.props.filter((p) => p.height > 80 && Math.hypot(p.x, p.z) < 1500).slice(0, 8);
+    const tall = sim.props.filter((p) => p.height > 80 && Math.hypot(p.x, p.z) < 1600).slice(0, 8); // 1600: rocky seed 7's river took one
     let spawns = 0, lurks = 0;
     for (const p of tall) {
       const toward = new Vector3(-p.x, 0, -p.z).normalize(), f = sim.player.flight;

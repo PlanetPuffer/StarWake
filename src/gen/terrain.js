@@ -3,6 +3,7 @@
 // camera past the edge still has ground under it.
 import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
+import { overlaid, planOverlay } from './overlays.js';
 
 export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city'];
 /** The wild biomes: every one but the city, whose ground is built on (see city.js) and which is only ever a descent planet. */
@@ -12,28 +13,29 @@ export const WILDS = BIOMES.filter((b) => b !== 'city');
 export const SURFACE = Object.freeze({ half: 2000, ceiling: 900, fog: [450, 1600] });
 
 // Per biome: the ground's mean height (the ceiling's base), its colours (low, high, steep) to pick from, its skies
-// ([zenith, horizon]), and its liquid ({ kind, level } or null).
+// ([zenith, horizon]), and its liquid ({ kind, level } or null); and for a biome with overlays (see overlays.js), the
+// least and most its noise (SHAPES below) can reach: fbm3 stays in [-1, 1], so each is its formula's at the extremes.
 const BIOME = {
   rocky: {
-    mean: 120,
+    mean: 120, low: -100, high: 370,
     ground: [[0x6b5a48, 0xa89478, 0x4a4038], [0x7a5238, 0xc49a6c, 0x553424], [0x5f6656, 0x9a9e88, 0x3c4038]],
     skies: [[0x3d6fb0, 0xa9c3d9], [0x4a6a9a, 0xc4c8c8], [0x35609e, 0xb0c8d8]],
     liquid: null,
   },
   ice: {
-    mean: 30,
+    mean: 30, low: -85, high: 75,
     ground: [[0xc8dcea, 0xf2f8fc, 0x6f8fae], [0xd6e4e8, 0xffffff, 0x7a98a0], [0xc0cff0, 0xeef2ff, 0x6070a8]],
     skies: [[0x5d86b8, 0xd6e6f0], [0x6a7fa8, 0xe2e8f0]],
     liquid: null,
   },
   desert: {
-    mean: 30,
+    mean: 30, low: 10, high: 213,
     ground: [[0xc8995a, 0xe8c890, 0x8a5a34], [0xd2a070, 0xf0d0a0, 0x9a5a3a], [0xb88a60, 0xe0c098, 0x7a5040]],
     skies: [[0x4f7fb8, 0xe6d2b0], [0x6a80a8, 0xf0dcc0], [0x5878a8, 0xe8c8a0]],
     liquid: null,
   },
   lava: {
-    mean: 30,
+    mean: 30, low: -45, high: 90,
     ground: [[0x2e2420, 0x5a463c, 0x161010], [0x262224, 0x4a4248, 0x121014]],
     skies: [[0x2a1410, 0x8a3a1c], [0x24100c, 0x9a4a24]],
     liquid: { kind: 'lava', level: 12 },
@@ -65,7 +67,8 @@ export const groundPalettes = (biome) => BIOME[biome].ground;
 
 /**
  * The surface for `seed` and `biome`: its sky, ground colours (palette `ground` of the biome's, matching the planet
- * seen from space, or the seed's pick), liquid and sun.
+ * seen from space, or the seed's pick), liquid, sun and overlay (see overlays.js; null for none). A river brings
+ * its water to a biome with no liquid of its own.
  */
 export function planSurface(seed, biome, ground = null) {
   const kind = BIOME[biome];
@@ -74,17 +77,21 @@ export function planSurface(seed, biome, ground = null) {
   const [zenith, horizon] = r.pick(kind.skies);
   const picked = r.pick(kind.ground); // drawn either way, so the sun and wind are the same for every palette
   const colors = (ground === null ? picked : kind.ground[ground]).slice();
+  const overlay = planOverlay(seed, biome, { ground: { low: kind.low, high: kind.high }, liquid: kind.liquid });
+  const river = overlay?.kind === 'river' ? { kind: 'water', level: overlay.level } : null;
   return {
     seed, biome, sky: { zenith, horizon }, ground: colors,
-    liquid: kind.liquid ? { ...kind.liquid } : null,
+    liquid: kind.liquid ? { ...kind.liquid } : river,
     sunElevation: r.range(25, 60) * DEG, sunAzimuth: r.range(0, 360) * DEG, wind: r.range(0, 360) * DEG,
+    overlay,
   };
 }
 
 /**
  * The heightfield for a plan (see planSurface): heights, the surface over them, normals, the liquid, the ceiling.
- * Each of `pads` ({ x, z, radius, rim, level }, kept as `pads`) levels the ground: flat at `level` out to `radius`,
- * blending back to the ground over the `rim` past it.
+ * The height is the biome's noise, the plan's overlay laid over it, then the pads: each of `pads` ({ x, z, radius,
+ * rim, level }, kept as `pads`) levels the ground: flat at `level` out to `radius`, blending back to the ground over
+ * the `rim` past it.
  */
 export function createTerrain(plan, pads = []) {
   const r = createRng(plan.seed).fork('terrain');
@@ -126,7 +133,7 @@ export function createTerrain(plan, pads = []) {
     },
   };
 
-  const shape = SHAPES[plan.biome];
+  const shape = plan.overlay ? overlaid(plan.overlay, SHAPES[plan.biome]) : SHAPES[plan.biome];
   const heightAt = pads.length === 0 ? shape : (x, z) => {
     let h = shape(x, z);
     for (const p of pads) {
