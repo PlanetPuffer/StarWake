@@ -465,7 +465,7 @@ function openHangar() {
 /** Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks). */
 function launch() {
   dock.close();
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship);
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side);
   buildSector();
   play();
 }

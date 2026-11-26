@@ -4,6 +4,7 @@ import { scoreText, signedText } from './hud.js';
 import { MODULE_KEYS, NEXT_KEY, USE_KEY } from '../input/input.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
 import { SHIPS } from '../sim/progress.js';
+import { SIDES } from '../sim/sides.js';
 
 const keyName = (code) => code.slice(3);
 
@@ -21,7 +22,8 @@ export function controlKeys() {
 
 /**
  * The run summary's rows, label and value, in the order the screen lists them: the credits are the net, what the run
- * earned less what the warp shop was paid, so they may be below 0; last, the mastery it earned its ship, if any.
+ * earned less what the warp shop was paid, so they may be below 0; last, the mastery it earned its ship and the
+ * standing it earned its side, if any.
  */
 export function summaryRows(s) {
   const rows = [
@@ -40,6 +42,8 @@ export function summaryRows(s) {
   if (s.assisted) rows.push(['Assisted run', 'no best score']);
   const m = s.mastery;
   if (m) rows.push([`Mastery · ${SHIPS[m.ship].name}`, `+${m.gained} · ${m.reached ? `rank ${m.rank} reached` : `${m.points} points`}`]);
+  const st = s.standing;
+  if (st) rows.push([`Standing · ${SIDES[st.side].name}`, `+${st.gained} · ${st.reached ? `rank ${st.rank} reached` : `${st.points} points`}`]);
   return rows;
 }
 

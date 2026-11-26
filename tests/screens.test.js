@@ -14,6 +14,14 @@ test('the run summary ends with the mastery the run earned its ship, and a rank 
   assert.deepEqual(line(null), ['From chips', '+20'], 'none earned: no line');
 });
 
+test('the run summary ends with the standing the run earned its side, after the mastery', () => {
+  const mastery = { ship: 'wayfarer', gained: 2, points: 11, rank: 1, reached: true };
+  const rows = (standing) => summaryRows(summary({ mastery, standing })).slice(-2);
+  assert.deepEqual(rows({ side: 'compact', gained: 2, points: 30, rank: 2, reached: true }), [['Mastery · Wayfarer', '+2 · rank 1 reached'], ['Standing · Meridian Compact', '+2 · rank 2 reached']]);
+  assert.deepEqual(rows({ side: 'hegemony', gained: 3, points: 13, rank: 1, reached: false })[1], ['Standing · Corvane Hegemony', '+3 · 13 points']);
+  assert.deepEqual(rows(null)[1], ['Mastery · Wayfarer', '+2 · rank 1 reached'], 'none earned: no line');
+});
+
 test("the controls list names the secondary and module keys of every slot a ship has, and the consumables' keys", () => {
   assert.deepEqual(controlKeys(), { secondaries: '1 / 2 / 3 / 4 · wheel', modules: 'Q / E / C', consumables: 'F / R' });
 });
