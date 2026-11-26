@@ -715,6 +715,12 @@ it), and add new deferred findings here in the PR that defers them.
 - A ridden NPC host boosts to shake its leech (world step); a role whose boost is empty cannot, and waits to be shot
   off. Flares are your side's only cure for one on a rival: your wing does not shoot a leech off another ship.
 - The latch events carry `you` but not the host's id; the rider PR may want the host for its own HUD.
+- **Pre-existing, found here: the surface pull-up (ai.js `pullUp`) misses some sheer mesa and mountain walls.** Over
+  32 whole fights (desert and rocky, seeds 1–8, nebula and wrecks, sector 7, the player hugging the ground) main loses
+  5 ships to the ground (darts, shielders, a strafer, a frigate) and this branch 6 (a veilwing among them): a flier
+  diving at a low player meets a wall too steep to turn from in its 2 s look-ahead. tests/surfacefight.test.js pins two
+  of those fights; this PR's seed drift sent a veilwing into a mesa in desert seed 2, so that case was re-pinned to
+  seed 3 (clean on both). The fix belongs in the pull-up (look further ahead for walls, or climb sooner when diving).
 - Adjacent cleanup: ai.js `visible` and `goalOf` each restate `preyShip`'s rule ("its side quarry, else you if it may
   come for you"); they could call it.
 - Untested here: the freighter as a leech's host, and a leech on a host that leaves the arena.
