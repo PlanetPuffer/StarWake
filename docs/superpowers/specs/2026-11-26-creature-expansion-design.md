@@ -220,3 +220,55 @@ Semver: minor each.
 - *(Not done)* **The browser check and the frame rate.** Neither the look in a browser nor the before/after frame
   rate on a surface at default quality could be measured: the Browser pane was hidden, so the page was throttled and
   drew no frames. The owner checks both on the bench build (see docs/backlog.md).
+
+## Built: PR 7 (§7 for the spore, the mimic, the barbshell and the jelly)
+
+Built ahead of PRs 1 to 6, on sides PR 2 alone. Numbers as above unless named here.
+
+- **The root change** (`ai.js`). `PREY_ROLES` (spore, mimic, barbshell, jelly) are the creatures that hunt, and
+  `hunts(ship)` is one of them that is not fenced. A hunting creature takes a quarry, its prey, through the raiders'
+  own `pickQuarry` and `stepQuarry`: the nearest ship of a side hostile to the Bloom, you counted at `QUARRY_YOU` of
+  your distance while your side is hostile, re-picked every 1.5 s and at once when its prey dies. PR 8 adds the
+  leech, the needlefin and the veilwing to `PREY_ROLES` and makes their effects land on any prey.
+- *(My call)* **With no prey a ship never falls back on you unless you are hostile to it.** `quarry`, `visible` and
+  the pull-up's goal fell back on you whenever a ship had no quarry; now only while your side is hostile to the
+  ship's, else it rests at the start point (as every enemy does once you are dead) and sees no one. Nothing changes
+  for a raider (you are always hostile to it); flying for the Bloom no creature ever comes at you, fires, pulses or
+  springs. Tested with the player's side set to the Bloom in the sim, as the Bloom has no refit or paint yet.
+- **The effects** (`world.js`, the creatures' own code), each through the paths yours take (`hurt`, with the creature
+  as the source, so a wingman knows who hit it):
+  - Spore: homes on its prey (`seek` flies at `quarry`) and pops on it.
+  - Mimic: wakes when any ship it would hunt comes within 130 (`preyFor`: the ships its side's fire hurts), circles
+    and lunges at its prey, and its bite shoves and hurts it.
+  - Barbshell: drifts at, turns its mouth on and sees its prey, and its volley is aimed and fanned across its prey's
+    path. Its barbs already hurt every foe of the Bloom (sides PR 2).
+  - Jelly: drifts after its prey and pulses when its prey is in reach. Its ring carries its side and hurts every ship
+    of a side hostile to the Bloom that its shell passes, each once (`hits`), shoving those that fly free.
+  - A kill by any of them is no one's: it pays nothing (no score, kill, combo, drop or bounty), as any NPC kill.
+- *(My call)* **Who keeps "stays on you":** bosses, the machines and every role not in `PREY_ROLES`; and a fenced
+  creature (the Ovarch's spores, a ground hive's or egg sac's spores): it takes no prey, so its spores pop only on
+  you as before. A shock ring from anything but a hunting creature (the Ringfort's core, the Ironmaw's shock
+  machines, a pulse drone) still hurts only you. Creature bosses and their adds are untouched.
+- *(My call)* **The decoy does not draw a hunting creature** (it never did); only the raider quarry roles.
+- **The harness** (`tests/curvekit.js`). `rivalsIn` now counts the raiders beside a ship as well as the Bloom's (each
+  by its share of the wave's toughness), and `onYou` takes a hunting creature's threat on you at
+  `1 / (1 + QUARRY_YOU × raiders beside it)`, as a quarry role's is with the Bloom's. *(My call)* The jelly is
+  taken whole (`AREA`): its ring hurts every hostile ship it reaches, you among them, so its prey only moves it, and
+  the raiders it drifts after are the ones about you. Creature damage to raiders shortens no raider's life in the
+  model, as rival damage did not in PR 2 (rivals must not carry you).
+- **What moved**, sector 12 (attrition, kill time, gunned), before → after:
+  - unaligned vs Compact 1.29×, 1.72×, 0.96× → 1.28×, 1.72×, 0.95×;
+  - unaligned vs Hegemony 1.47×, 1.96×, 1.10× → 1.45×, 1.96×, 1.08×;
+  - Compact vs Hegemony 1.26×, 1.87×, 0.94× → 1.23×, 1.87×, 0.91×;
+  - Hegemony vs Compact 1.38×, 1.72×, 1.02× → 1.37×, 1.72×, 1.02×;
+  - the Compact with the refractor on the pulse, gunned 0.934× → 0.910× (the floor 0.9×);
+  - refit parity against the rogues: Compact ×1.113 → ×1.120, Hegemony ×1.097 → ×1.096; gear parity unchanged.
+  - Taking the jelly's threat split as the others' would have put the Compact vs Hegemony gunned floor at 0.898× and
+    the refractor's at 0.894×, under the owner's 0.9×.
+- **A band loosened, for the owner's decision: "the mix earns its place" from 4% to 2.5%.** The creatures the late
+  mix shift adds are now drawn off you by the raiders, as they already drew raiders off; sector 12's shift measured
+  2.96% (4.8% before this PR). §7 leaves no number of its own that could hold it (a creature preferring you more,
+  counting you at 0.1 of your distance, with the jelly split, still left it at 3.8%), and holding 4% needs the difficulty curve's mix shift retuned
+  (`CREATURE_STEP`, `CREATURE_TOP` in `run.js`), which changes every late sector's waves, is pinned by the curve's
+  own design and tests, and sits in the wave planning sides PR 3 is changing in parallel. Every other band holds
+  unchanged. In docs/backlog.md.

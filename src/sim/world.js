@@ -3998,7 +3998,7 @@ export function createSim({
    * The ships creature `e` would hunt (see ai.js hunts), as its side's fire hurts them (see foesOf); one that does not
    * hunt (a fenced one, a creature not yet hunting) has only you.
    */
-  const huntable = (e) => (hunts(e) ? foesOf('enemy', e.side) : player.alive ? [player] : []);
+  const preyFor = (e) => (hunts(e) ? foesOf('enemy', e.side) : player.alive ? [player] : []);
 
   /**
    * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on their prey
@@ -4047,7 +4047,7 @@ export function createSim({
         const prey = preyOf(e);
         if (e.hidden) {
           e.ai.timer -= dt;
-          if (e.ai.timer <= 0 || huntable(e).some((s) => e.flight.position.distanceTo(s.flight.position) < MIMIC_WAKE)) wake(e);
+          if (e.ai.timer <= 0 || preyFor(e).some((s) => e.flight.position.distanceTo(s.flight.position) < MIMIC_WAKE)) wake(e);
         } else if (e.ai.mode === 'lunge' && touching(prey, BITE_GAP)) {
           e.ai.mode = 'circle';
           e.ai.timer = MIMIC_GAP;

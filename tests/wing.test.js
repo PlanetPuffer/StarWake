@@ -648,7 +648,7 @@ test('an enemy keeps its quarry for 1.5 s, and turns on a wingman when you cloak
 });
 
 test('the other roles stay on you, a wingman beside them or not', () => {
-  for (const role of ['sniper', 'minelayer', 'shielder', 'leech', 'jelly']) {
+  for (const role of ['sniper', 'minelayer', 'shielder', 'leech']) { // the jelly now hunts (see creaturehunt.test.js)
     const { sim, w, e } = hunted(role, [0, 0, -300], [0, 0, -290]);
     run(sim, 1, keep(sim, w, [0, 0, -290]));
     assert.equal(e.ai.quarry ?? null, null, role);

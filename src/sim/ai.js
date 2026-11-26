@@ -649,8 +649,8 @@ export function target(sim) {
 const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often…
 export const QUARRY_YOU = 0.6; // …counting your distance as this much of it, so it prefers you
 /**
- * The roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry): the rest stay on you,
- * their mechanics built around your ship.
+ * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
+ * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
 export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
 /**
@@ -665,7 +665,8 @@ export const hunts = (ship) => PREY_ROLES.includes(ship.role) && !ship.fenced;
 const takesQuarry = (ship) => QUARRY_ROLES.includes(ship.role) || hunts(ship);
 
 /**
- * What, other than you, `ship` goes for: a live decoy within its reach, for a role that takes a quarry, whatever else
+ * What, other than you, `ship` goes for: a live decoy within its reach, for a raider role that takes a quarry (a hunting
+ * creature is not drawn by it), whatever else
  * is near (an override, not a rival in the pick: the pick and a raid's hold run on beneath it, so all comes back as it
  * was once the decoy ends or `ship` leaves its reach); else the ship its quarry is (a wingman, the distress call's
  * freighter, a rival), while that lives and shows. Null when it goes for you or has no quarry.

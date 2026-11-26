@@ -3,14 +3,15 @@
 // planWaves, difficulty, ROLE_STATS, bossParts and ITEMS; the threat table below is the model's own, worked out from
 // each role's numbers as the sim exports them. See the spec, docs/superpowers/specs/2026-11-24-difficulty-curve-design.md, "The harness".
 // With sides (docs/superpowers/specs/2026-11-26-sides-design.md, §2) a sector's raiders fly for one side: its lean on
-// their toughness, its kind of fire on the pilot's layers, and the Bloom's creatures drawing the quarry roles off you.
+// their toughness, its kind of fire on the pilot's layers, and the Bloom's creatures drawing the quarry roles off you;
+// with the creature expansion (§7) the creatures that hunt are drawn off you by the raiders in turn.
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RAKE_TIME, REARM_TIME, ROLE_STATS, RUN_UP,
   SCAVENGER_SPEW, SHELL_EVERY, SHELL_OPEN, SHELL_TELL, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL, SNIPER_REST, SPORE_LIFE, STRAFER_BURST_TIME,
-  STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, QUARRY_ROLES, QUARRY_YOU,
+  STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, PREY_ROLES, QUARRY_ROLES, QUARRY_YOU,
 } from '../src/sim/ai.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
@@ -186,12 +187,24 @@ const soak = (role, tough, kind, side = null) => {
 /** The side `role` flies for when a sector's raiders fly for `raiders`: a creature the Bloom's. */
 const sideOf = (role, raiders) => (ROLE_STATS[role].creature ? 'bloom' : raiders);
 
+/** No rival beside a ship (see rivalsIn). */
+const ALONE = Object.freeze({ bloom: 0, raiders: 0 });
+
 /**
- * Of a quarry role's threat, the share that falls on you with `rivals` Bloom ships beside it on the field: it takes
- * the nearest hostile ship, counting you at QUARRY_YOU of your distance (see ai.js pickQuarry), so with each about as
- * near it picks you one time in 1 + QUARRY_YOU times the rivals.
+ * Of a ship's threat, the share that falls on you with `rivals` beside it on the field (`{ bloom, raiders }`, see
+ * rivalsIn): a quarry role takes the nearest hostile ship, counting you at QUARRY_YOU of your distance (see ai.js
+ * pickQuarry), so with each about as near it picks you one time in 1 + QUARRY_YOU times the Bloom ships beside it; a
+ * creature that hunts (see ai.js PREY_ROLES) takes its prey the same way, from the raiders beside it. The rest stay on
+ * you, and so does a hunter whose attack is a pulse (AREA): it hurts every hostile ship it reaches, so its prey only
+ * moves it, and the raiders it drifts after are the ones about you. (No wave is fenced, so every creature in one hunts.)
  */
-export const onYou = (role, rivals) => (QUARRY_ROLES.includes(role) ? 1 / (1 + QUARRY_YOU * rivals) : 1);
+export const onYou = (role, rivals) => {
+  if (QUARRY_ROLES.includes(role)) return 1 / (1 + QUARRY_YOU * rivals.bloom);
+  if (PREY_ROLES.includes(role) && !AREA.has(role)) return 1 / (1 + QUARRY_YOU * rivals.raiders);
+  return 1;
+};
+/** The hunters whose attack is a pulse that hurts all it reaches, not a strike on their prey: the jelly's ring. */
+const AREA = new Set(['jelly']);
 
 /** The ships a planned group puts on the field: [role, count, elite] rows, a jelly's brood beside it. */
 function shipsOf(g) {
@@ -206,11 +219,11 @@ const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / 
 /**
  * What a planned group `g` puts on the field, against the player's damage `kind`, its raiders flying for `raiders`:
  * `soak` (at hull multiplier 1), `threat` (damage per second before the damage multiplier, on you: a quarry role's
- * share of it with `rivals` Bloom ships in its wave, see onYou), `byKind` (that threat by the kind it deals, `none`
+ * share of it, and a hunting creature's, with `rivals` beside it in its wave, see onYou), `byKind` (that threat by the kind it deals, `none`
  * for untyped), `bolts` (the part of it fired as bolts, which a refractor turns back) and `slots` (its room under
  * MAX_ENEMIES, its brood's too).
  */
-export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0 } = {}) {
+export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = ALONE } = {}) {
   let work = 0, threat = 0, bolts = 0;
   const byKind = {};
   for (const [role, n, elite] of shipsOf(g)) {
@@ -226,11 +239,11 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
 }
 
 /**
- * How many Bloom ships stand beside one ship of a wave of planned `groups` on the field it keeps, on average: the
- * field (its slots, at most MAX_ENEMIES) less that ship, times the Bloom's share of the wave's toughness (a ship
- * stays on the field as long as it takes to kill, so a shoal's fins or a jelly's spores, gone in a hit, count for
- * little). Its toughness untyped, its hull and shield as its side builds them: you are not all that kills it, so the
- * share is not your weapon's.
+ * How many Bloom ships (`bloom`) and raiders (`raiders`) stand beside one ship of a wave of planned `groups` on the
+ * field it keeps, on average: the field (its slots, at most MAX_ENEMIES) less that ship, times each side's share of
+ * the wave's toughness (a ship stays on the field as long as it takes to kill, so a shoal's fins or a jelly's spores,
+ * gone in a hit, count for little). Its toughness untyped, its hull and shield as its side builds them: you are not
+ * all that kills it, so the share is not your weapon's.
  */
 function rivalsIn(groups, raiders) {
   let bloom = 0, all = 0, slots = 0;
@@ -243,7 +256,9 @@ function rivalsIn(groups, raiders) {
     }
     slots += slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0);
   }
-  return all > 0 ? (bloom / all) * (Math.min(slots, MAX_ENEMIES) - 1) : 0;
+  if (all === 0) return ALONE;
+  const beside = Math.min(slots, MAX_ENEMIES) - 1;
+  return { bloom: (bloom / all) * beside, raiders: ((all - bloom) / all) * beside };
 }
 
 /**
@@ -251,7 +266,7 @@ function rivalsIn(groups, raiders) {
  * `waves` and `elites` forks), its raiders flying for `raiders`: `waves`, each `{ soak, slots }` against `kind` (soak
  * at hull multiplier 1), `perSlot`, the average threat of one field slot before the damage multiplier, `perSlotBy`,
  * that by the kind it deals (`none` for untyped), and `boltPerSlot`, its bolts'. A quarry role's threat is its share
- * on you beside its wave's Bloom ships (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT).
+ * on you beside its wave's Bloom ships, a hunting creature's beside its raiders (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT).
  */
 export function sectorWaves(s, { kind = STOCK.kind, shift, raiders = REFERENCE_RAIDERS } = {}) {
   const waves = [], by = {};

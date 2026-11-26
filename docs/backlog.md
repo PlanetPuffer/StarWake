@@ -586,3 +586,19 @@ it), and add new deferred findings here in the PR that defers them.
   accept the loss as part of infighting.
 - The surface director's fliers (faster while a radar dish stands) are not fenced: only the packs a caller summons
   are read as the spec's "reinforcements". The owner's call whether that stream counts too.
+## Creature expansion, PR 7 (spore, mimic, barbshell and jelly hunt)
+
+- **The owner's call: the "mix earns its place" band was loosened from 4% to 2.5%.** With the creatures hunting, the
+  creatures the late mix shift adds are drawn off you by the raiders in turn, and sector 12's shift measured 2.96%
+  (4.8% before). Holding 4% needs the mix shift itself retuned (run.js `CREATURE_STEP`/`CREATURE_TOP`, pinned by
+  tests/run.test.js and in the difficulty-curve design), which also changes every late sector's waves and sits in
+  the wave planning sides PR 3 is changing. Confirm 2.5%, or ask for the mix shift to be retuned.
+- A spore turns too wide (about 28 at full speed) to meet a ship that holds still close beside it, and can circle it
+  until it withers. It never mattered on you (you fly, and you are bigger); a stunned raider or a parked wingman can
+  now be its prey.
+- Creatures with no prey (flying for the Bloom, nobody hostile out) rest at the sector's start point, as every enemy
+  does once you are dead. The playable Bloom (PR 4) may want them to roam or escort you instead.
+- Hunting creatures are not drawn by your decoy (they never were). The owner's call whether a decoy should lure them
+  as it lures the quarry roles.
+- A jelly's ring shows no hit spark on a rival: it never had a hit point (on you it shows as your hit flash), so a
+  rival it hurts only loses hull. A spark where the shell meets its hull would read better.
