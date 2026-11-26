@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { ALLY_COLOR, pickPalette, RIMMED_FINISHES, TYPE_COLORS } from '../src/gen/palettes.js';
+import { ALLY_COLOR, pickPalette, RIMMED_FINISHES, TYPE_COLORS, wornPalette } from '../src/gen/palettes.js';
 
 // Enough of a canvas for the engine glow texture: a node test has no DOM.
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -23,7 +23,7 @@ test("a rimmed hull carries a rim of its colour, added to its light toward the h
   const hulls = [
     ['dart', pickPalette(createRng(3), 'raider', 'dart'), TYPE_COLORS.red.hex, 'clean'], // bump-mapped
     ['leech', pickPalette(createRng(3), 'creature', 'leech'), TYPE_COLORS.lime.hex, 'flesh'],
-    ['wayfarer', pickPalette(createRng(3), 'ally'), ALLY_COLOR, 'worn'], // a wingman's: bump-mapped
+    ['wayfarer', wornPalette(createRng(3), null, true), ALLY_COLOR, 'worn'], // a wingman's: bump-mapped
   ];
   assert.deepEqual(hulls.map(([, p]) => p.finish).sort(), [...RIMMED_FINISHES].sort(), 'a rimmed finish untested');
   for (const [role, palette, color, finish] of hulls) {
@@ -53,7 +53,7 @@ test('one shader program serves every rim, whatever its colour', () => {
 });
 
 test('your ship and the ground targets have no rim', () => {
-  for (const [role, palette] of [['wayfarer', pickPalette(createRng(2), 'player')], ['flak', pickPalette(createRng(2), 'raider', 'flak')]]) {
+  for (const [role, palette] of [['wayfarer', wornPalette(createRng(2), null)], ['flak', pickPalette(createRng(2), 'raider', 'flak')]]) {
     for (const m of painted(buildShipMesh(planShip(createRng(2), role), palette))) {
       assert.equal(compiled(m).uniforms.uRim, undefined, role);
     }

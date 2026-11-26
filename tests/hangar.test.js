@@ -14,7 +14,7 @@ const SHIP = (hull = 1, engines = 1, boost = 1, secondarySlots = 1, moduleSlots 
 
 test('the hangar lists ships, tracks, items and slots with their prices', () => {
   const sections = hangarSections({ ...startingProgress(1), credits: 500 });
-  assert.deepEqual(sections.map((s) => s.title), ['Ships', UPGRADES, 'Primaries', 'Secondaries', 'Shields', 'Modules', 'Consumables', SLOTS]);
+  assert.deepEqual(sections.map((s) => s.title), ['Side', 'Ships', UPGRADES, 'Primaries', 'Secondaries', 'Shields', 'Modules', 'Consumables', SLOTS]);
 
   const wayfarer = card(sections, 'Ships', 'Wayfarer');
   assert.deepEqual([wayfarer.label, wayfarer.chosen, wayfarer.owned, wayfarer.action, wayfarer.purchase], ['Flying', true, true, null, null]);
@@ -180,4 +180,20 @@ test("a track card's effect line matches the next level's shipStats", () => {
   assert.equal(trackEffect(startingProgress(1), 'tendership', 'workshop'), 'Workshop 1 → 2 · Module cooldowns 100% → 95%');
   assert.equal(trackEffect(startingProgress(1), 'interceptor', 'afterburner'), 'Afterburner 1 → 2 · Boost speed 115% → 120%');
   assert.equal(trackEffect(startingProgress(1), 'gunship', 'plating'), 'Plating 1 → 2 · Shield 120% → 127%');
+});
+
+test('the Side section comes first: a card per playable side with its refit and standing, the switch free', () => {
+  const progress = { ...startingProgress(1), side: 'compact', standing: { compact: { points: 34 } } };
+  const [side] = hangarSections(progress);
+  assert.equal(side.title, 'Side');
+  const [compact, hegemony] = side.cards;
+  assert.deepEqual([compact.key, compact.name, compact.label, compact.action, compact.chosen, compact.price], ['side:compact', 'Meridian Compact', 'Flying for', null, true, null]);
+  assert.deepEqual([hegemony.key, hegemony.name, hegemony.label, hegemony.action, hegemony.chosen], ['side:hegemony', 'Corvane Hegemony', 'Fly for', 'side', false]);
+  assert.equal(compact.blurb, 'Fights in formation and at range, behind heavy shields, with energy weapons.');
+  assert.equal(compact.effect, '+15% shield, −10% hull; energy weapons +5%.');
+  assert.equal(compact.level, null);
+  assert.equal(compact.standing, 'Rank 2 · 34 standing · rank 3 at 60');
+  assert.equal(hegemony.standing, 'Rank 0 · 0 standing · rank 1 at 10');
+  const none = hangarSections(startingProgress(1))[0].cards;
+  assert.deepEqual(none.map((c) => c.label), ['Fly for', 'Fly for'], 'no side yet: both on offer');
 });

@@ -6,6 +6,7 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf } from './progress.js';
+import { SIDE_IDS, standingRank } from './sides.js';
 import { addCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
@@ -285,9 +286,10 @@ export function planWaves(rng, s, environment = null, { planet = false, twist = 
  * A new run from `seed`: sector 1 in one of the OPENING environments, against a boss drawn from sector 1's pool,
  * carrying `consumables` (`[{ id, count }]`, see progress.js launchCarry) with the first selected (its sim moves that
  * to the first kind with one left, see consumables.js cleanPick), in the ship `ship` (its id; the ship is fixed for the
- * run). What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * run), for the side `side` (fixed for the run too; null for none). What it took is recorded, so the stock is settled
+ * only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer') {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -312,6 +314,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer') {
     stowed: {},    // consumables collected with no room in the carry, `{ [id]: count }`, for the stock when the run banks
     spent: 0,      // credits paid in the warp shop, taken from what the run earns when it banks (see runCredits)
     ship,          // the ship it was launched in, which its mastery goes to (see masteryGained)
+    side,          // the side it was launched for, which its standing goes to (see endRun), or null
   });
 }
 
@@ -498,6 +501,24 @@ function addMastery(mastery, ship, gain) {
 }
 
 /**
+ * `standing` with `gain` more points on side `side` (a playable one; unchanged otherwise, or for no gain).
+ */
+function addStanding(standing, side, gain) {
+  if (gain <= 0 || !SIDE_IDS.includes(side)) return standing;
+  const had = Object.hasOwn(standing, side) ? standing[side].points : 0;
+  return { ...standing, [side]: { points: had + gain } };
+}
+
+/**
+ * The run summary's standing line, once `gained` points have been added to side `side` in `standing`: the side, what
+ * it gained, its points and rank now, and whether this run `reached` that rank.
+ */
+function standingLine(standing, side, gained) {
+  const { points } = standing[side], rank = standingRank(points);
+  return { side, gained, points, rank, reached: rank > standingRank(points - gained) };
+}
+
+/**
  * The run summary's mastery line, once `gained` points have been added to ship `ship` in `mastery`: the ship, what it
  * gained, its points and rank now, and whether this run `reached` that rank.
  */
@@ -510,7 +531,8 @@ function masteryLine(mastery, ship, gained) {
  * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
  * earned); the best score rises unless the run was assisted; what the run defeated is added to the record; the
  * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); the ship it
- * was launched in gains its masteryGained. Null when the run was already banked.
+ * was launched in gains its masteryGained, and the side it was launched for as much standing (the sides design: a
+ * side earns standing as a ship earns mastery). Null when the run was already banked.
  */
 export function endRun(run, sim, progress) {
   if (run.over) return null;
@@ -521,6 +543,7 @@ export function endRun(run, sim, progress) {
   const best = newBest ? score : progress.best;
   const gained = masteryGained(run, sim);
   const mastery = addMastery(progress.mastery, run.ship, gained);
+  const standing = addStanding(progress.standing, run.side, gained);
   return {
     run: { ...run, over: true },
     progress: {
@@ -529,11 +552,13 @@ export function endRun(run, sim, progress) {
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
       mastery,
+      standing,
     },
     summary: {
       score, best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
       kills: run.kills + sim.kills, credits, ...e, assisted: run.assisted,
       mastery: mastery === progress.mastery ? null : masteryLine(mastery, run.ship, gained),
+      standing: standing === progress.standing ? null : standingLine(standing, run.side, gained),
     },
   };
 }
@@ -545,6 +570,13 @@ function mergeMasteryLine(saved) {
   return gained > 0 ? { ship: saved.ship, gained, points, rank: rankOf(points), reached: saved.reached === true } : null;
 }
 
+/** A saved summary's standing line (see standingLine), repaired; null when it names no playable side or no gain. */
+function mergeStandingLine(saved) {
+  if (!isRecord(saved) || !SIDE_IDS.includes(saved.side)) return null;
+  const gained = cleanAmount(saved.gained), points = cleanAmount(saved.points);
+  return gained > 0 ? { side: saved.side, gained, points, rank: standingRank(points), reached: saved.reached === true } : null;
+}
+
 /** A whole number from whatever was saved, toward 0, or 0 when it is not a finite number. */
 const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.trunc(n) : 0);
 
@@ -552,7 +584,8 @@ const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.tr
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net
  * `credits` and `fromTwists` whole numbers of any sign (a run that spent more than it earned banks less than nothing,
  * and an Allied patrol's cut takes from the twists); the sector at least 1; flags only when true; the mastery line for
- * a known ship that gained some, its rank as its points reach (else none). Null when it is not a record.
+ * a known ship that gained some, its rank as its points reach (else none), and the standing line likewise for a
+ * playable side. Null when it is not a record.
  */
 export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
@@ -563,5 +596,6 @@ export function mergeSummary(saved) {
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: cleanWhole(saved.fromTwists),
     fromRescues: n('fromRescues'), spent: n('spent'), assisted: saved.assisted === true,
     mastery: mergeMasteryLine(saved.mastery),
+    standing: mergeStandingLine(saved.standing),
   };
 }

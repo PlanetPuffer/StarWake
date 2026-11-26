@@ -1,11 +1,12 @@
-// The shop's stock: a card for every ship, upgrade track, item, consumable and slot, each with what it costs or what
-// it is, in the sections the dock's Shop tab draws (see ui/dock.js). The tracks and slots are the viewed ship's own:
-// the one flown, or another picked in the Ships section.
+// The shop's stock: a card for every side you can fly for, and for every ship, upgrade track, item, consumable and
+// slot, each with what it costs or what it is, in the sections the dock's Shop tab draws (see ui/dock.js). The tracks
+// and slots are the viewed ship's own: the one flown, or another picked in the Ships section.
 import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from '../sim/arsenal.js';
-import { PRICES, SHIPS, SHIP_IDS, TRACKS, milestoneMet, ownsShip, priceOf, shipRecord, trackIds } from '../sim/progress.js';
+import { PRICES, SHIPS, SHIP_IDS, TRACKS, milestoneMet, ownsShip, priceOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
 import { MODULE_KEYS } from '../input/input.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { trackEffect } from './dockmodel.js';
+import { SIDES, SIDE_IDS, standingText } from '../sim/sides.js';
 
 /** A card's purchase fields: what buying it would cost, whether you can, and the button that says so. */
 function offer(progress, purchase, verb) {
@@ -16,6 +17,19 @@ function offer(progress, purchase, verb) {
 
 /** A card's fields when it can't be bought because the viewed ship is not owned. */
 const LOCKED = Object.freeze({ owned: false, purchase: null, price: null, affordable: false, action: null, label: 'Locked' });
+
+/**
+ * A side's card: how it fights, its refit (`effect`) and your standing with it (`standing`); the side you fly for says
+ * so, and any other is a free switch (`action` 'side').
+ */
+function sideCard(progress, id) {
+  const chosen = progress.side === id;
+  return {
+    key: `side:${id}`, name: SIDES[id].name, blurb: SIDES[id].fights, effect: SIDES[id].refitLine, standing: standingText(standingOf(progress, id)),
+    level: null, maxLevel: null, owned: chosen, chosen, purchase: null, price: null, affordable: false,
+    action: chosen ? null : 'side', label: chosen ? 'Flying for' : 'Fly for',
+  };
+}
 
 function shipCard(progress, id, viewed) {
   const owned = ownsShip(progress, id);
@@ -88,13 +102,14 @@ function slotCards(progress, ship) {
 }
 
 /**
- * The shop's sections in order, each with its cards as the dock's Shop tab draws them; the Upgrades and Slots are
- * `viewed`'s (a ship id: the flown ship unless another is being viewed), and say whose in their titles.
+ * The shop's sections in order, the sides first, each with its cards as the dock's Shop tab draws them; the Upgrades
+ * and Slots are `viewed`'s (a ship id: the flown ship unless another is being viewed), and say whose in their titles.
  */
 export function hangarSections(progress, viewed = progress.ship) {
   const items = (ids) => ids.map((id) => itemCard(progress, id));
   const whose = SHIPS[viewed].name;
   return [
+    { title: 'Side', cards: SIDE_IDS.map((id) => sideCard(progress, id)) },
     { title: 'Ships', cards: SHIP_IDS.map((id) => shipCard(progress, id, viewed)) },
     { title: `Upgrades · ${whose}`, cards: trackIds(viewed).map((id) => trackCard(progress, viewed, id)) },
     { title: 'Primaries', cards: items(PRIMARY_IDS) },

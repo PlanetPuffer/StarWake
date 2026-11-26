@@ -243,6 +243,24 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **You fly for a side: the Meridian Compact or the Corvane Hegemony.** The first
+  launch after this update asks you to choose (every existing save, and a fresh
+  one), on a screen showing each side's look, how it fights and its refit. You
+  can switch for free in the dock's Shop between runs; everything you own
+  (credits, items, ships, upgrades, mastery) is shared, and a reset keeps your
+  side and standing.
+- **Standing per side.** A run earns the side you flew for standing as it earns
+  your ship mastery: 1 per sector cleared and 1 per boss downed, none for an
+  assisted run. Five ranks per side, at 10, 30, 60, 100 and 150 standing; the
+  run summary shows what the run earned, and the Shop shows each side's rank.
+  Ranks unlock nothing yet.
+- **Refits.** Every ship flies in its side's refit, on top of its tracks and
+  perks: the Compact gets +15% shield, −10% hull and +5% energy damage; the
+  Hegemony +10% hull, −5% speed and +5% kinetic and explosive damage. The ship
+  sheet shows the refit.
+- **Side paint.** Your ship and your wingmen wear your side's paint: the
+  Compact's ivory and azure, the Hegemony's graphite and bronze with amber
+  engines. Wingmen keep their azure ally lights and rim.
 - **A new enemy: the buzzsaw.** From sector 6 a small armoured machine with a
   spinning saw across its nose can come in a wave (at most two). It circles in
   on you, then its saw blazes, a warning tone sounds and its off-screen arrow

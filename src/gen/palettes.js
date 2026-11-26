@@ -2,20 +2,50 @@
 // material for barrels, intakes and nozzles, the surface `finish` (worn paint for yours, clean for theirs, flesh
 // for the creatures), `glare` (how bright the engine sprite burns) and, on worn ships, a `patch` paint for repair
 // panels. An enemy's lights and the rim round its hull wear its type's colour (TYPE_COLORS), so the colour says
-// what it does. A wingman (see sim/wing.js) is painted worn like you, its lights and rim the ally colour.
+// what it does. Your ship wears the worn paint of the side you fly for (see sim/sides.js), and a wingman (see
+// sim/wing.js) the same, its lights and rim the ally colour (see wornPalette).
 
 /** The ally colour: a deep azure, of your side's blues and clear of every type colour. */
 export const ALLY_COLOR = 0x3d8bff;
 
-const PLAYER_PALETTES = [
-  { body: 0xb9b2a3, accent: 0xa8562b, patch: 0x7f8a86, glow: 0x9fd8ff, dark: 0x2a2b2e },  // warm grey, rust
-  { body: 0x8e959b, accent: 0x3f6f9a, patch: 0xa89c80, glow: 0x8fe8ff, dark: 0x25282c },  // gunmetal, faded blue
-  { body: 0x8a8c6e, accent: 0xc9b27a, patch: 0x6e7880, glow: 0x9ffff0, dark: 0x26271f },  // olive, sand
-];
+/**
+ * The worn paints, by the side you fly for: the Compact's ivory with azure stripes, the Hegemony's graphite with
+ * polished bronze and amber engines, and (`none`) the independents' paint a ship wears before you choose a side.
+ * Every glow is clear of the type colours and the ally colour; the Hegemony's amber sits between the amber and the
+ * pale gold type colours, clear of both.
+ */
+const WORN = {
+  compact: [
+    { body: 0xdcd6c6, accent: 0x2f7fd0, patch: 0x9a9f9c, glow: 0x9fd8ff, dark: 0x2a2c30 },  // ivory, azure
+    { body: 0xcfcbbd, accent: 0x3a6fb8, patch: 0xa49a84, glow: 0x8fe8ff, dark: 0x26292d },  // bone, deep azure
+    { body: 0xe4e0d2, accent: 0x2a9ac8, patch: 0x8a9096, glow: 0x9ffff0, dark: 0x2b2d2a },  // pale ivory, cerulean
+  ],
+  hegemony: [
+    { body: 0x4a4d52, accent: 0xb0803a, patch: 0x6e6a60, glow: 0xffc860, dark: 0x1c1d20 },  // graphite, bronze
+    { body: 0x3d4045, accent: 0xc49448, patch: 0x7a7468, glow: 0xffc860, dark: 0x18191b },  // dark graphite, brass
+    { body: 0x55575a, accent: 0x9c6a32, patch: 0x5f6468, glow: 0xffc860, dark: 0x1e1f21 },  // steel, dark bronze
+  ],
+  none: [
+    { body: 0xb9b2a3, accent: 0xa8562b, patch: 0x7f8a86, glow: 0x9fd8ff, dark: 0x2a2b2e },  // warm grey, rust
+    { body: 0x8e959b, accent: 0x3f6f9a, patch: 0xa89c80, glow: 0x8fe8ff, dark: 0x25282c },  // gunmetal, faded blue
+    { body: 0x8a8c6e, accent: 0xc9b27a, patch: 0x6e7880, glow: 0x9ffff0, dark: 0x26271f },  // olive, sand
+  ],
+};
+const WORN_FINISH = { finish: 'worn', glare: 0.3 };
+
+/** Side `side`'s worn paints (null: the independents'), copies, for showing them (the side-choice screen). */
+export const wornPaints = (side) => WORN[side ?? 'none'].map((p) => ({ ...p }));
+
+/**
+ * A worn paint of side `side`'s (null: none chosen yet), picked by `rng`: yours, or with `ally` a wingman's (or a
+ * freighter's), the same paint for the same draw with the ally colour's lights and rim.
+ */
+export function wornPalette(rng, side, ally = false) {
+  const palette = { ...rng.pick(WORN[side ?? 'none']), ...WORN_FINISH };
+  return ally ? { ...palette, glow: ALLY_COLOR, rim: ALLY_COLOR } : palette;
+}
 
 const PALETTES = {
-  player: PLAYER_PALETTES,
-  ally: PLAYER_PALETTES.map((p) => ({ ...p, glow: ALLY_COLOR, rim: ALLY_COLOR })), // your paints, the ally colour's lights and rim
   // A raider's or creature's own lights show only where its role has no type colour (a ground target): each is clear
   // of every type colour, the ally colour and your own lights, so a flak gun never reads as a dart.
   raider: [
@@ -39,16 +69,13 @@ const PALETTES = {
   ],
 };
 
-const PLAYER_FINISH = { finish: 'worn', glare: 0.3 };
 const FINISH = {
-  player: PLAYER_FINISH,
-  ally: PLAYER_FINISH,
   raider: { finish: 'clean', glare: 0.55 },
   creature: { finish: 'flesh', glare: 0.4 },
   crystal: { finish: 'clean', glare: 0.55 },
 };
-/** The finishes a rimmed hull can wear (every faction but yours): the view keeps a rimmed hull of each ready. */
-export const RIMMED_FINISHES = Object.freeze([...new Set(Object.entries(FINISH).filter(([f]) => f !== 'player').map(([, v]) => v.finish))]);
+/** The finishes a rimmed hull can wear (a wingman's worn paint, and every enemy faction's): the view keeps a rimmed hull of each ready. */
+export const RIMMED_FINISHES = Object.freeze([...new Set([WORN_FINISH.finish, ...Object.values(FINISH).map((v) => v.finish)])]);
 
 /** The enemy types' light colours, grouped by what the type does: its name and that, for the Encounters tab. */
 export const TYPE_COLORS = Object.freeze({

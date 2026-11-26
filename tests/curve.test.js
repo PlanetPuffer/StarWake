@@ -12,15 +12,25 @@ import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, bossSoak, cost, groupCost, sectorWaves } from './curvekit.js';
+import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, bossSoak, cost, groupCost, pilot, sectorWaves } from './curvekit.js';
+import { SIDES, SIDE_IDS } from '../src/sim/sides.js';
 
 const LAST = 15;
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const model = sectors.map((s) => {
   const waves = sectorWaves(s), boss = bossSoak(s);
-  return { s, stock: cost(s, STOCK, { waves, boss }), maxed: cost(s, MAXED, { waves, boss }) };
+  return { s, waves, boss, stock: cost(s, STOCK, { waves, boss }), maxed: cost(s, MAXED, { waves, boss }) };
 });
 const at = (s) => model[s - 1];
+
+/** The bands (see the spec, "The bands"), as multiples of the reference. */
+const BANDS = Object.freeze({
+  clear: { last: 12, attrition: 1.5, killTime: 1.8 }, // a maxed Wayfarer can clear every sector to 12
+  deep: { last: 15, attrition: 2, killTime: 2.1 },    // looser to 15
+  step: 1.08,          // no wall: past sector 6, each sector at most this far above the one before
+  upgrades: 3,         // a stock Wayfarer's sector 8 at least this
+  gunned: 1,           // a Wayfarer maxed with its guns maxed too: sector 12 at least this
+});
 const ref = at(REFERENCE_SECTOR).stock;
 const x = (v, r) => v / r; // as a multiple of the reference
 const fix = (v, d = 2) => v.toFixed(d).padStart(7);
@@ -89,16 +99,16 @@ test("the threat table is the sim's own numbers: a cycle's damage over the cycle
 test('a maxed Wayfarer can clear every sector to 12: attrition at most 1.5× the reference, kill time at most 1.8×', () => {
   for (let s = 1; s <= 12; s++) {
     const { maxed } = at(s);
-    assert.ok(x(maxed.attrition, ref.attrition) <= 1.5, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
-    assert.ok(x(maxed.killTime, ref.killTime) <= 1.8, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
+    assert.ok(x(maxed.attrition, ref.attrition) <= BANDS.clear.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
+    assert.ok(x(maxed.killTime, ref.killTime) <= BANDS.clear.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
   }
 });
 
 test('deeper, looser: to sector 15 a maxed Wayfarer\'s attrition stays at most 2× the reference, its kill time 2.1×', () => {
   for (let s = 13; s <= LAST; s++) {
     const { maxed } = at(s);
-    assert.ok(x(maxed.attrition, ref.attrition) <= 2, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
-    assert.ok(x(maxed.killTime, ref.killTime) <= 2.1, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
+    assert.ok(x(maxed.attrition, ref.attrition) <= BANDS.deep.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
+    assert.ok(x(maxed.killTime, ref.killTime) <= BANDS.deep.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
   }
 });
 
@@ -106,7 +116,7 @@ test('deeper, looser: to sector 15 a maxed Wayfarer\'s attrition stays at most 2
 test('no wall: past sector 6 each sector\'s maxed attrition is at most 8% above the sector before', () => {
   for (let s = 7; s <= LAST; s++) {
     const step = at(s).maxed.attrition / at(s - 1).maxed.attrition;
-    assert.ok(step <= 1.08, `sector ${s}: ${((step - 1) * 100).toFixed(1)}% above sector ${s - 1}`);
+    assert.ok(step <= BANDS.step, `sector ${s}: ${((step - 1) * 100).toFixed(1)}% above sector ${s - 1}`);
   }
 });
 
@@ -121,11 +131,58 @@ test('the mix earns its place: sector 12\'s maxed attrition is at least 5% above
 });
 
 test('upgrades matter: a stock Wayfarer\'s attrition in sector 8 is at least 3× the reference', () => {
-  assert.ok(x(at(8).stock.attrition, ref.attrition) >= 3, `${x(at(8).stock.attrition, ref.attrition).toFixed(2)}×`);
+  assert.ok(x(at(8).stock.attrition, ref.attrition) >= BANDS.upgrades, `${x(at(8).stock.attrition, ref.attrition).toFixed(2)}×`);
 });
 
 test("the gun tracks leave the curve standing: sector 12 costs a Wayfarer maxed with its guns maxed too at least the reference's attrition", () => {
   const gunned = cost(12, GUNNED, { waves: sectorWaves(12), boss: bossSoak(12) });
   assert.ok(GUNNED.dps > MAXED.dps, 'the gun tracks add damage per second');
-  assert.ok(x(gunned.attrition, ref.attrition) >= 1, `sector 12: attrition ${x(gunned.attrition, ref.attrition).toFixed(2)}× the reference`);
+  assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `sector 12: attrition ${x(gunned.attrition, ref.attrition).toFixed(2)}× the reference`);
+});
+
+/**
+ * Every band, for a pilot's sector costs `of` (`[{ s, stock, maxed }]`, a cost per sector to LAST) and `gunned`, its
+ * sector 12 with its guns maxed too.
+ */
+function holdsBands(of, gunned) {
+  for (const { s, maxed } of of) {
+    const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
+    assert.ok(x(maxed.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
+    assert.ok(x(maxed.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
+  }
+  for (let s = 7; s <= LAST; s++) assert.ok(of[s - 1].maxed.attrition / of[s - 2].maxed.attrition <= BANDS.step, `sector ${s}: a wall`);
+  assert.ok(of[11].maxed.attrition > of[5].maxed.attrition, 'sector 12 is harder than sector 6');
+  assert.ok(x(of[7].stock.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(of[7].stock.attrition, ref.attrition).toFixed(2)}×`);
+  assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the curve standing: ${x(gunned.attrition, ref.attrition).toFixed(2)}×`);
+}
+
+// The sides design. The curve's bands are its own pilot's, a Wayfarer on the pulse blasters, and every band holds
+// for both playable sides flying it in their refits, measured against the curve's own reference (a stock Wayfarer with
+// no side), so a refit can neither carry nor sink the curve.
+for (const side of SIDE_IDS) {
+  test(`the bands hold flying for the ${SIDES[side].short}: its refit against the unaligned reference`, (t) => {
+    const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+    const of = model.map(({ s, waves, boss }) => ({ s, stock: cost(s, stock, { waves, boss }), maxed: cost(s, maxed, { waves, boss }) }));
+    t.diagnostic(`${side}: stock dps ×${(stock.dps / STOCK.dps).toFixed(3)}, effective hull ×${(stock.hull / STOCK.hull).toFixed(3)}`);
+    holdsBands(of, cost(12, gunned, { waves: at(12).waves, boss: at(12).boss }));
+  });
+}
+
+/** What sector 12 costs a maxed Wayfarer flying `primary` for `side`, over the same unflown (no side): its refit's gain. */
+function refitGain(side, primary) {
+  const kind = pilot(5, 1, null, primary).kind;
+  const waves = sectorWaves(12, { kind }), boss = bossSoak(12, { kind });
+  return cost(12, pilot(5, 1, null, primary), { waves, boss }).attrition / cost(12, pilot(5, 1, side, primary), { waves, boss }).attrition;
+}
+
+// Neither side strictly better (the design's anti-goal): each measured on the primaries its refit leans to, the
+// Compact's energy pulse blasters and the Hegemony's kinetic scatter gun and rail driver, its refit's gain over the
+// same ship unaligned within 5% of the other side's.
+test("neither side's refit is worth more than the other's, each on its own weapons: within 5%", (t) => {
+  const compact = refitGain('compact', 'pulse');
+  for (const primary of ['scatter', 'rail']) {
+    const hegemony = refitGain('hegemony', primary);
+    t.diagnostic(`Compact on pulse ×${compact.toFixed(3)}; Hegemony on ${primary} ×${hegemony.toFixed(3)}`);
+    assert.ok(Math.abs(hegemony / compact - 1) <= 0.05, `Hegemony on ${primary} ×${hegemony.toFixed(3)} against the Compact's ×${compact.toFixed(3)}`);
+  }
 });

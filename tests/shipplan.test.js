@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { planShip, ROLE_RADIUS } from '../src/gen/shipplan.js';
-import { pickPalette, typeColor, TYPE_COLORS, ALLY_COLOR } from '../src/gen/palettes.js';
+import { pickPalette, typeColor, TYPE_COLORS, ALLY_COLOR, wornPalette } from '../src/gen/palettes.js';
+import { SIDE_IDS } from '../src/sim/sides.js';
+
+/** Every worn paint: each side's, and the independents' (no side yet). */
+const WORN_SIDES = [...SIDE_IDS, null];
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
@@ -105,8 +109,7 @@ test('the creatures are soft and alive: flesh palettes, no guns or engines, roun
 });
 
 test('pickPalette returns four colours per faction', () => {
-  for (const faction of ['player', 'raider', 'creature']) {
-    const pal = pickPalette(createRng(1), faction);
+  for (const [faction, pal] of [...WORN_SIDES.map((side) => [`worn ${side}`, wornPalette(createRng(1), side)]), ...['raider', 'creature'].map((f) => [f, pickPalette(createRng(1), f)])]) {
     for (const k of ['body', 'accent', 'glow', 'dark']) {
       assert.ok(Number.isInteger(pal[k]) && pal[k] >= 0 && pal[k] <= 0xffffff, `${faction}.${k}`);
     }
@@ -131,15 +134,15 @@ test('every enemy type wears its group colour; ground targets, parts and your sh
 test("the type colours are far apart, and far from your own ship's lights", () => {
   const hexes = Object.values(TYPE_COLORS).map((c) => c.hex);
   for (let i = 0; i < hexes.length; i++) for (let j = i + 1; j < hexes.length; j++) assert.ok(apart(hexes[i], hexes[j]) >= 60, `${hexes[i].toString(16)} near ${hexes[j].toString(16)}`);
-  for (let s = 0; s < 3; s++) {
-    const own = pickPalette(createRng(s), 'player').glow;
-    for (const h of hexes) assert.ok(apart(h, own) >= 60, `${h.toString(16)} near the player's ${own.toString(16)}`);
+  for (const side of WORN_SIDES) for (let s = 0; s < 12; s++) {
+    const own = wornPalette(createRng(s), side).glow;
+    for (const h of hexes) assert.ok(apart(h, own) >= 60, `${h.toString(16)} near the ${side} player's ${own.toString(16)}`);
   }
 });
 
 test("a ground target's lights are far from every type colour, the ally colour and your own ship's lights", () => {
   const taken = [...Object.values(TYPE_COLORS).map((c) => c.hex), ALLY_COLOR];
-  for (let s = 0; s < 3; s++) taken.push(pickPalette(createRng(s), 'player').glow);
+  for (const side of WORN_SIDES) for (let s = 0; s < 12; s++) taken.push(wornPalette(createRng(s), side).glow);
   const ground = { raider: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar'], creature: ['hive'] };
   for (const [faction, roles] of Object.entries(ground)) {
     for (const role of roles) {
@@ -243,8 +246,8 @@ test('every part is a shape and material the renderer knows, and plates carry th
 });
 
 test('player palettes are worn paint with a dim engine glare; raider palettes are clean', () => {
-  for (let seed = 0; seed < 10; seed++) {
-    const mine = pickPalette(createRng(seed), 'player');
+  for (const side of WORN_SIDES) for (let seed = 0; seed < 10; seed++) {
+    const mine = wornPalette(createRng(seed), side);
     const theirs = pickPalette(createRng(seed), 'raider');
     assert.equal(mine.finish, 'worn');
     assert.equal(theirs.finish, 'clean');

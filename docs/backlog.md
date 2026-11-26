@@ -484,3 +484,20 @@ it), and add new deferred findings here in the PR that defers them.
 - A shield drone picking whom to shelter counts a host's parts as ships (`shelters` in ai.js does not skip
   `e.mount`), so a lone buzzsaw ranks like two ships, as a boss with its turrets always has. It only biases the
   choice; skip riding parts there if it shows.
+
+## Sides, PR 1 (allegiance, standing and refits)
+
+- The curve's floor band ("the gun tracks leave the curve standing": a Wayfarer with every track and its guns maxed
+  costs sector 12 at least the reference) is measured on the pulse blasters only. On the scatter gun it sits at 1.02×
+  even with no side, and a Compact on the scatter is at 0.999×. The owner's call: hold it on every primary (the curve
+  retuned) or state it for the pulse only.
+- The damage-kind lean (`shipStats.kinds`) is built as `{ energy, kinetic, explosive }` by hand, not from `KINDS` in
+  matchups.js. PR 2 adds acid to `KINDS`: build `kinds` from it there, or a player-credited acid hit reads
+  `kinds.acid` as undefined and the damage turns NaN.
+- The Hegemony's explosive lean also lifts a fuel tank's and a spore pod's blast that the player set off (`fuelBlast`
+  credits it to `'player'`, and their damage is explosive): +5% on a tank, not a weapon. Pass the lean from the
+  weapon paths if it matters.
+- The side-choice face has no DOM test: `showSides`'s cards and their click (`closest('button[data-side]')`) and the
+  gate in `openHangar` (`!progress.side`) were checked in the browser only. A FakeElement test needs the screen's
+  markup from the page template.
+- The run summary says "+3 · 13 points" for standing while the Shop says "34 standing": one word for both.

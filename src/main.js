@@ -1,7 +1,8 @@
 // Boot: wires the sim, the view, input, sound, HUD, screens, the dock and the
 // tuning panel to the fixed-step loop, and carries a run from sector to sector.
-// The game is in one of seven modes:
+// The game is in one of eight modes:
 //   title   → the start screen over a still of a sector
+//   sides   → a save with no side yet chooses one before the hangar
 //   hangar  → between runs, in the dock: buy, choose the ship and the loadout, launch
 //   playing → the loop runs
 //   route   → through a warp gate: the warp tunnel and the route screen's cards (sim frozen, cursor free)
@@ -15,7 +16,7 @@ import { createView } from './render/view.js';
 import { createSim, ARRIVE_TIME, BOSS_DELAY, MAX_ENEMIES } from './sim/world.js';
 import { nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
-import { armedLoadout, buy, choosePerk, chooseShip, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
+import { armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addCounts } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
@@ -456,16 +457,29 @@ function play() {
   loop.start();
 }
 
+/** Into the dock between runs; a save with no side yet chooses one first (see sides.js). */
 function openHangar() {
+  if (!progress.side) {
+    setMode('sides');
+    screens.showSides(progress);
+    return;
+  }
   setMode('hangar');
   screens.hide();
   dock.open({ progress, loadouts, midRun: false, tab: 'shop' });
 }
 
+/** Fly for side `id` (free; the standing of the side you leave stays), saved at once, the backdrop's ship repainted. */
+function takeSide(id) {
+  progress = chooseSide(progress, id);
+  saveProgress();
+  showBackdrop(sim.seed);
+}
+
 /** Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks). */
 function launch() {
   dock.close();
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship);
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side);
   buildSector();
   play();
 }
@@ -708,6 +722,10 @@ const screens = createScreens(document.getElementById('screen'), {
     showBackdrop();
     openHangar();
   },
+  onChooseSide(id) {
+    takeSide(id);
+    openHangar();
+  },
 });
 
 /**
@@ -731,6 +749,10 @@ const dock = createDock(document.getElementById('dock'), {
     saveProgress();
     dock.refresh(progress, loadouts);
     showBackdrop(); // the ship behind the dock is the one you fly
+  },
+  onChooseSide(id) {
+    takeSide(id);
+    dock.refresh(progress, loadouts);
   },
   onChoosePerk(ship, rank, choice) {
     progress = choosePerk(progress, ship, rank, choice);

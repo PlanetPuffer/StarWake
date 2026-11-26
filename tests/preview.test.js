@@ -14,7 +14,7 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { blueprintGroup, createPreview, disposeTree, previewCamera, watchContext } = await import('../src/render/preview.js');
 const { playerLook } = await import('../src/gen/playerlook.js');
-const { pickPalette } = await import('../src/gen/palettes.js');
+const { wornPalette } = await import('../src/gen/palettes.js');
 const { createRng } = await import('../src/core/rng.js');
 
 const item = (id) => ({ id, level: 1 });
@@ -24,7 +24,7 @@ const fullKit = () => ({
 });
 const look = (id, seed = 2) => {
   const { plan } = playerLook({ id, seed }, fullKit());
-  return { plan, palette: { ...pickPalette(createRng(seed), 'player'), finish: 'flesh' } }; // flesh: no panel texture
+  return { plan, palette: { ...wornPalette(createRng(seed), null), finish: 'flesh' } }; // flesh: no panel texture
 };
 
 function cameraFor(radius, aspect, view) {
