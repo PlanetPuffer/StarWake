@@ -294,6 +294,13 @@ All notable changes to Starwake are recorded here. The format follows
   - `npm run bench` times the sim's step in each boss's sector, the baseline the
     capital ships are held to.
 
+- **The alien world, a seventh planet biome.** From sector 3, about one descent
+  planet in ten that is not a city is an alien world: living violet and green
+  ground with glowing veins, drifting spores, towering stalks and polyp beds, and
+  a wreck half swallowed by the ground. Rooted spitters stand where flak guns
+  would and hatching sacs where hives would, with the same numbers; both are in
+  the Encounters list. A given seed whose descent planet now turns alien changes;
+  every other seed plays as before.
 - **You fly for a side: the Meridian Compact or the Corvane Hegemony.** The first
   launch after this update asks you to choose (every existing save, and a fresh
   one), on a screen showing each side's look, how it fights and its refit. You

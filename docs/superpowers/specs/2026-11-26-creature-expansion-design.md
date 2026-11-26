@@ -186,3 +186,34 @@ Semver: minor each.
   gear stats, the drift and misfire strengths on you (felt, never unfair: the harness's player model must still hold).
 - From which sector the Bloom holds territory, and its odds.
 - The rider's and skimmer's flight details and looks, within the concept sheet's feel.
+
+## Built: the alien world
+
+§6 was built ahead of the PR order, before Bloom space exists. Numbers as above unless named here.
+
+- *(My call, while building)* **Where it appears, for now.** Bloom territory does not exist yet, so the alien world
+  draws at its own odds: from sector 3 (`ALIEN_FROM`, the first planet sector), a descent planet that is not a city
+  turns alien one time in ten (`ALIEN_ODDS = 0.1`) from its own `fork('alien')` stream. **The Bloom space PR ties it to
+  Bloom territory** and replaces these odds. The scenic planets and `WILDS` (the wild descent draw) never include it.
+- *(My call, while building)* **Seeds.** The city odds were pinned at 1/6 (`CITY_ODDS`; it had been `1/BIOMES.length`,
+  which a seventh biome would have changed). The only seeds that change are those whose descent planet now turns
+  alien; that planet keeps its place and size, and the rest of the sector is unchanged. One pinned route card
+  (seed 2494309000) went from desert to alien.
+- *(My call, while building)* **The ground.** Rolling swells with folded ridges (no liquid), in violet and deep green;
+  the ground detail's crust generalised so the alien world's veins glow aqua everywhere, breathing slowly
+  (`pulse 0.35`), where lava's glow only low and does not breathe (lava's look is unchanged).
+- *(My call, while building)* **Weather:** spores, slow aqua motes that rise and sway. Weather here is only a look:
+  the alien world has no hazard.
+- *(My call, while building)* **Growths.** Formations are stalk groves (stalks 120–180 tall leaning out from a big
+  one) and polyp beds; small props are blisters, fronds and tendrils.
+- *(My call, while building)* **Landmark: the swallowed wreck.** The existing hulk wreck, with a mound over its bow
+  and 4–6 tendrils arched over its hull and rooted in the ground. Its overlays are ruins (in half of them) or craters,
+  the existing ones.
+- *(My call, while building)* **Ground creatures.** A rooted spitter (`spitter`) stands wherever a flak gun would and
+  a hatching sac (`eggsac`; `sac` already names the ovarch's) wherever a hive would, with the flak gun's and the
+  hive's numbers and points, class creature. Every alien site is a nest, and the alien world counts as having
+  creatures, so sacs always stand. The other machine defences (batteries, radar, mortars, beam towers, point
+  defence) and shield generators still stand as they would: only the two §6 names are replaced.
+- *(Left out)* **The Bloom pilot's descent** (home ground, friendly defences, a human landing force) is not built:
+  it waits for the playable Bloom.
+- *(Measured)* Frame rate on a surface at default quality: see the PR.
