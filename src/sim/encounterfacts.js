@@ -69,6 +69,10 @@ const ENTRIES = {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
     tip: 'Strip the shield with energy, then use explosives on the armour.',
   },
+  pulsedrone: {
+    name: 'Pulse drone', description: 'A small machine that escorts the ships around it, keeping between them and you. Its emitter glows before each pulse: a shockwave that hurts and shoves you, and sets off every missile it passes, yours and theirs. It pulses when you come close, or when a missile does.',
+    tip: 'Kill it first, with guns: while it flies, missiles at the ships it guards are wasted. It needs a few seconds after each pulse, so fire just after one. An EMP stuns it, and boosting away through the glow outruns the wave.',
+  },
   leech: {
     name: 'Leech', description: 'Flies straight at you and latches on, draining your shield, then your hull.',
     tip: 'Boost to shake it off: it is flung away, stunned. Or throw flares: they fly to it, shake it off and burn it.',
@@ -285,7 +289,7 @@ function foundOf(id, section) {
   const firstIn = (env) => sectorsWhere((s) => roleMix(s, env).some(([role]) => role === id))[0];
   const envs = ENVIRONMENTS.filter((env) => firstIn(env) !== undefined);
   const from = Math.min(...envs.map(firstIn));
-  if (section === 'Ships') return { from, places: envs.length === ENVIRONMENTS.length ? ['Every environment'] : envs.map((e) => ENVIRONMENT_NAMES[e]) };
+  if (section === 'Ships' || section === 'Machines') return { from, places: envs.length === ENVIRONMENTS.length ? ['Every environment'] : envs.map((e) => ENVIRONMENT_NAMES[e]) };
   // A mimic lies dormant on a surface whose mix has mimics (see world.js's groundRoles; surfaceMix keeps creatures off
   // a city).
   const dormant = id === 'mimic' ? planetSectors((s) => ENVIRONMENTS.some((env) => BIOMES.some((b) => surfaceMix(s, env, b).some(([role]) => role === id)))) : [];

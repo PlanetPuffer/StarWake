@@ -57,6 +57,15 @@ export function recoil(age) {
 }
 
 /**
+ * How lit a shockwave emitter is at time `t` (a role with a `pulse` clock: a shock machine, a pulse drone): it gathers
+ * and flickers over the tell before each pulse (see pulseGlow), dim between.
+ */
+export function emitterGlow(ship, t) {
+  const g = pulseGlow(ship.ai, ROLE_STATS[ship.role].pulse);
+  return g > 0 ? 0.3 + 0.7 * g * (0.75 + 0.25 * Math.sin(t * 34)) : 0.2;
+}
+
+/**
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
  * offset per ship so they do not beat together.
  */
@@ -122,10 +131,8 @@ const LOOKS = {
   capacitor(ship, mesh, t) {
     mesh.userData.setGlow(bankLit(ship) ? 0.9 + 0.1 * Math.sin(t * 18) : 0.06); // lit in its turn as the rail charges
   },
-  pulser(ship, mesh, t) { // its emitter gathers and flickers over the tell before each pulse
-    const g = pulseGlow(ship.ai, ROLE_STATS.pulser.pulse);
-    mesh.userData.setGlow(g > 0 ? 0.3 + 0.7 * g * (0.75 + 0.25 * Math.sin(t * 34)) : 0.2);
-  },
+  pulser: (ship, mesh, t) => mesh.userData.setGlow(emitterGlow(ship, t)),
+  pulsedrone: (ship, mesh, t) => mesh.userData.setGlow(emitterGlow(ship, t)),
   saw(ship, mesh, t) { // its hub glows as it spins; stopped (jammed), it goes dark
     mesh.userData.setGlow(ship.stun > 0 ? 0.05 : 0.55 + 0.15 * Math.sin(t * 9));
   },

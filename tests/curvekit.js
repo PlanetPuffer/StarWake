@@ -52,6 +52,7 @@ export const THREAT = Object.freeze({
   minelayer: at(ENEMY_MINE.damage * Math.ceil(LAY_TIME / MINE_GAP), LAY_TIME + RUN_UP, 'mine'), // a lay's mines, the first as it starts, then the run-up
   frigate: at(2 * ENEMY_MISSILE.damage, mid(FRIGATE_RELOAD), 'missile'),        // a pair of missiles a reload
   shielder: 0,                                                                  // it wards; it never fires
+  pulsedrone: at(ROLE_STATS.pulsedrone.wave.damage, ROLE_STATS.pulsedrone.pulse.every, 'ring'), // a wave a pulse (its missiles popped are the player's loss, not its damage)
   leech: at(LEECH_DRAIN, 1, 'latch'),                                           // its drain while latched
   jelly: at(JELLY_WAVE.damage, JELLY_PULSE, 'ring'),                                  // a shock ring each pulse
   spore: at(SPORE_DAMAGE, SPORE_LIFE / 2, 'contact'),                           // pops once, about halfway through its life

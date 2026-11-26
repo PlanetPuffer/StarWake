@@ -53,10 +53,12 @@ function planDigest(s, kits) {
 }
 
 test('sectors 1–6 are unchanged: every plan and its lone elites as before the curve (digests from that build); their kits as drawn group by group', () => {
-  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, false)), ['a36079af', 'd6e49e78', 'cde9b9e', '699f4591', 'b448d6c9', '64c58920']);
+  // Sectors 5 and 6 re-pinned when pulse drones joined their waves (the small machines design): a new role, not the
+  // curve's change. Sectors 1–4 are the curve's build's.
+  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, false)), ['a36079af', 'd6e49e78', 'cde9b9e', '699f4591', 'abd12e92', '2cb38b6c']);
   // Kits are drawn group by group from forks of the kits stream since the backlog fixes (a lone elite shifts no other
   // group's kit), so these come from that build.
-  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, true)), ['c11d5c61', '7082fc10', '877dc167', '6a65bdf1', 'a9c7002e', '3428522e']);
+  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, true)), ['c11d5c61', '7082fc10', '877dc167', '6a65bdf1', 'f9a2467', 'bebea464']);
 });
 
 test('the model counts each ship\'s threat once: a shoal by its fins\' nips, a dart pack by its darts', () => {

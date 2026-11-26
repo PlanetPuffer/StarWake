@@ -60,8 +60,9 @@ const PINNED = [ // re-pinned when the carrier came to stand 1.6 times its first
   [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: -1234.65, shots: 137, spawns: 33, next: 0.7472554265987128 }],
   [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -4117.66, shots: 123, spawns: 37, next: 0.6095116042997688 }],
   [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 1261.45, shots: 99, spawns: 44, next: 0.4222267922013998 }],
-  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: 2623.54, shots: 82, spawns: 51, next: 0.41051497939042747 }],
-  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: 486.49, shots: 90, spawns: 58, next: 0.2784951119683683 }],
+  // sector 5 re-pinned when pulse drones joined its waves (the small machines design)
+  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: 2470.84, shots: 83, spawns: 54, next: 0.40391737688332796 }],
+  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: -1153.02, shots: 126, spawns: 58, next: 0.3675914283376187 }],
 ];
 
 test('a sector with no distress call flies exactly as before', () => {

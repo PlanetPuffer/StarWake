@@ -8,6 +8,12 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **Waves from sector 5 can bring a pulse drone,** in place of a few rammers
+  and snipers. Sectors 1 to 4 are as they were; a given seed's waves from sector
+  5 on change.
+- **A shock machine's off-screen arrow warns while it is about to pulse,** as an
+  armed enemy's does: the Ironmaw's shock machines and pulse drones alike.
+
 - **Bosses pay about one hangar upgrade.** A boss's whole take (its kill, all its
   parts and its share of the sector clear) now grows with the sector, the tougher
   bosses paying more: 150–164 credits in sectors 1–2, 400–457 in sectors 4–5 and
@@ -229,6 +235,18 @@ All notable changes to Starwake are recorded here. The format follows
   6's mix). A given seed's sectors past 6 change.
 
 ### Added
+
+- **A new enemy: the pulse drone.** From sector 5 a small machine can escort a
+  wave, keeping between its ship and you. Its emitter glows before each pulse:
+  a shockwave that hurts and shoves you, and sets off every missile it sweeps,
+  yours and the enemy's. It pulses when you come close or when a missile comes
+  near, then needs a few seconds before the next, so missiles fired at the ship
+  it guards are mostly wasted while it flies. Shoot it down with guns first
+  (it is light and shielded), fire just after a pulse, stun it with an EMP, or
+  boost away from the wave. Alone, it comes for you and pulses at you. At most
+  one comes in a wave, never first. It pays 180 points, with the combo. It has
+  its own Encounters entry in a new **Machines** section, a pink radar dot, and
+  **Shift+,** brings one in for testing.
 
 - **Surface overlays: crater fields and river canyons.** Every rocky, ice, desert
   and lava surface now has one, picked by its seed, reshaping the ground at the

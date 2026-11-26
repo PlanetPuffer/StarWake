@@ -70,7 +70,7 @@ test('a sector arrives quietly, then sends wave 1 of 2', () => {
 });
 
 test('at most 8 enemies fly at once; the rest of the wave arrives as room frees', () => {
-  const sim = sectorSim(9);
+  const sim = sectorSim(9, { seed: 2 }); // a seed whose first wave loses no ship early, so its next group always has room (re-picked when pulse drones joined)
   const size = waveSize(9, 0);
   assert.equal(size, 10, "sector 6's first wave, more than the field holds");
   const ev = run(sim, ARRIVE_TIME + 25, hold(sim));

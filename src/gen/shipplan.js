@@ -13,6 +13,7 @@ import { planThrusters } from './thrusters.js';
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
+  pulsedrone: [2.4, 3], // the small machines: an escort smaller than a strafer, bigger than a shield drone
   // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
   // at, so they read as capital ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
@@ -2312,22 +2313,50 @@ function capacitorDesign(r) {
 }
 
 /**
- * An Ironmaw's shock machine, facing -Z: a squat armoured body with its emitter at its front (glowing before each
- * pulse), a wide dish or a long horn, clamps where it rides its socket and a small engine astern for when it flies
- * free.
+ * A shockwave emitter (the part a shock machine and a pulse drone carry; see the world's emitWave), facing -Z from a
+ * body whose front is at z = 0: a wide dish or a long horn, its glowing core and ring (lit before each pulse; see the
+ * view's emitterGlow).
+ */
+const shockEmitter = (horn) => [
+  horn
+    ? part('horn', 'cone', [1.2, 1.2, 1.4], [0, 0, -1.4], { rot: [0, Math.PI, 0], material: 'accent' })
+    : part('dish', 'cone', [1.7, 1.7, 0.5], [0, 0, -0.95], { rot: [0, Math.PI, 0], material: 'accent' }),
+  part('core', 'sphere', horn ? [0.45, 0.45, 0.45] : [0.6, 0.6, 0.6], [0, 0, horn ? -2.1 : -1.15], { material: 'glow' }),
+  part('ring', 'ring', horn ? [1.4, 1.4, 0.14] : [1.9, 1.9, 0.14], [0, 0, horn ? -0.75 : -0.8], { material: 'glow' }),
+];
+
+/**
+ * An Ironmaw's shock machine, facing -Z: a squat armoured body with its emitter at its front, a wide dish or a long
+ * horn, clamps where it rides its socket and a small engine astern for when it flies free.
  */
 function pulserDesign(r) {
   const horn = r.chance(0.5);
   const parts = [
     part('body', 'chamfer', [1.8, 1.1, 1.8], [0, 0, 0.1], { taper: [0.85, 0.85] }),
-    horn
-      ? part('horn', 'cone', [1.2, 1.2, 1.4], [0, 0, -1.4], { rot: [0, Math.PI, 0], material: 'accent' })
-      : part('dish', 'cone', [1.7, 1.7, 0.5], [0, 0, -0.95], { rot: [0, Math.PI, 0], material: 'accent' }),
-    part('core', 'sphere', horn ? [0.45, 0.45, 0.45] : [0.6, 0.6, 0.6], [0, 0, horn ? -2.1 : -1.15], { material: 'glow' }),
-    part('ring', 'ring', horn ? [1.4, 1.4, 0.14] : [1.9, 1.9, 0.14], [0, 0, horn ? -0.75 : -0.8], { material: 'glow' }),
+    ...shockEmitter(horn),
     part('clamp', 'chamfer', [0.3, 0.5, 0.9], [1.0, -0.2, 0.3], { mirror: true, material: 'dark' }),
   ];
   const engine = nacelle(parts, [0, 0, 1.2], 0.35, 0.6, { material: 'dark' });
+  return { design: horn ? 'horn' : 'dish', parts, engines: [engine], guns: [] };
+}
+
+/**
+ * A pulse drone, facing -Z: a rounded body wearing a shock machine's emitter on its nose (a dish or a horn), four
+ * short vanes round it set square or turned an eighth, a lit eye under its emitter and a small engine astern.
+ */
+function pulseDroneDesign(r) {
+  const horn = r.chance(0.5);
+  const turn = r.chance(0.5) ? Math.PI / 4 : 0, vane = r.range(0.9, 1.1);
+  const parts = [
+    part('body', 'sphere', [1.6, 1.4, 1.9], [0, 0, 0.15]),
+    ...shockEmitter(horn),
+    eye(0.3, [0, -0.5, -0.55]),
+  ];
+  for (let k = 0; k < 4; k++) {
+    const a = turn + (k * Math.PI) / 2;
+    parts.push(part('fin', 'chamfer', [0.12, vane, 0.9], [Math.cos(a) * (0.7 + vane / 2), Math.sin(a) * (0.6 + vane / 2), 0.55], { rot: [0, 0, a - Math.PI / 2], material: 'dark' }));
+  }
+  const engine = nacelle(parts, [0, 0, 1.35], 0.3, 0.5, { material: 'dark' });
   return { design: horn ? 'horn' : 'dish', parts, engines: [engine], guns: [] };
 }
 
@@ -2384,6 +2413,7 @@ const DESIGNS = {
   strafer: [bladeStrafer, twinBoomStrafer, ringWingStrafer],
   rammer: [spikeBallRammer, wedgeRammer],
   sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
+  pulsedrone: [pulseDroneDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
   leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign],
