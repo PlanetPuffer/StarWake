@@ -73,7 +73,7 @@ test('the rule: three shards, fusing after 24 s, whole for 12 s, 5% back, in its
   assert.deepEqual(BOSS_PHASES.prism.map((p) => p.shatters === true), [false, false, true]);
   const s = ROLE_STATS.shard;
   assert.deepEqual([s.class, s.shield, POINTS.shard, s.flight.maxSpeed, s.flight.boostSpeed], ['structure', 0, 300, 45, 110]);
-  assert.deepEqual(BEAMS.shard, { charge: 1.6, sweep: 2.5, track: 50, range: 900, damage: 32, width: 3, fan: 4 * DEG });
+  assert.deepEqual(BEAMS.shard, { charge: 1.6, sweep: 2.5, track: 60, range: 900, damage: 32, width: 3, fan: 4 * DEG });
   assert.deepEqual(SHARD_LANCE, { cooldown: 6, passes: 1, arc: 110 * DEG, split: 2 });
 });
 
@@ -274,4 +274,17 @@ test("a split boss's readers see its shards, not the body it no longer has: the 
   for (const s of shards) assert.ok(round.includes(s.flight.position), 'each shard flown round');
   const staged = { ships: [boss], structures: [], rocks: [] };
   assert.ok(shards.includes(targetOf({ sim, staged })), 'the stand-in goes for a shard');
+});
+
+test('its shards are built from its look: the same shards each time it shatters', () => {
+  const designs = (seed) => {
+    const { sim, boss, hold } = shatterArena(seed);
+    shatter(sim, boss, hold);
+    const first = shardsOf(boss).map((s) => s.plan.design + s.plan.radius);
+    fly(sim, hold, 80, () => !boss.split);
+    fly(sim, hold, RULE.whole + 0.2);
+    return [first, shardsOf(boss).map((s) => s.plan.design + s.plan.radius)];
+  };
+  const [a, again] = designs(5);
+  assert.deepEqual(again, a, 'the same shards again');
 });

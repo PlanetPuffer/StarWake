@@ -239,8 +239,13 @@ All notable changes to Starwake are recorded here. The format follows
   missiles and explosives. It charges a lance and splits it into a fan of
   beams that sweeps round it: three beams, sweeping twice once it is hurt,
   and five when it is nearly broken. Turn square to the beam's line and
-  hold, or boost. It has its own entry in the Encounters tab, and Shift+;
-  brings one in for testing.
+  hold, or boost. Nearly broken, it shatters into three shards that circle
+  you, each sweeping a lance of its own; its bar shows their hull together,
+  with a violet strip under it that runs down until they fuse. Left 24
+  seconds they fly together and fuse back into the prism, a little healed,
+  and 12 seconds later it shatters again. Destroy the last shard and the
+  prism is down. It has its own entry in the Encounters tab, with its
+  mirror plates and its shards, and Shift+; brings one in for testing.
 
 - **Ship mastery and perks.** Every ship now shows the mastery it has earned:
   1 for each sector it clears and 1 for each boss it downs, in a run you did

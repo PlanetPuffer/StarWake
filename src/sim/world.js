@@ -3052,10 +3052,11 @@ export function createSim({
    * `boss` shatters by its `rule`: its standing parts break off (unscored) and its lance is broken off, its ship
    * leaves the fight, and `rule.count` shards of role `rule.into` break away from its shardSpots at `rule.kick`, each
    * its share of its hull (at its floor, as a staged show floors it) and of its maximum, each a part of it flying free
-   * (`mount: { host, free }`) in its livery, their lances' first charges LANCE_STAGGER apart from the break.
+   * (`mount: { host, free }`) in its livery, built from its look (the same shards each time it shatters), their
+   * lances' first charges LANCE_STAGGER apart from the break.
    */
   function shatterBoss(boss, rule) {
-    const f = boss.flight, d = boss.dmg, stats = ROLE_STATS[rule.into];
+    const f = boss.flight, d = boss.dmg, stats = ROLE_STATS[rule.into], looks = createRng(boss.look).fork('shards');
     for (const p of boss.parts) if (p.alive) destroy(p, null);
     if (boss.ai.beam) cancelBeam(boss.ai.beam, 0); // whole again, it lances at once
     shardSpots(rule.count, rule.spread).forEach((spot, k) => {
@@ -3063,7 +3064,7 @@ export function createSim({
       const at = out.clone().multiplyScalar(rule.spread * boss.radius).add(f.position);
       const dmg = createDamageable({ hull: d.hullMax / rule.count, floor: d.floor });
       dmg.hull = d.hull / rule.count;
-      const shard = makeShip(rule.into, planShip(createRng(rng.int(0, 0xffffffff)), rule.into), boss.palette, stats.flight, dmg, at, f.quaternion.clone());
+      const shard = makeShip(rule.into, planShip(looks, rule.into), boss.palette, stats.flight, dmg, at, f.quaternion.clone());
       shard.wave = null;
       shard.mount = { host: boss, free: true };
       shard.flight.velocity.copy(f.velocity).addScaledVector(out, rule.kick);

@@ -20,7 +20,7 @@ export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many
 export const BEAMS = Object.freeze({
   dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
   prism: Object.freeze({ charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
-  shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 50, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
+  shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 60, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
 });
 
 /** A prism's shard's lance pattern, its own and the same in every phase (see BEAMS.shard): as a boss's phase gives one. */
@@ -210,7 +210,8 @@ const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland', 'c
  * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull). An ovarch's
  * gland lies `under` its plate (the plate's ship): covered while the plate stands (see the world). A capacitor bank
  * lights in its `order` (see charge.js). A part on a mount that can `detach` rides it until its host launches it;
- * then it is `free`, no longer pinned, and flies (see the world's launchPart).
+ * then it is `free`, no longer pinned, and flies (see the world's launchPart). A shard a boss shatters into (see
+ * shatter.js) has a mount of its host alone, free from its start.
  */
 /**
  * Whether ship `e` rides a host: a boss's part on its mount, pinned and held there, and marked by its host's mark; not
