@@ -773,6 +773,7 @@ export function createSim({
       // its kill, its parts' and (as a fight goes through them) one shattering's shards' share its pay less the
       // clear's, by their POINTS (a part that never dies has none)
       const shatter = ROLE_STATS[role].shatter, shards = shatter ? shatter.count * POINTS[shatter.into] : 0;
+      host.shardPlaces = Array.from({ length: shatter ? shatter.count : 0 }, () => ({ paid: false })); // see shatterBoss
       host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + shards);
       if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
       for (const p of parts) {
@@ -1969,11 +1970,15 @@ export function createSim({
     deliver(f.supply, 'freighter');
   }
 
-  /** A part of `host` from its plan, pinned on at `mount` (see createMount), in its host's livery. */
-  function addPart(host, partPlan, mount) {
+  /**
+   * A part of `host` from its plan, pinned on at `mount` (see createMount), in its host's livery, in `place` (whether
+   * its share of its boss's pay is paid, see pointsOf): a new one, or its socket's last part's when it is rebuilt.
+   */
+  function addPart(host, partPlan, mount, place = { paid: false }) {
     const stats = ROLE_STATS[partPlan.role], tough = sim.difficulty.hull;
     const part = makeShip(partPlan.role, partPlan, host.palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), new Vector3(), new Quaternion());
     part.wave = null;
+    part.place = place;
     part.mount = createMount(host, mount);
     part.hidden = covered(part); // a gland under its plate is never targeted or marked until the plate breaks
     pin(part);
@@ -2260,6 +2265,7 @@ export function createSim({
       emit({ type: 'despawn', id: ship.id });
       return;
     }
+    const wasPaid = paidFor(ship); // a part in a place already paid pays and drops nothing
     if (by === 'player') {
       const f = player.flight;
       if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
@@ -2270,7 +2276,7 @@ export function createSim({
     } else if (by === 'wing') scoreWingKill(ship);
     if (by) {
       if (ship.kit) kitDrops(ship);
-      else dropFrom(ship);
+      else if (!wasPaid) dropFrom(ship);
       if (ship.ace) {
         const credits = Math.round(bountyFor(sim.sector) * (by === 'wing' ? WING_BOUNTY : 1));
         sim.bounty += credits;
@@ -2525,24 +2531,35 @@ export function createSim({
 
   /**
    * A player kill scores its points (pointsOf) times the combo, but for a boss or its part, which the combo never
-   * multiplies; any kill inside the window first raises the combo, and every kill restarts its window.
+   * multiplies. A kill inside the window first raises the combo, and every kill restarts its window, except a kill of
+   * a part whose place is already paid (see pointsOf), which leaves the combo as it was.
    */
   function scoreKill(ship) {
-    sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
-    sim.comboTimer = COMBO_WINDOW;
+    if (!paidFor(ship)) {
+      sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
+      sim.comboTimer = COMBO_WINDOW;
+    }
     const points = pointsOf(ship) * (payScaleOf(ship) ? 1 : sim.combo);
+    payPlace(ship);
     sim.score += points;
     emit({ type: 'kill', role: ship.role, points, combo: sim.combo, by: 'player', pos: ship.flight.position.clone() });
   }
+
+  /** Whether `ship` is a boss's part whose place's share of its pay was paid (see pointsOf). */
+  const paidFor = (ship) => ship.place?.paid === true;
+  /** A scored kill of a boss's part pays its place's share. */
+  const payPlace = (ship) => { if (ship.place) ship.place.paid = true; };
 
   /** The pay scale of the boss `ship` is or rides (see spawnBoss), or undefined for any other ship. */
   const payScaleOf = (ship) => (ship.mount?.host ?? ship).payScale;
 
   /**
    * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
-   * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace.
+   * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace. A part pays once a place:
+   * one in a place already paid (a socket's rebuild, a shard where one fell in an earlier shattering) pays nothing.
    */
   function pointsOf(ship) {
+    if (paidFor(ship)) return 0;
     const scale = payScaleOf(ship);
     return scale ? Math.round(POINTS[ship.role] * scale) : POINTS[ship.role] * (!ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
   }
@@ -2553,6 +2570,7 @@ export function createSim({
    */
   function scoreWingKill(ship) {
     const points = Math.round(pointsOf(ship) * WING_SHARE);
+    payPlace(ship);
     sim.score += points;
     emit({ type: 'kill', role: ship.role, points, combo: 1, by: 'wing', pos: ship.flight.position.clone() });
   }
@@ -3034,7 +3052,7 @@ export function createSim({
       if (socket.ship.alive) continue;
       socket.down ??= sim.time;
       if (sim.time - socket.down < (ROLE_STATS[socket.part.role].rebuild ?? Infinity) - 1e-9) continue; // a role without one never rebuilds
-      socket.ship = addPart(host, socket.part.plan, mountOn(socket.part.mount, host.parts));
+      socket.ship = addPart(host, socket.part.plan, mountOn(socket.part.mount, host.parts), socket.ship.place);
       socket.down = null;
     }
   }
@@ -3092,6 +3110,7 @@ export function createSim({
       dmg.hull = d.hull / rule.count;
       const shard = makeShip(rule.into, planShip(looks, rule.into), boss.palette, stats.flight, dmg, at, f.quaternion.clone());
       shard.wave = null;
+      shard.place = boss.shardPlaces[k]; // the same place each shattering (see pointsOf)
       shard.mount = { host: boss, free: true };
       shard.flight.velocity.copy(f.velocity).addScaledVector(out, rule.kick);
       if (shard.ai.beam) shard.ai.beam.timer = LANCE_STAGGER * (k + 1);

@@ -412,14 +412,11 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Boss pay
 
-- The Ironmaw's pulsers rebuild every 15 s (`rebuild` in `ai.js`), and each rebuilt one pays again at its boss's pay
-  scale (about 7 credits in sector 8). So an Ironmaw fought long pays a little past its `bossPay`. Pay a rebuilt part
-  nothing, or count its rebuilds into the scale, if the bench shows players farming it.
 - The weights are one table across all eight bosses, so in sectors 1–2 the bosses there pay 150–164 of the 150–250
   band, and in sectors 4–5 400–457 of 400–500; only from sector 8 is the whole band used. Weights by each sector's pool
   would use the band but put bosses at about 31% of a run (over the 30% ceiling). The owner's call.
 - The pacing model (`tests/economykit.js`) leaves out derelicts' chips, a boss's fighters and broods, twists, bounties
   and rescues. If the ×1 ship pacing (the Mattock at 4.13 good runs) is to be tested at ×1, model those first.
-- A Prism whose shards fuse back shatters again, and the shards killed in each later shattering pay again at its pay
-  scale (about 20 credits each in sector 7; the scale counts one shattering's). Pay only the first shattering's, if it
-  shows on the bench.
+- A kill in a paid place (a rebuilt Ironmaw machine, a re-shattered Prism shard) pays, drops and raises nothing, but
+  it still counts in the run's Kills and still refunds Slipstream's boost. An Ironmaw fight can repeat that refund
+  every 15 s per socket. Neither is pay or combo, so whether they should be cut too is the owner's call.

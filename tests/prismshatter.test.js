@@ -154,6 +154,35 @@ test('after its fuse its shards fly together and fuse: back in the fight at thei
   assert.equal(bodily(boss), true);
 });
 
+test("shattering again, a shard pays only if its place's share is unpaid; a paid one pays nothing and leaves the combo", () => {
+  const { sim, boss, hold } = shatterArena();
+  shatter(sim, boss, hold);
+  const first = shardsOf(boss), start = sim.score;
+  bolt(sim, first[0], 1e6); // one shard down (paid), and the other two fuse back unpaid
+  fly(sim, hold, 0.3, () => !first[0].alive);
+  for (const s of first.slice(1)) s.dmg.hull = 100;
+  fly(sim, hold, 60, () => !boss.split);
+  assert.equal(boss.split, null, 'fused');
+  fly(sim, hold, RULE.whole + 1, () => boss.split);
+  assert.ok(boss.split, 'shattered again');
+  const [a, b, c] = shardsOf(boss); // in the same places as the first shattering's
+  [sim.combo, sim.comboTimer] = [3, 1];
+  const score = sim.score;
+  bolt(sim, a, 1e6);
+  const ev = fly(sim, hold, 0.3, () => !a.alive);
+  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]), [['shard', 0]], "its place's share was paid");
+  assert.equal(sim.score, score);
+  assert.equal(sim.combo, 3, 'not raised');
+  assert.ok(sim.comboTimer < 1, 'nor its window restarted');
+  bolt(sim, b, 1e6);
+  bolt(sim, c, 1e6);
+  const last = fly(sim, hold, 0.3, () => boss.alive === false);
+  // outside a run the prism's kills share 1,180 points: 858 its own and 64 a shard, each place's paid once
+  assert.deepEqual(ofType(last, 'kill').map((k) => [k.role, k.points]).sort(), [['prism', 858], ['shard', 64], ['shard', 64]]);
+  assert.equal(boss.alive, false);
+  assert.equal(sim.score - start, 858 + 3 * 64, 'the whole fight paid each place once, however often it shattered');
+});
+
 test('fusing, its shards fire nothing and fly to their mean at their boost', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
