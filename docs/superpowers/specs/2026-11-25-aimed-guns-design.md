@@ -360,8 +360,12 @@ The same over 48 seeds, which halves the noise:
 Hits in 40 s, with each figure's standard error over its seeds. Shots per run: 107 and 95 close in (old 109 and 99).
 
 - **Close in:** the belt is back to the old rate. The arena wins back about 60% of what PR 3 lost (4.6 to 6.2 of 7.5).
-- **Far off:** within about one standard error of the old game. Against main it is up 0.4 to 1.2: the belly dome and
-  the quicker domes help on the wide circle too, since the gunboat still keeps station 220 off the player's side.
+- **Far off, the brief's "unchanged" is not met.** Every run lands above the old game, by 15 to 30% (0.4 to 0.8 hits,
+  about one combined standard error), and above main by 15 to 50% (0.3 to 1.2 hits; the belt's 2.54 to 3.69 over 48
+  seeds is about 2.7 combined standard errors). The 48-seed runs share seeds 1 to 24 with the 24-seed ones, so they are
+  not a separate check. The belly dome alone already adds some (3.02 and 1.96 over 48 seeds), and the quicker domes the
+  rest: on the wide circle the gunboat still keeps station 220 off the player's side, so the same close turns count.
+  It is the owner's call, with the arena's shortfall, in `docs/backlog.md`.
 
 The rate sweep with the belly dome, over 48 seeds (belt close / arena close, then belt far / arena far):
 
@@ -395,11 +399,12 @@ Rulings:
   next gun in order whose mount is on aim. Without this, a deck dome's gun, first in turn at a player under the hull,
   held fire forever and the belly dome never fired. Every other ship that `track` turns has one mount, so nothing else
   changes.
-- **The deck domes turn at the belly dome's rates, 3 / 2.5:** the beam tower's, round in about a second. It is twice
-  the old rate, the moderate raise the owner asked about, and the sweep's knee.
+- **The deck domes turn at the belly dome's rates, 3 / 2.5:** the beam tower's, round in about a second. That is 2.1
+  times the old yaw rate and 2.5 times its pitch rate, and the sweep's knee: 2.5 / 2 does as well close in, and nothing
+  short of 6 / 5 does better.
 - **Re-pinned trace:** the no-wing quarry trace in `tests/wing.test.js`, 8 hits to 11. The gunboat fires 33 shots,
   not 29, so the rolls after its spread draws (the strafer's orbit timers) fall elsewhere. The gunboat's, the frigate's
   and the dart's flights are unchanged. By the direction of fire, the gunboat's own hits go from 4 to 7.
-- **Found, not fixed:** the deck domes' lines of fire already cross the deck below about -3° (they elevate to -20°), and
-  the bridge up to 24° up, on both designs. Bolts do not hit their own ship, so this only shows. It is in
+- **Found, not fixed:** the deck domes' lines of fire already cross the deck below about -3° (they elevate to
+  -20°), and the bridge up to 24° up, on both designs. Bolts do not hit their own ship, so this only shows. It is in
   `docs/backlog.md`.

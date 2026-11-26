@@ -31,10 +31,13 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Gunboat cover (the belly dome)
 
-- **Owner's call: the arena's last close-in hit.** With the belly dome and domes at 3 / 2.5 rad/s, a gunboat circling
-  close in the arena set-up lands 6.2 hits in 40 s against the old 7.5 (the belt set-up is back to 7.5). The sweep in
-  the aimed guns spec's "Built: gunboat cover" shows only domes near 6 / 5 close it, and those push far-off hits
-  clearly up. Leave it, or win it back another way (its fire interval only while close, say).
+- **Owner's call: the arena's last close-in hit, and the far-off rise.** With the belly dome and domes at 3 / 2.5
+  rad/s, a gunboat circling close in the arena set-up lands 6.2 hits in 40 s against the old 7.5 (the belt set-up is
+  back to 7.5). Only domes near 6 / 5 close it, and those push far-off hits up further. Far off, it already lands 15 to
+  30% more than the old game and 15 to 50% more than before this change. The numbers are in the aimed guns spec's
+  "Built: gunboat cover". Leave both, or trade one for the other (slower domes, or a longer fire interval far off).
+- `tests/pivotplans.test.js`'s clearance tests check the barrels and lines of fire, not where each dome sits: moving the
+  belly dome 0.25 up into the hull passes them (the deck domes' test has the same gap). Pin each dome's seat.
 - The deck domes' lines of fire cross the deck when they elevate below about -3° (their floor is -20°), and the bridge
   up to 24° up, on both designs (measured on 40 plans). Bolts never hit their own ship, so it only shows. Raise the
   deck domes' floor to about -2°, now that the belly dome covers below, and hold fire while the bridge masks a dome;

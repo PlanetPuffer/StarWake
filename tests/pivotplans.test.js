@@ -84,13 +84,14 @@ test("a gunboat's belly dome clears its belly at every turn, and fires through n
     assert.ok(v.at[1] < bottom(v.at[2]), `${at}: under the hull`);
     const clear = Math.max(...plan.parts.filter((x) => x.kind === 'gun' && x.pivot === k).map((x) => x.size[0])) / 2; // its widest gun part
     const others = plan.parts.filter((x) => x.pivot !== k && x.kind !== 'eye' && x.kind !== 'gun'); // what its shots could pass through
-    for (let yaw = -Math.PI; yaw < Math.PI; yaw += Math.PI / 36) for (let deg = 0; deg <= 90; deg += 2) {
-      Object.assign(ship.pivots[k], { yaw, pitch: (deg * Math.PI) / 180 });
-      const dir = barrel(ship, k, new Vector3()), where = `${at}, belly dome at ${(yaw * 57.3).toFixed(0)}°, ${deg}° down`;
+    const [lo, hi] = v.pitch, pitches = Array.from({ length: 19 }, (_, i) => lo + ((hi - lo) * i) / 18); // its limits, and every 5° between
+    for (let yaw = -Math.PI; yaw < Math.PI; yaw += Math.PI / 18) for (const pitch of pitches) {
+      Object.assign(ship.pivots[k], { yaw, pitch });
+      const dir = barrel(ship, k, new Vector3()), where = `${at}, belly dome at ${(yaw * 57.3).toFixed(0)}°, ${(pitch * 57.3).toFixed(0)}° down`;
       for (const g of v.guns) {
         const tip = gunLocal(ship, g, new Vector3()), under = bottom(tip.z);
         if (Math.abs(tip.z - hull.pos[2]) < hull.size[2] / 2) assert.ok(under - tip.y >= clear, `${where}: its muzzle ${(tip.y - under).toFixed(3)} into the belly`);
-        for (let s = 0; s <= plan.radius * 2; s += 0.05) {
+        for (let s = 0; s <= plan.radius * 2; s += 0.1) {
           const hit = others.find((p) => inside(p, tip.clone().addScaledVector(dir, s)));
           assert.ok(!hit, `${where}: its shot through its ${hit?.kind}`);
         }

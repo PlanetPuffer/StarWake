@@ -759,13 +759,14 @@ function gunboatDesign(r) {
   ];
   const monitor = r.chance(0.5);
   const spots = monitor ? [[0, -L * 0.31], [0, -L * 0.04]] : [[W * 0.3, -L * 0.12], [-W * 0.3, -L * 0.12]];
-  const domes = [...spots.map(([x, z]) => [x, z, 1, GUNBOAT_MOUNT]), [0, 0, -1, BELLY_MOUNT]]; // [x, z, which way up, its mount]
+  // Each dome as [x, z, out, its mount], `out` +1 standing off the deck or -1 hanging off the belly.
+  const domes = [...spots.map(([x, z]) => [x, z, 1, GUNBOAT_MOUNT]), [0, 0, -1, BELLY_MOUNT]];
   const guns = [], pivots = [];
-  domes.forEach(([x, z, up, mount], k) => { // each dome a gun mount of its own, its ring staying on the hull
-    const y = up > 0 ? topAt(hull, x, z) : 2 * hull.pos[1] - topAt(hull, x, z), on = { pivot: k }, axis = y + 0.35 * up; // its deck, or the belly
-    parts.push(part('turret', 'ring', [1.0, 1.0, 0.12], [x, y + 0.02 * up, z], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
-    parts.push(part('turret', 'sphere', [0.9, 0.9, 0.9], [x, y + 0.1 * up, z], on));
-    parts.push(part('eye', 'box', [0.36, 0.07, 0.04], [x, y + 0.2 * up, z - 0.43], { material: 'glow', ...on })); // between its barrels and the hull
+  domes.forEach(([x, z, out, mount], k) => { // each dome a gun mount of its own, its ring staying on the hull
+    const y = out > 0 ? topAt(hull, x, z) : hull.pos[1] - halfAt(hull, z)[1], on = { pivot: k }, axis = y + 0.35 * out; // the deck, or the belly
+    parts.push(part('turret', 'ring', [1.0, 1.0, 0.12], [x, y + 0.02 * out, z], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
+    parts.push(part('turret', 'sphere', [0.9, 0.9, 0.9], [x, y + 0.1 * out, z], on));
+    parts.push(part('eye', 'box', [0.36, 0.07, 0.04], [x, y + 0.2 * out, z - 0.43], { material: 'glow', ...on })); // between its barrels and the hull
     for (const dx of [-0.16, 0.16]) guns.push(cannon(parts, [x + dx, axis, z - 0.36], 0.55, 0.05, { mirror: false, rings: 1, pivot: k }));
     pivots.push({ ...mount, at: [x, axis, z], guns: [guns.length - 2, guns.length - 1] });
   });

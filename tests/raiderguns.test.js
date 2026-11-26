@@ -1,5 +1,6 @@
-// The raiders' guns on their mounts (see the aimed guns design): the gunboat's domes, two on its deck and one under its
-// belly, turn and fire on aim from their twin barrels, and the frigate's pods launch along themselves and kick. The dreadnought's tubes are in
+// The raiders' guns on their mounts (see the aimed guns design): the gunboat's domes, two on its deck and one
+// under its belly, turn and fire on aim from their twin barrels, and the frigate's pods launch along themselves
+// and kick. The dreadnought's tubes are in
 // dreadnought.test.js, the drone's nose in drone.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,11 +61,11 @@ test("a gunboat's shots leave its domes' turned muzzles along their barrels, sta
   assert.ok(DECK.every((k) => boat.pivots[k].fired > 0), 'both deck domes fired');
 });
 
-test('a gunboat turns its domes at their rate, and holds fire until the next barrel is on the player', () => {
+test('a gunboat turns its domes at their rate, and holds fire until a barrel is on the player', () => {
   const { sim, boat, local, hold } = boatArena(MONITOR, [40, 30, 160]); // behind it: a half turn for each dome
   const { rate } = boat.plan.pivots[0];
-  const start = barrel(boat, 0, new Vector3()).angleTo(toward(pivotPoint(boat, 0, new Vector3()), local([40, 30, 160])));
-  assert.ok(start > 120 * DEG, `it starts ${(start / DEG).toFixed(0)}° off`);
+  const start = Math.min(...boat.pivots.map((_, k) => barrel(boat, k, new Vector3()).angleTo(toward(pivotPoint(boat, k, new Vector3()), local([40, 30, 160])))));
+  assert.ok(start > 120 * DEG, `its nearest dome starts ${(start / DEG).toFixed(0)}° off`); // whichever comes round first may fire
   let first = null, was = boat.pivots.map((p) => ({ ...p }));
   steps(sim, hold, 4, (events, i) => {
     boat.pivots.forEach((p, k) => {
@@ -156,8 +157,8 @@ test('a gunboat flying its own course beside a player fires on them from its dom
   }
   const moved = boat.flight.position.distanceTo(from);
   assert.ok(moved > 200, `it flew ${moved.toFixed(0)}`);
-  assert.ok(shots >= 15, `${shots} shots`);
-  assert.ok(hits >= 3, `${hits} hits`);
+  assert.ok(shots >= 20, `${shots} shots`); // 27 shots and 24 hits as built
+  assert.ok(hits >= 12, `${hits} hits`);
 });
 
 test("a frigate's missiles leave each pod's mouth along the pod, the launch flashing there, and the pods kick", () => {
