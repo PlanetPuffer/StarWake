@@ -40,9 +40,9 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * shards and fuses back (see shatter.js and the world's stepSplit). The Ironmaw's: seconds its
  * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying,
  * seconds between its shrapnel spits (`spew`), between each saw's blades (`blade`) and between its jaws' slams (`slam`,
- * Infinity: shut, until its third); its range is how far off it closes to. The maelstrom's: seconds between its well's surges (its `period`, see wells.js)
- * and between the debris it flings (`fling`, see debris.js), and in the third its `collapse` (see collapse.js); its
- * range is how far off it lets the player be before it drifts after them.
+ * Infinity: shut, until its third); its range is how far off it closes to. The maelstrom's: seconds between its well's
+ * surges (its `period`, see wells.js) and between the debris it flings (`fling`, see debris.js), and in the third its
+ * `collapse` (see collapse.js); its range is how far off it lets the player be before it drifts after them.
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([

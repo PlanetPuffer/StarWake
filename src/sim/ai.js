@@ -1404,7 +1404,6 @@ function ironmaw(ship, sim, dt) {
   return { ...c, act: 'detach' };
 }
 
-/**
 /** Whether `pos` is within `spec`'s `reach` of `ship`'s maw (mawOf) and within its `cone` off its nose. */
 function inFront(ship, pos, spec) {
   _off.copy(pos).sub(mawOf(ship, _maw));
