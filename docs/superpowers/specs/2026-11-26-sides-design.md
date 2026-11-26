@@ -241,3 +241,41 @@ Semver: minor for each (new behaviour, saves migrate).
 - Which raider roles each side builds most often, and which roles the rogues favour.
 - Ability and gear numbers, and one swap per ladder if an ability duplicates a module.
 - The side-choice screen's and route card's layout, within the house look.
+
+## Built
+
+### PR 1: allegiance, standing and refits (§1)
+
+Numbers as above unless named here.
+
+- **The sides** live in `src/sim/sides.js`: `SIDE_IDS` (`compact`, `hegemony`), each side's copy and its refit as
+  edits to the ship record in the perks' `[path, op, value]` form. `shipStats` applies the flown side's refit after
+  the perks; its new `side` and `kinds` fields carry the side and the lean (`kinds.energy` etc., 1 unless refitted).
+- **Save.** `progress.side` (null until chosen: every older save and a fresh one) and `progress.standing`
+  (`{ [side]: { points } }`, only sides with points). `mergeProgress` unsets any side that is not playable (`'bloom'`
+  included) and keeps whole points above 0. `chooseSide` switches for free.
+- *(My call)* **Standing ranks at 10, 30, 60, 100 and 150** (`STANDING_RANKS`): the first rank in a run or two, the
+  fifth at two and a half times a ship's top mastery, as a side's standing gathers from every ship flown for it.
+- **Earning.** `endRun` adds `masteryGained` to the run's side (`run.side`, fixed at launch like `run.ship`), and
+  the summary gets a standing line. The front-line point waits for PR 3.
+- *(My call, from the harness)* **The Compact's refit is +15% shield, −10% hull, energy +5%**, not −5% hull and
+  energy +10%. As designed, a Wayfarer with every track and its guns maxed, flying the pulse blasters, made sector 12
+  cheaper than the curve's reference (0.94×; the band asks at least 1×, and the unaligned pilot sits at only 1.09×).
+  Halving the energy lean and doubling the hull cut puts it at 1.01× and keeps the shape. The Hegemony holds every
+  band with the spec's numbers. The harness flies the pulse blasters only, so the Hegemony's kinetic and explosive
+  lean is not measured there (in the backlog).
+- *(My call)* **The lean rides with the matchup.** It multiplies the player's own typed damage (shots, missiles,
+  blasts, beams, the Nova, the drone) on ships, structures and derelict satellites; rocks take raw damage as before,
+  and the wing's fire is not the flown ship's, so it gets none. A hit still reads strong or weak by its matchup alone.
+- *(My call)* **No side yet: no refit, and the independents' paint** (the three worn paints from before sides). Only
+  the title's backdrop before the first choice, the tests and the harness fly unaligned.
+- **Paint.** `wornPalette(rng, side, ally)` in `palettes.js` replaces the `player` and `ally` factions: three worn
+  paints per side, a wingman's the same draw with the ally colour's lights and rim. *(My call)* The distress freighter
+  wears your side's ally paint, as it wore the ally paint before. The Hegemony's amber engines are 0xffc860, between
+  the amber and the pale gold type colours and at least 60 apart from both.
+- *(My call)* **A reset keeps your side and standing**, as it keeps mastery: neither was bought.
+- **Screens.** The title's click opens the dock, which asks first when no side is set (so a waiting run summary's
+  Continue asks too): the `sides` face of the screen, a card per side with three swatches of its paint, who they are,
+  how they fight, the refit and your standing. The Shop's first section, **Side**, has a card per side ("Flying
+  for" / "Fly for") with its fight, refit and standing (`Rank 2 · 34 standing · rank 3 at 60`).
+
