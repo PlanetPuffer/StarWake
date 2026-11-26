@@ -110,7 +110,7 @@ const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs 
 test('with no side yet a ship flies unrefitted: every kind of damage at 1', () => {
   const plain = flying(null);
   assert.equal(plain.side, null);
-  assert.deepEqual(plain.kinds, { energy: 1, kinetic: 1, explosive: 1 });
+  assert.deepEqual(plain.kinds, { energy: 1, kinetic: 1, explosive: 1, acid: 1 });
   assert.deepEqual({ ...plain, side: null }, { ...BASE_SHIP, seed: plain.seed });
 });
 
@@ -120,7 +120,7 @@ test('the Compact refit: +15% shield, −10% hull, energy weapons +5% (tuned aga
   close(c.shield, plain.shield * 1.15, 'shield');
   close(c.hull, plain.hull * 0.9, 'hull');
   close(c.speed, plain.speed, 'speed');
-  assert.deepEqual(c.kinds, { energy: 1.05, kinetic: 1, explosive: 1 });
+  assert.deepEqual(c.kinds, { energy: 1.05, kinetic: 1, explosive: 1, acid: 1 });
 });
 
 test('the Hegemony refit: +10% hull, −5% speed, kinetic and explosive weapons +5% (tuned against the Compact from +15% and +10%)', () => {
@@ -129,7 +129,7 @@ test('the Hegemony refit: +10% hull, −5% speed, kinetic and explosive weapons 
   close(h.hull, plain.hull * 1.1, 'hull');
   close(h.speed, plain.speed * 0.95, 'speed');
   close(h.shield, plain.shield, 'shield');
-  assert.deepEqual(h.kinds, { energy: 1, kinetic: 1.05, explosive: 1.05 });
+  assert.deepEqual(h.kinds, { energy: 1, kinetic: 1.05, explosive: 1.05, acid: 1 });
 });
 
 test('a refit stacks on every ship, its tracks and its perks (a Gunship with Ablative, on Plating 3)', () => {

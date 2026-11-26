@@ -7,7 +7,7 @@ import { loadoutRows } from './loadout.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../sim/encounters.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
-import { KINDS } from '../sim/matchups.js';
+import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
 import { SIDE_IDS } from '../sim/sides.js';
@@ -340,6 +340,6 @@ export const bossPhases = (id) => (Object.hasOwn(BOSS_PHASES, id) ? BOSS_PHASES[
 /** The Encounters tab's header: how many of the encounters you have defeated. */
 export const encounterHeader = (defeated) => `${ENCOUNTER_IDS.filter((id) => timesDefeated(defeated, id)).length} / ${ENCOUNTER_IDS.length} defeated`;
 
-/** Each kind of damage in KINDS order, its name and the weapons that deal it: what a weakness tells you to bring. */
+/** Each kind of damage your weapons deal, in WEAPON_KINDS order, its name and the weapons that deal it: what a weakness tells you to bring. */
 export const damageKinds = () =>
-  KINDS.map((kind) => ({ kind, name: KIND_NAMES[kind], weapons: Object.values(ITEMS).filter((item) => item.damageKind === kind).map((item) => item.name) }));
+  WEAPON_KINDS.map((kind) => ({ kind, name: KIND_NAMES[kind], weapons: Object.values(ITEMS).filter((item) => item.damageKind === kind).map((item) => item.name) }));

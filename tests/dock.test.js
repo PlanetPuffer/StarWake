@@ -10,7 +10,7 @@ import { createSim } from '../src/sim/world.js';
 import { armedLoadout, buy, chooseShip, mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ITEMS } from '../src/sim/arsenal.js';
-import { KINDS } from '../src/sim/matchups.js';
+import { WEAPON_KINDS } from '../src/sim/matchups.js';
 import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship'];
@@ -145,7 +145,7 @@ test('an empty open slot is labelled Empty, at its bare mount', () => {
 
 test('the Encounters tab names the weapons of each kind of damage, so a weakness says what to bring', () => {
   const kinds = damageKinds();
-  assert.deepEqual(kinds.map((k) => k.kind), KINDS);
+  assert.deepEqual(kinds.map((k) => k.kind), WEAPON_KINDS);
   assert.deepEqual(kinds.map((k) => k.name), ['Energy', 'Kinetic', 'Explosive']);
   assert.deepEqual(kinds.find((k) => k.kind === 'kinetic').weapons, ['Scatter gun', 'Rail driver', 'Mass driver', 'Penetration missile']);
   const dealing = Object.values(ITEMS).filter((item) => item.damageKind).map((item) => item.name).sort();

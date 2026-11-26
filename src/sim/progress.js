@@ -9,6 +9,7 @@ import { CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, 
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites } from './encounters.js';
 import { SIDES, SIDE_IDS, standingRank } from './sides.js';
+import { KINDS } from './matchups.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 
@@ -593,7 +594,7 @@ export function shipStats(progress, id = progress.ship) {
     slipstream: 0,
     warpRepair: trait('patchwork')?.repair ?? WARP_REPAIR,
     carry: quartermaster ? { kinds: quartermaster.kinds, each: quartermaster.each } : CARRY,
-    kinds: { energy: 1, kinetic: 1, explosive: 1 },
+    kinds: Object.fromEntries(KINDS.map((kind) => [kind, 1])),
   };
   for (const p of chosenPerks(progress, id)) for (const edit of [...p.gain, ...p.cost]) applyEdit(record, edit);
   if (progress.side) for (const edit of SIDES[progress.side].refit) applyEdit(record, edit);
