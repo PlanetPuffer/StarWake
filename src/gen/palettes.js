@@ -58,7 +58,7 @@ export const TYPE_COLORS = Object.freeze({
 // Each coloured type's group. A boss's parts wear the boss's palette; ground targets keep their own markers.
 const TYPE_GROUP = {
   dart: 'red', strafer: 'red', gunboat: 'red', rammer: 'amber', mimic: 'amber', sniper: 'violet',
-  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', leviathan: 'gold', ringfort: 'gold', ovarch: 'gold', ironmaw: 'gold',
+  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', leviathan: 'gold', ringfort: 'gold', maelstrom: 'gold', ovarch: 'gold', ironmaw: 'gold',
   leech: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber', veilwing: 'amber', barbshell: 'red',
 };
 

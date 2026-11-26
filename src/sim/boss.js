@@ -29,7 +29,8 @@ export const BEAM_WIDTH = 6.4;     // inside this of the beam's line (its muzzle
  * lobs, and the part it
  * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The Ironmaw's: seconds its
  * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying; its
- * range is how far off it closes to.
+ * range is how far off it closes to. The maelstrom's: seconds between its well's surges (its `period`, see wells.js);
+ * its range is how far off it lets the player be before it drifts after them.
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
@@ -62,8 +63,13 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.6, brood: 10, clutch: 8, spray: Infinity, lob: 3.5, fire: 1, range: 260 }),
     Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, spray: 6, lob: 3.5, shed: 'plate', fire: 1, range: 260 }),
   ]),
+  maelstrom: Object.freeze([
+    Object.freeze({ at: 1, period: 10, fire: 1, range: 600 }),
+    Object.freeze({ at: 0.6, period: 8, fire: 0.7, range: 600 }),
+    Object.freeze({ at: 0.3, period: 7, fire: 0.5, range: 600 }),
+  ]),
 });
-const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, clamp: 0.4 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -177,11 +183,11 @@ export function boxContact(ship, box, p, normal) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland', 'capacitor']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland', 'capacitor', 'clamp']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
- * a ring's (its axis), a pylon's, a plate's or a gland's top (+Y), or a hangar bay's, a vent's or a battery's face
+ * a ring's (its axis), a pylon's, a plate's, a gland's or a clamp's top (+Y), or a hangar bay's, a vent's or a battery's face
  * (-Z), to face along the normal. A node rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
  * (`coil`) lies `dist` back along the host's trail. A ring is turned `spin` about its axis past its rest, and the
  * world turns it on by its host's phase in the way of `turn` (1 or -1; 0 holds it). A turret fires at a player

@@ -180,6 +180,10 @@ const ENTRIES = {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It lumbers after you, turning its front onto you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt.',
     tip: 'It is armoured while a vent in its belly stands. Break its banks: each one lost slows the charge, and with none left it cannot fire. When the line shows, change course hard, or put a rock between you. Boost away from a machine whose dish glows, or shoot it first; and fire missiles past its waves, not through them.',
   },
+  maelstrom: {
+    name: 'Maelstrom', description: 'A colossal ship of broken arcs held round a captive black hole. It holds its ground, turning slowly, turrets riding its arcs. It pulls everything toward its core, and every few seconds the pull surges: cruising cannot hold you off then. Unguided shots bend in the pull, and inside its event horizon your ship burns, faster the deeper you are. Hurt, it surges more often.',
+    tip: 'Its hull is armoured while a containment clamp stands: break the clamps on its arcs first. When its core brightens the pull is about to surge, so boost away. Aim at the lead pip, which leads round the bend, and stay outside the red rim.',
+  },
   // A boss's parts, described in its entry.
   capacitor: { name: 'Capacitor bank', description: "Feeds the Ironmaw's railgun, lighting in its turn as the rail charges. Each one destroyed slows the charge; with all of them gone the rail cannot fire." },
   pulser: { name: 'Shock machine', description: "Rides the Ironmaw's hull until it is launched. Its dish glows before each pulse: a wave that hurts and shoves you, and sets off every missile it passes. A socket gets a new machine a while after its own dies." },
@@ -188,6 +192,7 @@ const ENTRIES = {
   turret: { name: 'Turret', description: "A gun on the hull, or on a ringfort's ring. It fires at you while you are on its side of the ship, or before it on a ring." },
   ring: { name: 'Ring', description: "One of the ringfort's turning rings. Nothing breaks it: it stops every shot, the lance too, and passes nothing on, though a blast's splash still reaches past it." },
   pylon: { name: 'Shield pylon', description: "Keeps the ringfort's core shield refilling. Destroying it tears into the core." },
+  clamp: { name: 'Containment clamp', description: "Holds the maelstrom's captive core on one of its arcs. Destroying it tears into the hull." },
   hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters. Destroying it tears into the hull." },
   vent: { name: 'Vent', description: "A weak point set into a boss's hull. Destroying it tears into the hull." },
   broadside: { name: 'Broadside battery', description: "A gun casemate low on the dreadnought's flank. It fires volleys at you while you are off its side of the ship. Destroying it silences it, but does not tear into the hull." },

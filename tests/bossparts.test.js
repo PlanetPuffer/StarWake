@@ -7,7 +7,7 @@ import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, TURRET_SHARE, planShip } from '../src/gen/shipplan.js';
 import { arena } from './simkit.js';
 
-const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch'];
+const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch', 'maelstrom'];
 
 test('the parts are the ones the sim pins on, with their plans and mounts', () => {
   for (const role of BOSSES) for (let seed = 0; seed < 5; seed++) {

@@ -208,6 +208,20 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **A new boss: the Maelstrom.** From sector 5 a colossal ship of broken
+  arcs, held round a captive black hole, can guard the gate. It holds its
+  ground and turns slowly, turrets riding its arcs. Three containment clamps
+  keep its hull armoured until you break them. It pulls everything toward its
+  core, and every few seconds the pull surges, its core's rings brightening
+  as the surge comes: cruising cannot hold you off it then, so boost away.
+  Unguided shots, yours and everyone else's, bend in the pull; its own guns'
+  do not. Inside its event horizon, the amber-rimmed sphere round its core,
+  your ship burns, faster the deeper you are. Hurt, it surges more often.
+  It has its own Encounters entry, and **Shift+\** brings one in with the
+  debug keys.
+- **Your lead follows the bend.** Near a gravity well, the lead pip and aim
+  assist lead your shots round the pull, so the pip shows where to aim for a
+  bent shot to land.
 - **Ship mastery and perks.** Every ship now shows the mastery it has earned:
   1 for each sector it clears and 1 for each boss it downs, in a run you did
   not assist with the debug keys. Mastery already earned before this update

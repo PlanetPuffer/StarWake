@@ -22,6 +22,8 @@ import { createDamageLook } from './damagelook.js';
 import { createWreckage } from './wreckage.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createCloudView } from './cloud.js';
+import { createZoneView, zoneGlow } from './zones.js';
+import { surgeShare } from '../sim/wells.js';
 import { createLines, raiderLines } from './lines.js';
 import { createSites } from './sites.js';
 import { createDomes } from './domes.js';
@@ -33,6 +35,8 @@ const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a p
 
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
+const DISC_TURN = 0.6;  // a maelstrom's captive disc whirls this fast (radians a second), the way its well swirls…
+const DISC_SURGE = 2;   // …and this many times faster again at the peak of a surge
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
 const VOLLEY_TELL = 0.5; // a dreadnought's battery's eye flares over the last half second before each volley
 const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
@@ -92,6 +96,14 @@ const LOOKS = {
   },
   pylon(ship, mesh, t) {
     mesh.userData.setGlow(0.6 + 0.3 * Math.sin(t * 7)); // its emitter, flickering with its beam to the core
+  },
+  maelstrom(ship, mesh, t) { // its disc whirls round its core, spinning up as its pull surges, and its rings and eyes brighten (the tell)
+    const ud = mesh.userData, surge = surgeShare(ship.well);
+    ud.disc ??= { angle: 0, t };
+    ud.disc.angle += Math.max(0, t - ud.disc.t) * DISC_TURN * (1 + DISC_SURGE * surge);
+    ud.disc.t = t;
+    ud.setTurn(ud.disc.angle);
+    ud.setGlow(0.25 * zoneGlow(ship.well) + 0.05 * Math.sin(t * 3));
   },
   ovarch(ship, mesh, t) { // its sac swells and glows before each birth; its maw and eyes flare before each lob, and before and through each stream
     mesh.userData.setSwell(sacSwell(ship));
@@ -194,6 +206,7 @@ export function createActors(sim, root) {
   const wreckage = createWreckage(group, effects);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   const cloud = createCloudView(group, sim.cloud.max);
+  const zones = createZoneView(group);
   const drone = createDroneView(group);
   const flares = createFlaresView(group, effects, sim.flares.max);
   const marks = createBreachMarks(group);
@@ -444,6 +457,7 @@ export function createActors(sim, root) {
       wreckage.update(dt, sim.terrain?.surfaceAt ?? null); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time);
+      zones.sync(sim.zones);
       domes?.update(dt, time);
       return events;
     },
@@ -463,6 +477,7 @@ export function createActors(sim, root) {
       domes?.dispose();
       ordnance.dispose();
       cloud.dispose();
+      zones.dispose();
       lines.dispose();
       drone.dispose();
       flares.dispose();

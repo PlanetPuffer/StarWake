@@ -12,6 +12,7 @@ const FIRE_CONE = 0.97;          // …within this (a cosine) of its nose
 const ENGAGE = [60, 120];        // a flier is kept this far off (past its radius): it passes inside the near end, turns at the far
 const PASS = [120, 420];         // a ground target is passed over: flown past inside the first (flat), turned at the second
 const BOSS_GAP = [60, 220];      // a boss's target is kept this far past its radius
+const ZONE_CLEAR = 100;         // it keeps this far outside any danger zone, boosting straight out of one it comes within
 const LAUNCHED_NEAR = 150;       // a launched ship (a fighter, a spore) this close is shot first
 const LOW = 25;                  // over a surface it climbs when this near the ground, under it or LOOK_AHEAD seconds on…
 const LOOK_AHEAD = [1, 2];
@@ -84,6 +85,8 @@ export function showControls(show) {
     if (aimDir.lengthSq() < 1e-6) aimDir.copy(toward);
     aimDir.normalize();
   }
+  const zone = sim.zones.find((z) => f.position.distanceTo(z.center) < z.radius + ZONE_CLEAR);
+  if (zone) aimDir = f.position.clone().sub(zone.center).normalize(); // a well's tell or not, out first
   if (sim.terrain && clearanceOf(sim, f) < LOW && aimDir.y < CLIMB) aimDir.setY(CLIMB).normalize();
   const engaging = sim.time >= OPENING && range < FIRE_RANGE;
   const fire = engaging && toward.dot(fwd) > FIRE_CONE;
@@ -101,7 +104,7 @@ export function showControls(show) {
   for (const m of player.modules) modules[m.slot] = want[m.id] === true && press;
   return {
     aimDir, aimUp: sim.terrain ? UP.clone() : upOf(f.quaternion, new Vector3()),
-    throttle: 1, boost: latched, fire, secondary, select: null, modules,
+    throttle: 1, boost: latched || Boolean(zone), fire, secondary, select: null, modules,
   };
 }
 

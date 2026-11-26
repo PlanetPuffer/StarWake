@@ -118,6 +118,16 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 20, minSpeed: 0, accel: 10, pitchRate: 0.35, yawRate: 0.35, rollRate: 0.5, alignRate: 0.8 },
   },
   plate: { class: 'armoured', big: true, hull: 140, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  // The maelstrom: a colossal ship round a captive black hole that holds its ground, turrets riding its hull arcs
+  // and containment clamps (its guards) holding its singularity. Its core is a gravity well, swirling and surging
+  // (see wells.js; its phases set the surges' period), and an event horizon round it burns (see zones.js).
+  maelstrom: {
+    class: 'armoured', big: true, hull: 1700, shield: 0, fireInterval: Infinity,
+    well: Object.freeze({ strength: 85, core: 150, reach: 900, swirl: 0.5, bend: 4, at: [0, 0, 0], pulse: Object.freeze({ period: 10, rest: 0.3, rise: 1.5, hold: 2.5, fall: 1 }) }),
+    zone: Object.freeze({ radius: 1.4, share: true, dps: 12, core: 4, at: [0, 0, 0] }),
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 8, minSpeed: 0, accel: 4, pitchRate: 0.15, yawRate: 0.15, rollRate: 0.2, alignRate: 0.5 },
+  },
+  clamp: { class: 'armoured', big: true, hull: 150, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   gland: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
   // from it when it dies; a disguised creature starts hidden (see the world).
@@ -263,6 +273,7 @@ export const FORT_PULSE = 3;     // with the player inside its radius, its core 
  * `fuse` first.
  */
 export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach: 650, blast: 28, fuse: 10, damage: 6 });
+export const MAELSTROM_TURN = (2 * Math.PI) / 180; // a maelstrom holding station turns this fast about its axis
 export const BROOD_FIRST = 5;    // an ovarch births its first shoal this long after it arrives (then its phase's `brood` apart)…
 export const SAC_TELL = 2;       // …its sac swelling over the last this many seconds before each…
 export const CLUTCH_FIRST = 2;   // …in the phase that lobs eggs, its first clutch comes this long into it…
@@ -1235,6 +1246,18 @@ function sowDue(ship, sim, phase, dt) {
 }
 
 /**
+ * A maelstrom holds station: while the player is beyond its phase's range it drifts after them, its nose on them;
+ * otherwise it slows to a stop, turning MAELSTROM_TURN a second about its axis, so its arcs come round. Its well and
+ * its horizon are the world's (see wells.js, zones.js), its guns its turrets'.
+ */
+function maelstrom(ship, sim) {
+  const f = ship.flight, params = ROLE_STATS.maelstrom.flight, t = target(sim);
+  return t.position.distanceTo(f.position) > phaseOf(ship).range
+    ? flyTo(ship, sim, t.position, params, 0.5)
+    : { ...HOLD, yaw: MAELSTROM_TURN / params.yawRate, throttle: throttleFor(f, params, 0) };
+}
+
+/**
  * An ovarch hangs off the player: beyond its phase's range it closes, its maw (its nose) on them; inside it, it slows
  * to a stop and turns its maw slowly onto them. Each of its acts runs on its own clock, one act a step (one that comes
  * due with another goes the step after):
@@ -1820,6 +1843,7 @@ const BEHAVIOURS = {
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,
   ironmaw, capacitor: () => HOLD, pulser,
+  maelstrom, clamp: () => HOLD,
   leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
