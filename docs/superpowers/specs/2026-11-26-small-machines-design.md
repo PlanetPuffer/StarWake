@@ -314,3 +314,50 @@ Built as designed above, with these changes and facts:
 - **From the review:** `sim.wells` is gathered as the step starts, so a carrier killed before the intakes step (by a
   flare, a nova) dragged its own spill back into a dead hoard and lost it. An intake whose carrier is dead now drags
   and takes nothing (a flare-kill test).
+
+## Built: PR 3, the buzzsaw
+
+Built as designed above, with these changes and facts:
+
+- **Part hosting, at its root:** `addEnemy` mounts a ship's parts as it spawns (`mountParts`) for any plan with
+  `mounts` (or a body), the boss's included; `spawnBoss` no longer mounts them, it only prices them. `turnParts` runs
+  for every ship with `parts`, a host's parts go down with it unscored (`destroy`, for any host), and `phaseOf` is
+  total: a host with no phases reads `{ fire: 1 }`, a boss role spawned plain its first phase. A test hosts a saw on
+  a gunboat (turning, `contact` once a rest, relaying, stopping when stunned, going down with it); another pins the
+  Ironmaw's two saws' spins and poses after 6 s, unchanged. *(Side effect)* A boss now draws its parts' AI before its
+  fighters' look, so a given seed's boss fight draws differently; the distress traces were re-pinned for it.
+- **Its own part role, `buzzblade`,** on the saw ring's shared base (`SAW_RING`: armoured, unbreakable, relay half,
+  untargeted) and the saw's look (`sawDesign`, ripper or grinder), because `contact` is per role and the Ironmaw's saw
+  keeps its 25 a second. The buzzblade spins **12** a second and grinds 6 a touch every 0.3 s, shoving 20.
+- **Its behaviour, as built** (each change found by flying it):
+  - Its circle closes from the moment it first comes onto it (or inside it), whether it keeps up or not. Closing
+    only while on it, a buzzsaw chasing a player flying a wide circle settled 181 off a 109 circle and never came in.
+  - It turns in on its **course**, not its nose (`onCourse`: the nose aimed as far past them as its velocity is short
+    of them). Nose-first, its momentum carried it past even a still player, 12 off, every time.
+  - Its tell: as its course comes within 15° it **revs for 0.5 s** (a `sawRev` event and the lock tone, its saw and
+    eye blazing, its edge arrow warning: `sawRevs`), easing off, then dashes at full boost. Its saw meeting the player
+    from its rev on is a **bite**: it takes their velocity (the world's `bite` act) and **grinds** up to 1.5 s, its
+    nose on them, while they stay within 12. A missed dash ends 40 past them or after 2.5 s; then it swings out.
+  - Stunned, it breaks off and swings out, and its saw stops (the part's rule).
+- **It differs from the rammer:** a rammer is light (25 hull), runs straight at its quarry and dies in its blast; a
+  buzzsaw is armoured (60), hunts only the player, circles, comes again and again, and hurts by touch.
+- **Its wave share is 0.04 from rammers and minelayers** (sector 6's row, after the scavenger's), at most two a
+  wave. Every row tried left the curve's 6 to 7 step between 7.87% and 8.5% (the step comes from the hull growth past
+  sector 6, and the sampled waves move it by tenths of a percent either way); this one gives **7.87%**, under the
+  scavenger's 7.94%. The threat model counts a whole grind (5 touches) each circling in, tell and dash
+  (`THREAT.buzzsaw`, about 2.1 a second before the damage scale); the harness's cruising pilot takes about 1.4.
+- **Encounters:** last in Machines, its saw listed as its part; its variants are each hull with each saw
+  (`hostCombos`, generalised from the bosses' to any host); its show's act is its rev or its touch. `Shift+/` spawns
+  one; the pause screen's debug list now names all three machines' keys.
+- **The harness** (`tests/buzzsawfight.test.js`, sector 6, 60 s a fight, six seeds, per fight):
+
+  | Pilot | Revs | Dashes | Bites | Touches | Taken | Down |
+  |---|---|---|---|---|---|---|
+  | still | 8.0 | 2.7 | 8.0 | 26.2 | 204.1 | never |
+  | cruise | 4.7 | 4.7 | 4.5 | 13.8 | 107.9 | never |
+  | boost | 4.5 | 4.3 | 0.0 | 0.0 | 0.0 | never |
+  | gunner | 1.2 | 0.7 | 1.0 | 3.3 | 26.0 | 10.5 s |
+
+  It comes about every 12 s. A pilot that never reacts is bitten on nearly every pass, about three touches a bite
+  (each 7.8 at sector 6's ×1.3); a still one is bitten as it revs. Boost on its tell and it never touches you. Guns
+  bring it down in about 10 s, after one bite.
