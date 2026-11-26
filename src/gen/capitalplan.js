@@ -30,8 +30,8 @@ const PD_SIZE = 3; // a point-defence mount's base radius
 
 const box = (part, center, half, turn = null) => ({ type: 'box', part, center, half, turn });
 
-/** The turn that takes a solid's own y to `y` and its own z to `z` (null if it is none). */
-function basis(y, z) {
+/** The turn that takes a solid's (or a fitting's) own y to `y` and its own z to `z` (null if it is none). */
+export function basis(y, z) {
   const u = new Vector3(...y), a = new Vector3(...z);
   const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(u, a), u, a));
   return Math.abs(q.w) > 1 - 1e-12 ? null : q;
