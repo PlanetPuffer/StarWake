@@ -586,6 +586,7 @@ it), and add new deferred findings here in the PR that defers them.
   accept the loss as part of infighting.
 - The surface director's fliers (faster while a radar dish stands) are not fenced: only the packs a caller summons
   are read as the spec's "reinforcements". The owner's call whether that stream counts too.
+
 ## Creature expansion, PR 7 (spore, mimic, barbshell and jelly hunt)
 
 - **The owner's call: the "mix earns its place" band was loosened from 4% to 2.5%.** With the creatures hunting, the
@@ -602,3 +603,14 @@ it), and add new deferred findings here in the PR that defers them.
   as it lures the quarry roles.
 - A jelly's ring shows no hit spark on a rival: it never had a hit point (on you it shows as your hit flash), so a
   rival it hurts only loses hull. A spark where the shell meets its hull would read better.
+- **The owner's call, with the band above: the harness takes the jelly's threat on you whole (`AREA` in
+  tests/curvekit.js)**, on the ground that its ring hurts all it reaches. It is an upper bound: hunting a raider, a
+  jelly stands 120 off it and its ring reaches 113, so you are hit only beside that raider. Split like the other
+  hunters, the mix shift measures 2.2% and the gunned floors 0.898× (Compact vs Hegemony) and 0.894× (Compact,
+  refractor), under the owner's 0.9×. A sim measurement of a jelly's ring hits on you with raiders about would settle
+  it.
+- The Bloom-pilot tests set the side on your ship after the sim is built, so your wing stays unaligned: "never attack
+  your wing" is not exercised until the playable Bloom (PR 4) can build a Bloom wing (`wornPalette` has no Bloom paint).
+- Pre-existing: a pulse drone's `escortable` (ai.js) is documented as "a free flier of its side" but has no side
+  check, so a raider's drone can ward a Bloom creature that is hunting its own side.
+- Untested here: the freighter as a creature's prey, and the ring's guard that shoves no mounted or grounded ship.

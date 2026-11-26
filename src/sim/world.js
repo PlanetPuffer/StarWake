@@ -37,7 +37,7 @@ import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, comesForYou, hunts, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
@@ -334,12 +334,12 @@ const BROOD_SPEED = 25;        // …thrown out this fast
 const BROOD_RISE = 1.5;        // a ground target's brood is thrown up, within asin(1 / 1.5) (about 42°) of the sky's up
 const SPORE_POP = 2;           // a spore this close to the hull pops…
 export const SPORE_DAMAGE = 8; // …for this (times the damage scale)
-const MIMIC_WAKE = 130;        // a dormant mimic wakes when the player comes this close
+const MIMIC_WAKE = 130;        // a dormant mimic wakes when a ship it would hunt comes this close
 const LURK_NEAR = 250, LURK_FAR = 400; // a mimic lurks this far ahead of the player…
 const LURK_CONE = 40 * Math.PI / 180;  // …within this of their heading
 const BITE_GAP = 2;            // a lunging mimic this close to the hull bites…
 export const BITE_DAMAGE = 16; // …for this (times the damage scale)…
-const BITE_SHOVE = 30;         // …shoving the player this fast
+const BITE_SHOVE = 30;         // …shoving its prey this fast
 export const VEIL_NEAR = 90;   // a veiled veilwing this close to the player shows itself
 const RAKE_GAP = 2;            // a raking veilwing this close to the hull rakes it, once a pass…
 export const RAKE_DAMAGE = 22; // …for this (times the damage scale)…
@@ -3990,13 +3990,13 @@ export function createSim({
 
   /**
    * The ship creature `e` is on: its side quarry (see ai.js sideQuarry: a hunting creature's prey other than you), else
-   * you, alive and of a side hostile to its own; else null (flying for the Bloom, no creature is on you).
+   * you while alive and it may come for you (see ai.js comesForYou: a hunter flying for your own side never does); else null.
    */
-  const preyOf = (e) => sideQuarry(e, sim) ?? (player.alive && hostile(e.side, player.side) ? player : null);
+  const preyOf = (e) => sideQuarry(e, sim) ?? (player.alive && comesForYou(e, sim) ? player : null);
 
   /**
    * The ships creature `e` would hunt (see ai.js hunts), as its side's fire hurts them (see foesOf); one that does not
-   * hunt (a fenced one, a creature not yet hunting) has only you.
+   * hunt (a fenced one, a creature not yet hunting) only you, as ever (see ai.js comesForYou).
    */
   const preyFor = (e) => (hunts(e) ? foesOf('enemy', e.side) : player.alive ? [player] : []);
 

@@ -141,7 +141,7 @@ test("a jelly pulses on a rival in its reach though you are out of it, and its r
   assert.equal(w.attacker, jelly.id, 'your wingman knows who hit it');
 });
 
-test("a pulse drone's ring and a boss's still hurt only you", () => {
+test("a pulse drone's ring still hurts only you, never a rival it passes", () => {
   const sim = field();
   sim.invincible = true;
   const drone = ahead(sim, 'pulsedrone', 300);
@@ -181,6 +181,18 @@ test('flying for the Bloom, no creature preys on you: the spore, the mimic, the 
   sim.emitWave(jelly, JELLY_WAVE);
   run(sim, 2, () => keep(sim, held));
   assert.equal(health(sim.player), 1100, 'a Bloom ring passes you');
+});
+
+test("flying for the Bloom, a boss's or a hive's fenced spore still comes for you, and so does a creature that does not hunt yet", () => {
+  const sim = field({ side: 'bloom' });
+  const spore = ahead(sim, 'spore', 60, 0, { fenced: true });
+  run(sim, 4, () => keep(sim, []));
+  assert.equal(spore.alive, false, 'it popped on you');
+  assert.ok(health(sim.player) < 1100);
+  const leech = ahead(sim, 'leech', 300);
+  const from = leech.flight.position.distanceTo(sim.player.flight.position);
+  run(sim, 1, () => keep(sim, []));
+  assert.ok(leech.flight.position.distanceTo(sim.player.flight.position) < from - 20, 'the leech (PR 8) still comes at you');
 });
 
 test('flying for the Bloom, the creatures hunt the raiders instead', () => {

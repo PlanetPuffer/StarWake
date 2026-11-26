@@ -230,11 +230,15 @@ Built ahead of PRs 1 to 6, on sides PR 2 alone. Numbers as above unless named he
   own `pickQuarry` and `stepQuarry`: the nearest ship of a side hostile to the Bloom, you counted at `QUARRY_YOU` of
   your distance while your side is hostile, re-picked every 1.5 s and at once when its prey dies. PR 8 adds the
   leech, the needlefin and the veilwing to `PREY_ROLES` and makes their effects land on any prey.
-- *(My call)* **With no prey a ship never falls back on you unless you are hostile to it.** `quarry`, `visible` and
-  the pull-up's goal fell back on you whenever a ship had no quarry; now only while your side is hostile to the
-  ship's, else it rests at the start point (as every enemy does once you are dead) and sees no one. Nothing changes
-  for a raider (you are always hostile to it); flying for the Bloom no creature ever comes at you, fires, pulses or
-  springs. Tested with the player's side set to the Bloom in the sim, as the Bloom has no refit or paint yet.
+- *(My call)* **A hunter with no prey never falls back on you unless you are hostile to it** (`comesForYou`).
+  `quarry`, `visible`, the pull-up's goal and the world's `preyOf` fell back on you whenever a ship had no quarry;
+  for a hunting creature now only while your side is hostile to the Bloom, else it rests at the start point (as every
+  enemy does once you are dead) and sees no one. Every other ship falls back on you as before: raiders, bosses (which
+  fight only you whatever your side), fenced creatures, and the leech, needlefin and veilwing until PR 8. So flying for
+  the Bloom none of the four hunters ever comes at you, fires, pulses or springs. Tested with the player's side set
+  to the Bloom in the sim, as the Bloom has no refit or paint yet (so your wing stays unaligned in that test).
+- *(My call)* **A spore pops only on its prey.** One hunting a raider passes you by without popping, where before
+  every spore popped on you; the jelly's ring still hurts everyone hostile it reaches.
 - **The effects** (`world.js`, the creatures' own code), each through the paths yours take (`hurt`, with the creature
   as the source, so a wingman knows who hit it):
   - Spore: homes on its prey (`seek` flies at `quarry`) and pops on it.
@@ -254,8 +258,12 @@ Built ahead of PRs 1 to 6, on sides PR 2 alone. Numbers as above unless named he
   by its share of the wave's toughness), and `onYou` takes a hunting creature's threat on you at
   `1 / (1 + QUARRY_YOU × raiders beside it)`, as a quarry role's is with the Bloom's. *(My call)* The jelly is
   taken whole (`AREA`): its ring hurts every hostile ship it reaches, you among them, so its prey only moves it, and
-  the raiders it drifts after are the ones about you. Creature damage to raiders shortens no raider's life in the
-  model, as rival damage did not in PR 2 (rivals must not carry you).
+  the raiders it drifts after are the ones about you. **This is an upper bound, not a measurement, and it is what
+  holds three bands** (see below): a jelly hunting a raider stands `JELLY_STAND` (120) off it, beyond its ring's 113,
+  so its ring reaches you only when you are beside that raider. Split like the other three, the mix shift measures
+  2.2% (under even the loosened 2.5%) and two gunned floors fall under 0.9×. It is in docs/backlog.md for the owner,
+  with the band. Creature damage to raiders shortens no raider's life in the model, as rival damage did not in PR 2
+  (rivals must not carry you).
 - **What moved**, sector 12 (attrition, kill time, gunned), before → after:
   - unaligned vs Compact 1.29×, 1.72×, 0.96× → 1.28×, 1.72×, 0.95×;
   - unaligned vs Hegemony 1.47×, 1.96×, 1.10× → 1.45×, 1.96×, 1.08×;
