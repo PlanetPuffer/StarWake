@@ -199,7 +199,7 @@ Each is data on whoever carries it; the Prism is the first to carry all three.
 
 ### The light lance *(PR 1)*
 
-`BEAMS.prism = { charge: 2, sweep: 4, track: 45, range: 1200, damage: 30, width: 4, fan: 4° }`. The emitter is the
+`BEAMS.prism = { charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: 4° }` (as built: see Built, PR 1). The emitter is the
 core's front, on its upright axis. *(My call: all numbers; the harness settles them)*
 
 | Phase | From | Fan (`split`) | Arc | Passes | Rest | Range kept |
@@ -208,7 +208,7 @@ core's front, on its upright axis. *(My call: all numbers; the harness settles t
 | 2 | 60% | 3 | 240° | 2 | 5 s | 400 |
 | 3 | 30% | 5 | 300° | 2 | 5 s | 380 |
 
-- A landing pass lands each beam it carries, a burst a stock shield (100) can't soak: three beams of 30 × 1.3.
+- A landing pass lands each beam it carries, a burst a stock shield (100) can't soak: three beams of 26 × 1.3.
 - Its arc is far wider than the dreadnought's (80–120°): the fan sweeps round it, not just across you.
 - Rocks and hulks stop each beam on its own line.
 
@@ -261,6 +261,23 @@ The boss harness (`tests/fightkit.js`) fights it at sector 7 over seeds 1–6, a
   - the ace loses at most 10 hull a minute in every phase;
   - hurt, it gets harder: the strafer loses at least as much in phase 2 as in 1, and in 3 as in 2.
 - Phase 3's minute is fought split: it shatters on the first step.
+
+### Built, PR 1 *(the harness settled it)*
+
+Designed at `track` 45, `damage` 30, `width` 4, only a fifth of the passes swept at the strafer landed. At each crossing it sat
+1–2° off the arc's plane, past a 4-wide beam's reach at 370, because the strafer's motion along the arc uses up the
+tracking budget, and a second pass lands even less. Built: `track` 55 (the dreadnought's, still under a stock
+ship's cruise of 60, so holding square still gets clear), `width` 8 (a broad lance), `damage` 26 (three beams of it still
+beat a stock shield at 1.3×). Sector 7, a minute a phase, seeds 1–6, before the shatter (PR 2):
+
+| Pilot | Phase | Taken | Hull lost | Passes landed / swept | Beams landed |
+|---|---|---|---|---|---|
+| strafer | 1 | 507 | 7 | 5.0 / 5.0 | 15.0 |
+| strafer | 2 | 563 | 131 | 5.7 / 8.0 | 16.7 |
+| strafer | 3 | 845 | 430 | 5.0 / 8.0 | 25.0 |
+| ace | 1–3 | 0 | 0 | 0 / 5–8 | 0 |
+
+The strafer's phase 3 sits with the dreadnought's (425) and the ovarch's (391).
 
 ## Tests
 

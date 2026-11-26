@@ -19,7 +19,7 @@ export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many
  */
 export const BEAMS = Object.freeze({
   dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
-  prism: Object.freeze({ charge: 2, sweep: 4, track: 45, range: 1200, damage: 30, width: 4, fan: (4 * Math.PI) / 180 }),
+  prism: Object.freeze({ charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
 });
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
