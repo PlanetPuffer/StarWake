@@ -452,12 +452,13 @@ Numbers as above unless named here. The Aegis, the Tether and the Reaver are the
     the Compact's shields against kinetic fire ease the late sectors. Measured before the change, at sector 12: the
     worst kill times 1.96× (unaligned vs Hegemony; 2.16× at sector 15) and 1.87× (Compact vs Hegemony), the worst
     floors 0.93× (Compact vs Hegemony), 0.96× (unaligned vs Compact) and 0.99× (the reference world). After it, at
-    sector 12 (attrition, kill time, gunned): unaligned vs Compact 1.29×, 1.72×, 0.96×; unaligned vs Hegemony 1.46×,
-    1.96×, 1.09×; Compact vs Hegemony 1.26×, 1.87×, 0.93×; Hegemony vs Compact 1.37×, 1.72×, 1.01×.
+    sector 12 (attrition, kill time, gunned): unaligned vs Compact 1.29×, 1.72×, 0.96×; unaligned vs Hegemony 1.47×,
+    1.96×, 1.10×; Compact vs Hegemony 1.26×, 1.87×, 0.94×; Hegemony vs Compact 1.38×, 1.72×, 1.02× (with infighting
+    weighted by toughness, see below).
   - "The mix earns its place" falls to 4% (from 5%): the creatures the mix shift adds also draw raiders off you; it
     measured 4.8%.
-  - Refit parity is measured against the rogue reference, as in PR 1: Compact on the pulse ×1.109, Hegemony on the
-    scatter and the rail ×1.099. Against each side's rival the Compact's refit gains about 18% more (×1.166 against
+  - Refit parity is measured against the rogue reference, as in PR 1: Compact on the pulse ×1.113, Hegemony on the
+    scatter and the rail ×1.097 (×1.109 and ×1.099 before infighting was weighted by toughness). Against each side's rival the Compact's refit gains about 18% more (×1.166 against
     ×0.984): an edge that stands until the Bloom holds territory (see the backlog).
 - **The side gear under sides** (rebased onto §6's gear). The harness's infighting is weighted by each ship's
   untyped toughness, not its soak against the pilot's weapon (you are not all that kills it, so the share is not
