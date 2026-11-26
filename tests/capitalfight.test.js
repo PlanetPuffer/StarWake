@@ -5,15 +5,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { CAPITAL_ARRIVAL, CAPITAL_TURN } from '../src/sim/capital.js';
+import { CAPITAL_ARRIVAL, CAPITAL_TURN, createCapital, stepCapital } from '../src/sim/capital.js';
 import {
   BREAKUP_BLASTS, BREAKUP_TIME, BROADSIDE_DAMAGE, BROADSIDE_EVERY, BROADSIDE_GUNS, BROADSIDE_RANGE, CAPITAL_HULL, CORE_HP, CORE_WINDOW,
-  GUN_FLOOR, HOLD_RANGE, MAX_CAPITALS,
+  GUN_FLOOR, HOLD_RANGE, MAX_CAPITALS, armHull, fightHeading,
 } from '../src/sim/capitalfight.js';
 import { HULK_FADE, HULK_LIFE, WRECK_CHUNKS } from '../src/sim/wreck.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { CAPITAL_PAINTS, MERIDIAN, capitalPaint } from '../src/gen/capitalplan.js';
 import { EVENT_TYPES } from '../src/sim/world.js';
+import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
@@ -190,6 +191,54 @@ test('they close slowly and hold the range broadside to broadside, never ramming
   assert.ok(Math.min(...gaps) > HOLD_RANGE * 0.8, `as near as ${Math.min(...gaps).toFixed(0)}`);
   assert.ok(gaps[30] < BROADSIDE_RANGE - 200, `closing: ${gaps[30].toFixed(0)} apart after half a minute`);
   assert.ok(Math.abs(end - HOLD_RANGE) < 150, `${end.toFixed(0)} apart after three minutes`);
+});
+
+/** Points over `plan`'s solids' surfaces, in its own frame: each box's corners, each cylinder's and ring's rims. */
+function surface(plan) {
+  const out = [];
+  for (const s of plan.solids) {
+    if (s.type === 'box') {
+      const turn = s.turn ?? new Quaternion();
+      for (let i = 0; i < 8; i++) out.push(new Vector3(...s.half.map((h, k) => ((i >> k) & 1 ? h : -h))).applyQuaternion(turn).add(new Vector3(...s.center)));
+    } else {
+      for (let a = 0; a < 16; a++) for (const dz of [-s.half, s.half]) {
+        const r = s.outer ?? s.radius, p = new Vector3(Math.cos((a * Math.PI) / 8) * r, Math.sin((a * Math.PI) / 8) * r, dz);
+        out.push(s.turn ? p.applyQuaternion(s.turn).add(new Vector3(...s.center)) : p.add(new Vector3(...s.center)));
+      }
+    }
+  }
+  return out;
+}
+
+test("two fighting at a battle arena's edge turn back in without their hulls touching, each staying inside it", () => {
+  const points = surface(MERIDIAN), p = new Vector3(), h = new Vector3();
+  const yaw = (r) => new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), r);
+  // Flank to flank or end on, bound out across the arena, the outer one meeting the edge first; and as the debug
+  // exchange warps them in, near the edge and heading out.
+  for (const [a0, b0, turn] of [
+    [[250, 0, -250], [250, 0, -1350], -Math.PI / 2], [[600, 0, -250], [600, 0, -1150], -Math.PI / 2],
+    [[0, 0, -250], [0, 0, -1550], Math.PI / 4], [[-650, 0, 1700], [650, 0, 1700], Math.PI],
+  ]) {
+    const caps = [['compact', a0], ['hegemony', b0]].map(([side, at], i) => {
+      const c = armHull(createCapital(i + 1, MERIDIAN, new Vector3(...at), yaw(turn), side));
+      c.arrival = 0;
+      return c;
+    });
+    let nearest = Infinity, farthest = 0, turnedBack = false;
+    for (let i = 0; i < 600 * 20; i++) {
+      for (const c of caps) stepCapital(c, 1 / 20, BATTLE_ARENA_RADIUS, fightHeading(c, caps, BATTLE_ARENA_RADIUS, h));
+      if (i % 20) continue;
+      for (const [c, other] of [caps, [...caps].reverse()]) for (const q of points) {
+        hullPoint(c, q, p);
+        farthest = Math.max(farthest, p.length());
+        nearest = Math.min(nearest, hullGap(other, p));
+      }
+      turnedBack ||= caps.some((c) => c.flight.position.length() > BATTLE_ARENA_RADIUS - 800);
+    }
+    assert.ok(turnedBack, 'they reached the edge');
+    assert.ok(nearest > 100, `from ${a0} and ${b0}: their hulls came within ${nearest.toFixed(0)}`);
+    assert.ok(farthest < BATTLE_ARENA_RADIUS, `from ${a0} and ${b0}: a hull reached ${farthest.toFixed(0)} out`);
+  }
 });
 
 /** The point `local` of `cap`'s own frame in the world. */

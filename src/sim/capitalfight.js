@@ -10,6 +10,7 @@ import { Vector3 } from 'three';
 import { forwardOf, rightOf } from './flight.js';
 import { hullPoint, shipHit, toLocal } from './boss.js';
 import { arriving } from './hyperspace.js';
+import { turningBack } from './capital.js';
 import { hostile } from './sides.js';
 import { BREAKUP_TIME, planBlasts, splitCapital, stepSections } from './capitalbreak.js';
 
@@ -81,11 +82,15 @@ function bears(cap, foe) {
 }
 
 /**
- * The way `cap` turns to fight its foe among `capitals`, into `out` (a unit vector), or null with none: along its
- * beam to the foe nearest its heading, turned toward the foe by up to APPROACH while beyond HOLD_RANGE (most at
- * BROADSIDE_RANGE and past) and away from it inside, so the two close slowly and hold the range broadside to broadside.
+ * The way `cap` turns to fight its foe among `capitals` in an arena of `boundary`, into `out` (a unit vector), or
+ * null with none: along its beam to the foe nearest its heading, turned toward the foe by up to APPROACH while beyond
+ * HOLD_RANGE (most at BROADSIDE_RANGE and past) and away from it inside, so the two close slowly and hold the range
+ * broadside to broadside; or, turning back in from the arena's edge (see capital.js turningBack), for the centre.
+ * With more than a quarter turn to go it turns away from its foe, the long way round if need be, and keeps to that
+ * way round (`turnSense`) until it is a quarter turn off: a long hull swung round the shorter way sweeps into a foe
+ * lying off that side, and two side by side, turned for the centre the shorter way, close on each other.
  */
-export function fightHeading(cap, capitals, out) {
+export function fightHeading(cap, capitals, boundary, out) {
   const foe = foeOf(cap, capitals);
   if (!foe) return null;
   _toward.copy(foe.flight.position).sub(cap.flight.position);
@@ -97,7 +102,15 @@ export function fightHeading(cap, capitals, out) {
   _beam.normalize();
   const k = Math.max(-1, Math.min(1, (d - HOLD_RANGE) / (BROADSIDE_RANGE - HOLD_RANGE)));
   const a = k * APPROACH;
-  return out.copy(_beam).multiplyScalar(Math.cos(a)).addScaledVector(_toward, Math.sin(a));
+  out.copy(_beam).multiplyScalar(Math.cos(a)).addScaledVector(_toward, Math.sin(a));
+  if (turningBack(cap, boundary)) out.copy(cap.flight.position).negate().normalize();
+  if (out.dot(_f) >= 0) {
+    cap.turnSense = 0;
+    return out;
+  }
+  rightOf(cap.flight.quaternion, _r);
+  cap.turnSense ||= _toward.dot(_r) > 0 ? -1 : 1; // away from its foe's side
+  return out.copy(_r).multiplyScalar(cap.turnSense);
 }
 
 /** `cap`'s guns a step on: loaded, they fire a broadside at their foe if their guns bear. */
