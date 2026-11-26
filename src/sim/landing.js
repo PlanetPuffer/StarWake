@@ -1,0 +1,288 @@
+// Landing on your side's capital ship (see docs/superpowers/specs/2026-11-26-landing-design.md): a bay's mouth crossed
+// inward within CAPTURE_CONE of straight in, under LAND_SPEED against the capital, starts a guided glide of GLIDE_TIME
+// to its deck that carries on from the speed you came in at and does the slowing and the lining up; aboard, the fight
+// runs on while you repair and rearm; the launch flings you out of the bay. The approach is forgiving (the owner's
+// feedback): any ship lands at full cruise, and only a boost is too fast, which the bay refuses softly, turning you
+// away unhurt. A rival's bays are only openings in its hull. Here: the numbers, the bays' geometry, the approach the HUD
+// reads, and what repair and rearm cost and give aboard. The world flies the glide, the stay and the launch (see
+// world.js).
+// A bay is its plan's (see gen/capitalplan.js): a box `center`, `half`, opening along the axis `open` (a unit axis of
+// the capital's frame), its floor along the frame's -Y.
+// What is bought aboard is the run's, paid on the warp shop's terms (see warpshop.js affords and pay): nothing aboard
+// touches saved progress, and the run banks it at its end as it banks the warp shop's purchases.
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { hullPoint, riding, toLocal } from './boss.js';
+import { arriving } from './hyperspace.js';
+import { statsFor } from './arsenal.js';
+import { affords, pay, spendable, walletOf, warpPrice } from './warpshop.js';
+import { copyCarry } from './consumables.js';
+
+/**
+ * The fastest a mouth can be crossed to land, against the capital: above the fastest full cruise of any ship with its
+ * tracks maxed (the Compact's Interceptor, 82.8) closing on a capital crawling at it (6), and below the slowest boost
+ * (the Hegemony's Mattock, 140), so only a boost is too fast.
+ */
+export const LAND_SPEED = 100;
+const CAPTURE_CONE = (70 * Math.PI) / 180; // a mouth crossed within this of straight in takes you in (a skim across it does not)
+const HEADING_CONE = (35 * Math.PI) / 180; // the HUD cues the bay whose mouth you are heading for within this
+/** The HUD cues a mouth of your side's capital within this, out in front of it. */
+const APPROACH_RANGE = 250;
+export const GLIDE_TIME = 2;   // seconds from the mouth to the deck
+const EASE_LEAST = 2;  // the glide's ease (see glideAlong) at the least, so it always comes to rest on the deck…
+const EASE_MOST = 12;  // …and at the most
+export const FLING_SPEED = 110; // a launch flings you out of the bay at this against the capital…
+export const LAUNCH_GUARD = 2;   // …and nothing can hurt you for this long
+
+/** Rearm's flat price, before the scaling (see landingFactor). */
+export const REARM_PRICE = 60;
+const SECTOR_STEP = 0.08; // landing's prices grow this share of themselves a sector past the first…
+const VISIT_STEP = 0.5;   // …and this share each landing in the sector past the first
+const ROUNDING = 1e-9;    // a price is rounded up, past this float error
+
+/**
+ * What landing's prices are multiplied by in sector `sector` (from 1) on its `visit`-th landing (from 1): a gentle
+ * curve of its own with the sector (the warp shop's does not scale), and half as much again each landing in a sector.
+ */
+export const landingFactor = (sector, visit) => (1 + SECTOR_STEP * (sector - 1)) * (1 + VISIT_STEP * (visit - 1));
+
+/** `sim`'s landing factor now: its sector (a free flight's as sector 1), on its latest landing. */
+const factorOf = (sim) => landingFactor(sim.sector ?? 1, Math.max(1, sim.landings));
+
+/**
+ * What a hull point mended aboard costs in `sim` now: a warp-shop repair kit's price over the hull it restores on the
+ * flown ship, so mending aboard and carrying kits cost about the same, times the landing factor.
+ */
+export const hullPointPrice = (sim) => (warpPrice('repairkit') / (statsFor('repairkit').heal * sim.player.dmg.hullMax)) * factorOf(sim);
+
+/**
+ * Repair's quote: the hull `missing`, the price `toFull`, and what one press gives within the wallet: `points` mended
+ * (all that is missing when the wallet holds its price, else the whole points it can pay for) at `price`.
+ */
+export function repairQuote(run, sim, progress) {
+  const d = sim.player.dmg, missing = Math.max(0, d.hullMax - d.hull), pp = hullPointPrice(sim);
+  const toFull = Math.ceil(missing * pp - ROUNDING);
+  if (affords(run, sim, progress, toFull)) return { missing, toFull, points: missing, price: toFull };
+  const points = Math.min(missing, Math.floor(spendable(run, sim, progress) / pp));
+  return { missing, toFull, points, price: Math.ceil(points * pp - ROUNDING) };
+}
+
+/**
+ * Repair aboard (see repairQuote): `{ ok: true, run, hull }`, the run with its price paid and the hull it leaves, or
+ * `{ ok: false, reason }`: 'full' with nothing to mend, 'credits' when not one point is affordable. Nothing passed in
+ * is changed.
+ */
+export function repairAboard(run, sim, progress) {
+  const q = repairQuote(run, sim, progress);
+  if (q.missing === 0) return { ok: false, reason: 'full' };
+  if (q.points === 0) return { ok: false, reason: 'credits' };
+  return { ok: true, run: pay(run, q.price), hull: Math.min(sim.player.dmg.hullMax, sim.player.dmg.hull + q.points) };
+}
+
+/** Rearm's price in `sim` now: REARM_PRICE times the landing factor, rounded. */
+export const rearmPrice = (sim) => Math.round(REARM_PRICE * factorOf(sim));
+
+/** What a rearm takes from the wallet now: its price (see rearmPrice), or what can be spent (see spendable) when that is less. */
+const rearmCharge = (run, sim, progress) => Math.min(rearmPrice(sim), spendable(run, sim, progress));
+
+/** Whether the player in `sim` has nothing for sim.rearm to refill: every secondary charged, every module ready, the boost full. */
+const armed = (sim) => {
+  const p = sim.player;
+  return p.secondaries.every((s) => s.charges >= s.stats.charges && s.rechargeT <= 0)
+    && p.modules.every((m) => m.cooldown <= 0) && p.flight.boost >= sim.playerParams.boostMax;
+};
+
+/**
+ * The carry restocked: each kind carried up to the ship's carry from the stock less what the run has taken, at no
+ * charge; `{ consumables, took, added }`, the restock added to what the run took and how many it adds in all.
+ */
+function restock(run, sim, progress) {
+  const consumables = copyCarry(sim.player.consumables), took = { ...run.took };
+  let added = 0;
+  for (const c of consumables) {
+    const spare = Math.max(0, (progress.stock[c.id] ?? 0) - (took[c.id] ?? 0));
+    const add = Math.min(spare, Math.max(0, sim.ship.carry.each - c.count));
+    c.count += add;
+    added += add;
+    if (add > 0) took[c.id] = (took[c.id] ?? 0) + add;
+  }
+  return { consumables, took, added };
+}
+
+/**
+ * Rearm aboard, the run's part (the sim's, refilling secondaries, modules and boost and carrying the restock, is
+ * sim.rearm): `{ ok: true, run, consumables, price }`, the run with its price paid (or, short of it, what the wallet
+ * holds: only a ship change is ever refused for want of credits) and the carry restocked (see restock), or
+ * `{ ok: false, reason: 'full' }` with nothing to refill or restock. Nothing passed in is changed.
+ */
+export function rearmAboard(run, sim, progress) {
+  const { consumables, took, added } = restock(run, sim, progress);
+  if (added === 0 && armed(sim)) return { ok: false, reason: 'full' };
+  const price = rearmCharge(run, sim, progress);
+  return { ok: true, run: { ...pay(run, price), took }, consumables, price };
+}
+
+/** Rearm's label: what it takes, naming its full price when that is less; or that there is nothing to rearm. */
+function rearmLabel(full, price, disabled) {
+  if (disabled) return 'Rearm · fully armed';
+  return `Rearm · ${price} cr${price < full ? ` (of ${full})` : ''}`;
+}
+
+/** Repair's label: its price to full, and when the wallet falls short what it holds mends, or that it mends nothing. */
+function repairLabel(q) {
+  if (q.missing === 0) return 'Repair · hull full';
+  const short = q.points === 0 ? ' · no credits' : q.points < q.missing ? ` · ${q.price} cr mends ${q.points}` : '';
+  return `Repair · ${q.toFull} cr to full${short}`;
+}
+
+/**
+ * The bay panel as it stands (see ui/bay.js): the `wallet`'s total; Repair with its `price` to full, its `label` (see
+ * repairLabel) and whether it is `disabled` (nothing to mend, no point affordable); Rearm with the `price` it takes
+ * (see rearmCharge), whether it is `disabled` (nothing to refill or restock) and its label (see rearmLabel); and the fight's `strip`: the `enemies`
+ * left (a host's parts counted with it) and your `allies` out (the wing and a distress call's freighter).
+ */
+export function bayModel(run, sim, progress) {
+  const q = repairQuote(run, sim, progress), price = rearmCharge(run, sim, progress);
+  const fullyArmed = !rearmAboard(run, sim, progress).ok;
+  return {
+    wallet: walletOf(run, sim, progress).total,
+    repair: { price: q.toFull, disabled: q.missing === 0 || q.points === 0, label: repairLabel(q) },
+    rearm: { price, disabled: fullyArmed, label: rearmLabel(rearmPrice(sim), price, fullyArmed) },
+    strip: {
+      enemies: sim.enemies.filter((e) => e.alive && !riding(e)).length,
+      allies: sim.wing.filter((w) => w.alive).length + (sim.freighter?.alive ? 1 : 0),
+    },
+  };
+}
+
+const ORIGIN = new Vector3();
+const UP = new Vector3(0, 1, 0);
+const _a = new Vector3();
+const _b = new Vector3();
+const _n = new Vector3();
+const _c = new Vector3();
+const _d = new Vector3();
+const _e = new Vector3();
+const _q = new Quaternion();
+const _m = new Matrix4();
+
+/** How far a bay's mouth lies from its centre along its opening. */
+const reachOut = (bay) => Math.abs(bay.open[0]) * bay.half[0] + Math.abs(bay.open[1]) * bay.half[1] + Math.abs(bay.open[2]) * bay.half[2];
+
+/** How far the capital-frame point `local` lies outside bay `bay`'s mouth (negative inside it). */
+const outside = (bay, local) => (local.x - bay.center[0]) * bay.open[0] + (local.y - bay.center[1]) * bay.open[1] + (local.z - bay.center[2]) * bay.open[2] - reachOut(bay);
+
+/** Whether the capital-frame point `local` lies within the bay's opening grown by `pad`, across its mouth. */
+function inOpening(bay, local, pad) {
+  const d = [local.x - bay.center[0], local.y - bay.center[1], local.z - bay.center[2]];
+  return d.every((v, i) => bay.open[i] !== 0 || Math.abs(v) <= bay.half[i] + pad);
+}
+
+/**
+ * Whether `cap` takes in a ship flying for `side`: one of that side's, here (not still jumping in) and not breaking up
+ * (its core finished in a fleet fight, see capitalfight.js). One aboard that stops taking you in throws you out.
+ */
+export const takesIn = (cap, side) => cap.alive && !cap.finishedBy && !arriving(cap) && side !== null && cap.side === side;
+
+/** Whether `pad` round the world point `p` reaches into bay `bay` of capital `cap` (its box). */
+export function inBay(cap, bay, p, pad) {
+  const local = toLocal(cap, p, _a);
+  return [local.x, local.y, local.z].every((v, i) => Math.abs(v - bay.center[i]) <= bay.half[i] + pad);
+}
+
+/** Whether `rel` (a velocity against capital `cap`) goes into bay `bay`'s mouth within CAPTURE_CONE of straight in. */
+export function straightIn(cap, bay, rel) {
+  const inward = -_n.fromArray(bay.open).applyQuaternion(cap.flight.quaternion).dot(rel);
+  return inward > 0 && inward >= Math.cos(CAPTURE_CONE) * rel.length();
+}
+
+/**
+ * Where along the world segment p0 → p1 (0–1) a ship of collide radius `pad` moving along it reaches bay `bay` of
+ * capital `cap`'s mouth inward, its sphere over the opening: it reaches the mouth's plane there, before it can touch
+ * the hull round the opening, and a ship grazing the opening's rim is taken in, not shoved off it. Null when it does
+ * not.
+ */
+export function mouthCrossing(cap, bay, p0, p1, pad = 0) {
+  const a0 = outside(bay, toLocal(cap, p0, _a)) - pad, a1 = outside(bay, toLocal(cap, p1, _b)) - pad;
+  if (!(a0 > 0 && a1 <= 0)) return null;
+  const t = a0 / (a0 - a1);
+  return inOpening(bay, _a.lerp(_b, t), pad) ? t : null;
+}
+
+/** The deck pose in the capital's own frame for a ship of `radius`: the bay's middle, on its floor, nose out of the mouth. */
+export function deckLocal(bay, radius, pos, q) {
+  pos.set(bay.center[0], bay.center[1] - bay.half[1] + radius, bay.center[2]);
+  q.setFromRotationMatrix(_m.lookAt(ORIGIN, _n.fromArray(bay.open), UP));
+  return pos;
+}
+
+/** The deck pose (see deckLocal) in the world, into `pos` and `q`. */
+export function deckPose(cap, bay, radius, pos, q) {
+  deckLocal(bay, radius, pos, q);
+  hullPoint(cap, pos, pos);
+  q.premultiply(cap.flight.quaternion);
+  return pos;
+}
+
+/**
+ * Whether `rel` (a velocity against capital `cap`) from the capital-frame point `local`, `out` in front of bay `bay`'s
+ * mouth, would carry a ship into its opening (`local` is changed).
+ */
+function aimsInto(cap, bay, local, rel, out) {
+  const v = _e.copy(rel).applyQuaternion(_q.copy(cap.flight.quaternion).invert());
+  const closing = -v.dot(_n.fromArray(bay.open));
+  return closing > 0 && inOpening(bay, local.addScaledVector(v, out / closing), 0);
+}
+
+/**
+ * The approach the HUD cues (see APPROACH_RANGE): the mouth of a capital of your side's you are heading for (your
+ * velocity against it carrying you into its opening, or within HEADING_CONE of the way to its middle; of several, the
+ * most nearly), out in front of it and
+ * within range: the `bay`'s index in its plan, its `mouth` in the world (a new vector), the `distance` to it, your
+ * closing `speed` against the capital, the `limit` and whether you are over it (`fast`); null with none.
+ */
+export function approachOf(sim) {
+  const p = sim.player;
+  if (!p.alive || p.landing) return null;
+  let best = null, bestAngle = HEADING_CONE;
+  for (const cap of sim.capitals) {
+    if (!takesIn(cap, sim.ship.side)) continue;
+    const rel = _c.copy(p.flight.velocity).sub(cap.flight.velocity), speed = rel.length();
+    if (speed < 1e-6) continue;
+    cap.plan.bays.forEach((bay, i) => {
+      const out = outside(bay, toLocal(cap, p.flight.position, _a));
+      if (out <= 0) return;
+      const mouth = hullPoint(cap, _b.fromArray(bay.center).addScaledVector(_n.fromArray(bay.open), reachOut(bay)), new Vector3());
+      const distance = mouth.distanceTo(p.flight.position);
+      if (distance > APPROACH_RANGE) return;
+      const angle = aimsInto(cap, bay, _a, rel, out) ? 0 : rel.angleTo(_d.copy(mouth).sub(p.flight.position));
+      if (angle > bestAngle) return;
+      bestAngle = angle;
+      best = { bay: i, mouth, distance, speed, limit: LAND_SPEED, fast: speed > LAND_SPEED };
+    });
+  }
+  return best;
+}
+
+/**
+ * The glide's ease for a ship coming in at `speed` (against the capital) a `way` from the deck: how hard its glide
+ * eases out (see glideAlong), so it leaves the mouth at about the speed it came in at, within EASE_LEAST to EASE_MOST.
+ */
+export const glideEase = (speed, way) => Math.min(EASE_MOST, Math.max(EASE_LEAST, way > 0 ? (speed * GLIDE_TIME) / way : EASE_MOST));
+
+/**
+ * The glide's share of the way from the mouth to the deck at `t` of GLIDE_TIME, eased out by `ease`: 1 − (1 − s)^ease,
+ * so it starts at `ease` × the way a glide's length (the speed it came in at) and comes to rest on the deck, never past.
+ */
+export function glideAlong(t, ease) {
+  const s = Math.min(1, Math.max(0, t / GLIDE_TIME));
+  return 1 - (1 - s) ** ease;
+}
+
+/** The glide's share of the turn from the ship's at the mouth to the deck's, at `t` of GLIDE_TIME: eased in and out. */
+export function glideShare(t) {
+  const s = Math.min(1, Math.max(0, t / GLIDE_TIME));
+  return s * s * (3 - 2 * s);
+}
+
+/** A ship's turn in capital `cap`'s frame (into `out`). */
+export const localTurn = (cap, q, out) => out.copy(cap.flight.quaternion).invert().multiply(q);

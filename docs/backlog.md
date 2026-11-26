@@ -665,3 +665,18 @@ it), and add new deferred findings here in the PR that defers them.
 - A section's detail is the quality setting's as it breaks off, as a capital's hull is as it first appears.
 - An exposed core's glow and the sections are drawn where the sim has them each frame, not interpolated between steps
   as the capitals are; at their speeds (6 to 10 a second) the jitter is a fraction of a unit.
+## Landing, PR 1 (landing and launching, repair and rearm, the cost)
+
+- Owner to try landing on the bench build: launch a run, press Shift+H for a Meridian carrier of your side's, and fly
+  into one of its eight side slots at cruise (the HUD's "BAY n · SPEED OK" line and a bracket on the slot's mouth show
+  the bay you are heading for). Check the glide, the view out of the bay behind the bay panel (the chase camera sits
+  behind the ship, deep in the bay, and may look through the core's wall), Repair, Rearm, Launch and the frame rate.
+  Boost in to see "TOO FAST TO LAND".
+- The landing count lives in the sector's sim, so a planet sector's space and orbit legs would each start it again.
+  No capital appears in a planet sector today; carry it in `foldLeg`'s carry if one ever does.
+- Until the capital's turrets exist (capital ships PR 2), enemies that hunt only you gather at the bay's mouth while
+  you are aboard; the spec has the turrets drive them off.
+- The bay panel sits right of centre; on a short window it may overlap the HUD's item bay at the bottom right.
+- Owner's call: a rearm the wallet cannot cover takes what it holds, so with nothing spendable it is free (my reading
+  of "nothing aboard but the ship change is refused for want of credits"). If that is too generous, refuse it short
+  of its price instead (`rearmAboard`, reason 'credits').

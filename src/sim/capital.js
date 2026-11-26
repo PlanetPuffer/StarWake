@@ -32,8 +32,8 @@ const _home = new Quaternion();
 
 /**
  * A capital ship of `plan` with id `id` at `position`, facing along `quaternion`'s nose, jumping in now, flown by
- * `side` (the plan's own unless given) and painted for it (see capitalPaint). It has no hull bar (see capitalfight.js
- * armHull): nothing hurts it.
+ * `side` (an id of sides.js; the plan's own unless given), painted for it (see capitalPaint), and the side whose ships
+ * land in its bays (see landing.js). It has no hull bar (see capitalfight.js armHull): nothing hurts it.
  */
 export function createCapital(id, plan, position, quaternion, side = plan.side) {
   const hull = hullOf(plan);

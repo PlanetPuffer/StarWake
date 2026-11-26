@@ -33,6 +33,7 @@ import { MAX_WING } from '../sim/wing.js';
 import { SIDES } from '../sim/sides.js';
 import { createBlips, radarBlips } from './radarmodel.js';
 import { createRadar } from './radar.js';
+import { approachOf } from '../sim/landing.js';
 
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming, lunging, about to rake, pulse or spit, coming with its
@@ -407,6 +408,17 @@ const CALLS_LINES = Object.freeze({ radar: 'RADAR ACTIVE', relay: 'RELAY ACTIVE 
 export const callsText = (sim) => (sim.calls && sim.phase !== 'gate' ? CALLS_LINES[sim.calls] : '');
 
 /**
+ * The HUD's bay line heading for a mouth of your side's capital (see landing.js approachOf): the bay, whether your
+ * closing speed against the capital is fine to land or too fast (`fast`: the bay will turn you away), and that speed
+ * against the limit; '' elsewhere.
+ */
+export function bayLine(sim) {
+  const a = approachOf(sim);
+  if (!a) return { text: '', fast: false };
+  return { text: `BAY ${a.bay + 1} · ${a.fast ? 'TOO FAST TO LAND' : 'SPEED OK'} · ${Math.round(a.speed)} / ${a.limit}`, fast: a.fast };
+}
+
+/**
  * The tag under the phase line for the sector's twist, '' with none: its name and what it pays if cleared, a bounty's
  * name while its ace is due and the ace by name while it flies, what it paid once you shot it down (so that stays up
  * whatever message follows the kill) and nothing once it is gone otherwise or in a leg it never flew in, and a
@@ -661,6 +673,8 @@ export function createHud(root) {
   const gateMark = svg('g', { class: 'gate-mark' }, overlay);
   svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
   const gateLabel = svg('text', { y: 26 }, gateMark);
+  // The bay you are heading for on your side's capital (see bayLine): a bracket on its mouth, red when too fast.
+  const bayMark = svg('rect', { class: 'bay-mark', x: -14, y: -14, width: 28, height: 28 }, overlay);
   const gateArrow = svg('polygon', { class: 'arrow arrow-gate', points: '0,-11 8,8 0,4 -8,8' }, overlay);
   const planetMark = svg('g', { class: 'planet-mark' }, overlay);
   svg('circle', { r: 12 }, planetMark);
@@ -741,6 +755,7 @@ export function createHud(root) {
   const callsEl = el('div', 'status-calls', status);
   const capitalsEl = el('div', 'status-capitals', status); // the capitals' hull bars (see capitalReadout)
   capitalsEl.hidden = true;
+  const bayEl = el('div', 'status-bay', status);
   // Top right: the score, the combo with the bar that drains over its window, and FPS.
   const board = el('div', 'board', root);
   const score = el('div', 'score', board, '0');
@@ -987,6 +1002,9 @@ export function createHud(root) {
       const readout = capitalReadout(sim);
       capitalsEl.hidden = readout === null;
       if (readout !== null) capitalsEl.textContent = readout;
+      const bay = bayLine(sim);
+      bayEl.textContent = bay.text;
+      bayEl.classList.toggle('fast', bay.fast);
       score.textContent = scoreText(sim.score);
       comboEl.textContent = comboText(sim);
       comboRow.classList.toggle('on', sim.comboTimer > 0);
@@ -1076,6 +1094,14 @@ export function createHud(root) {
         gateMark.setAttribute('transform', `translate(${gs.x},${gs.y})`);
         gateLabel.textContent = gateText(sim.gate.pos.distanceTo(me.position));
       } else if (gateOn) edgeArrow(gateArrow, gs, cx, cy);
+
+      const heading = approachOf(sim), bs = heading ? projectToScreen(heading.mouth, camera, width, height) : null;
+      const baySeen = heading !== null && onScreen(bs, width, height);
+      bayMark.style.display = baySeen ? '' : 'none';
+      if (baySeen) {
+        bayMark.setAttribute('transform', `translate(${bs.x},${bs.y})`);
+        bayMark.classList.toggle('fast', heading.fast);
+      }
 
       // The descent planet from arrival: shut until the wave is down, then its distance to the atmosphere; in view a
       // marker, out of it an edge arrow.
