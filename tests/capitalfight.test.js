@@ -235,17 +235,17 @@ test('at zero its core is exposed for CORE_WINDOW, and both capitals\' guns fall
 test("the player's fire on the exposed core finishes it, and says the player did", () => {
   const { sim, caps } = exposed();
   const [down] = caps;
-  boltAt(sim, down, [-70, 0, 0], [1, 0, 0], 'enemy', 1e6); // an enemy's: nothing
-  boltAt(sim, down, [70, 0, -190], [-1, 0, 0], 'player', 1e6); // the player's, on the fore block, far from the core: nothing
+  boltAt(sim, down, [-110, 0, 0], [1, 0, 0], 'enemy', 1e6); // an enemy's: nothing
+  boltAt(sim, down, [110, 0, -310], [-1, 0, 0], 'player', 1e6); // the player's, on the fore block, far from the core: nothing
   let events = run(sim, 0.3, () => controls(sim));
   assert.equal(typed(events, 'coreHit').length, 0);
   assert.equal(down.core.hp, CORE_HP);
-  boltAt(sim, down, [70, 0, 0], [-1, 0, 0], 'player', CORE_HP / 2); // on the hub
+  boltAt(sim, down, [110, 0, 0], [-1, 0, 0], 'player', CORE_HP / 2); // on the hub
   events = run(sim, 0.3, () => controls(sim));
   assert.equal(typed(events, 'coreHit').length, 1);
   assert.equal(down.core.hp, CORE_HP / 2);
   assert.equal(down.finishedBy, null);
-  boltAt(sim, down, [-70, 0, 4], [1, 0, 0], 'player', CORE_HP);
+  boltAt(sim, down, [-110, 0, 4], [1, 0, 0], 'player', CORE_HP);
   events = run(sim, 0.3, () => controls(sim));
   const fall = typed(events, 'capitalDown');
   assert.equal(fall.length, 1);
@@ -258,7 +258,7 @@ test("the player's fire on the exposed core finishes it, and says the player did
 test("before its bar is down the player's fire on the core does nothing", () => {
   const { sim, caps } = pair();
   const bar = caps[0].hullBar.hp;
-  boltAt(sim, caps[0], [70, 0, 0], [-1, 0, 0], 'player', 1e6);
+  boltAt(sim, caps[0], [110, 0, 0], [-1, 0, 0], 'player', 1e6);
   const events = run(sim, 0.3, () => controls(sim));
   assert.equal(typed(events, 'coreHit').length, 0);
   assert.equal(caps[0].hullBar.hp, bar);
@@ -269,7 +269,7 @@ test("a player's missile on the exposed core strikes it", () => {
   const { sim, caps } = exposed();
   const [down] = caps;
   const vel = new Vector3(0, -95, 0).applyQuaternion(down.flight.quaternion);
-  sim.ordnance.spawn({ kind: 'missile', pos: at(down, [0, 60, 0]), vel, damage: 50, life: 6, turnRate: 0, speed: 95, target: null, targetId: -1, owner: 'player', source: -1 });
+  sim.ordnance.spawn({ kind: 'missile', pos: at(down, [0, 90, 0]), vel, damage: 50, life: 6, turnRate: 0, speed: 95, target: null, targetId: -1, owner: 'player', source: -1 });
   const events = run(sim, 0.6, () => controls(sim));
   assert.equal(typed(events, 'coreHit').length, 1);
   assert.equal(down.core.hp, CORE_HP - 50);
@@ -283,7 +283,7 @@ test("the player's lance on the exposed core strikes it", () => {
   assert.ok(a.core);
   // Its middle ring shields the hub from straight abeam: in at a slant, between the ring and the bulkheads.
   const f = sim.player.flight, from = at(a, [-150, 0, 60]);
-  const aim = { aimDir: at(a, [-40, 0, 0]).sub(from).normalize(), aimUp: new Vector3(0, 1, 0) };
+  const aim = { aimDir: at(a, [-60, 0, 0]).sub(from).normalize(), aimUp: new Vector3(0, 1, 0) };
   f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), aim.aimDir);
   const events = [];
   for (let i = 0; i < Math.round(1.3 / DT) + 1; i++) {
@@ -311,7 +311,7 @@ test('left unfinished for CORE_WINDOW, the guns that exposed it finish it, and s
 /** An exposed pair whose first capital the player has just finished; returns the finishing step's events too. */
 function finished(seed = 5) {
   const { sim, caps } = exposed(seed);
-  boltAt(sim, caps[0], [70, 0, 0], [-1, 0, 0], 'player', CORE_HP);
+  boltAt(sim, caps[0], [110, 0, 0], [-1, 0, 0], 'player', CORE_HP);
   const events = run(sim, 0.2, () => controls(sim));
   assert.equal(caps[0].finishedBy, 'player');
   return { sim, caps, events };

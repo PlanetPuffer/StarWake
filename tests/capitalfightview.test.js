@@ -79,7 +79,7 @@ test("an exposed core's glow is bigger than the hub it sits in, so it shows past
   const host = { hull: hullOf(MERIDIAN), flight: { position: new Vector3(), quaternion: new Quaternion() } };
   const core = new Vector3(...MERIDIAN.core);
   for (const dir of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]) {
-    const out = core.clone().addScaledVector(new Vector3(...dir), 80); // from inside the middle ring's hole
+    const out = core.clone().addScaledVector(new Vector3(...dir), 150); // from inside the middle ring's hole
     const t = shipHit(host, out, core, 0, 1);
     const surface = out.distanceTo(core) * (1 - t);
     assert.ok(CORE_GLOW > surface + 5, `the glow (${CORE_GLOW}) reaches past the hull ${surface.toFixed(0)} out along ${dir}`);

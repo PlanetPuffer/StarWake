@@ -29,7 +29,7 @@ export const SHELL_SPEED = 600;         // a shell's flight (u/s)
 export const VOLLEY_STAGGER = 0.15;     // seconds between one gun's shell and the next's: a ripple down the flank
 export const CORE_WINDOW = 20;          // seconds its core lies exposed for the player to finish, before its foe's guns do
 export const CORE_HP = 400;             // the player's damage that finishes it (a few seconds of a starting gun)
-export const CORE_REACH = 45;           // fire that stops on its hull this near its core strikes the core
+export const CORE_REACH = 90;           // fire that stops on its hull this near its core strikes the core: its hub (80 to its flanks), and a little past
 
 const _toward = new Vector3();
 const _f = new Vector3();

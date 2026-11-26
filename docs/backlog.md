@@ -764,3 +764,7 @@ it), and add new deferred findings here in the PR that defers them.
 - Building its mesh takes about 55 ms on the frame it first appears (plating and windows checked against the hull).
   A hitch nobody notices behind its 2.5 s arrival today; build it ahead (on `capitalIn`, or idle) if a sector ever
   warps one in mid-fight.
+- Fleet battles' broadsides leave from the plan's `guns` (flank spots fleet battles PR 2 laid, moved onto the new
+  blocks), not from the six main batteries drawn on the back, belly and rings (the plan's `mounts`): shells come out
+  of bare flank. Fire them from the batteries' muzzles, keeping `guns`' (y, z) only as the foe's aim points, or drop
+  `guns` for the mounts.

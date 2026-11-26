@@ -213,7 +213,7 @@ Semver: minor each.
   the battle will drive it from parts broken and engines down.
 - **The exposed core.** At zero the capital's core is exposed (`coreExposed`): `cap.core = { hp, left, foe }`, the
   core the middle ring's hub (`plan.core`), and both capitals' guns fall silent. *(Ruling)* The player's bolts, lance
-  and missiles that stop on its hull within 45 of the core strike it for their raw damage (`coreHit`); 400 finishes
+  and missiles that stop on its hull within 90 of the core (45 until the carrier was resized to 900 long; see the capital ships design's rework) strike it for their raw damage (`coreHit`); 400 finishes
   it. If it is not finished within `CORE_WINDOW`, 20 s, the guns that exposed it finish it. Either way `capitalDown`
   says `by` ('player' or 'capital') and `finisher` (the player's id, or that capital's), and `cap.finishedBy` keeps
   it, for PR 4's bonus. The middle ring shields the hub from straight abeam: the core is hit from a slant through the
@@ -228,7 +228,7 @@ Semver: minor each.
   hulk's life (`HULK_LIFE.capital`, 40 s) it is gone (`sectionGone`), no longer solid over its last `HULK_FADE`
   while the view shrinks it. Every draw is from its own stream, `capital break-ups`.
 - **The view** (`src/render/capitalfight.js`): a flash at each gun, its shell a glowing slug in one instanced draw,
-  a blast where it lands; a pulsing glow on an exposed core, 52 round so it shows past the hub on every side; the break-up's blasts; the sections drawn from their own
+  a blast where it lands; a pulsing glow on an exposed core, 100 round (52 before the carrier's resize) so it shows past the hub on every side; the break-up's blasts; the sections drawn from their own
   solids in the ship's colours darkened by fire, smouldering. The broken capital's own mesh is removed.
 - **The readout.** A line under the status (`capitalReadout` in `src/ui/hud.js`) while any capital has a bar: each
   side's hull share, its exposed core's seconds, or its break-up. PR 3's bars replace it.

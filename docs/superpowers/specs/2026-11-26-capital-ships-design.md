@@ -293,6 +293,13 @@ sizes are amended to about 900 long for all three capitals. What changed (number
   rings): the carrier adds 0.036 to 0.042 ms a step to its sector (24 to 27% of the prism's baseline, 0.142 to 0.163;
   the budget is under 50%), its sector steps at about half the baseline (the budget: within 15% over), and stacked on
   the prism's fight it adds 7 to 10% (the budget: 40%; PR 1 measured 12 to 19% here). Nothing was cut.
+- **Fleet battles PR 2 merged first, and moved with the hull:** its broadside spots (the plan's `guns`) sit on the new
+  blocks' flanks (81 out, at −330, −295, +300 and +345, each still inside the hull 30 along it either way), its core
+  stays at the middle hub, whose flanks are now 80 out, so fire within 90 of the core strikes it (`CORE_REACH`, from
+  45) and an exposed core glows 100 round (`CORE_GLOW`, from 52); the Hegemony's paint gained the new colours (guns,
+  panel lines, windows, lamps). Its bench fixture's carrier is 250 ahead too. The broadsides still leave from those
+  flank spots, not from the main batteries drawn on the back and belly: firing them from the batteries' muzzles is in
+  the backlog.
 - **Frame rate was not measured** (the builder's browser pane was hidden and throttled; the owner was away). The
   carrier was seen to warp in and draw in a build on its own port, and stills of it from several distances were
   rendered from the same mesh. The owner re-checks frame rate with Shift+H (in the backlog).
