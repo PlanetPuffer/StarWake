@@ -8,6 +8,7 @@ import { createNoise3D } from '../core/noise.js';
 import { SURFACE } from './terrain.js';
 import { CHUNK_BLOCKS, CITY_BLOCK, createCity } from './city.js';
 import { FORMATIONS, FORMATION_GAP, FORMATION_REACH, ROUGH, buildFormation, feetOf, groundSuit, groupSuit, normalUp, reachOf, spheresOf } from './formations.js';
+import { growthAt, growthReach } from './overlays.js';
 
 /** The side of the square chunks props are scattered in (the surface's drawn chunks are the same). */
 export const PROP_CHUNK = 320;
@@ -34,6 +35,7 @@ const RUBBLE_OUT = 3;        // …out to this many times its size, and within t
 const RUBBLE_REACH = 1.3 * FORMATION_REACH;
 const DRAWN_PAST = 20;       // nothing of a formation is drawn further than this past RUBBLE_REACH (a tilted top, a small prop's size)
 const ARCH_SLOTS = [[0, 0.3], [1, 0.4], [2, 0.3]]; // a desert map's great arches: how many, and how often
+const GROWTH_TRIES = 120;    // an overgrown chunk's tries for growth past its scatter's, kept as overgrown as where they fall
 
 /**
  * The furthest from its chunk's centre anything of a chunk's props is drawn: a formation's anchor stands anywhere in
@@ -42,7 +44,7 @@ const ARCH_SLOTS = [[0, 0.3], [1, 0.4], [2, 0.3]]; // a desert map's great arche
  */
 export const PROP_REACH = PROP_CHUNK * Math.SQRT1_2 + RUBBLE_REACH + DRAWN_PAST;
 
-const kind = (name, shape, size, { minUp = 0.85, wet = false } = {}) => ({ name, shape, size, minUp, wet });
+const kind = (name, shape, size, { minUp = 0.85, wet = false, ring = RING } = {}) => ({ name, shape, size, minUp, wet, ring });
 
 /** Per biome, the small kinds of prop: shape, base radius range, the least normal `y` it stands on, and whether it stands in water. */
 export const PROP_KINDS = Object.freeze({
@@ -52,6 +54,14 @@ export const PROP_KINDS = Object.freeze({
   lava: [kind('spike', 'cone', [0.8, 2.5]), kind('vent', 'cone', [2, 3.5])],
   ocean: [kind('reef head', 'lump', [1.5, 3.5], { wet: true }), kind('scrub', 'shrub', [1, 2.2]), kind('rock', 'lump', [1, 2.5])],
 });
+
+/**
+ * The growth an overgrowth overlay's region thickens into (see overlays.js growthAt): moss mounds and fern clumps,
+ * standing on steeper ground than stones do, and small enough that a coarser ring of their ground suffices.
+ */
+export const GROWTH_KINDS = Object.freeze([kind('moss', 'lump', [1.2, 3], { ring: 8, minUp: 0.75 }), kind('fern', 'shrub', [0.8, 2], { ring: 8, minUp: 0.75 })]);
+/** What each dry small kind of an overgrowable biome turns to where it is overgrown. */
+const GROWS_INTO = { boulder: GROWTH_KINDS[0], scree: GROWTH_KINDS[1], rock: GROWTH_KINDS[0], scrub: GROWTH_KINDS[1] };
 
 /** A small prop's height for its shape and size: lumps are squat, cones and shrubs taller, all under 8. */
 const SMALL_HEIGHT = { lump: 1.1, cone: 2.4, shrub: 2.2 };
@@ -81,20 +91,21 @@ export function createProps(terrain, seed, clearings) {
   const density = createNoise3D(createRng(seed).fork('props'));
   const full = new Map(), formations = new Map(), proposals = new Map(); // by chunk key
   const level = terrain.plan.liquid?.level ?? -Infinity;
+  const growth = terrain.plan.overlay?.kind === 'overgrowth' ? terrain.plan.overlay : null;
 
   /**
    * The lowest and highest ground under `feet` ([[x, z, r]]), each sampled at its centre, on RINGS rings and on one
-   * `edge` times its radius out, as far as its drawn shape reaches: [low, high].
+   * `edge` times its radius out, as far as its drawn shape reaches, `points` round each ring: [low, high].
    */
-  const relief = (feet, edge) => {
+  const relief = (feet, edge, points = RING) => {
     let low = Infinity, high = -Infinity;
     for (const [x, z, r] of feet) {
       const h0 = terrain.heightAt(x, z);
       low = Math.min(low, h0);
       high = Math.max(high, h0);
       for (const ring of [...RINGS, edge]) {
-        for (let k = 0; k < RING; k++) {
-          const a = (k / RING) * Math.PI * 2, h = terrain.heightAt(x + Math.cos(a) * r * ring, z + Math.sin(a) * r * ring);
+        for (let k = 0; k < points; k++) {
+          const a = (k / points) * Math.PI * 2, h = terrain.heightAt(x + Math.cos(a) * r * ring, z + Math.sin(a) * r * ring);
           low = Math.min(low, h);
           high = Math.max(high, h);
         }
@@ -113,7 +124,7 @@ export function createProps(terrain, seed, clearings) {
   /** A small prop of kind `k` at (x, z), or null where it cannot stand. */
   function small(k, x, z, s, yaw) {
     if (!footing(k.wet, false, x, z) || (!k.wet && normalUp(terrain, x, z) < k.minUp) || cleared(x, z, s)) return null;
-    const [low, high] = relief([[x, z, s]], 1 + SMALL_JITTER);
+    const [low, high] = relief([[x, z, s]], 1 + SMALL_JITTER, k.ring);
     if (high - low > RELIEF * s) return null;
     return { kind: k.name, shape: k.shape, big: false, wet: k.wet, x, y: low - SINK * s, z, size: s, height: Math.min(7.5, s * SMALL_HEIGHT[k.shape]), yaw, spheres: [] };
   }
@@ -205,16 +216,45 @@ export function createProps(terrain, seed, clearings) {
     return { pieces, rubble };
   }
 
-  /** Chunk (i, j)'s small scatter. */
+  /**
+   * Chunk (i, j)'s small scatter: kept by the density field, and where overgrown (`m`, see growthAt) kept at least
+   * that often and turned to growth that often, its size the same share of the growth's range. Off the region every
+   * draw and prop is as with no overgrowth.
+   */
   function scatter(i, j) {
     const r = createRng(seed).fork(`props ${i} ${j}`);
     const x0 = i * PROP_CHUNK, z0 = j * PROP_CHUNK;
     const out = [];
     for (let t = 0; t < SMALL_TRIES; t++) {
-      const k = r.pick(smallKinds);
+      let k = r.pick(smallKinds);
+      const x = x0 + r.next() * PROP_CHUNK, z = z0 + r.next() * PROP_CHUNK;
+      const keep = r.next();
+      let s = r.range(...k.size);
+      const yaw = r.range(0, Math.PI * 2), g = GROWS_INTO[k.name], m = g ? growthAt(growth, x, z) : 0;
+      if (keep > Math.max(m, density(x / DENSITY_SCALE, 0.5, z / DENSITY_SCALE) * 0.5 + 0.5)) continue;
+      if (keep < m) {
+        const share = (s - k.size[0]) / (k.size[1] - k.size[0]);
+        k = g;
+        s = g.size[0] + share * (g.size[1] - g.size[0]);
+      }
+      const p = small(k, x, z, s, yaw);
+      if (p) out.push(p);
+    }
+    return out;
+  }
+
+  /** Chunk (i, j)'s growth past its scatter, in an overgrowth region: GROWTH_TRIES, each kept as overgrown as where it falls. */
+  function overgrowth(i, j) {
+    if (!growth) return [];
+    const x0 = i * PROP_CHUNK, z0 = j * PROP_CHUNK;
+    const gap = Math.hypot(Math.max(x0 - growth.x, 0, growth.x - x0 - PROP_CHUNK), Math.max(z0 - growth.z, 0, growth.z - z0 - PROP_CHUNK));
+    if (gap >= growthReach(growth)) return [];
+    const r = createRng(seed).fork(`growth ${i} ${j}`), out = [];
+    for (let t = 0; t < GROWTH_TRIES; t++) {
+      const k = r.pick(GROWTH_KINDS);
       const x = x0 + r.next() * PROP_CHUNK, z = z0 + r.next() * PROP_CHUNK;
       const keep = r.next(), s = r.range(...k.size), yaw = r.range(0, Math.PI * 2);
-      if (keep > density(x / DENSITY_SCALE, 0.5, z / DENSITY_SCALE) * 0.5 + 0.5) continue;
+      if (keep >= growthAt(growth, x, z)) continue;
       const p = small(k, x, z, s, yaw);
       if (p) out.push(p);
     }
@@ -226,7 +266,7 @@ export function createProps(terrain, seed, clearings) {
       const key = `${i},${j}`;
       if (!full.has(key)) {
         const f = formation(i, j);
-        full.set(key, [...f.pieces, ...f.rubble, ...scatter(i, j)]);
+        full.set(key, [...f.pieces, ...f.rubble, ...scatter(i, j), ...overgrowth(i, j)]);
       }
       return full.get(key);
     },

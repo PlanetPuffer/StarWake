@@ -459,7 +459,9 @@ it), and add new deferred findings here in the PR that defers them.
   Low (drawn straight to the screen) than at High (through the OutputPass). The weather now includes both.
 - On a game build, cycling surfaces with the debug key L threw `Cannot read properties of undefined (reading
   'length')` from `pick` inside `spawnGround` while building the sim, and the next biome never loaded. It is in the
-  sim, not the weather, and was not traced.
+  sim, not the weather. Traced in Terrain overlays PR B: it is the city-before-CITY_FROM entry under "Backlog: world
+  items" above. Before sector 3 no district target role is unlocked, so `r.pick([])` in `planDistricts` gives
+  `undefined` and `planShip` throws.
 
 ## Terrain overlays, PR A (crater fields and river canyons)
 
@@ -483,3 +485,14 @@ it), and add new deferred findings here in the PR that defers them.
   entry or keep non-kit roles out of the elite wave.
 - `tests/pulsedrone.test.js`'s determinism test compares two fresh runs of a drone that draws nothing from the RNG,
   so it can barely fail. A test that flies it in a seeded sector wave would bite.
+
+## Terrain overlays, PR B (overgrowth and ruins)
+
+- About one ruins surface in 500 has no ruins: when the sites and the landmark crowd the ring, no centre holds a
+  cluster of the overlay's radius, and `planRuins` gives null, so the surface has no overlay at all (rocky seed 156
+  in sector 7 of a run). The root fix is to draw the cluster's radius from the room the ring has, not before it.
+- The landmark is planned on the terrain levelled by the site pads only, before the ruins; the sim's final terrain
+  also levels the ruin pads. Ruins keep `LANDMARK_GAP` clear of it, so its footing is unchanged, but code that
+  replans the landmark from `sim.terrain` is reading other ground.
+- A drowned plaza's rim on the ocean is steep (slope up to about 1.8 between the pad and the seabed beside it). It
+  reads as a sunken step from the air; a softer rim would want a wider `SEA_RIM` and fewer shore spots fit.

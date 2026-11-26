@@ -115,3 +115,23 @@ test("a city's ground keeps its streets off its pads and its landmark's foot", (
   assert.deepEqual(plots, want);
   world.dispose();
 });
+
+test('a surface with ruins draws them once, in the ground material, every piece where the sim stands it', () => {
+  let seed = 1;
+  while (createSim({ seed, surface: { biome: 'desert' } }).ruins === null) seed++;
+  const sim = createSim({ seed, surface: { biome: 'desert' } });
+  const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene());
+  const ground = groundMaterial(root);
+  // Of the ground material's meshes with no index (the props' and the ruins'), one holds every piece and no more.
+  const ruins = root.children.filter((m) => m.isMesh && m.material === ground && !m.geometry.index).find((m) => {
+    const box = new THREE.Box3().setFromBufferAttribute(m.geometry.attributes.position);
+    return sim.ruins.pieces.every((p) => box.containsPoint(new THREE.Vector3(p.x, p.y + p.height / 2, p.z)));
+  });
+  assert.ok(ruins, 'no mesh holds the ruins');
+  const box = new THREE.Box3().setFromBufferAttribute(ruins.geometry.attributes.position);
+  assert.ok(box.max.distanceTo(box.min) < 2 * sim.ruins.radius + 40, 'the ruins mesh holds more than the ruins');
+  let disposed = false;
+  ruins.geometry.addEventListener('dispose', () => { disposed = true; });
+  world.dispose();
+  assert.ok(disposed, 'the ruins outlive the surface');
+});

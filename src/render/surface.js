@@ -1,6 +1,6 @@
 // A planet's surface in the scene: the terrain in chunks streamed around the camera, coloured by height and slope
-// and detailed per pixel (see grounddetail.js), the props standing on it (see props.js) drawn with each chunk, the
-// liquid over its lows, a sky dome with the sun in it, fog in the horizon's colour, and drifting clouds.
+// and detailed per pixel (see grounddetail.js), the props standing on it (see props.js) drawn with each chunk, any
+// ruins, the liquid over its lows, a sky dome with the sun in it, fog in the horizon's colour, and drifting clouds.
 import * as THREE from 'three';
 import { SURFACE, smooth } from '../gen/terrain.js';
 import { cloudTexture } from './textures.js';
@@ -166,6 +166,9 @@ export function createSurfaceWorld(sim, root, scene) {
   const ground = detail.material;
   const buildingMaterial = withWindows(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   const props = createProps(terrain, sim.seed, sim.clearings);
+  // A ruins overlay's cluster (see gen/ruins.js): one mesh of prop shapes, drawn as the sim meets it.
+  const ruins = sim.ruins ? new THREE.Mesh(propsGeometry(sim.ruins.pieces, colors), ground) : null;
+  if (ruins) root.add(ruins);
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
 
@@ -262,6 +265,7 @@ export function createSurfaceWorld(sim, root, scene) {
     dispose() {
       for (const meshes of chunks.values()) for (const mesh of meshes) mesh.geometry.dispose();
       chunks.clear();
+      ruins?.geometry.dispose();
       ground.dispose();
       buildingMaterial.dispose();
       scene.fog = null;
