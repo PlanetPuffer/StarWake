@@ -28,7 +28,7 @@ import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns,
 import { TUNING_DEFAULTS } from './tuning.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
-import { PUFF_RADIUS, createCloud } from './cloud.js';
+import { LOB_PUFF, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
@@ -332,7 +332,7 @@ export const BARB_SPEED = 120; // …this fast…
 const BARB_LIFE = 5;           // …for this long…
 export const BARB_DAMAGE = 8;  // …each hurting for this (times the damage scale)
 const BARB_RADIUS = 0.9;       // …and this big (a bolt is 0.6)
-const JAWS_GAP = 3;            // a charging leviathan's head bites a player this close (past both radii)…
+export const JAWS_GAP = 4.5;   // a charging leviathan's head bites a player this close (past both radii)…
 const JAWS_DAMAGE = 30;        // …for this (times the sector's damage scale)…
 const JAWS_SHOVE = 45;         // …shoving them this fast
 /**
@@ -3290,8 +3290,8 @@ export function createSim({
   }
 
   /**
-   * An ovarch's lob bursts at `at`: its splash (a blast: see burst), then its acid cloud, seven of the leviathan's
-   * puffs, one on the point and one PUFF_RADIUS out along each of the six ways of the lob's own frame (its flight, a
+   * An ovarch's lob bursts at `at`: its splash (a blast: see burst), then its acid cloud, seven puffs of LOB_PUFF,
+   * one on the point and one LOB_PUFF out along each of the six ways of the lob's own frame (its flight, a
    * way square to it, and the third), so they overlap with no gap.
    */
   function splashAcid(o, at) {
@@ -3303,8 +3303,8 @@ export function createSim({
     r.normalize();
     const u = new Vector3().crossVectors(r, f);
     burst(o, center, 'acid');
-    sim.cloud.lay(center);
-    for (const way of [f, r, u]) for (const sign of [1, -1]) sim.cloud.lay(way.clone().multiplyScalar(sign * PUFF_RADIUS).add(center));
+    sim.cloud.lay(center, LOB_PUFF);
+    for (const way of [f, r, u]) for (const sign of [1, -1]) sim.cloud.lay(way.clone().multiplyScalar(sign * LOB_PUFF).add(center), LOB_PUFF);
   }
 
   /** A ringfort's core sows a shell of FORT_SOW mines, FORT_SHELL out, while fewer than FORT_MINES of its own are live. */

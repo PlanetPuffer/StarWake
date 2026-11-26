@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { CLOUD_LIFE, CLOUD_STEP, PUFF_RADIUS, createCloud, puffReach } from '../src/sim/cloud.js';
+import { CLOUD_LIFE, CLOUD_STEP, LOB_PUFF, WAKE_PUFF, createCloud, puffReach } from '../src/sim/cloud.js';
 
 /** The cloud's live puffs, oldest first. */
 const puffs = (cloud) => {
@@ -23,10 +23,10 @@ test('traced along a path, a puff lies every CLOUD_STEP of it, however finely th
 
 test('a puff shrinks as it fades, and is gone after CLOUD_LIFE', () => {
   const cloud = createCloud(4);
-  const p = cloud.lay(new Vector3());
-  assert.equal(puffReach(p), PUFF_RADIUS);
+  const p = cloud.lay(new Vector3(), WAKE_PUFF);
+  assert.equal(puffReach(p), WAKE_PUFF);
   cloud.step(CLOUD_LIFE / 2);
-  assert.ok(Math.abs(puffReach(p) - PUFF_RADIUS / 2) < 1e-9);
+  assert.ok(Math.abs(puffReach(p) - WAKE_PUFF / 2) < 1e-9);
   cloud.step(CLOUD_LIFE / 2);
   assert.equal(cloud.activeCount, 0);
 });
@@ -34,7 +34,7 @@ test('a puff shrinks as it fades, and is gone after CLOUD_LIFE', () => {
 test('a full cloud lets its oldest puff go first', () => {
   const cloud = createCloud(3);
   for (let k = 0; k < 5; k++) {
-    cloud.lay(new Vector3(k, 0, 0));
+    cloud.lay(new Vector3(k, 0, 0), WAKE_PUFF);
     cloud.step(0.1);
   }
   assert.deepEqual(puffs(cloud).map((p) => p.pos.x), [2, 3, 4]);
@@ -43,13 +43,27 @@ test('a full cloud lets its oldest puff go first', () => {
 
 test('something touches the cloud when it reaches into a puff; a cleared cloud is empty and traces afresh', () => {
   const cloud = createCloud(4);
-  cloud.lay(new Vector3());
-  assert.equal(cloud.touches(new Vector3(PUFF_RADIUS + 2.9, 0, 0), 3), true);
-  assert.equal(cloud.touches(new Vector3(PUFF_RADIUS + 3.1, 0, 0), 3), false);
+  cloud.lay(new Vector3(), WAKE_PUFF);
+  assert.equal(cloud.touches(new Vector3(WAKE_PUFF + 2.9, 0, 0), 3), true);
+  assert.equal(cloud.touches(new Vector3(WAKE_PUFF + 3.1, 0, 0), 3), false);
   cloud.trace(new Vector3(0, 0, 0));
   cloud.clear();
   assert.equal(cloud.touches(new Vector3(), 3), false);
   assert.equal(cloud.activeCount, 0);
   cloud.trace(new Vector3(500, 0, 0)); // a new path: nothing laid between the old and the new
   assert.equal(cloud.activeCount, 0);
+});
+
+test("each puff keeps the size it was laid at: a traced wake's WAKE_PUFF, an ovarch's lob LOB_PUFF", () => {
+  assert.deepEqual([WAKE_PUFF, LOB_PUFF], [13.5, 9]);
+  const cloud = createCloud(8);
+  cloud.trace(new Vector3());
+  cloud.trace(new Vector3(CLOUD_STEP, 0, 0));
+  const lob = cloud.lay(new Vector3(500, 0, 0), LOB_PUFF);
+  const [wake] = puffs(cloud).filter((p) => p !== lob);
+  assert.deepEqual([wake.radius, lob.radius], [WAKE_PUFF, LOB_PUFF]);
+  cloud.step(CLOUD_LIFE / 2);
+  assert.ok(Math.abs(puffReach(lob) - LOB_PUFF / 2) < 1e-9 && Math.abs(puffReach(wake) - WAKE_PUFF / 2) < 1e-9, 'each shrinking from its own');
+  assert.equal(cloud.touches(new Vector3(500 + LOB_PUFF / 2 + 1.1, 0, 0), 1), false, 'a lob puff reaches only its own');
+  assert.equal(cloud.touches(new Vector3(CLOUD_STEP + WAKE_PUFF / 2 + 0.9, 0, 0), 1), true, 'a wake puff its own');
 });

@@ -194,7 +194,7 @@ export const SALVO_FIRST = 3;  // a dreadnought launches its first salvo this lo
 export const SALVO_REACH = 680; // …at a player this close
 const BOSS_CIRCLE = 150;       // a boss aims this far along its circle round the player, so it keeps moving
 const WEAVE_PERIOD = 6;        // a leviathan swings from side to side of its circle this often…
-const WEAVE_WIDTH = 60;        // …this far
+export const WEAVE_WIDTH = 90; // …this far
 const STRIKE_REACH = 400;      // it charges at a player this close…
 const STRIKE_CONE = (30 * Math.PI) / 180; // …boosting while its nose is this near where it will meet them…
 const STRIKE_TIME = 6;         // …for at most this long
@@ -945,7 +945,7 @@ function readTurn(ai, t, dt) {
  * A coiling leviathan boosts round the player its phase's range out, the way round them it already goes: its flight
  * is the player's velocity plus, relative to them, a closing speed onto that ring (COIL_PULL times its miss, at most
  * COIL_CLOSE) and as much speed round it as its boost leaves. It flies by COIL_FLIGHT, turning tightly enough to hold
- * the ring round a still player (about 85 out at its range of 70, its path trailing its nose); round one cruising it
+ * the ring round a still player (about 90 out at its range of 75, its path trailing its nose); round one cruising it
  * swings wider on the side going against them.
  */
 function coil(ship, sim) {

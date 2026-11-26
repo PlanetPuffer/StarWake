@@ -9,7 +9,7 @@ import {
 } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, hullGap } from '../src/sim/boss.js';
 import { ACID_FIRST, ACID_LOB, ACID_STREAM, ACID_TELL, BROOD_FIRST, CLUTCH_FIRST, ROLE_STATS, SAC_TELL, SHOAL_RUN, SHOAL_SIZE, targetable } from '../src/sim/ai.js';
-import { CLOUD_LIFE, PUFF_RADIUS } from '../src/sim/cloud.js';
+import { CLOUD_LIFE, LOB_PUFF } from '../src/sim/cloud.js';
 import { bossPool } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -674,13 +674,13 @@ test("a lob flies at its speed for the player's lead along their turn, and burst
   const full = ACID_LOB.splash * sim.difficulty.damage;
   assert.ok(lost >= full * 0.5 && lost <= full + 1, `splashed ${lost} (full ${full})`);
   const puffs = [];
-  sim.cloud.forEachActive((p) => puffs.push(p.pos.clone().sub(burst.pos)));
+  sim.cloud.forEachActive((p) => { puffs.push(p.pos.clone().sub(burst.pos)); assert.equal(p.radius, LOB_PUFF, 'a lob puff'); });
   assert.equal(puffs.length, 7);
   const out = puffs.filter((v) => v.length() > 1e-6);
   assert.equal(out.length, 6, 'one on the point');
   for (const v of out) {
-    assert.ok(Math.abs(v.length() - PUFF_RADIUS) < 1e-6, `${v.length()} out`);
-    assert.ok(out.every((w) => w === v || Math.abs(v.dot(w)) < 1e-6 || Math.abs(v.dot(w) + PUFF_RADIUS ** 2) < 1e-6), 'along the six ways of a frame');
+    assert.ok(Math.abs(v.length() - LOB_PUFF) < 1e-6, `${v.length()} out`);
+    assert.ok(out.every((w) => w === v || Math.abs(v.dot(w)) < 1e-6 || Math.abs(v.dot(w) + LOB_PUFF ** 2) < 1e-6), 'along the six ways of a frame');
   }
 });
 
@@ -813,8 +813,8 @@ test('no lob while its maw is lit for the spray; a lob due with a birth goes the
   assert.equal(ofType(steps(two.sim, DT, still(two.sim)), 'spit').length, 1, 'then the lob');
 });
 
-test("its cloud is the leviathan's puffs, unchanged", () => {
-  assert.equal(PUFF_RADIUS, 9);
+test("its cloud's puffs are as they were (9 across their radius) though the leviathan's wake grew", () => {
+  assert.equal(LOB_PUFF, 9);
   assert.equal(CLOUD_LIFE, 5);
   assert.equal(CLOUD_DPS, 12);
 });
