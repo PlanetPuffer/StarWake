@@ -28,8 +28,8 @@ import {
  * core pulses too.
  */
 export const JELLY_WAVE = Object.freeze({ max: 110, speed: 70, damage: 12, shove: 35, band: 3, discharge: false });
-/** An Ironmaw's shock machine's shell: wider than a jelly's, slower than a boosting ship, and it discharges missiles. */
-export const PULSER_WAVE = Object.freeze({ max: 140, speed: 80, damage: 9, shove: 45, band: 3, discharge: true });
+/** An Ironmaw's shock machine's shell: wider and far faster than a jelly's (it catches a ship cruising away from 90 off; boosting away through the tell outruns its reach), and it discharges missiles. */
+export const PULSER_WAVE = Object.freeze({ max: 140, speed: 200, damage: 9, shove: 45, band: 3, discharge: true });
 
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
@@ -87,7 +87,7 @@ export const ROLE_STATS = {
   capacitor: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   pulser: {
     class: 'light', hull: 45, shield: 15, fireInterval: Infinity, wave: PULSER_WAVE, pulse: Object.freeze({ every: 4.5, tell: 1 }), rebuild: 15,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, pitchRate: 2, yawRate: 2, rollRate: 2.5, alignRate: 2.5 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 90, minSpeed: 0, accel: 60, pitchRate: 2, yawRate: 2, rollRate: 2.5, alignRate: 2.5 }, // it catches a cruising ship, not a boosting one
   },
   turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
   hangar: { class: 'armoured', big: true, hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },

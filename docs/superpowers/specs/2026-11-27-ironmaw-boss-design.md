@@ -204,7 +204,7 @@ isn't the Ironmaw.
 
 - **Role `ironmaw`**, `ROLE_RADIUS` **[115, 125]**, about twice the ringfort's. Class `armoured`, `big`, hull
   **2000**, shield **200** refilling at the standard rate. *(My call: more than any other boss for the largest)*
-- **Its shape (`ironmawDesign`, one design):** a long, heavy chassis, wider at the front, its prow the Thresher's
+- **Its shape (`ironmawDesign`, two designs, alike but for the head: the thresher's and the crusher's):** a long, heavy chassis, wider at the front, its prow the Thresher's
   mouth (the saws and jaws come in PR 2, its intake's maw between them), a raised spine down its back carrying the
   railgun's mount, a row of capacitor banks down each side of the spine, piston rams and exposed gear wheels along
   its flanks, a belly with a furnace whose grates glow orange, and a bank of engines at its stern.
@@ -239,11 +239,12 @@ isn't the Ironmaw.
   **three sockets** on the Ironmaw's back and flanks. Class `light`, hull **45**, shield **15**.
 - **Riding,** it pulses a wave whenever the player is within its wave's reach, so the hull guards itself.
 - **Launched:** every its host's phase's `launch` seconds (**12, 9, 7**) while fewer than its `machines` (**1, 2,
-  3**) fly, the oldest riding one detaches and flies off. It stands about **90** from the player on its own side of
+  2**) fly, the oldest riding one detaches and flies off. It stands about **90** from the player on its own side of
   them and pulses whenever they are within reach. A socket whose machine died gets a new one **15 s** later.
-- **Its wave:** every **4.5 s**, after a **1 s** tell (its dish glows and flickers), a shell growing at **80** to
-  **140**, hurting about **9** times the damage scale and shoving **45**, its shell 3 thick. A ship boosting (150)
-  outruns it; one cruising (60) away from it from 90 is caught.
+- **Its wave:** every **4.5 s**, after a **1 s** tell (its dish glows and flickers), a shell growing at **200** to
+  **140**, hurting about **9** times the damage scale and shoving **45**, its shell 3 thick. One cruising (60) away
+  from it from 90 is caught at about 128; one that boosts away (150) through the tell is out of its reach. A free
+  machine flies at up to **90**, so it keeps up with a cruising ship and not a boosting one.
 - **Missiles:** a wave discharges **every** missile its shell passes, the player's and the enemies' alike. *(My call:
   it is an EMP, and an EMP doesn't take sides; one rule, no owner test)* Mines, flak shells, globs and eggs are not
   missiles and pass.
@@ -254,7 +255,7 @@ isn't the Ironmaw.
 |---|---|---|---|---|---|---|
 | 1 | 100% | 8 s | 12 s | 1 | 380 | 1 |
 | 2 | 60% | 6 s | 9 s | 2 | 380 | 0.7 |
-| 3 | 30% | 4.5 s | 7 s | 3 | 300 | 0.5 |
+| 3 | 30% | 4.5 s | 7 s | 2 | 300 | 0.5 |
 
 PR 2 adds its Thresher numbers to each phase (blade throws, spits, and the jaws in phase 3).
 
@@ -302,6 +303,36 @@ nearest flying machine within 350, then the nearest bank.
 
 PR 2's bands: **getting close is deadly** (a strafer circling at 250 in front loses at least twice the hull of the
 strafer at 450), and the ace still loses at most 10 a minute.
+
+## Built: PR 1
+
+What changed from the design above as it was built, and why:
+
+- **The wave's speed is 200, not 80.** At 80 a ship cruising away from 90 off is never caught: it closes at 20 a
+  second and the shell dies at 140 first. The harness showed the machines hurting no one. At 200 the claim holds,
+  and the tell is the dodge (boost away through it).
+- **A free machine flies at 90, not 60.** At 60 it could never keep up with a cruising Wayfarer.
+- **Phase 3 flies two machines, not three.** With three and the 4.5 s rail rest, the ace lost 16–29 hull a minute,
+  spending its boost on waves and having none for the rail's jink. Two keep it within its band. All three sockets
+  still pulse from the hull.
+- **Two designs each** for the Ironmaw (thresher, crusher), its banks (can, cell) and its machines (dish, horn), as
+  every enemy role has (the ship-plan tests' rule). Their mounts are the same on both.
+- **The ace's dodge** boosts away from every machine in its tell at once, the nearer weighing more.
+
+The table (sector 8, stock Wayfarer, a minute a phase, averaged over six seeds; "other" is everything but the rail,
+which is the machines' waves):
+
+| Pilot | Phase | Taken | Hull | Rails landed/fired | Other |
+|---|---|---|---|---|---|
+| strafer | 1 | 701 | 299 | 4.0/4.0 | 129 |
+| strafer | 2 | 779 | 574 | 4.0/4.0 | 207 |
+| strafer | 3 | 949 | 636 | 5.0/5.0 | 234 |
+| ace | 1 | 2 | 0 | 0.0/4.0 | 2 |
+| ace | 2 | 25 | 0 | 0.0/4.0 | 25 |
+| ace | 3 | 55 | 9 | 0.2/5.0 | 31 |
+
+With half the banks down the strafer sees 3 shots a phase, not 4–5 (9 of 13 over the three phases, 69%). With all
+of them down it sees none.
 
 ## Delivery
 

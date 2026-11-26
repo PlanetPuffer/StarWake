@@ -191,8 +191,8 @@ test('it launches a machine LAUNCH_FIRST after it lands, then each phase\'s laun
   assert.equal(machines[0].mount.free, true);
   boss.phase = 3;
   const more = ofType(steps(sim, 3 * BOSS_PHASES.ironmaw[2].launch, still(sim)), 'scramble');
-  assert.equal(more.length, 2, 'phase 3: all three out');
-  assert.ok(machines.every((m) => m.mount.free));
+  assert.equal(more.length, BOSS_PHASES.ironmaw[2].machines - 1, 'phase 3: its machines out');
+  assert.deepEqual(machines.map((m) => m.mount.free), [true, true, false], 'the oldest riding first');
 });
 
 test('a launched machine leaves along its socket\'s normal and flies itself off the hull; it stands off the player and pulses', () => {

@@ -223,6 +223,32 @@ All notable changes to Starwake are recorded here. The format follows
   veiled or hidden ship shows nothing, so its damage never gives it away, and
   your own ship's smoke stays small so it never clouds the view.
 
+- **The Ironmaw, the sixth boss,** from sector 8 (sectors from 8 draw their
+  boss from all six), announced by `WARNING · IRONMAW INBOUND`.
+  - The biggest boss (radius about 120): a gunmetal and rust mining engine,
+    its mouth and belly glowing with its furnace, which burns hotter as it is
+    hurt. It lumbers after you to about 380 (300 nearly broken), turning its
+    front onto you. Two vents in its belly armour it, as on the dreadnought.
+  - **Its railgun.** Six capacitor banks (armoured, hull 110, 200 points)
+    light one by one down its spine as it charges (6 s with all standing),
+    then it locks onto where you will be, its line blinking, and 0.8 s later
+    fires one shot that hurts for 110 times the damage scale and shoves you.
+    First 4 s after it arrives, then every 8 s of rest (6 s from 60% hull,
+    4.5 s from 30%). Each bank destroyed slows the charge; with none left it
+    cannot fire. Rocks stop the shot.
+  - **Its shock machines** (light, hull 45, 100 points) ride three sockets on
+    its hull and pulse whenever you are within 140: after a 1 s tell (the
+    dish glows) a fast wave that hurts for 9 times the damage scale, shoves
+    you, and sets off every missile it passes, yours and theirs. It launches
+    one every 12 s (9 s from 60%, 7 s from 30%) while fewer than one (two from
+    60%) fly; a free machine hunts you 90 off. A socket rebuilds its machine
+    15 s after it dies. Boost away from a glowing dish.
+  - Hull 2000, shield 200, 4500 points. The Encounters tab's Bosses section
+    gains it, its banks and its machines; the header counts 36. The vent's
+    entry no longer names the dreadnought.
+  - Debug: Shift+] brings in an Ironmaw.
+  - The jelly's and the ringfort's shock rings run on the same shockwave as
+    the machines' (unchanged numbers, and they don't set off missiles).
 - **Bosses, elite enemies and your allies jump in from hyperspace.** A boss
   (with its turrets, bays, rings and plates), a kitted elite or ace, a wingman
   and a distress call's freighter now arrive over 0.8 s: the ship rushes in

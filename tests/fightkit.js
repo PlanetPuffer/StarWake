@@ -4,7 +4,7 @@
 import { Vector3 } from 'three';
 import { difficulty } from '../src/sim/run.js';
 import { BOSS_PHASES, shipGap } from '../src/sim/boss.js';
-import { CORE_FLAK, leadTarget } from '../src/sim/ai.js';
+import { CORE_FLAK, ROLE_STATS, leadTarget, pulseGlow } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
@@ -12,13 +12,13 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, controls, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ dreadnought: 1, leviathan: 3, ringfort: 4, ovarch: 6 });
+export const FIGHT_SECTORS = Object.freeze({ dreadnought: 1, leviathan: 3, ringfort: 4, ovarch: 6, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
 const START = new Vector3(0, 0, -420); // the boss spawns this far ahead of the player
-const RING = 400;               // the pilots circle the boss this far out (the ovarch: RINGS)…
-const RINGS = Object.freeze({ ovarch: 260 }); // …its station
+const RING = 400;               // the pilots circle the boss this far out (the ovarch and the Ironmaw: RINGS)…
+const RINGS = Object.freeze({ ovarch: 260, ironmaw: 450 }); // …its station
 const FAR = 500;                // the far strafer circles this far out
 const RING_AXIS = new Vector3(0.3, 1, 0.2).normalize(); // …about this axis…
 const RING_PULL = 100;          // …steering back onto the ring by their miss over this
@@ -30,6 +30,7 @@ const JINK = 1.5;               // the ace, as a ringfort's shell leaves, turns 
 const HIT_SCALE = 0.9;          // a blast reaches a ship this far into its radius (world.js's)
 const PREY = 350;               // the ace shoots an ovarch's running fins and eggs this close
 const AIMED = (3 * Math.PI) / 180; // …with its nose this near its lead on them
+const SHY = 30;                 // the ace boosts away from an Ironmaw's machine in its tell within its wave's reach and this
 
 /** The way round the boss on its ring (`ring` out), steering back onto it (into `out`). */
 function roundTheRing(sim, boss, out, ring = RINGS[boss.role] ?? RING) {
@@ -97,6 +98,37 @@ function aceOnOvarch(sim, boss, mind) {
   return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
 }
 
+/** The ace against an Ironmaw (see PILOTS). */
+function aceOnIronmaw(sim, boss, mind) {
+  const p = sim.player.flight, locked = boss.ai.charge.mode === 'lock';
+  if (locked && !mind.locked) { // square to the rail's line and its own motion, on the side of its last jink
+    const square = boss.ai.aim.clone().cross(p.velocity.lengthSq() > 1e-6 ? p.velocity : new Vector3(0, 1, 0)).normalize();
+    mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square;
+    mind.until = sim.time + JINK;
+  }
+  mind.locked = locked;
+  if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
+  const wave = ROLE_STATS.pulser.wave, pulse = ROLE_STATS.pulser.pulse;
+  const live = boss.parts.filter((x) => x.alive && x.role === 'pulser');
+  const away = new Vector3();
+  for (const m of live) {
+    const off = p.position.clone().sub(m.flight.position), d = off.length();
+    if (pulseGlow(m.ai, pulse) > 0 && d < wave.max + SHY) away.addScaledVector(off, 1 / Math.max(d * d, 1)); // the nearer, the more
+  }
+  if (away.lengthSq() > 0) return controls(sim, { aimDir: away.normalize(), throttle: 1, boost: true });
+  const nearest = (xs) => xs.sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0];
+  const machine = nearest(live.filter((m) => m.mount.free && m.flight.position.distanceTo(p.position) < PREY));
+  if (machine) {
+    const aim = leadTarget(p.position, machine.flight.position, machine.flight.velocity.clone().sub(p.velocity), TUNING_DEFAULTS.boltSpeed, new Vector3()) ?? machine.flight.position.clone();
+    const dir = aim.sub(p.position).normalize();
+    return controls(sim, { aimDir: dir, throttle: 1, fire: forwardOf(p.quaternion, new Vector3()).angleTo(dir) < AIMED });
+  }
+  const bank = nearest(boss.parts.filter((x) => x.alive && x.role === 'capacitor'));
+  if (!bank || p.position.distanceTo(boss.flight.position) < NEAR) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
+  const toward = bank.flight.position.clone().sub(p.position).normalize();
+  return controls(sim, { aimDir: toward, throttle: 1, fire: toward.dot(forwardOf(p.quaternion, new Vector3())) > FIRE_CONE });
+}
+
 /**
  * The pilots, each `(sim, boss, mind) => controls` (`mind` is the pilot's own, one a fight), with the loadout each
  * flies (merged over the stock one):
@@ -110,6 +142,10 @@ function aceOnOvarch(sim, boss, mind) {
  *   boss, and circles once none stands. Against an ovarch: as each lob leaves it turns square to the lob's line and
  *   its own motion and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its
  *   plane), boosting; otherwise it shoots the nearest of the ovarch's running fins and eggs within PREY, and circles.
+ *   Against an Ironmaw: as its rail locks it turns square to the rail's line and its own motion and boosts for JINK;
+ *   with machines in their tell within their wave's reach (and SHY), it boosts away from them all (the nearer
+ *   weighing more); otherwise it
+ *   shoots the nearest flying machine within PREY, then the nearest bank, turning back to the ring NEAR the hull.
  */
 const PILOTS = {
   strafer: {
@@ -124,6 +160,7 @@ const PILOTS = {
     loadout: ACE_LOADOUT,
     fly(sim, boss, mind) {
       if (boss.role === 'ovarch') return aceOnOvarch(sim, boss, mind);
+      if (boss.role === 'ironmaw') return aceOnIronmaw(sim, boss, mind);
       const p = sim.player.flight, modules = [missileClose(sim)];
       if (boss.role === 'dreadnought' && boss.ai.mode !== 'idle') {
         const square = boss.ai.arcAxis.clone();
@@ -187,7 +224,8 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * among the bolts). Against an ovarch, its `lobs` fired (its `spit`s) and those that `splashed` the player (an acid
  * burst with them in its blast), its `streams` with how many `crossed` them (hurt them), its shoals' nips (`fins`), and
  * the damage taken in steps with no hit (`cloud`: its acid drains with none). A splash, a stream that crossed and a nip
- * are not counted among the bolts.
+ * are not counted among the bolts. Against an Ironmaw, its rail shots (`rails`) and those that hit the player
+ * (`railed`; not counted among the bolts).
  */
 function fight(role, phase, name, seed, setup = () => {}) {
   const pilot = typeof name === 'string' ? PILOTS[name] : name;
@@ -199,7 +237,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
   const d = sim.player.dmg, id = sim.player.id;
   d.hull = d.hullMax = DEEP;
   setup(sim, boss);
-  const tally = { taken: 0, hull: 0, beam: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0 };
+  const tally = { taken: 0, hull: 0, beam: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0, rails: 0, railed: 0 };
   const bySource = role === 'leviathan';
   if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
   const mind = {}; // the pilot's own, for this fight
@@ -220,10 +258,14 @@ function fight(role, phase, name, seed, setup = () => {}) {
         tally[`${s}Hits`]++;
       }
     }
-    let hits = 0, beam = 0, missiles = 0, landed = 0, splashes = 0, crossed = 0;
+    let hits = 0, beam = 0, missiles = 0, landed = 0, splashes = 0, crossed = 0, railed = 0;
+    const rails = events.filter((ev) => ev.type === 'beam' && ev.heavy);
     const nips = [...nipped].filter(([e, run]) => e.ai.nipped !== run).length;
     for (const ev of events) {
-      if (ev.type === 'hit' && ev.targetId === id) hits++;
+      if (ev.type === 'hit' && ev.targetId === id) {
+        hits++;
+        if (rails.some((r) => onSegment(ev.pos, r.from, r.to))) railed++; // the rail's hit lands on its line
+      }
       if (ev.type === 'ordnanceHit' && ev.targetId === id) missiles++;
       if (ev.type === 'flakFire' && ev.owner === 'enemy') tally.shells++;
       if (ev.type === 'burst' && ev.kind === 'flak' && shipGap(sim.player, ev.pos, HIT_SCALE) < ev.radius) landed++; // the pilots fire no flak
@@ -244,14 +286,22 @@ function fight(role, phase, name, seed, setup = () => {}) {
     tally.landed += landed;
     tally.splashed += splashes;
     tally.crossed += crossed;
+    tally.rails += rails.length;
+    tally.railed += railed;
     tally.fins += nips;
     if (hits === 0) tally.cloud += taken;
-    tally.bolts += hits - beam - missiles - landed - splashes - crossed - nips;
+    tally.bolts += hits - beam - missiles - landed - splashes - crossed - nips - railed;
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;
   for (const k of Object.keys(tally)) tally[k] *= perMinute;
   return tally;
+}
+
+/** Whether `p` lies on the segment from `a` to `b`. */
+function onSegment(p, a, b) {
+  const ab = b.clone().sub(a), t = Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / ab.lengthSq()));
+  return a.clone().addScaledVector(ab, t).distanceTo(p) < 1e-3;
 }
 
 /** `fight` averaged over FIGHT_SEEDS. */
