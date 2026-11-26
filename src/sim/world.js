@@ -54,6 +54,8 @@ import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_C
 import { DART_PACK, difficulty, extraGroup, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
+import { CAPITAL_PLANS } from '../gen/capitalplan.js';
+import { createCapital, stepCapital } from './capital.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
   freighterControls, planCall, planDistress, rescueFor,
@@ -716,6 +718,7 @@ export function createSim({
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
+    capitals: [],       // the capital ships in the sector (see capital.js): not enemies; nothing targets or hurts them
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
     combo: 1,
@@ -799,6 +802,17 @@ export function createSim({
     /** Ship `ship` jumps in from hyperspace now, as a boss, a kitted elite or an ally does (see warpIn). */
     warpIn(ship) {
       warpIn(ship);
+    },
+    /**
+     * A capital ship of `design` jumps in at `position`, its nose along `quaternion`'s (see capital.js), and crawls on
+     * from there. Null on a surface or while one already flies (one at a time).
+     */
+    warpCapital(position, quaternion, design = 'meridian') {
+      if (terrain || sim.capitals.length > 0) return null;
+      const cap = createCapital(nextId++, CAPITAL_PLANS[design], position, quaternion);
+      sim.capitals.push(cap);
+      emit({ type: 'capitalIn', id: cap.id, design, pos: cap.flight.position.clone(), radius: cap.radius });
+      return cap;
     },
     /**
      * Spawn a role's usual group: darts fly in packs of three of one design and livery, others alone.
@@ -1855,6 +1869,35 @@ export function createSim({
     sim.enemies.forEach(tick);
     sim.wing.forEach(tick);
     if (sim.freighter) tick(sim.freighter);
+  }
+
+  /**
+   * The capital ships jump in (saying so as each arrives) and crawl on; once here each breaks the rocks it meets, as
+   * a boss does.
+   */
+  function stepCapitals(dt) {
+    for (const cap of sim.capitals) {
+      if (arriving(cap)) {
+        cap.arrival -= dt;
+        if (cap.arrival <= 1e-9) {
+          cap.arrival = 0;
+          emit({ type: 'capitalArrived', id: cap.id, pos: cap.flight.position.clone(), radius: cap.radius });
+        }
+      }
+      stepCapital(cap, dt, BOUNDARY_RADIUS);
+      if (!arriving(cap)) grind(cap);
+    }
+  }
+
+  /** Where (0–1) the segment p0 → p1 first comes within `pad` of a capital ship's hull (one that has arrived), or null. */
+  function capitalEntry(p0, p1, pad) {
+    let first = null;
+    for (const cap of sim.capitals) {
+      if (arriving(cap)) continue;
+      const t = shipHit(cap, p0, p1, pad, 1);
+      if (t !== null && (first === null || t < first)) first = t;
+    }
+    return first;
   }
 
   /** Wingman `w` warps out, its job done: gone with a flash, unhurt. */
@@ -4500,6 +4543,7 @@ export function createSim({
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
       if (boss?.hull && bodily(boss)) pushOutOfHull(ship, boss);
       if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a ringfort's rings, a prism's shards
+      for (const cap of sim.capitals) if (!arriving(cap)) pushOutOfHull(ship, cap); // a crash as into rock
       for (const dome of sim.domes) if (dome.up) pushOut(ship, dome.center, dome.radius); // pushed back, as at the edge: no crash
     }
     if (terrain) {
@@ -4730,6 +4774,8 @@ export function createSim({
         const t = groundHit(b.prev, b.pos);
         if (t !== null && t < stopT) { stopT = t; rock = null; ground = true; }
       }
+      const hullT = capitalEntry(b.prev, b.pos, b.radius);
+      if (hullT !== null && hullT < stopT) { stopT = hullT; rock = null; ground = true; } // a capital's hull: a puff where it struck, as the ground
       if (b.owner === 'player') {
         for (const o of _hostile) {
           if (!o.active) continue;
@@ -4796,7 +4842,7 @@ export function createSim({
         }
         return;
       }
-      if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false, effect: null }); // a puff of dust
+      if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false, effect: null }); // a puff of dust, or off a capital's hull
       if (!rock) return;
       hitObstacle(rock, b.damage, b.owner === 'player', b.damageKind, b.prev.clone().lerp(b.pos, stopT));
     });
@@ -5183,6 +5229,8 @@ export function createSim({
       const h = groundHit(_from, _to);
       if (h !== null) reach = Math.min(reach, h);
     }
+    const hullT = capitalEntry(_from, _to, st.beamRadius);
+    if (hullT !== null) reach = Math.min(reach, hullT);
     for (const e of foesOf(owner)) {
       const h = e.alive && wall(e) ? shipHit(e, _from, _to, st.beamRadius, HIT_SCALE) : null;
       if (h !== null) reach = Math.min(reach, h);
@@ -5433,8 +5481,8 @@ export function createSim({
   }
 
   /**
-   * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body or the
-   * ground, written to `out`: what it met in the obstacle grid, or BODY_OR_GROUND; null if none.
+   * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body, a
+   * capital ship's hull or the ground, written to `out`: what it met in the obstacle grid, or BODY_OR_GROUND; null if none.
    */
   function hitsTerrain(p0, p1, out) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
@@ -5454,6 +5502,8 @@ export function createSim({
       const t = groundHit(p0, p1);
       if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
+    const hullT = capitalEntry(p0, p1, 0);
+    if (hullT !== null && hullT < first) { first = hullT; met = BODY_OR_GROUND; }
     if (met) out.copy(p0).lerp(p1, first);
     return met;
   }
@@ -5599,6 +5649,7 @@ export function createSim({
     }
 
     stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
+    stepCapitals(dt);
     stepWells(dt);
     if (sim.boss) countFighters(sim.boss);
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
