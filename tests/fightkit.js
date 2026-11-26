@@ -269,7 +269,7 @@ function sourcesOf(events, playerId) {
   for (const ev of events) {
     if (ev.type === 'leviathanBite') out.add('bite');
     else if (ev.type === 'ordnanceHit' && ev.targetId === playerId) out.add('glob');
-    else if (ev.type === 'leviathanBody') out.add('body');
+    else if (ev.type === 'contact' && ev.role === 'coil') out.add('body');
     else if (ev.type === 'playerHit') hit = true;
   }
   if (out.size === 0) out.add(hit ? 'other' : 'cloud');

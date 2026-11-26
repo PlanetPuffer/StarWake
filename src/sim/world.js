@@ -60,7 +60,7 @@ import {
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import {
-  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, bodily, bossPhase, boxContact, createMount,
+  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, riding, shipGap, shipHit,
 } from './boss.js';
 
@@ -74,7 +74,7 @@ export const EVENT_TYPES = [
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock',
-  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
+  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown',
@@ -365,13 +365,8 @@ const GLOB_RADIUS = 4;
 export const MAX_GLOBS = 16;
 /** A player inside its acid cloud takes this a second (times the damage scale), as acid: no hit, no shove. */
 export const CLOUD_DPS = 12;
-/**
- * Flying into one of its body segments hurts the player BODY_DAMAGE (times the damage scale) and shoves them out at
- * BODY_SHOVE; that segment then rests BODY_REST before it can hurt them again.
- */
-export const BODY_DAMAGE = 12;
-export const BODY_SHOVE = 30;
-export const BODY_REST = 1;
+/** A ship whose role has a `contact` hurts a player this close to it, past both their hulls (see stepContact). */
+export const CONTACT_GAP = 1;
 const START_HEIGHT = 250;      // on a surface the player starts this high over the centre…
 const START_THROTTLE = 0.7;    // …at this throttle, level
 const ORBIT_GAP = 60;          // a planet sector's orbit leg starts this far outside the planet's atmosphere…
@@ -604,6 +599,7 @@ export function createSim({
       fireCooldown: 0, gunIndex: 0, alive: true, outside: false,
       pivots: createPivots(shipPlan), // its gun mounts' turns and last shots (see pivots.js)
       stun: 0, // seconds an EMP leaves the ship drifting
+      touched: -Infinity, // when its contact last hurt the player (see stepContact)
       arrival: 0, // seconds left of its hyperspace arrival (see warpIn); 0 once it is here
       spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
@@ -4119,17 +4115,25 @@ export function createSim({
   }
 
   /**
-   * A leviathan's body segment the player flew into (and was pushed out of) hurts them BODY_DAMAGE (times the damage
-   * scale) and shoves them on out at BODY_SHOVE, unless it hurt them within BODY_REST.
+   * Contact hurt (see the Ironmaw's spec, Reusable parts): a player within CONTACT_GAP of a ship whose role has a
+   * `contact` (past its hull's boxes, or its radius, and their own bumping radius) is hurt its `damage` (times the
+   * damage scale) and shoved `shove` out of it, at most once every `rest` per ship. A stunned ship, or one still
+   * jumping in, hurts nothing. After the player has been pushed out of what they flew into (see collideTerrain).
    */
-  function lash(b) {
-    if (sim.time - b.ai.lashed < BODY_REST - 1e-9) return;
-    b.ai.lashed = sim.time;
-    const p = player.flight, away = _w.copy(p.position).sub(b.flight.position).normalize();
-    p.velocity.addScaledVector(away, BODY_SHOVE); // before the hurt (see the mimic's bite)
-    const at = b.flight.position.clone().addScaledVector(away, b.radius);
-    emit({ type: 'leviathanBody', id: b.id, pos: at.clone() });
-    hurt(player, BODY_DAMAGE * sim.difficulty.damage, at, away.clone().negate(), null);
+  function stepContact() {
+    if (!player.alive) return;
+    const p = player.flight, reach = player.radius * COLLIDE_SCALE + CONTACT_GAP;
+    for (const e of sim.enemies) {
+      const c = ROLE_STATS[e.role].contact;
+      if (!c || !e.alive || e.stun > 0 || arriving(e) || sim.time - e.touched < c.rest - 1e-9) continue;
+      if (shipGap(e, p.position, 1) > reach) continue;
+      e.touched = sim.time;
+      const away = awayFrom(e, p.position, new Vector3());
+      p.velocity.addScaledVector(away, c.shove); // before the hurt (see the mimic's bite)
+      const at = p.position.clone().addScaledVector(away, -player.radius);
+      emit({ type: 'contact', id: e.id, role: e.role, pos: at.clone() });
+      hurt(player, c.damage * sim.difficulty.damage, at, away.negate(), null);
+    }
   }
 
   /** Push a ship out of a sphere; returns what shove does (-1 if it wasn't touching). */
@@ -4190,7 +4194,7 @@ export function createSim({
 
   /**
    * A boss breaks every rock it touches; any other ship is nudged aside by a leviathan's head and body (no crash: its
-   * bite is the head's attack, and its body lashes the player, see lash), then pushed out of the rocks, hulks, props
+   * bite is the head's attack, and its body hurts the player by contact, see stepContact), then pushed out of the rocks, hulks, props
    * and boss hull it meets. On a surface the ground then has the last word; in space the bodies and the star's heat do.
    */
   function collideTerrain(ship, dt) {
@@ -4199,9 +4203,7 @@ export function createSim({
       const boss = sim.boss && !arriving(sim.boss) ? sim.boss : null; // a boss still jumping in touches nothing
       if (boss && !boss.hull && bodily(boss)) {
         pushOut(ship, boss.flight.position, boss.radius);
-        for (const b of boss.parts) {
-          if (b.alive && b.role === 'coil' && pushOut(ship, b.flight.position, b.radius) >= 0 && ship === player) lash(b);
-        }
+        for (const b of boss.parts) if (b.alive && b.role === 'coil') pushOut(ship, b.flight.position, b.radius); // its body hurts by contact (see stepContact)
       }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
@@ -5401,6 +5403,7 @@ export function createSim({
     collideOrdnance();
     detonateRammers();
     if (player.alive) collideTerrain(player, dt);
+    stepContact();
     if (terrain) stepLowFlight(dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
     for (const w of sim.wing) if (w.alive) collideTerrain(w, dt);

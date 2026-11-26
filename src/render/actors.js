@@ -362,7 +362,7 @@ export function createActors(sim, root) {
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
       case 'acid': case 'spit': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a fling at the jaws or maw: a leviathan's spit, an ovarch's lob or stream leaving
       case 'acidStream': effects.acidStream(ev.pos, ev.dir, ev.reach); break;
-      case 'leviathanBody': effects.sparks(ev.pos, false); break;
+      case 'contact': effects.sparks(ev.pos, false); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': { // an elite's EMP: its ring is drawn from the elite's wind (see eliteLook)

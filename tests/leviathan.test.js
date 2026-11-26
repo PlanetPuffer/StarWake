@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import {
-  ARRIVE_TIME, BODY_DAMAGE, JAWS_GAP, BODY_REST, BODY_SHOVE, BOSS_DELAY, BREATHER, CLOUD_DPS, GLOB_DAMAGE, GLOB_FAN, GLOB_SPEED, GLOB_SPREAD, MAX_GLOBS, createSim,
+  ARRIVE_TIME, JAWS_GAP, BOSS_DELAY, BREATHER, CLOUD_DPS, GLOB_DAMAGE, GLOB_FAN, GLOB_SPEED, GLOB_SPREAD, MAX_GLOBS, createSim,
 } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, SPACING, along, createTrail, follow, phaseOf } from '../src/sim/boss.js';
 import { COIL_TURN, ROLE_STATS, WEAVE_WIDTH, SPIT_REACH, flightOf, leadCurve, leadTarget } from '../src/sim/ai.js';
@@ -16,6 +16,7 @@ import { pilot } from './bosskit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const total = (d) => d.hull + d.shield;
+const BODY = ROLE_STATS.coil.contact; // its body segments hurt by contact
 
 // ---------- the plan ----------
 
@@ -261,21 +262,21 @@ test('flying into the body hurts the player and shoves them out; a segment rests
   into();
   const hull = total(p.dmg);
   sim.step(DT, controls(sim));
-  assert.equal(ofType(sim.drainEvents(), 'leviathanBody').length, 1);
-  assert.ok(Math.abs(hull - total(p.dmg) - BODY_DAMAGE * sim.difficulty.damage) < 1e-6, `took ${hull - total(p.dmg)}`);
+  assert.equal(ofType(sim.drainEvents(), 'contact').length, 1);
+  assert.ok(Math.abs(hull - total(p.dmg) - BODY.damage * sim.difficulty.damage) < 1e-6, `took ${hull - total(p.dmg)}`);
   assert.ok(p.flight.position.distanceTo(coil.flight.position) > coil.radius + reach - 1, 'pushed out');
-  assert.ok(p.flight.velocity.dot(out) > BODY_SHOVE * 0.9, `shoved out at ${p.flight.velocity.dot(out).toFixed(1)}`);
+  assert.ok(p.flight.velocity.dot(out) > BODY.shove * 0.9, `shoved out at ${p.flight.velocity.dot(out).toFixed(1)}`);
   let hits = 0;
-  for (let i = 0; i < Math.round(BODY_REST / DT) - 2; i++) {
+  for (let i = 0; i < Math.round(BODY.rest / DT) - 2; i++) {
     into();
     sim.step(DT, controls(sim));
-    hits += ofType(sim.drainEvents(), 'leviathanBody').length;
+    hits += ofType(sim.drainEvents(), 'contact').length;
   }
   assert.equal(hits, 0, 'it rests');
   for (let i = 0; i < 4; i++) {
     into();
     sim.step(DT, controls(sim));
-    hits += ofType(sim.drainEvents(), 'leviathanBody').length;
+    hits += ofType(sim.drainEvents(), 'contact').length;
   }
   assert.equal(hits, 1, 'then hurts again');
 });

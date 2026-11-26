@@ -314,6 +314,23 @@ export function shipHit(ship, p0, p1, pad, scale) {
   return best;
 }
 
+/**
+ * The way out of a ship at `p`, in the world, into `out`: through its nearest hull box (see boxContact), or straight
+ * out from its centre when it is one sphere.
+ */
+export function awayFrom(ship, p, out) {
+  if (!ship.hull) return out.copy(p).sub(ship.flight.position).normalize();
+  let best = Infinity;
+  for (const box of ship.hull.boxes) {
+    const gap = boxContact(ship, box, p, _sa);
+    if (gap < best) {
+      best = gap;
+      out.copy(_sa);
+    }
+  }
+  return out;
+}
+
 /** How far `p` is outside the ship (negative inside): from its hull boxes, or its bounding radius times `scale`. */
 export function shipGap(ship, p, scale) {
   return ship.hull ? hullGap(ship, p) : ship.flight.position.distanceTo(p) - ship.radius * scale;

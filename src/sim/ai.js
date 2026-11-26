@@ -97,12 +97,12 @@ export const ROLE_STATS = {
   // A dreadnought's broadside battery: armoured, and no guard. Its fire interval is the gap between a volley's bolts.
   broadside: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: 0.12, boltSpeed: 420, spread: 1, flight: FLIGHT_DEFAULTS },
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
-  // head; they never die) and glowing nodes riding them (its guards).
+  // head; they never die, and hurt a player who flies into them by `contact`) and glowing nodes riding them (its guards).
   leviathan: {
     class: 'creature', big: true, hull: 1600, shield: 0, fireInterval: Infinity, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 10, accel: 30, boostSpeed: 120, boostMax: 1000, boostMinStart: 1, pitchRate: 0.9, yawRate: 0.85, rollRate: 1.2, alignRate: 1.5 },
   },
-  coil: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, flight: FLIGHT_DEFAULTS },
+  coil: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, contact: Object.freeze({ damage: 12, shove: 30, rest: 1 }), flight: FLIGHT_DEFAULTS },
   node: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The ringfort: a station that holds its ground, two rings turning round its core (the world turns them; a hit on a
   // ring stops there, for it never breaks and passes nothing on, `relay` 0, and it is never a target), turrets riding
@@ -1827,7 +1827,6 @@ function roleState(role, rng) {
       seen: null, turn: new Vector3(), // the player's rotation last step; its read of their turn (see readTurn)
     };
   }
-  if (role === 'coil') return { lashed: -Infinity }; // when this segment last hurt the player (see the world)
   if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE, cannon: CORE_FLAK.every, cap: 0, burst: 0 };
   if (role === 'ironmaw') return { charge: createCharge(RAIL.first), aim: new Vector3(0, 0, -1), launch: LAUNCH_FIRST, seen: null, turn: new Vector3() };
   if (role === 'pulser') return { pulse: ROLE_STATS.pulser.pulse.every };
