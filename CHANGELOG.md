@@ -255,6 +255,17 @@ All notable changes to Starwake are recorded here. The format follows
   raiders spawned from then on in the sector (none, the Compact, the Hegemony,
   rogues), marking the run assisted.
 
+- **A first capital ship, the Meridian carrier, to fly round (debug only for
+  now).** The Compact's carrier is 550 long, over twice an Ironmaw: a long spine
+  through three rings, eight hangar slots along its flanks. Its hull is solid
+  (crash into it as into rock; shots and missiles stop on it) but every gap you
+  see is open: fly under it, through its rings and into a slot. It crawls, turns
+  slowly, arrives by a long warp, and enemies and your wing steer round it. It
+  has no guns, fighters or health yet, and appears only by the debug key.
+  - Debug: Shift+H warps one in ahead of you, broadside.
+  - `npm run bench` times the sim's step in each boss's sector, the baseline the
+    capital ships are held to.
+
 - **You fly for a side: the Meridian Compact or the Corvane Hegemony.** The first
   launch after this update asks you to choose (every existing save, and a fresh
   one), on a screen showing each side's look, how it fights and its refit. You

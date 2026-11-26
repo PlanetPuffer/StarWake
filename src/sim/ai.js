@@ -22,6 +22,7 @@ import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } f
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, jammed, mawOf, phaseOf } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
+import { hullAvoidance } from './capital.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -582,7 +583,8 @@ export function steerToward(flight, worldDir) {
 
 /**
  * Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds, and
- * from any obstacles `also` names, each of the same shape (`{ pos, radius }`).
+ * from any obstacles `also` names, each of the same shape (`{ pos, radius }`); and off a capital ship's hull, by its
+ * solids (see capital.js hullAvoidance).
  */
 export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   out.set(0, 0, 0);
@@ -606,6 +608,7 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
     else _b.divideScalar(d);
     out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
   }
+  for (const cap of sim.capitals) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids: a sphere would shut its gaps
   return out;
 }
 

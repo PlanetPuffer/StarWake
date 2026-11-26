@@ -1,0 +1,212 @@
+// A capital ship in the sim (see src/sim/capital.js and docs/superpowers/specs/2026-11-26-capital-ships-design.md,
+// PR 1): it jumps in over CAPITAL_ARRIVAL, crawls at a tenth of cruise and turns very slowly; its hull of solids pushes
+// ships out (a crash as into rock) but leaves its ring gaps and hangar slots open; shots, missiles and the lance stop
+// on it; NPCs steer round it; nothing targets or hurts it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Quaternion, Vector3 } from 'three';
+import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED, CAPITAL_TURN, hullAvoidance } from '../src/sim/capital.js';
+import { BOUNDARY_RADIUS, EVENT_TYPES, createSim } from '../src/sim/world.js';
+import { FLIGHT_DEFAULTS, forwardOf } from '../src/sim/flight.js';
+import { hullGap, hullPoint } from '../src/sim/boss.js';
+import { MERIDIAN } from '../src/gen/capitalplan.js';
+import { DT, arena, controls, run } from './simkit.js';
+
+const ARRIVAL_STEPS = Math.round(CAPITAL_ARRIVAL / DT);
+const typed = (events, type) => events.filter((e) => e.type === type);
+const AT = new Vector3(0, 0, -700);
+const ALONG = new Quaternion(); // its nose along -Z: its own frame is the world's, offset
+
+/** An arena with the Meridian carrier at AT, arrived. */
+function withCapital(seed = 5) {
+  const sim = arena({}, {}, seed);
+  const cap = sim.warpCapital(AT, ALONG);
+  run(sim, CAPITAL_ARRIVAL + DT, () => controls(sim));
+  return { sim, cap };
+}
+
+/** The point `local` of the capital's own frame in the world. */
+const at = (cap, local) => hullPoint(cap, new Vector3(...local), new Vector3());
+
+/** Put the player at `local` of the capital's frame, nose along world `dir`, moving along it at `speed`. */
+function placePlayer(sim, cap, local, dir, speed) {
+  const f = sim.player.flight;
+  f.position.copy(at(cap, local));
+  f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), dir.clone().normalize());
+  f.velocity.copy(dir).normalize().multiplyScalar(speed);
+}
+const health = (sim) => sim.player.dmg.hull + sim.player.dmg.shield;
+
+/** A bolt of `owner` from `pos` at `vel`: its slot in the pool. */
+function fire(sim, pos, vel, owner) {
+  sim.projectiles.spawn({ pos, vel, damage: 10, owner, life: 1, radius: 0.6 });
+  let slot = null;
+  sim.projectiles.forEachActive((b) => { if (b.pos.equals(pos) && b.vel.equals(vel)) slot = b; });
+  return slot;
+}
+
+test('it jumps in over CAPITAL_ARRIVAL, says so as it starts and as it arrives, one at a time, never on a surface', () => {
+  const sim = arena();
+  const cap = sim.warpCapital(AT, ALONG);
+  assert.deepEqual(typed(sim.drainEvents(), 'capitalIn').map((e) => e.id), [cap.id]);
+  assert.equal(cap.arrival, CAPITAL_ARRIVAL);
+  assert.ok(CAPITAL_ARRIVAL > 0.8, 'longer than a boss, for its size');
+  assert.equal(sim.warpCapital(AT, ALONG), null, 'one at a time');
+  assert.equal(typed(run(sim, (ARRIVAL_STEPS - 1) * DT, () => controls(sim)), 'capitalArrived').length, 0);
+  assert.deepEqual(typed(run(sim, DT, () => controls(sim)), 'capitalArrived').map((e) => e.id), [cap.id]);
+  assert.equal(cap.arrival, 0);
+  assert.ok(EVENT_TYPES.includes('capitalIn') && EVENT_TYPES.includes('capitalArrived'), 'both events registered');
+  const surface = createSim({ seed: 1, surface: { biome: 'desert' } });
+  assert.equal(surface.warpCapital(new Vector3(0, 200, 0), ALONG), null);
+});
+
+test('it is no enemy: it has no health, no foe list holds it, nothing can target it', () => {
+  const { sim, cap } = withCapital();
+  assert.equal(cap.dmg, undefined);
+  assert.ok(!sim.enemies.includes(cap));
+  for (const side of ['player', 'enemy', 'wing']) assert.ok(!sim.foesOf(side).includes(cap), side);
+});
+
+test('it crawls at a tenth of cruise along a straight line, and turns back from the edge no faster than CAPITAL_TURN', () => {
+  assert.equal(CAPITAL_SPEED, FLIGHT_DEFAULTS.maxSpeed / 10);
+  const { sim, cap } = withCapital();
+  const from = cap.flight.position.clone();
+  run(sim, 10, () => controls(sim));
+  assert.ok(Math.abs(cap.flight.position.distanceTo(from) - CAPITAL_SPEED * 10) < 1e-6);
+  assert.ok(cap.flight.position.x === from.x && cap.flight.position.y === from.y, 'straight on');
+
+  const edge = arena();
+  const out = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2); // nose along +X
+  const far = edge.warpCapital(new Vector3(BOUNDARY_RADIUS - 300, 0, 0), out);
+  const before = forwardOf(far.flight.quaternion, new Vector3());
+  run(edge, 10, () => controls(edge));
+  const after = forwardOf(far.flight.quaternion, new Vector3());
+  const turned = before.angleTo(after);
+  assert.ok(turned > 0, 'it turns for the centre');
+  assert.ok(turned <= CAPITAL_TURN * 10 + 1e-6, `turned ${turned}`);
+  assert.ok(after.x < before.x, 'toward the centre');
+});
+
+test('flying into its hull pushes the ship out and hurts as a crash into rock does', () => {
+  const { sim, cap } = withCapital();
+  sim.invincible = false;
+  const hp = health(sim);
+  placePlayer(sim, cap, [55, 0, -190], new Vector3(-1, 0, 0), 60); // at the fore block's flank (x 40)
+  run(sim, 1, () => controls(sim, { throttle: 1 }));
+  assert.ok(health(sim) < hp, 'the crash hurt');
+  assert.ok(hullGap(cap, sim.player.flight.position) >= sim.player.radius * 0.8 - 1e-6, 'pushed back out');
+});
+
+test('it flies through the gaps inside a ring untouched', () => {
+  const { sim, cap } = withCapital();
+  sim.invincible = false;
+  const hp = health(sim);
+  const ring = MERIDIAN.rings[1];
+  placePlayer(sim, cap, [0, 57, ring.z - 60], new Vector3(0, 0, 1), 60);
+  const events = run(sim, 2, () => controls(sim, { throttle: 1 }));
+  const local = sim.player.flight.position.clone().sub(cap.flight.position);
+  assert.ok(local.z > ring.z + 30, `through the ring: z ${local.z.toFixed(1)}`);
+  assert.ok(Math.abs(local.y - 57) < 0.5 && Math.abs(local.x) < 0.5, 'never pushed');
+  assert.equal(health(sim), hp);
+  assert.equal(typed(events, 'hit').length, 0);
+});
+
+test('it flies into a hangar slot untouched, all the way to its back wall', () => {
+  const { sim, cap } = withCapital();
+  sim.invincible = false;
+  const hp = health(sim);
+  const bay = MERIDIAN.bays.find((b) => b.open[0] > 0);
+  const open = new Vector3(...bay.open), back = bay.center[0] - bay.half[0];
+  placePlayer(sim, cap, [bay.center[0] + 50, bay.center[1], bay.center[2]], open.clone().negate(), 20);
+  let deepest = Infinity;
+  for (let i = 0; i < 3 / DT; i++) {
+    sim.step(DT, controls(sim, { throttle: 0.3 }));
+    const x = sim.player.flight.position.x - cap.flight.position.x;
+    deepest = Math.min(deepest, x);
+    if (x < back + sim.player.radius + 2) break; // at its back wall
+    assert.equal(health(sim), hp, `touched at x ${x.toFixed(1)}`);
+  }
+  assert.ok(deepest < back + sim.player.radius + 2, `reached x ${deepest.toFixed(1)}`);
+});
+
+test('while it is still jumping in nothing touches it: ships and shots pass through its picture', () => {
+  const sim = arena();
+  const cap = sim.warpCapital(AT, ALONG);
+  sim.drainEvents();
+  placePlayer(sim, cap, [0, 0, -190], new Vector3(0, 0, -1), 0); // inside its fore block
+  const inside = sim.player.flight.position.clone();
+  sim.step(DT, controls(sim));
+  assert.ok(sim.player.flight.position.distanceTo(inside) < 1, 'not pushed out');
+  const b = fire(sim, at(cap, [80, 0, -190]), new Vector3(-900, 0, 0), 'player');
+  sim.step(DT, controls(sim));
+  assert.ok(b.active, 'the bolt flies on');
+});
+
+test('a player bolt, an enemy bolt and a missile stop on its hull; a bolt through a ring gap flies on', () => {
+  const { sim, cap } = withCapital();
+  sim.player.flight.position.set(0, 600, 0);
+  const bolt = fire(sim, at(cap, [70, 0, -190]), new Vector3(-900, 0, 0), 'player');
+  const enemy = fire(sim, at(cap, [-70, 0, 195]), new Vector3(900, 0, 0), 'enemy');
+  const through = fire(sim, at(cap, [0, 57, -40]), new Vector3(0, 0, 900), 'player');
+  const m = sim.ordnance.spawn({ kind: 'missile', pos: at(cap, [0, 80, 190]), vel: new Vector3(0, -95, 0), damage: 18, life: 6, turnRate: 0, speed: 95, target: null, targetId: -1, owner: 'player', source: -1 });
+  const gapped = [];
+  const events = run(sim, 0.5, () => {
+    if (through.active) gapped.push(through.pos.clone().sub(cap.flight.position).z);
+    return controls(sim);
+  });
+  assert.ok(!bolt.active && !enemy.active, 'the bolts stop');
+  assert.ok(Math.max(...gapped) > 40, 'the bolt down the gap passed through the middle ring');
+  assert.ok(typed(events, 'hit').some((e) => e.targetId === null), 'a puff where one struck');
+  assert.ok(!m.active, 'the missile goes off on it');
+  assert.ok(typed(events, 'ordnanceHit').length >= 1);
+});
+
+test('the avoidance the enemies and the wing steer by feels its solids, not a sphere round it', () => {
+  const { sim, cap } = withCapital();
+  const dart = sim.spawnEnemy('dart', at(cap, [120, 0, -190]));
+  dart.flight.velocity.set(-60, 0, 0); // at its flank
+  const push = hullAvoidance(dart, cap, 2, 14, 4, new Vector3());
+  assert.ok(push.length() > 0.1, 'pushed off the hull ahead');
+  assert.ok(Math.abs(push.x) < 1e-6, 'across its path, not back');
+  dart.flight.position.copy(at(cap, [0, 57, -60]));
+  dart.flight.velocity.set(0, 0, 60); // down the gap through the middle ring
+  assert.equal(hullAvoidance(dart, cap, 2, 14, 4, new Vector3()).length(), 0, 'the gap is open');
+  dart.flight.position.copy(at(cap, [0, 0, -1200]));
+  assert.equal(hullAvoidance(dart, cap, 2, 14, 4, new Vector3()).length(), 0, 'far off: nothing');
+});
+
+test('a dart flying at the player beyond it steers round its hull', () => {
+  const { sim, cap } = withCapital();
+  sim.player.flight.position.copy(at(cap, [-300, 0, -100]));
+  const dart = sim.spawnEnemy('dart', at(cap, [200, 0, -100]));
+  let touches = 0;
+  for (let i = 0; i < 8 / DT; i++) {
+    sim.player.flight.position.copy(at(cap, [-300, 0, -100]));
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    if (dart.alive && hullGap(cap, dart.flight.position) < dart.radius * 0.8 + 0.05) touches++;
+  }
+  assert.equal(touches, 0, `the dart touched the hull on ${touches} steps`);
+});
+
+test('it is deterministic and draws from no stream', () => {
+  const a = withCapital(9), b = withCapital(9), plain = arena({}, {}, 9);
+  for (const s of [a.sim, b.sim, plain]) s.spawnEnemy('dart', new Vector3(100, 0, -300));
+  run(plain, CAPITAL_ARRIVAL + DT, () => controls(plain));
+  for (const s of [a.sim, b.sim, plain]) run(s, 4, () => controls(s));
+  assert.ok(a.cap.flight.position.equals(b.cap.flight.position));
+  assert.ok(a.sim.enemies[0].flight.position.equals(b.sim.enemies[0].flight.position));
+  assert.equal(a.sim.rng.int(0, 1e9), plain.rng.int(0, 1e9), 'the sim stream is where it would be without it');
+});
+
+test('once it has arrived it breaks the rocks it meets, as a boss does, within CAPITAL_GRIND', () => {
+  const sim = createSim({ seed: 3, environment: 'belt' });
+  sim.invincible = true;
+  const rock = sim.asteroids.find((a) => a.alive && a.hp !== Infinity && !a.satellite && a.radius < 20);
+  sim.warpCapital(rock.pos.clone(), ALONG); // the rock in its spine
+  run(sim, CAPITAL_ARRIVAL - 0.2, () => controls(sim));
+  assert.ok(rock.alive, 'untouched while it jumps in');
+  run(sim, 0.2 + CAPITAL_GRIND + DT, () => controls(sim));
+  assert.equal(rock.alive, false);
+});

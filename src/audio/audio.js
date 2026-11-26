@@ -564,12 +564,15 @@ function buildSound(ctx, every) {
       burst(t, 1.1, 0.22, 'bandpass', 300, 5200);
       tone('sine', 880, 55, t, 1.1, 0.16);
     },
-    /** A ship in from hyperspace: a rush falling over its arrival, landing on a low thump as it arrives (`gain` by distance). */
-    arrival(gain = 1) {
-      const t = ctx.currentTime;
-      burst(t, HYPERSPACE_TIME, 0.16 * gain, 'bandpass', 4200, 260);
-      tone('sine', 1300, 160, t, HYPERSPACE_TIME, 0.05 * gain);
-      tone('sine', 120, 45, t + HYPERSPACE_TIME, 0.35, 0.2 * gain);
+    /**
+     * A ship in from hyperspace: a rush falling over its arrival, `time` long, landing on a low thump as it arrives
+     * (`gain` by distance); a capital ship's longer, deeper and heavier.
+     */
+    arrival(gain = 1, time = HYPERSPACE_TIME) {
+      const t = ctx.currentTime, heavy = time / HYPERSPACE_TIME;
+      burst(t, time, 0.16 * gain, 'bandpass', 4200 / heavy, 260 / Math.sqrt(heavy));
+      tone('sine', 1300 / heavy, 160 / heavy, t, time, 0.05 * gain);
+      tone('sine', 120 / Math.sqrt(heavy), 45 / Math.sqrt(heavy), t + time, 0.35 * Math.sqrt(heavy), 0.2 * gain);
     },
     /** Through a planet's atmosphere: a low roar swelling and dying away under the hiss of the air. */
     heatRoar() {

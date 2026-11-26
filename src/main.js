@@ -23,6 +23,7 @@ import { addCounts } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf } from './sim/flight.js';
+import { CAPITAL_ARRIVAL, broadside } from './sim/capital.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
@@ -43,6 +44,7 @@ const HEARING_RANGE = 650; // units at which distant shots and explosions fade o
 const ARRIVAL_HEARD = 0.3; // a jump in from hyperspace is heard at least this loud however far (a boss's at full)
 const SPAWN_AHEAD = 150;
 const BOSS_AHEAD_DEBUG = 350;
+const CAPITAL_AHEAD_DEBUG = 650; // the debug key's capital ship arrives this far ahead, broadside, its whole length in view
 const BOSS_PHASE_NOTES = {
   carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
   dreadnought: { 2: 'MISSILES ARMED', 3: 'ALL GUNS' },
@@ -72,6 +74,7 @@ const DEBUG_KEYS = [
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
   ['Shift+, / Shift+. / Shift+/', 'Spawn a pulse drone / a scavenger / a buzzsaw ahead'],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
+  ['Shift+H', 'Warp in a Meridian carrier (a capital ship) ahead, broadside, crawling across your view'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
@@ -217,6 +220,7 @@ function route(ev) {
       break;
     case 'bounty': hud.message(bountyText(ev), 2.5); break;
     case 'eliteArrive': hud.message(eliteText(ev), 2.5); break;
+    case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
     case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
     case 'sectorClear': hud.message(`${BOSS_NAMES[ev.role]} DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
     case 'bossWarning':
@@ -583,6 +587,22 @@ function spawnBossAhead(role) {
 }
 
 /**
+ * Debug: a Meridian carrier warps in CAPITAL_AHEAD_DEBUG ahead of the player, broadside (its nose along their right),
+ * unless one already flies or the player is on a surface. Marks the run assisted.
+ */
+function warpCapitalAhead() {
+  const p = sim.player;
+  if (!p.alive) return;
+  const { position, quaternion } = broadside(p.flight, CAPITAL_AHEAD_DEBUG);
+  if (sim.warpCapital(position, quaternion)) {
+    run.assisted = true;
+    hud.message('MERIDIAN CARRIER INBOUND', 2);
+    return;
+  }
+  hud.message(sim.terrain ? 'CAPITAL SHIPS STAY IN SPACE' : 'A CAPITAL SHIP ALREADY FLIES', 1.5);
+}
+
+/**
  * Debug: down to this sector's surface leg, making it a planet sector, on its descent planet's biome; on a surface
  * already, the next biome (nextBiome: no city before CITY_FROM). Marks the run assisted.
  */
@@ -679,6 +699,10 @@ function debugKey(e) {
     if (!sim.player.alive) return;
     // Its use or refusal shows as F's does; only a wing that came changes the fight.
     if (sim.callBeacon(e.code === 'KeyV' ? { elite: true } : {}).length) run.assisted = true;
+    return;
+  }
+  if (e.shiftKey && e.code === 'KeyH') {
+    warpCapitalAhead();
     return;
   }
   if (e.shiftKey && e.code === 'KeyG') {

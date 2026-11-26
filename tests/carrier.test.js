@@ -125,9 +125,9 @@ function intoPart(sim, part, damage) {
 
 const upOfBoss = (boss) => upOf(boss.flight.quaternion, new Vector3());
 /** The world centre of the carrier's hit box `i` (box 0 is the front of its main hull). */
-const boxAt = (boss, i) => hullPoint(boss, boss.hull.boxes[i].center, new Vector3());
+const boxAt = (boss, i) => hullPoint(boss, boss.hull.solids[i].center, new Vector3());
 /** The point on the carrier's top, above hit box `i`. */
-const topOf = (boss, i) => boxAt(boss, i).addScaledVector(upOfBoss(boss), boss.hull.boxes[i].half.y);
+const topOf = (boss, i) => boxAt(boss, i).addScaledVector(upOfBoss(boss), boss.hull.solids[i].half.y);
 const rightOfBoss = (boss) => rightOf(boss.flight.quaternion, new Vector3());
 
 test('spawnBoss brings a carrier with four turrets and two bays pinned on in its livery; a second one is refused', () => {
@@ -165,7 +165,7 @@ test('a bolt beside the long hull misses it (inside its bounding sphere); one in
     const { sim, boss } = bossArena({ seed });
     designs.add(boss.plan.design);
     const up = upOfBoss(boss), right = rightOfBoss(boss);
-    const beside = boxAt(boss, 0).addScaledVector(right, boss.hull.boxes[0].half.x + 5);
+    const beside = boxAt(boss, 0).addScaledVector(right, boss.hull.solids[0].half.x + 5);
     assert.ok(beside.distanceTo(boss.flight.position) < boss.radius * 0.9, 'inside the old single sphere');
     const before = total(boss.dmg);
     shoot(sim, beside.clone().addScaledVector(up, 60), up.clone().negate());
@@ -385,7 +385,7 @@ test('a mine that kills the carrier still hits the dart beside it', () => {
     const sim = stageSim();
     run(sim, BOSS_DELAY + 0.1, hold(sim));
     const boss = landed(sim.boss), up = upOfBoss(boss);
-    const at = topOf(boss, boss.hull.boxes.length - 1).addScaledVector(up, 4);
+    const at = topOf(boss, boss.hull.solids.length - 1).addScaledVector(up, 4);
     const dart = sim.spawnEnemy('dart', at.clone().addScaledVector(up, 6));
     for (const e of sim.enemies) { e.stun = 1000; e.flight.velocity.set(0, 0, 0); }
     boss.flight.velocity.set(0, 0, 0);

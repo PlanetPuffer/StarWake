@@ -1,12 +1,14 @@
 // The bosses' numbers and phases, and ship shapes. A boss (the carrier mothership, the dreadnought or the
 // leviathan) is a hull with parts: separate ships mounted on it. A ship is hit as one sphere (its bounding radius,
-// scaled) unless it has a hull: the boxes of its plan's `boxes`, in its own frame, each perhaps turned about its upright
-// axis (a point or segment is taken into a box's frame to test it). A mounted ship (a turret, a hangar bay, a vent, a body segment or a node) does not fly:
+// scaled) unless it has a hull: simple solids in its own frame (see solids.js), the boxes of its plan's `boxes` (each
+// perhaps turned about its upright axis) and the solids of its `solids` (a capital ship's), held in a bounding box that
+// is checked before any solid is. A mounted ship (a turret, a hangar bay, a vent, a body segment or a node) does not fly:
 // each step it is pinned to its mount. A leviathan's segments are laid along its trail (the path its head flew),
 // and its nodes ride on them; a ringfort's rings turn about their axes round it, and its turrets ride on them; an
 // ovarch's glands lie under its plates.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
+import { boundsEntry, makeSolid, solidBounds, solidEntry, solidExtent, solidGap, solidOut, solidSpread } from './solids.js';
 
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
 export const GUARD_TEAR = 0.12;    // a guard destroyed tears this share of its boss's maximum hull off it
@@ -92,15 +94,12 @@ export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head ha
 
 const Y = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1);
-const AXES = ['x', 'y', 'z'];
 const _m = new Matrix4();
 const _q = new Quaternion();
 const _v = new Vector3();
 const _a = new Vector3();
 const _b = new Vector3();
-const _o = new Vector3();
 const _sa = new Vector3();
-const _sb = new Vector3();
 const _t = new Quaternion();
 
 /** The phase (1–3) a boss of `role` is in at hull fraction `fraction`. */
@@ -123,16 +122,23 @@ const NO_PHASES = Object.freeze({ fire: 1 });
 export const phaseOf = (ship) => BOSS_PHASES[ship.role]?.[(ship.phase ?? 1) - 1] ?? NO_PHASES;
 
 /**
- * A ship's hull from its plan: its boxes (a centre and half-sizes in its own frame, and a yaw it is turned by about
- * the ship's upright axis, 0 if left out) and `reach`, how far from its centre they go; null for a ship that is one
- * sphere.
+ * A ship's hull from its plan: its solids (see solids.js), from its `boxes` (a centre and half-sizes in its own frame,
+ * and a yaw it is turned by about the ship's upright axis, 0 if left out) and its `solids` (specs), with `reach`, how
+ * far from its centre they go, the box `min`–`max` in its own frame that holds them, and `spread`, how far a pad
+ * grows a turned solid past that box along its axes (see solids.js solidSpread); null for a ship that is one sphere.
  */
 export function hullOf(plan) {
-  if (!plan.boxes) return null;
-  const boxes = plan.boxes.map(([x, y, z, hx, hy, hz, yaw = 0]) => ({
-    center: new Vector3(x, y, z), half: new Vector3(hx, hy, hz), turn: yaw ? new Quaternion().setFromAxisAngle(Y, yaw) : null,
-  }));
-  return { boxes, reach: Math.max(...boxes.map((b) => b.center.length() + b.half.length())) };
+  const specs = [
+    ...(plan.boxes ?? []).map(([x, y, z, hx, hy, hz, yaw = 0]) => ({
+      type: 'box', center: [x, y, z], half: [hx, hy, hz], turn: yaw ? new Quaternion().setFromAxisAngle(Y, yaw) : null,
+    })),
+    ...(plan.solids ?? []),
+  ];
+  if (specs.length === 0) return null;
+  const solids = specs.map(makeSolid);
+  const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
+  for (const s of solids) solidBounds(s, min, max);
+  return { solids, min, max, spread: Math.max(...solids.map(solidSpread)), reach: Math.max(...solids.map((s) => s.center.length() + solidExtent(s))) };
 }
 
 /** A point `local` of the ship's own frame, in the world (into `out`). */
@@ -151,64 +157,33 @@ function toLocal(ship, p, out) {
   return out.copy(p).sub(ship.flight.position).applyQuaternion(_q.copy(ship.flight.quaternion).invert());
 }
 
-/** The local point `p` in `box`'s own frame, from its centre and unturned (into `out`). */
-function inBox(box, p, out) {
-  out.copy(p).sub(box.center);
-  return box.turn ? out.applyQuaternion(_t.copy(box.turn).invert()) : out;
-}
-
-/** How far the local point `p` is outside the box (negative inside). */
-function boxGap(box, p) {
-  inBox(box, p, _o);
-  const qx = Math.abs(_o.x) - box.half.x;
-  const qy = Math.abs(_o.y) - box.half.y;
-  const qz = Math.abs(_o.z) - box.half.z;
-  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0);
-}
-
-/** Where (0–1) the local segment a → b first enters the box grown by `pad`, or null. */
-function segmentBoxHit(local0, local1, box, pad) {
-  const a = inBox(box, local0, _sa), b = inBox(box, local1, _sb);
-  let t0 = 0, t1 = 1;
-  for (const k of AXES) {
-    const hi = box.half[k] + pad, lo = -hi, d = b[k] - a[k];
-    if (Math.abs(d) < 1e-12) {
-      if (a[k] < lo || a[k] > hi) return null;
-      continue;
-    }
-    const u = (lo - a[k]) / d, v = (hi - a[k]) / d;
-    t0 = Math.max(t0, Math.min(u, v));
-    t1 = Math.min(t1, Math.max(u, v));
-    if (t0 > t1) return null;
-  }
-  return t0;
-}
-
-/** How far `p` is outside a ship with a hull (negative inside): from its nearest box. */
+/** How far `p` is outside a ship with a hull (negative inside): from its nearest solid. */
 export function hullGap(ship, p) {
   toLocal(ship, p, _v);
   let gap = Infinity;
-  for (const box of ship.hull.boxes) gap = Math.min(gap, boxGap(box, _v));
+  for (const s of ship.hull.solids) gap = Math.min(gap, solidGap(s, _v));
   return gap;
 }
 
 /**
- * How far `p` is outside one of a ship's hull boxes (negative inside), with the way out of it at `p`, in the world,
- * into `normal`: straight away from the box outside it, out through the nearest face inside it (the box's own faces).
+ * Whether `p` is within `pad` of a ship's hull's bounding box (it may touch a solid), checked before any solid is: the
+ * cheap test that lets a ship far from a big hull pay nothing for it.
  */
-export function boxContact(ship, box, p, normal) {
+export function nearHull(ship, p, pad) {
+  const h = ship.hull;
+  if (p.distanceTo(ship.flight.position) >= h.reach + pad) return false;
   toLocal(ship, p, _v);
-  const gap = boxGap(box, _v);
-  const off = inBox(box, _v, _a);
-  if (gap > 0) {
-    normal.set(Math.sign(off.x) * Math.max(Math.abs(off.x) - box.half.x, 0), Math.sign(off.y) * Math.max(Math.abs(off.y) - box.half.y, 0), Math.sign(off.z) * Math.max(Math.abs(off.z) - box.half.z, 0));
-  } else {
-    let axis = 'x';
-    for (const k of AXES) if (Math.abs(off[k]) - box.half[k] > Math.abs(off[axis]) - box.half[axis]) axis = k;
-    normal.set(0, 0, 0)[axis] = off[axis] < 0 ? -1 : 1;
-  }
-  if (box.turn) normal.applyQuaternion(box.turn);
-  normal.normalize().applyQuaternion(ship.flight.quaternion);
+  return _v.x >= h.min.x - pad && _v.x <= h.max.x + pad && _v.y >= h.min.y - pad && _v.y <= h.max.y + pad && _v.z >= h.min.z - pad && _v.z <= h.max.z + pad;
+}
+
+/**
+ * How far `p` is outside one of a ship's hull solids (negative inside), with the way out of it at `p`, in the world,
+ * into `normal`: straight away from the solid outside it, out through its nearest face inside it (see solids.js).
+ */
+export function solidContact(ship, solid, p, normal) {
+  toLocal(ship, p, _v);
+  const gap = solidOut(solid, _v, normal);
+  normal.applyQuaternion(ship.flight.quaternion);
   return gap;
 }
 
@@ -315,31 +290,34 @@ export function along(trail, head, dist, out, dir) {
 }
 
 /**
- * Where (0–1) the segment p0 → p1 first comes within `pad` of the ship, or null. A ship with a hull is its boxes
- * (each grown by `pad`); any other is its bounding radius times `scale`.
+ * Where (0–1) the segment p0 → p1 first comes within `pad` of the ship, or null. A ship with a hull is its solids
+ * (each grown by `pad`), tested only once the segment reaches its bounding box; any other is its bounding radius
+ * times `scale`.
  */
 export function shipHit(ship, p0, p1, pad, scale) {
   if (!ship.hull) return segmentSphereHit(p0, p1, ship.flight.position, ship.radius * scale + pad);
-  if (segmentSphereHit(p0, p1, ship.flight.position, ship.hull.reach + pad) === null) return null;
+  const h = ship.hull;
+  if (segmentSphereHit(p0, p1, ship.flight.position, h.reach + pad) === null) return null;
   toLocal(ship, p0, _a);
   toLocal(ship, p1, _b);
+  if (!boundsEntry(h.min, h.max, _a, _b, pad * h.spread)) return null;
   let best = null;
-  for (const box of ship.hull.boxes) {
-    const t = segmentBoxHit(_a, _b, box, pad);
+  for (const s of h.solids) {
+    const t = solidEntry(s, _a, _b, pad);
     if (t !== null && (best === null || t < best)) best = t;
   }
   return best;
 }
 
 /**
- * The way out of a ship at `p`, in the world, into `out`: through its nearest hull box (see boxContact), or straight
- * out from its centre when it is one sphere.
+ * The way out of a ship at `p`, in the world, into `out`: through its nearest hull solid (see solidContact), or
+ * straight out from its centre when it is one sphere.
  */
 export function awayFrom(ship, p, out) {
   if (!ship.hull) return out.copy(p).sub(ship.flight.position).normalize();
   let best = Infinity;
-  for (const box of ship.hull.boxes) {
-    const gap = boxContact(ship, box, p, _sa);
+  for (const s of ship.hull.solids) {
+    const gap = solidContact(ship, s, p, _sa);
     if (gap < best) {
       best = gap;
       out.copy(_sa);

@@ -10,6 +10,7 @@ import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
 import { rimSwatches } from './ships.js';
 import { createActors } from './actors.js';
+import { createCapitals } from './capital.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
 import { createDecoy } from './decoy.js';
@@ -84,6 +85,7 @@ export function createView(sim, gfx) {
   if (weather) root.add(weather.object);
   const actors = createActors(sim, root);
   const { effects, poseOf } = actors;
+  const capitals = createCapitals(sim, root, effects);
   const gate = createGate();
   root.add(gate.object);
   const pickups = createPickups(sim.pickups.length);
@@ -102,6 +104,7 @@ export function createView(sim, gfx) {
 
   /** The events the actors leave to the view: the gate opening, and a pickup's sparks on the player's ship. */
   function handle(ev) {
+    capitals.handle(ev);
     switch (ev.type) {
       case 'gateOpen': gate.show(sim.gate); break;
       case 'pickup': {
@@ -135,7 +138,10 @@ export function createView(sim, gfx) {
   return {
     effects,
     poseOf,
-    beforeStep: actors.beforeStep,
+    beforeStep() {
+      actors.beforeStep();
+      capitals.beforeStep();
+    },
     /**
      * Into the warp tunnel, for good (the next sector builds a new view): the sector is hidden but for the player's
      * ship and the lights, and the tunnel shows round the camera.
@@ -154,6 +160,7 @@ export function createView(sim, gfx) {
       time += dt;
       if (warping) return warpFrame(dt, aimQuaternion);
       const events = actors.sync(dt, alpha, time);
+      capitals.sync(alpha, gfx.quality); // before its arrival's flash is handled below
       for (const ev of events) handle(ev);
 
       const player = sim.player;
@@ -188,6 +195,7 @@ export function createView(sim, gfx) {
     },
     dispose() {
       actors.dispose();
+      capitals.dispose();
       world.dispose();
       landmark?.dispose();
       hazards?.dispose();

@@ -10,7 +10,7 @@ import { BOSS_CLEAR_SHARE, bossPay } from '../src/sim/bosspay.js';
 import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS } from '../src/gen/palettes.js';
 import { ALLY_ARROW_RANGE, rosterLayout, rosterRows, wingText } from '../src/ui/hud.js';
 import { DT, arena, controls, dartAhead, inRun, landed, placeAhead, run, topOf } from './simkit.js';
-import { boxContact } from '../src/sim/boss.js';
+import { solidContact } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { LOW_CLEARANCE } from '../src/sim/ai.js';
 import { createRng } from '../src/core/rng.js';
@@ -768,7 +768,7 @@ test('a wingman fighting a boss never flies into its hull', () => {
       for (const w of sim.wing) {
         w.dmg.hull = w.dmg.hullMax; // kept flying, whatever hits it
         if (w.mind.foe === boss || w.mind.foe?.mount) onBoss++;
-        if (boss.hull.boxes.some((box) => boxContact(boss, box, w.flight.position, n) < w.radius * 0.8 + 0.01)) touches++;
+        if (boss.hull.solids.some((box) => solidContact(boss, box, w.flight.position, n) < w.radius * 0.8 + 0.01)) touches++;
       }
       return controls(sim);
     });

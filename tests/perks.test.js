@@ -244,7 +244,7 @@ test("Ram plate: a crash into a boss's hull hurts the boss too", () => {
     const sim = flown('gunship', perks, {}, { invincible: true });
     const boss = landed(sim.spawnBoss(new Vector3(0, 0, -250)));
     for (const e of sim.enemies) e.stun = 1000;
-    const box = boss.hull.boxes[0], up = upOf(boss.flight.quaternion, new Vector3());
+    const box = boss.hull.solids[0], up = upOf(boss.flight.quaternion, new Vector3());
     const top = hullPoint(boss, box.center, new Vector3()).addScaledVector(up, box.half.y + sim.player.radius * 0.8 + 0.2);
     const p = sim.player.flight;
     p.position.copy(top);
