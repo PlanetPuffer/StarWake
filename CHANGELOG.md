@@ -189,8 +189,9 @@ All notable changes to Starwake are recorded here. The format follows
   earned and any rank it reached.
 - **Ships fire manoeuvring thrusters.** Small blue-white jets puff from the
   hull against every turn, roll, brake and sideways push: yaw right and the
-  nose's left jet fires, pull up and the nose's bottom jet, cut the throttle
-  (or come off a boost) and two retros fire forward along the flanks. They
+  nose's left jet fires, pull up and the nose's bottom jet, roll and the
+  wingtip jets, cut the throttle (or come off a boost) and two retros fire
+  forward along the flanks. They
   read what each ship's flight actually does, so the raiders, elites, your
   wingmen, the distress freighter and the carrier and dreadnought (fewer,
   larger jets) show them too; flying straight at a steady speed fires none.

@@ -15,20 +15,26 @@ boss parts, the ringfort and the ovarch have no engines and get none: they are a
 ## Where the jets sit
 
 Planned in `src/gen/thrusters.js` from the scaled plan's own parts, after `planShip` sizes the ship: no random draws,
-so the sim's streams and every existing look are untouched, and the same plan always gets the same jets. The hull is
-measured from its parts' boxes (outline plates — wings and fins — count for the wing span only):
+so the sim's streams and every existing look are untouched, and the same plan always gets the same jets. A player's
+ship is planned on its stock hull, so what it has fitted never moves them. The hull is measured from its bodies'
+boxes: parts that stand out of it or are painted on it (`APPENDAGES`: fins, wings, canards, guns, barrels, antennas,
+masts, spikes, prongs, muzzles, lamps, struts, greebles, panels, patches, stripes, eyes) carry no turning or braking jet
+and do not set where the nose and tail are.
 
-- **Fore and aft quads** at 22% of the hull's length from the nose and from the tail: one jet on each side face
-  (exhausting ±X) and on the top and bottom (±Y), set on the hull's cross-section there. These give yaw, pitch and the
-  sideways push.
+- **Fore and aft stations** at 22% of the hull's length in from the nose and from the tail. At each, a jet on each side
+  face of the widest body spanning it, at that body's own height (exhausting ±X: yaw), and on the top and bottom of the
+  body on the centre line (±Y: pitch; on a hull with nothing on the centre line, such as a twin boom, on the tallest
+  body there).
 - **Retro pair** on the fore station's side faces, exhausting forward (−Z): braking.
-- **Wingtip quad** at the widest point of the span, one jet up and one down on each tip: roll.
+- **Wingtip quad** on the upright body, wing, fin or canard that reaches out furthest (a plate's outline point, or the
+  middle of a box's side face), one jet up and one down on each tip: roll.
 
-That is 14 jets on a fighter. A big ship (radius ≥ 20: the bosses) gets the fore and aft quads and the retro pair
-only, 10 jets, each relatively smaller but far bigger in absolute size: fewer, larger jets.
+That is 14 jets on a fighter. A big ship (radius ≥ 20: the bosses) has no top or bottom jet at its tail (pitch comes
+from its nose alone): 12 jets, each relatively smaller but far bigger in absolute size: fewer, larger jets.
 
-Each jet is `{ at, dir, size }` in plan units: where it sits, which way it exhausts (unit), and its nozzle width,
-0.09 of the radius on a ship and 0.05 on a big one. Mirrored and lopsided hulls get symmetric jets.
+Each jet is `{ at, dir, size, axis, push }` in plan units: where it sits, which way it exhausts (unit), its nozzle
+width (0.09 of the radius on a ship, 0.05 on a big one), the axis it turns the ship about (pitch, yaw, roll, or none for
+a retro), and whether it pushes (every jet but the wingtips'). Mirrored and lopsided hulls get symmetric jets.
 
 ## What fires them
 
@@ -36,24 +42,26 @@ The render reads what the flight state did over the sim's last step, not the con
 wingmen and a knocked ship all show it the same way as the player:
 
 - **Angular velocity** `ω`, in the ship's own frame, from the quaternion before and after the step.
-- **Acceleration** `a`, in the ship's own frame, from the velocity before and after the step.
+- **Push** `p`, in the ship's own frame: the acceleration across the nose (x and y, from the velocity before and after
+  the step) and the deceleration, the speed lost (z). The engines' push along the nose and the velocity's turn onto it
+  at a steady speed are not in it: no jet does those, so speeding up and a steady turn fire no retro.
 
-A jet at `r` exhausting along `d` pushes the ship with `F = −d` and turns it with `τ = r × F`. Its level is the sum of
-how well each lines up with the motion, each ramped between a dead zone and full, then clamped to 0–1:
+A jet at `r` exhausting along `d` pushes the ship with `F = −d` and turns it with `τ = r × F`. Each jet answers only for
+what it is for, so a turn never lights a jet for another axis; its level is the sum of the two, each ramped between a
+dead zone and full (keeping its sign, so they can cancel), then clamped to 0–1:
 
-- **Turning:** `(τ̂ · ω) × R`, the speed the turn gives the hull at the ship's radius `R`. Dead below 0.6 u/s, full at
-  3 u/s. Measuring at the hull's speed sizes the threshold to the ship: a fighter (R 3) fires from 0.2 rad/s and is
+- **Turning**, about the jet's own axis only: `sign(τ_axis) × ω_axis × R`, the speed the turn gives the hull at the
+  ship's radius `R`. Dead below 0.6 u/s, full at 3 u/s. Measuring at the hull's speed sizes the threshold to the ship: a fighter (R 3) fires from 0.2 rad/s and is
   full at 1 rad/s; a dreadnought (R 47, turning at 0.22 rad/s) is full at 0.064 rad/s.
-- **Pushing:** `F · a`, scaled by `min(1, √(3 / R))` so a big ship's slower shove still shows. Dead below 4 u/s²,
+- **Pushing**, for a jet that pushes: `F · p`, scaled by `min(1, √(3 / R))` so a big ship's slower shove still shows. Dead below 4 u/s²,
   full at 30 u/s² on a fighter; on a dreadnought dead below 1 and full at 7.6.
 
-The engines' own forward push lines up with no jet (none exhausts backward), so speeding up fires none. Summing means
-the jets share the work the way a real thruster mix would: in a steady right turn the nose's left jet carries both the
-yaw and the sideways bend of the velocity, while the tail's two side jets cancel out; a pure sideways push fires both
-left jets; braking (a throttle cut, the end of a boost) fires the retros. Flying straight at a steady speed changes
-neither `ω` nor `a`, so nothing fires.
+In a steady right turn the nose's left jet carries both the yaw and the sideways bend of the velocity, while the
+tail's two side jets cancel out; a pure sideways push fires both left jets; braking (a throttle cut, the end of a
+boost) fires the retros; a roll fires only the wingtips. Flying straight at a steady speed changes neither `ω` nor `p`,
+so nothing fires.
 
-A ship arriving from hyperspace, a cloaked player, and a dead ship show none.
+A ship still drawn sliding in from hyperspace, a cloaked player, and a dead ship show none.
 
 ## The look
 
@@ -69,13 +77,16 @@ A ship arriving from hyperspace, a cloaked player, and a dead ship show none.
 
 One `InstancedMesh` in the actors' group, built with the actors (its colour buffer made up front so the first jet
 changes no shader): one extra draw call, no extra pass, nothing allocated per frame. At most 160 jets are drawn; the
-player's ship is drawn first, so in a crowded fight the far ships' jets are the ones dropped. The per-ship work is a
+player's ship is drawn first, then the others in the order they arrived, so in a crowded fight the latest arrivals'
+jets are the ones dropped. The per-ship work is a
 dot product or two per jet.
 
 ## Tests
 
 - Every design with engines plans thrusters (and those without plan none); a big ship plans fewer; the same plan
-  always gets the same jets; every jet sits within the ship's radius.
+  always gets the same jets; every turning or braking jet sits on a body and every wingtip jet on its part; nothing
+  fitted moves them.
+- A turn fires only the jets for its own axis, on every small design: no retro, no jet for another axis.
 - A turn fires a jet on the side opposite it (yaw right → the nose's left jet), a pitch up the nose's bottom jet, a roll
   right the right tip's up jet, a brake the retros, a sideways push the jets on the far side.
 - Flying straight at a steady speed fires none.
