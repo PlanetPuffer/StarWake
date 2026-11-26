@@ -86,3 +86,8 @@ test('it drags rocks and hulks in its cone toward its centre and chews them up a
   assert.equal(e.ai.chewed, 2);
   assert.ok(behind.alive && behind.pos.distanceTo(still) < 1e-9, 'one behind it left be');
 });
+
+test('a swirling intake drags only by its pull toward its centre, not by its swirl', () => {
+  const w = placed({ ...INTAKE, swirl: 1 });
+  assert.ok(Math.abs(wellDrag(w, new Vector3(0, 0, -40)) - INTAKE.drift) < 1e-9, `${wellDrag(w, new Vector3(0, 0, -40))}`);
+});

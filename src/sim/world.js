@@ -2442,13 +2442,15 @@ export function createSim({
 
   /**
    * The boss is down: its parts go with it (unscored), and so do the eggs an ovarch has in flight, unhatched, a
-   * leviathan's globs and its acid cloud; its hull breaks up. (The director clears the sector.)
+   * leviathan's globs and its acid cloud, and its parts' blades; its hull breaks up. (The director clears the sector.)
    */
   function bossDown(boss) {
     for (const part of boss.parts) destroy(part, null);
     sim.cloud.clear();
+    const parts = new Set(boss.parts.map((p) => p.id));
     sim.ordnance.forEachActive((o) => {
-      if ((o.kind !== 'egg' && o.kind !== 'glob') || o.source !== boss.id) return;
+      const own = (o.kind === 'egg' || o.kind === 'glob') ? o.source === boss.id : o.kind === 'blade' && parts.has(o.source);
+      if (!own) return;
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
       sim.ordnance.kill(o);
     });
@@ -3432,7 +3434,7 @@ export function createSim({
       const d = _w.length();
       return d <= spec.reach + pad && (d < 1e-6 || _w.angleTo(dir) <= spec.cone);
     };
-    for (const a of asteroids) if (a.alive && !a.satellite && inside(a.pos, a.radius)) shatter(a, false, false);
+    for (const a of asteroids) if (a.alive && inside(a.pos, a.radius)) shatter(a, false, false);
     const hit = player.alive && inside(player.flight.position, player.radius);
     emit({ type: 'jawsSlam', id: ship.id, pos: from.clone(), hit });
     if (!hit) return;
@@ -4108,12 +4110,12 @@ export function createSim({
 
   /**
    * The bodies' gravity and the wells' pull on a ship, after its flight step: the flight model turns it into drift to
-   * steer against. A ship carrying a well is never pulled by its own.
+   * steer against. A ship carrying a well, or one of its parts flying free, is never pulled by its own.
    */
   function pull(ship, dt) {
     const f = ship.flight;
     f.velocity.addScaledVector(gravityAt(bodies, f.position, _g), dt);
-    if (sim.wells.length) f.velocity.addScaledVector(pullOfWells(sim.wells, f.position, _g, false, ship), dt);
+    if (sim.wells.length) f.velocity.addScaledVector(pullOfWells(sim.wells, f.position, _g, false, sim.wellOf.get(ship.id) ?? ship), dt);
   }
 
   /**

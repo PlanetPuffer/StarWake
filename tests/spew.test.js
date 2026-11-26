@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { ROLE_STATS, leadCurve, leadTarget, spewCount } from '../src/sim/ai.js';
 import { DT, arena, controls } from './simkit.js';
 
-const SPEC = Object.freeze({ every: 4, reach: 400, cone: Math.PI / 3, count: 6, chew: 2, most: 6, fan: (12 * Math.PI) / 180, speed: 300, damage: 5, life: 1.5 });
+const SPEC = Object.freeze({ reach: 400, cone: Math.PI / 3, count: 6, chew: 2, most: 6, fan: (12 * Math.PI) / 180, speed: 300, damage: 5, life: 1.5 });
 const enemyBolts = (sim) => {
   const out = [];
   sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') out.push(b); });

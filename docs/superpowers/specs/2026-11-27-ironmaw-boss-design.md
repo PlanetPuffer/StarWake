@@ -76,9 +76,9 @@ The owner's words and choices:
 
 - **Deterministic and node-testable.** New draws come from the sim's own forks; tests use `createRng(seed).fork(label)`.
 - **Damage scales with `sim.difficulty.damage`,** as every other boss damage does.
-- **Draw cost:** no boss over 17 ships. The Ironmaw is 15 at most: the hull, 6 capacitor banks, 2 belly vents, 3
-  machines (PR 1), and in PR 2 2 saws, a jaw and 3 gears would make 18, so the jaw is the hull's own geometry, not a
-  ship: 17. *(My call)*
+- **Draw cost:** no boss over 17 ships. The Ironmaw is 17 at most: the hull, 6 capacitor banks, 2 belly vents, 3
+  machines (PR 1), 2 saws and 3 gears (PR 2). A jaw too would make 18, so the jaw is the hull's own geometry, not a
+  ship. *(My call)*
 - **A new role's checklist:** `ROLE_STATS`, `POINTS`, a design in `shipplan.js`, `ROLE_RADIUS`, an entry in
   `encounterfacts.js` (a part's entry is listed in its boss's), the HUD's `BOSS_NAMES`, the phase notes in `main.js`,
   a debug key, `typeColor`'s group.
@@ -197,7 +197,7 @@ isn't the Ironmaw.
 - **Data:** a gravity well (wells.js) in the Maelstrom's shape (`strength`, `core`, `reach`, `swirl`, `bend`, `at`,
   `pulse`) with three more fields: a `cone` (radians off its carrier's nose, −Z, it pulls within; left out, it pulls
   all round), a `drift` (u/s it drags rocks and wreck hulks in at, at its full strength, falling off as its pull
-  does: `wellDrag(well, pos)`; left out, none) and a `bite` (how near its centre what it drags is chewed up). Its
+  toward its centre does, its swirl dragging nothing: `wellDrag(well, pos)`; left out, none) and a `bite` (how near its centre what it drags is chewed up). Its
   `at` may name a point of its carrier's plan by name (`'maw'`): `createWell(spec, plan)` resolves it, and
   `placeWell` sets the well's `front` (its carrier's nose) beside its centre and axis. The Ironmaw's
   (`ROLE_STATS.ironmaw.well`): strength **16** (40% of a stock ship's thrust of 40), core 60, reach **350**, no swirl
@@ -230,10 +230,11 @@ isn't the Ironmaw.
   side away from its host's middle (its own right with none). It flies out along an arc to that point, at most
   `reach` of arc, its path turning back across the line by twice its bend (its slots `out`, `curve` and `axis`;
   ordnance.js `steerBlade`), so it meets the line again as its flight out ends. Then it turns for its thrower at
-  `turn` rad/s and is caught within its radius of it (`bladeCaught`). It hurts the player once a throw, as it passes
-  within its `radius` of them (`bladeHit`, `damage` times the damage scale). Nothing stops it: the player's shots never
-  take it as a target, flares don't soak it and domes don't stop it. With its thrower gone it flies on straight until
-  its life (`BLADE_LIVES` × reach / speed) runs out. Events: `bladeThrow { id, pos, dir }`, `bladeHit { id, pos }`,
+  `turn` rad/s and is caught as it passes within its thrower's own radius (`bladeCaught`). It hurts the player once a
+  throw, as it passes within its `radius` of them (`bladeHit`, `damage` times the damage scale). Only the player's EMP
+  stops it, as it does every enemy ordnance in its blast: the player's shots never take it as a target, flares don't
+  soak it and domes don't stop it. With its thrower gone it flies on straight until its life (`BLADE_LIVES` × reach /
+  speed) runs out; with its host down it goes with it, as an ovarch's eggs do. Events: `bladeThrow { id, pos, dir }`, `bladeHit { id, pos }`,
   `bladeCaught { id, pos }`.
 
 ### The jammable gear (`gear`) *(PR 2)*
@@ -258,7 +259,7 @@ isn't the Ironmaw.
   A tell its host stops being able to finish is broken off harmlessly, and it rests. `jawsOpen(ai, spec)` (0 shut to
   1 wide) is for the view: the Ironmaw's hinged upper jaw swings open and its maw blazes. The act `jaws` emits
   `jawsOpen { id, pos }`; the act `slam` runs the world's `slam(ship, from, dir, spec)` (`sim.slam`) from its maw along
-  its nose: the rocks within its reach and cone are crushed (unscored), and a player within its reach (past their
+  its nose: the rocks within its reach and cone are crushed (unscored, a derelict satellite too, as the intake and a collapse take them), and a player within its reach (past their
   radius) and cone is shoved `shove` out of the cone, square to its axis, then hurt `damage` times the damage scale.
   It emits `jawsSlam { id, pos, hit }` (`hit`: whether it caught the player).
 
@@ -352,8 +353,8 @@ its jaws are shut).
 
 `tests/ironmawfight.test.js`, on `fightkit.js`, at sector 8's damage scale (1.3×), 60 s a phase over six seeds, with
 the pilots circling at **450** (the Ironmaw is twice the ringfort's size, so the kit's 400 would fly into its front).
-The kit's ace gets an Ironmaw branch: as the rail locks, it turns square to the rail's line and its own motion and
-boosts for 1.5 s; (PR 2) within the spit's reach and cone it flies square out of the cone, boosting through the
+The kit's ace gets an Ironmaw branch: as the rail locks, it turns square to the rail's line and its own motion (PR 2:
+against the turn the rail's lead reads) and boosts for 1.5 s; (PR 2) within the spit's reach and cone it flies square out of the cone, boosting through the
 jaws' tell; as a machine near it starts its tell, it boosts straight away from it; otherwise it shoots the nearest
 flying machine within 350, then the nearest bank. PR 2 adds a close strafer that circles round the Ironmaw's nose,
 250 from it and 20° off it (`roundTheFront`), and counts the front's spits, blades, saw touches and slams apart from
@@ -434,6 +435,10 @@ What changed from the design above as it was built, and why:
   its time on its flanks, where the front can't reach (the tip says to keep off its front).
 - **The ace keeps off its front:** within the spit's reach and cone it flies square out of the cone, boosting through
   the jaws' tell. Without it the ace lost 16–23 hull a minute to the jaws and the spit.
+- **The ace jinks against its turn.** The rail leads along the turn it reads a pilot flying (`curveAhead`), so a jink
+  to the side the ace was already turning carried it into the lead. With the machines flying free of the intake (a
+  part is never pulled by its host's well) they drove the ace through more of its boost, and a slower jink that way
+  took 14 hull a minute in phase 3. Jinking against its turn, it takes no rail shot in any phase.
 - **Its variants are 64,** not 16: the saws and gears each come in two designs, as every role does.
 - **No pilot touches a saw** (none flies into its prow), so the saws' contact is shown by its tests, not the harness.
 
@@ -442,17 +447,17 @@ The table (sector 8, stock Wayfarer, a minute a phase, averaged over six seeds; 
 
 | Pilot | Phase | Taken | Hull | Rails | Other | Bolts | Spits | Blades | Slams |
 |---|---|---|---|---|---|---|---|---|---|
-| strafer | 1 | 701 | 297 | 4.0/4.0 | 129 | 0.0 | 0.0 | 0.0/16.0 | 0/0 |
-| strafer | 2 | 747 | 573 | 3.7/4.0 | 222 | 0.0 | 0.0 | 0.0/20.0 | 0/0 |
-| strafer | 3 | 879 | 517 | 5.0/5.0 | 164 | 0.0 | 0.0 | 1.0/24.0 | 0/0 |
-| close | 1 | 1226 | 966 | 3.0/4.0 | 797 | 38.7 | 11.0 | 8.0/16.0 | 0/0 |
-| close | 2 | 1424 | 1261 | 3.8/4.0 | 875 | 35.8 | 14.0 | 10.0/20.0 | 0/0 |
-| close | 3 | 1825 | 1705 | 3.2/5.0 | 1372 | 39.7 | 16.0 | 2.0/24.0 | 8.0/8.0 |
-| ace | 1 | 50 | 0 | 0.0/4.0 | 50 | 1.2 | 2.2 | 0.0/14.2 | 0/0 |
-| ace | 2 | 46 | 0 | 0.0/4.0 | 46 | 0.8 | 1.7 | 0.0/12.0 | 0/0 |
-| ace | 3 | 114 | 7 | 0.2/5.0 | 90 | 0.0 | 1.0 | 2.0/10.7 | 0.0/0.0 |
+| strafer | 1 | 701 | 299 | 4.0/4.0 | 129 | 0.0 | 0.0 | 0.0/16.0 | 0/0 |
+| strafer | 2 | 787 | 574 | 4.0/4.0 | 215 | 0.0 | 0.0 | 0.3/20.0 | 0/0 |
+| strafer | 3 | 949 | 636 | 5.0/5.0 | 234 | 0.0 | 0.0 | 0.0/24.0 | 0/0 |
+| close | 1 | 1232 | 1061 | 3.0/4.0 | 803 | 39.0 | 11.0 | 7.2/16.0 | 0/0 |
+| close | 2 | 1378 | 1223 | 3.2/4.0 | 925 | 36.8 | 14.0 | 10.7/20.0 | 0/0 |
+| close | 3 | 2020 | 1909 | 4.0/5.0 | 1448 | 41.2 | 16.0 | 4.2/24.0 | 8.0/8.0 |
+| ace | 1 | 54 | 0 | 0.0/4.0 | 54 | 1.3 | 2.0 | 0.0/13.2 | 0/0 |
+| ace | 2 | 78 | 0 | 0.0/4.0 | 78 | 1.2 | 1.8 | 0.7/12.0 | 0/0 |
+| ace | 3 | 84 | 0 | 0.0/5.0 | 84 | 0.0 | 0.8 | 2.0/14.2 | 0/0 |
 
-The close strafer loses 3.3, 2.2 and 3.3 times the strafer's hull by phase. With half the banks down the strafer
+The close strafer loses 3.5, 2.1 and 3.0 times the strafer's hull by phase. With half the banks down the strafer
 still sees 9 of 13 shots (69%, against at most 70%), and with all of them down none.
 
 ## Delivery

@@ -470,3 +470,32 @@ test('its jaws\' gear jammed, its jaws hold', () => {
   assert.equal(ofType(steps(sim, ROLE_STATS.gear.jam - 0.5, before(sim, boss, 120)), 'jawsOpen').length, 0);
   assert.equal(ofType(steps(sim, 1, before(sim, boss, 120)), 'jawsOpen').length, 1, 'and open again as it runs');
 });
+
+test('a machine it launched is not pulled by its intake, as a ship is never pulled by its own well', () => {
+  /** A machine's velocity a step after being put before the maw, with or without the Ironmaw's well. */
+  const after = (well) => {
+    const { sim, boss, machines } = frontArena({ quiet: ['spew', 'blade'] });
+    const m = machines[0];
+    sim.launchPart(boss);
+    if (!well) boss.well = null;
+    sim.player.flight.position.copy(boss.flight.position).addScaledVector(rightOf(boss.flight.quaternion, new Vector3()), 600);
+    m.flight.position.copy(mawOf(boss, new Vector3())).addScaledVector(forwardOf(boss.flight.quaternion, new Vector3()), 150);
+    m.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    return m.flight.velocity.clone();
+  };
+  assert.ok(after(true).distanceTo(after(false)) < 1e-9);
+});
+
+test('its saws\' blades in flight go with it', () => {
+  const { sim, boss, saws } = frontArena({ quiet: ['spew', 'blade'] });
+  for (const s of saws) sim.throwBlade(s, ROLE_STATS.saw.blade);
+  const blades = () => { let n = 0; sim.ordnance.forEachActive((o) => { if (o.kind === 'blade') n++; }); return n; };
+  assert.equal(blades(), 2);
+  boss.dmg.hull = 0.001;
+  boss.dmg.shield = 0;
+  sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, 400, 0)), vel: new Vector3(0, -800, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  for (let i = 0; i < 60 && boss.alive; i++) sim.step(DT, controls(sim));
+  assert.equal(boss.alive, false);
+  assert.equal(blades(), 0);
+});

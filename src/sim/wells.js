@@ -22,6 +22,7 @@ const LEAD_NEAR = 0.5;          // …stopping once it comes this near
 const _in = new Vector3();
 const _round = new Vector3();
 const _one = new Vector3();
+const _toCentre = new Vector3(); // wellDrag's
 const _p = new Vector3();
 const _v = new Vector3();
 const _q = new Vector3();
@@ -108,11 +109,14 @@ export function wellPull(well, pos, out, scale = 1) {
 
 /**
  * How fast an intake (a well with a `drift`) drags a rock or a hulk at `pos` toward its centre (u/s): its drift, as
- * much of it as the share of its strength it pulls with there (none outside its cone or reach, or with no drift).
+ * much of it as the share of its strength it pulls toward its centre with there (its swirl drags nothing; none outside
+ * its cone or reach, or with no drift).
  */
 export function wellDrag(well, pos) {
   const { drift = 0, strength } = well.spec;
-  return drift ? (drift * wellPull(well, pos, _g).length()) / strength : 0;
+  if (!drift) return 0;
+  const d = _toCentre.copy(well.center).sub(pos).length();
+  return d < 1e-6 ? 0 : (drift * wellPull(well, pos, _g).dot(_toCentre)) / (strength * d);
 }
 
 /**

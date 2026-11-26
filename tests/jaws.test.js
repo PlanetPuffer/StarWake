@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { jawsClock } from '../src/sim/ai.js';
+import { jawsClock, jawsOpen } from '../src/sim/ai.js';
 import { arena } from './simkit.js';
 
 const SPEC = Object.freeze({ reach: 200, cone: (40 * Math.PI) / 180, tell: 1.2, damage: 60, shove: 80 });
@@ -74,4 +74,21 @@ test("a tell its host can't finish (jammed) is broken off: the jaws shut harmles
   assert.equal(jawsClock(ai, SPEC, 6, false, true, 0.1), null);
   assert.equal(ai.jaws, 0);
   assert.equal(ai.slam, 6);
+});
+
+test('how open the jaws are: shut out of a tell, wide over the first of it, held wide through the rest', () => {
+  const at = (left) => jawsOpen({ jaws: left }, SPEC);
+  assert.equal(at(0), 0, 'shut');
+  assert.equal(at(SPEC.tell), 0, 'the tell just begun');
+  const early = at(SPEC.tell - 0.1), later = at(SPEC.tell - 0.2);
+  assert.ok(early > 0 && early < later && later < 1, `${early} ${later}`);
+  assert.equal(at(0.1), 1, 'wide by the end');
+});
+
+test('a slam crushes a derelict satellite in its reach and cone, as the intake and a collapse do', () => {
+  const { sim, e, from, dir } = jaws();
+  const derelict = sim.asteroids.find((a) => a.alive && a.satellite);
+  derelict.pos.copy(from).addScaledVector(dir, 80);
+  sim.slam(e, from, dir, SPEC);
+  assert.equal(derelict.alive, false);
 });

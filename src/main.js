@@ -241,7 +241,7 @@ function route(ev) {
     case 'railLock': audio.lockTone(); break;
     case 'wellSurge': audio.lockTone(); break; // a maelstrom's pull starts to surge (its tell)
     case 'debrisFling': audio.droneLaunch(); break; // a piece of its debris leaves its orbit
-    case 'debrisBreak': case 'hulkCrush': case 'chew': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
+    case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'spew': audio.flak(); break; // an Ironmaw's shrapnel
     case 'bladeThrow': audio.droneLaunch(); break;
     case 'bladeHit': audio.hit(false); break;

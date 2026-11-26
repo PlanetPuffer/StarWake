@@ -128,9 +128,10 @@ function aceOnOvarch(sim, boss, mind) {
 /** The ace against an Ironmaw (see PILOTS). */
 function aceOnIronmaw(sim, boss, mind) {
   const p = sim.player.flight, locked = boss.ai.charge.mode === 'lock';
-  if (locked && !mind.locked) { // square to the rail's line and its own motion, on the side of its last jink
+  if (locked && !mind.locked) { // square to the rail's line and its own motion, against the turn its lead reads (or as last)
     const square = boss.ai.aim.clone().cross(p.velocity.lengthSq() > 1e-6 ? p.velocity : new Vector3(0, 1, 0)).normalize();
-    mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square;
+    const turn = boss.ai.turn.dot(square);
+    mind.jink = (Math.abs(turn) > 1e-6 ? turn > 0 : mind.jink?.dot(square) < 0) ? square.negate() : square;
     mind.until = sim.time + JINK;
   }
   mind.locked = locked;
@@ -228,7 +229,8 @@ function aceOnMaelstrom(sim, boss) {
  *   boss, and circles once none stands. Against an ovarch: as each lob leaves it turns square to the lob's line and
  *   its own motion and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its
  *   plane), boosting; otherwise it shoots the nearest of the ovarch's running fins and eggs within PREY, and circles.
- *   Against an Ironmaw: as its rail locks it turns square to the rail's line and its own motion and boosts for JINK;
+ *   Against an Ironmaw: as its rail locks it turns square to the rail's line and its own motion, against the turn the
+ *   rail's lead reads it flying (or to the side of its last jink with none), and boosts for JINK;
  *   it keeps off its front: within its spit's reach and cone (and SHY, and FRONT_SHY), it flies out of the cone,
  *   square to its axis, boosting through its jaws' tell; with machines in their tell within their wave's reach (and SHY), it boosts away from them
  *   all (the nearer weighing more); otherwise it shoots the nearest flying machine within PREY, then the nearest

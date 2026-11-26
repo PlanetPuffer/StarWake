@@ -441,6 +441,9 @@ it), and add new deferred findings here in the PR that defers them.
   prow would put a number on it.
 - `stepIntakes` (world.js) spreads the field's rocks and hulks into a new array each step for each intake. Walk the
   two lists in place if the field grows.
+- "Getting close is deadly" passes thinnest in phase 2: the close strafer loses 2.1 times the far one's hull against
+  at least 2. A heavier rail on the far strafer or a lighter spit would break it; widen the gap (phase 2's spit or
+  blades) if either moves.
 
 ## Surface weather
 
