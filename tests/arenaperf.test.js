@@ -1,22 +1,19 @@
-// A fleet battle's larger arena must run as smoothly as a normal sector (see the fleet battles design, Performance).
-// This holds the sim's step: the larger arena's searches and edges cost no more. The step barely depends on how many
-// rocks there are (it finds them through a spatial grid), so what holds the field's own cost, its draw calls and
-// instances, is the thinned field's counts (see arena.test.js) and the frame rate measured in the browser.
+// A fleet battle's larger arena must run as smoothly as a normal sector (see the fleet battles design, Performance,
+// and tests/benchkit.js): today's busiest boss sector, built at the battle arena's size, steps within ARENA_MARGIN of
+// the same sector at the normal size. This holds the sim's step: the larger arena's searches and edges cost no more.
+// The step barely depends on how many rocks there are (it finds them through a spatial grid), so what holds the
+// field's own cost, its draw calls and instances, is the thinned field's counts (see arena.test.js) and the frame
+// rate measured in the browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
-import { busySim, stepRatio } from './stepkit.js';
+import { BUSIEST_BOSS, benchInTurn, bossFight } from './benchkit.js';
 
-const MARGIN = 1.2; // a large sector's step may cost at most this many times a normal one's
+const ARENA_MARGIN = 0.15; // the battle-size sector: at most 15% over the same sector at the normal size
 
-test(`a busy sector at the battle arena's size steps within ${MARGIN}× of the same sector at the normal size`, () => {
-  for (const environment of ['belt', 'ringed']) {
-    const normal = busySim({ environment }), large = busySim({ environment, arena: BATTLE_ARENA_RADIUS });
-    assert.equal(large.plan.arena, BATTLE_ARENA_RADIUS);
-    const { ratio, base, over } = stepRatio(normal, large);
-    const busy = (sim) => sim.enemies.filter((e) => e.alive).length;
-    assert.ok(busy(normal) >= 4 && busy(large) >= 4, `${environment}: not busy (${busy(normal)}, ${busy(large)} enemies)`);
-    console.log(`${environment}: normal ${base.toFixed(3)} ms/step, large ${over.toFixed(3)} ms/step, ratio ${ratio.toFixed(2)}`);
-    assert.ok(ratio <= MARGIN, `${environment}: the large sector steps ${ratio.toFixed(2)}× the normal one's`);
-  }
+test(`the ${BUSIEST_BOSS}'s sector at the battle arena's size steps within ${ARENA_MARGIN * 100}% of it at the normal size`, () => {
+  const large = bossFight(BUSIEST_BOSS, { arena: BATTLE_ARENA_RADIUS });
+  assert.equal(large.plan.arena, BATTLE_ARENA_RADIUS);
+  const [normal, battle] = benchInTurn([bossFight(BUSIEST_BOSS), large]);
+  assert.ok(battle <= normal * (1 + ARENA_MARGIN), `${battle.toFixed(3)} ms a step against ${normal.toFixed(3)}`);
 });

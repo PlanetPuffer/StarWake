@@ -163,7 +163,8 @@ Semver: minor each.
   `src/gen/scene.js` replace the one `BOUNDARY_RADIUS`. The run carries `arena` (1,600 at its start and after every
   warp), `sectorOptions` hands it to the sector, `createSim` to `planSector`, and the plan keeps it as `plan.arena`.
   Everything that read the constant reads `plan.arena` now: the turn-back (`outsideArena`), clear spawns, a barbshell's
-  perch, the boss's spot, the orbit leg's start, the gate's zone and its random spots, and a descent planet's reach.
+  perch, the boss's spot, the orbit leg's start, the gate's zone and its random spots, a descent planet's reach,
+  and a capital ship's turn from the edge.
   Nothing else assumed 1,600: wingmen's leashes, the radar's range and the edge arrows are measured from you, and the
   spawn and arrival distances from you, clamped by the clear-spawn test above. The renamed constant makes a stale read
   fail at import.
@@ -176,11 +177,11 @@ Semver: minor each.
   same as before, so every existing sector, seed and test is unchanged (checked byte for byte over 720 plans).
 - **Debug key `O`** rebuilds this sector from its space leg at the battle size, and again back to normal, and marks
   the run assisted.
-- **Performance.** `tests/stepkit.js` builds a busy sector (eight enemies round an invincible player, waves running)
-  and times the sim's step in back-to-back pairs; `tests/arenaperf.test.js` holds the battle-size sector within 1.2× of
-  the normal one in a belt and a ringed sector (the step barely depends on the rock count, which the sim finds through
-  a spatial grid, so this holds the larger arena's searches and edges; the field's own cost, its instances, is held by
-  the thinned field's counts in `tests/arena.test.js` and by the browser's frame rate). Measured: belt 0.045–0.06 ms a step normal, 0.044–0.045 large (ratio
-  0.83–0.92); ringed 0.030 against 0.029 (0.94–0.96). In the browser (this build, headless Chrome on an RTX 5060, high
-  quality, 1584×805) both hold 60 fps with the same frame parts: sim 0.4 ms, scene 0.6–0.8, draw 1.4–2.0, GPU 1.6.
-  Capital ships PR 1's boss-sector benchmark had not merged; when it does, the two helpers become one.
+- **Performance.** On capital ships PR 1's benchmark (`tests/benchkit.js`): `tests/arenaperf.test.js` builds today's
+  busiest boss sector (the prism's fight) at the battle size and holds its step within 15% of the same sector at the
+  normal size, and `npm run bench` prints the pair. The step barely depends on the rock count, which the sim finds
+  through a spatial grid, so this holds the larger arena's searches and edges; the field's own cost, its instances, is
+  held by the thinned field's counts in `tests/arena.test.js` and by the browser's frame rate. Measured: 0.167 ms a
+  step at the normal size, 0.145 at the battle size (−13%; it varies with the machine's load, the ratio less). In the
+  browser (this build, headless Chrome on an RTX 5060, high quality, 1584×805) both sizes hold 60 fps with the same
+  frame parts: sim 0.4 ms, scene 0.6–0.8, draw 1.4–2.0, GPU 1.6.

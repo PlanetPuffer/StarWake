@@ -1885,7 +1885,7 @@ export function createSim({
           emit({ type: 'capitalArrived', id: cap.id, pos: cap.flight.position.clone() });
         }
       }
-      stepCapital(cap, dt, BOUNDARY_RADIUS);
+      stepCapital(cap, dt, plan.arena);
       if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
       cap.grind = CAPITAL_GRIND;
       grind(cap);

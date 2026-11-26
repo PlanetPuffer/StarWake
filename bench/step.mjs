@@ -1,6 +1,8 @@
 // The sim's step time, headless (see tests/benchkit.js and docs/superpowers/specs/2026-11-26-capital-ships-design.md
 // §4): each boss's sector at its boss fight, the busiest of them as the baseline; then a sector with the Meridian
-// carrier in it against that baseline, and what the carrier adds on top of the busiest fight. `npm run bench`.
+// carrier in it against that baseline, and what the carrier adds on top of the busiest fight; and the busiest sector
+// at a fleet battle's arena size against it at the normal size. `npm run bench`.
+import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { BENCH_BOSSES, BUSIEST_BOSS, benchInTurn, bossFight, capitalSector } from '../tests/benchkit.js';
 
 const fights = BENCH_BOSSES.map((boss) => bossFight(boss));
@@ -13,3 +15,5 @@ const [base, sector, without] = benchInTurn([bossFight(BUSIEST_BOSS), capitalSec
 console.log(`baseline (${BUSIEST_BOSS}'s fight) ${base.toFixed(3)} ms/step; a sector with the Meridian carrier ${sector.toFixed(3)} ms/step (${pct(sector, base)}), ${without.toFixed(3)} without it (the carrier adds ${(sector - without).toFixed(3)}, ${((sector - without) / base * 100).toFixed(0)}% of the baseline)`);
 const [alone, stacked] = benchInTurn([bossFight(BUSIEST_BOSS), bossFight(BUSIEST_BOSS, { capital: true })], 20, 60);
 console.log(`the carrier on top of the ${BUSIEST_BOSS}'s fight: ${alone.toFixed(3)} → ${stacked.toFixed(3)} ms/step (+${(stacked - alone).toFixed(3)} ms, ${pct(stacked, alone)})`);
+const [normal, battle] = benchInTurn([bossFight(BUSIEST_BOSS), bossFight(BUSIEST_BOSS, { arena: BATTLE_ARENA_RADIUS })], 20, 60);
+console.log(`the ${BUSIEST_BOSS}'s sector at the battle arena's size (fleet battles): ${normal.toFixed(3)} → ${battle.toFixed(3)} ms/step (${pct(battle, normal)})`);
