@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3, Matrix4 } from 'three';
 import { createSim, spreadDirection, rockHp, ROCK_TOUGHNESS, EVENT_TYPES, MAX_ENEMIES } from '../src/sim/world.js';
 import { createRng } from '../src/core/rng.js';
+import { planShip } from '../src/gen/shipplan.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { leadTarget, ROLE_STATS } from '../src/sim/ai.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
@@ -934,20 +935,19 @@ test("an enemy's looks draw one number from the sim's random stream, however its
   for (let i = 0; i < 5; i++) assert.equal(b.rng.next(), a.rng.next());
 });
 
-test("raiders spawned while a side is set wear its look; creatures keep theirs, and with no side every raider is as it was", () => {
-  const plain = createSim({ seed: 3 }).spawnGroup('dart', new Vector3(0, 100, -300))[0];
-  const sim = createSim({ seed: 3 });
-  assert.equal(sim.raiderSide, null, 'no side to begin with');
-  sim.raiderSide = 'hegemony';
+test("a raider wears the look of the side it flies for; creatures keep theirs", () => {
+  const plain = createSim({ seed: 3, raiders: 'compact' }).spawnGroup('dart', new Vector3(0, 100, -300))[0];
+  const sim = createSim({ seed: 3, raiders: 'hegemony' });
   const dart = sim.spawnGroup('dart', new Vector3(0, 100, -300))[0];
   assert.equal(dart.plan.design, 'hegemony-dart');
   assert.ok([0x3a3f47, 0x565d68].includes(dart.palette.body), 'graphite');
   assert.equal(dart.palette.rim, plain.palette.rim, 'its rim its type colour');
+  assert.equal(plain.plan.design, 'compact-dart');
+  assert.equal(createSim({ seed: 3, raiders: 'rogue' }).spawnGroup('dart', new Vector3(0, 100, -300))[0].plan.design, 'rogue-dart');
   const jelly = sim.spawnGroup('jelly', new Vector3(0, 100, 300))[0];
-  assert.equal(jelly.palette.finish, 'flesh', 'a creature is no side');
+  assert.equal(jelly.side, 'bloom');
+  assert.equal(jelly.palette.finish, 'flesh', 'a creature wears no side');
   assert.ok(!jelly.plan.design.includes('-'), jelly.plan.design);
-  sim.raiderSide = null;
-  const again = sim.spawnGroup('strafer', new Vector3(300, 100, 0))[0];
-  assert.ok(!again.plan.design.startsWith('hegemony'), 'none again');
-  assert.equal(plain.plan.design.includes('-'), false);
+  const shown = createSim({ seed: 3, raiders: 'hegemony', bare: {} }).spawnGroup('dart', new Vector3(0, 100, -300))[0];
+  assert.equal(shown.plan.design, planShip(createRng(shown.look), 'dart').design, "a bare sim's (the show's) wears its role's own");
 });

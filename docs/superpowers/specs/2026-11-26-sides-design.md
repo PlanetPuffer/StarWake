@@ -332,7 +332,7 @@ the generator is given a side.
 - **Seeing them now:** debug key **Y** cycles the side that builds this sector's newly spawned raiders (none,
   Compact, Hegemony, rogues), through `sim.raiderSide`, and marks the run assisted. Sides in the sim (§2/§3) should
   set `sim.raiderSide` (or its per-wave successor) from who holds the sector, and keep the key as an override; it
-  removes nothing.
+  removes nothing. (PR 2 removed the key and `sim.raiderSide`: each raider wears its own side's look; see "Built: PR 2".)
 
 ### Side gear (§6), built ahead of PRs 2 to 6
 

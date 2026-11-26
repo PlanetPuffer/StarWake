@@ -271,17 +271,15 @@ All notable changes to Starwake are recorded here. The format follows
     - **Siege mortar** (rank 4, 1,000 credits): an explosive secondary that
       lobs a slow shell over every ship in the way. The shell bursts in a wide
       blast where your target is headed.
-- **Each side's raiders have their own look, for now behind a debug key.** The
+- **Each side's raiders have their own look.** The
   Compact builds every raider type long and symmetrical in ivory with azure
   stripes, swept blade wings and ring emitters; the Hegemony angular in graphite
   and bronze, with layered armour, forward prongs and terraced decks; rogues a sound,
   symmetrical airframe of either side's, black with hazard yellow, patched with a
   replaced wing panel in Compact ivory and a bolted-on plate of Hegemony
   graphite, and ringed with a red bounty ring. Their
-  lights and rims keep their type colour. Raiders still wear their own look in
-  play until sides join the fight; debug key `Y` cycles the side that builds the
-  raiders spawned from then on in the sector (none, the Compact, the Hegemony,
-  rogues), marking the run assisted.
+  lights and rims keep their type colour. Every raider wears the look of the side
+  it flies for.
 
 - **A first capital ship, the Meridian carrier, to fly round (debug only for
   now).** The Compact's carrier is 550 long, over twice an Ironmaw: a long spine

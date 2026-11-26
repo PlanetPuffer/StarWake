@@ -7,7 +7,7 @@ import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
-import { SIDE_ROLES, planSideShip } from '../gen/sidekits.js';
+import { RAIDER_SIDES, SIDE_ROLES, planSideShip } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
@@ -511,7 +511,8 @@ export function spreadDirection(dir, degrees, rng, out) {
  * `bare` (`{ rocks }`, for a sim with no sector: the encounters show) leaves out the surroundings: in space no field,
  * derelicts, hulks or bodies (so no star's heat or pull), only `rocks` (`[{ pos: [x, y, z], radius, satellite }]`, a
  * derelict where `satellite` names its design); on a surface no props, hazards or landmark, and the ground levelled
- * at the centre as a site's pad is.
+ * at the centre as a site's pad is. Its raiders wear their roles' own designs, not their side's (the catalogue shows
+ * those).
  *
  * `raiders` is the side the raider roles fly for (see sides.js; the creatures are always the Bloom's): until territory
  * decides it, a rival of the player's drawn from the seed's own stream, so every leg of a sector draws the same one.
@@ -675,7 +676,6 @@ export function createSim({
   const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
-    raiderSide: null, // the side (sidekits.js RAIDER_SIDES) whose look the shared raider roles spawn in; null for their own
     ship, // the ship flown (see progress.js shipStats): what a warp mends of it is read from here (see run.js advanceRun)
     raiders, // the side the raider roles fly for (see createSim)
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
@@ -2137,9 +2137,11 @@ export function createSim({
     const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
     const tough = sim.difficulty.hull;
     const looks = createRng(look);
-    const side = SIDE_ROLES.has(role) ? sim.raiderSide : null;
-    const shipPlan = side ? planSideShip(looks, role, side) : planShip(looks, role);
-    const palette = side ? pickSidePalette(looks, side, role) : pickPalette(looks, factionOf(role, isCreature(role)), role);
+    // A raider role wears its side's look; in a bare sim (the Encounters catalogue's show, which still draws the roles'
+    // own designs) its role's own.
+    const built = !bare && SIDE_ROLES.has(role) && RAIDER_SIDES.includes(side);
+    const shipPlan = built ? planSideShip(looks, role, side) : planShip(looks, role);
+    const palette = built ? pickSidePalette(looks, side, role) : pickPalette(looks, factionOf(role, isCreature(role)), role);
     if (stats.disguised) palette.rock = plan.material;
     const enemy = makeShip(role, shipPlan, palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate }), pos, heading);
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open

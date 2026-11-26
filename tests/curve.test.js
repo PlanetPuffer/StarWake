@@ -12,7 +12,7 @@ import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, armedCost, bossSoak, cost, groupCost, pilot, rampAverage, sectorWaves } from './curvekit.js';
+import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_RAIDERS, REFERENCE_SECTOR, STOCK, THREAT, armedCost, bossSoak, cost, groupCost, pilot, rampAverage, sectorWaves } from './curvekit.js';
 import { SIDES, SIDE_IDS } from '../src/sim/sides.js';
 
 const LAST = 15;
@@ -128,10 +128,12 @@ test('still harder: sector 12 costs a maxed Wayfarer more than sector 6', () => 
   assert.ok(at(12).maxed.attrition > at(6).maxed.attrition);
 });
 
-test('the mix earns its place: sector 12\'s maxed attrition is at least 5% above the same sector without its mix shift', () => {
+// The floor was 5%; the owner set it at 4% for the sides (the sides design, "Built: PR 2"): the creatures the mix
+// shift adds now draw raiders off you as well as on.
+test('the mix earns its place: sector 12\'s maxed attrition is at least 4% above the same sector without its mix shift', () => {
   const plain = cost(12, MAXED, { waves: sectorWaves(12, { shift: NO_SHIFT }) });
   const gain = at(12).maxed.attrition / plain.attrition;
-  assert.ok(gain >= 1.05, `the mix shift adds ${((gain - 1) * 100).toFixed(1)}%`);
+  assert.ok(gain >= 1.04,`the mix shift adds ${((gain - 1) * 100).toFixed(1)}%`);
 });
 
 test('upgrades matter: a stock Wayfarer\'s attrition in sector 8 is at least 3× the reference', () => {
@@ -184,10 +186,12 @@ test('the pairings are every pilot against every rival side a sector can send it
 
 /**
  * What sector 12 costs a maxed Wayfarer flying `primary` unaligned, over the same flying for `side` (its refit and
- * its class under the shield), both against `side`'s rival's raiders: what flying for it gains.
+ * its class under the shield), both against the reference's rogue raiders: what flying for it gains. Against the
+ * rogues, not the side's rival, by the owner's call (the sides design, "Built: PR 2"): against its rival the
+ * Compact's refit gains about 18% more than the Hegemony's, an edge that stands until the Bloom holds territory.
  */
 function refitGain(side, primary) {
-  const kind = pilot(5, 1, null, primary).kind, raiders = SIDE_IDS.find((r) => r !== side);
+  const kind = pilot(5, 1, null, primary).kind, raiders = REFERENCE_RAIDERS;
   const waves = sectorWaves(12, { kind, raiders }), boss = bossSoak(12, { kind });
   return cost(12, pilot(5, 1, null, primary), { waves, boss }).attrition / cost(12, pilot(5, 1, side, primary), { waves, boss }).attrition;
 }

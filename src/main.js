@@ -15,7 +15,6 @@ import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
 import { createSim, ARRIVE_TIME, BOSS_DELAY, MAX_ENEMIES } from './sim/world.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
-import { RAIDER_SIDES } from './gen/sidekits.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
@@ -80,7 +79,6 @@ const DEBUG_KEYS = [
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
   ['Shift+N', 'Rebuild this sector as the next environment type'],
   ['T', 'Rebuild this sector with the next twist (ion storm, elite wave, bounty, salvage field, ambush, allied patrol, none)'],
-  ['Y', "Build this sector's new raiders as the next side: the Compact, the Hegemony, rogues, their own look"],
   ['L', "Drop to this sector's planet surface as a planet sector (again: the next biome); climb out for its boss, or N or Shift+N for space"],
   ['Shift+C', `+${scoreText(CHEAT_CREDITS)} credits (in flight or the hangar)`],
   ['Shift+R', 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)'],
@@ -663,21 +661,6 @@ function debugArena() {
   hud.message(`${arena === ARENA_RADIUS ? 'NORMAL' : 'BATTLE'} ARENA · ${arena.toLocaleString('en')}`, 1.5);
 }
 
-const SIDE_CYCLE = [null, ...RAIDER_SIDES];
-const SIDE_NAMES = { compact: 'THE COMPACT', hegemony: 'THE HEGEMONY', rogue: 'ROGUES' };
-
-/**
- * Debug: the raiders spawned from now on in this sector are built by the next side in SIDE_CYCLE (none: their own
- * look); says which. Until sides in the sim choose it from who holds the sector, this is how each side's look is seen.
- * Marks the run assisted. Once the ship is destroyed it does nothing.
- */
-function debugSide() {
-  if (!sim.player.alive) return;
-  run.assisted = true;
-  sim.raiderSide = SIDE_CYCLE[(SIDE_CYCLE.indexOf(sim.raiderSide) + 1) % SIDE_CYCLE.length];
-  hud.message(`NEW RAIDERS · ${sim.raiderSide ? SIDE_NAMES[sim.raiderSide] : 'THEIR OWN LOOK'}`, 1.5);
-}
-
 /** Debug: fill the carry with the first kinds the ship can carry, the most of each, the first selected. Marks the run assisted. */
 function debugFill() {
   if (!sim.player.alive) return;
@@ -752,9 +735,6 @@ function debugKey(e) {
       break;
     case 'KeyT':
       debugTwist();
-      break;
-    case 'KeyY':
-      debugSide();
       break;
     case 'KeyO':
       debugArena();

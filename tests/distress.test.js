@@ -57,12 +57,13 @@ function trace(seed, number, environment, twist) {
 }
 
 const PINNED = [ // re-pinned when part hosting went to any ship (the small machines design): a boss's parts now mount as it spawns, before it draws its fighters' look
-  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: -1219.48, shots: 125, spawns: 33, next: 0.7006702865473926 }],
-  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -4130.71, shots: 117, spawns: 37, next: 0.84791305125691 }],
-  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 1519.06, shots: 94, spawns: 44, next: 0.07277529849670827 }],
-  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: 3058.08, shots: 85, spawns: 53, next: 0.1723090943414718 }],
+  // seeds 21 to 27 re-pinned when raiders came to wear their side's look (the sides design, §2 and §4): their guns and hulls sit differently
+  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: -1158.1, shots: 127, spawns: 33, next: 0.7887356274295598 }],
+  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -4130.06, shots: 117, spawns: 37, next: 0.84791305125691 }],
+  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 1232.98, shots: 96, spawns: 44, next: 0.47933803778141737 }],
+  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: 2987.31, shots: 86, spawns: 53, next: 0.6275602497626096 }],
   // re-pinned when the sides came to fight each other (the sides design, §2): its nebula's creatures and raiders trade fire
-  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: 264.35, shots: 101, spawns: 57, next: 0.13612487656064332 }],
+  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: 200.17, shots: 99, spawns: 57, next: 0.6614252091385424 }],
 ];
 
 test('a sector with no distress call flies exactly as before', () => {
