@@ -8,6 +8,16 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **The leviathan is half again its size, with real anatomy.** Its head stands
+  about 13.5–15 across its radius (from 9–10), its body and nodes with it. Its
+  head has real anatomy: a serpent's brows, scutes, ridge, swept-back fins and
+  glowing gills, an eel's fan of frill spines and trailing barbels, and toothed,
+  scaled jaws on a maw that glows deep. Its body is armoured (scutes down a
+  ridged one's flanks, a studded, lit ring round a banded one's) and lit along
+  its belly; its nodes sit in petals and veins of flesh, or
+  on a mound of lights. Its weave swings wider, its bite reaches a little
+  further, and its acid wake lays bigger puffs, further apart (an ovarch's
+  clouds are as they were). Nearly broken, it coils round you a little wider.
 - **The Lance hits like a heavy weapon now.** Its shot deals three times the
   damage (360 at level 1, 660 at level 5) and it recharges faster (8 s at level
   1, 5 s at level 5). Once it is charged you can keep holding to overcharge it:
