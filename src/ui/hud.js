@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { ROLE_STATS, SHOAL_SIZE, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
+import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
 import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
@@ -55,7 +56,8 @@ const FLASH_FADE = 1.6; // per second
 const WARP_FADE = 0.8;  // seconds for the warp flash to fade out
 const MAX_PAINTS = 6;   // the swarm's most targets, at level 5
 const LOCK_OPEN = 2.6;  // the lock diamond starts this many bracket sizes wide and closes to 0.9
-const CHARGE_RING = 18; // px: the lance's charge ring around the aim circle
+const CHARGE_RING = 18; // px: the lance's charge ring around the aim circle…
+const OVER_RING = 23;   // …and its overcharge band around that
 const DIAMOND = '0,-1 1,0 0,1 -1,0';
 /** On a surface leg, this close under the ceiling with targets standing, the phase line warns that climbing leaves. */
 export const CEILING_WARN = 150;
@@ -133,6 +135,17 @@ export function noticeClock(seconds) {
       return text !== '' && left > 0;
     },
   };
+}
+
+/**
+ * The lance's charge readout while secondary `s` charges, else null: `charge` the ring's share of its charge time,
+ * `over` the band's share of its overcharge (see weapons.js overcharge), `charged` once it would fire, and `full` at
+ * full overcharge, when the band flashes.
+ */
+export function chargeState(s) {
+  if (s?.use !== 'charge' || s.phase !== 'charging') return null;
+  const over = overcharge(s);
+  return { charge: Math.min(1, s.chargeT / s.stats.chargeTime), over, charged: s.chargeT >= s.stats.chargeTime, full: over >= 1 };
 }
 
 /** One row per equipped secondary for the HUD panel: its key, name, charges and recharge progress (1 when full). */
@@ -598,6 +611,7 @@ export function createHud(root) {
   const lockMark = svg('polygon', { class: 'lock', points: DIAMOND }, overlay);
   const paintMarks = Array.from({ length: MAX_PAINTS }, () => svg('polygon', { class: 'paint', points: DIAMOND }, overlay));
   const chargeRing = svg('circle', { class: 'charge', r: CHARGE_RING }, overlay);
+  const overRing = svg('circle', { class: 'overcharge', r: OVER_RING }, overlay);
   const arrows = Array.from({ length: ARROWS }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
   // A running scan: a ring on every enemy in view (dashed on a hidden one), as many as there are arrows.
   const scanMarks = Array.from({ length: ARROWS }, () => svg('circle', { class: 'scan-mark', r: 12 }, overlay));
@@ -821,7 +835,7 @@ export function createHud(root) {
     });
   }
 
-  /** The selected secondary's cues: the seeker's lock diamond, the swarm's paints, the lance's charge ring. */
+  /** The selected secondary's cues: the seeker's lock diamond, the swarm's paints, the lance's charge ring and overcharge band. */
   function updateCues(p, view, camera, width, height, cx, cy) {
     const s = p.alive ? p.secondaries[p.selected] : null;
     const lockOn = s?.lockTarget?.alive && (s.phase === 'locking' || s.phase === 'locked');
@@ -846,16 +860,23 @@ export function createHud(root) {
       mark.setAttribute('transform', `translate(${sp.x},${sp.y - 22}) scale(5)`);
       mark.style.display = sp.inFront ? '' : 'none';
     });
-    const charging = s?.phase === 'charging';
-    chargeRing.style.display = charging ? '' : 'none';
-    if (charging) {
-      const t = s.chargeT / s.stats.chargeTime;
-      const len = 2 * Math.PI * CHARGE_RING;
-      chargeRing.setAttribute('cx', cx); chargeRing.setAttribute('cy', cy);
-      chargeRing.setAttribute('transform', `rotate(-90 ${cx} ${cy})`);
-      chargeRing.setAttribute('stroke-dasharray', `${(len * t).toFixed(1)} ${len.toFixed(1)}`);
-      chargeRing.classList.toggle('full', t >= 1);
+    const charge = chargeState(s);
+    chargeRing.style.display = charge ? '' : 'none';
+    overRing.style.display = charge?.charged && s.stats.overchargeTime > 0 ? '' : 'none';
+    if (charge) {
+      sweep(chargeRing, CHARGE_RING, charge.charge, cx, cy);
+      chargeRing.classList.toggle('charged', charge.charged);
+      sweep(overRing, OVER_RING, charge.over, cx, cy);
+      overRing.classList.toggle('full', charge.full);
     }
+  }
+
+  /** Ring `el` of radius `r` about (`cx`, `cy`), drawn clockwise from the top to `share` of the way round. */
+  function sweep(el, r, share, cx, cy) {
+    const len = 2 * Math.PI * r;
+    el.setAttribute('cx', cx); el.setAttribute('cy', cy);
+    el.setAttribute('transform', `rotate(-90 ${cx} ${cy})`);
+    el.setAttribute('stroke-dasharray', `${(len * share).toFixed(1)} ${len.toFixed(1)}`);
   }
 
   const w = new THREE.Vector3();

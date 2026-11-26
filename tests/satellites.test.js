@@ -262,6 +262,7 @@ test("the lance's rock pass reaches a derelict on its line, as a structure, as a
     return controls(sim, { secondary: on });
   };
   for (let i = 0; i < Math.round(1.3 / DT); i++) sim.step(DT, held(true)());
+  sim.player.secondaries[0].chargeT = sim.player.secondaries[0].stats.chargeTime; // the minimum shot, no overcharge
   sim.drainEvents();
   sim.step(DT, held(false)());
   assert.ok(sim.drainEvents().some((ev) => ev.type === 'beam' && ev.owner === 'player'), 'no beam');

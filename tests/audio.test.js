@@ -213,7 +213,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
   const audio = live(Ctx);
   const sounds = {
     pulse: () => audio.blaster(), scatter: () => audio.scatter(), rail: () => audio.rail(),
-    enemy: () => audio.enemyBlaster(1), missile: () => audio.missile(1), lance: () => audio.beam(),
+    enemy: () => audio.enemyBlaster(1), missile: () => audio.missile(1), lance: () => audio.beam(), overcharged: () => audio.overcharged(),
     flak: () => audio.flak(), mine: () => audio.mineDrop(), emp: () => audio.emp(),
     shieldHit: () => audio.hit(true), hullHit: () => audio.hit(false), explosion: () => audio.explosion(1),
     strongShieldHit: () => audio.hit(true, 1, 'strong'), weakShieldHit: () => audio.hit(true, 1, 'weak'),

@@ -8,6 +8,17 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **The Lance hits like a heavy weapon now.** Its shot deals three times the
+  damage (360 at level 1, 660 at level 5) and it recharges faster (8 s at level
+  1, 5 s at level 5). Once it is charged you can keep holding to overcharge it:
+  the shot keeps building, up to twice as hard, over a further 1.5 s at level 1
+  (1 s at level 5). A second band round the charge ring fills as it builds and
+  flashes, with a tick, once it is full; held on past that the shot waits at full
+  and never fires by itself. The beam grows thicker and brighter the more it was
+  overcharged. Releasing before it is charged still fires nothing. The Loadout
+  tab shows the overcharged damage and the overcharge time. Hair trigger speeds
+  up the overcharge as well. Snipers', aces' and elite wingmen's lances hit and
+  recharge exactly as before, and never overcharge.
 - **The carrier and the dreadnought are capital ships now.** Both stand about
   1.6 times their old size (the carrier about 61–70 across its radius, the
   dreadnought 70–80), with their turrets, hangar bays, vents and broadside

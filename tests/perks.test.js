@@ -64,9 +64,10 @@ test("the Mattock's perks: Heavy loads, Fast loaders, Barrage and Hard lock", ()
   assert.equal(secondaryStats('emp', 1, lock).radius, statsFor('emp', 1).radius, 'the EMP is no blast');
 });
 
-test("Hair trigger: the Lance charges 20% faster and hits 15% softer", () => {
+test("Hair trigger: the Lance charges and overcharges 20% faster and hits 15% softer", () => {
   const lance = statsFor('lance', 1), st = secondaryStats('lance', 1, perked('interceptor', ['b']));
   close(st.chargeTime, lance.chargeTime / 1.2, 'charge');
+  close(st.overchargeTime, lance.overchargeTime / 1.2, 'the overcharge runs 20% faster too');
   close(st.damage, lance.damage * 0.85, 'damage');
   close(st.range, lance.range * 4 / 3, 'Long reach still');
 });

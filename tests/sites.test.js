@@ -5,6 +5,7 @@ import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { Vector3 } from 'three';
 import { GUARD_FROM, PAD_RADIUS, STRUCTURES, planSites, structureSpheres } from '../src/gen/sites.js';
 import { COMBO_WINDOW } from '../src/sim/world.js';
+import { statsFor } from '../src/sim/arsenal.js';
 import { DT, controls, flatDist, high, inRun, settle, shoot, topOf } from './simkit.js';
 
 const raw = (biome, seed) => createTerrain(planSurface(seed, biome));
@@ -302,6 +303,7 @@ test("the player's flak, missiles and lance damage structures; the enemies' flak
   settle(sim, 2, high(sim));
   assert.ok(mastB.hp < mastB.hpMax, "the player's flak burst missed a mast");
   const silo = sim.structures.find((s) => s.kind === 'silo');
+  silo.hp = silo.hpMax = 5000; // tough enough to outlive a missile and the lance, so the hurt reads off its hp
   sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player' });
   settle(sim, 20, high(sim));
   assert.equal(silo.hp, silo.hpMax - 40, "the player's missile left a silo whole");
@@ -314,11 +316,12 @@ test("the player's flak, missiles and lance damage structures; the enemies' flak
     f.velocity.set(0, 0, 0);
     sim.step(DT, controls(sim, { ...aim, secondary: true }));
   }
+  sim.player.secondaries[0].chargeT = sim.player.secondaries[0].stats.chargeTime; // the minimum shot, no overcharge
   f.position.copy(over);
   f.velocity.set(0, 0, 0);
   sim.step(DT, controls(sim, aim));
   assert.ok(sim.drainEvents().some((e) => e.type === 'beam'), 'no beam');
-  assert.equal(silo.hp, silo.hpMax - 40 - 120, 'the lance hurt the silo other than once');
+  assert.equal(silo.hp, silo.hpMax - 40 - statsFor('lance', 1).damage, 'the lance hurt the silo other than once');
 });
 
 test('every required target can be hit from straight above it and along its open approach', () => {

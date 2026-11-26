@@ -13,6 +13,11 @@ const MAX_BEAMS = 4;
 const MAX_RINGS = 8;
 const BEAM_LIFE = 0.35;
 const HEAVY_BEAM = 3; // a heavy beam (an Ironmaw's rail shot) is drawn this many times as wide
+// An overcharged lance's beam, each a share added at full overcharge (between, linearly):
+const OVER_WIDTH = 1;    // its glow's width (twice as wide at full)…
+const OVER_CORE = 0.6;   // …its core's thickness…
+const OVER_BRIGHT = 0.6; // …the brightness of both…
+const OVER_FLARE = 0.8;  // …and the size of the flares at its ends
 const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) per this many units flown
 const TRACER_SPACING = 2.5; // a flak shell's
 const MISSILE_GLOW = new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3);
@@ -145,7 +150,7 @@ export function createOrdnanceView(scene, effects, max) {
     group.name = 'beam';
     group.visible = false;
     scene.add(group);
-    return { group, core, glow, life: 0, width: 1 };
+    return { group, core, glow, life: 0, width: 1, over: 0 };
   });
 
   const ringGeo = new THREE.TorusGeometry(1, 0.03, 6, 64);
@@ -186,13 +191,18 @@ export function createOrdnanceView(scene, effects, max) {
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
 
   return {
-    /** A beam from `from` to `to` in `owner`'s colours (the player's lance, a sniper's, or a wingman's). */
-    beam(from, to, owner, heavy = false) {
+    /**
+     * A beam from `from` to `to` in `owner`'s colours (the player's lance, a sniper's, or a wingman's): `heavy` (an
+     * Ironmaw's rail shot) drawn HEAVY_BEAM times as wide, and thicker and brighter with its overcharge `over` (0–1;
+     * only the player's lance overcharges).
+     */
+    beam(from, to, owner, { heavy = false, over = 0 } = {}) {
       const look = BEAM_LOOKS[owner];
       const b = beams.reduce((a, c) => (c.life < a.life ? c : a));
       b.width = heavy ? HEAVY_BEAM : 1;
-      b.core.material.color.copy(look.core);
-      b.glow.material.color.copy(look.glow);
+      b.over = over;
+      b.core.material.color.copy(look.core).multiplyScalar(1 + OVER_BRIGHT * over);
+      b.glow.material.color.copy(look.glow).multiplyScalar(1 + OVER_BRIGHT * over);
       d.copy(to).sub(from);
       const len = d.length();
       b.group.position.copy(mid.copy(from).add(to).multiplyScalar(0.5));
@@ -200,8 +210,9 @@ export function createOrdnanceView(scene, effects, max) {
       b.group.scale.set(1, 1, len);
       b.life = BEAM_LIFE;
       b.group.visible = true;
-      effects.flame(from, look.flare, 5, 0.2);
-      effects.flame(to, look.flare, 7, 0.25);
+      const flare = 1 + OVER_FLARE * over;
+      effects.flame(from, look.flare, 5 * flare, 0.2);
+      effects.flame(to, look.flare, 7 * flare, 0.25);
       effects.sparks(to, true);
     },
     burst(pos, radius) {
@@ -299,7 +310,7 @@ export function createOrdnanceView(scene, effects, max) {
         const t = Math.max(0, b.life / BEAM_LIFE);
         const flicker = 0.85 + 0.15 * Math.sin(clock * 95);
         b.group.visible = b.life > 0;
-        const core = (0.5 * t + 0.1) * flicker * b.width, glow = (2.2 * t + 0.4) * b.width;
+        const core = (0.5 * t + 0.1) * flicker * b.width * (1 + OVER_CORE * b.over), glow = (2.2 * t + 0.4) * b.width * (1 + OVER_WIDTH * b.over);
         b.core.scale.set(core, core, 1);
         b.glow.scale.set(glow, glow, 1);
         b.core.material.opacity = t;

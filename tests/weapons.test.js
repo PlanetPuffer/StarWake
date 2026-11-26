@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSecondary, stepSecondary, spendCharge, resetSecondary } from '../src/sim/weapons.js';
+import { createSecondary, stepSecondary, spendCharge, resetSecondary, overcharge, lanceDamage } from '../src/sim/weapons.js';
 
 const DT = 1 / 60;
 const enemy = (id) => ({ id, alive: true });
@@ -99,11 +99,66 @@ test('a lance released early fires nothing and keeps its charge', () => {
   assert.equal(s.chargeT, 0);
 });
 
-test('a lance released charged fires', () => {
+test('a lance released at its charge time fires the minimum shot', () => {
   const s = createSecondary('lance', 5); // 0.7 s
-  hold(s, 0.75, {});
-  assert.equal(s.chargeT, s.stats.chargeTime, 'charge stops at full');
-  assert.deepEqual(release(s), { fire: 'lance' });
+  hold(s, 0.5, {});
+  assert.equal(overcharge(s), 0, 'not yet charged: no overcharge');
+  s.chargeT = s.stats.chargeTime; // exactly charged (a sum of steps lands either side of it)
+  assert.equal(overcharge(s), 0, 'no overcharge yet');
+  assert.deepEqual(release(s), { fire: 'lance', over: 0 });
+});
+
+test('held past its charge time the lance overcharges, linearly, to full over its overcharge time', () => {
+  const s = createSecondary('lance', 1); // 1.2 s, then 1.5 s more
+  hold(s, 1.2 + 0.75, {});
+  assert.ok(Math.abs(overcharge(s) - 0.5) < 1e-6, `halfway: ${overcharge(s)}`);
+  const half = release(s);
+  assert.equal(half.fire, 'lance');
+  assert.ok(Math.abs(half.over - 0.5) < 1e-6);
+  hold(s, 1.2 + 1.5 - DT, {});
+  assert.ok(overcharge(s) < 1, 'not quite full a step short of it');
+  hold(s, 2 * DT, {}); // a sum of steps lands either side of the exact time: one past it is surely full
+  assert.equal(overcharge(s), 1, 'full');
+  assert.deepEqual(release(s), { fire: 'lance', over: 1 });
+});
+
+test('a lance held past full overcharge stays at full: it never fires on its own and never fizzles', () => {
+  const s = createSecondary('lance', 1);
+  assert.deepEqual(hold(s, 10, {}), [], 'nothing fires while held');
+  assert.equal(s.phase, 'charging');
+  assert.equal(s.chargeT, s.stats.chargeTime + s.stats.overchargeTime, 'the charge stops at full');
+  assert.equal(overcharge(s), 1);
+  assert.deepEqual(release(s), { fire: 'lance', over: 1 });
+  assert.equal(s.charges, 1, 'the world spends the charge, not the release');
+});
+
+test('a lance held to its cap is at full overcharge whatever its times: (1.2 + 1.6) - 1.2 is not exactly 1.6', () => {
+  for (const overchargeTime of [1.5, 1.6, 1.4, 1.25 / 1.2]) {
+    const s = createSecondary('lance', 1, 0, { ...createSecondary('lance', 1).stats, overchargeTime });
+    hold(s, 5, {});
+    assert.equal(overcharge(s), 1, `full at ${overchargeTime}`);
+    assert.deepEqual(release(s), { fire: 'lance', over: 1 });
+  }
+});
+
+test("the lance's damage: the minimum shot at no overcharge, 1.5x halfway, 2x full", () => {
+  for (const level of [1, 3, 5]) {
+    const st = createSecondary('lance', level).stats;
+    assert.equal(lanceDamage(st, 0), st.damage);
+    assert.ok(Math.abs(lanceDamage(st, 0.5) - st.damage * 1.5) < 1e-9);
+    assert.ok(Math.abs(lanceDamage(st, 1) - st.damage * 2) < 1e-9);
+  }
+  assert.equal(lanceDamage(createSecondary('lance', 1).stats, 1), 720);
+  assert.equal(lanceDamage(createSecondary('lance', 5).stats, 1), 1320);
+});
+
+test("a lance with no overcharge time (a kit's) stops at its charge time and always fires the minimum shot", () => {
+  const stats = { ...createSecondary('lance', 1).stats, overchargeTime: 0 };
+  const s = createSecondary('lance', 1, 0, stats);
+  hold(s, 5, {});
+  assert.equal(s.chargeT, stats.chargeTime);
+  assert.equal(overcharge(s), 0);
+  assert.deepEqual(release(s), { fire: 'lance', over: 0 });
 });
 
 test('flak, mines and EMP fire on press, once per press', () => {

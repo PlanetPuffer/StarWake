@@ -348,3 +348,10 @@ it), and add new deferred findings here in the PR that defers them.
   Fortress and Momentum on a leech's drain; the once-a-sector perks resetting at a new sector (it holds because
   `advanceRun` clears `carry`); perks never reaching a wingman; Marksman and Knife fighter on ordnance and drone hits
   (only a bolt is tested).
+
+## Lance rework
+
+- The Loadout tab's item numbers (`.dock-stats` in `index.template.html`) put each label and each value in its own
+  `auto-fill` grid cell, so whenever the grid has an odd number of columns (five at an 800px-wide window) labels and
+  values interleave across rows: a value lands under the next item's label. It shows on every item, the Lance's seven
+  numbers included. Lay each label and value out as one cell (a wrapper per pair, or a two-column grid).
