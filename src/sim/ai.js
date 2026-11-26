@@ -653,6 +653,16 @@ export const QUARRY_YOU = 0.6; // …counting your distance as this much of it, 
  * their mechanics built around your ship.
  */
 export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
+/**
+ * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
+ * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one, and
+ * never for its own side. Its effect lands on its prey (see the world's stepCreatures and stepRings).
+ */
+export const PREY_ROLES = Object.freeze(['spore', 'mimic', 'barbshell', 'jelly']);
+/** `ship` hunts: a creature of PREY_ROLES, not fenced (a boss's brood or a ground hive's spore stays on you, as before). */
+export const hunts = (ship) => PREY_ROLES.includes(ship.role) && !ship.fenced;
+/** `ship` takes a quarry: a raider role of QUARRY_ROLES (fenced or not: see pickQuarry), or a creature that hunts. */
+const takesQuarry = (ship) => QUARRY_ROLES.includes(ship.role) || hunts(ship);
 
 /**
  * What, other than you, `ship` goes for: a live decoy within its reach, for a role that takes a quarry, whatever else
@@ -704,9 +714,14 @@ function stepQuarry(ship, sim, dt) {
 
 /**
  * What `ship` flies at: the decoy, a wingman, the freighter or a rival while one is its side quarry (see sideQuarry), else what
- * every enemy flies at (target): so with none out, the roles that take a quarry fly exactly as the rest.
+ * every enemy flies at (target): so with none out, the roles that take a quarry fly exactly as the rest. A ship of
+ * your own side (a creature, flying for the Bloom) never comes at you: with no quarry it rests at the start point, as
+ * every enemy does once you are dead.
  */
-export const quarry = (ship, sim) => sideQuarry(ship, sim)?.flight ?? target(sim);
+export const quarry = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (onYou(ship, sim) ? target(sim) : { position: sim.startPoint, velocity: sim.zero });
+
+/** Your side is hostile to `ship`'s, so it may come for you (see sides.js hostile). */
+const onYou = (ship, sim) => hostile(ship.side, sim.player.side);
 
 /**
  * `ship` can see what it flies at, and is not in a sandstorm itself (nothing sees into or out of one): its side
@@ -717,7 +732,7 @@ export const visible = (sim, ship) => {
   const p = ship.flight.position;
   if (inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z)) return false;
   const w = sideQuarry(ship, sim);
-  if (!w) return sim.player.alive && !sim.player.unseen;
+  if (!w) return onYou(ship, sim) && sim.player.alive && !sim.player.unseen;
   if (arriving(w)) return false;
   const q = w.flight.position;
   return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
@@ -1812,9 +1827,9 @@ function hive(ship, sim, dt) {
   return { ...HOLD, act: 'brood' };
 }
 
-/** Straight at the player, flat out. */
+/** Straight at what it flies at (see quarry: its prey, for a creature that hunts; else the player), flat out. */
 function seek(ship, sim, avoidWeight) {
-  _desired.copy(target(sim).position).sub(ship.flight.position);
+  _desired.copy(quarry(ship, sim).position).sub(ship.flight.position);
   if (_desired.lengthSq() < 1e-12) forwardOf(ship.flight.quaternion, _desired);
   return { ...steer(ship, sim, _desired.normalize(), avoidWeight), throttle: 1, boost: false, fire: false };
 }
@@ -1834,11 +1849,11 @@ function leech(ship, sim) {
 }
 
 /**
- * A jelly drifts toward a point JELLY_STAND from the player and, within JELLY_REACH, pulses every JELLY_PULSE. Out of
- * reach its next pulse waits ready (the timer stops at zero).
+ * A jelly drifts toward a point JELLY_STAND from its prey (see quarry) and, within JELLY_REACH, pulses every JELLY_PULSE.
+ * Out of reach its next pulse waits ready (the timer stops at zero).
  */
 function jelly(ship, sim, dt) {
-  const ai = ship.ai, t = target(sim);
+  const ai = ship.ai, t = quarry(ship, sim);
   ai.timer = Math.max(0, ai.timer - dt);
   _a.copy(ship.flight.position).sub(t.position);
   const d = _a.length();
@@ -1850,8 +1865,8 @@ function jelly(ship, sim, dt) {
 }
 
 /**
- * A mimic: dormant, it holds still (the world wakes it). Awake, it circles MIMIC_CIRCLE from the player and every
- * MIMIC_GAP lunges at them for up to LUNGE_TIME (the world ends a lunge that bites).
+ * A mimic: dormant, it holds still (the world wakes it). Awake, it circles MIMIC_CIRCLE from its prey (see quarry) and
+ * every MIMIC_GAP lunges at it for up to LUNGE_TIME (the world ends a lunge that bites).
  */
 function mimic(ship, sim, dt) {
   const ai = ship.ai;
@@ -1867,7 +1882,7 @@ function mimic(ship, sim, dt) {
     ai.timer = LUNGE_TIME;
     return lunge(ship, sim);
   }
-  const t = target(sim);
+  const t = quarry(ship, sim);
   _a.copy(ship.flight.position).sub(t.position);
   if (_a.lengthSq() < 1e-12) _a.set(0, 0, 1);
   _a.normalize();
@@ -1878,7 +1893,7 @@ function mimic(ship, sim, dt) {
 }
 
 /**
- * A mimic's lunge: it turns to face the player and coils, slowing below COIL_SPEED so its drift is gone, then
+ * A mimic's lunge: it turns to face its prey and coils, slowing below COIL_SPEED so its drift is gone, then
  * springs at them, boosting while its nose stays within LUNGE_CONE of them.
  */
 function lunge(ship, sim) {
@@ -2060,9 +2075,9 @@ export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dorm
 export const clamped = (ship) => ship.role === 'barbshell' && ship.ai.perch?.alive === true;
 
 /**
- * A barbshell stays shut for SHELL_EVERY; then, once it sees the player within SHELL_RANGE on its open side (before its
- * mouth), it opens for SHELL_TELL, looses its volley (`act: 'volley'`, see the world) and stays open for SHELL_OPEN.
- * Held on its perch, or loose, drifting at the player until LOOSE_NEAR, turning its mouth onto them.
+ * A barbshell stays shut for SHELL_EVERY; then, once it sees its prey (see quarry) within SHELL_RANGE on its open side
+ * (before its mouth), it opens for SHELL_TELL, looses its volley at it (`act: 'volley'`, see the world) and stays open
+ * for SHELL_OPEN. Held on its perch, or loose, drifting at its prey until LOOSE_NEAR, turning its mouth onto it.
  */
 function barbshell(ship, sim, dt) {
   const ai = ship.ai;
@@ -2076,15 +2091,15 @@ function barbshell(ship, sim, dt) {
   let c = HOLD;
   if (!clamped(ship)) {
     c = seek(ship, sim, 0.3);
-    if (ship.flight.position.distanceTo(target(sim).position) < LOOSE_NEAR) c = { ...c, throttle: -1 };
+    if (ship.flight.position.distanceTo(quarry(ship, sim).position) < LOOSE_NEAR) c = { ...c, throttle: -1 };
   }
   return act ? { ...c, act } : c;
 }
 
-/** A barbshell sees the player: visible, within SHELL_RANGE, and before its mouth. */
+/** A barbshell sees its prey: visible, within SHELL_RANGE, and before its mouth. */
 function sees(ship, sim) {
   if (!visible(sim, ship)) return false;
-  _a.copy(sim.player.flight.position).sub(ship.flight.position);
+  _a.copy(quarry(ship, sim).position).sub(ship.flight.position);
   return _a.length() < SHELL_RANGE && _a.dot(forwardOf(ship.flight.quaternion, _b)) > 0;
 }
 
@@ -2160,7 +2175,7 @@ function pointdef(ship, sim, dt) {
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
   const ai = roleState(role, rng);
-  if (QUARRY_ROLES.includes(role)) Object.assign(ai, { quarry: null, quarryT: 0 }); // see stepQuarry
+  if (QUARRY_ROLES.includes(role) || PREY_ROLES.includes(role)) Object.assign(ai, { quarry: null, quarryT: 0 }); // see stepQuarry (a fenced creature's stays null)
   if (ROLE_STATS[role].well?.drift) ai.hoard = []; // an intake's carrier: the drops it has taken (see the world's stepIntakes)
   return ai;
 }
@@ -2267,7 +2282,7 @@ export function aiControls(ship, sim, dt) {
     INTERRUPTS[ship.role]?.(ship.ai, ship);
     return STUNNED;
   }
-  if (QUARRY_ROLES.includes(ship.role)) stepQuarry(ship, sim, dt);
+  if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
   const c = BEHAVIOURS[ship.role](ship, sim, dt);
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;
   const stats = ROLE_STATS[ship.role];
@@ -2315,7 +2330,7 @@ function goalOf(ship, sim) {
   const w = sideQuarry(ship, sim);
   if (w) return { position: w.flight.position, reach: w.radius, floor: LOW_CLEARANCE };
   const p = sim.player;
-  return p.alive ? { position: p.flight.position, reach: p.radius, floor: LOW_CLEARANCE } : null;
+  return p.alive && onYou(ship, sim) ? { position: p.flight.position, reach: p.radius, floor: LOW_CLEARANCE } : null;
 }
 
 /** How soon `ship`, held to its course, comes within `reach` (plus its radius) of `at`; Infinity if it misses it. */

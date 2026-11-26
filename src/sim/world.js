@@ -37,7 +37,7 @@ import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
@@ -710,7 +710,7 @@ export function createSim({
     decoy: null, // a thrown decoy while it is out (see throwDecoy): shaped like a ship for the missiles' homing, never a foe
     loadout: armed,
     enemies: [],
-    rings: [],          // the shockwaves' shells: { center, r, hit, ...its wave } (see emitWave)
+    rings: [],          // the shockwaves' shells: { center, r, hits, side, source, ...its wave } (see emitWave)
     player: makeShip('player', flown.plan, flown.palette, playerParams, null, startPoint, new Quaternion(), YOURS),
     sector: sector ? sector.number : null,
     stage, // the leg of a planet sector (space, surface, orbit), or null
@@ -3426,11 +3426,11 @@ export function createSim({
   }
 
   /**
-   * A barbshell's volley: BARB_COUNT barbs from its mouth at BARB_SPEED, fanned BARB_FAN apart across the player's path
-   * about its aim at where they will be (straight out of its mouth if that is behind it).
+   * A barbshell's volley: BARB_COUNT barbs from its mouth at BARB_SPEED, fanned BARB_FAN apart across its prey's path
+   * (see ai.js quarry) about its aim at where it will be (straight out of its mouth if that is behind it).
    */
   function volley(ship) {
-    const f = ship.flight, t = enemyAim(sim);
+    const f = ship.flight, t = quarry(ship, sim);
     const from = muzzle(ship, 0, new Vector3());
     const out = forwardOf(f.quaternion, new Vector3());
     const aim = (leadTarget(from, t.position, t.velocity, BARB_SPEED, new Vector3()) ?? t.position.clone()).sub(from).normalize();
@@ -3989,21 +3989,34 @@ export function createSim({
   const anchored = (e) => riding(e) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || (e.role === 'leech' && e.ai.mode === 'latched');
 
   /**
-   * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
-   * player or wither; dormant mimics wake, and lunging ones bite; raking veilwings rake; a charging leviathan's head
-   * bites.
+   * The ship creature `e` is on: its side quarry (see ai.js sideQuarry: a hunting creature's prey other than you), else
+   * you, alive and of a side hostile to its own; else null (flying for the Bloom, no creature is on you).
+   */
+  const preyOf = (e) => sideQuarry(e, sim) ?? (player.alive && hostile(e.side, player.side) ? player : null);
+
+  /**
+   * The ships creature `e` would hunt (see ai.js hunts), as its side's fire hurts them (see foesOf); one that does not
+   * hunt (a fenced one, a creature not yet hunting) has only you.
+   */
+  const huntable = (e) => (hunts(e) ? foesOf('enemy', e.side) : player.alive ? [player] : []);
+
+  /**
+   * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on their prey
+   * or wither; dormant mimics wake for any ship they would hunt, and lunging ones bite their prey; raking veilwings
+   * rake; a charging leviathan's head bites. What a spore or a mimic does to its prey it does through `hurt`, whoever
+   * the prey is, and a kill it makes is no one's (it pays nothing).
    */
   function stepCreatures(dt) {
     const p = player.flight;
     let riders = sim.enemies.filter((e) => e.alive && e.role === 'leech' && e.ai.mode === 'latched').length;
     for (const e of sim.enemies) {
       if (!e.alive) continue;
-      const touching = (gap) => player.alive && e.flight.position.distanceTo(p.position) < player.radius + e.radius + gap;
+      const touching = (s, gap) => s?.alive === true && e.flight.position.distanceTo(s.flight.position) < s.radius + e.radius + gap;
       if (e.role === 'leech') {
         const ai = e.ai;
         ai.cooldown = Math.max(0, ai.cooldown - dt);
         if (ai.mode !== 'latched') {
-          if (ai.cooldown > 0 || e.stun > 0 || riders >= LEECH_MAX || player.unseen || !touching(LATCH_GAP)) continue;
+          if (ai.cooldown > 0 || e.stun > 0 || riders >= LEECH_MAX || player.unseen || !touching(player, LATCH_GAP)) continue;
           ai.mode = 'latched';
           ai.shake = 0;
           ai.offset.set(rng.range(-0.4, 0.4), 0.55, rng.range(0.15, 0.6)).multiplyScalar(player.radius);
@@ -4019,33 +4032,35 @@ export function createSim({
         drain((player.dmg.shield > 0 ? LEECH_DRAIN : LEECH_BITE) * sim.difficulty.damage * dt);
       } else if (e.role === 'spore') {
         e.ai.life -= dt;
-        if (touching(SPORE_POP)) {
+        const prey = preyOf(e);
+        if (touching(prey, SPORE_POP)) {
           destroy(e, null);
-          hurt(player, SPORE_DAMAGE * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), null);
+          hurt(prey, SPORE_DAMAGE * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(prey.flight.position).normalize(), null, null, e.id);
         } else if (e.ai.life <= 0) destroy(e, null);
       } else if (e.role === 'needlefin') {
         const s = e.ai.shoal;
-        if (s.mode === 'run' && e.ai.nipped !== s.run && touching(FIN_GAP)) { // once a run, flying on
+        if (s.mode === 'run' && e.ai.nipped !== s.run && touching(player, FIN_GAP)) { // once a run, flying on
           e.ai.nipped = s.run;
           hurt(player, FIN_NIP * sim.difficulty.damage, e.flight.position, _w.copy(e.flight.position).sub(p.position).normalize(), null);
         }
       } else if (e.role === 'mimic') {
+        const prey = preyOf(e);
         if (e.hidden) {
           e.ai.timer -= dt;
-          if (e.ai.timer <= 0 || (player.alive && e.flight.position.distanceTo(p.position) < MIMIC_WAKE)) wake(e);
-        } else if (e.ai.mode === 'lunge' && touching(BITE_GAP)) {
+          if (e.ai.timer <= 0 || huntable(e).some((s) => e.flight.position.distanceTo(s.flight.position) < MIMIC_WAKE)) wake(e);
+        } else if (e.ai.mode === 'lunge' && touching(prey, BITE_GAP)) {
           e.ai.mode = 'circle';
           e.ai.timer = MIMIC_GAP;
-          const away = _w.copy(p.position).sub(e.flight.position).normalize();
-          p.velocity.addScaledVector(away, BITE_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
-          hurt(player, BITE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null);
+          const away = _w.copy(prey.flight.position).sub(e.flight.position).normalize();
+          prey.flight.velocity.addScaledVector(away, BITE_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
+          hurt(prey, BITE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null, null, e.id);
         }
-      } else if (e.role === 'veilwing' && e.ai.mode === 'rake' && !e.ai.struck && touching(RAKE_GAP)) { // once a pass, flying on
+      } else if (e.role === 'veilwing' && e.ai.mode === 'rake' && !e.ai.struck && touching(player, RAKE_GAP)) { // once a pass, flying on
         e.ai.struck = true;
         const away = _w.copy(p.position).sub(e.flight.position).normalize();
         p.velocity.addScaledVector(away, RAKE_SHOVE); // before the hurt (see the mimic's bite)
         hurt(player, RAKE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null);
-      } else if (e.role === 'leviathan' && e.ai.mode === 'charge' && touching(JAWS_GAP)) {
+      } else if (e.role === 'leviathan' && e.ai.mode === 'charge' && touching(player, JAWS_GAP)) {
         e.ai.mode = phaseOf(e).coil ? 'coil' : 'weave';
         e.ai.timer = phaseOf(e).cooldown;
         const away = _w.copy(p.position).sub(e.flight.position).normalize();
@@ -4119,19 +4134,22 @@ export function createSim({
     emit({ type: 'mimicWake', id: e.id, pos: e.flight.position.clone() });
   }
 
-  /** Ship `ship` sends a shockwave of `wave`'s numbers (see JELLY_WAVE in ai.js) out from where it is. */
+  /**
+   * Ship `ship` sends a shockwave of `wave`'s numbers (see JELLY_WAVE in ai.js) out from where it is, of its side's kind.
+   * A hunting creature's (a jelly's: see ai.js hunts) carries its side, and hurts every ship of a side hostile to it
+   * that it passes; any other's (a boss's, a pulse drone's) only you (`side` null). `hits`: whom it has hit.
+   */
   function emitWave(ship, wave) {
-    sim.rings.push({ ...wave, center: ship.flight.position.clone(), r: 0, hit: false, kind: fireOf(ship) }); // of its side's kind
+    sim.rings.push({ ...wave, center: ship.flight.position.clone(), r: 0, hits: [], kind: fireOf(ship), side: hunts(ship) ? ship.side : null, source: ship.id });
     emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: wave.max, speed: wave.speed });
   }
 
   /**
-   * The shockwaves grow, each at its own speed to its own reach. Each hits the player once as its shell passes them
-   * (within their radius plus its band), shoving them outward; one that discharges sets off every missile its shell
-   * passes this step, of either side: it goes off there, hurting nothing.
+   * The shockwaves grow, each at its own speed to its own reach. Each hits every ship it reaches (see emitWave) once as
+   * its shell passes it (within its radius plus the band), shoving it outward if it flies free; one that discharges
+   * sets off every missile its shell passes this step, of either side: it goes off there, hurting nothing.
    */
   function stepRings(dt) {
-    const p = player.flight;
     for (const ring of sim.rings) {
       const inner = ring.r - ring.band; // the shell sweeps from here out to its new radius (and band) this step
       ring.r += ring.speed * dt;
@@ -4144,13 +4162,15 @@ export function createSim({
           sim.ordnance.kill(o);
         });
       }
-      if (ring.hit || !player.alive) continue;
-      const d = p.position.distanceTo(ring.center);
-      if (d < inner - player.radius || d > ring.r + ring.band + player.radius) continue; // swept, so a fast shell can't step over them
-      ring.hit = true;
-      const out = _w.copy(p.position).sub(ring.center).normalize();
-      p.velocity.addScaledVector(out, ring.shove); // before the hurt: a nova it sets off reuses the scratch vectors
-      hurt(player, ring.damage * sim.difficulty.damage, null, out.clone().negate(), null, ring.kind);
+      for (const s of ring.side ? foesOf('enemy', ring.side) : player.alive ? [player] : []) {
+        if (ring.hits.includes(s)) continue;
+        const f = s.flight, d = f.position.distanceTo(ring.center);
+        if (d < inner - s.radius || d > ring.r + ring.band + s.radius) continue; // swept, so a fast shell can't step over it
+        ring.hits.push(s);
+        const out = _w.copy(f.position).sub(ring.center).normalize();
+        if (!s.mount && !s.grounded) f.velocity.addScaledVector(out, ring.shove); // before the hurt: a nova it sets off reuses the scratch vectors
+        hurt(s, ring.damage * sim.difficulty.damage, null, out.clone().negate(), null, ring.kind, ring.source);
+      }
     }
     sim.rings = sim.rings.filter((ring) => ring.r < ring.max);
   }
