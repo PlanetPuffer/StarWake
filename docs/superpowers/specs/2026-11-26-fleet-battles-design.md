@@ -1,0 +1,158 @@
+# Fleet battles
+
+A sector where two sides' capital ships and fleets fight in a bigger arena, and you are the pilot who tips it. You
+launch from your capital's bay, attack the enemy capital's parts or defend your own, land to repair and rearm, and the
+battle ends when one capital is destroyed.
+
+Builds on `2026-11-26-capital-ships-design.md`, `2026-11-26-landing-design.md` and `2026-11-26-sides-design.md`.
+
+## Why
+
+The owner wants fleet battles as the game's biggest fight: the place where capital ships can die, where landing
+matters, and where your side and its rival meet in force. Capital ships are crippled, never destroyed, everywhere else
+so that this is where the kill happens.
+
+## Decisions (the owner's)
+
+- **The goal:** bring down the enemy capital before yours falls.
+- **A sector, not a separate game mode,** in a **bigger arena.**
+- **Randomized: not rare, not frequent.**
+- **It starts with you inside your capital's bay,** launching into the fight.
+- **If your capital falls,** the battle is lost but the sector goes on: a warp hole opens. Leave through it for the
+  next sector with no clear bonus and no standing, or stay and fight. Kills still pay. Crippling the enemy capital
+  alone earns a reduced clear bonus and no standing.
+- The remaining details were handed to the designer; each is marked "my call" below.
+
+## Approaches considered
+
+- **Game mode or sector.** A separate mode from the title, or a sector on the run's route. **Picked a sector:** the
+  game is an endless run, and a battle should be something a run meets, with the run's ship, loadout and stakes.
+- **What decides the battle (my call).** (A) Scripted: the outcome follows only from what you do. (B) Simulated: every
+  ship and gun fights for real and the result is whatever happens. (C) A tug of war: the two capitals trade damage at
+  a steady, even base rate, and what you break and what you protect shifts the rates. **Picked C:** A makes the fleets
+  scenery, B cannot be balanced or held to a length, and C keeps every fighter in the sky real while the result stays
+  yours to tip and the battle's length predictable.
+- **When your capital falls.** Lost and move on, run ends, or fight on alone. **The owner picked a mix:** lost, with
+  the choice to leave or stay.
+
+## What gets built
+
+### 1. When and where
+
+- A fleet battle is a route card, marked as one, naming the rival. From about sector 7; about one card in eight
+  after that; never two sectors running; and one is due once ten sectors have passed without one being offered (as
+  planets become due). Builder tunes the odds to "not rare, not frequent". *(my call)*
+- Your side against one rival that has a capital ship: the Compact and the Hegemony from the start; the Bloom once
+  the Hive-ark exists.
+- It replaces the sector's waves, boss and twist. No planet descent.
+- **The arena** is about 2,600 in radius (against 1,600), set per sector, so only battle sectors pay for it. The field
+  (rocks, dust, backdrop) is thinned to keep the cost of the larger space down. *(my call)*
+
+### 2. The opening
+
+- The warp ends with your capital dropping out of warp, seen from outside; cut to you in its bay; the bay doors
+  frame the enemy capital far off; you launch. The launch is landing's launch.
+- The capitals start about 1,800 apart and close slowly, turning to bring their guns to bear. *(my call)*
+
+### 3. The fleets
+
+- Each capital carries a limited complement (builder's count, about thirty fighters) and launches them in groups, with
+  a cap on how many are out at once per side (builder's cap, set by the performance budget). Damaged fighters return
+  to their own capital's bays and come back repaired, on both sides. A destroyed bay launches and repairs nothing.
+- A thin escort of larger ships (a few gunboats and frigates) arrives with each capital.
+- **Both sides fly bombers** *(my call)*: the existing roles that already carry missiles and heavy guns, on a bombing
+  run against the other capital's parts (turrets, bays, engines, its side's special), marked on the HUD. In a fleet
+  battle a capital's parts can be broken by bombers of either side and by you, and by nothing else: not by ordinary
+  fighters' fire, not by turrets, not by the main guns (which hurt only the hull bar). This is the fleet battle's
+  exception to the rule that NPC fire never hurts bosses' parts; a capital in a battle is not a boss. The two sides'
+  bombers are even, so unaided the parts fall at the same pace on both ships. You tip it three ways: break their parts
+  yourself (far faster than a bomber), kill their bombers, and keep yours alive.
+- Your side's fighters are allies as in a front-line sector: their kills pay you full points, and the wing's usual
+  rules apply to the ones flying with you.
+
+### 4. The tug of war
+
+- Each capital has a hull bar, shown at the top of the screen for the whole battle.
+- The capitals' main guns fire on each other in visible broadsides once in range, at a base rate that is the same for
+  both, so that with no player the battle is even and lasts about seven minutes. *(my call)*
+- **What shifts it:**
+  - Each of the enemy capital's defences you break (its turrets, its side's special: the carrier's ring emitters, the
+    Bastion's batteries) raises the damage your capital's guns do to it.
+  - Each of your capital's parts the bombers break does the same for the enemy.
+  - Engines down: that capital cannot turn its guns to bear as well, and deals less.
+  - Bays down: fewer fighters, so fewer bombers reach the other side.
+- Your own guns do nothing to the enemy capital's hull bar directly until the end: you fight its parts and its ships.
+- **The main guns are their own system** *(my call)*: never broken, only weakened, down to a floor (builder's, about
+  half). A capital crippled in the capital ships design's sense (most turrets and all bays down) is at that floor and
+  launches nothing, but the battle goes on until a hull bar reaches zero: there is no quick win that skips the bars.
+- **The end.** At zero the capital's core is exposed. If it is the enemy's, the core is yours to hit: land the
+  finishing damage and it breaks up. If you do not within a short while, your capital's guns finish it. Either way the
+  battle is won; finishing it yourself pays a bonus. The timer runs whether or not you are aboard your capital: a
+  battle can be won while you are landed, without the bonus. The break-up is a set piece at the ship's scale, on the wreck
+  system. Its surviving fighters scatter and warp out. *(my call)*
+
+### 5. Landing in a battle
+
+- As the landing design: any time, on your own capital, the fight running while you are aboard. The strip aboard shows
+  both hull bars. A bay the bombers have destroyed cannot be landed in.
+
+### 6. Winning and losing
+
+- **Won:** the sector clears. It pays one and a half times the top of the sector's boss-pay band, plus the finishing
+  bonus; it counts as a boss downed for mastery; and it gives three times a cleared sector's standing. *(my call)*
+- **Your capital falls** (the owner's rule): it breaks up, your remaining allies fight on, and a warp hole opens.
+  - Leave through it: the run continues to the next sector with what your kills earned, no clear bonus, no standing.
+  - Stay: kills pay as usual. If you cripple the enemy capital alone (the capital ships design's crippled rule), the
+    sector clears with half a boss sector's clear bonus and no standing. You cannot land: your capital is gone.
+  - The enemy capital cannot be destroyed once yours has fallen; only crippled.
+- **You die:** the run ends, as anywhere.
+- The Encounters tab records battles won per rival.
+
+### 7. Performance
+
+- The same rule as capital ships: a battle must run as smoothly as today's busiest boss sector, held by the benchmark
+  and budget that capital ships PR 1 sets, measured before and after and stated in each PR.
+- Means: the per-side cap on fighters out at once; the thinned field; distant ships drawn simply and stepped at a lower
+  rate when far from you and from anything they are fighting; broadsides as a few large effects, not hundreds of
+  shots. If the budget cannot be held, fighter caps and field detail are cut, never the two capitals.
+
+## Goals
+
+- The biggest fight in the game, and it feels like one from the launch.
+- You tip it: what you choose to do visibly moves the two bars.
+- It ends in about six to nine minutes, win or lose.
+- Landing matters here more than anywhere.
+
+## Non-goals
+
+- More than two sides in a battle. Rogue fleets. Battles over planets. A persistent war between runs. Multiple
+  capitals per side.
+
+## Anti-goals
+
+- A battle your side wins or loses whatever you do.
+- A battle that drags.
+- Frame drops.
+- Losing a good run because your capital fell.
+
+## Constraints
+
+- After capital ships PR 4 and landing PR 1. Deterministic; every new draw on its own forked stream. House rules as the
+  sides design.
+
+## Suggested PR order
+
+1. The bigger arena as a per-sector size, with the thinned field and the performance check.
+2. Capital hull, broadsides between two capitals, the exposed core and the break-up.
+3. The battle: both fleets, bombers, the tug of war, the hull bars; winning.
+4. The route card, the opening in the bay, pay, standing and Encounters.
+5. Your capital falling: the warp hole, leaving or staying.
+
+Semver: minor each.
+
+## Left to the builder
+
+- Every number: arena radius near 2,600, start distance, base rate and each shift's size (so the unaided battle is even
+  and the player's best play wins it clearly but not instantly), complements and caps, odds on the route, pay ratios.
+- Which roles fly as bombers, and their run.
+- The HUD's bars and bomber marks; the opening's and the break-up's staging.
