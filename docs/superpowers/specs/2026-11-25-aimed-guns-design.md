@@ -365,7 +365,7 @@ Hits in 40 s, with each figure's standard error over its seeds. Shots per run: 1
   seeds is about 2.7 combined standard errors). The 48-seed runs share seeds 1 to 24 with the 24-seed ones, so they are
   not a separate check. The belly dome alone already adds some (3.02 and 1.96 over 48 seeds), and the quicker domes the
   rest: on the wide circle the gunboat still keeps station 220 off the player's side, so the same close turns count.
-  It is the owner's call, with the arena's shortfall, in `docs/backlog.md`.
+  With the arena's shortfall, it was the owner's call. Settled (Owner, 2026-11-26): keep as built.
 
 The rate sweep with the belly dome, over 48 seeds (belt close / arena close, then belt far / arena far):
 
@@ -382,8 +382,8 @@ The rate sweep with the belly dome, over 48 seeds (belt close / arena close, the
 Past 3 / 2.5 the gain stops until about 6 / 5. The arena's last hit needs near-instant domes, not a moderate raise.
 97% of the shots at 3 / 2.5 leave within 0.5° of the lead. The lost hits are the close-range shots, where the needed
 turn (the player's crossing, the hull's own turning, and the yaw near straight up or down) outruns the dome. Domes at
-6 / 5 would turn faster than point defense and push far-off hits clearly up, so they are not built. It is the owner's
-call, in `docs/backlog.md`.
+6 / 5 would turn faster than point defense and push far-off hits clearly up, so they are not built. Settled (Owner,
+2026-11-26): keep as built.
 
 Rulings:
 
