@@ -10,6 +10,7 @@ import { Vector3 } from 'three';
 import { forwardOf, rightOf } from './flight.js';
 import { hullPoint, shipHit, toLocal } from './boss.js';
 import { arriving } from './hyperspace.js';
+import { hostile } from './sides.js';
 import { BREAKUP_TIME, planBlasts, splitCapital, stepSections } from './capitalbreak.js';
 
 export { BREAKUP_BLASTS, BREAKUP_TIME } from './capitalbreak.js';
@@ -54,17 +55,17 @@ const armed = (cap) => cap.hullBar !== null && !arriving(cap);
 /** Whether `cap` fights on: armed, its bar not yet down. */
 const standing = (cap) => armed(cap) && cap.hullBar.hp > 0;
 
-/** Whether capitals `a` and `b` are at war: both fighting on, of different sides. */
-export const hostile = (a, b) => a !== b && standing(a) && standing(b) && a.side !== b.side;
+/** Whether capitals `a` and `b` are at war: both fighting on, of sides hostile to each other (see sides.js). */
+const atWar = (a, b) => a !== b && standing(a) && standing(b) && hostile(a.side, b.side);
 
 /** `cap`'s core in the world (its plan's `core`, in its own frame), into `out`. */
 export const coreOf = (cap, out) => hullPoint(cap, out.fromArray(cap.plan.core), out);
 
 /** The nearest capital of `capitals` hostile to `cap`, or null. */
-export function foeOf(cap, capitals) {
+function foeOf(cap, capitals) {
   let best = null, bestD = Infinity;
   for (const c of capitals) {
-    if (!hostile(cap, c)) continue;
+    if (!atWar(cap, c)) continue;
     const d = c.flight.position.distanceToSquared(cap.flight.position);
     if (d < bestD) { best = c; bestD = d; }
   }
@@ -72,7 +73,7 @@ export function foeOf(cap, capitals) {
 }
 
 /** Whether `cap`'s guns bear on `foe`: in range, and no further than GUN_ARC off its beam. */
-export function bears(cap, foe) {
+function bears(cap, foe) {
   _toward.copy(foe.flight.position).sub(cap.flight.position);
   const d = _toward.length();
   if (d > BROADSIDE_RANGE) return false;
