@@ -123,13 +123,13 @@ test('the Compact refit: +15% shield, −10% hull, energy weapons +5% (tuned aga
   assert.deepEqual(c.kinds, { energy: 1.05, kinetic: 1, explosive: 1 });
 });
 
-test('the Hegemony refit: +15% hull, −5% speed, kinetic and explosive weapons +10%', () => {
+test('the Hegemony refit: +10% hull, −5% speed, kinetic and explosive weapons +5% (tuned against the Compact from +15% and +10%)', () => {
   const plain = flying(null), h = flying('hegemony');
   assert.equal(h.side, 'hegemony');
-  close(h.hull, plain.hull * 1.15, 'hull');
+  close(h.hull, plain.hull * 1.1, 'hull');
   close(h.speed, plain.speed * 0.95, 'speed');
   close(h.shield, plain.shield, 'shield');
-  assert.deepEqual(h.kinds, { energy: 1, kinetic: 1.1, explosive: 1.1 });
+  assert.deepEqual(h.kinds, { energy: 1, kinetic: 1.05, explosive: 1.05 });
 });
 
 test('a refit stacks on every ship, its tracks and its perks (a Gunship with Ablative, on Plating 3)', () => {
@@ -158,8 +158,8 @@ test("the refit's weapons lean multiplies the player's own damage of its kinds, 
   close(boltOnDart(flying('compact'), 'energy'), 12.5 * 1.05, 'Compact energy');
   close(boltOnDart(flying('compact'), 'kinetic'), 10, 'Compact kinetic');
   close(boltOnDart(flying('hegemony'), 'energy'), 12.5, 'Hegemony energy');
-  close(boltOnDart(flying('hegemony'), 'kinetic'), 10 * 1.1, 'Hegemony kinetic');
-  close(boltOnDart(flying('hegemony'), 'explosive'), 7.5 * 1.1, 'Hegemony explosive');
+  close(boltOnDart(flying('hegemony'), 'kinetic'), 10 * 1.05, 'Hegemony kinetic');
+  close(boltOnDart(flying('hegemony'), 'explosive'), 7.5 * 1.05, 'Hegemony explosive');
   close(boltOnDart(flying('hegemony'), null), 10, 'untyped damage gets no lean');
 });
 
@@ -178,7 +178,7 @@ test("a structure takes the player's lean too: a Hegemony missile on a silo", ()
     return silo.hpMax - silo.hp;
   };
   close(strike(flying(null)), 60, 'unaligned: structure ×1.5');
-  close(strike(flying('hegemony')), 60 * 1.1, 'Hegemony');
+  close(strike(flying('hegemony')), 60 * 1.05, 'Hegemony');
   close(strike(flying('compact')), 60, 'Compact');
 });
 

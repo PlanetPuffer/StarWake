@@ -28,8 +28,11 @@ export const SIDES = Object.freeze({
     name: 'Corvane Hegemony', short: 'Hegemony',
     blurb: 'The old industrial empire of the shipyard worlds: graphite hulls, polished bronze, rich, proud and heavily armed.',
     fights: 'Rules by firepower: armoured hulls, kinetic and explosive weapons.',
-    refitLine: '+15% hull, −5% speed; kinetic and explosive weapons +10%.',
-    refit: [['hull', 'mul', 1.15], ['speed', 'mul', 0.95], ['kinds.kinetic', 'mul', 1.1], ['kinds.explosive', 'mul', 1.1]],
+    refitLine: '+10% hull, −5% speed; kinetic and explosive weapons +5%.',
+    // The design's starting point was +15% hull and +10% kinetic and explosive: measured on its own kinetic guns, that
+    // was worth about a tenth more than the Compact's refit on its pulse blasters (tests/curve.test.js), so both were
+    // cut to match it.
+    refit: [['hull', 'mul', 1.1], ['speed', 'mul', 0.95], ['kinds.kinetic', 'mul', 1.05], ['kinds.explosive', 'mul', 1.05]],
   },
 });
 

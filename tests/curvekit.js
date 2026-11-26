@@ -65,17 +65,17 @@ export const THREAT = Object.freeze({
 });
 
 /**
- * A Wayfarer with every level at `level` (the hull, engine and boost tracks, its Tractor, the pulse blasters and the
+ * A Wayfarer with every level at `level` (the hull, engine and boost tracks, its Tractor, its primary and the
  * standard shield) and its gun tracks (fire rate, range, damage) at `guns`, flying for `side` (null: none, the curve's
- * own pilots): its primary's damage kind and damage per second through its gun and its side's lean, and its effective
- * hull (hull plus shield).
+ * own pilots) with `primary` (the curve's own: the pulse blasters): its primary's damage kind and damage per second
+ * through its gun and its side's lean, and its effective hull (hull plus shield).
  */
-export function pilot(level, guns = 1, side = null) {
+export function pilot(level, guns = 1, side = null, primary = 'pulse') {
   const tracks = { hull: level, engines: level, boost: level, tractor: level, rate: guns, range: guns, damage: guns };
   const ship = shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side });
-  const shot = primaryShot(createPrimary('pulse', level), TUNING_DEFAULTS, null, ship);
+  const shot = primaryShot(createPrimary(primary, level), TUNING_DEFAULTS, null, ship);
   const shield = shieldFor({ id: 'standard', level }, TUNING_DEFAULTS).capacity * ship.shield;
-  const kind = kindOf('pulse');
+  const kind = kindOf(primary);
   return { kind, dps: (shot.damage * shot.pellets * ship.kinds[kind]) / shot.period, hull: TUNING_DEFAULTS.playerHull * ship.hull + shield };
 }
 export const STOCK = pilot(1);
