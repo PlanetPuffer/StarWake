@@ -73,7 +73,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
-  'railCharge', 'railLock', 'gearJam', 'spew',
+  'railCharge', 'railLock', 'gearJam', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -212,6 +212,7 @@ const RAID_STEP = 25;      // each stepped this much farther back for a clear sp
 const RAID_TRIES = 12;     // this many times at most
 const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
+const BLADE_LIVES = 4;    // a returning blade lives this many times its flight out (it is caught long before)
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const MAX_DEBRIS = 32;      // the pieces of debris every host holds and flings, at most, at once (see debris.js)
 const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
@@ -867,6 +868,10 @@ export function createSim({
     /** Ship `ship` spits a fan of `count` shrapnel bolts of `spec`'s numbers from `from` along `dir` now (see spew). */
     spew(ship, from, dir, spec, count) {
       spew(ship, from, dir, spec, count);
+    },
+    /** Ship `ship` throws a returning blade of `spec`'s numbers now (see throwBlade). */
+    throwBlade(ship, spec) {
+      throwBlade(ship, spec);
     },
     /** Ship `ship` does its one-off act `act` now, as its controls would ask for it (see ACTS). */
     act(ship, act) {
@@ -3358,6 +3363,51 @@ export function createSim({
     emit({ type: 'spew', id: ship.id, pos: from.clone(), dir: dir.clone(), count });
   }
 
+  /**
+   * A returning blade (`spec` is a role's `blade`: see the Ironmaw's spec, Reusable parts) leaves `ship`, its thrower,
+   * at `spec.speed` turned `spec.bend` off its line to what it aims at, away from its host's middle (to its own right
+   * with no host, or one dead ahead), and flies out `spec.reach`, its path turning back across the line by twice its
+   * bend, so it meets the line again as its flight out ends; then it turns for its thrower at `spec.turn` radians a
+   * second and is caught there (see flyBlade). It lives BLADE_LIVES times its flight out.
+   */
+  function throwBlade(ship, spec) {
+    const from = ship.flight.position, t = enemyAim(sim), out = spec.reach / spec.speed;
+    const line = _to.copy(t.position).sub(from);
+    if (line.lengthSq() < 1e-9) forwardOf(ship.flight.quaternion, line);
+    line.normalize();
+    const side = _w.copy(from).sub((ship.mount?.host ?? ship).flight.position);
+    side.addScaledVector(line, -side.dot(line));
+    if (side.lengthSq() < 1e-6) rightOf(ship.flight.quaternion, side).addScaledVector(line, -side.dot(line));
+    side.normalize();
+    const vel = _dir.copy(line).multiplyScalar(Math.cos(spec.bend)).addScaledVector(side, Math.sin(spec.bend)).multiplyScalar(spec.speed);
+    const thrown = sim.ordnance.spawn({
+      kind: 'blade', pos: from, vel, speed: spec.speed, damage: spec.damage * sim.difficulty.damage, fuse: spec.radius, life: out * BLADE_LIVES,
+      turnRate: spec.turn, target: ship, targetId: ship.id, owner: 'enemy', source: ship.id, out, curve: (2 * spec.bend) / out, axis: side.cross(line),
+    });
+    if (thrown) emit({ type: 'bladeThrow', id: ship.id, pos: from.clone(), dir: vel.clone().normalize() });
+  }
+
+  /**
+   * A blade a step on (see throwBlade): one that passes within its fuse (its radius) of the player hurts them its
+   * damage, once a throw; one on its way back that reaches its thrower (within its radius) is caught. Nothing stops it.
+   */
+  function flyBlade(o) {
+    if (o.damage > 0 && player.alive) {
+      const t = shipHit(player, o.prev, o.pos, o.fuse, HIT_SCALE);
+      if (t !== null) {
+        const at = o.prev.clone().lerp(o.pos, t);
+        emit({ type: 'bladeHit', id: o.source, pos: at.clone() });
+        hurt(player, o.damage, at, o.prev.clone().sub(player.flight.position).normalize(), null, null, o.source);
+        o.damage = 0; // spent
+      }
+    }
+    const home = o.target;
+    if (o.out > 0 || !home) return;
+    if (segmentSphereHit(o.prev, o.pos, home.flight.position, home.radius) === null) return;
+    emit({ type: 'bladeCaught', id: home.id, pos: o.pos.clone() });
+    sim.ordnance.kill(o);
+  }
+
   /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */
   function layEnemyMine(ship) {
     roomForMine('enemy', ENEMY_MINES);
@@ -3684,6 +3734,7 @@ export function createSim({
       if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },
     pulse: (ship) => emitWave(ship, ROLE_STATS[ship.role].wave),
+    throw: (ship) => throwBlade(ship, ROLE_STATS[ship.role].blade),
     spew: (ship) => { // a shrapnel spit from its maw at the player's lead, spending what it has chewed
       const spec = ROLE_STATS[ship.role].spew, t = enemyAim(sim), from = mawOf(ship, new Vector3());
       if (!leadTarget(from, t.position, _v.copy(t.velocity).sub(ship.flight.velocity), spec.speed, _to)) _to.copy(t.position);
@@ -4486,7 +4537,7 @@ export function createSim({
 
   function collideBolts() {
     _hostile.length = 0;
-    sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak') _hostile.push(o); });
+    sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak' && o.kind !== 'blade') _hostile.push(o); }); // a blade is steel: shots don't stop it
     _flung.length = 0;
     for (const p of debris.pieces) if (p.alive && p.mode === 'flung') _flung.push(p);
     sim.projectiles.forEachActive((b) => {
@@ -5272,6 +5323,7 @@ export function createSim({
   function collideOrdnance() {
     sim.ordnance.forEachActive((o) => {
       if (o.kind === 'egg') return; // an ovarch's egg drifts until it hatches or is shot
+      if (o.kind === 'blade') return flyBlade(o); // nothing stops a blade
       const stop = o.owner !== 'enemy' ? domeStop(o.prev, o.pos) : null; // your side's stops at a dome, yours and the wing's, as their bolts do
       if (o.kind === 'mine') {
         if (stop) { // it comes to rest on the dome
