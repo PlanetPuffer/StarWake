@@ -23,6 +23,8 @@ export const ROLE_RADIUS = {
   ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4],
   ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], // the biggest boss, twice the ringfort
   maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
+  reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
+  prism: [74, 82],
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
@@ -2034,6 +2036,86 @@ function clampDesign(r) {
   return { design: vice ? 'vice' : 'lattice', parts, engines: [], guns: [] };
 }
 
+/**
+ * A reflector (a mirror plate), its face (+Y) out from what it is mounted on, its width along X and its height along Z:
+ * a tall pane, twice as high as it is wide. A pale mirror on a dark backing, its top and bottom edges lit (a pane),
+ * or a mirror set in a frame with a light at each corner (framed). Its hit shape is one flat box round it, and its
+ * radius is its half-diagonal (its `reach`), so its mount's share sizes the mirror itself.
+ */
+function reflectorDesign(r) {
+  const framed = r.chance(0.5);
+  const W = PLATE_W, H = 2 * PLATE_W;
+  const parts = [part('backing', 'chamfer', [W * 0.92, 0.14, H * 0.92], [0, -0.08, 0], { material: 'dark' })];
+  if (framed) {
+    parts.push(part('mirror', 'box', [W * 0.9, 0.08, H * 0.9], [0, 0, 0], { material: 'accent' }));
+    parts.push(part('frame', 'chamfer', [0.16, 0.18, H], [W / 2 - 0.08, 0.02, 0], { mirror: true }));
+    for (const z of [-1, 1]) parts.push(part('frame', 'chamfer', [W, 0.18, 0.16], [0, 0.02, z * (H / 2 - 0.08)]));
+    for (const z of [-1, 1]) parts.push(spot(0.14, [W / 2 - 0.08, 0.12, z * (H / 2 - 0.08)], { mirror: true }));
+  } else {
+    parts.push(part('mirror', 'chamfer', [W, 0.1, H], [0, 0, 0], { material: 'accent' }));
+    for (const z of [-1, 1]) parts.push(part('edge', 'box', [W * 0.94, 0.03, 0.06], [0, 0.06, z * (H / 2 - 0.04)], { material: 'glow' }));
+  }
+  return { design: framed ? 'framed' : 'pane', parts, engines: [], guns: [], boxes: [[0, -0.02, 0, W / 2 + 0.02, 0.12, H / 2 + 0.02]], reach: Math.hypot(W / 2, H / 2) };
+}
+
+// ---------- the prism ----------
+
+const PLATE_W = 2;                   // a reflector's width in its own units (its height twice that)
+const PRISM_APOTHEM = Math.sqrt(3) / 2; // its hexagonal column's centre to a facet (its corners 1 out, a facet 1 wide)
+const PRISM_HALF = 1.2;              // its column's half height
+const PRISM_TOP = 1.4, PRISM_FOOT = 1.1; // the heights of its points above and below the column
+const PRISM_REACH = PRISM_HALF + PRISM_TOP; // its top point's tip, the farthest of it from its centre
+const PRISM_FACETS = [0, Math.PI / 3, -Math.PI / 3]; // its front facets: -Z, turned this far about its upright axis
+const PRISM_MIRROR = 0.85;           // a mirror plate covers this much of its facet's width (and, twice as tall, 71% of the column's height)
+const HEX = Math.PI / 6;             // a six-sided part turned this far about its axis has a facet facing -Z
+const hexPoint = (down) => [down ? -Math.PI / 2 : Math.PI / 2, 0, HEX]; // a six-sided cone stood up (or down), a facet to the front
+
+/** A point's hit shape: three stacked boxes, each inside the slab of the point it covers. */
+function pointBoxes(from, height, sign) {
+  return [0, 1, 2].map((k) => {
+    const ring = 1 - (k + 0.5) / 3, half = ring * 0.7; // its corner radius at the slab's middle, a square inside it
+    return [0, sign * (from + (height * (k + 0.5)) / 3), 0, half, height / 6, half];
+  });
+}
+
+/**
+ * A prism: a tall hexagonal crystal standing upright, drawn faceted, a six-sided point above and below its column, a
+ * glowing core band round its middle and a belt of crystal spurs: at the six edges below its middle (spurred), or a
+ * crown of three round its top point over its back facets (crowned). Its emitter (its lance's) is on its front facet, on its upright axis.
+ * Its mounts are three mirror plates, one at the middle of each front facet (-Z, and 60° to either side), facing out
+ * and turned (`spin`) so each stands up the column, sized (`size`) to cover PRISM_MIRROR of the facet's width. Its hit shape:
+ * its column as three boxes turned 0° and 60° either way (their union is the hexagon), and its points as stacked boxes.
+ */
+function prismDesign(r) {
+  const crowned = r.chance(0.5);
+  const parts = [
+    part('hull', 'cylinder', [2, 2, 2 * PRISM_HALF], [0, 0, 0], { sides: 6, rot: [-Math.PI / 2, 0, HEX] }),
+    part('hull', 'cone', [2, 2, PRISM_TOP], [0, PRISM_HALF + PRISM_TOP / 2, 0], { sides: 6, rot: hexPoint(false) }),
+    part('hull', 'cone', [2, 2, PRISM_FOOT], [0, -PRISM_HALF - PRISM_FOOT / 2, 0], { sides: 6, rot: hexPoint(true) }),
+    part('core', 'cylinder', [2.06, 2.06, 0.22], [0, 0, 0], { sides: 6, rot: [-Math.PI / 2, 0, HEX], material: 'glow' }),
+  ];
+  if (crowned) {
+    for (const a of [Math.PI, (2 * Math.PI) / 3]) { // round its top point's base, over its three back facets
+      parts.push(part('spur', 'cone', [0.3, 0.3, 0.9], [Math.sin(a) * 0.6, PRISM_HALF + 0.35, -Math.cos(a) * 0.6], { sides: 6, rot: [0, -a, 0], mirror: a !== Math.PI, material: 'dark' }));
+    }
+  } else {
+    for (const a of [Math.PI / 6, Math.PI / 2, (5 * Math.PI) / 6]) { // at its edges (its corners), under its mirrors
+      parts.push(part('spur', 'cone', [0.28, 0.28, 0.8], [Math.sin(a) * 1.15, -PRISM_HALF * 0.85, -Math.cos(a) * 1.15], { sides: 6, rot: [0, -a, 0], mirror: true, material: 'dark' }));
+    }
+  }
+  const plate = (PRISM_MIRROR / PLATE_W) * Math.hypot(PLATE_W / 2, PLATE_W) / PRISM_REACH; // a plate's radius, as a share of the prism's
+  const mounts = PRISM_FACETS.map((a) => {
+    const normal = [-Math.sin(a), 0, -Math.cos(a)];
+    return { kind: 'reflector', pos: normal.map((v) => v * PRISM_APOTHEM), normal, spin: a, size: plate };
+  });
+  const boxes = [
+    ...PRISM_FACETS.map((a) => [0, 0, 0, 0.5, PRISM_HALF, PRISM_APOTHEM, a]),
+    ...pointBoxes(PRISM_HALF, PRISM_TOP, 1),
+    ...pointBoxes(PRISM_HALF, PRISM_FOOT, -1),
+  ];
+  return { design: crowned ? 'crowned' : 'spurred', parts, engines: [], guns: [], boxes, mounts, emitter: [0, 0, -PRISM_APOTHEM], reach: PRISM_REACH };
+}
+
 /** A needlefin: a slim silver body, a tall dorsal fin and two swept side fins. (A shoal's fins draw instanced from it; see render/needlefins.js.) */
 function needlefinDesign(r) {
   const L = r.range(2.6, 3.0);
@@ -2221,6 +2303,7 @@ const DESIGNS = {
   ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
   ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign],
   maelstrom: [maelstromDesign], clamp: [clampDesign],
+  reflector: [reflectorDesign], prism: [prismDesign],
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
@@ -2228,8 +2311,8 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
 /**
  * A role's ship, scaled to its radius. A boss's plan also has `boxes` (its hit shape, [x, y, z, hx, hy, hz], and a yaw
  * about its upright axis when turned) and `mounts` (`{ kind, pos, normal }`: where its parts sit, and which way each
- * faces, with whatever else the mount carries; see createMount); a dreadnought's, `emitter`
- * (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
+ * faces, with whatever else the mount carries; see createMount); a dreadnought's or a prism's,
+ * `emitter` (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
  * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from); a plan with gun mounts, `pivots`
  * (see sim/pivots.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
  * taper). `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the

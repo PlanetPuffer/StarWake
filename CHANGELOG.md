@@ -222,6 +222,17 @@ All notable changes to Starwake are recorded here. The format follows
 - **Your lead follows the bend.** Near a gravity well, the lead pip and aim
   assist lead your shots round the pull, so the pip shows where to aim for a
   bent shot to land.
+- **A new boss: the Prism.** From sector 7 a towering crystal can come in as
+  the sector's boss. It hangs off you, turning its face to you, and three
+  mirror plates on its front facets send your bolts, pellets and slugs
+  straight back along their line, three quarters as strong. Hit its points,
+  the edges between its facets or its back, or crack the mirrors with
+  missiles and explosives. It charges a lance and splits it into a fan of
+  beams that sweeps round it: three beams, sweeping twice once it is hurt,
+  and five when it is nearly broken. Turn square to the beam's line and
+  hold, or boost. It has its own entry in the Encounters tab, and Shift+;
+  brings one in for testing.
+
 - **Ship mastery and perks.** Every ship now shows the mastery it has earned:
   1 for each sector it clears and 1 for each boss it downs, in a run you did
   not assist with the debug keys. Mastery already earned before this update

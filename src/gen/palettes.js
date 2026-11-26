@@ -31,6 +31,12 @@ const PALETTES = {
     { body: 0x47222a, accent: 0x8a4250, glow: 0x00c8a0, dark: 0x1e0d10 },  // blood red, teal
     { body: 0x23324a, accent: 0x4a6a9a, glow: 0x20d0d0, dark: 0x0d1420 },  // night blue, deep cyan
   ],
+  // A crystal's facets: purple (its body) and blue (its dark), its mirrors pale (its accent). Only bosses wear it, so
+  // its glow and rim are always its type's gold (see pickPalette): it carries none of its own.
+  crystal: [
+    { body: 0x5b3a9e, accent: 0xd6e4ff, dark: 0x2b4fa8 },  // amethyst, sapphire
+    { body: 0x47328f, accent: 0xcfdcff, dark: 0x3364c4 },  // indigo, cobalt
+  ],
 };
 
 const PLAYER_FINISH = { finish: 'worn', glare: 0.3 };
@@ -39,6 +45,7 @@ const FINISH = {
   ally: PLAYER_FINISH,
   raider: { finish: 'clean', glare: 0.55 },
   creature: { finish: 'flesh', glare: 0.4 },
+  crystal: { finish: 'clean', glare: 0.55 },
 };
 /** The finishes a rimmed hull can wear (every faction but yours): the view keeps a rimmed hull of each ready. */
 export const RIMMED_FINISHES = Object.freeze([...new Set(Object.entries(FINISH).filter(([f]) => f !== 'player').map(([, v]) => v.finish))]);
@@ -58,9 +65,15 @@ export const TYPE_COLORS = Object.freeze({
 // Each coloured type's group. A boss's parts wear the boss's palette; ground targets keep their own markers.
 const TYPE_GROUP = {
   dart: 'red', strafer: 'red', gunboat: 'red', rammer: 'amber', mimic: 'amber', sniper: 'violet',
-  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', leviathan: 'gold', ringfort: 'gold', maelstrom: 'gold', ovarch: 'gold', ironmaw: 'gold',
+  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', leviathan: 'gold', ringfort: 'gold', maelstrom: 'gold', ovarch: 'gold', ironmaw: 'gold', prism: 'gold',
   leech: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber', veilwing: 'amber', barbshell: 'red',
 };
+
+/** The roles of a faction of their own (a crystal's); every other role is a creature's or a raider's, as `creature` says. */
+const FACTIONS = Object.freeze({ prism: 'crystal' });
+
+/** The faction whose palettes `role` wears: its own, else a creature's (`creature` true) or a raider's. */
+export const factionOf = (role, creature) => FACTIONS[role] ?? (creature ? 'creature' : 'raider');
 
 /** The light colour `role` wears (one of TYPE_COLORS), or null for a role with none. */
 export const typeColor = (role) => (Object.hasOwn(TYPE_GROUP, role) ? TYPE_COLORS[TYPE_GROUP[role]] : null);

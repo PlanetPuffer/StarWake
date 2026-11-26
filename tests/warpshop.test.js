@@ -161,9 +161,9 @@ test("a few seeds' route cards, pinned, so a change to routeCards shows here and
     [449163200, 'wrecks', false, null, 'carrier', 'ambush'],
   ]);
   assert.deepEqual(cards(42, 5), [
-    [1906447511, 'nebula', true, 'ice', 'ringfort', null],
-    [2494309000, 'corona', true, 'desert', 'leviathan', null],
-    [1288484308, 'belt', false, null, 'leviathan', null],
+    [1906447511, 'nebula', true, 'ice', 'ovarch', null],
+    [2494309000, 'corona', true, 'desert', 'ringfort', null],
+    [1288484308, 'belt', false, null, 'ringfort', null],
   ]);
 });
 

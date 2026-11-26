@@ -14,7 +14,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, controls, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ dreadnought: 1, leviathan: 3, ringfort: 4, maelstrom: 5, ovarch: 6, ironmaw: 8 });
+export const FIGHT_SECTORS = Object.freeze({ dreadnought: 1, leviathan: 3, ringfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
@@ -41,6 +41,12 @@ function roundTheRing(sim, boss, out, ring = RINGS[boss.role] ?? RING, pull = RI
   outward.divideScalar(d);
   return out.crossVectors(RING_AXIS, outward).normalize().addScaledVector(outward, (ring - d) / pull).normalize();
 }
+
+/** The swept beams the boss's bodies carry (see beam.js): its own, and those of its parts that have one. */
+const beamsOf = (boss) => [boss, ...boss.parts].filter((s) => s.alive && s.ai?.beam).map((s) => s.ai.beam);
+
+/** The first of the boss's beams that is charging or sweeping, or null. */
+const chargingBeam = (boss) => beamsOf(boss).find((b) => b.mode !== 'idle') ?? null;
 
 /** An enemy missile homing on the player within FLARE_NEAR. */
 function missileClose(sim) {
@@ -195,8 +201,9 @@ const PILOTS = {
       if (boss.role === 'ironmaw') return aceOnIronmaw(sim, boss, mind);
       if (boss.role === 'maelstrom') return aceOnMaelstrom(sim, boss);
       const p = sim.player.flight, modules = [missileClose(sim)];
-      if (boss.role === 'dreadnought' && boss.ai.mode !== 'idle') {
-        const square = boss.ai.arcAxis.clone();
+      const beam = chargingBeam(boss);
+      if (beam) {
+        const square = beam.arcAxis.clone();
         if (square.dot(p.velocity) < 0) square.negate();
         return controls(sim, { aimDir: square, throttle: 1, boost: true, modules });
       }
@@ -271,11 +278,12 @@ function fight(role, phase, name, seed, setup = () => {}) {
   const d = sim.player.dmg, id = sim.player.id;
   d.hull = d.hullMax = DEEP;
   setup(sim, boss);
-  const tally = { taken: 0, hull: 0, horizon: 0, inside: 0, broken: 0, beam: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0, rails: 0, railed: 0 };
+  const tally = { taken: 0, hull: 0, horizon: 0, inside: 0, broken: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0, rails: 0, railed: 0 };
   const bySource = role === 'leviathan';
   if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
   const mind = {}; // the pilot's own, for this fight
-  let mode = null, pass = 0, burned = false, streamed = false;
+  const beams = new Map(); // each beam the boss's bodies carry, as it stood last step: { mode, pass, burned }
+  let streamed = false;
   for (let i = 0; i < Math.round(FIGHT_TIME / DT); i++) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * top);
     boss.phase = phase;
@@ -293,7 +301,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
         tally[`${s}Hits`]++;
       }
     }
-    let hits = 0, beam = 0, missiles = 0, landed = 0, splashes = 0, crossed = 0, railed = 0;
+    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, splashes = 0, crossed = 0, railed = 0;
     const rails = events.filter((ev) => ev.type === 'beam' && ev.heavy);
     const nips = [...nipped].filter(([e, run]) => e.ai.nipped !== run).length;
     for (const ev of events) {
@@ -309,14 +317,19 @@ function fight(role, phase, name, seed, setup = () => {}) {
       if (ev.type === 'acid' && ev.id === boss.id) { tally.streams++; streamed = false; }
     }
     if (role === 'ovarch' && boss.ai.burned && !streamed) { streamed = true; crossed = 1; }
-    const ai = boss.ai;
-    if (role === 'dreadnought' && ai.mode === 'sweep') {
-      if (mode !== 'sweep' || ai.pass !== pass) { burned = false; tally.passes++; } // a new pass
-      if (ai.burned && !burned) { burned = true; beam = 1; }
+    for (const b of beamsOf(boss)) {
+      const was = beams.get(b) ?? { mode: null, pass: 0, burned: 0 }, burned = b.burned.filter(Boolean).length;
+      if (b.mode === 'sweep') {
+        const fresh = was.mode !== 'sweep' || b.pass !== was.pass; // a new pass
+        if (fresh) tally.passes++;
+        const before = fresh ? 0 : was.burned;
+        beamHits += burned - before;
+        if (burned > 0 && before === 0) beam++;
+      }
+      beams.set(b, { mode: b.mode, pass: b.pass, burned });
     }
-    mode = ai.mode;
-    pass = ai.pass;
     tally.beam += beam;
+    tally.beamHits += beamHits;
     tally.missiles += missiles;
     tally.landed += landed;
     tally.splashed += splashes;
@@ -325,7 +338,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
     tally.railed += railed;
     tally.fins += nips;
     if (hits === 0) tally.cloud += taken;
-    tally.bolts += hits - beam - missiles - landed - splashes - crossed - nips - railed;
+    tally.bolts += hits - beamHits - missiles - landed - splashes - crossed - nips - railed;
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;

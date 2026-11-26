@@ -9,9 +9,10 @@
  * `hinged` on its lid, which swings about the ship's sideways axis through the plan's `hinge` (a barbshell's valve); one
  * that `swells` on its sac, which the view scales about the plan's `sac` (an ovarch's egg sac); one with a `pivot` (k)
  * turns with that gun mount of the plan's `pivots` (see sim/pivots.js) about its yaw, and, if it also `elevates`, its
- * pitch, sliding back with its kick as it fires (a mount's barrels).
+ * pitch, sliding back with its kick as it fires (a mount's barrels). A cylinder or cone with `sides` has that many
+ * flat faces round its axis (a crystal's facets) in place of a smooth round.
  */
-export const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null, seed = null, turns = false, hinged = false, swells = false, pivot = null, elevates = false } = {}) => {
+export const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null, seed = null, turns = false, hinged = false, swells = false, pivot = null, elevates = false, sides = null } = {}) => {
   const p = { kind, shape, size, pos, rot, mirror, material };
   if (taper) p.taper = taper;
   if (turns) p.turns = true;
@@ -21,6 +22,7 @@ export const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, 
   if (elevates) p.elevates = true;
   if (outline) p.outline = outline;
   if (seed !== null) p.seed = seed;
+  if (sides !== null) p.sides = sides;
   return p;
 };
 

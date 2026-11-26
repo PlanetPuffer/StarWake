@@ -11,23 +11,28 @@ import { segmentSphereHit } from './collision.js';
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
 export const GUARD_TEAR = 0.12;    // a guard destroyed tears this share of its boss's maximum hull off it
 export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many of its fighters fly
-export const BEAM_CHARGE = 2;      // a dreadnought charges its beam this long, its line showing…
-export const BEAM_SWEEP = 3;       // …then the beam swings across its arc (its phase's `arc` wide) in this long…
-export const BEAM_TRACK = 52;      // …the arc's centre, from the charge on, turning after the player no faster than this across the line
-export const BEAM_RANGE = 1100;    // the beam reaches this far (it charges only at a player inside it)
-export const BEAM_DAMAGE = 45;     // a pass that touches the player hurts this much once (times the sector's damage scale)
-export const BEAM_WIDTH = 6.4;     // inside this of the beam's line (its muzzle's width)
+/**
+ * The swept beams (see beam.js) by the role that carries one: seconds it charges and sweeps a pass, how fast its arc's
+ * centre turns after the player (a speed across the line), how far it reaches (it charges only at a player inside it),
+ * what a pass that touches the player hurts (times the sector's damage scale; each beam of a fan once), how near its
+ * line counts, and the angle between the beams of a fan (its pattern's `split` of them).
+ */
+export const BEAMS = Object.freeze({
+  dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
+  prism: Object.freeze({ charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
+});
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
- * from the player. The carrier's: seconds between a bay's launches. The dreadnought's: seconds between sweeps, passes
- * per sweep, the arc's width (radians) and seconds between missile salvos (Infinity: none). The leviathan's: seconds
+ * from the player. The carrier's: seconds between a bay's launches. The dreadnought's: its beam's pattern (seconds
+ * between sweeps, passes per sweep, the arc's width in radians and the beams in its fan, `split`) and seconds between missile salvos (Infinity: none). The leviathan's: seconds
  * between charges, the spores its tail sheds as one starts, seconds between its spits, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
  * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);
  * its range is how far off it lets the player be before it drifts after them. The ovarch's: seconds between the
  * shoals it births, between its clutches of eggs, between its sprays of acid (Infinity: none) and between its acid
  * lobs, and the part it
- * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The Ironmaw's: seconds its
+ * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: its lance's
+ * pattern, as the dreadnought's beam's; its range is how far off it hangs. The Ironmaw's: seconds its
  * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying; its
  * range is how far off it closes to. The maelstrom's: seconds between its well's surges (its `period`, see wells.js);
  * its range is how far off it lets the player be before it drifts after them.
@@ -39,9 +44,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, launch: 4, fire: 0.5, range: 325 }),
   ]),
   dreadnought: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, salvo: Infinity, fire: 1, range: 510 }),
-    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, salvo: 15, fire: 0.7, range: 510 }),
-    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, salvo: 12, fire: 0.5, range: 390 }),
+    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 1, range: 510 }),
+    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15, fire: 0.7, range: 510 }),
+    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: 12, fire: 0.5, range: 390 }),
   ]),
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),
@@ -52,6 +57,11 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 1, spin: (10 * Math.PI) / 180, sow: Infinity, fire: 1, range: 500 }),
     Object.freeze({ at: 0.6, spin: (18 * Math.PI) / 180, sow: Infinity, fire: 0.7, range: 500 }),
     Object.freeze({ at: 0.3, spin: 0, sow: 8, fire: 0.5, range: 500 }),
+  ]),
+  prism: Object.freeze([
+    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (200 * Math.PI) / 180, split: 3, fire: 1, range: 420 }),
+    Object.freeze({ at: 0.6, cooldown: 5, passes: 2, arc: (240 * Math.PI) / 180, split: 3, fire: 1, range: 400 }),
+    Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380 }),
   ]),
   ironmaw: Object.freeze([
     Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, fire: 1, range: 380 }),
@@ -69,7 +79,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, period: 7, fire: 0.5, range: 600 }),
   ]),
 });
-const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, clamp: 0.4 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, clamp: 0.4, reflector: 0.05 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -114,7 +124,7 @@ export function hullPoint(ship, local, out) {
   return out.copy(local).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 }
 
-/** A dreadnought's beam emitter (its plan's `emitter`) in the world (into `out`). */
+/** A ship's beam emitter (its plan's `emitter`: a dreadnought's, a prism's) in the world (into `out`). */
 export const emitterOf = (ship, out) => hullPoint(ship, out.fromArray(ship.plan.emitter), out);
 
 /** A world point in the ship's own frame (into `out`). */
@@ -183,11 +193,11 @@ export function boxContact(ship, box, p, normal) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland', 'capacitor', 'clamp']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
- * a ring's (its axis), a pylon's, a plate's, a gland's or a clamp's top (+Y), or a hangar bay's, a vent's or a battery's face
+ * a ring's (its axis), a pylon's, a plate's, a gland's, a clamp's or a reflector's top (+Y), or a hangar bay's, a vent's or a battery's face
  * (-Z), to face along the normal. A node rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
  * (`coil`) lies `dist` back along the host's trail. A ring is turned `spin` about its axis past its rest, and the
  * world turns it on by its host's phase in the way of `turn` (1 or -1; 0 holds it). A turret fires at a player

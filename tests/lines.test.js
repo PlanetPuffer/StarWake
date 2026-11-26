@@ -4,7 +4,7 @@ import { Group, Vector3, Color } from 'three';
 import { createLines, raiderLines } from '../src/render/lines.js';
 import { createSim } from '../src/sim/world.js';
 import { gunPoint } from '../src/sim/pivots.js';
-import { BEAM_WIDTH } from '../src/sim/boss.js';
+import { BEAMS } from '../src/sim/boss.js';
 
 test('the lines pool draws what it is given up to its size, its colour buffer there from the start', () => {
   const scene = new Group();
@@ -76,31 +76,39 @@ test("a dreadnought draws a thin charge line, then a wide beam round a core whil
 
   raiderLines(sink, sim, poseOf, 0);
   assert.equal(drawn.length, 0, 'nothing while idle');
-  boss.ai.mode = 'charge';
-  boss.ai.charge = 0.5;
-  boss.ai.aim.set(0, 0, 1);
-  boss.ai.reach = 300;
+  const beam = boss.ai.beam;
+  Object.assign(beam, { mode: 'charge', charge: 0.5, split: 1, aims: [new Vector3(0, 0, 1)], reach: [300], burned: [false] });
   raiderLines(sink, sim, poseOf, 0);
   assert.equal(drawn.length, 1);
   assert.ok(drawn[0].from.distanceTo(emitter) < 1e-6, 'from the emitter');
   assert.ok(Math.abs(drawn[0].from.distanceTo(drawn[0].to) - 300) < 1e-6, 'to its reach');
   drawn.length = 0;
-  boss.ai.mode = 'sweep';
+  beam.mode = 'sweep';
   raiderLines(sink, sim, poseOf, 0);
   assert.equal(drawn.length, 2, 'a glow and a core');
   assert.ok(Math.min(...drawn.map((l) => l.width)) > 0.25 * 2, 'both wider than the charge line');
+  drawn.length = 0;
+  Object.assign(beam, { split: 3, aims: [new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(-1, 0, 0)], reach: [300, 120, 300], burned: [false, false, false] });
+  raiderLines(sink, sim, poseOf, 0);
+  assert.equal(drawn.length, 6, 'a glow and a core for each beam of a fan');
+  assert.ok(Math.abs(drawn[2].from.distanceTo(drawn[2].to) - 120) < 1e-6, 'each to its own reach');
 });
 
-test("the dreadnought's beam is drawn 4.8 across round a 1.3 core, inside its 6.4 reach; a beam tower's keeps its own 1.8 and 0.48", () => {
-  assert.equal(BEAM_WIDTH, 6.4);
-  const sim = createSim({ seed: 5 });
-  const boss = sim.spawnBoss(new Vector3(0, 0, -400), 'dreadnought');
-  Object.assign(boss.ai, { mode: 'sweep', reach: 300 });
-  boss.ai.aim.set(0, 0, 1);
-  const widths = [];
-  raiderLines({ add: (from, to, color, width) => widths.push(width) }, sim, (ship) => ship.flight, 0);
-  assert.deepEqual(widths, [4.8, 1.3]);
-  assert.ok(widths[0] < BEAM_WIDTH, 'its glow inside where it hurts');
+test("a swept beam is drawn at shares of its own width: the dreadnought's 4.8 across round a 1.3 core inside its 6.4, the prism's each 6 round 1.625 inside its 8; a beam tower's keeps its own 1.8 and 0.48", () => {
+  const drawn = (role) => {
+    const sim = createSim({ seed: 5 });
+    const boss = sim.spawnBoss(new Vector3(0, 0, -400), role);
+    const beam = boss.ai.beam;
+    Object.assign(beam, { mode: 'sweep', split: 1, aims: [new Vector3(0, 0, 1)], reach: [300], burned: [false] });
+    const widths = [];
+    raiderLines({ add: (from, to, color, width) => widths.push(width) }, sim, (ship) => ship.flight, 0);
+    return widths.map((w) => Math.round(w * 1000) / 1000);
+  };
+  assert.equal(BEAMS.dreadnought.width, 6.4);
+  assert.deepEqual(drawn('dreadnought'), [4.8, 1.3]);
+  assert.equal(BEAMS.prism.width, 8);
+  assert.deepEqual(drawn('prism'), [6, 1.625]);
+  assert.ok(drawn('prism')[0] < BEAMS.prism.width, 'its glow inside where it hurts');
   const ground = createSim({ seed: 3, surface: { biome: 'ice' } });
   let x = 0;
   while (ground.terrain.liquidAt(x, 0)) x += 25;

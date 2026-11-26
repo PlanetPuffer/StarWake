@@ -3,12 +3,13 @@
 // sow mines across your path, Missile frigates keep their distance and launch missiles, Shield drones shelter
 // their allies, Gunboats sit beside you and fire their turrets. The bosses circle you while their parts fight
 // (turrets fire at you from their side of the hull): a carrier's hangar bays launch fighters, and a dreadnought
-// sweeps a beam across you; an ovarch hangs off you, its maw to you, birthing its brood. The creatures: Leeches fly
+// sweeps a beam across you; an ovarch hangs off you, its maw to you, birthing its brood; a prism hangs off you, its
+// mirrors to you, sweeping a fan of beams. The creatures: Leeches fly
 // at you to latch on, Spore jellies drift near and pulse, Spores home in, and Mimic rocks sit still until they wake,
 // then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
 // sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `act` (a role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a
-// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike` and `spit`, a
+// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's or a prism's `charge`, a leviathan's `strike` and `spit`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
@@ -17,9 +18,8 @@ import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
-import {
-  BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, phaseOf,
-} from './boss.js';
+import { BEAMS, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
+import { chargeBeam, createBeam, stepBeam } from './beam.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -129,6 +129,14 @@ export const ROLE_STATS = {
   },
   clamp: { class: 'armoured', big: true, hull: 150, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   gland: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  // The prism: a crystal that hangs off the player, its face to them, mirror plates on its front facets, firing a
+  // lance it splits into a fan of beams.
+  prism: {
+    class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 0, accel: 8, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
+  },
+  // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
+  reflector: { class: 'armoured', big: true, hull: 180, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.75, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
   // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
@@ -1000,12 +1008,9 @@ function strike(ship, sim) {
 }
 
 /**
- * A dreadnought circles like a carrier and sweeps its beam. Idle for its phase's cooldown, it charges at a visible
- * player inside BEAM_RANGE of its emitter (`act: 'charge'` as it starts): an arc its phase's `arc` wide is set round
- * a random axis at right angles to the line to the player, centred on them, and its aim sits at the arc's start for
- * BEAM_CHARGE. Then the beam sweeps across the arc in BEAM_SWEEP, and back again for each further pass of its phase.
- * From the charge's start to the last pass's end the arc's centre tracks the player (see trackBeam). The world
- * traces and fires the beam along `ai.aim` (`ai.burned`: this pass has hurt the player).
+ * A dreadnought circles like a carrier and sweeps its beam (see lance), in its phase's pattern: idle for its `cooldown`,
+ * it charges at a visible player in reach (`act: 'charge'` as it starts), then sweeps its `arc` `passes` times, the
+ * arc tracking the player throughout. The world traces and fires the beam (see beam.js).
  * In a phase that launches salvos (its `salvo` finite) it launches one (`act: 'launch'`, a missile from each of its
  * plan's tubes) every `salvo` seconds, the first SALVO_FIRST into the phase, at a visible player within SALVO_REACH;
  * otherwise the next waits ready. One that comes due as a charge starts goes the step after.
@@ -1013,84 +1018,32 @@ function strike(ship, sim) {
 function dreadnought(ship, sim, dt) {
   const ai = ship.ai, c = circle(ship, sim), phase = phaseOf(ship), salvos = Number.isFinite(phase.salvo);
   if (salvos) ai.salvo -= dt;
-  if (sweepBeam(ship, sim, dt)) return { ...c, act: 'charge' };
+  if (lance(ship, sim, dt, phase)) return { ...c, act: 'charge' };
   if (!salvos || ai.salvo > 0 || !visible(sim, ship) || ship.flight.position.distanceTo(target(sim).position) > SALVO_REACH) return c;
   ai.salvo = phase.salvo;
   return { ...c, act: 'launch' };
 }
 
-/** A dreadnought's beam, a step on (see dreadnought): true as a charge starts. */
-function sweepBeam(ship, sim, dt) {
-  const ai = ship.ai;
-  if (ai.mode === 'idle') {
-    ai.timer -= dt;
-    if (ai.timer > 0 || !visible(sim, ship)) return false;
-    _rel.copy(sim.player.flight.position).sub(emitterOf(ship, _aim));
+/**
+ * A ship's beam (`ai.beam`, see beam.js; its numbers BEAMS[role]), a step on, in `pattern` (a boss's phase): idle, it
+ * rests; rested, it charges at a visible player inside its range of the emitter, centred on them; charging and
+ * sweeping, its arc's centre tracks where the enemies see the player. True as a charge starts.
+ */
+function lance(ship, sim, dt, pattern) {
+  const beam = ship.ai.beam, spec = BEAMS[ship.role], from = emitterOf(ship, _aim);
+  if (beam.mode === 'idle') {
+    beam.timer -= dt;
+    if (beam.timer > 0 || !visible(sim, ship)) return false;
+    _rel.copy(sim.player.flight.position).sub(from);
     const d = _rel.length();
-    if (d > BEAM_RANGE || d < 1e-6) return false;
-    ai.center.copy(_rel).divideScalar(d);
-    squareAxis(ai, sim);
-    ai.arc = phaseOf(ship).arc;
-    ai.mode = 'charge';
-    ai.charge = 0;
-    ai.pass = 1;
-    ai.sweep = 0;
-    aimAcross(ship, -0.5);
+    if (d > spec.range || d < 1e-6) return false;
+    chargeBeam(beam, spec, pattern, _rel.divideScalar(d), (out) => randomUnit(sim.rng, out));
     return true;
   }
-  trackBeam(ship, sim, dt);
-  if (ai.mode === 'charge') {
-    aimAcross(ship, -0.5);
-    ai.charge = Math.min(1, ai.charge + dt / BEAM_CHARGE);
-    if (ai.charge >= 1) {
-      ai.mode = 'sweep';
-      ai.burned = false;
-    }
-    return false;
-  }
-  if (ai.sweep >= 1) {
-    if (ai.pass >= phaseOf(ship).passes) {
-      ai.mode = 'idle';
-      ai.timer = phaseOf(ship).cooldown;
-      return false;
-    }
-    ai.pass++;
-    ai.sweep = 0;
-    ai.burned = false;
-  }
-  ai.sweep = Math.min(1, ai.sweep + dt / BEAM_SWEEP);
-  aimAcross(ship, ai.pass % 2 === 1 ? ai.sweep - 0.5 : 0.5 - ai.sweep);
-  return false;
-}
-
-/** Aim a dreadnought's beam `u` (-0.5 to 0.5) of the way across its arc (`ai.arc`, its phase's as the charge started). */
-const aimAcross = (ship, u) => ship.ai.aim.copy(ship.ai.center).applyAxisAngle(ship.ai.arcAxis, u * ship.ai.arc);
-
-/** Make a dreadnought's arc axis square to its centre again: a random one when it has come to lie along it. */
-function squareAxis(ai, sim) {
-  ai.arcAxis.addScaledVector(ai.center, -ai.arcAxis.dot(ai.center));
-  while (ai.arcAxis.lengthSq() < 1e-6) ai.arcAxis.crossVectors(ai.center, randomUnit(sim.rng, _aim));
-  ai.arcAxis.normalize();
-}
-
-/**
- * A dreadnought's arc follows the player: its centre turns toward their direction from the emitter by at most
- * BEAM_TRACK / d radians a second (`d` their distance), so a player crossing its line faster than BEAM_TRACK gets
- * away and one drifting slower does not. Its axis is then made square to the new centre again.
- */
-function trackBeam(ship, sim, dt) {
-  const ai = ship.ai;
-  _rel.copy(target(sim).position).sub(emitterOf(ship, _aim));
+  _rel.copy(target(sim).position).sub(from);
   const d = _rel.length();
-  if (d < 1e-6) return;
-  _rel.divideScalar(d);
-  const angle = ai.center.angleTo(_rel);
-  if (angle > 1e-9) {
-    _b.crossVectors(ai.center, _rel);
-    if (_b.lengthSq() < 1e-12) _b.copy(ai.arcAxis); // straight behind it: turn about the arc's own axis
-    ai.center.applyAxisAngle(_b.normalize(), Math.min(angle, (BEAM_TRACK / d) * dt)).normalize();
-  }
-  squareAxis(ai, sim);
+  stepBeam(beam, spec, pattern, d < 1e-6 ? null : _rel.divideScalar(d), d, dt, (out) => randomUnit(sim.rng, out));
+  return false;
 }
 
 /**
@@ -1286,16 +1239,7 @@ function ovarch(ship, sim, dt) {
   const spraying = ai.stream > 0 || (sprays && ai.spray < ACID_TELL);
   const lobs = !spraying && visible(sim, ship) && gunPoint(ship, 0, _c).distanceTo(t.position) <= ACID_LOB.reach;
   ai.lob = lobs ? ai.lob - dt : Math.max(ai.lob - dt, ACID_LOB.tell);
-  let c;
-  if (spraying) c = { ...HOLD, throttle: throttleFor(f, params, 0) };
-  else {
-    _a.copy(t.position).sub(f.position);
-    const d = _a.length();
-    _a.normalize();
-    c = d > phase.range
-      ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a, -phase.range), params, 0.5)
-      : { ...steer(ship, sim, _a, 0), throttle: throttleFor(f, params, 0), boost: false, fire: false };
-  }
+  const c = spraying ? { ...HOLD, throttle: throttleFor(f, params, 0) } : hangOff(ship, sim, phase.range, params);
   if (sprays && ai.spray <= 0) {
     ai.spray = phase.spray;
     ai.stream = ACID_STREAM.time;
@@ -1370,6 +1314,26 @@ function pulser(ship, sim, dt) {
   if (d < 1e-6) _a.set(0, 0, 1);
   const c = ship.mount.free ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a.normalize(), PULSER_STAND), stats.flight) : HOLD;
   return pulseClock(ship.ai, stats.pulse, visible(sim, ship) && d <= stats.wave.max, dt) ? { ...c, act: 'pulse' } : c;
+}
+
+/**
+ * A boss that hangs off the player `range` away (an ovarch, a prism), flying on `params`: beyond it, it closes, its
+ * nose on them; inside it, it slows to a stop and turns its nose onto them at its turn rates.
+ */
+function hangOff(ship, sim, range, params) {
+  const f = ship.flight, t = target(sim);
+  _a.copy(t.position).sub(f.position);
+  const d = _a.length();
+  _a.normalize();
+  return d > range
+    ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a, -range), params, 0.5)
+    : { ...steer(ship, sim, _a, 0), throttle: throttleFor(f, params, 0), boost: false, fire: false };
+}
+
+/** A prism hangs off the player at its phase's range, its face (its nose) to them, and fires its lance (see lance). */
+function prism(ship, sim, dt) {
+  const phase = phaseOf(ship), c = hangOff(ship, sim, phase.range, ROLE_STATS.prism.flight);
+  return lance(ship, sim, dt, phase) ? { ...c, act: 'charge' } : c;
 }
 
 /** A flak gun turns its mount after the player above it, and fires once its barrel is on them. */
@@ -1797,8 +1761,7 @@ function roleState(role, rng) {
   if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()) };
   if (role === 'dreadnought') {
     return {
-      axis: randomUnit(rng, new Vector3()), mode: 'idle', timer: rng.range(3, 5), salvo: SALVO_FIRST, charge: 0, sweep: 0, pass: 0, arc: 0, burned: false, reach: 0,
-      center: new Vector3(0, 0, -1), arcAxis: new Vector3(0, 1, 0), aim: new Vector3(0, 0, -1),
+      axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST,
     };
   }
   if (role === 'leviathan') {
@@ -1817,6 +1780,7 @@ function roleState(role, rng) {
       stream: 0, start: new Vector3(0, 0, -1), sweep: new Vector3(0, 1, 0), line: new Vector3(0, 0, -1), reach: 0, burned: false, // its stream (see the world's startStream)
     };
   }
+  if (role === 'prism') return { beam: createBeam(rng.range(3, 5)) };
   if (role === 'turret' || role === 'flak') return {};
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
@@ -1844,6 +1808,7 @@ const BEHAVIOURS = {
   ovarch, plate: () => HOLD, gland: () => HOLD,
   ironmaw, capacitor: () => HOLD, pulser,
   maelstrom, clamp: () => HOLD,
+  prism, reflector: () => HOLD,
   leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,

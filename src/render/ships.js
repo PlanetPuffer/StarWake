@@ -144,8 +144,8 @@ function shapeGeometry(part) {
   switch (part.shape) {
     case 'box': return new THREE.BoxGeometry(w, h, d);
     case 'chamfer': return new RoundedBoxGeometry(w, h, d, 1, Math.min(0.12, Math.min(w, h, d) * 0.2));
-    case 'cone': return new THREE.ConeGeometry(0.5, 1, 14).rotateX(-Math.PI / 2).scale(w, h, d);
-    case 'cylinder': return new THREE.CylinderGeometry(0.5, 0.5, 1, 14).rotateX(Math.PI / 2).scale(w, h, d);
+    case 'cone': return new THREE.ConeGeometry(0.5, 1, part.sides ?? 14).rotateX(-Math.PI / 2).scale(w, h, d);
+    case 'cylinder': return new THREE.CylinderGeometry(0.5, 0.5, 1, part.sides ?? 14).rotateX(Math.PI / 2).scale(w, h, d);
     case 'sphere': return new THREE.SphereGeometry(0.5, 18, 12).scale(w, h, d);
     case 'ring': {
       const tube = d / 2, big = w > 1.5; // gun and engine bands are small on screen: fewer segments
@@ -229,13 +229,17 @@ const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
 const _one = new THREE.Vector3(1, 1, 1);
 
-/** One part placed in ship space: non-indexed, with position, normal and uv; and its mirror image if it has one. */
+/**
+ * One part placed in ship space: non-indexed, with position, normal and uv (flat normals for a part with `sides`); and its
+ * mirror image if it has one.
+ */
 export function partGeometries(part) {
   const out = [];
   for (const mirrored of part.mirror ? [false, true] : [false]) {
     let g = shapeGeometry(part);
     if (part.taper) taperGeometry(g, part.size[2], part.taper);
     if (g.index !== null) g = g.toNonIndexed();
+    if (part.sides) g.computeVertexNormals(); // non-indexed: each face its own normal, so its facets read flat
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
     if (mirrored) reflectX(g);
     const [rx, ry, rz] = part.rot;
