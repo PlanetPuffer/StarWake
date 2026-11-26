@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { POINTS } from '../src/sim/world.js';
+import { ARRIVE_TIME, BOSS_DELAY, BREATHER, POINTS, createSim } from '../src/sim/world.js';
 import { BEAMS, BOSS_PHASES, SHARD_LANCE, bodily } from '../src/sim/boss.js';
 import { ROLE_STATS, targetable } from '../src/sim/ai.js';
 import { bossBar } from '../src/ui/hud.js';
@@ -287,4 +287,57 @@ test('its shards are built from its look: the same shards each time it shatters'
   };
   const [a, again] = designs(5);
   assert.deepEqual(again, a, 'the same shards again');
+});
+
+test("a part of its boss's that is not one of its shards stays out of them: not pooled, not in their mean, not fused away", () => {
+  const { sim, boss, hold } = shatterArena();
+  shatter(sim, boss, hold);
+  const other = sim.spawnEnemy('strafer', boss.flight.position.clone().add(new Vector3(2000, 0, 0)));
+  other.mount = { host: boss, free: true }; // as a launched part flies, alongside the shards
+  boss.parts.push(other);
+  for (const s of shardsOf(boss)) s.dmg.hull = 100;
+  bolt(sim, shardsOf(boss)[0], 10);
+  fly(sim, hold, 0.3);
+  const shards = shardsOf(boss);
+  assert.ok(near(boss.dmg.hull, shards.reduce((sum, s) => sum + s.dmg.hull, 0)), 'the bar pools its shards alone');
+  assert.ok(boss.flight.position.distanceTo(other.flight.position) > 1000, 'it is at its shards, not drawn toward the other');
+  other.flight.position.copy(boss.flight.position).add(new Vector3(2000, 0, 0));
+  fly(sim, hold, 120, () => !boss.split);
+  assert.equal(boss.split, null, 'it fused without waiting on the other');
+  assert.equal(other.alive, true, 'the other is not fused away');
+});
+
+// ---------- the sector ----------
+
+/** A run of sector 7 planned with a prism, its waves skipped, up to the prism's arrival (invincible). */
+function stageSim(seed = 3) {
+  const sim = createSim({ seed, environment: 'belt', sector: { number: 7, boss: 'prism' } });
+  sim.invincible = true;
+  const step = () => { sim.step(DT, controls(sim)); sim.drainEvents(); };
+  for (let w = 0; w < sim.waveTotal; w++) {
+    for (let i = 0; i < Math.round(((w === 0 ? ARRIVE_TIME : BREATHER) + 0.1) / DT); i++) step();
+    sim.skipWave();
+    step();
+  }
+  for (let i = 0; i < Math.round((BOSS_DELAY + 0.1) / DT); i++) step();
+  return sim;
+}
+
+test('in a sector planned with it, its last shard destroyed clears the sector and scores it', () => {
+  const sim = stageSim();
+  const boss = sim.boss;
+  assert.equal(boss?.role, 'prism');
+  for (let i = 0; i < 600 && boss.arrival > 0; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  boss.dmg.hull = 0.29 * boss.dmg.hullMax;
+  sim.updateBossPhase();
+  for (let i = 0; i < 10 && !boss.split; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.ok(boss.split, 'it shattered');
+  const score = sim.score, ev = [];
+  for (const s of shardsOf(boss)) bolt(sim, s, 1e6);
+  for (let i = 0; i < 20; i++) { sim.step(DT, controls(sim)); ev.push(...sim.drainEvents()); }
+  assert.equal(boss.alive, false);
+  assert.equal(sim.boss, null);
+  assert.deepEqual(ofType(ev, 'sectorClear').map((e) => e.role), ['prism']);
+  assert.equal(sim.defeated.prism, 1);
+  assert.ok(sim.score - score >= POINTS.prism + 3 * POINTS.shard, 'it and its shards scored');
 });

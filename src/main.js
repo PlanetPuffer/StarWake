@@ -234,7 +234,10 @@ function route(ev) {
       audio.explosion(2, falloff(ev.pos));
       break;
     case 'shardsFusing': hud.message('SHARDS FUSING', 2); break;
-    case 'bossFuse': hud.message(`${BOSS_NAMES[ev.role]} FUSED`, 2); break;
+    case 'bossFuse':
+      hud.message(`${BOSS_NAMES[ev.role]} FUSED`, 2);
+      audio.arrival(1); // as a boss jumping in is heard
+      break;
     case 'railLock': audio.lockTone(); break;
     case 'wellSurge': audio.lockTone(); break; // a maelstrom's pull starts to surge (its tell)
     case 'debrisFling': audio.droneLaunch(); break; // a piece of its debris leaves its orbit

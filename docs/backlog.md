@@ -395,3 +395,18 @@ it), and add new deferred findings here in the PR that defers them.
   pass with it after `collideBolts` too.
 - On the harness the strafer loses no hull in phase 1 (a fling every 6 s at damage 22 is soaked by the shield);
   the debris only bites from phase 2. Watch whether phase 1 reads as a threat on the bench.
+
+## The Prism, PR 2 (shatter and fuse)
+
+- `freeEnemies` (world.js) counts `sim.enemies`, which a split boss has left, so a shatter frees a slot: a pack called
+  while it is split can fill it, and the fuse then puts the field one over `MAX_ENEMIES`. Count a split boss as one
+  flier there.
+- The shatter is reusable in data, but these hold only for a boss like the Prism (the spec's "Limits, as built"):
+  its phase does not move on while split (a shard's hit asks no `updatePhase`); `rebuildSockets` still runs while
+  split; guard parts broken off at the shatter tear its hull (`tearHull`); its wells and zones are off while split;
+  a breach or stun on its ship waits for the fuse; `count` past `MOST_FREE_PARTS` outruns the HUD's free-part arrows.
+- Fused shards stay in `boss.parts`, dead: three more each cycle, which `fightkit`'s `tally.broken` counts. Drop
+  them at the fuse.
+- `ROLE_STATS.shard.hull` (170) is never read: a shard's hull is its share of its boss's.
+- `prismDesign`'s doc line (shipplan.js) runs to about 150 columns and repeats the hit shape that `crystal()`'s now
+  describes; `LANCE_STAGGER`'s comment (world.js) is a column off its neighbours'.

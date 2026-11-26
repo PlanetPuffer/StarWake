@@ -153,7 +153,8 @@ Each is data on whoever carries it; the Prism is the first to carry all three.
 - **The pure part** (`src/sim/shatter.js`): `shardSpots(count, spread)` (where the shards break off, in the boss's
   frame: round its upright axis, evenly), `pooledHull(shards)` (their summed hull), `fusedHull(pooled, rule, max, top)`
   (the hull it fuses to), `fuseReady(split, shards, meet)`.
-- **The state:** `boss.split`, null while whole; split, `{ timer, fusing }`. `boss.whole`, seconds until it may split
+- **The state:** `boss.split`, null while whole; split, `{ timer, fusing }` (as built, `{ timer, fusing, shards }`:
+  the shards it shattered into, so a part of its own that is not one of them is never pooled, averaged or fused). `boss.whole`, seconds until it may split
   again while whole.
 - **The world** (`stepSplit` each step, `shatterBoss(boss, rule)`, `fuseBoss(boss, rule, shards)`, `shardDown`; as
   built, `stepSplit` runs after the step's enemy loops, beside `rebuildSockets`, since its shards join `sim.enemies`
@@ -179,6 +180,15 @@ Each is data on whoever carries it; the Prism is the first to carry all three.
   - As built, `targetable` asks it too, so a split boss is never locked, painted or chased: a missile locked on it as
     it shatters loses its target. A split boss's death breaks up no wreck (it has no body); it goes down where its
     last shard fell.
+- **Limits, as built.** The Prism is the one carrier, and it shatters in its last phase with nothing standing but its
+  plates. A boss unlike it would meet these first (in `docs/backlog.md`):
+  - its phase does not move on while it is split (a shard's hit pools its hull but asks no `updatePhase`), so it
+    should shatter in its last phase;
+  - its sockets still rebuild while it is split (`rebuildSockets`), onto a ship with no body;
+  - its guard parts, broken off at the shatter, tear its hull as they go (`tearHull`);
+  - its wells and zones are off while it is split (`stepWells` reads `sim.enemies`), and a breach or stun on its ship
+    waits for the fuse;
+  - a `count` past `MOST_FREE_PARTS` (3) outruns the HUD's arrows for free parts.
 
 ## The Prism
 

@@ -763,7 +763,7 @@ export function createSim({
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.parts = [];
       host.sockets = []; // its mounts that can detach, each with the part it last had (see rebuildSockets)
-      host.split = null; // split into shards: `{ timer, fusing }` (see stepSplit); null while whole
+      host.split = null; // split into shards: `{ timer, fusing, shards }` (see stepSplit); null while whole
       host.whole = 0; // seconds whole before it may shatter again
       const parts = bossParts(host.plan, host.look);
       if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
@@ -2280,14 +2280,15 @@ export function createSim({
     const host = ship.mount?.host;
     if (host) for (const p of host.parts) if (p.mount.under === ship) p.hidden = false; // a plate's fall bares the gland under it
     if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, by, ship.flight.position);
-    if (host?.split && host.alive) shardDown(host, ship, by);
+    if (host?.split?.shards.includes(ship) && host.alive) shardDown(host, ship, by);
     if (ship === sim.boss) bossDown(ship);
   }
 
   /** A shard of `boss`'s is down, by `by`: its hull pools what is left, and its last shard takes it down, where it fell. */
   function shardDown(boss, shard, by) {
-    boss.dmg.hull = pooledHull(boss.parts);
-    if (boss.parts.some((p) => p.alive)) return;
+    const shards = boss.split.shards;
+    boss.dmg.hull = pooledHull(shards);
+    if (shards.some((s) => s.alive)) return;
     boss.flight.position.copy(shard.flight.position);
     destroy(boss, by);
   }
@@ -2453,7 +2454,7 @@ export function createSim({
     const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * shelled * boost, mult);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     const of = ship.mount?.host;
-    if (of?.split) of.dmg.hull = pooledHull(of.parts); // a shard's hit is its boss's (see stepSplit)
+    if (of?.split?.shards.includes(ship)) of.dmg.hull = pooledHull(of.split.shards); // a shard's hit is its boss's (see stepSplit)
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || r.shieldDamage > 0, effect });
     if (ship === player) {
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
@@ -3029,7 +3030,7 @@ export function createSim({
       if (boss.whole === 0) shatterBoss(boss, rule);
       return;
     }
-    const shards = boss.parts.filter((p) => p.alive);
+    const shards = split.shards.filter((s) => s.alive);
     const f = boss.flight;
     f.position.set(0, 0, 0);
     f.velocity.set(0, 0, 0);
@@ -3059,7 +3060,7 @@ export function createSim({
     const f = boss.flight, d = boss.dmg, stats = ROLE_STATS[rule.into], looks = createRng(boss.look).fork('shards');
     for (const p of boss.parts) if (p.alive) destroy(p, null);
     if (boss.ai.beam) cancelBeam(boss.ai.beam, 0); // whole again, it lances at once
-    shardSpots(rule.count, rule.spread).forEach((spot, k) => {
+    const shards = shardSpots(rule.count, rule.spread).map((spot, k) => {
       const out = spot.applyQuaternion(f.quaternion).normalize();
       const at = out.clone().multiplyScalar(rule.spread * boss.radius).add(f.position);
       const dmg = createDamageable({ hull: d.hullMax / rule.count, floor: d.floor });
@@ -3072,10 +3073,11 @@ export function createSim({
       boss.parts.push(shard);
       sim.enemies.push(shard);
       emit({ type: 'spawn', ship: shard });
+      return shard;
     });
     sim.enemies.splice(sim.enemies.indexOf(boss), 1);
     emit({ type: 'despawn', id: boss.id });
-    boss.split = { timer: rule.fuse, fusing: false };
+    boss.split = { timer: rule.fuse, fusing: false, shards };
     emit({ type: 'bossShatter', role: boss.role, pos: f.position.clone() });
   }
 
