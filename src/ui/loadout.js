@@ -46,7 +46,7 @@ const SHOWN = {
   overdrive: [...TIMED, ['rateMul', 'Fire rate', times], ['damageMul', 'Damage', times]],
   drone: [...TIMED, ['damage', 'Damage', round2], ['fireRate', 'Fire rate', perSecond]],
   flares: [['count', 'Flares', round2], ['cooldown', 'Cooldown', seconds], ['burn', 'Burn time', seconds], ['seek', 'Seek range', round2], ['damage', 'Damage', round2]],
-  shieldlink: [...TIMED, ['regenMul', 'Shield regen', times], ['reach', 'Wing reach', round2]],
+  arcburst: [['damage', 'Damage', round2], ['radius', 'Radius', round2], ['cooldown', 'Cooldown', seconds]],
   phaseblink: [['distance', 'Jump', round2], ['duration', 'Out of phase', seconds], ['cooldown', 'Cooldown', seconds]],
   beamsurge: [...TIMED, ['pierce', 'Ships pierced', round2]],
   tractorclamp: [['duration', 'Hold', seconds], ['cooldown', 'Cooldown', seconds], ['reach', 'Reach', round2]],

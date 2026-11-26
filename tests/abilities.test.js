@@ -20,7 +20,7 @@ function pilot(side, rank, items = []) {
 }
 
 test('each playable side\'s ladder so far: three abilities, two at rank 1 and one at rank 2', () => {
-  assert.deepEqual(abilitiesOf('compact'), ['shieldlink', 'phaseblink', 'beamsurge']);
+  assert.deepEqual(abilitiesOf('compact'), ['arcburst', 'phaseblink', 'beamsurge']);
   assert.deepEqual(abilitiesOf('hegemony'), ['tractorclamp', 'armoursurge', 'mortarstrike']);
   assert.deepEqual(ABILITY_IDS, [...abilitiesOf('compact'), ...abilitiesOf('hegemony')]);
   for (const side of SIDE_IDS) assert.deepEqual(abilitiesOf(side).map((id) => ITEMS[id].rank), [1, 1, 2]);
@@ -55,7 +55,7 @@ test('the loadout keeps one ability per side; a save from before abilities has n
   assert.deepEqual(DEFAULT_LOADOUT.abilities, { compact: null, hegemony: null });
   assert.deepEqual(mergeLoadout({}).abilities, { compact: null, hegemony: null });
   const l = mergeLoadout({
-    abilities: { compact: { id: 'phaseblink', level: 9 }, hegemony: { id: 'shieldlink', level: 1 }, bloom: { id: 'armoursurge', level: 1 } },
+    abilities: { compact: { id: 'phaseblink', level: 9 }, hegemony: { id: 'arcburst', level: 1 }, bloom: { id: 'armoursurge', level: 1 } },
   });
   assert.deepEqual(l.abilities, { compact: { id: 'phaseblink', level: 5 }, hegemony: null }, "each side's own only");
   assert.deepEqual(mergeLoadout({ abilities: 'x' }).abilities, { compact: null, hegemony: null });
@@ -77,7 +77,7 @@ test('only the flown side\'s ability is armed, if owned; switching away and back
 
 test('the picker lists the flown side\'s owned abilities only', () => {
   const p = pilot('compact', 5, ABILITY_IDS);
-  assert.deepEqual(ownedIds(p, 'ability'), ['shieldlink', 'phaseblink', 'beamsurge']);
+  assert.deepEqual(ownedIds(p, 'ability'), ['arcburst', 'phaseblink', 'beamsurge']);
   assert.deepEqual(ownedIds(chooseSide(p, 'hegemony'), 'ability'), ['tractorclamp', 'armoursurge', 'mortarstrike']);
   assert.deepEqual(ownedIds({ ...p, side: null }, 'ability'), []);
 });
@@ -95,8 +95,8 @@ test('a press that canStart refuses starts nothing and spends nothing', () => {
 test('an older save merges cleanly: no abilities owned, none fitted; owned ones and their levels survive a merge', () => {
   const old = mergeProgress({ items: { pulse: 2 }, side: 'compact' }, 1);
   for (const id of ABILITY_IDS) assert.equal(old.items[id], undefined, id);
-  const kept = mergeProgress({ items: { shieldlink: 3, mortarstrike: 'x', beamsurge: 12 } }, 1);
-  assert.equal(kept.items.shieldlink, 3);
+  const kept = mergeProgress({ items: { arcburst: 3, mortarstrike: 'x', beamsurge: 12 } }, 1);
+  assert.equal(kept.items.arcburst, 3);
   assert.equal(kept.items.mortarstrike, undefined);
   assert.equal(kept.items.beamsurge, 5);
   const loadouts = mergeLoadouts({ wayfarer: { primary: { id: 'pulse', level: 1 } } }, null, old);

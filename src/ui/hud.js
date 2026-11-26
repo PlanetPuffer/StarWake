@@ -205,7 +205,7 @@ export function moduleTime(left) {
 
 // 16-unit icons, one per module: an eye (cloak), a cross (repair), a lightning bolt (overdrive),
 // a small diamond wingman beside a ship's chevron (drone), three flares fanning out below a chevron (flares); and one
-// per side ability: two linked rings (shield link), a chevron leaving a dashed trail (phase blink), a line through
+// per side ability: a ring of sparks (arc burst), a chevron leaving a dashed trail (phase blink), a line through
 // three bars (beam surge), an open claw (tractor clamp), a shield cut with an up arrow (armour surge), crosshairs
 // (mortar strike). Drawn even-odd, so the inner shapes are cut out.
 export const MODULE_ICONS = {
@@ -214,7 +214,7 @@ export const MODULE_ICONS = {
   overdrive: 'M9.5 1 L3.5 9 H7.5 L6.5 15 L12.5 7 H8.5 Z',
   drone: 'M2 13 L6 3 L10 13 L6 10.5 Z M12.5 2 L15 4.5 L12.5 7 L10 4.5 Z',
   flares: 'M4 1 L8 6 L12 1 L8 3.5 Z M1.2 11 A1.8 1.8 0 1 0 4.8 11 A1.8 1.8 0 1 0 1.2 11 Z M6.2 13.5 A1.8 1.8 0 1 0 9.8 13.5 A1.8 1.8 0 1 0 6.2 13.5 Z M11.2 11 A1.8 1.8 0 1 0 14.8 11 A1.8 1.8 0 1 0 11.2 11 Z',
-  shieldlink: 'M1 8 A3.5 3.5 0 1 0 8 8 A3.5 3.5 0 1 0 1 8 Z M2.6 8 A1.9 1.9 0 1 0 6.4 8 A1.9 1.9 0 1 0 2.6 8 Z M8 8 A3.5 3.5 0 1 0 15 8 A3.5 3.5 0 1 0 8 8 Z M9.6 8 A1.9 1.9 0 1 0 13.4 8 A1.9 1.9 0 1 0 9.6 8 Z',
+  arcburst: 'M6.5 6.5h3v3h-3Z M7 0h2l-1 4Z M7 16h2l-1-4Z M0 7v2l4-1Z M16 7v2l-4-1Z M2 3.4 3.4 2 5.8 5.1Z M12.6 2 14 3.4 10.9 5.8Z M2 12.6 3.4 14 5.1 10.2Z M14 12.6 12.6 14 10.2 10.9Z',
   phaseblink: 'M9 2 L15 8 L9 14 V10.5 L11.5 8 L9 5.5 Z M1 7h2v2H1Z M4.5 7h2.5v2H4.5Z',
   beamsurge: 'M1 7h14v2H1Z M3.5 3.5h1.5v9H3.5Z M7.25 3.5h1.5v9h-1.5Z M11 3.5h1.5v9H11Z',
   tractorclamp: 'M2 2h3v6a3 3 0 0 0 6 0V2h3v6a6 6 0 0 1-12 0Z M6.5 6.5h3v3h-3Z',

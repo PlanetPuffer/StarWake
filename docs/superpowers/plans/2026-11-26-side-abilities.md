@@ -6,7 +6,7 @@ with credits after its rank and levelled like a module.
 
 **Scope ruling (the brief's fallback):** twelve abilities, each with its runtime, its look, its harness model and its
 tests, do not fit one PR at a finished standard. This PR builds the first three of each ladder (ranks 1 to 2):
-Compact shield link, phase blink, beam surge; Hegemony tractor clamp, armour surge, mortar strike. The rest (aegis
+Compact arc burst (swapped in for shield link: see the spec's Built section), phase blink, beam surge; Hegemony tractor clamp, armour surge, mortar strike. The rest (aegis
 bubble, call Needles, barrier; ram prow, call Talons, siege lock) are named in the spec as remaining.
 
 **Architecture:**

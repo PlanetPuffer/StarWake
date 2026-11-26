@@ -6,6 +6,7 @@ import { statsFor } from '../src/sim/arsenal.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { STRIKE_FALL, STRIKE_GAP, strikePattern } from '../src/sim/abilities.js';
+import { EVENT_TYPES } from '../src/sim/world.js';
 import { DT, arena, controls, dartAhead, placeAhead, run } from './simkit.js';
 
 /** A ship flying for `side`, its stock Wayfarer. */
@@ -101,25 +102,23 @@ test('beam surge does nothing for kinetic shots', () => {
   assert.equal(sim.player.primary.shot.pierce, statsFor('rail', 1).pierce);
 });
 
-test('a shield link refills the shield at once and fast, and the wingmen in reach with it', () => {
-  const regen = (link) => {
-    const sim = fitted('shieldlink', 'compact');
-    sim.callBeacon();
-    run(sim, 2, () => controls(sim)); // the wing is in from hyperspace
-    const d = sim.player.dmg, wing = sim.wing[0];
-    d.shield = 0;
-    d.regenTimer = d.regenDelay;
-    wing.dmg.shield = 0;
-    wing.dmg.regenTimer = 10;
-    run(sim, 1, (i) => controls(sim, { ability: link && i === 2 }));
-    return [d.shield, wing.dmg.shield];
-  };
-  const st = statsFor('shieldlink', 1);
-  const [mine, theirs] = regen(true), [plain, plainWing] = regen(false);
-  assert.equal(plain, 0, 'without it the shield still waits');
-  assert.equal(plainWing, 0);
-  assert.ok(mine > 0.9 * 15 * st.regenMul, `linked shield ${mine.toFixed(1)}`);
-  assert.ok(theirs > 0, 'the wingman draws it too');
+test('an arc burst strikes every enemy close around the ship at once, and nothing beyond its radius', () => {
+  const sim = fitted('arcburst', 'compact');
+  const st = statsFor('arcburst', 1);
+  const near = dartAhead(sim, 60), far = dartAhead(sim, st.radius + 120);
+  for (const e of [near, far]) e.dmg.hull = e.dmg.hullMax = e.dmg.shield = e.dmg.shieldMax = 1000;
+  const total = (e) => e.dmg.hull + e.dmg.shield;
+  const events = run(sim, 3 * DT, press(sim));
+  const burst = events.find((e) => e.type === 'arcBurst');
+  assert.ok(burst && burst.radius === st.radius, 'the ring goes off, its radius told');
+  assert.ok(total(near) < 2000 - 0.4 * st.damage, `the near dart is struck: ${(2000 - total(near)).toFixed(1)}`);
+  assert.equal(total(far), 2000, 'the far one is out of it');
+  assert.equal(sim.player.ability.active, 0, 'instant: it cools down from the press');
+  assert.ok(sim.player.ability.cooldown > 0);
+});
+
+test('every ability event is a registered event', () => {
+  for (const type of ['ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark']) assert.ok(EVENT_TYPES.includes(type), type);
 });
 
 test('a tractor clamp reels its target in before the nose and holds it jammed; it refuses with nothing to take', () => {

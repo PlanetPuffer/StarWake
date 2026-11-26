@@ -59,10 +59,10 @@ test('the Shop lists each side\'s abilities after its gear, each with its rank, 
   assert.deepEqual(titles.slice(0, 5), ['Side', 'Meridian Compact gear', 'Meridian Compact abilities', 'Corvane Hegemony gear', 'Corvane Hegemony abilities']);
   const cards = (p, side) => hangarSections(p).find((s) => s.title === `${side} abilities`).cards;
   const p = pilot('compact', 1);
-  assert.deepEqual(cards(p, 'Meridian Compact').map((c) => c.name), ['Shield link', 'Phase blink', 'Beam surge']);
+  assert.deepEqual(cards(p, 'Meridian Compact').map((c) => c.name), ['Arc burst', 'Phase blink', 'Beam surge']);
   const [link, , surge] = cards(p, 'Meridian Compact');
   assert.equal(link.effect, 'Side ability · from rank 1 with the Compact');
-  assert.equal(link.label, `Unlock ${PRICES.unlock.shieldlink}`);
+  assert.equal(link.label, `Unlock ${PRICES.unlock.arcburst}`);
   assert.equal(surge.label, `Rank 2 first · ${PRICES.unlock.beamsurge}`);
   assert.equal(cards(p, 'Corvane Hegemony')[0].label, `Fly for the Hegemony · ${PRICES.unlock.tractorclamp}`);
   for (const s of hangarSections(pilot('compact', 5))) {

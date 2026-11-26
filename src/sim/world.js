@@ -47,7 +47,7 @@ import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStat
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
-import { CLAMP_GAP, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, linking, phased, reelShare, shellLeaves, strikePattern, surgePierce, takenMul } from './abilities.js';
+import { CLAMP_GAP, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, phased, reelShare, shellLeaves, strikePattern, surgePierce, takenMul } from './abilities.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
@@ -79,6 +79,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
+  'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
@@ -1787,8 +1788,8 @@ export function createSim({
   /**
    * The side ability this step (key X; see abilities.js): a press starts it, as a module's does, but a tractor clamp
    * with nothing it can take refuses (`abilityRefused`, with why) and spends nothing. Its start does what it does at
-   * once (a blink's jump, a clamp's grip, a strike's mark); while it runs a shield link refills the shields; a strike's
-   * shells fall on their time, whatever the ability does meanwhile.
+   * once (an arc burst's ring, a blink's jump, a clamp's grip, a strike's mark); a strike's shells fall on their time,
+   * whatever the ability does meanwhile.
    */
   function stepAbility(controls, dt) {
     const a = player.ability;
@@ -1800,7 +1801,8 @@ export function createSim({
     if (r === 'refused') emit({ type: 'abilityRefused', id: a.id, reason: refusal });
     if (r === 'start') {
       emit({ type: 'ability', id: a.id, on: true });
-      if (a.id === 'phaseblink') blink(a.stats);
+      if (a.id === 'arcburst') arcBurst(a.stats);
+      else if (a.id === 'phaseblink') blink(a.stats);
       else if (a.id === 'tractorclamp') grip(a, t);
       else if (a.id === 'mortarstrike') markStrike(a, t);
     }
@@ -1808,8 +1810,6 @@ export function createSim({
       a.held = null;
       emit({ type: 'ability', id: a.id, on: false });
     } else if (was && a.active > 0 && a.id === 'tractorclamp' && !a.held?.alive) endAbility(); // its ship is gone
-    a.linked.length = 0;
-    if (linking(a) && player.alive) link(a, dt);
     if (a.strike) stepStrike(a, dt);
   }
 
@@ -1852,16 +1852,17 @@ export function createSim({
     e.flight.velocity.copy(f.velocity);
   }
 
-  /** A shield link's step: the shield skips its wait at `regenMul` its rate, and every wingman in `reach` draws that rate too. */
-  function link(a, dt) {
-    const d = player.dmg, { regenMul, reach } = a.stats;
-    d.regenTimer = 0;
-    d.regenRate *= regenMul;
-    for (const w of sim.wing) {
-      if (!w.alive || arriving(w) || w.flight.position.distanceTo(player.flight.position) > reach) continue;
-      a.linked.push(w);
-      w.dmg.shield = Math.min(w.dmg.shieldMax, w.dmg.shield + d.regenRate * dt);
-    }
+  /**
+   * An arc burst: a blast of its `damage` (energy) about the ship out to its `radius`, falling off as a blast does,
+   * on every enemy in it (not under a dome) and the structures, satellites and debris it reaches, as a player's burst.
+   */
+  function arcBurst({ radius, damage }) {
+    const center = player.flight.position.clone(), kind = ITEMS.arcburst.damageKind;
+    emit({ type: 'arcBurst', pos: center.clone(), radius });
+    blast(center, radius, damage, 'player', kind, player.id);
+    blastStructures(center, radius, damage, kind);
+    blastDerelicts(center, radius, damage, kind);
+    blastDebris(center, radius, damage, kind);
   }
 
   /**

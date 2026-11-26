@@ -11,11 +11,10 @@ export const ABILITY_SLOT = 'ability';
 
 /**
  * Ability `id` at `level`, ready: a module's state (see modules.js createModule), and what its effect holds while it
- * runs: the ship a clamp holds (`held`), the wingmen a shield link reaches this step (`linked`), and a mortar strike's
- * mark (`strike`: `{ at, t, sent }`, its spot, the seconds since it was marked and the shells sent), which outlives
- * the press.
+ * runs: the ship a clamp holds (`held`), and a mortar strike's mark (`strike`: `{ at, t, sent, spots }`, its spot, the
+ * seconds since it was marked, the shells sent and where each lands), which outlives the press.
  */
-export const createAbility = (id, level) => ({ ...createModule(id, level, ABILITY_SLOT), held: null, linked: [], strike: null });
+export const createAbility = (id, level) => ({ ...createModule(id, level, ABILITY_SLOT), held: null, strike: null });
 
 const running = (a, id) => a !== null && a.id === id && a.active > 0;
 
@@ -27,9 +26,6 @@ export const phased = (a) => running(a, 'phaseblink');
 
 /** The ships added to what a shot of damage kind `kind` pierces: beam surge's `pierce` on energy shots while it runs. */
 export const surgePierce = (a, kind) => (running(a, 'beamsurge') && kind === 'energy' ? a.stats.pierce : 0);
-
-/** Whether a shield link runs: the shield skips its wait at `regenMul` its rate, shared with the wingmen in `reach`. */
-export const linking = (a) => running(a, 'shieldlink');
 
 /** How far beyond the two hulls a clamped ship is held before the nose. */
 export const CLAMP_GAP = 14;
