@@ -154,6 +154,26 @@ test('after its fuse its shards fly together and fuse: back in the fight at thei
   assert.equal(bodily(boss), true);
 });
 
+test("shattering again, its shards pay nothing and leave the combo as it was: one shattering's shards are its pay's", () => {
+  const { sim, boss, hold } = shatterArena();
+  shatter(sim, boss, hold);
+  for (const s of shardsOf(boss)) s.dmg.hull = 100;
+  fly(sim, hold, 60, () => !boss.split);
+  assert.equal(boss.split, null, 'fused');
+  fly(sim, hold, RULE.whole + 1, () => boss.split);
+  assert.ok(boss.split, 'shattered again');
+  const [a] = shardsOf(boss);
+  [sim.combo, sim.comboTimer] = [3, 1];
+  const score = sim.score;
+  bolt(sim, a, 1e6);
+  const ev = fly(sim, hold, 0.3, () => !a.alive);
+  assert.equal(a.alive, false);
+  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]), [['shard', 0]]);
+  assert.equal(sim.score, score);
+  assert.equal(sim.combo, 3, 'not raised');
+  assert.ok(sim.comboTimer < 1, 'nor its window restarted');
+});
+
 test('fusing, its shards fire nothing and fly to their mean at their boost', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);

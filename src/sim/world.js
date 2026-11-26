@@ -769,6 +769,7 @@ export function createSim({
       host.sockets = []; // its mounts that can detach, each with the part it last had (see rebuildSockets)
       host.split = null; // split into shards: `{ timer, fusing, shards }` (see stepSplit); null while whole
       host.whole = 0; // seconds whole before it may shatter again
+      host.shattered = false; // it has shattered before: its shards now are spares (see pointsOf)
       const parts = bossParts(host.plan, host.look);
       // its kill, its parts' and (as a fight goes through them) one shattering's shards' share its pay less the
       // clear's, by their POINTS (a part that never dies has none)
@@ -2525,11 +2526,14 @@ export function createSim({
 
   /**
    * A player kill scores its points (pointsOf) times the combo, but for a boss or its part, which the combo never
-   * multiplies; any kill inside the window first raises the combo, and every kill restarts its window.
+   * multiplies; any kill inside the window first raises the combo, and every kill restarts its window, but a spare's
+   * (see pointsOf), which leaves the combo as it was.
    */
   function scoreKill(ship) {
-    sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
-    sim.comboTimer = COMBO_WINDOW;
+    if (!ship.spare) {
+      sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
+      sim.comboTimer = COMBO_WINDOW;
+    }
     const points = pointsOf(ship) * (payScaleOf(ship) ? 1 : sim.combo);
     sim.score += points;
     emit({ type: 'kill', role: ship.role, points, combo: sim.combo, by: 'player', pos: ship.flight.position.clone() });
@@ -2540,9 +2544,11 @@ export function createSim({
 
   /**
    * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
-   * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace.
+   * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace. A `spare` pays nothing:
+   * a part a socket rebuilt, or a shard of a shattering after a boss's first, whose share its boss's pay counted once.
    */
   function pointsOf(ship) {
+    if (ship.spare) return 0;
     const scale = payScaleOf(ship);
     return scale ? Math.round(POINTS[ship.role] * scale) : POINTS[ship.role] * (!ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
   }
@@ -3035,6 +3041,7 @@ export function createSim({
       socket.down ??= sim.time;
       if (sim.time - socket.down < (ROLE_STATS[socket.part.role].rebuild ?? Infinity) - 1e-9) continue; // a role without one never rebuilds
       socket.ship = addPart(host, socket.part.plan, mountOn(socket.part.mount, host.parts));
+      socket.ship.spare = true; // its socket's share was paid with the first (see pointsOf)
       socket.down = null;
     }
   }
@@ -3092,6 +3099,7 @@ export function createSim({
       dmg.hull = d.hull / rule.count;
       const shard = makeShip(rule.into, planShip(looks, rule.into), boss.palette, stats.flight, dmg, at, f.quaternion.clone());
       shard.wave = null;
+      shard.spare = boss.shattered; // one shattering's shards are the boss's pay's (see pointsOf)
       shard.mount = { host: boss, free: true };
       shard.flight.velocity.copy(f.velocity).addScaledVector(out, rule.kick);
       if (shard.ai.beam) shard.ai.beam.timer = LANCE_STAGGER * (k + 1);
@@ -3103,6 +3111,7 @@ export function createSim({
     sim.enemies.splice(sim.enemies.indexOf(boss), 1);
     emit({ type: 'despawn', id: boss.id });
     boss.split = { timer: rule.fuse, fusing: false, shards };
+    boss.shattered = true;
     emit({ type: 'bossShatter', role: boss.role, pos: f.position.clone() });
   }
 

@@ -104,11 +104,14 @@ the band's width.
 
 ### How a boss scores it *(builder's call: the split)*
 
-Two exceptions to "its whole take is its pay", both in the backlog:
-- **The Ironmaw's pulsers rebuild every 15 s**, and a rebuilt one pays again (about 7 credits in sector 8), so a long
-  Ironmaw fight pays a little past its pay. Before, each paid 100 × the combo.
-- **A Prism whose shards fuse back** shatters again, and the shards killed in a later shattering pay again (about 20
-  credits each in sector 7).
+**Spares pay nothing.** A part paid once is never paid again, so a long fight can't be farmed (built in the
+follow-up, below):
+- **The Ironmaw's pulsers rebuild every 15 s** for as long as its hull stands. A rebuilt one pays nothing. Before, each
+  paid 100 × the combo.
+- **A Prism whose shards fuse back** shatters again. The shards of any shattering after its first pay nothing.
+
+A spare's kill leaves the combo as it was, neither raising it nor restarting its window, so spares can't keep a chain
+alive either.
 
 The pay is still all score, so credits stay `floor(score ÷ 10)`:
 
@@ -222,3 +225,12 @@ After the change it banks 474, 686, 932, 1,422 and 1,564 a sector at ×1.
     combo keeps running for the next ordinary kill.
   - The tests that pinned the old numbers now pin the new ones: `score`, `wing`, `carrier`, `ovarch`, `prismshatter`,
     `perks`, `consumablehud` and `encounters`.
+
+## Built: the follow-up (spares)
+
+- `src/sim/world.js`:
+  - A part a socket rebuilds, and every shard of a shattering after a boss's first (`host.shattered`), is a `spare`.
+  - `pointsOf` pays a spare nothing, and `scoreKill` leaves the combo as it was for one.
+- Tests:
+  - `ironmaw`: a rebuilt machine pays nothing and leaves the combo.
+  - `prismshatter`: a second shattering's shard pays nothing and leaves the combo.

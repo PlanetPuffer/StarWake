@@ -247,6 +247,31 @@ test('a dead machine\'s socket rebuilds its role\'s rebuild later, riding, while
   assert.deepEqual([sim.launchPart(boss), sim.launchPart(boss), sim.launchPart(boss)], [machines[1], machines[2], fresh], 'it launches again, last of those riding');
 });
 
+test("a rebuilt machine pays nothing and leaves the combo as it was: its socket's share was paid once", () => {
+  const { sim, boss, machines } = ironmawArena({ ahead: 400 });
+  boss.ai.charge.timer = Infinity;
+  boss.ai.launch = Infinity;
+  for (const x of machines) x.ai.pulse = Infinity;
+  const score = sim.score;
+  shatter(sim, machines[0]); // riding: in from outside it, along its mount's normal
+  assert.ok(boss.alive && sim.score > score, 'the first one pays its share');
+  steps(sim, ROLE_STATS.pulser.rebuild + 0.5, still(sim));
+  const fresh = boss.parts.at(-1);
+  assert.ok(fresh.alive && fresh.role === 'pulser' && fresh !== machines[0]);
+  fresh.ai.pulse = Infinity;
+  [sim.combo, sim.comboTimer] = [3, 1];
+  const before = sim.score;
+  const from = fresh.flight.position.clone().addScaledVector(fresh.mount.up, 30);
+  sim.projectiles.spawn({ pos: from, vel: fresh.flight.position.clone().sub(from).normalize().multiplyScalar(800), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  const ev = [];
+  for (let i = 0; i < 12 && fresh.alive; i++) { sim.step(DT, controls(sim)); ev.push(...sim.drainEvents()); }
+  assert.equal(fresh.alive, false);
+  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]), [['pulser', 0]]);
+  assert.equal(sim.score, before);
+  assert.equal(sim.combo, 3, 'not raised');
+  assert.ok(sim.comboTimer < 1, 'nor its window restarted');
+});
+
 test('its machines go with it: none flies on, and no socket rebuilds, once it is down', () => {
   const { sim, boss, machines } = ironmawArena({ ahead: 400 });
   boss.ai.charge.timer = Infinity;
