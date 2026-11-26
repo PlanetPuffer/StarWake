@@ -15,7 +15,7 @@ import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
 import { createSim, ARRIVE_TIME, BOSS_DELAY, MAX_ENEMIES } from './sim/world.js';
 import { nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
-import { SIDES } from './gen/sidekits.js';
+import { RAIDER_SIDES } from './gen/sidekits.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
@@ -626,18 +626,18 @@ function debugTwist() {
   if (!run.twist) hud.message('NO TWIST', 1.5);
 }
 
-const RAIDER_SIDES = [null, ...SIDES];
+const SIDE_CYCLE = [null, ...RAIDER_SIDES];
 const SIDE_NAMES = { compact: 'THE COMPACT', hegemony: 'THE HEGEMONY', rogue: 'ROGUES' };
 
 /**
- * Debug: the raiders spawned from now on in this sector are built by the next side in RAIDER_SIDES (none: their own
+ * Debug: the raiders spawned from now on in this sector are built by the next side in SIDE_CYCLE (none: their own
  * look); says which. Until sides in the sim choose it from who holds the sector, this is how each side's look is seen.
  * Marks the run assisted. Once the ship is destroyed it does nothing.
  */
 function debugSide() {
   if (!sim.player.alive) return;
   run.assisted = true;
-  sim.raiderSide = RAIDER_SIDES[(RAIDER_SIDES.indexOf(sim.raiderSide) + 1) % RAIDER_SIDES.length];
+  sim.raiderSide = SIDE_CYCLE[(SIDE_CYCLE.indexOf(sim.raiderSide) + 1) % SIDE_CYCLE.length];
   hud.message(`NEW RAIDERS · ${sim.raiderSide ? SIDE_NAMES[sim.raiderSide] : 'THEIR OWN LOOK'}`, 1.5);
 }
 

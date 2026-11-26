@@ -293,7 +293,7 @@ the generator is given a side.
 
 - **The kits** (`src/gen/sidekits.js`). `planSideShip(rng, role, side)` builds one of the shared raider roles
   (`SIDE_ROLES`: dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, pulse drone, scavenger,
-  buzzsaw, the roles of the raider mixes) as `compact`, `hegemony` or `rogue` (`SIDES`), its design `<side>-<role>`.
+  buzzsaw, the roles of the raider mixes) as `compact`, `hegemony` or `rogue` (`RAIDER_SIDES`: PR 1's `SIDE_IDS` and rogues), its design `<side>-<role>`.
   Each role has one frame that lays out what it works by as its own designs do (the same guns, gun mounts and
   pivots, the buzzsaw's saw mount, the scavenger's maw, the pulse drone's emitter, the rammer's spike and core) and
   dresses it in a kit:
@@ -307,15 +307,17 @@ the generator is given a side.
     the hull: one now (`planSideShip`'s `bounty` option takes the count when bounties come).
   - The shared sizing half of `planShip` is `finishPlan`, so a side's ship is sized into its role's radius like any
     other; its hit size is unchanged.
-- **The paints** (`src/gen/sidepaints.js`, apart from `palettes.js`): Compact ivory `#dcd8cc`, azure `#2f6db5`,
-  pale blue engines; Hegemony graphite `#3a3f47` or `#565d68`, bronze `#c8964a`, amber engines; rogue black
-  `#1c1d21`, hazard yellow `#ffd23a`, red rings `#e0242c`. Lights and rim stay the role's type colour.
+- **The paints** (`src/gen/sidepaints.js`, beside `palettes.js`, in its raider finish `RAIDER_FINISH`): Compact
+  ivory `#dcd8cc`, azure `#2f6db5`, pale blue engines `#9fd8ff`; Hegemony graphite `#3a3f47` or `#565d68`, bronze
+  `#c8964a`, amber engines `#ffc860`; rogue black `#1c1d21`, hazard yellow `#ffd23a`, red rings `#e0242c`. The
+  engine colours are PR 1's worn paints' glows, so your side's ships and its raiders burn alike. Lights and rim stay
+  the role's type colour.
 - **Rulings (mine):**
   - Engines are not lights: a palette may carry an `engine` colour, which its engine glow and nozzles burn
     (`render/ships.js`); without one they burn its glow, as before. A rogue has none, so its engines burn its type
     colour. Eyes, cores and the rim keep the type colour, as the spec says.
-  - The Hegemony's amber engines (`#ffb45a`) are near the amber type colour; they sit on the engine glow only, never
-    on the eyes or rim, so the type still reads. Retune if it confuses in play.
+  - The Hegemony's amber engines are PR 1's `#ffc860`, between the amber and pale gold type colours and clear of
+    both; they sit on the engine glow only, never on the eyes or rim, so the type still reads.
   - Bosses, their parts, ground targets, the relay, the tender and the freighter keep their own looks: "shared roles"
     is read as the wave roles. Creatures and the crystal faction are untouched.
   - The renderer gains a `mark` paint (a rogue's rings) beside `patch`; `emitter` joins the thrusters' appendages, so

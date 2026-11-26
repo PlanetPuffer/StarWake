@@ -659,7 +659,7 @@ export function createSim({
   const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
-    raiderSide: null, // the side (sidekits.js SIDES) whose look the shared raider roles spawn in; null for their own
+    raiderSide: null, // the side (sidekits.js RAIDER_SIDES) whose look the shared raider roles spawn in; null for their own
     ship, // the ship flown (see progress.js shipStats): what a warp mends of it is read from here (see run.js advanceRun)
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)

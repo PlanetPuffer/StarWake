@@ -8,10 +8,11 @@
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
 import { SINK, cannon, pair, part } from './parts.js';
+import { SIDE_IDS } from '../sim/sides.js';
 import { BELLY_MOUNT, BUZZ_SAW, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, nacelle, plate, shockEmitter, topAt } from './shipplan.js';
 
-/** The sides that build the shared raider roles. */
-export const SIDES = Object.freeze(['compact', 'hegemony', 'rogue']);
+/** The sides that build the shared raider roles: the playable sides (sim/sides.js), and rogues. */
+export const RAIDER_SIDES = Object.freeze([...SIDE_IDS, 'rogue']);
 
 /**
  * A kit's parts, each pushed onto `parts`:
@@ -354,7 +355,7 @@ export const SIDE_ROLES = Object.freeze(new Set(Object.keys(FRAMES)));
 const KITS = { compact: () => compact, hegemony: () => hegemony, rogue: rogueKit };
 
 /**
- * `role` (one of SIDE_ROLES) as `side` (one of SIDES) builds it, sized and scaled as planShip's are, its design
+ * `role` (one of SIDE_ROLES) as `side` (one of RAIDER_SIDES) builds it, sized and scaled as planShip's are, its design
  * `<side>-<role>`. A rogue carries `bounty` rings (one for now; who carries more comes with the bounties).
  */
 export function planSideShip(rng, role, side, { bounty = 1 } = {}) {

@@ -243,6 +243,16 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Each side's raiders have their own look, for now behind a debug key.** The
+  Compact builds every raider type long and symmetrical in ivory with azure
+  stripes, swept blade wings and ring emitters; the Hegemony angular in graphite
+  and bronze, with layered armour, forward prongs and terraced decks; rogues from
+  mismatched parts of both, black with hazard yellow and a red bounty ring. Their
+  lights and rims keep their type colour. Raiders still wear their own look in
+  play until sides join the fight; debug key `Y` cycles the side that builds the
+  raiders spawned from then on in the sector (none, the Compact, the Hegemony,
+  rogues), marking the run assisted.
+
 - **You fly for a side: the Meridian Compact or the Corvane Hegemony.** The first
   launch after this update asks you to choose (every existing save, and a fresh
   one), on a screen showing each side's look, how it fights and its refit. You

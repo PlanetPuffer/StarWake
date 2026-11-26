@@ -79,7 +79,7 @@ function topPanel(kind, p, x, z, w, d, opts) {
  * A fin standing on `root` [x, y, z], leaning out from upright by `cant` (radians; a mirrored fin leans away
  * from the centre line). Its outline is [height, z] points: height up the fin from the root, z back from it.
  */
-export function fin(kind, outline, t, [x, y, z], cant, opts = {}) {
+function fin(kind, outline, t, [x, y, z], cant, opts = {}) {
   const p = plate(kind, outline, t, 0, opts);
   const [hc, , zc] = p.pos;
   p.pos = [x + hc * Math.sin(cant), y + hc * Math.cos(cant), z + zc];
@@ -477,7 +477,7 @@ function mattockDesign(r) {
 export const eye = (w, pos, opts = {}) => part('eye', 'box', [w, w * 0.2, 0.04], pos, { material: 'glow', ...opts });
 
 /** A flat engine slit: a glowing face with no can, for flat hulls. Returns the exhaust point. */
-export function slit(parts, [x, y, z], w, h) {
+function slit(parts, [x, y, z], w, h) {
   parts.push(part('nozzle', 'box', [w, h, 0.04], [x, y, z], { mirror: x > 0, material: 'glow' }));
   return [x, y, z + 0.06];
 }

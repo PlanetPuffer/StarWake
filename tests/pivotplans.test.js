@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
-import { SIDES, planSideShip } from '../src/gen/sidekits.js';
+import { RAIDER_SIDES, planSideShip } from '../src/gen/sidekits.js';
 import { barrel, createPivots, gunLocal, pivotPoint } from '../src/sim/pivots.js';
 import { PIVOT_ROLES as ROLES, fixedMount } from './pivotkit.js';
 
@@ -31,7 +31,7 @@ function boatAt(seed, side = null) {
 }
 
 /** Forty gunboats of each look: their own and each side's. */
-const boats = () => [null, ...SIDES].flatMap((side) => Array.from({ length: 40 }, (_, seed) => boatAt(seed, side)));
+const boats = () => [null, ...RAIDER_SIDES].flatMap((side) => Array.from({ length: 40 }, (_, seed) => boatAt(seed, side)));
 
 test("each of a gunboat's domes sits on its hull: its ring on the deck (the belly's under the belly), its dome and mount standing out of it", () => {
   for (const { plan, at } of boats()) {

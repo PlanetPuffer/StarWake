@@ -6,17 +6,23 @@ import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { Euler, Quaternion as Q, Vector3 as V } from 'three';
 import { APPENDAGES, BIG_RADIUS } from '../src/gen/thrusters.js';
+import { RAIDER_SIDES, SIDE_ROLES, planSideShip } from '../src/gen/sidekits.js';
 
 const SEEDS = Array.from({ length: 12 }, (_, i) => i);
 const near = (a, b) => Math.abs(a - b) < 1e-9;
+/** Every plan `role` and `seed` give: its own, and for a shared raider role each side's (sidekits.js). */
+const plansOf = (role, seed) => [
+  planShip(createRng(seed), role),
+  ...(SIDE_ROLES.has(role) ? RAIDER_SIDES.map((side) => planSideShip(createRng(seed), role, side)) : []),
+];
 /** The jets of `plan` exhausting along `dir`, with `where` true of their position. */
 const jets = (plan, dir, where = () => true) =>
   plan.thrusters.map((t, k) => ({ ...t, k })).filter((t) => t.dir.every((v, i) => near(v, dir[i])) && where(t.at));
 
 test('every design with engines plans thrusters, those without plan none, and the same plan always gets the same jets', () => {
   for (const role of Object.keys(ROLE_RADIUS)) {
-    for (const seed of SEEDS) {
-      const plan = planShip(createRng(seed), role), at = `${role} (${plan.design}) seed ${seed}`;
+    for (const seed of SEEDS) for (const [k, plan] of plansOf(role, seed).entries()) {
+      const at = `${role} (${plan.design}) seed ${seed}`;
       const want = plan.engines.length === 0 ? 0 : plan.radius >= BIG_RADIUS ? 12 : 14;
       assert.equal(plan.thrusters.length, want, `${at}: ${plan.thrusters.length} jets`);
       for (const t of plan.thrusters) {
@@ -24,7 +30,7 @@ test('every design with engines plans thrusters, those without plan none, and th
         assert.ok(Math.hypot(...t.at) <= plan.radius * 1.1, `${at}: a jet sits off the ship at ${t.at}`);
         assert.ok(t.size > 0 && t.size < plan.radius * 0.1, `${at}: a jet's size ${t.size}`);
       }
-      assert.deepEqual(planShip(createRng(seed), role).thrusters, plan.thrusters, `${at}: planned differently twice`);
+      assert.deepEqual(plansOf(role, seed)[k].thrusters, plan.thrusters, `${at}: planned differently twice`);
     }
   }
 });
@@ -67,8 +73,8 @@ function offPart(p, part) {
 }
 
 test('every jet sits on the hull: a turning or braking jet on a body (not a fin, wing or gun), a wingtip jet on its tip', () => {
-  for (const role of Object.keys(ROLE_RADIUS)) for (const seed of SEEDS) {
-    const plan = planShip(createRng(seed), role), at = `${role} (${plan.design}) seed ${seed}`;
+  for (const role of Object.keys(ROLE_RADIUS)) for (const seed of SEEDS) for (const plan of plansOf(role, seed)) {
+    const at = `${role} (${plan.design}) seed ${seed}`;
     const bodies = plan.parts.filter((p) => !APPENDAGES.has(p.kind));
     for (const t of plan.thrusters) {
       const on = t.axis === 2 ? plan.parts : bodies, off = Math.min(...on.map((p) => offPart(t.at, p)));
