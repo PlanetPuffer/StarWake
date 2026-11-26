@@ -14,7 +14,7 @@ import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
 import { createSim, ARRIVE_TIME, BOSS_DELAY, MAX_ENEMIES } from './sim/world.js';
-import { nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
+import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { RAIDER_SIDES } from './gen/sidekits.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
@@ -646,6 +646,20 @@ function debugTwist() {
   if (!run.twist) hud.message('NO TWIST', 1.5);
 }
 
+/**
+ * Debug: this sector again from its space leg, as the run entered it, in a fleet battle's larger arena, or back in
+ * the normal one from a larger; says which. Nothing draws a battle sector yet (see the fleet battles design), so
+ * this is how it is flown. Marks the run assisted. Once the ship is destroyed it does nothing (see debugRebuild).
+ */
+function debugArena() {
+  if (!sim.player.alive) return;
+  run.assisted = true;
+  const arena = sim.plan.arena === ARENA_RADIUS ? BATTLE_ARENA_RADIUS : ARENA_RADIUS;
+  run = restartSector(run, { arena });
+  buildSector();
+  hud.message(`${arena === ARENA_RADIUS ? 'NORMAL' : 'BATTLE'} ARENA · ${arena.toLocaleString('en')}`, 1.5);
+}
+
 const SIDE_CYCLE = [null, ...RAIDER_SIDES];
 const SIDE_NAMES = { compact: 'THE COMPACT', hegemony: 'THE HEGEMONY', rogue: 'ROGUES' };
 
@@ -738,6 +752,9 @@ function debugKey(e) {
       break;
     case 'KeyY':
       debugSide();
+      break;
+    case 'KeyO':
+      debugArena();
       break;
     case 'KeyN':
       // With Shift: this sector again as a seed of the next environment type, so every type is easy to visit.
