@@ -501,3 +501,10 @@ it), and add new deferred findings here in the PR that defers them.
   gate in `openHangar` (`!progress.side`) were checked in the browser only. A FakeElement test needs the screen's
   markup from the page template.
 - The run summary says "+3 · 13 points" for standing while the Shop says "34 standing": one word for both.
+
+## Sides, looks: the rogue airframe
+
+- A rogue's graphite flank plate is an unrotated chamfer beside a tapered hull, so near the nose it stands a little
+  off the flank instead of following it (as `sidePanel` in shipplan.js does). It predates this change.
+- The plan `docs/superpowers/plans/2026-11-26-sides-looks.md` still describes rogues mixing both kits; it is the
+  record of #145 and was left as written. The spec is current.
