@@ -1,0 +1,91 @@
+// The simple solids a compound hull is made of (see src/sim/solids.js): boxes, cylinders and rings, each in its
+// host's frame, with a distance, a way out and a segment's entry.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Quaternion, Vector3 } from 'three';
+import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut } from '../src/sim/solids.js';
+
+const v = (x, y, z) => new Vector3(x, y, z);
+const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} is not ${b}`);
+const nearVec = (a, b, eps = 1e-9) => assert.ok(a.distanceTo(b) <= eps, `${a.toArray()} is not ${b.toArray()}`);
+
+test('a box: its distance outside and in, the way out through its nearest face, a segment entering it', () => {
+  const box = makeSolid({ type: 'box', center: [10, 0, 0], half: [2, 3, 4] });
+  near(solidGap(box, v(15, 0, 0)), 3);
+  near(solidGap(box, v(10, 0, 0)), -2); // nearest face: x
+  near(solidGap(box, v(15, 7, 0)), 5); // past a corner edge: hypot(3, 4)
+  const n = new Vector3();
+  near(solidOut(box, v(10, 2.5, 0), n), -0.5);
+  nearVec(n, v(0, 1, 0));
+  solidOut(box, v(20, 0, 0), n);
+  nearVec(n, v(1, 0, 0));
+  near(solidEntry(box, v(0, 0, 0), v(20, 0, 0), 0), 0.4);
+  near(solidEntry(box, v(0, 0, 0), v(20, 0, 0), 1), 0.35); // grown by the pad
+  assert.equal(solidEntry(box, v(0, 10, 0), v(20, 10, 0), 1), null);
+});
+
+test('a turned box is tested in its own frame', () => {
+  const turn = new Quaternion().setFromAxisAngle(v(0, 1, 0), Math.PI / 2); // its x along the host's -z
+  const box = makeSolid({ type: 'box', center: [0, 0, 0], half: [10, 1, 1], turn });
+  assert.ok(solidGap(box, v(0, 0, 9)) < 0);
+  assert.ok(solidGap(box, v(9, 0, 0)) > 0);
+  const n = new Vector3();
+  solidOut(box, v(3, 0, 0), n);
+  nearVec(n, v(1, 0, 0));
+});
+
+test('a cylinder lies along its z: inside, outside round it and past its caps', () => {
+  const c = makeSolid({ type: 'cylinder', center: [0, 0, 0], radius: 5, half: 10 });
+  near(solidGap(c, v(8, 0, 0)), 3);
+  near(solidGap(c, v(0, 0, 12)), 2);
+  near(solidGap(c, v(0, 0, 0)), -5); // round it, not along: its axis is no face
+  const n = new Vector3();
+  solidOut(c, v(0, 1, 0), n);
+  nearVec(n, v(0, 1, 0));
+  solidOut(c, v(0, 0, 9.5), n);
+  nearVec(n, v(0, 0, 1));
+  near(solidEntry(c, v(-10, 0, 0), v(10, 0, 0), 0), 0.25);
+  near(solidEntry(c, v(0, 0, -20), v(0, 0, 0), 0), 0.5); // through its cap
+  assert.equal(solidEntry(c, v(-10, 6, 0), v(10, 6, 0), 0), null);
+});
+
+test('a ring: its hole is open, its inner face points to its axis, a segment through the hole misses', () => {
+  const r = makeSolid({ type: 'ring', center: [0, 0, 0], inner: 90, outer: 110, half: 10 });
+  assert.ok(solidGap(r, v(0, 0, 0)) > 80, 'the hole is clear');
+  near(solidGap(r, v(0, 50, 0)), 40);
+  near(solidGap(r, v(0, 105, 0)), -5);
+  const n = new Vector3();
+  solidOut(r, v(0, 92, 0), n);
+  nearVec(n, v(0, -1, 0)); // out through its inner face, toward the axis
+  solidOut(r, v(0, 108, 0), n);
+  nearVec(n, v(0, 1, 0));
+  solidOut(r, v(0, 100, 9), n);
+  nearVec(n, v(0, 0, 1));
+  assert.equal(solidEntry(r, v(0, 0, -50), v(0, 0, 50), 2), null, 'down its axis, through the hole');
+  assert.equal(solidEntry(r, v(0, 50, -50), v(0, 50, 50), 2), null, 'through the hole, off its axis');
+  near(solidEntry(r, v(0, 100, -50), v(0, 100, 50), 0), 0.4); // into its wall
+  near(solidEntry(r, v(0, 0, 0), v(0, 200, 0), 0), 0.45); // from the hole out through its inner face
+  near(solidEntry(r, v(0, 95, 0), v(0, 200, 0), 0), 0); // starting inside
+});
+
+test('a turned ring stands across its host', () => {
+  const turn = new Quaternion().setFromUnitVectors(v(0, 0, 1), v(1, 0, 0)); // its axis along x
+  const r = makeSolid({ type: 'ring', center: [5, 0, 0], inner: 4, outer: 6, half: 1, turn });
+  assert.ok(solidGap(r, v(5, 5, 0)) < 0);
+  assert.ok(solidGap(r, v(5, 0, 0)) > 0);
+  assert.equal(solidEntry(r, v(-5, 0, 0), v(15, 0, 0), 0), null, 'along its axis, through the hole');
+});
+
+test('bounds hold every solid, turned or not, and a segment clear of them misses them', () => {
+  const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
+  const turn = new Quaternion().setFromAxisAngle(v(0, 0, 1), Math.PI / 4);
+  solidBounds(makeSolid({ type: 'box', center: [0, 0, 0], half: [10, 1, 1], turn }), min, max);
+  solidBounds(makeSolid({ type: 'ring', center: [0, 0, 100], inner: 20, outer: 30, half: 5 }), min, max);
+  near(max.z, 105);
+  near(max.y, 30);
+  assert.ok(max.x >= 10 * Math.SQRT1_2);
+  assert.equal(boundsEntry(min, max, v(-100, 40, 0), v(100, 40, 0), 5), false);
+  assert.equal(boundsEntry(min, max, v(-100, 40, 0), v(100, 40, 0), 15), true);
+  assert.equal(boundsEntry(min, max, v(0, 0, -50), v(0, 0, -20), 0), false);
+  assert.equal(boundsEntry(min, max, v(0, 0, -50), v(0, 0, 0), 0), true);
+});

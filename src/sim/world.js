@@ -63,8 +63,8 @@ import {
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import {
-  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, boxContact, createMount,
-  createTrail, emitterOf, follow, mawOf, hullOf, hullPoint, phaseOf, pin, riding, shipGap, shipHit,
+  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, solidContact, createMount,
+  createTrail, emitterOf, follow, mawOf, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
 } from './boss.js';
 
 export const EVENT_TYPES = [
@@ -4437,18 +4437,20 @@ export function createSim({
   }
 
   /**
-   * Push a ship out of each box of the boss's hull it touches, each a crash by its closing speed; its own brood (an
-   * ovarch's shoal, born behind it and flying past it) is pushed out without one.
+   * Push a ship out of each solid of `host`'s hull it touches (a boss's, a part's or a capital ship's), each a crash by
+   * its closing speed; its own brood (an ovarch's shoal, born behind it and flying past it) is pushed out without one.
+   * A host that can be hurt (not a capital ship) takes the player's Ram plate. Nothing far from the hull's bounding box
+   * pays for its solids.
    */
-  function pushOutOfHull(ship, boss) {
+  function pushOutOfHull(ship, host) {
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
-    if (pos.distanceTo(boss.flight.position) >= boss.hull.reach + minD) return;
-    for (const box of boss.hull.boxes) {
-      const gap = boxContact(boss, box, pos, _n);
+    if (!nearHull(host, pos, minD)) return;
+    for (const solid of host.hull.solids) {
+      const gap = solidContact(host, solid, pos, _n);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
-      if (ship.parent !== boss.id) crash(ship, impact);
-      if (ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(boss, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
+      if (ship.parent !== host.id) crash(ship, impact);
+      if (host.dmg && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
     }
   }
 

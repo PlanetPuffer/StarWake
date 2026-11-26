@@ -5,7 +5,7 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
-import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, boxContact, createMount, hullGap, hullOf, hullPoint, phaseOf, pin, shipHit } from '../src/sim/boss.js';
+import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, solidContact, createMount, hullGap, hullOf, hullPoint, phaseOf, pin, shipHit } from '../src/sim/boss.js';
 import { CORE_FLAK, FORT_MINES, FORT_PULSE, FORT_TELL, FORT_TURN, ROLE_STATS, aiControls, cannonGlow, targetable } from '../src/sim/ai.js';
 import { ON_AIM, barrel, gunPoint } from '../src/sim/pivots.js';
 import { bossPool } from '../src/sim/run.js';
@@ -32,7 +32,7 @@ test('a hull box may be turned about the upright axis: it is hit, measured and p
   assert.notEqual(shipHit(ship, along.clone().setY(5), along.clone().setY(-5), 0, 1), null, 'a shot down through one end hits');
   assert.equal(shipHit(ship, across.clone().setY(5), across.clone().setY(-5), 0, 1), null, 'one beside it misses');
   const n = new Vector3();
-  boxContact(ship, ship.hull.boxes[0], new Vector3(1, 0, 1).normalize().multiplyScalar(0.9), n);
+  solidContact(ship, ship.hull.solids[0], new Vector3(1, 0, 1).normalize().multiplyScalar(0.9), n);
   assert.ok(n.distanceTo(new Vector3(1, 0, 1).normalize()) < 1e-9, `out through its own face: ${n.toArray()}`);
 });
 
@@ -128,7 +128,7 @@ test("a ringfort's core carries a flak cannon in each cap: a drum, a wide barrel
     }
     const drum = p.parts.find((x) => x.kind === 'drum' && x.pivot === 0);
     const top = new Vector3(0, upper.pivot[1] + drum.size[1] / 2, 0);
-    assert.ok(hullOf(p).boxes.some((b) => Math.abs(top.y - b.center.y) <= b.half.y + 1e-9 && b.half.x > 0), "the drum's top is inside the core's hit shape");
+    assert.ok(hullOf(p).solids.some((b) => Math.abs(top.y - b.center.y) <= b.half.y + 1e-9 && b.half.x > 0), "the drum's top is inside the core's hit shape");
   }
 });
 
