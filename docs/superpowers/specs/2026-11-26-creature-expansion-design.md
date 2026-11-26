@@ -23,7 +23,7 @@ Bloom; friendly ships can be temporarily controlled by a new creature, to stop f
 - **Fusions are an overgrowth on any ship (approach A).** Hand-made fusion types can come later (approach B, its own
   work).
 - **A takeover creature** that takes friendly ships: first they stop fighting, then they fight you.
-- **For a Bloom pilot the seven existing creatures stay wild** and attack you too; fighting for you comes later.
+- **The seven existing creatures hunt any hostile ship, not only you** (§7), and are fully on a Bloom pilot's side.
 - **A rider on your own ship fights you for the controls** (aim drifts, guns misfire) until you boost it off. It never
   takes your ship.
 - **Playing the Bloom is a mix** of taking things and your own body: six abilities, three of each.
@@ -101,12 +101,9 @@ Bloom; friendly ships can be temporarily controlled by a new creature, to stop f
 - **Your class is creature** under your shield, so Hegemony kinetic fire hurts and Compact energy has no edge.
 - **Allies:** your wingmen and front-line allies are fusions (your six ships, fused), and skimmers and NPC fusions are
   on your side. Enemy riders cannot take them.
-- **The seven existing creatures stay wild (the owner's pick: A now, B later).** Leech, jelly, spore, mimic, needlefin,
-  veilwing and barbshell are the Bloom's feral cousins: they leave skimmers and fusions alone, and attack any pilot,
-  a Bloom one included, exactly as they do today. Nothing in them is rebuilt in this project. Reworking them to fight
-  for a Bloom pilot (leeches that latch onto rivals, spores that home on them) is later work, one creature at a time.
-- **Enemies:** the Compact, the Hegemony, rogues, and the wild creatures. Bosses fight only you whatever your side (the
-  sides design's rule).
+- **The seven existing creatures** are on your side once §7 lands: they never attack a Bloom pilot. Until then (PRs
+  4 to 6) they stay wild and attack you as they do today; §7 removes that.
+- **Enemies:** the Compact, the Hegemony and rogues. Bosses fight only you whatever your side (the sides design's rule).
 - **Abilities** (one equipped, a rank each, two at rank 1, as the other sides):
   1. **Rider:** launch one at an enemy ship; it fights for you for a while, then is released (never permanent, never
      on bosses).
@@ -131,6 +128,23 @@ Bloom; friendly ships can be temporarily controlled by a new creature, to stop f
   side's landing force (builder shapes this against the existing descent, or leaves the alien world out of a Bloom
   pilot's routes if that cannot be made to work within one PR, and says so).
 
+### 7. The existing creatures hunt every hostile ship
+
+The owner's pick: built in this project, as its last two PRs.
+
+- **One root change:** a creature's prey is the nearest ship of a side hostile to the Bloom (preferring you, as
+  `QUARRY_YOU` does for raiders, when you are hostile), not always the player. This replaces the sides design's "every
+  other role stays on you" for the seven creatures; bosses and the machines keep it.
+- Each creature's effect then works on a ship that is not yours:
+  - **Spore:** homes on its prey. **Mimic:** springs on any hostile ship that comes close. **Barbshell:** shoots its
+    prey. **Jelly:** its pulse hurts every hostile ship in range.
+  - **Leech:** latches onto a rival ship and drains its shield, reusing the rider's latch on NPC ships. **Needlefin:**
+    the shoal rams its prey. **Veilwing:** stalks and rakes its prey's hull.
+- So for a human pilot, creatures attack rival NPC ships as well as you (borders with the Bloom, creature fields in a
+  rival's territory); for a Bloom pilot they are allies and never attack you or your wing.
+- A rival killed by a creature pays you nothing, as any kill by another side.
+- The harness bands hold for all three playable sides.
+
 ## Goals
 
 - Bloom space feels like nowhere else: crowded, disorderly, and it steals ships.
@@ -140,7 +154,7 @@ Bloom; friendly ships can be temporarily controlled by a new creature, to stop f
 ## Non-goals
 
 - Hand-made fusion types (approach B, later). The Hive-ark capital ship (the capital-ships project). New creature
-  bosses. Reworking the seven existing creatures beyond giving them a side and a place in Bloom territory.
+  bosses. Changing what the seven existing creatures do beyond whom they do it to (§7).
 
 ## Anti-goals
 
@@ -161,6 +175,8 @@ Bloom; friendly ships can be temporarily controlled by a new creature, to stop f
 4. The Bloom playable: refit, allies, abilities.
 5. Bloom gear.
 6. The alien world.
+7. Creatures hunt every hostile ship: spore, mimic, barbshell, jelly.
+8. The same for leech, needlefin, veilwing.
 
 Semver: minor each.
 
