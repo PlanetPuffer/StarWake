@@ -19,7 +19,7 @@ const terrainOf = (biome, seed = 5) => createTerrain(planSurface(seed, biome));
 test('every biome has its own mote, with every value in range', () => {
   assert.deepEqual(Object.keys(WEATHER).sort(), [...BIOMES].sort());
   assert.deepEqual(Object.fromEntries(BIOMES.map((b) => [b, WEATHER[b].mote])),
-    { rocky: 'dust', ice: 'snow', desert: 'sand', lava: 'embers', ocean: 'spray', city: 'drizzle' });
+    { rocky: 'dust', ice: 'snow', desert: 'sand', lava: 'embers', ocean: 'spray', city: 'drizzle', alien: 'spores' });
   for (const b of BIOMES) {
     const w = WEATHER[b];
     assert.ok(Number.isInteger(w.count) && w.count >= 200 && w.count <= 2000, `${b} count ${w.count}`);
@@ -36,6 +36,7 @@ test('every biome has its own mote, with every value in range', () => {
   }
   assert.ok(WEATHER.lava.fall < 0, 'embers do not rise');
   assert.equal(WEATHER.lava.blend, 'add', 'embers do not glow');
+  assert.ok(WEATHER.alien.fall < 0 && WEATHER.alien.blend === 'add', 'spores do not rise and glow');
   assert.ok(WEATHER.ocean.ceiling !== null && WEATHER.lava.ceiling !== null, 'spray and embers do not hug their liquid');
   assert.ok(Object.isFrozen(WEATHER) && BIOMES.every((b) => Object.isFrozen(WEATHER[b])));
   assert.ok(LOW_SHARE > 0 && LOW_SHARE < 1);

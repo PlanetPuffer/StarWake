@@ -29,6 +29,7 @@ const TONE = {
   shrub: 'plant', scrub: 'plant', moss: 'growth', fern: 'growth',
   'ruin wall': 'stone', 'ruin column': 'stone', 'tower stump': 'stone', 'tower block': 'stone',
   'reef head': 'low', 'cinder cone': 'low',
+  stalk: 'high', frond: 'high', polyp: 'low', blister: 'low', // an alien world's growths: green stalks and fronds, violet flesh
 };
 /** Kinds drawn in layers of stone: bands between the steep colour and the high one. */
 const LAYERED = new Set(['hoodoo', 'great arch', 'sandstone slab']);

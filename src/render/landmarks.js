@@ -18,7 +18,7 @@ const PAD_PAINT_LIFT = 0.5;
 /** Each kind's colours: its body and its trim. */
 const PAINT = {
   ribcage: [0xd8ccb0, 0xc8bc9c], obelisks: [0x9a7a58, 0x7a5e44], rig: [0x4a3e36, 0x8a5a2e], platform: [0x7c8288, 0xa8502c],
-  arcology: [0x9aa2ac, 0x5aa8c8],
+  arcology: [0x9aa2ac, 0x5aa8c8], swallowed: [0x4e2c5c, 0x2f6a4e], // flesh, and the growth's green
 };
 const UP = new THREE.Vector3(0, 1, 0);
 const v3 = (p) => new THREE.Vector3(...p);
@@ -47,9 +47,10 @@ function barParts(bar) {
 
 /** The landmark (`sim.landmark`) as one geometry with position, normal and colour, in the world. */
 export function landmarkGeometry(landmark) {
-  if (landmark.wreck) return hulkGeometry(landmark.wreck);
+  if (landmark.wreck && !PAINT[landmark.kind]) return hulkGeometry(landmark.wreck); // a bare wreck
   const colors = PAINT[landmark.kind].map((hex) => new THREE.Color(hex));
   const parts = [
+    ...(landmark.wreck ? [hulkGeometry(landmark.wreck)] : []), // a wreck under growth (an alien world's)
     ...landmark.bars.flatMap((bar) => barParts(bar).map((geo) => paint(geo, colors[bar.trim]))),
     ...landmark.orbs.map((o) => paint(new THREE.IcosahedronGeometry(o.r, 1).translate(...o.c), colors[o.trim])),
     ...landmark.pads.flatMap((p) => [

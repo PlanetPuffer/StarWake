@@ -14,7 +14,7 @@ test('every biome has a detail entry, and only the parts its ground has', () => 
   assert.ok(has('rocky', 'snow') && has('ice', 'snow') && !has('desert', 'snow'));
   assert.ok(has('ocean', 'shore') && !has('desert', 'shore'));
   assert.ok(has('ocean', 'sea') && !has('lava', 'sea'));
-  assert.ok(has('lava', 'crust') && !has('ocean', 'crust'));
+  assert.ok(has('lava', 'crust') && has('alien', 'crust') && !has('ocean', 'crust'));
   assert.ok(has('city', 'streets') && !has('rocky', 'streets'));
   assert.deepEqual(BIOMES.filter((b) => has(b, 'growth')), ['rocky', 'ocean'], 'growth where an overgrowth overlay can fall');
   for (const b of BIOMES) for (const part of ['strata', 'ripples', 'snow', 'shore', 'sea', 'crust', 'streets', 'growth']) assert.ok(part in GROUND_DETAIL[b], `${b} lacks ${part}`);
@@ -49,6 +49,21 @@ test('the uniforms follow the terrain: ripples across the wind, snow over the me
   assert.equal(rocky.uCrust.value.z, 0);
   assert.equal(detailUniforms(t('lava')).uSnow.value.y, 0);
   assert.equal(rocky.uFine.value, 1);
+});
+
+test("lava's cracks glow orange near the lava and hold still; an alien world's veins glow aqua everywhere and pulse", () => {
+  const t = (biome) => detailUniforms(createTerrain(planSurface(5, biome)));
+  const lava = t('lava');
+  assert.deepEqual(lava.uCrustLight.value.toArray(), [1, 0.42, 0.12, 40]);
+  assert.equal(lava.uCrustPulse.value, 0);
+  const alien = t('alien'), veins = GROUND_DETAIL.alien.crust;
+  assert.ok(alien.uCrust.value.y > 0 && alien.uCrust.value.z > 0, 'no veins');
+  const [r, g, b, reach] = alien.uCrustLight.value.toArray();
+  assert.ok(g > r && b > r, 'the veins are not aqua');
+  assert.ok(reach >= 1e5, 'the veins fade out over the ground');
+  assert.equal(alien.uCrustPulse.value, veins.pulse);
+  assert.ok(veins.pulse > 0);
+  assert.equal(t('rocky').uCrustLight.value.w, 0);
 });
 
 test("the shallows and foam follow the sea's level, and no other ground has them", () => {

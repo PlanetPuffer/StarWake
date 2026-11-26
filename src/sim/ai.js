@@ -48,6 +48,10 @@ export const BUZZ_CONTACT = Object.freeze({ damage: 6, shove: 20, rest: 0.3 });
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed` and `spread` (degrees): a role whose bolts fly faster or truer
 // than the tuning's enemy bolt.
+// The flak gun and the hive, and the alien world's creatures that stand in their places with their numbers: a rooted
+// spitter where a flak gun would stand, a hatching sac (`eggsac`) where a hive would (see gen/sites.js GROUND_CREATURES).
+const FLAK_STATS = { class: 'structure', big: true, hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS };
+const HIVE_STATS = { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, sends: 'spore', flight: FLIGHT_DEFAULTS };
 export const ROLE_STATS = {
   dart: {
     class: 'light', hull: 20, shield: 0, fireInterval: 0.25,
@@ -239,7 +243,8 @@ export const ROLE_STATS = {
   },
   // Ground targets never fly (the world sets them on the ground).
   generator: { class: 'structure', big: true, hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  flak: { class: 'structure', big: true, hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS },
+  flak: FLAK_STATS,
+  spitter: { ...FLAK_STATS, class: 'creature', creature: true },
   // The ground defenses: each acts through `act` (see the world), so none fires bolts.
   battery: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   beamtower: { class: 'structure', big: true, hull: 150, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -247,7 +252,8 @@ export const ROLE_STATS = {
   pointdef: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   radar: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, calls: true, flight: FLIGHT_DEFAULTS },
   // A hive `sends` its spores at you while it stands (see the world's brood act).
-  hive: { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, sends: 'spore', flight: FLIGHT_DEFAULTS },
+  hive: HIVE_STATS,
+  eggsac: HIVE_STATS,
   // The hostile satellites stand outside the waves, `moored`: held where they stand in space, never counted toward
   // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
   relay: { class: 'structure', big: true, hull: 75, shield: 15, fireInterval: Infinity, calls: true, moored: true, flight: FLIGHT_DEFAULTS },
@@ -2192,9 +2198,9 @@ function roleState(role, rng) {
   }
   if (role === 'prism') return { beam: createBeam(rng.range(3, 5)) };
   if (role === 'shard') return { beam: createBeam(Infinity), axis: randomUnit(rng, new Vector3()) }; // its lance's first rest is set as it breaks off
-  if (role === 'turret' || role === 'flak') return {};
+  if (role === 'turret' || role === 'flak' || role === 'spitter') return {};
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
-  if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
+  if (role === 'hive' || role === 'eggsac') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
   if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };
   if (role === 'relay') return { flash: 0 };
@@ -2221,7 +2227,7 @@ const BEHAVIOURS = {
   maelstrom, clamp: () => HOLD,
   prism, reflector: () => HOLD, shard,
   leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell,
-  generator: () => HOLD, flak, hive,
+  generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
     ship.ai.flash = Math.max(0, ship.ai.flash - dt);

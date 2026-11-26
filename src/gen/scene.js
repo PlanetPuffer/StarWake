@@ -47,8 +47,15 @@ export const BATTLE_ARENA_RADIUS = 2600;
 export const ATMOSPHERE_SHELL = 1.15;
 const DESCENT_EDGE = 200; // a descent planet's atmosphere starts at least this far inside the arena
 const TRIES = 20;
-/** The sector a planet sector's descent planet may first be a city from. */
+/** The sector a planet sector's descent planet may first be a city from, and how often it is one. */
 export const CITY_FROM = 5;
+const CITY_ODDS = 1 / 6;
+/**
+ * The sector a planet sector's descent planet may first be an alien world from (the first planet sector), and how
+ * often one that is not a city is: uncommon, for now. A later PR ties the alien world to the Bloom's territory.
+ */
+export const ALIEN_FROM = 3;
+export const ALIEN_ODDS = 0.1;
 
 /**
  * The biome after `biome` in BIOMES at run sector `sector` (debug `L` on a surface): round them in turn, past the city
@@ -270,7 +277,8 @@ function descentPlanet(r, planets, star, field, arena) {
  * The sector for `seed`; `environment` (one of ENVIRONMENTS) overrides the seed's pick. With `descent` (a planet
  * sector), `descent` is the index of the planet it descends to (see descentPlanet), drawn apart from the rest so the
  * sector is otherwise the same; without, null. From sector CITY_FROM (`sector`, the run's sector number; 0 outside a
- * run) the descent planet is a city one time in BIOMES.length, drawn from a fork of its own so nothing else changes.
+ * run) the descent planet is a city one time in six, and from ALIEN_FROM one that is not is an alien world at
+ * ALIEN_ODDS, each drawn from a fork of its own so nothing else changes.
  * Its derelict satellites (see satellites.js) come from a fork of their own too, twice as many with `salvage`.
  *
  * `arena` is the sector's arena radius (ARENA_RADIUS, or BATTLE_ARENA_RADIUS for a fleet battle). The field's radius,
@@ -285,13 +293,16 @@ export function planSector(seed, environment = null, { descent = false, sector =
   const field = (FIELD_RADIUS * arena) / ARENA_RADIUS;
   const { planets, star, normal } = planBodies(root.fork('bodies'), env, field);
   const descentIndex = descent ? descentPlanet(root.fork('descent'), planets, star, field, arena) : null;
-  if (descent && sector >= CITY_FROM) {
-    const cr = root.fork('city');
-    if (cr.chance(1 / BIOMES.length)) {
-      const palettes = groundPalettes('city'), ground = cr.int(0, palettes.length - 1);
-      planets[descentIndex] = { ...planets[descentIndex], type: 'city', colors: palettes[ground].slice(), ground };
-    }
-  }
+  /** The descent planet turned to `type` in one of its palettes, when `fork`'s first draw falls under `odds`. */
+  const turn = (type, fork, odds) => {
+    const r = root.fork(fork);
+    if (!r.chance(odds)) return false;
+    const palettes = groundPalettes(type), ground = r.int(0, palettes.length - 1);
+    planets[descentIndex] = { ...planets[descentIndex], type, colors: palettes[ground].slice(), ground };
+    return true;
+  };
+  const city = descent && sector >= CITY_FROM && turn('city', 'city', CITY_ODDS);
+  if (descent && !city && sector >= ALIEN_FROM) turn('alien', 'alien', ALIEN_ODDS);
   const wr = root.fork('wrecks');
   const wrecks = env === 'wrecks' ? planHulks(wr, wr.int(3, 6), field) : [];
 

@@ -119,6 +119,7 @@ export const POINTS = Object.freeze({
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150,
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
+  spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, ringfort: 3000, pylon: 250, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100,
@@ -1088,11 +1089,11 @@ export function createSim({
   /**
    * The ground of a surface in a run, from `r`: the roles of its required targets, clamp(3 + ⌈sector / 3⌉, 4,
    * MAX_TARGETS) of them (targetKinds in turn), and how many mimics lie dormant on it (one or two where the mix has
-   * mimics). The mix is the surface's (see surfaceMix).
+   * mimics). The mix is the surface's (see surfaceMix); an alien world counts as one with creatures.
    */
   function groundRoles(r) {
     const mix = surfaceMix(sector.number, plan.environment, surface.biome).map(([role]) => role);
-    const kinds = targetKinds(sector.number, mix.some(isCreature));
+    const kinds = targetKinds(sector.number, surface.biome === 'alien' || mix.some(isCreature)); // an alien world is alive whatever its field
     const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(sector.number / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     return { roles, mimics: mix.includes('mimic') ? r.int(1, 2) : 0 };

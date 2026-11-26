@@ -30,6 +30,7 @@ export const ROLE_RADIUS = {
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
+  spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
   // The hostile satellites, anchored in space (twice the size they first came at).
   relay: [16, 19], tender: [14, 17],
@@ -1557,6 +1558,57 @@ function hiveDesign(r) {
   return { design: mound ? 'mound' : 'spire', parts, engines: [], guns: [], foot };
 }
 
+/**
+ * A rooted spitter (an alien world's flak gun): a fleshy stalk rising from a mat of roots, under a swollen head whose
+ * lit gullet is its one gun. The head turns on its gun mount (FLAK_MOUNT, as a flak gun's turret does), the gullet
+ * craning up with it; the stalk and roots stay rooted.
+ */
+function spitterDesign(r) {
+  const tall = r.range(1.8, 2.6), y = 1.1 + tall + 0.7, up = [Math.PI / 2, 0, 0];
+  const head = { pivot: 0 }, gullet = { pivot: 0, elevates: true };
+  const parts = [
+    part('hull', 'sphere', [3.8, 0.7, 3.8], [0, 0.25, 0]),
+    part('stalk', 'cylinder', [1.3, 1.3, tall], [0, 0.6 + tall / 2, 0], { rot: up, taper: [0.7, 0.7] }),
+    part('head', 'sphere', [2.1, 1.7, 2.3], [0, y, 0], head),
+    part('mouth', 'ring', [0.9, 0.9, 0.25], [0, y, -1.05], { material: 'accent', ...gullet }),
+    spot(0.6, [0, y, -1.0], gullet),
+  ];
+  const roots = r.int(3, 4);
+  for (let k = 0; k < roots; k++) {
+    const a = (k / roots) * Math.PI * 2 + r.range(-0.3, 0.3);
+    parts.push(part('root', 'cone', [0.45, 0.45, 1.6], [Math.sin(a) * 1.7, 0.3, Math.cos(a) * 1.7], { rot: [0, a, 0], material: 'accent' }));
+  }
+  for (let k = 0; k < 2; k++) parts.push(spot(0.32, [0.7, y + 0.35 - k * 0.55, 0.55], { mirror: true, ...head })); // its eyes of light
+  const guns = [[0, y, -1.15]];
+  const foot = sink(parts, guns, 0.5);
+  const pivots = [{ ...FLAK_MOUNT, at: [0, y - foot, 0], guns: [0] }];
+  return { design: 'stalk', parts, engines: [], guns, foot, pivots };
+}
+
+/**
+ * A hatching sac (an alien world's hive): a cluster of swollen egg sacs on a mat of roots, each lit from within by
+ * what grows in it, round a tall central sac with a lit vent at its crown where the spores leave.
+ */
+function eggsacDesign(r) {
+  const up = [Math.PI / 2, 0, 0];
+  const tall = r.range(3.4, 4.2);
+  const parts = [
+    part('hull', 'sphere', [6, 0.8, 6], [0, 0.3, 0]),
+    part('hull', 'sphere', [2.8, tall, 2.8], [0, tall / 2 + 0.3, 0]),
+    part('mouth', 'ring', [1.1, 1.1, 0.25], [0, tall + 0.2, 0], { rot: up, material: 'accent' }),
+    spot(0.75, [0, tall + 0.1, 0]),
+  ];
+  const eggs = r.int(4, 6);
+  for (let k = 0; k < eggs; k++) {
+    const a = (k / eggs) * Math.PI * 2 + r.range(-0.25, 0.25), d = r.range(2, 2.5), s = r.range(1.4, 1.9);
+    const at = [Math.sin(a) * d, s * 0.45 + 0.2, Math.cos(a) * d];
+    parts.push(part('egg', 'sphere', [s, s * 1.15, s], at));
+    parts.push(spot(s * 0.45, at)); // the brood lit within
+  }
+  const foot = sink(parts, [], 0.6);
+  return { design: 'clutch', parts, engines: [], guns: [], foot };
+}
+
 export const UPRIGHT = [Math.PI / 2, 0, 0]; // a cylinder, cone, ring or disc stood upright
 
 /**
@@ -2486,6 +2538,7 @@ const DESIGNS = {
   leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
+  spitter: [spitterDesign], eggsac: [eggsacDesign],
   battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign],
   ringfort: [ringfortDesign], ring: [ringDesign], pylon: [pylonDesign],

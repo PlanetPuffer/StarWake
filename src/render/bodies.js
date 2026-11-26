@@ -6,7 +6,7 @@ import { NOISE_GLSL } from './glsl.js';
 import { glowTexture } from './textures.js';
 import { RING_INNER, RING_OUTER } from '../gen/scene.js';
 
-export const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2, desert: 3, lava: 4, ocean: 5, city: 6 };
+export const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2, desert: 3, lava: 4, ocean: 5, city: 6, alien: 7 };
 const STAR_REFERENCE = 0xffa552; // every star is drawn as bright as an orange one
 // Glow sprites around a star: [size in star radii, opacity]. Kept small so the star doesn't wash out the view.
 const STAR_GLOWS = [[2.4, 0.55], [5.5, 0.14]];
@@ -18,7 +18,7 @@ export function starLight(hex) {
   const c = new THREE.Color(hex);
   return c.multiplyScalar(luminance(new THREE.Color(STAR_REFERENCE)) / luminance(c));
 }
-export const ATMOSPHERE = { rocky: 0x9fc4ff, ice: 0xbfe9ff, gas: 0xffd9a8, desert: 0xffd6a0, lava: 0xff8a50, ocean: 0x8cc8ff, city: 0xc8d0e0 };
+export const ATMOSPHERE = { rocky: 0x9fc4ff, ice: 0xbfe9ff, gas: 0xffd9a8, desert: 0xffd6a0, lava: 0xff8a50, ocean: 0x8cc8ff, city: 0xc8d0e0, alien: 0x9a7ad8 };
 
 const planetVertex = /* glsl */ `
 varying vec3 vLocal;
@@ -88,6 +88,12 @@ void main() {
       float district = smoothstep(0.05, 0.35, fbm(p * 3.0 + 7.0, 4));
       col *= 1.0 - street * 0.25 * district;
       lights = vec3(1.0, 0.72, 0.38) * district * (0.35 + 0.65 * street) * smoothstep(0.3, 0.7, fbm(p * 24.0, 3) + 0.4) * 1.3;
+    } else if (uType == 7) { // alien: violet flesh and deep green growth, veined with a faint aqua glow
+      col = mix(uC0, uC1, smoothstep(-0.2, 0.35, h + detail * 0.15));
+      col = mix(col, uC2, smoothstep(0.45, 0.65, h) * 0.6);
+      float vein = 1.0 - smoothstep(0.0, 0.03, abs(fbm(p * 6.0 + 3.0, 4)));
+      glow = vec3(0.2, 0.95, 0.8) * vein * 0.55;
+      col *= 1.0 - vein * 0.3;
     } else { // ocean: water over the lows, beaches and green land above
       float land = smoothstep(0.12, 0.18, h);
       vec3 water = mix(vec3(0.03, 0.12, 0.28), vec3(0.08, 0.3, 0.48), smoothstep(-0.4, 0.12, h));

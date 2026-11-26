@@ -40,7 +40,7 @@ const ROLES = ['generator', 'flak', 'hive', 'generator', 'flak', 'battery'];
 test('each biome draws one overlay by its bands, the same every time, its kinds spread evenly; the city none', () => {
   assert.deepEqual(OVERLAYS, {
     rocky: ['craters', 'overgrowth', 'river', 'ruins'], ice: ['craters', 'ruins', 'river'], desert: ['craters', 'ruins', 'river'],
-    lava: ['craters', 'river'], ocean: ['overgrowth', 'ruins'], city: [],
+    lava: ['craters', 'river'], ocean: ['overgrowth', 'ruins'], city: [], alien: ['ruins', 'craters'],
   });
   for (const biome of BIOMES) {
     const seen = {}, n = 600;
@@ -80,10 +80,10 @@ test('a seed that keeps the kind it had before the standing kinds came keeps its
 
 test("an overlay draws from its own stream: every surface's sky, ground colours, sun and wind are as before overlays", () => {
   const parts = [];
-  for (const biome of BIOMES) for (let seed = 1; seed <= 50; seed++) {
+  for (const biome of BIOMES.filter((b) => b !== 'alien')) for (let seed = 1; seed <= 50; seed++) {
     const { overlay, liquid, ...rest } = planSurface(seed, biome);
     parts.push(JSON.stringify(rest));
-  }
+  } // (the alien world came after)
   assert.equal(hashSeed(...parts), 3126683548); // these plans' hash before overlays were added
 });
 
@@ -148,7 +148,7 @@ test('a crater: apart from the others, a floor sunk under the ground, a bowl and
 });
 
 test('a river canyon crosses the whole field: a level floor, water of its depth along it, walls back to the ground', () => {
-  for (const biome of OVERLAID) for (const seed of seedsWith(biome, 'river', 12)) {
+  for (const biome of OVERLAID.filter((b) => OVERLAYS[b].includes('river'))) for (const seed of seedsWith(biome, 'river', 12)) {
     const plan = planSurface(seed, biome), o = plan.overlay, base = createTerrain(bare(plan)), t = createTerrain(plan);
     const where = `${biome} seed ${seed}`;
     assert.ok(o.half >= RIVER.half[0] && o.half <= RIVER.half[1], `${where}: half width ${o.half}`);
@@ -254,7 +254,7 @@ test('formations stand exactly as they did where the overlay leaves their ground
 
 test("in a run on an overlaid surface every target stands on dry, level ground, as many as without it", () => {
   const n = new Vector3();
-  for (const biome of OVERLAID) for (const kind of ['craters', 'river']) for (const seed of seedsWith(biome, kind, 2)) {
+  for (const biome of OVERLAID) for (const kind of SHAPING.filter((k) => OVERLAYS[biome].includes(k))) for (const seed of seedsWith(biome, kind, 2)) {
     const sim = inRun(biome, 7, seed), where = `${biome} ${kind} seed ${seed}`;
     const targets = sim.enemies.filter((e) => e.alive && e.objective);
     assert.equal(targets.length, 6, where);
@@ -297,7 +297,7 @@ test("the sim flies over the overlay's ground: it is the height it collides with
 });
 
 test('an overlay costs a height sample little, in every biome, the cheaper ice and lava noise included', () => {
-  for (const biome of OVERLAID) for (const kind of ['craters', 'river']) {
+  for (const biome of OVERLAID) for (const kind of SHAPING.filter((k) => OVERLAYS[biome].includes(k))) {
     const plan = planSurface(seedsWith(biome, kind, 1)[0], biome);
     const ratio = sampleRatio(createTerrain(bare(plan)), createTerrain(plan));
     assert.ok(ratio < 1.3, `${biome} ${kind}: ${ratio.toFixed(2)} times the bare ground's cost`);

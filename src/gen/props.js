@@ -53,6 +53,7 @@ export const PROP_KINDS = Object.freeze({
   desert: [kind('shrub', 'shrub', [1, 2.5]), kind('stone', 'lump', [1, 2.5])],
   lava: [kind('spike', 'cone', [0.8, 2.5]), kind('vent', 'cone', [2, 3.5])],
   ocean: [kind('reef head', 'lump', [1.5, 3.5], { wet: true }), kind('scrub', 'shrub', [1, 2.2]), kind('rock', 'lump', [1, 2.5])],
+  alien: [kind('blister', 'lump', [1.2, 3]), kind('frond', 'shrub', [1, 2.6]), kind('tendril', 'cone', [0.7, 2])],
 });
 
 /**
