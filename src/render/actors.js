@@ -23,6 +23,8 @@ import { createWreckage } from './wreckage.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createCloudView } from './cloud.js';
 import { createZoneView, zoneGlow } from './zones.js';
+import { createDebrisView } from './debris.js';
+import { ROCK_LOOKS } from './asteroids.js';
 import { surgeShare } from '../sim/wells.js';
 import { createLines, raiderLines } from './lines.js';
 import { createSites } from './sites.js';
@@ -207,6 +209,7 @@ export function createActors(sim, root) {
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   const cloud = createCloudView(group, sim.cloud.max);
   const zones = createZoneView(group);
+  const debris = createDebrisView(group, sim.debris.pieces.length, ROCK_LOOKS[sim.plan.material] ?? ROCK_LOOKS.rock);
   const drone = createDroneView(group);
   const flares = createFlaresView(group, effects, sim.flares.max);
   const marks = createBreachMarks(group);
@@ -344,6 +347,9 @@ export function createActors(sim, root) {
         if (ev.satellite) effects.sparks(ev.pos, false, 'strong'); // a derelict cracks open
         effects.debris(ev.pos, ev.satellite ? ev.radius * 0.5 : ev.radius);
         break;
+      case 'debrisBreak': effects.debris(ev.pos, ev.radius); break; // a piece of a host's debris breaks to dust
+      case 'hulkCrush': effects.debris(ev.pos, ev.radius); effects.explosion(ev.pos, ev.radius * 0.3); break; // crushed in a collapse
+      case 'debrisFling': effects.sparks(ev.pos, false); break; // a piece leaves its orbit
       case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
       case 'breach': effects.breachHit(ev.pos); break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
@@ -458,6 +464,7 @@ export function createActors(sim, root) {
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time);
       zones.sync(sim.zones);
+      debris.sync(sim.debris, time);
       domes?.update(dt, time);
       return events;
     },
@@ -478,6 +485,7 @@ export function createActors(sim, root) {
       ordnance.dispose();
       cloud.dispose();
       zones.dispose();
+      debris.dispose();
       lines.dispose();
       drone.dispose();
       flares.dispose();

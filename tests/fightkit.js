@@ -138,19 +138,45 @@ function aceOnIronmaw(sim, boss, mind) {
 }
 
 const CLEAR = 80; // the ace against a maelstrom keeps this far outside its horizon
+const DODGE = 6; // …dodges a flung piece that would pass this much nearer than its own and the ace's radii…
 const SURGING = 0.02; // …and reads a surge in its well's level rising this far over its rest
 
 /**
- * The ace against a maelstrom (see PILOTS): within CLEAR of its horizon, or through a surge (its well's level over its
- * rest: the rise is its tell) while inside its ring, straight away from its core, boosting; otherwise it shoots the
- * nearest standing clamp, then turret, aimed through the bend (bentLead), and circles once none stands or it is NEAR
- * the boss.
+ * The way off a piece of `boss`'s flung debris on course to strike the player (passing within DODGE of touching, on
+ * the course both fly now, still coming): straight away from where it would pass nearest, square to its line (into
+ * `out`); null with none on course.
+ */
+function dodgeFrom(sim, boss, out) {
+  const p = sim.player.flight;
+  for (const q of sim.debris.pieces) {
+    if (!q.alive || q.mode !== 'flung' || q.hold.host !== boss) continue;
+    const rel = q.pos.clone().sub(p.position), closing = q.vel.clone().sub(p.velocity);
+    const t = -rel.dot(closing) / Math.max(closing.lengthSq(), 1e-9);
+    if (t < 0) continue; // past
+    const miss = rel.addScaledVector(closing, t); // from the ship to where the piece passes nearest
+    if (miss.length() > q.radius + sim.player.radius + DODGE) continue;
+    out.copy(miss).negate().projectOnPlane(closing.normalize());
+    if (out.lengthSq() < 1e-6) out.copy(closing).cross(RING_AXIS); // dead on: any way across
+    return out.normalize();
+  }
+  return null;
+}
+
+/**
+ * The ace against a maelstrom (see PILOTS): within CLEAR of its horizon, straight away from its core, boosting; with a
+ * piece of its debris flung on course to strike it, away from the piece's line (see dodgeFrom), boosting; through a
+ * surge (its well's level over its rest: the rise is its tell) while inside its ring, away from the core, boosting;
+ * otherwise it shoots the nearest standing clamp, then turret, aimed through the bend (bentLead), and circles once
+ * none stands or it is NEAR the boss.
  */
 function aceOnMaelstrom(sim, boss) {
   const p = sim.player.flight, well = boss.well, zone = boss.zone;
   const away = p.position.clone().sub(boss.flight.position), d = away.length();
+  if (zone && d < zone.radius + CLEAR) return controls(sim, { aimDir: away.normalize(), throttle: 1, boost: true });
+  const dodge = dodgeFrom(sim, boss, new Vector3());
+  if (dodge) return controls(sim, { aimDir: dodge, throttle: 1, boost: true });
   const surge = well?.spec.pulse && well.level > well.spec.pulse.rest + SURGING;
-  if ((surge && d < RINGS.maelstrom) || (zone && d < zone.radius + CLEAR)) return controls(sim, { aimDir: away.normalize(), throttle: 1, boost: true });
+  if (surge && d < RINGS.maelstrom) return controls(sim, { aimDir: away.normalize(), throttle: 1, boost: true });
   const mark = ['clamp', 'turret'].map((role) => boss.parts.filter((x) => x.alive && x.role === role)
     .sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0]).find(Boolean);
   if (!mark || p.position.distanceTo(boss.flight.position) < NEAR) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
@@ -266,7 +292,9 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * the damage taken in steps with no hit (`cloud`: its acid drains with none). A splash, a stream that crossed and a nip
  * are not counted among the bolts. Against an Ironmaw, its rail shots (`rails`) and those that hit the player
  * (`railed`; not counted among the bolts). Against any boss with a danger zone, the damage taken in steps the player
- * ends inside one (`horizon`) and the seconds spent there (`inside`). The boss's parts broken in the fight (`broken`).
+ * ends inside one (`horizon`) and the seconds spent there (`inside`). Against any boss with debris, the pieces it
+ * flung (`flung`) and those that struck the player (`struck`; not counted among the bolts). The boss's parts broken in
+ * the fight (`broken`).
  */
 function fight(role, phase, name, seed, setup = () => {}) {
   const pilot = typeof name === 'string' ? PILOTS[name] : name;
@@ -278,7 +306,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
   const d = sim.player.dmg, id = sim.player.id;
   d.hull = d.hullMax = DEEP;
   setup(sim, boss);
-  const tally = { taken: 0, hull: 0, horizon: 0, inside: 0, broken: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0, rails: 0, railed: 0 };
+  const tally = { taken: 0, hull: 0, horizon: 0, inside: 0, broken: 0, flung: 0, struck: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0, rails: 0, railed: 0 };
   const bySource = role === 'leviathan';
   if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
   const mind = {}; // the pilot's own, for this fight
@@ -301,7 +329,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
         tally[`${s}Hits`]++;
       }
     }
-    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, splashes = 0, crossed = 0, railed = 0;
+    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, splashes = 0, crossed = 0, railed = 0, struck = 0;
     const rails = events.filter((ev) => ev.type === 'beam' && ev.heavy);
     const nips = [...nipped].filter(([e, run]) => e.ai.nipped !== run).length;
     for (const ev of events) {
@@ -315,6 +343,8 @@ function fight(role, phase, name, seed, setup = () => {}) {
       if (ev.type === 'spit' && ev.id === boss.id) tally.lobs++;
       if (ev.type === 'burst' && ev.kind === 'acid' && shipGap(sim.player, ev.pos, HIT_SCALE) < ev.radius) splashes++;
       if (ev.type === 'acid' && ev.id === boss.id) { tally.streams++; streamed = false; }
+      if (ev.type === 'debrisFling' && ev.id === boss.id) tally.flung++;
+      if (ev.type === 'debrisStrike' && ev.id === boss.id) struck++;
     }
     if (role === 'ovarch' && boss.ai.burned && !streamed) { streamed = true; crossed = 1; }
     for (const b of beamsOf(boss)) {
@@ -336,9 +366,10 @@ function fight(role, phase, name, seed, setup = () => {}) {
     tally.crossed += crossed;
     tally.rails += rails.length;
     tally.railed += railed;
+    tally.struck += struck;
     tally.fins += nips;
     if (hits === 0) tally.cloud += taken;
-    tally.bolts += hits - beamHits - missiles - landed - splashes - crossed - nips - railed;
+    tally.bolts += hits - beamHits - missiles - landed - splashes - crossed - nips - railed - struck;
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;

@@ -34,8 +34,9 @@ export const BEAMS = Object.freeze({
  * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: its lance's
  * pattern, as the dreadnought's beam's; its range is how far off it hangs. The Ironmaw's: seconds its
  * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying; its
- * range is how far off it closes to. The maelstrom's: seconds between its well's surges (its `period`, see wells.js);
- * its range is how far off it lets the player be before it drifts after them.
+ * range is how far off it closes to. The maelstrom's: seconds between its well's surges (its `period`, see wells.js)
+ * and between the debris it flings (`fling`, see debris.js), and in the third its `collapse` (see collapse.js); its
+ * range is how far off it lets the player be before it drifts after them.
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
@@ -74,9 +75,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, spray: 6, lob: 3.5, shed: 'plate', fire: 1, range: 260 }),
   ]),
   maelstrom: Object.freeze([
-    Object.freeze({ at: 1, period: 10, fire: 1, range: 600 }),
-    Object.freeze({ at: 0.6, period: 8, fire: 0.7, range: 600 }),
-    Object.freeze({ at: 0.3, period: 7, fire: 0.5, range: 600 }),
+    Object.freeze({ at: 1, period: 10, fling: 6, fire: 1, range: 600 }),
+    Object.freeze({ at: 0.6, period: 8, fling: 4.5, fire: 0.7, range: 600 }),
+    Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
   ]),
 });
 const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, clamp: 0.4, reflector: 0.05 }; // a part sits this many of its radii out from its mount, along the mount's normal

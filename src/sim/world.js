@@ -20,6 +20,8 @@ import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
 import { bentLead, createWell, placeWell, pullOfWells, stepWell } from './wells.js';
 import { createZone, placeZone, zonesDps } from './zones.js';
+import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.js';
+import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
@@ -67,7 +69,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
-  'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'wellSurge', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -206,6 +208,7 @@ const RAID_TRIES = 12;     // this many times at most
 const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
+const MAX_DEBRIS = 32;      // the pieces of debris every host holds and flings, at most, at once (see debris.js)
 const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
 const RESTITUTION = 0.1;  // of the closing speed, bounced back: a crash, not a ball
 const IMPACT_FULL = 40;   // closing speed (u/s) of the hardest knock and the most friction
@@ -437,6 +440,9 @@ const _prevPos = new Vector3();
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
 const _at = new Vector3(), _bounce = new Vector3(), _face = new Vector3(); // where a reflected shot turns, its way back, and the face of the mirror it met
 const _hostile = []; // the enemy missiles, mines, eggs and globs live this step, which the player's bolts can shoot
+const _flung = [];   // …and the flung debris
+const _dragged = [], _crumbled = []; // what a collapse drags in this step, and what crumbles (see stepCollapses)
+const _flingAim = new Vector3();
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -548,13 +554,19 @@ export function createSim({
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
   // and gone after a while.
   const wreckHulks = [];
+  // Every host's debris (see debris.js): a held piece (orbiting or telling) is a breakable rock in the grid; a flung
+  // one is not, striking what it reaches instead (see stepDebrisField).
+  const debris = createDebris(MAX_DEBRIS);
+  const debrisRng = createRng(seed).fork('debris'); // its pieces' sizes and orbits, so they shift no other draw
   const obstacleGrid = createSpatialGrid(90);
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
     for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
+    for (const p of debris.pieces) if (p.alive && p.mode !== 'flung') obstacleGrid.insert(p, p.pos, p.radius);
   };
   rebuildObstacleGrid();
+  let gridMoved = false; // something in the grid moved this step: it is rebuilt once, before the shots move (see step)
 
   const bodies = terrain || bare ? [] : [
     ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius })),
@@ -653,6 +665,7 @@ export function createSim({
     wells: [], // the gravity wells pulling this step (see stepWells and wells.js)…
     zones: [], // …the danger zones hurting (see zones.js)…
     wellOf: new Map(), // …and each well's carrier by its id and its parts' ids
+    debris, // every host's orbiting and flung debris (see debris.js and stepDebrisField)
     flares: createFlares(MAX_FLARES), // the flares module's burning flares
     scan: 0, // seconds left of a running scanner pulse, while the HUD marks every enemy (hidden ones too)
     decoy: null, // a thrown decoy while it is out (see throwDecoy): shaped like a ship for the missiles' homing, never a foe
@@ -2295,7 +2308,7 @@ export function createSim({
 
   /**
    * The wreck hulks a step on: drifting, slowing by HULK_DRAG, their spheres shrinking over their last HULK_FADE, gone
-   * at none left; the obstacle grid follows them while any last.
+   * at none left; the obstacle grid follows them while any last (see step).
    */
   function stepWrecks(dt) {
     if (!wreckHulks.length) return;
@@ -2312,7 +2325,7 @@ export function createSim({
       h.vel.multiplyScalar(drag);
       h.radius = h.base * Math.min(1, h.life / HULK_FADE);
     }
-    rebuildObstacleGrid();
+    gridMoved = true;
   }
 
   /** One more `id` destroyed by the player, when it is one of the encounters (a boss's parts are not). */
@@ -3846,6 +3859,104 @@ export function createSim({
     if (dps > 0) drain(dps * sim.difficulty.damage * dt);
   }
 
+  /**
+   * The debris a step on (see debris.js). A host with a `debris` spec takes hold of its pieces as it lands (none while
+   * it jumps in), and one gone lets them go, breaking them. Held pieces turn round their hosts, and one whose tell has
+   * ended is flung (see launchPiece); flung pieces fly (see flyPiece).
+   */
+  function stepDebrisField(dt) {
+    for (const e of sim.enemies) {
+      const spec = ROLE_STATS[e.role].debris;
+      if (spec && !e.debris && e.alive && !arriving(e)) e.debris = holdDebris(debris, e, spec, debrisRng);
+    }
+    for (let i = debris.holds.length - 1; i >= 0; i--) {
+      const hold = debris.holds[i];
+      if (!hold.host.alive) for (const p of dropHold(debris, hold)) breakPiece(p);
+    }
+    stepDebris(debris, dt);
+    for (const p of debris.pieces) {
+      if (!p.alive) continue;
+      if (p.mode === 'flung') {
+        flyPiece(p);
+        continue;
+      }
+      gridMoved = true;
+      if (p.mode === 'tell' && p.tell <= 0) launchPiece(p);
+    }
+  }
+
+  /**
+   * A told piece is flung at what its host flies at, led along the turn its host reads them flying (`ai.turn`, see
+   * ai.js readTurn; or straight with none), at its spec's speed. One whose mark has gone (dead, unseen or out of reach)
+   * while it told goes back to its orbit.
+   */
+  function launchPiece(p) {
+    const { host, spec } = p.hold, t = enemyAim(sim);
+    if (!player.alive || !visible(sim, host) || t.position.distanceTo(host.flight.position) > spec.reach) {
+      p.mode = 'orbit';
+      return;
+    }
+    if (!leadCurve(p.pos, t.position, t.velocity, host.ai?.turn ?? sim.zero, spec.speed, _flingAim)) _flingAim.copy(t.position);
+    _flingAim.sub(p.pos);
+    if (_flingAim.lengthSq() < 1e-9) _flingAim.copy(p.pos).sub(host.flight.position);
+    fling(p, _flingAim.normalize(), spec.speed);
+    emit({ type: 'debrisFling', id: host.id, pos: p.pos.clone(), dir: _flingAim.clone() });
+  }
+
+  /**
+   * A flung piece that reaches the player strikes them for its spec's damage (times the damage scale) and breaks; one
+   * meeting a rock, a hulk, another host's piece or a body breaks there (it never meets its own hold's, leaving
+   * through them), and one whose life is spent breaks where it is.
+   */
+  function flyPiece(p) {
+    if (p.life <= 0) return breakPiece(p);
+    const { host, spec } = p.hold;
+    const t = player.alive ? shipHit(player, p.prev, p.pos, p.radius, HIT_SCALE) : null;
+    if (t !== null) {
+      const at = p.prev.clone().lerp(p.pos, t);
+      hurt(player, spec.damage * sim.difficulty.damage, at, p.prev.clone().sub(player.flight.position).normalize(), null, null, host.id);
+      emit({ type: 'debrisStrike', id: host.id, pos: at });
+      return breakPiece(p);
+    }
+    _near.length = 0;
+    obstacleGrid.query(p.pos, p.radius, _near);
+    for (const a of _near) if (a.alive && a.hold !== p.hold && a.pos.distanceTo(p.pos) < a.radius + p.radius) return breakPiece(p);
+    for (const b of bodies) if (b.pos.distanceTo(p.pos) < b.radius + p.radius) return breakPiece(p);
+  }
+
+  /** A piece of debris breaks to dust where it is (no score). */
+  function breakPiece(p) {
+    p.alive = false;
+    gridMoved = true;
+    emit({ type: 'debrisBreak', pos: p.pos.clone(), radius: p.radius });
+  }
+
+  /**
+   * In a phase that collapses (its `collapse`, see collapse.js), a landed carrier's zone drags the field's rocks and
+   * wreck hulks in and grows; a rock that comes inside crumbles whole (unscored), and a hulk is crushed.
+   */
+  function stepCollapses(dt) {
+    for (const e of sim.enemies) {
+      const spec = e.phase && e.zone && e.alive && !arriving(e) ? BOSS_PHASES[e.role]?.[e.phase - 1]?.collapse : null;
+      if (!spec) continue;
+      _dragged.length = _crumbled.length = 0;
+      for (const a of asteroids) if (a.alive) _dragged.push(a);
+      _dragged.push(...wreckHulks);
+      for (const o of stepCollapse(spec, e.zone, _dragged, dt, _crumbled)) {
+        if (wreckHulks.includes(o)) crushHulk(o);
+        else shatter(o, false, false);
+      }
+      gridMoved = true;
+    }
+  }
+
+  /** A wreck hulk crushed: gone at once. */
+  function crushHulk(h) {
+    h.alive = false;
+    wreckHulks.splice(wreckHulks.indexOf(h), 1);
+    emit({ type: 'hulkCrush', pos: h.pos.clone(), radius: h.radius });
+  }
+
   /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and (with `ceiling`) its ceiling on a surface. */
   function outsideArena(p, margin = 0, ceiling = true) {
     if (!terrain) return p.length() > BOUNDARY_RADIUS - margin;
@@ -4014,11 +4125,11 @@ export function createSim({
     return null;
   }
 
-  /** The rocks a boss's hull (or its sphere) touches break (no score); hulks, props and structures stand. */
+  /** The rocks (and debris) a boss's hull (or its sphere) touches break (no score); hulks, props and structures stand. */
   function grind(ship) {
     _near.length = 0;
     obstacleGrid.query(ship.flight.position, ship.hull?.reach ?? ship.radius, _near);
-    for (const a of _near) if (a.alive && a.hp !== Infinity && !a.structure && shipGap(ship, a.pos, 1) < a.radius) shatter(a);
+    for (const a of _near) if (a.alive && a.hp !== Infinity && !a.structure && shipGap(ship, a.pos, 1) < a.radius) crumble(a);
   }
 
   /**
@@ -4035,16 +4146,22 @@ export function createSim({
   }
 
   /**
-   * `amount` of damage of `kind` to rock `a`, which breaks at none left. A rock takes the raw amount; a derelict
-   * satellite meets the player's weapons as a structure does (the matchup table's structure class; their missiles
-   * and blasts reach it too, see collideOrdnance and burst). A hulk's or prop's sphere never breaks. Returns the hit's
-   * matchup effect, or null.
+   * `amount` of damage of `kind` to rock `a` (or a piece of debris), which breaks at none left. A rock takes the raw
+   * amount; a derelict satellite meets the player's weapons as a structure does (the matchup table's structure class;
+   * their missiles and blasts reach it too, see collideOrdnance and burst). A hulk's or prop's sphere never breaks.
+   * Returns the hit's matchup effect, or null.
    */
   function hurtRock(a, amount, byPlayer, kind) {
     const m = a.satellite && byPlayer && kind ? multiplier(kind, 'structure') : 1;
     a.hp -= amount * m;
-    if (a.hp <= 0) shatter(a, byPlayer);
+    if (a.hp <= 0) crumble(a, byPlayer);
     return m === 1 ? null : effectOf(m);
+  }
+
+  /** A breakable obstacle with no hp left breaks: a piece of debris (its hold's) to dust, a rock as rocks shatter. */
+  function crumble(a, byPlayer = false) {
+    if (a.hold) breakPiece(a);
+    else shatter(a, byPlayer);
   }
 
   /**
@@ -4110,12 +4227,13 @@ export function createSim({
   }
 
   /**
-   * A rock over radius 5 splits into 2–3 half-size pieces; smaller ones crumble. Pieces fill broken rocks' slots first.
+   * A rock over radius 5 splits into 2–3 half-size pieces (one not to `split` is crushed whole); smaller ones
+   * crumble. Pieces fill broken rocks' slots first.
    * A derelict satellite breaks with no pieces, its slot never refilled, and leaves one drop when the player (`byPlayer`)
    * broke it: a hull patch one time in DERELICT_HULL, else a credit chip, which DERELICT_SUPPLY of the time (more often
    * in a salvage field) is a consumable instead.
    */
-  function shatter(a, byPlayer = false) {
+  function shatter(a, byPlayer = false, split = true) {
     a.alive = false;
     emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius, satellite: Boolean(a.satellite) });
     if (a.satellite) {
@@ -4129,7 +4247,7 @@ export function createSim({
       return;
     }
     const r = a.radius * 0.5;
-    const pieces = a.radius > 5 ? rng.int(2, 3) : 0;
+    const pieces = split && a.radius > 5 ? rng.int(2, 3) : 0;
     deadRocks.push(a.index);
     for (let i = 0; i < pieces; i++) {
       const reuse = deadRocks.length > 0;
@@ -4150,9 +4268,11 @@ export function createSim({
   function collideBolts() {
     _hostile.length = 0;
     sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak') _hostile.push(o); });
+    _flung.length = 0;
+    for (const p of debris.pieces) if (p.alive && p.mode === 'flung') _flung.push(p);
     sim.projectiles.forEachActive((b) => {
       // What stops the bolt this step, if anything: the nearest rock, hulk, prop, structure or body its segment
-      // reaches, or for a player bolt an enemy missile or mine it shoots.
+      // reaches, or for a player bolt an enemy missile or mine it shoots, or a flung piece of debris (hurt as a rock).
       let stopT = Infinity, rock = null, shot = null, ground = false, dome = null;
       _v.copy(b.prev).add(b.pos).multiplyScalar(0.5);
       _near.length = 0;
@@ -4175,6 +4295,11 @@ export function createSim({
           if (!o.active) continue;
           const t = segmentSphereHit(b.prev, b.pos, o.pos, shootReach(o) + b.radius);
           if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
+        }
+        for (const p of _flung) {
+          if (!p.alive) continue;
+          const t = segmentSphereHit(b.prev, b.pos, p.pos, p.radius + b.radius);
+          if (t !== null && t < stopT) { stopT = t; rock = p; shot = null; }
         }
       }
       const stop = b.owner !== 'enemy' ? domeStop(b.prev, b.pos) : null; // your side's bolts stop at a dome
@@ -4634,7 +4759,7 @@ export function createSim({
     strike(hits, credit(owner), kind, shooter.id);
     const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner, over }; // before a tank going up reuses the scratch vectors
     if (mine) {
-      const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
+      const rocks = [...asteroids, ...debris.pieces].filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
       for (const a of rocks) hurtRock(a, damage, true, kind);
       const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null));
       for (const s of burnt) markStructure(s, hurtStructure(s, damage, kind));
@@ -4807,6 +4932,16 @@ export function createSim({
     if (owner === 'player') {
       blastStructures(center, radius, damage, damageKind);
       blastDerelicts(center, radius, damage, damageKind);
+      blastDebris(center, radius, damage, damageKind);
+    }
+  }
+
+  /** A blast's damage to the debris in its radius, held or flung, falling off as it does for a rock (to its surface). */
+  function blastDebris(center, radius, damage, kind = null) {
+    for (const p of debris.pieces) {
+      if (!p.alive) continue;
+      const d = Math.max(0, p.pos.distanceTo(center) - p.radius);
+      if (d < radius) hurtRock(p, damage * (1 - (0.5 * d) / radius), true, kind);
     }
   }
 
@@ -5103,7 +5238,13 @@ export function createSim({
     stepDrone(dt);
     stepFlares(dt);
 
-    stepWrecks(dt); // before the shots move, so they meet the hulks where they are now
+    stepDebrisField(dt); // these move rocks, hulks and debris before the shots move, so they meet them where they are now
+    stepCollapses(dt);
+    stepWrecks(dt);
+    if (gridMoved) {
+      rebuildObstacleGrid();
+      gridMoved = false;
+    }
     bendShots(dt);
     sim.projectiles.step(dt);
     soakBolts();

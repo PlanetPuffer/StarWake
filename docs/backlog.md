@@ -376,3 +376,22 @@ it), and add new deferred findings here in the PR that defers them.
 - The spec says a bolt aimed straight at a clamp curves off it; the test pins only the core.
 - A stock boost lasts 2.5 s (boostMax 100 at drain 40) against a surge of 5 s (rise, hold, fall). Boosting gains on
   the peak pull, but a pilot who starts boosting at the tell runs dry before the fall: watch it on the bench.
+
+## The Maelstrom, PR 2
+
+- The collapse drags and crushes only asteroids and drifting wreck hulks. Field hulks, props and site structures are
+  static merged meshes and stay put inside the zone; dragging them needs per-object transforms in their views.
+- A barbshell perched on a rock the collapse drags stays where it was, floating off its rock.
+- A flung piece strikes only the player: it flies through wingmen and enemies. Enemy bolts (the maelstrom's own
+  turrets included) wear held pieces as they wear rocks, but enemy blasts don't (only the player's do).
+- Only a flung piece is replaced (as the spec says): orbiting pieces the player shoots down never come back, so a
+  player who strips the ring stops the flinging for the rest of the fight. Decide whether a broken piece is owed a
+  refill too.
+- Latent: a rock of radius above about 60 dragged in by the collapse touches the maelstrom's hull before its centre
+  crosses the horizon, so `grind` shatters it with a split, leaving fragments (a probe: radius 90 left 2). Generated
+  fields' rocks top out near 44, so it can't happen yet; if bigger rocks ever come, let the collapse crumble a rock
+  whose surface reaches the hull.
+- No test pins the obstacle grid's rebuild before the shots move: pieces move under a unit a step, so the bolt tests
+  pass with it after `collideBolts` too.
+- On the harness the strafer loses no hull in phase 1 (a fling every 6 s at damage 22 is soaked by the shield);
+  the debris only bites from phase 2. Watch whether phase 1 reads as a threat on the bench.

@@ -219,6 +219,15 @@ All notable changes to Starwake are recorded here. The format follows
   your ship burns, faster the deeper you are. Hurt, it surges more often.
   It has its own Encounters entry, and **Shift+\** brings one in with the
   debug keys.
+- **The Maelstrom's debris and its collapse.** Ten rocks orbit the Maelstrom,
+  and they are rocks in your way: fly into one and you crash. Every few seconds
+  it flings one at where you are flying to, the rock glowing gold just before it
+  goes. A flung rock hits hard, but keep moving across its line and it misses,
+  or shoot it down: your shots and blasts break any of its rocks. A fresh rock
+  takes a flung one's place a few seconds later. Hurt, it flings more often. In
+  its last phase, **COLLAPSE**, it drags the field's rocks and wreckage in,
+  crushing them at its horizon, and the horizon swells to more than twice its
+  size, so the room to fight in shrinks.
 - **Your lead follows the bend.** Near a gravity well, the lead pip and aim
   assist lead your shots round the pull, so the pip shows where to aim for a
   bent shot to land.
