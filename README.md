@@ -278,8 +278,9 @@ stands on a plaza just outside it; shoot the generator down and the dome falls.
 From sector 3 a planet may now and then be an **alien world**: living ground in
 violet and deep green with glowing aqua veins, spores drifting in the air,
 towering stalks and polyp beds, and a wreck half swallowed by the ground for its
-landmark. Its ground defenses are creatures: a rooted spitter fires up wherever a
-flak gun would stand, and a hatching sac sends spores wherever a hive would.
+landmark. Its flak guns and hives are creatures: a rooted spitter fires up
+wherever a flak gun would stand, and a hatching sac sends spores wherever a hive
+would.
 
 The ground fights back. Besides flak guns, sites stand **ground defenses** that
 unlock by sector: missile batteries (from 3; their rails glow before a salvo,

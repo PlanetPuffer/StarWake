@@ -17,7 +17,7 @@ import { BOSS_CLEAR_SHARE, bossPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GUARD_FROM, LAYOUTS, PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
+import { GUARD_FROM, LAYOUTS, PAD_RADIUS, PAD_RIM, STRUCTURES, livingGround, planSites, structureSpheres } from '../gen/sites.js';
 import { planDistricts } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { planRuins } from '../gen/ruins.js';
@@ -1093,7 +1093,7 @@ export function createSim({
    */
   function groundRoles(r) {
     const mix = surfaceMix(sector.number, plan.environment, surface.biome).map(([role]) => role);
-    const kinds = targetKinds(sector.number, surface.biome === 'alien' || mix.some(isCreature)); // an alien world is alive whatever its field
+    const kinds = targetKinds(sector.number, livingGround(surface.biome) || mix.some(isCreature)); // living ground has creatures whatever its field
     const count = Math.min(MAX_TARGETS, Math.max(4, 3 + Math.ceil(sector.number / 3)));
     const roles = shuffle(r, Array.from({ length: count }, (_, i) => kinds[i % kinds.length]));
     return { roles, mimics: mix.includes('mimic') ? r.int(1, 2) : 0 };

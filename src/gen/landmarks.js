@@ -69,7 +69,7 @@ function assemble(kind, terrain, x, z, yaw, r) {
     ground: terrain.surfaceAt(x, z),
     terrainAt: (px, pz) => terrain.heightAt(px, pz), // the floor under a world point
     across: [-s, c], // the horizontal way across its yaw, [x, z]
-    leg:(u, v) => { const [px, , pz] = P(u, 0, v); return { x: px, z: pz }; },
+    leg: (u, v) => { const [px, , pz] = P(u, 0, v); return { x: px, z: pz }; },
     // Whether a piece lying from a to b, `radius` round, rests on the ground all along: never more than its radius of
     // air under it (else it bridges a hollow, a canyon or a trough, as if it floated).
     rests: (a, b, radius) => steps(0, 1, 16).every((t) => {

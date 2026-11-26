@@ -199,16 +199,17 @@ Semver: minor each.
   which a seventh biome would have changed). The only seeds that change are those whose descent planet now turns
   alien; that planet keeps its place and size, and the rest of the sector is unchanged. One pinned route card
   (seed 2494309000) went from desert to alien.
-- *(My call, while building)* **The ground.** Rolling swells with folded ridges (no liquid), in violet and deep green;
-  the ground detail's crust generalised so the alien world's veins glow aqua everywhere, breathing slowly
-  (`pulse 0.35`), where lava's glow only low and does not breathe (lava's look is unchanged).
+- *(My call, while building)* **The ground.** Rolling swells with folded ridges (no liquid, its mean ground at 64), in
+  violet and deep green; the ground detail's crust generalised so the alien world's veins glow aqua everywhere,
+  breathing slowly (`pulse 0.35`), where lava's glow only low and does not breathe (lava's look is unchanged).
 - *(My call, while building)* **Weather:** spores, slow aqua motes that rise and sway. Weather here is only a look:
   the alien world has no hazard.
 - *(My call, while building)* **Growths.** Formations are stalk groves (stalks 120–180 tall leaning out from a big
   one) and polyp beds; small props are blisters, fronds and tendrils.
 - *(My call, while building)* **Landmark: the swallowed wreck.** The existing hulk wreck, with a mound over its bow
   and 4–6 tendrils arched over its hull and rooted in the ground. Its overlays are ruins (in half of them) or craters,
-  the existing ones.
+  the existing ones. Its ruins are overgrown: over about half their stone, in patches, the ground's green creeps
+  over them (`OVERGROWN` in render/props.js).
 - *(My call, while building)* **Ground creatures.** A rooted spitter (`spitter`) stands wherever a flak gun would and
   a hatching sac (`eggsac`; `sac` already names the ovarch's) wherever a hive would, with the flak gun's and the
   hive's numbers and points, class creature. Every alien site is a nest, and the alien world counts as having

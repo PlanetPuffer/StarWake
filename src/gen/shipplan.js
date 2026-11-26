@@ -1578,7 +1578,7 @@ function spitterDesign(r) {
     const a = (k / roots) * Math.PI * 2 + r.range(-0.3, 0.3);
     parts.push(part('root', 'cone', [0.45, 0.45, 1.6], [Math.sin(a) * 1.7, 0.3, Math.cos(a) * 1.7], { rot: [0, a, 0], material: 'accent' }));
   }
-  for (let k = 0; k < 2; k++) parts.push(spot(0.32, [0.7, y + 0.35 - k * 0.55, 0.55], { mirror: true, ...head })); // its eyes of light
+  for (let k = 0; k < 2; k++) parts.push(spot(0.32, [0.7, y + 0.35 - k * 0.55, -0.75], { mirror: true, ...head })); // its eyes of light
   const guns = [[0, y, -1.15]];
   const foot = sink(parts, guns, 0.5);
   const pivots = [{ ...FLAK_MOUNT, at: [0, y - foot, 0], guns: [0] }];
@@ -1603,7 +1603,7 @@ function eggsacDesign(r) {
     const a = (k / eggs) * Math.PI * 2 + r.range(-0.25, 0.25), d = r.range(2, 2.5), s = r.range(1.4, 1.9);
     const at = [Math.sin(a) * d, s * 0.45 + 0.2, Math.cos(a) * d];
     parts.push(part('egg', 'sphere', [s, s * 1.15, s], at));
-    parts.push(spot(s * 0.45, at)); // the brood lit within
+    parts.push(spot(s * 0.45, [at[0] + Math.sin(a) * s * 0.42, at[1], at[2] + Math.cos(a) * s * 0.42])); // the brood lit within, its light breaking the shell's outer side
   }
   const foot = sink(parts, [], 0.6);
   return { design: 'clutch', parts, engines: [], guns: [], foot };

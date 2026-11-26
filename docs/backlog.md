@@ -549,3 +549,12 @@ it), and add new deferred findings here in the PR that defers them.
   toward the target, the shell leaves slower than the ship and looks to fall back.
 - The harness leaves out the refractor's regen delay (3.5 s): its share of the effective hull is taken as up in
   that proportion. Model the shield's downtime if the refractor's numbers move.
+
+## Creature expansion: the alien world
+
+- The ground detail's crack `breath` costs one extra `dnoise` a pixel on lava too, where `uCrustPulse` is 0. It is
+  small (8 hashes); gate it on `uCrustPulse > 0.0` if a lava surface ever measures slow.
+- The Encounters show stages every ground role, the spitter and the sac included, on ice ground (`GROUND = 'ice'` in
+  sim/show.js). Stage a creature on alien ground if the look matters there.
+- The "Alien worlds" wording in encounterfacts.js's places for a replacement creature names the alien world by hand.
+  A second biome with ground creatures (GROUND_CREATURES) needs a name per biome there.

@@ -57,7 +57,7 @@ const BIOME = {
   },
   // Living ground: violet flesh on the lows, deep green growth on the swells, the steep faces a darker bruise.
   alien: {
-    mean: 40, low: 8, high: 177,
+    mean: 64, low: 8, high: 177,
     ground: [[0x4a2a5e, 0x2e5a3a, 0x281a34], [0x3a2450, 0x355e2c, 0x1e1428], [0x52305a, 0x24503e, 0x2a1830]],
     skies: [[0x1e2a48, 0x7a6a8c], [0x24203e, 0x6a7a80], [0x1a2a3a, 0x8a7090]],
     liquid: null,

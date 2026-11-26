@@ -44,14 +44,14 @@ const SAW_RING = Object.freeze({ class: 'armoured', hull: 1, shield: 0, fireInte
 /** A buzzsaw's saw's contact: a little at a touch, but a short rest, so a player who stays on it is ground down. */
 export const BUZZ_CONTACT = Object.freeze({ damage: 6, shove: 20, rest: 0.3 });
 
-// `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
-// (see JELLY_WAVE). `big`: a penetration missile's breach on it
-// is timed, not for good (see breach.js). `boltSpeed` and `spread` (degrees): a role whose bolts fly faster or truer
-// than the tuning's enemy bolt.
 // The flak gun and the hive, and the alien world's creatures that stand in their places with their numbers: a rooted
 // spitter where a flak gun would stand, a hatching sac (`eggsac`) where a hive would (see gen/sites.js GROUND_CREATURES).
 const FLAK_STATS = { class: 'structure', big: true, hull: 110, shield: 0, fireInterval: 0.5, flight: FLIGHT_DEFAULTS };
 const HIVE_STATS = { class: 'creature', big: true, hull: 220, shield: 0, fireInterval: Infinity, creature: true, sends: 'spore', flight: FLIGHT_DEFAULTS };
+// `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
+// (see JELLY_WAVE). `big`: a penetration missile's breach on it
+// is timed, not for good (see breach.js). `boltSpeed` and `spread` (degrees): a role whose bolts fly faster or truer
+// than the tuning's enemy bolt.
 export const ROLE_STATS = {
   dart: {
     class: 'light', hull: 20, shield: 0, fireInterval: 0.25,

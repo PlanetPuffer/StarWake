@@ -42,6 +42,8 @@ export const GUARD_FROM = Object.freeze({ battery: 3, flak: 4, radar: 4, mortar:
 export const GROUND_CREATURES = Object.freeze({ alien: Object.freeze({ flak: 'spitter', hive: 'eggsac' }) });
 /** The role that stands on `biome`'s ground for `role`: its creature there (see GROUND_CREATURES), else itself. */
 export const groundRole = (biome, role) => GROUND_CREATURES[biome]?.[role] ?? role;
+/** Whether `biome`'s ground is alive: its defences are creatures, so its sites are nests and it has creatures whatever its field. */
+export const livingGround = (biome) => Object.hasOwn(GROUND_CREATURES, biome);
 const SPACING = 4;             // pieces keep at least this between their footprints
 const TRIES = 40;              // tries to stand each piece before going without it
 const COARSE = [2, 16];        // a candidate's ground is sampled on this many rings of this many points…
@@ -108,7 +110,7 @@ export function planSites(terrain, seed, { roles, sector, start }) {
  * grows nests, not outposts); a mining camp round generators on rock, sand or lava.
  */
 function siteKind(roles, biome) {
-  if (biome === 'alien' || roles.includes('hive')) return 'nest';
+  if (livingGround(biome) || roles.includes('hive')) return 'nest';
   if (['rocky', 'desert', 'lava'].includes(biome) && roles.every((role) => role === 'generator')) return 'camp';
   return 'outpost';
 }

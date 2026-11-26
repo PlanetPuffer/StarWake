@@ -163,3 +163,61 @@ test('its landmark is a wreck half swallowed: a mound over its bow and tendrils 
     for (const g of l.legs) assert.ok(l.spheres.some((s) => Math.hypot(s.pos[0] - g.x, s.pos[2] - g.z) < s.radius + 1 && s.pos[1] - s.radius < t.heightAt(g.x, g.z)), `seed ${seed}: a leg in the air`);
   }
 });
+
+// ---- Found in review ----
+
+test("its declared mean ground is where its ground really lies, as every dry biome's is", () => {
+  for (const biome of BIOMES.filter((b) => b !== 'ocean')) { // an ocean's mean is its sea, not its ground
+    let sum = 0, n = 0, mean;
+    for (const seed of [1, 2, 3, 4]) {
+      const t = createTerrain({ ...planSurface(seed, biome), overlay: null });
+      mean = t.mean;
+      for (let x = -SURFACE.half; x <= SURFACE.half; x += 100) for (let z = -SURFACE.half; z <= SURFACE.half; z += 100) { sum += t.heightAt(x, z); n++; }
+    }
+    assert.ok(Math.abs(sum / n - mean) < 6, `${biome}: declared ${mean}, lies at ${(sum / n).toFixed(1)}`);
+  }
+});
+
+test("an alien world's ruins are overgrown: patched with its living ground's green, where elsewhere they are worked stone", async () => {
+  const { propsGeometry, OVERGROWN } = await import('../src/render/props.js');
+  const { Color } = await import('three');
+  const colors = { low: new Color(0x4a2a5e), high: new Color(0x2e5a3a), steep: new Color(0x281a34) };
+  const wall = { kind: 'ruin wall', shape: 'slab', x: 0, y: 0, z: 0, size: 6, depth: 3, height: 12, yaw: 0, tilt: [0, 0], wet: false, minUp: 0 };
+  const greenness = (geo) => {
+    const c = geo.attributes.color.array;
+    let g = 0;
+    for (let i = 0; i < c.length; i += 3) g += c[i + 1] - (c[i] + c[i + 2]) / 2;
+    return g / (c.length / 3);
+  };
+  assert.equal(OVERGROWN.rocky, undefined);
+  const plain = greenness(propsGeometry([wall], colors)), overgrown = greenness(propsGeometry([wall], colors, { overgrown: OVERGROWN.alien }));
+  assert.ok(overgrown > plain + 0.03, `plain ${plain.toFixed(3)}, overgrown ${overgrown.toFixed(3)}`);
+});
+
+test("a hatching sac's brood shows its light: every egg's glow breaks its shell, never sealed inside it", async () => {
+  const { planShip } = await import('../src/gen/shipplan.js');
+  const { createRng } = await import('../src/core/rng.js');
+  for (let seed = 1; seed <= 20; seed++) {
+    const { parts } = planShip(createRng(seed), 'eggsac');
+    const eggs = parts.filter((p) => p.kind === 'egg'), glows = parts.filter((p) => p.material === 'glow');
+    assert.ok(eggs.length >= 4, `seed ${seed}`);
+    for (const egg of eggs) {
+      const shell = Math.min(...egg.size) / 2;
+      const lit = glows.filter((g) => Math.hypot(...g.pos.map((v, i) => v - egg.pos[i])) < shell);
+      assert.equal(lit.length, 1, `seed ${seed}: an egg has ${lit.length} lights in it`);
+      const [g] = lit, out = Math.hypot(...g.pos.map((v, i) => v - egg.pos[i])) + g.size[0] / 2;
+      assert.ok(out > Math.max(...egg.size) / 2, `seed ${seed}: its light reaches ${out.toFixed(2)}, its shell ${(Math.max(...egg.size) / 2).toFixed(2)}`);
+    }
+  }
+});
+
+test("a spitter's eyes face the way its gullet does", async () => {
+  const { planShip } = await import('../src/gen/shipplan.js');
+  const { createRng } = await import('../src/core/rng.js');
+  for (let seed = 1; seed <= 10; seed++) {
+    const { parts, guns } = planShip(createRng(seed), 'spitter');
+    const eyes = parts.filter((p) => p.material === 'glow' && p.mirror);
+    assert.equal(eyes.length, 2, `seed ${seed}`);
+    for (const e of eyes) assert.ok(Math.sign(e.pos[2]) === Math.sign(guns[0][2]), `seed ${seed}: an eye at z ${e.pos[2].toFixed(2)}, the gullet at ${guns[0][2].toFixed(2)}`);
+  }
+});
