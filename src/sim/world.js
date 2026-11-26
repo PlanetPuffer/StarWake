@@ -2254,17 +2254,19 @@ export function createSim({
    * How destroyed `ship` breaks up (see wreck.js), for its `explode` event: its pose and velocity (a part's, its boss's)
    * and its cells, each `{ seed, center, hulk }` in its own frame. A big wreck keeps its cells of largest reach as
    * hulks, each a sphere of HULK_FILL of its reach, drifting with HULK_MOMENTUM of the ship's velocity plus HULK_KICK
-   * outward; one that would be born on the player stays a chunk. Past MAX_WRECK_HULKS the oldest start their fade.
+   * outward; one that would be born on a living ship (which it would crash into) stays a chunk, though a boss's own
+   * parts, which go down with it (see bossDown), never stop it. Past MAX_WRECK_HULKS the oldest start their fade.
    */
   function breakUp(ship) {
     const f = ship.flight, velocity = (ship.mount?.host ?? ship).flight.velocity.clone();
     const kind = wreckClass(ship, !terrain);
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
     const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, WRECK_HULKS[kind]);
+    const ships = keep.length ? [player, ...sim.wing, ...(sim.freighter ? [sim.freighter] : []), ...sim.enemies].filter((s) => s.alive && s.mount?.host !== ship) : [];
     for (const cell of keep) {
       const pos = cell.center.clone().applyQuaternion(f.quaternion).add(f.position);
       const radius = cell.reach * HULK_FILL;
-      if (player.alive && pos.distanceTo(player.flight.position) < radius + player.radius * COLLIDE_SCALE) continue;
+      if (ships.some((s) => pos.distanceTo(s.flight.position) < radius + s.radius * COLLIDE_SCALE)) continue;
       const out = pos.clone().sub(f.position);
       const vel = velocity.clone().multiplyScalar(HULK_MOMENTUM).addScaledVector(out.lengthSq() > 1e-9 ? out.normalize() : out, HULK_KICK);
       cell.hulk = { pos, vel, radius, base: radius, life: HULK_LIFE[kind], hp: Infinity, hpMax: Infinity, alive: true };

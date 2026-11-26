@@ -355,3 +355,9 @@ it), and add new deferred findings here in the PR that defers them.
   `auto-fill` grid cell, so whenever the grid has an odd number of columns (five at an 800px-wide window) labels and
   values interleave across rows: a value lands under the next item's label. It shows on every item, the Lance's seven
   numbers included. Lay each label and value out as one cell (a wrapper per pair, or a two-column grid).
+
+## Damage and wrecks
+
+- The damage look doubles a ship's wounds at radius 15 or more (`CAPITAL` in `render/damagelook.js`), meant as "the
+  bosses": the leviathan (9–10) gets a raider's three wounds and the relay and tender (14–19) sometimes six. Go by
+  kind as `wreckClass` does (`role in BOSS_PHASES`).

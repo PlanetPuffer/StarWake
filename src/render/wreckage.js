@@ -1,6 +1,7 @@
 // A destroyed ship's wreck: its drawn hull cut, triangle by triangle, into the cells the sim chose (see sim/wreck.js),
-// each chunk a piece of that very ship in its own colours, scorched. A chunk flies off with the ship's momentum,
-// tumbling and trailing smoke, and shrinks away; a big wreck's hulk chunks ride their sim hulks, drifting and turning
+// each chunk a piece of that very ship in its own colours, scorched (a creature's flesh, bleeding ichor instead). A
+// chunk flies off with the ship's momentum, tumbling and trailing smoke, and shrinks away (on a surface it falls and
+// comes to rest); a big wreck's hulk chunks ride their sim hulks, drifting and turning
 // slowly, smouldering, and shrink with them as they go. One material for every chunk, made with the view so it
 // compiles once; the visual chunks are bounded (the oldest goes first), the hulks by the sim.
 import * as THREE from 'three';
@@ -14,11 +15,13 @@ const KICK_RADII = 0.5;            // …this many of the ship's radii a second
 const SPIN = [1, 3];               // a visual chunk tumbles this fast (radians a second)…
 const HULK_SPIN = [0.04, 0.15];    // …a hulk's this slowly
 const DRAG = 0.2;                  // a visual chunk slows by this (per second)
-const FALL = 20;                   // on a surface a visual chunk falls at this (u/s²)
+const FALL = 20;                   // on a surface a visual chunk falls at this (u/s²)…
+const REST = 4;                    // …and, down on the ground, scrapes to a stop at this (per second)
 const SMOKE_FOR = 1.2;             // a visual chunk trails smoke this long…
 const SMOKE_RATE = 12;             // …this many puffs a second
 const SMOULDER = 3;                // a hulk chunk smoulders this many puffs a second
-const SCORCH = 0.55;               // a chunk's colours, darkened by fire…
+const SCORCH = 0.55;               // a machine's chunk's colours, darkened by fire (a creature's are flesh, unburnt)…
+const ICHOR_LIFE = 1.4;            // a creature's chunk bleeds ichor in place of smoke, each puff lasting this long (s)
 const SCORCH_SPREAD = [0.7, 1.1];  // …and varied per triangle
 
 const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
@@ -47,9 +50,9 @@ function hullPart(o, root) {
 /**
  * The hull of ship mesh `root` cut into `cells` (each `{ seed, center }` in the ship's frame): per cell, a geometry of
  * every hull triangle whose centroid is nearest its seed, in the ship's frame less the cell's centre, coloured from
- * its material and scorched; null for a cell no triangle falls in.
+ * its material darkened by `scorch`; null for a cell no triangle falls in.
  */
-export function cutMesh(root, cells) {
+export function cutMesh(root, cells, scorch = SCORCH) {
   const seeds = cells.map((c) => c.seed);
   const parts = [];
   root.traverse((o) => {
@@ -77,7 +80,7 @@ export function cutMesh(root, cells) {
   parts.forEach(({ geometry: g, matrix, normal, color }, i) => {
     const p = g.attributes.position, nm = g.attributes.normal;
     _color.copy(color);
-    _color.setRGB(Math.min(1, _color.r), Math.min(1, _color.g), Math.min(1, _color.b)).multiplyScalar(SCORCH);
+    _color.setRGB(Math.min(1, _color.r), Math.min(1, _color.g), Math.min(1, _color.b)).multiplyScalar(scorch);
     owners[i].forEach((k, t) => {
       const b = out[k], center = cells[k].center, shade = range(SCORCH_SPREAD);
       for (let v = 0; v < 3; v++) {
@@ -101,8 +104,9 @@ export function cutMesh(root, cells) {
 
 /**
  * The wrecks under `group`, smoking through `effects`. `break(entry, ev)` cuts drawn ship `entry` (its mesh) by an
- * `explode` event's `wreck`; `update(dt, fall)` flies every chunk a frame on (`fall`: whether chunks fall, on a
- * surface); `visual` and `hulks` count the chunks of each kind; `dispose()` frees them all.
+ * `explode` event's `wreck`, a machine's throwing embers; `update(dt, ground)` flies every chunk a frame on
+ * (`ground(x, z)`: the surface's height there, on which chunks fall and come to rest; null in space); `visual` and
+ * `hulks` count the chunks of each kind; `dispose()` frees them all.
  */
 export function createWreckage(group, effects) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.35 });
@@ -120,6 +124,8 @@ export function createWreckage(group, effects) {
     chunk.mesh.geometry.dispose();
   }
 
+  /** A puff off chunk `c` at `at`: smoke off a machine, ichor off a creature. */
+  const puff = (c, at, size) => (c.flesh ? effects.damageSmoke(at, size, ICHOR_LIFE, 'ichor') : effects.smoke(at, size));
   const spinAxis = () => new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
   const _turn = new THREE.Quaternion();
 
@@ -127,8 +133,8 @@ export function createWreckage(group, effects) {
     get visual() { return visual.length; },
     get hulks() { return hulks.length; },
     break(entry, ev) {
-      const w = ev.wreck;
-      cutMesh(entry.mesh, w.cells).forEach((geometry, k) => {
+      const w = ev.wreck, flesh = entry.ship.palette.finish === 'flesh';
+      cutMesh(entry.mesh, w.cells, flesh ? 1 : SCORCH).forEach((geometry, k) => {
         if (!geometry) return;
         const cell = w.cells[k];
         const mesh = new THREE.Mesh(geometry, material);
@@ -136,8 +142,9 @@ export function createWreckage(group, effects) {
         mesh.quaternion.copy(w.quaternion);
         mesh.position.copy(cell.center).applyQuaternion(w.quaternion).add(ev.pos);
         group.add(mesh);
+        if (!flesh) effects.sparks(mesh.position, false); // embers, as it tears away
         if (cell.hulk) {
-          hulks.push({ mesh, hulk: cell.hulk, base: cell.hulk.radius, axis: spinAxis(), spin: range(HULK_SPIN), carry: 0 });
+          hulks.push({ mesh, hulk: cell.hulk, flesh, axis: spinAxis(), spin: range(HULK_SPIN), carry: 0 });
           return;
         }
         const out = _n.copy(mesh.position).sub(ev.pos);
@@ -145,10 +152,10 @@ export function createWreckage(group, effects) {
         const vel = out.setLength(range(KICK) + ev.size * KICK_RADII).add(w.velocity).clone();
         if (visual.length >= MAX_CHUNKS) drop(visual, 0);
         const life = range(CHUNK_LIFE);
-        visual.push({ mesh, vel, axis: spinAxis(), spin: range(SPIN), life, age: 0, carry: 0, puff: Math.max(0.8, ev.size * 0.3) });
+        visual.push({ mesh, vel, flesh, axis: spinAxis(), spin: range(SPIN), life, age: 0, carry: 0, puff: Math.max(0.8, ev.size * 0.3) });
       });
     },
-    update(dt, fall) {
+    update(dt, ground) {
       for (let i = visual.length - 1; i >= 0; i--) {
         const c = visual[i];
         c.life -= dt;
@@ -157,14 +164,21 @@ export function createWreckage(group, effects) {
           drop(visual, i);
           continue;
         }
-        if (fall) c.vel.y -= FALL * dt;
+        if (ground) c.vel.y -= FALL * dt;
         c.vel.multiplyScalar(Math.exp(-DRAG * dt));
-        c.mesh.position.addScaledVector(c.vel, dt);
+        const p = c.mesh.position.addScaledVector(c.vel, dt);
+        const floor = ground ? ground(p.x, p.z) : -Infinity;
+        if (p.y <= floor) { // down on the ground: it stops falling and scrapes to a stop
+          p.y = floor;
+          c.vel.y = 0;
+          c.vel.multiplyScalar(Math.exp(-REST * dt));
+          c.spin *= Math.exp(-REST * dt);
+        }
         c.mesh.quaternion.premultiply(_turn.setFromAxisAngle(c.axis, c.spin * dt));
         c.mesh.scale.setScalar(Math.min(1, c.life / CHUNK_FADE));
         if (c.age < SMOKE_FOR && effects.room()) {
           c.carry += SMOKE_RATE * dt;
-          for (; c.carry >= 1; c.carry--) effects.smoke(c.mesh.position, c.puff);
+          for (; c.carry >= 1; c.carry--) puff(c, c.mesh.position, c.puff);
         }
       }
       for (let i = hulks.length - 1; i >= 0; i--) {
@@ -175,10 +189,10 @@ export function createWreckage(group, effects) {
         }
         c.mesh.position.copy(c.hulk.pos);
         c.mesh.quaternion.premultiply(_turn.setFromAxisAngle(c.axis, c.spin * dt));
-        c.mesh.scale.setScalar(c.hulk.radius / c.base);
+        c.mesh.scale.setScalar(c.hulk.radius / c.hulk.base);
         if (effects.room()) {
           c.carry += SMOULDER * dt;
-          for (; c.carry >= 1; c.carry--) effects.smoke(c.hulk.pos, Math.min(10, c.base * 0.4));
+          for (; c.carry >= 1; c.carry--) puff(c, c.hulk.pos, Math.min(10, c.hulk.base * 0.4));
         }
       }
     },

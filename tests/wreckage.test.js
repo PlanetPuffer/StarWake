@@ -68,14 +68,14 @@ function wreckOf(plan, pos, count = 3, hulks = []) {
 test('visual chunks fly off, shrink and go; never more than the bound at once', () => {
   const group = new THREE.Group(), fx = createEffects(group), wrecks = createWreckage(group, fx);
   const plan = planShip(createRng(3), 'dart');
-  const mesh = buildShipMesh(plan, pickPalette(createRng(3), 'raider', 'dart'));
-  for (let i = 0; i < 40; i++) wrecks.break({ mesh }, wreckOf(plan, new THREE.Vector3(i * 10, 0, 0)));
+  const palette = pickPalette(createRng(3), 'raider', 'dart'), mesh = buildShipMesh(plan, palette);
+  for (let i = 0; i < 40; i++) wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3(i * 10, 0, 0)));
   assert.equal(wrecks.visual, MAX_CHUNKS);
   const chunk = group.children.find((o) => o.name === 'chunk');
   const at = chunk.position.clone();
-  wrecks.update(0.5, false);
+  wrecks.update(0.5, null);
   assert.ok(chunk.position.x > at.x + 10, 'a chunk keeps none of its ship\'s momentum');
-  for (let t = 0; t < 4; t += DT) wrecks.update(DT, false);
+  for (let t = 0; t < 4; t += DT) wrecks.update(DT, null);
   assert.equal(wrecks.visual, 0);
   assert.equal(group.children.filter((o) => o.name === 'chunk').length, 0, 'a spent chunk stays in the scene');
   wrecks.dispose();
@@ -85,18 +85,21 @@ test('visual chunks fly off, shrink and go; never more than the bound at once', 
 test("a hulk's chunk rides its sim hulk, scales with its sphere and goes with it", () => {
   const group = new THREE.Group(), fx = createEffects(group), wrecks = createWreckage(group, fx);
   const plan = planShip(createRng(3), 'frigate');
-  const mesh = buildShipMesh(plan, pickPalette(createRng(3), 'raider', 'frigate'));
-  const hulk = { pos: new THREE.Vector3(5, 5, 5), radius: 3, alive: true };
-  wrecks.break({ mesh }, wreckOf(plan, new THREE.Vector3(), 3, [hulk]));
+  const palette = pickPalette(createRng(3), 'raider', 'frigate'), mesh = buildShipMesh(plan, palette);
+  // Already shrinking when it is first drawn (its fade begun the step it was born): it is drawn at its sphere's share.
+  const hulk = { pos: new THREE.Vector3(5, 5, 5), radius: 3, base: 6, alive: true };
+  wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3(), 3, [hulk]));
   assert.equal(wrecks.hulks, 1);
   hulk.pos.set(50, 0, 0);
-  hulk.radius = 1.5;
-  wrecks.update(DT, false);
+  wrecks.update(DT, null);
   const chunk = group.children.find((o) => o.name === 'chunk' && o.position.equals(hulk.pos));
   assert.ok(chunk, 'the hulk chunk is not on its hulk');
-  assert.ok(Math.abs(chunk.scale.x - 0.5) < 1e-9);
+  assert.ok(Math.abs(chunk.scale.x - 0.5) < 1e-9, `drawn at ${chunk.scale.x} of its size, its sphere at 0.5`);
+  hulk.radius = 1.5;
+  wrecks.update(DT, null);
+  assert.ok(Math.abs(chunk.scale.x - 0.25) < 1e-9);
   hulk.alive = false;
-  wrecks.update(DT, false);
+  wrecks.update(DT, null);
   assert.equal(wrecks.hulks, 0);
   wrecks.dispose();
   mesh.userData.dispose();
@@ -134,4 +137,64 @@ test("a destroyed ship breaks in the actors' scene before it is taken away; the 
   root.traverse((o) => { if (o.name === 'chunk') n++; });
   assert.ok(n > chunks.length, "the player's ship did not break");
   actors.dispose();
+});
+
+/** Effects that count what a wreck asks of them. */
+function countingEffects() {
+  const asked = { smoke: 0, ichor: 0, sparks: 0 };
+  return {
+    asked,
+    room: () => true,
+    smoke() { asked.smoke++; },
+    damageSmoke(p, sz, life, shade) { asked[shade === 'ichor' ? 'ichor' : 'smoke']++; },
+    sparks() { asked.sparks++; },
+  };
+}
+
+/** The brightest channel of the hull's own colours (clamped as a chunk's are), and of its wreck's chunks. */
+function brightest(mesh, group) {
+  let hull = 0, chunks = 0;
+  mesh.traverse((o) => {
+    if (o.isMesh && !o.isInstancedMesh && o.material.blending !== THREE.AdditiveBlending) hull = Math.max(hull, ...o.material.color.toArray().map((c) => Math.min(1, c)));
+  });
+  for (const o of group.children) if (o.name === 'chunk') chunks = Math.max(chunks, ...o.geometry.attributes.color.array);
+  return { hull, chunks };
+}
+
+test("a creature's wreck is flesh, unscorched and bleeding ichor; a machine's is scorched, smokes and throws embers", () => {
+  for (const [faction, role, flesh] of [['raider', 'frigate', false], ['creature', 'leviathan', true]]) {
+    const group = new THREE.Group(), fx = countingEffects(), wrecks = createWreckage(group, fx);
+    const plan = planShip(createRng(4), role), palette = pickPalette(createRng(4), faction, role), mesh = buildShipMesh(plan, palette);
+    assert.equal(palette.finish === 'flesh', flesh);
+    wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3()));
+    for (let t = 0; t < 1; t += DT) wrecks.update(DT, null);
+    const { hull, chunks } = brightest(mesh, group);
+    if (flesh) {
+      assert.ok(chunks >= 0.75 * hull, `a creature's chunks are scorched: ${chunks} of ${hull}`);
+      assert.ok(fx.asked.ichor > 0 && fx.asked.smoke === 0 && fx.asked.sparks === 0, JSON.stringify(fx.asked));
+    } else {
+      assert.ok(chunks <= 0.61 * hull, `a machine's chunks are not scorched: ${chunks} of ${hull}`);
+      assert.ok(fx.asked.smoke > 0 && fx.asked.ichor === 0 && fx.asked.sparks > 0, JSON.stringify(fx.asked));
+    }
+    wrecks.dispose();
+    mesh.userData.dispose();
+  }
+});
+
+test('on a surface the chunks fall to the ground and come to rest on it', () => {
+  const group = new THREE.Group(), wrecks = createWreckage(group, countingEffects());
+  const plan = planShip(createRng(3), 'gunboat'), palette = pickPalette(createRng(3), 'raider', 'gunboat'), mesh = buildShipMesh(plan, palette);
+  wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3(0, 30, 0), 4));
+  const ground = (x, z) => 25 + 0.01 * x - 0.02 * z; // a gentle slope
+  for (let t = 0; t < 2.4; t += DT) wrecks.update(DT, ground); // within the shortest chunk's life
+  const chunks = group.children.filter((o) => o.name === 'chunk');
+  assert.equal(chunks.length, 4);
+  const at = chunks.map((c) => c.position.clone());
+  wrecks.update(DT, ground);
+  chunks.forEach((c, k) => {
+    assert.ok(Math.abs(c.position.y - ground(c.position.x, c.position.z)) < 1e-6, `a chunk at ${c.position.y.toFixed(2)} is not on the ground`);
+    assert.ok(c.position.distanceTo(at[k]) < 0.05, 'a chunk on the ground keeps sliding');
+  });
+  wrecks.dispose();
+  mesh.userData.dispose();
 });

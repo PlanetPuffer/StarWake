@@ -441,7 +441,7 @@ export function createActors(sim, root) {
       raiderLines(lines, sim, poseOf, time);
       lines.end();
       effects.syncBolts(sim.projectiles);
-      wreckage.update(dt, Boolean(sim.terrain)); // on a surface the chunks fall
+      wreckage.update(dt, sim.terrain?.surfaceAt ?? null); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time);
       domes?.update(dt, time);

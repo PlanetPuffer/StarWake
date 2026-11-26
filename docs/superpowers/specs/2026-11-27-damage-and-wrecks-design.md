@@ -60,23 +60,27 @@ fork (so it shifts no other draw). Each cell is everything nearer its seed than 
   centroid), so every chunk is literally a piece of that ship's hull, with its own geometry and colours;
 - the sim measures each cell from the plan's parts (their centres and box corners): its centre and its reach.
 
-Chunks per wreck: 3 for a small ship, 4 for a big one, 6 for a boss (radius 15 or more).
+Chunks per wreck: 3 for a small ship, 4 for a big one, 6 for a boss.
 
 ### Small and big
 
-A wreck is big when the ship's radius is 4 or more (missile frigates 4–5, gunboats 5–6 and everything larger: the
-hostile satellites, the freighter, the bosses), it is in space (not on a surface), and it is not a boss's part (a
-boss's parts break with it, as visual chunks) and not the player.
+A wreck's class goes by its kind of ship, never the one ship's own size, so every ship of a kind breaks alike (a
+strafer, sized 3–4.5, would otherwise sometimes leave hulks and sometimes not). A wreck is big when its kind is never
+smaller than radius 4 (missile frigates 4–5, gunboats 5–6, mimics, the hostile satellites, the freighter), and a boss's
+(the carrier, dreadnought, leviathan, ringfort, ironmaw and ovarch) is capital, whatever its size. Either only in space (not on
+a surface), never a boss's part (a boss's parts break with it, as visual chunks) and never the player.
 
 - **Small wrecks** are visual only. Chunks fly off with the ship's momentum plus an outward kick, tumble, trail smoke
-  and embers for a moment, and shrink away after 2.5–3.5 s. On a surface they fall.
+  and throw embers as they tear away, and shrink away after 2.5–3.5 s. On a surface they fall to the ground and scrape
+  to a stop there. A creature's chunks are flesh: unscorched, bleeding ichor in place of smoke, and no embers.
 - **Big wrecks** keep their largest cells as sim hulks: 2 for a frigate-class wreck, 3 for a boss. Each is one
   unbreakable sphere (`hp: Infinity`, the existing hulk rule) in the obstacle grid, at the cell's centre and 0.8 of its
   reach, so bolts, beams, missiles and ships meet it exactly as they meet a field hulk: real cover, and a crash if
   flown into. It drifts with half the ship's momentum plus a small outward kick, slowing with drag, for 20 s
   (frigate-class) or 40 s (boss), then shrinks away over its last 2 s, its sphere shrinking with it. The view draws its
   chunk at the sim's sphere, scaled by it. The other cells are visual chunks.
-- A hulk is never born overlapping the player: that cell stays visual.
+- A hulk is never born overlapping a living ship (the player, a wingman, the freighter, another enemy), which would
+  crash into it at once: that cell stays visual. A boss's own parts, which go down with it, don't count.
 
 ### Bounds
 

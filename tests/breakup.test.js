@@ -5,20 +5,20 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { BIG_WRECK, CAPITAL_WRECK, HULK_FADE, HULK_LIFE, MAX_WRECK_HULKS, WRECK_CHUNKS, cutPlan, nearestSeed, wreckClass } from '../src/sim/wreck.js';
+import { ROLE_RADIUS } from '../src/gen/shipplan.js';
+import { BIG_WRECK, HULK_FADE, HULK_LIFE, MAX_WRECK_HULKS, WRECK_CHUNKS, cutPlan, nearestSeed, wreckClass } from '../src/sim/wreck.js';
 import { DT, arena, controls, inRun } from './simkit.js';
 
-test('a wreck is big from a missile frigate up, capital from a boss up, and only in space, never a part or the player', () => {
+test('a wreck is big by its kind of ship (a missile frigate and up), capital for a boss, only in space, never a part or the player', () => {
   assert.equal(BIG_WRECK, 4);
-  assert.equal(CAPITAL_WRECK, 15);
-  const ship = (radius, extra = {}) => ({ role: 'frigate', radius, mount: null, ...extra });
-  assert.equal(wreckClass(ship(3.9), true), 'small');
-  assert.equal(wreckClass(ship(4), true), 'big');
-  assert.equal(wreckClass(ship(14.9), true), 'big');
-  assert.equal(wreckClass(ship(15), true), 'capital');
-  assert.equal(wreckClass(ship(40), false), 'small', 'a wreck on a surface leaves no hulk');
-  assert.equal(wreckClass(ship(40, { mount: {} }), true), 'small', "a boss's part breaks with it");
-  assert.equal(wreckClass(ship(4.2, { role: 'player' }), true), 'small');
+  // Each at the top of its kind's size: one strafer is no bigger a wreck than another.
+  const ship = (role, extra = {}) => ({ role, plan: { role }, radius: ROLE_RADIUS[role][1], mount: null, ...extra });
+  for (const role of ['dart', 'strafer', 'mattock', 'jelly', 'veilwing', 'barbshell']) assert.equal(wreckClass(ship(role), true), 'small', role);
+  for (const role of ['frigate', 'gunboat', 'mimic', 'freighter', 'relay', 'tender']) assert.equal(wreckClass(ship(role), true), 'big', role);
+  for (const role of ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ironmaw', 'ovarch']) assert.equal(wreckClass(ship(role), true), 'capital', role);
+  assert.equal(wreckClass(ship('dreadnought'), false), 'small', 'a wreck on a surface leaves no hulk');
+  assert.equal(wreckClass(ship('plate', { mount: {} }), true), 'small', "a boss's part breaks with it");
+  assert.equal(wreckClass(ship('gunboat', { role: 'player' }), true), 'small');
 });
 
 test("a ship's cut is its own: the same from the same draws, spread along its length, each part sample in its nearest cell", () => {
@@ -105,14 +105,33 @@ test('a hulk is real cover: a bolt fired through it stops on it, and a ship flow
   assert.ok(sim.player.flight.position.distanceTo(h.pos) >= h.radius, 'the player flies inside a hulk');
 });
 
-test('no hulk is born on top of the player', () => {
+test('no hulk is born on a ship: not on the player, not on a wingman beside the wreck', () => {
+  const touches = (h, s) => h.pos.distanceTo(s.flight.position) < h.radius + s.radius * 0.8; // as a ship bumps a hulk
   const sim = arena();
-  const e = oneAhead(sim, 'frigate');
+  const e = oneAhead(sim, 'gunboat');
   e.flight.position.copy(sim.player.flight.position).add(new Vector3(0, 0, -2)); // right against the player
   killAll(sim);
-  for (const h of sim.wreckHulks) {
-    assert.ok(h.pos.distanceTo(sim.player.flight.position) > h.radius, 'a hulk was born around the player');
-  }
+  assert.ok(!sim.wreckHulks.some((h) => touches(h, sim.player)), 'a hulk was born around the player');
+
+  const wing = arena();
+  wing.callWing();
+  const [w] = wing.wing;
+  w.arrival = 0;
+  const g = oneAhead(wing, 'gunboat');
+  w.flight.position.copy(g.flight.position).add(new Vector3(0, 0, 2.5)); // tucked in against the gunboat
+  killAll(wing);
+  assert.ok(wing.wreckHulks.length < 2, 'the hulk on the wingman was kept');
+  assert.ok(!wing.wreckHulks.some((h) => touches(h, w)), 'a hulk was born around a wingman');
+});
+
+test("a wreck's cut draws nothing from the fight's own stream", () => {
+  const sim = arena();
+  oneAhead(sim, 'frigate');
+  let draws = 0;
+  for (const [k, f] of Object.entries(sim.rng)) if (typeof f === 'function' && k !== 'fork') sim.rng[k] = (...a) => (draws++, f(...a));
+  killAll(sim);
+  assert.equal(sim.wreckHulks.length, 2);
+  assert.equal(draws, 0, "breaking a wreck shifts the fight's draws");
 });
 
 test('hulks drift with their ship, slow down, then shrink away and leave the grid', () => {

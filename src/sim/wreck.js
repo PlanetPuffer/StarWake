@@ -3,9 +3,10 @@
 // centre and reach) and keeps a big wreck's largest cells as drifting hulks (see world.js); the view cuts the ship's
 // drawn hull by the same seeds, so every chunk is a piece of that ship (see render/wreckage.js).
 import { Euler, Quaternion, Vector3 } from 'three';
+import { ROLE_RADIUS } from '../gen/shipplan.js';
+import { BOSS_PHASES } from './boss.js';
 
-export const BIG_WRECK = 4;      // a ship this big or bigger (missile frigates and up) leaves hulks…
-export const CAPITAL_WRECK = 15; // …and one this big (the bosses) more of them, longer
+export const BIG_WRECK = 4;      // a kind of ship never smaller than this (missile frigates and up) leaves hulks; a boss more, longer
 export const WRECK_CHUNKS = Object.freeze({ small: 3, big: 4, capital: 6 }); // the cells a wreck breaks into…
 export const WRECK_HULKS = Object.freeze({ small: 0, big: 2, capital: 3 });  // …the largest this many kept as hulks…
 export const HULK_LIFE = Object.freeze({ big: 20, capital: 40 });           // …this long (s)…
@@ -18,12 +19,16 @@ export const HULK_DRAG = 0.35;   // …slowing by this (per second)
 const JITTER = 0.25;             // a seed sits this share of the ship's breadth off its long axis, either way
 
 /**
- * How `ship` breaks: `small` (visual chunks only), `big` or `capital` (some of them hulks). Only a ship in space
- * (`inSpace`) leaves hulks, and never the player or a boss's part (its parts break with it, as chunks).
+ * How `ship` breaks: `small` (visual chunks only), `big` or `capital` (some of them hulks). It goes by the kind
+ * of ship it is, never its own size, so every ship of a kind breaks alike: `capital` for a boss, `big` for a kind
+ * never smaller than BIG_WRECK. Only a ship in space (`inSpace`) leaves hulks, and never the player or a boss's part
+ * (its parts break with it, as chunks).
  */
 export function wreckClass(ship, inSpace) {
-  if (!inSpace || ship.role === 'player' || ship.mount || ship.radius < BIG_WRECK) return 'small';
-  return ship.radius >= CAPITAL_WRECK ? 'capital' : 'big';
+  const { role } = ship.plan;
+  if (!inSpace || ship.role === 'player' || ship.mount) return 'small';
+  if (role in BOSS_PHASES) return 'capital';
+  return ROLE_RADIUS[role][0] >= BIG_WRECK ? 'big' : 'small';
 }
 
 const _e = new Euler();
