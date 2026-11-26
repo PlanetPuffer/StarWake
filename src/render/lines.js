@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { gunLocal } from '../sim/pivots.js';
 import { RAIL } from '../sim/ai.js';
+import { BEAMS } from '../sim/boss.js';
 
 const AIM = new THREE.Color(1.6, 0.18, 0.12);
 const TETHER = new THREE.Color(0.25, 0.6, 1.4);
@@ -14,8 +15,8 @@ const TETHER_WIDTH = 0.07;
 const PYLON_BEAM = new THREE.Color(0.3, 1.4, 0.7);
 const PYLON_WIDTH = 0.5;
 const CHARGE_WIDTH = 0.25;
-const BEAM_GLOW_WIDTH = 4.8; // a dreadnought's beam, inside its BEAM_WIDTH…
-const BEAM_CORE_WIDTH = 1.3;
+const BEAM_GLOW_SHARE = 0.75; // a swept beam's glow is drawn this share of its width across (inside where it hurts)…
+const BEAM_CORE_SHARE = 1.3 / 6.4; // …round a core this share of it (a dreadnought's: 4.8 round 1.3)…
 const TOWER_GLOW_WIDTH = 1.8; // …and a beam tower's
 const TOWER_CORE_WIDTH = 0.48;
 const Z = new THREE.Vector3(0, 0, 1);
@@ -83,14 +84,14 @@ export function raiderLines(lines, sim, poseOf, time) {
     }
     const beam = e.ai?.beam;
     if (beam && beam.mode !== 'idle') {
-      const pose = poseOf(e);
+      const pose = poseOf(e), width = BEAMS[e.role].width;
       for (let i = 0; i < beam.split; i++) {
         _from.fromArray(e.plan.emitter).applyQuaternion(pose.quaternion).add(pose.position);
         _to.copy(beam.aims[i]).multiplyScalar(beam.reach[i]).add(_from);
         if (beam.mode === 'charge') lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.25 + 0.75 * beam.charge), CHARGE_WIDTH);
         else {
-          lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), BEAM_GLOW_WIDTH);
-          lines.add(_from, _to, BEAM_CORE, BEAM_CORE_WIDTH);
+          lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), BEAM_GLOW_SHARE * width);
+          lines.add(_from, _to, BEAM_CORE, BEAM_CORE_SHARE * width);
         }
       }
     }
