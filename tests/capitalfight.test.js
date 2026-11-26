@@ -116,6 +116,39 @@ test("two hostile armed capitals in range trade broadsides at one base rate, a f
   assert.equal(sim.player.dmg.hull + sim.player.dmg.shield, health, 'nothing else is hurt');
 });
 
+test("each shell flies from its gun to the foe's hull and lands on it, not short of it", () => {
+  const { sim, caps } = pair();
+  const byId = (id) => caps.find((c) => c.id === id);
+  let shots = 0, hits = 0;
+  for (let i = 0; i < (BROADSIDE_EVERY * 3 + 3) / DT; i++) { // measured as each comes, against the hull where it then is
+    sim.step(DT, controls(sim));
+    for (const e of sim.drainEvents()) {
+      if (e.type === 'broadside') for (const s of e.shots) {
+        shots++;
+        assert.ok(Math.abs(hullGap(byId(e.target), s.to)) < 0.5, `a shot ends ${hullGap(byId(e.target), s.to).toFixed(1)} off the hull`);
+      }
+      if (e.type === 'broadsideHit') {
+        hits++;
+        assert.ok(Math.abs(hullGap(byId(e.id), e.pos)) < 0.5, `a hit ${hullGap(byId(e.id), e.pos).toFixed(1)} off the hull`);
+      }
+    }
+  }
+  assert.ok(shots >= 6 * BROADSIDE_GUNS && hits >= 6 * BROADSIDE_GUNS);
+  const host = { hull: caps[0].hull, flight: { position: new Vector3(), quaternion: new Quaternion() } };
+  for (const [, y, z] of MERIDIAN.guns) for (const shift of [-30, 0, 30]) {
+    assert.ok(hullGap(host, new Vector3(0, y, z + shift)) < 0, `every aim point is inside its hull, so every line meets it (z ${z + shift})`);
+  }
+});
+
+test("when both bars are down to one broadside, the first shell to land wins: a downed capital's shells land on nothing", () => {
+  const { sim, caps } = pair({ hull: BROADSIDE_DAMAGE / CAPITAL_HULL });
+  const events = run(sim, CORE_WINDOW + BREAKUP_TIME + 4, () => controls(sim));
+  assert.equal(typed(events, 'coreExposed').length, 1, 'one core exposed');
+  const down = typed(events, 'capitalDown');
+  assert.equal(down.length, 1);
+  assert.ok(sim.capitals.some((c) => c.id === down[0].finisher && c.hullBar.hp > 0), 'finished by a capital still standing');
+});
+
 test('capitals of one side, or out of range, never fire on each other', () => {
   const same = pair({ sides: ['compact', 'compact'] });
   assert.equal(typed(run(same.sim, 20, () => controls(same.sim)), 'broadside').length, 0, 'one side');

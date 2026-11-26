@@ -599,7 +599,7 @@ function warpCapitalAhead() {
   const p = sim.player;
   if (!p.alive) return;
   const { position, quaternion } = broadside(p.flight, CAPITAL_AHEAD_DEBUG);
-  if (sim.warpCapital(position, quaternion)) {
+  if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion)) {
     run.assisted = true;
     hud.message('MERIDIAN CARRIER INBOUND', 2);
     return;

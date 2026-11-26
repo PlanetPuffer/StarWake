@@ -111,22 +111,20 @@ function stepGuns(cap, capitals, dt, emit) {
 
 /**
  * A broadside from `cap` at `foe`: a shell from each main gun on the flank facing it (the plan's `guns`, starboard,
- * mirrored to port), each at the point of the foe's hull it first meets, aimed along the foe's length at its own
- * guns' spots (shifted each volley), its share of the damage scaled by its guns. Returns the shots, for the view:
- * `{ from, to, delay, travel }` (seconds to its firing and its flight).
+ * mirrored to port), each at the point of the foe's hull it first meets, aimed at a point on the foe's centreline
+ * by its own guns' spots (shifted each volley): inside its hull, so the line from the gun always meets it. Its share
+ * of the damage is scaled by its guns. Returns the shots, for the view: `{ from, to, delay, travel }` (seconds to its
+ * firing and its flight).
  */
 function volley(cap, foe) {
   const flank = Math.sign(rightOf(cap.flight.quaternion, _r).dot(_toward.copy(foe.flight.position).sub(cap.flight.position))) || 1;
-  const facing = Math.sign(rightOf(foe.flight.quaternion, _r).dot(_toward.copy(cap.flight.position).sub(foe.flight.position))) || 1;
   const shift = ((cap.guns.volleys++ % 3) - 1) * 30;
   const damage = (BROADSIDE_DAMAGE * Math.max(GUN_FLOOR, cap.guns.scale)) / BROADSIDE_GUNS;
   return cap.plan.guns.slice(0, BROADSIDE_GUNS).map(([x, y, z], k) => {
     const from = hullPoint(cap, _gun.set(flank * x, y, z), new Vector3());
     const [, ty, tz] = foe.plan.guns[k % foe.plan.guns.length];
     const to = hullPoint(foe, _aim.set(0, ty, tz + shift), new Vector3());
-    to.addScaledVector(rightOf(foe.flight.quaternion, _r), facing * foe.hull.max.x * 2); // well outside its flank…
-    const t = shipHit(foe, from, to, 0, 1);
-    if (t !== null) to.lerp(from, 1 - t); // …then where the line from the gun first meets its hull
+    to.lerp(from, 1 - shipHit(foe, from, to, 0, 1)); // where the line from the gun first meets its hull
     const delay = k * VOLLEY_STAGGER, travel = from.distanceTo(to) / SHELL_SPEED;
     cap.shells.push({ target: foe, local: toLocal(foe, to, new Vector3()), left: delay + travel, damage });
     return { from, to, delay, travel };
@@ -134,7 +132,7 @@ function volley(cap, foe) {
 }
 
 /**
- * `cap`'s shells a step on: each that lands strikes its target's bar, if it still stands; the one that brings it to
+ * `cap`'s shells a step on: each that lands strikes its target's bar, if both still stand; the one that brings it to
  * zero exposes its core.
  */
 function stepShells(cap, dt, emit) {
@@ -143,7 +141,7 @@ function stepShells(cap, dt, emit) {
     if ((s.left -= dt) > 1e-9) continue;
     cap.shells.splice(i, 1);
     const target = s.target, bar = target.hullBar;
-    if (!target.alive || bar.hp <= 0) continue;
+    if (!target.alive || bar.hp <= 0 || cap.hullBar.hp <= 0) continue; // a downed capital's shells land on nothing: the first to fall loses
     bar.hp = Math.max(0, bar.hp - s.damage);
     emit({ type: 'broadsideHit', id: target.id, from: cap.id, pos: hullPoint(target, s.local, new Vector3()), damage: s.damage });
     if (bar.hp > 0) continue;

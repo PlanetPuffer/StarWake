@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_PAINTS, MERIDIAN } from '../src/gen/capitalplan.js';
 import { buildCapitalMesh, buildSectionMesh, createCapitals } from '../src/render/capital.js';
-import { MAX_SHELLS, createCapitalFight } from '../src/render/capitalfight.js';
+import { CORE_GLOW, MAX_SHELLS, createCapitalFight } from '../src/render/capitalfight.js';
 import { capitalReadout } from '../src/ui/hud.js';
-import { hullOf } from '../src/sim/boss.js';
+import { hullOf, shipHit } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { BREAKUP_TIME, BROADSIDE_DAMAGE, CORE_HP } from '../src/sim/capitalfight.js';
 import { DT, arena, controls, run } from './simkit.js';
@@ -75,6 +75,17 @@ function fightView() {
 
 const named = (root, name) => root.children.filter((o) => o.name === name);
 
+test("an exposed core's glow is bigger than the hub it sits in, so it shows past the hull on every side", () => {
+  const host = { hull: hullOf(MERIDIAN), flight: { position: new Vector3(), quaternion: new Quaternion() } };
+  const core = new Vector3(...MERIDIAN.core);
+  for (const dir of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]) {
+    const out = core.clone().addScaledVector(new Vector3(...dir), 80); // from inside the middle ring's hole
+    const t = shipHit(host, out, core, 0, 1);
+    const surface = out.distanceTo(core) * (1 - t);
+    assert.ok(CORE_GLOW > surface + 5, `the glow (${CORE_GLOW}) reaches past the hull ${surface.toFixed(0)} out along ${dir}`);
+  }
+});
+
 test('the HUD reads out both hull bars in a line, and an exposed core\'s time left; nothing without bars', () => {
   const sim = arena();
   assert.equal(capitalReadout(sim), null, 'no capitals');
@@ -85,7 +96,7 @@ test('the HUD reads out both hull bars in a line, and an exposed core\'s time le
   assert.equal(capitalReadout(fighting), 'COMPACT HULL 1% · HEGEMONY HULL 50%');
   run(fighting, CAPITAL_ARRIVAL + 3, () => controls(fighting));
   assert.ok(a.core);
-  assert.match(capitalReadout(fighting), /^COMPACT CORE EXPOSED · 1[0-9]s · HEGEMONY HULL 4\d%$/);
+  assert.match(capitalReadout(fighting), /^COMPACT CORE EXPOSED · (1\d|20)s · HEGEMONY HULL (4\d|50)%$/);
   a.finishedBy = 'player';
   assert.match(capitalReadout(fighting), /^COMPACT BREAKING UP · HEGEMONY/);
 });

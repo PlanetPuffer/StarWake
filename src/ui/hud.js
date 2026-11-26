@@ -720,7 +720,8 @@ export function createHud(root) {
   const phase = el('div', 'status-phase', status);
   const twist = el('div', 'status-twist', status);
   const callsEl = el('div', 'status-calls', status);
-  const capitalsEl = el('div', 'status-calls', status); // the capitals' hull bars (see capitalReadout)
+  const capitalsEl = el('div', 'status-capitals', status); // the capitals' hull bars (see capitalReadout)
+  capitalsEl.hidden = true;
   // Top right: the score, the combo with the bar that drains over its window, and FPS.
   const board = el('div', 'board', root);
   const score = el('div', 'score', board, '0');
@@ -964,7 +965,9 @@ export function createHud(root) {
       phase.textContent = phaseLabel(sim);
       twist.textContent = twistTag(sim);
       callsEl.textContent = callsText(sim);
-      capitalsEl.textContent = capitalReadout(sim) ?? '';
+      const readout = capitalReadout(sim);
+      capitalsEl.hidden = readout === null;
+      if (readout !== null) capitalsEl.textContent = readout;
       score.textContent = scoreText(sim.score);
       comboEl.textContent = comboText(sim);
       comboRow.classList.toggle('on', sim.comboTimer > 0);

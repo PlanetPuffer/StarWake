@@ -631,3 +631,5 @@ it), and add new deferred findings here in the PR that defers them.
 - A third copy of `randomUnit` (in `src/sim/capitalbreak.js`, beside `world.js`'s and `ai.js`'s): move one shared
   copy into `src/core/rng.js`.
 - A section's detail is the quality setting's as it breaks off, as a capital's hull is as it first appears.
+- An exposed core's glow and the sections are drawn where the sim has them each frame, not interpolated between steps
+  as the capitals are; at their speeds (6 to 10 a second) the jitter is a fraction of a unit.

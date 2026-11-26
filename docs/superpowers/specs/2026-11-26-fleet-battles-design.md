@@ -201,8 +201,10 @@ Semver: minor each.
   `BROADSIDE_RANGE` (1,500) and with the foe no more than 50° off its beam, each fires a broadside every 6 s: four
   shells (one a main gun, two on each end block of the flank that bears, `plan.guns`), rippling 0.15 s apart, 100
   damage a broadside in all, so a full bar lasts seven minutes unaided. *(Ruling)* Shells are no projectiles:
-  nothing intercepts them, each lands after its flight (600 a second) where the line from its gun first meets the
-  foe's hull, and it hurts only the foe's bar. Events `broadside` (the shots, for the view) and `broadsideHit`.
+  nothing intercepts them, each lands after its flight (600 a second) where the line from its gun to a point on the
+  foe's centreline first meets the foe's hull, and it hurts only the foe's bar. *(Ruling)* A capital whose bar is down
+  has its shells still in flight land on nothing, so when both bars near zero together the first to fall loses and
+  the other, still standing, is the one whose guns may finish it. Events `broadside` (the shots, for the view) and `broadsideHit`.
 - **Turning to bear.** `fightHeading` turns a capital (at `CAPITAL_TURN`, through a `toward` argument to
   `stepCapital`; the edge's turn-back still wins) to its beam on the foe nearest its heading, turned toward the foe by
   up to 45° beyond `HOLD_RANGE` (900) and away inside it, so the two close slowly and hold about 900 flank to flank.
@@ -226,7 +228,7 @@ Semver: minor each.
   hulk's life (`HULK_LIFE.capital`, 40 s) it is gone (`sectionGone`), no longer solid over its last `HULK_FADE`
   while the view shrinks it. Every draw is from its own stream, `capital break-ups`.
 - **The view** (`src/render/capitalfight.js`): a flash at each gun, its shell a glowing slug in one instanced draw,
-  a blast where it lands; a pulsing glow on an exposed core; the break-up's blasts; the sections drawn from their own
+  a blast where it lands; a pulsing glow on an exposed core, 52 round so it shows past the hub on every side; the break-up's blasts; the sections drawn from their own
   solids in the ship's colours darkened by fire, smouldering. The broken capital's own mesh is removed.
 - **The readout.** A line under the status (`capitalReadout` in `src/ui/hud.js`) while any capital has a bar: each
   side's hull share, its exposed core's seconds, or its break-up. PR 3's bars replace it.

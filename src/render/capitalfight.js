@@ -15,7 +15,7 @@ const SHELL_COLOR = 0xffc27a;
 const SHELL_BOOST = 3;
 const MUZZLE_SIZE = 5;          // the flash at a gun as it fires (effects.pop)
 const IMPACT_SIZE = 5;          // a shell's blast on a hull (effects.explosion)
-const CORE_RADIUS = 16;         // an exposed core's glow…
+export const CORE_GLOW = 52;    // an exposed core's glow, round its core and past the hub it sits in…
 const CORE_PULSE = 5;           // …pulsing this fast (rad/s)
 const CORE_COLOR = 0xff7a30;
 const BLAST_SCALE = 0.45;       // a break-up blast's size (the sim's, in units) to the effects' scale
@@ -42,7 +42,7 @@ export function createCapitalFight(sim, root, effects) {
   shells.frustumCulled = false;
   root.add(shells);
   const coreMaterial = new THREE.MeshBasicMaterial({ color: CORE_COLOR, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const coreGeometry = new THREE.SphereGeometry(CORE_RADIUS, 16, 12);
+  const coreGeometry = new THREE.SphereGeometry(CORE_GLOW, 16, 12);
   const sectionMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.3 });
   // Shown to the view's compile from the start (hidden), so the first core or section compiles nothing mid-fight.
   const swatch = new THREE.Group();
@@ -153,6 +153,7 @@ export function createCapitalFight(sim, root, effects) {
       for (const id of [...cores.keys()]) dropCore(id);
       root.remove(shells, swatch);
       shells.geometry.dispose();
+      shells.dispose();
       swatchSection.geometry.dispose();
       for (const m of [shellMaterial, coreMaterial, sectionMaterial]) m.dispose();
       coreGeometry.dispose();

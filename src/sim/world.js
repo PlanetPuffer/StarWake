@@ -1912,12 +1912,12 @@ export function createSim({
     if (sim.freighter) tick(sim.freighter);
   }
 
+  const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++ };
+
   /**
    * The capital ships fight (see capitalfight.js), jump in (saying so as each arrives) and crawl on, turning to bring
    * their guns to bear; once here each breaks the rocks it meets, as a boss does, every CAPITAL_GRIND.
    */
-  const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++ };
-
   function stepCapitals(dt) {
     stepCapitalFight(fight, dt);
     for (const cap of sim.capitals) {
@@ -1947,7 +1947,10 @@ export function createSim({
     let first = null;
     for (const cap of sim.solidHulls) {
       const t = shipHit(cap, p0, p1, pad, 1);
-      if (t !== null && (first === null || t < first.t)) first = Object.assign(_entry, { t, cap });
+      if (t === null || (first !== null && t >= first.t)) continue;
+      _entry.t = t;
+      _entry.cap = cap;
+      first = _entry;
     }
     return first;
   }
@@ -5626,8 +5629,8 @@ export function createSim({
 
   /**
    * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body, a
-   * capital ship's hull or the ground, written to `out`: what it met in the obstacle grid, the capital ship, or
-   * BODY_OR_GROUND; null if none.
+   * capital ship's hull (or a broken one's section) or the ground, written to `out`: what it met in the obstacle grid,
+   * the capital or section, or BODY_OR_GROUND; null if none.
    */
   function hitsTerrain(p0, p1, out) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
@@ -5737,7 +5740,7 @@ export function createSim({
         markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
         breachTarget(s, o.breachFactor, o.breachTime, at);
       } else if (met.satellite && o.owner === 'player') hurtRock(met, o.damage, true, o.damageKind);
-      else if (o.owner === 'player' && sim.capitals.includes(met)) strikeCore(met, _v.clone(), o.damage, player.id, emit); // its exposed core, if there
+      else if (o.owner === 'player' && met.hull) strikeCore(met, _v.clone(), o.damage, player.id, emit); // a capital's exposed core, if there
     });
   }
 
