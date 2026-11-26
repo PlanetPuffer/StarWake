@@ -240,9 +240,19 @@ All notable changes to Starwake are recorded here. The format follows
   ship, enemies, elites, aces, wingmen, the freighter, bosses and each boss
   part, and in the Encounters tab's show. A boss tears a burst of armour panels
   off its hull at each new phase. A creature bleeds dark ichor instead of
-  burning, and at a new phase it bleeds a gout of ichor instead of shedding. A cloaked,
-  veiled or hidden ship shows nothing, so its damage never gives it away, and
-  your own ship's smoke stays small so it never clouds the view.
+  burning, and at a new phase it bleeds a gout of ichor instead of shedding.
+  A cloaked, veiled or hidden ship shows nothing, so its damage never gives it
+  away, and your own ship's smoke stays small so it never clouds the view.
+- **Wrecks break apart.** A destroyed ship now splits into chunks cut from its
+  own hull, which tumble away with its momentum, trail smoke and fade within
+  about 3 s (on a planet's surface they fall). A missile frigate, gunboat or
+  anything larger in space also leaves its two biggest chunks (a boss its
+  three) as drifting hulks for 20 s (a boss's for 40 s). Like a field hulk they
+  stop shots, missiles and beams, and you and other ships collide with them, so
+  a fresh wreck is cover for a while. They drift and slow, then shrink away
+  over their last 2 s. At most 12 are out at once (past that the oldest fades),
+  and none is ever born on top of you. A boss's turrets and plates, small
+  ships and your own ship break into chunks only.
 
 - **The Ironmaw, the sixth boss,** from sector 8 (sectors from 8 draw their
   boss from all six), announced by `WARNING · IRONMAW INBOUND`.
