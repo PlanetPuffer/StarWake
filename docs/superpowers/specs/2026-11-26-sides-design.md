@@ -400,3 +400,59 @@ sides.
     big, tough targets, and for the early sectors where a ship lasts longer.
   - The two sides are within 5% of each other on each line, and a test holds it.
 - PR 2's typed enemy fire and side transforms move the threat model: rerun these tests then, as for the refits.
+
+### PR 2: sides in the sim (§2, without the side-unique roles)
+
+Numbers as above unless named here. The Aegis, the Tether and the Reaver are their own PR.
+
+- **Sides on ships** (`src/sim/sides.js`). `NPC_SIDES` (`compact`, `hegemony`, `bloom`, `rogue`) beside the playable
+  `SIDE_IDS`; `hostile(a, b)` is `a !== b` (the unaligned pilot's side is null, so every NPC side is hostile to it).
+  Every ship carries `side` and `class`: you, your wingmen and the freighter yours (your class under the shield:
+  Compact light, Hegemony armoured, unaligned none, so untyped as before); a creature the Bloom's; every other role the
+  sector's raiders' (`sim.raiders`).
+- **The raider draw.** Until territory (PR 3), a sector's raiders fly for one rival human side of yours
+  (`rivalSide`), drawn from `createRng(seed).fork('raider side')`, so every leg of a planet sector draws the same;
+  `createSim({ raiders })` sets it. An unaligned pilot meets either. Rogues are a side but do not spawn yet.
+- **The leans** (`leanRole`): the Compact moves `SHIELD_SHARE` = 0.25 of a role's hull into shield; the Hegemony makes
+  its light roles armoured; the Bloom and rogues none.
+- **Fire kinds** (`fireKind(side, role)`): Compact energy; Hegemony explosive for the frigate, minelayer and rammer,
+  kinetic for the rest; Bloom acid; rogues energy for the sniper and pulse drone, explosive for the frigate, minelayer
+  and rammer, kinetic for the rest ("by the parts they stole", read as each role's natural weapon).
+- **Acid** joins `KINDS` with the spec's row. `shipStats().kinds` is now built from `KINDS` (acid 1).
+  `WEAPON_KINDS` (the kinds some item deals) drives the layer hits the dock shows, so acid shows once gear deals it.
+- **Fenced ships (my call, from "Bosses and objectives fight only you").** Bosses, their parts and adds (carrier
+  darts, ovarch fins and spores), ground sites, hostile satellites and the packs they call are `fenced`: never a
+  quarry, never hurt by NPC fire, unleaned and untyped (their fire is as before), and their fire hurts only your side.
+  They take the sector's raiders' side ("the holder").
+- **Rulings (mine):**
+  - Every enemy shot and ordnance carries the `side` it was fired for (null for a fenced shooter's), so a missile still
+    homing after its frigate dies keeps it. `foesOf('enemy', side)` is your side when hostile, plus every live,
+    non-fenced, arrived enemy of a hostile side.
+  - Typed fire is bolts, barbs, spew, missiles, mines, flak, beams, blasts and rings. Contact (bites, nips, rakes,
+    spore pops, grinds, a leech's drain, crashes) stays untyped. A kitted elite's kit weapons keep their items' kinds.
+  - The sniper's beam now hurts every foe on its line (your wing included); a rammer's blast hurts every foe in reach,
+    never its own side or fenced ships. Rings and an elite's kit secondaries are typed but still aimed only at you.
+  - Kills by an NPC pay nothing: no score, combo, kill count, drops or bounty.
+  - Quarry picks (`pickQuarry`) take you at `QUARRY_YOU` of your distance against the nearest hostile wingman,
+    freighter or non-fenced enemy, skipping hidden ships and pinned parts; a quarry that dies is re-picked at once.
+  - **Looks (wiring §4).** A raider wears its side's look (`planSideShip`, `pickSidePalette`); debug key Y and
+    `sim.raiderSide` are gone. A bare sim (the Encounters catalogue's show) still builds the roles' own designs, since
+    the catalogue lists them: see the backlog's debt.
+- **The harness** (`tests/curvekit.js`) models the leans, typed fire on the pilot's layers (its shield, then its class)
+  and infighting: a quarry role's threat on you is `1 / (1 + QUARRY_YOU × rivals)`, with the Bloom ships beside it
+  weighted by their share of the wave's soak. The reference is a stock unaligned Wayfarer in sector 3 against rogue
+  raiders (the roles' own numbers).
+- **The owner's decisions on the bands** ("Do 1." and "Approve both"):
+  - Every band holds for every pairing (unaligned against the Compact and the Hegemony, each playable side against its
+    rival) with the kill-time ceiling at 2.0× through sector 12 (from 1.8×) and 2.2× deep (from 2.1×), and the
+    gunned floor at 0.9× (from 1×). The design is unchanged: Hegemony armour takes the pulse's edge, and infighting and
+    the Compact's shields against kinetic fire ease the late sectors. Measured before the change, at sector 12: the
+    worst kill times 1.96× (unaligned vs Hegemony; 2.16× at sector 15) and 1.87× (Compact vs Hegemony), the worst
+    floors 0.93× (Compact vs Hegemony), 0.96× (unaligned vs Compact) and 0.99× (the reference world). After it, at
+    sector 12 (attrition, kill time, gunned): unaligned vs Compact 1.29×, 1.72×, 0.96×; unaligned vs Hegemony 1.46×,
+    1.96×, 1.09×; Compact vs Hegemony 1.26×, 1.87×, 0.93×; Hegemony vs Compact 1.37×, 1.72×, 1.01×.
+  - "The mix earns its place" falls to 4% (from 5%): the creatures the mix shift adds also draw raiders off you; it
+    measured 4.8%.
+  - Refit parity is measured against the rogue reference, as in PR 1: Compact on the pulse ×1.109, Hegemony on the
+    scatter and the rail ×1.099. Against each side's rival the Compact's refit gains about 18% more (×1.166 against
+    ×0.984): an edge that stands until the Bloom holds territory (see the backlog).
