@@ -139,7 +139,8 @@ function drawMastery(parent, panel, ship, where) {
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
  * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)` and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
- * `refresh`. `onLoadout(loadout)` gets the flown ship's re-armed loadout after every slot pick. `onLaunch()` starts a run and
+ * `refresh`. `onLoadout(loadout)` gets the flown ship's saved loadout after every slot pick: the pick applied to what was
+ * saved (see loadout.js pickLoadout), so another side's gear in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and
  * `onResume()` flies on mid-run. Esc is main.js's: mid-run it goes back to the pause screen.
  */
 export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onReset, onLaunch, onResume, onLoadout }) {

@@ -75,9 +75,10 @@ function gearCard(progress, id) {
   const card = { ...itemCard(progress, id), effect: `${KIND_NAMES[kind]} · from rank ${rank} with the ${SIDES[side].short}` };
   const purchase = card.owned ? { kind: 'level', id } : { kind: 'unlock', id };
   const reason = refusalOf(progress, purchase);
-  if (reason === 'side') return { ...card, label: `Fly for the ${SIDES[side].short}` };
-  if (reason === 'rank') return { ...card, price: card.owned ? null : PRICES.unlock[id], label: `Rank ${rank} first` };
-  return card;
+  if (reason !== 'side' && reason !== 'rank') return card;
+  const price = card.owned ? null : PRICES.unlock[id]; // what it will cost, shown while it waits (its levels' price shows once on sale)
+  const wait = reason === 'side' ? `Fly for the ${SIDES[side].short}` : `Rank ${rank} first`;
+  return { ...card, price, label: price === null ? wait : `${wait} · ${price}` };
 }
 
 /** A consumable's card: always on sale, one a click, at its base price, with how many you hold (`held`). */

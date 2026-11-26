@@ -66,60 +66,83 @@ export const THREAT = Object.freeze({
 });
 
 /**
- * The side gear's model (the sides design, §6). A ramped primary (the beam carbine's focus, the mass driver's spin,
- * see guns.js stepPrimary) is taken at its average over a BURST of fire held on one target from cold. A secondary's
- * worth is its sustained damage, a shot a recharge on the ships it CATCHES (a lock's one, a mortar's blast more), in
- * place of the stock seeker's: the curve's pilots carry the seeker and the model never counted it. A refractor's
- * return is the field's bolts landing on it while the shield holds (its share of the effective hull), turned back at
- * their share and landing as bolts do.
+ * The side gear's model (the sides design, §6). A ramped primary (see guns.js stepPrimary) is taken at its average
+ * over the fire it is held for, from cold: the mass driver's spin over a wave (it keeps spinning from ship to ship),
+ * the beam carbine's focus over one ship (a new target resets it). How long that is depends on the gun's own damage,
+ * so armedCost settles it in each sector. A secondary's worth is its sustained damage, a shot a recharge on the ships
+ * it CATCHES (a lock's one, a mortar's blast more), in place of the stock seeker's: the curve's pilots carry the seeker
+ * and the model never counted it. A refractor's return is the field's bolts landing on it while the shield holds (its
+ * share of the effective hull), turned back at their share and landing as bolts do. Its regen delay is not modelled:
+ * the share is the shield's as if it were always up in that proportion.
  */
-export const BURST = 3;
 export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6 });
-const BOLT_ROLES = new Set(['dart', 'strafer', 'gunboat', 'scavenger']);
+/** The roles whose attacks are projectiles, which a refractor turns back: bolts, a scavenger's spew and barbs. */
+const BOLT_ROLES = new Set(['dart', 'strafer', 'gunboat', 'scavenger', 'barbshell']);
 
-/** A ramp filling linearly over `fill` seconds, then held: its average over BURST. */
-export const rampAverage = (fill) => (fill >= BURST ? BURST / (2 * fill) : (fill / 2 + (BURST - fill)) / BURST);
+/** A ramp filling linearly over `fill` seconds, then held: its average over `over` seconds of fire from cold. */
+export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (fill / 2 + (over - fill)) / over);
 
 /**
  * A Wayfarer with every level at `level` (the hull, engine and boost tracks, its Tractor, its primary and its shield)
  * and its gun tracks (fire rate, range, damage) at `guns`, flying for `side` (null: none, the curve's own pilots) with
  * `primary` (the curve's own: the pulse blasters), `shield` (the standard) and `secondary` (the seeker): its primary's
- * damage kind and damage per second through its gun and its side's lean (a ramped one at its average, see BURST), its
+ * damage kind and damage per second through its gun and its side's lean (a ramped one's full, with `ramp`: its `fill`
+ * time, its damage per second `open` from cold, and whether it is `held` a ship or a wave; see armedCost), its
  * effective hull (hull plus shield), and what the gear adds that cost leaves out: `extra`, damage per second of another
  * kind (`{ kind, dps }`: the secondary's over the seeker's), and `refract` with `shieldShare` (see armedCost).
  */
 export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker' } = {}) {
   const tracks = { hull: level, engines: level, boost: level, tractor: level, rate: guns, range: guns, damage: guns };
   const ship = shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side });
-  const gun = createPrimary(primary, level);
+  const gun = createPrimary(primary, level), kind = kindOf(primary);
+  const dpsAt = (r) => {
+    gun.ramp = r;
+    const shot = primaryShot(gun, TUNING_DEFAULTS, null, ship);
+    return (shot.damage * shot.pellets * ship.kinds[kind]) / shot.period;
+  };
   const fill = gun.stats.focusTime ?? gun.stats.spinUp;
-  if (fill !== undefined) gun.ramp = rampAverage(fill);
-  const shot = primaryShot(gun, TUNING_DEFAULTS, null, ship);
   const sh = shieldFor({ id: shield, level }, TUNING_DEFAULTS), capacity = sh.capacity * ship.shield;
-  const kind = kindOf(primary), hull = TUNING_DEFAULTS.playerHull * ship.hull + capacity;
+  const hull = TUNING_DEFAULTS.playerHull * ship.hull + capacity;
   const sustained = (id) => {
     const st = secondaryStats(id, level, ship);
     return ((st.damage * CATCHES[id]) / st.recharge) * ship.kinds[kindOf(id)];
   };
   return {
-    kind, dps: (shot.damage * shot.pellets * ship.kinds[kind]) / shot.period, hull,
+    kind, dps: dpsAt(fill === undefined ? 0 : 1), hull,
+    ramp: fill === undefined ? null : { fill, open: dpsAt(0), held: gun.stats.focusTime !== undefined ? 'ship' : 'wave' },
     extra: { kind: kindOf(secondary), dps: sustained(secondary) - sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
   };
 }
 
 /**
- * What sector `s` costs `player` (see pilot) with its gear counted: its extra damage, and a refractor's return, as
- * damage per second of the primary's kind, each scaled by how much more work its own kind has in that sector's waves
- * (so a second weapon of another kind is worth what it kills), then cost as ever.
+ * What sector `s` costs `player` (see pilot) with its gear counted, then cost as ever:
+ * - a ramped gun at its average over the fire it is held for (a wave's work or a ship's, over its own damage per
+ *   second, settled to a fixed point);
+ * - its extra damage, and a refractor's return (the bolts of the field as full as cost has it), as damage per second
+ *   of the primary's kind, each scaled by how much more work its own kind has in that sector's waves (so a second
+ *   weapon of another kind is worth what it kills).
  */
 export function armedCost(s, player, waves = wavesOf(s, player.kind)) {
+  const { hull, damage } = difficulty(s);
+  let soak = 0, slots = 0, field = 0;
+  for (const w of waves.waves) {
+    soak += w.soak;
+    slots += w.slots;
+    field += w.soak * Math.min(w.slots, MAX_ENEMIES);
+  }
   const work = (kind) => wavesOf(s, kind).waves.reduce((n, w) => n + w.soak, 0);
   const inKind = (kind, dps) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind)));
+  let gun = player.dps;
+  if (player.ramp) {
+    const { fill, open, held } = player.ramp;
+    const hold = (hull * soak) / (held === 'ship' ? slots : waves.waves.length); // the work one hold of fire meets
+    for (let i = 0; i < 50; i++) gun = open + (player.dps - open) * rampAverage(fill, hold / gun);
+  }
   const returned = player.refract > 0
-    ? player.refract * waves.boltPerSlot * difficulty(s).damage * MAX_ENEMIES * player.shieldShare * LANDS.bolt
+    ? player.refract * waves.boltPerSlot * damage * (field / soak) * player.shieldShare * LANDS.bolt
     : 0;
-  const dps = player.dps + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned);
+  const dps = gun + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned);
   return cost(s, { ...player, dps }, { waves, boss: bossOf(s, player.kind) });
 }
 

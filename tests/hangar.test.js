@@ -206,18 +206,19 @@ test("each side's gear shows under its side with its rank, sold only while you f
   const [carbine, refractor] = gear(p, 'Meridian Compact');
   assert.equal(carbine.effect, 'Primary · from rank 2 with the Compact');
   assert.equal(refractor.effect, 'Shield · from rank 4 with the Compact');
-  assert.deepEqual([carbine.label, carbine.purchase], ['Fly for the Compact', null], 'with no side');
+  assert.deepEqual([carbine.label, carbine.purchase, carbine.price], [`Fly for the Compact · ${PRICES.unlock.beamcarbine}`, null, PRICES.unlock.beamcarbine], 'with no side, its price shown');
   const rank1 = { ...p, side: 'compact', standing: { compact: { points: 10 } } };
   const [low] = gear(rank1, 'Meridian Compact');
-  assert.deepEqual([low.label, low.purchase, low.price], ['Rank 2 first', null, PRICES.unlock.beamcarbine]);
+  assert.deepEqual([low.label, low.purchase, low.price], [`Rank 2 first · ${PRICES.unlock.beamcarbine}`, null, PRICES.unlock.beamcarbine]);
   const rank2 = { ...rank1, standing: { compact: { points: 30 } } };
   const [onSale, waits] = gear(rank2, 'Meridian Compact');
   assert.deepEqual([onSale.label, onSale.purchase], [`Unlock ${PRICES.unlock.beamcarbine}`, { kind: 'unlock', id: 'beamcarbine' }]);
-  assert.equal(waits.label, 'Rank 4 first');
-  assert.equal(gear(rank2, 'Corvane Hegemony')[0].label, 'Fly for the Hegemony');
+  assert.equal(waits.label, `Rank 4 first · ${PRICES.unlock.refractor}`);
+  assert.equal(gear(rank2, 'Corvane Hegemony')[0].label, `Fly for the Hegemony · ${PRICES.unlock.massdriver}`);
   const owned = { ...rank2, items: { ...rank2.items, beamcarbine: 2 } };
   assert.deepEqual(gear(owned, 'Meridian Compact')[0].purchase, { kind: 'level', id: 'beamcarbine' });
-  assert.equal(gear({ ...owned, side: 'hegemony' }, 'Meridian Compact')[0].label, 'Fly for the Compact', 'owned, on another side: no levels');
+  assert.deepEqual([gear({ ...owned, side: 'hegemony' }, 'Meridian Compact')[0].label, gear({ ...owned, side: 'hegemony' }, 'Meridian Compact')[0].price], ['Fly for the Compact', null], 'owned, on another side: no levels, no price');
+  assert.equal(gear({ ...owned, items: { ...owned.items, beamcarbine: 5 } }, 'Meridian Compact')[0].label, 'Max', 'maxed: as any item');
   for (const t of ['Primaries', 'Secondaries', 'Shields', 'Modules']) {
     assert.ok(hangarSections(p).find((s) => s.title === t).cards.every((c) => !c.key.match(/beamcarbine|massdriver|refractor|siegemortar/)), t);
   }

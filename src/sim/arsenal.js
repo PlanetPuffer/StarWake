@@ -41,16 +41,16 @@ export const ITEMS = {
   beamcarbine: {
     kind: 'primary', damageKind: 'energy', side: 'compact', rank: 2, name: 'Beam carbine',
     blurb: 'A short beam that strikes the instant it fires, with no lead to give, and burns hotter the longer you hold it on one target.',
-    base: { speed: 4000, range: 450, focus: 1.8, focusTime: 1.5 },
-    l1: { rate: 10, damage: 5 },
-    l5: { rate: 12, damage: 10 },
+    base: { speed: 4000, range: 450, focus: 1.8, focusTime: 0.8 },
+    l1: { rate: 10, damage: 7 },
+    l5: { rate: 12, damage: 13.5 },
   },
   massdriver: {
     kind: 'primary', damageKind: 'kinetic', side: 'hegemony', rank: 2, name: 'Mass driver',
     blurb: 'Heavy slugs from a spinning feed: it opens slow, winds up to a hammering stream while you hold the trigger, and winds down when you let go.',
     base: { speed: 700, range: 900, spinFloor: 0.3, spinUp: 1.5, spinDown: 0.8 },
-    l1: { rate: 6, damage: 19 },
-    l5: { rate: 8, damage: 29.5 },
+    l1: { rate: 6, damage: 17.5 },
+    l5: { rate: 8, damage: 27 },
   },
   seeker: {
     kind: 'secondary', damageKind: 'explosive', use: 'lock', name: 'Seeker missile',

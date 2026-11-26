@@ -12,7 +12,7 @@ import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BURST, GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, armedCost, bossSoak, cost, groupCost, pilot, rampAverage, sectorWaves } from './curvekit.js';
+import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, armedCost, bossSoak, cost, groupCost, pilot, rampAverage, sectorWaves } from './curvekit.js';
 import { SIDES, SIDE_IDS } from '../src/sim/sides.js';
 
 const LAST = 15;
@@ -201,7 +201,7 @@ for (const [side, fits] of Object.entries(GEAR_FITS)) {
     test(`the bands hold for the ${SIDES[side].short} with its gear fitted: ${fitName(primary, fit)}`, (t) => {
       const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
       const of = sectors.map((s) => ({ s, stock: armedCost(s, stock), maxed: armedCost(s, maxed) }));
-      t.diagnostic(`${side} ${fitName(primary, fit)}: maxed dps ${maxed.dps.toFixed(1)}, sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×`);
+      t.diagnostic(`${side} ${fitName(primary, fit)}: maxed dps (a ramped gun full) ${maxed.dps.toFixed(1)}, sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×`);
       holdsBands(of, armedCost(12, gunned));
     });
   }
@@ -225,9 +225,17 @@ test("neither side's gear is worth more than the other's: each piece and the pai
   }
 });
 
-test('the model takes a ramped gun at its average over a burst, and the stock fit adds nothing', () => {
-  assert.equal(rampAverage(1.5), 0.75);
-  assert.equal(rampAverage(BURST * 2), 0.25);
+test('the model takes a ramped gun at its average over the fire it is held for, and the stock fit adds nothing', () => {
+  assert.equal(rampAverage(1.5, 3), 0.75);
+  assert.equal(rampAverage(6, 3), 0.25);
+  const driver = pilot(5, 1, 'hegemony', 'massdriver'), carbine = pilot(5, 1, 'compact', 'beamcarbine');
+  assert.equal(driver.ramp.held, 'wave');
+  assert.equal(carbine.ramp.held, 'ship');
+  const flat = (p, dps = p.dps) => ({ ...p, dps, ramp: null });
+  for (const p of [driver, carbine]) {
+    const ramped = armedCost(12, p).killTime;
+    assert.ok(ramped > armedCost(12, flat(p)).killTime && ramped < armedCost(12, flat(p, p.ramp.open)).killTime, 'between cold and full');
+  }
   const plain = pilot(5);
   assert.equal(plain.extra.dps, 0);
   assert.equal(plain.refract, 0);
