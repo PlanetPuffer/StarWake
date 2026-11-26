@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
-  AIM_TIME, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RUN_UP, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
+  AIM_TIME, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, ROLE_STATS, RUN_UP, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
   SHOAL_TELL, SNIPER_REST, SPORE_LIFE,
 } from '../src/sim/ai.js';
 import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
@@ -52,11 +52,13 @@ function planDigest(s, kits) {
   return h.toString(16);
 }
 
-test('sectors 1–6 are unchanged: every plan and its lone elites as before the curve (digests from that build); their kits as drawn group by group', () => {
-  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, false)), ['a36079af', 'd6e49e78', 'cde9b9e', '699f4591', 'b448d6c9', '64c58920']);
+test('sectors 1–6 keep their plans: 1–4 as before the curve (digests from that build), 5–6 since pulse drones joined; their kits as drawn group by group', () => {
+  // Sectors 5 and 6 re-pinned when pulse drones joined their waves (the small machines design): a new role, not the
+  // curve's change. Sectors 1–4 are the curve's build's.
+  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, false)), ['a36079af', 'd6e49e78', 'cde9b9e', '699f4591', 'abd12e92', '2cb38b6c']);
   // Kits are drawn group by group from forks of the kits stream since the backlog fixes (a lone elite shifts no other
   // group's kit), so these come from that build.
-  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, true)), ['c11d5c61', '7082fc10', '877dc167', '6a65bdf1', 'a9c7002e', '3428522e']);
+  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, true)), ['c11d5c61', '7082fc10', '877dc167', '6a65bdf1', 'f9a2467', 'bebea464']);
 });
 
 test('the model counts each ship\'s threat once: a shoal by its fins\' nips, a dart pack by its darts', () => {
@@ -77,6 +79,7 @@ test("the threat table is the sim's own numbers: a cycle's damage over the cycle
     jelly: (JELLY_WAVE.damage / JELLY_PULSE) * LANDS.ring,
     spore: (SPORE_DAMAGE / (SPORE_LIFE / 2)) * LANDS.contact,
     mimic: (BITE_DAMAGE / (MIMIC_GAP + LUNGE_TIME)) * LANDS.contact,
+    pulsedrone: (ROLE_STATS.pulsedrone.wave.damage / ROLE_STATS.pulsedrone.pulse.every) * LANDS.ring,
   };
   for (const [role, dps] of Object.entries(want)) assert.ok(Math.abs(THREAT[role] - dps) < 1e-9, `${role}: ${THREAT[role]} against the sim's ${dps}`);
 });

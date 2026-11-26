@@ -9,7 +9,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { createActors } = await import('../src/render/actors.js');
+const { createActors, emitterGlow } = await import('../src/render/actors.js');
 const { arena, controls, DT } = await import('./simkit.js');
 
 const camera = new THREE.PerspectiveCamera(70, 1.5, 0.5, 20000);
@@ -282,4 +282,16 @@ test("a boss's phase mark tears panels off its hull", () => {
   assert.ok(events.some((e) => e.type === 'bossPhase'), 'no phase mark');
   assert.ok(actors.effects.livePanels >= 8, `${actors.effects.livePanels} panels`);
   actors.dispose();
+});
+
+test("a shockwave emitter's glow, from its role's own pulse: a shock machine's and a pulse drone's dim between pulses and blaze through the tell", async () => {
+  const { ROLE_STATS } = await import('../src/sim/ai.js');
+  for (const role of ['pulser', 'pulsedrone']) {
+    const { pulse } = ROLE_STATS[role];
+    assert.equal(emitterGlow({ role, ai: { pulse: pulse.every } }, 0), 0.2, `${role}: dim`);
+    assert.equal(emitterGlow({ role, ai: { pulse: pulse.tell } }, 0), 0.2, `${role}: dim a tell off`);
+    assert.ok(emitterGlow({ role, ai: { pulse: 0 } }, 0) > 0.8, `${role}: lit as it pulses`);
+    assert.equal(emitterGlow({ role, ai: { pulse: 0 }, stun: 2 }, 0), 0.2, `${role}: dim while stunned, its clock stopped`);
+  }
+  assert.ok(emitterGlow({ role: 'pulsedrone', ai: { pulse: 0.8 } }, 0) === 0.2 && emitterGlow({ role: 'pulser', ai: { pulse: 0.8 } }, 0) > 0.2, 'each by its own tell');
 });

@@ -10,7 +10,7 @@ import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
-import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, jawsOpen, pulseGlow } from '../sim/ai.js';
+import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -54,6 +54,15 @@ export const RECOIL_OUT = 0.25; // …and run out again over this long
 export function recoil(age) {
   if (!(age > 0) || age >= RECOIL_IN + RECOIL_OUT) return 0;
   return age < RECOIL_IN ? age / RECOIL_IN : 1 - (age - RECOIL_IN) / RECOIL_OUT;
+}
+
+/**
+ * How lit a shockwave emitter is at time `t` (a role with a `pulse` clock: a shock machine, a pulse drone): it gathers
+ * and flickers over the tell before each pulse (see emitterTell), dim between and while stunned.
+ */
+export function emitterGlow(ship, t) {
+  const g = emitterTell(ship);
+  return g > 0 ? 0.3 + 0.7 * g * (0.75 + 0.25 * Math.sin(t * 34)) : 0.2;
 }
 
 /**
@@ -122,10 +131,8 @@ const LOOKS = {
   capacitor(ship, mesh, t) {
     mesh.userData.setGlow(bankLit(ship) ? 0.9 + 0.1 * Math.sin(t * 18) : 0.06); // lit in its turn as the rail charges
   },
-  pulser(ship, mesh, t) { // its emitter gathers and flickers over the tell before each pulse
-    const g = pulseGlow(ship.ai, ROLE_STATS.pulser.pulse);
-    mesh.userData.setGlow(g > 0 ? 0.3 + 0.7 * g * (0.75 + 0.25 * Math.sin(t * 34)) : 0.2);
-  },
+  pulser: (ship, mesh, t) => mesh.userData.setGlow(emitterGlow(ship, t)),
+  pulsedrone: (ship, mesh, t) => mesh.userData.setGlow(emitterGlow(ship, t)),
   saw(ship, mesh, t) { // its hub glows as it spins; stopped (jammed), it goes dark
     mesh.userData.setGlow(ship.stun > 0 ? 0.05 : 0.55 + 0.15 * Math.sin(t * 9));
   },

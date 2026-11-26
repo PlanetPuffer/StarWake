@@ -116,6 +116,12 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   fields and belts, **barbshells** clamp to hulks and big rocks, shrug off
   most of a hit while shut, and open to loose a fan of slow barbs; hit one
   while it is open.
+- From sector 5 a **pulse drone** may escort a wave: a small machine that
+  keeps beside a ship slow enough for it to guard (never a dart, strafer or
+  shield drone) and pulses a shockwave when you or one of your missiles come
+  near. The wave shoves you, and sets off every missile it passes before
+  it lands, so shoot the drone down with your guns first, or fire just after a
+  pulse.
 - Kills score by type, times a **combo** that rises with each kill inside
   3 seconds, up to ×8; a boss and its parts pay about one hangar upgrade,
   with no combo, half of it as the sector clears. Clearing a sector pays a
@@ -271,7 +277,7 @@ required targets.
 
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
 pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Shift+9` / `Shift+0` / `Shift+Minus` / `Shift+=` / `Shift+[` a
+missile frigate / shield drone / gunboat, `Shift+,` a pulse drone, `Shift+9` / `Shift+0` / `Shift+Minus` / `Shift+=` / `Shift+[` a
 carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next

@@ -100,13 +100,14 @@ export const difficulty = (s) => ({
 
 /**
  * Each group's role odds. Sector 1 has darts and strafers; rammers and minelayers join in sector 2, snipers and
- * missile frigates in sector 3, shield drones and gunboats from sector 4.
+ * missile frigates in sector 3, shield drones and gunboats in sector 4, pulse drones from sector 5.
  */
 const MIXES = [
   [['dart', 0.6], ['strafer', 0.4]],
   [['dart', 0.45], ['strafer', 0.3], ['rammer', 0.15], ['minelayer', 0.1]],
   [['dart', 0.35], ['strafer', 0.25], ['rammer', 0.12], ['minelayer', 0.1], ['sniper', 0.1], ['frigate', 0.08]],
   [['dart', 0.3], ['strafer', 0.2], ['rammer', 0.1], ['minelayer', 0.08], ['sniper', 0.1], ['frigate', 0.08], ['shielder', 0.07], ['gunboat', 0.07]],
+  [['dart', 0.3], ['strafer', 0.2], ['rammer', 0.08], ['minelayer', 0.08], ['sniper', 0.08], ['frigate', 0.08], ['shielder', 0.07], ['gunboat', 0.07], ['pulsedrone', 0.04]],
 ];
 /**
  * The creatures each environment adds (the belt is the mimics' home; nebulas are mostly creatures), each entry
@@ -166,7 +167,9 @@ const CREATURE_ROLES = new Set(Object.values(CREATURES).flatMap((list) => list.m
 export const surfaceMix = (s, environment, biome) => roleMix(s, environment, 1).filter(([role]) => biome !== 'city' || !CREATURE_ROLES.has(role));
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
-const WAVE_CAP = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
+const WAVE_CAP = { gunboat: 1, shielder: 1, pulsedrone: 1, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
+/** The escorts: one drawn as a wave's first group goes behind the next, so it spawns with a ship to screen. */
+const ESCORTS = new Set(['pulsedrone']);
 
 /** What a role counts for toward a wave's size (1 unless listed). */
 export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, needlefin: 3 }); // a needlefin group is a whole shoal
@@ -204,7 +207,7 @@ export const ACE_ROLES = Object.freeze(['gunboat', 'frigate', 'sniper', 'strafer
 
 /**
  * One wave of `size` from `mix`: a dart pack of up to three, or one of any other role. A role past its WAVE_CAP, or
- * heavier than what is left (by WAVE_WEIGHT), becomes a dart pack.
+ * heavier than what is left (by WAVE_WEIGHT), becomes a dart pack. An escort (ESCORTS) drawn first goes second.
  */
 export function planWave(rng, mix, size) {
   const groups = [];
@@ -218,6 +221,7 @@ export function planWave(rng, mix, size) {
     groups.push({ role, count });
     left -= count * (WAVE_WEIGHT[role] ?? 1);
   }
+  if (groups.length > 1 && ESCORTS.has(groups[0].role)) [groups[0], groups[1]] = [groups[1], groups[0]];
   return groups;
 }
 

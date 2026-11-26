@@ -472,3 +472,14 @@ it), and add new deferred findings here in the PR that defers them.
   Only rivers put water under a rockfall, so it never showed before.
 - `tests/overlays.test.js`'s start-clearance check samples only the rings the river planner itself checks; a dense
   check found the river's walls reach 0.22 inside START_CLEAR at worst. Check the planner on a denser ring.
+
+## Small machines, PR 1 (the pulse drone)
+
+- Over a surface, fliers come one at a time from `surfaceMix` with no `WAVE_CAP` and no escort ordering, so a pulse
+  drone can arrive alone or several can fly at once. True of every capped role on a surface; give surface legs the
+  space waves' cap if it matters.
+- An elite-twist wave toughens every group in it (`planWaves` marks them all `elite`), so a pulse drone, like a
+  creature, can come toughened but unkitted, and its Encounters entry says nothing of it. Either say so in the
+  entry or keep non-kit roles out of the elite wave.
+- `tests/pulsedrone.test.js`'s determinism test compares two fresh runs of a drone that draws nothing from the RNG,
+  so it can barely fail. A test that flies it in a seeded sector wave would bite.

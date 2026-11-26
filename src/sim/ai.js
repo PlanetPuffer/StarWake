@@ -32,6 +32,8 @@ import { pickFling } from './debris.js';
 export const JELLY_WAVE = Object.freeze({ max: 110, speed: 70, damage: 12, shove: 35, band: 3, discharge: false });
 /** An Ironmaw's shock machine's shell: wider and far faster than a jelly's (it catches a ship cruising away from 90 off; boosting away through the tell outruns its reach), and it discharges missiles. */
 const PULSER_WAVE = Object.freeze({ max: 140, speed: 200, damage: 9, shove: 45, band: 3, discharge: true });
+/** A pulse drone's shell: an escort's screen, smaller and softer than a shock machine's, and it discharges missiles. */
+const PULSE_DRONE_WAVE = Object.freeze({ max: 130, speed: 180, damage: 6, shove: 40, band: 3, discharge: true });
 
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
@@ -96,6 +98,12 @@ export const ROLE_STATS = {
   pulser: {
     class: 'light', hull: 45, shield: 15, fireInterval: Infinity, wave: PULSER_WAVE, pulse: Object.freeze({ every: 4.5, tell: 1 }), rebuild: 15,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 90, minSpeed: 0, accel: 60, pitchRate: 2, yawRate: 2, rollRate: 2.5, alignRate: 2.5 }, // it catches a cruising ship, not a boosting one
+  },
+  // A pulse drone: a small machine that screens the ship it escorts (its ward), pulsing its `wave` on its `pulse`
+  // clock when the player comes within its reach or a missile of the player's side within PULSE_SENSE of it.
+  pulsedrone: {
+    class: 'light', hull: 35, shield: 15, fireInterval: Infinity, wave: PULSE_DRONE_WAVE, pulse: Object.freeze({ every: 3.5, tell: 0.8 }),
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 90, minSpeed: 10, accel: 55, pitchRate: 2, yawRate: 2, rollRate: 2.5, alignRate: 2.5 }, // it keeps up with a cruising ship, not a boosting one
   },
   // A saw ring: a part that turns at its own `spin` (radians a second) on its mount, never breaks (a hit passes `relay` of
   // it to its host), is never a target, and hurts a player who touches it by `contact`; stunned (jammed), it stops. In
@@ -345,6 +353,11 @@ export const RAIL = Object.freeze({ first: 4, time: 6, lock: 0.8, reach: 1500, w
 export const LAUNCH_FIRST = 6; // it launches its first shock machine this long after it arrives
 export const BLADE_FIRST = 4;  // a saw throws its first blade this long after it arrives
 const PULSER_STAND = 90;       // a free shock machine stands this far off the player
+export const PULSE_SENSE = 300; // a pulse drone wakes to a missile of the player's side this close (its tell meets it in its reach)…
+const ESCORT_RANGE = 600;      // …escorts a ward this close…
+const SCREEN_AHEAD = 30;       // …holding station this far past its hull toward the player…
+const SCREEN_SIDE = 40;        // …and this far aside, off the line the player aims down at its ward…
+const DRONE_STAND = 90;        // …and alone stands this far off the player
 const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
@@ -1254,6 +1267,14 @@ export const jawsOpen = (ai, spec) => (ai.jaws > 0 ? Math.min(1, (spec.tell - ai
 
 /** How lit an emitter is before its pulse: from 0 at its `tell` off to 1 as it pulses. */
 export const pulseGlow = (ai, pulse) => Math.min(1, Math.max(0, 1 - ai.pulse / pulse.tell));
+/**
+ * How far a ship carrying a `pulse` clock (a shock machine, a pulse drone) is into its tell, by pulseGlow: 0 for any
+ * other role, and 0 while it is stunned (its clock stopped, it cannot pulse).
+ */
+export function emitterTell(ship) {
+  const pulse = ROLE_STATS[ship.role]?.pulse;
+  return pulse && !(ship.stun > 0) ? pulseGlow(ship.ai, pulse) : 0;
+}
 
 /**
  * Whether a ringfort's next shell of mines is due this step, in a phase that sows: its clock runs while fewer than
@@ -1436,6 +1457,60 @@ function pulser(ship, sim, dt) {
   if (d < 1e-6) _a.set(0, 0, 1);
   const c = ship.mount.free ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a.normalize(), PULSER_STAND), stats.flight) : HOLD;
   return pulseClock(ship.ai, stats.pulse, visible(sim, ship) && d <= stats.wave.max, dt) ? { ...c, act: 'pulse' } : c;
+}
+
+/**
+ * A ship a pulse drone may escort: a free flier of its side, shown, not another pulse drone, and no faster than the
+ * drone flies (a dart, a strafer or a shield drone would leave it behind, out of its wave's reach).
+ */
+const escortable = (e, ship) => e !== ship && e.alive && !e.hidden && !e.mount && !e.grounded && e.role !== 'pulsedrone' && !ROLE_STATS[e.role].moored
+  && ROLE_STATS[e.role].flight.maxSpeed <= ROLE_STATS[ship.role].flight.maxSpeed;
+
+/** A missile not of the enemies' side (the player's or a wingman's) within `reach` of `pos`. */
+function missileNear(sim, pos, reach) {
+  let near = false;
+  sim.ordnance.forEachActive((o) => {
+    if (!near && o.kind === 'missile' && o.owner !== 'enemy' && o.pos.distanceTo(pos) <= reach) near = true;
+  });
+  return near;
+}
+
+/**
+ * A pulse drone keeps a ward (held while it lives, stays escortable and within ESCORT_RANGE; else the nearest
+ * escortable ship within it) and holds station SCREEN_AHEAD past its hull toward the player and SCREEN_SIDE aside, on
+ * the side it is on; with none, it stands DRONE_STAND off the player. It pulses its role's `wave` on its `pulse` clock
+ * (see pulseClock) while it sees the player within the wave's reach, or a missile of theirs within PULSE_SENSE.
+ */
+function pulsedrone(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, t = target(sim), stats = ROLE_STATS.pulsedrone;
+  const keeps = (e) => escortable(e, ship) && e.flight.position.distanceTo(f.position) <= ESCORT_RANGE;
+  if (!ai.ward || !keeps(ai.ward)) {
+    ai.ward = null;
+    let nearest = ESCORT_RANGE;
+    for (const e of sim.enemies) {
+      if (!keeps(e)) continue;
+      const d = e.flight.position.distanceTo(f.position);
+      if (d <= nearest) [ai.ward, nearest] = [e, d];
+    }
+  }
+  let c;
+  if (ai.ward) {
+    const w = ai.ward.flight;
+    _a.copy(t.position).sub(w.position);
+    if (_a.lengthSq() < 1e-6) _a.set(0, 0, 1);
+    _a.normalize();
+    _b.copy(f.position).sub(w.position);
+    _b.addScaledVector(_a, -_b.dot(_a)); // its side of the line
+    if (_b.lengthSq() < 1e-6) _b.crossVectors(_a, Math.abs(_a.y) < 0.9 ? _c.set(0, 1, 0) : _c.set(1, 0, 0));
+    _way.copy(w.position).addScaledVector(_a, ai.ward.radius + SCREEN_AHEAD).addScaledVector(_b.normalize(), SCREEN_SIDE);
+    c = closeOn(ship, sim, _way, w.velocity, stats.flight, 1.5);
+  } else {
+    _a.copy(f.position).sub(t.position);
+    if (_a.lengthSq() < 1e-6) _a.set(0, 0, 1);
+    c = flyTo(ship, sim, _way.copy(t.position).addScaledVector(_a.normalize(), DRONE_STAND), stats.flight);
+  }
+  const may = (visible(sim, ship) && f.position.distanceTo(t.position) <= stats.wave.max) || missileNear(sim, f.position, PULSE_SENSE);
+  return pulseClock(ai, stats.pulse, may, dt) ? { ...c, act: 'pulse' } : c;
 }
 
 /**
@@ -1926,6 +2001,7 @@ function roleState(role, rng) {
   }
   if (role === 'saw') return { blade: BLADE_FIRST };
   if (role === 'pulser') return { pulse: ROLE_STATS.pulser.pulse.every };
+  if (role === 'pulsedrone') return { pulse: ROLE_STATS.pulsedrone.pulse.every, ward: null };
   if (role === 'maelstrom') return { fling: FLING_FIRST, seen: null, turn: new Vector3() };
   if (role === 'ovarch') {
     return {
@@ -1956,7 +2032,7 @@ function roleState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, pulsedrone, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,

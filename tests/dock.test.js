@@ -83,7 +83,7 @@ test('the tab keys step through the open tabs, Home and End to the ends, and ski
 
 test('a locked tile gives nothing away', () => {
   const sections = encounterTiles({});
-  assert.deepEqual(sections.map((s) => s.title), ['Ships', 'Creatures', 'Satellites', 'Ground', 'Bosses']);
+  assert.deepEqual(sections.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses']);
   const tiles = sections.flatMap((s) => s.tiles);
   assert.equal(tiles.length, ENCOUNTER_IDS.length);
   for (const t of tiles) assert.deepEqual(t, { id: t.id, locked: true, label: '???', spoken: 'Locked: not yet destroyed' });

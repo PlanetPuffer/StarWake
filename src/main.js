@@ -553,6 +553,7 @@ function spawnAhead(role) {
 // With Shift; plain 1–3 pick a secondary.
 const SPAWN_KEYS = {
   Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer', Digit4: 'sniper', Digit5: 'minelayer', Digit6: 'frigate', Digit7: 'shielder', Digit8: 'gunboat',
+  Comma: 'pulsedrone',
 };
 
 /** Debug: a boss of `role` ahead, unless a boss already flies. */

@@ -6,6 +6,7 @@
 /** The sections of the Encounters tab, in order, and the ids in each. */
 export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Ships', ids: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat'] },
+  { title: 'Machines', ids: ['pulsedrone'] },
   { title: 'Creatures', ids: ['leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'] },
   { title: 'Satellites', ids: ['derelict', 'relay', 'tender'] },
   { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'tank', 'pod', 'mast', 'silo'] },

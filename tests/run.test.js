@@ -187,17 +187,18 @@ test('wave plans', () => {
   assert.deepEqual(roleMix(1), [['dart', 0.6], ['strafer', 0.4]]);
 });
 
-test('the raiders join by sector: minelayers from 2, snipers and frigates from 3, shield drones and gunboats from 4', () => {
+test('the mix grows by sector: minelayers from 2, snipers and frigates from 3, shield drones and gunboats from 4, pulse drones from 5', () => {
   const roles = (s) => roleMix(s).map(([r]) => r);
   assert.deepEqual(roles(1), ['dart', 'strafer']);
   assert.deepEqual(roles(2), ['dart', 'strafer', 'rammer', 'minelayer']);
   assert.deepEqual(roles(3), ['dart', 'strafer', 'rammer', 'minelayer', 'sniper', 'frigate']);
-  for (const s of [4, 9]) assert.deepEqual(roles(s), ['dart', 'strafer', 'rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat']);
+  assert.deepEqual(roles(4), ['dart', 'strafer', 'rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat']);
+  for (const s of [5, 9]) assert.deepEqual(roles(s), ['dart', 'strafer', 'rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat', 'pulsedrone']);
   for (let s = 1; s <= 5; s++) assert.ok(Math.abs(roleMix(s).reduce((n, [, p]) => n + p, 0) - 1) < 1e-9, `sector ${s} odds sum to 1`);
 });
 
-test('a wave holds at most 1 gunboat, 1 shield drone, 2 snipers and 2 frigates, and a gunboat counts as two', () => {
-  const caps = { gunboat: 1, shielder: 1, sniper: 2, frigate: 2 };
+test('a wave holds at most 1 gunboat, 1 shield drone, 1 pulse drone, 2 snipers and 2 frigates, and a gunboat counts as two', () => {
+  const caps = { gunboat: 1, shielder: 1, pulsedrone: 1, sniper: 2, frigate: 2 };
   const seen = {};
   for (let s = 3; s <= 8; s++) for (let seed = 1; seed <= 40; seed++) {
     for (const groups of planWaves(createRng(seed), s)) {
@@ -207,7 +208,7 @@ test('a wave holds at most 1 gunboat, 1 shield drone, 2 snipers and 2 frigates, 
       for (const role of Object.keys(n)) seen[role] = true;
     }
   }
-  for (const role of ['minelayer', 'sniper', 'frigate', 'shielder', 'gunboat']) assert.ok(seen[role], `${role} never flies`);
+  for (const role of ['minelayer', 'sniper', 'frigate', 'shielder', 'gunboat', 'pulsedrone']) assert.ok(seen[role], `${role} never flies`);
   assert.equal(WAVE_WEIGHT.gunboat, 2);
 });
 
@@ -251,7 +252,7 @@ test('a wave holds at most 2 mimics, 2 jellies and 3 leeches, and nebula waves m
 });
 
 test('a surface\'s mix takes no mix shift: a city drops the creatures and the raiders keep sector 6\'s shares', () => {
-  const HEAVIES = ['rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat'];
+  const HEAVIES = ['rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat', 'pulsedrone'];
   const shares = (mix) => {
     const sum = mix.reduce((n, [, p]) => n + p, 0);
     return Object.fromEntries(mix.map(([role, p]) => [role, p / sum]));
@@ -271,7 +272,7 @@ test('past sector 6 the creatures\' shares grow a twentieth of themselves a sect
   for (let s = 1; s <= CURVE_TOP; s++) assert.deepEqual(mixShift(s), { creatures: 1, secondElite: 0 }, `sector ${s} shifts nothing`);
   for (const [s, g] of [[7, 1.05], [8, 1.1], [12, 1.3], [16, 1.5], [30, 1.5]]) assert.ok(near(mixShift(s).creatures, g), `sector ${s}: ${mixShift(s).creatures}`);
   const odds = (s, env) => Object.fromEntries(roleMix(s, env));
-  const HEAVIES = ['rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat'];
+  const HEAVIES = ['rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat', 'pulsedrone'];
   for (const env of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
     const top = odds(CURVE_TOP, env);
     const creatures = Object.keys(top).filter((r) => r !== 'dart' && r !== 'strafer' && !HEAVIES.includes(r));
@@ -294,7 +295,7 @@ test("the creatures grow only into the darts' and strafers' room: a growth past 
     assert.ok(Object.values(mix).every((p) => p >= 0), `${env}: a negative share`);
     assert.ok(Math.abs(Object.values(mix).reduce((n, p) => n + p, 0) - 1) < 1e-9, `${env}: the odds sum to ${Object.values(mix).reduce((n, p) => n + p, 0)}`);
     assert.ok(near(mix.dart, 0) && near(mix.strafer, 0), `${env}: darts and strafers left`);
-    for (const r of ['rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat']) assert.ok(near(mix[r], top[r]), `${env}: the ${r}s gave room`);
+    for (const r of ['rammer', 'minelayer', 'sniper', 'frigate', 'shielder', 'gunboat', 'pulsedrone']) assert.ok(near(mix[r], top[r]), `${env}: the ${r}s gave room`);
   }
 });
 
