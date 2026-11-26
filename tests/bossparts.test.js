@@ -29,13 +29,13 @@ test('the parts are the ones the sim pins on, with their plans and mounts', () =
   }
 });
 
-test("a carrier's and a dreadnought's turrets are planned at a share of their host's radius; a ringfort's keep their own", () => {
-  assert.equal(TURRET_SHARE, 0.0625);
+test("a carrier's and a dreadnought's turrets are planned at the share of their host's radius they stood at before it grew; a ringfort's keep their own", () => {
+  assert.deepEqual(TURRET_SHARE, { carrier: 0.0625, dreadnought: 0.055 }); // 2.6 of a 41.5 carrier, of a 47 dreadnought
   for (let seed = 0; seed < 10; seed++) {
     for (const role of ['carrier', 'dreadnought']) {
       const host = planShip(createRng(seed), role), turrets = bossParts(host, seed).filter((p) => p.role === 'turret');
       assert.equal(turrets.length, 4, role);
-      for (const t of turrets) assert.ok(Math.abs(t.plan.radius - TURRET_SHARE * host.radius) < 1e-9, `${role} seed ${seed}: turret ${t.plan.radius}`);
+      for (const t of turrets) assert.ok(Math.abs(t.plan.radius - TURRET_SHARE[role] * host.radius) < 1e-9, `${role} seed ${seed}: turret ${t.plan.radius}`);
     }
     const fort = planShip(createRng(seed), 'ringfort'), [lo, hi] = ROLE_RADIUS.turret;
     for (const t of bossParts(fort, seed).filter((p) => p.role === 'turret')) assert.ok(t.plan.radius >= lo && t.plan.radius <= hi, `ringfort turret ${t.plan.radius}`);

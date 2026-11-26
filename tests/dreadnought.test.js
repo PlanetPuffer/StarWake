@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 import { createRng } from '../src/core/rng.js';
-import { ROLE_RADIUS, TURRET_SHARE, planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.js';
 import {

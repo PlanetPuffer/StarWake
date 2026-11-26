@@ -138,8 +138,11 @@ Each is reviewed by a fresh reviewer and merged on its own; each adds a "Built" 
 | Dreadnought, monitor | 44–50 → **70–80** | 33 → **95** | 60–63 → **94–105** |
 | Dreadnought, trident | | 33 → **93** | 56 → **86–95** |
 
-The bays, vents and batteries grew with them (8–9.6, 6.4–7.4, 5.1–5.8), a carrier's or dreadnought's turret is
-`TURRET_SHARE` (0.0625) of its host's radius, and a ringfort's turrets keep 2.4–2.8. The detail is drawn from
+The bays, vents and batteries grew with them (8–9.6, 6.4–7.4, 5.1–5.8), and a ringfort's turrets keep 2.4–2.8. A
+carrier's or dreadnought's turret is planned at `TURRET_SHARE` of its host's radius: the share it stood at before, 0.0625
+on a carrier (3.8–4.4) and 0.055 on a dreadnought (3.85–4.4), not the one share designed above. One share for both made
+the dreadnought's turrets 1.8 times their size, not 1.6, and a monitor's top turrets swung their barrels into its spine
+on every look. The detail is drawn from
 `r.fork('detail')`, so every look keeps its designs and the draw that places its radius in the range: the pinned
 dreadnought and battery radii map onto the new ranges exactly.
 
@@ -155,6 +158,9 @@ the drawn beam 4.8 round 1.3, the tower's own 1.8 and 0.48), with one retune:
   over it left a slot narrower than a ship: a ship pushed up out of the hull went into the deck, and the deck pushed it
   back down. The deck now sits on the hull at its front and sinks into it toward its back, and the dreadnought's towers
   stand on the hull's top where they are.
+- **A bay's new rib set its size.** A rib over the back of its frame reached past its top lip, the part that had
+  sized it, so the whole bay was drawn 5–6% smaller in its radius. The ribs now sit inside the lip's reach, and a test
+  pins the frame's width for its radius.
 - Two tests asked more than they measure: the carrier's fire-rate test counted its turrets' first swing round (it now
   counts once they are on the player), and a turret test compared directions with `angleTo` to 1e-9, under what its
   `acos` resolves (it now uses the cross product).

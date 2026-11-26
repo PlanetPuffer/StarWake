@@ -15,7 +15,7 @@ export const ROLE_RADIUS = {
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
   // at, so they read as capital ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
-  // dreadnought's is planned at TURRET_SHARE of its host's radius.
+  // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
   carrier: [61, 70], turret: [2.4, 2.8], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [5.1, 5.8],
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4],
   barbshell: [3.2, 4], leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
@@ -771,7 +771,8 @@ function gunboatDesign(r) {
 /** The parts that make a carrier's shape: its hulls and what stands out of them (not windows, greebles, masts or engines). */
 const STRUCTURE = new Set(['hull', 'spike', 'keel', 'tower', 'deck', 'sponson', 'outrigger', 'boom', 'spine', 'barrel', 'fin', 'prong']);
 const TAPER_CUTS = 6; // a tapered part's hit box is cut this many times along its length
-export const TURRET_SHARE = 0.0625; // a carrier's or a dreadnought's turret is planned at this share of its host's radius
+/** The share of its host's radius a carrier's or a dreadnought's turret is planned at: what it stood at before they grew. */
+export const TURRET_SHARE = Object.freeze({ carrier: 0.0625, dreadnought: 0.055 });
 
 /**
  * Hit boxes [x, y, z, hx, hy, hz] (a centre and half-sizes, in the ship's frame) holding its structural parts as
@@ -857,10 +858,10 @@ function carrierDesign(r) {
   carrierDetail(r.fork('detail'), parts, { hull, tower, L, W, H, isle, foot, deckTop, bulwark });
   const belly = -top - 0.4;
   const mounts = [
-    { kind: 'turret', pos: [0, deckTop, -L * 0.3], normal: [0, 1, 0], size: TURRET_SHARE },
-    { kind: 'turret', pos: [0, deckTop, L * 0.05], normal: [0, 1, 0], size: TURRET_SHARE },
-    { kind: 'turret', pos: [W * 0.25, belly, -L * 0.15], normal: [0, -1, 0], size: TURRET_SHARE },
-    { kind: 'turret', pos: [-W * 0.25, belly, -L * 0.15], normal: [0, -1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [0, deckTop, -L * 0.3], normal: [0, 1, 0], size: TURRET_SHARE.carrier },
+    { kind: 'turret', pos: [0, deckTop, L * 0.05], normal: [0, 1, 0], size: TURRET_SHARE.carrier },
+    { kind: 'turret', pos: [W * 0.25, belly, -L * 0.15], normal: [0, -1, 0], size: TURRET_SHARE.carrier },
+    { kind: 'turret', pos: [-W * 0.25, belly, -L * 0.15], normal: [0, -1, 0], size: TURRET_SHARE.carrier },
     { kind: 'hangar', pos: [hangarX, 0, hangarZ], normal: [1, 0, 0] },
     { kind: 'hangar', pos: [-hangarX, 0, hangarZ], normal: [-1, 0, 0] },
   ];
@@ -986,7 +987,7 @@ function hangarDesign(r) {
     parts.push(part('rib', 'chamfer', [0.14, H * 0.5, 0.2], [0, -0.1, -0.62], { material: 'dark' }));
     parts.push(part('rib', 'chamfer', [0.14, H * 0.5, 0.2], [W * 0.25, -0.1, -0.62], { mirror: true, material: 'dark' }));
   }
-  for (const z of [0.35, 0.75]) parts.push(part('rib', 'chamfer', [W * 0.92, 0.1, 0.16], [0, topAt(frame, 0, z) + 0.03, z], { material: 'dark' }));
+  for (const z of [0.15, 0.5]) parts.push(part('rib', 'chamfer', [W * 0.92, 0.1, 0.16], [0, topAt(frame, 0, z) + 0.03, z], { material: 'dark' })); // inside its lip's reach
   parts.push(part('apron', 'chamfer', [W * 0.7, 0.1, 0.6], [0, -H / 2 + 0.05, -0.85], { material: 'dark' }));
   parts.push(part('rail', 'chamfer', [0.1, 0.08, 0.6], [W * 0.33, -H / 2 + 0.12, -0.85], { mirror: true, material: 'accent' }));
   parts.push(part('light', 'box', [0.12, 0.05, 0.04], [0, -H / 2 + 0.16, -0.62], { material: 'glow' }));
@@ -1065,10 +1066,10 @@ function dreadnoughtDesign(r) {
   const side = nacelle(parts, [W * 0.3, 0, back + 0.5], 0.55, 1.3, { material: 'dark' });
   const ventZ = back - hullL * 0.22;
   const mounts = [
-    { kind: 'turret', pos: [W * 0.3, top, -L * 0.15], normal: [0, 1, 0], size: TURRET_SHARE },
-    { kind: 'turret', pos: [-W * 0.3, top, -L * 0.15], normal: [0, 1, 0], size: TURRET_SHARE },
-    { kind: 'turret', pos: [W * 0.25, belly, L * 0.05], normal: [0, -1, 0], size: TURRET_SHARE },
-    { kind: 'turret', pos: [-W * 0.25, belly, L * 0.05], normal: [0, -1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [W * 0.3, top, -L * 0.15], normal: [0, 1, 0], size: TURRET_SHARE.dreadnought },
+    { kind: 'turret', pos: [-W * 0.3, top, -L * 0.15], normal: [0, 1, 0], size: TURRET_SHARE.dreadnought },
+    { kind: 'turret', pos: [W * 0.25, belly, L * 0.05], normal: [0, -1, 0], size: TURRET_SHARE.dreadnought },
+    { kind: 'turret', pos: [-W * 0.25, belly, L * 0.05], normal: [0, -1, 0], size: TURRET_SHARE.dreadnought },
     { kind: 'vent', pos: [halfAt(hull, ventZ)[0], 0, ventZ], normal: [1, 0, 0] },
     { kind: 'vent', pos: [-halfAt(hull, ventZ)[0], 0, ventZ], normal: [-1, 0, 0] },
   ];
@@ -1141,7 +1142,7 @@ function dreadnoughtDetail(d, parts, { hull, deck, tower, L, W, H, front, back, 
     for (let k = 0; k < 5; k++) parts.push(part('band', 'ring', [0.98, 0.98, 0.16], [0, 0, front - 0.45 - k * 0.72], { material: 'accent' }));
     parts.push(part('band', 'ring', [1.0, 1.0, 0.22], [0, 0, tip + 0.5], { material: 'glow' }));
     parts.push(part('plate', 'chamfer', [0.06, 0.45, 3.2], [0.37, 0, front - 2], { mirror: true, material: 'dark' }));
-    parts.push(part('armour', 'chamfer', [1.4, 1.1, 0.9], [0, 0, front + 0.2], { material: 'dark' }));
+    parts.push(part('armour', 'chamfer', [1.4, 1.1, 0.9], [0, 0, front + 0.45], { material: 'dark' })); // flush with the prow
     for (const k of [0.4, 0.55, 0.7]) parts.push(topPanel('plate', deck, 0, deck.pos[2] + deck.size[2] * (k - 0.5), deck.size[0] * 0.6, deck.size[2] * 0.12, { material: 'dark' }));
   } else {
     // The prongs: ribs round each, armour along the middle one, and a glowing conduit down each gap to the emitter.
@@ -1151,7 +1152,7 @@ function dreadnoughtDetail(d, parts, { hull, deck, tower, L, W, H, front, back, 
       parts.push(part('rib', 'chamfer', [hw * 2 + 0.08, hh * 2 + 0.08, 0.14], [p.pos[0], 0, z], { mirror: p.mirror, material: 'dark' }));
     }
     for (const k of [-0.2, 0.15]) parts.push(topPanel('plate', mid, 0, mid.pos[2] + k * mid.size[2], halfAt(mid, mid.pos[2] + k * mid.size[2])[0] * 1.5, mid.size[2] * 0.2, { material: 'accent' }));
-    const gap = (W * 0.3 / 2 + W * 0.38 - W * 0.11) / 2;
+    const gap = (mid.size[0] / 2 + outer.pos[0] - outer.size[0] / 2) / 2; // midway between the middle prong and an outer one
     parts.push(part('conduit', 'box', [0.08, 0.08, outer.size[2] * 0.9], [gap, 0, outer.pos[2]], { mirror: true, material: 'glow' }));
   }
 }

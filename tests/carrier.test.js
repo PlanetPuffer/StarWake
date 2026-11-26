@@ -62,6 +62,10 @@ test('a hangar bay has ribs over its frame, an apron with guide rails, and landi
     assert.ok(drawnOf(h, 'rib') >= 2 && drawnOf(h, 'apron') === 1 && drawnOf(h, 'rail') === 2, `${h.design}`);
     const lights = h.parts.filter((x) => x.kind === 'light');
     assert.ok(lights.every((x) => x.material === 'glow' && x.pos[2] < 0) && drawnOf(h, 'light') >= 7, `${h.design}: its sill lights`);
+    // Its detail sits inside its top lip's reach, which sizes it as before: its frame as wide for its radius.
+    const frame = h.parts.find((x) => x.kind === 'frame'), [W, H] = h.design === 'clam' ? [3.2, 2.0] : [3.6, 1.4];
+    const was = W / (Math.hypot(H / 2 - 0.05, 0.5) + W * 0.475);
+    assert.ok(Math.abs(frame.size[0] / h.radius - was) < 1e-9, `${h.design}: a frame ${(frame.size[0] / h.radius).toFixed(3)} of its radius wide, not ${was.toFixed(3)}`);
   }
 });
 

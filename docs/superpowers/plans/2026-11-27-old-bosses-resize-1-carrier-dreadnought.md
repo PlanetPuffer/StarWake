@@ -17,11 +17,13 @@ each look's designs and radius, as they were.
 
 ## Global Constraints
 
-- Carrier 61–70, dreadnought 70–80, hangar 8–9.6, vent 6.4–7.4, broadside 5.1–5.8; a carrier's or dreadnought's
-  turret at 0.0625 of its host's radius; a ringfort's turrets keep 2.4–2.8.
+- Carrier 61–70, dreadnought 70–80, hangar 8–9.6, vent 6.4–7.4, broadside 5.1–5.8; a carrier's turret at 0.0625 of its
+  host's radius, a dreadnought's at 0.055 (each its old proportion; see the spec's "Built: PR 1"); a ringfort's turrets
+  keep 2.4–2.8.
 - Phase ranges: carrier 445/445/325, dreadnought 510/510/390; `SALVO_REACH` 680; `BEAM_WIDTH` 6.4; the drawn beam's
   glow 4.8 and core 1.3; the beam tower's drawn widths stay 1.8 and 0.48.
-- Unchanged: `BEAM_RANGE`, `TURRET_RANGE`, `BROADSIDE_RANGE`, `BEAM_TRACK`, `BOSS_AHEAD`, `BOSS_EDGE`.
+- Unchanged: `BEAM_RANGE`, `TURRET_RANGE`, `BROADSIDE_RANGE`, `BOSS_AHEAD`, `BOSS_EDGE`. (`BEAM_TRACK` was retuned 55 → 52 in
+  the build: see the spec's "Built: PR 1".)
 - The dreadnought harness bands (`tests/dreadnoughtfight.test.js`) pass unchanged. If one breaks, retune a distance
   or a rate, never the band.
 - Detail parts take no draws from the design's own stream (`r.fork('detail')` only), sit inside the hull's present
