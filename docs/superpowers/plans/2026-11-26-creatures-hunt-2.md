@@ -37,7 +37,8 @@ Spec: `docs/superpowers/specs/2026-11-26-creature-expansion-design.md` §7 and i
 ## Harness (tests/curvekit.js)
 
 - The three join the split (`onYou`), as PR 7's four. Measured with `QUARRY_YOU` for hunters: the mix shift −0.5%,
-  two gunned floors 0.86×. `PREY_YOU = 0.1` holds every band (mix 2.95%, refractor gunned 0.902×).
+  two gunned floors 0.86×. `PREY_YOU = 0.06` holds every band, the side abilities' included (mix 3.57%, thinnest
+  gunned floor 0.903×; 0.1 held until the abilities merged).
 
 ## Tests (tests/creaturehunt.test.js, test-first)
 

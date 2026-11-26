@@ -290,12 +290,14 @@ only fenced creatures (a boss's brood or shoal, a hive's or egg sac's spores) an
 - **The roster.** `PREY_ROLES` gains `leech`, `needlefin` and `veilwing`. `preyShip(ship, sim)` (`ai.js`) is the ship a
   creature is on (its side quarry, else you while it may come for you, else null); the world's private `preyOf` moved
   there, so the AI and the world read one rule.
-- *(My call, from the harness)* **How strongly a hunter prefers you: `PREY_YOU` = 0.1**, its own number beside the
-  raiders' `QUARRY_YOU` (0.6). A hunting creature counts your distance at a tenth: it takes a rival only when that
-  rival is ten times nearer to it than you are. With the three joining at 0.6, sector 12's "mix earns its place"
+- *(My call, from the harness)* **How strongly a hunter prefers you: `PREY_YOU` = 0.06**, its own number beside
+  the raiders' `QUARRY_YOU` (0.6). A hunting creature counts your distance at 6%: it takes a rival only when that
+  rival is about 17 times nearer to it than you are. With the three joining at 0.6, sector 12's "mix earns its place"
   measured −0.5% (band 2.5%) and the Compact-vs-Hegemony and refractor gunned floors 0.86× (band 0.9×). At 0.1 every
-  band holds: the mix shift 2.95% (PR 7: 2.96%), the refractor's gunned floor 0.902× (PR 7: 0.910×), Compact vs
-  Hegemony 0.90×. No band was loosened. It applies to all seven hunters, so PR 7's four now prefer you more too. The
+  band of the time held (mix 2.95%, refractor 0.902×), but the side abilities (sides §5, merged meanwhile) put the
+  Compact's Arc burst, Phase blink and Beam surge gunned floors at 0.89–0.90×. At 0.06 every band holds: the mix
+  shift 3.57% (PR 7: 2.96%), the refractor's gunned floor 0.912× (PR 7: 0.910×), the Compact's abilities 0.903–0.907×.
+  No band was loosened. It applies to all seven hunters, so PR 7's four now prefer you more too. The
   feel: in a fight around you the creatures are on you, as before §7; they turn on rivals across the field, at
   borders, or when you are far off. Territory (sides PR 3) re-measures the mix band, and may let this ease.
 - **A shoal hunts as one** (`ai.js`): its quarry lives on the shoal (`createShoal`), picked by whichever fin flies
@@ -339,7 +341,8 @@ only fenced creatures (a boss's brood or shoal, a hive's or egg sac's spores) an
   refit or paint yet) none of the three takes you or your wing: no latch, no nip, no rake. An ovarch's fenced shoal
   still comes for you.
 - **Tests.** PR 7's rival tests assumed `QUARRY_YOU`'s geometry (a rival a little nearer than you); with `PREY_YOU`
-  they hold you at one edge of the arena and the rival across it (tests/creaturehunt.test.js `across`).
+  they hold you at one edge of a battle sector's arena (`BATTLE_ARENA_RADIUS`, set on the test sim) and the rival
+  4,400 across it (tests/creaturehunt.test.js `across`).
 - **The jelly's `AREA` ruling stays an upper bound.** A sim measurement of its ring's hits on you with raiders about
   needs a representative fight (field geometry, your flying), which is not cheap and would be a model of its own; it
   is not made here. See docs/backlog.md for what the bands read with the jelly split at `PREY_YOU`.

@@ -649,7 +649,7 @@ export function target(sim) {
 
 const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often…
 export const QUARRY_YOU = 0.6; // …counting your distance as this much of it, so it prefers you…
-export const PREY_YOU = 0.1;   // …and a creature that hunts (see PREY_ROLES) as this much: the Bloom wants you most
+export const PREY_YOU = 0.06;   // …and a creature that hunts (see PREY_ROLES) as this much: the Bloom wants you most
 /**
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.

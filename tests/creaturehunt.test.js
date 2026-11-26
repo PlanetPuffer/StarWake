@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { createSim, BITE_DAMAGE, FIN_NIP, LEECH_DRAIN, RAKE_DAMAGE, SPORE_DAMAGE } from '../src/sim/world.js';
 import { JELLY_WAVE, LEECH_MAX, PREY_ROLES, QUARRY_ROLES, ROLE_STATS, hunts } from '../src/sim/ai.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
@@ -20,6 +21,7 @@ function field({ side = null, raiders = 'hegemony', seed = 5 } = {}) {
   const ship = shipStats({ ...startingProgress(1), side: side === 'bloom' ? null : side });
   const sim = createSim({ seed, environment: 'belt', loadout: mergeLoadout({}), ship, raiders });
   if (side === 'bloom') sim.player.side = 'bloom';
+  sim.plan.arena = BATTLE_ARENA_RADIUS; // a battle sector's, so a rival can be held far across it from you (see across)
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();
   const d = sim.player.dmg;
@@ -53,7 +55,7 @@ const health = (s) => s.dmg.shield + s.dmg.hull;
 
 // A hunter counts you at PREY_YOU (a tenth) of your distance, so a rival it takes is one far nearer to it than you are:
 // the tests of a hunt on a rival hold you at one edge of the arena and the rival across it.
-const FAR = 2800;
+const FAR = 4400; // you at one edge of a battle arena, a rival at the other
 /** Hold the player still at the arena's near edge, facing across it, and each of `held` (`[ship, dist, side]`) where it was put. */
 const across = (sim, held) => {
   const p = sim.player.flight;
@@ -91,18 +93,18 @@ test("a creature's prey is the nearest ship of a side hostile to the Bloom, stil
   const sim = field();
   sim.invincible = true;
   const jelly = ahead(sim, 'jelly', 300);
-  const dart = sitter(sim, 300, 20);
+  const dart = sitter(sim, 300, 10);
   ahead(sim, 'leech', 300, 10).stun = 100; // the Bloom's own: never prey
   const [fenced] = landed(sim.spawnGroup('dart', new Vector3(0, 0, -300), 1, undefined, undefined, { fenced: true }));
   placeAhead(sim, fenced, 300, -20);
   fenced.stun = 100;
   run(sim, DT, () => controls(sim));
-  assert.equal(jelly.ai.quarry, dart, 'the dart 20 off against you at 300 (30 as it counts you)');
+  assert.equal(jelly.ai.quarry, dart, 'the dart 10 off against you at 300 (18 as it counts you)');
   const near = field();
   const j2 = ahead(near, 'jelly', 100);
   sitter(near, 100, 80);
   run(near, DT, () => controls(near));
-  assert.equal(j2.ai.quarry, near.player, 'you at 100 (10 as it counts you) against the dart at 80');
+  assert.equal(j2.ai.quarry, near.player, 'you at 100 (6 as it counts you) against the dart at 80');
 });
 
 test('a spore homes on a rival and pops on it; the rival it kills pays you nothing', () => {
@@ -152,14 +154,14 @@ test("a jelly pulses on a rival in its reach though you are out of it, and its r
   const sim = field();
   sim.invincible = true;
   const jelly = ahead(sim, 'jelly', 500);
-  const dart = sitter(sim, 500, 50);
+  const dart = sitter(sim, 500, 20);
   const leech = ahead(sim, 'leech', 500, -50);
   leech.stun = 1000;
   const [w] = landed(sim.callWing());
-  const held = [[jelly, 500, 0], [dart, 500, 50], [leech, 500, -50], [w, 540, 0]];
+  const held = [[jelly, 500, 0], [dart, 500, 20], [leech, 500, -50], [w, 520, 0]];
   jelly.ai.timer = 0;
   const ev = run(sim, DT, () => keep(sim, held));
-  assert.ok([dart, w].includes(jelly.ai.quarry), 'you at 500 count 300; the dart and the wingman 50 and 40');
+  assert.ok([dart, w].includes(jelly.ai.quarry), 'you at 500 count 30; the dart and the wingman 20 each');
   assert.equal(ofType(ev, 'shockRing').length, 1, 'it pulsed with you 500 off');
   const [ring] = sim.rings;
   run(sim, 2, () => keep(sim, held));
@@ -308,8 +310,9 @@ test('a needlefin shoal takes one prey and runs through it: a rival across the a
   const dart = farSitter(sim, 0);
   const fins = landed(sim.spawnGroup('needlefin', new Vector3(40, 0, -FAR / 2)));
   assert.ok(fins.length > 1);
-  run(sim, 12, () => across(sim, [[dart, FAR, 0]]));
-  for (const f of fins) assert.equal(f.ai.shoal.quarry, dart, 'the shoal hunts as one');
+  run(sim, 3, () => across(sim, [[dart, FAR, 0]]));
+  for (const f of fins) assert.equal(f.ai.shoal.quarry, dart, 'the shoal hunts as one, circling it');
+  run(sim, 9, () => across(sim, [[dart, FAR, 0]]));
   const nipped = dart.dmg.hullMax - dart.dmg.hull;
   assert.ok(nipped > 0 && nipped % (FIN_NIP * sim.difficulty.damage) === 0, `nipped for ${nipped}`);
   assert.equal(health(sim.player), 1100, 'not you');
@@ -332,6 +335,7 @@ test('a veilwing stalks a rival and rakes its hull, veiled until near it', () =>
 test('your flares meet a creature coming for you, never one on a rival', () => {
   const sim = createSim({ seed: 5, environment: 'belt', loadout: mergeLoadout({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] }), raiders: 'hegemony' });
   sim.invincible = true;
+  sim.plan.arena = BATTLE_ARENA_RADIUS;
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();
   const dart = farSitter(sim, 500);
