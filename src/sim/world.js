@@ -4316,7 +4316,7 @@ export function createSim({
   function stepIntakes(dt) {
     for (const w of sim.wells) {
       const { drift, bite, most = Infinity, hold = Infinity } = w.spec;
-      if (!drift) continue;
+      if (!drift || !w.carrier.alive) continue; // sim.wells is gathered as the step starts: one killed since takes nothing
       const ai = w.carrier.ai;
       for (const o of [...asteroids.filter((a) => a.alive), ...wreckHulks]) {
         if (o.radius > most || !dragIn(w, o.pos, dt)) continue;

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { ROLE_STATS } from '../src/sim/ai.js';
+import { forwardOf } from '../src/sim/flight.js';
 import { createWell, placeWell, wellDrag, wellPull } from '../src/sim/wells.js';
 import { CHIP_CREDITS, DROP_LIFE } from '../src/sim/world.js';
 import { DT, arena, controls } from './simkit.js';
@@ -41,11 +42,11 @@ test('a well\'s centre can be a point of its carrier\'s plan, by name', () => {
   assert.ok(w.center.distanceTo(new Vector3(0, 0, -30)) < 1e-9);
 });
 
-/** A gunboat 200 ahead carrying `spec` (INTAKE unless given), nose to the player, held still. */
-function host(t, spec = INTAKE) {
+/** A gunboat 200 ahead carrying `spec` (INTAKE unless given), nose to the player, held still; the player armed with `loadout`. */
+function host(t, spec = INTAKE, loadout = {}) {
   ROLE_STATS.gunboat.well = spec;
   t.after(() => { delete ROLE_STATS.gunboat.well; });
-  const sim = arena();
+  const sim = arena(loadout);
   const e = sim.spawnEnemy('gunboat', new Vector3(0, 0, -200));
   e.stun = 1e6;
   return { sim, e };
@@ -202,6 +203,34 @@ test("a carrier's death spills its hoard where it dies, each drop fresh, once: e
   assert.equal(gathered.filter((v) => v.type === 'pickup' && v.kind === 'consumable' && v.item === 'repair').length, 1, 'the consumable once');
   assert.equal(sim.chips - chips, (2 + ownChips) * CHIP_CREDITS, 'each chip once');
   assert.equal(gathered.filter((v) => v.type === 'drop').length, 0, 'and nothing spills again');
+});
+
+test("a carrier killed before the intakes step (by a flare) takes nothing back: its spill all stays in the field", (t) => {
+  // An intake at its middle pulling all round, so its whole spill lands inside its bite.
+  const { sim, e } = host(t, { ...INTAKE, at: [0, 0, 0], cone: undefined }, { moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] });
+  for (let k = 0; k < 6; k++) e.ai.hoard.push({ kind: 'credits', item: null, salvage: false });
+  e.dmg.shield = 0;
+  e.dmg.hull = 1;
+  const p = sim.player.flight;
+  const at = forwardOf(p.quaternion, new Vector3()).multiplyScalar(-120).add(p.position); // behind the player, where its flares go
+  const hold = () => { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); };
+  hold();
+  sim.step(DT, controls(sim));
+  hold();
+  sim.step(DT, controls(sim, { modules: [true] }));
+  sim.drainEvents();
+  let death = null;
+  for (let i = 0; i < 240 && e.alive; i++) {
+    hold();
+    sim.step(DT, controls(sim));
+    const events = sim.drainEvents();
+    if (!e.alive) death = events;
+  }
+  assert.ok(death, 'a flare killed it');
+  assert.equal(death.filter((v) => v.type === 'chew').length, 0, 'its intake took nothing as it died');
+  assert.deepEqual(e.ai.hoard, [], 'its hoard stays empty');
+  assert.equal(live(sim).filter((p) => p.kind === 'credits').length, death.filter((v) => v.type === 'drop' && v.kind === 'credits').length, 'every chip it spilled is in the field');
+  assert.ok(live(sim).length >= 6);
 });
 
 test('a carrier razed (a wave skipped, the debug blow-up) is despawned: its hoard comes back to no one', (t) => {

@@ -311,3 +311,6 @@ Built as designed above, with these changes and facts:
   Left alone it fills its hoard (6) and the pilot gathers nothing; the rest fade. A racer beats it to most chips but
   flies into its nose and loses the most hull (each bolt 6 at sector 6's ×1.3). Guns bring it down in about 5 s, and
   then every chip that fell is gathered, never one more (a double spill fails that band: 78 of 72).
+- **From the review:** `sim.wells` is gathered as the step starts, so a carrier killed before the intakes step (by a
+  flare, a nova) dragged its own spill back into a dead hoard and lost it. An intake whose carrier is dead now drags
+  and takes nothing (a flare-kill test).

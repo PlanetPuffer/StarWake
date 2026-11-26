@@ -5,11 +5,13 @@
 // frame, or the name of a point on its plan (an intake's `'maw'`). A `pulse` (null: steady, at full strength) rests at
 // `rest` of its strength, then each `period` rises to all of it over `rise` (the tell), holds it for `hold` and falls
 // back over `fall`; a carrier with phases may give each its own period, which only ever lengthens or shortens a rest (a
-// surge under way runs its course, and one never starts part way up). A suction intake is a well with three more
-// fields: a `cone` (radians off its carrier's nose, -Z) it pulls within, nothing pulling outside it (left out: all
-// round); a `drift` (u/s) it drags rocks and wreck hulks in at, at its full strength (as its pull falls off, so does
-// its drag; left out: none); and a `bite`, how near its centre what it drags in is chewed up (see world.js
-// stepIntakes). The world places each well on its carrier, runs its pulse and pulls by it (see world.js stepWells).
+// surge under way runs its course, and one never starts part way up). A suction intake is a well with more fields: a
+// `cone` (radians off its carrier's nose, -Z) it pulls within, nothing pulling outside it (left out: all round); a
+// `drift` (u/s) it drags rocks, wreck hulks and drops in at, at its full strength (as its pull falls off, so does its
+// drag; left out: none); a `bite`, how near its centre what it drags in is chewed up, or taken into its carrier's
+// hoard if a drop; a `most`, the largest rock or hulk radius it drags (left out: any); and a `hold`, how many drops its
+// carrier's hoard holds (left out: any number; the well's own, not its pulse's `hold`) (see world.js stepIntakes).
+// The world places each well on its carrier, runs its pulse and pulls by it (see world.js stepWells).
 import { Vector3 } from 'three';
 import { hullPoint } from './boss.js';
 import { forwardOf, upOf } from './flight.js';
