@@ -16,7 +16,7 @@
 // the left edge.
 // A radar above the gauges shows what is round you, flat on your ship's plane (see radarmodel.js and radar.js).
 import * as THREE from 'three';
-import { ROLE_STATS, SHOAL_SIZE, leadTarget, pulseGlow } from '../sim/ai.js';
+import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
@@ -33,16 +33,10 @@ import { MAX_WING } from '../sim/wing.js';
 import { createBlips, radarBlips } from './radarmodel.js';
 import { createRadar } from './radar.js';
 
-/** A shockwave emitter (a role with a `pulse` clock: a pulse drone, a shock machine) glowing before its pulse. */
-const emitting = (e) => {
-  const pulse = ROLE_STATS[e.role]?.pulse;
-  return Boolean(pulse) && pulseGlow(e.ai, pulse) > 0;
-};
-
 /** An enemy whose edge arrow warns of danger: one charging, aiming, lunging, about to rake or pulse, or opening to fire. */
 export function dangerous(e) {
   const { mode } = e.ai;
-  return e.role === 'rammer' || emitting(e) || (e.role === 'sniper' && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
+  return e.role === 'rammer' || emitterTell(e) > 0 || (e.role === 'sniper' && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'barbshell' && mode === 'tell');
 }

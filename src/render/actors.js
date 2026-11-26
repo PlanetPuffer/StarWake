@@ -10,7 +10,7 @@ import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
-import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, jawsOpen, pulseGlow } from '../sim/ai.js';
+import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -58,10 +58,10 @@ export function recoil(age) {
 
 /**
  * How lit a shockwave emitter is at time `t` (a role with a `pulse` clock: a shock machine, a pulse drone): it gathers
- * and flickers over the tell before each pulse (see pulseGlow), dim between.
+ * and flickers over the tell before each pulse (see emitterTell), dim between and while stunned.
  */
 export function emitterGlow(ship, t) {
-  const g = pulseGlow(ship.ai, ROLE_STATS[ship.role].pulse);
+  const g = emitterTell(ship);
   return g > 0 ? 0.3 + 0.7 * g * (0.75 + 0.25 * Math.sin(t * 34)) : 0.2;
 }
 

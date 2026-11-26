@@ -291,6 +291,7 @@ test("a shockwave emitter's glow, from its role's own pulse: a shock machine's a
     assert.equal(emitterGlow({ role, ai: { pulse: pulse.every } }, 0), 0.2, `${role}: dim`);
     assert.equal(emitterGlow({ role, ai: { pulse: pulse.tell } }, 0), 0.2, `${role}: dim a tell off`);
     assert.ok(emitterGlow({ role, ai: { pulse: 0 } }, 0) > 0.8, `${role}: lit as it pulses`);
+    assert.equal(emitterGlow({ role, ai: { pulse: 0 }, stun: 2 }, 0), 0.2, `${role}: dim while stunned, its clock stopped`);
   }
   assert.ok(emitterGlow({ role: 'pulsedrone', ai: { pulse: 0.8 } }, 0) === 0.2 && emitterGlow({ role: 'pulser', ai: { pulse: 0.8 } }, 0) > 0.2, 'each by its own tell');
 });

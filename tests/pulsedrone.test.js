@@ -15,7 +15,7 @@ import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { dangerous } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 
 const share = (mix, role) => mix.find(([r]) => r === role)?.[1] ?? 0;
 const STATS = ROLE_STATS.pulsedrone;
@@ -106,7 +106,7 @@ test('with nothing near it holds its pulse a tell off, unlit; a stunned drone ne
   assert.equal(quietEvents.filter((v) => v.type === 'shockRing').length, 0, 'stunned, it drifts silent');
 });
 
-test("a missile coming into its sense is met by its wave and goes off early, harmlessly, before it reaches the drone's ward", () => {
+test('a missile coming into its sense is met by its wave and goes off early, harmlessly, out in its shell', () => {
   const sim = quiet();
   const at = new Vector3(0, 0, -500);
   const { e, hold } = heldDrone(sim, at); // 500 off: the player is out of its reach, so only the missile wakes it
@@ -136,23 +136,68 @@ test('an enemy missile near it does not wake it, but one its wave passes goes of
   assert.equal(theirs.active, false, 'its wave set it off');
 });
 
-test('it escorts: it holds station 30 toward the player and 40 aside of its ward, keeping that ward', () => {
+test("it escorts: it holds station 30 past its ward's hull toward the player and 40 aside, keeping that ward", () => {
   const sim = quiet();
   const ward = sim.spawnEnemy('gunboat', new Vector3(0, 0, -400));
-  const other = sim.spawnEnemy('dart', new Vector3(300, 0, -400));
+  const other = sim.spawnEnemy('sniper', new Vector3(300, 0, -400));
   ward.stun = other.stun = 1e3;
   const drone = sim.spawnEnemy('pulsedrone', new Vector3(-60, 0, -380));
   const keep = stillPlayer(sim);
   const pin = () => { ward.flight.position.set(0, 0, -400); ward.flight.velocity.set(0, 0, 0); other.flight.position.set(300, 0, -400); other.flight.velocity.set(0, 0, 0); };
   steps(sim, 12, () => { pin(); keep(); });
   assert.equal(drone.ai.ward, ward, 'the nearest flier is its ward');
-  const station = new Vector3(-40, 0, -370); // 30 toward the player (+z) and 40 aside, on the side it came in on (-x)
+  const station = new Vector3(-40, 0, -400 + ward.radius + 30); // 30 past its hull toward the player (+z) and 40 aside, on the side it came in on (-x)
   assert.ok(drone.flight.position.distanceTo(station) < 20, `at its station: ${drone.flight.position.toArray().map((v) => v.toFixed(0))}`);
   steps(sim, 4, () => { pin(); keep(); other.flight.position.set(-60, 0, -380); });
   assert.equal(drone.ai.ward, ward, 'held while it lives, though another comes nearer');
   ward.alive = false;
   steps(sim, 0.2, () => keep());
   assert.equal(drone.ai.ward, other, 'a new ward when it dies');
+});
+
+test('it wards only ships it can keep up with: never a dart, strafer or shield drone, which outfly it', () => {
+  const sim = quiet();
+  const fast = ['dart', 'strafer', 'shielder'].map((r, i) => sim.spawnEnemy(r, new Vector3(-30 + 30 * i, 0, -320)));
+  for (const e of fast) assert.ok(ROLE_STATS[e.role].flight.maxSpeed > STATS.flight.maxSpeed, `${e.role} outflies it`);
+  const drone = sim.spawnEnemy('pulsedrone', new Vector3(0, 0, -300));
+  fast.forEach((e) => { e.stun = 1e3; });
+  steps(sim, 0.5, stillPlayer(sim));
+  assert.equal(drone.ai.ward, null, 'none it can screen');
+  const frigate = sim.spawnEnemy('frigate', new Vector3(0, 0, -500));
+  frigate.stun = 1e3;
+  steps(sim, 0.5, stillPlayer(sim));
+  assert.equal(drone.ai.ward, frigate, 'the farther frigate, not the nearer darts');
+});
+
+test('in real waves it keeps its ward inside its wave most of the time', () => {
+  let warded = 0, covered = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const sim = createSim({ seed, environment: 'belt', sector: { number: 6, boss: 'carrier' }, tuning: TUNING_DEFAULTS });
+    sim.invincible = true;
+    for (let i = 0; i < 60 / DT; i++) {
+      sim.step(DT, controls(sim, { throttle: 0.5 }));
+      sim.drainEvents();
+      for (const e of sim.enemies) {
+        if (e.role !== 'pulsedrone' || !e.alive || !e.ai.ward) continue;
+        warded++;
+        if (e.flight.position.distanceTo(e.ai.ward.flight.position) <= STATS.wave.max) covered++;
+      }
+    }
+  }
+  assert.ok(warded > 1000, `drones warded ${warded} steps`);
+  assert.ok(covered >= 0.8 * warded, `its ward inside its wave ${(100 * covered / warded).toFixed(0)}% of the time`);
+});
+
+test("its station clears its ward's hull, however big the ward", () => {
+  const sim = quiet();
+  const at = new Vector3(0, 0, -400);
+  const ward = sim.spawnEnemy('carrier', at.clone());
+  ward.stun = 1e3;
+  const drone = sim.spawnEnemy('pulsedrone', new Vector3(-80, 0, -330));
+  steps(sim, 15, () => { ward.flight.position.copy(at); ward.flight.velocity.set(0, 0, 0); stillPlayer(sim)(); });
+  assert.equal(drone.ai.ward, ward);
+  const off = drone.flight.position.distanceTo(at);
+  assert.ok(off > ward.radius + 20, `${off.toFixed(0)} off a ward ${ward.radius.toFixed(0)} in radius`);
 });
 
 test('alone, it goes for the player and stands about 90 off them, pulsing', () => {
@@ -166,17 +211,30 @@ test('alone, it goes for the player and stands about 90 off them, pulsing', () =
   assert.ok(events.filter((v) => v.type === 'shockRing' && v.id === drone.id).length >= 2, 'and pulses at them');
 });
 
-test('it is never a ward of another drone, a boss part, a moored satellite or a hidden ship', () => {
+test('it is never a ward of another drone, a grounded ship, a moored satellite or a hidden ship', () => {
   const sim = quiet();
   const a = sim.spawnEnemy('pulsedrone', new Vector3(0, 0, -300));
   const b = sim.spawnEnemy('pulsedrone', new Vector3(20, 0, -300));
   const relay = sim.spawnEnemy('relay', new Vector3(-30, 0, -300));
   const mimic = sim.spawnEnemy('mimic', new Vector3(0, 30, -300));
   mimic.hidden = true;
+  const grounded = sim.spawnEnemy('gunboat', new Vector3(0, -30, -300));
+  grounded.grounded = true;
+  grounded.stun = 1e3;
   steps(sim, 1, stillPlayer(sim));
   assert.equal(a.ai.ward, null);
   assert.equal(b.ai.ward, null);
-  assert.ok(relay && mimic);
+  assert.ok(relay && mimic && grounded);
+});
+
+test("next to a boss it wards the boss, never one of the parts on its hull, though they are nearer", () => {
+  const sim = quiet();
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -500), 'carrier'));
+  const drone = sim.spawnEnemy('pulsedrone', new Vector3(0, 0, -500 + boss.radius + 20));
+  const nearest = Math.min(...boss.parts.map((p) => p.flight.position.distanceTo(drone.flight.position)));
+  assert.ok(boss.parts.length > 0 && nearest < boss.radius + 20, 'a part is nearer than the boss');
+  steps(sim, 0.2, stillPlayer(sim));
+  assert.equal(drone.ai.ward, boss);
 });
 
 /**
@@ -215,6 +273,7 @@ test('kill it first: with it screening, most seekers at its ward pop; with none,
   const clear = seekersAtWard(false);
   assert.equal(screened.fired, 6);
   assert.ok(screened.popped >= 4, `popped ${screened.popped} of ${screened.fired}`);
+  assert.equal(clear.fired, 6);
   assert.equal(clear.landed, clear.fired, `landed ${clear.landed} of ${clear.fired}`);
 });
 
@@ -245,7 +304,7 @@ test('determinism: the same seed flies a drone and its ward the same way, pulse 
   const fly = () => {
     const sim = createSim({ seed: 77, environment: 'belt', tuning: TUNING_DEFAULTS });
     sim.invincible = true;
-    sim.spawnEnemy('strafer', new Vector3(30, 0, -350));
+    sim.spawnEnemy('frigate', new Vector3(30, 0, -350));
     const drone = sim.spawnEnemy('pulsedrone', new Vector3(-30, 0, -320));
     const rings = [];
     for (let i = 0; i < 20 / DT; i++) {
@@ -292,7 +351,7 @@ test('its Encounters entry: in Machines, with its tip, its weaknesses (shield, t
   assert.equal(f.color, TYPE_COLORS.pink);
 });
 
-test('the radar shows it as a dot in its pink; its edge arrow warns through its tell', () => {
+test('the radar shows it as a dot in its pink; its edge arrow warns through its tell, not while stunned', () => {
   const sim = quiet();
   const drone = sim.spawnEnemy('pulsedrone', new Vector3(0, 0, -300));
   const out = createBlips();
@@ -304,4 +363,6 @@ test('the radar shows it as a dot in its pink; its edge arrow warns through its 
   assert.equal(dangerous(drone), false, 'held a tell off: no tell');
   drone.ai.pulse = STATS.pulse.tell / 2;
   assert.equal(dangerous(drone), true, 'glowing: about to pulse');
+  drone.stun = 2;
+  assert.equal(dangerous(drone), false, 'stunned mid-tell: its clock stopped, it cannot pulse');
 });

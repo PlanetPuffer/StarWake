@@ -29,9 +29,12 @@ const PERCH = [340, 40];       // …and the barbshell's rock this far, this big
 const ROW = 3;                 // a tank or pod row: this many, ROW_GAP apart (LAYOUTS' rows)
 const RUN_IN = [90, 420];      // over a ground entry the stand-in starts this high and this far out, heading in
 const BROOD_SPREAD = 8;        // a brood of spores is staged this far apart, as freshly burst
-const ESCORT_GAP = 25;         // a shield drone or a pulse drone stands this far behind the dart pack it guards
-/** The encounters that guard others, staged behind a dart pack to guard. */
-const ESCORTS = new Set(['shielder', 'pulsedrone']);
+const ESCORT_GAP = 25;         // a shield drone or a pulse drone stands this far behind the group it guards
+/**
+ * The encounters that guard others, and the group each is staged behind to guard: a shield drone a dart pack, a pulse
+ * drone a gunboat (it screens only ships it can keep up with, so never darts).
+ */
+const ESCORTS = Object.freeze({ shielder: 'dart', pulsedrone: 'gunboat' });
 
 /**
  * The weapons the show lends where an encounter answers only one the loadout may lack: point defense brings down
@@ -68,7 +71,8 @@ function stageGroup(sim, id, variant) {
       .flatMap((o) => sim.spawnGroup('spore', at.clone().addScaledVector(o, BROOD_SPREAD), Infinity, undefined, variant.look));
   } else if (id === 'barbshell') group = sim.spawnGroup(id, undefined, Infinity, undefined, variant.look); // it finds its own perch
   else group = sim.spawnGroup(id, at, Infinity, undefined, variant.look);
-  if (ESCORTS.has(id)) sim.spawnGroup('dart', at.clone().add(new Vector3(0, 0, ESCORT_GAP)), Infinity, undefined, designLooks('dart')[0]);
+  const ward = ESCORTS[id];
+  if (ward) sim.spawnGroup(ward, at.clone().add(new Vector3(0, 0, ESCORT_GAP)), Infinity, undefined, designLooks(ward)[0]);
   if (variant.elite) {
     sim.makeElite(group[0]);
     sim.armKit(group[0], planKit(createRng(hashSeed('encounter show', id, variant.key)).fork('kit'), id));

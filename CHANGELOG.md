@@ -237,14 +237,16 @@ All notable changes to Starwake are recorded here. The format follows
 ### Added
 
 - **A new enemy: the pulse drone.** From sector 5 a small machine can escort a
-  wave, keeping between its ship and you. Its emitter glows before each pulse:
+  wave's slower ships (never its darts, strafers or shield drones, which outfly
+  it), keeping between its ship and you. Its emitter glows before each pulse:
   a shockwave that hurts and shoves you, and sets off every missile it sweeps,
-  yours and the enemy's. It pulses when you come close or when a missile comes
-  near, then needs a few seconds before the next, so missiles fired at the ship
+  yours and the enemy's. It pulses when you come close or when one of your
+  missiles comes near, then needs a few seconds before the next, so missiles fired at the ship
   it guards are mostly wasted while it flies. Shoot it down with guns first
   (it is light and shielded), fire just after a pulse, stun it with an EMP, or
-  boost away from the wave. Alone, it comes for you and pulses at you. At most
-  one comes in a wave, never first. It pays 180 points, with the combo. It has
+  boost away from the wave. Alone, it comes for you and pulses at you. In space
+  at most one comes in a wave, never first; over a surface it flies in as any
+  flier does. It pays 180 points, with the combo. It has
   its own Encounters entry in a new **Machines** section, a pink radar dot, and
   **Shift+,** brings one in for testing.
 

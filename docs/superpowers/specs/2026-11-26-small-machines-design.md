@@ -40,9 +40,10 @@ project may change by data. Their Encounters section is **Machines**, a kind (wh
   Its share comes from the heavier raiders, never the darts and strafers: theirs is the room the creatures grow into
   past sector 6 (`mixShift`), and a nebula's creatures need all of it to reach their 1.5×. Over a surface they
   fly as every flier does (`surfaceMix`), with the pull-up.
-- **No elites in these PRs.** Elites are the kit roles (`KITS`, the Ships section); a machine has no kit row, so it
-  never comes kitted, never jumps in from hyperspace (#109: bosses, elites and allies only) and has no elite line in
-  its entry. A later design may give one a kit.
+- **No kitted elites in these PRs.** Kitted elites are the kit roles (`KITS`, the Ships section); a machine has no kit
+  row, so it never comes kitted, never jumps in from hyperspace (#109: bosses, elites and allies only) and has no
+  elite line in its entry. In an elite-twist wave every group is toughened (`makeElite`), a machine with them, as a
+  creature is today. A later design may give one a kit.
 - **Damage states, wrecks and thrusters** come from the plan, as for every small ship (#117, #119, #118): each design
   has an engine, so it gets jets; each is small, so its wreck is a small one.
 - **Radar and HUD:** a machine is a dot on the radar in its type colour and has an edge arrow like any flier; its
@@ -71,14 +72,15 @@ Used as documented, nothing forked:
 - **When it may pulse** (`may`): the player is in sight (`visible`) within its wave's `max`, or a missile not its own
   side's (`owner !== 'enemy'`: the player's or a wingman's) is within **`PULSE_SENSE` 300** of it. Held, the clock
   waits a tell off (the part's rule), so a missile coming into its sense is met `tell` later: one closing at 150 from
-  300 is met by the shell about 90 out. After a pulse its clock runs `every` again, so a missile fired just after a
+  300 is met by the shell about 98 out. After a pulse its clock runs `every` again, so a missile fired just after a
   pulse gets through: the counter-play. *(My call)*
 
 ### Behaviour *(My call)*
 
 - **It escorts.** It keeps a **ward**: the ship it screens, held until that ship dies, hides or strays past
   `ESCORT_RANGE` (600); a new ward is the nearest other free flier of its side (not hidden, not a boss part, not
-  grounded or moored, not another pulse drone). It flies to a station **30 toward the player and 40 aside** of its
+  grounded or moored, not another pulse drone, and no faster than it flies: never a dart, strafer or shield drone,
+  which would leave it behind). It flies to a station **30 past its ward's hull toward the player and 40 aside** of its
   ward (on whichever side it is), so its wave covers its ward and the way in to it, but it is not on the line the
   player aims down at its ward.
 - **Alone,** it goes for the player and stands **90** off them, pulsing at them (the Ironmaw's free machine's
@@ -116,7 +118,7 @@ over the tell (one look, `emitterGlow`, now draws both from their role's `pulse`
 - **Tip:** "Kill it first, with guns: while it flies, missiles at the ships it guards are wasted. It needs a few
   seconds after each pulse, so fire just after one. An EMP stuns it, and boosting away through the glow outruns the
   wave."
-- **Show:** a pulse drone screening a dart pack, the stand-in lent a seeker (as point defense's show lends one), so
+- **Show:** a pulse drone screening a gunboat, the stand-in lent a seeker (as point defense's show lends one), so
   the show has missiles for it to pop.
 
 ### Debug key
@@ -251,10 +253,10 @@ Built as designed above, with these changes and facts:
   | Pilot | Seekers | Landed | Popped | Pulses | Wave hits | Taken | Drone down |
   |---|---|---|---|---|---|---|---|
   | missiler | 13.0 | 2.0 | 11.0 | 11.0 | 0.0 | 0.0 | never |
-  | kill-first | 13.0 | 12.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2.5 s |
+  | kill-first | 13.0 | 12.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2.2 s |
   | close | 0.0 | 0.0 | 0.0 | 17.0 | 16.0 | 119.0 | never |
 
-  A missiler loses 85% of its seekers; kill the drone first (2.5 s of guns) and 92% land. Close in, nearly every
+  A missiler loses 85% of its seekers; kill the drone first (2.2 s of guns) and 92% land. Close in, nearly every
   pulse lands (6 at sector 5's ×1.24, about 2 hull a second) and shoves you about 40.
 - **Shared, not forked:** `shockEmitter(horn)` in `shipplan.js` builds the emitter for the Ironmaw's shock machine
   (its plans unchanged, part for part) and the drone; `emitterGlow(ship, t)` in `actors.js` draws both from their
@@ -265,5 +267,11 @@ Built as designed above, with these changes and facts:
 - **Never first:** `planWave` swaps an escort (`ESCORTS`, the pulse drone) drawn first behind the next group. Every
   wave from sector 5 holds at least two picks and a drone counts for one, so another group always follows it (a mix
   of only drones gives a drone, then a dart pack, its cap reached).
-- **Pinned tests re-pinned:** the curve's sector 5 and 6 digests, two distress seeds in sector 5 and the sector test's
-  seed, each because sector 5's mix changed; the comments say so.
+- **Pinned tests re-pinned:** the curve's sector 5 and 6 digests and two distress seeds in sector 5, each because
+  sector 5's mix changed; the comments say so.
+- **From the review:** a drone first warded the nearest flier, most often a dart, which outflies it (105 to its 90):
+  in real sector-6 waves its ward was inside its wave only 72% of the time. It now wards only ships no faster than it
+  (never a dart, strafer or shield drone; alone, it comes for the player), and its ward is inside its wave over 80%
+  of the time (a test flies twelve seeds of real waves). Its station is now 30 past its ward's hull, not its centre,
+  so it never sits inside a big ward. A stunned emitter (drone or shock machine) is dim and its arrow does not warn
+  (`emitterTell`), as it cannot pulse. Its show stages it behind a gunboat, since it no longer screens darts.

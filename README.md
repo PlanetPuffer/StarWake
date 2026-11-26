@@ -117,8 +117,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   most of a hit while shut, and open to loose a fan of slow barbs; hit one
   while it is open.
 - From sector 5 a **pulse drone** may escort a wave: a small machine that
-  keeps beside the ship it guards and pulses a shockwave when you or a missile
-  come near. The wave shoves you, and sets off every missile it passes before
+  keeps beside a ship slow enough for it to guard (never a dart, strafer or
+  shield drone) and pulses a shockwave when you or one of your missiles come
+  near. The wave shoves you, and sets off every missile it passes before
   it lands, so shoot the drone down with your guns first, or fire just after a
   pulse.
 - Kills score by type, times a **combo** that rises with each kill inside

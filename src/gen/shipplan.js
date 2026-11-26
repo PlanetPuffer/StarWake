@@ -2313,8 +2313,8 @@ function capacitorDesign(r) {
 }
 
 /**
- * A shockwave emitter (the part a shock machine and a pulse drone carry; see the world's emitWave), facing -Z from a
- * body whose front is at z = 0: a wide dish or a long horn, its glowing core and ring (lit before each pulse; see the
+ * A shockwave emitter (the part a shock machine and a pulse drone carry; see the world's emitWave), facing -Z, set at
+ * the same place on either body: a wide dish or a long horn, its glowing core and ring (lit before each pulse; see the
  * view's emitterGlow).
  */
 const shockEmitter = (horn) => [

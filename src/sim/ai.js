@@ -355,7 +355,7 @@ export const BLADE_FIRST = 4;  // a saw throws its first blade this long after i
 const PULSER_STAND = 90;       // a free shock machine stands this far off the player
 export const PULSE_SENSE = 300; // a pulse drone wakes to a missile of the player's side this close (its tell meets it in its reach)…
 const ESCORT_RANGE = 600;      // …escorts a ward this close…
-const SCREEN_AHEAD = 30;       // …holding station this far from it toward the player…
+const SCREEN_AHEAD = 30;       // …holding station this far past its hull toward the player…
 const SCREEN_SIDE = 40;        // …and this far aside, off the line the player aims down at its ward…
 const DRONE_STAND = 90;        // …and alone stands this far off the player
 const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
@@ -1267,6 +1267,14 @@ export const jawsOpen = (ai, spec) => (ai.jaws > 0 ? Math.min(1, (spec.tell - ai
 
 /** How lit an emitter is before its pulse: from 0 at its `tell` off to 1 as it pulses. */
 export const pulseGlow = (ai, pulse) => Math.min(1, Math.max(0, 1 - ai.pulse / pulse.tell));
+/**
+ * How far a ship carrying a `pulse` clock (a shock machine, a pulse drone) is into its tell, by pulseGlow: 0 for any
+ * other role, and 0 while it is stunned (its clock stopped, it cannot pulse).
+ */
+export function emitterTell(ship) {
+  const pulse = ROLE_STATS[ship.role]?.pulse;
+  return pulse && !(ship.stun > 0) ? pulseGlow(ship.ai, pulse) : 0;
+}
 
 /**
  * Whether a ringfort's next shell of mines is due this step, in a phase that sows: its clock runs while fewer than
@@ -1451,8 +1459,12 @@ function pulser(ship, sim, dt) {
   return pulseClock(ship.ai, stats.pulse, visible(sim, ship) && d <= stats.wave.max, dt) ? { ...c, act: 'pulse' } : c;
 }
 
-/** A ship a pulse drone may escort: a free flier of its side, shown, and not another pulse drone. */
-const escortable = (e, ship) => e !== ship && e.alive && !e.hidden && !e.mount && !e.grounded && e.role !== 'pulsedrone' && !ROLE_STATS[e.role].moored;
+/**
+ * A ship a pulse drone may escort: a free flier of its side, shown, not another pulse drone, and no faster than the
+ * drone flies (a dart, a strafer or a shield drone would leave it behind, out of its wave's reach).
+ */
+const escortable = (e, ship) => e !== ship && e.alive && !e.hidden && !e.mount && !e.grounded && e.role !== 'pulsedrone' && !ROLE_STATS[e.role].moored
+  && ROLE_STATS[e.role].flight.maxSpeed <= ROLE_STATS[ship.role].flight.maxSpeed;
 
 /** A missile not of the enemies' side (the player's or a wingman's) within `reach` of `pos`. */
 function missileNear(sim, pos, reach) {
@@ -1465,8 +1477,8 @@ function missileNear(sim, pos, reach) {
 
 /**
  * A pulse drone keeps a ward (held while it lives, stays escortable and within ESCORT_RANGE; else the nearest
- * escortable ship within it) and holds station SCREEN_AHEAD from it toward the player and SCREEN_SIDE aside, on the
- * side it is on; with none, it stands DRONE_STAND off the player. It pulses its role's `wave` on its `pulse` clock
+ * escortable ship within it) and holds station SCREEN_AHEAD past its hull toward the player and SCREEN_SIDE aside, on
+ * the side it is on; with none, it stands DRONE_STAND off the player. It pulses its role's `wave` on its `pulse` clock
  * (see pulseClock) while it sees the player within the wave's reach, or a missile of theirs within PULSE_SENSE.
  */
 function pulsedrone(ship, sim, dt) {
@@ -1490,7 +1502,7 @@ function pulsedrone(ship, sim, dt) {
     _b.copy(f.position).sub(w.position);
     _b.addScaledVector(_a, -_b.dot(_a)); // its side of the line
     if (_b.lengthSq() < 1e-6) _b.crossVectors(_a, Math.abs(_a.y) < 0.9 ? _c.set(0, 1, 0) : _c.set(1, 0, 0));
-    _way.copy(w.position).addScaledVector(_a, SCREEN_AHEAD).addScaledVector(_b.normalize(), SCREEN_SIDE);
+    _way.copy(w.position).addScaledVector(_a, ai.ward.radius + SCREEN_AHEAD).addScaledVector(_b.normalize(), SCREEN_SIDE);
     c = closeOn(ship, sim, _way, w.velocity, stats.flight, 1.5);
   } else {
     _a.copy(f.position).sub(t.position);

@@ -187,7 +187,7 @@ test('wave plans', () => {
   assert.deepEqual(roleMix(1), [['dart', 0.6], ['strafer', 0.4]]);
 });
 
-test('the raiders join by sector: minelayers from 2, snipers and frigates from 3, shield drones and gunboats from 4, pulse drones from 5', () => {
+test('the mix grows by sector: minelayers from 2, snipers and frigates from 3, shield drones and gunboats from 4, pulse drones from 5', () => {
   const roles = (s) => roleMix(s).map(([r]) => r);
   assert.deepEqual(roles(1), ['dart', 'strafer']);
   assert.deepEqual(roles(2), ['dart', 'strafer', 'rammer', 'minelayer']);

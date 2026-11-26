@@ -283,6 +283,17 @@ test('point defense is lent a stock seeker when the loadout has no missile or mi
   assert.deepEqual(first.sim.player.secondaries.map((w) => [w.id, w.level, w.slot]), [['seeker', 2, 1]], 'the first armed is a seeker: nothing lent');
 });
 
+test('the pulse drone screens a gunboat, lent a stock seeker the way point defense is, and pops it', () => {
+  const ships = stage('pulsedrone').staged.ships;
+  assert.deepEqual(ships.map((e) => e.role).sort(), ['gunboat', 'pulsedrone']);
+  const lance = mergeLoadout({ ...DEFAULT_LOADOUT, secondaries: [{ id: 'lance', level: 2 }, null, null] });
+  const lent = stage('pulsedrone', variantsOf('pulsedrone')[0], 1, lance);
+  assert.equal(lent.sim.player.secondaries[0].id, 'seeker');
+  const ev = play(lent, 30);
+  assert.ok(ev.some((e) => e.type === 'shockRing'), 'it pulses');
+  assert.ok(ev.some((e) => e.type === 'ordnanceHit' && e.targetId === null), 'and pops a seeker');
+});
+
 test('a show takes its ship, loadout and tuning by value, and its sim floors the stand-in and the encounter', () => {
   const show = stage('gunboat');
   assert.equal(show.sim.player.dmg.floor, FLOOR);
