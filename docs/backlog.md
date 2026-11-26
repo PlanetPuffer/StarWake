@@ -348,6 +348,8 @@ it), and add new deferred findings here in the PR that defers them.
   Fortress and Momentum on a leech's drain; the once-a-sector perks resetting at a new sector (it holds because
   `advanceRun` clears `carry`); perks never reaching a wingman; Marksman and Knife fighter on ordnance and drone hits
   (only a bolt is tested).
+- The Ironmaw's station-keeping (src/sim/ai.js `ironmaw`) repeats `hangOff` line for line (the ovarch and the prism share
+  it); it keeps its own `d` for its rail's reach, so `hangOff` would want to hand that back. Found rebasing the Prism.
 
 ## Lance rework
 

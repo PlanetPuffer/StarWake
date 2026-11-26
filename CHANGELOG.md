@@ -230,7 +230,7 @@ All notable changes to Starwake are recorded here. The format follows
   missiles and explosives. It charges a lance and splits it into a fan of
   beams that sweeps round it: three beams, sweeping twice once it is hurt,
   and five when it is nearly broken. Turn square to the beam's line and
-  hold, or boost. It has its own entry in the Encounters tab, and Shift+]
+  hold, or boost. It has its own entry in the Encounters tab, and Shift+\
   brings one in for testing.
 
 - **Ship mastery and perks.** Every ship now shows the mastery it has earned:

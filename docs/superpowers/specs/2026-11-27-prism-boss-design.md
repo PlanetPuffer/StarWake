@@ -238,7 +238,7 @@ kick: 30 }`; phase 3 `shatters`. *(My call)*
 ### Where it comes in *(My call)*
 
 - `BOSS_FROM.prism` 7, banded at sector 7's damage (1.3×) and hull (1.66×).
-- Debug key Shift+] (`BracketRight`).
+- Debug key Shift+\ (`Backslash`; Shift+] went to the Ironmaw, built alongside).
 - Encounters: in the Bosses section, after the ovarch. Entry:
   - *Prism*: "A towering crystal that hangs off you, turning its face to you. Mirror plates on its front facets send
     your bolts straight back along their line. It charges a lance and splits it through its facets into a fan of
