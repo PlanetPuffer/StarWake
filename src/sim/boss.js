@@ -153,7 +153,7 @@ export const mawOf = (ship, out) => (ship.plan.maw ? hullPoint(ship, out.fromArr
 export const emitterOf = (ship, out) => hullPoint(ship, out.fromArray(ship.plan.emitter), out);
 
 /** A world point in the ship's own frame (into `out`). */
-function toLocal(ship, p, out) {
+export function toLocal(ship, p, out) {
   return out.copy(p).sub(ship.flight.position).applyQuaternion(_q.copy(ship.flight.quaternion).invert());
 }
 

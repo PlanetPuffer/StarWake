@@ -2,8 +2,13 @@
 // sector as a run meets it, its waves skipped to its boss stage and its boss fought by a pilot, its time a step
 // measured headless. The capital ships' performance budget (see
 // docs/superpowers/specs/2026-11-26-capital-ships-design.md §4) is held against the busiest of these.
+import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { broadside } from '../src/sim/capital.js';
+import { BROADSIDE_DAMAGE, CAPITAL_HULL, CORE_HP } from '../src/sim/capitalfight.js';
+import { forwardOf } from '../src/sim/flight.js';
+import { hullPoint } from '../src/sim/boss.js';
+import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { DT } from './simkit.js';
 import { pilot } from './bosskit.js';
 
@@ -57,6 +62,41 @@ export function capitalSector({ seed = 7, capital = true } = {}) {
   for (let i = 0; i < 12 / DT; i++) { // the first waves come in
     sim.step(DT, pilot(sim));
     sim.drainEvents();
+  }
+  return sim;
+}
+
+/**
+ * Two capitals fighting in a fleet battle's sector, as PR 2 of the fleet battles design can stage them (no fleets
+ * yet): belt sector BENCH_SECTOR of `seed` at the battle arena's size, its waves coming, a Compact carrier broadside
+ * 150 ahead of the player and a Hegemony carrier flank to flank with it 1,100 beyond, both with hull bars, trading
+ * broadsides, the player fighting the waves round and along the nearer's hull. With `breakUp`, the nearer's bar is
+ * down to one broadside, and once its core is exposed the player's shot finishes it: the sector is then timed through
+ * its blasts and its sections drifting. With `capitals` false: the same sector without them.
+ */
+export function capitalExchange({ seed = 7, breakUp = false, capitals = true } = {}) {
+  const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS } });
+  sim.invincible = true;
+  let near = null;
+  if (capitals) {
+    const { position, quaternion } = broadside(sim.player.flight, 150);
+    const beyond = forwardOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(1100).add(position);
+    near = sim.warpCapital(position, quaternion, 'meridian', { side: 'compact', hull: breakUp ? BROADSIDE_DAMAGE / CAPITAL_HULL : 1 });
+    sim.warpCapital(beyond, quaternion, 'meridian', { side: 'hegemony', hull: 1 });
+  }
+  for (let i = 0; i < 12 / DT; i++) { // the first waves come in, the capitals arrive and open fire
+    sim.step(DT, pilot(sim));
+    sim.drainEvents();
+  }
+  if (breakUp) {
+    if (!near.core) throw new Error('its core was not exposed');
+    const vel = new Vector3(-900, 0, 0).applyQuaternion(near.flight.quaternion);
+    sim.projectiles.spawn({ pos: hullPoint(near, new Vector3(70, 0, 0), new Vector3()), vel, damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
+    for (let i = 0; i < 0.2 / DT; i++) {
+      sim.step(DT, pilot(sim));
+      sim.drainEvents();
+    }
+    if (near.finishedBy !== 'player') throw new Error('its core was not finished');
   }
   return sim;
 }

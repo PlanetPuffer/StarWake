@@ -14,6 +14,7 @@ const GLOW_BOOST = 2.2;
 const SIDES = { high: 64, low: 24 }; // a round part's sides
 const STREAK_RADIUS = 30;            // its streaks are laid as a ship of this radius lays one
 const FLASH_RADIUS = 50;             // and it arrives with flashes this size, at its nose, middle and stern
+const SECTION_SCORCH = 0.4;          // a broken capital's sections are its colours darkened by fire this much
 const _back = new THREE.Vector3();
 const _p = new THREE.Vector3();
 
@@ -62,8 +63,8 @@ function solidPieces(spec, sides, colors) {
 }
 
 /** The azure stripes: along the spine's back and flanks, round each ring and round the prow, laid just proud of the hull. */
-function stripePieces(plan, sides) {
-  const c = plan.colors.stripe, out = [];
+function stripePieces(plan, sides, colors) {
+  const c = colors.stripe, out = [];
   const band = (center, half) => out.push(paint(new THREE.BoxGeometry(2 * half[0], 2 * half[1], 2 * half[2]), c).translate(...center));
   band([0, 25.2, 5], [3, 0.3, 225]); // down its back
   for (const x of [-40.2, 40.2]) {
@@ -79,13 +80,13 @@ function stripePieces(plan, sides) {
 }
 
 /** Its lights: each engine's mouth, a lamp over each hangar slot, and (at high quality) rows of windows. */
-function lightPieces(plan, quality, sides) {
+function lightPieces(plan, quality, sides, colors) {
   const out = [];
-  for (const e of plan.engines) out.push(paint(new THREE.CircleGeometry(e.radius, sides), plan.colors.engine).translate(e.pos[0], e.pos[1], e.pos[2] + 0.2));
+  for (const e of plan.engines) out.push(paint(new THREE.CircleGeometry(e.radius, sides), colors.engine).translate(e.pos[0], e.pos[1], e.pos[2] + 0.2));
   for (const b of plan.bays) {
     const [x, y, z] = b.center, [hx, hy, hz] = b.half, edge = x + b.open[0] * hx;
-    out.push(paint(new THREE.BoxGeometry(1, 0.8, 2 * hz - 4), plan.colors.stripe).translate(edge - b.open[0] * 1, y + hy - 0.6, z)); // its lamp, along the top of the opening
-    out.push(paint(new THREE.BoxGeometry(0.4, 2 * hy - 6, 2 * hz - 6), plan.colors.bayGlow).translate(x - b.open[0] * (hx - 0.3), y, z)); // its back wall's glow, dim at the far end of the slot
+    out.push(paint(new THREE.BoxGeometry(1, 0.8, 2 * hz - 4), colors.stripe).translate(edge - b.open[0] * 1, y + hy - 0.6, z)); // its lamp, along the top of the opening
+    out.push(paint(new THREE.BoxGeometry(0.4, 2 * hy - 6, 2 * hz - 6), colors.bayGlow).translate(x - b.open[0] * (hx - 0.3), y, z)); // its back wall's glow, dim at the far end of the slot
   }
   if (quality === 'high') {
     for (const x of [-40.25, 40.25]) for (const zs of [[-214, -166], [164, 226]]) {
@@ -96,11 +97,14 @@ function lightPieces(plan, quality, sides) {
   return out;
 }
 
-/** A capital ship's mesh from its plan at `quality` ('high' or 'low'): its hull and its lights, two meshes. */
-export function buildCapitalMesh(plan, quality = 'high') {
+/**
+ * A capital ship's mesh from its plan at `quality` ('high' or 'low'), painted in `colors` (its side's, see
+ * gen/capitalplan.js capitalPaint): its hull and its lights, two meshes.
+ */
+export function buildCapitalMesh(plan, quality = 'high', colors = plan.colors) {
   const sides = SIDES[quality] ?? SIDES.high;
-  const hull = mergeGeometries([...plan.solids.flatMap((s) => solidPieces(s, sides, plan.colors)), ...stripePieces(plan, sides)]);
-  const lights = mergeGeometries(lightPieces(plan, quality, sides));
+  const hull = mergeGeometries([...plan.solids.flatMap((s) => solidPieces(s, sides, colors)), ...stripePieces(plan, sides, colors)]);
+  const lights = mergeGeometries(lightPieces(plan, quality, sides, colors));
   const group = new THREE.Group();
   group.name = 'capital';
   group.add(new THREE.Mesh(hull, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 })));
@@ -111,6 +115,19 @@ export function buildCapitalMesh(plan, quality = 'high') {
 }
 
 /**
+ * A broken capital's section (see sim/capitalbreak.js) from its `solids` (about its own middle) at `quality`: those
+ * solids drawn as on the whole ship, in `colors` darkened by fire, its stripes and lights gone, in `material` (a
+ * vertex-coloured one). One mesh.
+ */
+export function buildSectionMesh(solids, colors, material, quality = 'high') {
+  const sides = SIDES[quality] ?? SIDES.high;
+  const burnt = Object.fromEntries(Object.entries(colors).map(([k, c]) => [k, new THREE.Color(c).multiplyScalar(SECTION_SCORCH).getHex()]));
+  const mesh = new THREE.Mesh(mergeGeometries(solids.flatMap((s) => solidPieces(s, sides, burnt))), material);
+  mesh.name = 'section';
+  return mesh;
+}
+
+/**
  * The sector's capital ships under `root`, interpolated between steps as the actors are. `effects` lays their
  * arrivals' streaks and flashes. `beforeStep()` before each sim step; `sync(alpha, quality)` each frame; `handle(ev)`
  * for the sim's events; `dispose()`.
@@ -118,12 +135,20 @@ export function buildCapitalMesh(plan, quality = 'high') {
 export function createCapitals(sim, root, effects) {
   const drawn = new Map();
   function add(cap, quality) {
-    const mesh = buildCapitalMesh(cap.plan, quality);
+    const mesh = buildCapitalMesh(cap.plan, quality, cap.colors);
     root.add(mesh);
     drawn.set(cap.id, {
       cap, mesh, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
       streaks: null, carry: [0, 0, 0],
     });
+  }
+  function remove(d) {
+    root.remove(d.mesh);
+    d.mesh.traverse((o) => {
+      o.geometry?.dispose();
+      o.material?.dispose();
+    });
+    drawn.delete(d.cap.id);
   }
   /** Where along its length its streaks are laid: its stern, and its middle ring's tips port and starboard. */
   const tails = (cap) => {
@@ -140,6 +165,7 @@ export function createCapitals(sim, root, effects) {
     },
     sync(alpha, quality) {
       for (const cap of sim.capitals) if (!drawn.has(cap.id)) add(cap, quality);
+      for (const d of drawn.values()) if (!d.cap.alive) remove(d); // broken up: its sections are drawn in its place (see capitalfight.js)
       for (const d of drawn.values()) {
         const { cap, mesh } = d;
         mesh.position.lerpVectors(d.prevPos, cap.flight.position, alpha);
@@ -166,14 +192,7 @@ export function createCapitals(sim, root, effects) {
       }
     },
     dispose() {
-      for (const d of drawn.values()) {
-        root.remove(d.mesh);
-        d.mesh.traverse((o) => {
-          o.geometry?.dispose();
-          o.material?.dispose();
-        });
-      }
-      drawn.clear();
+      for (const d of drawn.values()) remove(d);
     },
   };
 }

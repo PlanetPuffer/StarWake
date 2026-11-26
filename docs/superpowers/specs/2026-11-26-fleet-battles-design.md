@@ -185,3 +185,62 @@ Semver: minor each.
   step at the normal size, 0.145 at the battle size (−13%; it varies with the machine's load, the ratio less). In the
   browser (this build, headless Chrome on an RTX 5060, high quality, 1584×805) both sizes hold 60 fps with the same
   frame parts: sim 0.4 ms, scene 0.6–0.8, draw 1.4–2.0, GPU 1.6.
+
+## Built: PR 2
+
+- **Two capitals, each with a side.** `MAX_CAPITALS` is 2 (`src/sim/capitalfight.js`); a third is refused.
+  `sim.warpCapital(position, quaternion, design, { side, hull })`: `side` is a `sides.js` id, its plan's own by
+  default (the Meridian's is the Compact), kept on the capital as `side`. There is one design so far, so the second
+  capital is another Meridian carrier painted for its side: `capitalPaint` and `CAPITAL_PAINTS` in
+  `src/gen/capitalplan.js` give the Hegemony's graphite hull and trim, bronze stripes and amber engines (as its
+  raiders'), and the view draws a capital in `cap.colors`.
+- **The hull bar is off by default.** Without `hull`, `cap.hullBar` is null and nothing hurts it, as before. With it,
+  `armHull` gives it `hullBar: { hp, max }` (`CAPITAL_HULL`, 7,000, times the share). It is not `dmg`: no foe list,
+  hurt or score code sees a capital.
+- **Broadsides.** Two capitals are hostile when both are armed, arrived, standing and of different sides. Within
+  `BROADSIDE_RANGE` (1,500) and with the foe no more than 50° off its beam, each fires a broadside every 6 s: four
+  shells (one a main gun, two on each end block of the flank that bears, `plan.guns`), rippling 0.15 s apart, 100
+  damage a broadside in all, so a full bar lasts seven minutes unaided. *(Ruling)* Shells are no projectiles:
+  nothing intercepts them, each lands after its flight (600 a second) where the line from its gun to a point on the
+  foe's centreline first meets the foe's hull, and it hurts only the foe's bar. *(Ruling)* A capital whose bar is down
+  has its shells still in flight land on nothing, so when both bars near zero together the first to fall loses and
+  the other, still standing, is the one whose guns may finish it. Events `broadside` (the shots, for the view) and `broadsideHit`.
+- **Turning to bear.** `fightHeading` turns a capital (at `CAPITAL_TURN`, through a `toward` argument to
+  `stepCapital`; the edge's turn-back still wins) to its beam on the foe nearest its heading, turned toward the foe by
+  up to 45° beyond `HOLD_RANGE` (900) and away inside it, so the two close slowly and hold about 900 flank to flank.
+  Nose to nose, the first broadside comes after about 25 s of turning.
+- **The seam for PR 3.** `cap.guns.scale` (1) multiplies a capital's broadside damage, floored at `GUN_FLOOR` (0.5);
+  the battle will drive it from parts broken and engines down.
+- **The exposed core.** At zero the capital's core is exposed (`coreExposed`): `cap.core = { hp, left, foe }`, the
+  core the middle ring's hub (`plan.core`), and both capitals' guns fall silent. *(Ruling)* The player's bolts, lance
+  and missiles that stop on its hull within 45 of the core strike it for their raw damage (`coreHit`); 400 finishes
+  it. If it is not finished within `CORE_WINDOW`, 20 s, the guns that exposed it finish it. Either way `capitalDown`
+  says `by` ('player' or 'capital') and `finisher` (the player's id, or that capital's), and `cap.finishedBy` keeps
+  it, for PR 4's bonus. The middle ring shields the hub from straight abeam: the core is hit from a slant through the
+  ring's gap, or from inside it.
+- **The break-up** (`src/sim/capitalbreak.js`). Over 5 s, ten blasts (`capitalBlast`) run from the core out toward
+  both ends; then the capital leaves `sim.capitals` and its hull splits (`capitalBreak`) by the wreck system's cut for
+  a capital: `WRECK_CHUNKS.capital` (6) seeds along its length from `wreck.js` `cutSeeds` (cutPlan's seeding, now
+  shared), each solid of its plan going to the nearest seed. Each section keeps its solids about its own middle, so
+  it is solid as drawn (ships pushed out, shots stopped, NPCs steering round: the world and the AI read
+  `sim.solidHulls`, the arrived capitals and the solid sections); it flies off from the ship's middle at 6 a second
+  plus half the ship's momentum, slows by 3% a second and tumbles at 0.01 to 0.04 rad a second; after a capital
+  hulk's life (`HULK_LIFE.capital`, 40 s) it is gone (`sectionGone`), no longer solid over its last `HULK_FADE`
+  while the view shrinks it. Every draw is from its own stream, `capital break-ups`.
+- **The view** (`src/render/capitalfight.js`): a flash at each gun, its shell a glowing slug in one instanced draw,
+  a blast where it lands; a pulsing glow on an exposed core, 52 round so it shows past the hub on every side; the break-up's blasts; the sections drawn from their own
+  solids in the ship's colours darkened by fire, smouldering. The broken capital's own mesh is removed.
+- **The readout.** A line under the status (`capitalReadout` in `src/ui/hud.js`) while any capital has a bar: each
+  side's hull share, its exposed core's seconds, or its break-up. PR 3's bars replace it.
+- **Debug key Shift+X** rebuilds the sector in the battle arena (as O) unless it is one, then warps a Compact and a
+  Hegemony carrier in 900 ahead, 1,300 apart across the view, flank to flank, bars at 15% (about a minute of
+  broadsides to an exposed core), and marks the run assisted.
+- **Performance.** `tests/fleetperf.test.js` on `tests/benchkit.js` (`capitalExchange`): a battle-size sector with
+  both capitals trading broadsides beside the player's fight, and the same with one breaking up, each within 15% of
+  the busiest boss sector (the prism's), and what the two capitals add to the sector under half of it. Two hulls
+  first added 77% of the baseline, nearly all of it NPCs' hull avoidance: `hullAvoidance` now skips a point outside the
+  hull's box by a reach and a solid outside its bounding sphere by one, and turns the point into the hull's frame once
+  rather than once a solid (the same answer, so every PR 1 test holds). After it, under the same load, they add about
+  a third of it. `npm run bench`, as built: baseline 0.20 to 0.30 ms a step (the machine was loaded); the exchange and
+  the break-up 0.05 to 0.19, adding 0.01 to 0.11 (5% to 37% of the baseline) over the bare battle sector. Frame
+  rate was not measured: no browser was used for this build (the backlog asks the owner to check it with Shift+X).

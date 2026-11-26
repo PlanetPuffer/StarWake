@@ -614,3 +614,22 @@ it), and add new deferred findings here in the PR that defers them.
 - Pre-existing: a pulse drone's `escortable` (ai.js) is documented as "a free flier of its side" but has no side
   check, so a raider's drone can ward a Bloom creature that is hunting its own side.
 - Untested here: the freighter as a creature's prey, and the ring's guard that shoves no mounted or grounded ship.
+
+## Fleet battles, PR 2 (two capitals, broadsides, the core, the break-up)
+
+- Owner to check frame rate on the bench build with debug key Shift+X: two carriers trading broadsides, an exposed
+  core, a break-up and its sections. The builder could not measure it (no browser was used).
+- Two capitals never collide with each other: their fight holds them about 900 apart, but the arena's turn-back can
+  bring two capitals at its edge together, and they pass through each other.
+- The break-up's blasts hurt nothing and a section breaks no rocks (it drifts through them). Make the blasts hurt
+  nearby ships, and have sections grind rocks as a capital does, if the set piece should be dangerous.
+- A capital's shells still in flight vanish if it breaks up (in practice its guns fall silent at its core's exposure,
+  five seconds or more before it splits).
+- An exposed or breaking capital crawls on, turning only at the arena's edge; it never drifts or lists.
+- The Meridian's middle ring shields its core from straight abeam: the player must come in at a slant or through the
+  ring's gap. PR 3's HUD should mark the core when it is exposed.
+- A third copy of `randomUnit` (in `src/sim/capitalbreak.js`, beside `world.js`'s and `ai.js`'s): move one shared
+  copy into `src/core/rng.js`.
+- A section's detail is the quality setting's as it breaks off, as a capital's hull is as it first appears.
+- An exposed core's glow and the sections are drawn where the sim has them each frame, not interpolated between steps
+  as the capitals are; at their speeds (6 to 10 a second) the jitter is a fraction of a unit.

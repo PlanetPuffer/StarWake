@@ -78,8 +78,8 @@ const freeze = (o) => {
 
 /**
  * The Meridian carrier: its `solids` (specs, see sim/solids.js, each with its `part`), its hangar `bays` (each an
- * opening's centre, half-sizes and the way it opens), its `engines` (each nozzle's mouth and radius), its `rings` and
- * its colours.
+ * opening's centre, half-sizes and the way it opens), its `engines` (each nozzle's mouth and radius), its main `guns`,
+ * its `rings` and its colours.
  */
 export const MERIDIAN = freeze({
   design: 'meridian', side: 'compact', name: 'Meridian carrier', length: LENGTH,
@@ -87,8 +87,24 @@ export const MERIDIAN = freeze({
   bays: meridianBays(),
   rings: RINGS,
   engines: [-30, 0, 30].map((x) => ({ pos: [x, 0, STERN], radius: 10 })),
+  // Its main guns (see sim/capitalfight.js), on its starboard flank (mirrored to port): two on the fore block, two
+  // on the aft, clear of the rings and the bays.
+  guns: [[SPINE.x + 1, 0, -205], [SPINE.x + 1, 0, -175], [SPINE.x + 1, 0, 180], [SPINE.x + 1, 0, 215]],
+  core: [0, 0, 0], // its core, exposed when its hull bar is down (see sim/capitalfight.js): the middle ring's hub
   colors: { hull: 0xebe5d3, stripe: 0x2d8ae6, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad },
 });
 
 /** Every capital ship's plan by its design. */
 export const CAPITAL_PLANS = Object.freeze({ meridian: MERIDIAN });
+
+/**
+ * A capital's colours when another side flies it (there is one design so far, so a fleet battle's second capital is
+ * a Meridian carrier in its side's paint): the Hegemony's graphite hull and trim, polished bronze stripes and amber
+ * engines (as its raiders', see sidepaints.js).
+ */
+export const CAPITAL_PAINTS = freeze({
+  hegemony: { hull: 0x4a5058, stripe: 0xc8964a, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x2c3036 },
+});
+
+/** The colours `plan` is painted in for `side`: its own for its own side (or a side with no paint here), else that side's. */
+export const capitalPaint = (plan, side) => (side === plan.side ? plan.colors : CAPITAL_PAINTS[side] ?? plan.colors);

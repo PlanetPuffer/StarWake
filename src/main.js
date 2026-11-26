@@ -21,7 +21,7 @@ import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addCounts } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
-import { forwardOf } from './sim/flight.js';
+import { forwardOf, rightOf } from './sim/flight.js';
 import { CAPITAL_ARRIVAL, broadside } from './sim/capital.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
@@ -44,6 +44,9 @@ const ARRIVAL_HEARD = 0.3; // a jump in from hyperspace is heard at least this l
 const SPAWN_AHEAD = 150;
 const BOSS_AHEAD_DEBUG = 350;
 const CAPITAL_AHEAD_DEBUG = 650; // the debug key's capital ship arrives this far ahead, broadside, its whole length in view
+// The debug exchange (Shift+X): two capitals this far ahead, this far apart across the view, flank to flank, their
+// hull bars at this share, so the exchange runs about a minute to the exposed core.
+const EXCHANGE_DEBUG = Object.freeze({ ahead: 900, apart: 1300, hull: 0.15 });
 const BOSS_PHASE_NOTES = {
   carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
   dreadnought: { 2: 'MISSILES ARMED', 3: 'ALL GUNS' },
@@ -74,6 +77,7 @@ const DEBUG_KEYS = [
   ['Shift+, / Shift+. / Shift+/', 'Spawn a pulse drone / a scavenger / a buzzsaw ahead'],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
   ['Shift+H', 'Warp in a Meridian carrier (a capital ship) ahead, broadside, crawling across your view'],
+  ['Shift+X', 'A fleet exchange: in a battle-size sector, a Compact and a Hegemony carrier ahead trade broadsides (bars at 15%); shoot the exposed core to finish one'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
@@ -595,12 +599,37 @@ function warpCapitalAhead() {
   const p = sim.player;
   if (!p.alive) return;
   const { position, quaternion } = broadside(p.flight, CAPITAL_AHEAD_DEBUG);
-  if (sim.warpCapital(position, quaternion)) {
+  if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion)) {
     run.assisted = true;
     hud.message('MERIDIAN CARRIER INBOUND', 2);
     return;
   }
   hud.message(sim.terrain ? 'CAPITAL SHIPS STAY IN SPACE' : 'A CAPITAL SHIP ALREADY FLIES', 1.5);
+}
+
+/**
+ * Debug: two capitals' exchange to watch (the fleet battles design, PR 2): this sector rebuilt in the battle arena as O
+ * does, unless it is one already, then a Compact and a Hegemony Meridian carrier warp in EXCHANGE_DEBUG.ahead ahead,
+ * EXCHANGE_DEBUG.apart apart across the view, flank to flank, their hull bars at EXCHANGE_DEBUG.hull, so they trade
+ * broadsides at once. Not on a surface, nor with a capital already here. Marks the run assisted.
+ */
+function debugExchange() {
+  if (!sim.player.alive) return;
+  if (sim.terrain || sim.capitals.length) {
+    hud.message(sim.terrain ? 'CAPITAL SHIPS STAY IN SPACE' : 'A CAPITAL SHIP ALREADY FLIES', 1.5);
+    return;
+  }
+  run.assisted = true;
+  if (sim.plan.arena !== BATTLE_ARENA_RADIUS) {
+    run = restartSector(run, { arena: BATTLE_ARENA_RADIUS });
+    buildSector();
+  }
+  const f = sim.player.flight, { ahead, apart, hull } = EXCHANGE_DEBUG;
+  const mid = forwardOf(f.quaternion, new Vector3()).multiplyScalar(ahead).add(f.position);
+  const across = rightOf(f.quaternion, new Vector3()).multiplyScalar(apart / 2);
+  sim.warpCapital(mid.clone().sub(across), f.quaternion, 'meridian', { side: 'compact', hull });
+  sim.warpCapital(mid.clone().add(across), f.quaternion, 'meridian', { side: 'hegemony', hull });
+  hud.message('FLEET EXCHANGE · COMPACT AGAINST HEGEMONY', 2);
 }
 
 /**
@@ -703,6 +732,10 @@ function debugKey(e) {
   }
   if (e.shiftKey && e.code === 'KeyH') {
     warpCapitalAhead();
+    return;
+  }
+  if (e.shiftKey && e.code === 'KeyX') {
+    debugExchange();
     return;
   }
   if (e.shiftKey && e.code === 'KeyG') {

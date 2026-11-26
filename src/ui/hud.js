@@ -30,6 +30,7 @@ import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
 import { MAX_WING } from '../sim/wing.js';
+import { SIDES } from '../sim/sides.js';
 import { createBlips, radarBlips } from './radarmodel.js';
 import { createRadar } from './radar.js';
 
@@ -570,6 +571,22 @@ export function bossBar(sim) {
   };
 }
 
+/**
+ * The capitals' hull bars in a line while any capital carries one (else null; see sim/capitalfight.js), each by its
+ * side: its hull's share (never 0% while it stands), its exposed core's seconds left, or its break-up. A stand-in until
+ * the fleet battle's own bars (its PR 3).
+ */
+export function capitalReadout(sim) {
+  const armed = sim.capitals.filter((c) => c.hullBar);
+  if (!armed.length) return null;
+  return armed.map((c) => {
+    const name = (SIDES[c.side]?.short ?? c.side).toUpperCase();
+    if (c.finishedBy) return `${name} BREAKING UP`;
+    if (c.core) return `${name} CORE EXPOSED · ${Math.ceil(c.core.left)}s`;
+    return `${name} HULL ${Math.max(1, Math.round((100 * c.hullBar.hp) / c.hullBar.max))}%`;
+  }).join(' · ');
+}
+
 /** A score as the HUD and the screens print it, grouped in thousands. */
 export const scoreText = (n) => n.toLocaleString('en-US');
 /** An amount with its sign: +1,140, or −300 with a true minus. */
@@ -703,6 +720,8 @@ export function createHud(root) {
   const phase = el('div', 'status-phase', status);
   const twist = el('div', 'status-twist', status);
   const callsEl = el('div', 'status-calls', status);
+  const capitalsEl = el('div', 'status-capitals', status); // the capitals' hull bars (see capitalReadout)
+  capitalsEl.hidden = true;
   // Top right: the score, the combo with the bar that drains over its window, and FPS.
   const board = el('div', 'board', root);
   const score = el('div', 'score', board, '0');
@@ -946,6 +965,9 @@ export function createHud(root) {
       phase.textContent = phaseLabel(sim);
       twist.textContent = twistTag(sim);
       callsEl.textContent = callsText(sim);
+      const readout = capitalReadout(sim);
+      capitalsEl.hidden = readout === null;
+      if (readout !== null) capitalsEl.textContent = readout;
       score.textContent = scoreText(sim.score);
       comboEl.textContent = comboText(sim);
       comboRow.classList.toggle('on', sim.comboTimer > 0);

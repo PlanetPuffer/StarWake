@@ -11,6 +11,7 @@ import { createClouds } from './nebula.js';
 import { rimSwatches } from './ships.js';
 import { createActors } from './actors.js';
 import { createCapitals } from './capital.js';
+import { createCapitalFight } from './capitalfight.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
 import { createDecoy } from './decoy.js';
@@ -86,6 +87,7 @@ export function createView(sim, gfx) {
   const actors = createActors(sim, root);
   const { effects, poseOf } = actors;
   const capitals = createCapitals(sim, root, effects);
+  const capitalFight = createCapitalFight(sim, root, effects);
   const gate = createGate();
   root.add(gate.object);
   const pickups = createPickups(sim.pickups.length);
@@ -105,6 +107,7 @@ export function createView(sim, gfx) {
   /** The events the actors leave to the view: the gate opening, and a pickup's sparks on the player's ship. */
   function handle(ev) {
     capitals.handle(ev);
+    capitalFight.handle(ev);
     switch (ev.type) {
       case 'gateOpen': gate.show(sim.gate); break;
       case 'pickup': {
@@ -162,6 +165,7 @@ export function createView(sim, gfx) {
       const events = actors.sync(dt, alpha, time);
       capitals.sync(alpha, gfx.quality); // before its arrival's flash is handled below
       for (const ev of events) handle(ev);
+      capitalFight.sync(dt, gfx.quality);
 
       const player = sim.player;
       const p = actors.meshOf(player);
@@ -196,6 +200,7 @@ export function createView(sim, gfx) {
     dispose() {
       actors.dispose();
       capitals.dispose();
+      capitalFight.dispose();
       world.dispose();
       landmark?.dispose();
       hazards?.dispose();

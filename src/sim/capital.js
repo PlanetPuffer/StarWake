@@ -1,13 +1,17 @@
 // A capital ship in the sim (see docs/superpowers/specs/2026-11-26-capital-ships-design.md): far bigger than any boss,
 // a solid hull of simple solids (its plan's, see gen/capitalplan.js and boss.js hullOf) that ships are pushed out of
 // and shots stop on, crawling along a slow line and turning very slowly. It is not an enemy: nothing targets, hunts
-// or hurts it, and it has no health. It jumps in from hyperspace over CAPITAL_ARRIVAL, longer than a boss for its
-// size, and until it has arrived nothing touches it (the hyperspace rule). It draws from no stream.
+// or hurts it, and it has no health, unless it is armed with a hull bar for a fleet battle, when another capital's
+// guns and the player's fire on its exposed core do (see capitalfight.js). It jumps in from hyperspace over
+// CAPITAL_ARRIVAL, longer than a boss for its size, and until it has arrived nothing touches it (the hyperspace
+// rule). It draws from no stream.
 // Pure but for the ship it is handed: the world steps it and collides with it.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
-import { hullOf, shipHit, solidContact } from './boss.js';
+import { hullOf, nearHull, shipHit, toLocal } from './boss.js';
+import { solidExtent, solidOut } from './solids.js';
 import { arriving } from './hyperspace.js';
+import { capitalPaint } from '../gen/capitalplan.js';
 
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
 export const CAPITAL_TURN = (1.5 * Math.PI) / 180;        // rad/s: a half-turn takes two minutes
@@ -23,13 +27,19 @@ const _n = new Vector3();
 const _at = new Vector3();
 const _end = new Vector3();
 const _dir = new Vector3();
+const _local = new Vector3();
 const _home = new Quaternion();
 
-/** A capital ship of `plan` with id `id` at `position`, facing along `quaternion`'s nose, jumping in now. */
-export function createCapital(id, plan, position, quaternion) {
+/**
+ * A capital ship of `plan` with id `id` at `position`, facing along `quaternion`'s nose, jumping in now, flown by
+ * `side` (the plan's own unless given) and painted for it (see capitalPaint). It has no hull bar (see capitalfight.js
+ * armHull): nothing hurts it.
+ */
+export function createCapital(id, plan, position, quaternion, side = plan.side) {
   const hull = hullOf(plan);
   return {
-    id, design: plan.design, side: plan.side, plan, hull, radius: hull.reach, alive: true,
+    id, design: plan.design, side, colors: capitalPaint(plan, side), plan, hull, radius: hull.reach, alive: true,
+    hullBar: null,
     flight: { position: position.clone(), quaternion: quaternion.clone(), velocity: new Vector3() },
     arrival: CAPITAL_ARRIVAL,
     grind: 0, // seconds to its next sweep for rocks (see CAPITAL_GRIND)
@@ -48,12 +58,16 @@ export function broadside(flight, distance) {
 
 /**
  * One step of a capital ship's course: straight on at CAPITAL_SPEED, unless it is past `boundary` less
- * CAPITAL_TURN_BACK and heading out, when it turns for the centre at CAPITAL_TURN, its top kept up.
+ * CAPITAL_TURN_BACK and heading out, when it turns for the centre, or else is given a way to turn to (`toward`, a unit
+ * vector: its fight's, see capitalfight.js fightHeading); it turns at CAPITAL_TURN, its top kept up.
  */
-export function stepCapital(cap, dt, boundary) {
+export function stepCapital(cap, dt, boundary, toward = null) {
   const f = cap.flight;
   if (f.position.length() > boundary - CAPITAL_TURN_BACK && forwardOf(f.quaternion, _dir).dot(f.position) > 0) {
     _home.setFromRotationMatrix(_mat.lookAt(f.position, ORIGIN, upOf(f.quaternion, _n))); // its nose (-Z) at the centre
+    f.quaternion.rotateTowards(_home, CAPITAL_TURN * dt);
+  } else if (toward) {
+    _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, toward, upOf(f.quaternion, _n))); // its nose (-Z) along it
     f.quaternion.rotateTowards(_home, CAPITAL_TURN * dt);
   }
   f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED);
@@ -79,9 +93,13 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   for (let k = 0; k <= gaps; k++) {
     const t = k / gaps;
     _at.copy(vel).multiplyScalar(t * lookahead).add(pos);
+    if (!nearHull(cap, _at, reach)) continue; // beyond its bounding box by a reach: no solid is within one
+    toLocal(cap, _at, _local); // once a point, not once a solid
     for (const s of cap.hull.solids) {
-      const gap = solidContact(cap, s, _at, _n);
+      if (_local.distanceTo(s.center) >= reach + solidExtent(s)) continue; // beyond its bounding sphere by a reach
+      const gap = solidOut(s, _local, _n);
       if (gap >= reach) continue;
+      _n.applyQuaternion(cap.flight.quaternion);
       _n.addScaledVector(_dir, -_n.dot(_dir)); // across the path: head-on, a wall turns it aside rather than back
       if (_n.lengthSq() < 1e-6) upOf(ship.flight.quaternion, _n);
       out.addScaledVector(_n.normalize(), (1.2 - t) * (1 - Math.max(gap, 0) / reach) * strength);

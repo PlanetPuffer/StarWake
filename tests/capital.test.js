@@ -45,13 +45,12 @@ function fire(sim, pos, vel, owner) {
   return slot;
 }
 
-test('it jumps in over CAPITAL_ARRIVAL, says so as it starts and as it arrives, one at a time, never on a surface', () => {
+test('it jumps in over CAPITAL_ARRIVAL, says so as it starts and as it arrives, never on a surface', () => {
   const sim = arena();
   const cap = sim.warpCapital(AT, ALONG);
   assert.deepEqual(typed(sim.drainEvents(), 'capitalIn').map((e) => e.id), [cap.id]);
   assert.equal(cap.arrival, CAPITAL_ARRIVAL);
   assert.ok(CAPITAL_ARRIVAL > 0.8, 'longer than a boss, for its size');
-  assert.equal(sim.warpCapital(AT, ALONG), null, 'one at a time');
   assert.equal(typed(run(sim, (ARRIVAL_STEPS - 1) * DT, () => controls(sim)), 'capitalArrived').length, 0);
   assert.deepEqual(typed(run(sim, DT, () => controls(sim)), 'capitalArrived').map((e) => e.id), [cap.id]);
   assert.equal(cap.arrival, 0);
