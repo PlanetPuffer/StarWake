@@ -70,7 +70,7 @@ const hegemony = {
     return hull;
   },
   prow(parts, { z, W, H, y = 0 }) {
-    const x = W * 0.26, l = W * 0.9;
+    const x = W * 0.26, l = W * 0.6;
     parts.push(
       part('prong', 'chamfer', [W * 0.16, H * 0.4, l], [x, y, z - l * 0.4], { mirror: true, taper: [0.45, 0.6] }),
       part('prong', 'chamfer', [W * 0.1, H * 0.26, l * 0.3], [x, y, z - l * 0.95], { mirror: true, material: 'accent', taper: [0.3, 0.5] }),
@@ -94,11 +94,9 @@ const hegemony = {
     visor(parts, eyes, w * 0.8, top + h1 * 0.6, z - l / 2 - 0.01);
     return bridge;
   },
-  emitter(parts, [x, y, z], d, { mirror = false } = {}) { // a square bronze frame round a lit pane
-    const bar = d * 0.12, sides = x === 0 ? [d / 2] : [x + d / 2, x - d / 2];
-    for (const dy of [d / 2, -d / 2]) parts.push(part('emitter', 'chamfer', [d + bar, bar, bar], [x, y + dy, z], { mirror, material: 'accent' }));
-    for (const sx of sides) parts.push(part('emitter', 'chamfer', [bar, d, bar], [sx, y, z], { mirror: mirror || x === 0, material: 'accent' }));
-    parts.push(part('emitter', 'box', [d * 0.7, d * 0.7, 0.03], [x, y, z], { mirror, material: 'glow' }));
+  emitter(parts, at, d, { mirror = false } = {}) { // a square bronze frame lit inside by a thinner one
+    square(parts, at, d, d * 0.12, 'accent', mirror);
+    square(parts, at, d * 0.8, d * 0.04, 'glow', mirror);
   },
   engine(parts, [x, y, z], rad, len, { mirror = x > 0 } = {}) { // a square housing, a bronze collar, a slot of a nozzle
     parts.push(
@@ -109,6 +107,12 @@ const hegemony = {
     return [x, y, z + len / 2 + 0.06];
   },
 };
+
+/** A square frame `d` across of `bar`-thick bars in `material`, standing across Z at `at` (and its twin, if `mirror`). */
+function square(parts, [x, y, z], d, bar, material, mirror) {
+  for (const dy of [d / 2, -d / 2]) parts.push(part('emitter', 'chamfer', [d + bar, bar, bar], [x, y + dy, z], { mirror, material }));
+  for (const sx of x === 0 ? [d / 2] : [x + d / 2, x - d / 2]) parts.push(part('emitter', 'chamfer', [bar, d, bar], [sx, y, z], { mirror: mirror || x === 0, material }));
+}
 
 /** `n` eyes in a row across a face `w` wide at height y, facing forward at z. */
 function visor(parts, n, w, y, z) {
@@ -262,6 +266,7 @@ function gunboatFrame(r, kit) {
   const hull = kit.hull(parts, { L, W, H, taper: 0.7 });
   kit.prow(parts, { z: -L / 2, W, H });
   kit.tower(parts, { z: L * 0.25, w: 1.0, l: 1.2, top: H / 2, eyes: 3 });
+  kit.wings(parts, { x0: halfAt(hull, L * 0.2)[0] - SINK, span: W * 0.95, z: L * 0.2, chord: L * 0.22 });
   const monitor = r.chance(0.5);
   const spots = monitor ? [[0, -L * 0.31], [0, -L * 0.04]] : [[W * 0.3, -L * 0.12], [-W * 0.3, -L * 0.12]];
   const domes = [...spots.map(([x, z]) => [x, z, 1, GUNBOAT_MOUNT]), [0, 0, -1, BELLY_MOUNT]];

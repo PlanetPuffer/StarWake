@@ -286,3 +286,41 @@ Numbers as above unless named here.
   how they fight, the refit and your standing. The Shop's first section, **Side**, has a card per side ("Flying
   for" / "Fly for") with its fight, refit and standing (`Rank 2 · 34 standing · rank 3 at 60`).
 
+### Looks (§4), built ahead of PR 2
+
+§4, built ahead of sides in the sim (§2), so nothing in play changes yet: a ship is generated exactly as before unless
+the generator is given a side.
+
+- **The kits** (`src/gen/sidekits.js`). `planSideShip(rng, role, side)` builds one of the shared raider roles
+  (`SIDE_ROLES`: dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, pulse drone, scavenger,
+  buzzsaw, the roles of the raider mixes) as `compact`, `hegemony` or `rogue` (`SIDES`), its design `<side>-<role>`.
+  Each role has one frame that lays out what it works by as its own designs do (the same guns, gun mounts and
+  pivots, the buzzsaw's saw mount, the scavenger's maw, the pulse drone's emitter, the rammer's spike and core) and
+  dresses it in a kit:
+  - Compact: a long hull narrowing to a needle nose with an azure stripe down its back, swept blade wings with azure
+    leading edges, a sleek bridge, round nacelles, and ring emitters (a ring round its nose; ring-in-ring emitters on
+    a strafer's wingtips, a sniper's muzzle and round a shield drone).
+  - Hegemony: a blunt angular hull with layered armour down each flank under a bronze edge, two forward prongs tipped
+    in bronze, terraced decks lipped in bronze, square engine housings with bronze collars, and square frame emitters.
+  - Rogue: one kit's hull and emitters under the other kit's prow, wings, tower and engines (drawn per ship), black
+    with hazard-yellow trim and bars across the nose, a patch of grey plate on one flank, and red bounty rings round
+    the hull: one now (`planSideShip`'s `bounty` option takes the count when bounties come).
+  - The shared sizing half of `planShip` is `finishPlan`, so a side's ship is sized into its role's radius like any
+    other; its hit size is unchanged.
+- **The paints** (`src/gen/sidepaints.js`, apart from `palettes.js`): Compact ivory `#dcd8cc`, azure `#2f6db5`,
+  pale blue engines; Hegemony graphite `#3a3f47` or `#565d68`, bronze `#c8964a`, amber engines; rogue black
+  `#1c1d21`, hazard yellow `#ffd23a`, red rings `#e0242c`. Lights and rim stay the role's type colour.
+- **Rulings (mine):**
+  - Engines are not lights: a palette may carry an `engine` colour, which its engine glow and nozzles burn
+    (`render/ships.js`); without one they burn its glow, as before. A rogue has none, so its engines burn its type
+    colour. Eyes, cores and the rim keep the type colour, as the spec says.
+  - The Hegemony's amber engines (`#ffb45a`) are near the amber type colour; they sit on the engine glow only, never
+    on the eyes or rim, so the type still reads. Retune if it confuses in play.
+  - Bosses, their parts, ground targets, the relay, the tender and the freighter keep their own looks: "shared roles"
+    is read as the wave roles. Creatures and the crystal faction are untouched.
+  - The renderer gains a `mark` paint (a rogue's rings) beside `patch`; `emitter` joins the thrusters' appendages, so
+    no turning jet sits on one.
+- **Seeing them now:** debug key **Y** cycles the side that builds this sector's newly spawned raiders (none,
+  Compact, Hegemony, rogues), through `sim.raiderSide`, and marks the run assisted. Sides in the sim (§2/§3) should
+  set `sim.raiderSide` (or its per-wave successor) from who holds the sector, and keep the key as an override; it
+  removes nothing.
