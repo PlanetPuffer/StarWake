@@ -35,7 +35,7 @@ const SHAPES = {
   pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
-  beamlet: [0.55, 0.55, 60], // the beam carbine's: a thin line, as long as a step of its flight, so the shots read as one beam
+  beamlet: [1.3, 1.3, 70],  // the beam carbine's: a thin line, as long as a step of its flight, so the shots read as one beam
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
 };
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
