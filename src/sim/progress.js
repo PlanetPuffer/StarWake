@@ -8,6 +8,7 @@
 import { CONSUMABLE_IDS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites } from './encounters.js';
+import { SIDE_IDS } from './sides.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 
@@ -187,17 +188,20 @@ export const shipRecord = (progress, id = progress.ship) => (ownsShip(progress, 
 export function startingProgress(shipSeed) {
   return {
     credits: 0, best: 0, shipSeed, ship: 'wayfarer', fleet: { wayfarer: newShip('wayfarer') }, mastery: {},
+    side: null, standing: {}, // no side yet: the game asks (see sides.js)
     items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {},
   };
 }
 
 /**
- * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated
- * and the mastery your ships earned, none of which was bought; the consumables in stock go with the rest.
+ * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated,
+ * the mastery your ships earned, and the side you fly for with every side's standing, none of which was bought; the
+ * consumables in stock go with the rest.
  */
 export function resetProgress(progress, shipSeed) {
   return {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
+    side: progress.side, standing: structuredClone(progress.standing),
     defeated: { ...progress.defeated }, elites: { ...progress.elites },
   };
 }
@@ -275,6 +279,28 @@ function mergeMastery(saved) {
   return mastery;
 }
 
+/** Each playable side's standing from whatever was saved: whole points above 0 (`{ points }`), else none. */
+function mergeStanding(saved) {
+  const standing = {};
+  if (!isRecord(saved)) return standing;
+  for (const id of SIDE_IDS) {
+    const points = Object.hasOwn(saved, id) && isRecord(saved[id]) ? cleanAmount(saved[id].points) : 0;
+    if (points > 0) standing[id] = { points };
+  }
+  return standing;
+}
+
+/** The standing points you have with side `side` (0 for none). */
+export const standingOf = (progress, side) => (Object.hasOwn(progress.standing, side) ? progress.standing[side].points : 0);
+
+/**
+ * Fly for side `id` (a playable one, see sides.js): free, and the standing of the side you leave stays. Anything
+ * else, or the side you already fly for, leaves the progress as it is.
+ */
+export function chooseSide(progress, id) {
+  return SIDE_IDS.includes(id) && progress.side !== id ? { ...progress, side: id } : progress;
+}
+
 /** Ship `id`'s chosen perks, 'a' or 'b' for each rank it has reached (none for a ship with no mastery). */
 export const perksOf = (progress, id) => (Object.hasOwn(progress.mastery, id) ? progress.mastery[id].perks : []);
 
@@ -306,7 +332,8 @@ function applyEdit(record, [path, op, value]) {
  * clamped to 1–5); a consumable is never owned at a level, only held in the stock (see mergeStock). The starting
  * items and the Wayfarer are always owned; the fleet is repaired as mergeFleet says, and the ship flown is the saved
  * one if owned, else the Wayfarer. `shipSeed` is used only when the saved one is not a u32. Of the defeats, only
- * known ids with a whole count above 0 stay.
+ * known ids with a whole count above 0 stay. The side is the saved one if it is playable, else none, so the game
+ * asks; standing is repaired as mergeStanding says.
  */
 export function mergeProgress(saved, shipSeed) {
   const src = isRecord(saved) ? saved : {};
@@ -322,6 +349,8 @@ export function mergeProgress(saved, shipSeed) {
     ship: Object.hasOwn(fleet, src.ship) ? src.ship : 'wayfarer',
     fleet,
     mastery: mergeMastery(src.mastery),
+    side: SIDE_IDS.includes(src.side) ? src.side : null,
+    standing: mergeStanding(src.standing),
     items,
     stock: mergeStock(src.stock),
     defeated: mergeDefeats(src.defeated),
