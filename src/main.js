@@ -270,11 +270,12 @@ function route(ev) {
     case 'scramble': case 'clutch': audio.droneLaunch(); break;
     case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
     case 'acid': case 'spit': audio.breach(falloff(ev.pos)); break; // an ovarch's stream starting, a leviathan's spit or an ovarch's lob
-    case 'leechLatch':
+    case 'leechLatch': // a leech on another ship (a rival, a wingman) is no warning of yours
+      if (!ev.you) break;
       hud.message('LEECH · BOOST TO SHAKE IT OFF', 2);
       audio.hit(true);
       break;
-    case 'leechShed': audio.hit(false, 0.6); break;
+    case 'leechShed': if (ev.you) audio.hit(false, 0.6); break;
     case 'shockRing': audio.explosion(0.25, falloff(ev.pos) * 0.6); break;
     case 'mimicWake': audio.explosion(0.4, falloff(ev.pos)); break;
     case 'leviathanCharge':

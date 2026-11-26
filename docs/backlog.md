@@ -665,6 +665,7 @@ it), and add new deferred findings here in the PR that defers them.
 - A section's detail is the quality setting's as it breaks off, as a capital's hull is as it first appears.
 - An exposed core's glow and the sections are drawn where the sim has them each frame, not interpolated between steps
   as the capitals are; at their speeds (6 to 10 a second) the jitter is a fraction of a unit.
+<<<<<<< HEAD
 ## Landing, PR 1 (landing and launching, repair and rearm, the cost)
 
 - Owner to try landing on the bench build: launch a run, press Shift+H for a Meridian carrier of your side's, and fly
@@ -684,3 +685,26 @@ it), and add new deferred findings here in the PR that defers them.
   landing paid and the restock in `took` (neither is in run.js `BANKED`) while the carry and the sector's earnings go
   back to the entry snapshot, so the stock loses the restock and the wallet can go below nothing. Debug only (the run
   is marked assisted); snapshot `spent` and `took` with the sector's entry if it ever matters.
+=======
+
+## Creature expansion, PR 8 (leech, needlefin and veilwing hunt)
+
+- **The owner's call: `PREY_YOU` = 0.1** (ai.js), how strongly a hunting creature prefers you: it counts your
+  distance at a tenth, so it turns on a rival only when that rival is ten times nearer to it than you are. At the
+  raiders' 0.6 the three new hunters broke the "mix earns its place" band (−0.5%) and two gunned floors (0.86×); 0.1
+  holds every band without loosening one (mix 2.95%, refractor gunned 0.902×). It also makes PR 7's four come for
+  you more. Re-measure when territory (sides PR 3) lands: it may let the creatures turn on rivals more freely.
+- A side effect of the strong preference: a veilwing that rakes a raider flies on past it and, once it is out past a
+  tenth of your distance, comes for you; a shoal circling a raider (150 out) switches to you when you are within
+  1,500. Play-check on the bench build whether creatures read as hunting rivals at all in a mixed fight.
+- **The jelly's `AREA` ruling (tests/curvekit.js), measured in the harness at `PREY_YOU`:** split like the other
+  hunters, the mix shift holds (2.67%) but the refractor's gunned floor is 0.895× and Compact vs Hegemony's just
+  under 0.90×, under the 0.9× band. So the ruling still holds those two bands. A sim measurement was not made: it
+  needs a representative fight (field geometry, your flying), not cheap.
+- A leech (turning about 52 at full speed) orbits a still ship it starts beside but not nose-on, never latching; it
+  never mattered on you (you fly at it). A stunned raider or a parked wingman can be missed so.
+- A ridden NPC host boosts to shake its leech (world step); a role whose boost is empty cannot, and waits to be shot
+  off. Flares are your side's only cure for one on a rival: your wing does not shoot a leech off another ship.
+- The latch events carry `you` but not the host's id; the rider PR may want the host for its own HUD.
+- Untested here: the freighter as a leech's host, and a leech on a host that leaves the arena.
+>>>>>>> 529dfff (Creature expansion, PR 8: leech, needlefin and veilwing hunt every hostile ship (§7))

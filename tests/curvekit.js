@@ -11,7 +11,7 @@ import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RAKE_TIME, REARM_TIME, ROLE_STATS, RUN_UP,
   SCAVENGER_SPEW, SHELL_EVERY, SHELL_OPEN, SHELL_TELL, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL, SNIPER_REST, SPORE_LIFE, STRAFER_BURST_TIME,
-  STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, PREY_ROLES, QUARRY_ROLES, QUARRY_YOU,
+  STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, PREY_ROLES, QUARRY_ROLES, QUARRY_YOU, PREY_YOU,
 } from '../src/sim/ai.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
@@ -241,13 +241,14 @@ const ALONE = Object.freeze({ bloom: 0, raiders: 0 });
  * Of a ship's threat, the share that falls on you with `rivals` beside it on the field (`{ bloom, raiders }`, see
  * rivalsIn): a quarry role takes the nearest hostile ship, counting you at QUARRY_YOU of your distance (see ai.js
  * pickQuarry), so with each about as near it picks you one time in 1 + QUARRY_YOU times the Bloom ships beside it; a
- * creature that hunts (see ai.js PREY_ROLES) takes its prey the same way, from the raiders beside it. The rest stay on
+ * creature that hunts (see ai.js PREY_ROLES) takes its prey the same way, from the raiders beside it, counting you at
+ * PREY_YOU. The rest stay on
  * you, and so does a hunter whose attack is a pulse (AREA): it hurts every hostile ship it reaches, so its prey only
  * moves it, and the raiders it drifts after are the ones about you. (No wave is fenced, so every creature in one hunts.)
  */
 export const onYou = (role, rivals) => {
   if (QUARRY_ROLES.includes(role)) return 1 / (1 + QUARRY_YOU * rivals.bloom);
-  if (PREY_ROLES.includes(role) && !AREA.has(role)) return 1 / (1 + QUARRY_YOU * rivals.raiders);
+  if (PREY_ROLES.includes(role) && !AREA.has(role)) return 1 / (1 + PREY_YOU * rivals.raiders);
   return 1;
 };
 /** The hunters whose attack is a pulse that hurts all it reaches, not a strike on their prey: the jelly's ring. */

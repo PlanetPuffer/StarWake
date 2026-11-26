@@ -23,6 +23,7 @@ import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, j
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
+import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 
 /**
@@ -321,18 +322,18 @@ export const MORTAR_FLASH = 0.4; // its mouth flashes this long as a mine leaves
 export const SHOAL_SIZE = 6;     // fins in a needlefin shoal…
 export const SHOAL_RANGE = 150;  // …which circles this far out…
 export const SHOAL_EVERY = 5;    // …and this often bunches into a ball…
-export const SHOAL_TELL = 0.8;   // …for this long, its fins glinting together, then runs through the player…
+export const SHOAL_TELL = 0.8;   // …for this long, its fins glinting together, then runs through its prey…
 export const SHOAL_RUN = 2.5;    // …for this long
-const SHOAL_TURN = 0.45;         // radians a second round the player as it circles
+const SHOAL_TURN = 0.45;         // radians a second round its prey as it circles
 const SHOAL_SPREAD = 14;         // a circling fin keeps this far from its place on the ring, by its slot
 const RUN_STAGGER = 0.12;        // on a run each fin leaves the ball this long after the one before, so they stream in a line
-const RUN_NEAR = 30;             // a running fin (or raking veilwing) this close to the player, and past them, flies straight on
+const RUN_NEAR = 30;             // a running fin (or raking veilwing) this close to its prey, and past it, flies straight on
 export const VEIL_EVERY = 8;     // a veilwing glides this long from the end of one rake to its next tell…
 export const VEIL_TELL = 0.7;    // …shows itself fully this long, its markings flaring…
-export const RAKE_TIME = 2.5;    // …then rakes across the player for this long,
+export const RAKE_TIME = 2.5;    // …then rakes across its prey for this long,
 export const VEIL_AFTER = 3;     // …staying shown this long after
 export const VEIL_EXPOSE = 6;    // unveiled by the EMP, a hit or coming close, it stays shown this long
-const VEIL_REAR = 150;           // it glides to its place this far from the player, behind them…
+const VEIL_REAR = 150;           // it glides to its place this far from its prey, behind it…
 const VEIL_SIDE = 60;            // …leaning to its side as 60 is to 150 (about 139 back and 56 aside)
 export const SHELL_EVERY = 5;    // a barbshell stays shut this long after it shuts…
 export const SHELL_TELL = 1;     // …then, with the player in sight (SHELL_RANGE, on its open side), opens this long, glowing…
@@ -647,7 +648,8 @@ export function target(sim) {
 }
 
 const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often…
-export const QUARRY_YOU = 0.6; // …counting your distance as this much of it, so it prefers you
+export const QUARRY_YOU = 0.6; // …counting your distance as this much of it, so it prefers you…
+export const PREY_YOU = 0.1;   // …and a creature that hunts (see PREY_ROLES) as this much: the Bloom wants you most
 /**
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
@@ -655,11 +657,12 @@ export const QUARRY_YOU = 0.6; // …counting your distance as this much of it, 
 export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
- * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one, and
- * never for its own side. Its effect lands on its prey (see the world's stepCreatures and stepRings).
+ * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
+ * PREY_YOU), and never for its own side. Its effect lands on its prey (see the world's stepCreatures and stepRings).
+ * A needlefin hunts with its shoal (see createShoal), a latched leech its host (see stepQuarry).
  */
-export const PREY_ROLES = Object.freeze(['spore', 'mimic', 'barbshell', 'jelly']);
-/** `ship` hunts: a creature of PREY_ROLES, not fenced (a boss's brood or a ground hive's spore stays on you, as before). */
+export const PREY_ROLES = Object.freeze(['spore', 'mimic', 'barbshell', 'jelly', 'leech', 'needlefin', 'veilwing']);
+/** `ship` hunts: a creature of PREY_ROLES, not fenced (a boss's brood, a ground hive's spore or an ovarch's shoal stays on you, as before). */
 export const hunts = (ship) => PREY_ROLES.includes(ship.role) && !ship.fenced;
 /** `ship` takes a quarry: a raider role of QUARRY_ROLES (fenced or not: see pickQuarry), or a creature that hunts. */
 const takesQuarry = (ship) => QUARRY_ROLES.includes(ship.role) || hunts(ship);
@@ -674,13 +677,22 @@ const takesQuarry = (ship) => QUARRY_ROLES.includes(ship.role) || hunts(ship);
 export function sideQuarry(ship, sim) {
   const d = sim.decoy;
   if (d?.alive && QUARRY_ROLES.includes(ship.role) && d.flight.position.distanceTo(ship.flight.position) < d.reach) return d;
-  const q = ship.ai?.quarry;
+  const q = hold(ship)?.quarry;
   return q && q !== sim.player && q.alive && !q.hidden ? q : null;
 }
 
+/** What holds `ship`'s quarry: its shoal's, for a needlefin (a shoal hunts as one), else its own AI state. */
+const hold = (ship) => ship.ai?.shoal ?? ship.ai;
+
+/**
+ * The ship `ship` is on: its side quarry (see sideQuarry), else you while alive and it may come for you (see
+ * comesForYou); else null. A creature's effect lands on it (see the world's stepCreatures).
+ */
+export const preyShip = (ship, sim) => sideQuarry(ship, sim) ?? (sim.player.alive && comesForYou(ship, sim) ? sim.player : null);
+
 /**
  * The nearest ship of a side hostile to `ship`'s, or null with none: what an enemy that takes a quarry goes for. The
- * player counts (seen and alive) at QUARRY_YOU of their distance, so it prefers them; then the live wing, a distress
+ * player counts (seen and alive) at QUARRY_YOU of their distance (a hunting creature's PREY_YOU), so it prefers them; then the live wing, a distress
  * call's freighter, and every other enemy of a hostile side that shows (not hidden), flies free (not a part pinned
  * to its host) and is not fenced off (see the world's makeShip: no boss, add, ground site or hostile satellite). A
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. With
@@ -694,7 +706,7 @@ function pickQuarry(ship, sim) {
     const d = w.flight.position.distanceTo(pos);
     if (d < bestD) [best, bestD] = [w, d];
   };
-  if (p.alive && !p.unseen && hostile(ship.side, p.side)) [best, bestD] = [p, p.flight.position.distanceTo(pos) * QUARRY_YOU];
+  if (p.alive && !p.unseen && hostile(ship.side, p.side)) [best, bestD] = [p, p.flight.position.distanceTo(pos) * (hunts(ship) ? PREY_YOU : QUARRY_YOU)];
   for (const w of sim.wing) nearer(w);
   nearer(sim.freighter);
   if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
@@ -703,10 +715,18 @@ function pickQuarry(ship, sim) {
 
 /**
  * An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when the ship other than you it is on is
- * gone. A distress call's raid is held on its freighter (`quarryT` Infinity) until then.
+ * gone. A distress call's raid is held on its freighter (`quarryT` Infinity) until then. A latched ship's quarry is its
+ * host (see latch.js), re-picked as it comes off. A shoal's is stepped once a step, by whichever fin flies first.
  */
 function stepQuarry(ship, sim, dt) {
-  const ai = ship.ai;
+  const ai = hold(ship);
+  if (ship.latch) {
+    ai.quarry = ship.latch.host;
+    ai.quarryT = 0;
+    return;
+  }
+  if (ai.quarryAt === sim.time) return;
+  ai.quarryAt = sim.time;
   ai.quarryT -= dt;
   if (ai.quarryT > 0 && (!ai.quarry || ai.quarry === sim.player || ai.quarry.alive)) return;
   ai.quarryT = QUARRY_EVERY;
@@ -1839,14 +1859,14 @@ function seek(ship, sim, avoidWeight) {
 }
 
 /**
- * A leech flies straight at the player; the world latches it on contact and pins it while it rides. With LEECH_MAX
- * already latched it waits LEECH_WAIT off.
+ * A leech flies straight at its prey (see quarry); the world latches it on contact and pins it while it rides (see
+ * latch.js). With LEECH_MAX already latched on its prey it waits LEECH_WAIT off.
  */
 function leech(ship, sim) {
   if (ship.ai.mode === 'latched') return HOLD;
-  const riders = sim.enemies.filter((e) => e.alive && e.role === 'leech' && e.ai.mode === 'latched').length;
-  if (riders < LEECH_MAX) return seek(ship, sim, 0.5);
-  const t = target(sim);
+  const prey = preyShip(ship, sim);
+  if (!prey || ridersOn(sim.enemies, prey).length < LEECH_MAX) return seek(ship, sim, 0.5);
+  const t = quarry(ship, sim);
   _a.copy(ship.flight.position).sub(t.position);
   if (_a.lengthSq() < 1e-12) _a.set(0, 1, 0);
   return flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a.normalize(), LEECH_WAIT), ROLE_STATS.leech.flight);
@@ -1950,12 +1970,14 @@ function mortar(ship, sim, dt) {
 /**
  * A new needlefin shoal of `fins` (its ships), circling round `axis`. One born of a `mother` (an ovarch, as an
  * obstacle: `{ pos, radius }`) starts in its first run, its fins leaving together as they burst out (unstaggered)
- * and steering round her body (`around`) until that run ends. Each fin's `ai.shoal` is it.
+ * and steering round her body (`around`) until that run ends. Each fin's `ai.shoal` is it, and holds the prey the
+ * fins hunt together.
  */
 export function createShoal(fins, axis, mother = null) {
   const shoal = {
     fins, axis: axis.clone().normalize(), mode: mother ? 'run' : 'circle', timer: mother ? SHOAL_RUN : SHOAL_EVERY, angle: 0, run: mother ? 1 : 0, at: -1,
     around: mother ? [mother] : NO_OBSTACLES,
+    quarry: null, quarryT: 0, // its prey, for a shoal that hunts (see stepQuarry); a fenced one's stays null
   };
   fins.forEach((f, i) => { f.ai.shoal = shoal; f.ai.slot = i; });
   return shoal;
@@ -1963,7 +1985,7 @@ export function createShoal(fins, axis, mother = null) {
 
 /**
  * A shoal's clock, run once a step by whichever fin flies with it first: it circles for SHOAL_EVERY, bunches for
- * SHOAL_TELL, then runs SHOAL_RUN (`run` counts them); all the while its place on the ring turns round the player.
+ * SHOAL_TELL, then runs SHOAL_RUN (`run` counts them); all the while its place on the ring turns round its prey.
  * True as a run starts, for the fin that stepped it.
  */
 function stepShoal(shoal, sim, dt) {
@@ -1989,30 +2011,31 @@ function stepShoal(shoal, sim, dt) {
 }
 
 /**
- * Into `out`: shoal `s`'s place on its ring, SHOAL_RANGE round the player and turning round the shoal's axis, with
- * fin `slot` `spread` times SHOAL_SPREAD off it by its slot (0: the ball, every fin on the one point).
+ * Into `out`: shoal `s`'s place on its ring, SHOAL_RANGE round its prey (what `fin` flies at: see quarry) and turning
+ * round the shoal's axis, with fin `slot` `spread` times SHOAL_SPREAD off it by its slot (0: the ball, every fin on the
+ * one point).
  */
-function ringPlace(s, sim, slot, spread, out) {
+function ringPlace(fin, s, sim, slot, spread, out) {
   _a.set(1, 0, 0);
   if (Math.abs(_a.dot(s.axis)) > 0.9) _a.set(0, 1, 0);
   _a.cross(s.axis).normalize();                // u: in the ring's plane
   _b.crossVectors(s.axis, _a);                  // v: the other way in it
   out.copy(_a).multiplyScalar(Math.cos(s.angle) * SHOAL_RANGE).addScaledVector(_b, Math.sin(s.angle) * SHOAL_RANGE);
   out.addScaledVector(s.axis, ((slot % 3) - 1) * SHOAL_SPREAD * spread).addScaledVector(_a, (Math.floor(slot / 3) - 0.5) * SHOAL_SPREAD * spread);
-  return out.add(target(sim).position);
+  return out.add(quarry(fin, sim).position);
 }
 
 /**
  * A needlefin flies with its shoal (see stepShoal): circling, to its own place on the ring (see ringPlace); bunching,
  * to the shoal's place itself with the others, so the ball draws tight as it turns; running, leaving the ball
- * RUN_STAGGER after the fin before it (all at once in the run it is born in) and boosting at the player until it is
- * close and past them, then straight on. The fin that starts a run tells of it (`shoalRun`; a shoal born in its run
+ * RUN_STAGGER after the fin before it (all at once in the run it is born in) and boosting at its prey until it is
+ * close and past it, then straight on. The fin that starts a run tells of it (`shoalRun`; a shoal born in its run
  * has its birth instead).
  */
 function needlefin(ship, sim, dt) {
   const ai = ship.ai, s = ai.shoal, f = ship.flight, params = ROLE_STATS.needlefin.flight;
   const started = stepShoal(s, sim, dt);
-  const ball = () => flyTo(ship, sim, ringPlace(s, sim, 0, 0, _c), params, 0.3);
+  const ball = () => flyTo(ship, sim, ringPlace(ship, s, sim, 0, 0, _c), params, 0.3);
   if (s.mode === 'run') {
     if (ai.run !== s.run) { ai.run = s.run; ai.past = false; }
     const born = s.around !== NO_OBSTACLES;
@@ -2020,26 +2043,26 @@ function needlefin(ship, sim, dt) {
     return started ? { ...c, act: 'shoalRun' } : c;
   }
   if (s.mode === 'bunch') return ball();
-  return flyTo(ship, sim, ringPlace(s, sim, ai.slot, 1, _c), params, 0.6);
+  return flyTo(ship, sim, ringPlace(ship, s, sim, ai.slot, 1, _c), params, 0.6);
 }
 
 /**
- * A run through the player (a needlefin's, a veilwing's rake): boosting at them until within RUN_NEAR and past them
- * (`ai.past`), then straight on. It steers its path, not its nose, onto them: at a run's speed the path lags the
- * nose, so the nose leads the path past them by the drift. It steers round the obstacles `also` names too.
+ * A run through its prey (see quarry: a needlefin's, a veilwing's rake): boosting at it until within RUN_NEAR and past
+ * it (`ai.past`), then straight on. It steers its path, not its nose, onto it: at a run's speed the path lags the
+ * nose, so the nose leads the path past it by the drift. It steers round the obstacles `also` names too.
  */
 function runAt(ship, sim, also = NO_OBSTACLES) {
   const ai = ship.ai, f = ship.flight;
-  _a.copy(target(sim).position).sub(f.position);
+  _a.copy(quarry(ship, sim).position).sub(f.position);
   if (!ai.past && _a.length() < RUN_NEAR && _a.dot(f.velocity) < 0) ai.past = true;
   const dir = ai.past ? _b.copy(f.velocity).normalize() : _a.normalize().multiplyScalar(2).sub(_b.copy(f.velocity).normalize()).normalize();
   return { ...steer(ship, sim, dir, 0.3, also), throttle: 1, boost: true, fire: false };
 }
 
 /**
- * A veilwing glides (veiled, unless something showed it: see the world) to the player's rear quarter for VEIL_EVERY,
- * shows itself for VEIL_TELL turning on them, then rakes across them (see runAt) for RAKE_TIME and glides again,
- * shown for VEIL_AFTER.
+ * A veilwing glides (veiled, unless something showed it: see the world) to its prey's rear quarter (see quarry) for
+ * VEIL_EVERY, shows itself for VEIL_TELL turning on it, then rakes across it (see runAt) for RAKE_TIME and glides
+ * again, shown for VEIL_AFTER. With no prey it glides to the start point, where every ship with none rests.
  */
 function veilwing(ship, sim, dt) {
   const ai = ship.ai;
@@ -2051,9 +2074,11 @@ function veilwing(ship, sim, dt) {
   }
   if (ai.mode === 'rake') return runAt(ship, sim);
   if (ai.mode === 'tell') return seek(ship, sim, 0.3);
-  // Round the player to its place, not through them: toward the point VEIL_REAR out halfway between where it is and
-  // where its place is (round their side when its place is straight across).
-  const q = sim.player.flight.quaternion, at = target(sim).position;
+  // Round its prey to its place, not through it: toward the point VEIL_REAR out halfway between where it is and where
+  // its place is (round its side when its place is straight across).
+  const prey = preyShip(ship, sim);
+  if (!prey) return flyTo(ship, sim, quarry(ship, sim).position, ROLE_STATS.veilwing.flight);
+  const q = prey.flight.quaternion, at = quarry(ship, sim).position;
   rightOf(q, _b).multiplyScalar(ai.side);
   _c.copy(forwardOf(q, _a)).multiplyScalar(-VEIL_REAR).addScaledVector(_b, VEIL_SIDE).normalize(); // its place
   _a.copy(ship.flight.position).sub(at);
@@ -2179,7 +2204,7 @@ function pointdef(ship, sim, dt) {
 /** Fresh per-ship AI state for a role. */
 export function createAiState(role, rng) {
   const ai = roleState(role, rng);
-  if (QUARRY_ROLES.includes(role) || PREY_ROLES.includes(role)) Object.assign(ai, { quarry: null, quarryT: 0 }); // see stepQuarry (a fenced creature's stays null)
+  if (QUARRY_ROLES.includes(role) || (PREY_ROLES.includes(role) && role !== 'needlefin')) Object.assign(ai, { quarry: null, quarryT: 0 }); // see stepQuarry (a fenced creature's stays null; a fin's is its shoal's)
   if (ROLE_STATS[role].well?.drift) ai.hoard = []; // an intake's carrier: the drops it has taken (see the world's stepIntakes)
   return ai;
 }
@@ -2236,7 +2261,7 @@ function roleState(role, rng) {
   if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1), want: new Vector3(0, 0, -1) };
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: Infinity }; // turning along `track` to `target`, on it since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4) };
-  if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0, offset: new Vector3() };
+  if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0 };
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
   if (role === 'spore') return { life: SPORE_LIFE };
   if (role === 'mimic') return { mode: 'dormant', timer: MIMIC_SLEEP, axis: randomUnit(rng, new Vector3()) };

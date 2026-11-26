@@ -280,3 +280,60 @@ Built ahead of PRs 1 to 6, on sides PR 2 alone. Numbers as above unless named he
   (`CREATURE_STEP`, `CREATURE_TOP` in `run.js`), which changes every late sector's waves, is pinned by the curve's
   own design and tests, and sits in the wave planning sides PR 3 is changing in parallel. Every other band holds
   unchanged. In docs/backlog.md.
+
+## Built: PR 8 (§7 for the leech, the needlefin and the veilwing)
+
+Built ahead of PRs 1 to 6, on sides PR 2 and PR 7. Numbers as above unless named here. With this PR all seven
+existing creatures hunt (`PREY_ROLES`), so `comesForYou`'s "a creature that does not hunt yet" no longer exists:
+only fenced creatures (a boss's brood or shoal, a hive's or egg sac's spores) and the non-creature roles stay on you.
+
+- **The roster.** `PREY_ROLES` gains `leech`, `needlefin` and `veilwing`. `preyShip(ship, sim)` (`ai.js`) is the ship a
+  creature is on (its side quarry, else you while it may come for you, else null); the world's private `preyOf` moved
+  there, so the AI and the world read one rule.
+- *(My call, from the harness)* **How strongly a hunter prefers you: `PREY_YOU` = 0.1**, its own number beside the
+  raiders' `QUARRY_YOU` (0.6). A hunting creature counts your distance at a tenth: it takes a rival only when that
+  rival is ten times nearer to it than you are. With the three joining at 0.6, sector 12's "mix earns its place"
+  measured −0.5% (band 2.5%) and the Compact-vs-Hegemony and refractor gunned floors 0.86× (band 0.9×). At 0.1 every
+  band holds: the mix shift 2.95% (PR 7: 2.96%), the refractor's gunned floor 0.902× (PR 7: 0.910×), Compact vs
+  Hegemony 0.90×. No band was loosened. It applies to all seven hunters, so PR 7's four now prefer you more too. The
+  feel: in a fight around you the creatures are on you, as before §7; they turn on rivals across the field, at
+  borders, or when you are far off. Territory (sides PR 3) re-measures the mix band, and may let this ease.
+- **A shoal hunts as one** (`ai.js`): its quarry lives on the shoal (`createShoal`), picked by whichever fin flies
+  first each step from where it is, so the ring, the ball and the run all close on one prey; a fin has no quarry of
+  its own. A fenced (ovarch) shoal's stays null, so it runs through you as before.
+- **Latching, the general piece** (`src/sim/latch.js`, for the rider PR to reuse): a ship riding a spot on any host's
+  hull carries `latch: { host, offset }` (null when free; every ship is built with it). `attach` (the spot drawn on
+  the host's upper rear hull, scaled to the host's radius, from the world's rng as before), `ridersOn`, `hostsOf`,
+  `pinLatched` (pinned after every ship has flown) and `detach` (flung clear of both hulls on the host's velocity).
+  The world holds any latched ship in place (`anchored`), and **a latched ship's quarry is its host** (`stepQuarry`),
+  re-picked as it comes off. The rider adds its own stages over the same latch.
+- **The leech** latches onto its prey (you, a wingman, a raider, the freighter): at most `LEECH_MAX` (3) on one host
+  *(my call: the cap was on you; it is now per host)*, waiting off its prey when that host is full. It drains its
+  host through `drain(ship, amount, source)`: on you as before (a hit with no flash every step), on any other ship
+  through `hurt` with the leech as the source (so a wingman knows what is on it) and no hit point (no spark). It comes
+  off when its host boosts `SHAKE_TIME`, when it is stunned (your EMP), when a flare of yours meets it, or when its
+  host dies; a rival it bleeds to death pays nothing.
+  - *(My call)* **A ridden host shakes it off.** An NPC host does not know to boost, and a wingman turned on the leech
+    on its own back (it cannot shoot there). So a ship with a rider boosts, as you would (world step: its controls'
+    `boost` set while ridden), unless stunned; a role with no boost cannot, and must have it shot off. A ridden
+    wingman (endless boost) throws a leech in half a second; a raider while its boost lasts.
+  - `leechLatch` and `leechShed` say whether the host is you (`you`): the HUD's "LEECH · BOOST TO SHAKE IT OFF" and
+    the latch and shed sounds play only for yours. The show pilot boosts only for a leech on its own ship.
+- **The needlefin:** a running fin nips its shoal's prey once a run, through `hurt` with the fin as the source. The
+  ring circles, and the run streams through, its prey.
+- **The veilwing** glides to its prey's rear quarter (by its prey's heading), tells, rakes its prey's hull once a pass
+  through `hurt` with itself as the source, and shoves it (as it shoved you). With no prey it rests at the start
+  point. *(My call)* **It shows itself within `VEIL_NEAR` of its prey**, where before it was of you: a veilwing
+  stalking a raider passes you veiled. Hidden, no raider takes it as a quarry (as before), so its prey never sees it
+  coming until it is near.
+- *(My call)* **Your flares meet only what threatens your side.** A leech, a spore or a running needlefin is a flare's
+  threat only while what it is on is you, a wingman or the freighter; a leech on a raider is not, and a flare with
+  nothing coming still strikes the nearest enemy as before.
+- **Flying for the Bloom** (the player's side set to `'bloom'` in the sim, and the wing's too, as the Bloom has no
+  refit or paint yet) none of the three takes you or your wing: no latch, no nip, no rake. An ovarch's fenced shoal
+  still comes for you.
+- **Tests.** PR 7's rival tests assumed `QUARRY_YOU`'s geometry (a rival a little nearer than you); with `PREY_YOU`
+  they hold you at one edge of the arena and the rival across it (tests/creaturehunt.test.js `across`).
+- **The jelly's `AREA` ruling stays an upper bound.** A sim measurement of its ring's hits on you with raiders about
+  needs a representative fight (field geometry, your flying), which is not cheap and would be a model of its own; it
+  is not made here. See docs/backlog.md for what the bands read with the jelly split at `PREY_YOU`.
