@@ -105,6 +105,16 @@ export const ROLE_STATS = {
     class: 'light', hull: 35, shield: 15, fireInterval: Infinity, wave: PULSE_DRONE_WAVE, pulse: Object.freeze({ every: 3.5, tell: 0.8 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 90, minSpeed: 10, accel: 55, pitchRate: 2, yawRate: 2, rollRate: 2.5, alignRate: 2.5 }, // it keeps up with a cruising ship, not a boosting one
   },
+  // A scavenger: a small machine that hunts drops and small wreckage (see scavenger). Its intake (a small well at its
+  // maw, see wells.js and the world's stepIntakes) nudges the player and drags into its maw what lies within its cone:
+  // drops into its hoard, at most `hold`, and rocks and hulks no bigger than `most`, chewed up. Its shrapnel `spew`
+  // (see the world's spew) comes every SCAVENGER_SPEW, more for what it has chewed. Its death spills its hoard.
+  scavenger: {
+    class: 'armoured', hull: 90, shield: 0, fireInterval: Infinity,
+    well: Object.freeze({ strength: 6, core: 20, reach: 220, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (60 * Math.PI) / 180, drift: 60, bite: 8, most: 6, hold: 6 }),
+    spew: Object.freeze({ reach: 260, cone: (45 * Math.PI) / 180, count: 4, chew: 2, most: 8, fan: (6 * Math.PI) / 180, speed: 300, damage: 6, life: 1.2 }),
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 0, accel: 40, pitchRate: 1.5, yawRate: 1.4, rollRate: 2, alignRate: 2 }, // a cruising ship outflies it to a drop
+  },
   // A saw ring: a part that turns at its own `spin` (radians a second) on its mount, never breaks (a hit passes `relay` of
   // it to its host), is never a target, and hurts a player who touches it by `contact`; stunned (jammed), it stops. In
   // a host's phase with a `blade` clock it throws a returning `blade` (see the world's throwBlade) at a player within
@@ -358,6 +368,9 @@ const ESCORT_RANGE = 600;      // …escorts a ward this close…
 const SCREEN_AHEAD = 30;       // …holding station this far past its hull toward the player…
 const SCREEN_SIDE = 40;        // …and this far aside, off the line the player aims down at its ward…
 const DRONE_STAND = 90;        // …and alone stands this far off the player
+export const SCAVENGE_RANGE = 600; // a scavenger hunts a drop or a small hulk this close…
+export const SCAVENGER_STAND = 250; // …with none, stands this far off the player…
+export const SCAVENGER_SPEW = 4;  // …and spits every this many seconds of seeing them in its spit's reach and cone
 const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
@@ -1514,6 +1527,37 @@ function pulsedrone(ship, sim, dt) {
 }
 
 /**
+ * What a scavenger hunts: the nearest live drop (while its hoard has room under its intake's `hold`) or wreck hulk no
+ * bigger than its intake's `most`, within SCAVENGE_RANGE of it; null with none. Draws nothing.
+ */
+function preyOf(ship, sim) {
+  const { most, hold } = ROLE_STATS[ship.role].well, pos = ship.flight.position;
+  let prey = null, best = SCAVENGE_RANGE;
+  const nearer = (o) => {
+    const d = o.pos.distanceTo(pos);
+    if (d <= best) [prey, best] = [o, d];
+  };
+  if (ship.ai.hoard.length < hold) for (const p of sim.pickups) if (p.alive) nearer(p);
+  for (const h of sim.wreckHulks) if (h.alive && h.radius <= most) nearer(h);
+  return prey;
+}
+
+/**
+ * A scavenger flies for its prey (preyOf) nose first, slowing as it nears, and hangs over it until its intake has it
+ * (see the world's stepIntakes); with none, it hangs SCAVENGER_STAND off the player, its nose on them. It spits its
+ * role's spew (`act: 'spew'`) every SCAVENGER_SPEW of seeing the player within the spit's reach and cone off its maw.
+ */
+function scavenger(ship, sim, dt) {
+  const ai = ship.ai, stats = ROLE_STATS.scavenger, prey = preyOf(ship, sim);
+  const c = prey ? closeOn(ship, sim, prey.pos, prey.vel, stats.flight, 0.5) : hangOff(ship, sim, SCAVENGER_STAND, stats.flight);
+  if (!visible(sim, ship) || !inFront(ship, target(sim).position, stats.spew)) return c;
+  ai.spew -= dt;
+  if (ai.spew > 0) return c;
+  ai.spew = SCAVENGER_SPEW;
+  return { ...c, act: 'spew' };
+}
+
+/**
  * A boss that hangs off the player `range` away (an ovarch, a prism), flying on `params`: beyond it, it closes, its
  * nose on them; inside it, it slows to a stop and turns its nose onto them at its turn rates.
  */
@@ -2003,6 +2047,7 @@ function roleState(role, rng) {
   if (role === 'saw') return { blade: BLADE_FIRST };
   if (role === 'pulser') return { pulse: ROLE_STATS.pulser.pulse.every };
   if (role === 'pulsedrone') return { pulse: ROLE_STATS.pulsedrone.pulse.every, ward: null };
+  if (role === 'scavenger') return { spew: SCAVENGER_SPEW, chewed: 0 }; // its spit's clock and what it has chewed (its hoard: see createAiState)
   if (role === 'maelstrom') return { fling: FLING_FIRST, seen: null, turn: new Vector3() };
   if (role === 'ovarch') {
     return {
@@ -2033,7 +2078,7 @@ function roleState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, pulsedrone, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, pulsedrone, scavenger, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,

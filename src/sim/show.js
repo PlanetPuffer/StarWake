@@ -35,6 +35,10 @@ const ESCORT_GAP = 25;         // a shield drone or a pulse drone stands this fa
  * drone a gunboat (it screens only ships it can keep up with, so never darts).
  */
 const ESCORTS = Object.freeze({ shielder: 'dart', pulsedrone: 'gunboat' });
+/** The drops staged past an encounter that hunts them (a scavenger), BAIT_GAP beyond it and BAIT_SPREAD apart. */
+const BAIT = Object.freeze({ scavenger: Object.freeze(['credits', 'hull', 'credits']) });
+const BAIT_GAP = 60;
+const BAIT_SPREAD = 30;
 
 /**
  * The weapons the show lends where an encounter answers only one the loadout may lack: point defense brings down
@@ -73,6 +77,7 @@ function stageGroup(sim, id, variant) {
   else group = sim.spawnGroup(id, at, Infinity, undefined, variant.look);
   const ward = ESCORTS[id];
   if (ward) sim.spawnGroup(ward, at.clone().add(new Vector3(0, 0, ESCORT_GAP)), Infinity, undefined, designLooks(ward)[0]);
+  (BAIT[id] ?? []).forEach((kind, k, all) => sim.addPickup(kind, at.clone().add(new Vector3((k - (all.length - 1) / 2) * BAIT_SPREAD, 0, -BAIT_GAP)), new Vector3()));
   if (variant.elite) {
     sim.makeElite(group[0]);
     sim.armKit(group[0], planKit(createRng(hashSeed('encounter show', id, variant.key)).fork('kit'), id));

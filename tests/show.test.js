@@ -42,6 +42,7 @@ function play(show, seconds, each = () => {}) {
 const ACTS = new Set([
   'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid', 'acidStream',
   'leechLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
+  'chew', 'spew',
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
 /** The encounter's own ships among the staged: those of its role, and a boss's parts (not a shield drone's darts). */
@@ -292,6 +293,21 @@ test('the pulse drone screens a gunboat, lent a stock seeker the way point defen
   const ev = play(lent, 30);
   assert.ok(ev.some((e) => e.type === 'shockRing'), 'it pulses');
   assert.ok(ev.some((e) => e.type === 'ordnanceHit' && e.targetId === null), 'and pops a seeker');
+});
+
+test('the scavenger is staged with drops lying past it, sucks them up before the stand-in reaches them, and spits', () => {
+  for (const variant of variantsOf('scavenger')) {
+    const show = stage('scavenger', variant);
+    const [e] = show.staged.ships;
+    assert.equal(e.role, 'scavenger');
+    const drops = show.sim.pickups.filter((p) => p.alive);
+    assert.equal(drops.length, 3, 'three drops staged');
+    assert.ok(drops.every((p) => p.pos.distanceTo(show.sim.player.flight.position) > e.flight.position.distanceTo(show.sim.player.flight.position)), 'past it');
+    const ev = play(show, 15);
+    assert.equal(e.ai.hoard.length, 3, `${variant.key}: it took them all`);
+    assert.equal(ev.filter((v) => v.type === 'pickup').length, 0, 'the stand-in gathered none');
+    assert.ok(ev.some((v) => v.type === 'spew' && v.id === e.id), 'and it spits');
+  }
 });
 
 test('a show takes its ship, loadout and tuning by value, and its sim floors the stand-in and the encounter', () => {

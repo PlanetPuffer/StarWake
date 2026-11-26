@@ -13,7 +13,7 @@ import { planThrusters } from './thrusters.js';
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
-  pulsedrone: [2.4, 3], // the small machines: an escort smaller than a strafer, bigger than a shield drone
+  pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler
   // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
   // at, so they read as capital ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
@@ -2361,6 +2361,39 @@ function pulseDroneDesign(r) {
 }
 
 /**
+ * A scavenger, facing -Z: a squat armoured hauler behind a wide intake mouth, its maw glowing deep inside (the plan's
+ * `maw`, just before the mouth: where its intake pulls to and its spit leaves). A grille is a square mouth barred
+ * across in dark steel; a scoop is a round funnel flared forward on a dark lip. Armour plates on its flanks, a hump
+ * over its back, a lit eye over its mouth and two engines astern.
+ */
+function scavengerDesign(r) {
+  const scoop = r.chance(0.5);
+  const W = r.range(2.7, 3.1), H = r.range(1.6, 1.9), L = 3.4, front = 0.3 - L / 2;
+  const parts = [
+    part('hull', 'chamfer', [W, H, L], [0, 0, 0.3], { taper: [0.85, 0.85] }),
+    part('armour', 'chamfer', [0.3, H * 0.8, L * 0.7], [W / 2 + 0.05, -0.05, 0.4], { mirror: true, material: 'accent' }),
+    part('hump', 'chamfer', [W * 0.6, 0.5, L * 0.55], [0, H / 2 + 0.2, 0.6], { material: 'dark' }),
+    eye(0.6, [0, H / 2 - 0.15, front - 0.03]),
+  ];
+  if (scoop) {
+    parts.push(
+      part('scoop', 'cone', [W * 0.95, W * 0.95, 1.0], [0, -0.1, front - 0.45], { rot: [0, Math.PI, 0], material: 'accent' }),
+      part('lip', 'ring', [W * 0.95, W * 0.95, 0.18], [0, -0.1, front - 0.9], { material: 'dark' }),
+      part('maw', 'disc', [W * 0.5, W * 0.5, 0.01], [0, -0.1, front - 0.02], { rot: [0, Math.PI, 0], material: 'heat' }),
+    );
+  } else {
+    parts.push(
+      part('maw', 'disc', [W * 0.8, H * 0.6, 0.01], [0, -0.1, front - 0.02], { rot: [0, Math.PI, 0], material: 'heat' }),
+      part('lip', 'chamfer', [W * 0.95, 0.25, 0.5], [0, H * 0.35, front - 0.15], { material: 'dark' }),
+      part('lip', 'chamfer', [W * 0.95, 0.25, 0.5], [0, -H * 0.45, front - 0.15], { material: 'dark' }),
+    );
+    for (const y of [-0.3, 0, 0.3]) parts.push(part('grate', 'box', [W * 0.78, 0.1, 0.12], [0, y * H - 0.1, front - 0.1], { material: 'dark' }));
+  }
+  const engines = pair(...nacelle(parts, [W * 0.3, 0, 0.3 + L / 2 + 0.3], 0.35, 0.7, { material: 'dark' }));
+  return { design: scoop ? 'scoop' : 'grille', parts, engines, guns: [], maw: [0, -0.1, front - (scoop ? 0.6 : 0.3)] };
+}
+
+/**
  * A saw ring, its axis (+Y) along its mount's normal: a dark steel disc ringed by an accent rim and teeth, round a
  * glowing hub (the world turns it on its mount; see the saw's role). A ripper's teeth are long and pointed on a thin
  * disc; a grinder's are short and blunt, its disc thick and ribbed across both faces. Its hit shape is two squares
@@ -2413,7 +2446,7 @@ const DESIGNS = {
   strafer: [bladeStrafer, twinBoomStrafer, ringWingStrafer],
   rammer: [spikeBallRammer, wedgeRammer],
   sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
-  pulsedrone: [pulseDroneDesign],
+  pulsedrone: [pulseDroneDesign], scavenger: [scavengerDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
   leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign],

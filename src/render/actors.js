@@ -65,6 +65,16 @@ export function emitterGlow(ship, t) {
   return g > 0 ? 0.3 + 0.7 * g * (0.75 + 0.25 * Math.sin(t * 34)) : 0.2;
 }
 
+const HOARD_SWELL = 0.15; // a scavenger with a full hoard is drawn this much bigger…
+const CHEW_HEAT = 0.12;   // …and its maw burns this much hotter for each thing chewed toward its next spit, up to…
+const CHEW_TOP = 4;       // …this many
+
+/** How big a scavenger is drawn: it fattens with its hoard, up to HOARD_SWELL more at its intake's `hold`. */
+export const hoardSwell = (ship) => 1 + (HOARD_SWELL * ship.ai.hoard.length) / ROLE_STATS[ship.role].well.hold;
+
+/** How hot a scavenger's maw burns at time `t`: a low flicker, hotter for what it has chewed toward its next spit. */
+export const mawHeat = (ship, t) => 0.35 + CHEW_HEAT * Math.min(CHEW_TOP, ship.ai.chewed) + 0.06 * Math.sin(t * 7);
+
 /**
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
  * offset per ship so they do not beat together.
@@ -133,6 +143,10 @@ const LOOKS = {
   },
   pulser: (ship, mesh, t) => mesh.userData.setGlow(emitterGlow(ship, t)),
   pulsedrone: (ship, mesh, t) => mesh.userData.setGlow(emitterGlow(ship, t)),
+  scavenger(ship, mesh, t) { // its maw burns hotter for what it has chewed, and it fattens with its hoard
+    mesh.scale.setScalar(hoardSwell(ship));
+    mesh.userData.setHeat(mawHeat(ship, t));
+  },
   saw(ship, mesh, t) { // its hub glows as it spins; stopped (jammed), it goes dark
     mesh.userData.setGlow(ship.stun > 0 ? 0.05 : 0.55 + 0.15 * Math.sin(t * 9));
   },

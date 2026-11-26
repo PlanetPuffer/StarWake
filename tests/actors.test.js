@@ -9,7 +9,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { createActors, emitterGlow } = await import('../src/render/actors.js');
+const { createActors, emitterGlow, hoardSwell, mawHeat } = await import('../src/render/actors.js');
 const { arena, controls, DT } = await import('./simkit.js');
 
 const camera = new THREE.PerspectiveCamera(70, 1.5, 0.5, 20000);
@@ -294,4 +294,24 @@ test("a shockwave emitter's glow, from its role's own pulse: a shock machine's a
     assert.equal(emitterGlow({ role, ai: { pulse: 0 }, stun: 2 }, 0), 0.2, `${role}: dim while stunned, its clock stopped`);
   }
   assert.ok(emitterGlow({ role: 'pulsedrone', ai: { pulse: 0.8 } }, 0) === 0.2 && emitterGlow({ role: 'pulser', ai: { pulse: 0.8 } }, 0) > 0.2, 'each by its own tell');
+});
+
+test('a scavenger fattens with its hoard, up to its hold, and its maw burns hotter for what it has chewed', async () => {
+  const { ROLE_STATS } = await import('../src/sim/ai.js');
+  const hold = ROLE_STATS.scavenger.well.hold;
+  const ship = (taken, chewed) => ({ role: 'scavenger', ai: { hoard: Array.from({ length: taken }, () => ({ kind: 'credits' })), chewed } });
+  assert.equal(hoardSwell(ship(0, 0)), 1, 'empty: its own size');
+  assert.ok(hoardSwell(ship(hold, 0)) > 1.1 && hoardSwell(ship(hold, 0)) <= 1.2, 'full: a little fatter');
+  assert.ok(hoardSwell(ship(2, 0)) < hoardSwell(ship(4, 0)));
+  assert.ok(mawHeat(ship(0, 3), 0) > mawHeat(ship(0, 0), 0), 'hotter for what it chewed');
+  assert.equal(mawHeat(ship(0, 40), 0), mawHeat(ship(0, 4), 0), 'up to a cap');
+
+  const sim = arena();
+  const actors = createActors(sim, new THREE.Group());
+  const e = sim.spawnEnemy('scavenger', new THREE.Vector3(0, 0, -200));
+  for (let k = 0; k < hold; k++) e.ai.hoard.push({ kind: 'credits', item: null, salvage: false });
+  step(sim, actors);
+  frame(actors, 1);
+  assert.ok(Math.abs(actors.meshOf(e).scale.x - hoardSwell(e)) < 1e-9, 'drawn at its swell');
+  actors.dispose();
 });
