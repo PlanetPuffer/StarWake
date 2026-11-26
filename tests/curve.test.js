@@ -12,13 +12,14 @@ import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, bossSoak, cost, groupCost, sectorWaves } from './curvekit.js';
+import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, bossSoak, cost, groupCost, pilot, sectorWaves } from './curvekit.js';
+import { SIDES, SIDE_IDS } from '../src/sim/sides.js';
 
 const LAST = 15;
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const model = sectors.map((s) => {
   const waves = sectorWaves(s), boss = bossSoak(s);
-  return { s, stock: cost(s, STOCK, { waves, boss }), maxed: cost(s, MAXED, { waves, boss }) };
+  return { s, waves, boss, stock: cost(s, STOCK, { waves, boss }), maxed: cost(s, MAXED, { waves, boss }) };
 });
 const at = (s) => model[s - 1];
 const ref = at(REFERENCE_SECTOR).stock;
@@ -129,3 +130,24 @@ test("the gun tracks leave the curve standing: sector 12 costs a Wayfarer maxed 
   assert.ok(GUNNED.dps > MAXED.dps, 'the gun tracks add damage per second');
   assert.ok(x(gunned.attrition, ref.attrition) >= 1, `sector 12: attrition ${x(gunned.attrition, ref.attrition).toFixed(2)}× the reference`);
 });
+
+// The sides design: every band holds for both playable sides, each pilot flying in its side's refit, measured
+// against the curve's own reference (a stock Wayfarer with no side), so a refit can neither carry nor sink the curve.
+for (const side of SIDE_IDS) {
+  test(`the bands hold flying for the ${SIDES[side].short}: its refit against the unaligned reference`, (t) => {
+    const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+    const of = sectors.map((s) => ({ stock: cost(s, stock, { waves: at(s).waves, boss: at(s).boss }), maxed: cost(s, maxed, { waves: at(s).waves, boss: at(s).boss }) }));
+    const on = (s) => of[s - 1];
+    t.diagnostic(`${side}: stock dps ×${(stock.dps / STOCK.dps).toFixed(3)}, effective hull ×${(stock.hull / STOCK.hull).toFixed(3)}; sector 12 maxed attrition ${x(on(12).maxed.attrition, ref.attrition).toFixed(2)}×`);
+    for (let s = 1; s <= LAST; s++) {
+      const [attr, kill] = s <= 12 ? [1.5, 1.8] : [2, 2.1];
+      assert.ok(x(on(s).maxed.attrition, ref.attrition) <= attr, `sector ${s}: attrition ${x(on(s).maxed.attrition, ref.attrition).toFixed(2)}×`);
+      assert.ok(x(on(s).maxed.killTime, ref.killTime) <= kill, `sector ${s}: kill time ${x(on(s).maxed.killTime, ref.killTime).toFixed(2)}×`);
+    }
+    for (let s = 7; s <= LAST; s++) assert.ok(on(s).maxed.attrition / on(s - 1).maxed.attrition <= 1.08, `sector ${s}: a wall`);
+    assert.ok(on(12).maxed.attrition > on(6).maxed.attrition, 'sector 12 is harder than sector 6');
+    assert.ok(x(on(8).stock.attrition, ref.attrition) >= 3, `upgrades matter: stock sector 8 at ${x(on(8).stock.attrition, ref.attrition).toFixed(2)}×`);
+    const g = cost(12, gunned, { waves: at(12).waves, boss: at(12).boss });
+    assert.ok(x(g.attrition, ref.attrition) >= 1, `the gun tracks leave the curve standing: ${x(g.attrition, ref.attrition).toFixed(2)}×`);
+  });
+}

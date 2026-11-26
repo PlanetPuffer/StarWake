@@ -306,10 +306,10 @@ test('the docked drone hides while the drone is out, and the overdrive fins glow
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
   globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
   const { buildShipMesh } = await import('../src/render/ships.js');
-  const { pickPalette } = await import('../src/gen/palettes.js');
+  const { wornPalette } = await import('../src/gen/palettes.js');
   const kit = { ...fullKit(), modules: [item('drone'), item('overdrive')] };
   const plan = planShip(createRng(6), 'wayfarer', null, kit);
-  const palette = { ...pickPalette(createRng(6), 'player'), finish: 'flesh' }; // flesh: no panel texture to paint
+  const palette = { ...wornPalette(createRng(6), null), finish: 'flesh' }; // flesh: no panel texture to paint
   const mesh = buildShipMesh(plan, palette);
   const drone = mesh.children.filter((m) => m.material?.name === 'droneHull' || m.material?.name === 'droneGlow');
   const heat = mesh.children.find((m) => m.material?.name === 'heat');
@@ -332,12 +332,12 @@ test("a radar's dish turns on its mast while its plinth stands still", async () 
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
   globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
   const { buildShipMesh } = await import('../src/render/ships.js');
-  const { pickPalette } = await import('../src/gen/palettes.js');
+  const { wornPalette } = await import('../src/gen/palettes.js');
   const plan = planShip(createRng(3), 'radar');
   assert.ok(plan.parts.some((p) => p.turns) && plan.parts.some((p) => !p.turns), 'nothing turns, or everything does');
   assert.ok(plan.parts.filter((p) => p.kind === 'base').every((p) => !p.turns), 'the plinth turns');
   assert.ok(plan.parts.filter((p) => p.kind === 'dish').every((p) => p.turns), 'the dish stands still');
-  const mesh = buildShipMesh(plan, { ...pickPalette(createRng(3), 'player'), finish: 'flesh' });
+  const mesh = buildShipMesh(plan, { ...wornPalette(createRng(3), null), finish: 'flesh' });
   const { Box3 } = await import('three');
   const standing = mesh.children.filter((m) => m.isMesh), turner = mesh.children.find((m) => m.isGroup);
   assert.deepEqual(standing.map((m) => m.material.name), ['dark'], 'the plinth and mast are not alone in standing');
@@ -356,9 +356,9 @@ test("an elite's mesh flashes its wingtip strobes in turn and pulses its rim; a 
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
   globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
   const { buildShipMesh, STROBE_EVERY, STROBE_ON } = await import('../src/render/ships.js');
-  const { pickPalette } = await import('../src/gen/palettes.js');
+  const { wornPalette } = await import('../src/gen/palettes.js');
   const plan = planShip(createRng(4), 'strafer');
-  const palette = { ...pickPalette(createRng(4), 'player'), finish: 'flesh', rim: 0x44ff88 };
+  const palette = { ...wornPalette(createRng(4), null), finish: 'flesh', rim: 0x44ff88 };
   const strobes = (m) => m.children.filter((c) => c.name === 'strobe');
   assert.equal(strobes(buildShipMesh(plan, palette)).length, 0, 'a plain ship has strobes');
   const mesh = buildShipMesh(plan, palette, { elite: true });

@@ -2,7 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SIDES, SIDE_IDS, STANDING_RANKS, standingRank } from '../src/sim/sides.js';
-import { chooseSide, mergeProgress, resetProgress, standingOf, startingProgress } from '../src/sim/progress.js';
+import { BASE_SHIP, SHIPS, chooseSide, mergeProgress, resetProgress, shipStats, standingOf, startingProgress } from '../src/sim/progress.js';
+import { Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
+import { ALLY_COLOR, wornPalette } from '../src/gen/palettes.js';
+import { createSim } from '../src/sim/world.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { DT, controls, dartAhead, high, inRun, run, settle, topOf } from './simkit.js';
 
 test('two playable sides, the Compact and the Hegemony, each named with how it fights and its refit', () => {
   assert.deepEqual(SIDE_IDS, ['compact', 'hegemony']);
@@ -86,4 +93,129 @@ test('switching keeps the standing of the side you left', () => {
   const switched = chooseSide(p, 'hegemony');
   assert.equal(standingOf(switched, 'compact'), 40);
   assert.equal(standingOf(switched, 'hegemony'), 0);
+});
+
+// ---- Refits ----
+
+const flying = (side, more = {}) => shipStats(mergeProgress({ side, ...more }, 0));
+const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
+
+test('with no side yet a ship flies unrefitted: every kind of damage at 1', () => {
+  const plain = flying(null);
+  assert.equal(plain.side, null);
+  assert.deepEqual(plain.kinds, { energy: 1, kinetic: 1, explosive: 1 });
+  assert.deepEqual({ ...plain, side: null }, { ...BASE_SHIP, seed: plain.seed });
+});
+
+test('the Compact refit: +15% shield, −10% hull, energy weapons +5% (tuned against the curve from −5% and +10%)', () => {
+  const plain = flying(null), c = flying('compact');
+  assert.equal(c.side, 'compact');
+  close(c.shield, plain.shield * 1.15, 'shield');
+  close(c.hull, plain.hull * 0.9, 'hull');
+  close(c.speed, plain.speed, 'speed');
+  assert.deepEqual(c.kinds, { energy: 1.05, kinetic: 1, explosive: 1 });
+});
+
+test('the Hegemony refit: +15% hull, −5% speed, kinetic and explosive weapons +10%', () => {
+  const plain = flying(null), h = flying('hegemony');
+  assert.equal(h.side, 'hegemony');
+  close(h.hull, plain.hull * 1.15, 'hull');
+  close(h.speed, plain.speed * 0.95, 'speed');
+  close(h.shield, plain.shield, 'shield');
+  assert.deepEqual(h.kinds, { energy: 1, kinetic: 1.1, explosive: 1.1 });
+});
+
+test('a refit stacks on every ship, its tracks and its perks (a Gunship with Ablative, on Plating 3)', () => {
+  const owned = { fleet: { wayfarer: {}, gunship: { tracks: { plating: 3 } } }, ship: 'gunship', mastery: { gunship: { points: 10, perks: ['a'] } } };
+  const plain = flying(null, owned), c = flying('compact', owned);
+  close(plain.shield, SHIPS.gunship.shield * (1 + 2 * 0.06) * 1.15, 'Ablative on plating 3, unaligned');
+  close(c.shield, plain.shield * 1.15, 'and the Compact refit on top');
+  close(c.hull, plain.hull * 0.9, 'hull');
+});
+
+/** What one player bolt of `damage` and `damageKind` does to a shieldless dart, flying ship `ship`, from `owner`. */
+function boltOnDart(ship, damageKind, owner = 'player') {
+  const sim = createSim({ seed: 5, environment: 'belt', tuning: TUNING_DEFAULTS, loadout: mergeLoadout({}), ship });
+  sim.invincible = true;
+  for (const a of sim.asteroids) a.pos.multiplyScalar(50);
+  sim.obstacleGrid.clear();
+  const e = dartAhead(sim, 400);
+  sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -600, 0), damage: 10, owner, life: 0.1, radius: 0.6, damageKind });
+  run(sim, DT * 2, () => controls(sim));
+  return e.dmg.hullMax - e.dmg.hull;
+}
+
+test("the refit's weapons lean multiplies the player's own damage of its kinds, on top of the matchup", () => {
+  // A dart is light: energy ×1.25, kinetic ×1, explosive ×0.75.
+  close(boltOnDart(flying(null), 'energy'), 12.5, 'unaligned energy');
+  close(boltOnDart(flying('compact'), 'energy'), 12.5 * 1.05, 'Compact energy');
+  close(boltOnDart(flying('compact'), 'kinetic'), 10, 'Compact kinetic');
+  close(boltOnDart(flying('hegemony'), 'energy'), 12.5, 'Hegemony energy');
+  close(boltOnDart(flying('hegemony'), 'kinetic'), 10 * 1.1, 'Hegemony kinetic');
+  close(boltOnDart(flying('hegemony'), 'explosive'), 7.5 * 1.1, 'Hegemony explosive');
+  close(boltOnDart(flying('hegemony'), null), 10, 'untyped damage gets no lean');
+});
+
+test("the wing's fire is not the flown ship's: no lean", () => {
+  close(boltOnDart(flying('compact'), 'energy', 'wing'), 12.5, 'a wingman bolt for the Compact');
+});
+
+test("a structure takes the player's lean too: a Hegemony missile on a silo", () => {
+  const strike = (ship) => {
+    const sim = inRun('rocky', 6, 1, { ship });
+    sim.invincible = true;
+    const hold = high(sim);
+    const silo = sim.structures.find((s) => s.kind === 'silo');
+    sim.ordnance.spawn({ kind: 'missile', pos: topOf(silo).add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: 40, life: 1, owner: 'player', damageKind: 'explosive' });
+    settle(sim, 20, hold);
+    return silo.hpMax - silo.hp;
+  };
+  close(strike(flying(null)), 60, 'unaligned: structure ×1.5');
+  close(strike(flying('hegemony')), 60 * 1.1, 'Hegemony');
+  close(strike(flying('compact')), 60, 'Compact');
+});
+
+// ---- Paint ----
+
+test("each side has its own worn paint, three of them, none of the other side's or the independents'", () => {
+  const bodies = (side) => Array.from({ length: 40 }, (_, seed) => wornPalette(createRng(seed), side).body);
+  const compact = new Set(bodies('compact')), hegemony = new Set(bodies('hegemony')), none = new Set(bodies(null));
+  for (const set of [compact, hegemony, none]) assert.equal(set.size, 3);
+  for (const b of compact) assert.ok(!hegemony.has(b) && !none.has(b), `compact ${b.toString(16)}`);
+  for (const b of hegemony) assert.ok(!none.has(b), `hegemony ${b.toString(16)}`);
+  for (const side of [...SIDE_IDS, null]) {
+    const p = wornPalette(createRng(1), side);
+    assert.equal(p.finish, 'worn');
+    for (const field of ['body', 'accent', 'patch', 'glow', 'dark']) assert.ok(Number.isInteger(p[field]), `${side} ${field}`);
+    assert.equal(p.rim, undefined, 'your own ship has no rim');
+  }
+});
+
+test("the Compact's paint is light (ivory) and the Hegemony's dark (graphite)", () => {
+  const luma = (hex) => 0.299 * (hex >> 16) + 0.587 * ((hex >> 8) & 0xff) + 0.114 * (hex & 0xff);
+  for (let seed = 0; seed < 12; seed++) {
+    assert.ok(luma(wornPalette(createRng(seed), 'compact').body) > 180, 'ivory');
+    assert.ok(luma(wornPalette(createRng(seed), 'hegemony').body) < 100, 'graphite');
+  }
+});
+
+test("a wingman's paint is yours for the same draw, its lights and rim the ally colour", () => {
+  for (const side of [...SIDE_IDS, null]) for (let seed = 1; seed <= 12; seed++) {
+    assert.deepEqual(wornPalette(createRng(seed), side, true), { ...wornPalette(createRng(seed), side), glow: ALLY_COLOR, rim: ALLY_COLOR });
+  }
+});
+
+test("your ship and your wingmen wear your side's paint in the sim", () => {
+  for (const side of SIDE_IDS) {
+    const sim = createSim({ seed: 5, environment: 'belt', ship: flying(side) });
+    sim.invincible = true;
+    const yours = new Set(Array.from({ length: 40 }, (_, seed) => wornPalette(createRng(seed), side).body));
+    assert.ok(yours.has(sim.player.palette.body), `${side}: your ship`);
+    const wing = sim.callWing({ elite: false });
+    assert.ok(wing.length > 0);
+    for (const w of wing) {
+      assert.ok(yours.has(w.palette.body), `${side}: a wingman`);
+      assert.deepEqual([w.palette.glow, w.palette.rim], [ALLY_COLOR, ALLY_COLOR]);
+    }
+  }
 });

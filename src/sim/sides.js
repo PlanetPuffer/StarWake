@@ -18,8 +18,11 @@ export const SIDES = Object.freeze({
     name: 'Meridian Compact', short: 'Compact',
     blurb: 'A federation of the core worlds, ruled by council: ivory hulls, azure stripes, a disciplined high-tech navy.',
     fights: 'Fights in formation and at range, behind heavy shields, with energy weapons.',
-    refitLine: '+15% shield, −5% hull; energy weapons +10%.',
-    refit: [['shield', 'mul', 1.15], ['hull', 'mul', 0.95], ['kinds.energy', 'mul', 1.1]],
+    refitLine: '+15% shield, −10% hull; energy weapons +5%.',
+    // The design's starting point was −5% hull and energy +10%: with the pulse blasters, a Wayfarer maxed with its
+    // guns maxed then made sector 12 cheaper than the curve's reference (tests/curve.test.js), so the hull cut was
+    // doubled and the energy lean halved.
+    refit: [['shield', 'mul', 1.15], ['hull', 'mul', 0.9], ['kinds.energy', 'mul', 1.05]],
   },
   hegemony: {
     name: 'Corvane Hegemony', short: 'Hegemony',

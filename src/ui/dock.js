@@ -244,7 +244,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChoosePerk, on
     const id = tab === 'shop' ? viewed : progress.ship;
     const ship = shipStats(progress, id);
     const loadout = id === progress.ship ? draft : armedLoadout(progress, loadouts[id] ?? null, id);
-    const key = JSON.stringify(['ship', ship.id, ship.seed, loadout]);
+    const key = JSON.stringify(['ship', ship.id, ship.seed, ship.side, loadout]); // the side is its paint
     if (key === shownKey) return;
     shownKey = key;
     look = playerLook(ship, loadout);

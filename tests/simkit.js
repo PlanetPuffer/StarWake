@@ -69,8 +69,9 @@ export function dartAhead(sim, ahead, side = 0) {
 // ---- Surfaces: a sector-`n` run's sim over `biome`, its structures and shots at them ----
 
 /** A sector-`n` run's sim on a `biome` surface, its boss the carrier (none flies over a surface). */
-export const inRun = (biome, n, seed = 1, { environment = 'belt', loadout } = {}) => createSim({
+export const inRun = (biome, n, seed = 1, { environment = 'belt', loadout, ship } = {}) => createSim({
   seed, environment, surface: { biome }, sector: { number: n, boss: 'carrier', hull: null, score: 0, slot: 0 }, ...(loadout ? { loadout: mergeLoadout(loadout) } : {}),
+  ...(ship ? { ship } : {}),
 });
 export const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const topOf = (s) => new Vector3(s.x, s.y + STRUCTURES[s.kind].height, s.z);

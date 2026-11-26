@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
-import { factionOf, pickPalette } from '../gen/palettes.js';
+import { factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { isEncounter } from './encounters.js';
@@ -1800,7 +1800,7 @@ export function createSim({
     const kit = spec.kit ?? null;
     const look = createRng(spec.look).fork('ship'); // the plan's draws, then the livery's, as playerLook's
     const plan = planShip(look, spec.ship, null, kit && kitLoadout(kit));
-    const palette = pickPalette(look, 'ally');
+    const palette = wornPalette(look, sim.ship.side, true); // your side's paint, the ally colour's lights and rim
     const shield = kit ? statsFor(kit.shield, kit.level) : null;
     const dmg = createDamageable({
       hull: WING_HULL * wingGrowth(sim.difficulty.hull) * (kit ? ELITE_WING_HULL : 1),
@@ -1941,7 +1941,7 @@ export function createSim({
       regenRate: FREIGHTER_REGEN * (twist === 'ion' ? ION_REGEN : 1),
     });
     const heading = lookRotation(position, position.clone().add(course), new Quaternion());
-    const f = makeShip('freighter', shipPlan, pickPalette(look, 'ally'), FREIGHTER_FLIGHT, dmg, position, heading);
+    const f = makeShip('freighter', shipPlan, wornPalette(look, sim.ship.side, true), FREIGHTER_FLIGHT, dmg, position, heading);
     f.flight.throttle = 1;
     f.flight.velocity.copy(course).multiplyScalar(FREIGHTER_FLIGHT.maxSpeed);
     Object.assign(f, {
@@ -2538,7 +2538,7 @@ export function createSim({
     const effect = effectOf((ship.dmg.shield > 0 ? mult.shield : mult.hull) * shelled); // by the layer the hit lands on first
     const warded = ship.wardedBy !== null;
     const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
-    const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) : 1; // the player is never breached
+    const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
     const r = applyDamage(ship.dmg, amount * (warded ? WARD_FACTOR : 1) * (armoured ? BOSS_ARMOR : 1) * shelled * boost, mult);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
     const of = ship.mount?.host;
@@ -2588,6 +2588,12 @@ export function createSim({
     const d = target.flight.position.distanceTo(player.flight.position);
     return d > FAR_SHOT ? far : d < NEAR_SHOT ? near : 1;
   }
+
+  /**
+   * What the player's own damage of `kind` is multiplied by for the side it flies for (its refit's lean, see sides.js):
+   * the flown ship's `kinds` entry, 1 for untyped damage. It rides with the matchup, so a hit reads as its matchup says.
+   */
+  const lean = (kind) => (kind ? sim.ship.kinds[kind] : 1);
 
   /** What damage to the player is multiplied by as it flies now (Fortress, Momentum): its brace while boosting or not. */
   const braced = () => (player.flight.boosting ? sim.ship.brace.boosting : sim.ship.brace.cruising);
@@ -4573,13 +4579,14 @@ export function createSim({
 
   /**
    * `amount` of damage of `kind` to rock `a` (or a piece of debris), which breaks at none left. A rock takes the raw
-   * amount; a derelict satellite meets the player's weapons as a structure does (the matchup table's structure class;
-   * their missiles and blasts reach it too, see collideOrdnance and burst). A hulk's or prop's sphere never breaks.
-   * Returns the hit's matchup effect, or null.
+   * amount; a derelict satellite meets the player's weapons as a structure does (the matchup table's structure class
+   * and the side's lean; their missiles and blasts reach it too, see collideOrdnance and burst). A hulk's or prop's
+   * sphere never breaks. Returns the hit's matchup effect, or null.
    */
   function hurtRock(a, amount, byPlayer, kind) {
-    const m = a.satellite && byPlayer && kind ? multiplier(kind, 'structure') : 1;
-    a.hp -= amount * m;
+    const typed = a.satellite && byPlayer && kind;
+    const m = typed ? multiplier(kind, 'structure') : 1;
+    a.hp -= amount * m * (typed ? lean(kind) : 1);
     if (a.hp <= 0) crumble(a, byPlayer);
     return m === 1 ? null : effectOf(m);
   }
@@ -4591,14 +4598,15 @@ export function createSim({
   }
 
   /**
-   * A structure loses `amount` of damage of `kind` at its class's entry, times its breach (cover never loses any), never
-   * past its floor (a share of its hp, 0 unless the show sets one), and goes down at none left. Only the player hurts
-   * structures. Returns how the hit reads (see matchups.js): null for cover, a fallen structure or a plain hit.
+   * A structure loses `amount` of damage of `kind` at its class's entry, times the side's lean and its breach (cover
+   * never loses any), never past its floor (a share of its hp, 0 unless the show sets one), and goes down at none
+   * left. Only the player hurts structures. Returns how the hit reads (see matchups.js): null for cover, a fallen
+   * structure or a plain hit.
    */
   function hurtStructure(s, amount, kind = null) {
     if (!s.alive || s.hp === Infinity) return null;
     const m = multiplier(kind, structureClass(s.kind));
-    s.hp = Math.max(s.floor * s.hpMax, s.hp - amount * m * breachFactor(s.breach));
+    s.hp = Math.max(s.floor * s.hpMax, s.hp - amount * m * lean(kind) * breachFactor(s.breach));
     for (const e of s.spheres) e.hp = s.hp;
     if (s.hp === 0) structureDown(s);
     return effectOf(m);

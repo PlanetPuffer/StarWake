@@ -8,7 +8,7 @@
 import { CONSUMABLE_IDS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites } from './encounters.js';
-import { SIDE_IDS } from './sides.js';
+import { SIDES, SIDE_IDS } from './sides.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 
@@ -524,6 +524,8 @@ export function armedLoadout(progress, loadout, ship = progress.ship) {
  * - `modules` `repair` (hull mended), `drone` (`damage`, `rate`), `spare` (once a sector a module skips its
  *   cooldown) and `steady` (shield regen while a module runs); `cloak` `vanish` (cloaking drops missile locks) and
  *   `boost` (boost top speed while cloaked).
+ * Last, the side you fly for (`side`, null before you choose one) refits it (see sides.js), through these and
+ * `kinds`: what the player's own damage of each kind is multiplied by (see world.js), 1 for each unless a refit says.
  */
 export function shipStats(progress, id = progress.ship) {
   const s = SHIPS[id];
@@ -535,7 +537,7 @@ export function shipStats(progress, id = progress.ship) {
   const reach = trait('longreach')?.reach ?? 1;
   const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster');
   const record = {
-    id, seed: progress.shipSeed,
+    id, seed: progress.shipSeed, side: progress.side,
     speed: s.speed * lift('engines'), turn: s.turn * lift('engines'), boost: s.boost * lift('boost'), boostSpeed: lift('afterburner'),
     boostRefill: 1,
     hull: s.hull * lift('hull'), shield: s.shield * lift('plating'), shieldDelay: 0,
@@ -560,8 +562,10 @@ export function shipStats(progress, id = progress.ship) {
     slipstream: 0,
     warpRepair: trait('patchwork')?.repair ?? WARP_REPAIR,
     carry: quartermaster ? { kinds: quartermaster.kinds, each: quartermaster.each } : CARRY,
+    kinds: { energy: 1, kinetic: 1, explosive: 1 },
   };
   for (const p of chosenPerks(progress, id)) for (const edit of [...p.gain, ...p.cost]) applyEdit(record, edit);
+  if (progress.side) for (const edit of SIDES[progress.side].refit) applyEdit(record, edit);
   return record;
 }
 
