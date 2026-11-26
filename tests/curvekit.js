@@ -2,17 +2,20 @@
 // the threat of the field they keep full, and what a sector costs a stock or a maxed Wayfarer. It reads the real
 // planWaves, difficulty, ROLE_STATS, bossParts and ITEMS; the threat table below is the model's own, worked out from
 // each role's numbers as the sim exports them. See the spec, docs/superpowers/specs/2026-11-24-difficulty-curve-design.md, "The harness".
+// With sides (docs/superpowers/specs/2026-11-26-sides-design.md, §2) a sector's raiders fly for one side: its lean on
+// their toughness, its kind of fire on the pilot's layers, and the Bloom's creatures drawing the quarry roles off you.
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RAKE_TIME, REARM_TIME, ROLE_STATS, RUN_UP,
   SCAVENGER_SPEW, SHELL_EVERY, SHELL_OPEN, SHELL_TELL, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL, SNIPER_REST, SPORE_LIFE, STRAFER_BURST_TIME,
-  STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL,
+  STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, QUARRY_ROLES, QUARRY_YOU,
 } from '../src/sim/ai.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
-import { classOf, kindOf, multiplier } from '../src/sim/matchups.js';
+import { kindOf, multiplier } from '../src/sim/matchups.js';
+import { classFor, fireKind, leanRole } from '../src/sim/sides.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
 import { shipStats } from '../src/sim/progress.js';
@@ -25,6 +28,11 @@ import {
 
 /** The sector a stock Wayfarer finds fair today: every band is a multiple of its numbers there. */
 export const REFERENCE_SECTOR = 3;
+/**
+ * The side the curve's own raiders fly for: the rogues, who build every role as its stats say (no lean), so the
+ * reference is the roles' own numbers. A sector's real raiders are a rival human side (see sides.js rivalSide).
+ */
+export const REFERENCE_RAIDERS = 'rogue';
 /** Seeds averaged per sector and environment. */
 export const SEEDS = 120;
 /** A sector planned with no mix shift (see run.js mixShift): the creatures' shares and the elites' odds as they were. */
@@ -65,6 +73,12 @@ export const THREAT = Object.freeze({
   mimic: at(BITE_DAMAGE, MIMIC_GAP + LUNGE_TIME, 'contact'),                    // a bite a lunge
 });
 
+/** The roles whose damage is their body's (a bite, a nip, a rake, a pop, a grind, a drain): untyped, whoever's they are. */
+const CONTACT = new Set(['leech', 'spore', 'needlefin', 'veilwing', 'mimic', 'buzzsaw']);
+
+/** The kind of damage `role`'s threat deals flying for `side` (see sides.js fireKind): null for contact. */
+export const threatKind = (role, side) => (CONTACT.has(role) ? null : fireKind(side, role));
+
 /**
  * The side gear's model (the sides design, §6). A ramped primary (see guns.js stepPrimary) is taken at its average
  * over the fire it is held for, from cold: the mass driver's spin over a wave (it keeps spinning from ship to ship),
@@ -88,7 +102,9 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  * `primary` (the curve's own: the pulse blasters), `shield` (the standard) and `secondary` (the seeker): its primary's
  * damage kind and damage per second through its gun and its side's lean (a ramped one's full, with `ramp`: its `fill`
  * time, its damage per second `open` from cold, and whether it is `held` a ship or a wave; see armedCost), its
- * effective hull (hull plus shield), and what the gear adds that cost leaves out: `extra`, damage per second of another
+ * effective hull (hull plus shield), `against(kind)`, its effective hull against damage of `kind` (each layer over that
+ * kind's multiplier on it, the shield's and its side's class's; untyped for an unaligned pilot, as in the sim), and
+ * what the gear adds that cost leaves out: `extra`, damage per second of another
  * kind (`{ kind, dps }`: the secondary's over the seeker's), and `refract` with `shieldShare` (see armedCost).
  */
 export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker' } = {}) {
@@ -102,13 +118,14 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
   };
   const fill = gun.stats.focusTime ?? gun.stats.spinUp;
   const sh = shieldFor({ id: shield, level }, TUNING_DEFAULTS), capacity = sh.capacity * ship.shield;
-  const hull = TUNING_DEFAULTS.playerHull * ship.hull + capacity;
+  const bare = TUNING_DEFAULTS.playerHull * ship.hull, hull = bare + capacity, cls = classFor(side);
+  const against = (k) => (k && cls ? capacity / multiplier(k, 'shield') + bare / multiplier(k, cls) : hull);
   const sustained = (id) => {
     const st = secondaryStats(id, level, ship);
     return ((st.damage * CATCHES[id]) / st.recharge) * ship.kinds[kindOf(id)];
   };
   return {
-    kind, dps: dpsAt(fill === undefined ? 0 : 1), hull,
+    kind, dps: dpsAt(fill === undefined ? 0 : 1), hull, against,
     ramp: fill === undefined ? null : { fill, open: dpsAt(0), held: gun.stats.focusTime !== undefined ? 'ship' : 'wave' },
     extra: { kind: kindOf(secondary), dps: sustained(secondary) - sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
@@ -122,8 +139,10 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
  * - its extra damage, and a refractor's return (the bolts of the field as full as cost has it), as damage per second
  *   of the primary's kind, each scaled by how much more work its own kind has in that sector's waves (so a second
  *   weapon of another kind is worth what it kills).
+ * Its raiders fly for `raiders` (the reference's rogues unless given).
  */
-export function armedCost(s, player, waves = wavesOf(s, player.kind)) {
+export function armedCost(s, player, raiders = REFERENCE_RAIDERS) {
+  const waves = wavesOf(s, player.kind, raiders);
   const { hull, damage } = difficulty(s);
   let soak = 0, slots = 0, field = 0;
   for (const w of waves.waves) {
@@ -131,7 +150,7 @@ export function armedCost(s, player, waves = wavesOf(s, player.kind)) {
     slots += w.slots;
     field += w.soak * Math.min(w.slots, MAX_ENEMIES);
   }
-  const work = (kind) => wavesOf(s, kind).waves.reduce((n, w) => n + w.soak, 0);
+  const work = (kind) => wavesOf(s, kind, raiders).waves.reduce((n, w) => n + w.soak, 0);
   const inKind = (kind, dps) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind)));
   let gun = player.dps;
   if (player.ramp) {
@@ -147,19 +166,32 @@ export function armedCost(s, player, waves = wavesOf(s, player.kind)) {
 }
 
 const memo = new Map();
-/** sectorWaves and bossSoak for sector `s` against `kind`, each worked out once. */
+/** sectorWaves (its raiders flying for `raiders`) and bossSoak for sector `s` against `kind`, each worked out once. */
 const remember = (key, make) => (memo.has(key) ? memo.get(key) : memo.set(key, make()).get(key));
-export const wavesOf = (s, kind) => remember(`waves ${s} ${kind}`, () => sectorWaves(s, { kind }));
+export const wavesOf = (s, kind, raiders = REFERENCE_RAIDERS) => remember(`waves ${s} ${kind} ${raiders}`, () => sectorWaves(s, { kind, raiders }));
 export const bossOf = (s, kind) => remember(`boss ${s} ${kind}`, () => bossSoak(s, { kind }));
 export const STOCK = pilot(1);
 export const MAXED = pilot(5);  // the curve's reach: every level the Wayfarer had before the gun tracks
 export const GUNNED = pilot(5, 5); // and its gun tracks maxed too
 
-/** How much of the player's damage (of `kind`) a `role` at hull multiplier `tough` soaks: its shield, then its class. */
-const soak = (role, tough, kind) => {
-  const { hull, shield } = ROLE_STATS[role];
-  return tough * (shield / multiplier(kind, 'shield') + hull / multiplier(kind, classOf(role)));
+/**
+ * How much of the player's damage (of `kind`) a `role` at hull multiplier `tough` soaks: its shield, then its class,
+ * as `side` builds it (see sides.js leanRole; null: as its stats say, a boss's).
+ */
+const soak = (role, tough, kind, side = null) => {
+  const { hull, shield, class: cls } = side ? leanRole(side, ROLE_STATS[role]) : ROLE_STATS[role];
+  return tough * (shield / multiplier(kind, 'shield') + hull / multiplier(kind, cls));
 };
+
+/** The side `role` flies for when a sector's raiders fly for `raiders`: a creature the Bloom's. */
+const sideOf = (role, raiders) => (ROLE_STATS[role].creature ? 'bloom' : raiders);
+
+/**
+ * Of a quarry role's threat, the share that falls on you with `rivals` Bloom ships beside it on the field: it takes
+ * the nearest hostile ship, counting you at QUARRY_YOU of your distance (see ai.js pickQuarry), so with each about as
+ * near it picks you one time in 1 + QUARRY_YOU times the rivals.
+ */
+export const onYou = (role, rivals) => (QUARRY_ROLES.includes(role) ? 1 / (1 + QUARRY_YOU * rivals) : 1);
 
 /** The ships a planned group puts on the field: [role, count, elite] rows, a jelly's brood beside it. */
 function shipsOf(g) {
@@ -172,40 +204,70 @@ function shipsOf(g) {
 const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / FINS_PER_SLOT) : count);
 
 /**
- * What a planned group `g` puts on the field, against the player's damage `kind`: `soak` (at hull multiplier 1),
- * `threat` (damage per second before the damage multiplier), `bolts` (the part of it fired as bolts, which a refractor
- * turns back) and `slots` (its room under MAX_ENEMIES, its brood's too).
+ * What a planned group `g` puts on the field, against the player's damage `kind`, its raiders flying for `raiders`:
+ * `soak` (at hull multiplier 1), `threat` (damage per second before the damage multiplier, on you: a quarry role's
+ * share of it with `rivals` Bloom ships in its wave, see onYou), `byKind` (that threat by the kind it deals, `none`
+ * for untyped), `bolts` (the part of it fired as bolts, which a refractor turns back) and `slots` (its room under
+ * MAX_ENEMIES, its brood's too).
  */
-export function groupCost(g, kind = STOCK.kind) {
+export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0 } = {}) {
   let work = 0, threat = 0, bolts = 0;
+  const byKind = {};
   for (const [role, n, elite] of shipsOf(g)) {
-    work += n * soak(role, elite ? ELITE_HULL : 1, kind);
-    const t = n * THREAT[role] * (elite ? ELITE_THREAT : 1);
-    threat += t;
-    if (BOLT_ROLES.has(role)) bolts += t;
+    const side = sideOf(role, raiders);
+    work += n * soak(role, elite ? ELITE_HULL : 1, kind, side);
+    const dps = n * THREAT[role] * (elite ? ELITE_THREAT : 1) * onYou(role, rivals);
+    const k = threatKind(role, side) ?? 'none';
+    byKind[k] = (byKind[k] ?? 0) + dps;
+    threat += dps;
+    if (BOLT_ROLES.has(role)) bolts += dps;
   }
-  return { soak: work, threat, bolts, slots: slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
+  return { soak: work, threat, byKind, bolts, slots: slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
+}
+
+/**
+ * How many Bloom ships stand beside one ship of a wave of planned `groups` on the field it keeps, on average: the
+ * field (its slots, at most MAX_ENEMIES) less that ship, times the Bloom's share of the wave's toughness (a ship
+ * stays on the field as long as it takes to kill, so a shoal's fins or a jelly's spores, gone in a hit, count for
+ * little). Its toughness untyped, its hull and shield as its side builds them: you are not all that kills it, so the
+ * share is not your weapon's.
+ */
+function rivalsIn(groups, raiders) {
+  let bloom = 0, all = 0, slots = 0;
+  for (const g of groups) {
+    for (const [role, n, elite] of shipsOf(g)) {
+      const side = sideOf(role, raiders), { hull, shield } = side ? leanRole(side, ROLE_STATS[role]) : ROLE_STATS[role];
+      const work = n * (elite ? ELITE_HULL : 1) * (hull + shield);
+      all += work;
+      if (ROLE_STATS[role].creature) bloom += work;
+    }
+    slots += slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0);
+  }
+  return all > 0 ? (bloom / all) * (Math.min(slots, MAX_ENEMIES) - 1) : 0;
 }
 
 /**
  * Sector `s`'s waves over SEEDS seeds in every environment (no twist, space sectors), as the world plans them (the
- * `waves` and `elites` forks): `waves`, each `{ soak, slots }` against `kind` (soak at hull multiplier 1), and
- * `perSlot`, the average threat of one field slot before the damage multiplier (`boltPerSlot`, its bolts'). `shift` plans it without the sector's
- * own mix shift (NO_SHIFT).
+ * `waves` and `elites` forks), its raiders flying for `raiders`: `waves`, each `{ soak, slots }` against `kind` (soak
+ * at hull multiplier 1), `perSlot`, the average threat of one field slot before the damage multiplier, `perSlotBy`,
+ * that by the kind it deals (`none` for untyped), and `boltPerSlot`, its bolts'. A quarry role's threat is its share
+ * on you beside its wave's Bloom ships (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT).
  */
-export function sectorWaves(s, { kind = STOCK.kind, shift } = {}) {
-  const waves = [];
+export function sectorWaves(s, { kind = STOCK.kind, shift, raiders = REFERENCE_RAIDERS } = {}) {
+  const waves = [], by = {};
   let threat = 0, bolts = 0, slots = 0;
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
       const plan = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...(shift ? { shift } : {}) });
       for (const groups of plan) {
+        const rivals = rivalsIn(groups, raiders);
         let work = 0, room = 0;
         for (const g of groups) {
-          const c = groupCost(g, kind);
+          const c = groupCost(g, kind, { raiders, rivals });
           work += c.soak;
           threat += c.threat;
           bolts += c.bolts;
+          for (const [k, v] of Object.entries(c.byKind)) by[k] = (by[k] ?? 0) + v;
           room += c.slots;
         }
         waves.push({ soak: work, slots: room });
@@ -213,7 +275,8 @@ export function sectorWaves(s, { kind = STOCK.kind, shift } = {}) {
       }
     }
   }
-  return { waves, perSlot: threat / slots, boltPerSlot: bolts / slots, plans: ENVIRONMENTS.length * SEEDS };
+  const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
+  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, plans: ENVIRONMENTS.length * SEEDS };
 }
 
 /** The boss's soak in sector `s` at hull multiplier 1: host and parts, averaged over its pool and `looks` looks each. */
@@ -233,7 +296,7 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
  * What sector `s` costs `player` (STOCK, MAXED or one like them): `work` (the waves' soak a sector, at the sector's
  * hull multiplier), `bossWork`, `threat` (a full field's damage per second, at its damage multiplier), `killTime` (the
  * waves' work over the player's damage per second), `bossTime`, and `attrition`: for each wave its kill time times
- * the threat of the field it keeps, full or not, over the player's effective hull. An index to compare sectors by,
+ * the threat of the field it keeps, full or not, over the player's effective hull against each kind of it. An index to compare sectors by,
  * not a prediction of deaths. `waves` and `boss` reuse a sectorWaves and a bossSoak.
  */
 export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }), boss = bossSoak(s, { kind: player.kind }) } = {}) {
@@ -246,9 +309,10 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
   work = (work * hull) / waves.plans;
   exposure = (exposure * hull) / waves.plans;
   const perSlot = waves.perSlot * damage;
+  const hullsPerSlot = Object.entries(waves.perSlotBy).reduce((n, [k, v]) => n + (v * damage) / player.against(k === 'none' ? null : k), 0);
   return {
     work, bossWork: boss * hull, threat: perSlot * MAX_ENEMIES,
     killTime: work / player.dps, bossTime: (boss * hull) / player.dps,
-    attrition: ((exposure / player.dps) * perSlot) / player.hull,
+    attrition: (exposure / player.dps) * hullsPerSlot,
   };
 }

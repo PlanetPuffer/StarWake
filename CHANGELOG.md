@@ -271,17 +271,15 @@ All notable changes to Starwake are recorded here. The format follows
     - **Siege mortar** (rank 4, 1,000 credits): an explosive secondary that
       lobs a slow shell over every ship in the way. The shell bursts in a wide
       blast where your target is headed.
-- **Each side's raiders have their own look, for now behind a debug key.** The
+- **Each side's raiders have their own look.** The
   Compact builds every raider type long and symmetrical in ivory with azure
   stripes, swept blade wings and ring emitters; the Hegemony angular in graphite
   and bronze, with layered armour, forward prongs and terraced decks; rogues a sound,
   symmetrical airframe of either side's, black with hazard yellow, patched with a
   replaced wing panel in Compact ivory and a bolted-on plate of Hegemony
   graphite, and ringed with a red bounty ring. Their
-  lights and rims keep their type colour. Raiders still wear their own look in
-  play until sides join the fight; debug key `Y` cycles the side that builds the
-  raiders spawned from then on in the sector (none, the Compact, the Hegemony,
-  rogues), marking the run assisted.
+  lights and rims keep their type colour. Every raider wears the look of the side
+  it flies for.
 
 - **A first capital ship, the Meridian carrier, to fly round (debug only for
   now).** The Compact's carrier is 550 long, over twice an Ironmaw: a long spine
@@ -319,6 +317,26 @@ All notable changes to Starwake are recorded here. The format follows
 - **Side paint.** Your ship and your wingmen wear your side's paint: the
   Compact's ivory and azure, the Hegemony's graphite and bronze with amber
   engines. Wingmen keep their azure ally lights and rim.
+- **The sides fight each other.** Each sector's raiders fly for one rival side
+  (the Compact or the Hegemony, never yours; either if you have none yet), and
+  the creatures are the Bloom's. Darts, strafers, rammers, gunboats and frigates
+  go for the nearest ship of any hostile side, still preferring you, so a wave of
+  raiders will turn on the creatures beside it. Enemy shots, missiles, mines,
+  sniper beams and rammer blasts hurt any ship of a hostile side and never their
+  own, and a shield drone shelters only its own side. A ship killed by another
+  side pays you nothing: no score, combo, kill or drop. Bosses, their parts and fighters, ground targets and hostile satellites
+  stay out of it: only you and your wing can hurt them, and they fight only you.
+- **Enemy fire has a kind.** The Compact's is energy, the Hegemony's kinetic
+  (explosive from frigates, minelayers and rammers), the Bloom's acid, a new kind
+  strong on shields and weak on armour and creatures. It meets your shield and
+  then your side's hull class: a Compact ship is light (kinetic fire is weak on
+  its shields, acid strong), a Hegemony ship armoured (energy is strong on its
+  shields, kinetic on its hull). With no side chosen, enemy fire is untyped as
+  before. Bites, rakes, nips, grinds and crashes stay untyped.
+- **Each side builds the raiders its own way.** The Compact turns a quarter of
+  each raider's hull into shield, so energy weapons beat them; the Hegemony
+  armours its light raiders, so kinetic and explosive weapons beat them. A
+  given seed's sectors play out differently.
 - **A new enemy: the buzzsaw.** From sector 6 a small armoured machine with a
   spinning saw across its nose can come in a wave (at most two). It circles in
   on you, then its saw blazes, a warning tone sounds and its off-screen arrow

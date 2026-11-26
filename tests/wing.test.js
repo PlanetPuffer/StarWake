@@ -28,8 +28,10 @@ test('with no wing, a sector\'s enemies fly in space exactly as before', () => {
   const sim = createSim({ seed: 11, environment: 'belt', sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0 } });
   sim.invincible = true;
   for (let i = 0; i < 60 * 20; i++) sim.step(DT, controls(sim));
+  // Re-pinned when raiders came to wear their side's look (the sides design, §2 and §4): the first pack's darts, in
+  // their side's hulls, steer round each other a little differently.
   assert.deepEqual(flying(sim), [
-    ['dart', -50.588, 1.264, -866.1], ['dart', -11.248, 1.12, -889.957], ['dart', -14.503, 4.741, -880.482],
+    ['dart', -50.598, 1.147, -866.162], ['dart', -11.031, 1.059, -891.291], ['dart', -14.859, 4.981, -881.527],
     ['strafer', -104.123, 52.205, -822.494], ['barbshell', 253.906, 121.683, 96.923], ['barbshell', -113.903, -49.111, 271.15],
     ['dart', 35.969, -0.999, -975.393], ['dart', -38.171, -1.24, -975.484],
   ]);
@@ -63,8 +65,9 @@ test('with no wing, the roles that take a quarry fly and fire at you exactly as 
   }
   // Re-pinned when the gunboat took a belly dome and quicker domes (8 hits became 11): it fires 33 shots, not 29, so
   // the rolls after its spread draws (the strafer's orbit timers) fell elsewhere. Its own flight, the frigate's and the
-  // dart's are unchanged.
-  assert.equal(hits, 11);
+  // dart's are unchanged. Re-pinned again when raiders came to wear their side's look (11 hits became 13): its
+  // designs' guns sit elsewhere on their hulls; every flight is unchanged.
+  assert.equal(hits, 13);
   assert.deepEqual(flying(sim), [
     ['frigate', 239.965, -236.204, -130.435], ['gunboat', 222.241, -0.131, -375.587], ['strafer', 18.599, 50.19, -505.845], ['dart', -17.102, 5.842, -541.576],
   ]);

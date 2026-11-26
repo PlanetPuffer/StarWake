@@ -3,19 +3,24 @@
 // runs flown for it (see run.js endRun). Everything you own is shared. A side refits every ship you fly for it: a
 // small defensive lean and a small lean toward its kinds of damage, as edits to the ship record (see progress.js
 // shipStats), in the perks' `[path, op, value]` form. The Bloom is a side too, but not playable until the creature
-// expansion gives it a roster, and rogues never are, so neither is here.
+// expansion gives it a roster, and rogues never are: both are NPC sides only (`bloom`, `rogue`).
+//
+// In the sim (§2) every ship carries a side. Every side is hostile to every other and never to itself (`hostile`);
+// each side's fire deals its kind of damage (`fireKind`), and each leans the toughness of the roles it builds
+// (`leanRole`), keeping their total the same. Your ship, your wingmen and a distress call's freighter are on your
+// side, with your side's class under the shield (`classFor`).
 
 /** The sides you can fly for, in the order they are offered. */
 export const SIDE_IDS = Object.freeze(['compact', 'hegemony']);
 
 /**
- * Each playable side: its `name` and `short` name, who they are (`blurb`), how they fight (`fights`), its refit in a
+ * Each playable side: its `name` and `short` name, its `class` under your shield (see classFor), who they are (`blurb`), how they fight (`fights`), its refit in a
  * line (`refitLine`) and as edits to the ship record (`refit`; `kinds` is the player's damage of each kind, see
  * progress.js shipStats).
  */
 export const SIDES = Object.freeze({
   compact: {
-    name: 'Meridian Compact', short: 'Compact',
+    name: 'Meridian Compact', short: 'Compact', class: 'light',
     blurb: 'A federation of the core worlds, ruled by council: ivory hulls, azure stripes, a disciplined high-tech navy.',
     fights: 'Fights in formation and at range, behind heavy shields, with energy weapons.',
     refitLine: '+15% shield, −10% hull; energy weapons +5%.',
@@ -25,7 +30,7 @@ export const SIDES = Object.freeze({
     refit: [['shield', 'mul', 1.15], ['hull', 'mul', 0.9], ['kinds.energy', 'mul', 1.05]],
   },
   hegemony: {
-    name: 'Corvane Hegemony', short: 'Hegemony',
+    name: 'Corvane Hegemony', short: 'Hegemony', class: 'armoured',
     blurb: 'The old industrial empire of the shipyard worlds: graphite hulls, polished bronze, rich, proud and heavily armed.',
     fights: 'Rules by firepower: armoured hulls, kinetic and explosive weapons.',
     refitLine: '+10% hull, −5% speed; kinetic and explosive weapons +5%.',
@@ -47,4 +52,51 @@ export function standingText(points) {
   const rank = standingRank(points);
   const next = rank < STANDING_RANKS.length ? ` · rank ${rank + 1} at ${STANDING_RANKS[rank]}` : '';
   return `Rank ${rank} · ${points} standing${next}`;
+}
+
+/**
+ * Whether sides `a` and `b` fight: every side fights every other and never itself. The unaligned pilot's side is
+ * null, so every NPC side fights them.
+ */
+export const hostile = (a, b) => a !== b;
+
+/** The class under your shield flying for `side` (see matchups.js): its own, or null unaligned (untyped, as before sides). */
+export const classFor = (side) => SIDES[side]?.class ?? null;
+
+const BLASTERS = new Set(['frigate', 'minelayer', 'rammer']); // the roles whose fire is missiles, mines or a blast
+const EMITTERS = new Set(['sniper', 'pulsedrone']);           // the rogues' stolen Compact lances and emitters
+
+/**
+ * The kind of damage `role`'s fire deals flying for `side`: the Compact energy; the Hegemony explosive from the roles
+ * that fire missiles, mines or a blast and kinetic from the rest; the Bloom acid; the rogues the parts they stole,
+ * energy from a sniper's lance and a pulse drone's emitter, explosive as the Hegemony's, else kinetic.
+ */
+export function fireKind(side, role) {
+  if (side === 'compact') return 'energy';
+  if (side === 'bloom') return 'acid';
+  if (side === 'rogue' && EMITTERS.has(role)) return 'energy';
+  return BLASTERS.has(role) ? 'explosive' : 'kinetic';
+}
+
+/** The share of a Compact role's hull that becomes shield (see leanRole). */
+export const SHIELD_SHARE = 0.25;
+
+/**
+ * A role's toughness (`{ class, hull, shield }`) as `side` builds it, its total kept: the Compact turns SHIELD_SHARE
+ * of its hull into shield, the Hegemony armours its light roles; the Bloom and the rogues build it as it is.
+ */
+export function leanRole(side, stats) {
+  const { class: cls, hull, shield } = stats;
+  if (side === 'compact') return { class: cls, hull: hull * (1 - SHIELD_SHARE), shield: shield + hull * SHIELD_SHARE };
+  if (side === 'hegemony' && cls === 'light') return { class: 'armoured', hull, shield };
+  return { class: cls, hull, shield };
+}
+
+/**
+ * The human side a sector's raiders fly for (until territory decides it): one of the playable sides other than
+ * `yours`, either of them for an unaligned pilot, drawn from `rng`.
+ */
+export function rivalSide(rng, yours) {
+  const rivals = SIDE_IDS.filter((id) => id !== yours);
+  return rivals.length === 1 ? rivals[0] : rng.pick(rivals);
 }

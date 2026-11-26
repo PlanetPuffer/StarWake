@@ -27,7 +27,8 @@ import { createZone, placeZone, zonesDps } from './zones.js';
 import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.js';
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
-import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
+import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
+import { classFor, fireKind, hostile, leanRole, rivalSide } from './sides.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, cutPlan, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
@@ -510,10 +511,15 @@ export function spreadDirection(dir, degrees, rng, out) {
  * `bare` (`{ rocks }`, for a sim with no sector: the encounters show) leaves out the surroundings: in space no field,
  * derelicts, hulks or bodies (so no star's heat or pull), only `rocks` (`[{ pos: [x, y, z], radius, satellite }]`, a
  * derelict where `satellite` names its design); on a surface no props, hazards or landmark, and the ground levelled
- * at the centre as a site's pad is.
+ * at the centre as a site's pad is. Its raiders wear their roles' own designs, not their side's (the catalogue shows
+ * those).
+ *
+ * `raiders` is the side the raider roles fly for (see sides.js; the creatures are always the Bloom's): until territory
+ * decides it, a rival of the player's drawn from the seed's own stream, so every leg of a sector draws the same one.
  */
 export function createSim({
   seed, tuning = TUNING_DEFAULTS, loadout = DEFAULT_LOADOUT, environment = null, ship = BASE_SHIP, sector = null, surface = null, bare = null,
+  raiders = rivalSide(createRng(seed).fork('raider side'), ship.side),
 }) {
   if (sector && !sector.boss) throw new Error(`sector ${sector.number} has no boss`);
   if (sector && bare) throw new Error('a bare sim has no sector');
@@ -607,9 +613,10 @@ export function createSim({
 
   /**
    * `dmg` is the ship's damage state; the player's is null until armLoadout gives it a hull and the shield. Only an
-   * enemy role has AI state: the player and a wingman (see wing.js) have none.
+   * enemy role has AI state: the player and a wingman (see wing.js) have none. Every ship is built on a side: `side`
+   * (see sides.js), `class` (what it is under its shield, see matchups.js; null: untyped) and `fenced`.
    */
-  function makeShip(role, shipPlan, palette, flightParams, dmg, position, quaternion) {
+  function makeShip(role, shipPlan, palette, flightParams, dmg, position, quaternion, { side, class: under, fenced = false }) {
     return {
       id: nextId++, role, plan: shipPlan, palette, radius: shipPlan.radius,
       flight: createFlightState({ position, quaternion, params: flightParams }),
@@ -630,8 +637,17 @@ export function createSim({
       breach: createBreach(), // a penetration missile's mark (see breach.js); the player's stays unbreached
       well: null, // a gravity well it carries (see wells.js), from its role's stats or set on it
       zone: null, // a danger zone it carries (see zones.js), likewise
+      side, // the side it is on (see sides.js): yours (YOURS) for you, your wing and the freighter; null unaligned
+      class: under, // what it is under its shield (see matchups.js), damage to it typed by it; null: untyped
+      // A boss, its parts and adds, a ground target, a hostile satellite or a caller's pack: fenced off from the other
+      // sides. No quarry is one, no other side's fire hurts it and its own hurts only your side, untyped; its toughness
+      // is its role's own, unleaned. So rivals never carry you through a boss or an objective.
+      fenced,
     };
   }
+
+  /** Your side, which you, your wing and the freighter are built on, with your class under the shield (see makeShip). */
+  const YOURS = Object.freeze({ side: ship.side, class: classFor(ship.side) });
 
   const waves = sector && stage !== 'orbit'
     ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
@@ -664,8 +680,8 @@ export function createSim({
   const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
-    raiderSide: null, // the side (sidekits.js RAIDER_SIDES) whose look the shared raider roles spawn in; null for their own
     ship, // the ship flown (see progress.js shipStats): what a warp mends of it is read from here (see run.js advanceRun)
+    raiders, // the side the raider roles fly for (see createSim)
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)
     stowed: {},   // { [id]: count } consumables collected with no room in the carry, for the stock when the run banks
@@ -695,7 +711,7 @@ export function createSim({
     loadout: armed,
     enemies: [],
     rings: [],          // the shockwaves' shells: { center, r, hit, ...its wave } (see emitWave)
-    player: makeShip('player', flown.plan, flown.palette, playerParams, null, startPoint, new Quaternion()),
+    player: makeShip('player', flown.plan, flown.palette, playerParams, null, startPoint, new Quaternion(), YOURS),
     sector: sector ? sector.number : null,
     stage, // the leg of a planet sector (space, surface, orbit), or null
     twist, // the sector's twist in play (see twists.js), or null
@@ -765,14 +781,14 @@ export function createSim({
      * Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player),
      * unless MAX_ENEMIES already fly. `look` seeds its design and livery: one number from the sim's stream unless
      * given, so a design never shifts the sim's later draws. A needlefin flies only in a shoal: one alone is a shoal
-     * of one, under the shoals' rule (see spawnShoal), else null.
+     * of one, under the shoals' rule (see spawnShoal), else null. `fenced` fences it off from the other sides (see makeShip).
      */
-    spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff)) {
+    spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff), { fenced = false } = {}) {
       if (freeEnemies() >= MAX_ENEMIES) return null;
-      if (role === 'needlefin') return spawnShoal(position, quaternion, look, { size: 1 })[0] ?? null;
+      if (role === 'needlefin') return spawnShoal(position, quaternion, look, { size: 1, fenced })[0] ?? null;
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
-      return addEnemy(role, pos, quaternion, look);
+      return addEnemy(role, pos, quaternion, look, { fenced });
     },
     /**
      * A boss of `role` (the carrier by default) arrives at `position` (or BOSS_AHEAD from the player, inside the
@@ -784,7 +800,7 @@ export function createSim({
       if (sim.boss || terrain) return null; // bosses stay in space
       const pay = bossPay(role, sim.sector ?? 1); // a boss without a weight is refused here
       const pos = position ?? findBossSpot();
-      const host = sim.spawnEnemy(role, pos, undefined, look);
+      const host = sim.spawnEnemy(role, pos, undefined, look, { fenced: true }); // a boss fights only you (see makeShip)
       if (!host) return null;
       host.phase = 1;
       host.fighters = 0;
@@ -821,21 +837,21 @@ export function createSim({
      * Spawn a role's usual group: darts fly in packs of three of one design and livery, others alone.
      * `limit` caps the group size (the director passes what is left of the group); `quaternion` is the
      * lead's heading, which the wingmen share; `look` the group's design and livery, else one drawn from the sim's
-     * stream. Returns what spawned.
+     * stream; `fenced` fences it off from the other sides (see makeShip). Returns what spawned.
      */
-    spawnGroup(role, position, limit = Infinity, quaternion, look) {
+    spawnGroup(role, position, limit = Infinity, quaternion, look, { fenced = false } = {}) {
       if (limit < 1) return [];
       look ??= rng.int(0, 0xffffffff);
       const at = position ?? (ROLE_STATS[role].disguised ? findLurk() : undefined); // a disguised creature lurks ahead
-      if (role === 'needlefin') return spawnShoal(at, quaternion, look);
+      if (role === 'needlefin') return spawnShoal(at, quaternion, look, { fenced });
       if (role === 'barbshell' && !position) return spawnBarbshell(look);
-      const lead = sim.spawnEnemy(role, at, quaternion, look);
+      const lead = sim.spawnEnemy(role, at, quaternion, look, { fenced });
       if (!lead) return [];
       const group = [lead];
       if (role !== 'dart') return group;
       for (let i = 0; i < DART_PACK - 1 && group.length < limit; i++) {
         const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
-        const mate = sim.spawnEnemy('dart', wing, lead.flight.quaternion, look);
+        const mate = sim.spawnEnemy('dart', wing, lead.flight.quaternion, look, { fenced });
         if (!mate) break;
         group.push(mate);
       }
@@ -851,7 +867,7 @@ export function createSim({
       const up = terrain.normalAt(x, z, new Vector3());
       const heading = new Quaternion().setFromAxisAngle(up, (look / 0x100000000) * Math.PI * 2)
         .multiply(new Quaternion().setFromUnitVectors(UP, up));
-      const e = addEnemy(role, new Vector3(x, terrain.surfaceAt(x, z), z), heading, look);
+      const e = addEnemy(role, new Vector3(x, terrain.surfaceAt(x, z), z), heading, look, { fenced: true }); // a ground site fights only you
       e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
       e.flight.velocity.set(0, 0, 0);
       e.flight.throttle = 0;
@@ -964,7 +980,7 @@ export function createSim({
       return came;
     },
     /** The ships `owner`'s shots can hurt, as a list of its own (tests; see foesOf). */
-    foesOf: (owner) => foesOf(owner),
+    foesOf: (owner, side = null) => foesOf(owner, side),
     /**
      * A distress call now, its freighter and raid drawn from a stream of their own (debug): in a sector's space, with
      * no freighter out (see arriveDistress). Returns the freighter, or null.
@@ -979,19 +995,32 @@ export function createSim({
   const player = sim.player;
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies;
-   * the wing's the enemies but the ground targets, which stay yours; the enemies' the player, the live wing and a
-   * distress call's freighter. A ship still jumping in is none of them: what is fired passes through it. The wing's
-   * and the enemies' are a list of their own each call, so one held while ships are hurt never changes under its
-   * holder; the player's is the enemies' own list, or a list of its own while one of them is still jumping in.
+   * the wing's the enemies but the ground targets, which stay yours; an enemy's, fired for `side` (see firesFor), the
+   * player, the live wing and a distress call's freighter while your side is hostile to it, and every enemy of a side
+   * hostile to it that is not fenced (see makeShip); a fenced shooter's (`side` null) only your side. A ship still jumping
+   * in is none of them: what is fired passes through it. The wing's and the enemies' are a list of their own each
+   * call, so one held while ships are hurt never changes under its holder; the player's is the enemies' own list, or
+   * a list of its own while one of them is still jumping in.
    */
-  function foesOf(owner) {
+  function foesOf(owner, side = null) {
     if (owner === 'player') return sim.enemies.some(arriving) ? sim.enemies.filter((e) => !arriving(e)) : sim.enemies;
     if (owner === 'wing') return sim.enemies.filter((e) => !e.grounded && !arriving(e));
-    const foes = player.alive ? [player] : [];
-    for (const w of sim.wing) if (w.alive && !arriving(w)) foes.push(w);
-    if (sim.freighter?.alive && !arriving(sim.freighter)) foes.push(sim.freighter);
+    const foes = [];
+    if (!side || hostile(side, player.side)) {
+      if (player.alive) foes.push(player);
+      for (const w of sim.wing) if (w.alive && !arriving(w)) foes.push(w);
+      if (sim.freighter?.alive && !arriving(sim.freighter)) foes.push(sim.freighter);
+    }
+    if (side) for (const e of sim.enemies) if (e.alive && !e.fenced && !arriving(e) && hostile(side, e.side)) foes.push(e);
     return foes;
   }
+
+  /** The side `ship`'s fire is for, whose rivals it hurts (see foesOf): its own, or null for a fenced ship, which fights only your side. */
+  const firesFor = (ship) => (ship.fenced ? null : ship.side);
+
+  /** The kind of damage enemy `ship`'s own fire deals (see sides.js fireKind): its side's, or none for a fenced ship. */
+  const fireOf = (ship) => (ship.fenced ? null : fireKind(ship.side, ship.role));
+
   /** Who is credited with what a shot of `owner`'s destroys (see destroy): its side, or null for the enemies'. */
   const credit = (owner) => (owner === 'enemy' ? null : owner);
   player.target = null;         // the enemy the HUD brackets and the guns converge on
@@ -1832,7 +1861,7 @@ export function createSim({
       dmg.shield = Math.min(spec.shield, dmg.shieldMax);
     }
     const params = scaledParams(tuning, wingShip(spec.ship));
-    const w = makeShip('wingman', plan, palette, params, dmg, at, player.flight.quaternion);
+    const w = makeShip('wingman', plan, palette, params, dmg, at, player.flight.quaternion, YOURS);
     w.flight.velocity.copy(player.flight.velocity);
     w.flight.throttle = player.flight.throttle;
     Object.assign(w, {
@@ -1992,7 +2021,7 @@ export function createSim({
       regenRate: FREIGHTER_REGEN * (twist === 'ion' ? ION_REGEN : 1),
     });
     const heading = lookRotation(position, position.clone().add(course), new Quaternion());
-    const f = makeShip('freighter', shipPlan, wornPalette(look, sim.ship.side, true), FREIGHTER_FLIGHT, dmg, position, heading);
+    const f = makeShip('freighter', shipPlan, wornPalette(look, sim.ship.side, true), FREIGHTER_FLIGHT, dmg, position, heading, YOURS);
     f.flight.throttle = 1;
     f.flight.velocity.copy(course).multiplyScalar(FREIGHTER_FLIGHT.maxSpeed);
     Object.assign(f, {
@@ -2061,7 +2090,9 @@ export function createSim({
    */
   function addPart(host, partPlan, mount, place = { paid: false }) {
     const stats = ROLE_STATS[partPlan.role], tough = sim.difficulty.hull;
-    const part = makeShip(partPlan.role, partPlan, host.palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough }), new Vector3(), new Quaternion());
+    const dmg = createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough });
+    // its host's side, and fenced with it
+    const part = makeShip(partPlan.role, partPlan, host.palette, stats.flight, dmg, new Vector3(), new Quaternion(), { side: host.side, class: stats.class, fenced: host.fenced });
     part.wave = null;
     part.place = place;
     part.mount = createMount(host, mount);
@@ -2093,19 +2124,25 @@ export function createSim({
   /**
    * An enemy of `role` at `pos`, facing `quaternion` (or the player), in its look (see spawnEnemy). A creature wears
    * a creature palette; a disguised one (a mimic) also carries the field's rock kind, starts at rest and is hidden; a
-   * veiled one (a veilwing) starts hidden and flies.
+   * veiled one (a veilwing) starts hidden and flies. A creature is the Bloom's, any other role the raiders' side's
+   * (see createSim), its toughness leaned as that side builds it (see sides.js leanRole); a `fenced` one (see makeShip)
+   * keeps its role's own.
    */
-  function addEnemy(role, pos, quaternion, look) {
-    const stats = ROLE_STATS[role];
+  function addEnemy(role, pos, quaternion, look, { fenced = false } = {}) {
+    const side = isCreature(role) ? 'bloom' : raiders;
+    const stats = fenced ? ROLE_STATS[role] : { ...ROLE_STATS[role], ...leanRole(side, ROLE_STATS[role]) };
     const aim = player.alive ? player.flight.position : startPoint;
     const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
     const tough = sim.difficulty.hull;
     const looks = createRng(look);
-    const side = SIDE_ROLES.has(role) ? sim.raiderSide : null;
-    const shipPlan = side ? planSideShip(looks, role, side) : planShip(looks, role);
-    const palette = side ? pickSidePalette(looks, side, role) : pickPalette(looks, factionOf(role, isCreature(role)), role);
+    // A raider role wears its side's look; in a bare sim (the Encounters catalogue's show, which still draws the roles'
+    // own designs) its role's own.
+    const built = !bare && SIDE_ROLES.has(role);
+    const shipPlan = built ? planSideShip(looks, role, side) : planShip(looks, role);
+    const palette = built ? pickSidePalette(looks, side, role) : pickPalette(looks, factionOf(role, isCreature(role)), role);
     if (stats.disguised) palette.rock = plan.material;
-    const enemy = makeShip(role, shipPlan, palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate }), pos, heading);
+    const dmg = createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate });
+    const enemy = makeShip(role, shipPlan, palette, stats.flight, dmg, pos, heading, { side, class: stats.class, fenced });
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
     enemy.hidden = stats.disguised === true || stats.veiled === true; // a hidden enemy is never targeted or marked until it shows itself
@@ -2174,7 +2211,7 @@ export function createSim({
     for (let attempt = 0; attempt < 24; attempt++) {
       const p = randomUnit(hostileRng, new Vector3()).multiplyScalar(hostileRng.range(...HOSTILE_RANGE[role])).add(startPoint);
       if (!isClearSpawn(p, ROLE_RADIUS[role][1])) continue;
-      addEnemy(role, p, undefined, hostileRng.int(0, 0xffffffff));
+      addEnemy(role, p, undefined, hostileRng.int(0, 0xffffffff), { fenced: true }); // a hostile satellite fights only you
       return;
     }
   }
@@ -2291,9 +2328,9 @@ export function createSim({
   /**
    * A needlefin shoal of `size` fins of one look round `at` (a spawn point if none), whole or not at all (see
    * roomForShoal). Born of `mother` (a ship), it bursts out in its first run at `prey` (a point), each fin leaving at
-   * its boost speed along the line to them, turned just clear of her body (see clearOf).
+   * its boost speed along the line to them, turned just clear of her body (see clearOf); `fenced` as for addEnemy.
    */
-  function spawnShoal(at, quaternion, look, { mother = null, prey = null, size = SHOAL_SIZE } = {}) {
+  function spawnShoal(at, quaternion, look, { mother = null, prey = null, size = SHOAL_SIZE, fenced = false } = {}) {
     if (!roomForShoal()) return [];
     const center = at ?? findSpawnPoint();
     if (!center) return [];
@@ -2301,7 +2338,7 @@ export function createSim({
     const cols = Math.min(3, size), rows = Math.ceil(size / 3); // rows of three, 6 apart, centred on `center`
     for (let i = 0; i < size; i++) {
       const p = center.clone().add(_v.set(((i % 3) - (cols - 1) / 2) * 6, rng.range(-3, 3), (Math.floor(i / 3) - (rows - 1) / 2) * 6));
-      const fin = addEnemy('needlefin', p, quaternion, look);
+      const fin = addEnemy('needlefin', p, quaternion, look, { fenced });
       if (mother) {
         const to = clearOf(p, prey, mother.flight.position, mother.radius + fin.radius, new Vector3());
         fin.flight.quaternion.setFromUnitVectors(NOSE, to);
@@ -2560,8 +2597,9 @@ export function createSim({
 
   /**
    * Damage a ship. `fromDir` points from the ship toward the source (used for the player's hit flash). `by` is the side
-   * that dealt it (see destroy). `kind` is the weapon's kind of damage (see matchups.js), null for untyped damage; the
-   * player and the wing have no class, so any damage to them is untyped. `source` is the id of the ship that fired it
+   * that dealt it (see destroy). `kind` is the weapon's kind of damage (see matchups.js), null for untyped damage,
+   * met by the ship's shield and then its class (yours, your wing's and the freighter's your side's: see makeShip;
+   * none for an unaligned pilot, so untyped). `source` is the id of the ship that fired it
    * (-1: none), which a wingman remembers as its attacker. The player's damage to a breached enemy is multiplied by its
    * breach. A shut
    * barbshell's shell (see shut) takes SHELL_TAKES of any damage, and the hit reads weaker for it. A covered gland
@@ -2585,7 +2623,7 @@ export function createSim({
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
-    const mult = ship === player || ship.wing || !kind ? UNTYPED : { shield: multiplier(kind, 'shield'), hull: multiplier(kind, classOf(ship.role)) };
+    const mult = !kind || !ship.class ? UNTYPED : { shield: multiplier(kind, 'shield'), hull: multiplier(kind, ship.class) };
     const shelled = shut(ship) ? SHELL_TAKES : 1;
     const effect = effectOf((ship.dmg.shield > 0 ? mult.shield : mult.hull) * shelled); // by the layer the hit lands on first
     const warded = ship.wardedBy !== null;
@@ -3042,7 +3080,7 @@ export function createSim({
     const { novaRadius, novaDamage } = e.kit.shieldStats, owner = ownerOf(e);
     e.kit.novaArmed = false;
     emit({ type: 'burst', kind: 'nova', id: e.id, owner, pos: e.flight.position.clone(), radius: novaRadius });
-    blast(e.flight.position, novaRadius, NOVA_SCALE * novaDamage * kitDamage(e), owner, kindOf('nova'), e.id);
+    blast(e.flight.position, novaRadius, NOVA_SCALE * novaDamage * kitDamage(e), owner, kindOf('nova'), e.id, firesFor(e));
   }
 
   /** May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the enemy elites' shared one if it shares it. */
@@ -3191,7 +3229,7 @@ export function createSim({
     let launched = 0;
     for (let i = 0; i < 2 && host.fighters < CARRIER_FIGHTERS; i++) {
       const pos = f.position.clone().addScaledVector(out, bay.radius + LAUNCH_OUT).addScaledVector(up, i ? -4 : 4);
-      const dart = sim.spawnEnemy('dart', pos, f.quaternion.clone(), host.fighterLook);
+      const dart = sim.spawnEnemy('dart', pos, f.quaternion.clone(), host.fighterLook, { fenced: host.fenced }); // a boss's fighters are its
       if (!dart) break;
       dart.carrier = host.id;
       dart.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(f.velocity);
@@ -3281,7 +3319,7 @@ export function createSim({
       const at = out.clone().multiplyScalar(rule.spread * boss.radius).add(f.position);
       const dmg = createDamageable({ hull: d.hullMax / rule.count, floor: d.floor });
       dmg.hull = d.hull / rule.count;
-      const shard = makeShip(rule.into, planShip(looks, rule.into), boss.palette, stats.flight, dmg, at, f.quaternion.clone());
+      const shard = makeShip(rule.into, planShip(looks, rule.into), boss.palette, stats.flight, dmg, at, f.quaternion.clone(), { side: boss.side, class: stats.class, fenced: boss.fenced });
       shard.wave = null;
       shard.place = boss.shardPlaces[k]; // the same place each shattering (see pointsOf)
       shard.mount = { host: boss, free: true };
@@ -3356,7 +3394,10 @@ export function createSim({
     if (shot) fired = fireKit(ship, _v, _n, shot);
     else {
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
-      fired = sim.projectiles.spawn({ pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS, source: ship.id });
+      fired = sim.projectiles.spawn({
+        pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,
+        damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
+      });
       if (fired) emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
     }
     if (fired && k >= 0) ship.pivots[k].fired = sim.time;
@@ -3402,7 +3443,10 @@ export function createSim({
     for (let i = 0; i < BARB_COUNT; i++) {
       const a = (i - (BARB_COUNT - 1) / 2) * BARB_FAN;
       dir.copy(aim).multiplyScalar(Math.cos(a)).addScaledVector(across, Math.sin(a)).multiplyScalar(BARB_SPEED).add(f.velocity);
-      sim.projectiles.spawn({ pos: from, vel: dir, damage: BARB_DAMAGE * sim.difficulty.damage, owner: 'enemy', life: BARB_LIFE, radius: BARB_RADIUS, kind: 'barb', source: ship.id });
+      sim.projectiles.spawn({
+        pos: from, vel: dir, damage: BARB_DAMAGE * sim.difficulty.damage, owner: 'enemy', life: BARB_LIFE, radius: BARB_RADIUS, kind: 'barb',
+        damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
+      });
     }
     emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: from.clone(), dir: aim.clone() });
   }
@@ -3412,7 +3456,7 @@ export function createSim({
     _w.copy(dir).multiplyScalar(shot.speed).add(ship.flight.velocity);
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner, life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind, source: ship.id,
+      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship),
     });
   }
 
@@ -3425,7 +3469,7 @@ export function createSim({
 
   /**
    * A sniper's beam along its locked aim, stopped by rocks, hulks, props and bodies (which it does not cut), hurting
-   * the player on it; with a charge in its kit's lance, the lance fires along the aim instead.
+   * every foe on it (see foesOf), of its side's kind; with a charge in its kit's lance, the lance fires along the aim instead.
    */
   function fireSnipe(ship) {
     const lance = actItem(ship);
@@ -3437,10 +3481,12 @@ export function createSim({
     }
     traceAim(ship);
     _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
-    if (player.alive) {
-      const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + SNIPE_BEAM);
-      if (t !== null) hurt(player, SNIPE_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ship.ai.aim).negate(), null);
+    const hits = [];
+    for (const e of foesOf('enemy', firesFor(ship))) {
+      const t = segmentSphereHit(_from, _to, e.flight.position, e.radius * HIT_SCALE + SNIPE_BEAM);
+      if (t !== null) hits.push({ ship: e, amount: SNIPE_DAMAGE * sim.difficulty.damage, at: _from.clone().lerp(_to, t), from: ship.ai.aim.clone().negate() });
     }
+    strike(hits, null, fireOf(ship), ship.id);
     emit({ type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'enemy' });
   }
 
@@ -3495,7 +3541,10 @@ export function createSim({
     for (const p of _pattern) {
       _dir.copy(dir).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();
       _w.copy(_dir).multiplyScalar(spec.speed).add(ship.flight.velocity);
-      sim.projectiles.spawn({ pos: from, vel: _w, damage: spec.damage * sim.difficulty.damage, owner: 'enemy', life: spec.life, radius: BOLT_RADIUS, source: ship.id });
+      sim.projectiles.spawn({
+        pos: from, vel: _w, damage: spec.damage * sim.difficulty.damage, owner: 'enemy', life: spec.life, radius: BOLT_RADIUS,
+        damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
+      });
     }
     emit({ type: 'spew', id: ship.id, pos: from.clone(), dir: dir.clone(), count });
   }
@@ -3582,7 +3631,10 @@ export function createSim({
     _from.copy(forwardOf(f.quaternion, _fwd)).multiplyScalar(-ship.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
     const m = ENEMY_MINE;
-    if (sim.ordnance.spawn({ kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: m.arm, life: m.life, owner: 'enemy' })) {
+    if (sim.ordnance.spawn({
+      kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: m.arm, life: m.life, owner: 'enemy',
+      damageKind: fireOf(ship), side: firesFor(ship), // no source: a dropped mine (see roomForMine)
+    })) {
       emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
     }
   }
@@ -3616,6 +3668,7 @@ export function createSim({
       sim.ordnance.spawn({
         kind: 'missile', pos: _from, vel: _dir.multiplyScalar(m.speed), damage: m.damage * sim.difficulty.damage, life: m.life,
         turnRate: m.turnRate, speed: m.speed, target: prey, targetId: prey.id, owner: 'enemy', source: ship.id,
+        damageKind: fireOf(ship), side: firesFor(ship),
       });
     }
     emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: guns, homing: true, owner: 'enemy' });
@@ -3666,7 +3719,7 @@ export function createSim({
    */
   function birth(ship) {
     const at = ventOf(ship, new Vector3());
-    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook, { mother: player.alive ? ship : null, prey: enemyAim(sim).position });
+    const fins = spawnShoal(at, ship.flight.quaternion, ship.fighterLook, { mother: player.alive ? ship : null, prey: enemyAim(sim).position, fenced: ship.fenced });
     if (fins.length === 0) return;
     for (const f of fins) f.parent = ship.id;
     emit({ type: 'birth', id: ship.id, pos: at });
@@ -4068,7 +4121,7 @@ export function createSim({
 
   /** Ship `ship` sends a shockwave of `wave`'s numbers (see JELLY_WAVE in ai.js) out from where it is. */
   function emitWave(ship, wave) {
-    sim.rings.push({ ...wave, center: ship.flight.position.clone(), r: 0, hit: false });
+    sim.rings.push({ ...wave, center: ship.flight.position.clone(), r: 0, hit: false, kind: fireOf(ship) }); // of its side's kind
     emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: wave.max, speed: wave.speed });
   }
 
@@ -4097,7 +4150,7 @@ export function createSim({
       ring.hit = true;
       const out = _w.copy(p.position).sub(ring.center).normalize();
       p.velocity.addScaledVector(out, ring.shove); // before the hurt: a nova it sets off reuses the scratch vectors
-      hurt(player, ring.damage * sim.difficulty.damage, null, out.clone().negate(), null);
+      hurt(player, ring.damage * sim.difficulty.damage, null, out.clone().negate(), null, ring.kind);
     }
     sim.rings = sim.rings.filter((ring) => ring.r < ring.max);
   }
@@ -4118,7 +4171,7 @@ export function createSim({
         if (ship.grounded) out.addScaledVector(UP, BROOD_RISE).normalize();
         const at = egg ? egg.clone() : out.clone().multiplyScalar(ship.radius).add(ship.flight.position);
         const heading = ship.grounded ? lookRotation(at, _v.copy(at).add(out), new Quaternion()) : undefined; // nose first out of a hive
-        const spore = addEnemy(role, at, heading, rng.int(0, 0xffffffff));
+        const spore = addEnemy(role, at, heading, rng.int(0, 0xffffffff), { fenced: ship.fenced }); // a fenced ship's brood is fenced with it
         spore.flight.velocity.copy(egg ? sim.zero : ship.flight.velocity).addScaledVector(out, BROOD_SPEED);
         spore.wave = ship.wave;
         spore.parent = ship.id;
@@ -4128,8 +4181,8 @@ export function createSim({
   }
 
   /**
-   * Each enemy is warded by the first live, unstunned shield drone within WARD_RADIUS of it, if any. A drone that
-   * starts to shelter some (none the step before) sends a `ward`.
+   * Each enemy is warded by the first live, unstunned shield drone of its own side within WARD_RADIUS of it, if any. A
+   * drone that starts to shelter some (none the step before) sends a `ward`.
    */
   function ward() {
     for (const e of sim.enemies) e.wardedBy = null;
@@ -4138,7 +4191,7 @@ export function createSim({
       let sheltered = 0;
       if (d.alive && d.stun <= 0 && !arriving(d)) {
         for (const e of sim.enemies) {
-          if (e !== d && e.alive && !e.hidden && !arriving(e) && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) {
+          if (e !== d && e.side === d.side && e.alive && !e.hidden && !arriving(e) && e.wardedBy === null && e.flight.position.distanceTo(d.flight.position) <= WARD_RADIUS) {
             e.wardedBy = d.id;
             sheltered++;
           }
@@ -4801,7 +4854,7 @@ export function createSim({
 
       // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
       // several; each is hurt once). Kept sorted as found: a step crosses few ships.
-      const targets = foesOf(b.owner);
+      const targets = foesOf(b.owner, b.side);
       let n = 0;
       for (const ship of targets) {
         if (!ship.alive || b.hits.includes(oneBody(ship).id)) continue;
@@ -4868,23 +4921,24 @@ export function createSim({
   }
 
   /**
-   * A rammer that reaches your side (you, a wingman, the freighter, or a decoy, which its blast leaves unhurt) goes off:
-   * its blast hurts every ship near it, either side's.
+   * A rammer that reaches a foe (see foesOf: you, a wingman, the freighter, a rival; or a decoy, which its blast leaves
+   * unhurt) goes off: its blast, of its side's kind, hurts every foe near it.
    */
   function detonateRammers() {
     for (const r of sim.enemies) {
       if (r.role !== 'rammer' || !r.alive || arriving(r)) continue;
+      const foes = foesOf('enemy', firesFor(r));
       const reaches = (s) => s?.alive && r.flight.position.distanceTo(s.flight.position) < RAMMER_TRIGGER;
-      if (!foesOf('enemy').some(reaches) && !reaches(sim.decoy)) continue;
+      if (!foes.some(reaches) && !reaches(sim.decoy)) continue;
       const center = r.flight.position.clone();
       destroy(r, null);
       const hits = [];
-      for (const ship of [player, ...sim.wing, ...(sim.freighter ? [sim.freighter] : []), ...sim.enemies]) {
+      for (const ship of foes) {
         if (!ship.alive) continue;
         const d = ship.flight.position.distanceTo(center);
         if (d < RAMMER_BLAST_RADIUS) hits.push({ ship, amount: RAMMER_BLAST_DAMAGE * rammed(ship), at: null, from: center.clone().sub(ship.flight.position).normalize() });
       }
-      strike(hits, null);
+      strike(hits, null, fireOf(r), r.id);
     }
   }
 
@@ -4997,7 +5051,7 @@ export function createSim({
   function callPack(dt) {
     sim.callTimer -= dt;
     if (sim.callTimer > 0 || MAX_ENEMIES - freeEnemies() < DART_PACK) return;
-    if (sim.spawnGroup('dart').length === 0) return; // no clear spot this step
+    if (sim.spawnGroup('dart', undefined, Infinity, undefined, undefined, { fenced: true }).length === 0) return; // no clear spot this step; a caller's pack fights only you
     sim.callTimer = RELAY_PACK_EVERY;
     flashCallers();
   }
@@ -5113,7 +5167,7 @@ export function createSim({
     const pos = shooter.flight.position, cone = coneDeg * DEG;
     const found = [];
     if (stormy(pos)) return found;
-    for (const e of foesOf(ownerOf(shooter))) {
+    for (const e of foesOf(ownerOf(shooter), firesFor(shooter))) {
       if (!(shooter.wing ? huntable(shooter, e, sim) : targetable(e)) || stormy(e.flight.position)) continue;
       _v.copy(e.flight.position).sub(pos);
       const d = _v.length();
@@ -5207,7 +5261,7 @@ export function createSim({
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
           turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner, damageKind: kind,
-          breachFactor: st.breachFactor ?? 0, breachTime: st.breachTime ?? 0, source: shooter.id,
+          breachFactor: st.breachFactor ?? 0, breachTime: st.breachTime ?? 0, source: shooter.id, side: firesFor(shooter),
         });
       }
     }
@@ -5254,7 +5308,8 @@ export function createSim({
     }
     const hullT = capitalEntry(_from, _to, st.beamRadius);
     if (hullT !== null) reach = Math.min(reach, hullT);
-    for (const e of foesOf(owner)) {
+    const foes = foesOf(owner, firesFor(shooter));
+    for (const e of foes) {
       const h = e.alive && wall(e) ? shipHit(e, _from, _to, st.beamRadius, HIT_SCALE) : null;
       if (h !== null) reach = Math.min(reach, h);
     }
@@ -5262,7 +5317,7 @@ export function createSim({
     if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to);
     else _to.lerp(_from, 1 - reach);
     const hits = [];
-    for (const e of foesOf(owner)) {
+    for (const e of foes) {
       if (!e.alive) continue;
       const h = shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
       if (h !== null) hits.push({ ship: e, amount: damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
@@ -5293,7 +5348,7 @@ export function createSim({
   function sendFlak(shooter, from, dir, st, life, kind) {
     const owner = ownerOf(shooter);
     _w.copy(dir).multiplyScalar(st.speed).add(shooter.flight.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id });
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter) });
     if (!shell) return false;
     emit({ type: 'flakFire', pos: from.clone(), owner });
     return true;
@@ -5326,7 +5381,7 @@ export function createSim({
   function fireCoreFlak(ship) {
     const ai = ship.ai;
     const st = { damage: CORE_FLAK.damage * sim.difficulty.damage, blast: CORE_FLAK.blast, fuse: CORE_FLAK.fuse, speed: CORE_FLAK.speed };
-    if (sendFlak(ship, gunPoint(ship, ai.cap, new Vector3()), barrel(ship, ai.cap, new Vector3()), st, ai.burst, kindOf('flak'))) ship.pivots[ai.cap].fired = sim.time;
+    if (sendFlak(ship, gunPoint(ship, ai.cap, new Vector3()), barrel(ship, ai.cap, new Vector3()), st, ai.burst, fireOf(ship))) ship.pivots[ai.cap].fired = sim.time;
   }
 
   /**
@@ -5353,6 +5408,7 @@ export function createSim({
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
     const mine = sim.ordnance.spawn({
       kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner, damageKind: kind,
+      side: firesFor(shooter),
     });
     if (!mine) return false;
     emit({ type: 'mineDrop', pos: _from.clone(), owner });
@@ -5396,11 +5452,11 @@ export function createSim({
   }
 
   /**
-   * Blast damage (of `kind`, fired by ship `source`) to `owner`'s foes, falling off linearly from full at the centre to
+   * Blast damage (of `kind`, fired by ship `source`, for `side`: see foesOf) to `owner`'s foes, falling off linearly from full at the centre to
    * half at the edge. The player's blasts bring down the leviathan's globs in them too, and burst the ovarch's lobs.
    */
-  function blast(center, radius, damage, owner, kind = null, source = -1) {
-    blastShips(foesOf(owner), center, radius, damage, credit(owner), kind, source);
+  function blast(center, radius, damage, owner, kind = null, source = -1, side = null) {
+    blastShips(foesOf(owner, side), center, radius, damage, credit(owner), kind, source);
     if (owner !== 'player') return;
     sim.ordnance.forEachActive((o) => {
       if (o.kind !== 'glob' || o.pos.distanceTo(center) >= radius + GLOB_RADIUS * lobScale(o)) return;
@@ -5459,10 +5515,10 @@ export function createSim({
    * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
    */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, center = at.clone();
+    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone();
     sim.ordnance.kill(o);
     emit({ type: 'burst', kind, pos: center.clone(), radius });
-    blast(center, radius, damage, owner, damageKind, source);
+    blast(center, radius, damage, owner, damageKind, source, side);
     if (owner === 'player') {
       blastStructures(center, radius, damage, damageKind);
       blastDerelicts(center, radius, damage, damageKind);
@@ -5567,7 +5623,7 @@ export function createSim({
   function fuseMine(o) {
     if (o.justArmed) emit({ type: 'mineArm', pos: o.pos.clone() });
     if (o.arm > 0) return;
-    for (const e of foesOf(o.owner)) {
+    for (const e of foesOf(o.owner, o.side)) {
       if (e.alive && shipGap(e, o.pos, HIT_SCALE) < o.fuse) {
         burst(o, o.pos, 'mine');
         return;
@@ -5608,7 +5664,7 @@ export function createSim({
         sim.ordnance.kill(o);
         return;
       }
-      for (const e of o.kind === 'shell' ? NONE : foesOf(o.owner)) { // a mortar's shell flies over every ship
+      for (const e of o.kind === 'shell' ? NONE : foesOf(o.owner, o.side)) { // a mortar's shell flies over every ship
         if (!e.alive) continue;
         const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
         if (t === null || (td !== null && t >= td)) continue;

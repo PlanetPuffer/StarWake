@@ -16,7 +16,7 @@ const DECK = [0, 1], BELLY = 2; // its mounts: the two domes on its deck, and th
 
 /** A quiet arena with a gunboat of `look` held still at the origin, its bolts unspread; `where()` is the player. */
 function boatArena(look, where) {
-  const sim = arena({}, { enemySpread: 0 });
+  const sim = arena({}, { enemySpread: 0 }, 5, { bare: {} }); // a bare sim: a gunboat in its own designs (see createSim)
   const boat = sim.spawnEnemy('gunboat', new Vector3(0, 0, -300), new Quaternion(), look);
   const at = boat.flight.position.clone(), pose = boat.flight.quaternion.clone();
   /** The world point `[right, up, back]` of the boat's own frame. */

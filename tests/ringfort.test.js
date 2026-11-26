@@ -532,6 +532,13 @@ function untilBurst(sim, make = () => controls(sim, { throttle: 1 })) {
   return null;
 }
 
+test("its core's flak is a fenced boss's fire: untyped, and fired for no side (see the sides design, Built: PR 2)", () => {
+  const { sim, boss } = cannonArena();
+  const { shell } = untilShell(sim, boss);
+  assert.ok(shell, 'it fires');
+  assert.deepEqual([shell.damageKind, shell.side], [null, null]);
+});
+
 test('its core fires a flak shell from the cap on the player\'s side, every CORE_FLAK.every times its phase\'s fire', () => {
   for (const [phase, fire] of [[1, 1], [3, 0.5]]) {
     const { sim, boss } = cannonArena();

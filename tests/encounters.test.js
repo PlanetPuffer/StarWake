@@ -8,7 +8,7 @@ import { foundLine } from '../src/ui/dockmodel.js';
 import { ROLE_STATS, SHOAL_SIZE } from '../src/sim/ai.js';
 import { DART_PACK, PLANET_FROM } from '../src/sim/run.js';
 import { WARD_FACTOR, targetKinds } from '../src/sim/world.js';
-import { KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
+import { WEAPON_KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
@@ -140,7 +140,7 @@ test("a boss's points are its whole pay where it is first found, its kill, its p
 test("weaknesses are the matchup table's", () => {
   for (const id of ENCOUNTER_IDS) {
     for (const { layer, hits } of encounterFacts(id).weaknesses) {
-      assert.deepEqual(hits.map((h) => h.kind), KINDS, `${id} ${layer}`);
+      assert.deepEqual(hits.map((h) => h.kind), WEAPON_KINDS, `${id} ${layer}`);
       for (const h of hits) {
         assert.equal(h.multiplier, multiplier(h.kind, layer), `${id} ${layer} ${h.kind}`);
         assert.equal(h.effect, effectOf(h.multiplier));

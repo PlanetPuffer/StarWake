@@ -491,9 +491,6 @@ it), and add new deferred findings here in the PR that defers them.
   costs sector 12 at least the reference) is measured on the pulse blasters only. On the scatter gun it sits at 1.02×
   even with no side, and a Compact on the scatter is at 0.999×. The owner's call: hold it on every primary (the curve
   retuned) or state it for the pulse only.
-- The damage-kind lean (`shipStats.kinds`) is built as `{ energy, kinetic, explosive }` by hand, not from `KINDS` in
-  matchups.js. PR 2 adds acid to `KINDS`: build `kinds` from it there, or a player-credited acid hit reads
-  `kinds.acid` as undefined and the damage turns NaN.
 - The Hegemony's explosive lean also lifts a fuel tank's and a spore pod's blast that the player set off (`fuelBlast`
   credits it to `'player'`, and their damage is explosive): +5% on a tank, not a weapon. Pass the lean from the
   weapon paths if it matters.
@@ -564,3 +561,28 @@ it), and add new deferred findings here in the PR that defers them.
   3. Press `P` for the frame probe under the FPS. Compare it with a rocky surface (the next `L`) at the default quality (High).
 
   The browser check in the PR could not be done because the Browser pane was hidden.
+
+## Sides, PR 2 (sides in the sim)
+
+- **Debt: the Encounters catalogue still lists the shared raider roles' own designs** (encountervariants.js builds
+  them from `planShip`), which no longer appear in play: every raider wears its side's look. The catalogue should show
+  each side's look for those roles. Once it does, the roles' own designs and the show-only path (a bare sim builds
+  them, world.js `addEnemy`) are dead and must be deleted in that same change; they are kept now only because the
+  catalogue still draws them. The gunboat's bastion and monitor dome tests (raiderguns.test.js) go with them.
+- Territory (PR 3) changes the mix of sides per sector: re-measure the curve's bands there, the owner's widened
+  kill-time ceilings (2.0×, 2.2×) and gunned floor (0.9×) included.
+- The Compact's refit gains about 18% more than the Hegemony's against its own rival (×1.166 against ×0.984 at sector
+  12), while parity holds against rogues. It stands until the Bloom holds territory; re-measure it then.
+- The harness does not model the Compact's shield regen on its leaned raiders (the lean moves hull into shield, and
+  the shield's regen comes with it), so a Compact raid is a little tougher in play than in the curve.
+- Elite flares (an elite's kit decoys) only lure missiles fired at their own owner; a rival side's missile homing on
+  the elite ignores them.
+- The Encounters catalogue's facts show a role's own class and toughness, not the leaned ones a side builds.
+- Against the rogue reference a Compact on plain pulse blasters sits at 0.893× on the gunned floor (the owner's 0.9×);
+  the bands are measured against each side's rival because rogues send no raids yet. Re-measure it when rogues raid
+  (PR 3).
+- A bounty twist's ace is not fenced, so a rival's fire can kill it and its bounty is lost (a kill by an NPC pays
+  nothing), though the wing treats it as yours to take (wing.js `huntable`). The owner's call: fence the ace, or
+  accept the loss as part of infighting.
+- The surface director's fliers (faster while a radar dish stands) are not fenced: only the packs a caller summons
+  are read as the spec's "reinforcements". The owner's call whether that stream counts too.

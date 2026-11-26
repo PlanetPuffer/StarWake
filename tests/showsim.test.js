@@ -89,7 +89,7 @@ test("a boss's phase can be made to follow its hull, as after a hit, shedding wh
 // ---- A look for groups and bosses ----
 
 test('a group given a look is built in it: a dart pack shares it', () => {
-  const sim = createSim({ seed: 9, environment: 'belt' });
+  const sim = createSim({ seed: 9, environment: 'belt', bare: {} }); // the show's: raiders in their roles' own designs
   const look = 12345;
   const pack = sim.spawnGroup('dart', new Vector3(0, 0, -200), Infinity, undefined, look);
   assert.equal(pack.length, 3);
