@@ -10,7 +10,7 @@ const SIDE_PAINTS = Object.freeze({
     { body: 0x3a3f47, accent: 0xc8964a, dark: 0x1d2025, engine: 0xffc860 },
     { body: 0x565d68, accent: 0xc8964a, dark: 0x22252b, engine: 0xffc860 },
   ],
-  rogue: [{ body: 0x1c1d21, accent: 0xffd23a, dark: 0x0e0e10, patch: 0x5b6068, mark: 0xe0242c }], // black, hazard yellow, red rings
+  rogue: [{ body: 0x1c1d21, accent: 0xffd23a, dark: 0x0e0e10, patch: 0xdcd8cc, scrap: 0x565d68, mark: 0xe0242c }], // black, hazard yellow, red rings
 });
 
 /** A paint of `side`'s for `role` (one of the shared raider roles, all of which have a type colour), picked by `rng`. */

@@ -246,8 +246,10 @@ All notable changes to Starwake are recorded here. The format follows
 - **Each side's raiders have their own look, for now behind a debug key.** The
   Compact builds every raider type long and symmetrical in ivory with azure
   stripes, swept blade wings and ring emitters; the Hegemony angular in graphite
-  and bronze, with layered armour, forward prongs and terraced decks; rogues from
-  mismatched parts of both, black with hazard yellow and a red bounty ring. Their
+  and bronze, with layered armour, forward prongs and terraced decks; rogues a sound,
+  symmetrical airframe of either side's, black with hazard yellow, patched with a
+  replaced wing panel in Compact ivory and a bolted-on plate of Hegemony
+  graphite, and ringed with a red bounty ring. Their
   lights and rims keep their type colour. Raiders still wear their own look in
   play until sides join the fight; debug key `Y` cycles the side that builds the
   raiders spawned from then on in the sector (none, the Compact, the Hegemony,

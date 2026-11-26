@@ -1,8 +1,8 @@
 // Each side's look (see docs/superpowers/specs/2026-11-26-sides-design.md §4): the shared raider roles as a side
 // builds them. A side's kit is its shape language: the Compact's long, symmetrical hulls with an azure stripe, swept
 // blade wings and ring-shaped emitters; the Hegemony's angular hulls with layered armour down the flanks, forward
-// prongs and terraced decks trimmed in bronze; a rogue's mismatched, one kit's hull under the other's wings, prow and
-// engines, patched, hazard-striped and ringed with its bounty. Each role has one frame here, which lays out what the
+// prongs and terraced decks trimmed in bronze; a rogue's a sound airframe of either kit's, its patching in panels and
+// paint: a replaced panel in Compact ivory, a plate of Hegemony graphite, hazard stripes and its bounty's ring. Each role has one frame here, which lays out what the
 // role works by as its own designs do (its guns and gun mounts, a saw's mount, a scavenger's maw, a pulse drone's
 // emitter, a rammer's spike and glowing core) and dresses it in a kit. The paint is sidepaints.js's.
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
@@ -125,17 +125,18 @@ function visor(parts, n, w, y, z) {
 }
 
 /**
- * A rogue's kit: one side's hull and emitters under the other's prow, wings, tower and engines, drawn by `r`. Then
- * what makes it a rogue (`finish`): its bounty rings round the hull's forward half, one per ring of `bounty`, hazard
- * bars across its nose and a patch of other plate on one flank.
+ * A rogue's kit: a sound airframe of one side's, drawn by `r`, every part of it that kit's own and as symmetrical as
+ * the kit builds it. What makes it a rogue is its patching and paint (`finish`): its bounty rings round the hull's
+ * forward half, one per ring of `bounty`, hazard bars across its nose, a replaced panel in Compact ivory (the outer
+ * half of one wing, or on a wingless frame a plate on one side of its deck) and a plate of Hegemony graphite bolted
+ * to the other flank.
  */
 function rogueKit(r) {
-  const [a, b] = r.chance(0.5) ? [compact, hegemony] : [hegemony, compact];
-  return { hull: a.hull, emitter: a.emitter, prow: b.prow, wings: b.wings, tower: b.tower, engine: b.engine, finish: scavenged };
+  return { ...(r.chance(0.5) ? compact : hegemony), finish: scavenged };
 }
 
 function scavenged(parts, hull, r, bounty) {
-  const [, y, z] = hull.pos, [, H, L] = hull.size, top = y + H / 2;
+  const [, y, z] = hull.pos, [W, H, L] = hull.size, top = y + H / 2;
   for (let k = 0; k < bounty; k++) {
     const at = z - L * (0.22 - 0.09 * k), [hw, hh] = halfAt(hull, at), t = Math.min(hw, hh) * 0.2;
     parts.push(part('stripe', 'ring', [2 * hw + t, 2 * hh + t, t], [0, y, at], { material: 'mark' }));
@@ -144,8 +145,25 @@ function scavenged(parts, hull, r, bounty) {
     const bz = z - L * dz;
     parts.push(part('panel', 'box', [halfAt(hull, bz)[0] * 1.6, 0.05, L * 0.03], [0, top + 0.03, bz], { material: 'accent' }));
   }
-  const pz = z - L * 0.3, side = r.chance(0.5) ? 1 : -1;
-  parts.push(part('patch', 'chamfer', [0.05, H * 0.55, L * 0.18], [side * (halfAt(hull, pz)[0] + 0.01), y, pz], { material: 'patch' }));
+  const side = r.chance(0.5) ? 1 : -1, wing = parts.find((x) => x.kind === 'wing' && x.shape === 'plate');
+  if (wing) parts.push(replacedPanel(wing, side));
+  else {
+    const px = side * W * 0.22, pz = z + L * 0.1;
+    parts.push(part('patch', 'box', [W * 0.3, 0.04, L * 0.2], [px, topAt(hull, px, pz) + 0.01, pz], { material: 'patch' }));
+  }
+  const pz = z - L * 0.3;
+  parts.push(part('patch', 'chamfer', [0.05, H * 0.55, L * 0.18], [-side * (halfAt(hull, pz)[0] + 0.01), y, pz], { material: 'scrap' }));
+}
+
+/**
+ * The outer half of `wing`'s plate (its outline root-lead, tip-lead, tip-trail, root-trail), replaced in ivory, on the
+ * listed +x wing (`side` 1) or its mirror (-1).
+ */
+function replacedPanel(wing, side) {
+  const [cx, y, cz] = wing.pos, [p0, p1, p2, p3] = wing.outline.map(([x, dz]) => [cx + x, cz + dz]);
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const outline = [mid(p0, p1), p1, p2, mid(p3, p2)].map(([x, pz]) => [side * x, pz]);
+  return plate('patch', side > 0 ? outline : outline.reverse(), wing.size[1] * 1.15, y, { material: 'patch' });
 }
 
 // ---------- the frames: each role as a side builds it ----------
