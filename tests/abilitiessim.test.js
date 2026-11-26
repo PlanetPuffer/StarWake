@@ -156,6 +156,44 @@ test('a clamp will not take a ship that fights only you, nor one out of reach', 
   assert.ok(events.some((e) => e.type === 'abilityRefused' && e.reason === 'far'));
 });
 
+test('a clamp lets go at once when the ship it holds dies, and cools down', () => {
+  const sim = fitted('tractorclamp', 'hegemony');
+  const dart = dartAhead(sim, 300);
+  run(sim, 0.1, () => controls(sim));
+  run(sim, 3 * DT, press(sim));
+  assert.equal(sim.player.ability.held, dart);
+  dart.alive = false;
+  const events = run(sim, 2 * DT, () => controls(sim));
+  assert.equal(sim.player.ability.held, null);
+  assert.equal(sim.player.ability.active, 0, 'its run ends with its ship');
+  assert.ok(sim.player.ability.cooldown > 0);
+  assert.ok(events.some((e) => e.type === 'ability' && !e.on));
+});
+
+test('a clamp will not take a ship the world holds in place: a latched leech, a perched barbshell, a ground site', () => {
+  const sim = fitted('tractorclamp', 'hegemony');
+  const dart = dartAhead(sim, 300);
+  dart.grounded = true;
+  run(sim, 0.1, () => controls(sim));
+  const events = run(sim, 3 * DT, press(sim));
+  assert.ok(events.some((e) => e.type === 'abilityRefused' && e.reason === 'fast'));
+  assert.equal(sim.player.ability.cooldown, 0);
+});
+
+for (const id of ['arcburst', 'mortarstrike', 'tractorclamp']) {
+  test(`${id === 'arcburst' ? 'an arc burst' : id === 'mortarstrike' ? 'a mortar strike' : 'a tractor clamp'} breaks a cloak, as firing does`, () => {
+    const side = id === 'arcburst' ? 'compact' : 'hegemony';
+    const sim = fitted(id, side, 1, { modules: [{ id: 'cloak', level: 5 }] });
+    dartAhead(sim, 300);
+    run(sim, 0.1, () => controls(sim));
+    run(sim, 2 * DT, (i) => controls(sim, { modules: [i === 1, false] }));
+    assert.equal(sim.player.cloaked, true, 'cloaked');
+    run(sim, 3 * DT, press(sim));
+    assert.ok(sim.player.ability.active > 0 || sim.player.ability.cooldown > 0, 'it went');
+    assert.equal(sim.player.cloaked, false);
+  });
+}
+
 test('a mortar strike shells its target\'s spot after its delay, in its pattern', () => {
   const sim = fitted('mortarstrike', 'hegemony');
   const st = statsFor('mortarstrike', 1);

@@ -18,18 +18,18 @@ bubble, call Needles, barrier; ram prow, call Talons, siege lock) are named in t
   side's own abilities; `armedLoadout` arms only the flown side's, if usable).
 - Runtime: `src/sim/abilities.js` (pure: the ability's state is a module's, via `modules.js`; its effects' rules as
   functions), wired into `world.js` at a few local points: arming, a step, the player's damage taken, the primary's
-  shot, the shield's regen, and death. `stepModule` gains a `canStart` gate (a clamp with nothing to take).
+  shot, and death. `stepModule` gains a `canStart` gate (a clamp with nothing to take).
 - Input: `ABILITY_KEY` = KeyX. HUD: the ability's dial at the end of the module row, key X. Dock: a "Side ability"
   row in the loadout, picker from the flown side's usable abilities; Shop: a section per side, "… abilities", cards
   as gear's.
 - Harness: `pilot(..., { ability })` and `armedCost` model each ability over its cycle (duration plus cooldown) as
-  what it changes: damage taken, threat silenced, damage dealt, shield restored.
+  what it changes: damage taken, threat silenced, damage dealt.
 
 ## Tasks
 
 1. Catalogue, sale, arming, save (tests: `tests/abilities.test.js`): the six items; refusals; the per-side loadout
    pick and its merge; arming only the flown side's; an older save merges.
 2. Runtime (tests: `tests/abilitiessim.test.js`): each ability in a quiet arena; the key; death ends it; refusal.
-3. HUD, input, dock and shop (tests in `hud.test.js`, `hangar.test.js`, `dock.test.js`, `input.test.js`).
+3. HUD, input, dock and shop (tests in `abilityui.test.js` and `dockdom.test.js`).
 4. Harness (`tests/curvekit.js`, `tests/curve.test.js`): bands with each fitted, rung parity within 5%.
 5. Look and sound (`render/actors.js`, `main.js`), spec Built, CHANGELOG, review, PR, merge.

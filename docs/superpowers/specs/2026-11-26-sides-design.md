@@ -493,6 +493,9 @@ own module (`src/sim/abilities.js`); the world applies it in `world.js` `stepAbi
 - **Module perks (my ruling).** The ship's module perks (Relay, Workshop, Steady supply, Spare parts) are a module's,
   not an ability's: an ability's numbers are its item's at its level.
 - **Leg carry.** An ability's run and cooldown carry from orbit to surface and back, as the modules' do.
+- **The cloak (my ruling, from the cloak's "Firing breaks it").** The abilities that strike at a ship (arc burst,
+  mortar strike, tractor clamp: `ATTACKS`) break a running cloak as they start; phase blink, beam surge (whose shots
+  break it anyway) and armour surge do not.
 - **The rules, one line each** (numbers level 1 to level 5):
   - **Arc burst** (Compact, rank 1; energy): an instant ring of 60–110 damage about the ship out to 180–240, falling
     off as a blast does (full at the middle, half at the edge), on every enemy in it not behind a dome, and on the
@@ -504,8 +507,9 @@ own module (`src/sim/abilities.js`); the world applies it in `world.js` `stepAbi
     unchanged. Cooldown 36–30 s.
   - **Tractor clamp** (Hegemony, rank 1): takes your target within 450–650 and reels it in over about 0.6 s to hang
     14 (`CLAMP_GAP`) before your nose beyond both hulls, moving with you, stunned (it cannot fire or turn) for 3–5 s.
-    It refuses, costing nothing, with no target, a target out of reach, or anything big (a boss, its parts, an
-    emplacement, any `big` role) or fenced (a boss's add, a site's pack). It lets go early if the ship dies. Cooldown 22–15 s.
+    It refuses, costing nothing, with no target, a target out of reach, anything big (a boss, its parts, an
+    emplacement, any `big` role) or fenced (a boss's add, a site's pack), or a ship the world holds in place
+    (`anchored`: a ground site, a latched leech, a dormant mimic, a perched barbshell). It lets go early if the ship dies. Cooldown 22–15 s.
   - **Armour surge** (Hegemony, rank 1): for 2–3 s every hit, crash and drain on you is cut by 35–45%, shield and
     hull alike (it multiplies the ship's brace). Cooldown 40–36 s.
   - **Mortar strike** (Hegemony, rank 2; explosive): marks where your target will be in 1.5 s if it is within 900,
@@ -522,7 +526,7 @@ own module (`src/sim/abilities.js`); the world applies it in `world.js` `stepAbi
 - **The look and the sound.** The clamp draws an amber beam to the ship it holds (`render/lines.js` `abilityLines`);
   a blink flashes where it leaves and where it lands; an arc burst throws a shockwave and sparks; a strike's mark
   ripples where it will fall, and its shells are drawn and burst as the mortar's. Each start shows the ability's name;
-  a refused clamp says why (NO TARGET TO CLAMP, OUT OF CLAMP REACH, TOO BIG TO CLAMP).
+  a refused clamp says why (NO TARGET TO CLAMP, OUT OF CLAMP REACH, TOO BIG TO CLAMP, HELD FAST · NO CLAMP).
 - **The harness** (`tests/curvekit.js`, the abilities' model). Each ability is taken at its average over its cycle
   (duration plus cooldown), used as soon as it is ready: armour surge cuts what the field deals by its cut for its
   share of the cycle; phase blink stops everything for its window (the jump is not modelled); the clamp silences one

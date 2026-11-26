@@ -581,6 +581,15 @@ it), and add new deferred findings here in the PR that defers them.
   Aegis bubble and barrier are shields: they meet the same problem shield link did in the harness (any shield worth
   is large against a field that deals about 14 a second), so model the shield's regen before building them.
 - The phase blink's jump is not modelled in the harness, only its window out of phase.
+- A phase blink checks only where it lands (rock, hulk, prop, debris, the ground on the way, the arena), not the
+  path: it can pass through a rock to clear space beyond. It ignores domes and big hulls (a boss's, a capital's),
+  landing inside one and then being pushed out as any ship is. With no clear spot it stays put and still cools down;
+  a refusal (as the clamp's) would be kinder.
+- The rung parity test compares each rung's attrition gains as a ratio within 5%, the gear's and the refits'
+  precedent. At abilities worth 3–4% that is loose (×1.001 against ×1.049 would pass); compare the gains themselves
+  if the ladders' numbers move.
+- The Encounters tab's "what to bring" lists arc burst (energy) and mortar strike (explosive) among the weapons, as
+  it lists the side gear, since it reads every item with a damage kind.
 
 ## Sides, PR 2 (sides in the sim)
 

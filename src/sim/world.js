@@ -47,7 +47,7 @@ import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStat
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
-import { CLAMP_GAP, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, phased, reelShare, shellLeaves, strikePattern, surgePierce, takenMul } from './abilities.js';
+import { ATTACKS, CLAMP_GAP, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, phased, reelShare, shellLeaves, strikePattern, surgePierce, takenMul } from './abilities.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
@@ -1788,19 +1788,20 @@ export function createSim({
   /**
    * The side ability this step (key X; see abilities.js): a press starts it, as a module's does, but a tractor clamp
    * with nothing it can take refuses (`abilityRefused`, with why) and spends nothing. Its start does what it does at
-   * once (an arc burst's ring, a blink's jump, a clamp's grip, a strike's mark); a strike's shells fall on their time,
-   * whatever the ability does meanwhile.
+   * once (an arc burst's ring, a blink's jump, a clamp's grip, a strike's mark), and an attack's (abilities.js ATTACKS)
+   * breaks a cloak; a strike's shells fall on their time, whatever the ability does meanwhile.
    */
   function stepAbility(controls, dt) {
     const a = player.ability;
     if (!a) return;
     const t = player.target && targetable(player.target) ? player.target : null;
-    const refusal = a.id === 'tractorclamp' ? clampRefusal(a, t, t ? t.flight.position.distanceTo(player.flight.position) : Infinity) : null;
+    const refusal = a.id === 'tractorclamp' ? clampRefusal(a, t, t ? t.flight.position.distanceTo(player.flight.position) : Infinity, t !== null && anchored(t)) : null;
     const was = a.active > 0;
     const r = stepModule(a, player.alive && controls.ability === true, dt, refusal === null);
     if (r === 'refused') emit({ type: 'abilityRefused', id: a.id, reason: refusal });
     if (r === 'start') {
       emit({ type: 'ability', id: a.id, on: true });
+      if (ATTACKS.has(a.id)) breakCloak();
       if (a.id === 'arcburst') arcBurst(a.stats);
       else if (a.id === 'phaseblink') blink(a.stats);
       else if (a.id === 'tractorclamp') grip(a, t);
@@ -6012,7 +6013,7 @@ export function createSim({
     stepRings(dt);
     if (player.alive && !player.unseen) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
     stepModules(controls, dt);
-    stepAbility(controls, dt); // after the modules, which set the shield's regen this step
+    stepAbility(controls, dt); // after the modules, so an attack pressed with the cloak breaks it
     stepDrone(dt);
     stepFlares(dt);
 

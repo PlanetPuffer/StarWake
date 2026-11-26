@@ -267,7 +267,7 @@ export function consumableText(ev) {
 }
 
 /** What a refused side ability (`abilityRefused`'s reason: see abilities.js clampRefusal) says. */
-const ABILITY_REFUSALS = { none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH' };
+const ABILITY_REFUSALS = { none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH', fast: 'HELD FAST · NO CLAMP' };
 
 /** The message a side ability's start (its name) or refusal (why not) shows. */
 export const abilityText = (ev) => (ev.type === 'abilityRefused' ? ABILITY_REFUSALS[ev.reason] : ITEMS[ev.id].name.toUpperCase());

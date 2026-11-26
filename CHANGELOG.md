@@ -254,9 +254,10 @@ All notable changes to Starwake are recorded here. The format follows
 - **Side abilities: a slot of their own on every ship, on key X.** While you fly
   for a side you can buy its abilities in the Shop (each side's section after its
   gear), one opening at each standing rank (two at rank 1, 500 credits each; the
-  third at rank 2, 700), and level them as you would a module. Pick one for each
-  side on the Loadout tab; only the side you fly for arms, so switching sides and
-  back keeps your pick. The HUD shows it after your modules, with its cooldown.
+  third at rank 2, 700), and level them as you would a module. Fit one on the
+  Loadout tab for the side you fly for; each side keeps its own pick, so switching
+  sides and back restores it. An ability starting a ring, a shelling or a clamp
+  breaks your cloak, as firing does. The HUD shows it after your modules, with its cooldown.
   - **Meridian Compact:** **Arc burst** (a ring of energy that strikes every
     enemy close around you), **Phase blink** (jump ahead in an instant, then a
     moment out of phase when nothing lands on you), **Beam surge** (for a few

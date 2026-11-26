@@ -190,7 +190,7 @@ export const ITEMS = {
   },
   phaseblink: {
     kind: 'ability', side: 'compact', rank: 1, name: 'Phase blink',
-    blurb: 'Jump a short way straight ahead in an instant, stopping short of rock and ground, and stay out of phase a moment after: nothing that hits you then lands.',
+    blurb: 'Jump a short way straight ahead in an instant, landing short if the spot would be in rock or ground, and stay out of phase a moment after: nothing that hits you then lands.',
     base: {},
     l1: { distance: 200, duration: 0.4, cooldown: 18 },
     l5: { distance: 300, duration: 0.5, cooldown: 14 },
@@ -204,7 +204,7 @@ export const ITEMS = {
   },
   tractorclamp: {
     kind: 'ability', side: 'hegemony', rank: 1, name: 'Tractor clamp',
-    blurb: 'Clamp the ship you target and reel it in to hang before your guns, jammed: it cannot fire or turn while held. Not a boss, its parts, an emplacement or anything big.',
+    blurb: 'Clamp the ship you target and reel it in to hang before your guns, jammed: it cannot fire or turn while held. Not a boss, its parts, an emplacement, anything big, or a ship held in place.',
     base: { reel: 0.6 },
     l1: { duration: 3, cooldown: 22, reach: 450 },
     l5: { duration: 5, cooldown: 15, reach: 650 },

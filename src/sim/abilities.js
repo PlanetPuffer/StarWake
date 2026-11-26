@@ -7,7 +7,10 @@ import { ROLE_STATS } from './ai.js';
 import { createModule } from './modules.js';
 
 /** The slot an ability's state says it is in (a module's is its key's index). */
-export const ABILITY_SLOT = 'ability';
+const ABILITY_SLOT = 'ability';
+
+/** The abilities that strike at a ship (a ring, a shelling, a clamp's jam): each breaks a cloak as it starts, as firing does. */
+export const ATTACKS = new Set(['arcburst', 'mortarstrike', 'tractorclamp']);
 
 /**
  * Ability `id` at `level`, ready: a module's state (see modules.js createModule), and what its effect holds while it
@@ -33,11 +36,13 @@ export const CLAMP_GAP = 14;
 /**
  * Why a clamp can't take `target` at `distance` (null when it can): `'none'` with no target, `'big'` for a boss, a
  * part, an emplacement or anything else big (ROLE_STATS `big`), or a ship that fights only you (`fenced`: a boss's
- * add, a site's pack), and `'far'` beyond its `reach`.
+ * add, a site's pack), `'fast'` for one the world holds in place (`anchored`: a ground site, a latched leech, a
+ * dormant mimic, a perched barbshell), and `'far'` beyond its `reach`.
  */
-export function clampRefusal(a, target, distance) {
+export function clampRefusal(a, target, distance, anchored = false) {
   if (!target) return 'none';
   if (ROLE_STATS[target.role]?.big || target.fenced || target.mount) return 'big';
+  if (anchored) return 'fast';
   return distance > a.stats.reach ? 'far' : null;
 }
 
