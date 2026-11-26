@@ -17,20 +17,20 @@ const _n = new Vector3();
 export function createDebris(max) {
   const pieces = Array.from({ length: max }, () => ({
     alive: false, hold: null, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), radius: 0, base: 0, grow: 1,
-    hp: 0, hpMax: 0, mode: 'orbit', angle: 0, orbit: 0, u: new Vector3(), v: new Vector3(), tell: 0, life: 0, serial: 0,
+    hp: 0, hpMax: 0, mode: 'orbit', angle: 0, orbit: 0, u: new Vector3(), v: new Vector3(), tell: 0, life: 0,
   }));
-  return { pieces, holds: [], serial: 0 };
+  return { pieces, holds: [] };
 }
 
 /**
  * `host` (a ship: `{ radius, flight: { position, quaternion } }`) holds `spec`'s debris, drawn from `rng` (kept for its
- * refills): its `count` pieces, full grown, on their orbits. Returns its hold, `{ host, spec, rng, due }` (`due`: the
- * seconds to each refill owed).
+ * refills): its `count` pieces, full grown, on their orbits; any the pool has no slot for are owed at once, growing
+ * in as slots free. Returns its hold, `{ host, spec, rng, due }` (`due`: the seconds to each refill owed).
  */
 export function holdDebris(pool, host, spec, rng) {
   const hold = { host, spec, rng, due: [] };
   pool.holds.push(hold);
-  for (let i = 0; i < spec.count; i++) addPiece(pool, hold, 1);
+  for (let i = 0; i < spec.count; i++) if (!addPiece(pool, hold, 1)) hold.due.push(0);
   return hold;
 }
 

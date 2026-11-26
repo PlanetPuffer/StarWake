@@ -3,9 +3,10 @@
 // last phase its horizon drags the field in and crumbles it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { FLING_FIRST, ROLE_STATS, leadTarget } from '../src/sim/ai.js';
 import { fling } from '../src/sim/debris.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { DT, controls, landed } from './simkit.js';
 
@@ -13,8 +14,8 @@ const SPEC = ROLE_STATS.maelstrom.debris;
 const AT = new Vector3(0, 0, -450);
 
 /** A maelstrom (landed unless `arrive`) at AT in a bare field of `rocks`, the player mortal, deep-hulled, unshielded. */
-function field({ rocks = [], seed = 5, arrive = false } = {}) {
-  const sim = createSim({ seed, environment: 'belt', bare: { rocks } });
+function field({ rocks = [], seed = 5, arrive = false, loadout = {} } = {}) {
+  const sim = createSim({ seed, environment: 'belt', bare: { rocks }, loadout: mergeLoadout(loadout) });
   sim.invincible = false;
   const boss = sim.spawnBoss(AT.clone(), 'maelstrom');
   if (!arrive) landed(boss);
@@ -168,6 +169,25 @@ test('the player\'s bolts and blasts hurt a flung piece', () => {
   sim.ordnance.spawn({ kind: 'flak', pos: q.pos.clone(), vel: new Vector3(), damage: 30, blast: 20, fuse: 0, life: DT / 2, owner: 'player', source: sim.player.id });
   steps(sim, DT);
   assert.ok(q.hp < SPEC.hp, 'a blast');
+});
+
+test("the player's lance burns a held piece and a flung one on its line", () => {
+  const { sim, boss } = field({ loadout: { secondarySlots: 1, secondaries: [{ id: 'lance', level: 1 }, null, null] } });
+  const f = sim.player.flight, st = sim.player.secondaries[0].stats;
+  const lance = (p) => { // charged, then let go facing `p`
+    sim.player.secondaries[0].charges = 1;
+    steps(sim, st.chargeTime + 0.1, () => false, () => controls(sim, { secondary: true }));
+    f.quaternion.setFromRotationMatrix(new Matrix4().lookAt(f.position, p.pos, new Vector3(0, 1, 0)));
+    sim.player.target = null;
+    return steps(sim, DT);
+  };
+  steps(sim, DT);
+  const [p, q] = held(sim);
+  const first = lance(p);
+  assert.ok(!p.alive && first.some((ev) => ev.type === 'debrisBreak'), 'a held piece');
+  fling(q, q.pos.clone().sub(boss.flight.position).normalize(), SPEC.speed);
+  const second = lance(q);
+  assert.ok(!q.alive && second.some((ev) => ev.type === 'debrisBreak'), 'a flung piece');
 });
 
 test('its debris is refilled after a fling', () => {

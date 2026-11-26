@@ -3900,7 +3900,6 @@ export function createSim({
     _flingAim.sub(p.pos);
     if (_flingAim.lengthSq() < 1e-9) _flingAim.copy(p.pos).sub(host.flight.position);
     fling(p, _flingAim.normalize(), spec.speed);
-    p.serial = ++debris.serial;
     emit({ type: 'debrisFling', id: host.id, pos: p.pos.clone(), dir: _flingAim.clone() });
   }
 
@@ -4760,7 +4759,7 @@ export function createSim({
     strike(hits, credit(owner), kind, shooter.id);
     const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner, over }; // before a tank going up reuses the scratch vectors
     if (mine) {
-      const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
+      const rocks = [...asteroids, ...debris.pieces].filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
       for (const a of rocks) hurtRock(a, damage, true, kind);
       const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null));
       for (const s of burnt) markStructure(s, hurtStructure(s, damage, kind));

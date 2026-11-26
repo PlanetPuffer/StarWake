@@ -390,6 +390,8 @@ What landed, and where it differs from the design above:
 - **The ace, changed** *(My call)*:
   - **It dodges what would strike it:** while a flung piece's course would pass within 6 of touching it, it flies
     straight away from where the piece would pass nearest, square to its line, and boosts.
+  - **What its band shows:** the ace reads a piece's course the moment it is flung, not from the 0.8 s glow, so its
+    band shows that a piece can be dodged, not that the glow warns early enough to dodge it. That is for the bench.
   - **Why not a fixed jink:** a blind jink at every fling, square to the piece's line and its own motion (as against a
     ringfort), dodged nearly every piece. But it dropped the ace's parts broken from 9 to 1 a minute in phase 3,
     below its band, so it fought less than it fled.

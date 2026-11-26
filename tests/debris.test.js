@@ -105,6 +105,15 @@ test('a refill waits for a free slot in a full pool', () => {
   assert.equal(held(pool, hold).length, 10);
 });
 
+test('a host that finds the pool full is owed the pieces it could not hold, filled as slots free', () => {
+  const pool = createDebris(12), first = holdDebris(pool, host(), SPEC, createRng(3)), second = holdDebris(pool, host(), SPEC, createRng(4));
+  assert.equal(held(pool, second).length, 2);
+  assert.equal(second.due.length, 8);
+  dropHold(pool, first);
+  stepDebris(pool, 1 / 60);
+  assert.equal(held(pool, second).length, 10);
+});
+
 test('a host let go of drops its held pieces, while its flung ones fly on', () => {
   const pool = createDebris(32), hold = holdDebris(pool, host(), SPEC, createRng(9));
   const p = pickFling(pool, hold, new Vector3(400, 0, 0));
