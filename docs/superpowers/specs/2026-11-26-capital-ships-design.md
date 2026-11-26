@@ -196,7 +196,7 @@ Numbers as above unless named here.
   (80 wide, 50 tall) from a round prow (a cylinder, 30 round) to an engine block with three nozzles, three rings
   (inner 90, outer 108, 18 thick) at −150, 0 and +150 on four diagonal spokes each, a bridge on its back, and eight
   hangar slots, four a flank, cut into the spine between the rings (40 long, 36 tall, 32 deep, open to the side;
-  floor and ceiling plates, bulkheads between them and the core at their back). 42 solids. It is drawn from the same
+  floor and ceiling plates, bulkheads between them and the core at their back). 37 solids. It is drawn from the same
   solids, so every gap you see is one you can fly through: a ring leaves about 40 to 65 clear round the spine above,
   below and on both sides. Ivory hull, darker trim on the spokes, engine block and bridge, azure stripes down its back
   and flanks, round each ring and the prow, pale blue engine mouths, an azure lamp over each slot.
@@ -209,7 +209,7 @@ Numbers as above unless named here.
   it has arrived nothing collides with it and it breaks no rocks (the hyperspace rule).
 - **What collides with it.** The player, enemies, the wing and a distress call's freighter are pushed out of its
   solids, a crash by their closing speed as into rock. Bolts stop on it with a puff (the ground's hit), the lance
-  stops at it, and missiles, mines in flight, beams, a sniper's or a beam tower's trace and a rail slug stop on it
+  stops at it, and missiles, beams, a sniper's or a beam tower's trace and a rail slug stop on it
   (it is in `hitsTerrain`). The hull is in `ai.js` `avoidance`, which the enemies and the wing both steer by: a ship
   whose path ahead comes within its radius and the avoidance margin of a solid is pushed across its path, away from
   the solid; a path through a ring's gap or far from it feels nothing.
