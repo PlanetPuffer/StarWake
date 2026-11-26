@@ -660,6 +660,7 @@ it), and add new deferred findings here in the PR that defers them.
 - A section's detail is the quality setting's as it breaks off, as a capital's hull is as it first appears.
 - An exposed core's glow and the sections are drawn where the sim has them each frame, not interpolated between steps
   as the capitals are; at their speeds (6 to 10 a second) the jitter is a fraction of a unit.
+
 ## Landing, PR 1 (landing and launching, repair and rearm, the cost)
 
 - Owner to try landing on the bench build: launch a run, press Shift+H for a Meridian carrier of your side's, and fly
@@ -755,3 +756,11 @@ it), and add new deferred findings here in the PR that defers them.
 - A front line's card names the wing it draws ("3 WINGMEN"); an elite arrival brings half as many, armed, and the card
   does not say so (it cannot know before the sector). The owner's call whether the card should hint at it.
 
+## Capital ships: the carrier resized (900 long, detailed, armed)
+
+- Owner to re-check frame rate round the reworked carrier (debug key Shift+H) on the bench build, flying along it and
+  through a ring, at high and low quality: the builder could not measure it (the browser pane was hidden). It draws in
+  three meshes, about 26,000 triangles at high.
+- Building its mesh takes about 55 ms on the frame it first appears (plating and windows checked against the hull).
+  A hitch nobody notices behind its 2.5 s arrival today; build it ahead (on `capitalIn`, or idle) if a sector ever
+  warps one in mid-fight.

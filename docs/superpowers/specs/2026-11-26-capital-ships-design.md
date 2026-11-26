@@ -1,6 +1,6 @@
 # Capital ships
 
-A new top class of ship, far above today's bosses: about 500 to 600 long, slow, solid, with its own turrets, launching
+A new top class of ship, far above today's bosses: about 900 long and bulky (rings about 400 across), slow, solid, with its own turrets, launching
 fighters and taking damaged ones back in. One per side. You cripple an enemy's in a rare solo sector; your own side's
 stands with you in front-line sectors. Destroying one, landing on yours, and fleet battles are the next projects and
 build on this one.
@@ -41,7 +41,8 @@ launches the fighters you are fighting, and that later you can land on and fight
 
 ### 1. The class
 
-- Three capital ships, each about 500 to 600 long, from the concept sheet's feel (not exact geometry):
+- Three capital ships, each about 900 long and bulky, about 400 across at its widest (the owner's, after flying the
+  first one at 550: see "Built", the rework), from the concept sheet's feel (not exact geometry):
   - **Meridian carrier** (Compact): a long spine through three rings, hangar slots along the spine.
   - **Bastion** (Hegemony): a terraced fortress, armoured hangar bays on both flanks, a forge core.
   - **Hive-ark** (Bloom): a derelict capital swallowed in flesh, spawning sacs along its sides. It lands with the
@@ -170,7 +171,7 @@ Semver: minor each.
 
 ## Left to the builder
 
-- Every number: sizes within 500 to 600, speeds, part counts and health, launch group sizes and timing, repair time,
+- Every number: sizes about 900 long, speeds, part counts and health, launch group sizes and timing, repair time,
   the crippled rule, raid-sector odds, the share of front-line sectors with a capital, the fighter cap.
 - The solids' layout per ship and how fine it needs to be to fly through the gaps fairly.
 - The arrival effect and the crippled look.
@@ -239,3 +240,59 @@ Numbers as above unless named here.
   draw correctly there (and its hangar glow was dimmed after it bloomed into white blobs); flying along it, under it,
   through a ring and into a slot is covered by the sim tests, not a browser flight. Per §4 the owner checks frame rate
   on the bench build before PR 2 starts (in the backlog).
+
+### The rework: bigger, bulkier, detailed and armed (the owner's feedback on PR 1)
+
+The owner flew round the PR 1 carrier (Shift+H): it ran "pretty smooth", but it "doesn't feel big enough", "looks a
+bit bland", and a capital needs "bigger weapons" scaled to it. It read small because it was long but thin (a girder,
+not a warship), it arrived far enough away to be seen whole, and nothing on its surface gave the eye a scale. §1's
+sizes are amended to about 900 long for all three capitals. What changed (numbers as PR 1 unless named here):
+
+- **The Meridian carrier is 900 long** (from 550): a spine 160 wide and 100 tall (from 80 by 50), from a round prow
+  (a cylinder, 50 round) to an engine block (220 wide, 140 tall) with three nozzles 26 round, three rings 400 across
+  (inner 170, outer 200, 30 thick, from 216 across) at −270, 0 and +270 on four diagonal spokes each, and a bridge on
+  its back (48 wide, 60 tall, 70 long). A ring leaves 60 clear above and below the spine and 45 to each side of the
+  middle of its gap. 47 solids (from 37): the main batteries' 12 are new, and the outer rings' hubs merged into the
+  blocks they sit on.
+- **The hangar slots are unchanged** (eight, four a flank, 40 long, 36 tall, 32 deep, open to the side, the same
+  `bays` shape): they now look small against the hull, which is the point. The decks above and below them are 32
+  thick.
+- **Its guns, modelled, not firing yet,** in a new `mounts` list on the plan (each `{ name, kind, pos, up, aim,
+  size }`). Six **main batteries** (`main-fore-dorsal`, `main-fore-ventral`, `main-aft-ventral`, `main-ring1-dorsal`,
+  `main-ring2-ventral`, `main-ring3-dorsal`), each a turret 36 across and three barrels 70 long, aimed along the nose;
+  each is two solids (its housing and its barrels, naming it as their `mount`), so a ship flying into them is pushed
+  out. 36 **point-defence mounts** (`pd-1` to `pd-36`, 6 across), along the blocks' back and belly edges, round the
+  rings' outer faces and on the bay sections' flanks, drawn only: they stand no more than 4.5 proud. Capital ships
+  PR 2 gives the small ones their function as breakable turrets, fleet battles PR 2 the main ones their broadsides;
+  both only attach behaviour to these mounts.
+- **Detail, all baked into shared geometry** (three draw calls a ship: its hull, its lights and its marker lamps, the
+  third its own so its lamps blink, a flash every 1.6 s): tone-varied hull plates over every outward face of the
+  spine, blocks, engine block and bridge, with a dark panel line at every fourth seam; rows of lit windows along the
+  flanks, the bridge and round each ring's outer face (2,219, about 72% lit); ribs inside each ring and bands round its
+  spokes, strip lights inside the rings and along the spokes; fins and bands on the engine block and nozzles, a glow
+  ring round each engine mouth; antenna masts and sensor dishes on the bridge, the prow and the engine block; running
+  lights (port red, starboard green) on each ring's tips and amber marker lamps at the nose, the engine block's
+  corners, the masts and the rings; azure at its scale: broad stripes down its back and belly, a lintel over the bays,
+  a band down the aft block, bands round each ring and the prow, and a hull code (three bars and four blocks) on the
+  fore block's flanks. Nothing drawn stands more than 6 off a solid (a test checks every vertex), so every gap drawn
+  is one to fly through. About 26,000 triangles at high quality, 11,000 at low, which drops the windows, plating,
+  panel lines and ribs and draws round parts with 24 sides; built once in about 55 ms as it first appears.
+- **Movement:** still 6 a second (a tenth of cruise) and 1.5° a second (a turn about 229 round); it now turns for the
+  centre past 700 inside the arena's edge (from 500), so every part of its hull keeps a 1,600 arena whichever way it
+  heads out (a test). Two keep a 2,600 battle arena, starting 1,200 apart on opposite headings, never within 600 hull
+  to hull over five minutes (a test).
+- **The arrival** slides in from three lengths (2,700) behind; its streaks are laid as a ship 50 round lays one and
+  its flashes are 80 across. **The debug key** warps it in 300 ahead (from 650): too near for its 900 to fit the
+  view, so you look along it; its near ring face is 100 off.
+- **The step-time budget held, after work on the hull checks.** At the new size the carrier first added 0.060 ms a
+  step to its sector (39% of the baseline, against PR 1's 0.004 on the same machine): more of the fight ran inside its
+  far bigger bounding box, where every solid was measured. Four exact rejections fixed it at the root: each solid
+  carries its `extent`, and the avoidance, `hullGap`, the push-out and `shipHit` skip a solid whose extent puts it out
+  of reach before measuring it; and a long hull grinds rocks from the grid cells its box (as it lies) overlaps, a new
+  `queryBox`, instead of a cube its reach across. As built (the bench fixture's carrier now 250 ahead, 50 clear of its
+  rings): the carrier adds 0.036 to 0.042 ms a step to its sector (24 to 27% of the prism's baseline, 0.142 to 0.163;
+  the budget is under 50%), its sector steps at about half the baseline (the budget: within 15% over), and stacked on
+  the prism's fight it adds 7 to 10% (the budget: 40%; PR 1 measured 12 to 19% here). Nothing was cut.
+- **Frame rate was not measured** (the builder's browser pane was hidden and throttled; the owner was away). The
+  carrier was seen to warp in and draw in a build on its own port, and stills of it from several distances were
+  rendered from the same mesh. The owner re-checks frame rate with Shift+H (in the backlog).
