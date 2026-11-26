@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BIOMES, SURFACE, planSurface, createTerrain } from '../src/gen/terrain.js';
 
-const BANDS = { rocky: [-150, 450], ice: [-80, 120], desert: [-40, 220], lava: [-80, 140], ocean: [-300, 200], city: [0, 80] };
+// Each band holds its biome's noise with an overlay on it: a crater's floor some 60 under its lowest, a rim 20 over its highest.
+const BANDS = { rocky: [-170, 450], ice: [-150, 120], desert: [-60, 240], lava: [-110, 140], ocean: [-300, 200], city: [0, 80] };
 
 /** Points over the square and a little past its edge, on a coarse grid. */
 function* grid(step = 160, reach = SURFACE.half * 1.2) {
@@ -49,7 +50,11 @@ test('an ocean has both water and land; lava fills the lows of a lava plain', ()
       if (biome === 'ocean') assert.ok(wet > dry, `seed ${seed}: an ocean world is mostly sea`);
     }
   }
-  for (const biome of ['rocky', 'ice', 'desert']) assert.equal(planSurface(1, biome).liquid, null);
+  // A rock, ice or sand world has no liquid of its own: only a river overlay brings water.
+  for (const biome of ['rocky', 'ice', 'desert']) for (let seed = 1; seed <= 20; seed++) {
+    const plan = planSurface(seed, biome);
+    assert.deepEqual(plan.liquid, plan.overlay.kind === 'river' ? { kind: 'water', level: plan.overlay.level } : null, `${biome} seed ${seed}`);
+  }
 });
 
 test('the surface is the ground or the liquid over it, whichever is higher', () => {
