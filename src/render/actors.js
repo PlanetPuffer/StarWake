@@ -1,7 +1,7 @@
-// The sim's actors in the scene: its ships with their looks and their damage (see damagelook.js), the effects,
-// ordnance, a leviathan's acid cloud, drone, flares, breach marks, aim lines and tethers, and on a surface its sites
-// and domes, with the handling of every event they draw. The game's view composes them with a sector's world (see
-// view.js); the encounters show with a tiny scene of its own (see show.js).
+// The sim's actors in the scene: its ships with their looks, their damage and their wrecks (see damagelook.js and
+// wreckage.js), the effects, ordnance, a leviathan's acid cloud, drone, flares, breach marks, aim lines and tethers,
+// and on a surface its sites and domes, with the handling of every event they draw. The game's view composes them
+// with a sector's world (see view.js); the encounters show with a tiny scene of its own (see show.js).
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
 import { createFins } from './needlefins.js';
@@ -19,6 +19,7 @@ import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
+import { createWreckage } from './wreckage.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createCloudView } from './cloud.js';
 import { createLines, raiderLines } from './lines.js';
@@ -190,6 +191,7 @@ export function createActors(sim, root) {
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
+  const wreckage = createWreckage(group, effects);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   const cloud = createCloudView(group, sim.cloud.max);
   const drone = createDroneView(group);
@@ -309,10 +311,13 @@ export function createActors(sim, root) {
         else effects.muzzle(null, ev.pos, color);
         break;
       }
-      case 'explode':
+      case 'explode': {
+        const entry = ev.wreck ? ships.get(ev.id) : null;
+        if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
         effects.explosion(ev.pos, Math.max(1, ev.size * 0.6));
         ordnance.shockwave(ev.pos, ev.size * SHOCK_REACH);
         break;
+      }
       case 'hit': {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
@@ -436,6 +441,7 @@ export function createActors(sim, root) {
       raiderLines(lines, sim, poseOf, time);
       lines.end();
       effects.syncBolts(sim.projectiles);
+      wreckage.update(dt, sim.terrain?.surfaceAt ?? null); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time);
       domes?.update(dt, time);
@@ -462,6 +468,7 @@ export function createActors(sim, root) {
       flares.dispose();
       marks.dispose();
       thrusters.dispose();
+      wreckage.dispose();
       effects.dispose();
       root.remove(group);
       group.traverse((o) => {

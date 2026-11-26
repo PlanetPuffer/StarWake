@@ -21,6 +21,7 @@ import { gravityAt } from './gravity.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
+import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, cutPlan, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
@@ -528,6 +529,7 @@ export function createSim({
   const hostileRng = createRng(seed).fork('hostile satellites'); // the sector's hostile satellite and what it calls
   const fortRng = createRng(seed).fork('ringfort'); // where a ringfort's mines go, so they shift no other draw
   const ovarchRng = createRng(seed).fork('ovarch'); // where an ovarch's eggs go, the same way
+  const wreckRng = createRng(seed).fork('wrecks'); // how a destroyed ship breaks, so a wreck shifts no other draw
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
@@ -536,11 +538,14 @@ export function createSim({
   const propSpheres = landmark ? landmark.spheres.map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true })) : [];
   // A structure's spheres carry it (`structure`) and its hp; only the player's weapons wear it (see hitObstacle).
   const siteSpheres = [];
+  // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
+  // and gone after a while.
+  const wreckHulks = [];
   const obstacleGrid = createSpatialGrid(90);
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
-    for (const h of [...hulks, ...propSpheres, ...siteSpheres]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
+    for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
   };
   rebuildObstacleGrid();
 
@@ -621,6 +626,7 @@ export function createSim({
     stowed: {},   // { [id]: count } consumables collected with no room in the carry, for the stock when the run banks
     waves,        // the sector's waves as planned (see planWaves); read only
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
+    wreckHulks, // a big wreck's hulks while they last (see breakUp); read only
     lastSeen: startPoint.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
     kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
     lockingPlayer: [],        // the enemies whose kit seeker or swarm is locking or painting the player now
@@ -2196,7 +2202,7 @@ export function createSim({
   function destroy(ship, by) {
     if (!ship.alive) return;
     ship.alive = false;
-    emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role });
+    emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck: breakUp(ship) });
     if (ship === player) {
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
       endModules();
@@ -2242,6 +2248,56 @@ export function createSim({
     if (host) for (const p of host.parts) if (p.mount.under === ship) p.hidden = false; // a plate's fall bares the gland under it
     if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, by, ship.flight.position);
     if (ship === sim.boss) bossDown(ship);
+  }
+
+  /**
+   * How destroyed `ship` breaks up (see wreck.js), for its `explode` event: its pose and velocity (a part's, its boss's)
+   * and its cells, each `{ seed, center, hulk }` in its own frame. A big wreck keeps its cells of largest reach as
+   * hulks, each a sphere of HULK_FILL of its reach, drifting with HULK_MOMENTUM of the ship's velocity plus HULK_KICK
+   * outward; one that would be born on a living ship (which it would crash into) stays a chunk, though a boss's own
+   * parts, which go down with it (see bossDown), never stop it. Past MAX_WRECK_HULKS the oldest start their fade.
+   */
+  function breakUp(ship) {
+    const f = ship.flight, velocity = (ship.mount?.host ?? ship).flight.velocity.clone();
+    const kind = wreckClass(ship, !terrain);
+    const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
+    const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, WRECK_HULKS[kind]);
+    const ships = keep.length ? [player, ...sim.wing, ...(sim.freighter ? [sim.freighter] : []), ...sim.enemies].filter((s) => s.alive && s.mount?.host !== ship) : [];
+    for (const cell of keep) {
+      const pos = cell.center.clone().applyQuaternion(f.quaternion).add(f.position);
+      const radius = cell.reach * HULK_FILL;
+      if (ships.some((s) => pos.distanceTo(s.flight.position) < radius + s.radius * COLLIDE_SCALE)) continue;
+      const out = pos.clone().sub(f.position);
+      const vel = velocity.clone().multiplyScalar(HULK_MOMENTUM).addScaledVector(out.lengthSq() > 1e-9 ? out.normalize() : out, HULK_KICK);
+      cell.hulk = { pos, vel, radius, base: radius, life: HULK_LIFE[kind], hp: Infinity, hpMax: Infinity, alive: true };
+      wreckHulks.push(cell.hulk);
+    }
+    const over = wreckHulks.length - MAX_WRECK_HULKS;
+    for (let i = 0; i < over; i++) wreckHulks[i].life = Math.min(wreckHulks[i].life, HULK_FADE);
+    if (keep.length) rebuildObstacleGrid();
+    return { quaternion: f.quaternion.clone(), velocity, cells };
+  }
+
+  /**
+   * The wreck hulks a step on: drifting, slowing by HULK_DRAG, their spheres shrinking over their last HULK_FADE, gone
+   * at none left; the obstacle grid follows them while any last.
+   */
+  function stepWrecks(dt) {
+    if (!wreckHulks.length) return;
+    const drag = Math.exp(-HULK_DRAG * dt);
+    for (let i = wreckHulks.length - 1; i >= 0; i--) {
+      const h = wreckHulks[i];
+      h.life -= dt;
+      if (h.life <= 0) {
+        h.alive = false;
+        wreckHulks.splice(i, 1);
+        continue;
+      }
+      h.pos.addScaledVector(h.vel, dt);
+      h.vel.multiplyScalar(drag);
+      h.radius = h.base * Math.min(1, h.life / HULK_FADE);
+    }
+    rebuildObstacleGrid();
   }
 
   /** One more `id` destroyed by the player, when it is one of the encounters (a boss's parts are not). */
@@ -4970,6 +5026,7 @@ export function createSim({
     stepDrone(dt);
     stepFlares(dt);
 
+    stepWrecks(dt); // before the shots move, so they meet the hulks where they are now
     sim.projectiles.step(dt);
     soakBolts();
     collideBolts();

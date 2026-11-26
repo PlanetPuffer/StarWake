@@ -1,0 +1,200 @@
+// A wreck as drawn (src/render/wreckage.js): chunks cut from the ship's own hull, flying off and fading within a
+// bound, and a big wreck's hulk chunks riding the sim's hulks.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+
+// Enough of a 2D canvas for the engine glow texture (see preview.test.js); there is no WebGL in node.
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+globalThis.document ??= { createElement: canvas, createElementNS: canvas };
+
+const { buildShipMesh } = await import('../src/render/ships.js');
+const { MAX_CHUNKS, createWreckage, cutMesh } = await import('../src/render/wreckage.js');
+const { createEffects } = await import('../src/render/effects.js');
+const { createActors } = await import('../src/render/actors.js');
+const { cutPlan } = await import('../src/sim/wreck.js');
+const { createRng } = await import('../src/core/rng.js');
+const { planShip } = await import('../src/gen/shipplan.js');
+const { pickPalette } = await import('../src/gen/palettes.js');
+const { arena, DT, controls } = await import('./simkit.js');
+
+/** A coordinate as a matching key: to a thousandth, no negative zero. */
+const key = (x) => (Math.round(x * 1000) / 1000 || 0).toFixed(3);
+
+/** Every hull triangle of ship mesh `root`, in its frame, as sorted strings of rounded corners (for matching). */
+function hullTriangles(root) {
+  const out = [];
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
+  root.traverse((o) => {
+    if (!o.isMesh || o.material.blending === THREE.AdditiveBlending) return;
+    const m = inv.clone().multiply(o.matrixWorld), p = o.geometry.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 3) {
+      out.push([0, 1, 2].map((k) => v.fromBufferAttribute(p, i + k).applyMatrix4(m).toArray().map(key).join(',')).join('|'));
+    }
+  });
+  return out;
+}
+
+test("a wreck's chunks are its own hull: every triangle in exactly one chunk, nothing added", () => {
+  const plan = planShip(createRng(2), 'gunboat');
+  const mesh = buildShipMesh(plan, pickPalette(createRng(2), 'raider', 'gunboat'));
+  mesh.position.set(10, 20, 30); // where it was drawn does not matter: the cut is in its own frame
+  mesh.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 1);
+  const cells = cutPlan(plan, createRng(5), 4);
+  const chunks = cutMesh(mesh, cells);
+  const theirs = [];
+  chunks.forEach((g, k) => {
+    if (!g) return;
+    const p = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 3) {
+      theirs.push([0, 1, 2].map((j) => v.fromBufferAttribute(p, i + j).add(cells[k].center).toArray().map(key).join(',')).join('|'));
+    }
+  });
+  const own = hullTriangles(mesh);
+  assert.equal(theirs.length, own.length, 'the chunks hold a different number of triangles than the hull');
+  assert.deepEqual([...theirs].sort(), [...own].sort());
+  assert.ok(chunks.filter(Boolean).length >= 3, 'the hull did not break into pieces');
+  mesh.userData.dispose();
+});
+
+/** An `explode` event's wreck for a ship drawn as `mesh` at `pos`, its cells from `plan`. */
+function wreckOf(plan, pos, count = 3, hulks = []) {
+  const cells = cutPlan(plan, createRng(1), count).map((c, k) => ({ ...c, hulk: hulks[k] ?? null }));
+  return { type: 'explode', pos: pos.clone(), size: plan.radius, wreck: { quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3(60, 0, 0), cells } };
+}
+
+test('visual chunks fly off, shrink and go; never more than the bound at once', () => {
+  const group = new THREE.Group(), fx = createEffects(group), wrecks = createWreckage(group, fx);
+  const plan = planShip(createRng(3), 'dart');
+  const palette = pickPalette(createRng(3), 'raider', 'dart'), mesh = buildShipMesh(plan, palette);
+  for (let i = 0; i < 40; i++) wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3(i * 10, 0, 0)));
+  assert.equal(wrecks.visual, MAX_CHUNKS);
+  const chunk = group.children.find((o) => o.name === 'chunk');
+  const at = chunk.position.clone();
+  wrecks.update(0.5, null);
+  assert.ok(chunk.position.x > at.x + 10, 'a chunk keeps none of its ship\'s momentum');
+  for (let t = 0; t < 4; t += DT) wrecks.update(DT, null);
+  assert.equal(wrecks.visual, 0);
+  assert.equal(group.children.filter((o) => o.name === 'chunk').length, 0, 'a spent chunk stays in the scene');
+  wrecks.dispose();
+  mesh.userData.dispose();
+});
+
+test("a hulk's chunk rides its sim hulk, scales with its sphere and goes with it", () => {
+  const group = new THREE.Group(), fx = createEffects(group), wrecks = createWreckage(group, fx);
+  const plan = planShip(createRng(3), 'frigate');
+  const palette = pickPalette(createRng(3), 'raider', 'frigate'), mesh = buildShipMesh(plan, palette);
+  // Already shrinking when it is first drawn (its fade begun the step it was born): it is drawn at its sphere's share.
+  const hulk = { pos: new THREE.Vector3(5, 5, 5), radius: 3, base: 6, alive: true };
+  wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3(), 3, [hulk]));
+  assert.equal(wrecks.hulks, 1);
+  hulk.pos.set(50, 0, 0);
+  wrecks.update(DT, null);
+  const chunk = group.children.find((o) => o.name === 'chunk' && o.position.equals(hulk.pos));
+  assert.ok(chunk, 'the hulk chunk is not on its hulk');
+  assert.ok(Math.abs(chunk.scale.x - 0.5) < 1e-9, `drawn at ${chunk.scale.x} of its size, its sphere at 0.5`);
+  hulk.radius = 1.5;
+  wrecks.update(DT, null);
+  assert.ok(Math.abs(chunk.scale.x - 0.25) < 1e-9);
+  hulk.alive = false;
+  wrecks.update(DT, null);
+  assert.equal(wrecks.hulks, 0);
+  wrecks.dispose();
+  mesh.userData.dispose();
+});
+
+test("a destroyed ship breaks in the actors' scene before it is taken away; the player's own mesh stays whole", () => {
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  sim.spawnGroup('frigate', new THREE.Vector3(0, 0, -300), 1);
+  const events = actors.sync(DT, 1, 0); // its spawn, never drawn before it dies
+  assert.ok(events.some((e) => e.type === 'spawn'));
+  sim.killAllEnemies();
+  actors.sync(DT, 1, DT);
+  const chunks = [];
+  root.traverse((o) => { if (o.name === 'chunk') chunks.push(o); });
+  assert.ok(chunks.length >= 3, `${chunks.length} chunks`);
+  // The player's wreck breaks too, and its own mesh (hidden, kept for the run's end) is left whole.
+  const own = actors.meshOf(sim.player), parts = [];
+  own.traverse((o) => { if (o.isMesh) parts.push(o.geometry.attributes.position.count); });
+  sim.invincible = false;
+  sim.player.dmg.shield = 0;
+  sim.player.dmg.hull = 1;
+  sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new THREE.Vector3(0, 0, -3)), vel: new THREE.Vector3(0, 0, 300), damage: 50, owner: 'enemy', life: 1, radius: 0.6 });
+  for (let i = 0; i < 3 && sim.player.alive; i++) {
+    actors.beforeStep();
+    sim.step(DT, controls(sim));
+  }
+  assert.equal(sim.player.alive, false, 'the shot missed the player');
+  actors.sync(DT, 1, 2 * DT);
+  const after = [];
+  own.traverse((o) => { if (o.isMesh) after.push(o.geometry.attributes.position.count); });
+  assert.deepEqual(after, parts);
+  let n = 0;
+  root.traverse((o) => { if (o.name === 'chunk') n++; });
+  assert.ok(n > chunks.length, "the player's ship did not break");
+  actors.dispose();
+});
+
+/** Effects that count what a wreck asks of them. */
+function countingEffects() {
+  const asked = { smoke: 0, ichor: 0, sparks: 0 };
+  return {
+    asked,
+    room: () => true,
+    smoke() { asked.smoke++; },
+    damageSmoke(p, sz, life, shade) { asked[shade === 'ichor' ? 'ichor' : 'smoke']++; },
+    sparks() { asked.sparks++; },
+  };
+}
+
+/** The brightest channel of the hull's own colours (clamped as a chunk's are), and of its wreck's chunks. */
+function brightest(mesh, group) {
+  let hull = 0, chunks = 0;
+  mesh.traverse((o) => {
+    if (o.isMesh && !o.isInstancedMesh && o.material.blending !== THREE.AdditiveBlending) hull = Math.max(hull, ...o.material.color.toArray().map((c) => Math.min(1, c)));
+  });
+  for (const o of group.children) if (o.name === 'chunk') chunks = Math.max(chunks, ...o.geometry.attributes.color.array);
+  return { hull, chunks };
+}
+
+test("a creature's wreck is flesh, unscorched and bleeding ichor; a machine's is scorched, smokes and throws embers", () => {
+  for (const [faction, role, flesh] of [['raider', 'frigate', false], ['creature', 'leviathan', true]]) {
+    const group = new THREE.Group(), fx = countingEffects(), wrecks = createWreckage(group, fx);
+    const plan = planShip(createRng(4), role), palette = pickPalette(createRng(4), faction, role), mesh = buildShipMesh(plan, palette);
+    assert.equal(palette.finish === 'flesh', flesh);
+    wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3()));
+    for (let t = 0; t < 1; t += DT) wrecks.update(DT, null);
+    const { hull, chunks } = brightest(mesh, group);
+    if (flesh) {
+      assert.ok(chunks >= 0.75 * hull, `a creature's chunks are scorched: ${chunks} of ${hull}`);
+      assert.ok(fx.asked.ichor > 0 && fx.asked.smoke === 0 && fx.asked.sparks === 0, JSON.stringify(fx.asked));
+    } else {
+      assert.ok(chunks <= 0.61 * hull, `a machine's chunks are not scorched: ${chunks} of ${hull}`);
+      assert.ok(fx.asked.smoke > 0 && fx.asked.ichor === 0 && fx.asked.sparks > 0, JSON.stringify(fx.asked));
+    }
+    wrecks.dispose();
+    mesh.userData.dispose();
+  }
+});
+
+test('on a surface the chunks fall to the ground and come to rest on it', () => {
+  const group = new THREE.Group(), wrecks = createWreckage(group, countingEffects());
+  const plan = planShip(createRng(3), 'gunboat'), palette = pickPalette(createRng(3), 'raider', 'gunboat'), mesh = buildShipMesh(plan, palette);
+  wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3(0, 30, 0), 4));
+  const ground = (x, z) => 25 + 0.01 * x - 0.02 * z; // a gentle slope
+  for (let t = 0; t < 2.4; t += DT) wrecks.update(DT, ground); // within the shortest chunk's life
+  const chunks = group.children.filter((o) => o.name === 'chunk');
+  assert.equal(chunks.length, 4);
+  const at = chunks.map((c) => c.position.clone());
+  wrecks.update(DT, ground);
+  chunks.forEach((c, k) => {
+    assert.ok(Math.abs(c.position.y - ground(c.position.x, c.position.z)) < 1e-6, `a chunk at ${c.position.y.toFixed(2)} is not on the ground`);
+    assert.ok(c.position.distanceTo(at[k]) < 0.05, 'a chunk on the ground keeps sliding');
+  });
+  wrecks.dispose();
+  mesh.userData.dispose();
+});
