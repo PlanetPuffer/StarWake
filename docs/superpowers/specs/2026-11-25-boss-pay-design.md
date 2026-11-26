@@ -104,14 +104,16 @@ the band's width.
 
 ### How a boss scores it *(builder's call: the split)*
 
-**Spares pay nothing.** A part paid once is never paid again, so a long fight can't be farmed (built in the
-follow-up, below):
-- **The Ironmaw's pulsers rebuild every 15 s** for as long as its hull stands. A rebuilt one pays nothing. Before, each
-  paid 100 × the combo.
-- **A Prism whose shards fuse back** shatters again. The shards of any shattering after its first pay nothing.
+**Each place pays once.** Each part is paid once, in its place, so a long fight can't be farmed (built in the
+follow-up, below). A place is a socket, or one of a shattering's shard slots:
+- **The Ironmaw's pulsers rebuild every 15 s** for as long as its hull stands. A rebuilt one takes its socket's place,
+  already paid, so it pays nothing and drops nothing. Before, each paid 100 × the combo and dropped a chip as often.
+- **A Prism whose shards fuse back** shatters again, into the same three places. A shard pays only if its place has
+  not been paid: one killed before the fuse is not paid again, and one that fused back unkilled still pays when it
+  dies in a later shattering. So the whole take is the same however many times the Prism shatters.
 
-A spare's kill leaves the combo as it was, neither raising it nor restarting its window, so spares can't keep a chain
-alive either.
+A kill in a paid place leaves the combo as it was, neither raising it nor restarting its window, so a rebuilt part
+can't keep a chain alive either.
 
 The pay is still all score, so credits stay `floor(score ÷ 10)`:
 
@@ -226,11 +228,15 @@ After the change it banks 474, 686, 932, 1,422 and 1,564 a sector at ×1.
   - The tests that pinned the old numbers now pin the new ones: `score`, `wing`, `carrier`, `ovarch`, `prismshatter`,
     `perks`, `consumablehud` and `encounters`.
 
-## Built: the follow-up (spares)
+## Built: the follow-up (each place pays once)
 
 - `src/sim/world.js`:
-  - A part a socket rebuilds, and every shard of a shattering after a boss's first (`host.shattered`), is a `spare`.
-  - `pointsOf` pays a spare nothing, and `scoreKill` leaves the combo as it was for one.
+  - Every part has a `place` (`{ paid }`): its own, or the socket's when a socket rebuilds it. A boss that shatters
+    keeps one per shard slot (`host.shardPlaces`), and each shattering's shard `k` takes slot `k`.
+  - `pointsOf` pays a part in a paid place nothing, and `scoreKill` leaves the combo as it was for one. A paying kill,
+    the player's or the wing's, marks its place paid.
+  - A kill in a paid place drops nothing: its chip came with its first kill.
 - Tests:
-  - `ironmaw`: a rebuilt machine pays nothing and leaves the combo.
-  - `prismshatter`: a second shattering's shard pays nothing and leaves the combo.
+  - `ironmaw`: a rebuilt machine pays nothing, leaves the combo, and drops nothing however often it dies.
+  - `prismshatter`: shattering again, a shard pays only if its place is unpaid. A paid one pays nothing and leaves
+    the combo, and the whole take is unchanged.

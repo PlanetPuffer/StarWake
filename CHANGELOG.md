@@ -21,9 +21,10 @@ All notable changes to Starwake are recorded here. The format follows
   too, most for runs that chained a combo into the boss, so a best score set before
   this is hard to beat. The Encounters tab shows a boss's points as its whole pay
   where it is first met.
-- **A part paid once never pays again.** The Ironmaw's rebuilt shock machines,
-  and the shards of a Prism shattering for a second time, now pay nothing and
-  leave the combo as it was, so a long boss fight can't be farmed.
+- **A boss's part pays once.** A shock machine the Ironmaw rebuilds pays
+  nothing, drops nothing and leaves the combo as it was. A Prism that shatters
+  again pays only for the shards not already paid. A long boss fight can't be
+  farmed, and a boss's pay is the same however long it lasts.
 - **The leviathan is half again its size, with real anatomy.** Its head stands
   about 13.5–15 across its radius (from 9–10), its body and nodes with it. Its
   head has real anatomy: a serpent's brows, scutes, ridge, swept-back fins and

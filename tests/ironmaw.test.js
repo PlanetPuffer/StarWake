@@ -272,6 +272,27 @@ test("a rebuilt machine pays nothing and leaves the combo as it was: its socket'
   assert.ok(sim.comboTimer < 1, 'nor its window restarted');
 });
 
+test('a rebuilt machine drops nothing, however often it is destroyed', () => {
+  const { sim, boss, machines } = ironmawArena({ ahead: 400 });
+  boss.ai.charge.timer = Infinity;
+  boss.ai.launch = Infinity;
+  for (const x of machines) x.ai.pulse = Infinity;
+  for (const m of machines) shatter(sim, m);
+  let drops = 0;
+  for (let cycle = 0; cycle < 6; cycle++) {
+    steps(sim, ROLE_STATS.pulser.rebuild + 0.5, still(sim));
+    for (const fresh of boss.parts.filter((p) => p.alive && p.role === 'pulser')) {
+      fresh.ai.pulse = Infinity;
+      const from = fresh.flight.position.clone().addScaledVector(fresh.mount.up, 30);
+      sim.projectiles.spawn({ pos: from, vel: fresh.flight.position.clone().sub(from).normalize().multiplyScalar(800), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+      for (let i = 0; i < 12 && fresh.alive; i++) { sim.step(DT, controls(sim)); drops += ofType(sim.drainEvents(), 'drop').length; }
+      assert.equal(fresh.alive, false);
+    }
+  }
+  assert.ok(boss.alive, 'it stands');
+  assert.equal(drops, 0);
+});
+
 test('its machines go with it: none flies on, and no socket rebuilds, once it is down', () => {
   const { sim, boss, machines } = ironmawArena({ ahead: 400 });
   boss.ai.charge.timer = Infinity;
