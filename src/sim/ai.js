@@ -429,7 +429,7 @@ const CLIMB = 2;               // it climbs along its heading tipped up by this 
 const STALL_MARGIN = 1.3;      // and its throttle keeps it above this many times its stall speed
 const SKY_UP = new Vector3(0, 1, 0);
 const SCRAMBLE_RETRY = 1;      // a bay with its carrier's fighters all out tries again this soon
-export const LEECH_MAX = 3;    // at most this many leeches latch at once…
+export const LEECH_MAX = 3;    // at most this many leeches latch onto one ship at once…
 const LEECH_WAIT = 20;         // …the rest wait this far off
 const JELLY_STAND = 120;       // a jelly drifts toward a point this far from its prey…
 const JELLY_REACH = 220;       // …and pulses only this close,
@@ -692,9 +692,9 @@ export const preyShip = (ship, sim) => sideQuarry(ship, sim) ?? (sim.player.aliv
 
 /**
  * The nearest ship of a side hostile to `ship`'s, or null with none: what an enemy that takes a quarry goes for. The
- * player counts (seen and alive) at QUARRY_YOU of their distance (a hunting creature's PREY_YOU), so it prefers them; then the live wing, a distress
- * call's freighter, and every other enemy of a hostile side that shows (not hidden), flies free (not a part pinned
- * to its host) and is not fenced off (see the world's makeShip: no boss, add, ground site or hostile satellite). A
+ * player counts (seen and alive) at QUARRY_YOU of their distance (a hunting creature at PREY_YOU), so it prefers
+ * them; then the live wing, a distress call's freighter, and every other enemy of a hostile side that shows (not
+ * hidden), flies free (not a part pinned to its host) and is not fenced off (see the world's makeShip: no boss, add, ground site or hostile satellite). A
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. With
  * no one else out, the player or null. Draws nothing.
  */
@@ -742,8 +742,8 @@ export const quarry = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (comesForY
 
 /**
  * `ship` may come for you with no quarry of its own: a hunting creature only while your side is hostile to its own
- * (flying for the Bloom, never); every other ship (a raider, a boss, a fenced creature, a creature that does not hunt
- * yet) always, as before the creatures hunted: a boss fights only you, whatever your side.
+ * (flying for the Bloom, never); every other ship (a raider, a boss, a fenced creature) always, as before the
+ * creatures hunted: a boss fights only you, whatever your side.
  */
 export const comesForYou = (ship, sim) => !hunts(ship) || hostile(ship.side, sim.player.side);
 
@@ -1863,7 +1863,7 @@ function seek(ship, sim, avoidWeight) {
  * latch.js). With LEECH_MAX already latched on its prey it waits LEECH_WAIT off.
  */
 function leech(ship, sim) {
-  if (ship.ai.mode === 'latched') return HOLD;
+  if (ship.latch) return HOLD;
   const prey = preyShip(ship, sim);
   if (!prey || ridersOn(sim.enemies, prey).length < LEECH_MAX) return seek(ship, sim, 0.5);
   const t = quarry(ship, sim);
@@ -2261,7 +2261,7 @@ function roleState(role, rng) {
   if (role === 'beamtower') return { mode: 'idle', timer: rng.range(1, 3), charge: 0, locked: false, burned: false, reach: 0, aim: new Vector3(0, 0, -1), want: new Vector3(0, 0, -1) };
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: Infinity }; // turning along `track` to `target`, on it since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4) };
-  if (role === 'leech') return { mode: 'seek', cooldown: 0, shake: 0 };
+  if (role === 'leech') return { cooldown: 0, shake: 0 }; // latched or not: its `latch` (see latch.js)
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
   if (role === 'spore') return { life: SPORE_LIFE };
   if (role === 'mimic') return { mode: 'dormant', timer: MIMIC_SLEEP, axis: randomUnit(rng, new Vector3()) };

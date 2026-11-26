@@ -336,14 +336,39 @@ test('your flares meet a creature coming for you, never one on a rival', () => {
   sim.obstacleGrid.clear();
   const dart = farSitter(sim, 500);
   const leech = facingAcross(ahead(sim, 'leech', FAR - 15));
-  const at = [[dart, FAR, 0]];
-  run(sim, 1, () => across(sim, at));
+  run(sim, 1, () => across(sim, [[dart, FAR, 0]]));
   assert.equal(leech.latch?.host, dart);
-  run(sim, 0.5, () => ({ ...across(sim, at), modules: [true] }));
+  const near = [[dart, 200, 0]]; // the dart brought within your flares' reach, its leech riding it (its quarry is its host)
+  run(sim, DT, () => across(sim, near));
+  run(sim, 0.5, () => ({ ...across(sim, near), modules: [true] }));
+  assert.equal(leech.latch?.host, dart, 'still on the dart');
   const out = [];
   sim.flares.forEachAlive((f) => out.push(f));
   assert.ok(out.length > 0, 'flares are out');
   assert.ok(out.every((f) => !(f.threat && f.target === leech)), 'none took the leech on the dart as a threat');
+});
+
+test('a raider free to fly boosts its leech off', () => {
+  const sim = field();
+  sim.invincible = true;
+  const dart = farSitter(sim, 500);
+  const leech = facingAcross(ahead(sim, 'leech', FAR - 15));
+  run(sim, 1, () => across(sim, [[dart, FAR, 0]]));
+  assert.equal(leech.latch?.host, dart);
+  dart.stun = 0;
+  const ev = run(sim, 5, () => across(sim, []));
+  assert.equal(ofType(ev, 'leechShed').filter((e) => e.id === leech.id && !e.you).length, 1, 'the dart threw it off');
+});
+
+test('the LEECH_MAX cap is per ship: three on you leave a rival free for three more', () => {
+  const sim = field();
+  sim.invincible = true;
+  const dart = farSitter(sim, 500);
+  const mine = [0, 1, 2].map((i) => ahead(sim, 'leech', 12 + 2 * i, i - 1));
+  const theirs = [0, 1, 2].map((i) => facingAcross(ahead(sim, 'leech', FAR - 12 - 3 * i, i - 1)));
+  run(sim, 2, () => across(sim, [[dart, FAR, 0]]));
+  assert.equal(mine.filter((l) => l.latch?.host === sim.player).length, 3, 'three on you');
+  assert.equal(theirs.filter((l) => l.latch?.host === dart).length, 3, 'three on the dart');
 });
 
 test('flying for the Bloom, the leech, the needlefin and the veilwing never prey on you or your wing', () => {

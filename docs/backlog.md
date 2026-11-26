@@ -697,6 +697,14 @@ it), and add new deferred findings here in the PR that defers them.
 - A side effect of the strong preference: a veilwing that rakes a raider flies on past it and, once it is out past a
   tenth of your distance, comes for you; a shoal circling a raider (150 out) switches to you when you are within
   1,500. Play-check on the bench build whether creatures read as hunting rivals at all in a mixed fight.
+- **The owner's call, with `PREY_YOU`: the harness's share on you may be optimistic at 0.1.** `onYou` takes a hunter's
+  share on you as 1 / (1 + k × n), as if each of the n raiders beside it were as near as you; with 5 raiders that is
+  2/3 on you. In the sim at k = 0.1 a creature in a fight around you is on you nearly always (a raider must be ten
+  times nearer). So the bands hold partly because the model credits the raiders with drawing creatures off. The
+  root fix is to check the form against the sim (a fight with raiders about, counting a hunter's time on you) and
+  refit it; not done here.
+- A leech barely hurts a raider: a ridden raider boosts it off in half a second (about 5 shield drained), and the
+  leech waits `RELATCH` 4 s and its stun before it can latch again. Tune when riders land (they share the latch).
 - **The jelly's `AREA` ruling (tests/curvekit.js), measured in the harness at `PREY_YOU`:** split like the other
   hunters, the mix shift holds (2.67%) but the refractor's gunned floor is 0.895× and Compact vs Hegemony's just
   under 0.90×, under the 0.9× band. So the ruling still holds those two bands. A sim measurement was not made: it
@@ -706,5 +714,7 @@ it), and add new deferred findings here in the PR that defers them.
 - A ridden NPC host boosts to shake its leech (world step); a role whose boost is empty cannot, and waits to be shot
   off. Flares are your side's only cure for one on a rival: your wing does not shoot a leech off another ship.
 - The latch events carry `you` but not the host's id; the rider PR may want the host for its own HUD.
+- Adjacent cleanup: ai.js `visible` and `goalOf` each restate `preyShip`'s rule ("its side quarry, else you if it may
+  come for you"); they could call it.
 - Untested here: the freighter as a leech's host, and a leech on a host that leaves the arena.
 >>>>>>> 529dfff (Creature expansion, PR 8: leech, needlefin and veilwing hunt every hostile ship (§7))

@@ -242,9 +242,10 @@ const ALONE = Object.freeze({ bloom: 0, raiders: 0 });
  * rivalsIn): a quarry role takes the nearest hostile ship, counting you at QUARRY_YOU of your distance (see ai.js
  * pickQuarry), so with each about as near it picks you one time in 1 + QUARRY_YOU times the Bloom ships beside it; a
  * creature that hunts (see ai.js PREY_ROLES) takes its prey the same way, from the raiders beside it, counting you at
- * PREY_YOU. The rest stay on
- * you, and so does a hunter whose attack is a pulse (AREA): it hurts every hostile ship it reaches, so its prey only
- * moves it, and the raiders it drifts after are the ones about you. (No wave is fenced, so every creature in one hunts.)
+ * PREY_YOU. The rest stay on you, and so does a hunter whose attack is a pulse (AREA): it hurts every hostile ship it
+ * reaches, so its prey only moves it, and the raiders it drifts after are the ones about you. (No wave is fenced, so
+ * every creature in one hunts.) The share's form, 1 / (1 + k × n), takes each ship beside it as about as near as you:
+ * at PREY_YOU it is an average, not a measurement (see docs/backlog.md, PR 8).
  */
 export const onYou = (role, rivals) => {
   if (QUARRY_ROLES.includes(role)) return 1 / (1 + QUARRY_YOU * rivals.bloom);

@@ -1633,7 +1633,7 @@ export function createSim({
       const t = fl.target;
       if (!t?.flight || !t.alive) return;
       if (segmentSphereHit(fl.prev, fl.flight.position, t.flight.position, t.radius + FLARE_TOUCH) === null) return;
-      if (fl.threat && t.role === 'leech' && t.ai.mode === 'latched') shed(t);
+      if (fl.threat && t.role === 'leech' && t.latch) shed(t);
       const at = fl.flight.position.clone();
       hurt(t, FLARE_DAMAGE * (fl.owner === 'player' ? 1 : kitDamage(fl.from)), at, _w.copy(fl.prev).sub(t.flight.position).normalize(), credit(fl.owner), null, fl.fromId);
       flareOut(fl, true);
@@ -4203,7 +4203,7 @@ export function createSim({
 
   /**
    * The ships creature `e` would hunt (see ai.js hunts), as its side's fire hurts them (see foesOf); one that does not
-   * hunt (a fenced one, a creature not yet hunting) only you, as ever (see ai.js comesForYou).
+   * hunt (a fenced one) only you, as ever (see ai.js comesForYou).
    */
   const preyFor = (e) => (hunts(e) ? foesOf('enemy', e.side) : player.alive ? [player] : []);
 
@@ -4222,10 +4222,9 @@ export function createSim({
       if (e.role === 'leech') {
         const ai = e.ai;
         ai.cooldown = Math.max(0, ai.cooldown - dt);
-        if (ai.mode !== 'latched') {
+        if (!e.latch) {
           const host = preyShip(e, sim);
           if (ai.cooldown > 0 || e.stun > 0 || !host || host.unseen || ridersOn(sim.enemies, host).length >= LEECH_MAX || !touching(host, LATCH_GAP)) continue;
-          ai.mode = 'latched';
           ai.shake = 0;
           attach(e, host, rng);
           emit({ type: 'leechLatch', id: e.id, you: host === player });
@@ -4262,8 +4261,9 @@ export function createSim({
           prey.flight.velocity.addScaledVector(away, BITE_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
           hurt(prey, BITE_DAMAGE * sim.difficulty.damage, e.flight.position, away.clone().negate(), null, null, e.id);
         }
-      } else if (e.role === 'veilwing' && e.ai.mode === 'rake' && !e.ai.struck && touching(preyShip(e, sim), RAKE_GAP)) { // once a pass, flying on
+      } else if (e.role === 'veilwing' && e.ai.mode === 'rake' && !e.ai.struck) {
         const prey = preyShip(e, sim);
+        if (!touching(prey, RAKE_GAP)) continue; // once a pass, flying on
         e.ai.struck = true;
         const away = _w.copy(prey.flight.position).sub(e.flight.position).normalize();
         prey.flight.velocity.addScaledVector(away, RAKE_SHOVE); // before the hurt (see the mimic's bite)
@@ -4298,7 +4298,6 @@ export function createSim({
   function shed(e) {
     const you = e.latch.host === player;
     detach(e, LATCH_GAP + 1, SHED_SPEED);
-    e.ai.mode = 'seek';
     e.ai.cooldown = RELATCH;
     e.stun = Math.max(e.stun, SHED_STUN);
     emit({ type: 'leechShed', id: e.id, you });

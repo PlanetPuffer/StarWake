@@ -306,7 +306,9 @@ only fenced creatures (a boss's brood or shoal, a hive's or egg sac's spores) an
   the host's upper rear hull, scaled to the host's radius, from the world's rng as before), `ridersOn`, `hostsOf`,
   `pinLatched` (pinned after every ship has flown) and `detach` (flung clear of both hulls on the host's velocity).
   The world holds any latched ship in place (`anchored`), and **a latched ship's quarry is its host** (`stepQuarry`),
-  re-picked as it comes off. The rider adds its own stages over the same latch.
+  re-picked as it comes off. `latch` is the one record of being latched: the leech has no "latched" mode of its own
+  (its look's glow, its AI's hold and a flare's shake-off all read `latch`). The rider adds its own stages over the
+  same latch.
 - **The leech** latches onto its prey (you, a wingman, a raider, the freighter): at most `LEECH_MAX` (3) on one host
   *(my call: the cap was on you; it is now per host)*, waiting off its prey when that host is full. It drains its
   host through `drain(ship, amount, source)`: on you as before (a hit with no flash every step), on any other ship
@@ -316,7 +318,11 @@ only fenced creatures (a boss's brood or shoal, a hive's or egg sac's spores) an
   - *(My call)* **A ridden host shakes it off.** An NPC host does not know to boost, and a wingman turned on the leech
     on its own back (it cannot shoot there). So a ship with a rider boosts, as you would (world step: its controls'
     `boost` set while ridden), unless stunned; a role with no boost cannot, and must have it shot off. A ridden
-    wingman (endless boost) throws a leech in half a second; a raider while its boost lasts.
+    wingman (endless boost) throws a leech in half a second; a raider while its boost lasts. The distress call's
+    freighter never boosts (its own flight, not a role's), so a leech on it rides until a flare, a shot or your EMP
+    takes it off.
+  - A shoal's quarry is stepped once a step (`quarryAt`); the guard is on every ship that takes a quarry, and is a
+    no-op for one that is not a fin, as each ship's AI runs once a step.
   - `leechLatch` and `leechShed` say whether the host is you (`you`): the HUD's "LEECH · BOOST TO SHAKE IT OFF" and
     the latch and shed sounds play only for yours. The show pilot boosts only for a leech on its own ship.
 - **The needlefin:** a running fin nips its shoal's prey once a run, through `hurt` with the fin as the source. The

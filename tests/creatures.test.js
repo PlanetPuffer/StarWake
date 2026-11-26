@@ -44,7 +44,7 @@ test('a leech that reaches you latches onto your back and rides with you', () =>
   const sim = quiet();
   const { leech, ev } = latched(sim);
   assert.equal(ofType(ev, 'leechLatch').length, 1);
-  assert.equal(leech.ai.mode, 'latched');
+  assert.ok(leech.latch);
   const p = sim.player.flight;
   const local = leech.flight.position.clone().sub(p.position).applyQuaternion(p.quaternion.clone().invert());
   assert.ok(local.y > 0 && local.z > 0, `on the upper rear hull: ${local.toArray().map((v) => v.toFixed(2))}`);
@@ -70,10 +70,10 @@ test('half a second of boost throws a leech off; it cannot latch again for 4 s',
   const sim = quiet();
   const { leech } = latched(sim);
   let ev = run(sim, 0.3, (s) => controls(s, { boost: true }));
-  assert.equal(leech.ai.mode, 'latched', 'not yet');
+  assert.ok(leech.latch, 'not yet');
   ev = run(sim, 0.3, (s) => controls(s, { boost: true }));
   assert.equal(ofType(ev, 'leechShed').length, 1);
-  assert.notEqual(leech.ai.mode, 'latched');
+  assert.equal(leech.latch, null);
   assert.ok(leech.stun > 1, 'it tumbles away stunned');
   assert.ok(leech.flight.position.distanceTo(sim.player.flight.position) > sim.player.radius, 'flung clear');
   // Hold it against the player: it may not latch until its 4 s are up.
@@ -89,16 +89,16 @@ test('an EMP throws a latched leech off', () => {
   const { leech } = latched(sim);
   const ev = run(sim, DT, (s) => controls(s, { secondary: true }));
   assert.equal(ofType(ev, 'leechShed').length, 1);
-  assert.notEqual(leech.ai.mode, 'latched');
+  assert.equal(leech.latch, null);
 });
 
 test('at most three leeches latch at once', () => {
   const sim = quiet();
   const leeches = [0, 1, 2, 3].map((i) => sim.spawnEnemy('leech', ahead(sim, 10 + i)));
   run(sim, 2, (s) => controls(s), () => {
-    for (const l of leeches) if (l.ai.mode !== 'latched') l.flight.position.copy(sim.player.flight.position).add(new Vector3(0, 1, 0));
+    for (const l of leeches) if (!l.latch) l.flight.position.copy(sim.player.flight.position).add(new Vector3(0, 1, 0));
   });
-  assert.equal(leeches.filter((l) => l.ai.mode === 'latched').length, 3);
+  assert.equal(leeches.filter((l) => l.latch).length, 3);
 });
 
 // ---------- the spore jelly ----------
