@@ -99,8 +99,10 @@ function holdStep(s, target, candidates, slow, dt) {
  * (full, after its `overchargeTime` more). 0 always for one without an overcharge time (a kit's lance).
  */
 export function overcharge(s) {
-  const extra = s.stats.overchargeTime ?? 0;
-  return extra > 0 ? Math.min(1, Math.max(0, (s.chargeT - s.stats.chargeTime) / extra)) : 0;
+  const { chargeTime } = s.stats, extra = s.stats.overchargeTime ?? 0;
+  if (extra <= 0) return 0;
+  if (s.chargeT >= chargeTime + extra) return 1; // at the cap holdStep holds it to: (c + o) - c need not come back to o
+  return Math.max(0, (s.chargeT - chargeTime) / extra);
 }
 
 /** A lance shot's damage at overcharge `over` (0–1): its minimum shot, growing linearly to `overcharge` times it at full. */

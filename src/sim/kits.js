@@ -1,7 +1,7 @@
 // Kits: what an elite or a bounty's ace carries from the player's own roster (arsenal.js), so it fights as you do, and
 // what an elite wingman carries on your side. Pure planning data and numbers; the world arms a ship with its kit and
 // runs each item through the player's own weapon code.
-import { MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, statsFor } from './arsenal.js';
+import { MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, atLevel, statsFor } from './arsenal.js';
 import { primaryShot } from './guns.js';
 
 /**
@@ -106,10 +106,7 @@ export function kitShot(primary, tuning, roleDps, rateMul = 1) {
 export function kitSecondaryStats(id, level, ace, damageMul) {
   const st = statsFor(id, level);
   if (Object.hasOwn(KIT_SCALE, id)) st.damage *= KIT_SCALE[id] * damageMul;
-  if (Object.hasOwn(KIT_RECHARGE, id)) {
-    const [l1, l5] = KIT_RECHARGE[id];
-    st.recharge = l1 + ((l5 - l1) * (level - MIN_LEVEL)) / (MAX_LEVEL - MIN_LEVEL);
-  }
+  if (Object.hasOwn(KIT_RECHARGE, id)) st.recharge = atLevel(...KIT_RECHARGE[id], level);
   if (st.overchargeTime !== undefined) st.overchargeTime = 0;
   st.charges = ace ? 2 : 1;
   if (st.lockTime !== undefined) st.lockTime *= KIT_SLOW;

@@ -198,12 +198,16 @@ const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 
 export function statsFor(id, level) {
   const item = ITEMS[id];
   if (!item) throw new Error(`unknown item: ${id}`);
-  const lv = Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.floor(Number(level)) || MIN_LEVEL));
-  const t = (lv - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL);
   const out = { ...item.base };
   for (const [k, a] of Object.entries(item.l1 ?? {})) {
-    const v = a + (item.l5[k] - a) * t;
+    const v = atLevel(a, item.l5[k], level);
     out[k] = COUNTS.has(k) ? Math.round(v) : v;
   }
   return out;
+}
+
+/** A number that is `l1` at level 1 and `l5` at level 5, linearly between; `level` is floored and kept to 1–5. */
+export function atLevel(l1, l5, level) {
+  const lv = Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, Math.floor(Number(level)) || MIN_LEVEL));
+  return l1 + (l5 - l1) * ((lv - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL));
 }

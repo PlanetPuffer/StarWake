@@ -132,6 +132,15 @@ test('a lance held past full overcharge stays at full: it never fires on its own
   assert.equal(s.charges, 1, 'the world spends the charge, not the release');
 });
 
+test('a lance held to its cap is at full overcharge whatever its times: (1.2 + 1.6) - 1.2 is not exactly 1.6', () => {
+  for (const overchargeTime of [1.5, 1.6, 1.4, 1.25 / 1.2]) {
+    const s = createSecondary('lance', 1, 0, { ...createSecondary('lance', 1).stats, overchargeTime });
+    hold(s, 5, {});
+    assert.equal(overcharge(s), 1, `full at ${overchargeTime}`);
+    assert.deepEqual(release(s), { fire: 'lance', over: 1 });
+  }
+});
+
 test("the lance's damage: the minimum shot at no overcharge, 1.5x halfway, 2x full", () => {
   for (const level of [1, 3, 5]) {
     const st = createSecondary('lance', level).stats;

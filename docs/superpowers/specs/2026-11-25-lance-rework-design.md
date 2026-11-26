@@ -74,7 +74,10 @@ minimum one.
 - `arsenal.js`: the new numbers, `overcharge: 2`, `overchargeTime`, blurb and the `use` comment.
 - `weapons.js`: the charge runs on past `chargeTime` to `chargeTime + overchargeTime`; the release carries `over`;
   `overcharge(s)` and `lanceDamage(st, over)`; Hair trigger scales `overchargeTime`.
-- `kits.js`: `KIT_SCALE.lance` 0.125, `KIT_RECHARGE`, a kit's `overchargeTime` 0.
+- `kits.js`: `KIT_SCALE.lance` 0.125, `KIT_RECHARGE` (through `arsenal.js` `atLevel`, the one level rule `statsFor`
+  uses too), a kit's `overchargeTime` 0.
+- Full overcharge is decided by the charge reaching its cap, not by the division: `(c + o) − c` need not come back to
+  exactly `o` (1.2 s and 1.6 s give 0.9999999999999999), which would lose the tick, the flash and the full shot.
 - `world.js`: the player's lance deals `lanceDamage`, its beam event carries `over`, and `overcharged` is emitted.
 - `hud.js` `chargeState` and the outer overcharge band with its flash; `audio.js` `overcharged()` tick and the
   whine over the whole hold; `ordnance.js` the beam's glow and core thicken and brighten with `over`;
