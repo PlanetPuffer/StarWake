@@ -8,6 +8,14 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **Spores, mimics, barbshells and jellies hunt every ship of another side,**
+  not only you. Each still goes for you first when you are about as near, but a
+  raider beside it may draw it off: a spore homes on a raider and pops on it, a
+  mimic wakes when any ship comes close and bites it, a barbshell shoots at it,
+  and a jelly's shock ring hurts every ship it passes that is not of the Bloom,
+  your wingmen included. A raider a creature kills pays you nothing. A boss's
+  brood and a ground hive's spores still come only for you, and a pulse drone's
+  or a boss's shock ring still hurts only you.
 - **Waves from sector 5 can bring a pulse drone,** in place of a few rammers
   and snipers. Sectors 1 to 4 are as they were; a given seed's waves from sector
   5 on change.

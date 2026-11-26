@@ -216,15 +216,16 @@ test('it is never a ward of another drone, a grounded ship, a moored satellite o
   const a = sim.spawnEnemy('pulsedrone', new Vector3(0, 0, -300));
   const b = sim.spawnEnemy('pulsedrone', new Vector3(20, 0, -300));
   const relay = sim.spawnEnemy('relay', new Vector3(-30, 0, -300));
-  const mimic = sim.spawnEnemy('mimic', new Vector3(0, 30, -300));
-  mimic.hidden = true;
+  const veiled = sim.spawnEnemy('dart', new Vector3(0, 30, -300)); // a ship of its own side, hidden (a dormant mimic is the Bloom's, and wakes for a rival beside it)
+  veiled.hidden = true;
+  veiled.stun = 1e3;
   const grounded = sim.spawnEnemy('gunboat', new Vector3(0, -30, -300));
   grounded.grounded = true;
   grounded.stun = 1e3;
   steps(sim, 1, stillPlayer(sim));
   assert.equal(a.ai.ward, null);
   assert.equal(b.ai.ward, null);
-  assert.ok(relay && mimic && grounded);
+  assert.ok(relay && veiled && grounded);
 });
 
 test("next to a boss it wards the boss, never one of the parts on its hull, though they are nearer", () => {
