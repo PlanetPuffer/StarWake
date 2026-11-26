@@ -12,11 +12,11 @@ import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../sr
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
 
-test('the encounters are 35, in five sections, each once', () => {
+test('the encounters are 36, in five sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Creatures', 'Satellites', 'Ground', 'Bosses']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 35);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 35);
+  assert.equal(ENCOUNTER_IDS.length, 36);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 36);
   assert.deepEqual(ENCOUNTER_SECTIONS[2].ids, ['derelict', 'relay', 'tender']);
   assert.deepEqual(ENCOUNTER_SECTIONS[3].ids, ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'tank', 'pod', 'mast', 'silo']);
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('leviathan'));

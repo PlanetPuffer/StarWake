@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
-  AIM_TIME, FRIGATE_RELOAD, JELLY_PULSE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RAKE_TIME, REARM_TIME, ROLE_STATS, RUN_UP,
+  AIM_TIME, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RAKE_TIME, REARM_TIME, ROLE_STATS, RUN_UP,
   SHELL_EVERY, SHELL_OPEN, SHELL_TELL, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL, SNIPER_REST, SPORE_LIFE, STRAFER_BURST_TIME,
   STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL,
 } from '../src/sim/ai.js';
@@ -19,7 +19,7 @@ import { bossPool, difficulty, planWaves } from '../src/sim/run.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import {
   BARB_COUNT, BARB_DAMAGE, BITE_DAMAGE, BROOD, ELITE_HULL, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, FINS_PER_SLOT, LEECH_DRAIN,
-  MAX_ENEMIES, RAKE_DAMAGE, RAMMER_BLAST_DAMAGE, RING_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
+  MAX_ENEMIES, RAKE_DAMAGE, RAMMER_BLAST_DAMAGE, SNIPE_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
 
 /** The sector a stock Wayfarer finds fair today: every band is a multiple of its numbers there. */
@@ -53,7 +53,7 @@ export const THREAT = Object.freeze({
   frigate: at(2 * ENEMY_MISSILE.damage, mid(FRIGATE_RELOAD), 'missile'),        // a pair of missiles a reload
   shielder: 0,                                                                  // it wards; it never fires
   leech: at(LEECH_DRAIN, 1, 'latch'),                                           // its drain while latched
-  jelly: at(RING_DAMAGE, JELLY_PULSE, 'ring'),                                  // a shock ring each pulse
+  jelly: at(JELLY_WAVE.damage, JELLY_PULSE, 'ring'),                                  // a shock ring each pulse
   spore: at(SPORE_DAMAGE, SPORE_LIFE / 2, 'contact'),                           // pops once, about halfway through its life
   needlefin: at(FIN_NIP, SHOAL_EVERY + SHOAL_TELL + SHOAL_RUN, 'contact'),      // one fin's nip on each of its shoal's runs
   veilwing: at(RAKE_DAMAGE, VEIL_EVERY + VEIL_TELL + RAKE_TIME, 'contact'),     // a rake a pass

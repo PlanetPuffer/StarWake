@@ -58,19 +58,22 @@ export const TYPE_COLORS = Object.freeze({
 // Each coloured type's group. A boss's parts wear the boss's palette; ground targets keep their own markers.
 const TYPE_GROUP = {
   dart: 'red', strafer: 'red', gunboat: 'red', rammer: 'amber', mimic: 'amber', sniper: 'violet',
-  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', leviathan: 'gold', ringfort: 'gold', ovarch: 'gold',
+  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', leviathan: 'gold', ringfort: 'gold', ovarch: 'gold', ironmaw: 'gold',
   leech: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber', veilwing: 'amber', barbshell: 'red',
 };
 
 /** The light colour `role` wears (one of TYPE_COLORS), or null for a role with none. */
 export const typeColor = (role) => (Object.hasOwn(TYPE_GROUP, role) ? TYPE_COLORS[TYPE_GROUP[role]] : null);
 
+/** A role whose paint is its own, whatever its look draws: the Ironmaw's gunmetal and rust. */
+const ROLE_PAINTS = Object.freeze({ ironmaw: Object.freeze({ body: 0x3c4046, accent: 0x8a4526, dark: 0x16171a }) });
+
 /**
- * A palette of `faction`'s, picked by `rng`. With a `role` that has a type colour, its glow is that colour and it
+ * A palette of `faction`'s, picked by `rng` (a role with a paint of its own wears that, the draw made all the same). With a `role` that has a type colour, its glow is that colour and it
  * carries a `rim` of it; the paint is the one the rng picked either way.
  */
 export function pickPalette(rng, faction, role) {
-  const palette = { ...rng.pick(PALETTES[faction]), ...FINISH[faction] };
+  const palette = { ...rng.pick(PALETTES[faction]), ...ROLE_PAINTS[role], ...FINISH[faction] };
   const type = typeColor(role);
   return type ? { ...palette, glow: type.hex, rim: type.hex } : palette;
 }

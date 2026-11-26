@@ -48,8 +48,9 @@ const BOSS_PHASE_NOTES = {
   leviathan: { 2: 'ENRAGED', 3: 'COILING' },
   ringfort: { 2: 'RINGS ACCELERATING', 3: 'CORE BREACHED' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
+  ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'FURNACE CRITICAL' },
 };
-const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan', Equal: 'ringfort', BracketLeft: 'ovarch' };
+const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan', Equal: 'ringfort', BracketLeft: 'ovarch', BracketRight: 'ironmaw' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const SUPPLY_NOTE_DELAY = 1.4; // the boss's consumable is announced between the two
@@ -65,7 +66,7 @@ const DEBUG_KEYS = [
   ['Shift+2', 'Spawn a strafer ahead'],
   ['Shift+3', 'Spawn a rammer ahead'],
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
-  ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch (no gate when it dies)'],
+  ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+]', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw (no gate when it dies)'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],
@@ -221,6 +222,11 @@ function route(ev) {
       hud.message('DREADNOUGHT · BEAM CHARGING', 1.8);
       audio.lockTone();
       break;
+    case 'railCharge':
+      hud.message('IRONMAW · RAIL CHARGING', 1.8);
+      audio.lockTone();
+      break;
+    case 'railLock': audio.lockTone(); break;
     case 'scramble': case 'clutch': audio.droneLaunch(); break;
     case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
     case 'acid': case 'spit': audio.breach(falloff(ev.pos)); break; // an ovarch's stream starting, a leviathan's spit or an ovarch's lob

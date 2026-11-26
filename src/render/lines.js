@@ -3,6 +3,7 @@
 // then a wide red-orange glow round a hot core while it sweeps). One instanced open tube, scaled per line.
 import * as THREE from 'three';
 import { gunLocal } from '../sim/pivots.js';
+import { RAIL } from '../sim/ai.js';
 
 const AIM = new THREE.Color(1.6, 0.18, 0.12);
 const TETHER = new THREE.Color(0.25, 0.6, 1.4);
@@ -66,7 +67,8 @@ const _color = new THREE.Color();
  * The raiders' lines for this frame into `lines` (anything with add()): each aiming sniper's line from its barrel
  * along its aim to where its beam would stop, a tether from each shield drone to every ship it wards, and a
  * dreadnought's beam from its emitter along its aim to where the beam stops, a beam tower's aiming line (blinking
- * once it locks) and its beam, and a beam from each standing pylon of a ringfort to its core, flickering. `poseOf(ship)`
+ * once it locks) and its beam, an Ironmaw's rail line from its muzzle along its locked aim (blinking) through its
+ * lock, and a beam from each standing pylon of a ringfort to its core, flickering. `poseOf(ship)`
  * is where a ship is drawn.
  */
 export function raiderLines(lines, sim, poseOf, time) {
@@ -100,6 +102,12 @@ export function raiderLines(lines, sim, poseOf, time) {
         lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), TOWER_GLOW_WIDTH);
         lines.add(_from, _to, BEAM_CORE, TOWER_CORE_WIDTH);
       }
+    }
+    if (e.role === 'ironmaw' && e.ai.charge.mode === 'lock') {
+      const pose = poseOf(e);
+      gunLocal(e, 0, _from).applyQuaternion(pose.quaternion).add(pose.position); // its muzzle, on its turned mount
+      _to.copy(e.ai.aim).multiplyScalar(RAIL.reach).add(_from);
+      lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.55 + 0.45 * Math.sin(time * 40)), CHARGE_WIDTH);
     }
     if (e.role === 'pylon') lines.add(poseOf(e).position, poseOf(e.mount.host).position, _color.copy(PYLON_BEAM).multiplyScalar(0.75 + 0.25 * Math.sin(time * 7 + e.id)), PYLON_WIDTH);
     const drone = e.wardedBy === null ? null : liveShip(sim, e.wardedBy);

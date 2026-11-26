@@ -15,12 +15,24 @@ import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, forwardOf, rightOf, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
+import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import {
   BEAM_CHARGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, CARRIER_FIGHTERS, emitterOf, phaseOf,
 } from './boss.js';
 
-// `class`: what a role is to the player's weapons (see matchups.js). `big`: a penetration missile's breach on it
+/**
+ * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
+ * within their radius plus `band`, for `damage` (times the damage scale) and shoving them outward at `shove`; with
+ * `discharge`, every missile its shell passes goes off there, harmlessly. This is the jelly's, which the ringfort's
+ * core pulses too.
+ */
+export const JELLY_WAVE = Object.freeze({ max: 110, speed: 70, damage: 12, shove: 35, band: 3, discharge: false });
+/** An Ironmaw's shock machine's shell: wider and far faster than a jelly's (it catches a ship cruising away from 90 off; boosting away through the tell outruns its reach), and it discharges missiles. */
+const PULSER_WAVE = Object.freeze({ max: 140, speed: 200, damage: 9, shove: 45, band: 3, discharge: true });
+
+// `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
+// (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed` and `spread` (degrees): a role whose bolts fly faster or truer
 // than the tuning's enemy bolt.
 export const ROLE_STATS = {
@@ -64,7 +76,19 @@ export const ROLE_STATS = {
     class: 'armoured', big: true, hull: 1400, shield: 150, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 14, minSpeed: 4, accel: 7, pitchRate: 0.22, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
   },
-  // A boss's parts never fly (the world pins them to their mounts). A guard armours its boss while it stands.
+  // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design).
+  ironmaw: {
+    class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 10, minSpeed: 0, accel: 5, pitchRate: 0.13, yawRate: 0.13, rollRate: 0.2, alignRate: 0.5 },
+  },
+  // A boss's parts never fly (the world pins them to their mounts) unless one detaches. A guard armours its boss while
+  // it stands. An Ironmaw's capacitor bank feeds its railgun (see charge.js); its shock machine rides a socket until
+  // it is launched, pulsing its `wave` on its `pulse` clock, and a socket rebuilds one `rebuild` after its own dies.
+  capacitor: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  pulser: {
+    class: 'light', hull: 45, shield: 15, fireInterval: Infinity, wave: PULSER_WAVE, pulse: Object.freeze({ every: 4.5, tell: 1 }), rebuild: 15,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 90, minSpeed: 0, accel: 60, pitchRate: 2, yawRate: 2, rollRate: 2.5, alignRate: 2.5 }, // it catches a cruising ship, not a boosting one
+  },
   turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
   hangar: { class: 'armoured', big: true, hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   vent: { class: 'armoured', big: true, hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
@@ -82,7 +106,7 @@ export const ROLE_STATS = {
   // ring stops there, for it never breaks and passes nothing on, `relay` 0, and it is never a target), turrets riding
   // them, and shield pylons (its guards) that keep its core's shield refilling (`shieldFrom`, at `regenRate`).
   ringfort: {
-    class: 'structure', big: true, hull: 1500, shield: 200, fireInterval: Infinity, regenRate: 10, shieldFrom: 'pylon',
+    class: 'structure', big: true, hull: 1500, shield: 200, fireInterval: Infinity, regenRate: 10, shieldFrom: 'pylon', wave: JELLY_WAVE,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 6, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
   },
   ring: { class: 'structure', hull: 1, shield: 0, fireInterval: Infinity, relay: 0, untargeted: true, flight: FLIGHT_DEFAULTS },
@@ -102,7 +126,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 115, minSpeed: 10, accel: 70, pitchRate: 2.4, yawRate: 2.2, rollRate: 3.0, alignRate: 3.5 },
   },
   jelly: {
-    class: 'creature', hull: 70, shield: 0, fireInterval: Infinity, brood: 'spore', creature: true,
+    class: 'creature', hull: 70, shield: 0, fireInterval: Infinity, brood: 'spore', creature: true, wave: JELLY_WAVE,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 22, minSpeed: 0, accel: 10, pitchRate: 0.8, yawRate: 0.8, rollRate: 1.0, alignRate: 1.0 },
   },
   spore: {
@@ -259,6 +283,14 @@ export const ACID_LOB = Object.freeze({ first: 2, tell: 0.5, reach: 650, speed: 
  * traceStream.)
  */
 export const ACID_STREAM = Object.freeze({ time: 2.5, reach: 450, behind: (20 * Math.PI) / 180, sweep: (30 * Math.PI) / 180, width: 4, damage: 25 });
+/**
+ * The Ironmaw's railgun (a capacitor-charged weapon: see charge.js), its first charge `first` after it arrives, a
+ * charge of `time` with every bank standing and a `lock` before the shot; the shot reaches `reach`, hurting within
+ * `width` for `damage` (times the damage scale; see the world's fireRail).
+ */
+export const RAIL = Object.freeze({ first: 4, time: 6, lock: 0.8, reach: 1500, width: 5, damage: 110 });
+export const LAUNCH_FIRST = 6; // it launches its first shock machine this long after it arrives
+const PULSER_STAND = 90;       // a free shock machine stands this far off the player
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
 const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last
@@ -375,11 +407,8 @@ const _across = new Vector3();
  * target's place then. A target that isn't turning gets the straight lead (see leadTarget); null when it can't be met.
  */
 export function leadCurve(shooterPos, targetPos, targetVel, targetAccel, speed, out) {
-  const v2 = targetVel.lengthSq();
-  if (v2 > 1e-6) _spin.crossVectors(targetVel, targetAccel).divideScalar(v2); // the velocity's turn: its axis, at its rate
-  const w = v2 > 1e-6 ? _spin.length() : 0;
+  const w = turnRate(targetVel, targetAccel);
   if (w < 1e-6) return leadTarget(shooterPos, targetPos, targetVel, speed, out);
-  _across.crossVectors(_spin, targetVel).divideScalar(w); // the way it turns toward, as fast as it flies
   let lo = 0, hi = 0;
   for (let t = CURVE_SCAN; t <= CURVE_HORIZON + 1e-9; t += CURVE_SCAN) {
     if (curveShort(shooterPos, targetPos, targetVel, w, speed, t, out) <= 0) { hi = t; break; }
@@ -392,6 +421,28 @@ export function leadCurve(shooterPos, targetPos, targetVel, targetAccel, speed, 
     else lo = mid;
   }
   return curveAt(targetPos, targetVel, w, hi, out);
+}
+
+/**
+ * How fast (radians a second) a target's velocity `vel` is turning under its acceleration `accel`, setting
+ * `_across` to the way it turns toward, as fast as it flies (0, and `_across` left, when it isn't turning).
+ */
+function turnRate(vel, accel) {
+  const v2 = vel.lengthSq();
+  if (v2 <= 1e-6) return 0;
+  _spin.crossVectors(vel, accel).divideScalar(v2); // the velocity's turn: its axis, at its rate
+  const w = _spin.length();
+  if (w >= 1e-6) _across.crossVectors(_spin, vel).divideScalar(w);
+  return w;
+}
+
+/**
+ * Where a target at `pos` flying at `vel` and turning under `accel` (as leadCurve reads it) will be `t` from now,
+ * into `out`: along its circle, or straight on when it isn't turning. A rail locks its aim on this (see the Ironmaw).
+ */
+export function curveAhead(pos, vel, accel, t, out) {
+  const w = turnRate(vel, accel);
+  return w < 1e-6 ? out.copy(pos).addScaledVector(vel, t) : curveAt(pos, vel, w, t, out);
 }
 
 /** Where a target turning at `w` (toward _across) is `t` from now, into `out`. */
@@ -1149,6 +1200,25 @@ function aimFortCannon(ship, sim, dt) {
 export const cannonGlow = (ship) => Math.min(1, Math.max(0, 1 - ship.ai.cannon / CORE_FLAK.tell));
 
 /**
+ * A shockwave emitter's clock (`ai.pulse`; its `pulse` is `{ every, tell }`), run a step: true when it pulses now,
+ * its clock then set to `every`. It runs while it `may` pulse; otherwise it holds no lower than `tell`, so its glow
+ * comes only before a pulse it will send (the ringfort's sowing rule).
+ */
+export function pulseClock(ai, pulse, may, dt) {
+  if (!may) {
+    ai.pulse = Math.max(ai.pulse - dt, pulse.tell);
+    return false;
+  }
+  ai.pulse -= dt;
+  if (ai.pulse > 0) return false;
+  ai.pulse = pulse.every;
+  return true;
+}
+
+/** How lit an emitter is before its pulse: from 0 at its `tell` off to 1 as it pulses. */
+export const pulseGlow = (ai, pulse) => Math.min(1, Math.max(0, 1 - ai.pulse / pulse.tell));
+
+/**
  * Whether a ringfort's next shell of mines is due this step, in a phase that sows: its clock runs while fewer than
  * FORT_MINES of its own are live, and holds FORT_TELL off while they are.
  */
@@ -1219,6 +1289,64 @@ function ovarch(ship, sim, dt) {
   if (ai.lob > 0) return c;
   ai.lob = phase.lob;
   return { ...c, act: 'hurl' };
+}
+
+/**
+ * The Ironmaw closes to its phase's range, its front (its nose) on the player, and inside it slows and turns its
+ * front onto them. Its acts, one a step:
+ * - its railgun (see charge.js, by RAIL and its phase's `rail` rest), fed by its capacitor banks: while it sees the
+ *   player within RAIL.reach its rest runs; then it charges (`act: 'railCharge'`), its standing banks lighting in
+ *   their order, its mount turning after where the player will be RAIL.lock on; with the last lit it locks
+ *   (`act: 'railLock'`), its aim (`ai.aim`) fixed on that point along the turn it reads them flying (curveAhead,
+ *   readTurn); then it fires along its barrel (`act: 'rail'`). With no bank standing it never charges.
+ * - `detach`: every its phase's `launch` seconds, the first LAUNCH_FIRST after it arrives, while fewer than its
+ *   `machines` of its own fly free and one rides a socket, it launches the oldest that rides (see the world's
+ *   launchPart); a launch due without room waits for it.
+ */
+function ironmaw(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, params = ROLE_STATS.ironmaw.flight, phase = phaseOf(ship), t = target(sim);
+  readTurn(ai, t, dt);
+  _a.copy(t.position).sub(f.position);
+  const d = _a.length();
+  _a.normalize();
+  const c = d > phase.range
+    ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a, -phase.range), params, 0.5)
+    : { ...steer(ship, sim, _a, 0), throttle: throttleFor(f, params, 0), boost: false, fire: false };
+  let banks = 0, standing = 0, flying = 0, riding = 0;
+  for (const p of ship.parts) {
+    if (p.role === 'capacitor') {
+      banks++;
+      if (p.alive) standing++;
+    } else if (p.alive && p.mount.detach) {
+      if (p.mount.free) flying++;
+      else riding++;
+    }
+  }
+  const may = visible(sim, ship) && d <= RAIL.reach;
+  const act = stepCharge(ai.charge, ai.charge.mode === 'idle' && !may ? 0 : standing, banks, RAIL, phase.rail, dt);
+  const from = pivotPoint(ship, 0, _c);
+  if (act === 'lock') ai.aim.copy(curveAhead(t.position, t.velocity, ai.turn, RAIL.lock, _aim)).sub(from).normalize();
+  if (ai.charge.mode === 'lock') turnPivot(ship, 0, ai.aim, dt);
+  else turnPivot(ship, 0, (ai.charge.mode === 'charge' ? curveAhead(t.position, t.velocity, ai.turn, RAIL.lock, _aim) : _aim.copy(t.position)).sub(from).normalize(), dt);
+  ai.launch = Math.max(0, ai.launch - dt);
+  if (act) return { ...c, act: act === 'charge' ? 'railCharge' : act === 'lock' ? 'railLock' : 'rail' };
+  if (ai.launch > 0 || flying >= phase.machines || riding === 0) return c;
+  ai.launch = phase.launch;
+  return { ...c, act: 'detach' };
+}
+
+/**
+ * An Ironmaw's shock machine pulses its role's `wave` on its `pulse` clock (see pulseClock) whenever it sees the
+ * player within the wave's reach: riding its socket, so its host's hull guards itself, or flown free, standing
+ * PULSER_STAND off the player on its own side of them.
+ */
+function pulser(ship, sim, dt) {
+  const stats = ROLE_STATS.pulser, t = target(sim), f = ship.flight;
+  _a.copy(f.position).sub(t.position);
+  const d = _a.length();
+  if (d < 1e-6) _a.set(0, 0, 1);
+  const c = ship.mount.free ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a.normalize(), PULSER_STAND), stats.flight) : HOLD;
+  return pulseClock(ship.ai, stats.pulse, visible(sim, ship) && d <= stats.wave.max, dt) ? { ...c, act: 'pulse' } : c;
 }
 
 /** A flak gun turns its mount after the player above it, and fires once its barrel is on them. */
@@ -1658,6 +1786,8 @@ function roleState(role, rng) {
   }
   if (role === 'coil') return { lashed: -Infinity }; // when this segment last hurt the player (see the world)
   if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE, cannon: CORE_FLAK.every, cap: 0, burst: 0 };
+  if (role === 'ironmaw') return { charge: createCharge(RAIL.first), aim: new Vector3(0, 0, -1), launch: LAUNCH_FIRST, seen: null, turn: new Vector3() };
+  if (role === 'pulser') return { pulse: ROLE_STATS.pulser.pulse.every };
   if (role === 'ovarch') {
     return {
       brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST, lob: ACID_LOB.first, seen: null, turn: new Vector3(),
@@ -1689,6 +1819,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,
+  ironmaw, capacitor: () => HOLD, pulser,
   leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,

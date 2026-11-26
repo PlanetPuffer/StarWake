@@ -24,7 +24,7 @@ import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, s
 import { createProjectiles } from './projectiles.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
@@ -52,7 +52,7 @@ import {
 } from './wing.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
-  createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
+  createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, riding, shipGap, shipHit,
 } from './boss.js';
 
 export const EVENT_TYPES = [
@@ -64,6 +64,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'railCharge', 'railLock',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -104,6 +105,7 @@ export const POINTS = Object.freeze({
   generator: 300, flak: 250, hive: 350,
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, ringfort: 3000, pylon: 250, ovarch: 3500, plate: 150, gland: 250,
+  ironmaw: 4500, capacitor: 200, pulser: 100,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -237,6 +239,7 @@ const lobScale = (o) => (isLob(o) ? ACID_LOB.size : 1);
 const shootReach = (o) => SHOOT_REACH[o.kind] * lobScale(o);
 export const SNIPE_DAMAGE = 30; // a sniper's beam (times the sector's damage scale)…
 const SNIPE_BEAM = 1.5;        // …hits a ship within its radius plus this of the line
+const RAIL_SHOVE = 40;         // a rail shot shoves the player it hurts this fast along its line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
 const TOWER_DAMAGE = 34;       // …and its beam burns a ship on it once a shot for this (times the sector's damage scale),
 const TOWER_BEAM = 2;          // within its radius plus this of the line
@@ -302,11 +305,6 @@ const SHAKE_TIME = 0.5;        // seconds of boost that throw a leech off…
 const SHED_SPEED = 50;         // …flung away this fast,
 const SHED_STUN = 1.5;         // …stunned this long,
 const RELATCH = 4;             // …and unable to latch again for this long
-const RING_MAX = 110;          // a jelly's shock ring grows to this radius…
-const RING_SPEED = 70;         // …at this speed,
-export const RING_DAMAGE = 12; // …hitting once (times the damage scale) as it passes within the ship's radius plus RING_BAND,
-const RING_BAND = 3;
-const RING_SHOVE = 35;         // …and shoving it outward this fast
 export const BROOD = 3;        // a jelly bursts into this many spores…
 const BROOD_SPEED = 25;        // …thrown out this fast
 const BROOD_RISE = 1.5;        // a ground target's brood is thrown up, within asin(1 / 1.5) (about 42°) of the sky's up
@@ -641,7 +639,7 @@ export function createSim({
     decoy: null, // a thrown decoy while it is out (see throwDecoy): shaped like a ship for the missiles' homing, never a foe
     loadout: armed,
     enemies: [],
-    rings: [],          // the jellies' shock rings: { center, r, hit }
+    rings: [],          // the shockwaves' shells: { center, r, hit, ...its wave } (see emitWave)
     player: makeShip('player', flown.plan, flown.palette, playerParams, null, startPoint, new Quaternion()),
     sector: sector ? sector.number : null,
     stage, // the leg of a planet sector (space, surface, orbit), or null
@@ -729,9 +727,13 @@ export function createSim({
       host.fighters = 0;
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.parts = [];
+      host.sockets = []; // its mounts that can detach, each with the part it last had (see rebuildSockets)
       const parts = bossParts(host.plan, host.look);
       if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
-      for (const p of parts) addPart(host, p.plan, mountOn(p.mount, host.parts));
+      for (const p of parts) {
+        const ship = addPart(host, p.plan, mountOn(p.mount, host.parts));
+        if (p.mount.detach) host.sockets.push({ part: p, ship, down: null });
+      }
       sim.boss = host;
       sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
@@ -803,6 +805,18 @@ export function createSim({
       const s = standStructure(i, piece);
       rebuildObstacleGrid();
       return s;
+    },
+    /** `host` launches the oldest part riding a mount that can detach (see launchPart); null with none. */
+    launchPart(host) {
+      return launchPart(host);
+    },
+    /** Ship `ship` fires a rail shot of `spec`'s numbers from `from` along `dir` now (see fireRail). */
+    fireRail(ship, from, dir, spec) {
+      fireRail(ship, from, dir, spec);
+    },
+    /** Ship `ship` sends a shockwave of `wave`'s numbers now (see emitWave). */
+    emitWave(ship, wave) {
+      emitWave(ship, wave);
     },
     /** The boss's phase follows its hull, as after a hit: a new phase is announced and sheds what it sheds. */
     updateBossPhase() {
@@ -2870,6 +2884,35 @@ export function createSim({
     if (launched > 0) emit({ type: 'scramble', id: bay.id, pos: f.position.clone() });
   }
 
+  /**
+   * The oldest part of `host`'s riding a mount that can detach is launched: `free` from then on, no longer pinned or
+   * held, it flies by its own AI, leaving along its mount's normal at LAUNCH_SPEED on top of its host's velocity. Its
+   * socket stays its until it dies (see rebuildSockets). Null with none riding.
+   */
+  function launchPart(host) {
+    const part = host.parts.find((p) => p.alive && p.mount.detach && !p.mount.free);
+    if (!part) return null;
+    part.mount.free = true;
+    part.flight.velocity.copy(host.flight.velocity).addScaledVector(part.mount.up, LAUNCH_SPEED);
+    emit({ type: 'scramble', id: part.id, pos: part.flight.position.clone() });
+    return part;
+  }
+
+  /**
+   * Each socket of `host`'s (a mount that can detach) whose part has died gets a new one on the same mount, of the
+   * same plan, its role's `rebuild` seconds after, while the host stands (never, for a role without a `rebuild`).
+   */
+  function rebuildSockets(host) {
+    if (!host.alive) return; // its parts went with it
+    for (const socket of host.sockets) {
+      if (socket.ship.alive) continue;
+      socket.down ??= sim.time;
+      if (sim.time - socket.down < (ROLE_STATS[socket.part.role].rebuild ?? Infinity) - 1e-9) continue; // a role without one never rebuilds
+      socket.ship = addPart(host, socket.part.plan, mountOn(socket.part.mount, host.parts));
+      socket.down = null;
+    }
+  }
+
   /** A ringfort's rings turn at its phase's rate, each the way its mount turns (they are pinned after; see pin). */
   function turnRings(boss, dt) {
     const rate = phaseOf(boss).spin;
@@ -3003,6 +3046,25 @@ export function createSim({
     if (t === null) return;
     ai.burned = true;
     hurt(player, BEAM_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), null);
+  }
+
+  /**
+   * A rail shot (see the Ironmaw's railgun; `spec` is `{ reach, width, damage }`): a line from `from` along `dir` (a
+   * unit vector) out to `reach`, or to the first rock, hulk, prop or body on it, which it does not cut. It hurts a
+   * player within `width` of it (past their radius) once, for `damage` times the damage scale, shoving them along it
+   * at RAIL_SHOVE, and shows as a heavy beam.
+   */
+  function fireRail(ship, from, dir, spec) {
+    _to.copy(dir).multiplyScalar(spec.reach).add(from);
+    if (hitsTerrain(from, _to, _v)) _to.copy(_v);
+    if (player.alive) {
+      const t = segmentSphereHit(from, _to, player.flight.position, player.radius * HIT_SCALE + spec.width);
+      if (t !== null) {
+        player.flight.velocity.addScaledVector(dir, RAIL_SHOVE); // before the hurt (see the mimic's bite)
+        hurt(player, spec.damage * sim.difficulty.damage, _w.copy(from).lerp(_to, t), dir.clone().negate(), null, null, ship.id);
+      }
+    }
+    emit({ type: 'beam', from: from.clone(), to: _to.clone(), owner: 'enemy', heavy: true });
   }
 
   /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */
@@ -3330,10 +3392,14 @@ export function createSim({
     brood: (ship) => {
       if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },
-    pulse: (ship) => {
-      sim.rings.push({ center: ship.flight.position.clone(), r: 0, hit: false });
-      emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: RING_MAX, speed: RING_SPEED });
+    pulse: (ship) => emitWave(ship, ROLE_STATS[ship.role].wave),
+    railCharge: (ship) => emit({ type: 'railCharge', id: ship.id, pos: ship.flight.position.clone() }),
+    railLock: (ship) => emit({ type: 'railLock', id: ship.id, pos: ship.flight.position.clone() }),
+    rail: (ship) => { // an Ironmaw's rail shot, from its muzzle along its barrel
+      ship.pivots[0].fired = sim.time;
+      fireRail(ship, gunPoint(ship, 0, _from), barrel(ship, 0, _dir), RAIL);
     },
+    detach: (ship) => launchPart(ship),
   };
 
   /** An enemy's shield refills, but one with a `shieldFrom` (a ringfort's) only while one of those parts stands. */
@@ -3346,7 +3412,7 @@ export function createSim({
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
    * leech, a dormant mimic, a clamped barbshell.
    */
-  const anchored = (e) => e.mount !== null || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || (e.role === 'leech' && e.ai.mode === 'latched');
+  const anchored = (e) => riding(e) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || (e.role === 'leech' && e.ai.mode === 'latched');
 
   /**
    * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
@@ -3479,20 +3545,40 @@ export function createSim({
     emit({ type: 'mimicWake', id: e.id, pos: e.flight.position.clone() });
   }
 
-  /** The jellies' shock rings grow; each hits the player once as its shell passes them, shoving them outward. */
+  /** Ship `ship` sends a shockwave of `wave`'s numbers (see JELLY_WAVE in ai.js) out from where it is. */
+  function emitWave(ship, wave) {
+    sim.rings.push({ ...wave, center: ship.flight.position.clone(), r: 0, hit: false });
+    emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: wave.max, speed: wave.speed });
+  }
+
+  /**
+   * The shockwaves grow, each at its own speed to its own reach. Each hits the player once as its shell passes them
+   * (within their radius plus its band), shoving them outward; one that discharges sets off every missile its shell
+   * passes this step, of either side: it goes off there, hurting nothing.
+   */
   function stepRings(dt) {
     const p = player.flight;
     for (const ring of sim.rings) {
-      ring.r += RING_SPEED * dt;
+      const inner = ring.r - ring.band; // the shell sweeps from here out to its new radius (and band) this step
+      ring.r += ring.speed * dt;
+      if (ring.discharge) {
+        sim.ordnance.forEachActive((o) => {
+          if (o.kind !== 'missile') return;
+          const d = o.pos.distanceTo(ring.center);
+          if (d < inner || d > ring.r + ring.band) return;
+          emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
+          sim.ordnance.kill(o);
+        });
+      }
       if (ring.hit || !player.alive) continue;
       const d = p.position.distanceTo(ring.center);
-      if (Math.abs(d - ring.r) > player.radius + RING_BAND) continue;
+      if (d < inner - player.radius || d > ring.r + ring.band + player.radius) continue; // swept, so a fast shell can't step over them
       ring.hit = true;
       const out = _w.copy(p.position).sub(ring.center).normalize();
-      p.velocity.addScaledVector(out, RING_SHOVE); // before the hurt: a nova it sets off reuses the scratch vectors
-      hurt(player, RING_DAMAGE * sim.difficulty.damage, null, out.clone().negate(), null);
+      p.velocity.addScaledVector(out, ring.shove); // before the hurt: a nova it sets off reuses the scratch vectors
+      hurt(player, ring.damage * sim.difficulty.damage, null, out.clone().negate(), null);
     }
-    sim.rings = sim.rings.filter((ring) => ring.r < RING_MAX);
+    sim.rings = sim.rings.filter((ring) => ring.r < ring.max);
   }
 
   /**
@@ -4841,7 +4927,7 @@ export function createSim({
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);
     if (sim.boss) turnRings(sim.boss, dt);
-    for (const e of sim.enemies) if (e.mount) pin(e);
+    for (const e of sim.enemies) if (riding(e)) pin(e);
     pinLeeches();
 
     stepVeils(dt);
@@ -4895,6 +4981,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && (e.role === 'coil' || e.role === 'ring')) grind(e); // a leviathan's body and a ringfort's rings break the rocks they pass through
     if (sim.hazards) weather(dt);
     hatch();
+    if (sim.boss) rebuildSockets(sim.boss);
     compactEnemies();
     stepBeacon(dt);
     for (const w of sim.wing) if (w.alive) stepDamageable(w.dmg, dt);

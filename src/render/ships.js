@@ -11,6 +11,7 @@ import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
 import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_LOB, ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
+import { litCount } from '../sim/charge.js';
 import { restOf } from '../sim/pivots.js';
 
 const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
@@ -101,6 +102,21 @@ export const sacSwell = (ship) => Math.min(1, Math.max(0, 1 - ship.ai.brood / SA
  * ACID_TELL before a stream and through it.
  */
 export const mawLit = (ship) => ship.ai.lob < ACID_LOB.tell || ship.ai.stream > 0 || (Number.isFinite(phaseOf(ship).spray) && ship.ai.spray < ACID_TELL);
+
+/**
+ * Whether an Ironmaw's capacitor bank is lit: while its host charges, as many of the standing banks as the charge has
+ * lit (litCount), first in their order, so a bank destroyed drops out of the sequence; every standing one as it locks.
+ */
+export function bankLit(bank) {
+  const host = bank.mount.host;
+  let standing = 0, before = 0;
+  for (const p of host.parts) {
+    if (!p.alive || p.role !== 'capacitor') continue;
+    standing++;
+    if (p.mount.order < bank.mount.order) before++;
+  }
+  return bank.alive && before < litCount(host.ai.charge, standing);
+}
 
 /** A veilwing's opacity at `time`: the cloak's shimmer while it is veiled, solid once it shows itself. */
 export const veilOpacity = (ship, time) => (ship.hidden ? cloakOpacity(time) : 1);
