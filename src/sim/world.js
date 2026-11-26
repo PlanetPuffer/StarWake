@@ -33,7 +33,7 @@ import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
@@ -61,7 +61,7 @@ import {
 } from './wing.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, boxContact, createMount,
-  createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, riding, shipGap, shipHit,
+  createTrail, emitterOf, follow, mawOf, hullOf, hullPoint, phaseOf, pin, riding, shipGap, shipHit,
 } from './boss.js';
 
 export const EVENT_TYPES = [
@@ -73,7 +73,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
-  'railCharge', 'railLock', 'gearJam',
+  'railCharge', 'railLock', 'gearJam', 'spew',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -863,6 +863,14 @@ export function createSim({
     /** Ship `ship` fires a rail shot of `spec`'s numbers from `from` along `dir` now (see fireRail). */
     fireRail(ship, from, dir, spec) {
       fireRail(ship, from, dir, spec);
+    },
+    /** Ship `ship` spits a fan of `count` shrapnel bolts of `spec`'s numbers from `from` along `dir` now (see spew). */
+    spew(ship, from, dir, spec, count) {
+      spew(ship, from, dir, spec, count);
+    },
+    /** Ship `ship` does its one-off act `act` now, as its controls would ask for it (see ACTS). */
+    act(ship, act) {
+      ACTS[act](ship, 0);
     },
     /** Ship `ship` sends a shockwave of `wave`'s numbers now (see emitWave). */
     emitWave(ship, wave) {
@@ -3333,6 +3341,23 @@ export function createSim({
     emit({ type: 'beam', from: from.clone(), to: _to.clone(), owner: 'enemy', heavy: true });
   }
 
+  /**
+   * A shrapnel spit (`spec` is a role's `spew`: see the Ironmaw's spec, Reusable parts): `count` enemy bolts from `from`
+   * round `dir` (a unit vector), laid evenly over a fan `spec.fan` wide (see scatterPattern), each at `spec.speed` on
+   * top of the spitter's velocity, hurting `spec.damage` times the damage scale and living `spec.life`.
+   */
+  function spew(ship, from, dir, spec, count) {
+    _right.crossVectors(dir, Math.abs(dir.y) < 0.99 ? UP : _w.set(1, 0, 0)).normalize();
+    _up.crossVectors(_right, dir);
+    scatterPattern(count, spec.fan / 2 / DEG, 0, _pattern);
+    for (const p of _pattern) {
+      _dir.copy(dir).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();
+      _w.copy(_dir).multiplyScalar(spec.speed).add(ship.flight.velocity);
+      sim.projectiles.spawn({ pos: from, vel: _w, damage: spec.damage * sim.difficulty.damage, owner: 'enemy', life: spec.life, radius: BOLT_RADIUS, source: ship.id });
+    }
+    emit({ type: 'spew', id: ship.id, pos: from.clone(), dir: dir.clone(), count });
+  }
+
   /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */
   function layEnemyMine(ship) {
     roomForMine('enemy', ENEMY_MINES);
@@ -3659,6 +3684,14 @@ export function createSim({
       if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < MAX_ENEMIES) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },
     pulse: (ship) => emitWave(ship, ROLE_STATS[ship.role].wave),
+    spew: (ship) => { // a shrapnel spit from its maw at the player's lead, spending what it has chewed
+      const spec = ROLE_STATS[ship.role].spew, t = enemyAim(sim), from = mawOf(ship, new Vector3());
+      if (!leadTarget(from, t.position, _v.copy(t.velocity).sub(ship.flight.velocity), spec.speed, _to)) _to.copy(t.position);
+      const dir = _to.sub(from);
+      if (dir.lengthSq() < 1e-9) forwardOf(ship.flight.quaternion, dir);
+      spew(ship, from, dir.normalize(), spec, spewCount(spec, ship.ai.chewed ?? 0));
+      ship.ai.chewed = 0;
+    },
     railCharge: (ship) => emit({ type: 'railCharge', id: ship.id, pos: ship.flight.position.clone() }),
     railLock: (ship) => emit({ type: 'railLock', id: ship.id, pos: ship.flight.position.clone() }),
     rail: (ship) => { // an Ironmaw's rail shot, from its muzzle along its barrel

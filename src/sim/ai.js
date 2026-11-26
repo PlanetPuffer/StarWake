@@ -1204,6 +1204,12 @@ export function pulseClock(ai, pulse, may, dt) {
   return true;
 }
 
+/**
+ * How many bolts a shrapnel spit of `spec` fires (see the world's spew) after its spitter has chewed `chewed` rocks and
+ * hulks since its last: its `count`, and its `chew` more for each, up to its `most` more.
+ */
+export const spewCount = (spec, chewed) => spec.count + Math.min(spec.most, spec.chew * chewed);
+
 /** How lit an emitter is before its pulse: from 0 at its `tell` off to 1 as it pulses. */
 export const pulseGlow = (ai, pulse) => Math.min(1, Math.max(0, 1 - ai.pulse / pulse.tell));
 

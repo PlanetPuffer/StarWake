@@ -130,6 +130,9 @@ export function hullPoint(ship, local, out) {
   return out.copy(local).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 }
 
+/** A ship's maw (its plan's `maw`: where an intake pulls to, a spit leaves and jaws close) in the world, or its middle without one (into `out`). */
+export const mawOf = (ship, out) => (ship.plan.maw ? hullPoint(ship, out.fromArray(ship.plan.maw), out) : out.copy(ship.flight.position));
+
 /** A ship's beam emitter (its plan's `emitter`: a dreadnought's, a prism's) in the world (into `out`). */
 export const emitterOf = (ship, out) => hullPoint(ship, out.fromArray(ship.plan.emitter), out);
 
