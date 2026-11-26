@@ -1,12 +1,15 @@
 // A capital ship in the sim (see docs/superpowers/specs/2026-11-26-capital-ships-design.md): far bigger than any boss,
 // a solid hull of simple solids (its plan's, see gen/capitalplan.js and boss.js hullOf) that ships are pushed out of
 // and shots stop on, crawling along a slow line and turning very slowly. It is not an enemy: nothing targets, hunts
-// or hurts it, and it has no health. It jumps in from hyperspace over CAPITAL_ARRIVAL, longer than a boss for its
-// size, and until it has arrived nothing touches it (the hyperspace rule). It draws from no stream.
+// or hurts it, and it has no health, unless it is armed with a hull bar for a fleet battle, when another capital's
+// guns and the player's fire on its exposed core do (see capitalfight.js). It jumps in from hyperspace over
+// CAPITAL_ARRIVAL, longer than a boss for its size, and until it has arrived nothing touches it (the hyperspace
+// rule). It draws from no stream.
 // Pure but for the ship it is handed: the world steps it and collides with it.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
-import { hullOf, shipHit, solidContact } from './boss.js';
+import { hullOf, nearHull, shipHit, toLocal } from './boss.js';
+import { solidExtent, solidOut } from './solids.js';
 import { arriving } from './hyperspace.js';
 import { capitalPaint } from '../gen/capitalplan.js';
 
@@ -24,6 +27,7 @@ const _n = new Vector3();
 const _at = new Vector3();
 const _end = new Vector3();
 const _dir = new Vector3();
+const _local = new Vector3();
 const _home = new Quaternion();
 
 /**
@@ -89,9 +93,13 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   for (let k = 0; k <= gaps; k++) {
     const t = k / gaps;
     _at.copy(vel).multiplyScalar(t * lookahead).add(pos);
+    if (!nearHull(cap, _at, reach)) continue; // beyond its bounding box by a reach: no solid is within one
+    toLocal(cap, _at, _local); // once a point, not once a solid
     for (const s of cap.hull.solids) {
-      const gap = solidContact(cap, s, _at, _n);
+      if (_local.distanceTo(s.center) >= reach + solidExtent(s)) continue; // beyond its bounding sphere by a reach
+      const gap = solidOut(s, _local, _n);
       if (gap >= reach) continue;
+      _n.applyQuaternion(cap.flight.quaternion);
       _n.addScaledVector(_dir, -_n.dot(_dir)); // across the path: head-on, a wall turns it aside rather than back
       if (_n.lengthSq() < 1e-6) upOf(ship.flight.quaternion, _n);
       out.addScaledVector(_n.normalize(), (1.2 - t) * (1 - Math.max(gap, 0) / reach) * strength);

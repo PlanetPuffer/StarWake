@@ -1,9 +1,10 @@
 // The sim's step time, headless (see tests/benchkit.js and docs/superpowers/specs/2026-11-26-capital-ships-design.md
 // §4): each boss's sector at its boss fight, the busiest of them as the baseline; then a sector with the Meridian
 // carrier in it against that baseline, and what the carrier adds on top of the busiest fight; and the busiest sector
-// at a fleet battle's arena size against it at the normal size. `npm run bench`.
+// at a fleet battle's arena size against it at the normal size; and two capitals trading broadsides in a battle-size
+// sector, and one of them breaking up, against the baseline and the same sector without them. `npm run bench`.
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
-import { BENCH_BOSSES, BUSIEST_BOSS, benchInTurn, bossFight, capitalSector } from '../tests/benchkit.js';
+import { BENCH_BOSSES, BUSIEST_BOSS, benchInTurn, bossFight, capitalExchange, capitalSector } from '../tests/benchkit.js';
 
 const fights = BENCH_BOSSES.map((boss) => bossFight(boss));
 const each = benchInTurn(fights, 10, 60);
@@ -17,3 +18,5 @@ const [alone, stacked] = benchInTurn([bossFight(BUSIEST_BOSS), bossFight(BUSIEST
 console.log(`the carrier on top of the ${BUSIEST_BOSS}'s fight: ${alone.toFixed(3)} → ${stacked.toFixed(3)} ms/step (+${(stacked - alone).toFixed(3)} ms, ${pct(stacked, alone)})`);
 const [normal, battle] = benchInTurn([bossFight(BUSIEST_BOSS), bossFight(BUSIEST_BOSS, { arena: BATTLE_ARENA_RADIUS })], 20, 60);
 console.log(`the ${BUSIEST_BOSS}'s sector at the battle arena's size (fleet battles): ${normal.toFixed(3)} → ${battle.toFixed(3)} ms/step (${pct(battle, normal)})`);
+const [base2, exchange, breakUp, bare] = benchInTurn([bossFight(BUSIEST_BOSS), capitalExchange(), capitalExchange({ breakUp: true }), capitalExchange({ capitals: false })], 20, 60);
+console.log(`two capitals trading broadsides (fleet battles PR 2): ${exchange.toFixed(3)} ms/step (${pct(exchange, base2)} against the baseline's ${base2.toFixed(3)}), one breaking up ${breakUp.toFixed(3)} (${pct(breakUp, base2)}); the sector without them ${bare.toFixed(3)} (they add ${(exchange - bare).toFixed(3)} and ${(breakUp - bare).toFixed(3)}, ${((exchange - bare) / base2 * 100).toFixed(0)}% and ${((breakUp - bare) / base2 * 100).toFixed(0)}% of the baseline)`);
