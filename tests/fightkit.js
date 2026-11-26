@@ -8,17 +8,19 @@ import { CORE_FLAK, ROLE_STATS, leadTarget, pulseGlow } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
+import { bentLead } from '../src/sim/wells.js';
+import { zonesDps } from '../src/sim/zones.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, controls, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ dreadnought: 1, leviathan: 3, ringfort: 4, ovarch: 6, ironmaw: 8 });
+export const FIGHT_SECTORS = Object.freeze({ dreadnought: 1, leviathan: 3, ringfort: 4, maelstrom: 5, ovarch: 6, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
 const START = new Vector3(0, 0, -420); // the boss spawns this far ahead of the player
-const RING = 400;               // the pilots circle the boss this far out (the ovarch and the Ironmaw: RINGS)…
-const RINGS = Object.freeze({ ovarch: 260, ironmaw: 450 }); // …its station
+const RING = 400;               // the pilots circle the boss this far out (the ovarch, the maelstrom and the Ironmaw: RINGS)…
+const RINGS = Object.freeze({ ovarch: 260, maelstrom: 450, ironmaw: 450 }); // …its station
 const FAR = 500;                // the far strafer circles this far out
 const RING_AXIS = new Vector3(0.3, 1, 0.2).normalize(); // …about this axis…
 const RING_PULL = 100;          // …steering back onto the ring by their miss over this
@@ -32,12 +34,12 @@ const PREY = 350;               // the ace shoots an ovarch's running fins and e
 const AIMED = (3 * Math.PI) / 180; // …with its nose this near its lead on them
 const SHY = 30;                 // the ace boosts away from an Ironmaw's machine in its tell within its wave's reach and this
 
-/** The way round the boss on its ring (`ring` out), steering back onto it (into `out`). */
-function roundTheRing(sim, boss, out, ring = RINGS[boss.role] ?? RING) {
+/** The way round the boss on its ring (`ring` out), steering back onto it by its miss over `pull` (into `out`). */
+function roundTheRing(sim, boss, out, ring = RINGS[boss.role] ?? RING, pull = RING_PULL) {
   const outward = sim.player.flight.position.clone().sub(boss.flight.position);
   const d = outward.length();
   outward.divideScalar(d);
-  return out.crossVectors(RING_AXIS, outward).normalize().addScaledVector(outward, (ring - d) / RING_PULL).normalize();
+  return out.crossVectors(RING_AXIS, outward).normalize().addScaledVector(outward, (ring - d) / pull).normalize();
 }
 
 /** An enemy missile homing on the player within FLARE_NEAR. */
@@ -129,11 +131,36 @@ function aceOnIronmaw(sim, boss, mind) {
   return controls(sim, { aimDir: toward, throttle: 1, fire: toward.dot(forwardOf(p.quaternion, new Vector3())) > FIRE_CONE });
 }
 
+const CLEAR = 80; // the ace against a maelstrom keeps this far outside its horizon
+const SURGING = 0.02; // …and reads a surge in its well's level rising this far over its rest
+
+/**
+ * The ace against a maelstrom (see PILOTS): within CLEAR of its horizon, or through a surge (its well's level over its
+ * rest: the rise is its tell) while inside its ring, straight away from its core, boosting; otherwise it shoots the
+ * nearest standing clamp, then turret, aimed through the bend (bentLead), and circles once none stands or it is NEAR
+ * the boss.
+ */
+function aceOnMaelstrom(sim, boss) {
+  const p = sim.player.flight, well = boss.well, zone = boss.zone;
+  const away = p.position.clone().sub(boss.flight.position), d = away.length();
+  const surge = well?.spec.pulse && well.level > well.spec.pulse.rest + SURGING;
+  if ((surge && d < RINGS.maelstrom) || (zone && d < zone.radius + CLEAR)) return controls(sim, { aimDir: away.normalize(), throttle: 1, boost: true });
+  const mark = ['clamp', 'turret'].map((role) => boss.parts.filter((x) => x.alive && x.role === role)
+    .sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0]).find(Boolean);
+  if (!mark || p.position.distanceTo(boss.flight.position) < NEAR) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
+  const shot = { from: p.position, carry: p.velocity, speed: TUNING_DEFAULTS.boltSpeed, life: TUNING_DEFAULTS.boltLife };
+  const aim = bentLead(sim.wells, shot, mark.flight.position, mark.flight.velocity, new Vector3()) ?? mark.flight.position.clone();
+  const toward = aim.sub(p.position).normalize();
+  return controls(sim, { aimDir: toward, throttle: 1, fire: toward.dot(forwardOf(p.quaternion, new Vector3())) > FIRE_CONE });
+}
+
 /**
  * The pilots, each `(sim, boss, mind) => controls` (`mind` is the pilot's own, one a fight), with the loadout each
  * flies (merged over the stock one):
  * - the strafer circles at cruise (the boss's ring: RINGS, else RING), never shooting, never reacting to anything;
  * - the far strafer is the strafer at FAR;
+ * - the drifter circles at cruise as the strafer does but never steers back onto its ring, going wherever a pull
+ *   takes it;
  * - the ace reads every tell: as a dreadnought's beam charges, it turns square to the beam's plane (the arc's axis,
  *   the way it already leans) and boosts until the sweep ends; as a ringfort's shell leaves (its cannon's clock
  *   jumping back up), it turns square to its own motion and the line to the core, on the side of its last jink,
@@ -146,6 +173,7 @@ function aceOnIronmaw(sim, boss, mind) {
  *   with machines in their tell within their wave's reach (and SHY), it boosts away from them all (the nearer
  *   weighing more); otherwise it
  *   shoots the nearest flying machine within PREY, then the nearest bank, turning back to the ring NEAR the hull.
+ *   Against a maelstrom: see aceOnMaelstrom.
  */
 const PILOTS = {
   strafer: {
@@ -156,11 +184,16 @@ const PILOTS = {
     loadout: {},
     fly: (sim, boss) => controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3(), FAR), throttle: 1 }),
   },
+  drifter: {
+    loadout: {},
+    fly: (sim, boss) => controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3(), undefined, Infinity), throttle: 1 }),
+  },
   ace: {
     loadout: ACE_LOADOUT,
     fly(sim, boss, mind) {
       if (boss.role === 'ovarch') return aceOnOvarch(sim, boss, mind);
       if (boss.role === 'ironmaw') return aceOnIronmaw(sim, boss, mind);
+      if (boss.role === 'maelstrom') return aceOnMaelstrom(sim, boss);
       const p = sim.player.flight, modules = [missileClose(sim)];
       if (boss.role === 'dreadnought' && boss.ai.mode !== 'idle') {
         const square = boss.ai.arcAxis.clone();
@@ -225,7 +258,8 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * burst with them in its blast), its `streams` with how many `crossed` them (hurt them), its shoals' nips (`fins`), and
  * the damage taken in steps with no hit (`cloud`: its acid drains with none). A splash, a stream that crossed and a nip
  * are not counted among the bolts. Against an Ironmaw, its rail shots (`rails`) and those that hit the player
- * (`railed`; not counted among the bolts).
+ * (`railed`; not counted among the bolts). Against any boss with a danger zone, the damage taken in steps the player
+ * ends inside one (`horizon`) and the seconds spent there (`inside`). The boss's parts broken in the fight (`broken`).
  */
 function fight(role, phase, name, seed, setup = () => {}) {
   const pilot = typeof name === 'string' ? PILOTS[name] : name;
@@ -237,7 +271,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
   const d = sim.player.dmg, id = sim.player.id;
   d.hull = d.hullMax = DEEP;
   setup(sim, boss);
-  const tally = { taken: 0, hull: 0, beam: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0, rails: 0, railed: 0 };
+  const tally = { taken: 0, hull: 0, horizon: 0, inside: 0, broken: 0, beam: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0, rails: 0, railed: 0 };
   const bySource = role === 'leviathan';
   if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
   const mind = {}; // the pilot's own, for this fight
@@ -249,6 +283,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
     sim.step(DT, pilot.fly(sim, boss, mind));
     const taken = Math.max(0, before - d.hull - d.shield);
     tally.taken += taken;
+    if (zonesDps(sim.zones, sim.player.flight.position) > 0) { tally.horizon += taken; tally.inside += DT; }
     const events = sim.drainEvents();
     if (bySource && taken > 0) {
       const from = sourcesOf(events, id);
@@ -294,6 +329,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;
+  tally.broken = boss.parts.filter((x) => !x.alive).length;
   for (const k of Object.keys(tally)) tally[k] *= perMinute;
   return tally;
 }

@@ -18,6 +18,8 @@ import { GUARD_FROM, LAYOUTS, PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, struct
 import { planDistricts } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
+import { bentLead, createWell, placeWell, pullOfWells, stepWell } from './wells.js';
+import { createZone, placeZone, zonesDps } from './zones.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { classOf, effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
@@ -52,7 +54,7 @@ import {
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
 import {
-  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
+  BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
   createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, riding, shipGap, shipHit,
 } from './boss.js';
 
@@ -64,7 +66,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
-  'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'wellSurge', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'leviathanBody',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -107,6 +109,7 @@ export const POINTS = Object.freeze({
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, ringfort: 3000, pylon: 250, ovarch: 3500, plate: 150, gland: 250,
   ironmaw: 4500, capacitor: 200, pulser: 100,
+  maelstrom: 3200, clamp: 250,
 });
 /** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
 export const BOSS_DELAY = 4;
@@ -452,6 +455,7 @@ function randomUnit(rng, out) {
 const AXIS_X = new Vector3(1, 0, 0);
 const _u = new Vector3();
 const _t = new Vector3();
+const _bend = new Vector3();
 
 /** A unit direction drawn uniformly from the cone of `degrees` half-angle around `dir`. `out` may be `dir`. */
 export function spreadDirection(dir, degrees, rng, out) {
@@ -587,6 +591,8 @@ export function createSim({
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
       breach: createBreach(), // a penetration missile's mark (see breach.js); the player's stays unbreached
+      well: null, // a gravity well it carries (see wells.js), from its role's stats or set on it
+      zone: null, // a danger zone it carries (see zones.js), likewise
     };
   }
 
@@ -640,6 +646,9 @@ export function createSim({
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
     cloud: createCloud(), // a leviathan's acid wake (see cloud.js)
+    wells: [], // the gravity wells pulling this step (see stepWells and wells.js)…
+    zones: [], // …the danger zones hurting (see zones.js)…
+    wellOf: new Map(), // …and each well's carrier by its id and its parts' ids
     flares: createFlares(MAX_FLARES), // the flares module's burning flares
     scan: 0, // seconds left of a running scanner pulse, while the HUD marks every enemy (hidden ones too)
     decoy: null, // a thrown decoy while it is out (see throwDecoy): shaped like a ship for the missiles' homing, never a foe
@@ -1909,7 +1918,7 @@ export function createSim({
     const f = sim.freighter;
     if (!f?.alive) return;
     stepFlight(f.flight, arriving(f) ? holdCourse(f) : freighterControls(f, sim), FREIGHTER_FLIGHT, dt);
-    pull(f.flight, dt);
+    pull(f, dt);
     keepInside(f, dt);
     if (!player.alive || arriving(f)) return; // its clock starts once it is here
     f.left = Math.max(0, f.left - dt);
@@ -1970,6 +1979,8 @@ export function createSim({
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
     enemy.hidden = stats.disguised === true || stats.veiled === true; // a hidden enemy is never targeted or marked until it shows itself
+    if (stats.well) enemy.well = createWell(stats.well); // a gravity well it carries (see wells.js)
+    if (stats.zone) enemy.zone = createZone(stats.zone, enemy); // a danger zone it carries (see zones.js)
     if (stats.disguised) enemy.flight.throttle = 0;
     sim.enemies.push(enemy);
     emit({ type: 'spawn', ship: enemy });
@@ -3696,7 +3707,7 @@ export function createSim({
   function firePrimary(shot) {
     const f = player.flight;
     nextMuzzle(player, _v);
-    aimPlayerBolt(_v, _n, shot.speed);
+    aimPlayerBolt(_v, _n, shot);
     let fired = false;
     if (shot.pellets === 1) fired = spawnPlayerBolt(_v, _n, shot);
     else {
@@ -3716,9 +3727,10 @@ export function createSim({
 
   /**
    * Choose the player's target (nearest the aim, inside the cone and range, sticky against near-ties)
-   * and work out its lead point (for a shot at `speed`) and whether a shot fired now would be on target.
+   * and work out its lead point (for `shot`, through the wells' bend: see bentLead) and whether a shot fired now would
+   * be on target.
    */
-  function aimAtTarget(aimDir, speed) {
+  function aimAtTarget(aimDir, shot) {
     player.onTarget = false;
     player.hasLead = false;
     player.leadAngle = Infinity;
@@ -3748,8 +3760,7 @@ export function createSim({
     if (best && (!current || bestAngle < currentAngle * TARGET_SWITCH)) current = best;
     player.target = current;
     if (!current) return;
-    _rel.copy(current.flight.velocity).sub(player.flight.velocity);
-    if (!leadTarget(pos, current.flight.position, _rel, speed, player.lead)) return;
+    if (!bentLead(sim.wells, { from: pos, carry: player.flight.velocity, speed: shot.speed, life: shot.life }, current.flight.position, current.flight.velocity, player.lead)) return;
     player.hasLead = true;
     _v.copy(player.lead).sub(pos);
     player.leadAngle = forwardOf(player.flight.quaternion, _n).angleTo(_v);
@@ -3758,15 +3769,15 @@ export function createSim({
   }
 
   /**
-   * The direction for a player shot at `speed` leaving `gun`: straight onto the target's lead point when the
+   * The direction for a player `shot` leaving `gun`: onto the target's lead point (through the wells' bend) when the
    * nose is inside the aim-assist cone, otherwise along a line that meets the boresight at the target's range
    * (or CONVERGE_RANGE), so the two wing guns converge where the player is aiming.
    */
-  function aimPlayerBolt(gun, out, speed) {
+  function aimPlayerBolt(gun, out, shot) {
     const f = player.flight;
     if (player.hasLead && tuning.aimAssist > 0 && player.leadAngle <= tuning.aimAssist * DEG) {
-      _rel.copy(player.target.flight.velocity).sub(f.velocity);
-      if (leadTarget(gun, player.target.flight.position, _rel, speed, _gunLead)) {
+      const t = player.target.flight;
+      if (bentLead(sim.wells, { from: gun, carry: f.velocity, speed: shot.speed, life: shot.life }, t.position, t.velocity, _gunLead)) {
         out.copy(_gunLead).sub(gun).normalize();
         return;
       }
@@ -3775,9 +3786,58 @@ export function createSim({
     forwardOf(f.quaternion, out).multiplyScalar(range).add(f.position).sub(gun).normalize();
   }
 
-  /** The bodies' gravity on a ship, after its flight step: the flight model turns it into drift to steer against. */
-  function pull(flight, dt) {
-    flight.velocity.addScaledVector(gravityAt(bodies, flight.position, _g), dt);
+  /**
+   * The bodies' gravity and the wells' pull on a ship, after its flight step: the flight model turns it into drift to
+   * steer against. A ship carrying a well is never pulled by its own.
+   */
+  function pull(ship, dt) {
+    const f = ship.flight;
+    f.velocity.addScaledVector(gravityAt(bodies, f.position, _g), dt);
+    if (sim.wells.length) f.velocity.addScaledVector(pullOfWells(sim.wells, f.position, _g, false, ship), dt);
+  }
+
+  /**
+   * The wells and zones this step: those carried by live ships that have landed (one still jumping in pulls and hurts
+   * nothing), each placed on its carrier; each well's pulse runs, its period its carrier's phase's `pulse` if it has
+   * one, and a surge's rise is announced. `sim.wellOf` maps a carrier's id, and its parts' ids, to it, so the shots its
+   * guns fire are never bent by its own well (see bendShots).
+   */
+  function stepWells(dt) {
+    sim.wells.length = sim.zones.length = 0;
+    sim.wellOf.clear();
+    for (const e of sim.enemies) {
+      if (!e.alive || arriving(e)) continue;
+      if (e.zone) {
+        placeZone(e.zone, e);
+        sim.zones.push(e.zone);
+      }
+      if (!e.well) continue;
+      placeWell(e.well, e);
+      const period = e.phase ? BOSS_PHASES[e.role]?.[e.phase - 1]?.period : undefined;
+      if (stepWell(e.well, dt, period)) emit({ type: 'wellSurge', id: e.id, pos: e.well.center.clone() });
+      sim.wells.push(e.well);
+      sim.wellOf.set(e.id, e);
+      for (const p of e.parts ?? []) sim.wellOf.set(p.id, e);
+    }
+  }
+
+  /**
+   * Every unguided shot (a bolt, pellet, slug or barb; a flak shell or a glob) takes the wells' pull, each well's times
+   * its `bend`, before it moves; one fired by a well's carrier or its parts is not bent by that well. Missiles home,
+   * and mines and eggs drift on their own drag, so the wells leave them be.
+   */
+  function bendShots(dt) {
+    if (!sim.wells.length) return;
+    const bend = (s) => s.vel.addScaledVector(pullOfWells(sim.wells, s.pos, _bend, true, sim.wellOf.get(s.source) ?? null), dt);
+    sim.projectiles.forEachActive(bend);
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'flak' || o.kind === 'glob') bend(o); });
+  }
+
+  /** A player inside a danger zone is drained its damage a second (the highest zone's, times the damage scale), once a step. */
+  function stepZones(dt) {
+    if (!player.alive || !sim.zones.length) return;
+    const dps = zonesDps(sim.zones, player.flight.position);
+    if (dps > 0) drain(dps * sim.difficulty.damage * dt);
   }
 
   /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and (with `ceiling`) its ceiling on a surface. */
@@ -4948,6 +5008,7 @@ export function createSim({
     }
 
     stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
+    stepWells(dt);
     if (sim.boss) countFighters(sim.boss);
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
     player.stormed = stormy(player.flight.position);
@@ -4967,26 +5028,27 @@ export function createSim({
       _prevPos.copy(f.position);
       const fly = terrain ? stepAtmosphere : stepFlight;
       fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: controls.throttle, boost: controls.boost }, playerParams, dt);
-      pull(f, dt);
+      pull(player, dt);
       keepInside(player, dt);
     }
     sim.enemies.forEach((e, i) => {
       if (anchored(e)) return;
       const fly = terrain && !isCreature(e.role) ? stepAtmosphere : stepFlight; // creatures float
       fly(e.flight, enemyControls[i], flightOf(e), dt);
-      pull(e.flight, dt);
+      pull(e, dt);
       keepInside(e, dt);
     });
     sim.wing.forEach((w, i) => {
       (terrain ? stepAtmosphere : stepFlight)(w.flight, wingmenControls[i], w.params, dt);
       w.flight.boost = w.params.boostMax; // a wingman's boost never runs out, so it can always catch up
-      pull(w.flight, dt);
+      pull(w, dt);
       keepInside(w, dt);
     });
     stepFreighter(dt);
     stepDecoy(dt);
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);
+    stepZones(dt);
     if (sim.boss) turnRings(sim.boss, dt);
     for (const e of sim.enemies) if (riding(e)) pin(e);
     pinLeeches();
@@ -4994,7 +5056,7 @@ export function createSim({
     stepVeils(dt);
     stepConsumables(controls, dt); // before the guns, so an overcharge used now drives this step's shot
     const shot = primaryShot(player.primary, tuning, primaryBoost(), ship);
-    aimAtTarget(controls.aimDir, shot.speed);
+    aimAtTarget(controls.aimDir, shot);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = aiGuns(e, sim, dt) ?? c.fire;
@@ -5027,6 +5089,7 @@ export function createSim({
     stepFlares(dt);
 
     stepWrecks(dt); // before the shots move, so they meet the hulks where they are now
+    bendShots(dt);
     sim.projectiles.step(dt);
     soakBolts();
     collideBolts();

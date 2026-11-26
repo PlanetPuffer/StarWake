@@ -30,7 +30,7 @@ const NONE = Object.freeze([]);
 /** Sector 1's environments: the corona's heat edge and the nebula's fog are kept for later sectors. */
 export const OPENING = Object.freeze(['belt', 'ringed', 'wrecks']);
 /** Each boss and the sector it joins the pool from: sectors 1 and 2 draw from the gentler two. */
-const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, ringfort: 4, ovarch: 6, ironmaw: 8 });
+const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, ringfort: 4, maelstrom: 5, ovarch: 6, ironmaw: 8 });
 const THIRD_CARD_FROM = 3; // from this sector a route has 3 cards…
 const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least

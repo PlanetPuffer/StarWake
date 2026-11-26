@@ -361,3 +361,16 @@ it), and add new deferred findings here in the PR that defers them.
 - The damage look doubles a ship's wounds at radius 15 or more (`CAPITAL` in `render/damagelook.js`), meant as "the
   bosses": the leviathan (9–10) gets a raider's three wounds and the relay and tender (14–19) sometimes six. Go by
   kind as `wreckClass` does (`role in BOSS_PHASES`).
+
+## The Maelstrom, PR 1
+
+- The encounters show's stand-in, kept outside the horizon, lands about 90 hits on a maelstrom in 40 s but breaks no
+  clamp (the ringfort's stand-in breaks every pylon). Its steering aims straight at the clamp; aim it by `bentLead`
+  as the ace does, or keep it nearer.
+- Only the player's primary leads the bend (`bentLead` in `aimAtTarget`/`aimPlayerBolt`). Wingmen, the player's drone
+  and free enemies still aim with the straight `leadTarget`, so near a well they miss more than the player does.
+- `createZoneView` (`src/render/zones.js`) draws at most 4 zones; a fifth is silently undrawn. Size it from the sim, or
+  grow it as zones appear, once anything carries a zone beside a boss.
+- The spec says a bolt aimed straight at a clamp curves off it; the test pins only the core.
+- A stock boost lasts 2.5 s (boostMax 100 at drain 40) against a surge of 5 s (rise, hold, fall). Boosting gains on
+  the peak pull, but a pilot who starts boosting at the tell runs dry before the fall: watch it on the bench.
