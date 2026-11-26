@@ -130,3 +130,37 @@ test('a moving ship lays its smoke closer, so its trail holds together, up to a 
   assert.ok(cruising > still * 1.5, `cruising ${cruising} vs still ${still}`);
   assert.ok(racing <= 41, `a racing ship lays ${racing} puffs a second`);
 });
+
+test('a boss still arriving, hidden or gone sheds nothing at a phase mark (the show stages a boss straight into a phase)', () => {
+  const fx = createEffects(new Group()), look = createDamageLook(fx);
+  const arriving = entryOf('dreadnought', 0.6, { id: 1 });
+  arriving.ship.arrival = 0.8;
+  const hidden = entryOf('dreadnought', 0.6, { id: 2 });
+  hidden.ship.hidden = true;
+  const gone = entryOf('dreadnought', 0.6, { id: 3 });
+  gone.ship.alive = false;
+  for (const e of [arriving, hidden, gone]) look.shed(e);
+  assert.equal(fx.livePanels + fx.liveParticles + fx.liveSmoke, 0);
+});
+
+test("a creature boss's phase mark bleeds ichor: no panels, no sparks", () => {
+  const fx = createEffects(new Group()), look = createDamageLook(fx);
+  const beast = entryOf('leviathan', 0.6, { palette: pickPalette(createRng(1), 'creature', 'leviathan') });
+  look.shed(beast);
+  assert.equal(fx.livePanels, 0);
+  assert.equal(fx.liveParticles, 0, 'a creature sparks like a machine');
+  assert.ok(fx.liveSmoke > 0, 'no ichor where it tore');
+});
+
+test('the panels upload nothing while none is out', () => {
+  const scene = new Group(), fx2 = createEffects(scene);
+  let mesh = null;
+  scene.traverse((o) => { if (o.name === 'panels') mesh = o; });
+  const before = mesh.instanceMatrix.version;
+  for (let i = 0; i < 10; i++) fx2.update(1 / 60, 800, camera);
+  assert.equal(mesh.instanceMatrix.version, before, 'an empty pool uploads every frame');
+  fx2.panel(new Vector3(), new Vector3(), 0xffffff, 1);
+  fx2.update(1 / 60, 800, camera);
+  assert.ok(mesh.instanceMatrix.version > before, 'a live panel is not drawn');
+  fx2.dispose();
+});

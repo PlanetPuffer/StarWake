@@ -46,7 +46,7 @@ render pass, nothing allocated per frame.
 
 ### Boss phase marks
 
-When a boss enters a new phase (`bossPhase` event), it sheds a ring of armour panels and sparks from its wounds.
+When a boss enters a new phase (`bossPhase` event), it sheds a burst of armour panels and sparks from its wounds (a creature bleeds a gout of ichor instead). A boss not yet seen (still jumping in, hidden or cloaked) sheds nothing: the show stages a boss straight into a phase while it arrives.
 
 ## 2. Breaking wrecks (PR 2)
 

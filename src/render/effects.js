@@ -420,8 +420,10 @@ export function createEffects(scene) {
   const pq = new THREE.Quaternion();
   const ps = new THREE.Vector3();
   let livePanels = 0;
+  let panelsDirty = false; // a panel is out, or the last just went: the instances need drawing
   /** Every loose panel a step on: drifting, slowing, tumbling, shrinking away at the end; the live ones drawn. */
   function updatePanels(dt) {
+    if (!panelsDirty) return; // none out and none just gone: no upload
     let n = 0;
     for (const b of panels) {
       if (b.life <= 0) continue;
@@ -441,6 +443,7 @@ export function createEffects(scene) {
     panelMesh.count = n;
     panelMesh.instanceMatrix.needsUpdate = true;
     panelMesh.instanceColor.needsUpdate = true;
+    panelsDirty = livePanels > 0;
   }
   /** A weak hit: a few small grey sparks and a wisp of grey smoke. */
   const dud = (p) => {
@@ -475,6 +478,7 @@ export function createEffects(scene) {
       const b = panels.find((x) => x.life <= 0);
       if (!b) return;
       livePanels++;
+      panelsDirty = true;
       b.pos.copy(p);
       b.vel.copy(vel);
       b.axis.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();

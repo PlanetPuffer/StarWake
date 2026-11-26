@@ -73,6 +73,15 @@ const _at = new THREE.Vector3();
 const _out = new THREE.Vector3();
 const _kick = new THREE.Vector3();
 
+/** Whether `ship` shows its damage: alive and seen (a hidden, veiled, cloaked or arriving ship gives nothing away). */
+const shows = (ship) => ship.alive && !ship.hidden && !ship.cloaked && !(ship.arrival > 0);
+
+/** `entry` ready to burn: its damage record, and whether it is a creature (which bleeds ichor and never burns). */
+function ready(entry) {
+  entry.damage ??= recordOf(entry.ship);
+  entry.flesh ??= entry.ship.palette.finish === 'flesh';
+}
+
 /**
  * The damage look over `effects`. `update(entry, dt)` each frame for a drawn ship (`entry.ship` the sim's, `entry.mesh`
  * where it is drawn; the record kept on the entry); `shed(entry)` tears a boss's panels off at a phase mark.
@@ -107,36 +116,39 @@ export function createDamageLook(effects) {
   return {
     update(entry, dt) {
       const { ship } = entry, d = ship.dmg;
-      if (!d || !ship.alive || ship.hidden || ship.cloaked || ship.arrival > 0) return;
+      if (!d || !shows(ship)) return;
       const look = STATES[damageState(d.hull / d.hullMax)];
       if (!look || !effects.room()) return;
-      entry.damage ??= recordOf(ship);
-      entry.flesh ??= ship.palette.finish === 'flesh'; // a creature bleeds ichor: no flame, sparks, pops or panels
+      ready(entry);
       const rec = entry.damage, { carry } = rec;
       const speed = rec.last && dt > 0 ? rec.last.distanceTo(entry.mesh.position) / dt : 0;
       (rec.last ??= new THREE.Vector3()).copy(entry.mesh.position);
       // Smoke comes at its rate, or closer while the ship moves so its trail holds together.
       const smoke = Math.max(look.smoke, Math.min(TRAIL_CAP, speed / (puffSize(ship, look) * TRAIL_GAP)));
       for (let k = 0; k < look.wounds * (ship.radius >= CAPITAL ? 2 : 1); k++) {
-        CHANNELS.forEach((channel, c) => {
-          const rate = channel === 'smoke' ? smoke : entry.flesh ? 0 : look[channel];
-          if (rate <= 0) return;
+        for (let c = 0; c < CHANNELS.length; c++) {
+          const channel = CHANNELS[c], rate = channel === 'smoke' ? smoke : entry.flesh ? 0 : look[channel];
+          if (rate <= 0) continue;
           const i = k * CHANNELS.length + c;
           carry[i] += rate * dt;
           const n = Math.floor(carry[i]);
           carry[i] -= n;
           if (n > 0) lay(entry, k, channel, Math.min(n, MOST), look);
-        });
+        }
       }
     },
     shed(entry) {
       const { ship } = entry;
-      entry.damage ??= recordOf(ship);
+      if (!shows(ship)) return; // a boss staged straight into a phase, still jumping in, sheds nothing
+      ready(entry);
       const { wounds } = entry.damage;
       for (let i = 0; i < SHED_PANELS; i++) {
         const k = i % wounds.length;
-        if (ship.palette.finish !== 'flesh') tear(entry, k);
-        effects.sparks(woundAt(entry, k), false, 'strong');
+        if (entry.flesh) effects.damageSmoke(woundAt(entry, k), clamp(ship.radius * 0.3, 1, 10), 1.6, 'ichor');
+        else {
+          tear(entry, k);
+          effects.sparks(woundAt(entry, k), false, 'strong');
+        }
       }
     },
   };

@@ -200,10 +200,11 @@ All notable changes to Starwake are recorded here. The format follows
   hull: at half its hull or less it trails a thin line of grey smoke; at a
   quarter or less flames vent from its hull, sparks fly, small pops go off and
   the smoke thickens and darkens; at a tenth or less it pours dark smoke from
-  three wounds and sheds loose hull panels. It holds for your ship, enemies,
-  elites, aces, wingmen, the freighter, bosses and each boss part, and in the
-  Encounters tab's show. A boss tears a ring of armour panels off its hull at
-  each new phase. A creature bleeds dark ichor instead of burning. A cloaked,
+  three wounds (a boss from six) and sheds loose hull panels. It holds for your
+  ship, enemies, elites, aces, wingmen, the freighter, bosses and each boss
+  part, and in the Encounters tab's show. A boss tears a burst of armour panels
+  off its hull at each new phase. A creature bleeds dark ichor instead of
+  burning, and at a new phase it bleeds a gout of ichor instead of shedding. A cloaked,
   veiled or hidden ship shows nothing, so its damage never gives it away, and
   your own ship's smoke stays small so it never clouds the view.
 

@@ -274,6 +274,7 @@ test("a boss's phase mark tears panels off its hull", () => {
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());
   const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'dreadnought');
+  boss.arrival = 0; // here now: a boss still jumping in sheds nothing
   frame(actors, DT);
   boss.dmg.hull = 0.3 * boss.dmg.hullMax;
   sim.updateBossPhase();
