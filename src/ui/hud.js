@@ -21,7 +21,7 @@ import { ITEMS } from '../sim/arsenal.js';
 import { SHIPS } from '../sim/progress.js';
 import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
-import { BOSS_PHASES } from '../sim/boss.js';
+import { BOSS_PHASES, MOST_FREE_PARTS, riding } from '../sim/boss.js';
 import { MODULE_KEYS, NEXT_KEY, STEER_DEAD_ZONE, USE_KEY } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
@@ -45,9 +45,9 @@ export const arrowRange = (e) => (e.role === 'barbshell' ? Infinity : ARROW_RANG
 
 /**
  * Edge arrows in the pool: one for every flier the field can hold, MAX_ENEMIES of room, the fins of MAX_SHOALS full
- * shoals beyond the room they take, and the hostile satellite.
+ * shoals beyond the room they take, the hostile satellite, and a boss's parts flying free (outside that room).
  */
-export const ARROWS = MAX_ENEMIES + MAX_SHOALS * (SHOAL_SIZE - SHOAL_SIZE / FINS_PER_SLOT) + MAX_HOSTILES;
+export const ARROWS = MAX_ENEMIES + MAX_SHOALS * (SHOAL_SIZE - SHOAL_SIZE / FINS_PER_SLOT) + MAX_HOSTILES + MOST_FREE_PARTS;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
@@ -295,11 +295,11 @@ export const supplyText = (id, stowed) => `+1 ${ITEMS[id].name.toUpperCase()}${s
 
 /**
  * How a running scan marks enemy `e`: 'shown', 'hidden' (a dormant mimic or a veiled veilwing: dashed, still not a
- * target), or null for none of its own: a boss's part rides a boss already marked, and a surface's objective has its
- * own marker.
+ * target), or null for none of its own: a boss's part riding it rides a boss already marked, and a surface's objective
+ * has its own marker.
  */
 export function scanMark(e) {
-  if (!e.alive || e.mount || e.objective) return null;
+  if (!e.alive || riding(e) || e.objective) return null;
   return e.hidden ? 'hidden' : 'shown';
 }
 
@@ -968,7 +968,7 @@ export function createHud(root) {
       let shown = 0, scanned = 0;
       for (const e of sim.enemies) {
         const scan = scanning ? scanMark(e) : null;
-        if ((!scan && (e.mount || e.grounded || e.hidden)) || shown >= arrows.length) continue;
+        if ((!scan && (riding(e) || e.grounded || e.hidden)) || shown >= arrows.length) continue;
         const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);

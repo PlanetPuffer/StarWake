@@ -68,18 +68,22 @@ test('the shell event carries the wave\'s own reach and speed', () => {
   assert.equal(ring.speed, 100);
 });
 
-test('a discharging wave sets off the missiles its shell passes, either side\'s, harmlessly; a mine in it stays', () => {
+test('a discharging wave sets off the missiles its shell passes, either side\'s, harmlessly, as it reaches each; a mine, flak and a glob in it stay', () => {
   const { sim, ship, hold } = setup(400);
   const near = (z) => ship.flight.position.clone().add(new Vector3(30, 0, z));
-  const mine = sim.ordnance.spawn({ kind: 'mine', pos: near(50), vel: new Vector3(), damage: 50, blast: 10, fuse: 5, life: 30, owner: 'enemy' });
-  const theirs = sim.ordnance.spawn({ kind: 'missile', pos: near(60), vel: new Vector3(0, 0, 1), speed: 1, damage: 50, life: 30, owner: 'enemy' });
-  const yours = sim.ordnance.spawn({ kind: 'missile', pos: near(-60), vel: new Vector3(0, 0, -1), speed: 1, damage: 50, life: 30, owner: 'player' });
+  const still = { vel: new Vector3(), damage: 50, life: 30, owner: 'enemy' };
+  const mine = sim.ordnance.spawn({ ...still, kind: 'mine', pos: near(50), blast: 10, fuse: 5 });
+  const flak = sim.ordnance.spawn({ ...still, kind: 'flak', pos: near(-40), blast: 10, fuse: 20 });
+  const glob = sim.ordnance.spawn({ ...still, kind: 'glob', pos: near(40) });
+  const theirs = sim.ordnance.spawn({ kind: 'missile', pos: near(20), vel: new Vector3(0, 0, 1), speed: 1, damage: 50, life: 30, owner: 'enemy' });
+  const yours = sim.ordnance.spawn({ kind: 'missile', pos: near(-90), vel: new Vector3(0, 0, -1), speed: 1, damage: 50, life: 30, owner: 'player' });
   sim.emitWave(ship, WAVE);
   const before = sim.player.dmg.hull + sim.player.dmg.shield;
-  const events = runFor(sim, 1.2, hold);
-  assert.equal(theirs.active, false, 'the enemy missile went off');
-  assert.equal(yours.active, false, 'yours went off');
-  assert.equal(mine.active, true, 'a mine is no missile');
+  const events = runFor(sim, 0.45, hold); // the shell at 45: past the near missile (about 36 off), short of the far one (about 95)
+  assert.deepEqual([theirs.active, yours.active], [false, true], 'the nearer went off as the shell reached it; the farther not yet');
+  events.push(...runFor(sim, 0.75, hold));
+  assert.equal(yours.active, false, 'then the farther, yours');
+  assert.deepEqual([mine.active, flak.active, glob.active], [true, true, true], 'not missiles');
   const pops = events.filter((e) => e.type === 'ordnanceHit' && e.targetId === null);
   assert.equal(pops.length, 2, 'each went off where it was');
   assert.equal(sim.player.dmg.hull + sim.player.dmg.shield, before, 'harmlessly: the player, 400 off, took nothing');
@@ -111,4 +115,13 @@ test('a pulse clock runs while it may pulse and fires every `every`; held, it wa
   assert.equal(pulseGlow(ai, pulse), 0, 'unlit at a tell off');
   ai.pulse = 0.25;
   assert.ok(Math.abs(pulseGlow(ai, pulse) - 0.75) < 1e-9, 'lit as its pulse comes');
+});
+
+test('a wave faster than its shell is thick still hits a player it passes in one step', () => {
+  const { sim, ship, hold } = setup(40);
+  const fast = { ...WAVE, speed: 3000, max: 300 }; // 50 a step, its shell (radius + band) far thinner
+  sim.emitWave(ship, fast);
+  const d = sim.player.dmg, before = d.hull + d.shield;
+  runFor(sim, 0.2, hold);
+  assert.equal(before - (d.hull + d.shield), WAVE.damage * sim.difficulty.damage);
 });

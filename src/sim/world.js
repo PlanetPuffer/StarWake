@@ -52,7 +52,7 @@ import {
 } from './wing.js';
 import {
   BEAM_DAMAGE, BEAM_RANGE, BEAM_WIDTH, BOSS_ARMOR, CARRIER_FIGHTERS, GUARD_TEAR, bossPhase, boxContact, createMount,
-  createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, shipGap, shipHit,
+  createTrail, emitterOf, follow, hullOf, hullPoint, phaseOf, pin, riding, shipGap, shipHit,
 } from './boss.js';
 
 export const EVENT_TYPES = [
@@ -2900,14 +2900,14 @@ export function createSim({
 
   /**
    * Each socket of `host`'s (a mount that can detach) whose part has died gets a new one on the same mount, of the
-   * same plan, its role's `rebuild` seconds after, while the host stands.
+   * same plan, its role's `rebuild` seconds after, while the host stands (never, for a role without a `rebuild`).
    */
   function rebuildSockets(host) {
     if (!host.alive) return; // its parts went with it
     for (const socket of host.sockets) {
       if (socket.ship.alive) continue;
       socket.down ??= sim.time;
-      if (sim.time - socket.down < ROLE_STATS[socket.part.role].rebuild - 1e-9) continue;
+      if (sim.time - socket.down < (ROLE_STATS[socket.part.role].rebuild ?? Infinity) - 1e-9) continue; // a role without one never rebuilds
       socket.ship = addPart(host, socket.part.plan, mountOn(socket.part.mount, host.parts));
       socket.down = null;
     }
@@ -3412,7 +3412,7 @@ export function createSim({
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
    * leech, a dormant mimic, a clamped barbshell.
    */
-  const anchored = (e) => (e.mount !== null && !e.mount.free) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || (e.role === 'leech' && e.ai.mode === 'latched');
+  const anchored = (e) => riding(e) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || (e.role === 'leech' && e.ai.mode === 'latched');
 
   /**
    * The creatures' own rules, each step: leeches latch, drain and are shaken or stunned off; spores pop on the
@@ -3559,7 +3559,7 @@ export function createSim({
   function stepRings(dt) {
     const p = player.flight;
     for (const ring of sim.rings) {
-      const inner = ring.r - ring.band;
+      const inner = ring.r - ring.band; // the shell sweeps from here out to its new radius (and band) this step
       ring.r += ring.speed * dt;
       if (ring.discharge) {
         sim.ordnance.forEachActive((o) => {
@@ -3572,7 +3572,7 @@ export function createSim({
       }
       if (ring.hit || !player.alive) continue;
       const d = p.position.distanceTo(ring.center);
-      if (Math.abs(d - ring.r) > player.radius + ring.band) continue;
+      if (d < inner - player.radius || d > ring.r + ring.band + player.radius) continue; // swept, so a fast shell can't step over them
       ring.hit = true;
       const out = _w.copy(p.position).sub(ring.center).normalize();
       p.velocity.addScaledVector(out, ring.shove); // before the hurt: a nova it sets off reuses the scratch vectors
@@ -4927,7 +4927,7 @@ export function createSim({
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);
     if (sim.boss) turnRings(sim.boss, dt);
-    for (const e of sim.enemies) if (e.mount && !e.mount.free) pin(e);
+    for (const e of sim.enemies) if (riding(e)) pin(e);
     pinLeeches();
 
     stepVeils(dt);

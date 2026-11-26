@@ -49,3 +49,14 @@ test('a bank lost mid-charge takes its light: the rest light as far as the charg
   const { acts } = runCharge(state, 10, () => 5);
   assert.ok(acts.some(([a]) => a === 'fire'), 'it still fires');
 });
+
+test('every bank lost during the lock: it never fires, falling back to a full charge held unlit', () => {
+  const state = createCharge(0);
+  const { acts } = runCharge(state, 6.4); // past the lock at 6 s, inside its 0.8 s
+  assert.equal(state.mode, 'lock', JSON.stringify(acts));
+  const after = runCharge(state, 20, () => 0).acts;
+  assert.deepEqual(after, [], 'no shot');
+  assert.equal(state.mode, 'charge');
+  assert.equal(state.charge, 1);
+  assert.equal(litCount(state, 0), 0);
+});

@@ -105,7 +105,7 @@ isn't the Ironmaw.
   player's radius) reaches the player it shoves them `shove` outward and hurts them `damage` × the damage scale,
   once. With `discharge`, every live `missile` ordnance (any owner) whose distance from the centre the shell swept
   this step (± `band`) is killed where it is, harmlessly: an `ordnanceHit` with `targetId: null`. Other ordnance
-  (mines, flak, globs, eggs) passes.
+  (mines, flak, globs, eggs) passes. The player's hit is swept the same way, so no shell is too fast to land.
 - **An act:** a role with a `wave` fires it with `act: 'pulse'` (`ACTS.pulse` emits its role's wave).
 - **Its clock (`ai.js`):** `pulseClock(ai, pulse, may, dt)` runs `ai.pulse` down while the emitter `may` pulse and
   returns true as it fires (resetting to `every`); while it may not, it holds at no less than `tell`, so the glow
@@ -124,8 +124,11 @@ isn't the Ironmaw.
   by its own AI, with its host's velocity plus `LAUNCH_SPEED` (40) along its mount's normal; it emits `scramble`
   and returns the part (null with none riding). Each detaching mount is a socket (`host.sockets`, `{ part, ship,
   down }`): it stays its part's while that part lives, riding or free; `rebuild` seconds after the part dies a new
-  part of the same plan rides the same mount (added to `host.parts`), while the host stands. Free parts are still
-  the host's: they die with it, and they don't count toward `MAX_ENEMIES` (they have a mount).
+  part of the same plan rides the same mount (added to `host.parts`), while the host stands; a role without a
+  `rebuild` never rebuilds. Free parts are still the host's: they die with it, and they don't count toward
+  `MAX_ENEMIES` (they have a mount), but they are marked as ships of their own (radar, edge arrows, scans):
+  `riding(e)` in `boss.js` is whether a ship rides its host (pinned, held, marked by its host's mark). A boss flies at
+  most `MOST_FREE_PARTS` (3) free at once.
 - **Its AI hook:** a part's behaviour reads `ship.mount.free` to ride (`HOLD`) or fly; the host's behaviour decides
   when to launch (`act: 'detach'`, which calls `launchPart`). The Ironmaw launches by its phase's `launch` and
   `machines`.
@@ -140,7 +143,8 @@ isn't the Ironmaw.
   locks, `'fire'` as it fires, else null. Idle, `timer` runs down, held while `standing` is 0 (a host passes 0 to
   hold it, as the Ironmaw does while it can't see the player in reach); then it charges, `charge` filling at
   `standing / total / spec.time` a second, so all standing take `time`, half twice that, none never (it holds where
-  it is); full, it locks for `spec.lock`, then fires, back to idle with `timer = cooldown`. `litCount(state,
+  it is); full, it locks for `spec.lock`, then fires, back to idle with `timer = cooldown` (a lock left with no
+  bank standing falls back to its full charge, held unlit, so it never fires). `litCount(state,
   standing)` is how many of the standing banks are lit: all while locking, none idle, else `floor(charge ×
   standing)`. A bank lost mid-charge drops out of the lighting; the charge already filled stays.
 - **Its view:** `bankLit(bank)` in `render/ships.js` lights the standing banks first in their `order`, up to
@@ -334,6 +338,11 @@ What changed from the design above as it was built, and why:
 - **Two designs each** for the Ironmaw (thresher, crusher), its banks (can, cell) and its machines (dish, horn), as
   every enemy role has (the ship-plan tests' rule). Their mounts are the same on both.
 - **The ace's dodge** boosts away from every machine in its tell at once, the nearer weighing more.
+- **The first machine launches 6 s after it arrives** (`LAUNCH_FIRST`), then every phase's `launch`, so a fight shows
+  its machines early.
+- **The sockets rebuild forever while the hull stands,** each machine paying its points and its drop roll, as a
+  carrier's bays launch fighters forever while they stand. A player who farms them does it under the rail. *(My
+  call, after review)*
 
 The table (sector 8, stock Wayfarer, a minute a phase, averaged over six seeds; "other" is everything but the rail,
 which is the machines' waves):

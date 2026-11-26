@@ -190,6 +190,15 @@ const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland', 'c
  * lights in its `order` (see charge.js). A part on a mount that can `detach` rides it until its host launches it;
  * then it is `free`, no longer pinned, and flies (see the world's launchPart).
  */
+/**
+ * Whether ship `e` rides a host: a boss's part on its mount, pinned and held there, and marked by its host's mark; not
+ * one its host has launched (`mount.free`), which flies, and is marked, as a ship of its own.
+ */
+export const riding = (e) => Boolean(e.mount) && !e.mount.free;
+
+/** The most parts a boss flies free at once: the Ironmaw's three sockets (see the world's launchPart). */
+export const MOST_FREE_PARTS = 3;
+
 export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false }) {
   const n = new Vector3(...normal);
   return {

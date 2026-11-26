@@ -29,7 +29,7 @@ import {
  */
 export const JELLY_WAVE = Object.freeze({ max: 110, speed: 70, damage: 12, shove: 35, band: 3, discharge: false });
 /** An Ironmaw's shock machine's shell: wider and far faster than a jelly's (it catches a ship cruising away from 90 off; boosting away through the tell outruns its reach), and it discharges missiles. */
-export const PULSER_WAVE = Object.freeze({ max: 140, speed: 200, damage: 9, shove: 45, band: 3, discharge: true });
+const PULSER_WAVE = Object.freeze({ max: 140, speed: 200, damage: 9, shove: 45, band: 3, discharge: true });
 
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
@@ -282,6 +282,7 @@ export const ACID_LOB = Object.freeze({ first: 2, tell: 0.5, reach: 650, speed: 
  * line (past their radius) takes `damage` (times the damage scale), once a stream. (See the world's startStream and
  * traceStream.)
  */
+export const ACID_STREAM = Object.freeze({ time: 2.5, reach: 450, behind: (20 * Math.PI) / 180, sweep: (30 * Math.PI) / 180, width: 4, damage: 25 });
 /**
  * The Ironmaw's railgun (a capacitor-charged weapon: see charge.js), its first charge `first` after it arrives, a
  * charge of `time` with every bank standing and a `lock` before the shot; the shot reaches `reach`, hurting within
@@ -290,7 +291,6 @@ export const ACID_LOB = Object.freeze({ first: 2, tell: 0.5, reach: 650, speed: 
 export const RAIL = Object.freeze({ first: 4, time: 6, lock: 0.8, reach: 1500, width: 5, damage: 110 });
 export const LAUNCH_FIRST = 6; // it launches its first shock machine this long after it arrives
 const PULSER_STAND = 90;       // a free shock machine stands this far off the player
-export const ACID_STREAM = Object.freeze({ time: 2.5, reach: 450, behind: (20 * Math.PI) / 180, sweep: (30 * Math.PI) / 180, width: 4, damage: 25 });
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
 const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last

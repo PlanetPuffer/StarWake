@@ -12,7 +12,8 @@ export const createCharge = (first) => ({ mode: 'idle', timer: first, charge: 0,
  * bank standing; `lock`: seconds it holds full before it fires) and its host's `cooldown` (seconds idle after each
  * shot). Returns what began this step: 'charge' (it starts to fill), 'lock' (full), 'fire' (the shot), or null. Idle,
  * its timer runs only while a bank stands. Charging, it fills at `standing / total / spec.time` a second, holding
- * where it is with none standing.
+ * where it is with none standing. Locked, it fires only if a bank still stands: with none it falls back to its full
+ * charge, held unlit, so a weapon with no banks never fires.
  */
 export function stepCharge(state, standing, total, spec, cooldown, dt) {
   if (state.mode === 'idle') {
@@ -24,11 +25,16 @@ export function stepCharge(state, standing, total, spec, cooldown, dt) {
     return 'charge';
   }
   if (state.mode === 'charge') {
+    if (standing <= 0) return null; // held where it is, full or not
     state.charge = Math.min(1, state.charge + (standing / total / spec.time) * dt);
     if (state.charge < 1) return null;
     state.mode = 'lock';
     state.lock = spec.lock;
     return 'lock';
+  }
+  if (standing <= 0) {
+    state.mode = 'charge';
+    return null;
   }
   state.lock -= dt;
   if (state.lock > 0) return null;
