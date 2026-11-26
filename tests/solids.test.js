@@ -98,3 +98,19 @@ test("a hull's bounding box lets through every hit its turned boxes, grown by th
   assert.notEqual(t, null, 'its corner, grown by the pad along its own axes, reaches here');
   near(shipHit(ship, a, b, 1, 1), t);
 });
+
+test('a solid carries its extent, and no point is nearer to it than its distance from the centre less that extent', async () => {
+  const { solidExtent } = await import('../src/sim/solids.js');
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.7);
+  for (const s of [
+    makeSolid({ type: 'box', center: [3, 1, -2], half: [10, 2, 4], turn }),
+    makeSolid({ type: 'cylinder', center: [0, 5, 0], radius: 6, half: 9 }),
+    makeSolid({ type: 'ring', center: [0, 0, 40], inner: 20, outer: 30, half: 5, turn }),
+  ]) {
+    assert.equal(s.extent, solidExtent(s));
+    for (let i = 0; i < 200; i++) {
+      const p = new Vector3(Math.sin(i * 1.3) * 60, Math.cos(i * 0.7) * 60, Math.sin(i * 2.1) * 60);
+      assert.ok(solidGap(s, p) >= p.distanceTo(s.center) - s.extent - 1e-9);
+    }
+  }
+});

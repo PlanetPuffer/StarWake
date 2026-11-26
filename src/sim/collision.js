@@ -7,6 +7,21 @@ export function createSpatialGrid(cellSize) {
   const seen = new Set();
   const inv = 1 / cellSize;
   const key = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) | 0;
+  /** Everything in the cells the box from (ax, ay, az) to (bx, by, bz) overlaps, once each, into `out`. */
+  function gather(ax, ay, az, bx, by, bz, out) {
+    seen.clear();
+    const x0 = Math.floor(ax * inv), x1 = Math.floor(bx * inv);
+    const y0 = Math.floor(ay * inv), y1 = Math.floor(by * inv);
+    const z0 = Math.floor(az * inv), z1 = Math.floor(bz * inv);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+      const arr = cells.get(key(x, y, z));
+      if (!arr) continue;
+      for (const item of arr) {
+        if (!seen.has(item)) { seen.add(item); out.push(item); }
+      }
+    }
+    return out;
+  }
 
   return {
     clear() {
@@ -26,18 +41,11 @@ export function createSpatialGrid(cellSize) {
       }
     },
     query(pos, radius, out = []) {
-      seen.clear();
-      const x0 = Math.floor((pos.x - radius) * inv), x1 = Math.floor((pos.x + radius) * inv);
-      const y0 = Math.floor((pos.y - radius) * inv), y1 = Math.floor((pos.y + radius) * inv);
-      const z0 = Math.floor((pos.z - radius) * inv), z1 = Math.floor((pos.z + radius) * inv);
-      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
-        const arr = cells.get(key(x, y, z));
-        if (!arr) continue;
-        for (const item of arr) {
-          if (!seen.has(item)) { seen.add(item); out.push(item); }
-        }
-      }
-      return out;
+      return gather(pos.x - radius, pos.y - radius, pos.z - radius, pos.x + radius, pos.y + radius, pos.z + radius, out);
+    },
+    /** Everything in a cell the box `min`–`max` overlaps, once each. */
+    queryBox(min, max, out = []) {
+      return gather(min.x, min.y, min.z, max.x, max.y, max.z, out);
     },
   };
 }

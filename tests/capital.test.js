@@ -8,7 +8,7 @@ import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED, CAPITAL_TURN, CAPITAL_TURN_BACK, createCapital, hullAvoidance, stepCapital } from '../src/sim/capital.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { FLIGHT_DEFAULTS, forwardOf } from '../src/sim/flight.js';
-import { hullGap, hullPoint } from '../src/sim/boss.js';
+import { hullBounds, hullGap, hullPoint } from '../src/sim/boss.js';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
 import { DT, arena, controls, run } from './simkit.js';
 
@@ -245,4 +245,13 @@ test('two of them keep a 2,600 battle arena, with room between them to fight', (
   }
   assert.ok(most <= boundary, `a hull reaches ${most.toFixed(0)}`);
   assert.ok(nearest >= 600, `their hulls come within ${nearest.toFixed(0)}`);
+});
+
+test('its hull\'s bounds in the world hold every corner of its own box, however it is turned', () => {
+  const { cap } = withCapital();
+  cap.flight.quaternion.setFromAxisAngle(new Vector3(1, 2, 0.5).normalize(), 0.9);
+  const min = new Vector3(), max = new Vector3();
+  hullBounds(cap, min, max);
+  for (const c of corners(cap)) for (const k of ['x', 'y', 'z']) assert.ok(c[k] >= min[k] - 1e-9 && c[k] <= max[k] + 1e-9);
+  assert.ok(max.x - min.x < 2 * cap.hull.reach, 'tighter than its reach each way');
 });

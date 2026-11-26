@@ -42,3 +42,14 @@ test('segmentSphereHit: starting inside returns 0', () => {
 test('segmentSphereHit: a zero-length segment outside returns null', () => {
   assert.equal(segmentSphereHit(v(0, 0, 5), v(0, 0, 5), v(0, 0, 0), 2), null);
 });
+
+test('a box query finds what overlaps the box and nothing far from it', () => {
+  const g = createSpatialGrid(20);
+  const a = { id: 'a' }, b = { id: 'b' }, c = { id: 'c' };
+  g.insert(a, v(100, 0, 0), 5);
+  g.insert(b, v(-30, 8, 210), 2);
+  g.insert(c, v(0, 300, 0), 5);
+  const found = g.queryBox(v(-40, -10, -10), v(96, 10, 220));
+  assert.ok(found.includes(a) && found.includes(b), 'a reaches into it; b is inside');
+  assert.ok(!found.includes(c));
+});

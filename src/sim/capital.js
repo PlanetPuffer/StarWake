@@ -9,7 +9,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
 import { hullOf, nearHull, shipHit, toLocal } from './boss.js';
-import { solidExtent, solidOut } from './solids.js';
+import { solidOut } from './solids.js';
 import { arriving } from './hyperspace.js';
 import { capitalPaint } from '../gen/capitalplan.js';
 
@@ -96,7 +96,7 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
     if (!nearHull(cap, _at, reach)) continue; // beyond its bounding box by a reach: no solid is within one
     toLocal(cap, _at, _local); // once a point, not once a solid
     for (const s of cap.hull.solids) {
-      if (_local.distanceTo(s.center) >= reach + solidExtent(s)) continue; // beyond its bounding sphere by a reach
+      if (_local.distanceTo(s.center) >= reach + s.extent) continue; // beyond its bounding sphere by a reach
       const gap = solidOut(s, _local, _n);
       if (gap >= reach) continue;
       _n.applyQuaternion(cap.flight.quaternion);
