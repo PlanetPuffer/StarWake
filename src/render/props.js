@@ -14,17 +14,20 @@ import { SMALL_JITTER } from '../gen/props.js';
 const SHADE = 0.06;          // …and each corner's colour is up to this share lighter or darker
 const SEGMENT = 8;           // a big piece has a ring of corners at least this often up its height, and its surface
 const ROUGH_SCALE = 7;       // moves in or out by up to ROUGH of its radius over features about this many units across
-const CRISP = { basalt: 0.06 }; // kinds rougher or smoother than ROUGH: basalt columns stay crisp
+const CRISP = { basalt: 0.06, 'ruin wall': 0.05, 'ruin column': 0.04, 'tower stump': 0.04, 'tower block': 0.06 }; // kinds smoother than ROUGH: basalt and worked stone stay crisp
 const ARCH_SEGMENTS = 40;    // an arch's tube runs in this many segments…
 const ARCH_SIDES = 9;        // …each a ring of this many corners
 export const BAND = 7;       // layered stone changes colour in bands this tall
 const SHRUB_TILT = 0.35;     // a shrub's three stems lean out this far (radians)
-const PLANT = new THREE.Color(0x4a5a2a); // a plant is its ground's low colour halfway to this muted green-brown
+const PLANT = new THREE.Color(0x4a5a2a); // a plant is its ground's low colour halfway to this muted green-brown…
+const GROWTH = new THREE.Color(0x3e6a26); // …and growth most of the way to this fresher green
+const STONE = new THREE.Color(0xcfc6b4); // worked stone is its ground's steep colour weathered toward this pale stone
 
-/** Which of the ground's colours a kind of prop takes: rock the steep colour, ice the high one, plants a green. */
+/** Which of the ground's colours a kind of prop takes: rock the steep colour, ice the high one, plants a green, ruins worked stone. */
 const TONE = {
   shard: 'high', blade: 'high', 'ice slab': 'high',
-  shrub: 'plant', scrub: 'plant',
+  shrub: 'plant', scrub: 'plant', moss: 'growth', fern: 'growth',
+  'ruin wall': 'stone', 'ruin column': 'stone', 'tower stump': 'stone', 'tower block': 'stone',
   'reef head': 'low', 'cinder cone': 'low',
 };
 /** Kinds drawn in layers of stone: bands between the steep colour and the high one. */
@@ -124,7 +127,7 @@ function slabShape(p, seed) {
   const geo = new THREE.ExtrudeGeometry(outline, { depth: p.height, steps: Math.max(2, Math.round(p.height / SEGMENT)), bevelEnabled: false, curveSegments: 4 })
     .rotateX(-Math.PI / 2).toNonIndexed();
   const line = (x, y, z, out) => out.set(Math.max(-half, Math.min(half, x)), y, 0);
-  return [stand(roughen(geo, ROUGH * r, seed, line), p)];
+  return [stand(roughen(geo, (CRISP[p.kind] ?? ROUGH) * r, seed, line), p)];
 }
 
 /** A hoodoo: its tiers of rough rock up its axis, and a flat cap stone on top. */
@@ -194,8 +197,8 @@ const shapeOf = (p) => (p.shape === 'cone' ? (p.big ? coneShape : spikeShape) : 
  */
 export function propsGeometry(props, colors) {
   if (props.length === 0) return null;
-  const plant = colors.low.clone().lerp(PLANT, 0.5);
-  const tones = { low: colors.low, high: colors.high, steep: colors.steep, plant };
+  const plant = colors.low.clone().lerp(PLANT, 0.5), growth = colors.low.clone().lerp(GROWTH, 0.75);
+  const tones = { low: colors.low, high: colors.high, steep: colors.steep, plant, growth, stone: colors.steep.clone().lerp(STONE, 0.45) };
   const c = new THREE.Color();
   const parts = props.flatMap((p) => {
     const seed = hash(p.x, p.y, p.z) * 100, layered = LAYERED.has(p.kind), tone = tones[TONE[p.kind] ?? 'steep'];

@@ -1,13 +1,32 @@
-// Overlays: one per surface, picked by the seed, a shape at the largest scale laid over the biome's noise before
-// anything stands on it, so two surfaces of one biome are different places. A crater field pocks one part of the map;
-// a river canyon winds across all of it, its water the surface's liquid. Each is plain data on the surface's plan,
-// drawn from a stream of its own so no other stream shifts, and folded by createTerrain into the one height function
-// every consumer shares. Where an overlay is absent the height is the biome's to the bit.
+// Overlays: one per surface, picked by the seed, a shape at the largest scale, so two surfaces of one biome are
+// different places. Two reshape the ground, laid over the biome's noise before anything stands on it: a crater field
+// pocks one part of the map; a river canyon winds across all of it, its water the surface's liquid. Two stand on the
+// ground instead: overgrowth, a region where the small props thicken into growth and the ground greens, and ruins, a
+// cluster of broken walls and columns (planned on the ground by ruins.js). Each is plain data on the surface's plan,
+// drawn from a stream of its own so no other stream shifts; createTerrain folds the two that reshape the ground into
+// the one height function every consumer shares. Where an overlay is absent the height is the biome's to the bit.
 import { createRng } from '../core/rng.js';
 
-/** The kinds of overlay each biome draws from (see the surface-detail design for why the ocean and the city have none). */
-const BOTH = Object.freeze(['craters', 'river']);
-export const OVERLAYS = Object.freeze({ rocky: BOTH, ice: BOTH, desert: BOTH, lava: BOTH, ocean: Object.freeze([]), city: Object.freeze([]) });
+/**
+ * How each biome's overlay is picked: its first draw `u` from the overlay stream takes the first band whose bound is
+ * past it ([kind, bound], the last bound 1). The bands spread the kinds evenly, and each kind a biome had before the
+ * standing kinds came keeps the start of its old band (craters under 1/2 of u, rivers over it), so a seed keeping its
+ * kind keeps every parameter too. See the surface-detail design for why the city has none and the lava no standing kind.
+ */
+const bands = (...list) => Object.freeze(list.map((b) => Object.freeze(b)));
+const DRY = bands(['craters', 1 / 3], ['ruins', 1 / 2], ['river', 5 / 6], ['ruins', 1]);
+export const OVERLAY_BANDS = Object.freeze({
+  rocky: bands(['craters', 1 / 4], ['overgrowth', 1 / 2], ['river', 3 / 4], ['ruins', 1]),
+  ice: DRY,
+  desert: DRY,
+  lava: bands(['craters', 1 / 2], ['river', 1]),
+  ocean: bands(['overgrowth', 1 / 2], ['ruins', 1]),
+  city: bands(),
+});
+/** The kinds of overlay each biome draws from. */
+export const OVERLAYS = Object.freeze(Object.fromEntries(Object.entries(OVERLAY_BANDS).map(([biome, list]) => [biome, Object.freeze([...new Set(list.map(([kind]) => kind))])])));
+/** The kinds that reshape the ground (the rest stand on it and leave every height as it is). */
+export const SHAPING = Object.freeze(['craters', 'river']);
 
 /** No overlay reaches within this of the start, so the arrival and the ground under it are as they were. */
 export const START_CLEAR = 300;
@@ -39,6 +58,20 @@ const RIVER_OFFSET = 1100;     // its centreline passes at most this far from th
 const WATER_UNDER = 5;         // a river's water lies this far under the lowest its biome's ground reaches
 const SHIFT = 20;              // a river too near the start is moved away in steps of this
 
+/**
+ * Overgrowth: a region of `radius` whose centre stands `from` the start, its edge lobed by a wave of each of `lobes`
+ * round it (amplitude `amp` of the radius each), the growth full inside `core` of its edge and fading out to it.
+ * The lobes are a mask the ground shader draws alike (grounddetail.js), where a noise field would not match.
+ */
+export const GROWTH = Object.freeze({ radius: [300, 500], from: [450, 1100], lobes: [3, 5, 8], amp: [0.05, 0.12], core: 0.55 });
+const GROWTH_SPOTS = 8; // centres drawn, the one over the most dry, gentle ground kept (an ocean's islands, a rocky map's vales)…
+const GROWTH_RINGS = [[0, 1], [0.4, 12], [0.8, 12]]; // …judged on these rings: [share of the radius, points]…
+const GROWTH_SLOPE = 8;   // …each point's slope over this either way…
+const GROWTH_LEVEL = 0.85; // …gentle where its normal's y is at least this
+
+/** Ruins: a cluster of `radius` holding `pieces` pieces (see ruins.js). */
+export const RUINS = Object.freeze({ radius: [200, 350], pieces: [15, 30] });
+
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -46,18 +79,63 @@ const smooth = (a, b, x) => {
 
 /**
  * The overlay of the surface for `seed` and `biome`, or null for a biome with none: `ground` is what the biome's
- * own noise reaches (`{ low, high }`, the least and most), `liquid` its own liquid or null.
+ * own noise reaches (`{ low, high }`, the least and most), `liquid` its own liquid or null, and `heightAt(x, z)` its
+ * own ground's height (asked only to set overgrowth over an ocean's islands).
  * - `{ kind: 'craters', field: { x, z, radius }, craters: [{ x, z, radius, depth, rim }] }`, the field's radius
  *   reaching past every crater's apron;
  * - `{ kind: 'river', angle, offset, waves: [[amplitude, length, phase]], half, bank, floor, level, reach }`, `level`
- *   its water's (or the lava's) and `reach` the furthest its walls reach from the centreline.
+ *   its water's (or the lava's) and `reach` the furthest its walls reach from the centreline;
+ * - `{ kind: 'overgrowth', x, z, radius, lobes: [[waves, amplitude, phase]] }` (see growthAt);
+ * - `{ kind: 'ruins', radius, pieces, yaw, layout }`: the cluster's size and piece count, the grid its pieces are
+ *   built on, and the seed ruins.js lays them out from on the ground.
  */
-export function planOverlay(seed, biome, { ground, liquid }) {
-  const kinds = OVERLAYS[biome];
-  if (!kinds?.length) return null;
+export function planOverlay(seed, biome, { ground, liquid, heightAt }) {
+  const list = OVERLAY_BANDS[biome];
+  if (!list?.length) return null;
   const r = createRng(seed).fork('overlay');
-  const kind = r.pick(kinds);
-  return kind === 'craters' ? planCraters(r) : planRiver(r, ground, liquid);
+  const u = r.next(), kind = list.find(([, bound]) => u < bound)[0];
+  switch (kind) {
+    case 'craters': return planCraters(r);
+    case 'river': return planRiver(r, ground, liquid);
+    case 'overgrowth': return planGrowth(r, liquid, heightAt);
+    default: return { kind: 'ruins', radius: r.range(...RUINS.radius), pieces: r.int(...RUINS.pieces), yaw: r.range(0, Math.PI / 2), layout: r.int(0, 0x7fffffff) };
+  }
+}
+
+/** An overgrowth region: its size and lobes, then of GROWTH_SPOTS centres the one over the most dry ground, gentle ground twice. */
+function planGrowth(r, liquid, heightAt) {
+  const radius = r.range(...GROWTH.radius), lobes = GROWTH.lobes.map((waves) => [waves, r.range(...GROWTH.amp), r.range(0, Math.PI * 2)]);
+  const level = liquid?.level ?? -Infinity, rise = (2 * GROWTH_SLOPE * Math.sqrt(1 - GROWTH_LEVEL ** 2)) / GROWTH_LEVEL;
+  let best = null;
+  for (let k = 0; k < GROWTH_SPOTS; k++) {
+    const a = r.range(0, Math.PI * 2), d = r.range(...GROWTH.from), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    let suits = 0;
+    for (const [ring, n] of GROWTH_RINGS) for (let m = 0; m < n; m++) {
+      const b = (m / n) * Math.PI * 2, px = x + Math.cos(b) * ring * radius, pz = z + Math.sin(b) * ring * radius;
+      if (heightAt(px, pz) < level) continue;
+      const dx = heightAt(px + GROWTH_SLOPE, pz) - heightAt(px - GROWTH_SLOPE, pz), dz = heightAt(px, pz + GROWTH_SLOPE) - heightAt(px, pz - GROWTH_SLOPE);
+      suits += Math.hypot(dx, dz) <= rise ? 2 : 1; // dry ground counts, gentle ground twice
+    }
+    if (!best || suits > best.suits) best = { x, z, suits };
+  }
+  return { kind: 'overgrowth', x: best.x, z: best.z, radius, lobes };
+}
+
+/** The furthest from its centre an overgrowth region's lobed edge reaches. */
+export const growthReach = (o) => o.radius * (1 + o.lobes.reduce((sum, [, amp]) => sum + amp, 0));
+
+/**
+ * How overgrown (x, z) is, in [0, 1]: 1 within GROWTH.core of the region's lobed edge, fading to 0 at it, and 0 off
+ * it or for any other overlay (or none).
+ */
+export function growthAt(overlay, x, z) {
+  if (overlay?.kind !== 'overgrowth') return 0;
+  const dx = x - overlay.x, dz = z - overlay.z, d2 = dx * dx + dz * dz, reach = growthReach(overlay);
+  if (d2 >= reach * reach) return 0;
+  const a = Math.atan2(dz, dx);
+  let edge = 1;
+  for (const [waves, amp, phase] of overlay.lobes) edge += amp * Math.sin(waves * a + phase);
+  return 1 - smooth(GROWTH.core, 1, Math.sqrt(d2) / (overlay.radius * edge));
 }
 
 function planCraters(r) {
@@ -132,9 +210,12 @@ export function riverPoint(river, u, across = 0) {
   return [u * c - v * s, u * s + v * c];
 }
 
-/** How far (x, z) lies outside the ground `overlay` changes: positive outside it, zero or less inside (Infinity for none). */
+/**
+ * How far (x, z) lies outside the ground `overlay` reshapes: positive outside it, zero or less inside (Infinity for
+ * none, and for a kind that stands on the ground).
+ */
 export function overlayReach(overlay, x, z) {
-  if (!overlay) return Infinity;
+  if (!SHAPING.includes(overlay?.kind)) return Infinity;
   if (overlay.kind === 'river') return riverDistance(overlay, x, z) - overlay.reach;
   let reach = Infinity;
   for (const c of overlay.craters) reach = Math.min(reach, Math.hypot(x - c.x, z - c.z) - c.radius * (1 + CRATER.apron));
@@ -148,8 +229,9 @@ function craterProfile(c, t) {
   return c.rim * (1 - smooth(1, 1 + CRATER.apron, t));
 }
 
-/** The height function of `base` (`(x, z) => height`) with `overlay` laid over it. */
+/** The height function of `base` (`(x, z) => height`) with `overlay` laid over it: `base` itself for a standing kind. */
 export function overlaid(overlay, base) {
+  if (!SHAPING.includes(overlay.kind)) return base;
   if (overlay.kind === 'river') {
     const { half, bank, floor, offset, reach, waves } = overlay, c = Math.cos(overlay.angle), s = Math.sin(overlay.angle);
     // The band the centreline meanders in, widened so that a point outside it is past the walls at any slope: there

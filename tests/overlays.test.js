@@ -1,16 +1,29 @@
-// Surface overlays: one per surface, picked by the seed, reshaping the ground itself: a crater field or a river canyon.
+// Surface overlays: one per surface, picked by the seed. Here the pick, and the two that reshape the ground itself: a
+// crater field or a river canyon (the two that stand on it are overgrowth.test.js's and ruins.test.js's).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
-import { CRATER, OVERLAYS, RIVER, START_CLEAR, overlayReach, riverPoint } from '../src/gen/overlays.js';
+import { CRATER, OVERLAYS, OVERLAY_BANDS, RIVER, SHAPING, START_CLEAR, overlayReach, riverPoint } from '../src/gen/overlays.js';
 import { PAD_RADIUS, planSites } from '../src/gen/sites.js';
 import { PROP_CHUNK, createProps, fieldChunks } from '../src/gen/props.js';
 import { createSim } from '../src/sim/world.js';
-import { hashSeed } from '../src/core/rng.js';
+import { createRng, hashSeed } from '../src/core/rng.js';
 import { DT, controls, inRun, run } from './simkit.js';
+import { sampleRatio } from './timekit.js';
 
-const OVERLAID = BIOMES.filter((b) => OVERLAYS[b].length > 0);
+/** The biomes whose ground an overlay can reshape, and a surface's plan when its overlay is one that does. */
+const OVERLAID = BIOMES.filter((b) => OVERLAYS[b].some((kind) => SHAPING.includes(kind)));
+const shaped = (seed, biome) => {
+  const plan = planSurface(seed, biome);
+  return SHAPING.includes(plan.overlay?.kind) ? plan : null;
+};
+/** The first `count` seeds from 1 whose `biome` surface has an overlay that reshapes its ground. */
+const shapedSeeds = (biome, count) => {
+  const out = [];
+  for (let seed = 1; out.length < count; seed++) if (shaped(seed, biome)) out.push(seed);
+  return out;
+};
 /** The plan as it was before overlays: no overlay, and only the biome's own liquid (the lava's; a river's water is the overlay's). */
 const bare = (plan) => ({ ...plan, overlay: null, liquid: plan.biome === 'lava' ? plan.liquid : null });
 /** The first seeds from `from` whose `biome` surface has an overlay of `kind`. */
@@ -24,20 +37,45 @@ function* grid(step, reach = SURFACE.half * 1.2) {
 }
 const ROLES = ['generator', 'flak', 'hive', 'generator', 'flak', 'battery'];
 
-test('each biome but the ocean and the city draws one overlay, the same every time, spread across its kinds', () => {
-  assert.deepEqual(OVERLAYS.ocean, []);
-  assert.deepEqual(OVERLAYS.city, []);
+test('each biome draws one overlay by its bands, the same every time, its kinds spread evenly; the city none', () => {
+  assert.deepEqual(OVERLAYS, {
+    rocky: ['craters', 'overgrowth', 'river', 'ruins'], ice: ['craters', 'ruins', 'river'], desert: ['craters', 'ruins', 'river'],
+    lava: ['craters', 'river'], ocean: ['overgrowth', 'ruins'], city: [],
+  });
   for (const biome of BIOMES) {
-    const seen = {};
-    for (let seed = 1; seed <= 200; seed++) {
+    const seen = {}, n = 600;
+    for (let seed = 1; seed <= n; seed++) {
       const plan = planSurface(seed, biome);
       assert.deepEqual(plan.overlay, planSurface(seed, biome).overlay, `${biome} seed ${seed}`);
       const kind = plan.overlay?.kind ?? null;
       seen[kind] = (seen[kind] ?? 0) + 1;
     }
-    if (OVERLAYS[biome].length === 0) assert.deepEqual(seen, { null: 200 }, biome);
-    else for (const kind of OVERLAYS[biome]) assert.ok(seen[kind] >= 200 / OVERLAYS[biome].length - 30, `${biome}: ${JSON.stringify(seen)}`);
+    if (OVERLAYS[biome].length === 0) assert.deepEqual(seen, { null: n }, biome);
+    else {
+      assert.deepEqual(Object.keys(seen).sort(), [...OVERLAYS[biome]].sort(), biome);
+      for (const kind of OVERLAYS[biome]) assert.ok(Math.abs(seen[kind] - n / OVERLAYS[biome].length) < n * 0.06, `${biome}: ${JSON.stringify(seen)}`);
+    }
+    // Each band's share is its kind's even share, whichever bands a kind holds.
+    let from = 0;
+    const share = {};
+    for (const [kind, bound] of OVERLAY_BANDS[biome]) { share[kind] = (share[kind] ?? 0) + bound - from; from = bound; }
+    for (const kind of OVERLAYS[biome]) assert.ok(Math.abs(share[kind] - 1 / OVERLAYS[biome].length) < 1e-12, `${biome}: ${kind} has ${share[kind]}`);
   }
+});
+
+test('a seed that keeps the kind it had before the standing kinds came keeps its every parameter; the rest took a standing kind', () => {
+  // The first draw of a seed's overlay stream picked crater field (under 1/2) or river (over it) before; a seed whose
+  // draw now falls in its kind's kept band has exactly the overlay it had.
+  const before = (u) => (u < 1 / 2 ? 'craters' : 'river');
+  const parts = [];
+  for (const biome of ['rocky', 'ice', 'desert', 'lava']) for (let seed = 1; seed <= 300; seed++) {
+    const u = createRng(seed).fork('overlay').next(), { overlay } = planSurface(seed, biome);
+    if (SHAPING.includes(overlay.kind)) {
+      assert.equal(overlay.kind, before(u), `${biome} seed ${seed} changed its shaping kind`);
+      parts.push(biome, seed, JSON.stringify(overlay));
+    } else assert.ok(['overgrowth', 'ruins'].includes(overlay.kind), `${biome} seed ${seed}`);
+  }
+  assert.equal(hashSeed(...parts), 104214567); // these seeds' overlays as PR A planned them
 });
 
 test("an overlay draws from its own stream: every surface's sky, ground colours, sun and wind are as before overlays", () => {
@@ -50,7 +88,7 @@ test("an overlay draws from its own stream: every surface's sky, ground colours,
 });
 
 test('the ground is the base to the bit wherever the overlay is absent, and changed inside it', () => {
-  for (const biome of OVERLAID) for (let seed = 1; seed <= 24; seed++) {
+  for (const biome of OVERLAID) for (const seed of shapedSeeds(biome, 16)) {
     const plan = planSurface(seed, biome), base = createTerrain(bare(plan)), over = createTerrain(plan);
     let inside = 0, changed = 0;
     for (const [x, z] of grid(53)) {
@@ -60,11 +98,12 @@ test('the ground is the base to the bit wherever the overlay is absent, and chan
     // A river's walls reach their furthest only through the highest ground, so not all of its reach is changed.
     assert.ok(inside > 50 && changed > inside * 0.5, `${biome} seed ${seed}: ${changed} of ${inside} changed`);
   }
-  for (const biome of ['ocean', 'city']) for (let seed = 1; seed <= 10; seed++) assert.equal(planSurface(seed, biome).overlay, null);
+  for (let seed = 1; seed <= 10; seed++) assert.equal(planSurface(seed, 'city').overlay, null);
+  for (let seed = 1; seed <= 40; seed++) assert.ok(!SHAPING.includes(planSurface(seed, 'ocean').overlay.kind), 'the ocean reshaped');
 });
 
 test('the start is as it was: no overlay reaches within START_CLEAR of it', () => {
-  for (const biome of OVERLAID) for (let seed = 1; seed <= 100; seed++) {
+  for (const biome of OVERLAID) for (const seed of shapedSeeds(biome, 60)) {
     const { overlay } = planSurface(seed, biome);
     for (let k = 0; k < 32; k++) {
       const a = (k / 32) * Math.PI * 2;
@@ -76,7 +115,7 @@ test('the start is as it was: no overlay reaches within START_CLEAR of it', () =
 test('a crater field: up to 12 craters, never fewer than 5, one of them big', () => {
   for (const biome of OVERLAID) for (let seed = 1; seed <= 1000; seed++) {
     const { overlay } = planSurface(seed, biome);
-    if (overlay.kind !== 'craters') continue;
+    if (overlay?.kind !== 'craters') continue;
     assert.ok(overlay.craters.length >= 5 && overlay.craters.length <= 12, `${biome} seed ${seed}: ${overlay.craters.length} craters`);
     assert.ok(overlay.craters[0].radius >= CRATER.big, `${biome} seed ${seed}: no big crater`);
   }
@@ -154,7 +193,7 @@ test('sites stand exactly as they did when the overlay reaches none of them, and
   const opts = { roles: ROLES, sector: 6, start: { x: 0, z: 0 } };
   const SAMPLED = PAD_RADIUS + 60; // a site judges its ground out to its pad's edge, and its approach 150 out
   let untouched = 0, moved = 0;
-  for (const biome of OVERLAID) for (let seed = 1; seed <= 10; seed++) {
+  for (const biome of OVERLAID) for (const seed of shapedSeeds(biome, 10)) {
     const plan = planSurface(seed, biome);
     const before = planSites(createTerrain(bare(plan)), seed, opts), after = planSites(createTerrain(plan), seed, opts);
     const where = `${biome} seed ${seed}`;
@@ -169,7 +208,7 @@ test('sites stand exactly as they did when the overlay reaches none of them, and
 });
 
 test('on an overlaid surface every site pad stays level, dry and open to the sky', () => {
-  for (const biome of OVERLAID) for (let seed = 1; seed <= 16; seed++) {
+  for (const biome of OVERLAID) for (const seed of shapedSeeds(biome, 12)) {
     const plan = planSurface(seed, biome), raw = createTerrain(plan);
     const sites = planSites(raw, seed, { roles: ROLES, sector: 6, start: { x: 0, z: 0 } });
     const t = createTerrain(plan, sites.map((s) => s.pad));
@@ -194,7 +233,7 @@ test('formations stand exactly as they did where the overlay leaves their ground
   const SAMPLED = 2.5 * PROP_CHUNK * Math.SQRT2 + 300;
   const n = new Vector3();
   let same = 0;
-  for (const biome of OVERLAID) for (let seed = 1; seed <= 8; seed++) {
+  for (const biome of OVERLAID) for (const seed of shapedSeeds(biome, 6)) {
     const plan = planSurface(seed, biome), raw = createTerrain(bare(plan)), t = createTerrain(plan);
     const before = createProps(raw, seed, []), after = createProps(t, seed, []);
     for (const [i, j] of fieldChunks(SURFACE.half)) {
@@ -258,20 +297,9 @@ test("the sim flies over the overlay's ground: it is the height it collides with
 });
 
 test('an overlay costs a height sample little, in every biome, the cheaper ice and lava noise included', () => {
-  const time = (t) => {
-    let best = Infinity;
-    for (let rep = 0; rep < 5; rep++) {
-      const t0 = performance.now();
-      let sum = 0;
-      for (let k = 0; k < 40000; k++) sum += t.heightAt(((k * 97) % 4000) - 2000, ((k * 61) % 4000) - 2000);
-      best = Math.min(best, performance.now() - t0);
-      if (!Number.isFinite(sum)) throw new Error('not finite');
-    }
-    return best;
-  };
   for (const biome of OVERLAID) for (const kind of ['craters', 'river']) {
     const plan = planSurface(seedsWith(biome, kind, 1)[0], biome);
-    const base = time(createTerrain(bare(plan))), over = time(createTerrain(plan));
-    assert.ok(over < base * 1.3, `${biome} ${kind}: ${over.toFixed(1)} ms against ${base.toFixed(1)} ms`);
+    const ratio = sampleRatio(createTerrain(bare(plan)), createTerrain(plan));
+    assert.ok(ratio < 1.3, `${biome} ${kind}: ${ratio.toFixed(2)} times the bare ground's cost`);
   }
 });

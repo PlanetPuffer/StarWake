@@ -18,6 +18,7 @@ import { createProps, fieldChunks } from '../gen/props.js';
 import { GUARD_FROM, LAYOUTS, PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, structureSpheres } from '../gen/sites.js';
 import { planDistricts } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
+import { planRuins } from '../gen/ruins.js';
 import { gravityAt } from './gravity.js';
 import { bentLead, createWell, placeWell, pullOfWells, stepWell, wellDrag } from './wells.js';
 import { createZone, placeZone, zonesDps } from './zones.js';
@@ -521,12 +522,18 @@ export function createSim({
   const sites = ground && !districts.length ? planSites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: sector.number, start: { x: 0, z: 0 } }) : [];
   const pads = [...sites.map((s) => s.pad), ...districts.flatMap((d) => [d.pad, d.generator.pad])];
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
-  const terrain = surface ? createTerrain(surfacePlan, pads) : null;
-  const twist = terrain ? null : sector?.twist ?? null; // a twist plays out in space; the surface keeps its own rules
+  const levelled = surface ? createTerrain(surfacePlan, pads) : null;
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
-  const landmark = terrain && !bare ? planLandmark(terrain, seed, {
+  const landmark = levelled && !bare ? planLandmark(levelled, seed, {
     start: { x: 0, z: 0 }, sites, clear: districts.flatMap((d) => [{ x: d.x, z: d.z, r: d.dome + DOME_CLEAR }, { x: d.generator.x, z: d.generator.z, r: PLAZA }]),
   }) : null;
+  // A ruins overlay's cluster (see gen/ruins.js), clear of the sites, the start and the landmark, its pads levelled
+  // last: the sites and the landmark stand where they would without it.
+  const ruins = levelled && !bare && surfacePlan.overlay?.kind === 'ruins'
+    ? planRuins(levelled, surfacePlan.overlay, { start: { x: 0, z: 0 }, sites, landmark })
+    : null;
+  const terrain = ruins ? createTerrain(surfacePlan, [...pads, ...ruins.pads]) : levelled;
+  const twist = terrain ? null : sector?.twist ?? null; // a twist plays out in space; the surface keeps its own rules
   const rng = createRng(seed).fork('sim');
   const hazardRng = createRng(seed).fork('hazard steps'); // its own stream, so a hazard leaves the rest of the sim alone
   let events = [];
@@ -550,8 +557,9 @@ export function createSim({
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
   const hulks = terrain || bare ? [] : hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
-  // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps), and so are the landmark's.
-  const propSpheres = landmark ? landmark.spheres.map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true })) : [];
+  // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps), and so are the landmark's and the ruins'.
+  const propSpheres = [...(landmark?.spheres ?? []), ...(ruins?.pieces.flatMap((p) => p.spheres) ?? [])]
+    .map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
   // A structure's spheres carry it (`structure`) and its hp; only the player's weapons wear it (see hitObstacle).
   const siteSpheres = [];
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
@@ -688,9 +696,15 @@ export function createSim({
     waveTotal: waves.length,
     gate: null,         // { pos, normal, radius } once the boss is down
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
-    // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's and the landmark's here.
-    clearings: terrain ? [{ x: 0, z: 0, r: PROP_START_CLEAR }, ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : [])] : [],
+    // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's, the landmark's and the
+    // ruins' pads here.
+    clearings: terrain ? [
+      { x: 0, z: 0, r: PROP_START_CLEAR },
+      ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : []),
+      ...(ruins?.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })) ?? []),
+    ] : [],
     landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid; null where none fits
+    ruins,              // on a surface with a ruins overlay: its cluster (see gen/ruins.js), solid in the obstacle grid; null where none
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
     domes: [],          // a city's one-way shield domes: { center (on the ground), radius, generator (its id), up }

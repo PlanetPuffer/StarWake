@@ -261,8 +261,9 @@ plan carries it (`plan.overlay`), and `createTerrain` folds it into the one heig
 
 **How the seed picks.** `planOverlay(seed, biome)` draws from `createRng(seed).fork('overlay')`, a new stream, so
 no existing stream shifts: the sky, palette, sun and wind (`surface`), the noise (`terrain`), the sites, props,
-hazards and landmark all draw as before. The kind is an even pick of the biome's list, then the kind's parameters
-from the same stream. When PR B lengthens a list, a seed's pick changes; nothing stores a pick, so that is fine.
+hazards and landmark all draw as before. The kind is picked from the biome's list, then the kind's parameters
+from the same stream. When PR B lengthens a list, a seed's pick changes; nothing stores a pick, so that is fine (see
+PR B's ruling below for how it spreads).
 
 **The crater field.** A field of radius 650–950, its centre 450–900 from the start (so it keeps inside the
 arena), holding up to 12 craters: 7–12 are drawn, and one that finds no room in the field is left out (never
@@ -320,19 +321,61 @@ bounding circle, or the river's meander band, outside which it skips the meander
 samples, an overlaid sample costs 0.95–1.10 of the base's with craters and 1.15–1.19 with a river; a test holds it
 under 1.3 in every biome.
 
-**PR B: overgrowth and ruins (planned, not built).** These two stand on the ground rather than reshape it, so
-they go in through props, not the height function:
-- **Overgrowth:** a region (a noise mask, some 600–1000 across) where the small scatter thickens many times over
-  and switches to growth kinds (moss mounds, fern clumps, vines on formations), and the ground shader tints the
-  ground green under it. The mask is one more input to `createProps` and a uniform; no height change, so no
-  consumer's ground moves.
-- **Ruins:** a field of broken walls, columns and a toppled tower in the open (one cluster 400–700 across, 15–30
-  pieces), built as cover (`hp: Infinity`) in the obstacle grid like a site's walls, on small pads of their own
-  so they stand level. They keep clear of sites, the start and the landmark as the landmark does, and enter the
-  clearings so props and vents keep off them. Ocean ruins stand in the shallows, half drowned.
-- Both draw from the same `overlay` stream (the pick, then their parameters), so PR B shifts no existing stream
-  either. Tests as in PR A: the pick is spread and deterministic, nothing placed moves where the overlay is
-  absent, every ruin piece is solid and stands on its ground, the pilot still clears a planet sector.
+**PR B: overgrowth and ruins (built).** These two stand on the ground rather than reshape it: `overlaid` returns
+the base for them and `overlayReach` is Infinity, so no height of theirs reaches the one height function. The calls
+below are mine.
+
+- **Ruling: how the pick spreads.** Every kind a biome has gets an even share (rocky a quarter each; ice and desert a
+  third each of craters, river, ruins; the ocean half each of overgrowth and ruins; lava as before). The pick is a
+  table of bands on the stream's first draw `u` (`OVERLAY_BANDS`), laid so each PR A kind keeps the *start* of its
+  old band (craters were `u < 1/2`, rivers the rest): rocky `[craters 0–1/4, overgrowth 1/4–1/2, river 1/2–3/4,
+  ruins 3/4–1]`, ice and desert `[craters 0–1/3, ruins 1/3–1/2, river 1/2–5/6, ruins 5/6–1]`. The pick still takes
+  exactly one draw, so a seed that keeps its kind keeps every parameter (a test holds 887 such seeds' overlays to
+  PR A's hash). **What changes for existing seeds:** half of rocky seeds (craters with `u` in 1/4–1/2, rivers past
+  3/4) and a third of ice and desert seeds now have overgrowth or ruins instead; every ocean seed gains one where it
+  had none; lava and city seeds are untouched. Where a seed changed kind, its ground, sites, targets, props and
+  vents may differ. The first draw is the same for every biome of a seed, so the biomes' picks are correlated (a seed
+  with rocky ruins has ice, desert and ocean ruins too); a planet's biome is fixed by its seed, so no player sees it.
+- **Overgrowth.** `{ x, z, radius, lobes }`: radius 300–500, its centre 450–1100 from the start, the best of 8 drawn
+  centres by its ground (dry points count, gentle ones twice), which puts an ocean's over its islands and a rocky
+  one's in its vales; the base ground for judging is built only when overgrowth is picked. The mask (`growthAt`) is
+  full within 0.55 of a lobed edge (three waves round it, 3, 5 and 8 to the turn, each 5–12% of the radius) and fades
+  to nothing at it. It is lobed rather than a noise field so the ground shader computes the very same mask from five
+  uniforms; the shader adds its own noise inside it for patches. In `createProps`: the chunk's scatter draws exactly as
+  before, but a try is kept at least as often as the mask says and turns to growth that often (boulder and rock to
+  moss mounds, scree and scrub to fern clumps, the size at the same share of the range), and an overgrown chunk then
+  takes 120 more tries of growth from its own `growth i j` stream. Growth stands on steeper ground than stones (normal
+  y 0.75) and judges its ground on 8-point rings (it is under 3 across), so a growth prop costs about half a stone's
+  height samples. Off the mask every prop is as before. In the core the dry scatter is 4–9 times as thick on a rocky
+  map and 10 or more on an ocean's islands. The
+  shader greens level ground in moss patches and streaks thin vines down steep faces (the formations' too, drawn with
+  the ground material), never under the liquid; Low quality changes nothing of it. No sim change: growth is small
+  props, never solid.
+- **Ruins.** The overlay holds `{ radius (200–350), pieces (15–30), yaw, layout }`; `planRuins` (ruins.js) lays the
+  cluster out on the ground from `layout`, after the landmark, so the sites and the landmark are exactly as without
+  it. The cluster's centre is drawn 600–1500 from the start, its whole circle inside the arena and clear of the start
+  by START_CLEAR, of every site's centre by the landmark's gap (pad, rim and 55) and of the landmark by its reach and
+  40; of up to 400 drawn centres, at most 24 that suit are laid out and the first holding enough pieces is kept. A
+  cluster is groups on one grid (the overlay's `yaw`, by right angles): first the toppled tower (an 8-sided broken
+  stump and two or three blocks lying where it fell), then walls (two to four runs stepping down, a breach between
+  some, sometimes a corner) and colonnades (three to six broken columns) in turn. Each group is a formation's shapes
+  (columns and slabs, so `spheresOf` and the prop renderer serve them) on one pad of its own, its pieces' reach plus 2,
+  pads kept apart by 8 past their rims. On dry ground the pad stands at the middle of its ground, which may vary by at
+  most 12 under it and its 16 rim. **Ocean:** its shores are too steep for that (most fall over 0.5 a unit), so an
+  ocean's pads are drowned plazas: levelled 0.35 of the group's lowest piece under the sea, centred in water, over
+  shallows within 45 of that level, blending back over 25 (as steep as a site's shallows pad); its cluster is
+  centred where the sea is under 15 deep. Every piece then rises at least half out of the water. Over 60 surfaces of
+  each biome, in a run and not, every one has its ruins.
+- **Ruins in the sim.** The pads go to `createTerrain` after the sites' (`sim.terrain.pads`), so collision, low flight,
+  terrain-follow and every placement read the levelled floors the view draws. The pieces' spheres join the props' as
+  unbreakable rocks in the obstacle grid (the landmark's path): bolts and the lance stop on them, a ship is pushed out
+  and hurt, and `avoidance` (which enemies and wingmen steer by) pushes off them. Each pad (with its rim) is a
+  clearing, so formations, the scatter, vents and mimics keep off. `sim.ruins` is the cluster; the view draws its
+  pieces as one prop mesh in the ground material. A bare sim has none.
+- **Cost.** A height sample with the ruins' pads costs under 1.3 of the ground without them (the test holds it, as
+  PR A's does); overgrowth leaves the height function as it is. Planning the ruins takes about 1 ms (some 1,900
+  height samples on average, 7,300 at most over 40 surfaces; the test holds the mean under 8,000). An overgrown chunk's props cost at most 6,000
+  height samples, no more a prop than a bare chunk's.
 
 ## How it would be built (each PR leaves something playable)
 

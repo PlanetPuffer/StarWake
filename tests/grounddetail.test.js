@@ -16,7 +16,8 @@ test('every biome has a detail entry, and only the parts its ground has', () => 
   assert.ok(has('ocean', 'sea') && !has('lava', 'sea'));
   assert.ok(has('lava', 'crust') && !has('ocean', 'crust'));
   assert.ok(has('city', 'streets') && !has('rocky', 'streets'));
-  for (const b of BIOMES) for (const part of ['strata', 'ripples', 'snow', 'shore', 'sea', 'crust', 'streets']) assert.ok(part in GROUND_DETAIL[b], `${b} lacks ${part}`);
+  assert.deepEqual(BIOMES.filter((b) => has(b, 'growth')), ['rocky', 'ocean'], 'growth where an overgrowth overlay can fall');
+  for (const b of BIOMES) for (const part of ['strata', 'ripples', 'snow', 'shore', 'sea', 'crust', 'streets', 'growth']) assert.ok(part in GROUND_DETAIL[b], `${b} lacks ${part}`);
   for (const b of BIOMES) {
     const d = GROUND_DETAIL[b];
     assert.ok(d.grain > 0 && d.grain <= 0.4, b);
@@ -96,7 +97,9 @@ test('the detail patch lands on the real lambert shader, after the radial fog, w
   const glsl = (v) => (typeof v === 'number' ? 'float' : v.isColor ? 'vec3' : `vec${v.toArray().length}`);
   const body = shader.fragmentShader.slice(shader.fragmentShader.indexOf('vec3 groundDetail('));
   assert.ok(body.includes('uSea') && body.includes('uTime'), 'the shallows and foam are not drawn');
-  for (const name of ['uFine', 'uGrain', 'uPatch', 'uPatchShade', 'uStrata', 'uRipple', 'uSnow', 'uShore', 'uCrust', 'uSea', 'uSeaShallow', 'uSeaDeep', 'uTime']) {
+  assert.ok(body.includes('growthMask(p.xz)'), 'the overgrowth is not drawn');
+  for (const name of ['uFine', 'uGrain', 'uPatch', 'uPatchShade', 'uStrata', 'uRipple', 'uSnow', 'uShore', 'uCrust', 'uSea', 'uSeaShallow', 'uSeaDeep', 'uTime',
+    'uGrowth', 'uGrowthLobes', 'uGrowthPhases', 'uGrowthColor', 'uGrowthFloor']) {
     assert.ok(shader.uniforms[name], `no ${name}`);
     assert.match(shader.fragmentShader, new RegExp(`uniform ${glsl(shader.uniforms[name].value)} ${name};`), `${name} not declared as its value's type`);
   }

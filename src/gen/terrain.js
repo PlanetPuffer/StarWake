@@ -77,14 +77,17 @@ export function planSurface(seed, biome, ground = null) {
   const [zenith, horizon] = r.pick(kind.skies);
   const picked = r.pick(kind.ground); // drawn either way, so the sun and wind are the same for every palette
   const colors = (ground === null ? picked : kind.ground[ground]).slice();
-  const overlay = planOverlay(seed, biome, { ground: { low: kind.low, high: kind.high }, liquid: kind.liquid });
-  const river = overlay?.kind === 'river' ? { kind: 'water', level: overlay.level } : null;
-  return {
+  const plan = {
     seed, biome, sky: { zenith, horizon }, ground: colors,
-    liquid: kind.liquid ? { ...kind.liquid } : river,
+    liquid: kind.liquid ? { ...kind.liquid } : null,
     sunElevation: r.range(25, 60) * DEG, sunAzimuth: r.range(0, 360) * DEG, wind: r.range(0, 360) * DEG,
-    overlay,
+    overlay: null,
   };
+  let own = null; // the biome's own ground, built only if the overlay asks its height
+  const heightAt = (x, z) => (own ??= createTerrain(plan)).heightAt(x, z);
+  plan.overlay = planOverlay(seed, biome, { ground: { low: kind.low, high: kind.high }, liquid: kind.liquid, heightAt });
+  if (plan.overlay?.kind === 'river' && !kind.liquid) plan.liquid = { kind: 'water', level: plan.overlay.level };
+  return plan;
 }
 
 /**

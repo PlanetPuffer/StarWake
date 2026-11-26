@@ -249,7 +249,23 @@ All notable changes to Starwake are recorded here. The format follows
   flier does. It pays 180 points, with the combo. It has
   its own Encounters entry in a new **Machines** section, a pink radar dot, and
   **Shift+,** brings one in for testing.
-
+- **Surface overlays: overgrowth and ruins.** Two more overlays, which stand on
+  the ground rather than reshape it. Overgrowth greens one region of a rocky or
+  ocean world, 600–1000 across, set over its gentlest dry ground: moss and ferns
+  crowd it several times as thick as stones elsewhere, its ground turns green
+  and vines streak the rock faces in it. Ruins stand a cluster of 15–30 broken
+  walls, colonnades and a toppled tower on a rocky, ice, desert or ocean world,
+  each group on a small levelled floor; an ocean's stand in its shallows, half
+  drowned. Ruins are solid cover that never breaks: they stop your shots and
+  theirs, hurt a ship that flies into them, and enemies and wingmen steer round
+  them. They keep clear of the start, every site and the landmark, and props,
+  vents and mimics keep off them. The overlay is still one per surface: rocky
+  worlds pick evenly from all four kinds, ice and desert from craters, rivers
+  and ruins, oceans from overgrowth and ruins, lava as before. A seed that keeps
+  its crater field or river keeps it exactly; about half of rocky seeds and a
+  third of ice and desert seeds now have overgrowth or ruins instead, and every
+  ocean has one where it had none, so those surfaces' sites, targets and props
+  may differ.
 - **Surface overlays: crater fields and river canyons.** Every rocky, ice, desert
   and lava surface now has one, picked by its seed, reshaping the ground at the
   largest scale. A crater field pocks one part of the map with up to 12 craters,

@@ -1,10 +1,11 @@
 // The ground's detail, drawn per pixel over its per-vertex biome colours: grain, colour patches, rock strata on
 // steep faces, sand ripples across the wind, snow on high level ground, a wet shore with shallows and foam at the sea,
-// glowing cracks near lava, and a city's streets.
+// glowing cracks near lava, a city's streets, and an overgrowth region's green (moss on the level, vines up the faces).
 // One shader for every biome: a biome's look is its uniforms, and a part with no strength draws nothing.
 import * as THREE from 'three';
 import { AVENUE, CITY_BLOCK } from '../gen/city.js';
 import { MAX_DISTRICTS } from '../gen/districts.js';
+import { GROWTH } from '../gen/overlays.js';
 
 /**
  * Per biome: grain (± brightness), colour patches (scale in units, the shade they turn toward as a multiplier of
@@ -12,33 +13,40 @@ import { MAX_DISTRICTS } from '../gen/districts.js';
  * contrast) on steep faces, ripples (spacing, strength) on level ground, snow (its line above the mean ground,
  * strength), shore (band over the liquid, darkening), sea (the seabed's colour just under the water and deep under
  * it, that depth, the foam's strength at the waterline), crust (crack scale, width, glow), streets (the block they
- * run round and their width: asphalt centred on every multiple of the block, a dashed line down the middle).
+ * run round and their width: asphalt centred on every multiple of the block, a dashed line down the middle), growth
+ * (the green an overgrowth region turns the ground and the props on it, and how far).
  */
 export const GROUND_DETAIL = Object.freeze({
   rocky: {
     grain: 0.3, patch: { scale: 150, shade: [0.75, 0.68, 0.6], strength: 0.8 },
     strata: { spacing: 16, contrast: 0.25 }, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, sea: null, crust: null, streets: null,
+    growth: { color: [0.3, 0.42, 0.16], strength: 0.8 },
   },
   ice: {
     grain: 0.25, patch: { scale: 180, shade: [0.9, 0.95, 1.08], strength: 0.8 },
     strata: null, ripples: null, snow: { above: 20, strength: 0.6 }, shore: null, sea: null, crust: null, streets: null,
+    growth: null,
   },
   desert: {
     grain: 0.25, patch: { scale: 160, shade: [1.06, 0.9, 0.8], strength: 0.8 },
     strata: { spacing: 6, contrast: 0.3 }, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, sea: null, crust: null, streets: null,
+    growth: null,
   },
   lava: {
     grain: 0.3, patch: { scale: 120, shade: [0.8, 0.75, 0.75], strength: 0.8 },
     strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.06, glow: 1.1 }, streets: null,
+    growth: null,
   },
   ocean: {
     grain: 0.25, patch: { scale: 150, shade: [0.85, 0.95, 0.8], strength: 0.8 },
     strata: null, ripples: null, snow: null, shore: { band: 6, darken: 0.35 },
     sea: { shallow: [0.25, 0.75, 0.72], deep: [0.05, 0.22, 0.38], depth: 18, foam: 0.8 }, crust: null, streets: null,
+    growth: { color: [0.24, 0.46, 0.18], strength: 0.8 },
   },
   city: {
     grain: 0.15, patch: { scale: 200, shade: [0.92, 0.92, 0.96], strength: 0.5 },
     strata: null, ripples: null, snow: null, shore: null, sea: null, crust: null, streets: { block: CITY_BLOCK, width: AVENUE },
+    growth: null,
   },
 });
 
@@ -54,6 +62,7 @@ export function detailUniforms(terrain, landmark) {
   const { plan } = terrain;
   const d = GROUND_DETAIL[plan.biome];
   const { strata, ripples, snow, crust, streets } = d;
+  const growth = d.growth && plan.overlay?.kind === 'overgrowth' ? plan.overlay : null;
   const shore = plan.liquid && d.shore, sea = plan.liquid && d.sea;
   const plots = streets ? [...terrain.pads.map((p) => [p.x, p.z, p.radius + p.rim / 2]), ...(landmark ? [[landmark.x, landmark.z, landmark.reach]] : [])] : [];
   if (plots.length > PLOTS) throw new Error(`${plots.length} plots for the streets to stop at, past PLOTS`);
@@ -72,6 +81,12 @@ export function detailUniforms(terrain, landmark) {
     uPlots: { value: Array.from({ length: PLOTS }, (_, k) => new THREE.Vector3(...(plots[k] ?? [0, 0, 0]))) },
     uSeaShallow: { value: new THREE.Color(...(d.sea?.shallow ?? [0, 0, 0])) },
     uSeaDeep: { value: new THREE.Color(...(d.sea?.deep ?? [0, 0, 0])) },
+    // An overgrowth region (see overlays.js growthAt): its centre, radius and strength, its lobes' amplitudes and phases.
+    uGrowth: { value: new THREE.Vector4(growth?.x ?? 0, growth?.z ?? 0, growth?.radius ?? 1, growth ? d.growth.strength : 0) },
+    uGrowthLobes: { value: new THREE.Vector3(...(growth ? growth.lobes.map(([, amp]) => amp) : [0, 0, 0])) },
+    uGrowthPhases: { value: new THREE.Vector3(...(growth ? growth.lobes.map(([, , phase]) => phase) : [0, 0, 0])) },
+    uGrowthColor: { value: new THREE.Color(...(d.growth?.color ?? [0, 0, 0])) },
+    uGrowthFloor: { value: plan.liquid?.level ?? -1e6 }, // nothing grows under the liquid
     uTime: { value: 0 },
   };
 }
@@ -103,6 +118,11 @@ uniform vec3 uSeaDeep;
 uniform vec3 uStreet;
 uniform vec3 uPlots[${PLOTS}];
 uniform float uTime;
+uniform vec4 uGrowth;
+uniform vec3 uGrowthLobes;
+uniform vec3 uGrowthPhases;
+uniform vec3 uGrowthColor;
+uniform float uGrowthFloor;
 
 // Cheap 3D value noise in [0, 1]: eight hashed corners, smoothly blended.
 float dhash(vec3 p) {
@@ -127,6 +147,16 @@ float footprint;           // the ground one pixel covers here, in units, set by
 // finer than that, it would only crawl and sparkle as the view moves.
 float fade(float period) {
   return 1.0 - smoothstep(0.25, 0.5, footprint / period);
+}
+
+// How overgrown the point p is, as growthAt (overlays.js) has it: full inside the core of the region's lobed edge,
+// fading out to it.
+float growthMask(vec2 p) {
+  vec2 d = p - uGrowth.xy;
+  float a = atan(d.y, d.x);
+  float edge = 1.0 + uGrowthLobes.x * sin(${GROWTH.lobes[0]}.0 * a + uGrowthPhases.x) + uGrowthLobes.y * sin(${GROWTH.lobes[1]}.0 * a + uGrowthPhases.y)
+    + uGrowthLobes.z * sin(${GROWTH.lobes[2]}.0 * a + uGrowthPhases.z);
+  return 1.0 - smoothstep(${GROWTH.core}, 1.0, length(d) / (uGrowth.z * edge));
 }
 
 // The ground's colour base at world point p with normal n, with its detail.
@@ -177,6 +207,19 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     col = mix(col, vec3(0.2, 0.2, 0.22) * (0.9 + 0.2 * dnoise(p * 0.3)), asphalt);
     vec2 dash = step(0.5, fract(p.zx / 12.0)) * (1.0 - smoothstep(0.35, 0.35 + edge, off)) * (1.0 - vec2(road.y, road.x)) * (1.0 - open);
     col = mix(col, vec3(0.85, 0.8, 0.55), max(dash.x, dash.y) * fade(6.0));
+  }
+  if (uGrowth.w > 0.0) {
+    // Over the region the ground greens in patches of moss on the level, and in vines streaking down the steep faces
+    // (a formation's among them, drawn with the ground's material), never under the liquid.
+    float grown = growthMask(p.xz);
+    if (grown > 0.0) {
+      float level = smoothstep(0.7, 0.9, n.y);
+      float moss = level * mix(0.55, 1.0, smoothstep(0.3, 0.6, dnoise(p * 0.06)));
+      float vines = 0.8 * (1.0 - level) * smoothstep(0.62, 0.78, dnoise(vec3(p.x * 0.9, p.y * 0.035, p.z * 0.9))); // thin, long, hanging
+      float dry = smoothstep(uGrowthFloor, uGrowthFloor + 1.5, p.y);
+      vec3 green = uGrowthColor * (0.8 + 0.4 * dnoise(p * 0.4));
+      col = mix(col, green, uGrowth.w * grown * max(moss, vines) * dry);
+    }
   }
   float grain = (dnoise(p / 12.0) - 0.5) * fade(12.0);
   if (uFine > 0.5) grain += (dnoise(p / 2.0) - 0.5) * fade(2.0);
