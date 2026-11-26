@@ -341,6 +341,76 @@ What landed, and where it differs from the design above:
   to bring one in, gold lights, a surge's tell sounded as a lock tone. Tests that only use the boss roster read it
   (the Encounters tab's count, the ovarch's pool) rather than pinning it.
 
+### Built: PR 2
+
+What landed, and where it differs from the design above:
+
+- **The parts:**
+  - `src/sim/debris.js`: `createDebris`, `holdDebris`, `stepDebris`, `pickFling`, `fling`, `dropHold`.
+  - `src/sim/collapse.js`: `stepCollapse`.
+  - Each has its own tests (`tests/debris.test.js`, `tests/collapse.test.js`). They meet the world in
+    `tests/debrisworld.test.js`.
+  - The look is `src/render/debris.js`, tested in `tests/debrisview.test.js`.
+- **A host's debris** *(My call)*:
+  - **Taking hold:** any role whose `ROLE_STATS` give a `debris` spec holds its pieces once it lands (none while it
+    jumps in), drawn from the world's own `debris` rng fork. Its hold is `ship.debris`, and a hold is
+    `{ host, spec, rng, due }`.
+  - **The pieces:** each carries its `hold` rather than its host, and `alive` rather than `active`, so the grid's
+    rules read it as a rock.
+  - **Held pieces** (orbiting or telling) are breakable rocks in the obstacle grid. Ships crash on them, and any
+    shot, missile or boss hull meets them as it meets a rock.
+  - **A flung piece** is out of the grid. It strikes the player only (the wing and the freighter fly through, as they
+    fly through the horizon). It breaks on a rock, a hulk, another host's piece or a body, and never on its own hold's
+    pieces as it leaves through them. The player's bolts and the player's blasts hurt it; enemy blasts don't touch
+    debris, as they don't touch derelicts.
+  - **Dropping it:** a host gone lets its held pieces go, and they break. Its flung ones fly on.
+  - **The grid** is rebuilt once a step, after the debris, the collapse and the wreck hulks move (`stepWrecks` used to
+    rebuild it itself).
+- **The fling** *(My call)*:
+  - **The clock:** the host's AI (`flingClock`) keeps it, first due `FLING_FIRST` (3 s) after landing. It reads the
+    player's turn as the ovarch does for its lobs.
+  - **Picking:** while it sees them within `reach`, it picks its piece nearest them (`pickFling`).
+  - **The throw:** the world flings that piece at their lead along that turn (`leadCurve`) as its tell ends. If they
+    have died, gone unseen or left reach by then, it goes back to its orbit.
+  - **Phases:** a phase's own cadence is its `fling` (6 / 4.5 / 3.5 s).
+- **The collapse** *(My call)*:
+  - **The call:** `stepCollapse(spec, zone, obstacles, dt, out)` takes the zone, not just its centre, because it grows
+    the zone and returns what came inside it.
+  - **What it drags:** the field's rocks (derelicts too) and the drifting wreck hulks. A rock crumbles whole, with no
+    fragments to crumble again (`shatter(a, byPlayer, split = false)`), and a wreck hulk is crushed (`hulkCrush`).
+  - **What it leaves:** the sector plan's own hulks, props and structures stand. Their meshes are built once where
+    they lie, so dragging them waits on a view that follows them (backlog).
+- **The numbers:**
+  - **The debris:** count 10, size 4–9, orbit 1.7–2.4 R, tilt 20°, turn 0.25 rad/s, hp 40.
+  - **The fling:** tell 0.8 s, speed 140, reach 700, life 5 s, refill 4 s.
+  - **The collapse:** drift 25 within 1500; the horizon grows 3/s to 2.4 R.
+  - **Damage:** **22**, not about 14 (27 at sector 5's scale). A stock shield (100, refilling 25/s after 3 s) soaks
+    a 14 whole between flings. At 14 the strafer lost 0 / 0 / 27 hull a minute: struck by nearly every piece, it
+    still lost too little for the owner's band.
+- **The ace, changed** *(My call)*:
+  - **It dodges what would strike it:** while a flung piece's course would pass within 6 of touching it, it flies
+    straight away from where the piece would pass nearest, square to its line, and boosts.
+  - **Why not a fixed jink:** a blind jink at every fling, square to the piece's line and its own motion (as against a
+    ringfort), dodged nearly every piece. But it dropped the ace's parts broken from 9 to 1 a minute in phase 3,
+    below its band, so it fought less than it fled.
+- **The harness** (sector 5, stock Wayfarer, seeds 1–6, a minute a phase):
+
+  | Band | Holds | Measured |
+  |---|---|---|
+  | A circling pilot takes real hull damage | The strafer loses at least 40 hull a minute, averaged over the phases | 0 / 10 / 163: 58 |
+  | Hurt, it gets harder | The strafer takes, and loses, at least as much in phase 3 as in 2, and in 2 as in 1 | taken 283 / 363 / 432 |
+  | Debris lands on a pilot who never dodges | At least half the pieces flung at the strafer strike it | 10 of 10, 12.5 of 13, 14.8 of 16 |
+  | A dodge works | At most 15% of the pieces flung at the ace strike it | 8%, 2%, 0% |
+  | The ace fights it | The ace breaks at least 2 of its parts a minute | 4 / 6.3 / 6.7 |
+  | Boosting escapes it; the ace comes through | At most 2 s a minute inside the horizon; at most 10 hull a minute lost | 0–0.7 s; 0 |
+  | The pull drags a drifter in | The drifter is inside the horizon in every phase | 16 / 25 / 41 s |
+
+  With the flings held off, every debris band fails: none flung, no hull lost.
+- **Its look:** each piece is drawn in the field's rock look. A telling piece's shell brightens in its host's type
+  colour (pale gold) through its tell, and a flung one glows fully. A break is dust; a fling, sparks and the drone
+  launch's sound.
+- **Its place:** phase 3's note is `COLLAPSE`, and the entry and tip tell of the debris and the collapse.
+
 ## Delivery
 
 1. **Maelstrom 1: the well, the bend, the horizon and the body** *(PR 1)*: `wells.js` and `zones.js` with their own

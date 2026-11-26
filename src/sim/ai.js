@@ -20,6 +20,7 @@ import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { BEAMS, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
+import { pickFling } from './debris.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -120,9 +121,14 @@ export const ROLE_STATS = {
   plate: { class: 'armoured', big: true, hull: 140, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The maelstrom: a colossal ship round a captive black hole that holds its ground, turrets riding its hull arcs
   // and containment clamps (its guards) holding its singularity. Its core is a gravity well, swirling and surging
-  // (see wells.js; its phases set the surges' period), and an event horizon round it burns (see zones.js).
+  // (see wells.js; its phases set the surges' period), an event horizon round it burns (see zones.js), and it holds
+  // rocks and wreckage in orbit round it, flinging them at the player (see debris.js; its phases set how often).
   maelstrom: {
     class: 'armoured', big: true, hull: 1700, shield: 0, fireInterval: Infinity,
+    debris: Object.freeze({
+      count: 10, size: Object.freeze([4, 9]), orbit: Object.freeze([1.7, 2.4]), share: true, tilt: (20 * Math.PI) / 180, turn: 0.25, hp: 40,
+      every: 6, tell: 0.8, speed: 140, reach: 700, damage: 22, life: 5, refill: 4,
+    }),
     well: Object.freeze({ strength: 85, core: 150, reach: 900, swirl: 0.5, bend: 4, at: [0, 0, 0], pulse: Object.freeze({ period: 10, rest: 0.3, rise: 1.5, hold: 2.5, fall: 1 }) }),
     zone: Object.freeze({ radius: 1.4, share: true, dps: 12, core: 4, at: [0, 0, 0] }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 8, minSpeed: 0, accel: 4, pitchRate: 0.15, yawRate: 0.15, rollRate: 0.2, alignRate: 0.5 },
@@ -282,6 +288,7 @@ export const FORT_PULSE = 3;     // with the player inside its radius, its core 
  */
 export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach: 650, blast: 28, fuse: 10, damage: 6 });
 export const MAELSTROM_TURN = (2 * Math.PI) / 180; // a maelstrom holding station turns this fast about its axis
+export const FLING_FIRST = 3; // a host of debris first flings this long after it lands
 export const BROOD_FIRST = 5;    // an ovarch births its first shoal this long after it arrives (then its phase's `brood` apart)…
 export const SAC_TELL = 2;       // …its sac swelling over the last this many seconds before each…
 export const CLUTCH_FIRST = 2;   // …in the phase that lobs eggs, its first clutch comes this long into it…
@@ -1201,13 +1208,29 @@ function sowDue(ship, sim, phase, dt) {
 /**
  * A maelstrom holds station: while the player is beyond its phase's range it drifts after them, its nose on them;
  * otherwise it slows to a stop, turning MAELSTROM_TURN a second about its axis, so its arcs come round. Its well and
- * its horizon are the world's (see wells.js, zones.js), its guns its turrets'.
+ * its horizon are the world's (see wells.js, zones.js), its guns its turrets'. It flings its debris (see flingClock).
  */
-function maelstrom(ship, sim) {
+function maelstrom(ship, sim, dt) {
   const f = ship.flight, params = ROLE_STATS.maelstrom.flight, t = target(sim);
+  flingClock(ship, sim, t, dt);
   return t.position.distanceTo(f.position) > phaseOf(ship).range
     ? flyTo(ship, sim, t.position, params, 0.5)
     : { ...HOLD, yaw: MAELSTROM_TURN / params.yawRate, throttle: throttleFor(f, params, 0) };
+}
+
+/**
+ * A host of debris (`ship.debris`, its hold: see debris.js) reads the player's turn (see readTurn) and counts down to
+ * its next fling (`ai.fling`); come due, while it sees them within its spec's `reach`, it starts its piece nearest them
+ * telling (pickFling), and the next is due its phase's `fling` seconds on (else its spec's `every`). The world flings
+ * the piece as its tell ends, at their lead along that turn.
+ */
+function flingClock(ship, sim, t, dt) {
+  const ai = ship.ai, hold = ship.debris;
+  readTurn(ai, t, dt);
+  if (!hold) return;
+  ai.fling = Math.max(0, ai.fling - dt);
+  if (ai.fling > 0 || !visible(sim, ship) || t.position.distanceTo(ship.flight.position) > hold.spec.reach) return;
+  if (pickFling(sim.debris, hold, t.position)) ai.fling = phaseOf(ship).fling ?? hold.spec.every;
 }
 
 /**
@@ -1774,6 +1797,7 @@ function roleState(role, rng) {
   if (role === 'ringfort') return { timer: FORT_FIRST_SOW, pulse: FORT_PULSE, cannon: CORE_FLAK.every, cap: 0, burst: 0 };
   if (role === 'ironmaw') return { charge: createCharge(RAIL.first), aim: new Vector3(0, 0, -1), launch: LAUNCH_FIRST, seen: null, turn: new Vector3() };
   if (role === 'pulser') return { pulse: ROLE_STATS.pulser.pulse.every };
+  if (role === 'maelstrom') return { fling: FLING_FIRST, seen: null, turn: new Vector3() };
   if (role === 'ovarch') {
     return {
       brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST, lob: ACID_LOB.first, seen: null, turn: new Vector3(),

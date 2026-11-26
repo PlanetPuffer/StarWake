@@ -47,7 +47,7 @@ const BOSS_PHASE_NOTES = {
   dreadnought: { 2: 'MISSILES ARMED', 3: 'ALL GUNS' },
   leviathan: { 2: 'ENRAGED', 3: 'COILING' },
   ringfort: { 2: 'RINGS ACCELERATING', 3: 'CORE BREACHED' },
-  maelstrom: { 2: 'PULL SURGING', 3: 'HORIZON BURNING' },
+  maelstrom: { 2: 'PULL SURGING', 3: 'COLLAPSE' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'FURNACE CRITICAL' },
   prism: { 2: 'LANCE DOUBLING', 3: 'LANCE SPLINTERING' },
@@ -231,6 +231,8 @@ function route(ev) {
       break;
     case 'railLock': audio.lockTone(); break;
     case 'wellSurge': audio.lockTone(); break; // a maelstrom's pull starts to surge (its tell)
+    case 'debrisFling': audio.droneLaunch(); break; // a piece of its debris leaves its orbit
+    case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'scramble': case 'clutch': audio.droneLaunch(); break;
     case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
     case 'acid': case 'spit': audio.breach(falloff(ev.pos)); break; // an ovarch's stream starting, a leviathan's spit or an ovarch's lob
