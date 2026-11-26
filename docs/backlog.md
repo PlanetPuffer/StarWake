@@ -488,9 +488,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Terrain overlays, PR B (overgrowth and ruins)
 
-- Every biome of a seed picks its overlay from the one draw `u`, so the picks are correlated: a seed whose rocky
-  surface has craters (`u` under 1/4) has craters on ice and desert too. Each biome's spread is even, but a run's
-  surfaces lean together. A per-biome fork would decorrelate them and repick every existing seed's overlay.
+- About one ruins surface in 500 has no ruins: when the sites and the landmark crowd the ring, no centre holds a
+  cluster of the overlay's radius, and `planRuins` gives null, so the surface has no overlay at all (rocky seed 156
+  in sector 7 of a run). The root fix is to draw the cluster's radius from the room the ring has, not before it.
 - The landmark is planned on the terrain levelled by the site pads only, before the ruins; the sim's final terrain
   also levels the ruin pads. Ruins keep `LANDMARK_GAP` clear of it, so its footing is unchanged, but code that
   replans the landmark from `sim.terrain` is reading other ground.

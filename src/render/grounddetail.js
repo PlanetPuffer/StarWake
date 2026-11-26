@@ -156,7 +156,7 @@ float growthMask(vec2 p) {
   float a = atan(d.y, d.x);
   float edge = 1.0 + uGrowthLobes.x * sin(${GROWTH.lobes[0]}.0 * a + uGrowthPhases.x) + uGrowthLobes.y * sin(${GROWTH.lobes[1]}.0 * a + uGrowthPhases.y)
     + uGrowthLobes.z * sin(${GROWTH.lobes[2]}.0 * a + uGrowthPhases.z);
-  return 1.0 - smoothstep(${GROWTH.core}, 1.0, length(d) / (uGrowth.z * edge));
+  return 1.0 - smoothstep(${GROWTH.core.toFixed(3)}, 1.0, length(d) / (uGrowth.z * edge));
 }
 
 // The ground's colour base at world point p with normal n, with its detail.

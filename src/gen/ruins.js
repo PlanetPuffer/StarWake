@@ -7,12 +7,12 @@
 import { createRng } from '../core/rng.js';
 import { reachOf, spheresOf } from './formations.js';
 import { RUINS, START_CLEAR } from './overlays.js';
-import { PAD_RADIUS, PAD_RIM } from './sites.js';
+import { SITE_GAP } from './landmarks.js';
 import { SURFACE } from './terrain.js';
 
 /** The kinds of ruin piece. */
 export const RUIN_KINDS = Object.freeze(['ruin wall', 'ruin column', 'tower stump', 'tower block']);
-export const SITE_GAP = PAD_RADIUS + PAD_RIM + 55; // a ruin's pad keeps this from every site's centre, as the landmark does,
+// A ruin's pad keeps SITE_GAP from every site's centre, as the landmark does,
 export const LANDMARK_GAP = 40;  // this past the landmark's reach,
 const START_GAP = START_CLEAR;   // and this from the start, as every overlay does
 const RING = [600, 1500];        // the cluster's centre stands this far from the start…
@@ -97,19 +97,19 @@ function centred(pieces) {
 
 /**
  * The ruins of a surface (`terrain`, levelled round its `sites`) for its ruins `overlay` (see planOverlay), `start`
- * its start ({ x, z }), `landmark` its landmark or null, `clear` more circles to keep out of ([{ x, z, r }]):
+ * its start ({ x, z }) and `landmark` its landmark or null:
  * `{ x, z, radius, pieces, pads }`, `pads` ({ x, z, radius, rim, level }) for createTerrain, one under each group of
  * `pieces` (each a column or slab with its `y` and `spheres`, as formations.js makes them). Of the centres tried in the
  * ring round the start whose whole cluster keeps clear, the first whose ground holds at least RUINS' least pieces;
  * null when none does, and the surface has no ruins.
  */
-export function planRuins(terrain, overlay, { start, sites, landmark, clear = [] }) {
+export function planRuins(terrain, overlay, { start, sites, landmark }) {
   const r = createRng(overlay.layout), { radius } = overlay;
   const sea = terrain.plan.biome === 'ocean' ? terrain.plan.liquid.level : null;
   let best = null;
   for (let c = 0, laid = 0; c < CENTRES && laid < LAYOUTS; c++) {
     const a = r.range(0, Math.PI * 2), d = r.range(...RING), x = start.x + Math.cos(a) * d, z = start.z + Math.sin(a) * d;
-    if (Math.max(Math.abs(x), Math.abs(z)) + radius > EDGE || !clearOf({ x, z, r: radius }, start, sites, landmark, clear)) continue;
+    if (Math.max(Math.abs(x), Math.abs(z)) + radius > EDGE || !clearOf({ x, z, r: radius }, start, sites, landmark)) continue;
     if (sea === null ? terrain.liquidAt(x, z) : !inShallows(terrain.heightAt(x, z), sea)) continue; // a dry biome's on dry ground, an ocean's by a shore
     laid++;
     const ruins = layOut(terrain, r, { x, z, radius }, overlay, sea);
@@ -119,12 +119,11 @@ export function planRuins(terrain, overlay, { start, sites, landmark, clear = []
   return best && best.pieces.length >= RUINS.pieces[0] ? best : null;
 }
 
-/** Whether the circle `c` ({ x, z, r }) keeps clear of the start, every site, the landmark and every circle of `clear`. */
-function clearOf(c, start, sites, landmark, clear) {
+/** Whether the circle `c` ({ x, z, r }) keeps clear of the start, every site and the landmark. */
+function clearOf(c, start, sites, landmark) {
   return Math.hypot(c.x - start.x, c.z - start.z) - c.r >= START_GAP
     && sites.every((s) => Math.hypot(c.x - s.x, c.z - s.z) - c.r >= SITE_GAP)
-    && (!landmark || Math.hypot(c.x - landmark.x, c.z - landmark.z) - c.r >= landmark.reach + LANDMARK_GAP)
-    && clear.every((o) => Math.hypot(c.x - o.x, c.z - o.z) - c.r >= o.r);
+    && (!landmark || Math.hypot(c.x - landmark.x, c.z - landmark.z) - c.r >= landmark.reach + LANDMARK_GAP);
 }
 
 /**

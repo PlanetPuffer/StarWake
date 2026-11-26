@@ -341,16 +341,15 @@ below are mine.
   one's in its vales; the base ground for judging is built only when overgrowth is picked. The mask (`growthAt`) is
   full within 0.55 of a lobed edge (three waves round it, 3, 5 and 8 to the turn, each 5–12% of the radius) and fades
   to nothing at it. It is lobed rather than a noise field so the ground shader computes the very same mask from five
-  uniforms; the shader adds its own noise inside it for patches. In `createProps`: the chunk's scatter draws exactly as
-  before, but a try is kept at least as often as the mask says and turns to growth that often (boulder and rock to
-  moss mounds, scree and scrub to fern clumps, the size at the same share of the range), and an overgrown chunk then
-  takes 120 more tries of growth from its own `growth i j` stream. Growth stands on steeper ground than stones (normal
-  y 0.75) and judges its ground on 8-point rings (it is under 3 across), so a growth prop costs about half a stone's
-  height samples. Off the mask every prop is as before. In the core the dry scatter is 4–9 times as thick on a rocky
-  map and 10 or more on an ocean's islands. The
-  shader greens level ground in moss patches and streaks thin vines down steep faces (the formations' too, drawn with
-  the ground material), never under the liquid; Low quality changes nothing of it. No sim change: growth is small
-  props, never solid.
+  uniforms; the shader adds its own noise inside it for patches. In `createProps`: the chunk's scatter draws exactly
+  as before, but a try of a kind that grows is kept at least as often as the mask says and turns to growth that often
+  (boulder and rock to moss mounds, scree and scrub to fern clumps, the size at the same share of the range), and an
+  overgrown chunk then takes 120 more tries of growth from its own `growth i j` stream. Growth stands on steeper
+  ground than stones (normal y 0.75) and judges its ground on 8-point rings (it is under 3 across), so a growth prop
+  costs about half a stone's height samples. Off the mask every prop is as before. In the core the dry scatter is 4–9
+  times as thick on a rocky map and 10 or more on an ocean's islands. The shader greens level ground in moss patches
+  and streaks thin vines down steep faces (the formations' too, drawn with the ground material), never under the
+  liquid; Low quality changes nothing of it. No sim change: growth is small props, never solid.
 - **Ruins.** The overlay holds `{ radius (200–350), pieces (15–30), yaw, layout }`; `planRuins` (ruins.js) lays the
   cluster out on the ground from `layout`, after the landmark, so the sites and the landmark are exactly as without
   it. The cluster's centre is drawn 600–1500 from the start, its whole circle inside the arena and clear of the start
@@ -364,8 +363,9 @@ below are mine.
   most 12 under it and its 16 rim. **Ocean:** its shores are too steep for that (most fall over 0.5 a unit), so an
   ocean's pads are drowned plazas: levelled 0.35 of the group's lowest piece under the sea, centred in water, over
   shallows within 45 of that level, blending back over 25 (as steep as a site's shallows pad); its cluster is
-  centred where the sea is under 15 deep. Every piece then rises at least half out of the water. Over 60 surfaces of
-  each biome, in a run and not, every one has its ruins.
+  centred where the sea is under 15 deep. Every piece then rises at least half out of the water. Over 480 surfaces,
+  120 of each biome in a run and not, all but one have their ruins; where none fit (the sites and the landmark crowd
+  the ring) the surface stands with no overlay.
 - **Ruins in the sim.** The pads go to `createTerrain` after the sites' (`sim.terrain.pads`), so collision, low flight,
   terrain-follow and every placement read the levelled floors the view draws. The pieces' spheres join the props' as
   unbreakable rocks in the obstacle grid (the landmark's path): bolts and the lance stop on them, a ship is pushed out

@@ -98,6 +98,17 @@ test('in the region the small scatter thickens many times over into growth; out 
   }
 });
 
+test("only what grows thickens: an ocean region's reef heads are exactly the bare sea's", () => {
+  for (const seed of growthSeeds('ocean', 6)) {
+    const plan = planSurface(seed, 'ocean'), o = plan.overlay;
+    const grown = createProps(createTerrain(plan), seed, []), plain = createProps(createTerrain(bare(plan)), seed, []);
+    const reefs = (props, i, j) => props.chunk(i, j).filter((p) => p.kind === 'reef head');
+    for (const [i, j] of fieldChunks(SURFACE.half)) {
+      if (chunkGap(i, j, o.x, o.z) < growthReach(o)) assert.deepEqual(reefs(grown, i, j), reefs(plain, i, j), `ocean seed ${seed}: chunk (${i}, ${j})`);
+    }
+  }
+});
+
 test('growth stands as small props do: never solid, under 8 tall, on dry ground', () => {
   for (const biome of BIOMES) for (const seed of growthSeeds(biome, 3)) {
     const plan = planSurface(seed, biome), t = createTerrain(plan), props = createProps(t, seed, [{ x: 0, z: 0, r: 150 }]);

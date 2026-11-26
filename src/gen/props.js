@@ -230,10 +230,10 @@ export function createProps(terrain, seed, clearings) {
       const x = x0 + r.next() * PROP_CHUNK, z = z0 + r.next() * PROP_CHUNK;
       const keep = r.next();
       let s = r.range(...k.size);
-      const yaw = r.range(0, Math.PI * 2), m = growthAt(growth, x, z);
+      const yaw = r.range(0, Math.PI * 2), g = GROWS_INTO[k.name], m = g ? growthAt(growth, x, z) : 0;
       if (keep > Math.max(m, density(x / DENSITY_SCALE, 0.5, z / DENSITY_SCALE) * 0.5 + 0.5)) continue;
-      if (keep < m && GROWS_INTO[k.name]) {
-        const g = GROWS_INTO[k.name], share = (s - k.size[0]) / (k.size[1] - k.size[0]);
+      if (keep < m) {
+        const share = (s - k.size[0]) / (k.size[1] - k.size[0]);
         k = g;
         s = g.size[0] + share * (g.size[1] - g.size[0]);
       }

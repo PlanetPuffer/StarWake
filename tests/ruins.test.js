@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { RUINS, START_CLEAR } from '../src/gen/overlays.js';
-import { RUIN_KINDS, SITE_GAP, LANDMARK_GAP, planRuins } from '../src/gen/ruins.js';
+import { RUIN_KINDS, LANDMARK_GAP, planRuins } from '../src/gen/ruins.js';
 import { planSites } from '../src/gen/sites.js';
-import { planLandmark } from '../src/gen/landmarks.js';
+import { SITE_GAP, planLandmark } from '../src/gen/landmarks.js';
 import { createProps, fieldChunks } from '../src/gen/props.js';
 import { createSim } from '../src/sim/world.js';
 import { avoidance } from '../src/sim/ai.js';
@@ -85,9 +85,13 @@ test('the sites and the landmark stand exactly where they would without the ruin
     const roles = sim.sites.flatMap((s) => s.targets.map((t) => t.role));
     assert.ok(sim.ruins && sim.sites.length > 0, where);
     // The ruins change no height of the ground the sites are planned on, and the landmark is planned before them.
+    const ground = createTerrain(plan), without = createTerrain({ ...plan, overlay: null });
+    for (let k = 0; k < 2000; k++) {
+      const x = ((k * 97) % 4000) - 2000, z = ((k * 61) % 4000) - 2000;
+      assert.equal(ground.heightAt(x, z), without.heightAt(x, z), `${where}: the sites' ground at (${x}, ${z})`);
+    }
     const levelled = createTerrain(plan, sim.sites.map((s) => s.pad));
     assert.deepEqual(sim.landmark, planLandmark(levelled, seed, { start: { x: 0, z: 0 }, sites: sim.sites }), `${where}: the landmark moved`);
-    for (const [i, site] of sim.sites.entries()) assert.deepEqual(site.pad, sim.terrain.pads[i], `${where}: a site's pad`);
     assert.equal(roles.length, sim.objective.total, where);
   }
 });
