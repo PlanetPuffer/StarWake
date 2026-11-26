@@ -10,6 +10,7 @@ import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
+import { SIDE_IDS } from '../sim/sides.js';
 
 const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive' };
 
@@ -112,15 +113,15 @@ const maxedOut = (progress, id) => withTracks(progress, id, Object.fromEntries(t
 const PERK_CHOICES = Array.from({ length: 2 ** RANKS.length }, (_, n) => RANKS.map((_, i) => ((n >> i) & 1 ? 'b' : 'a')));
 
 /**
- * The fleet's scale for each sheet row: its highest "most" (every ship maxed, with whichever perks raise it most) and
- * its average base.
+ * The fleet's scale for each sheet row: its highest "most" (every ship maxed, with whichever perks and side's refit
+ * raise it most) and its average base.
  */
 const FLEET = Object.fromEntries(SHEET_STATS.map(({ stat }) => {
   const stock = startingProgress(0);
-  const best = (id) => Math.max(...PERK_CHOICES.map((perks) => {
-    const ranked = { ...stock, mastery: { [id]: { points: RANKS.at(-1), perks } } };
+  const best = (id) => Math.max(...[null, ...SIDE_IDS].flatMap((side) => PERK_CHOICES.map((perks) => {
+    const ranked = { ...stock, side, mastery: { [id]: { points: RANKS.at(-1), perks } } };
     return shipStats(maxedOut(ranked, id), id)[stat];
-  }));
+  })));
   return [stat, {
     scale: Math.max(...SHIP_IDS.map(best)),
     mean: SHIP_IDS.reduce((sum, id) => sum + SHIPS[id][stat], 0) / SHIP_IDS.length,

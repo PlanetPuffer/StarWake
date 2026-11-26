@@ -1,7 +1,7 @@
 // The dock: one screen between runs, and over the pause screen mid-run, with a tab per job. Shop (amber) switches
 // the side you fly for and sells ships, upgrades, items, consumables and slots, with the viewed ship turning beside
-// the cards: the one you fly, or another picked by its name, whose own upgrades and slots the shop then sells. Loadout (cyan) draws your
-// ship from above as a blueprint, with a label on each open slot's hardware, the consumable kinds you carry under it
+// the cards: the one you fly, or another picked by its name, whose own upgrades and slots the shop then sells.
+// Loadout (cyan) draws your ship from above as a blueprint, with a label on each open slot's hardware, the consumable kinds you carry under it
 // (fixed mid-run), and the chosen slot's cards and numbers under those.
 // Encounters (violet) lists every enemy and structure, ??? until you have destroyed one. The side pane shows the
 // chosen one in action (its show: a tiny fight of the game's own sim against your ship, see render/show.js), arrows

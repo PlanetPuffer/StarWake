@@ -366,6 +366,17 @@ test("the sheet's now folds in the chosen perks, and every bar stays within its 
   }
 });
 
+test("every bar stays within its scale flying for any side: the scale counts the refits", async () => {
+  const { shipSheet } = await import('../src/ui/dockmodel.js');
+  const { SHIP_IDS, trackIds } = await import('../src/sim/progress.js');
+  const { SIDE_IDS } = await import('../src/sim/sides.js');
+  for (const side of SIDE_IDS) for (const id of SHIP_IDS) for (let n = 0; n < 8; n++) {
+    const perks = [0, 1, 2].map((i) => ((n >> i) & 1 ? 'b' : 'a'));
+    const maxed = { ...mastered(id, 60, perks, Object.fromEntries(trackIds(id).map((t) => [t, 5]))), side };
+    for (const r of shipSheet(maxed, id).rows) assert.ok(r.now <= r.most + 1e-9 && r.most <= r.scale + 1e-9, `${side} ${id} ${perks} ${r.label}: ${r.now} ${r.most} ${r.scale}`);
+  }
+});
+
 test("the pane's caption names the viewed ship and whether you fly it, own it or not", async () => {
   const { paneCaption } = await import('../src/ui/dockmodel.js');
   const p = { ...startingProgress(1), fleet: { ...startingProgress(1).fleet, gunship: shipRecordOf('gunship') } };

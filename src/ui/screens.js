@@ -3,9 +3,8 @@
 import { scoreText, signedText } from './hud.js';
 import { MODULE_KEYS, NEXT_KEY, USE_KEY } from '../input/input.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
-import { SHIPS } from '../sim/progress.js';
+import { SHIPS, standingOf } from '../sim/progress.js';
 import { SIDES, SIDE_IDS, standingText } from '../sim/sides.js';
-import { standingOf } from '../sim/progress.js';
 import { wornPaints } from '../gen/palettes.js';
 
 const keyName = (code) => code.slice(3);
@@ -49,6 +48,7 @@ export function summaryRows(s) {
   return rows;
 }
 
+/** A colour as a number (0xrrggbb) as CSS writes it (#rrggbb). */
 const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
 
 /**
