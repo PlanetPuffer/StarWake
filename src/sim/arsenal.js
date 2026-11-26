@@ -43,14 +43,14 @@ export const ITEMS = {
     blurb: 'A short beam that strikes the instant it fires, with no lead to give, and burns hotter the longer you hold it on one target.',
     base: { speed: 4000, range: 450, focus: 1.8, focusTime: 1.5 },
     l1: { rate: 10, damage: 5 },
-    l5: { rate: 12, damage: 8.5 },
+    l5: { rate: 12, damage: 10 },
   },
   massdriver: {
     kind: 'primary', damageKind: 'kinetic', side: 'hegemony', rank: 2, name: 'Mass driver',
     blurb: 'Heavy slugs from a spinning feed: it opens slow, winds up to a hammering stream while you hold the trigger, and winds down when you let go.',
     base: { speed: 700, range: 900, spinFloor: 0.3, spinUp: 1.5, spinDown: 0.8 },
-    l1: { rate: 6, damage: 16 },
-    l5: { rate: 8, damage: 24 },
+    l1: { rate: 6, damage: 19 },
+    l5: { rate: 8, damage: 29.5 },
   },
   seeker: {
     kind: 'secondary', damageKind: 'explosive', use: 'lock', name: 'Seeker missile',
@@ -105,8 +105,8 @@ export const ITEMS = {
     kind: 'secondary', damageKind: 'explosive', use: 'click', side: 'hegemony', rank: 4, name: 'Siege mortar',
     blurb: 'Lobs a slow, heavy shell at the spot your target is headed for. It passes every ship on the way and bursts there, in a wide blast that wrecks armour and emplacements.',
     base: { speed: 220, range: 900, blast: 60 },
-    l1: { damage: 90, charges: 2, recharge: 7 },
-    l5: { damage: 160, charges: 3, recharge: 5 },
+    l1: { damage: 70, charges: 2, recharge: 9 },
+    l5: { damage: 130, charges: 3, recharge: 6 },
   },
   standard: {
     kind: 'shield', name: 'Standard shield',
@@ -139,9 +139,9 @@ export const ITEMS = {
   refractor: {
     kind: 'shield', damageKind: 'energy', side: 'compact', rank: 4, name: 'Refractor shield',
     blurb: 'While it holds, an enemy bolt that strikes it is turned back at the ship that fired it, as your own energy shot. Missiles, beams and blasts are not turned.',
-    base: { regenDelay: 3 },
-    l1: { capacity: 45, regenRate: 15, returnShare: 0.5 },
-    l5: { capacity: 70, regenRate: 22, returnShare: 0.8 },
+    base: { regenDelay: 3.5 },
+    l1: { capacity: 50, regenRate: 15, returnShare: 0.5 },
+    l5: { capacity: 80, regenRate: 22, returnShare: 0.8 },
   },
   cloak: {
     kind: 'module', name: 'Cloak',
