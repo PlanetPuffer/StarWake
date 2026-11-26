@@ -597,7 +597,8 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   counts every other side's toughness share and a front line's wing; the wing's guns fire at `WING_UPTIME` = 0.5 of
   a wingman's damage, grown by `wingGrowth`; the field is `MAX_ENEMIES + fieldRoom`; raids are in. Bands are
   measured for the unaligned pilot, the Compact and the Hegemony in every territory each can draw (front lines with
-  wings of 2 and 4, rival 1, rival 2, border, open), a border from `BORDER_FROM`. No band was loosened.
+  wings of 2 and 4, rival 1, rival 2, border, open), a border from `BORDER_FROM`; the side gear and the side
+  abilities (rebased onto #155) are held in every territory too. No band was loosened.
 - **Measured at sector 12** (× the reference, rebased onto #153's hunting creatures): the worst kill time, unaligned
   in Hegemony space, 1.99 (attrition 1.45); the worst front line, Compact against the Hegemony with a wing of four,
   kill time 1.94, attrition 1.32, gunned 1.04. The lowest gunned floors: Compact in Hegemony space 0.912, in open
