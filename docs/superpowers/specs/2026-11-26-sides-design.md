@@ -1,0 +1,243 @@
+# Sides
+
+The galaxy gets sides. You fly for one of them as a long-term allegiance, can switch whenever you like, and each side
+keeps its own standing. Sectors belong to sides: some are solo missions deep in rival space, some are front lines where
+your side's ships fight beside you against a bigger enemy force, and some are borders where two rivals fight each other
+as well as you. Rogues raid anywhere and shoot everyone.
+
+Concept sheet (looks, names, the counter loop): https://claude.ai/artifact/9WuJUZVoxKV8zPxY8KQo4h
+
+## Why
+
+Starwake is an endless, procedurally generated shooter with no story mode. What it lacks is a reason for a run to feel
+like it happens somewhere: today every enemy is "a raider" or "a creature", and every enemy fights only you. Sides give
+the galaxy factions with their own looks, strengths and territory, give the route map a reason to choose a sector
+beyond its twist, and give long-term play a second axis (standing per side) beside ship mastery. The owner wants
+switching sides to be part of the game, so nothing you own is locked to a side.
+
+## The sides
+
+| Side | Who they are | Hulls | Weapons | Look |
+|---|---|---|---|---|
+| **Meridian Compact** | A federation of the core worlds, ruled by council. Disciplined, high-tech navy; fights in formation and at range. | light, heavy shields | energy | Ivory hulls, azure stripes, long symmetrical spines, swept blade wings, ring-shaped shield emitters |
+| **Corvane Hegemony** | The old industrial empire of the shipyard worlds. Rich, proud, heavily armed; rules by firepower. A ruling power, not a militia. | armoured | kinetic, explosive | Graphite hulls, polished bronze trim, amber engines; angular layered armour, forward prongs, terraced decks |
+| **The Bloom** | The creatures: living ships, and fusions grown around wrecks. | creature | acid (new kind) | Violet and deep-green flesh, glowing aqua veins; fusions show grey hull plates and engines inside the flesh |
+| **Rogues** | Bounty crews who fly for themselves. | mixed | stolen | Black hulls patched with the other sides' parts, hazard yellow, red bounty rings |
+
+Playable: the Compact and the Hegemony from the first PR. The Bloom becomes playable with the creature expansion
+(its own spec, next in the queue), which gives it the roster a side needs; until then it is an NPC side. Rogues are
+never playable.
+
+**The counter loop:** Compact beats Hegemony (shields shrug off kinetic, 0.75×; the Compact outranges the heavy
+guns). Hegemony beats Bloom (kinetic tears creature hulls, 1.5×). Bloom beats Compact (acid eats shields; energy has no
+edge on flesh). Rogues are a wild card outside the loop.
+
+## Decisions (the owner's)
+
+- **Standing, not separate careers.** One shared wallet, item set, hangar and mastery. Each side has its own standing,
+  which unlocks that side's abilities and gear. Switching is free, between runs, in the hangar; standing with the side
+  you left stays where it was.
+- **Shared enemy types, each side's own look.** The existing enemy roles are shared. Each side builds them in its own
+  shape and paint. No fully separate rosters.
+- **Refits, no side-only ships (for now).** Your six ships (Wayfarer, Interceptor, Gunship, Tendership, Nightjar,
+  Mattock) fly for every side, each in that side's refit, keeping their traits, perks, tracks, slots and mastery.
+  Side-only ships may come later if a side feels thin.
+- **Territory and free-for-all (approach C).** The sim lets any side fight any other. Sectors belong to sides, so
+  most waves are one side, and the sector mix controls how much infighting there is.
+- **Two kinds of sector.** Solo sectors: your ship against everything there. Territory (front-line) sectors: your
+  side's ships fight beside you against more enemies. The Allied patrol twist already does the second to a degree; it
+  grows into the front-line sector.
+- **The Hegemony is a ruling party,** equal in wealth and craft to the Compact.
+
+## Approaches considered
+
+Four choices were put to the owner; each record says what was picked and why.
+
+1. **What a side keeps separately.** (A) Standing only, everything else shared; (B) separate careers per side, each
+   with its own credits, items and fleet. **Picked A:** switching is meant to be part of the game, and B makes every
+   switch a restart and triples the grind.
+2. **How different each side's enemies are.** Shared types in each side's look plus a few of its own, or fully separate
+   rosters of 20–30 types per side. **Picked shared types:** every side reads differently at a fraction of the work;
+   separate rosters would be about three times the content and the balance.
+3. **Your ships.** Six ships plus two or three side-only ships per side, or six ships only, each refitted per side.
+   **Picked refits:** keeps the six ships just built at the centre of every side; side ships can follow.
+4. **How sides fight in a sector.** (A) Always free-for-all: easiest sectors where rivals kill each other, hard to
+   balance. (B) Clashes only in set pieces: smallest change, sides feel inert. (C) Free-for-all in the sim, territory on
+   the route deciding who is there. **Picked C:** real fights between sides, with balance held by the sector mix.
+
+## What gets built
+
+### 1. Allegiance, standing and refits
+
+- **Progress** gains `side` (the side you fly for: `'compact'` or `'hegemony'`; `'bloom'` once playable) and `standing`
+  (`{ [side]: { points } }`). `mergeProgress` repairs both like the rest: an unknown or missing `side` is unset, so the
+  game asks; standing points are whole and ≥ 0.
+- **Choosing a side.** A save with no side (every existing save, and a fresh one) is asked to choose on first launch
+  after this lands: a screen with the two playable sides, their look and a line on how they fight. The choice is free
+  and changeable in the hangar at any time between runs.
+- **Earning standing.** At the end of a run, the side flown gains standing the way the ship flown gains mastery
+  (`masteryGained`: sectors cleared plus bosses downed), plus one point per front-line sector cleared. Assisted runs
+  earn none. Ranks at fixed point thresholds (builder sets them; mastery's are 10/30/60), five ranks per side.
+- **Refits.** `shipStats` applies the flown side's refit on top of the ship record and its perks:
+  - Compact: +15% shield, −5% hull; energy weapons +10%.
+  - Hegemony: +15% hull, −5% speed; kinetic and explosive weapons +10%.
+  - Bloom (when playable): hull regenerates slowly, −10% shield; weapons gain acid on shields.
+  These numbers are a starting point for the builder to tune against the harness; the shape (a small defensive lean and
+  a small damage-kind lean per side) is fixed.
+- **Looks.** Your ship and your wingmen wear your side's paint (the worn `player` palettes become per-side worn
+  palettes). The ally colour on wingmen's lights and rim stays as it is.
+- **Hangar and dock** show the side, its standing and rank, and the switch.
+
+### 2. Sides in the sim
+
+- Every ship (you, wingmen, enemies, hostiles that shoot) carries a `side`. A fixed hostility table says who fights whom:
+  every side is hostile to every other; rogues are hostile to all; a side is never hostile to itself.
+- **Targeting.** The roles that already take a quarry (`QUARRY_ROLES` in `ai.js`: dart, strafer, rammer, gunboat,
+  frigate) pick the nearest hostile ship of any side, still preferring you as `QUARRY_YOU` does. Every other role stays
+  on you, as its mechanics are built around your ship. Bosses stay on you.
+- **Shots hit rivals.** Enemy shots, missiles, beams and blasts hurt ships of sides hostile to the shooter, not only you
+  and your wing. A ship never hurts its own side.
+- **Kills by others.** A rival killed by another NPC side pays you nothing and counts for nothing; only your and your
+  wing's kills score (the wing's at `WING_SHARE`, as now).
+- **Typed enemy fire.** Enemy fire gets the damage kind of its side (Compact energy, Hegemony kinetic or explosive by
+  role, Bloom acid, rogues by the parts they stole), and the matchup table applies to it against every target,
+  including you. Your refit gives you a class (Compact light, Hegemony armoured, Bloom creature) under your shield.
+  So the counter loop is felt from both ends: as a Compact pilot, Hegemony fire is weak on your shields and Bloom fire
+  strong. The harness bands must hold for both playable sides against a mix of rivals.
+- **Acid** joins `KINDS` in `matchups.js`. Starting row: shield 1.5, light 1, armoured 0.75, creature 0.75,
+  structure 1. In this project only the Bloom's enemy fire deals it; acid gear for you comes with the creature expansion.
+- **The current roster maps to sides:** today's creature roles are the Bloom; today's raider roles are built by the
+  Compact, the Hegemony or the rogues, by who holds the sector (§3).
+- **A side leans its roles' toughness (my call).** A role keeps its `ROLE_STATS` (class, hull, shield, behaviour), and
+  each side applies one small, uniform transform that keeps its total toughness the same, so the harness's threat
+  model moves little:
+  - Compact: a share of each role's hull (builder's number, about a quarter) becomes shield, so energy weapons beat
+    it and kinetic fire is weak until the shield is down.
+  - Hegemony: light roles become armoured, so explosive and kinetic weapons beat them and energy has no edge.
+  - Rogues: none. Bloom: its creature roles, unchanged.
+  So your weapon choice does change by who holds a sector, without per-side stat tables for every role.
+- **Bosses and objectives fight only you (my call).** Bosses (the Prism included), their parts and adds, ground sites,
+  hostile satellites and their reinforcements belong to the sector's holder (rogues in open space). Quarry roles never
+  pick them, and NPC fire never hurts them: only you and your wing can. So rivals can never carry you through a boss
+  or an objective, and boss pay, clears, mastery and standing work exactly as now.
+- **Side-unique roles (from the owner's pick: shared types plus a few of each side's own).** One per side in this
+  project, from the concept sheet: the Compact's **Aegis** frigate (its ring shields the ships around it; a beam lance),
+  the Hegemony's **Tether** frigate (clamp arms that reel you in; boost or cut an arm to break free), and the rogues'
+  **Reaver** (strips wrecks; carries a large bounty). The Reaver defends itself three ways (the owner's pick):
+  - **Scrap plating:** each wreck it strips bolts a breakable armour plate onto it, so it toughens the longer it is
+    left alone.
+  - **A stolen turret:** one aimed turret taken from a wreck, as the gunboat's turrets aim; its damage kind is the
+    wreck's side's (energy from a Compact wreck, kinetic from a Hegemony one).
+  - **Escorts:** two rogue fighters fly with it and break off after whoever hurts it.
+  It never flees or warps out: it fights to the end. A second and third per side can follow as their own work. The
+  concept sheet's other side mechanics (Compact shield pools, the Warden's shield link) are flavour for now.
+- **Before the creature expansion the Bloom holds no territory (my call).** Creatures keep coming from each field's
+  mix as today (`CREATURES`, `CREATURES_FROM`), on the Bloom side, hostile to every human side and to rogues. So any
+  creature field has Bloom intruders, who fight the sector's holder as well as you. The holder's side replaces only who
+  builds the raider roles. The creature expansion gives the Bloom a roster and territory of its own.
+
+### 3. Territory on the route
+
+- Each route card shows who holds the sector: **yours**, **a rival's**, **a border** (two rivals), or **open space**
+  (no one's; rogues and creatures). The card keeps its environment, planet, boss and twist as now.
+- **Your territory → front-line sector.** Your side's ships fight with you: two to four wingmen in your side's refit
+  and paint (the wing system as it stands), against waves larger than a solo sector's (builder sizes them against the
+  harness). The attacker is one rival, drawn per card and named on it (my call). It should earn about what a solo
+  sector does (my call): wing kills in a front-line sector pay full points to you (no combo) rather than `WING_SHARE`,
+  and the builder checks the sector's credits against a solo one's. The **Allied patrol twist goes away**: the
+  front-line sector replaces it, and its code is removed, not kept alongside.
+- **Rival territory → solo sector.** You alone against that side's waves.
+- **Border → solo sector with a clash.** Waves from both rivals, who fight each other as well as you.
+- **Open space → solo sector** of rogues and creatures.
+- **Rogue raids.** In any sector, a share of sectors (builder's odds) has a rogue raid: a rogue group jumps in mid-sector
+  and goes for everyone. The bounty twist's ace becomes a rogue, wearing its bounty rings.
+- **Every rogue carries a bounty (my call, from the concept sheet).** A rogue you or your wing down pays a small bounty
+  (builder sizes it against shop prices, as boss pay was), and its rings show how big: one for a plain rogue, more for
+  an elite, most for the bounty ace, which still pays `bountyFor`. A rogue another side kills pays nothing.
+- "Which side's waves" means who is in them, never where they come from: ships warp in anywhere, and the existing wave
+  and arrival patterns stay as they are. Border and raid groups arrive the same way.
+- Territory is drawn from the run seed and the route, like the cards, on its own forked stream, so a run replays from
+  its seed and its choices. Which sides appear depends on your side: the territory map is drawn as "yours / rival 1 /
+  rival 2 / open", then filled in from your side.
+- Seeds from before this project replay differently: the route and waves change. That is accepted.
+
+### 4. Each side's look
+
+- Each side has a shape language and a paint set, applied by the ship generator to every shared role it builds:
+  Compact long, symmetrical, blade wings, ring emitters; Hegemony angular, layered, pronged, terraced; rogue built from
+  mismatched parts of both, black with hazard yellow and red bounty rings. The concept sheet's ships are the reference
+  for each side's feel, not exact geometry.
+- Enemy lights and rims keep their role's type colour (`TYPE_COLORS`), so what a ship does still reads at a glance; the
+  side shows in hull shape and paint.
+- The Bloom keeps today's creature look in this project; the creature expansion deepens it (fusions).
+
+### 5. Side abilities
+
+- A new **side-ability slot** on every ship, one ability equipped, chosen in the loadout from the flown side's unlocked
+  ones. Six abilities per side, one more opened at each rank (two at rank 1). Each is bought once with credits after its
+  rank, like an item unlock, and levels like a module.
+- Draft ladders (the builder designs the numbers and may swap one that overlaps an existing module too closely):
+  - **Compact:** shield link (your wingmen share your shield regen), phase blink (a short jump forward), beam surge
+    (your energy shots pierce for a few seconds), aegis bubble (a shield over you and nearby wingmen), call Needles (two
+    Compact fighters for a while), barrier (a frontal shield wall).
+  - **Hegemony:** tractor clamp (reel in and hold a target), armour surge (take less damage for a few seconds), mortar
+    strike (shells a marked spot after a delay), ram prow (boost ramming hurts and holds), call Talons, siege lock (stop
+    and fire faster).
+  - **Bloom:** with the creature expansion.
+
+### 6. Side gear
+
+- Two items per playable side, sold only while you fly for it, from a rank: Compact beam carbine (energy primary) and
+  a second the builder chooses; Hegemony mass driver (heavy kinetic primary) and siege mortar (explosive secondary).
+  Once bought you keep them; you can fit them on any ship while you fly for that side. A loadout that names a side's
+  gear while you fly for another arms its default in that slot (the way a stale loadout already can't arm what you
+  don't own).
+
+## Goals
+
+- You pick a side and feel it: your paint, your refit, your wingmen, your territory, your enemies.
+- Switching costs nothing you own.
+- Sectors read differently by who holds them, and the route map gains a real choice.
+- The counter loop is felt in play.
+
+## Non-goals (this project)
+
+- Capital ships, landing on them, fleet battles: their own specs, in that order, after this and the creature expansion.
+- The Bloom as a playable side, fusions, the alien world: the creature expansion.
+- Side-only ships.
+- A story or campaign. Territory is per run, not a persistent galactic war map.
+
+## Anti-goals
+
+- A side that is strictly better. Each must be viable through the curve; the harness bands hold for both.
+- Losing anything owned on switching.
+- Infighting that makes sectors trivially easy: rivals killing each other must not carry you.
+- Recreating any existing franchise's factions, names or ship designs. No wedge-shaped capital ships, no four-wing
+  fighters, no ball-cockpit fighters.
+
+## Constraints
+
+- Deterministic: every new draw on its own `createRng(seed).fork(label)` stream.
+- Saves from before this project merge cleanly (`mergeProgress`), keeping everything owned.
+- House rules: TDD, harness bands per sector for both playable sides, CHANGELOG entry per PR, fresh opus review,
+  deferred minors to the backlog.
+
+## Suggested PR order
+
+1. Allegiance, standing and refits (§1), with the side-choice screen and hangar.
+2. Sides in the sim (§2): hostility, targeting, typed enemy fire, acid, the roster's mapping.
+3. Territory on the route (§3), removing the patrol twist.
+4. Looks (§4): Compact and Hegemony shape kits; rogues.
+5. Side-unique roles (§2): Aegis, Tether, Reaver, one PR each.
+6. Side abilities (§5).
+7. Side gear (§6).
+
+Semver: minor for each (new behaviour, saves migrate).
+
+## Left to the builder
+
+- Standing thresholds; refit numbers within the stated shape; front-line wave sizes and wingman count; rogue-raid odds;
+  territory odds along the run; acid's row once the harness has run.
+- Which raider roles each side builds most often, and which roles the rogues favour.
+- Ability and gear numbers, and one swap per ladder if an ability duplicates a module.
+- The side-choice screen's and route card's layout, within the house look.
