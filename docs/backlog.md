@@ -417,3 +417,6 @@ it), and add new deferred findings here in the PR that defers them.
   would use the band but put bosses at about 31% of a run (over the 30% ceiling). The owner's call.
 - The pacing model (`tests/economykit.js`) leaves out derelicts' chips, a boss's fighters and broods, twists, bounties
   and rescues. If the ×1 ship pacing (the Mattock at 4.13 good runs) is to be tested at ×1, model those first.
+- A kill in a paid place (a rebuilt Ironmaw machine, a re-shattered Prism shard) pays, drops and raises nothing, but
+  it still counts in the run's Kills and still refunds Slipstream's boost. An Ironmaw fight can repeat that refund
+  every 15 s per socket. Neither is pay or combo, so whether they should be cut too is the owner's call.

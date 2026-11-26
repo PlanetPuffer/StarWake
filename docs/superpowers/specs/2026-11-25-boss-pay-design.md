@@ -106,8 +106,8 @@ the band's width.
 
 **Each place pays once.** Each part is paid once, in its place, so a long fight can't be farmed (built in the
 follow-up, below). A place is a socket, or one of a shattering's shard slots:
-- **The Ironmaw's pulsers rebuild every 15 s** for as long as its hull stands. A rebuilt one takes its socket's place,
-  already paid, so it pays nothing and drops nothing. Before, each paid 100 × the combo and dropped a chip as often.
+- **The Ironmaw's pulsers rebuild every 15 s** for as long as its hull stands. A rebuilt one takes its socket's place:
+  once that place is paid, it pays nothing and drops nothing. Before, each paid 100 × the combo and dropped a chip as often.
 - **A Prism whose shards fuse back** shatters again, into the same three places. A shard pays only if its place has
   not been paid: one killed before the fuse is not paid again, and one that fused back unkilled still pays when it
   dies in a later shattering. So the whole take is the same however many times the Prism shatters.
@@ -237,6 +237,7 @@ After the change it banks 474, 686, 932, 1,422 and 1,564 a sector at ×1.
     the player's or the wing's, marks its place paid.
   - A kill in a paid place drops nothing: its chip came with its first kill.
 - Tests:
-  - `ironmaw`: a rebuilt machine pays nothing, leaves the combo, and drops nothing however often it dies.
+  - `ironmaw`: a rebuilt machine pays nothing, leaves the combo, and drops nothing however often it dies. The wing's
+    kill pays a place too, so the machine rebuilt after it pays nothing.
   - `prismshatter`: shattering again, a shard pays only if its place is unpaid. A paid one pays nothing and leaves
-    the combo, and the whole take is unchanged.
+    the combo, and the whole fight pays each place once.

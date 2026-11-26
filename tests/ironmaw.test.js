@@ -96,14 +96,15 @@ const ofType = (events, type) => events.filter((e) => e.type === type);
 const rails = (events) => ofType(events, 'beam').filter((b) => b.heavy);
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} not within ${tol} of ${b}`);
 
-/** Destroy `part` with one overwhelming player bolt from `out` off it along its mount's normal. */
-function shatter(sim, part, out = 30) {
+/** Destroy `part` with one overwhelming bolt of `owner`'s from `out` off it along its mount's normal; the events meanwhile. */
+function shatter(sim, part, out = 30, owner = 'player') {
   const from = part.flight.position.clone().addScaledVector(part.mount.up, out);
   const dir = part.flight.position.clone().sub(from).normalize();
-  sim.projectiles.spawn({ pos: from, vel: dir.multiplyScalar(800), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
-  for (let i = 0; i < 12 && part.alive; i++) sim.step(DT, controls(sim));
-  sim.drainEvents();
+  sim.projectiles.spawn({ pos: from, vel: dir.multiplyScalar(800), damage: 1e6, owner, life: 1, radius: 0.6 });
+  const events = [];
+  for (let i = 0; i < 12 && part.alive; i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); }
   assert.equal(part.alive, false, `the ${part.role} is down`);
+  return events;
 }
 
 test('its rail charges RAIL.first after it lands, locks RAIL.time on, fires RAIL.lock after, and the shot nearly kills', () => {
@@ -261,15 +262,26 @@ test("a rebuilt machine pays nothing and leaves the combo as it was: its socket'
   fresh.ai.pulse = Infinity;
   [sim.combo, sim.comboTimer] = [3, 1];
   const before = sim.score;
-  const from = fresh.flight.position.clone().addScaledVector(fresh.mount.up, 30);
-  sim.projectiles.spawn({ pos: from, vel: fresh.flight.position.clone().sub(from).normalize().multiplyScalar(800), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
-  const ev = [];
-  for (let i = 0; i < 12 && fresh.alive; i++) { sim.step(DT, controls(sim)); ev.push(...sim.drainEvents()); }
-  assert.equal(fresh.alive, false);
+  const ev = shatter(sim, fresh);
   assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]), [['pulser', 0]]);
   assert.equal(sim.score, before);
   assert.equal(sim.combo, 3, 'not raised');
   assert.ok(sim.comboTimer < 1, 'nor its window restarted');
+});
+
+test("the wing's kill pays a machine's share too: the one rebuilt after it pays nothing", () => {
+  const { sim, boss, machines } = ironmawArena({ ahead: 400 });
+  boss.ai.charge.timer = Infinity;
+  boss.ai.launch = Infinity;
+  for (const x of machines) x.ai.pulse = Infinity;
+  const [wing] = ofType(shatter(sim, machines[0], 30, 'wing'), 'kill');
+  assert.equal(wing.by, 'wing');
+  assert.ok(wing.points > 0, 'the wing is paid its share');
+  steps(sim, ROLE_STATS.pulser.rebuild + 0.5, still(sim));
+  const fresh = boss.parts.at(-1);
+  assert.ok(fresh.alive && fresh.role === 'pulser' && fresh !== machines[0]);
+  fresh.ai.pulse = Infinity;
+  assert.deepEqual(ofType(shatter(sim, fresh), 'kill').map((k) => [k.role, k.points]), [['pulser', 0]]);
 });
 
 test('a rebuilt machine drops nothing, however often it is destroyed', () => {
@@ -283,10 +295,7 @@ test('a rebuilt machine drops nothing, however often it is destroyed', () => {
     steps(sim, ROLE_STATS.pulser.rebuild + 0.5, still(sim));
     for (const fresh of boss.parts.filter((p) => p.alive && p.role === 'pulser')) {
       fresh.ai.pulse = Infinity;
-      const from = fresh.flight.position.clone().addScaledVector(fresh.mount.up, 30);
-      sim.projectiles.spawn({ pos: from, vel: fresh.flight.position.clone().sub(from).normalize().multiplyScalar(800), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
-      for (let i = 0; i < 12 && fresh.alive; i++) { sim.step(DT, controls(sim)); drops += ofType(sim.drainEvents(), 'drop').length; }
-      assert.equal(fresh.alive, false);
+      drops += ofType(shatter(sim, fresh), 'drop').length;
     }
   }
   assert.ok(boss.alive, 'it stands');

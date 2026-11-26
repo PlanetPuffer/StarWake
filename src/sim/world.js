@@ -2265,7 +2265,7 @@ export function createSim({
       emit({ type: 'despawn', id: ship.id });
       return;
     }
-    const repaid = paidFor(ship); // a part in a place already paid pays and drops nothing
+    const wasPaid = paidFor(ship); // a part in a place already paid pays and drops nothing
     if (by === 'player') {
       const f = player.flight;
       if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
@@ -2276,7 +2276,7 @@ export function createSim({
     } else if (by === 'wing') scoreWingKill(ship);
     if (by) {
       if (ship.kit) kitDrops(ship);
-      else if (!repaid) dropFrom(ship);
+      else if (!wasPaid) dropFrom(ship);
       if (ship.ace) {
         const credits = Math.round(bountyFor(sim.sector) * (by === 'wing' ? WING_BOUNTY : 1));
         sim.bounty += credits;
@@ -2531,8 +2531,8 @@ export function createSim({
 
   /**
    * A player kill scores its points (pointsOf) times the combo, but for a boss or its part, which the combo never
-   * multiplies; any kill inside the window first raises the combo, and every kill restarts its window, but a part's
-   * whose place was paid (see pointsOf), which leaves the combo as it was.
+   * multiplies. A kill inside the window first raises the combo, and every kill restarts its window, except a kill of
+   * a part whose place is already paid (see pointsOf), which leaves the combo as it was.
    */
   function scoreKill(ship) {
     if (!paidFor(ship)) {
