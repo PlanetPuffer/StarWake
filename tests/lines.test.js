@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Vector3, Color } from 'three';
-import { createLines, raiderLines } from '../src/render/lines.js';
+import { abilityLines, createLines, raiderLines } from '../src/render/lines.js';
+import { createAbility } from '../src/sim/abilities.js';
 import { createSim } from '../src/sim/world.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { BEAMS } from '../src/sim/boss.js';
@@ -132,4 +133,25 @@ test("an aiming beam tower's line starts at its turned lens", () => {
   const line = drawn.find((l) => Math.abs(l.from.distanceTo(l.to) - 300) < 1e-6);
   assert.ok(line, 'no aim line');
   assert.ok(line.from.distanceTo(gunPoint(tower, 0, new Vector3())) < 1e-9, `from ${line.from.toArray()}`);
+});
+
+test('a tractor clamp draws its beam from the ship to the ship it holds, and nothing once it lets go', () => {
+  const sim = createSim({ seed: 5 });
+  const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -60));
+  const drawn = [];
+  const sink = { add: (from, to) => drawn.push({ from: from.clone(), to: to.clone() }) };
+  const poseOf = (ship) => ship.flight;
+  abilityLines(sink, sim, poseOf);
+  assert.equal(drawn.length, 0, 'no ability fitted');
+  sim.player.ability = createAbility('tractorclamp', 1);
+  abilityLines(sink, sim, poseOf);
+  assert.equal(drawn.length, 0, 'nothing held');
+  sim.player.ability.active = 1;
+  sim.player.ability.held = dart;
+  abilityLines(sink, sim, poseOf);
+  assert.equal(drawn.length, 1);
+  assert.ok(drawn[0].from.distanceTo(sim.player.flight.position) < 1e-9 && drawn[0].to.distanceTo(dart.flight.position) < 1e-9);
+  dart.alive = false;
+  abilityLines(sink, sim, poseOf);
+  assert.equal(drawn.length, 1, 'a dead ship is let go');
 });

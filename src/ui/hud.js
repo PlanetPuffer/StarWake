@@ -266,6 +266,12 @@ export function consumableText(ev) {
   return `${name} · ${Math.round(ev.amount)} S`;
 }
 
+/** What a refused side ability (`abilityRefused`'s reason: see abilities.js clampRefusal) says. */
+const ABILITY_REFUSALS = { none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH' };
+
+/** The message a side ability's start (its name) or refusal (why not) shows. */
+export const abilityText = (ev) => (ev.type === 'abilityRefused' ? ABILITY_REFUSALS[ev.reason] : ITEMS[ev.id].name.toUpperCase());
+
 /** How far off a wingman's edge arrow still shows: farther than an enemy's, since it roams the fight. */
 export const ALLY_ARROW_RANGE = 1500;
 /** An elite wingman this close to you names its kit under its chevron (its roster line always does). */

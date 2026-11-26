@@ -7,7 +7,7 @@ import { createAimFrame } from '../src/input/aimframe.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createModule } from '../src/sim/modules.js';
 import { createAbility } from '../src/sim/abilities.js';
-import { MODULE_ICONS, moduleLayout, moduleRows } from '../src/ui/hud.js';
+import { MODULE_ICONS, abilityText, moduleLayout, moduleRows } from '../src/ui/hud.js';
 import { ABILITY_IDS, ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
 import { PRICES, shipStats, startingProgress } from '../src/sim/progress.js';
 import { SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
@@ -87,6 +87,13 @@ test('the loadout shows a side-ability slot for the flown side, and a pick there
     const r = loadoutRows(mergeLoadout({ abilities: { [ITEMS[id].side]: { id, level: 1 } } }), TUNING_DEFAULTS, shipStats(pilot(ITEMS[id].side, 1))).at(-1);
     assert.ok(r.stats.length > 0 && r.stats.every(([, text]) => !text.includes('NaN') && !text.includes('undefined')), id);
   }
+});
+
+test('a refused clamp says why, and a started ability names itself', () => {
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'none' }), 'NO TARGET TO CLAMP');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'big' }), 'TOO BIG TO CLAMP');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'far' }), 'OUT OF CLAMP REACH');
+  assert.equal(abilityText({ type: 'ability', id: 'armoursurge', on: true }), 'ARMOUR SURGE');
 });
 
 test('every ability names its rule in its blurb', () => {

@@ -1,6 +1,7 @@
 // Glowing lines drawn fresh each frame: a sniper's aim line (red, brightening as it charges, blinking once it
 // locks), a shield drone's tether to each ship it wards (blue), and a swept beam (a dreadnought's, each of a prism's fan:
-// its red charge line, then a wide red-orange glow round a hot core while it sweeps). One instanced open tube, scaled per line.
+// its red charge line, then a wide red-orange glow round a hot core while it sweeps), and your tractor clamp's beam to
+// the ship it holds (amber). One instanced open tube, scaled per line.
 import * as THREE from 'three';
 import { gunLocal } from '../sim/pivots.js';
 import { RAIL } from '../sim/ai.js';
@@ -12,6 +13,8 @@ const BEAM_GLOW = new THREE.Color(1.8, 0.45, 0.1);
 const BEAM_CORE = new THREE.Color(2.4, 1.7, 1.2);
 const AIM_WIDTH = 0.12;
 const TETHER_WIDTH = 0.07;
+const CLAMP = new THREE.Color(1.6, 0.9, 0.25);
+const CLAMP_WIDTH = 0.18;
 const PYLON_BEAM = new THREE.Color(0.3, 1.4, 0.7);
 const PYLON_WIDTH = 0.5;
 const CHARGE_WIDTH = 0.25;
@@ -63,6 +66,13 @@ export function createLines(scene, max) {
 const _from = new THREE.Vector3();
 const _to = new THREE.Vector3();
 const _color = new THREE.Color();
+
+/** Your side ability's lines for this frame into `lines` (see raiderLines): a tractor clamp's beam to the ship it holds. */
+export function abilityLines(lines, sim, poseOf) {
+  const a = sim.player.ability, held = a?.active > 0 ? a.held : null;
+  if (!held?.alive || !sim.player.alive) return;
+  lines.add(poseOf(sim.player).position, poseOf(held).position, CLAMP, CLAMP_WIDTH);
+}
 
 /**
  * The raiders' lines for this frame into `lines` (anything with add()): each aiming sniper's line from its barrel
