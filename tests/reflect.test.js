@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { reflectBolt } from '../src/sim/reflect.js';
 import { createProjectiles } from '../src/sim/projectiles.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, arena, controls, landed } from './simkit.js';
 
 const RULE = ROLE_STATS.reflector.reflect;
 const AT = 100; // the plate stands this far ahead of the player
@@ -48,9 +48,9 @@ function plate() {
   return { sim, e, hold };
 }
 
-/** Fire one bolt of `owner`'s from `from` straight ahead (-Z), then step `time`, holding the plate and calling `each`. */
-function shoot(sim, hold, { from = new Vector3(), owner = 'player', damage = 10, pierce = 1, each = () => {}, time = 1.2 } = {}) {
-  sim.projectiles.spawn({ pos: from, vel: new Vector3(0, 0, -420), damage, owner, life: 2, radius: 0.6, pierce });
+/** Fire one bolt of `owner`'s from `from` along `dir` (straight ahead, -Z), then step `time`, holding the plate and calling `each`. */
+function shoot(sim, hold, { from = new Vector3(), owner = 'player', damage = 10, pierce = 1, each = () => {}, time = 1.2, dir = new Vector3(0, 0, -1) } = {}) {
+  sim.projectiles.spawn({ pos: from, vel: dir.clone().multiplyScalar(420), damage, owner, life: 2, radius: 0.6, pierce });
   const events = [];
   for (let t = 0; t < time; t += DT) {
     hold();
@@ -89,12 +89,52 @@ test('a rail slug that would pierce on is turned once and pierces nothing behind
   assert.ok(Math.abs(plateBefore - e.dmg.hull - 10 * RULE.takes) < 1e-9, 'the plate took one share, once');
 });
 
-test("the wing's bolts come back too, as enemy shots", () => {
-  const { sim, hold } = plate();
-  shoot(sim, hold, { owner: 'wing', time: 0.3 });
+test("the wing's bolts come back too, as enemy shots, and hurt the wingman who fired", () => {
+  const { sim, e, hold } = plate();
+  const [w] = landed(sim.callWing({ elite: false }));
+  const home = new Vector3(0, 0, 0), aside = new Vector3(60, 0, 0);
+  const before = w.dmg.hull + w.dmg.shield;
+  shoot(sim, hold, {
+    owner: 'wing', time: 1.2,
+    each: () => {
+      w.flight.position.copy(home); w.flight.velocity.set(0, 0, 0);
+      sim.player.flight.position.copy(aside); sim.player.flight.velocity.set(0, 0, 0);
+    },
+  });
+  assert.ok(before - (w.dmg.hull + w.dmg.shield) >= 10 * RULE.damage - 1e-9, `the wingman took ${(before - w.dmg.hull - w.dmg.shield).toFixed(2)}, at least the one shot back (it fires at the plate too)`);
+  assert.equal(w.attacker, e.id, 'and holds the plate its attacker');
+});
+
+test('a shot that meets a mirror from behind is not turned: the plate takes it as any ship, and it pierces on', () => {
+  const { sim, e, hold } = plate();
+  const plateBefore = e.dmg.hull;
+  const dart = sim.spawnEnemy('dart', new Vector3(0, 0, -AT + 30));
+  dart.stun = 100;
+  const dartBefore = dart.dmg.hull + dart.dmg.shield;
+  const events = shoot(sim, () => { hold(); dart.flight.position.set(0, 0, -AT + 30); dart.flight.velocity.set(0, 0, 0); }, {
+    from: new Vector3(0, 0, -AT - 60), pierce: 3, time: 0.5, each: () => {}, dir: new Vector3(0, 0, 1),
+  });
+  assert.ok(Math.abs(plateBefore - e.dmg.hull - 10) < 1e-9, `the plate took ${(plateBefore - e.dmg.hull).toFixed(2)}, the whole shot`);
+  assert.ok(dart.dmg.hull + dart.dmg.shield < dartBefore, 'it pierced on into the dart beyond');
   let back = 0;
-  sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy' && b.vel.z > 0) back++; });
-  assert.equal(back, 1);
+  sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') back++; });
+  assert.equal(back, 0, 'nothing turned');
+  assert.ok(!events.some((ev) => ev.type === 'playerHit'));
+});
+
+test("an enemy's bolt passes a reflector as it would any ship of its own side", () => {
+  const { sim, hold } = plate();
+  const home = sim.player.flight.position.clone();
+  sim.projectiles.spawn({ pos: new Vector3(0, 0, -AT - 40), vel: new Vector3(0, 0, 420), damage: 10, owner: 'enemy', life: 2, radius: 0.6 });
+  const events = [];
+  for (let t = 0; t < 0.5; t += DT) {
+    hold();
+    sim.player.flight.position.copy(home);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  assert.ok(events.some((ev) => ev.type === 'playerHit'), 'it flew on through the plate and hit the player');
 });
 
 test("a missile hurts a reflector by its full damage, as it would any part", () => {

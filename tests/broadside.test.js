@@ -56,7 +56,7 @@ function batteryArena(k = 0) {
   sim.invincible = false;
   sim.player.dmg.hull = sim.player.dmg.hullMax = 1e5;
   const hold = (where) => {
-    boss.ai.timer = 1e9; // no beam
+    boss.ai.beam.timer = 1e9; // no beam
     boss.ai.salvo = 1e9; // no salvo
     boss.flight.position.copy(at);
     boss.flight.velocity.set(0, 0, 0);

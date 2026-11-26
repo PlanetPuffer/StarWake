@@ -435,7 +435,7 @@ const _nose = new Vector3(); // a wingman's nose, as its swarm paints along it
 const _pattern = [];
 const _prevPos = new Vector3();
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
-const _at = new Vector3(), _bounce = new Vector3(); // where a reflected shot turns, and its way back
+const _at = new Vector3(), _bounce = new Vector3(), _face = new Vector3(); // where a reflected shot turns, its way back, and the face of the mirror it met
 const _hostile = []; // the enemy missiles, mines, eggs and globs live this step, which the player's bolts can shoot
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
@@ -4198,7 +4198,7 @@ export function createSim({
         _w.copy(b.prev).sub(ship.flight.position).normalize();
         if (b.hits.includes(oneBody(ship).id)) continue; // a nearer part of this body took the hit
         const mirror = b.owner === 'enemy' ? null : ROLE_STATS[ship.role]?.reflect;
-        if (mirror) { // turned back the way it came (see reflect.js), the mirror taking its share
+        if (mirror && b.vel.dot(_face.set(0, 1, 0).applyQuaternion(ship.flight.quaternion)) < 0) { // met on its face: turned back the way it came (see reflect.js), the mirror taking its share
           _at.copy(_v);
           spreadDirection(_bounce.copy(b.vel).normalize().negate(), mirror.spread, reflectRng, _bounce);
           hurt(ship, b.damage * mirror.takes, _at, _w, credit(b.owner), b.damageKind, b.source);

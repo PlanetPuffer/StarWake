@@ -1,5 +1,6 @@
 // A reflector, as a part any ship can carry by data: a role whose ROLE_STATS has `reflect` turns your side's unguided
-// shots (the projectile pool's bolts, pellets and slugs, yours and the wing's) back as they meet it. Its rule:
+// shots (the projectile pool's bolts, pellets and slugs, yours and the wing's) back as they meet its face (its +Y);
+// one that meets it from behind hits it as it would any ship. Its rule:
 // `takes` (the share of the shot's damage it takes itself, as a hit), `damage` (the share the shot carries back),
 // `spread` (degrees the return strays from straight back) and `life` (seconds the return flies). Missiles, mines,
 // flak, blasts and the lance are not unguided shots: they hurt it as any ship. Pure: the world finds the hit, hurts

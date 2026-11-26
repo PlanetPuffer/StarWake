@@ -2081,7 +2081,7 @@ function pointBoxes(from, height, sign) {
 /**
  * A prism: a tall hexagonal crystal standing upright, drawn faceted, a six-sided point above and below its column, a
  * glowing core band round its middle and a belt of crystal spurs: at the six edges below its middle (spurred), or a
- * crown of them round its top point (crowned). Its emitter (its lance's) is on its front facet, on its upright axis.
+ * crown of three round its top point over its back facets (crowned). Its emitter (its lance's) is on its front facet, on its upright axis.
  * Its mounts are three mirror plates, one at the middle of each front facet (-Z, and 60° to either side), facing out
  * and turned (`spin`) so each stands up the column, sized (`size`) to cover PRISM_MIRROR of the facet's width. Its hit shape:
  * its column as three boxes turned 0° and 60° either way (their union is the hexagon), and its points as stacked boxes.
@@ -2095,7 +2095,7 @@ function prismDesign(r) {
     part('core', 'cylinder', [2.06, 2.06, 0.22], [0, 0, 0], { sides: 6, rot: [-Math.PI / 2, 0, HEX], material: 'glow' }),
   ];
   if (crowned) {
-    for (const a of [Math.PI, Math.PI / 3]) { // round its top point's base, at its back and its back edges
+    for (const a of [Math.PI, (2 * Math.PI) / 3]) { // round its top point's base, over its three back facets
       parts.push(part('spur', 'cone', [0.3, 0.3, 0.9], [Math.sin(a) * 0.6, PRISM_HALF + 0.35, -Math.cos(a) * 0.6], { sides: 6, rot: [0, -a, 0], mirror: a !== Math.PI, material: 'dark' }));
     }
   } else {

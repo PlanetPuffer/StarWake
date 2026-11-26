@@ -3,12 +3,13 @@
 // sow mines across your path, Missile frigates keep their distance and launch missiles, Shield drones shelter
 // their allies, Gunboats sit beside you and fire their turrets. The bosses circle you while their parts fight
 // (turrets fire at you from their side of the hull): a carrier's hangar bays launch fighters, and a dreadnought
-// sweeps a beam across you; an ovarch hangs off you, its maw to you, birthing its brood. The creatures: Leeches fly
+// sweeps a beam across you; an ovarch hangs off you, its maw to you, birthing its brood; a prism hangs off you, its
+// mirrors to you, sweeping a fan of beams. The creatures: Leeches fly
 // at you to latch on, Spore jellies drift near and pulse, Spores home in, and Mimic rocks sit still until they wake,
 // then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
 // sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `act` (a role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a
-// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike` and `spit`, a
+// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's or a prism's `charge`, a leviathan's `strike` and `spit`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';

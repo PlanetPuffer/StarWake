@@ -116,12 +116,14 @@ Each is data on whoever carries it; the Prism is the first to carry all three.
 
 - **Data:** a role whose `ROLE_STATS` has `reflect: { takes, damage, spread, life }`. The part role `reflector` has it;
   any role may.
-- **The rule** (`reflectBolt(bolt, at, rule, rng)` in `src/sim/reflect.js`, pure): a projectile of the player's side
-  (owner `player` or `wing`) that meets a ship whose role reflects is turned at the point it meets it: its velocity
+- **The rule** (`reflectBolt(bolt, at, dir, rule, source)` in `src/sim/reflect.js`, pure; as built, the world picks
+  the spread direction `dir` from its own `reflect` stream and passes the reflecting ship as `source`): a projectile of
+  the player's side (owner `player` or `wing`) that meets the face (+Y) of a ship whose role reflects is turned at the point it meets it: its velocity
   reversed and spread by `spread` degrees, its owner now `enemy`, its damage `damage` of what it was, its kind of
   damage gone (untyped, as every hit on you is), its pierce 1, its hits cleared, its source the reflecting ship, and
   `life` seconds to fly. The ship it met takes `takes` of the bolt's damage, as a hit. A reflected bolt is an enemy
-  bolt from then on: it hurts the player, the wing and a freighter, and nothing of theirs.
+  bolt from then on: it hurts the player, the wing and a freighter, and nothing of theirs. A shot that meets it from
+  behind (having pierced the body) hits it as any ship, and pierces on.
 - **What reflects:** the projectile pool's shots (bolts, pellets, rail slugs, the drone's and the wing's bolts).
   Missiles, mines, flak, blasts and the lance hurt it as any part.
 - **World:** `collideBolts` asks `ROLE_STATS[ship.role].reflect` at a hit; that is the one hook.

@@ -31,9 +31,8 @@ test('a six-sided cone is drawn as six flat facets', () => {
   assert.equal(seen.size, 6, 'one normal per facet');
 });
 
-test('the prism and its shards are crystal; creatures and raiders keep their factions', () => {
+test('the prism is crystal; creatures and raiders keep their factions', () => {
   assert.equal(factionOf('prism', false), 'crystal');
-  assert.equal(factionOf('shard', false), 'crystal');
   assert.equal(factionOf('leech', true), 'creature');
   assert.equal(factionOf('dart', false), 'raider');
 });

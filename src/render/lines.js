@@ -1,6 +1,6 @@
 // Glowing lines drawn fresh each frame: a sniper's aim line (red, brightening as it charges, blinking once it
-// locks), a shield drone's tether to each ship it wards (blue), and a dreadnought's beam (its red charge line,
-// then a wide red-orange glow round a hot core while it sweeps). One instanced open tube, scaled per line.
+// locks), a shield drone's tether to each ship it wards (blue), and a swept beam (a dreadnought's, each of a prism's fan:
+// its red charge line, then a wide red-orange glow round a hot core while it sweeps). One instanced open tube, scaled per line.
 import * as THREE from 'three';
 import { gunLocal } from '../sim/pivots.js';
 import { RAIL } from '../sim/ai.js';
