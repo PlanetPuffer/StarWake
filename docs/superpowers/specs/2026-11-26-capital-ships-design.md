@@ -226,3 +226,9 @@ Numbers as above unless named here.
   baseline (`BUSIEST_BOSS`). `tests/capitalperf.test.js` holds a sector with the carrier in it (its waves coming,
   the player fighting along its hull, about 0.11) within 15% of it, and the carrier stacked on the prism's own fight
   (which no sector does) within 40% (it adds about 0.02 ms, 12%). Nothing was cut from the hull.
+- **Frame rate was not measured.** The builder's browser pane was hidden through the session, and a hidden page is
+  throttled: the game's own counter read 52 FPS in that pane before the carrier appeared, but the game clock barely
+  moved between frames, so neither that nor any after-figure is a measurement. The carrier was seen to warp in and
+  draw correctly there (and its hangar glow was dimmed after it bloomed into white blobs); flying along it, under it,
+  through a ring and into a slot is covered by the sim tests, not a browser flight. Per §4 the owner checks frame rate
+  on the bench build before PR 2 starts (in the backlog).

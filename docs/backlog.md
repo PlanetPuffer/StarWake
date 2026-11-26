@@ -511,6 +511,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Capital ships, PR 1 (the class)
 
+- Owner to check frame rate around the carrier on the bench build (debug key Shift+H) before capital ships PR 2
+  starts: §4's gate. The builder could not measure it (the browser pane was hidden and throttled).
 - A boss is not pushed out of a capital ship's hull (a ship with a hull grinds rocks instead of being pushed): the
   debug keys can stack a boss on the carrier and it flies through it. No sector stacks them (PR 2's raid sector has
   no other boss), but the front line (PR 4) may: push a boss out of a capital's solids, or keep it clear.
