@@ -431,6 +431,20 @@ it), and add new deferred findings here in the PR that defers them.
   it still counts in the run's Kills and still refunds Slipstream's boost. An Ironmaw fight can repeat that refund
   every 15 s per socket. Neither is pay or combo, so whether they should be cut too is the owner's call.
 
+## The Ironmaw, PR 2 (the Thresher's front)
+
+- No test checks that a boss's free parts (the Ironmaw's launched machines) stay out of `MAX_ENEMIES`: a pack called
+  while they fly could count them. Add one beside the launch tests.
+- The banks band passes at 69% (9 of 13 shots with half the banks down) against at most 70%: one more shot a phase
+  across the six seeds breaks it. Widen the band's margin, or slow the half-banked charge a little.
+- No pilot in the harness touches a saw, so the saws' contact is shown only by its tests. A pilot that strafes the
+  prow would put a number on it.
+- `stepIntakes` (world.js) spreads the field's rocks and hulks into a new array each step for each intake. Walk the
+  two lists in place if the field grows.
+- "Getting close is deadly" passes thinnest in phase 2: the close strafer loses 2.1 times the far one's hull against
+  at least 2. A heavier rail on the far strafer or a lighter spit would break it; widen the gap (phase 2's spit or
+  blades) if either moves.
+
 ## Surface weather
 
 - The spec's performance budget wants a surface's frame and GPU times at High and Low with the `P` overlay, before

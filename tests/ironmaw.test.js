@@ -5,8 +5,9 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
-import { LAUNCH_FIRST, RAIL, ROLE_STATS } from '../src/sim/ai.js';
-import { BOSS_PHASES } from '../src/sim/boss.js';
+import { BLADE_FIRST, LAUNCH_FIRST, RAIL, ROLE_STATS } from '../src/sim/ai.js';
+import { BOSS_PHASES, mawOf } from '../src/sim/boss.js';
+import { FLIGHT_DEFAULTS, forwardOf, rightOf } from '../src/sim/flight.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { pivotPoint } from '../src/sim/pivots.js';
 import { POINTS } from '../src/sim/world.js';
@@ -21,10 +22,10 @@ test('the Ironmaw is the biggest boss: radius 115 to 125, past the ringfort\'s w
   for (const p of plans) assert.ok(p.radius >= 115 && p.radius <= 125, `${p.radius}`);
 });
 
-test('its parts: two belly vents, six capacitor banks lighting stern first in turn across the spine, three detaching machines', () => {
+test('its parts: two belly vents, six capacitor banks lighting stern first in turn across the spine, three detaching machines, two saws and three gears', () => {
   for (const [i, p] of plans.entries()) {
     const parts = bossParts(p, i + 1);
-    assert.deepEqual(parts.map((x) => x.role), ['vent', 'vent', 'capacitor', 'capacitor', 'capacitor', 'capacitor', 'capacitor', 'capacitor', 'pulser', 'pulser', 'pulser']);
+    assert.deepEqual(parts.map((x) => x.role), ['vent', 'vent', 'capacitor', 'capacitor', 'capacitor', 'capacitor', 'capacitor', 'capacitor', 'pulser', 'pulser', 'pulser', 'saw', 'saw', 'gear', 'gear', 'gear']);
     const banks = parts.filter((x) => x.role === 'capacitor');
     assert.deepEqual(banks.map((b) => b.mount.order), [0, 1, 2, 3, 4, 5]);
     for (let k = 0; k + 1 < banks.length; k++) {
@@ -35,6 +36,23 @@ test('its parts: two belly vents, six capacitor banks lighting stern first in tu
     for (const v of parts.filter((x) => x.role === 'vent')) assert.ok(v.mount.normal[1] < 0, 'on its belly');
     assert.ok(parts.filter((x) => x.role === 'pulser').every((m) => m.mount.detach === true));
     assert.ok(parts.length + 1 <= 17, 'within the draw cost');
+  }
+});
+
+test('its front: a saw ring either side of its prow, counter-spinning, at its share of the radius; gears driving each saw and its jaws; its maw before its mouth', () => {
+  for (const [i, p] of plans.entries()) {
+    const parts = bossParts(p, i + 1), saws = parts.filter((x) => x.role === 'saw'), gears = parts.filter((x) => x.role === 'gear');
+    const front = Math.min(...p.boxes.map((b) => b[2] - b[5]));
+    assert.deepEqual(saws.map((s) => Math.sign(s.mount.normal[0])), [1, -1], 'one each side, facing out');
+    assert.deepEqual(saws.map((s) => s.mount.turn), [1, -1], 'counter-spinning');
+    for (const s of saws) {
+      assert.ok(Math.abs(s.plan.radius - 0.28 * p.radius) < 1e-9, `${s.plan.radius}`);
+      assert.ok(s.mount.pos[2] < front + 0.2 * p.radius, 'at its prow');
+    }
+    assert.deepEqual(gears.map((g) => g.mount.drives), [parts.indexOf(saws[0]), parts.indexOf(saws[1]), 'slam']);
+    assert.ok(gears.every((g) => Math.abs(g.mount.normal[0]) === 1), 'on its flanks');
+    assert.ok(p.maw[2] < front && p.maw[2] > front - 0.1 * p.radius, 'its maw just before its mouth');
+    assert.ok(p.hinge && p.parts.some((x) => x.hinged), 'a hinged upper jaw');
   }
 });
 
@@ -60,6 +78,18 @@ test('its roles\' numbers', () => {
   assert.equal(ROLE_STATS.pulser.wave.discharge, true);
   assert.equal(ROLE_STATS.pulser.rebuild, 15);
   assert.deepEqual([POINTS.ironmaw, POINTS.capacitor, POINTS.pulser], [4500, 200, 100]);
+  assert.equal(POINTS.saw ?? 0, 0, 'a saw pays nothing');
+  assert.equal(POINTS.gear ?? 0, 0, 'nor a gear');
+  const { well, spew, jaws } = ROLE_STATS.ironmaw;
+  assert.equal(well.at, 'maw');
+  assert.equal(well.reach, 350);
+  assert.ok(Math.abs(well.cone - (50 * Math.PI) / 180) < 1e-9);
+  assert.ok(Math.abs(well.strength - 0.4 * FLIGHT_DEFAULTS.accel) < 1e-9, 'about 40% of a stock ship\'s thrust (40)');
+  assert.deepEqual([spew.reach, spew.count, spew.chew, spew.most, spew.speed, spew.damage], [300, 12, 2, 8, 320, 10]);
+  assert.deepEqual([jaws.reach, jaws.tell, jaws.damage, jaws.shove], [200, 1.2, 60, 80]);
+  const blade = ROLE_STATS.saw.blade;
+  assert.deepEqual([blade.speed, blade.reach, blade.damage, blade.radius, blade.range], [150, 450, 18, 3, 500]);
+  assert.deepEqual(BOSS_PHASES.ironmaw.map((p) => [p.spew, p.blade, p.slam]), [[5, 7, Infinity], [4, 6, Infinity], [3.5, 5, 6]]);
 });
 
 test('its paint is gunmetal and rust whatever its look; its lights a boss\'s', () => {
@@ -316,4 +346,156 @@ test('its machines go with it: none flies on, and no socket rebuilds, once it is
   const n = boss.parts.length;
   steps(sim, ROLE_STATS.pulser.rebuild + 1, still(sim));
   assert.equal(boss.parts.length, n);
+});
+
+// ---------- its Thresher's front ----------
+
+/** An Ironmaw arena with the rail and launches held, and `quiet` of its front's clocks held too ('spew', 'blade'). */
+function frontArena({ ahead = 400, quiet = [] } = {}) {
+  const a = ironmawArena({ ahead });
+  a.boss.ai.charge.timer = Infinity;
+  a.boss.ai.launch = Infinity;
+  if (quiet.includes('spew')) a.boss.ai.spew = Infinity;
+  a.saws = a.boss.parts.filter((p) => p.role === 'saw');
+  if (quiet.includes('blade')) for (const s of a.saws) s.ai.blade = Infinity;
+  a.gears = a.boss.parts.filter((p) => p.role === 'gear');
+  return a;
+}
+/** Controls that hold the player still `d` before `boss`'s maw along its nose (`side`: that far across it, too). */
+const before = (sim, boss, d, side = 0) => () => {
+  const f = boss.flight, p = sim.player.flight;
+  p.position.copy(mawOf(boss, new Vector3())).addScaledVector(forwardOf(f.quaternion, new Vector3()), d).addScaledVector(rightOf(f.quaternion, new Vector3()), side);
+  p.velocity.set(0, 0, 0);
+  return controls(sim);
+};
+/** Jam `gear` with one overwhelming player bolt into its face. */
+function jam(sim, gear) {
+  sim.projectiles.spawn({ pos: gear.flight.position.clone().addScaledVector(gear.mount.up, 15), vel: gear.mount.up.clone().multiplyScalar(-800), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  for (let i = 0; i < 12 && !(gear.jam > 0); i++) sim.step(DT, controls(sim));
+  sim.drainEvents();
+  assert.ok(gear.jam > 0, 'jammed');
+}
+
+test('its intake pulls a player before its maw in, and not one off its side', () => {
+  /** The player's velocity a step after being put by `place`, with or without the Ironmaw's well. */
+  const after = (place, well) => {
+    const { sim, boss } = frontArena({ quiet: ['spew', 'blade'] });
+    if (!well) boss.well = null;
+    place(sim, boss);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    return { v: sim.player.flight.velocity.clone(), nose: forwardOf(boss.flight.quaternion, new Vector3()) };
+  };
+  const ahead = (sim, boss) => before(sim, boss, 200)();
+  const beside = (sim, boss) => sim.player.flight.position.copy(boss.flight.position).addScaledVector(rightOf(boss.flight.quaternion, new Vector3()), 250);
+  const { v, nose } = after(ahead, true);
+  assert.ok(v.sub(after(ahead, false).v).dot(nose) < -0.1, 'drawn in toward its maw');
+  assert.ok(after(beside, true).v.distanceTo(after(beside, false).v) < 1e-9, 'beside it: nothing');
+});
+
+test('it spits a fan of shrapnel at a player before it every its phase\'s spew seconds, and none at one off its side', () => {
+  const { sim, boss } = frontArena({ quiet: ['blade'] });
+  boss.ai.spew = 0.5;
+  const ev = steps(sim, 0.5 + BOSS_PHASES.ironmaw[0].spew + 0.2, before(sim, boss, 200));
+  const spits = ofType(ev, 'spew');
+  assert.equal(spits.length, 2);
+  near(spits[1].t - spits[0].t, BOSS_PHASES.ironmaw[0].spew, 2 * DT, 'its phase\'s spew apart');
+  assert.equal(spits[0].count, ROLE_STATS.ironmaw.spew.count);
+  const off = steps(sim, 2 * BOSS_PHASES.ironmaw[0].spew, () => {
+    sim.player.flight.position.copy(boss.flight.position).addScaledVector(rightOf(boss.flight.quaternion, new Vector3()), 300);
+    sim.player.flight.velocity.set(0, 0, 0);
+    return controls(sim);
+  });
+  assert.equal(ofType(off, 'spew').length, 0);
+});
+
+test('each saw throws a blade BLADE_FIRST after it lands, curving out its own side, then every its phase\'s blade seconds', () => {
+  const { sim, boss, saws } = frontArena({ quiet: ['spew'] });
+  const ev = steps(sim, BLADE_FIRST + BOSS_PHASES.ironmaw[0].blade + 0.2, before(sim, boss, 300));
+  const thrown = ofType(ev, 'bladeThrow');
+  assert.equal(thrown.length, 4, 'two throws each');
+  for (const s of saws) {
+    const own = thrown.filter((b) => b.id === s.id);
+    near(own[0].t, BLADE_FIRST, 2 * DT, 'the first');
+    near(own[1].t - own[0].t, BOSS_PHASES.ironmaw[0].blade, 2 * DT, 'then its phase\'s blade');
+  }
+  const right = rightOf(boss.flight.quaternion, new Vector3());
+  const sides = saws.map((s) => Math.sign(thrown.find((b) => b.id === s.id).dir.dot(right)));
+  assert.deepEqual(sides, saws.map((s) => Math.sign(s.mount.up.dot(right))), 'out its own side');
+});
+
+test('a saw whose gear is jammed throws nothing while it is', () => {
+  const { sim, boss, saws, gears } = frontArena({ quiet: ['spew'] });
+  jam(sim, gears[0]);
+  const ev = steps(sim, BLADE_FIRST + 0.2, before(sim, boss, 300));
+  assert.deepEqual(ofType(ev, 'bladeThrow').map((b) => b.id), [saws[1].id]);
+});
+
+test('touching a saw hurts its contact and throws the player off it', () => {
+  const { sim, saws } = frontArena({ quiet: ['spew', 'blade'] });
+  const s = saws[0], p = sim.player;
+  p.flight.position.copy(s.flight.position).addScaledVector(s.mount.up, 4);
+  p.flight.velocity.set(0, 0, 0);
+  const hull = p.dmg.hull;
+  sim.step(DT, controls(sim));
+  const [touch] = ofType(sim.drainEvents(), 'contact');
+  assert.equal(touch?.role, 'saw');
+  near(hull - p.dmg.hull, ROLE_STATS.saw.contact.damage * sim.difficulty.damage, 1e-6, 'its contact');
+  assert.ok(p.flight.velocity.dot(s.mount.up) > 0, 'thrown off it');
+});
+
+test('its jaws slam only in its third phase: a tell, then the slam its tell later on a player before its maw', () => {
+  const { sim, boss } = frontArena({ quiet: ['spew', 'blade'] });
+  assert.equal(ofType(steps(sim, 8, before(sim, boss, 120)), 'jawsOpen').length, 0, 'shut in its first');
+  boss.phase = 3;
+  let hurtBy = 0;
+  const ev = [];
+  for (let i = 0; i < Math.round(2 / DT); i++) {
+    const hull = sim.player.dmg.hull;
+    sim.step(DT, before(sim, boss, 120)());
+    const now = sim.drainEvents();
+    if (now.some((e) => e.type === 'jawsSlam')) hurtBy = hull - sim.player.dmg.hull;
+    for (const e of now) ev.push({ ...e, t: (i + 1) * DT });
+  }
+  const [open] = ofType(ev, 'jawsOpen'), [shut] = ofType(ev, 'jawsSlam');
+  assert.ok(open && shut, 'it told and slammed');
+  near(shut.t - open.t, ROLE_STATS.ironmaw.jaws.tell, 2 * DT, 'its tell');
+  near(hurtBy, ROLE_STATS.ironmaw.jaws.damage * sim.difficulty.damage, 1e-6, 'the slam');
+});
+
+test('its jaws\' gear jammed, its jaws hold', () => {
+  const { sim, boss, gears } = frontArena({ quiet: ['spew', 'blade'] });
+  boss.phase = 3;
+  jam(sim, gears.find((g) => g.mount.drives === 'slam'));
+  assert.equal(ofType(steps(sim, ROLE_STATS.gear.jam - 0.5, before(sim, boss, 120)), 'jawsOpen').length, 0);
+  assert.equal(ofType(steps(sim, 1, before(sim, boss, 120)), 'jawsOpen').length, 1, 'and open again as it runs');
+});
+
+test('a machine it launched is not pulled by its intake, as a ship is never pulled by its own well', () => {
+  /** A machine's velocity a step after being put before the maw, with or without the Ironmaw's well. */
+  const after = (well) => {
+    const { sim, boss, machines } = frontArena({ quiet: ['spew', 'blade'] });
+    const m = machines[0];
+    sim.launchPart(boss);
+    if (!well) boss.well = null;
+    sim.player.flight.position.copy(boss.flight.position).addScaledVector(rightOf(boss.flight.quaternion, new Vector3()), 600);
+    m.flight.position.copy(mawOf(boss, new Vector3())).addScaledVector(forwardOf(boss.flight.quaternion, new Vector3()), 150);
+    m.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    return m.flight.velocity.clone();
+  };
+  assert.ok(after(true).distanceTo(after(false)) < 1e-9);
+});
+
+test('its saws\' blades in flight go with it', () => {
+  const { sim, boss, saws } = frontArena({ quiet: ['spew', 'blade'] });
+  for (const s of saws) sim.throwBlade(s, ROLE_STATS.saw.blade);
+  const blades = () => { let n = 0; sim.ordnance.forEachActive((o) => { if (o.kind === 'blade') n++; }); return n; };
+  assert.equal(blades(), 2);
+  boss.dmg.hull = 0.001;
+  boss.dmg.shield = 0;
+  sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, 400, 0)), vel: new Vector3(0, -800, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  for (let i = 0; i < 60 && boss.alive; i++) sim.step(DT, controls(sim));
+  assert.equal(boss.alive, false);
+  assert.equal(blades(), 0);
 });

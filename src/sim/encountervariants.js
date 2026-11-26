@@ -18,7 +18,7 @@ const BOSSES = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids)
  * hangs), and each kind of part.
  */
 const HOST_NOUNS = { leviathan: 'head', ringfort: 'hub', ovarch: 'sac', prism: 'crystal' };
-const PART_NOUNS = { turret: 'turrets', hangar: 'bays', vent: 'vents', broadside: 'batteries', coil: 'body', node: 'nodes', ring: 'rings', pylon: 'pylons', capacitor: 'banks', pulser: 'machines', reflector: 'mirrors' };
+const PART_NOUNS = { turret: 'turrets', hangar: 'bays', vent: 'vents', broadside: 'batteries', coil: 'body', node: 'nodes', ring: 'rings', pylon: 'pylons', capacitor: 'banks', pulser: 'machines', saw: 'saws', gear: 'gears', reflector: 'mirrors' };
 
 const capital = (s) => s[0].toUpperCase() + s.slice(1);
 

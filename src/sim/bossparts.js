@@ -42,9 +42,13 @@ export function trailLength(parts) {
   return last ? last.mount.dist + TRAIL_STEP : 0;
 }
 
-/** A part's mount (from bossParts) with the parts it names by index (`on`, `under`) as the ships in `ships`. */
+/**
+ * A part's mount (from bossParts) with the parts it names by index (`on`, `under`, and `drives` when a number: a
+ * gear's) as the ships in `ships`; a gear's `drives` that names an act stays its name.
+ */
 export const mountOn = (mount, ships) => ({
   ...mount,
   on: typeof mount.on === 'number' ? ships[mount.on] : null,
   under: typeof mount.under === 'number' ? ships[mount.under] : null,
+  drives: typeof mount.drives === 'number' ? ships[mount.drives] : mount.drives ?? null,
 });

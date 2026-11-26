@@ -1,6 +1,6 @@
 // The Ironmaw's fight harness (docs/superpowers/specs/2026-11-27-ironmaw-boss-design.md, The harness): a strafer and an
 // ace fight it in each phase at sector 8's damage scale (where a run first meets it), in a stock Wayfarer, circling at
-// 450, and each band says what must get through to them.
+// 450, with a close strafer at 250 (its front's band), and each band says what must get through to them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIGHT_SECTORS, averaged } from './fightkit.js';
@@ -23,15 +23,15 @@ const sum = (f) => PHASES.reduce((n, phase) => n + f(phase), 0);
 
 test('the table', () => {
   const rows = [];
-  for (const pilot of ['strafer', 'ace']) for (const phase of PHASES) {
+  for (const pilot of ['strafer', 'close', 'ace']) for (const phase of PHASES) {
     const r = of(pilot, phase);
-    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  rails ${r.railed.toFixed(1)}/${r.rails.toFixed(1)}  other ${(r.taken - r.railed * RAIL.damage * difficulty(FIGHT_SECTORS.ironmaw).damage).toFixed(0).padStart(4)}  bolts ${r.bolts.toFixed(1).padStart(5)}`);
+    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  rails ${r.railed.toFixed(1)}/${r.rails.toFixed(1)}  other ${(r.taken - r.railed * RAIL.damage * difficulty(FIGHT_SECTORS.ironmaw).damage).toFixed(0).padStart(4)}  bolts ${r.bolts.toFixed(1).padStart(5)}  spits ${r.spits.toFixed(1).padStart(4)}  blades ${r.bladed.toFixed(1)}/${r.blades.toFixed(1)}  saws ${r.sawed.toFixed(1)}  slams ${r.slammed.toFixed(1)}/${r.slams.toFixed(1)}`);
   }
   for (const banks of ['half', 'all']) for (const phase of PHASES) {
     const r = of('strafer', phase, banks);
     rows.push(`strafer ${phase}  ${banks} banks down  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  rails ${r.railed.toFixed(1)}/${r.rails.toFixed(1)}`);
   }
-  console.log(`ironmaw, sector ${FIGHT_SECTORS.ironmaw}, a minute a phase (pilot, phase: damage taken, hull lost, rail shots landed/fired, bolt and wave hits)\n${rows.join('\n')}`);
+  console.log(`ironmaw, sector ${FIGHT_SECTORS.ironmaw}, a minute a phase (pilot, phase: damage taken, hull lost, rail shots landed/fired, all but the rail, bolt (shrapnel) and wave hits, spits, blades landed/thrown, saw touches, slams landed/made)\n${rows.join('\n')}`);
 });
 
 test('the strafer loses at least 40 hull a minute, over the three phases', () => {
@@ -49,6 +49,13 @@ test('at least 50% of the rail shots fired at the strafer hurt it, in every phas
 test('at most 15% of the rail shots fired at the ace hurt it', () => {
   const railed = sum((phase) => of('ace', phase).railed), rails = sum((phase) => of('ace', phase).rails);
   assert.ok(rails > 0 && railed / rails <= 0.15, `${railed.toFixed(1)} of ${rails.toFixed(1)}`);
+});
+
+test('getting close is deadly: the strafer circling at 250 loses at least twice the hull of the one at 450, in every phase', () => {
+  for (const phase of PHASES) {
+    const close = of('close', phase).hull, far = of('strafer', phase).hull;
+    assert.ok(close >= 2 * far, `phase ${phase}: ${close.toFixed(0)} against ${far.toFixed(0)}`);
+  }
 });
 
 test('the ace loses at most 10 hull a minute, in every phase', () => {

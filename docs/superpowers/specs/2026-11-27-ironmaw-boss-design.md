@@ -76,9 +76,9 @@ The owner's words and choices:
 
 - **Deterministic and node-testable.** New draws come from the sim's own forks; tests use `createRng(seed).fork(label)`.
 - **Damage scales with `sim.difficulty.damage`,** as every other boss damage does.
-- **Draw cost:** no boss over 17 ships. The Ironmaw is 15 at most: the hull, 6 capacitor banks, 2 belly vents, 3
-  machines (PR 1), and in PR 2 2 saws, a jaw and 3 gears would make 18, so the jaw is the hull's own geometry, not a
-  ship: 17. *(My call)*
+- **Draw cost:** no boss over 17 ships. The Ironmaw is 17 at most: the hull, 6 capacitor banks, 2 belly vents, 3
+  machines (PR 1), 2 saws and 3 gears (PR 2). A jaw too would make 18, so the jaw is the hull's own geometry, not a
+  ship. *(My call)*
 - **A new role's checklist:** `ROLE_STATS`, `POINTS`, a design in `shipplan.js`, `ROLE_RADIUS`, an entry in
   `encounterfacts.js` (a part's entry is listed in its boss's), the HUD's `BOSS_NAMES`, the phase notes in `main.js`,
   a debug key, `typeColor`'s group.
@@ -167,56 +167,101 @@ isn't the Ironmaw.
 
 ### The saw ring (`saw`) *(PR 2)*
 
-- **Data:** a part of role `saw`, planned as a ring at a share of its host's radius; `ROLE_STATS.saw` gives `spin`
-  (radians a second) and `contact`; its mount gives `turn` (1 or −1, so two can counter-spin).
-- **The rule:** it turns at its own `spin` (the ringfort's rings turn at their phase's; a saw carries its own), it
-  never breaks, and a hit on it passes `relay` to its host. Touching it hurts by the general contact rule below.
-  A stunned (jammed) saw stops turning and hurts nothing.
+- **Data:** a part of role `saw` on a mount with `turn` (1 or −1, so two counter-spin) and a `size` (its share of its
+  host's radius, as a ringfort's rings are planned; see `bossParts`). `ROLE_STATS.saw` gives `spin` (2.5 rad/s),
+  `relay` (0.5), `untargeted`, `contact` (25, 60, 1: see below) and `blade` (see the returning blade). Its plan
+  (`sawDesign`: a ripper or a grinder) is a toothed disc round its axis (+Y, out along its mount's normal), its hit
+  shape two thin squares.
+- **The rule:** the world's `turnParts(boss, dt)` turns each part on its mount the way of its `mount.turn`: a part
+  whose role has a `spin` of its own (a saw) at that, but not while it is stunned; the rest (a ringfort's rings) at
+  their host's phase's `spin`. A part whose mount has no `turn` holds still. A saw never breaks: a hit on it passes
+  `relay` of it to its host. Touching it hurts by contact hurt (below). Stunned (its gear jammed), it stops turning,
+  hurts nothing and throws nothing.
+- **Its blade clock (ai.js `saw`):** in a phase of its host's with a finite `blade`, it throws (`act: 'throw'`, see the
+  returning blade) every that many seconds of seeing the player within its blade's `range`, the first `BLADE_FIRST`
+  (4 s) in. A host whose phases have no `blade` (a dreadnought given saws) never has them throw.
 
 ### Contact hurt (`contact`) *(PR 2)*
 
 - **Data:** `ROLE_STATS[role].contact = { damage, shove, rest }`.
-- **The rule:** a player within a ship's hull (its boxes, or its radius) plus `CONTACT_GAP` is hurt `damage` times
-  the damage scale and shoved `shove` out of it, at most once every `rest` per ship; a stunned ship hurts nothing. The
-  leviathan's body uses it with its numbers (12, 30, 1), so its fight doesn't move.
+- **The rule (the world's `stepContact`, each step after the player is pushed out of what they flew into):** a player
+  whose gap to a ship (`shipGap`: past its boxes, or its radius without them) is within their own bumping radius
+  (`radius × COLLIDE_SCALE`) plus `CONTACT_GAP` (1) is shoved `shove` along `awayFrom(ship, pos)` (boss.js: the
+  normal of the nearest face of its nearest box, or straight out from its middle) and then hurt `damage` times the
+  damage scale, at most once every `rest` per ship (`ship.touched`). A stunned ship, or one still jumping in, hurts
+  nothing. It emits `contact { id, role, pos }` (the old `leviathanBody` event is gone). The leviathan's body
+  (`coil`) uses it with its old numbers (12, 30, 1), so its fight doesn't move (its harness passes unchanged).
 
 ### The intake (`intake`) *(PR 2, on the Maelstrom's gravity well)*
 
-- **Data:** the host plan's `intake` (the point it pulls toward, in its frame) and `ROLE_STATS[role].intake`, the
-  well's numbers in the Maelstrom's shape (its strength and reach), plus a `cone` it pulls within (its front).
-- **The rule:** the Maelstrom's well pulls the player, rocks and hulks toward the point, in the cone only. What it
-  pulls into its saws is ground (`grind`), and each rock or hulk ground counts toward its next shrapnel spit (`ai.chewed`).
-  Built on the Maelstrom's well, not a second pull: PR 2 waits for that PR and reads its interface.
+- **Data:** a gravity well (wells.js) in the Maelstrom's shape (`strength`, `core`, `reach`, `swirl`, `bend`, `at`,
+  `pulse`) with three more fields: a `cone` (radians off its carrier's nose, −Z, it pulls within; left out, it pulls
+  all round), a `drift` (u/s it drags rocks and wreck hulks in at, at its full strength, falling off as its pull
+  toward its centre does, its swirl dragging nothing: `wellDrag(well, pos)`; left out, none) and a `bite` (how near its centre what it drags is chewed up). Its
+  `at` may name a point of its carrier's plan by name (`'maw'`): `createWell(spec, plan)` resolves it, and
+  `placeWell` sets the well's `front` (its carrier's nose) beside its centre and axis. The Ironmaw's
+  (`ROLE_STATS.ironmaw.well`): strength **16** (40% of a stock ship's thrust of 40), core 60, reach **350**, no swirl
+  or bend, at `'maw'`, steady (no pulse), cone **50°**, drift 25, bite 40.
+- **The rule:** one well, the Maelstrom's: `stepWells` places it and pulls the player by it (`wellPull` is 0 outside
+  its cone, the only change to the pull). The world's `stepIntakes(dt)`, after the collapses, drags every live rock
+  and wreck hulk in a well with a `drift` toward its centre at `wellDrag`, and chews up one within its `bite`: a rock
+  shatters (unscored), a hulk is crushed. Each adds one to its carrier's `ai.chewed` and emits
+  `chew { id, pos, radius }`.
 
 ### Shrapnel spit (`spew`) *(PR 2)*
 
-- **Data:** `{ every, reach, cone, count, chew, most, fan, speed, damage, life }`: its clock, the player's reach and
-  cone off its front, the bolts a spit fires and how many each thing chewed adds (up to `most`), the fan they spread
-  over, and the bolts' speed, hurt and life.
-- **The rule (the world's `spew(ship, from, dir, spec, count)`):** a shotgun fan of enemy bolts with the role's own
-  speed and spread, aimed at the player's lead; `ai.chewed` is spent by the spit.
+- **Data:** `ROLE_STATS[role].spew = { reach, cone, count, chew, most, fan, speed, damage, life }`: the reach and cone
+  off its front it spits at a player within, the bolts a spit fires and how many each thing chewed adds (up to `most`
+  more), the fan they spread over, and the bolts' speed, hurt and life. The clock is its host's: the Ironmaw's phases'
+  `spew`.
+- **The rule:** the world's `spew(ship, from, dir, spec, count)` (`sim.spew`) fires `count` enemy bolts in a fan
+  (`scatterPattern`) within `fan / 2` of `dir`, at `speed` on top of the ship's velocity, each `damage` times the damage
+  scale, living `life`, their source the ship, and emits `spew { id, pos, dir, count }`. The act `spew` spits from the
+  ship's maw (boss.js `mawOf`: its plan's `maw`, or its middle without one) at the player's lead, along the turn it
+  reads them flying (`ai.turn`, `leadCurve`; straight on with none), `spewCount(spec, ai.chewed)` =
+  `count + min(most, chew × chewed)` bolts, and spends `ai.chewed`. `sim.act(ship, act)` runs any act, for tests.
 
 ### The returning blade (`blade` ordnance) *(PR 2)*
 
-- **Data:** `{ speed, reach, bend, damage, radius }`.
-- **The rule:** a new ordnance kind, `blade`. It leaves its thrower turned `bend` off the line to the player, flies
-  out for `reach / speed`, its path bending back, then homes on its thrower's point (where it was thrown from, as the
-  thrower carries it) and is caught when it reaches it. It hurts the player once a throw, as it passes within its
-  `radius` of them. Shots don't stop it (it is steel); flares don't lure it (it isn't guided at the player).
+- **Data:** `{ speed, reach, bend, turn, damage, radius }` (a saw's also carries the `range` its clock throws within).
+- **The rule:** the world's `throwBlade(ship, spec)` (`sim.throwBlade`) throws an ordnance of a new kind, `blade`. It
+  leaves its thrower turned `bend` off the line to where the player will be as it gets there (`BLADE_LEADS` passes of
+  a lead along its arc, along the turn its thrower, or its thrower's host, reads them flying: `curveAhead`), on the
+  side away from its host's middle (its own right with none). It flies out along an arc to that point, at most
+  `reach` of arc, its path turning back across the line by twice its bend (its slots `out`, `curve` and `axis`;
+  ordnance.js `steerBlade`), so it meets the line again as its flight out ends. Then it turns for its thrower at
+  `turn` rad/s and is caught as it passes within its thrower's own radius (`bladeCaught`). It hurts the player once a
+  throw, as it passes within its `radius` of them (`bladeHit`, `damage` times the damage scale). Only the player's EMP
+  stops it, as it does every enemy ordnance in its blast: the player's shots never take it as a target, flares don't
+  soak it and domes don't stop it. With its thrower gone it flies on straight until its life (`BLADE_LIVES` × reach /
+  speed) runs out; with its host down it goes with it, as an ovarch's eggs do. Events: `bladeThrow { id, pos, dir }`, `bladeHit { id, pos }`,
+  `bladeCaught { id, pos }`.
 
 ### The jammable gear (`gear`) *(PR 2)*
 
-- **Data:** a part of role `gear` on a mount with `drives`: the index of the part it drives (resolved as `on` is),
-  or the name of one of its host's acts; `ROLE_STATS.gear.jam` (seconds).
-- **The rule:** a gear never breaks. A hit that would destroy it jams what it drives instead: a part is stunned for
-  `jam` (it holds as any stunned ship does: a saw stops, a battery holds its fire); a host's act is held for `jam`
-  (`jammed(host, act)`). The gear's hull refills, and it takes no damage until the jam ends.
+- **Data:** a part of role `gear` on a mount with `drives`: the index of the part it drives (resolved as `on` is, by
+  `mountOn`), or the name of one of its host's acts. `ROLE_STATS.gear`: hull **80**, no shield, armoured, `big`,
+  `jam` **5** s, and no `POINTS`.
+- **The rule:** a gear never breaks. A hit that would destroy it calls the world's `jamGear(gear)` instead: its hull
+  and shield refill, `gear.jam` is set to `jam` (counted down each step), a part it drives is stunned at least that
+  long (it holds as any stunned ship does: a saw stops, a battery holds its fire), and it emits
+  `gearJam { id, pos }`. While its jam runs it takes no damage. boss.js `jammed(host, act)` is true while a live gear
+  of the host's that drives `act` is jammed; the host's AI holds that act. It never goes down, so it pays nothing and
+  can't be farmed.
 
 ### The crusher jaws (`jaws`) *(PR 2)*
 
-- **Data:** `{ reach, cone, tell, damage, shove }` and the host plan's `maw` (the point between its jaws).
-- **The rule:** an act `slam`: after its tell (the jaws open, glowing), a player within `reach` of the maw and within
-  `cone` of its front is hurt `damage` times the damage scale and shoved out of the cone; rocks there are crushed.
+- **Data:** `ROLE_STATS[role].jaws = { reach, cone, tell, damage, shove }` and the host plan's `maw` (the point between
+  its jaws). The clock is its host's: the Ironmaw's phases' `slam` (Infinity: shut).
+- **The rule:** ai.js `jawsClock(ai, spec, every, able, near, dt)` counts `ai.slam` down; due, `able` (its gear not
+  jammed) and with a player `near` (within `reach` of its maw and `cone` of its nose), it returns `'jaws'` and its
+  tell starts (`ai.jaws` = `tell`); as the tell ends it returns `'slam'`, wherever the player went, and rests `every`.
+  A tell its host stops being able to finish is broken off harmlessly, and it rests. `jawsOpen(ai, spec)` (0 shut to
+  1 wide) is for the view: the Ironmaw's hinged upper jaw swings open and its maw blazes. The act `jaws` emits
+  `jawsOpen { id, pos }`; the act `slam` runs the world's `slam(ship, from, dir, spec)` (`sim.slam`) from its maw along
+  its nose: the rocks within its reach and cone are crushed (unscored, a derelict satellite too, as the intake and a collapse take them), and a player within its reach (past their
+  radius) and cone is shoved `shove` out of the cone, square to its axis, then hurt `damage` times the damage scale.
+  It emits `jawsSlam { id, pos, hit }` (`hit`: whether it caught the player).
 
 ## The Ironmaw
 
@@ -271,16 +316,17 @@ isn't the Ironmaw.
 
 ### Its phases *(My call)*
 
-| Phase | At | Rail cooldown | Launch every | Machines flying | Range kept | Fire |
-|---|---|---|---|---|---|---|
-| 1 | 100% | 8 s | 12 s | 1 | 380 | 1 |
-| 2 | 60% | 6 s | 9 s | 2 | 380 | 0.7 |
-| 3 | 30% | 4.5 s | 7 s | 2 | 300 | 0.5 |
+| Phase | At | Rail cooldown | Launch every | Machines flying | Spit every | Blades every | Jaws every | Range kept | Fire |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 100% | 8 s | 12 s | 1 | 5 s | 7 s | shut | 380 | 1 |
+| 2 | 60% | 6 s | 9 s | 2 | 4 s | 6 s | shut | 380 | 0.7 |
+| 3 | 30% | 4.5 s | 7 s | 2 | 3.5 s | 5 s | 6 s | 300 | 0.5 |
 
-PR 2 adds its Thresher numbers to each phase (blade throws, spits, and the jaws in phase 3).
+PR 2 added the Thresher's columns (`spew`, `blade` and `slam` in `BOSS_PHASES.ironmaw`; `slam` is Infinity while
+its jaws are shut).
 
-- **HUD:** the boss bar reads **IRONMAW**; the phase notes are **RAIL OVERCHARGED** (2) and **FURNACE CRITICAL** (3),
-  which PR 2 makes **JAWS UNLOCKED**.
+- **HUD:** the boss bar reads **IRONMAW**; the phase notes are **RAIL OVERCHARGED** (2) and **JAWS UNLOCKED** (3; PR 1's
+  **FURNACE CRITICAL**).
 - **The pool:** from **sector 8** (`BOSS_FROM`), so a run meets it after the ovarch's sector 6. *(Owner's suggestion)*
 - **Debug key:** Shift+] brings one in.
 - **Its entry** describes both halves as each lands, and its tip says to break its banks to slow the rail, change
@@ -307,9 +353,12 @@ PR 2 adds its Thresher numbers to each phase (blade throws, spits, and the jaws 
 
 `tests/ironmawfight.test.js`, on `fightkit.js`, at sector 8's damage scale (1.3×), 60 s a phase over six seeds, with
 the pilots circling at **450** (the Ironmaw is twice the ringfort's size, so the kit's 400 would fly into its front).
-The kit's ace gets an Ironmaw branch: as the rail locks, it turns square to the rail's line and its own motion and
-boosts for 1.5 s; as a machine near it starts its tell, it boosts straight away from it; otherwise it shoots the
-nearest flying machine within 350, then the nearest bank.
+The kit's ace gets an Ironmaw branch: as the rail locks, it turns square to the rail's line and its own motion (PR 2:
+against the turn the rail's lead reads) and boosts for 1.5 s; (PR 2) within the spit's reach and cone it flies square out of the cone, boosting through the
+jaws' tell; as a machine near it starts its tell, it boosts straight away from it; otherwise it shoots the nearest
+flying machine within 350, then the nearest bank. PR 2 adds a close strafer that circles round the Ironmaw's nose,
+250 from it and 20° off it (`roundTheFront`), and counts the front's spits, blades, saw touches and slams apart from
+the bolts.
 
 **The bands** (PR 1; PR 2 adds the front's):
 
@@ -320,9 +369,9 @@ nearest flying machine within 350, then the nearest bank.
 | A dodge works | At most **15%** of the rail shots fired at the ace hurt it |
 | The ace comes through | The ace loses at most **10 hull a minute** in every phase |
 | The banks matter | With half the banks destroyed the strafer sees at most **70%** of the shots; with all, none |
+| Getting close is deadly *(PR 2)* | The close strafer (circling at 250 in front) loses at least **twice** the hull of the strafer at 450, in every phase |
 
-PR 2's bands: **getting close is deadly** (a strafer circling at 250 in front loses at least twice the hull of the
-strafer at 450), and the ace still loses at most 10 a minute.
+With the front on, every PR 1 band still holds, the ace's included.
 
 ## Built: PR 1
 
@@ -358,6 +407,58 @@ which is the machines' waves):
 
 With half the banks down the strafer sees 3 shots a phase, not 4–5 (9 of 13 over the three phases, 69%). With all
 of them down it sees none.
+
+## Built: PR 2
+
+What changed from the design above as it was built, and why:
+
+- **The shrapnel is a close-range blast: 12 bolts in a 4° fan at 10 each, reaching 300 (the bolts living 1.2 s), not
+  8 in 10° at 6 reaching 450.** Spread 10° across about 170 from its maw, a fan is 30 wide against a ship of radius
+  2.8, and the harness showed 4% of the bolts landing: the close strafer lost barely more than the far one. Tightened,
+  about a third land on a ship close before it. Its reach of 300 from the maw keeps a ship circling at 450 out of it,
+  so its fan is what makes getting close deadly, as the band asks.
+- **Blades and spits lead along the turn the Ironmaw reads,** as its rail locks on (`curveAhead`, `leadCurve`). A
+  blade thrown at the player's place flew out to where they had been, and landed 0 of 16 a minute on every pilot.
+  A blade now flies out to where they will be as it gets there (no further than its reach of arc), so one who holds
+  their turn meets it and one who changes it doesn't.
+- **"Ground in its saws" is chewed at its bite.** The saws stand either side of the maw, so what the intake drags in
+  reaches the maw between them; the well's `bite` (40) is where it is chewed up and counted.
+- **The intake's numbers:** core 60, `drift` 25 (rocks and hulks), `bite` 40. Its strength of 16 is 40% of a stock
+  ship's thrust: a pull across a ship's flight is mostly soaked by its grip, and one cruising away gets away.
+- **Where the parts sit:** the saws stand either side of the prow, their axes out across it, at 0.28 of its radius;
+  the saws' gears on the chassis's flanks where its cog wheels were, the jaws' gear aft on its right flank. The upper
+  jaw (the top lip and its fangs) is hinged behind the lip (the plan's `hinge`), opening 0.5 rad through the tell. The
+  maw is just before the mouth.
+- **The jaws' clock waits a step the rail acts,** so a slam is never lost to a rail shot that comes due with it.
+- **The close strafer circles in front.** "A strafer circling at 250 in front" is built as one circling round the
+  Ironmaw's nose, 250 from it and 20° off it, so it stays before its front. One circling the hull at 250 spends most of
+  its time on its flanks, where the front can't reach (the tip says to keep off its front).
+- **The ace keeps off its front:** within the spit's reach and cone it flies square out of the cone, boosting through
+  the jaws' tell. Without it the ace lost 16–23 hull a minute to the jaws and the spit.
+- **The ace jinks against its turn.** The rail leads along the turn it reads a pilot flying (`curveAhead`), so a jink
+  to the side the ace was already turning carried it into the lead. With the machines flying free of the intake (a
+  part is never pulled by its host's well) they drove the ace through more of its boost, and a slower jink that way
+  took 14 hull a minute in phase 3. Jinking against its turn, it takes no rail shot in any phase.
+- **Its variants are 64,** not 16: the saws and gears each come in two designs, as every role does.
+- **No pilot touches a saw** (none flies into its prow), so the saws' contact is shown by its tests, not the harness.
+
+The table (sector 8, stock Wayfarer, a minute a phase, averaged over six seeds; "other" is everything but the rail;
+"bolts" are the shrapnel and the waves' hits; blades and slams are landed of thrown or made):
+
+| Pilot | Phase | Taken | Hull | Rails | Other | Bolts | Spits | Blades | Slams |
+|---|---|---|---|---|---|---|---|---|---|
+| strafer | 1 | 701 | 299 | 4.0/4.0 | 129 | 0.0 | 0.0 | 0.0/16.0 | 0/0 |
+| strafer | 2 | 787 | 574 | 4.0/4.0 | 215 | 0.0 | 0.0 | 0.3/20.0 | 0/0 |
+| strafer | 3 | 949 | 636 | 5.0/5.0 | 234 | 0.0 | 0.0 | 0.0/24.0 | 0/0 |
+| close | 1 | 1232 | 1061 | 3.0/4.0 | 803 | 39.0 | 11.0 | 7.2/16.0 | 0/0 |
+| close | 2 | 1378 | 1223 | 3.2/4.0 | 925 | 36.8 | 14.0 | 10.7/20.0 | 0/0 |
+| close | 3 | 2020 | 1909 | 4.0/5.0 | 1448 | 41.2 | 16.0 | 4.2/24.0 | 8.0/8.0 |
+| ace | 1 | 54 | 0 | 0.0/4.0 | 54 | 1.3 | 2.0 | 0.0/13.2 | 0/0 |
+| ace | 2 | 78 | 0 | 0.0/4.0 | 78 | 1.2 | 1.8 | 0.7/12.0 | 0/0 |
+| ace | 3 | 84 | 0 | 0.0/5.0 | 84 | 0.0 | 0.8 | 2.0/14.2 | 0/0 |
+
+The close strafer loses 3.5, 2.1 and 3.0 times the strafer's hull by phase. With half the banks down the strafer
+still sees 9 of 13 shots (69%, against at most 70%), and with all of them down none.
 
 ## Delivery
 

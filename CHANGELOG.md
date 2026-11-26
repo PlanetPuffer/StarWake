@@ -344,6 +344,32 @@ All notable changes to Starwake are recorded here. The format follows
     one every 12 s (9 s from 60%, 7 s from 30%) while fewer than one (two from
     60%) fly; a free machine hunts you 90 off. A socket rebuilds its machine
     15 s after it dies. Boost away from a glowing dish.
+  - **Its Thresher's front.** Two saw rings stand spinning either side of its
+    prow. Touching one hurts for 25 times the damage scale and throws you
+    off. Nothing breaks a saw, and a hit on one passes half to the hull.
+    - **The saws' blades.** Each saw throws a blade every 7 s (6 s from 60%
+      hull, 5 s from 30%) at you within 500. The blade curves out to where
+      you will be if you hold your turn, then comes back to be caught. It
+      hurts for 18 the first time it touches you. Shots don't stop it, but
+      an EMP does, and its blades go with it when it goes down.
+    - **The intake.** Between the saws, within 50° of its front and 350 of
+      its maw, it pulls you in at 40% of your thrust, so cruising away gets
+      you clear. It drags rocks and wreckage in too, and chews them up at
+      its maw. Its own machines fly free of the pull.
+    - **The spit.** Every 5 s (4 s, then 3.5 s) it spits a tight blast of 12
+      shrapnel bolts at you within 300 of its front, each hurting for 10.
+      Each thing it has chewed adds 2 bolts, up to 8 more.
+    - **The jaws.** From 30% hull (the phase note now reads
+      `JAWS UNLOCKED`), every 6 s, when you are within 200 of its maw and
+      40° of its front, its upper jaw swings open glowing. 1.2 s later it
+      slams shut, hurting for 60 and throwing you out, and crushes the rocks
+      and derelicts there.
+    - **Gears.** Three gears on its flanks (hull 80) drive the two saws and
+      the jaws. Shoot one through and what it drives jams for 5 s: a saw
+      stops, harmless, and the jaws stay shut. A gear never breaks and pays
+      nothing.
+    - The Encounters tab gains the saw ring and the gear. The Ironmaw's
+      entry and tip cover the front: keep off it.
   - Hull 2000, shield 200, 4500 points. The Encounters tab's Bosses section
     gains it, its banks and its machines; the header counts 36. The vent's
     entry no longer names the dreadnought.

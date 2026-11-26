@@ -38,10 +38,11 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: its lance's
  * pattern, as the dreadnought's beam's; its range is how far off it hangs; in a phase that `shatters` it breaks into
  * shards and fuses back (see shatter.js and the world's stepSplit). The Ironmaw's: seconds its
- * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying; its
- * range is how far off it closes to. The maelstrom's: seconds between its well's surges (its `period`, see wells.js)
- * and between the debris it flings (`fling`, see debris.js), and in the third its `collapse` (see collapse.js); its
- * range is how far off it lets the player be before it drifts after them.
+ * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying,
+ * seconds between its shrapnel spits (`spew`), between each saw's blades (`blade`) and between its jaws' slams (`slam`,
+ * Infinity: shut, until its third); its range is how far off it closes to. The maelstrom's: seconds between its well's
+ * surges (its `period`, see wells.js) and between the debris it flings (`fling`, see debris.js), and in the third its
+ * `collapse` (see collapse.js); its range is how far off it lets the player be before it drifts after them.
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
@@ -70,9 +71,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380, shatters: true }),
   ]),
   ironmaw: Object.freeze([
-    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, fire: 1, range: 380 }),
-    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, fire: 0.7, range: 380 }),
-    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, fire: 0.5, range: 300 }),
+    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 5, blade: 7, slam: Infinity, fire: 1, range: 380 }),
+    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, spew: 4, blade: 6, slam: Infinity, fire: 0.7, range: 380 }),
+    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, spew: 3.5, blade: 5, slam: 6, fire: 0.5, range: 300 }),
   ]),
   ovarch: Object.freeze([
     Object.freeze({ at: 1, brood: 12, clutch: Infinity, spray: Infinity, lob: 4, fire: 1, range: 260 }),
@@ -85,7 +86,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
   ]),
 });
-const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, clamp: 0.4, reflector: 0.05 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, saw: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -129,6 +130,9 @@ export function hullOf(plan) {
 export function hullPoint(ship, local, out) {
   return out.copy(local).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 }
+
+/** A ship's maw (its plan's `maw`: where an intake pulls to, a spit leaves and jaws close) in the world, or its middle without one (into `out`). */
+export const mawOf = (ship, out) => (ship.plan.maw ? hullPoint(ship, out.fromArray(ship.plan.maw), out) : out.copy(ship.flight.position));
 
 /** A ship's beam emitter (its plan's `emitter`: a dreadnought's, a prism's) in the world (into `out`). */
 export const emitterOf = (ship, out) => hullPoint(ship, out.fromArray(ship.plan.emitter), out);
@@ -199,18 +203,19 @@ export function boxContact(ship, box, p, normal) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'node', 'ring', 'saw', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
- * a ring's (its axis), a pylon's, a plate's, a gland's, a clamp's or a reflector's top (+Y), or a hangar bay's, a vent's or a battery's face
+ * a ring's, a saw's or a gear's (its axis), a pylon's, a plate's, a gland's, a clamp's or a reflector's top (+Y), or a hangar bay's, a vent's or a battery's face
  * (-Z), to face along the normal. A node rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
- * (`coil`) lies `dist` back along the host's trail. A ring is turned `spin` about its axis past its rest, and the
- * world turns it on by its host's phase in the way of `turn` (1 or -1; 0 holds it). A turret fires at a player
+ * (`coil`) lies `dist` back along the host's trail. A ring or a saw is turned `spin` about its axis past its rest, and
+ * the world turns it on in the way of `turn` (1 or -1; 0 holds it): a ring by its host's phase, a saw by its own. A turret fires at a player
  * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull). An ovarch's
  * gland lies `under` its plate (the plate's ship): covered while the plate stands (see the world). A capacitor bank
  * lights in its `order` (see charge.js). A part on a mount that can `detach` rides it until its host launches it;
- * then it is `free`, no longer pinned, and flies (see the world's launchPart). A shard a boss shatters into (see
+ * then it is `free`, no longer pinned, and flies (see the world's launchPart). A gear `drives` a part (its ship) or an
+ * act of its host's (its name), which it jams when a hit would break it (see the world's jamGear, and jammed). A shard a boss shatters into (see
  * shatter.js) has a mount of its host alone, free from its start.
  */
 /**
@@ -228,10 +233,13 @@ export const bodily = (boss) => !boss.split;
 /** The most parts a boss flies free at once: the Ironmaw's three sockets (see the world's launchPart). */
 export const MOST_FREE_PARTS = 3;
 
-export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false }) {
+/** Whether `host`'s act `act` is held: a gear of its that drives it is jammed (see the world's jamGear). */
+export const jammed = (host, act) => host.parts.some((p) => p.alive && p.jam > 0 && p.mount.drives === act);
+
+export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false }) {
   const n = new Vector3(...normal);
   return {
-    host, kind, on, under, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false,
+    host, kind, on, under, drives, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false,
     rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n),
     up: new Vector3(), // the normal in the world, set by pin
   };
@@ -312,6 +320,23 @@ export function shipHit(ship, p0, p1, pad, scale) {
     if (t !== null && (best === null || t < best)) best = t;
   }
   return best;
+}
+
+/**
+ * The way out of a ship at `p`, in the world, into `out`: through its nearest hull box (see boxContact), or straight
+ * out from its centre when it is one sphere.
+ */
+export function awayFrom(ship, p, out) {
+  if (!ship.hull) return out.copy(p).sub(ship.flight.position).normalize();
+  let best = Infinity;
+  for (const box of ship.hull.boxes) {
+    const gap = boxContact(ship, box, p, _sa);
+    if (gap < best) {
+      best = gap;
+      out.copy(_sa);
+    }
+  }
+  return out;
 }
 
 /** How far `p` is outside the ship (negative inside): from its hull boxes, or its bounding radius times `scale`. */
