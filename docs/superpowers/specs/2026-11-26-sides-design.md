@@ -497,14 +497,14 @@ own module (`src/sim/abilities.js`); the world applies it in `world.js` `stepAbi
   mortar strike, tractor clamp: `ATTACKS`) break a running cloak as they start; phase blink, beam surge (whose shots
   break it anyway) and armour surge do not.
 - **The rules, one line each** (numbers level 1 to level 5):
-  - **Arc burst** (Compact, rank 1; energy): an instant ring of 60–110 damage about the ship out to 180–240, falling
+  - **Arc burst** (Compact, rank 1; energy): an instant ring of 50–90 damage about the ship out to 180–240, falling
     off as a blast does (full at the middle, half at the edge), on every enemy in it not behind a dome, and on the
-    structures, satellites and debris it reaches. Cooldown 20–14 s.
+    structures, satellites and debris it reaches. Cooldown 32–28 s.
   - **Phase blink** (Compact, rank 1): an instant jump of 200–300 along the nose, keeping speed and heading, cut
     short in steps of 10 (`BLINK_STEP`) until it lands 1.5 radii (`BLINK_CLEAR`) clear of rock, hulk and prop, above the
-    ground and inside the arena; then 0.4–0.5 s out of phase, when no hit, crash or drain lands. Cooldown 18–14 s.
-  - **Beam surge** (Compact, rank 2): for 3–4 s each of your energy shots pierces one more ship. Kinetic shots are
-    unchanged. Cooldown 36–30 s.
+    ground and inside the arena; then 0.2–0.25 s out of phase, when no hit, crash or drain lands. Cooldown 22–19 s.
+  - **Beam surge** (Compact, rank 2): for 2–2.5 s each of your energy shots pierces one more ship. Kinetic shots are
+    unchanged. Cooldown 60–55 s.
   - **Tractor clamp** (Hegemony, rank 1): takes your target within 450–650 and reels it in over about 0.6 s to hang
     14 (`CLAMP_GAP`) before your nose beyond both hulls, moving with you, stunned (it cannot fire or turn) for 3–5 s.
     It refuses, costing nothing, with no target, a target out of reach, anything big (a boss, its parts, an
@@ -533,13 +533,17 @@ own module (`src/sim/abilities.js`); the world applies it in `world.js` `stepAbi
   ship of the field's average size for its hold; beam surge adds a pierced ship 30% of the time (`PIERCE_FINDS`); a
   strike's shells each catch half a ship (`STRIKE_CATCHES`); an arc burst catches 0.75 of one (`ARC_CATCHES`).
   - **Every band holds with each fitted**, each side against its rival (sector 12, maxed; attrition, kill time,
-    gunned): arc burst 1.223×, 1.812×, 0.916×; phase blink 1.217×, 1.868×, 0.905×; beam surge 1.218×, 1.804×, 0.905×;
-    tractor clamp 1.333×, 1.722×, 0.991×; armour surge 1.328×, 1.722×, 0.987×; mortar strike 1.323×, 1.656×, 0.993×.
+    gunned): arc burst 1.213×, 1.845×, 0.904×; phase blink 1.212×, 1.868×, 0.901×; beam surge 1.213×, 1.844×, 0.901×;
+    tractor clamp 1.326×, 1.722×, 0.986×; armour surge 1.322×, 1.722×, 0.982×; mortar strike 1.316×, 1.656×, 0.988×.
   - **Rung against rung, within 5%**, measured against the rogue reference as the gear is (what a maxed Wayfarer
-    gains in sector 12 at level 5): rung 1 arc burst ×1.031, tractor clamp ×1.032; rung 2 phase blink ×1.036, armour
-    surge ×1.036; rung 3 beam surge ×1.035, mortar strike ×1.041.
-  - **What binds:** the gunned floor (0.9×, the owner's). A Compact flying against the Hegemony sits at 0.937× with no
-    ability, so nothing the Compact fits may be worth more than about 4% on the average, and the ladders are held level
-    with it. The numbers are tuned to it, no band loosened: the timed abilities are short and strong with long
-    cooldowns, so they are felt when used. The curve has never modelled the modules (cloak, repair, overdrive, drone,
+    gains in sector 12 at level 5): rung 1 arc burst ×1.013, tractor clamp ×1.032; rung 2 phase blink ×1.013, armour
+    surge ×1.036; rung 3 beam surge ×1.013, mortar strike ×1.041. Each pair is within 5% of the other as a ratio
+    of attrition (the gear's and the refits' measure), but the Hegemony's gains are about two and a half times the
+    Compact's: see "What binds".
+  - **What binds:** the gunned floor (0.9×, the owner's). A Compact flying against the Hegemony sat at 0.937× with
+    no ability when this was built, and at 0.913× once rebased onto creature PR 7 (#153) and fleet battles PR 2 (#154),
+    so nothing the Compact fits may be worth more than about 1.4% on the average. The Compact's three are tuned to it,
+    no band loosened: short, sharp effects on long cooldowns (beam surge 2–2.5 s on 60–55 s), so they are felt when
+    used but rarely. The Hegemony's, with room under the floor (1.017× with none), are tuned to about 3.5%, within
+    the parity test's 5% but worth more than the Compact's: the owner's call (see the backlog). The curve has never modelled the modules (cloak, repair, overdrive, drone,
     flares), so the abilities are held to a standard the modules are not: see the backlog.

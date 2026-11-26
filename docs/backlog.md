@@ -566,10 +566,13 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **Owner's decision: the abilities are held to a stricter standard than the modules.** The curve has never modelled
   the modules (cloak, repair, overdrive, drone, flares), but it does model each ability, and the gunned floor (0.9×)
-  binds: a Compact against the Hegemony sits at 0.937× with none, so each ability is worth about 3.5% on the average
-  (short, strong runs on long cooldowns: armour surge 2–3 s on 40–36 s, beam surge 3–4 s on 36–30 s). If they feel
-  thin on the bench, either model the modules too and loosen the floor for both, or let the abilities break it by a
-  named margin; the numbers are in `arsenal.js`.
+  binds: a Compact against the Hegemony sits at 0.913× with none (0.937× before #153 and #154 landed), so each
+  Compact ability is worth about 1.3% on the average (beam surge 2–2.5 s on 60–55 s, a blink's window 0.2–0.25 s,
+  an arc burst every 32–28 s), while the Hegemony's, with room under the floor, are worth about 3.5% (armour surge
+  2–3 s on 40–36 s). The rungs pass the 5% parity test as ratios of attrition, but in gains the Hegemony's are about
+  two and a half times the Compact's. Owner to choose: lower the floor for the Compact's abilities by a named margin
+  (and raise them to the Hegemony's), model the modules too and loosen the floor for both, or bring the Hegemony's
+  down to the Compact's. The numbers are in `arsenal.js`.
 - **Not checked in a browser.** The abilities' feel, looks and sounds (the clamp's beam, a blink's flashes, the arc
   burst's ring, a strike's ripple and shells) are tested in the sim and in the view's pure parts only. Owner to try
   them on the bench build: fly for a side until rank 1 (10 standing), buy its rank-1 abilities in the Shop,
