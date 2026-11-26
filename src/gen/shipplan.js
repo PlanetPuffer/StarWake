@@ -1307,7 +1307,7 @@ function mimicDesign(r) {
   return { design: boulder ? 'boulder' : 'split', parts, engines: [], guns: [] };
 }
 
-const UP_ = [Math.PI / 2, 0, 0], DOWN_ = [-Math.PI / 2, 0, 0]; // a cone (or a cylinder) turned to point up, or down
+const DOWNRIGHT = [-Math.PI / 2, 0, 0]; // a cone turned to point down (UPRIGHT points it up)
 
 /** The turn that points a cone (its tip along -Z) along `d`. */
 const pointing = ([x, y, z]) => [Math.atan2(y, -z), -Math.asin(x / Math.hypot(x, y, z)), 0];
@@ -1322,10 +1322,10 @@ const skin = ([a, b, c], x, z) => b * Math.sqrt(Math.max(0, 1 - (x / a) ** 2 - (
 function maw(parts, upper, lower) {
   for (const [jaw, down] of [[upper, true], [lower, false]]) {
     const [w, h, l] = jaw.size, [, y, z] = jaw.pos, base = z + l / 2;
-    for (const k of [0.25, 0.45]) {
+    for (const k of [0.38, 0.58]) { // clear of its skull
       const at = base - k * l, hw = (w / 2) * (1 - k), hh = (h / 2) * (1 - k);
       for (const x of [hw * 0.75, hw * 0.35]) {
-        parts.push(part('tooth', 'cone', [0.08, 0.08, 0.22], [x, down ? y - hh * 0.8 - 0.06 : y + hh * 0.8 + 0.06, at], { rot: down ? DOWN_ : UP_, mirror: true }));
+        parts.push(part('tooth', 'cone', [0.08, 0.08, 0.22], [x, down ? y - hh * 0.8 - 0.06 : y + hh * 0.8 + 0.06, at], { rot: down ? DOWNRIGHT : UPRIGHT, mirror: true }));
       }
     }
     parts.push(part('jawplate', 'sphere', [0.06, h * 0.45, l * 0.55], [w * 0.35 + 0.02, y, base - l * 0.3], { rot: [0, Math.atan2(w / 2, l), 0], mirror: true, material: 'dark' }));
@@ -1343,43 +1343,43 @@ function maw(parts, upper, lower) {
 function leviathanDesign(r) {
   const parts = [];
   const serpent = r.chance(0.5);
-  const up = [Math.PI / 2, 0, 0], back = [0, Math.PI, 0];
+  const back = [0, Math.PI, 0];
   if (serpent) {
-    const head = [0.9, 0.75, 1.3];
-    parts.push(part('hull', 'sphere', [1.8, 1.5, 2.6], [0, 0, 0]));
+    const hull = part('hull', 'sphere', [1.8, 1.5, 2.6], [0, 0, 0]), head = hull.size.map((v) => v / 2);
+    parts.push(hull);
     const upper = part('jaw', 'cone', [1.1, 0.45, 1.4], [0, 0.25, -1.6], { material: 'accent' });
     const lower = part('jaw', 'cone', [1.0, 0.4, 1.3], [0, -0.35, -1.5], { material: 'accent' });
     parts.push(upper, lower);
     parts.push(spot(0.6, [0, -0.05, -1.25]));
     parts.push(spot(0.3, [0.55, 0.45, -0.7], { mirror: true }));
     parts.push(part('horn', 'cone', [0.25, 0.25, 1.2], [0.5, 0.55, 0.9], { rot: back, mirror: true, material: 'accent' }));
-    for (const z of [-0.3, 0.3]) parts.push(part('crest', 'cone', [0.3, 0.3, 0.7], [0, 0.85, z], { rot: up, material: 'accent' }));
+    for (const z of [-0.3, 0.3]) parts.push(part('crest', 'cone', [0.3, 0.3, 0.7], [0, 0.85, z], { rot: UPRIGHT, material: 'accent' }));
 
     maw(parts, upper, lower);
     parts.push(spot(0.35, [0, -0.05, -1.65])); // the maw's glow, deep between its jaws
     parts.push(part('nostril', 'sphere', [0.08, 0.05, 0.1], [0.08, 0.3, -1.95], { mirror: true, material: 'dark' }));
     parts.push(spot(0.1, [0.22, -0.53, -1.0], { mirror: true })); // lights under its chin
-    parts.push(part('brow', 'sphere', [0.42, 0.12, 0.5], [0.52, 0.62, -0.74], { rot: [0, 0, -0.35], mirror: true, material: 'dark' }));
-    for (const z of [-0.75, 0.8, 1.1]) parts.push(part('ridge', 'cone', [0.14, 0.14, 0.4], [0, skin(head, 0, z) + 0.12, z], { rot: up, material: 'accent' }));
+    parts.push(part('brow', 'sphere', [0.42, 0.12, 0.5], [0.52, 0.52, -0.74], { rot: [0, 0, -0.35], mirror: true, material: 'dark' }));
+    for (const z of [-0.75, 0.8, 1.1]) parts.push(part('ridge', 'cone', [0.14, 0.14, 0.4], [0, skin(head, 0, z) + 0.12, z], { rot: UPRIGHT, material: 'accent' }));
     for (const z of [-0.35, 0.15, 0.65]) parts.push(part('scute', 'sphere', [0.42, 0.1, 0.4], [0.45, skin(head, 0.45, z) - 0.02, z], { rot: [0, 0, -0.5], mirror: true, material: 'accent' }));
     parts.push(part('frill', 'cone', [0.05, 0.5, 0.9], [0.62, 0.15, 0.95], { rot: back, mirror: true, material: 'accent' }));
     parts.push(part('frill', 'cone', [0.05, 0.32, 0.6], [0.55, -0.3, 0.9], { rot: back, mirror: true, material: 'accent' }));
     for (const z of [0.2, 0.42, 0.64]) parts.push(part('gill', 'sphere', [0.05, 0.3, 0.06], [head[0] * Math.sqrt(1 - (z / head[2]) ** 2) - 0.03, -0.1, z], { mirror: true, material: 'glow' }));
   } else {
-    const head = [0.8, 0.8, 1.1];
-    parts.push(part('hull', 'sphere', [1.6, 1.6, 2.2], [0, 0, 0]));
+    const hull = part('hull', 'sphere', [1.6, 1.6, 2.2], [0, 0, 0]), head = hull.size.map((v) => v / 2);
+    parts.push(hull);
     const upper = part('jaw', 'cone', [1.0, 0.4, 1.2], [0, 0.2, -1.4], { material: 'accent' });
     const lower = part('jaw', 'cone', [0.9, 0.35, 1.1], [0, -0.3, -1.3], { material: 'accent' });
     parts.push(upper, lower);
     parts.push(spot(0.5, [0, -0.05, -1.05]));
     parts.push(spot(0.22, [0.5, 0.4, -0.6], { mirror: true }), spot(0.22, [0.62, 0.2, -0.3], { mirror: true }));
     parts.push(part('frill', 'ring', [1.7, 1.7, 0.25], [0, 0, 0.4], { material: 'accent' }));
-    parts.push(part('spine', 'cone', [0.3, 0.3, 1.0], [0, 0.95, 0.2], { rot: up, material: 'accent' }));
+    parts.push(part('spine', 'cone', [0.3, 0.3, 1.0], [0, 0.95, 0.2], { rot: UPRIGHT, material: 'accent' }));
 
     maw(parts, upper, lower);
     parts.push(spot(0.3, [0, -0.06, -1.4])); // the maw's glow, deep between its jaws
     parts.push(part('brow', 'sphere', [0.34, 0.1, 0.4], [0.47, 0.56, -0.62], { rot: [0, 0, -0.4], mirror: true, material: 'dark' }));
-    for (const z of [0.7, 0.95]) parts.push(part('ridge', 'cone', [0.16, 0.16, 0.4], [0, skin(head, 0, z) + 0.14, z], { rot: up, material: 'accent' }));
+    for (const z of [0.7, 0.95]) parts.push(part('ridge', 'cone', [0.16, 0.16, 0.4], [0, skin(head, 0, z) + 0.14, z], { rot: UPRIGHT, material: 'accent' }));
     for (const z of [-0.4, -0.1, 0.15]) parts.push(part('scute', 'sphere', [0.38, 0.1, 0.3], [0.4, skin(head, 0.4, z) - 0.02, z], { rot: [0, 0, -0.5], mirror: true, material: 'accent' }));
     // Spines fanned out and back round its frill: one up, one down, and five down each side.
     for (const deg of [90, -90, 0, 35, 70, -35, -70]) {
@@ -1395,35 +1395,34 @@ function leviathanDesign(r) {
   return { design: serpent ? 'serpent' : 'eel', parts, engines: [], guns: [], body, nodes: [2, 5, 8, 11] };
 }
 
-const SEGMENT = [1, 0.9]; // a body segment's half-width and half-height
-
 /**
- * One of a leviathan's body segments, its length along Z: ridged (fins out to each side, a row of lights along
- * each flank) or banded (a studded ring of armour round it, lights along its belly). Both are armoured in scutes,
- * three rows down each flank, and lit along the belly. Its back is clear for a node.
+ * One of a leviathan's body segments, its length along Z: ridged (fins out to each side, a row of lights along each
+ * flank, scutes in three rows down each flank) or banded (a ring of armour round it, studded and lit down its sides,
+ * lights along its belly). Both are lit along the belly, and their detail sits inside their skin's old reach, so a
+ * segment fills its radius as it did. Its back is clear for a node.
  */
 function coilDesign(r) {
-  const parts = [part('hull', 'sphere', [2, 1.8, 2], [0, 0, 0])];
+  const hull = part('hull', 'sphere', [2, 1.8, 2], [0, 0, 0]), [a, b, c] = hull.size.map((v) => v / 2);
+  const parts = [hull];
   const ridged = r.chance(0.5);
   if (ridged) {
     parts.push(part('fin', 'cone', [0.25, 0.25, 0.4], [0.95, 0, 0.2], { rot: [0, Math.PI / 2, 0], mirror: true, material: 'accent' }));
     parts.push(spot(0.16, [0.85, -0.35, -0.3], { mirror: true }), spot(0.16, [0.85, -0.35, 0.3], { mirror: true }));
-  } else {
-    parts.push(part('band', 'ring', [2.05, 1.85, 0.3], [0, 0, 0], { material: 'accent' }));
-    parts.push(spot(0.2, [0, -0.85, -0.4]), spot(0.2, [0, -0.85, 0.4]));
-    for (const deg of [65, 115]) {
-      const t = (deg * Math.PI) / 180;
-      parts.push(part('stud', 'sphere', [0.12, 0.12, 0.12], [Math.sin(t), Math.cos(t) * 0.92, 0], { mirror: true, material: 'dark' }));
+    // Scutes: overlapping plates in three rows down each flank (none on its back), laid on its skin.
+    for (const deg of [65, 90, 115]) for (const z of [-0.45, 0.45]) {
+      const t = deg * DEG, w = Math.sqrt(1 - (z / c) ** 2), n = Math.atan2(Math.cos(t) / b, Math.sin(t) / a);
+      const pos = [Math.sin(t) * a * w - Math.cos(n) * 0.02, Math.cos(t) * b * w - Math.sin(n) * 0.02, z];
+      parts.push(part('scute', 'sphere', [0.1, 0.34, 0.32], pos, { rot: [0, 0, n], mirror: true, material: 'accent' }));
     }
+  } else {
+    const band = part('band', 'ring', [2.05, 1.85, 0.3], [0, 0, 0], { material: 'accent' }), [bx, by] = band.size.map((v) => v / 2 * 0.98);
+    parts.push(band, spot(0.2, [0, -0.85, -0.4]), spot(0.2, [0, -0.85, 0.4]));
+    const onBand = (deg) => [Math.sin(deg * DEG) * bx * 0.9, Math.cos(deg * DEG) * by * 0.9, 0];
+    for (const deg of [65, 115]) parts.push(part('stud', 'sphere', [0.1, 0.1, 0.1], onBand(deg), { mirror: true, material: 'dark' }));
+    for (const deg of [140, 165]) parts.push(spot(0.1, onBand(deg), { mirror: true }));
+    parts.push(spot(0.1, onBand(180)));
   }
-  // Scutes: overlapping plates in three rows down each flank (none on its back), laid on its skin.
-  const [a, b] = SEGMENT;
-  for (const deg of [65, 90, 115]) for (const z of [-0.45, 0.45]) {
-    const t = (deg * Math.PI) / 180, c = Math.sqrt(1 - z * z), n = Math.atan2(Math.cos(t) / b, Math.sin(t) / a);
-    const pos = [Math.sin(t) * a * c - Math.cos(n) * 0.02, Math.cos(t) * b * c - Math.sin(n) * 0.02, z];
-    parts.push(part('scute', 'sphere', [0.1, 0.34, 0.32], pos, { rot: [0, 0, n], mirror: true, material: 'accent' }));
-  }
-  for (const z of [-0.3, 0.3]) parts.push(spot(0.12, [0.3, -b * Math.sqrt(1 - 0.09 - z * z) + 0.02, z], { mirror: true })); // its belly's lights
+  for (const z of [-0.3, 0.3]) parts.push(spot(0.12, [0.3, -b * Math.sqrt(1 - (0.3 / a) ** 2 - (z / c) ** 2) + 0.02, z], { mirror: true })); // its belly's lights
   return { design: ridged ? 'ridged' : 'banded', parts, engines: [], guns: [] };
 }
 
@@ -1440,12 +1439,12 @@ function nodeDesign(r) {
     for (let k = 0; k < 6; k++) {
       const a = (k * Math.PI) / 3, v = a + Math.PI / 6;
       parts.push(part('petal', 'sphere', [0.34, 0.08, 0.22], [0.5 * Math.cos(a), -0.22, 0.5 * Math.sin(a)], { rot: [0, -a, 0.35], material: 'accent' }));
-      parts.push(part('vein', 'cylinder', [0.04, 0.04, 0.3], [0.49 * Math.cos(v), -0.12, 0.49 * Math.sin(v)], { rot: UP_, material: 'glow' }));
+      parts.push(part('vein', 'cylinder', [0.04, 0.04, 0.3], [0.49 * Math.cos(v), -0.12, 0.49 * Math.sin(v)], { rot: UPRIGHT, material: 'glow' }));
     }
     parts.push(part('root', 'sphere', [0.9, 0.28, 0.9], [0, -0.4, 0], { material: 'accent' }));
   } else {
     parts.push(spot(0.2, [0.26, -0.18, 0.26], { mirror: true }), spot(0.2, [0.26, -0.18, -0.26], { mirror: true })); // against its middle light
-    for (const [x, z, mirror] of [[0.45, 0, true], [0, 0.45, false], [0, -0.45, false]]) parts.push(part('stalk', 'cylinder', [0.06, 0.06, 0.25], [x, -0.3, z], { rot: UP_, mirror, material: 'dark' }));
+    for (const [x, z, mirror] of [[0.45, 0, true], [0, 0.45, false], [0, -0.45, false]]) parts.push(part('stalk', 'cylinder', [0.06, 0.06, 0.25], [x, -0.3, z], { rot: UPRIGHT, mirror, material: 'dark' }));
     parts.push(part('root', 'sphere', [0.75, 0.24, 0.75], [0, -0.3, 0], { material: 'accent' }));
   }
   return { design: bulb ? 'bulb' : 'cluster', parts, engines: [], guns: [] };

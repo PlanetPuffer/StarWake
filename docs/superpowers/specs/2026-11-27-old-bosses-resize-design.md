@@ -190,7 +190,7 @@ and positions.
 | Head, serpent | 9–10 → **13.5–15** | 8 → **33** |
 | Head, eel | | 8 → **36** |
 | Body segment, ridged | 2.7–6 → **4–9** (0.6 to 0.3 of the head) | 4 → **12** |
-| Body segment, banded | | 4 → **14** |
+| Body segment, banded | | 4 → **11** |
 | Node, bulb | 1.8–2.2 → **2.7–3.3** | 2 → **15** |
 | Node, cluster | | 4 → **10** |
 
@@ -198,9 +198,10 @@ The head's detail sits inside its jaws' reach, so its skull grows exactly with i
 draws, so every look keeps its design and the draw after it (pinned). A creature is drawn round (the creatures' shape
 rule), so the new parts are spheres, cones and cylinders: the serpent's brows, scutes, ridge, swept fins and glowing gills;
 the eel's fan of frill spines, barbels and lit flank line; both jaws toothed and scaled, with the maw's glow running
-deeper. A segment's scutes run in three rows down each flank and never on its back (a node rides there; pinned at 55°
-from the top). A banded segment's scutes now set its reach, as a ridged one's fins do, so it is drawn about 0.87 of its
-radius (from 0.96), the same thickness as a ridged one.
+deeper; the teeth stand clear of the skull (pinned). A ridged segment's scutes run in three rows down each flank and a
+banded one's ring is studded and lit down its sides; neither has detail on its back (a node rides there; pinned at 55°
+from the top). Each segment's detail sits inside its skin's old reach, so it fills its radius as before (pinned): scutes
+on a banded segment would have set its reach and drawn it at 0.87 of its radius, from 0.96, so it has none.
 
 **Distances:** `WEAVE_WIDTH` 90, `JAWS_GAP` 4.5, `CLOUD_STEP` 30 and the wake's puff 13.5 as designed. The cloud's puffs
 each carry their own radius: the wake lays `WAKE_PUFF` (13.5), an ovarch's lob `LOB_PUFF` (9, as before). One change from
@@ -209,8 +210,9 @@ the design:
 - **The coil's radius 70 → 75, not 105.** The design's own rule is that a distance from the boss's centre standing for a
   gap to its hull grows by the hull's growth: the head grows about 4.75, so the coil keeps its gap at 75. At 105 a ring
   takes longer than the coil's cooldown to go round at the leviathan's boost (120), so it charged before it had coiled
-  round the player once. At 75 it holds about 90 out round a still player (from 85), and the wake's inner edge still
-  lies about 61 from them, as it did.
+  round the player once. At 75 it holds about 90 out round a still player (from 85), and a puff laid on that ring
+  reaches to about 76 from them (76 before). The harness agrees: at 105 the follower's band fails (26.8 hull a minute to
+  the cloud, against at least 30) and the coil's body and cloud fall back to 0.3 hull a minute.
 
 **Harness (sector 3, a minute a phase, six seeds), before → after:**
 
@@ -221,5 +223,7 @@ the design:
 | Ace, hull a minute (phases 1, 2, 3) | 0.0, 0.0, 1.1 | 0.0, 0.0, 1.1 | at most 10 |
 | Body and cloud, phase 2 → phase 3 | 0.1 → 0.3 | 0.1 → 5.5 | phase 3 at least phase 2 |
 
-The follower takes less from the cloud (fewer puffs along its path, each bigger), inside its band. The ovarch's harness
+The follower takes less from the cloud (fewer puffs along its path, each bigger), inside its band. In phase 3 the
+strafer circles at the coil's range, where the coil's bigger puffs now reach its ring: the coil bites, as its band
+asks. The ovarch's harness
 is unchanged: its puffs are what they were.

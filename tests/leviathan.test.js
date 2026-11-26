@@ -75,6 +75,11 @@ test("a leviathan's head has real anatomy: brows over its eyes, teeth in both ja
     const was = p.design === 'serpent' ? 2.6 / (Math.hypot(0.25, 1.6) + 0.7) : 2.2 / (Math.hypot(0.2, 1.4) + 0.6); // its hull over its upper jaw's reach
     assert.ok(Math.abs(hull.size[2] / p.radius - was) < 1e-9, `${at}: its skull fills its radius as before (no detail past its jaws)`);
     assert.ok(kinds(p, 'brow') >= 2 && kinds(p, 'tooth') >= 16 && kinds(p, 'jawplate') >= 4, `${at}: brows, teeth, jaw plates`);
+    const [a, b, c] = hull.size.map((v) => v / 2);
+    for (const t of p.parts.filter((x) => x.kind === 'tooth')) {
+      const [x, y, z] = t.pos;
+      assert.ok((x / a) ** 2 + (y / b) ** 2 + (z / c) ** 2 > 1, `${at}: a tooth at ${t.pos.map((v) => v.toFixed(1))} is buried in its skull`);
+    }
     assert.ok(kinds(p, 'scute') >= 6 && kinds(p, 'ridge') >= 2, `${at}: scutes and a ridge`);
     if (p.design === 'serpent') assert.ok(kinds(p, 'frill') >= 4 && kinds(p, 'gill') >= 6, `${at}: fins swept back from its neck, gill slits`);
     else assert.ok(kinds(p, 'frillspine') >= 12 && kinds(p, 'barbel') >= 4, `${at}: a fan of spines round its frill, barbels at its jaws`);
@@ -82,14 +87,19 @@ test("a leviathan's head has real anatomy: brows over its eyes, teeth in both ja
   assert.deepEqual([...designs].sort(), ['eel', 'serpent']);
 });
 
-test("a body segment is armoured in scutes down its flanks, lit along its belly, and keeps its back clear for a node", () => {
+test("a body segment is detailed (a ridged one in scutes down its flanks, a banded one's ring studded and lit), lit along its belly, and keeps its back clear for a node", () => {
   const designs = new Set();
   for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), 'coil', 6), at = `seed ${seed} (${p.design})`;
     designs.add(p.design);
-    assert.ok(p.parts.length >= 12, `${at}: ${p.parts.length} parts (4 before its detail)`);
-    assert.ok(kinds(p, 'scute') >= 12, `${at}: scutes down both flanks`);
+    assert.ok(p.parts.length >= 10, `${at}: ${p.parts.length} parts (4 before its detail)`);
+    if (p.design === 'ridged') assert.ok(kinds(p, 'scute') >= 12, `${at}: scutes down both flanks`);
+    else assert.ok(kinds(p, 'stud') >= 4 && p.parts.filter((x) => x.kind === 'core').reduce((n, x) => n + (x.mirror ? 2 : 1), 0) >= 9, `${at}: its ring studded and lit`);
     assert.ok(p.parts.filter((x) => x.kind === 'core' && x.pos[1] < 0).length >= 3, `${at}: lights along its belly`);
+    // Its detail sits inside its old reach, so its skin fills its radius as before: a ridged one's fins, a banded one's ring and belly lights.
+    const hull = p.parts.find((x) => x.kind === 'hull');
+    const was = p.design === 'ridged' ? 2 / (Math.hypot(0.95, 0.2) + 0.2) : 2 / (Math.hypot(0.85, 0.4) + 0.1);
+    assert.ok(Math.abs(hull.size[0] / p.radius - was) < 1e-9, `${at}: its skin ${(hull.size[0] / p.radius).toFixed(3)} of its radius across, not ${was.toFixed(3)}`);
     for (const x of p.parts) {
       if (x.kind === 'hull' || x.kind === 'band') continue; // its skin, and a banded one's ring round it
       const [px, py, pz] = x.pos, off = Math.acos(Math.max(-1, Math.min(1, py / Math.hypot(px, py, pz))));
