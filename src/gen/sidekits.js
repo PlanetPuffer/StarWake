@@ -136,7 +136,7 @@ function rogueKit(r) {
 }
 
 function scavenged(parts, hull, r, bounty) {
-  const [, y, z] = hull.pos, [W, H, L] = hull.size, top = y + H / 2;
+  const [, y, z] = hull.pos, [, H, L] = hull.size, top = y + H / 2;
   for (let k = 0; k < bounty; k++) {
     const at = z - L * (0.22 - 0.09 * k), [hw, hh] = halfAt(hull, at), t = Math.min(hw, hh) * 0.2;
     parts.push(part('stripe', 'ring', [2 * hw + t, 2 * hh + t, t], [0, y, at], { material: 'mark' }));
@@ -147,12 +147,40 @@ function scavenged(parts, hull, r, bounty) {
   }
   const side = r.chance(0.5) ? 1 : -1, wing = parts.find((x) => x.kind === 'wing' && x.shape === 'plate');
   if (wing) parts.push(replacedPanel(wing, side));
-  else {
-    const px = side * W * 0.22, pz = z + L * 0.1;
-    parts.push(part('patch', 'box', [W * 0.3, 0.04, L * 0.2], [px, topAt(hull, px, pz) + 0.01, pz], { material: 'patch' }));
+  else parts.push(deckPanel(parts, hull, side));
+  parts.push(boltedPlate(parts, hull, -side));
+}
+
+/** Whether two parts' boxes, as laid out (unrotated, a mirrored part on both sides), intersect. */
+function touches(a, b) {
+  const hit = (x) => [0, 1, 2].every((k) => Math.abs(a.pos[k] - (k ? b.pos[k] : x)) < (a.size[k] + b.size[k]) / 2);
+  return hit(b.pos[0]) || (b.mirror && hit(-b.pos[0]));
+}
+
+/**
+ * A plate of graphite bolted to the hull's flank on `side`: at the foremost station along the flank that nothing
+ * else covers (its bounty rings, a prong's root, armour), else a third of the way back from its nose.
+ */
+function boltedPlate(parts, hull, side) {
+  const [, y, z] = hull.pos, [, H, L] = hull.size;
+  const at = (pz) => part('patch', 'chamfer', [0.05, H * 0.55, L * 0.16], [side * (halfAt(hull, pz)[0] + 0.01), y, pz], { material: 'scrap' });
+  for (let k = -8; k <= 8; k++) {
+    const plate = at(z + L * 0.05 * k);
+    if (!parts.some((x) => x !== hull && touches(plate, x))) return plate;
   }
-  const pz = z - L * 0.3;
-  parts.push(part('patch', 'chamfer', [0.05, H * 0.55, L * 0.18], [-side * (halfAt(hull, pz)[0] + 0.01), y, pz], { material: 'scrap' }));
+  return at(z - L * 0.3);
+}
+
+/**
+ * A wingless rogue's replaced panel: an ivory plate on the deck on `side`, a fifth of the hull's length long, beside
+ * whatever stands on the deck there (its bridge, its stripe, a shield drone's core) and inside the deck's edge.
+ */
+function deckPanel(parts, hull, side) {
+  const [, y, z] = hull.pos, [, H, L] = hull.size, top = y + H / 2, pz = z + L * 0.1, l = L * 0.2;
+  const onDeck = (x) => x !== hull && Math.abs(x.pos[2] - pz) < (x.size[2] + l) / 2 && Math.abs(x.pos[1] - top) <= x.size[1] / 2 + 0.05;
+  const inner = Math.max(0, ...parts.filter(onDeck).map((x) => Math.abs(x.pos[0]) + x.size[0] / 2)) + 0.04;
+  const outer = Math.min(halfAt(hull, pz - l / 2)[0], halfAt(hull, pz + l / 2)[0]) * 0.92, px = side * (inner + outer) / 2;
+  return part('patch', 'box', [outer - inner, 0.04, l], [px, topAt(hull, px, pz) + 0.01, pz], { material: 'patch' });
 }
 
 /**
@@ -164,7 +192,7 @@ function replacedPanel(wing, side) {
   const [cx, y, cz] = wing.pos, [p0, p1, p2, p3] = wing.outline.map(([x, dz]) => [cx + x, cz + dz]);
   const along = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
   const outline = [along(p0, p1, 0.2), along(p0, p1, 0.7), along(p3, p2, 0.7), along(p3, p2, 0.2)].map(([x, pz]) => [side * x, pz]);
-  return plate('patch', side > 0 ? outline : outline.reverse(), wing.size[1] * 1.15, y, { material: 'patch' });
+  return plate('patch', side > 0 ? outline : outline.reverse(), wing.size[1] * 1.3, y, { material: 'patch' });
 }
 
 // ---------- the frames: each role as a side builds it ----------

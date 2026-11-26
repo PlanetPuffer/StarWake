@@ -105,6 +105,8 @@ test('each side reads in its shape: the Compact ringed and striped, its wings sw
 /** Whether `x` has a twin at -x in `parts` (a gunboat's two domes are listed side by side). */
 const twinned = (x, parts) => parts.some((y) => y !== x && y.kind === x.kind && y.shape === x.shape && Math.abs(y.pos[0] + x.pos[0]) < 1e-9
   && Math.abs(y.pos[1] - x.pos[1]) < 1e-9 && Math.abs(y.pos[2] - x.pos[2]) < 1e-9);
+/** Whether two parts' boxes (unrotated, as laid out) intersect. */
+const overlaps = (a, b) => [0, 1, 2].every((k) => Math.abs(a.pos[k] - b.pos[k]) < (a.size[k] + b.size[k]) / 2);
 const PATCHES = new Set(['patch', 'scrap']); // a rogue's replaced panels and bolted-on plates: paint, not airframe
 const WINGED = ['dart', 'strafer', 'rammer', 'sniper', 'frigate', 'gunboat', 'pulsedrone'];
 
@@ -127,9 +129,18 @@ test('a rogue flies a sound airframe of one kit, symmetrical, its patching in pa
       assert.ok(panel, `${at}: no wing panel`);
       const reach = Math.abs(panel.pos[0]) + panel.size[0] / 2; // nothing hung on the wing (a frigate's pods) hides it
       for (const pod of frame.filter((x) => x.kind === 'pod')) assert.ok(reach < pod.pos[0] - pod.size[0] / 2, `${at}: its wing panel under a pod`);
+      assert.ok(panel.size[1] - wing.size[1] >= wing.size[1] * 0.25, `${at}: its wing panel all but flush with the wing (it would flicker)`);
+    }
+    const [ivory, graphite] = ['patch', 'scrap'].map((m) => p.parts.find((x) => x.material === m));
+    assert.ok(Math.sign(ivory.pos[0]) === -Math.sign(graphite.pos[0]) && ivory.pos[0] !== 0, `${at}: its patches on one side`);
+    for (const x of [ivory, graphite]) for (const y of frame) if (y.kind !== 'hull' && y.kind !== 'wing' && y.shape !== 'plate') {
+      assert.ok(!(overlaps(x, y) || (y.mirror && overlaps(x, { ...y, pos: [-y.pos[0], y.pos[1], y.pos[2]] }))), `${at}: its ${x.material} buried under its ${y.kind}`);
     }
     assert.equal(p.parts.filter((x) => x.material === 'mark' && x.shape === 'ring').length, 1, `${at}: one bounty ring`);
-    assert.ok(p.parts.some((x) => x.kind === 'panel' && x.material === 'accent'), `${at}: no hazard markings`);
+    const hull = frame.find((x) => x.kind === 'hull'), [, , hz] = hull.pos, hl = hull.size[2];
+    for (const k of [0.42, 0.35]) {
+      assert.ok(frame.some((x) => x.kind === 'panel' && x.material === 'accent' && x.pos[0] === 0 && Math.abs(x.pos[2] - (hz - hl * k)) < 1e-9), `${at}: no hazard bar across its nose`);
+    }
     kits.add(hegemonyBuilt);
   }
   assert.equal(kits.size, 2, 'either kit gives the airframe');
