@@ -23,13 +23,17 @@ const model = sectors.map((s) => {
 });
 const at = (s) => model[s - 1];
 
-/** The bands (see the spec, "The bands"), as multiples of the reference. */
+/**
+ * The bands (see the spec, "The bands"), as multiples of the reference. The kill times (from 1.8× and 2.1×) and the
+ * gunned floor (from 1×) are the owner's, for the sides (the sides design, "Built: PR 2"): Hegemony armour takes the
+ * pulse's edge, and infighting and the Compact's shields against kinetic fire ease the late sectors.
+ */
 const BANDS = Object.freeze({
-  clear: { last: 12, attrition: 1.5, killTime: 1.8 }, // a maxed Wayfarer can clear every sector to 12
-  deep: { last: 15, attrition: 2, killTime: 2.1 },    // looser to 15
+  clear: { last: 12, attrition: 1.5, killTime: 2 },   // a maxed Wayfarer can clear every sector to 12
+  deep: { last: 15, attrition: 2, killTime: 2.2 },    // looser to 15
   step: 1.08,          // no wall: past sector 6, each sector at most this far above the one before
   upgrades: 3,         // a stock Wayfarer's sector 8 at least this
-  gunned: 1,           // a Wayfarer maxed with its guns maxed too: sector 12 at least this
+  gunned: 0.9,         // a Wayfarer maxed with its guns maxed too: sector 12 at least this
 });
 const ref = at(REFERENCE_SECTOR).stock;
 const x = (v, r) => v / r; // as a multiple of the reference
@@ -96,7 +100,7 @@ test("the threat table is the sim's own numbers: a cycle's damage over the cycle
   for (const [role, dps] of Object.entries(want)) assert.ok(Math.abs(THREAT[role] - dps) < 1e-9, `${role}: ${THREAT[role]} against the sim's ${dps}`);
 });
 
-test('a maxed Wayfarer can clear every sector to 12: attrition at most 1.5× the reference, kill time at most 1.8×', () => {
+test('a maxed Wayfarer can clear every sector to 12: attrition at most 1.5× the reference, kill time at most 2×', () => {
   for (let s = 1; s <= 12; s++) {
     const { maxed } = at(s);
     assert.ok(x(maxed.attrition, ref.attrition) <= BANDS.clear.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
@@ -104,7 +108,7 @@ test('a maxed Wayfarer can clear every sector to 12: attrition at most 1.5× the
   }
 });
 
-test('deeper, looser: to sector 15 a maxed Wayfarer\'s attrition stays at most 2× the reference, its kill time 2.1×', () => {
+test('deeper, looser: to sector 15 a maxed Wayfarer\'s attrition stays at most 2× the reference, its kill time 2.2×', () => {
   for (let s = 13; s <= LAST; s++) {
     const { maxed } = at(s);
     assert.ok(x(maxed.attrition, ref.attrition) <= BANDS.deep.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
@@ -134,7 +138,7 @@ test('upgrades matter: a stock Wayfarer\'s attrition in sector 8 is at least 3×
   assert.ok(x(at(8).stock.attrition, ref.attrition) >= BANDS.upgrades, `${x(at(8).stock.attrition, ref.attrition).toFixed(2)}×`);
 });
 
-test("the gun tracks leave the curve standing: sector 12 costs a Wayfarer maxed with its guns maxed too at least the reference's attrition", () => {
+test("the gun tracks leave the curve standing: sector 12 costs a Wayfarer maxed with its guns maxed too at least 0.9× the reference's attrition", () => {
   const gunned = cost(12, GUNNED, { waves: sectorWaves(12), boss: bossSoak(12) });
   assert.ok(GUNNED.dps > MAXED.dps, 'the gun tracks add damage per second');
   assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `sector 12: attrition ${x(gunned.attrition, ref.attrition).toFixed(2)}× the reference`);
@@ -156,22 +160,35 @@ function holdsBands(of, gunned) {
   assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the curve standing: ${x(gunned.attrition, ref.attrition).toFixed(2)}×`);
 }
 
-// The sides design. The curve's bands are its own pilot's, a Wayfarer on the pulse blasters, and every band holds
-// for both playable sides flying it in their refits, measured against the curve's own reference (a stock Wayfarer with
-// no side), so a refit can neither carry nor sink the curve.
-for (const side of SIDE_IDS) {
-  test(`the bands hold flying for the ${SIDES[side].short}: its refit against the unaligned reference`, (t) => {
+// The sides design. The curve's bands are its own pilot's, a Wayfarer on the pulse blasters, and every band holds for
+// every pilot (each playable side in its refit, and unaligned) against every rival side a sector can send it (see
+// sides.js rivalSide): that side's lean on the raiders, its typed fire on the pilot's layers, and the Bloom drawing
+// raiders off it, all measured against the curve's own reference (a stock unaligned Wayfarer against the rogues).
+const PAIRINGS = [[null, 'compact'], [null, 'hegemony'], ...SIDE_IDS.flatMap((side) => SIDE_IDS.filter((r) => r !== side).map((r) => [side, r]))];
+for (const [side, raiders] of PAIRINGS) {
+  test(`the bands hold flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} against ${SIDES[raiders].short} raiders`, (t) => {
     const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
-    const of = model.map(({ s, waves, boss }) => ({ s, stock: cost(s, stock, { waves, boss }), maxed: cost(s, maxed, { waves, boss }) }));
-    t.diagnostic(`${side}: stock dps ×${(stock.dps / STOCK.dps).toFixed(3)}, effective hull ×${(stock.hull / STOCK.hull).toFixed(3)}`);
-    holdsBands(of, cost(12, gunned, { waves: at(12).waves, boss: at(12).boss }));
+    const of = sectors.map((s) => {
+      const waves = sectorWaves(s, { raiders }), boss = at(s).boss;
+      return { s, waves, stock: cost(s, stock, { waves, boss }), maxed: cost(s, maxed, { waves, boss }) };
+    });
+    const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss });
+    t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(2)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(2)}×, gunned ${x(g.attrition, ref.attrition).toFixed(2)}×`);
+    holdsBands(of, g);
   });
 }
 
-/** What sector 12 costs a maxed Wayfarer flying `primary` for `side`, over the same unflown (no side): its refit's gain. */
+test('the pairings are every pilot against every rival side a sector can send it', () => {
+  assert.deepEqual(PAIRINGS, [[null, 'compact'], [null, 'hegemony'], ['compact', 'hegemony'], ['hegemony', 'compact']]);
+});
+
+/**
+ * What sector 12 costs a maxed Wayfarer flying `primary` unaligned, over the same flying for `side` (its refit and
+ * its class under the shield), both against `side`'s rival's raiders: what flying for it gains.
+ */
 function refitGain(side, primary) {
-  const kind = pilot(5, 1, null, primary).kind;
-  const waves = sectorWaves(12, { kind }), boss = bossSoak(12, { kind });
+  const kind = pilot(5, 1, null, primary).kind, raiders = SIDE_IDS.find((r) => r !== side);
+  const waves = sectorWaves(12, { kind, raiders }), boss = bossSoak(12, { kind });
   return cost(12, pilot(5, 1, null, primary), { waves, boss }).attrition / cost(12, pilot(5, 1, side, primary), { waves, boss }).attrition;
 }
 
