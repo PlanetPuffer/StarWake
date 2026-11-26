@@ -1,5 +1,6 @@
 // Chase camera, plus the two things that make speed readable in empty space:
-// drifting dust around the camera and speed streaks while boosting.
+// drifting dust around the camera and speed streaks while boosting. The dust's machinery (motes scattered once in a
+// box and wrapped round the camera by the vertex shader) is shared with a surface's weather (see weather.js).
 import * as THREE from 'three';
 import { forwardOf, upOf } from '../sim/flight.js';
 
@@ -50,14 +51,29 @@ export function shakeCamera(camera, amount, time) {
   camera.quaternion.multiply(_sq.setFromEuler(_e));
 }
 
+/** `count` motes scattered by `random` (a function giving [0, 1)) through a cube `box` a side round the origin. */
+export function scatterBox(count, box, random) {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < pos.length; i++) pos[i] = (random() - 0.5) * box;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return geo;
+}
+
+/**
+ * GLSL: `p` moved by whole boxes to the copy nearest `cam`, so a box of scattered motes always fills the air round
+ * the camera and a frame need only hand over the camera's position.
+ */
+export const AROUND_CAMERA = /* glsl */ `
+  vec3 aroundCamera(vec3 p, vec3 cam, float box) {
+    return mod(p - cam + box * 0.5, box) - box * 0.5 + cam;
+  }`;
+
 const DUST_COUNT = 900;
 const DUST_BOX = 220;
 
 export function createSpaceDust() {
-  const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array(DUST_COUNT * 3);
-  for (let i = 0; i < pos.length; i++) pos[i] = (Math.random() - 0.5) * DUST_BOX;
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const geo = scatterBox(DUST_COUNT, DUST_BOX, Math.random);
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { uCam: { value: new THREE.Vector3() }, uBox: { value: DUST_BOX } },
@@ -65,8 +81,9 @@ export function createSpaceDust() {
       uniform vec3 uCam;
       uniform float uBox;
       varying float vFade;
+      ${AROUND_CAMERA}
       void main() {
-        vec3 p = mod(position - uCam + uBox * 0.5, uBox) - uBox * 0.5 + uCam;
+        vec3 p = aroundCamera(position, uCam, uBox);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float d = length(p - uCam);
         vFade = smoothstep(uBox * 0.5, uBox * 0.15, d) * smoothstep(2.0, 8.0, d);

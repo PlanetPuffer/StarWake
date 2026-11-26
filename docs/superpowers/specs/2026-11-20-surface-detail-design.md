@@ -258,3 +258,68 @@ about 10% of that, and never drops below 60 fps where it held it before. If a la
 small props, a shorter small-prop range, fewer detail octaves at Low) before it merges.
 
 **Semver.** Each PR is a **minor**: new backward-compatible behaviour.
+
+## Built later: weather
+
+Approved by the user with the overlays as the two "Later" items. What follows is my design; every call in it is
+mine unless the Later list made it (particles near the camera per biome: dust, snow, embers, sea spray).
+
+**What it is.** Motes in the air round the camera on a surface, one kind per biome. It is purely a look: the
+surface's gameplay weather (its hazards: sandstorms, waterspouts, rockfall and the rest) is untouched, the sim is
+not changed, and nothing draws from the sim's RNG streams. Its scatter comes from a render-side seed,
+`createRng(seed).fork('weather')`, a stream of its own from the sector's seed, so a surface's motes are the same on
+every visit and the sim never sees them.
+
+**Per biome** (the table is `WEATHER` in `src/render/weather.js`; values tuned by eye):
+
+| Biome  | Mote | Look | Drift |
+|--------|------|------|-------|
+| rocky  | dust | pale grey-brown specks, soft | a slow drift down the wind |
+| ice    | snow | the most, white flakes, the biggest | falling and swaying, a little wind |
+| desert | blown sand | many fine tan grains, low over the dunes | fast along the wind, barely falling |
+| lava   | embers | the fewest, orange, glowing (additive) | rising and wavering, thinning out above the lava |
+| ocean  | sea spray | pale droplets, low over the water | fast along the wind, thinning out above the sea |
+| city   | drizzle | thin, cool grey drops | falling fast, so even at a standstill each is a short streak |
+
+The city's is my call: a light drizzle, not the haze or ash first guessed. A haze is what the fog already draws, and
+ash says "ruin" when the city is lived in; rain is the one kind of weather a city reads as, and its fall is a streak
+of its own, so it sells speed even hovering.
+
+**The look.** Each entry gives a count (700 embers to 1,800 snowflakes, in a box 160–180 units a side), a size across
+in world units (0.05 for a raindrop's width up to 0.18 for a snowflake), a colour and opacity, a blending (normal, or
+additive for embers), a drift (a speed along the surface's own `plan.wind`, a fall that is negative for rising
+embers, and a sway), and optionally a ceiling: how high over the liquid (or over the mean ground, for sand) the
+motes thin out, so spray hugs the sea and embers the lava. Motes are sized in the world, so a near one is a
+flake and a far one a speck. One that would draw under a pixel is held at a pixel and dimmed instead, so far motes
+never sparkle. One right by the camera is held at 1.2% of the screen's height across. A mote faded to nothing (past
+the sphere its box holds, or over its ceiling) is culled in the vertex shader rather than drawn as an empty sprite.
+The motes are tone-mapped and put in the output colour space as the sky is, so they look the same at both qualities.
+
+**Streaks with speed.** Each mote is drawn as a short streak along its motion relative to the camera over a fixed
+exposure (about a twentieth of a second): the drift less the camera's own velocity, measured from the camera's
+movement and smoothed. Hovering, snow is round flakes and rain short streaks; at cruise everything near is drawn
+out into lines raking past the ship, and at boost longer still. The streak dims as it lengthens (to no less than
+40%), so a fast pass draws thin lines rather than a bright wall, and it fades toward its tail. A streak is capped at
+8% of the screen's height.
+
+**How it sits with the space dust.** It is the space dust's machinery, not a second system. The space dust is one
+`Points` draw of motes scattered once in a box round the origin and wrapped round the camera in the vertex shader
+(`mod` by the box), so a frame only sets uniforms. The weather uses the same box scatter and the same wrap (moved
+out of the dust into shared pieces in `camera.js`), and adds in its own shader the drift (an offset the frame moves
+along, wrapped by the same `mod`), the sway, and the streak, drawn inside each point sprite as a capsule along the
+mote's screen motion. So it is one draw call, and a frame allocates nothing: it moves a few uniforms.
+
+The two never show together: the weather is built only for a surface, and the space dust only for space. The space
+dust keeps its own shader, so it looks exactly as it does today: fixed two-pixel specks with no streak.
+
+**Low quality.** Draws half the motes (by draw range: no rebuild, no recompile) and caps the streaks at 3% of the
+screen's height (High: 8%), which is where its fill cost goes (my call), the way the ground detail cut its fine
+octave by uniform.
+
+**Built as one PR.** `src/render/weather.js` (the table, the shader, `createWeather`), the shared scatter and wrap
+in `camera.js`, and the view building it on a surface. Tests: every biome has an entry with its values in range;
+the scatter is the same for a seed and differs across seeds; a frame only writes uniforms (the buffers are never
+touched, the uniform objects stay the same ones), so nothing is allocated per frame; Low quality halves the drawn
+motes and shortens the streaks, and High restores them; the material is in the scene when the view compiles, with
+every uniform declared as its value's type; there is weather on every surface and none in space, where the dust is
+unchanged. **Semver:** minor.

@@ -18,6 +18,7 @@ import { createSurfaceWorld } from './surface.js';
 import { createLandmark } from './landmarks.js';
 import { createHazards } from './hazards.js';
 import { createWarpTunnel } from './warptunnel.js';
+import { createWeather } from './weather.js';
 
 const BOOST_SMOOTH = 6;
 
@@ -79,6 +80,8 @@ export function createView(sim, gfx) {
   const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : createSpaceWorld(sim, root, scene);
   const landmark = sim.landmark ? createLandmark(sim, root) : null;
   const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
+  const weather = sim.terrain ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust
+  if (weather) root.add(weather.object);
   const actors = createActors(sim, root);
   const { effects, poseOf } = actors;
   const gate = createGate();
@@ -164,6 +167,7 @@ export function createView(sim, gfx) {
       world.update(time, camera, gfx.quality);
       gate.update(time);
       hazards?.update(dt, time, camera);
+      weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
       pickups.sync(sim.pickups, time);
       decoy.sync(sim.decoy, time);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
@@ -176,7 +180,10 @@ export function createView(sim, gfx) {
      * world first takes what changed meanwhile, the quality among it.
      */
     redraw() {
-      if (!warping) world.update(time, camera, gfx.quality);
+      if (!warping) {
+        world.update(time, camera, gfx.quality);
+        weather?.update(0, camera, gfx.renderer.domElement.height, gfx.quality);
+      }
       gfx.render();
     },
     dispose() {
@@ -184,6 +191,7 @@ export function createView(sim, gfx) {
       world.dispose();
       landmark?.dispose();
       hazards?.dispose();
+      weather?.dispose();
       swatches.dispose();
       camera.remove(streaks.object);
       streaks.dispose();
