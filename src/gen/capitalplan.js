@@ -19,7 +19,7 @@ const BAY = { long: 40, tall: 36, deep: 32 }; // a hangar slot: a player ship la
 const CORE = SPINE.x - BAY.deep;              // the spine's core between its flanks' bays: half-width
 const DECK = SPINE.y - BAY.tall / 2;          // a bay's floor and ceiling plates: thickness
 const RINGS = Object.freeze([-270, 0, 270].map((z) => Object.freeze({ z, inner: 170, outer: 200, half: 15 })));
-const SPOKE = { from: 66, to: 176, half: 8 }; // a ring's four spokes, diagonal from inside the spine into the ring
+const SPOKE = { from: 62, to: 176, half: 8 }; // a ring's four spokes, diagonal from inside the spine (their inner corners too) into the ring
 const HUB = 16;                               // the middle ring's hub: half-length (the outer rings sit on the fore and aft blocks)
 /** Along each bay section, from its fore end: bulkhead, bay, bulkhead, bay, bulkhead. */
 const SECTION = [55, BAY.long, 48, BAY.long, 55];

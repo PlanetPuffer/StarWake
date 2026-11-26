@@ -63,9 +63,10 @@ function fightView() {
   sim.warpCapital(new Vector3(550, 0, -900), new Quaternion(), 'meridian', { side: 'hegemony', hull: 1 });
   const root = new THREE.Group(), effects = stubEffects();
   const capitals = createCapitals(sim, root, effects), fight = createCapitalFight(sim, root, effects);
+  let time = 0;
   const frame = (seconds) => {
     const events = run(sim, seconds, () => controls(sim));
-    capitals.sync(1, 'low');
+    capitals.sync(1, 'low', (time += seconds));
     for (const ev of events) { capitals.handle(ev); fight.handle(ev); }
     fight.sync(seconds, 'low');
     return events;

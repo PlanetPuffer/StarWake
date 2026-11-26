@@ -52,7 +52,7 @@ lines and uses fewer sides.
 **Interfaces — Produces:** `MERIDIAN.mounts`: `[{ name, kind: 'main'|'pd', pos: [x,y,z], up: [x,y,z], aim: [x,y,z],
 size }]` (`size` a main battery's housing radius, a point-defence mount's base radius); a main battery's two solids carry
 `part: 'turret'|'barrels'` and `mount: <its name>`. Names: `main-fore-dorsal`, `main-fore-ventral`, `main-aft-ventral`,
-`main-ring1-dorsal`, `main-ring3-ventral`, …; `pd-<n>`.
+`main-ring1-dorsal`, `main-ring2-ventral`, `main-ring3-dorsal`; `pd-<n>`.
 
 - [ ] Tests: length 900 ± 1e-9; spine 160 × 100 at mid-section; hull ≥ 400 tall and wide; solids ≤ 48; spine solid
   down its length; each ring's gaps (above, below, both sides of the spine) clear by ≥ 30; bays as before (eight, same
@@ -68,17 +68,17 @@ size }]` (`size` a main battery's housing radius, a point-defence mount's base r
 - [ ] Tests: update coordinates to the new layout (derived from the plan where possible); new test: from 950 out in a
   1,600 arena, heading out at 0°, 30°, 60° and 90° off radial, every hull bounding-box corner stays inside 1,600 for
   ten minutes; new test: two capitals stepped with `stepCapital` in a 2,600 arena, 1,200 apart on opposite headings,
-  each stays inside it and their hulls never come within 300.
-- [ ] `CAPITAL_TURN_BACK` 650 (from 500), `CAPITAL_TURN` stays 1.5°/s (turn radius 229); run; commit.
+  each stays inside it and their hulls never come within 600.
+- [ ] `CAPITAL_TURN_BACK` 700 (from 500; 780 after review, for a fight's long way round), `CAPITAL_TURN` stays 1.5°/s (turn radius 229); run; commit.
 - [ ] Bench fixture broadside 250; run `tests/capitalperf.test.js` and `npm run bench`; record numbers.
 
 ### Task 3: The look
 
 **Files:** Modify `src/render/capital.js`, `tests/capitalview.test.js`, `src/main.js` (debug arrival 300)
 
-- [ ] Tests: three meshes (hull, lights, lamps); drawn box within hull box + 1; every hull-mesh vertex within 6 of a
+- [ ] Tests: three meshes (hull, lights, lamps); drawn box within hull box + 6; every hull-mesh vertex within 6 of a
   solid; high < 120,000 triangles, low < 0.6 × high; windows ≥ 600 at high, none at low; slide 2,700 for 900.
-- [ ] Detail: plating (tone-varied plates 0.4 proud) and panel lines on spine and blocks; ring inner ribs and strip
+- [ ] Detail: plating (tone-varied plates 0.5 proud) and panel lines on spine and blocks; ring inner ribs and strip
   lights; spoke trusses; engine fins and nozzle bells; antenna masts and sensor dishes on the bridge and prow; main
   batteries drawn from their solids plus a barbette ring; point-defence mounts (base, dome, twin barrels); azure bands
   and hull-code blocks at ship scale; windows in rows along spine flanks, blocks, bridge and ring outer faces; running

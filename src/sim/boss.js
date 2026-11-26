@@ -94,6 +94,7 @@ export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head ha
 
 const Y = new Vector3(0, 1, 0);
 const NOSE = new Vector3(0, 0, -1);
+const SQRT3 = Math.sqrt(3); // a solid grown by a pad along each of its axes reaches up to this many pads farther out
 const _m = new Matrix4();
 const _q = new Quaternion();
 const _v = new Vector3();
@@ -308,19 +309,20 @@ export function along(trail, head, dist, out, dir) {
 
 /**
  * Where (0–1) the segment p0 → p1 first comes within `pad` of the ship, or null. A ship with a hull is its solids
- * (each grown by `pad`), tested only once the segment reaches its bounding box, and each only once it reaches the
- * sphere its extent and `pad` make; any other is its bounding radius times `scale`.
+ * (each grown by `pad` along its own axes), tested only once the segment reaches the sphere its reach makes and its
+ * bounding box, and each only once it reaches the sphere its extent makes, each sphere grown by the most a pad grows a
+ * solid's corner; any other is its bounding radius times `scale`.
  */
 export function shipHit(ship, p0, p1, pad, scale) {
   if (!ship.hull) return segmentSphereHit(p0, p1, ship.flight.position, ship.radius * scale + pad);
   const h = ship.hull;
-  if (segmentSphereHit(p0, p1, ship.flight.position, h.reach + pad) === null) return null;
+  if (segmentSphereHit(p0, p1, ship.flight.position, h.reach + pad * SQRT3) === null) return null;
   toLocal(ship, p0, _a);
   toLocal(ship, p1, _b);
   if (!boundsEntry(h.min, h.max, _a, _b, pad * h.spread)) return null;
   let best = null;
   for (const s of h.solids) {
-    if (segmentSphereHit(_a, _b, s.center, s.extent + pad) === null) continue; // nowhere near this one
+    if (segmentSphereHit(_a, _b, s.center, s.extent + pad * SQRT3) === null) continue; // nowhere near this one
     const t = solidEntry(s, _a, _b, pad);
     if (t !== null && (best === null || t < best)) best = t;
   }

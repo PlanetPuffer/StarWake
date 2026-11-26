@@ -768,3 +768,9 @@ it), and add new deferred findings here in the PR that defers them.
   blocks), not from the six main batteries drawn on the back, belly and rings (the plan's `mounts`): shells come out
   of bare flank. Fire them from the batteries' muzzles, keeping `guns`' (y, z) only as the foe's aim points, or drop
   `guns` for the mounts.
+- The ring batteries' housings (36 round) are wider than the ring's face (30), so each overhangs its ring's edges by 3
+  fore and aft. Solid as drawn, so honest to fly into, but it reads as perched; a saddle under it, or a ring battery
+  of radius 14, would seat it. Left: a look call for the owner, not a fault.
+- The view test that nothing drawn stands more than 6 off the solids checks vertices only: a long triangle between
+  two near vertices could still span a gap. Every fitting today is small and laid on one solid's face, so none does;
+  sample each triangle's centre and edge midpoints too if a fitting ever bridges two solids.
