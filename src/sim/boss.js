@@ -13,10 +13,10 @@ export const GUARD_TEAR = 0.12;    // a guard destroyed tears this share of its 
 export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many of its fighters fly
 export const BEAM_CHARGE = 2;      // a dreadnought charges its beam this long, its line showing…
 export const BEAM_SWEEP = 3;       // …then the beam swings across its arc (its phase's `arc` wide) in this long…
-export const BEAM_TRACK = 55;      // …the arc's centre, from the charge on, turning after the player no faster than this across the line
+export const BEAM_TRACK = 52;      // …the arc's centre, from the charge on, turning after the player no faster than this across the line
 export const BEAM_RANGE = 1100;    // the beam reaches this far (it charges only at a player inside it)
 export const BEAM_DAMAGE = 45;     // a pass that touches the player hurts this much once (times the sector's damage scale)
-export const BEAM_WIDTH = 4;       // inside this of the beam's line
+export const BEAM_WIDTH = 6.4;     // inside this of the beam's line (its muzzle's width)
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
  * from the player. The carrier's: seconds between a bay's launches. The dreadnought's: seconds between sweeps, passes
@@ -31,14 +31,14 @@ export const BEAM_WIDTH = 4;       // inside this of the beam's line
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
-    Object.freeze({ at: 1, launch: 9, fire: 1, range: 420 }),
-    Object.freeze({ at: 0.6, launch: 6, fire: 0.7, range: 420 }),
-    Object.freeze({ at: 0.3, launch: 4, fire: 0.5, range: 300 }),
+    Object.freeze({ at: 1, launch: 9, fire: 1, range: 445 }),
+    Object.freeze({ at: 0.6, launch: 6, fire: 0.7, range: 445 }),
+    Object.freeze({ at: 0.3, launch: 4, fire: 0.5, range: 325 }),
   ]),
   dreadnought: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, salvo: Infinity, fire: 1, range: 480 }),
-    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, salvo: 15, fire: 0.7, range: 480 }),
-    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, salvo: 12, fire: 0.5, range: 360 }),
+    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, salvo: Infinity, fire: 1, range: 510 }),
+    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, salvo: 15, fire: 0.7, range: 510 }),
+    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, salvo: 12, fire: 0.5, range: 390 }),
   ]),
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),

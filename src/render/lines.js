@@ -13,8 +13,10 @@ const TETHER_WIDTH = 0.07;
 const PYLON_BEAM = new THREE.Color(0.3, 1.4, 0.7);
 const PYLON_WIDTH = 0.5;
 const CHARGE_WIDTH = 0.25;
-const BEAM_GLOW_WIDTH = 3;
-const BEAM_CORE_WIDTH = 0.8;
+const BEAM_GLOW_WIDTH = 4.8; // a dreadnought's beam, inside its BEAM_WIDTH…
+const BEAM_CORE_WIDTH = 1.3;
+const TOWER_GLOW_WIDTH = 1.8; // …and a beam tower's
+const TOWER_CORE_WIDTH = 0.48;
 const Z = new THREE.Vector3(0, 0, 1);
 
 /** A pool of up to `max` lines: begin(), add() each line, end(). */
@@ -95,8 +97,8 @@ export function raiderLines(lines, sim, poseOf, time) {
         const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
         lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
       } else {
-        lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), BEAM_GLOW_WIDTH * 0.6);
-        lines.add(_from, _to, BEAM_CORE, BEAM_CORE_WIDTH * 0.6);
+        lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), TOWER_GLOW_WIDTH);
+        lines.add(_from, _to, BEAM_CORE, TOWER_CORE_WIDTH);
       }
     }
     if (e.role === 'pylon') lines.add(poseOf(e).position, poseOf(e.mount.host).position, _color.copy(PYLON_BEAM).multiplyScalar(0.75 + 0.25 * Math.sin(time * 7 + e.id)), PYLON_WIDTH);

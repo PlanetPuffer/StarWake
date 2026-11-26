@@ -37,6 +37,38 @@ test("a carrier's hit boxes hold every structural part it draws, without much to
   }
 });
 
+/** How many of a plan's parts of `kind` are drawn, mirrored ones twice. */
+const drawnOf = (plan, kind) => plan.parts.filter((x) => x.kind === kind).reduce((n, x) => n + (x.mirror ? 2 : 1), 0);
+
+test('a carrier is detailed: plated and seamed, its flanks lit, an island with a bridge, a mast with crossbars, a dish and beacons', () => {
+  const designs = new Set();
+  for (let seed = 0; seed < 30; seed++) {
+    const p = planShip(createRng(seed), 'carrier'), at = `seed ${seed} (${p.design})`;
+    designs.add(p.design);
+    assert.ok(p.parts.length >= 78, `${at}: ${p.parts.length} parts (31 before its detail)`);
+    assert.ok(p.parts.find((x) => x.kind === 'hull').size[2] >= 90, `${at}: a hull 60–67 long grown to 90 or more`);
+    assert.ok(drawnOf(p, 'plate') >= 12 && drawnOf(p, 'seam') >= 3, `${at}: plating and seams`);
+    assert.ok(p.parts.filter((x) => x.kind === 'eye').reduce((n, x) => n + (x.mirror ? 2 : 1), 0) >= 40, `${at}: lit windows`);
+    assert.ok(drawnOf(p, 'mast') === 1 && drawnOf(p, 'antenna') >= 4 && drawnOf(p, 'dish') === 1 && drawnOf(p, 'beacon') >= 8, `${at}: its mast`);
+    assert.ok(p.parts.filter((x) => x.kind === 'tower').length >= 3, `${at}: a stepped island`);
+    for (const s of structure(p)) assert.deepEqual(s.rot, [0, 0, 0], `${at}: its ${s.kind} is turned, but its hit box isn't`);
+  }
+  assert.deepEqual([...designs].sort(), ['bulwark', 'spindle']);
+});
+
+test('a hangar bay has ribs over its frame, an apron with guide rails, and landing lights along its sill', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const h = planShip(createRng(seed), 'hangar');
+    assert.ok(drawnOf(h, 'rib') >= 2 && drawnOf(h, 'apron') === 1 && drawnOf(h, 'rail') === 2, `${h.design}`);
+    const lights = h.parts.filter((x) => x.kind === 'light');
+    assert.ok(lights.every((x) => x.material === 'glow' && x.pos[2] < 0) && drawnOf(h, 'light') >= 7, `${h.design}: its sill lights`);
+    // Its detail sits inside its top lip's reach, which sizes it as before: its frame as wide for its radius.
+    const frame = h.parts.find((x) => x.kind === 'frame'), [W, H] = h.design === 'clam' ? [3.2, 2.0] : [3.6, 1.4];
+    const was = W / (Math.hypot(H / 2 - 0.05, 0.5) + W * 0.475);
+    assert.ok(Math.abs(frame.size[0] / h.radius - was) < 1e-9, `${h.design}: a frame ${(frame.size[0] / h.radius).toFixed(3)} of its radius wide, not ${was.toFixed(3)}`);
+  }
+});
+
 test('turrets have barrels forward; hangar bays have a glowing mouth facing forward and no guns', () => {
   for (let seed = 0; seed < 20; seed++) {
     const t = planShip(createRng(seed), 'turret');
@@ -48,6 +80,10 @@ test('turrets have barrels forward; hangar bays have a glowing mouth facing forw
     assert.equal(mouth.material, 'glow');
     assert.ok(mouth.pos[2] < 0, 'the mouth is on the front face');
   }
+});
+
+test('the range it keeps from the player keeps its gap to a hull grown about 25', () => {
+  assert.deepEqual(BOSS_PHASES.carrier.map((p) => p.range), [445, 445, 325]);
 });
 
 // ---------- the fight ----------
@@ -240,7 +276,7 @@ test('at 60% and 30% of its hull the carrier enters a new phase, and its turrets
   const { sim, boss, parts } = bossArena();
   for (const t of parts) if (t.role === 'turret') t.stun = 0;
   const keep = over(sim, boss, 150);
-  const shots = () => ofType(run(sim, 9, keep), 'shot').filter((s) => s.owner === 'enemy').length;
+  const shots = () => { run(sim, 3, keep); return ofType(run(sim, 9, keep), 'shot').filter((s) => s.owner === 'enemy').length; }; // counted once the turrets are round on the player
   const slow = shots();
   const nudge = () => { intoBow(sim, boss, 10); return run(sim, 0.3, keep); };
   boss.dmg.shield = 0;

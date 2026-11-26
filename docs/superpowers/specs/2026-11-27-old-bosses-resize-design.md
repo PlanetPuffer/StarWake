@@ -126,3 +126,57 @@ Tests: the new radii; parts counts up for every design; the hit boxes still hold
 2. **PR 2: the leviathan**, its head, body and nodes, the cloud's per-puff size, its distances and its harness.
 
 Each is reviewed by a fresh reviewer and merged on its own; each adds a "Built" section below.
+
+## Built: PR 1 (the carrier and the dreadnought)
+
+**Sizes, measured over 30 looks each:**
+
+| | Radius | Parts in its plan | Hull length |
+|---|---|---|---|
+| Carrier, bulwark | 38–44 → **61–70** | 31 → **99** | 61–65 → **96–107** |
+| Carrier, spindle | | 31 → **91** | 66–67 → **98–110** |
+| Dreadnought, monitor | 44–50 → **70–80** | 33 → **95** | 60–63 → **94–105** |
+| Dreadnought, trident | | 33 → **93** | 56 → **86–95** |
+
+The bays, vents and batteries grew with them (8–9.6, 6.4–7.4, 5.1–5.8), and a ringfort's turrets keep 2.4–2.8. A
+carrier's or dreadnought's turret is planned at `TURRET_SHARE` of its host's radius: the share it stood at before, 0.0625
+on a carrier (3.8–4.4) and 0.055 on a dreadnought (3.85–4.4), not the one share designed above. One share for both made
+the dreadnought's turrets 1.8 times their size, not 1.6, and a monitor's top turrets swung their barrels into its spine
+on every look. The detail is drawn from
+`r.fork('detail')`, so every look keeps its designs and the draw that places its radius in the range: the pinned
+dreadnought and battery radii map onto the new ranges exactly.
+
+**Distances:** as designed (the carrier 445/445/325, the dreadnought 510/510/390, `SALVO_REACH` 680, `BEAM_WIDTH` 6.4,
+the drawn beam 4.8 round 1.3, the tower's own 1.8 and 0.48), with one retune:
+
+- **`BEAM_TRACK` 55 → 52.** At the wider beam the owner's rule (a ship cruising square across the line, without
+  boost, gets clear) held only up to 54. 52 leaves a margin, as 55 did at the old width (which broke from 56).
+
+**Fixes the resize turned up:**
+
+- **The bulwark's deck floated over its hull's nose.** The hull's top slopes down toward the nose, and the flat deck
+  over it left a slot narrower than a ship: a ship pushed up out of the hull went into the deck, and the deck pushed it
+  back down. The deck now sits on the hull at its front and sinks into it toward its back, and the dreadnought's towers
+  stand on the hull's top where they are.
+- **A bay's new rib set its size.** A rib over the back of its frame reached past its top lip, the part that had
+  sized it, so the whole bay was drawn 5–6% smaller in its radius. The ribs now sit inside the lip's reach, and a test
+  pins the frame's width for its radius.
+- Two tests asked more than they measure: the carrier's fire-rate test counted its turrets' first swing round (it now
+  counts once they are on the player), and a turret test compared directions with `angleTo` to 1e-9, under what its
+  `acos` resolves (it now uses the cross product).
+
+**Harness (sector 1, a minute a phase, six seeds), before → after:**
+
+| Pilot, phase | Hull lost | Beam hits / passes | Bolts | Missiles |
+|---|---|---|---|---|
+| Strafer 1 | 56 → 47 | 2.8 → 3.2 / 5 | 16.8 → 17.7 | 0 |
+| Strafer 2 | 223 → 183 | 3.5 → 3.5 / 6 | 22.0 → 21.0 | 12.0 → 11.5 |
+| Strafer 3 | 425 → 432 | 5.0 → 5.0 / 10 | 34.3 → 35.7 | 15.0 → 14.0 |
+| Ace 1–3 | 0 / 0 / 0 → 0 / 0 / 0 | 0 of 21 → 0 of 21 | | 1.0 → 0.2 (phase 2) |
+
+Every band holds: the beam lands on 50–64% of the strafer's passes (at least 40%), the strafer loses 221 hull a minute
+(at least 40), the ace 0 (at most 10), the batteries destroyed leave 2.0 bolts of 17.7 (at most 60%), and the ace takes
+0.2 of the strafer's 25.5 missiles (at most a third).
+
+The distress test's pinned sector traces (a carrier fight) were re-pinned: the bigger carrier changes the fight's shots
+and positions.

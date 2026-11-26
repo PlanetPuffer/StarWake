@@ -18,7 +18,7 @@ test('radius stays inside the role range', () => {
   assert.deepEqual(ROLE_RADIUS, {
     wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
     sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
-    carrier: [38, 44], turret: [2.4, 2.8], hangar: [5, 6], dreadnought: [44, 50], vent: [4, 4.6], broadside: [3.2, 3.6],
+    carrier: [61, 70], turret: [2.4, 2.8], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [5.1, 5.8],
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
     leviathan: [9, 10], coil: [2.7, 6], node: [1.8, 2.2],
     generator: [11, 14], flak: [7, 8.5], hive: [13, 16],

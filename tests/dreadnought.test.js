@@ -3,17 +3,17 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim } from '../src/sim/world.js';
 import {
-  BEAM_CHARGE, BEAM_DAMAGE, BEAM_SWEEP, BEAM_TRACK, BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, emitterOf, shipGap,
+  BEAM_CHARGE, BEAM_DAMAGE, BEAM_RANGE, BEAM_SWEEP, BEAM_TRACK, BEAM_WIDTH, BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, emitterOf, shipGap,
 } from '../src/sim/boss.js';
-import { SALVO_FIRST } from '../src/sim/ai.js';
+import { SALVO_FIRST, SALVO_REACH } from '../src/sim/ai.js';
 import { bossBar, incomingMissiles } from '../src/ui/hud.js';
 import { barrel, gunPoint } from '../src/sim/pivots.js';
 import { DT, arena, controls, landed } from './simkit.js';
-import { checkBoxes, pilot } from './bosskit.js';
+import { STRUCTURE, checkBoxes, pilot } from './bosskit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const total = (d) => d.hull + d.shield;
@@ -63,6 +63,53 @@ test('a dreadnought plan is a monitor or a trident, with four turrets, two vents
   assert.deepEqual([...designs].sort(), ['monitor', 'trident']);
 });
 
+/** How many of a plan's parts of `kind` are drawn, mirrored ones twice. */
+const drawnOf = (plan, kind) => plan.parts.filter((x) => x.kind === kind).reduce((n, x) => n + (x.mirror ? 2 : 1), 0);
+
+test('a dreadnought is detailed: plated and seamed, two rows of windows, a bridge and a mast, and its own prow', () => {
+  const designs = new Set();
+  for (let seed = 0; seed < 30; seed++) {
+    const p = planShip(createRng(seed), 'dreadnought'), at = `seed ${seed} (${p.design})`;
+    designs.add(p.design);
+    assert.ok(p.parts.length >= 83, `${at}: ${p.parts.length} parts (33 before its detail)`);
+    assert.ok(p.parts.find((x) => x.kind === 'hull').size[2] >= 84, `${at}: a hull 56–63 long grown to 84 or more`);
+    assert.ok(drawnOf(p, 'plate') >= 12 && drawnOf(p, 'seam') >= 3, `${at}: plating and seams`);
+    assert.ok(drawnOf(p, 'eye') >= 40, `${at}: lit windows`);
+    assert.ok(drawnOf(p, 'mast') === 1 && drawnOf(p, 'antenna') >= 4 && drawnOf(p, 'dish') === 1 && drawnOf(p, 'beacon') >= 7, `${at}: its mast`);
+    assert.ok(drawnOf(p, 'tower') >= 2, `${at}: a bridge on its tower`);
+    if (p.design === 'monitor') assert.ok(p.parts.filter((x) => x.kind === 'band' && x.shape === 'ring').length >= 5, `${at}: its barrel's accelerator rings`);
+    else assert.ok(drawnOf(p, 'rib') >= 9 && drawnOf(p, 'conduit') === 2, `${at}: ribbed prongs, a conduit down each gap`);
+    for (const s of p.parts) if (STRUCTURE.has(s.kind)) assert.deepEqual(s.rot, [0, 0, 0], `${at}: its ${s.kind} is turned, but its hit box isn't`);
+  }
+  assert.deepEqual([...designs].sort(), ['monitor', 'trident']);
+});
+
+test("a dreadnought's detail leaves its missile hatches clear to pop out", () => {
+  const under = new Set(['hull', 'spine', 'keel', 'hatch']);
+  for (let seed = 0; seed < 30; seed++) {
+    const p = planShip(createRng(seed), 'dreadnought'), hatches = p.parts.filter((q) => q.kind === 'hatch');
+    assert.equal(hatches.length, 3, `seed ${seed}: a hatch on each tube`);
+    for (const h of hatches) for (const q of p.parts) {
+      if (under.has(q.kind)) continue;
+      const apart = [0, 2].some((k) => Math.abs(q.pos[k] - h.pos[k]) >= (q.size[k] + h.size[k]) / 2);
+      const below = q.pos[1] + q.size[1] / 2 <= h.pos[1] - h.size[1] / 2;
+      assert.ok(apart || below, `seed ${seed} (${p.design}): its ${q.kind} lies over a hatch`);
+    }
+  }
+});
+
+test('a vent has heat fins along its frame and a bolt at each corner; a battery is plated (or mantled) on its mount, its guns as they were', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const v = planShip(createRng(seed), 'vent');
+    assert.ok(drawnOf(v, 'heatfin') === 8 && drawnOf(v, 'bolt') === 4, v.design);
+    const b = planShip(createRng(seed), 'broadside');
+    assert.equal(b.guns.length, b.design === 'casemate' ? 3 : 2);
+    const armour = b.parts.filter((x) => x.kind === (b.design === 'casemate' ? 'plate' : 'mantlet'));
+    assert.ok(armour.length >= 1 && armour.every((x) => x.pivot === 0 && !x.elevates), `${b.design}: its armour turns with its mount`);
+    assert.ok(b.parts.filter((x) => x.kind === 'bolt').every((x) => x.pivot === undefined) && drawnOf(b, 'bolt') === 4, `${b.design}: its bolts stay on the hull`);
+  }
+});
+
 test("the batteries leave the dreadnought's hull, turrets and vents as they were for every look", () => {
   // Taken before the batteries came: look → hull, turret and vent design, and the hull's radius.
   const was = ['monitor quad louvre', 'trident twin grille', 'monitor quad louvre', 'monitor twin louvre', 'monitor quad louvre', 'monitor twin grille', 'trident twin louvre', 'trident twin louvre', 'monitor twin louvre', 'monitor twin grille', 'trident quad louvre', 'trident twin grille', 'trident quad grille', 'monitor quad louvre', 'trident quad louvre', 'monitor quad grille'];
@@ -71,8 +118,17 @@ test("the batteries leave the dreadnought's hull, turrets and vents as they were
     const host = planShip(createRng(look), 'dreadnought'), parts = bossParts(host, look);
     const of = (kind) => parts.find((x) => x.role === kind).plan.design;
     assert.equal([host.design, of('turret'), of('vent')].join(' '), designs, `look ${look}`);
-    assert.ok(Math.abs(host.radius - radii[look]) < 1e-6, `look ${look}: radius ${host.radius}`);
+    const [lo, hi] = ROLE_RADIUS.dreadnought, drawn = lo + ((radii[look] - 44) / 6) * (hi - lo); // the same draw, in today's range (it was 44–50)
+    assert.ok(Math.abs(host.radius - drawn) < 1e-6, `look ${look}: radius ${host.radius}`);
   });
+});
+
+test('its distances from its centre keep their gap to a hull grown about 28; its beam widens with its emitter, its reach from the emitter kept', () => {
+  assert.deepEqual(BOSS_PHASES.dreadnought.map((p) => p.range), [510, 510, 390]);
+  assert.equal(SALVO_REACH, 680);
+  assert.equal(BEAM_WIDTH, 6.4);
+  assert.equal(BEAM_RANGE, 1100);
+  assert.equal(BEAM_TRACK, 52); // 55 at the old width: wider, a cruising ship must still get clear (see the cap's test)
 });
 
 // ---------- the sweep ----------

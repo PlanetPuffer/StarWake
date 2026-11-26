@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { createPivots, gunLocal, pivotPoint } from '../src/sim/pivots.js';
 
 const ROLES = ['turret', 'broadside', 'ringfort', 'flak', 'battery', 'beamtower', 'pointdef', 'mortar', 'gunboat', 'frigate', 'dreadnought'];
@@ -93,6 +93,11 @@ test("turrets, batteries, the ringfort's cannons and the ground guns each carry 
   }
 });
 
+/** A radius drawn in a role's old range `[lo, hi]`, where the same draw lands in its range now. */
+const rescaled = (role, lo, hi) => (was) => ROLE_RADIUS[role][0] + ((was - lo) / (hi - lo)) * (ROLE_RADIUS[role][1] - ROLE_RADIUS[role][0]);
+/** The roles resized since their pins were taken (the old bosses resize design). */
+const RESIZED = { broadside: rescaled('broadside', 3.2, 3.6), dreadnought: rescaled('dreadnought', 44, 50) };
+
 test('planning pivots draws nothing: each seed keeps its design, its radius and the stream after it', () => {
   const before = { // at origin/main d0b17e2: [design, radius, the next draw]
     turret: [['twin', 2.489308811, 0.146202147938], ['twin', 2.610978816, 0.981050967472], ['twin', 2.514118422, 0.537955157459], ['twin', 2.582476877, 0.07492800965], ['twin', 2.48866716, 0.081841019914], ['quad', 2.487905204, 0.623178822221], ['twin', 2.665268569, 0.202162700938], ['twin', 2.790763053, 0.699028705712], ['quad', 2.520265833, 0.695954287192], ['quad', 2.456706443, 0.821671717335]],
@@ -110,7 +115,9 @@ test('planning pivots draws nothing: each seed keeps its design, its radius and 
     ringfort: [['crossed', 56.462021479, 0.467327822931], ['crossed', 64.810509675, 0.968377898214], ['crossed', 60.379551575, 0.875287947012], ['crossed', 55.749280096, 0.763005389832], ['crossed', 55.818410199, 0.233997242758], ['flat', 61.231788222, 0.08513720124], ['crossed', 57.021627009, 0.542119591031], ['crossed', 61.990287057, 0.521445268532], ['flat', 61.959542872, 0.58500910108], ['flat', 63.216717173, 0.723804400535]],
   };
   for (const role of ROLES) for (let seed = 0; seed < 10; seed++) {
-    const r = createRng(seed), p = planShip(r, role);
-    assert.deepEqual([p.design, +p.radius.toFixed(9), +r.next().toFixed(12)], before[role][seed], `${role} seed ${seed}`);
+    const r = createRng(seed), p = planShip(r, role), [design, radius, next] = before[role][seed];
+    const drawn = RESIZED[role] ? RESIZED[role](radius) : radius;
+    assert.deepEqual([p.design, +r.next().toFixed(12)], [design, next], `${role} seed ${seed}`);
+    assert.ok(Math.abs(p.radius - drawn) < 1e-8, `${role} seed ${seed}: radius ${p.radius}, not ${drawn}`);
   }
 });

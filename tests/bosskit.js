@@ -7,7 +7,7 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { controls } from './simkit.js';
 
 /** The parts that make a boss's shape: its hulls and what stands out of them (not windows, greebles, masts or engines). */
-const STRUCTURE = new Set(['hull', 'spike', 'keel', 'tower', 'deck', 'sponson', 'outrigger', 'boom', 'spine', 'barrel', 'fin', 'prong']);
+export const STRUCTURE = new Set(['hull', 'spike', 'keel', 'tower', 'deck', 'sponson', 'outrigger', 'boom', 'spine', 'barrel', 'fin', 'prong']);
 
 /** A drawn part's half-width and half-height at z: a tapered part narrows toward its front (-Z) by its taper. */
 export function halfAt(p, z) {
