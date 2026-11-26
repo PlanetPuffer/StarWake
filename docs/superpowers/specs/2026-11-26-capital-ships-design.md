@@ -191,7 +191,9 @@ Numbers as above unless named here.
   inner faces). `hullOf` builds `{ solids, min, max, reach }` from a plan's `boxes` (the bosses', as before) and its
   `solids`; `shipHit` checks the reach sphere, then the hull's own bounding box, before any solid; `nearHull` is that
   box check for a point. The bosses' boxes are box solids now (`hull.boxes` → `hull.solids`, `boxContact` →
-  `solidContact`); they hit, measure and push out exactly as before.
+  `solidContact`); they hit, measure and push out exactly as before. A turned solid grown by a pad reaches past its
+  unpadded bounds by up to √3 of the pad along a host axis (`solidSpread`), so the hull's box is grown by that much
+  before any solid is tested, and no hit a turned box would take is lost (a regression the review caught).
 - **The Meridian carrier** (`src/gen/capitalplan.js`, `MERIDIAN`) is 550 long and 216 across its rings: a box spine
   (80 wide, 50 tall) from a round prow (a cylinder, 30 round) to an engine block with three nozzles, three rings
   (inner 90, outer 108, 18 thick) at −150, 0 and +150 on four diagonal spokes each, a bridge on its back, and eight
@@ -221,11 +223,16 @@ Numbers as above unless named here.
 - **Draw cost.** Two meshes a ship (its hull, painted by vertex colour, and its lights), built once as it first
   appears; at low quality its round parts have 24 sides instead of 64 and it has no windows.
 - **The performance baseline and budget.** `npm run bench` (`bench/step.mjs`, on `tests/benchkit.js`) times every
-  boss's sector-12 fight headless. As built, in ms a step: carrier 0.07, dreadnought 0.08 to 0.09, leviathan 0.06,
-  ringfort 0.04, ovarch 0.06, Ironmaw 0.11 to 0.15, maelstrom 0.10 to 0.12, prism 0.17 to 0.20. The prism's is the
-  baseline (`BUSIEST_BOSS`). `tests/capitalperf.test.js` holds a sector with the carrier in it (its waves coming,
-  the player fighting along its hull, about 0.11) within 15% of it, and the carrier stacked on the prism's own fight
-  (which no sector does) within 40% (it adds about 0.02 ms, 12%). Nothing was cut from the hull.
+  boss's sector-12 fight headless. As built, in ms a step (they move with the machine's load): carrier 0.07,
+  dreadnought 0.08 to 0.09, leviathan 0.06, ringfort 0.04, ovarch 0.06, Ironmaw 0.11 to 0.15, maelstrom 0.10 to 0.12,
+  prism 0.15 to 0.20. The prism's is the baseline (`BUSIEST_BOSS`). `tests/capitalperf.test.js` holds three things,
+  timed in turn: a sector with the carrier in it (its waves coming, the player fighting along its hull, about 0.04)
+  within 15% of the baseline; what the carrier adds to that sector (the same sector timed without it) under half the
+  baseline (it adds 0.003 to 0.05, 2 to 30% of it, by how near its hull the fight runs); and the carrier stacked on the prism's own fight (which no sector does)
+  within 40% (it adds 0.007 to 0.02, 5 to 12%). Nothing was cut from the hull.
+- *(My call)* **The hull avoidance feels the hull at points along a ship's path ahead no more than its reach apart**
+  (at most 12), so a fast ship cannot step over a 10-thick spoke between them. Before the review it took five fixed
+  points; ships then ground along the hull, and the carrier cost its sector about 0.05 ms a step more on the same fight.
 - **Frame rate was not measured.** The builder's browser pane was hidden through the session, and a hidden page is
   throttled: the game's own counter read 52 FPS in that pane before the carrier appeared, but the game clock barely
   moved between frames, so neither that nor any after-figure is a measurement. The carrier was seen to warp in and

@@ -77,7 +77,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
-  'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -811,7 +811,7 @@ export function createSim({
       if (terrain || sim.capitals.length > 0) return null;
       const cap = createCapital(nextId++, CAPITAL_PLANS[design], position, quaternion);
       sim.capitals.push(cap);
-      emit({ type: 'capitalIn', id: cap.id, design, pos: cap.flight.position.clone(), radius: cap.radius });
+      emit({ type: 'capitalIn', id: cap.id, design, pos: cap.flight.position.clone() });
       return cap;
     },
     /**
@@ -1881,7 +1881,7 @@ export function createSim({
         cap.arrival -= dt;
         if (cap.arrival <= 1e-9) {
           cap.arrival = 0;
-          emit({ type: 'capitalArrived', id: cap.id, pos: cap.flight.position.clone(), radius: cap.radius });
+          emit({ type: 'capitalArrived', id: cap.id, pos: cap.flight.position.clone() });
         }
       }
       stepCapital(cap, dt, BOUNDARY_RADIUS);

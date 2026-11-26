@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED, CAPITAL_TURN, hullAvoidance } from '../src/sim/capital.js';
-import { BOUNDARY_RADIUS, createSim } from '../src/sim/world.js';
+import { BOUNDARY_RADIUS, EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { FLIGHT_DEFAULTS, forwardOf } from '../src/sim/flight.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
@@ -55,6 +55,7 @@ test('it jumps in over CAPITAL_ARRIVAL, says so as it starts and as it arrives, 
   assert.equal(typed(run(sim, (ARRIVAL_STEPS - 1) * DT, () => controls(sim)), 'capitalArrived').length, 0);
   assert.deepEqual(typed(run(sim, DT, () => controls(sim)), 'capitalArrived').map((e) => e.id), [cap.id]);
   assert.equal(cap.arrival, 0);
+  assert.ok(EVENT_TYPES.includes('capitalIn') && EVENT_TYPES.includes('capitalArrived'), 'both events registered');
   const surface = createSim({ seed: 1, surface: { biome: 'desert' } });
   assert.equal(surface.warpCapital(new Vector3(0, 200, 0), ALONG), null);
 });

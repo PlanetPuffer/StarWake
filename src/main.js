@@ -9,7 +9,7 @@
 //   paused  → Esc, losing pointer lock, or leaving the window/tab
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
 //   summary → the run is over and banked; Continue goes to the hangar
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
@@ -22,8 +22,8 @@ import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { addCounts } from './sim/encounters.js';
 import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
-import { forwardOf, rightOf, upOf } from './sim/flight.js';
-import { CAPITAL_ARRIVAL } from './sim/capital.js';
+import { forwardOf } from './sim/flight.js';
+import { CAPITAL_ARRIVAL, broadside } from './sim/capital.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
@@ -593,10 +593,8 @@ function spawnBossAhead(role) {
 function warpCapitalAhead() {
   const p = sim.player;
   if (!p.alive) return;
-  const f = p.flight;
-  const at = forwardOf(f.quaternion, new Vector3()).multiplyScalar(CAPITAL_AHEAD_DEBUG).add(f.position);
-  const nose = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(at, rightOf(f.quaternion, new Vector3()).add(at), upOf(f.quaternion, new Vector3())));
-  if (sim.warpCapital(at, nose)) {
+  const { position, quaternion } = broadside(p.flight, CAPITAL_AHEAD_DEBUG);
+  if (sim.warpCapital(position, quaternion)) {
     run.assisted = true;
     hud.message('MERIDIAN CARRIER INBOUND', 2);
     return;

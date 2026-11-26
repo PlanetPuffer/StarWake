@@ -2,9 +2,8 @@
 // sector as a run meets it, its waves skipped to its boss stage and its boss fought by a pilot, its time a step
 // measured headless. The capital ships' performance budget (see
 // docs/superpowers/specs/2026-11-26-capital-ships-design.md §4) is held against the busiest of these.
-import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
-import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
+import { broadside } from '../src/sim/capital.js';
 import { DT } from './simkit.js';
 import { pilot } from './bosskit.js';
 
@@ -21,7 +20,7 @@ export const BUSIEST_BOSS = 'prism';
 /**
  * A belt sector `BENCH_SECTOR` of `seed` ending in `boss`, taken to its boss's fight: its waves skipped, its boss
  * arrived, the player invincible (so the fight runs its whole length). With `capital`, a Meridian carrier lies
- * broadside across the fight, 150 ahead of the player, arrived, so the fight goes on round and along its hull.
+ * broadside across the fight (see warpBroadside), arrived.
  */
 export function bossFight(boss, { seed = 7, capital = false } = {}) {
   const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss, hull: null, score: 0, slot: 0 } });
@@ -32,12 +31,7 @@ export function bossFight(boss, { seed = 7, capital = false } = {}) {
     sim.drainEvents();
   }
   if (!sim.boss) throw new Error(`no ${boss} came`);
-  if (capital) {
-    const f = sim.player.flight;
-    const at = forwardOf(f.quaternion, new Vector3()).multiplyScalar(150).add(f.position);
-    const nose = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(at, rightOf(f.quaternion, new Vector3()).add(at), upOf(f.quaternion, new Vector3())));
-    sim.warpCapital(at, nose);
-  }
+  if (capital) warpBroadside(sim);
   for (let i = 0; i < 3 / DT; i++) { // settle in: the capital arrives, the boss opens its fight
     sim.step(DT, pilot(sim));
     sim.drainEvents();
@@ -45,17 +39,21 @@ export function bossFight(boss, { seed = 7, capital = false } = {}) {
   return sim;
 }
 
+/** A Meridian carrier warped in broadside 150 ahead of the player, so the fight goes on round and along its hull. */
+const warpBroadside = (sim) => {
+  const { position, quaternion } = broadside(sim.player.flight, 150);
+  sim.warpCapital(position, quaternion);
+};
+
 /**
  * A sector with a capital ship in it, as PR 1 can stage one (no raid sector yet): belt sector BENCH_SECTOR of `seed`,
- * its waves coming as the director sends them, a Meridian carrier arrived broadside 150 ahead of the player, who
- * fights the waves round and along its hull.
+ * its waves coming as the director sends them, a Meridian carrier broadside 150 ahead of the player (unless `capital`
+ * is false: the same sector without it), the player fighting the waves round and along its hull.
  */
-export function capitalSector({ seed = 7 } = {}) {
+export function capitalSector({ seed = 7, capital = true } = {}) {
   const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0 } });
   sim.invincible = true;
-  const f = sim.player.flight;
-  const at = forwardOf(f.quaternion, new Vector3()).multiplyScalar(150).add(f.position);
-  sim.warpCapital(at, new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(at, rightOf(f.quaternion, new Vector3()).add(at), upOf(f.quaternion, new Vector3()))));
+  if (capital) warpBroadside(sim);
   for (let i = 0; i < 12 / DT; i++) { // the first waves come in
     sim.step(DT, pilot(sim));
     sim.drainEvents();

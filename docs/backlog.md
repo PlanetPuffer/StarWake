@@ -519,5 +519,11 @@ it), and add new deferred findings here in the PR that defers them.
 - Hulks, props and unbreakable rocks (`hp` Infinity) are never broken by a capital and it passes through them. PR 2
   should place the raid's capital on a line clear of them, or have it steer.
 - A capital ship has no radar blip or edge arrow yet. PR 2's raid sector will want one for its boss.
+- Blasts, shockwaves, flak bursts and flung debris pass through a capital's hull: a burst on its far side still
+  hurts you through it. PR 2's turrets and the raid's fight will want blasts stopped by the hull (a segment from the
+  blast to each ship, against `capitalEntry`).
+- A crash into a capital is measured from the ship's own velocity, not its velocity relative to the hull, so the
+  carrier crawling into a ship (6 a second) pushes it without a crash. Harmless at its speed; relative velocity in
+  `shove` if a capital ever moves fast.
 - Its hull's detail is chosen by the quality setting as it first appears; changing the quality mid-sector keeps the
   detail it had until the next sector.

@@ -5,7 +5,7 @@
 // size, and until it has arrived nothing touches it (the hyperspace rule). It draws from no stream.
 // Pure but for the ship it is handed: the world steps it and collides with it.
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { FLIGHT_DEFAULTS, forwardOf, upOf } from './flight.js';
+import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
 import { hullOf, shipHit, solidContact } from './boss.js';
 import { arriving } from './hyperspace.js';
 
@@ -15,7 +15,7 @@ export const CAPITAL_ARRIVAL = 2.5;                          // seconds it takes
 export const CAPITAL_TURN_BACK = 500;                        // past the arena's edge less this, it turns for the centre
 export const CAPITAL_GRIND = 0.25; // seconds between its breaking the rocks it meets: it crawls a step's 0.1, and a sweep of its bulk costs
 
-const AVOID_SAMPLES = Object.freeze([0, 0.25, 0.5, 0.75, 1]); // where along a ship's path ahead it feels the hull
+const AVOID_MOST = 12; // the most points along a ship's path ahead it feels the hull at
 
 const ORIGIN = new Vector3();
 const _mat = new Matrix4();
@@ -37,6 +37,16 @@ export function createCapital(id, plan, position, quaternion) {
 }
 
 /**
+ * Where and how a capital ship lies broadside `distance` ahead of a ship flying `flight`: its spot, and its turn, its
+ * nose along the ship's right and its top along the ship's top, so its whole length crosses the ship's view.
+ */
+export function broadside(flight, distance) {
+  const position = forwardOf(flight.quaternion, new Vector3()).multiplyScalar(distance).add(flight.position);
+  const toward = rightOf(flight.quaternion, new Vector3()).add(position);
+  return { position, quaternion: new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(position, toward, upOf(flight.quaternion, new Vector3()))) };
+}
+
+/**
  * One step of a capital ship's course: straight on at CAPITAL_SPEED, unless it is past `boundary` less
  * CAPITAL_TURN_BACK and heading out, when it turns for the centre at CAPITAL_TURN, its top kept up.
  */
@@ -52,9 +62,10 @@ export function stepCapital(cap, dt, boundary) {
 
 /**
  * Push `out` away from capital ship `cap`'s hull along `ship`'s path over the next `lookahead` seconds, as the AI's
- * avoidance pushes off a rock: once the path comes within the ship's radius and `margin` of a solid (the gaps between
- * its rings, and its hangar slots, are no solid), each point along the path near a solid pushes across the path, away
- * from it, harder the nearer it is and the sooner. Nothing while it is still jumping in.
+ * avoidance pushes off a rock: once the path comes within the ship's radius and `margin` (its reach) of a solid (the
+ * gaps between its rings, and its hangar slots, are no solid), points along the path no more than a reach apart (at
+ * most AVOID_MOST) each push across the path, away from a solid they are within a reach of, harder the nearer and the
+ * sooner. Nothing while it is still jumping in.
  */
 export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   if (arriving(cap)) return out;
@@ -64,7 +75,9 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   _end.copy(vel).multiplyScalar(lookahead).add(pos);
   if (shipHit(cap, pos, _end, reach, 1) === null) return out; // nowhere near a solid: nothing to feel
   _dir.copy(vel).divideScalar(speed);
-  for (const t of AVOID_SAMPLES) {
+  const gaps = Math.min(AVOID_MOST - 1, Math.ceil((speed * lookahead) / reach));
+  for (let k = 0; k <= gaps; k++) {
+    const t = k / gaps;
     _at.copy(vel).multiplyScalar(t * lookahead).add(pos);
     for (const s of cap.hull.solids) {
       const gap = solidContact(cap, s, _at, _n);

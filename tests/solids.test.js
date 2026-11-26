@@ -89,3 +89,12 @@ test('bounds hold every solid, turned or not, and a segment clear of them misses
   assert.equal(boundsEntry(min, max, v(0, 0, -50), v(0, 0, -20), 0), false);
   assert.equal(boundsEntry(min, max, v(0, 0, -50), v(0, 0, 0), 0), true);
 });
+
+test("a hull's bounding box lets through every hit its turned boxes, grown by the pad, take (as before it had one)", async () => {
+  const { hullOf, shipHit } = await import('../src/sim/boss.js');
+  const ship = { hull: hullOf({ boxes: [[0, 0, 0, 10, 0.1, 1, Math.PI / 4]] }), radius: 10, flight: { position: v(0, 0, 0), quaternion: new Quaternion() } };
+  const a = v(8.8, 5, -6.5), b = v(8.8, -5, -6.5); // past its unpadded bounds by more than the pad, inside its reach
+  const t = solidEntry(ship.hull.solids[0], a, b, 1);
+  assert.notEqual(t, null, 'its corner, grown by the pad along its own axes, reaches here');
+  near(shipHit(ship, a, b, 1, 1), t);
+});

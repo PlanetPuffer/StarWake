@@ -8,7 +8,7 @@
 // ovarch's glands lie under its plates.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
-import { boundsEntry, makeSolid, solidBounds, solidEntry, solidExtent, solidGap, solidOut } from './solids.js';
+import { boundsEntry, makeSolid, solidBounds, solidEntry, solidExtent, solidGap, solidOut, solidSpread } from './solids.js';
 
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
 export const GUARD_TEAR = 0.12;    // a guard destroyed tears this share of its boss's maximum hull off it
@@ -124,8 +124,8 @@ export const phaseOf = (ship) => BOSS_PHASES[ship.role]?.[(ship.phase ?? 1) - 1]
 /**
  * A ship's hull from its plan: its solids (see solids.js), from its `boxes` (a centre and half-sizes in its own frame,
  * and a yaw it is turned by about the ship's upright axis, 0 if left out) and its `solids` (specs), with `reach`, how
- * far from its centre they go, and the box `min`–`max` in its own frame that holds them; null for a ship that is one
- * sphere.
+ * far from its centre they go, the box `min`–`max` in its own frame that holds them, and `spread`, how far a pad
+ * grows a turned solid past that box along its axes (see solids.js solidSpread); null for a ship that is one sphere.
  */
 export function hullOf(plan) {
   const specs = [
@@ -138,7 +138,7 @@ export function hullOf(plan) {
   const solids = specs.map(makeSolid);
   const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
   for (const s of solids) solidBounds(s, min, max);
-  return { solids, min, max, reach: Math.max(...solids.map((s) => s.center.length() + solidExtent(s))) };
+  return { solids, min, max, spread: Math.max(...solids.map(solidSpread)), reach: Math.max(...solids.map((s) => s.center.length() + solidExtent(s))) };
 }
 
 /** A point `local` of the ship's own frame, in the world (into `out`). */
@@ -300,7 +300,7 @@ export function shipHit(ship, p0, p1, pad, scale) {
   if (segmentSphereHit(p0, p1, ship.flight.position, h.reach + pad) === null) return null;
   toLocal(ship, p0, _a);
   toLocal(ship, p1, _b);
-  if (!boundsEntry(h.min, h.max, _a, _b, pad)) return null;
+  if (!boundsEntry(h.min, h.max, _a, _b, pad * h.spread)) return null;
   let best = null;
   for (const s of h.solids) {
     const t = solidEntry(s, _a, _b, pad);

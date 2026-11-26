@@ -2,13 +2,14 @@
 // (an annulus round its own z: a cylinder with a hole down its axis). Each sits at `center` in its host's frame,
 // perhaps turned by `turn`; every point and segment here is in the host's frame. A cylinder is a ring with no hole.
 // Pure: no state but scratch vectors.
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 
 const AXES = ['x', 'y', 'z'];
 const _p = new Vector3();
 const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
+const _m = new Matrix4();
 
 /**
  * A solid from its spec: `{ type: 'box', center, half: [hx, hy, hz] }`, `{ type: 'cylinder', center, radius, half }`
@@ -151,6 +152,19 @@ export function solidBounds(s, min, max) {
     min.min(_p);
     max.max(_p);
   }
+}
+
+/**
+ * How far along any host axis a solid grown by 1 in its own frame reaches past its unpadded bounds: 1 unturned, up to
+ * √3 turned (the largest row of its turn's rotation, summed in absolute value). A segment's entry grown by `pad` lies
+ * within the bounds grown by `pad` times this.
+ */
+export function solidSpread(s) {
+  if (!s.turn) return 1;
+  const e = _m.makeRotationFromQuaternion(s.turn).elements; // column-major
+  let most = 1;
+  for (let r = 0; r < 3; r++) most = Math.max(most, Math.abs(e[r]) + Math.abs(e[r + 4]) + Math.abs(e[r + 8]));
+  return most;
 }
 
 /** Whether the host segment a → b comes within `pad` of the box `min`–`max`. */
