@@ -848,6 +848,13 @@ export function createSim({
       rebuildObstacleGrid();
       return s;
     },
+    /**
+     * A part of plan `partPlan` rides boss `host` on `mount` (see createMount; the parts it names given as ships), pinned
+     * on now, as its plan's own parts are as it arrives.
+     */
+    addPart(host, partPlan, mount) {
+      return addPart(host, partPlan, mount);
+    },
     /** `host` launches the oldest part riding a mount that can detach (see launchPart); null with none. */
     launchPart(host) {
       return launchPart(host);
@@ -3139,10 +3146,19 @@ export function createSim({
     emit({ type: 'bossFuse', role: boss.role, pos: boss.flight.position.clone() });
   }
 
-  /** A ringfort's rings turn at its phase's rate, each the way its mount turns (they are pinned after; see pin). */
-  function turnRings(boss, dt) {
-    const rate = phaseOf(boss).spin;
-    if (rate) for (const p of boss.parts) p.mount.spin += p.mount.turn * rate * dt;
+  /**
+   * A boss's parts turn on their mounts, each the way its mount turns (see createMount; they are pinned after): a part
+   * whose role has a `spin` of its own (a saw) at that, but not while it is stunned (jammed), and the rest (a
+   * ringfort's rings) at their host's phase's `spin`.
+   */
+  function turnParts(boss, dt) {
+    const rate = phaseOf(boss).spin ?? 0;
+    for (const p of boss.parts) {
+      if (!p.mount.turn) continue; // it holds still (a shard's mount has none)
+      const own = ROLE_STATS[p.role].spin;
+      if (own === undefined) p.mount.spin += p.mount.turn * rate * dt;
+      else if (!(p.stun > 0)) p.mount.spin += p.mount.turn * own * dt;
+    }
   }
 
   /** How many of the boss's fighters still fly. */
@@ -5347,7 +5363,7 @@ export function createSim({
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);
     stepZones(dt);
-    if (sim.boss) turnRings(sim.boss, dt);
+    if (sim.boss) turnParts(sim.boss, dt);
     for (const e of sim.enemies) if (riding(e)) pin(e);
     pinLeeches();
 

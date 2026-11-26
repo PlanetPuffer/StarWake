@@ -191,6 +191,7 @@ const ENTRIES = {
   },
   // A boss's parts, described in its entry.
   capacitor: { name: 'Capacitor bank', description: "Feeds the Ironmaw's railgun, lighting in its turn as the rail charges. Each one destroyed slows the charge; with all of them gone the rail cannot fire." },
+  saw: { name: 'Saw ring', description: "One of the two saw rings spinning across the Ironmaw's prow. Touching one hurts and throws you off it, and each throws a blade that curves out and comes back. Nothing breaks it; a hit on it passes half to the hull. The gear that drives it jams it, stopped and harmless, for a while." },
   pulser: { name: 'Shock machine', description: "Rides the Ironmaw's hull until it is launched. Its dish glows before each pulse: a wave that hurts and shoves you, and sets off every missile it passes. A socket gets a new machine a while after its own dies." },
   plate: { name: 'Carapace plate', description: "Armour on the ovarch's back or flank, over a gland. Breaking it bares the gland; while it stands, whatever reaches the gland lands on it." },
   shard: { name: 'Prism shard', description: "One of the three pieces a prism shatters into, nearly broken. Each circles you sweeping a lance of its own; together they are the prism's hull, and when the last falls the prism is down. Left long enough, they fly together and fuse back into it." },

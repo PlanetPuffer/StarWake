@@ -6,7 +6,7 @@ import { pickPalette, typeColor, TYPE_COLORS, ALLY_COLOR } from '../src/gen/pale
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
-const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'carrier', 'turret', 'hangar', 'dreadnought', 'vent', 'ringfort', 'ring', 'pylon', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'generator', 'flak', ...CREATURES];
+const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'carrier', 'turret', 'hangar', 'dreadnought', 'vent', 'ringfort', 'ring', 'pylon', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'saw', 'generator', 'flak', ...CREATURES];
 const ALLIES = ['freighter'];
 const ROLES = [...SHIPS, ...ENEMIES, ...ALLIES];
 
@@ -24,7 +24,7 @@ test('radius stays inside the role range', () => {
     generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
     battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
     relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], barbshell: [3.2, 4], ringfort: [55, 65], ring: [36, 65], pylon: [4, 5],
-    ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], freighter: [9.5, 10.5],
+    ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], freighter: [9.5, 10.5],
     maelstrom: [95, 105], clamp: [6, 7],
     reflector: [18, 22], prism: [74, 82], shard: [32, 38],
   });

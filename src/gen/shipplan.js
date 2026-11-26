@@ -21,7 +21,7 @@ export const ROLE_RADIUS = {
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [2.7, 3.3],
   ringfort: [55, 65], ring: [36, 65], pylon: [4, 5], // a ring is planned at its share of its fort's radius
   ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4],
-  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], // the biggest boss, twice the ringfort
+  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], // the biggest boss, twice the ringfort; a saw is planned at its share of its host's radius
   maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
   reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
   prism: [74, 82], shard: [32, 38], // a prism's shard: broken off it, flying free (see shatter.js)
@@ -2315,6 +2315,31 @@ function pulserDesign(r) {
   return { design: horn ? 'horn' : 'dish', parts, engines: [engine], guns: [] };
 }
 
+/**
+ * A saw ring, its axis (+Y) along its mount's normal: a dark steel disc ringed by an accent rim and teeth, round a
+ * glowing hub (the world turns it on its mount; see the saw's role). A ripper's teeth are long and pointed on a thin
+ * disc; a grinder's are short and blunt, its disc thick and ribbed across both faces. Its hit shape is two squares
+ * across it, one turned an eighth: a flat octagon.
+ */
+function sawDesign(r) {
+  const grinder = r.chance(0.5);
+  const T = grinder ? 0.14 : 0.08, N = grinder ? 16 : 12, [len, w] = grinder ? [0.16, 0.14] : [0.32, 0.12];
+  const parts = [
+    part('disc', 'cylinder', [2, 2, T], [0, 0, 0], { rot: UPRIGHT, material: 'dark' }),
+    part('rim', 'ring', [2.04, 2.04, T * 1.4], [0, 0, 0], { rot: UPRIGHT, material: 'accent' }),
+    part('hub', 'cylinder', [0.8, 0.8, T * 2.2], [0, 0, 0], { rot: UPRIGHT }),
+    part('core', 'sphere', [0.5, T * 3, 0.5], [0, 0, 0], { material: 'glow' }),
+  ];
+  const step = (2 * Math.PI) / N, round = (a, out) => [Math.sin(a) * out, 0, -Math.cos(a) * out];
+  for (let k = 0; k <= N / 2; k++) { // from its -Z round to its +Z, the rest mirrored
+    const a = k * step, mirror = k > 0 && k < N / 2;
+    parts.push(part('tooth', 'chamfer', [w, T * 0.9, len], round(a, 1 + len / 2), { rot: [0, -a, 0], mirror, taper: grinder ? null : [0.2, 1] }));
+    if (grinder && k % 2 === 1) for (const y of [T / 2, -T / 2]) parts.push(part('rib', 'chamfer', [0.07, T * 0.5, 0.55], [...round(a, 0.65)].map((v, i) => (i === 1 ? y : v)), { rot: [0, -a, 0], mirror, material: 'accent' }));
+  }
+  const H = 0.85;
+  return { design: grinder ? 'grinder' : 'ripper', parts, engines: [], guns: [], boxes: [[0, 0, 0, H, T / 2, H], [0, 0, 0, H, T / 2, H, Math.PI / 4]] };
+}
+
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign],
@@ -2331,7 +2356,7 @@ const DESIGNS = {
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign],
   ringfort: [ringfortDesign], ring: [ringDesign], pylon: [pylonDesign],
   ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
-  ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign],
+  ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign], saw: [sawDesign],
   maelstrom: [maelstromDesign], clamp: [clampDesign],
   reflector: [reflectorDesign], prism: [prismDesign], shard: [shardDesign],
 };
