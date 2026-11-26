@@ -879,8 +879,8 @@ function gunboat(ship, sim) {
 }
 
 /**
- * A gunboat's domes: while it sees its quarry they turn after its lead, wherever its nose points, and inside its range
- * it fires once its next barrel is on it.
+ * A gunboat's domes, two on its deck and one under its belly: while it sees its quarry they turn after its lead,
+ * wherever its nose points, and inside its range it fires once a dome's barrel is on it (the next in turn that is).
  */
 function gunboatGuns(ship, sim, dt) {
   if (!visible(sim, ship)) return false;
@@ -1397,23 +1397,33 @@ function sights(ship, sim, up, range, minDot) {
   return d <= range && _rel.dot(up) > minDot * d;
 }
 
+const _left = []; // track's angle left on each mount, this step
+
 /**
  * Turn each of `ship`'s mounts (see pivots.js) for `dt` toward the lead on `t` (the player, by default) from the
  * mount's centre (or on `t` itself, with no lead to be had): from its yaw axis, so a player straight over it holds its
- * yaw, and its guns side by side share one aim. Returns the angle left between the barrel of its next gun's mount and
- * that mount's aim (Infinity if that gun is on none).
+ * yaw, and its guns side by side share one aim. The guns take turns, but a gun whose mount is not on its aim gives its
+ * turn up to the next one in turn that is: so a mount that cannot bear (a gunboat's deck domes, at a player under its
+ * hull) never holds back one that can. Returns the angle left between the barrel of its next gun's mount and that
+ * mount's aim (Infinity if that gun is on none).
  */
 function track(ship, sim, dt, t = target(sim)) {
-  const next = pivotOf(ship.plan, ship.gunIndex % ship.plan.guns.length);
   _rel.copy(t.velocity).sub(ship.flight.velocity);
-  let left = Infinity;
   for (let k = 0; k < ship.pivots.length; k++) {
     const from = pivotPoint(ship, k, _c);
     if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
-    const off = turnPivot(ship, k, _aim.sub(from).normalize(), dt);
-    if (k === next) left = off;
+    _left[k] = turnPivot(ship, k, _aim.sub(from).normalize(), dt);
   }
-  return left;
+  const n = ship.plan.guns.length, on = (g) => pivotOf(ship.plan, g % n);
+  for (let i = 0; i < n; i++) {
+    const k = on(ship.gunIndex + i);
+    if (k >= 0 && _left[k] < ON_AIM) {
+      ship.gunIndex += i;
+      return _left[k];
+    }
+  }
+  const k = on(ship.gunIndex);
+  return k >= 0 ? _left[k] : Infinity;
 }
 
 /** A hangar bay launches fighters every launch gap of its carrier's phase, while fewer than CARRIER_FIGHTERS of them fly. */

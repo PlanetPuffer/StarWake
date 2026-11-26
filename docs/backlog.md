@@ -20,18 +20,28 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Aimed guns, part 3 (the gunboat, the launch tubes, the drone)
 
-- **Owner's call: the gunboat's close-range threat.** Close in, it now lands 30 to 40% fewer hits: its domes cannot fire
-  through the hull at a player under a banking gunboat, as its old guns did. Far off it is unchanged. Win it back
-  through its fire interval or bolt damage if wanted; the numbers are in the aimed guns spec's "Built: PR 3".
 - The bosses' turrets and batteries, the ringfort's cannons and the ground guns still turn in the AI's pass, before
   their ship moves, so a boss turning under them carries their barrels a little off their aim by the time they fire.
   It is well under a player's width at a boss's turn rates. Move them to `aiGuns` (ai.js), as the gunboat's domes are,
   and re-pin the traces that moves.
-- `tests/raiderguns.test.js` holds the gunboat still in every test. Add a deliberate test that a gunboat flying beside
-  the player still fires (the harness shows it does).
 - In `tests/raiderguns.test.js` and `tests/dreadnought.test.js` the `kick > 0` and `kick < 0` checks only read the plan's
   constants, and the mouths-at-`gunPoint` check holds by construction. Drop them or check the drawn pose.
 - The fixed-mount check is written twice, in `tests/pivotplans.test.js` and inline in `tests/pivotview.test.js`.
+
+## Gunboat cover (the belly dome)
+
+- **Settled (Owner, 2026-11-26: keep as built): the arena's last close-in hit, and the far-off rise.** With the
+  belly dome and domes at 3 / 2.5 rad/s, a gunboat circling close in the arena set-up lands 6.2 hits in 40 s against
+  the old 7.5 (the belt set-up is back to 7.5). Only domes near 6 / 5 close it, and those push far-off hits up further.
+  Far off, it already lands 15 to 30% more than the old game and 15 to 50% more than before this change. The numbers
+  are in the aimed guns spec's "Built: gunboat cover".
+- `tests/pivotplans.test.js`'s clearance tests check the barrels and lines of fire, not where each dome sits: moving the
+  belly dome 0.25 up into the hull passes them (the deck domes' test has the same gap). Pin each dome's seat.
+- The deck domes' lines of fire cross the deck when they elevate below about -3° (their floor is -20°), and the bridge
+  up to 24° up, on both designs (measured on 40 plans). Bolts never hit their own ship, so it only shows. Raise the
+  deck domes' floor to about -2°, now that the belly dome covers below, and hold fire while the bridge masks a dome;
+  test both as the belly dome's test does.
+
 ## Bosses rework, part 2 (the leviathan)
 
 - The coil band ("at least as much hull to the body and the cloud in phase 3 as in phase 2") holds near zero, 0.3

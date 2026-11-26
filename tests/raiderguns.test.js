@@ -1,5 +1,6 @@
-// The raiders' guns on their mounts (see the aimed guns design): the gunboat's domes turn and fire on aim from their
-// twin barrels, and the frigate's pods launch along themselves and kick. The dreadnought's tubes are in
+// The raiders' guns on their mounts (see the aimed guns design): the gunboat's domes, two on its deck and one
+// under its belly, turn and fire on aim from their twin barrels, and the frigate's pods launch along themselves
+// and kick. The dreadnought's tubes are in
 // dreadnought.test.js, the drone's nose in drone.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +12,7 @@ import { DT, arena, controls } from './simkit.js';
 
 const DEG = Math.PI / 180;
 const MONITOR = 0, BASTION = 1; // looks that plan a gunboat of each design (its domes in line, or side by side)
+const DECK = [0, 1], BELLY = 2; // its mounts: the two domes on its deck, and the one under its belly
 
 /** A quiet arena with a gunboat of `look` held still at the origin, its bolts unspread; `where()` is the player. */
 function boatArena(look, where) {
@@ -42,8 +44,8 @@ const toward = (from, at) => at.clone().sub(from).normalize();
 const wrapped = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
 
 test("a gunboat's shots leave its domes' turned muzzles along their barrels, stamping each dome's fired time", () => {
-  const { sim, boat, hold } = boatArena(MONITOR, [60, 40, -120]);
-  assert.equal(boat.plan.guns.length, 4);
+  const { sim, boat, hold } = boatArena(MONITOR, [60, 40, -120]); // over its deck: its deck domes' (DECK)
+  assert.equal(boat.plan.guns.length, 6);
   let shots = 0;
   steps(sim, hold, 4, (events) => {
     for (const ev of events) {
@@ -56,19 +58,20 @@ test("a gunboat's shots leave its domes' turned muzzles along their barrels, sta
     }
   });
   assert.ok(shots >= 6, `${shots} shots`);
-  assert.ok(boat.pivots.every((p) => p.fired > 0), 'both domes fired');
+  assert.ok(DECK.every((k) => boat.pivots[k].fired > 0), 'both deck domes fired');
 });
 
-test('a gunboat turns its domes at their rate, and holds fire until the next barrel is on the player', () => {
+test('a gunboat turns its domes at their rate, and holds fire until a barrel is on the player', () => {
   const { sim, boat, local, hold } = boatArena(MONITOR, [40, 30, 160]); // behind it: a half turn for each dome
   const { rate } = boat.plan.pivots[0];
-  const start = barrel(boat, 0, new Vector3()).angleTo(toward(pivotPoint(boat, 0, new Vector3()), local([40, 30, 160])));
-  assert.ok(start > 120 * DEG, `it starts ${(start / DEG).toFixed(0)}° off`);
+  const start = Math.min(...boat.pivots.map((_, k) => barrel(boat, k, new Vector3()).angleTo(toward(pivotPoint(boat, k, new Vector3()), local([40, 30, 160])))));
+  assert.ok(start > 120 * DEG, `its nearest dome starts ${(start / DEG).toFixed(0)}° off`); // whichever comes round first may fire
   let first = null, was = boat.pivots.map((p) => ({ ...p }));
   steps(sim, hold, 4, (events, i) => {
     boat.pivots.forEach((p, k) => {
+      const [lo, hi] = boat.plan.pivots[k].pitch;
       assert.ok(wrapped(p.yaw - was[k].yaw) <= rate[0] * DT + 1e-12 && Math.abs(p.pitch - was[k].pitch) <= rate[1] * DT + 1e-12, `dome ${k} faster than its rates`);
-      assert.ok(p.pitch >= -20 * DEG - 1e-12 && p.pitch <= 90 * DEG + 1e-12, `dome ${k} past its limits`);
+      assert.ok(p.pitch >= lo - 1e-12 && p.pitch <= hi + 1e-12, `dome ${k} past its limits`);
     });
     was = boat.pivots.map((p) => ({ ...p }));
     for (const ev of events) {
@@ -116,12 +119,46 @@ test("a gunboat's domes aim on its pose as it fires, so its hull turning under t
   assert.ok(worst < 0.5 * DEG, `a shot ${(worst / DEG).toFixed(2)}° off its lead`);
 });
 
-test("a gunboat holds fire at a player below its domes' floor", () => {
-  const { sim, boat, hold } = boatArena(MONITOR, [0, -150, -40]); // well under its belly
-  let shots = 0;
-  steps(sim, hold, 3, (events) => { shots += events.filter((e) => e.type === 'shot' && e.id === boat.id).length; });
-  assert.equal(shots, 0);
-  assert.ok(boat.pivots.every((p) => Math.abs(p.pitch + 20 * DEG) < 1e-9), 'each dome down at its floor');
+for (const [look, design] of [[MONITOR, 'monitor'], [BASTION, 'bastion']]) {
+  test(`a ${design}'s belly dome fires on a player under its hull, its deck domes holding at their floor`, () => {
+    const { sim, boat, hold } = boatArena(look, [0, -150, -40]); // well under its belly
+    assert.equal(boat.plan.design, design);
+    let shots = 0;
+    steps(sim, hold, 3, (events) => {
+      for (const ev of events) {
+        if (ev.type !== 'shot' || ev.id !== boat.id) continue;
+        shots++;
+        const g = (boat.gunIndex - 1) % boat.plan.guns.length;
+        assert.equal(g >> 1, BELLY, `gun ${g} fired, not the belly's`);
+        assert.ok(ev.dir.angleTo(toward(pivotPoint(boat, BELLY, new Vector3()), sim.player.flight.position)) < ON_AIM, 'off the player');
+      }
+    });
+    assert.ok(shots >= 4, `${shots} shots`); // its deck domes' guns, first in turn, hold none of them back
+    assert.ok(DECK.every((k) => Math.abs(boat.pivots[k].pitch - boat.plan.pivots[k].pitch[0]) < 1e-9), 'each deck dome down at its floor');
+  });
+}
+
+test('a gunboat flying its own course beside a player fires on them from its domes', () => {
+  const sim = arena({}, { enemySpread: 0 });
+  sim.invincible = false; // so its hits count: on a hull too deep to sink
+  Object.assign(sim.player.dmg, { hull: 1e7, hullMax: 1e7 });
+  const p = sim.player.flight;
+  p.velocity.set(0, 0, -50);
+  const boat = sim.spawnEnemy('gunboat', p.position.clone().add(new Vector3(200, -30, 0)), new Quaternion(), MONITOR);
+  let shots = 0, hits = 0;
+  const from = boat.flight.position.clone();
+  for (let i = 0; i < Math.round(10 / DT); i++) {
+    p.velocity.set(0, 0, -50); // the player flies straight on; the gunboat keeps station off their side as it will
+    sim.step(DT, controls(sim));
+    for (const ev of sim.drainEvents()) {
+      if (ev.type === 'shot' && ev.id === boat.id) shots++;
+      if (ev.type === 'playerHit') hits++;
+    }
+  }
+  const moved = boat.flight.position.distanceTo(from);
+  assert.ok(moved > 200, `it flew ${moved.toFixed(0)}`);
+  assert.ok(shots >= 20, `${shots} shots`); // 27 shots and 24 hits as built
+  assert.ok(hits >= 12, `${hits} hits`);
 });
 
 test("a frigate's missiles leave each pod's mouth along the pod, the launch flashing there, and the pods kick", () => {

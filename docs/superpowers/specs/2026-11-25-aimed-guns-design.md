@@ -325,3 +325,86 @@ Rulings:
 - A bastion's one mirrored dome became two explicit domes, one each side, so each turns on its own.
 - The no-wing quarry trace (`tests/wing.test.js`) is re-pinned. The gunboat fires fewer shots, so the rolls drawn after
   its spread draws (the strafer's orbit timers) fall elsewhere. The gunboat's own flight is unchanged.
+
+## Built: gunboat cover
+
+PR 3 cost the gunboat 30 to 40% of its hits on a player circling close, because its deck domes cannot reach below
+its hull. This puts a gun there:
+
+| Mount | Yaw | Pitch | Rate (yaw, pitch rad/s) | Kick |
+|---|---|---|---|---|
+| Gunboat deck dome (two a ship) | free | -20° to 90° | 3, 2.5 (was 1.4, 1) | 0.2 |
+| Gunboat belly dome (one a ship, yawing about -Y) | free | 0° (level with the belly) to 90° (straight down) | 3, 2.5 | 0.2 |
+
+Numbers come from PR 3's harness, unchanged: the gunboat flies its own AI at a player circling for 40 s, the player's
+shield off. "Old" is `origin/main` 0abf48d, before the domes turned. "Main" is fe2900b, after them.
+
+Over 24 seeds, as in PR 3's table:
+
+| Gunboat, the player's circle | Old | Main | Belly dome alone | Belly dome, rates 3 / 2.5 (built) |
+|---|---|---|---|---|
+| Belt, radius 600, 50 u/s | 2.92 | 2.54 | 2.96 | 3.75 ± 0.47 |
+| Belt, radius 150, 70 u/s | 7.46 | 5.29 | 6.04 | 7.75 ± 0.57 |
+| Arena, radius 600, 50 u/s | 1.54 | 1.75 | 1.83 | 2.04 ± 0.35 |
+| Arena, radius 150, 70 u/s | 7.46 | 4.58 | 5.79 | 6.17 ± 0.34 |
+
+The same over 48 seeds, which halves the noise:
+
+| Gunboat, the player's circle | Old | Main | Built |
+|---|---|---|---|
+| Belt, radius 600, 50 u/s | 3.25 | 2.54 | 3.69 ± 0.35 |
+| Belt, radius 150, 70 u/s | 7.54 | 5.15 | 7.02 ± 0.39 |
+| Arena, radius 600, 50 u/s | 1.69 | 1.71 | 2.13 ± 0.26 |
+| Arena, radius 150, 70 u/s | 7.42 | 4.67 | 6.31 ± 0.26 |
+
+Hits in 40 s, with each figure's standard error over its seeds. Shots per run: 107 and 95 close in (old 109 and 99).
+
+- **Close in:** the belt is back to the old rate. The arena wins back about 60% of what PR 3 lost (4.6 to 6.2 of 7.5).
+- **Far off, the brief's "unchanged" is not met.** Every run lands above the old game, by 15 to 30% (0.4 to 0.8 hits,
+  about one combined standard error), and above main by 15 to 50% (0.3 to 1.2 hits; the belt's 2.54 to 3.69 over 48
+  seeds is about 2.7 combined standard errors). The 48-seed runs share seeds 1 to 24 with the 24-seed ones, so they are
+  not a separate check. The belly dome alone already adds some (3.02 and 1.96 over 48 seeds), and the quicker domes the
+  rest: on the wide circle the gunboat still keeps station 220 off the player's side, so the same close turns count.
+  With the arena's shortfall, it was the owner's call. Settled (Owner, 2026-11-26): keep as built.
+
+The rate sweep with the belly dome, over 48 seeds (belt close / arena close, then belt far / arena far):
+
+| Rates | Close | Far |
+|---|---|---|
+| 1.4, 1 | 5.79 / 5.83 | 3.02 / 1.96 |
+| 2, 1.5 | 6.40 / 6.08 | 3.42 / 2.10 |
+| 2.5, 2 | 6.85 / 6.21 | 3.73 / 2.02 |
+| 3, 2.5 | 7.02 / 6.31 | 3.69 / 2.13 |
+| 4, 3 | 7.02 / 6.29 | 3.85 / 2.21 |
+| 6, 5 | 7.10 / 6.98 | 3.81 / 2.40 |
+| 50, 50 (24 seeds) | 7.58 / 7.13 | 3.92 / 2.38 |
+
+Past 3 / 2.5 the gain stops until about 6 / 5. The arena's last hit needs near-instant domes, not a moderate raise.
+97% of the shots at 3 / 2.5 leave within 0.5° of the lead. The lost hits are the close-range shots, where the needed
+turn (the player's crossing, the hull's own turning, and the yaw near straight up or down) outruns the dome. Domes at
+6 / 5 would turn faster than point defense and push far-off hits clearly up, so they are not built. Settled (Owner,
+2026-11-26): keep as built.
+
+Rulings:
+
+- **One belly dome on every gunboat, amidships on the centre line,** on both designs. Under the hull a player is
+  inboard of a bastion's sponsons, so one dome there sees the whole underside. A mirrored pair would add guns, not
+  cover: the gunboat has one fire interval, whichever gun fires. The dome sits at the hull's middle, clear of the
+  thrusters' fore and aft stations (0.22 of the length in from each end), so no jet lands on it.
+- **The belly dome's floor is level with the belly, not a mirrored -20°.** It is a deck dome turned over, but at a
+  mirrored floor its shots would go up into the belly below about 3° (measured on 40 plans). From level down, the deck
+  domes and the belly dome together cover every direction. A test turns the belly dome through its whole range on 40
+  seeds. It checks that the barrels clear the belly and that no shot's line crosses any part of the ship.
+- **A gun that cannot bear gives its turn up.** The guns still take turns, but `track` now passes the turn on to the
+  next gun in order whose mount is on aim. Without this, a deck dome's gun, first in turn at a player under the hull,
+  held fire forever and the belly dome never fired. Every other ship that `track` turns has one mount, so nothing else
+  changes.
+- **The deck domes turn at the belly dome's rates, 3 / 2.5:** the beam tower's, round in about a second. That is 2.1
+  times the old yaw rate and 2.5 times its pitch rate, and the sweep's knee: 2.5 / 2 does as well close in, and nothing
+  short of 6 / 5 does better.
+- **Re-pinned trace:** the no-wing quarry trace in `tests/wing.test.js`, 8 hits to 11. The gunboat fires 33 shots,
+  not 29, so the rolls after its spread draws (the strafer's orbit timers) fall elsewhere. The gunboat's, the frigate's
+  and the dart's flights are unchanged. By the direction of fire, the gunboat's own hits go from 4 to 7.
+- **Found, not fixed:** the deck domes' lines of fire already cross the deck below about -3° (they elevate to
+  -20°), and the bridge up to 24° up, on both designs. Bolts do not hit their own ship, so this only shows. It is in
+  `docs/backlog.md`.

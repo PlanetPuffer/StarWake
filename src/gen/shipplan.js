@@ -740,9 +740,11 @@ function shielderDesign(r) {
 
 /**
  * A gunboat: a heavy armoured slab with a prow, a bridge with a visor of eyes, and two turret domes with glowing
- * slits, fore and aft on the centre line (a monitor) or side by side on sponsons (a bastion). Each dome is a gun mount
- * of its own with twin barrels, its guns their muzzles: set high on the dome and short enough to clear the deck at its
- * lowest, and a monitor's domes far enough apart that neither's barrels reach the other dome (or the bridge).
+ * slits on its deck, fore and aft on the centre line (a monitor) or side by side on sponsons (a bastion), and a third
+ * under its belly amidships, for a player under its hull. Each dome is a gun mount of its own with twin barrels, its
+ * guns their muzzles: set high on the dome and short enough to clear the deck at its lowest, and a monitor's domes far
+ * enough apart that neither's barrels reach the other dome (or the bridge). The belly dome is a deck dome turned over,
+ * yawing about -Y; it goes no higher than level with the belly, so its shots never cross the hull.
  */
 function gunboatDesign(r) {
   const W = r.range(2.6, 3.0), H = 1.3, L = r.range(5, 5.8);
@@ -757,14 +759,16 @@ function gunboatDesign(r) {
   ];
   const monitor = r.chance(0.5);
   const spots = monitor ? [[0, -L * 0.31], [0, -L * 0.04]] : [[W * 0.3, -L * 0.12], [-W * 0.3, -L * 0.12]];
+  // Each dome as [x, z, out, its mount], `out` +1 standing off the deck or -1 hanging off the belly.
+  const domes = [...spots.map(([x, z]) => [x, z, 1, GUNBOAT_MOUNT]), [0, 0, -1, BELLY_MOUNT]];
   const guns = [], pivots = [];
-  spots.forEach(([x, z], k) => { // each dome a gun mount of its own (GUNBOAT_MOUNT), its ring staying on the hull
-    const y = topAt(hull, x, z), on = { pivot: k }, axis = y + 0.35;
-    parts.push(part('turret', 'ring', [1.0, 1.0, 0.12], [x, y + 0.02, z], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
-    parts.push(part('turret', 'sphere', [0.9, 0.9, 0.9], [x, y + 0.1, z], on));
-    parts.push(part('eye', 'box', [0.36, 0.07, 0.04], [x, y + 0.2, z - 0.43], { material: 'glow', ...on })); // under its barrels
+  domes.forEach(([x, z, out, mount], k) => { // each dome a gun mount of its own, its ring staying on the hull
+    const y = out > 0 ? topAt(hull, x, z) : hull.pos[1] - halfAt(hull, z)[1], on = { pivot: k }, axis = y + 0.35 * out; // the deck, or the belly
+    parts.push(part('turret', 'ring', [1.0, 1.0, 0.12], [x, y + 0.02 * out, z], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
+    parts.push(part('turret', 'sphere', [0.9, 0.9, 0.9], [x, y + 0.1 * out, z], on));
+    parts.push(part('eye', 'box', [0.36, 0.07, 0.04], [x, y + 0.2 * out, z - 0.43], { material: 'glow', ...on })); // between its barrels and the hull
     for (const dx of [-0.16, 0.16]) guns.push(cannon(parts, [x + dx, axis, z - 0.36], 0.55, 0.05, { mirror: false, rings: 1, pivot: k }));
-    pivots.push({ ...GUNBOAT_MOUNT, at: [x, axis, z], guns: [guns.length - 2, guns.length - 1] });
+    pivots.push({ ...mount, at: [x, axis, z], guns: [guns.length - 2, guns.length - 1] });
   });
   const engine = nacelle(parts, [W * 0.3, 0, L / 2 + 0.3], 0.45, 0.8, { material: 'dark' });
   return { design: monitor ? 'monitor' : 'bastion', parts, engines: pair(...engine), guns, pivots };
@@ -1019,7 +1023,8 @@ const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate:
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
 const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0 }); // round in about a second, inside its aim
 const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [5, 4], kick: 0.2 }); // quick: it turns to each shot it brings down
-const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [1.4, 1], kick: 0.2 }); // a dome, overhead included
+const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0.2 }); // a deck dome, overhead included: round in about a second
+const BELLY_MOUNT = Object.freeze({ ...GUNBOAT_MOUNT, up: [0, -1, 0], pitch: [0, 90 * DEG] }); // turned over: level with the belly to straight down
 const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.15 }); // a frigate's pods: they only kick
 const HATCH_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: -0.3 }); // a dreadnought's hatches pop out
 const TUBE_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.4 }); // a mortar's: it stands, and only kicks
