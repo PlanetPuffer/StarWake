@@ -194,6 +194,8 @@ function route(ev) {
       else if (ev.drone) audio.blaster(0.4);
       else if (ev.weapon === 'scatter') audio.scatter();
       else if (ev.weapon === 'rail') audio.rail();
+      else if (ev.weapon === 'massdriver') audio.scatter();
+      else if (ev.weapon === 'beamcarbine') audio.blaster(0.5);
       else audio.blaster();
       break;
     case 'hit': audio.hit(ev.shield, falloff(ev.pos), ev.effect); break;
@@ -325,7 +327,8 @@ function route(ev) {
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
     case 'overcharged': audio.overcharged(); break;
-    case 'flakFire': case 'intercept': audio.flak(); break;
+    case 'flakFire': case 'mortarFire': case 'intercept': audio.flak(); break;
+    case 'refract': audio.hit(true, 1, 'strong'); break;
     case 'burst':
       audio.explosion(ev.radius / 15, falloff(ev.pos));
       if (ev.kind === 'nova') hud.message('NOVA', 1);

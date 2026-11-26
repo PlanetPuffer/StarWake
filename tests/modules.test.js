@@ -11,7 +11,7 @@ import { arena, controls, dartAhead, killPlayer, run } from './simkit.js';
 // --- Shields ---------------------------------------------------------------
 
 test("the standard shield at level 1 is today's shield at default tuning", () => {
-  assert.deepEqual(shieldFor({ id: 'standard', level: 1 }, TUNING_DEFAULTS), { capacity: 100, regenDelay: 3, regenRate: 25, novaRadius: 0, novaDamage: 0 });
+  assert.deepEqual(shieldFor({ id: 'standard', level: 1 }, TUNING_DEFAULTS), { capacity: 100, regenDelay: 3, regenRate: 25, novaRadius: 0, novaDamage: 0, returnShare: 0 });
 });
 
 test("every shield keeps the spec's proportions and follows the sliders", () => {

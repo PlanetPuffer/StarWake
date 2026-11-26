@@ -537,3 +537,15 @@ it), and add new deferred findings here in the PR that defers them.
 - No test at the battle size for the corona star's heat edge (checked by hand: 1,182.5 at most against 1,218.75), the
   gate and the boss's spot inside `arena − 200` / `arena − 300`, or a large planet sector's orbit-leg start. The gate,
   legs and scene tests read `sim.plan.arena` but run at the default only.
+
+## Side gear (§6)
+
+- Off-side gear in a secondary slot arms the seeker there, and `cleanSlots` then empties a later slot that also
+  holds the seeker. As the Hegemony with `[siegemortar, seeker]`, switch to the Compact: slot 1 arms the seeker and
+  slot 2 shows Empty, though the save keeps its seeker (switching back restores both). The Loadout tab shows what
+  arms, so nothing is lost; to keep the second seeker armed, have `armedLoadout` leave the off-side slot empty when
+  its default is already fitted elsewhere in the group.
+- A mortar's shell does not add the player's velocity to its own. Its lead is exact either way, but flying fast
+  toward the target, the shell leaves slower than the ship and looks to fall back.
+- The harness leaves out the refractor's regen delay (3.5 s): its share of the effective hull is taken as up in
+  that proportion. Model the shield's downtime if the refractor's numbers move.

@@ -19,6 +19,7 @@ const OVER_CORE = 0.6;   // …its core's thickness…
 const OVER_BRIGHT = 0.6; // …the brightness of both…
 const OVER_FLARE = 0.8;  // …and the size of the flares at its ends
 const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) per this many units flown
+const MORTAR_SHELL = 2.4; // a siege mortar's shell is drawn this many times a flak shell's size
 const TRACER_SPACING = 2.5; // a flak shell's
 const MISSILE_GLOW = new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3);
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
@@ -294,7 +295,7 @@ export function createOrdnanceView(scene, effects, max) {
         }
         d.copy(o.vel).normalize();
         q.setFromUnitVectors(Z, d);
-        m.compose(o.pos, q, s.setScalar(1));
+        m.compose(o.pos, q, s.setScalar(o.kind === 'shell' ? MORTAR_SHELL : 1)); // a mortar's shell: a flak shell, bigger
         const i = o.index;
         if (serials[i] !== o.serial) { // new to this slot: its trail starts where its last step began
           serials[i] = o.serial;

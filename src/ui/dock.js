@@ -20,7 +20,7 @@ import { createPreview } from '../render/preview.js';
 import { createShowView } from '../render/show.js';
 import { encounterVariants } from '../sim/encountervariants.js';
 import { hangarSections } from './hangar.js';
-import { SLOTTED, consumableSlots, editLoadout, loadoutRows } from './loadout.js';
+import { SLOTTED, consumableSlots, loadoutRows, pickLoadout } from './loadout.js';
 import {
   SLOT_GROUPS, blueprintSlots, bossPhases, colorChip, damageKinds, dockTabs, eliteBadge, encounterHeader, encounterTiles, focusKey, foundLine, paneCaption,
   masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
@@ -139,7 +139,8 @@ function drawMastery(parent, panel, ship, where) {
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
  * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)` and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
- * `refresh`. `onLoadout(loadout)` gets the flown ship's re-armed loadout after every slot pick. `onLaunch()` starts a run and
+ * `refresh`. `onLoadout(loadout)` gets the flown ship's saved loadout after every slot pick: the pick applied to what was
+ * saved (see loadout.js pickLoadout), so another side's gear in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and
  * `onResume()` flies on mid-run. Esc is main.js's: mid-run it goes back to the pause screen.
  */
 export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onReset, onLaunch, onResume, onLoadout }) {
@@ -660,11 +661,14 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         phase = Number(d.phase);
         render();
         break;
-      case 'pick':
-        draft = armedLoadout(progress, editLoadout(draft, { group: d.group, slot: Number(d.slot), id: d.id }));
-        onLoadout(draft);
+      case 'pick': {
+        const saved = pickLoadout(loadouts[progress.ship] ?? null, { group: d.group, slot: Number(d.slot), id: d.id });
+        loadouts = { ...loadouts, [progress.ship]: saved };
+        draft = armedLoadout(progress, saved);
+        onLoadout(saved);
         render();
         break;
+      }
       case 'reset': confirming = true; drawFoot(); break;
       case 'reset-no': confirming = false; drawFoot(); break;
       case 'reset-yes': confirming = false; onReset(); break;

@@ -7,18 +7,19 @@
 // the reflector and picks the return's direction (see collideBolts).
 
 /**
- * Turn pool slot `bolt` at `at` onto unit direction `dir` at its own speed, as an enemy shot from ship `source` under
- * `rule`: its damage `rule.damage` of what it was and untyped (every hit on your side is), one ship left to hit and
- * none hit yet, `rule.life` seconds to fly. Its look (`kind`) stays.
+ * Turn pool slot `bolt` at `at` onto unit direction `dir` at its own speed, as `owner`'s shot (an enemy's unless
+ * named) from ship `source` under `rule`: its damage `rule.damage` of what it was and of kind `kind` (untyped unless
+ * named: every enemy hit on your side is), one ship left to hit and none hit yet, `rule.life` seconds to fly. Its look
+ * (`kind` in the pool) stays. A refractor shield turns enemy bolts back as the player's (see world.js collideBolts).
  */
-export function reflectBolt(bolt, at, dir, rule, source) {
+export function reflectBolt(bolt, at, dir, rule, source, owner = 'enemy', kind = null) {
   const speed = bolt.vel.length();
   bolt.pos.copy(at);
   bolt.prev.copy(at);
   bolt.vel.copy(dir).multiplyScalar(speed);
-  bolt.owner = 'enemy';
+  bolt.owner = owner;
   bolt.damage *= rule.damage;
-  bolt.damageKind = null;
+  bolt.damageKind = kind;
   bolt.pierce = 1;
   bolt.hits.length = 0;
   bolt.source = source;

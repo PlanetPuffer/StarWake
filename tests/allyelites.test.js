@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, statsFor } from '../src/sim/arsenal.js';
+import { MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, commonIds, statsFor } from '../src/sim/arsenal.js';
 import { ALLY_KIT, KIT_DPS, kitLoadout, kitSecondaryStats, planKit } from '../src/sim/kits.js';
 import { ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, eliteCount, eliteOdds, planWing, wingGrowth } from '../src/sim/wing.js';
 import { ION_REGEN, createSim } from '../src/sim/world.js';
@@ -89,11 +89,11 @@ test('a kit draws only from its own stream: the wing\'s draws are the same whate
   assert.deepEqual(wing(1), wing(2));
 });
 
-test('the ally pool: any primary, secondary and shield of yours, any module but the cloak and the drone', () => {
-  assert.deepEqual(ALLY_KIT.primary, PRIMARY_IDS);
-  assert.deepEqual(ALLY_KIT.secondaries, SECONDARY_IDS);
-  assert.deepEqual(ALLY_KIT.shields, SHIELD_IDS);
-  assert.deepEqual(ALLY_KIT.modules, MODULE_IDS.filter((id) => id !== 'cloak' && id !== 'drone'));
+test('the ally pool: any primary, secondary and shield of yours but the side gear, any module but the cloak and the drone', () => {
+  assert.deepEqual(ALLY_KIT.primary, commonIds(PRIMARY_IDS));
+  assert.deepEqual(ALLY_KIT.secondaries, commonIds(SECONDARY_IDS));
+  assert.deepEqual(ALLY_KIT.shields, commonIds(SHIELD_IDS));
+  assert.deepEqual(ALLY_KIT.modules, commonIds(MODULE_IDS).filter((id) => id !== 'cloak' && id !== 'drone'));
 });
 
 test('an ally kit always has all four pieces at one level 1–5, never the cloak or the drone, and reaches every item and level', () => {

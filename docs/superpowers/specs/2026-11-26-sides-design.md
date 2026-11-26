@@ -333,3 +333,70 @@ the generator is given a side.
   Compact, Hegemony, rogues), through `sim.raiderSide`, and marks the run assisted. Sides in the sim (§2/§3) should
   set `sim.raiderSide` (or its per-wave successor) from who holds the sector, and keep the key as an override; it
   removes nothing.
+
+### Side gear (§6), built ahead of PRs 2 to 6
+
+Built before PRs 2 to 6, in parallel with them: it lives in the arsenal and the shop and needs nothing from the sim's
+sides.
+
+- **The items** are in `ITEMS` (`arsenal.js`), each with `side` and `rank`. `SIDE_GEAR` and `gearOf(side)` list them.
+  `commonIds` is what the kits draw from, so no enemy or wingman ever carries side gear.
+  - **Beam carbine** (Compact, energy primary, rank 2, 800 credits). The idea: a short beam that strikes at once, with
+    no lead to give, and burns hotter the longer you hold it on one target. It fires 10–12 shots a second, each
+    7–13.5 damage, and focuses up to ×1.8 over 0.8 s held on its target within its reach (`ramp` in `guns.js`
+    `stepPrimary`). It starts over when you let go, go off target, lose it out of reach or change target. Its reach
+    is 450. Each shot is a projectile at 4,000 a
+    second (kind `beamlet`), so the swept collision makes it hitscan and it meets rocks, domes and structures as any
+    bolt does.
+  - **Refractor shield** (Compact, shield, rank 4, 1,000 credits). The idea: while it holds, an enemy bolt that
+    strikes it is turned back at the ship that fired it, led onto where that ship is going, as your own energy shot. It turns back 50–80% of the bolt's
+    damage, and the shield still takes the hit. Missiles, beams and blasts are not turned. It has the standard
+    shield's capacity and regen and a longer wait (3.5 s). The return is in `world.js` `collideBolts`, through
+    `reflect.js` `reflectBolt`, which now takes an owner and a kind.
+  - **Mass driver** (Hegemony, kinetic primary, rank 2, 800 credits). The idea: heavy slugs from a spinning feed. It
+    opens at 30% of its rate and spins up over 1.5 s of held fire, to 6–8 shots a second of 17.5–27 damage. It winds
+    down over 0.8 s once you let go. The slugs fly at 700 out to 900, do not pierce, and are drawn as kind `driver`.
+  - **Siege mortar** (Hegemony, explosive secondary, `use: 'click'`, rank 4, 1,000 credits). The idea: it lobs a
+    slow, heavy shell at the spot your target is headed for (`leadTarget`). The shell flies over every ship and bursts
+    there in a 60 blast; with no target it bursts at its 900 range. Damage is 70–130, with 2–3 charges recharging
+    every 9–6 s. It is ordnance of kind `shell`, which bursts like flak.
+- **Sale.** `quote` refuses side gear with `'side'` (not flying for its side, or no side) or `'rank'` (below its rank
+  with that side), for the unlock and, *(my call)*, for its levels too: "sold only while you fly for it".
+  `refusalOf` exposes the reason to the Shop. *(My call)* **Prices:** the rank-2 primaries at 800, a little above the
+  rail driver (the dearest primary, 700); the rank-4 items at 1,000, above the nova and the Lance, as a career at
+  rank 4 earns more a run.
+- **Arming.** `usable(progress, id)`: owned, and not another side's gear. `armedLoadout` arms the stock item in a
+  slot it can't use. `ownedIds` (the loadout picker) lists only what is usable.
+  - *(My call, a root fix)* The dock used to save the *armed* draft on every pick. That would have dropped another
+    side's gear from every other slot the moment you changed anything while flying for the other side. A pick now
+    edits the saved loadout (`ui/loadout.js` `pickLoadout`), so switching back finds the gear where you left it.
+- **Shop.** After the Side section comes a section per side, "Meridian Compact gear" and "Corvane Hegemony gear".
+  - Each card says what the item is and its rank (`Primary · from rank 2 with the Compact`).
+  - Its button says "Fly for the Compact · 800" on another side, and "Rank 2 first · 800" below its rank: the price
+    it will cost, as a ship waiting on its milestone shows its price. Owned, its levels wait without a price.
+  - The item sections list none of the gear.
+- **Harness** (`tests/curvekit.js` `pilot(..., primary, { shield, secondary })` and `armedCost`). Its model is the
+  harness's own, stated there:
+  - A ramped gun is taken at its average over the fire it is held for, from cold: the mass driver's spin over a
+    wave's work (it keeps spinning from ship to ship), the carbine's focus over one ship's (a new target resets it),
+    each over the gun's own damage per second, settled to a fixed point in each sector.
+  - A secondary is worth its sustained damage over the stock seeker's: a shot each recharge, on 1 ship for a lock
+    and 1.6 for the mortar's blast. The curve's pilots carry the seeker, and the curve never counted it.
+  - A refractor's return is the field's projectiles (bolts, a scavenger's spew, barbs) that land while the shield
+    holds, from the field as full as the curve's cost has it, turned back at its share and landing as bolts do. Its
+    regen delay is not modelled.
+  - Damage of a second kind counts at the work its kind has in that sector's waves.
+- *(My call, from the harness)* **The gear is a sidegrade in the harness's numbers, not an upgrade.**
+  - The floor band ("the gun tracks leave the curve standing") holds the Compact on the pulse blasters at only 1.014×.
+    Any primary worth more than the pulse would break it, so each item is tuned to within 2% of the stock fit.
+    What the gear buys is how it plays: the carbine never misses, the mass driver rewards held fire, the mortar
+    breaks armour from range, and the refractor punishes bolt-heavy fields.
+  - The bands hold for each side with each item fitted, and with both together.
+  - Sector 12 maxed, against the stock fit:
+    - primaries: carbine ×0.987, mass driver ×0.996;
+    - second items: refractor ×1.007, mortar ×1.020;
+    - both: Compact ×0.994, Hegemony ×1.017.
+  - A ship takes the carbine about 0.3 s at sector 12 maxed, so its focus there adds little: it is a gun for the
+    big, tough targets, and for the early sectors where a ship lasts longer.
+  - The two sides are within 5% of each other on each line, and a test holds it.
+- PR 2's typed enemy fire and side transforms move the threat model: rerun these tests then, as for the refits.

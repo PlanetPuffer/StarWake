@@ -1,7 +1,7 @@
 // Kits: what an elite or a bounty's ace carries from the player's own roster (arsenal.js), so it fights as you do, and
 // what an elite wingman carries on your side. Pure planning data and numbers; the world arms a ship with its kit and
 // runs each item through the player's own weapon code.
-import { MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, atLevel, statsFor } from './arsenal.js';
+import { MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, atLevel, commonIds, statsFor } from './arsenal.js';
 import { primaryShot } from './guns.js';
 
 /**
@@ -42,11 +42,12 @@ export const KIT_MODULES = Object.freeze(['flares', 'repair', 'overdrive']);
 export const ACE_SHIELDS = Object.freeze(['bulwark', 'nova']);
 /**
  * The ally pool an elite wingman's kit is drawn from, in place of a role's row: any of your primaries, secondaries and
- * shields, and any module but the cloak (a cloaked ally just leaves the fight) and the drone (a drone of a drone).
+ * shields, and any module but the cloak (a cloaked ally just leaves the fight) and the drone (a drone of a drone);
+ * never side gear (arsenal.js `side`), which is yours alone.
  */
 export const ALLY_KIT = Object.freeze({
-  primary: PRIMARY_IDS, secondaries: SECONDARY_IDS, shields: SHIELD_IDS,
-  modules: Object.freeze(MODULE_IDS.filter((id) => id !== 'cloak' && id !== 'drone')),
+  primary: commonIds(PRIMARY_IDS), secondaries: commonIds(SECONDARY_IDS), shields: commonIds(SHIELD_IDS),
+  modules: Object.freeze(commonIds(MODULE_IDS).filter((id) => id !== 'cloak' && id !== 'drone')),
 });
 
 /**

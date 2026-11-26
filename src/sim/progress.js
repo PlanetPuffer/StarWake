@@ -5,10 +5,10 @@
 // carries. The sim is armed from the flown ship's record and its loadout combined, so a stale or sandbox loadout can
 // never arm more than you own. A saved record may come from an older build or be garbage, so mergeProgress and
 // mergeLoadouts repair it field by field, as mergeLoadout does.
-import { CONSUMABLE_IDS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
+import { CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites } from './encounters.js';
-import { SIDES, SIDE_IDS } from './sides.js';
+import { SIDES, SIDE_IDS, standingRank } from './sides.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 
@@ -156,6 +156,10 @@ export const PRICES = {
     rapid: 400, bulwark: 500, nova: 700,
     repair: 400, overdrive: 500, drone: 600, flares: 450,
     penetrator: 550,
+    // Side gear (arsenal.js `side`): the rank-2 primaries a little above the rail driver, the dearest primary; the
+    // rank-4 items above the nova and the Lance, as a career that has reached rank 4 earns more a run.
+    beamcarbine: 800, massdriver: 800,
+    refractor: 1000, siegemortar: 1000,
   },
   slot: { secondary: [600, 1400, 2200], module: [1000, 1800] }, // by the slots the ship has open: index 0 buys its second
   ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600 },
@@ -404,11 +408,13 @@ function quote(progress, purchase) {
     if (!LEVELLED_IDS.includes(id)) return { reason: 'unknown' };
     const level = progress.items[id];
     if (level === undefined) return { reason: 'locked' };
-    return level >= MAX_LEVEL ? { reason: 'max' } : { price: PRICES.level[level - 1] };
+    if (level >= MAX_LEVEL) return { reason: 'max' };
+    return gearRefusal(progress, id) ?? { price: PRICES.level[level - 1] };
   }
   if (kind === 'unlock') {
     if (!LEVELLED_IDS.includes(id)) return { reason: 'unknown' };
-    return progress.items[id] !== undefined ? { reason: 'owned' } : { price: PRICES.unlock[id] };
+    if (progress.items[id] !== undefined) return { reason: 'owned' };
+    return gearRefusal(progress, id) ?? { price: PRICES.unlock[id] };
   }
   if (kind === 'slot') {
     if (!Object.hasOwn(SLOT_FIELD, group)) return { reason: 'unknown' };
@@ -427,11 +433,27 @@ function quote(progress, purchase) {
 }
 
 /**
+ * Why side gear `id` is not on sale now: `'side'` while you fly for another side or none, `'rank'` below its rank with
+ * its side; null when it is on sale, as every other item always is. Its levels are sold on the same terms.
+ */
+function gearRefusal(progress, id) {
+  const { side, rank } = ITEMS[id];
+  if (side === undefined) return null;
+  if (progress.side !== side) return { reason: 'side' };
+  return standingRank(standingOf(progress, side)) < rank ? { reason: 'rank' } : null;
+}
+
+/**
  * The price of a purchase, or null when it can't be bought (owned, maxed, locked, waiting on its milestone, or
  * unknown). A consumable is always on sale.
  */
 export function priceOf(progress, purchase) {
   return quote(progress, purchase).price ?? null;
+}
+
+/** Why a purchase can't be bought now (see quote: 'owned', 'max', 'side', 'rank' and the rest), or null when it can. */
+export function refusalOf(progress, purchase) {
+  return quote(progress, purchase).reason ?? null;
 }
 
 /** Buy something: a new progress record with the credits paid, or why not. The record passed in is never changed. */
@@ -462,21 +484,30 @@ export function chooseShip(progress, id) {
   return ownsShip(progress, id) && progress.ship !== id ? { ...progress, ship: id } : progress;
 }
 
-/** The owned items of one kind ('primary', 'secondary', 'shield' or 'module'), in catalogue order; none of any other kind. */
-export function ownedIds(progress, kind) {
-  return (IDS_BY_KIND[kind] ?? []).filter((id) => progress.items[id] !== undefined);
+/** Whether item `id` can be armed: owned, and not side gear of a side other than the one you fly for (none included). */
+export function usable(progress, id) {
+  const side = ITEMS[id]?.side;
+  return progress.items[id] !== undefined && (side === undefined || side === progress.side);
 }
 
 /**
- * A valid loadout for `ship` (the flown one unless named) using only what you own: owned levels and that ship's open
- * slot counts. An unowned item becomes what the starting loadout has in its place (the pulse blasters, the seeker in
+ * The items of one kind ('primary', 'secondary', 'shield' or 'module') you can arm now (see usable), in catalogue
+ * order; none of any other kind.
+ */
+export function ownedIds(progress, kind) {
+  return (IDS_BY_KIND[kind] ?? []).filter((id) => usable(progress, id));
+}
+
+/**
+ * A valid loadout for `ship` (the flown one unless named) using only what you can arm (see usable): owned levels and
+ * that ship's open slot counts. An item you can't arm (not owned, or another side's gear) becomes what the starting loadout has in its place (the pulse blasters, the seeker in
  * secondary slot 1, the standard shield, the cloak in module slot 1; empty elsewhere), all of which are always owned.
  * A slot left empty stays empty. The consumable kinds stay as chosen: what you hold of them is counted at launch (see
  * launchCarry).
  */
 export function armedLoadout(progress, loadout, ship = progress.ship) {
   const l = mergeLoadout(loadout);
-  const own = (entry, start) => (entry && progress.items[entry.id] === undefined ? start : entry);
+  const own = (entry, start) => (entry && !usable(progress, entry.id) ? start : entry);
   const d = DEFAULT_LOADOUT;
   const slots = shipRecord(progress, ship);
   const merged = mergeLoadout({
