@@ -140,6 +140,22 @@ test('a module still running as you land: Rearm is not refused, and leaves it re
   assert.ok(after.every((e) => e.type !== 'module' || e.on !== true), 'nothing started again');
 });
 
+test('Rearm readies your side ability as it does a module, and a cooling one is something to rearm', () => {
+  const { sim } = aboard('compact', { abilities: { compact: { id: 'arcburst', level: 1 } } });
+  const p = sim.player, a = p.ability;
+  p.flight.boost = sim.playerParams.boostMax;
+  for (const s of p.secondaries) { s.charges = s.stats.charges; s.rechargeT = 0; }
+  for (const m of p.modules) m.cooldown = 0;
+  p.consumables = [];
+  assert.deepEqual(rearmAboard(runOf(), sim, bank(1000)), { ok: false, reason: 'full' }, 'all ready');
+  a.cooldown = 12;
+  const r = rearmAboard(runOf(), sim, bank(1000));
+  assert.equal(r.ok, true, 'the ability cooling down');
+  assert.equal(sim.rearm(r.consumables), true);
+  assert.equal(a.cooldown, 0);
+  assert.equal(a.active, 0);
+});
+
 test('the rearm refills only aboard', () => {
   const { sim } = aboard();
   sim.launch();

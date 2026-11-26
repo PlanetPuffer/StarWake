@@ -253,6 +253,17 @@ test('from the mouth on, you cannot be hit and count as unseen; holds are let go
   assert.ok(sim.lastSeen.distanceTo(sim.player.flight.position) < 60, 'last seen at the bay');
 });
 
+test('the side ability\'s key does nothing from the mouth on', () => {
+  const sim = quiet('compact', { abilities: { compact: { id: 'arcburst', level: 1 } } });
+  const cap = withCarrier(sim);
+  approach(sim, cap, 20);
+  run(sim, 1.5, () => controls(sim));
+  assert.equal(sim.player.landing?.phase, 'glide');
+  const ev = run(sim, 0.5, (i) => controls(sim, { ability: i % 2 === 1 }));
+  assert.equal(typed(ev, 'ability').length, 0, 'not started');
+  assert.equal(sim.player.ability.cooldown, 0);
+});
+
 test('a leech on your hull is scraped off as you land', () => {
   const sim = quiet();
   const cap = withCarrier(sim);

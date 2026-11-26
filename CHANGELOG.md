@@ -271,7 +271,7 @@ All notable changes to Starwake are recorded here. The format follows
   one of a friendly capital's hangar bays at anything short of boosting and you
   glide to its deck, safe and unseen while the fight goes on outside. Aboard,
   Repair mends the hull (to full, or as far as your credits go) and Rearm refills
-  secondaries, modules and boost and restocks your consumables from your own
+  secondaries, modules, your side ability and boost and restocks your consumables from your own
   stock, both at a small price that grows with the sector and with each landing
   in it. Launch flings you out of the bay with two seconds of protection. Too
   fast, and the bay turns you away without harm (TOO FAST TO LAND); the HUD marks

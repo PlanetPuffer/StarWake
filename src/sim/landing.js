@@ -84,11 +84,12 @@ export const rearmPrice = (sim) => Math.round(REARM_PRICE * factorOf(sim));
 /** What a rearm takes from the wallet now: its price (see rearmPrice), or what can be spent (see spendable) when that is less. */
 const rearmCharge = (run, sim, progress) => Math.min(rearmPrice(sim), spendable(run, sim, progress));
 
-/** Whether the player in `sim` has nothing for sim.rearm to refill: every secondary charged, every module ready (none running), the boost full. */
+/** Whether the player in `sim` has nothing for sim.rearm to refill: every secondary charged, every module and the side ability ready (none running), the boost full. */
 const armed = (sim) => {
   const p = sim.player;
   return p.secondaries.every((s) => s.charges >= s.stats.charges && s.rechargeT <= 0)
-    && p.modules.every((m) => m.active <= 0 && m.cooldown <= 0) && p.flight.boost >= sim.playerParams.boostMax;
+    && [...p.modules, ...(p.ability ? [p.ability] : [])].every((m) => m.active <= 0 && m.cooldown <= 0)
+    && p.flight.boost >= sim.playerParams.boostMax;
 };
 
 /**

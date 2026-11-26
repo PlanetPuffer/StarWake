@@ -165,7 +165,7 @@ from the capital's plan, never fixed in the code or the tests, so a resized carr
     · 140 / 100" in the status column, and a dashed bracket on its mouth, red when too fast.
 - **Aboard (and through the glide):** you cannot be hit (nor an enemy EMP strip your shield), you count as unseen (the
   enemies' `lastSeen` is the bay's mouth), the stick is the game's (nothing fires, a held lock or charge is let go
-  unfired), a latched leech is scraped off as the glide starts, and the sim runs on. You sit on the bay's deck facing
+  unfired, the side ability's key does nothing), a latched leech is scraped off as the glide starts, and the sim runs on. You sit on the bay's deck facing
   out, carried with the capital; the camera looks out of the bay. The pause key pauses as always and Resume returns to
   the bay.
 - *(My call)* **Protection starts at the mouth,** not on the deck: the glide is the game's flying, and the anti-goals
@@ -187,7 +187,8 @@ from the capital's plan, never fixed in the code or the tests, so a resized carr
   the wallet goes in whole points ("· 40 cr mends 8"), refused only with nothing to mend or not one point affordable.
   A hull point costs the warp shop's repair kit price over the hull a kit restores on the flown ship (190 over 40% of
   its hull), times the landing factor.
-- **Rearm:** every secondary full, every module's cooldown over, the boost full, for 60 times the landing factor; each
+- **Rearm:** every secondary full, every module's cooldown over (one still running ended, ready again), *(my call)*
+  the side ability (sides PR #155) readied as a module is, the boost full, for 60 times the landing factor; each
   kind carried is restocked up to the ship's carry from the stock less what the run has taken, free, the restock added
   to `took`, so the stock settles once at the bank. *(My call)* Kinds not carried are not added (choosing kinds is the
   loadout's, PR 2). *(My call)* **A rearm the wallet cannot cover takes what the wallet holds**: the spec says nothing
