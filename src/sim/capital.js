@@ -8,6 +8,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
 import { hullOf, shipHit, solidContact } from './boss.js';
 import { arriving } from './hyperspace.js';
+import { capitalPaint } from '../gen/capitalplan.js';
 
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
 export const CAPITAL_TURN = (1.5 * Math.PI) / 180;        // rad/s: a half-turn takes two minutes
@@ -25,11 +26,16 @@ const _end = new Vector3();
 const _dir = new Vector3();
 const _home = new Quaternion();
 
-/** A capital ship of `plan` with id `id` at `position`, facing along `quaternion`'s nose, jumping in now. */
-export function createCapital(id, plan, position, quaternion) {
+/**
+ * A capital ship of `plan` with id `id` at `position`, facing along `quaternion`'s nose, jumping in now, flown by
+ * `side` (the plan's own unless given) and painted for it (see capitalPaint). It has no hull bar (see capitalfight.js
+ * armHull): nothing hurts it.
+ */
+export function createCapital(id, plan, position, quaternion, side = plan.side) {
   const hull = hullOf(plan);
   return {
-    id, design: plan.design, side: plan.side, plan, hull, radius: hull.reach, alive: true,
+    id, design: plan.design, side, colors: capitalPaint(plan, side), plan, hull, radius: hull.reach, alive: true,
+    hullBar: null,
     flight: { position: position.clone(), quaternion: quaternion.clone(), velocity: new Vector3() },
     arrival: CAPITAL_ARRIVAL,
     grind: 0, // seconds to its next sweep for rocks (see CAPITAL_GRIND)
@@ -48,12 +54,16 @@ export function broadside(flight, distance) {
 
 /**
  * One step of a capital ship's course: straight on at CAPITAL_SPEED, unless it is past `boundary` less
- * CAPITAL_TURN_BACK and heading out, when it turns for the centre at CAPITAL_TURN, its top kept up.
+ * CAPITAL_TURN_BACK and heading out, when it turns for the centre, or else is given a way to turn to (`toward`, a unit
+ * vector: its fight's, see capitalfight.js fightHeading); it turns at CAPITAL_TURN, its top kept up.
  */
-export function stepCapital(cap, dt, boundary) {
+export function stepCapital(cap, dt, boundary, toward = null) {
   const f = cap.flight;
   if (f.position.length() > boundary - CAPITAL_TURN_BACK && forwardOf(f.quaternion, _dir).dot(f.position) > 0) {
     _home.setFromRotationMatrix(_mat.lookAt(f.position, ORIGIN, upOf(f.quaternion, _n))); // its nose (-Z) at the centre
+    f.quaternion.rotateTowards(_home, CAPITAL_TURN * dt);
+  } else if (toward) {
+    _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, toward, upOf(f.quaternion, _n))); // its nose (-Z) along it
     f.quaternion.rotateTowards(_home, CAPITAL_TURN * dt);
   }
   f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED);

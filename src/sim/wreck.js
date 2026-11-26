@@ -61,6 +61,22 @@ export function nearestSeed(seeds, p) {
 }
 
 /**
+ * The `count` seed points a ship of bounds `lo`–`hi` (its own frame) breaks along, from `rng`: spread evenly along its
+ * longest extent, each off it by up to JITTER of its breadth either way.
+ */
+export function cutSeeds(lo, hi, rng, count) {
+  const size = hi.clone().sub(lo), mid = lo.clone().add(hi).multiplyScalar(0.5);
+  const axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
+  return Array.from({ length: count }, (_, k) => {
+    const s = mid.clone();
+    for (const a of ['x', 'y', 'z']) {
+      s[a] = a === axis ? lo[a] + ((k + 0.5) / count) * size[a] : mid[a] + rng.range(-JITTER, JITTER) * size[a];
+    }
+    return s;
+  });
+}
+
+/**
  * `plan` cut into `count` cells, from `rng`: each `{ seed, center, reach }` in the ship's frame, the seed its cell's
  * point, the centre and reach the mean and the farthest of the plan's part samples nearest that seed (an empty cell's
  * centre is its seed, its reach 0).
@@ -73,15 +89,7 @@ export function cutPlan(plan, rng, count) {
     hi.set(-Infinity, -Infinity, -Infinity);
     for (const p of samples) { lo.min(p); hi.max(p); }
   }
-  const size = hi.clone().sub(lo), mid = lo.clone().add(hi).multiplyScalar(0.5);
-  const axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
-  const seeds = Array.from({ length: count }, (_, k) => {
-    const s = mid.clone();
-    for (const a of ['x', 'y', 'z']) {
-      s[a] = a === axis ? lo[a] + ((k + 0.5) / count) * size[a] : mid[a] + rng.range(-JITTER, JITTER) * size[a];
-    }
-    return s;
-  });
+  const seeds = cutSeeds(lo, hi, rng, count);
   const cells = seeds.map((seed) => ({ seed, center: new Vector3(), reach: 0, n: 0 }));
   const owner = samples.map((p) => nearestSeed(seeds, p));
   samples.forEach((p, i) => { cells[owner[i]].center.add(p); cells[owner[i]].n++; });

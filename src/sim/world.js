@@ -57,6 +57,7 @@ import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, createCapital, stepCapital } from './capital.js';
+import { MAX_CAPITALS, armHull, fightHeading, stepCapitalFight, strikeCore } from './capitalfight.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
   freighterControls, planCall, planDistress, rescueFor,
@@ -78,7 +79,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -433,6 +434,8 @@ const _n = new Vector3();
 const _g = new Vector3();
 const _near = [];
 const _home = new Vector3();
+const _heading = new Vector3(); // the way a capital turns to fight (see capitalfight.js fightHeading)
+const _entry = { t: 0, cap: null }; // capitalEntry's answer
 const _homeUp = new Vector3();
 const _rel = new Vector3();
 const _gunLead = new Vector3();
@@ -568,6 +571,7 @@ export function createSim({
   const fortRng = createRng(seed).fork('ringfort'); // where a ringfort's mines go, so they shift no other draw
   const ovarchRng = createRng(seed).fork('ovarch'); // where an ovarch's eggs go, the same way
   const wreckRng = createRng(seed).fork('wrecks'); // how a destroyed ship breaks, so a wreck shifts no other draw
+  const capitalBreakRng = createRng(seed).fork('capital break-ups'); // how a capital breaks up (see capitalbreak.js)
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
@@ -737,7 +741,9 @@ export function createSim({
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
-    capitals: [],       // the capital ships in the sector (see capital.js): not enemies; nothing targets or hurts them
+    capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only another's guns hurt one (see capitalfight.js)
+    capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
+    solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
     combo: 1,
@@ -824,11 +830,14 @@ export function createSim({
     },
     /**
      * A capital ship of `design` jumps in at `position`, its nose along `quaternion`'s (see capital.js), and crawls on
-     * from there. Null on a surface or while one already flies (one at a time).
+     * from there, flown by `side` (its plan's own unless given). With `hull` (a share of a full bar) it carries a hull
+     * bar and can fight another (see capitalfight.js); without, nothing hurts it. Null on a surface or while
+     * MAX_CAPITALS already fly.
      */
-    warpCapital(position, quaternion, design = 'meridian') {
-      if (terrain || sim.capitals.length > 0) return null;
-      const cap = createCapital(nextId++, CAPITAL_PLANS[design], position, quaternion);
+    warpCapital(position, quaternion, design = 'meridian', { side, hull } = {}) {
+      if (terrain || sim.capitals.length >= MAX_CAPITALS) return null;
+      const cap = createCapital(nextId++, CAPITAL_PLANS[design], position, quaternion, side);
+      if (hull !== undefined) armHull(cap, hull);
       sim.capitals.push(cap);
       emit({ type: 'capitalIn', id: cap.id, design, pos: cap.flight.position.clone() });
       return cap;
@@ -1904,10 +1913,13 @@ export function createSim({
   }
 
   /**
-   * The capital ships jump in (saying so as each arrives) and crawl on; once here each breaks the rocks it meets, as
-   * a boss does, every CAPITAL_GRIND.
+   * The capital ships fight (see capitalfight.js), jump in (saying so as each arrives) and crawl on, turning to bring
+   * their guns to bear; once here each breaks the rocks it meets, as a boss does, every CAPITAL_GRIND.
    */
+  const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++ };
+
   function stepCapitals(dt) {
+    stepCapitalFight(fight, dt);
     for (const cap of sim.capitals) {
       if (arriving(cap)) {
         cap.arrival -= dt;
@@ -1916,20 +1928,26 @@ export function createSim({
           emit({ type: 'capitalArrived', id: cap.id, pos: cap.flight.position.clone() });
         }
       }
-      stepCapital(cap, dt, plan.arena);
+      stepCapital(cap, dt, plan.arena, fightHeading(cap, sim.capitals, _heading));
       if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
       cap.grind = CAPITAL_GRIND;
       grind(cap);
     }
+    sim.solidHulls.length = 0;
+    for (const cap of sim.capitals) if (!arriving(cap)) sim.solidHulls.push(cap);
+    for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
   }
 
-  /** Where (0–1) the segment p0 → p1 first comes within `pad` of a capital ship's hull (one that has arrived), or null. */
+  /**
+   * Where the segment p0 → p1 first comes within `pad` of a capital ship's hull (one that has arrived) or a solid
+   * section of one broken up, or null: `t` (0–1) along it and the capital or section, `cap`, in a holder reused by
+   * every call (read it before the next).
+   */
   function capitalEntry(p0, p1, pad) {
     let first = null;
-    for (const cap of sim.capitals) {
-      if (arriving(cap)) continue;
+    for (const cap of sim.solidHulls) {
       const t = shipHit(cap, p0, p1, pad, 1);
-      if (t !== null && (first === null || t < first)) first = t;
+      if (t !== null && (first === null || t < first.t)) first = Object.assign(_entry, { t, cap });
     }
     return first;
   }
@@ -4621,7 +4639,7 @@ export function createSim({
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
       if (boss?.hull && bodily(boss)) pushOutOfHull(ship, boss);
       if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a ringfort's rings, a prism's shards
-      for (const cap of sim.capitals) if (!arriving(cap)) pushOutOfHull(ship, cap); // a crash as into rock
+      for (const cap of sim.solidHulls) pushOutOfHull(ship, cap); // a crash as into rock
       for (const dome of sim.domes) if (dome.up) pushOut(ship, dome.center, dome.radius); // pushed back, as at the edge: no crash
     }
     if (terrain) {
@@ -4855,7 +4873,7 @@ export function createSim({
         const t = groundHit(b.prev, b.pos);
         if (t !== null && t < stopT) { stopT = t; rock = null; ground = true; }
       }
-      const hullT = capitalEntry(b.prev, b.pos, b.radius);
+      const hull = capitalEntry(b.prev, b.pos, b.radius), hullT = hull?.t ?? null, hullCap = hull?.cap ?? null;
       if (hullT !== null && hullT < stopT) { stopT = hullT; rock = null; ground = true; } // a capital's hull: a puff where it struck, as the ground
       if (b.owner === 'player') {
         for (const o of _hostile) {
@@ -4935,6 +4953,7 @@ export function createSim({
         return;
       }
       if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false, effect: null }); // a puff of dust, or off a capital's hull
+      if (ground && stopT === hullT && b.owner === 'player') strikeCore(hullCap, b.prev.clone().lerp(b.pos, stopT), b.damage, player.id, emit); // its exposed core, if there
       if (!rock) return;
       hitObstacle(rock, b.damage, b.owner === 'player', b.damageKind, b.prev.clone().lerp(b.pos, stopT));
     });
@@ -5326,7 +5345,7 @@ export function createSim({
       const h = groundHit(_from, _to);
       if (h !== null) reach = Math.min(reach, h);
     }
-    const hullT = capitalEntry(_from, _to, st.beamRadius);
+    const hull = capitalEntry(_from, _to, st.beamRadius), hullT = hull?.t ?? null, hullCap = hull?.cap ?? null;
     if (hullT !== null) reach = Math.min(reach, hullT);
     const foes = foesOf(owner, firesFor(shooter));
     for (const e of foes) {
@@ -5335,7 +5354,10 @@ export function createSim({
     }
     const stop = domeStop(_from, _to);
     if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to);
-    else _to.lerp(_from, 1 - reach);
+    else {
+      _to.lerp(_from, 1 - reach);
+      if (mine && reach === hullT) strikeCore(hullCap, _to.clone(), damage, player.id, emit); // its exposed core, if there
+    }
     const hits = [];
     for (const e of foes) {
       if (!e.alive) continue;
@@ -5604,7 +5626,8 @@ export function createSim({
 
   /**
    * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body, a
-   * capital ship's hull or the ground, written to `out`: what it met in the obstacle grid, or BODY_OR_GROUND; null if none.
+   * capital ship's hull or the ground, written to `out`: what it met in the obstacle grid, the capital ship, or
+   * BODY_OR_GROUND; null if none.
    */
   function hitsTerrain(p0, p1, out) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
@@ -5624,8 +5647,8 @@ export function createSim({
       const t = groundHit(p0, p1);
       if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
-    const hullT = capitalEntry(p0, p1, 0);
-    if (hullT !== null && hullT < first) { first = hullT; met = BODY_OR_GROUND; }
+    const hull = capitalEntry(p0, p1, 0);
+    if (hull && hull.t < first) { first = hull.t; met = hull.cap; }
     if (met) out.copy(p0).lerp(p1, first);
     return met;
   }
@@ -5714,6 +5737,7 @@ export function createSim({
         markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
         breachTarget(s, o.breachFactor, o.breachTime, at);
       } else if (met.satellite && o.owner === 'player') hurtRock(met, o.damage, true, o.damageKind);
+      else if (o.owner === 'player' && sim.capitals.includes(met)) strikeCore(met, _v.clone(), o.damage, player.id, emit); // its exposed core, if there
     });
   }
 

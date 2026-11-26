@@ -590,8 +590,8 @@ export function steerToward(flight, worldDir) {
 
 /**
  * Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds, and
- * from any obstacles `also` names, each of the same shape (`{ pos, radius }`); and off a capital ship's hull, by its
- * solids (see capital.js hullAvoidance).
+ * from any obstacles `also` names, each of the same shape (`{ pos, radius }`); and off a capital ship's hull, or a
+ * broken one's sections, by their solids (see capital.js hullAvoidance).
  */
 export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   out.set(0, 0, 0);
@@ -615,7 +615,7 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
     else _b.divideScalar(d);
     out.addScaledVector(_b, (1.2 - t) * (1 - d / clearance) * AVOID_STRENGTH);
   }
-  for (const cap of sim.capitals) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids: a sphere would shut its gaps
+  for (const cap of sim.solidHulls) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   return out;
 }
 

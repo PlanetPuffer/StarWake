@@ -1,0 +1,85 @@
+// A capital ship breaking up (see capitalfight.js and the fleet battles design, PR 2): a set piece at its scale, on
+// the wreck system. Over BREAKUP_TIME a chain of blasts runs from its core out toward both ends; then its hull splits
+// into the wreck system's cut for a capital (WRECK_CHUNKS.capital cells along its length, see wreck.js cutSeeds), each
+// solid of its plan going to the cell whose seed is nearest its centre. Each section keeps its solids, so it is solid
+// as it is drawn: ships are pushed out of it, shots stop on it and NPCs steer round it, as a capital's hull. Sections
+// drift apart and tumble slowly, and are gone after a capital hulk's life (HULK_LIFE.capital), no longer solid over
+// its last HULK_FADE while the view shrinks them away. Every draw is from the stream it is handed, so it is the same
+// every run of a seed and shifts no other draw.
+import { Quaternion, Vector3 } from 'three';
+import { hullOf, hullPoint } from './boss.js';
+import { HULK_FADE, HULK_LIFE, HULK_MOMENTUM, WRECK_CHUNKS, cutSeeds, nearestSeed } from './wreck.js';
+
+export const BREAKUP_TIME = 5;      // seconds of blasts before it splits
+export const BREAKUP_BLASTS = 10;   // the blasts, the first at its core
+export const SECTION_KICK = 6;      // u/s a section flies off at, away from the ship's middle (plus its momentum)…
+export const SECTION_DRAG = 0.03;   // …slowing by this (per second): a few hundred apart by the time they go
+export const SECTION_SPIN = [0.01, 0.04]; // rad/s a section tumbles at
+
+const _p = new Vector3();
+const _turn = new Quaternion();
+
+/** A way at random, evenly over the sphere, from `rng`, into `out` (as world.js's and ai.js's). */
+function randomUnit(rng, out) {
+  const z = rng.range(-1, 1), a = rng.range(0, Math.PI * 2), s = Math.sqrt(1 - z * z);
+  return out.set(s * Math.cos(a), s * Math.sin(a), z);
+}
+
+/**
+ * The blasts of `cap`'s break-up, from `rng`: `{ at (s into it), local (in its frame), size }`, the first at its core
+ * and the biggest, the rest stepping out from it toward one end and the other in turn, over all but its last half second.
+ */
+export function planBlasts(cap, rng) {
+  const { core, length } = cap.plan, pairs = Math.ceil((BREAKUP_BLASTS - 1) / 2);
+  return Array.from({ length: BREAKUP_BLASTS }, (_, k) => {
+    const at = (k * (BREAKUP_TIME - 0.5)) / (BREAKUP_BLASTS - 1);
+    if (k === 0) return { at, local: new Vector3(...core), size: 40 };
+    const out = (Math.ceil(k / 2) / pairs) * length * 0.45 * (k % 2 ? -1 : 1);
+    const local = new Vector3(core[0] + rng.range(-35, 35), core[1] + rng.range(-20, 20), core[2] + out);
+    return { at, local, size: rng.range(18, 30) };
+  });
+}
+
+/**
+ * `cap`'s hull split into sections, from `rng` (see the header), each with id from `newId()`: `{ id, design, colors,
+ * solids (its specs, about its own middle), hull, radius, flight, spin: { axis, rate }, life, solid, arrival }`, at
+ * its place on the ship, flying off from the ship's middle.
+ */
+export function splitCapital(cap, rng, newId) {
+  const { solids } = cap.plan, f = cap.flight;
+  const seeds = cutSeeds(cap.hull.min, cap.hull.max, rng, WRECK_CHUNKS.capital);
+  const cells = seeds.map(() => []);
+  for (const s of solids) cells[nearestSeed(seeds, _p.fromArray(s.center))].push(s);
+  return cells.filter((c) => c.length).map((cell) => {
+    const mid = cell.reduce((m, s) => m.add(_p.fromArray(s.center)), new Vector3()).divideScalar(cell.length);
+    const specs = cell.map((s) => ({ ...s, center: [s.center[0] - mid.x, s.center[1] - mid.y, s.center[2] - mid.z] }));
+    const hull = hullOf({ solids: specs });
+    const position = hullPoint(cap, mid, new Vector3());
+    const away = position.clone().sub(f.position);
+    const velocity = f.velocity.clone().multiplyScalar(HULK_MOMENTUM).addScaledVector(away.lengthSq() > 1e-9 ? away.normalize() : away, SECTION_KICK);
+    return {
+      id: newId(), design: cap.design, colors: cap.colors, solids: specs, hull, radius: hull.reach,
+      flight: { position, quaternion: f.quaternion.clone(), velocity },
+      spin: { axis: randomUnit(rng, new Vector3()), rate: rng.range(SECTION_SPIN[0], SECTION_SPIN[1]) },
+      life: HULK_LIFE.capital, solid: true, arrival: 0,
+    };
+  });
+}
+
+/** The sections a step on: drifting, slowing, tumbling; no longer solid over their last HULK_FADE, then gone. */
+export function stepSections(sections, dt, emit) {
+  const drag = Math.exp(-SECTION_DRAG * dt);
+  for (let i = sections.length - 1; i >= 0; i--) {
+    const s = sections[i], f = s.flight;
+    s.life -= dt;
+    if (s.life <= 1e-9) {
+      sections.splice(i, 1);
+      emit({ type: 'sectionGone', id: s.id });
+      continue;
+    }
+    s.solid = s.life > HULK_FADE;
+    f.position.addScaledVector(f.velocity, dt);
+    f.velocity.multiplyScalar(drag);
+    f.quaternion.premultiply(_turn.setFromAxisAngle(s.spin.axis, s.spin.rate * dt));
+  }
+}
