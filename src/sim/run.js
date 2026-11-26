@@ -4,7 +4,7 @@
 // consumables carried and the one selected, what the warp shop was paid, the ship it was launched in) and banks the
 // run into saved progress once, when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
-import { ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
+import { ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf } from './progress.js';
 import { SIDE_IDS, standingRank } from './sides.js';
 import { addCounts } from './encounters.js';
@@ -305,6 +305,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     route: [],     // the card chosen at each warp so far
     lastPlanet: 0, // the last planet sector flown (0: none)
     twist: null,   // this sector's twist (see twists.js); sector 1 has none
+    arena: ARENA_RADIUS, // this sector's arena radius (see planSector): a fleet battle's is larger
     sectorScore: 0, // the score when this sector began, so its twist's reward counts the whole sector
     twistCredits: 0, // credits twists have paid: rewards of cleared sectors, and bounties
     rescueCredits: 0, // credits saved freighters have paid (see distress.js)
@@ -348,6 +349,7 @@ export function advanceRun(run, sim, card) {
     planet: card.planet,
     boss: card.boss,
     twist: card.twist,
+    arena: ARENA_RADIUS,
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
     rescueCredits: run.rescueCredits + sim.rescue,
@@ -426,7 +428,7 @@ export function sectorOptions(run, { biome = null } = {}) {
   const seed = run.sectorSeed;
   let surface = null;
   if (run.planet && run.leg === 'surface') {
-    const plan = planSector(seed, null, { descent: true, sector: run.sector });
+    const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
   }
@@ -434,7 +436,7 @@ export function sectorOptions(run, { biome = null } = {}) {
     seed,
     sector: {
       number: run.sector, boss: run.boss, twist: run.twist, hull: run.hull, score: run.score, slot: run.slot,
-      planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry,
+      planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       consumables: run.consumables, pick: run.pick,
     },
     surface,
