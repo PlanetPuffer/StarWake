@@ -30,7 +30,7 @@ import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { PUFF_RADIUS, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
-import { createSecondary, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
+import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
@@ -60,7 +60,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
-  'lock', 'paint', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
@@ -3016,7 +3016,7 @@ export function createSim({
   function fireSnipe(ship) {
     const lance = actItem(ship);
     if (lance) {
-      fireLance(ship, { ...lance.stats, range: SNIPE_RANGE }, kindOf('lance'), ship.ai.aim); // no farther than its aim line
+      fireLance(ship, { ...lance.stats, range: SNIPE_RANGE }, kindOf('lance'), 0, ship.ai.aim); // no farther than its aim line
       spendCharge(lance);
       kitFired(ship);
       return;
@@ -4385,10 +4385,11 @@ export function createSim({
       for (let k = s.painted.length - 1; k >= 0; k--) { // a storm wipes a paint, as it drops a lock (aimAtTarget)
         if (stormedNow || stormy(s.painted[k].flight.position)) s.painted.splice(k, 1);
       }
-      const lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length;
+      const lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length, fullBefore = fullyOvercharged(s);
       const candidates = held && s.use === 'paint' ? swarmCandidates(player, controls.aimDir, s.stats.cone) : NONE;
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
+      if (fullyOvercharged(s) && !fullBefore) emit({ type: 'overcharged' });
       if (s.painted.length > paintedBefore) emit({ type: 'paint', targetId: s.painted[s.painted.length - 1].id });
       if (shot && fireSecondary(player, shaded(s.stats), shot)) {
         spendCharge(s);
@@ -4396,6 +4397,9 @@ export function createSim({
       }
     }
   }
+
+  /** Is secondary `s` (the lance) charging at full overcharge? */
+  const fullyOvercharged = (s) => s.phase === 'charging' && overcharge(s) >= 1;
 
   /** Whose a shot `shooter` fires is: the player's, a wingman's (the wing's), or the enemies'. */
   function ownerOf(shooter) {
@@ -4414,7 +4418,7 @@ export function createSim({
     switch (shot.fire) {
       case 'seeker': case 'penetrator': return launchMissiles(shooter, st, [shot.target], 1, 0, kind);
       case 'swarm': return launchMissiles(shooter, st, shot.targets, st.perTarget, SWARM_SPREAD, kind);
-      case 'lance': fireLance(shooter, st, kind); return true;
+      case 'lance': fireLance(shooter, st, kind, shot.over); return true;
       case 'flak': return launchFlak(shooter, st, kind);
       case 'mines': return dropMine(shooter, st, kind);
       case 'emp': pulse(shooter, st); return true;
@@ -4447,14 +4451,15 @@ export function createSim({
   }
 
   /**
-   * The lance: an instant beam from `shooter`'s nose, or along `dir`. The player's runs straight at its target when it
+   * The lance: an instant beam from `shooter`'s nose, or along `dir`, dealing its damage at overcharge `over` (see
+   * lanceDamage; only the player's overcharges). The player's runs straight at its target when it
    * sits inside the aim-assist cone, to its full range or to a hulk, prop, cover, planet, star or a ringfort's ring,
    * hurting every ship, rock and structure it crosses (each once). An enemy's hurts the player and the wing, and a
    * wingman's runs at its enemy in the same cone and hurts the enemies off the ground; like a sniper's beam, both stop
    * at the first rock too, cutting nothing.
    */
-  function fireLance(shooter, st, kind, dir = null) {
-    const f = shooter.flight, owner = ownerOf(shooter), mine = owner === 'player';
+  function fireLance(shooter, st, kind, over, dir = null) {
+    const f = shooter.flight, owner = ownerOf(shooter), mine = owner === 'player', damage = lanceDamage(st, over);
     if (dir) _fwd.copy(dir);
     else forwardOf(f.quaternion, _fwd);
     const t = mine ? player.target : shooter.wing ? foeOf(shooter) : null; // the aim assist: your target, or a wingman's enemy
@@ -4493,15 +4498,15 @@ export function createSim({
     for (const e of foesOf(owner)) {
       if (!e.alive) continue;
       const h = shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
-      if (h !== null) hits.push({ ship: e, amount: st.damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
+      if (h !== null) hits.push({ ship: e, amount: damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
     }
     strike(hits, credit(owner), kind, shooter.id);
-    const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner }; // before a tank going up reuses the scratch vectors
+    const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner, over }; // before a tank going up reuses the scratch vectors
     if (mine) {
       const rocks = asteroids.filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
-      for (const a of rocks) hurtRock(a, st.damage, true, kind);
+      for (const a of rocks) hurtRock(a, damage, true, kind);
       const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null));
-      for (const s of burnt) markStructure(s, hurtStructure(s, st.damage, kind));
+      for (const s of burnt) markStructure(s, hurtStructure(s, damage, kind));
     }
     emit(beam);
   }

@@ -5,7 +5,7 @@ import { ITEMS, MIN_LEVEL } from '../sim/arsenal.js';
 import { mergeLoadout } from '../sim/loadout.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
 import { moduleStats, shieldFor } from '../sim/modules.js';
-import { secondaryStats } from '../sim/weapons.js';
+import { lanceDamage, secondaryStats } from '../sim/weapons.js';
 
 const round2 = (v) => String(Math.round(v * 100) / 100);
 const seconds = (v) => `${round2(v)} s`;
@@ -23,7 +23,10 @@ const SHOWN = {
   seeker: [['damage', 'Damage', round2], ['lockTime', 'Lock time', seconds], ...CHARGES],
   penetrator: [['damage', 'Damage', round2], ['lockTime', 'Lock time', seconds], ['breachFactor', 'Breach', times], ['breachTime', 'Breach time (big)', seconds], ...CHARGES],
   swarm: [['damage', 'Damage per missile', round2], ['targets', 'Targets', round2], ['perTarget', 'Missiles per target', round2], ...CHARGES],
-  lance: [['damage', 'Damage', round2], ['chargeTime', 'Charge time', seconds], ['range', 'Range', round2], ...CHARGES],
+  lance: [
+    ['damage', 'Damage', round2], ['fullDamage', 'Overcharged', round2], ['chargeTime', 'Charge time', seconds],
+    ['overchargeTime', 'Overcharge time', seconds], ['range', 'Range', round2], ...CHARGES,
+  ],
   flak: [['damage', 'Damage', round2], ['blast', 'Burst radius', round2], ...CHARGES],
   mines: [['damage', 'Damage', round2], ['blast', 'Burst radius', round2], ['maxLive', 'Mines out at once', round2], ...CHARGES],
   emp: [['radius', 'Radius', round2], ['stun', 'Stun', seconds], ...CHARGES],
@@ -41,7 +44,7 @@ const SHOWN = {
 /**
  * An item's numbers as `ship` gets them, as the sim arms them: a primary's shot at `tuning` through the ship's gun, a
  * shield at `tuning` scaled by the ship's shield multiplier, a secondary's and a module's the ship's (see
- * weapons.js secondaryStats, modules.js moduleStats).
+ * weapons.js secondaryStats, modules.js moduleStats), and the Lance's fully overcharged shot.
  */
 function numbersOf(group, item, tuning, ship) {
   if (group === 'primary') {
@@ -52,7 +55,9 @@ function numbersOf(group, item, tuning, ship) {
     const s = shieldFor(item, tuning);
     return { ...s, capacity: s.capacity * ship.shield };
   }
-  return group === 'secondary' ? secondaryStats(item.id, item.level, ship) : moduleStats(item.id, item.level, ship);
+  if (group === 'module') return moduleStats(item.id, item.level, ship);
+  const st = secondaryStats(item.id, item.level, ship);
+  return item.id === 'lance' ? { ...st, fullDamage: lanceDamage(st, 1) } : st; // its shot held to full overcharge
 }
 
 function row(group, slot, item, tuning, ship) {

@@ -83,7 +83,10 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .lock.locked { stroke: var(--danger); stroke-width: 2.5; fill: rgba(255, 85, 71, 0.12); filter: drop-shadow(0 0 4px var(--danger)); }
 .hud-svg .paint { fill: var(--hull); opacity: 0.9; filter: drop-shadow(0 0 3px var(--hull)); }
 .hud-svg .charge { fill: none; stroke: var(--hud); stroke-width: 2; opacity: 0.85; }
-.hud-svg .charge.full { stroke: var(--ink); stroke-width: 3; filter: drop-shadow(0 0 6px var(--hud)); }
+.hud-svg .charge.charged { stroke: var(--ink); stroke-width: 3; filter: drop-shadow(0 0 6px var(--hud)); }
+.hud-svg .overcharge { fill: none; stroke: var(--hud); stroke-width: 4; opacity: 0.7; }
+.hud-svg .overcharge.full { stroke: var(--ink); opacity: 1; animation: overcharge-flash 0.25s steps(2, jump-none) infinite; filter: drop-shadow(0 0 8px var(--hud)); }
+@keyframes overcharge-flash { from { opacity: 1; } to { opacity: 0.35; } }
 /* While dead the aim and sight go, but the steer marker stays: the system cursor is hidden in unlocked flight. */
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js). */

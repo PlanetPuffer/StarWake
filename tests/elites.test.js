@@ -56,14 +56,13 @@ test("a kit primary deals KIT_DPS times its role's damage per second, whatever t
 });
 
 test("a kit secondary's numbers: scaled damage, one charge (two for an ace), slower locks and paints", () => {
-  assert.deepEqual({ ...KIT_SCALE }, { seeker: 0.8, penetrator: 0.8, swarm: 0.75, lance: 0.375, flak: 0.5, mines: 0.4 });
+  assert.deepEqual({ ...KIT_SCALE }, { seeker: 0.8, penetrator: 0.8, swarm: 0.75, lance: 0.125, flak: 0.5, mines: 0.4 });
   const seeker = kitSecondaryStats('seeker', 1, false, 1.5);
   near(seeker.damage, 45 * 0.8 * 1.5);
   assert.equal(seeker.charges, 1);
   near(seeker.lockTime, statsFor('seeker', 1).lockTime * 1.5);
   assert.equal(kitSecondaryStats('seeker', 3, true, 1).charges, 2);
   near(kitSecondaryStats('swarm', 1, false, 1).paintInterval, statsFor('swarm', 1).paintInterval * 1.5);
-  near(kitSecondaryStats('lance', 1, false, 1).damage, 120 * 0.375);
   const emp = kitSecondaryStats('emp', 1, false, 2);
   assert.equal(emp.radius, statsFor('emp', 1).radius);
   assert.equal(emp.stun, statsFor('emp', 1).stun);
@@ -279,6 +278,21 @@ test('elites take turns with their kits, KIT_GAP apart; an ace does not wait its
   assert.equal(at[0], at[1], 'both aces fire at once');
 });
 
+test("a kit's lance is the one from before the player's rework: its damage, recharge and charge time, and no overcharge", () => {
+  // The old lance: 120 to 220 damage at 0.375 of it, 10 s to 6 s to recharge, 1.2 s to 0.7 s to charge.
+  const was = { 1: { damage: 45, recharge: 10, chargeTime: 1.2 }, 3: { damage: 63.75, recharge: 8, chargeTime: 0.95 }, 5: { damage: 82.5, recharge: 6, chargeTime: 0.7 } };
+  for (const [level, old] of Object.entries(was)) {
+    for (const ace of [false, true]) {
+      const st = kitSecondaryStats('lance', Number(level), ace, 1.5);
+      near(st.damage, old.damage * 1.5, `level ${level} damage ${st.damage}`);
+      near(st.recharge, old.recharge, `level ${level} recharge ${st.recharge}`);
+      near(st.chargeTime, old.chargeTime, `level ${level} charge time ${st.chargeTime}`);
+      assert.equal(st.overchargeTime, 0, 'a kit lance never overcharges');
+    }
+  }
+  near(kitSecondaryStats('seeker', 1, false, 1).recharge, statsFor('seeker', 1).recharge, 'the other kit items keep the catalogue recharge');
+});
+
 test("a sniper's lance kit fires on its snipe in place of its beam, and hurts as much as the kit says", () => {
   const sim = arena();
   sim.invincible = false;
@@ -293,7 +307,7 @@ test("a sniper's lance kit fires on its snipe in place of its beam, and hurts as
     beam = sim.drainEvents().find((ev) => ev.type === 'beam' && ev.owner === 'enemy') ?? null;
   }
   assert.ok(beam, 'it never sniped');
-  near(start - hp(), 120 * KIT_SCALE.lance * sim.difficulty.damage);
+  near(start - hp(), 45 * sim.difficulty.damage, 'the same hit as before the rework');
   assert.equal(s.e.kit.secondaries[0].charges, 0);
 });
 

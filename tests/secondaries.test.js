@@ -91,6 +91,82 @@ test('a charged lance damages every ship on its line and an early release spends
   assert.equal(sim.player.secondaries[0].charges, 0);
 });
 
+/** A strafer parked 300 ahead with a million hull and no shield, so a lance's hit reads straight off its hull. */
+function lanceTarget(sim) {
+  const at = new Vector3(0, 0, -300);
+  const e = sim.spawnEnemy('strafer', sim.player.flight.position.clone().add(at));
+  Object.assign(e.dmg, { hull: 1e6, hullMax: 1e6, shield: 0, shieldMax: 0 });
+  return { e, keep: () => park(sim, e, at) };
+}
+
+/** Hold the lance from a fresh press until its charge is `chargeT`, then release; the hull it took off and the events. */
+function lanceShot(sim, chargeT, keep, e) {
+  const s = sim.player.secondaries[0];
+  s.charges = s.stats.charges;
+  const before = e.dmg.hull;
+  let ev = run(sim, DT, () => (keep(), controls(sim, { secondary: true })));
+  while (s.chargeT + DT <= chargeT + 1e-9) ev = ev.concat(run(sim, DT, () => (keep(), controls(sim, { secondary: true }))));
+  s.chargeT = chargeT; // exactly there: a sum of steps lands either side of it
+  ev = ev.concat(run(sim, DT, () => (keep(), controls(sim))));
+  return { lost: before - e.dmg.hull, ev };
+}
+
+test("the player's lance: the minimum shot at its charge time, 1.5x at half overcharge, 2x full, and full held past it", () => {
+  const sim = arena(['lance']);
+  const { e, keep } = lanceTarget(sim);
+  const st = sim.player.secondaries[0].stats;
+  const min = lanceShot(sim, st.chargeTime, keep, e);
+  const beam = min.ev.find((x) => x.type === 'beam');
+  assert.ok(beam && min.lost > 0, 'the minimum shot hit');
+  assert.equal(beam.over, 0);
+  const half = lanceShot(sim, st.chargeTime + st.overchargeTime / 2, keep, e);
+  assert.ok(Math.abs(half.lost - 1.5 * min.lost) < 1e-6, `halfway: ${half.lost} vs ${min.lost}`);
+  assert.equal(half.ev.find((x) => x.type === 'beam').over, 0.5);
+  const full = lanceShot(sim, st.chargeTime + st.overchargeTime, keep, e);
+  assert.ok(Math.abs(full.lost - 2 * min.lost) < 1e-6, `full: ${full.lost} vs ${min.lost}`);
+  assert.equal(full.ev.find((x) => x.type === 'beam').over, 1);
+  // Held far past full: nothing fires while held, and the release is the full shot still.
+  const s = sim.player.secondaries[0];
+  s.charges = 1;
+  const before = e.dmg.hull;
+  const held = run(sim, 8, () => (keep(), controls(sim, { secondary: true })));
+  assert.ok(!held.some((x) => x.type === 'beam'), 'it never fired on its own');
+  assert.equal(e.dmg.hull, before);
+  const late = run(sim, DT, () => (keep(), controls(sim)));
+  assert.equal(late.find((x) => x.type === 'beam').over, 1);
+  assert.ok(Math.abs(before - e.dmg.hull - full.lost) < 1e-6, 'the full shot, not a fizzle');
+});
+
+test("an overcharged lance burns a rock as hard as it hits a ship: twice its minimum shot at full", () => {
+  const sim = arena(['lance']);
+  const rock = sim.asteroids[0];
+  rock.pos.copy(sim.player.flight.position).add(new Vector3(0, 0, -300));
+  rock.hp = 1e6;
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+  const st = sim.player.secondaries[0].stats;
+  const burn = (chargeT) => {
+    const before = rock.hp;
+    lanceShot(sim, chargeT, () => {}, { dmg: { hull: 0 } });
+    return before - rock.hp;
+  };
+  const min = burn(st.chargeTime), full = burn(st.chargeTime + st.overchargeTime);
+  assert.ok(min > 0, 'the minimum shot burnt it');
+  assert.ok(Math.abs(full - 2 * min) < 1e-6, `full: ${full} vs ${min}`);
+});
+
+test('the lance tells you once a hold when it reaches full overcharge', () => {
+  const sim = arena(['lance']);
+  const st = sim.player.secondaries[0].stats;
+  const short = run(sim, st.chargeTime + st.overchargeTime - 0.1, () => controls(sim, { secondary: true }));
+  assert.ok(!short.some((x) => x.type === 'overcharged'), 'not before it is full');
+  const ev = run(sim, 3, () => controls(sim, { secondary: true }));
+  assert.equal(ev.filter((x) => x.type === 'overcharged').length, 1, 'once, as it fills');
+  run(sim, DT, () => controls(sim));
+  sim.player.secondaries[0].charges = 1;
+  const again = run(sim, st.chargeTime + st.overchargeTime + 0.2, () => controls(sim, { secondary: true }));
+  assert.equal(again.filter((x) => x.type === 'overcharged').length, 1, 'and once again on the next hold');
+});
+
 test('the lance breaks rocks on its line', () => {
   const sim = arena(['lance']);
   const rock = sim.asteroids[0];

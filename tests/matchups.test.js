@@ -213,6 +213,7 @@ test("the lance is energy, and its first layer is the target's shield", () => {
   const sim = arena({ secondaries: [{ id: 'lance', level: 1 }, null, null] });
   const e = parked(sim, 'strafer', 200, { shield: 20 });
   run(sim, 1.3, () => (keep(sim, e, 200), controls(sim, { secondary: true, aimDir: aimAt(sim, e) })));
+  sim.player.secondaries[0].chargeT = sim.player.secondaries[0].stats.chargeTime; // the minimum shot, no overcharge
   const ev = run(sim, DT, () => (keep(sim, e, 200), controls(sim, { aimDir: aimAt(sim, e) })));
   assert.ok(ev.some((v) => v.type === 'beam'), 'no beam');
   const st = statsFor('lance', 1);

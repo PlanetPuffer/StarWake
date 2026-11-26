@@ -11,7 +11,8 @@ export const MAX_LEVEL = 5;
 // `use`: how the trigger works —
 //   lock   hold on a target until the lock lands, release to fire
 //   paint  hold to mark several targets in a cone, release to fire at them all
-//   charge hold to charge, release fully charged to fire (early: nothing)
+//   charge hold to charge, release once charged to fire (early: nothing); held on past the charge it overcharges,
+//          building to `overcharge` times the shot over `overchargeTime` more, then holding there until released
 //   click  fire on press
 export const ITEMS = {
   pulse: {
@@ -58,10 +59,10 @@ export const ITEMS = {
   },
   lance: {
     kind: 'secondary', damageKind: 'energy', use: 'charge', name: 'Lance',
-    blurb: 'Hold to charge, release charged: a beam that pierces everything on its line.',
-    base: { range: 1200, beamRadius: 2.5 },
-    l1: { chargeTime: 1.2, damage: 120, charges: 1, recharge: 10 },
-    l5: { chargeTime: 0.7, damage: 220, charges: 1, recharge: 6 },
+    blurb: 'Hold to charge, release charged: a beam that pierces everything on its line. Hold on to overcharge it, up to twice as hard.',
+    base: { range: 1200, beamRadius: 2.5, overcharge: 2 },
+    l1: { chargeTime: 1.2, overchargeTime: 1.5, damage: 360, charges: 1, recharge: 8 },
+    l5: { chargeTime: 0.7, overchargeTime: 1, damage: 660, charges: 1, recharge: 5 },
   },
   flak: {
     kind: 'secondary', damageKind: 'explosive', use: 'click', name: 'Flak cannon',

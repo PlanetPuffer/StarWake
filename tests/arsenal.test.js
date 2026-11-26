@@ -8,7 +8,11 @@ import { STRUCTURES } from '../src/gen/sites.js';
 const SPEC = {
   seeker: [{ lockTime: 0.8, damage: 45, charges: 2, recharge: 5 }, { lockTime: 0.4, damage: 90, charges: 4, recharge: 3 }],
   swarm: [{ targets: 3, damage: 12, charges: 1, recharge: 9, cone: 30, paintInterval: 0.25, perTarget: 2 }, { targets: 6, damage: 20, charges: 2, recharge: 6 }],
-  lance: [{ chargeTime: 1.2, damage: 120, charges: 1, recharge: 10 }, { chargeTime: 0.7, damage: 220, charges: 1, recharge: 6 }],
+  // docs/superpowers/specs/2026-11-25-lance-rework-design.md
+  lance: [
+    { chargeTime: 1.2, overchargeTime: 1.5, overcharge: 2, damage: 360, charges: 1, recharge: 8 },
+    { chargeTime: 0.7, overchargeTime: 1, overcharge: 2, damage: 660, charges: 1, recharge: 5 },
+  ],
   flak: [{ damage: 30, blast: 30, fuse: 12, charges: 4, recharge: 2.5, range: 400 }, { damage: 55, charges: 6, recharge: 1.5 }],
   mines: [{ damage: 60, blast: 25, fuse: 18, armTime: 0.5, mineLife: 30, maxLive: 6, charges: 3, recharge: 4 }, { damage: 110, charges: 5, recharge: 2.5 }],
   emp: [{ radius: 150, stun: 2, charges: 1, recharge: 18 }, { radius: 250, stun: 4, charges: 1, recharge: 11 }],
@@ -26,6 +30,11 @@ test("every secondary's level 1 and level 5 stats match the spec", () => {
     for (const [k, v] of Object.entries(l1)) assert.equal(a[k], v, `${id} level 1 ${k}`);
     for (const [k, v] of Object.entries(l5)) assert.equal(b[k], v, `${id} level 5 ${k}`);
   }
+});
+
+test('the lance at level 3 sits halfway: 510 damage, 0.95 s to charge, 1.25 s more to overcharge, 6.5 s to recharge', () => {
+  const st = statsFor('lance', 3);
+  for (const [k, v] of Object.entries({ damage: 510, chargeTime: 0.95, overchargeTime: 1.25, recharge: 6.5 })) assert.ok(Math.abs(st[k] - v) < 1e-9, `${k}: ${st[k]}`);
 });
 
 // Arsenal II: primaries, shields and modules (plan docs/superpowers/plans/2026-11-19-arsenal-2.md, Task 1).

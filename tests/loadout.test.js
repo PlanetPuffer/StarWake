@@ -122,7 +122,9 @@ test('loadoutRows shows each open secondary slot with readable stats at its leve
   const swarm = secondaries({ secondarySlots: 3, secondaries: [{ id: 'swarm', level: 3 }, null, { id: 'lance', level: 2 }] });
   assert.deepEqual(swarm[0].stats, [['Damage per missile', '16'], ['Targets', '5'], ['Missiles per target', '2'], ['Charges', '2'], ['Recharge', '7.5 s']]);
   assert.deepEqual(swarm[1], { group: 'secondary', slot: 1, id: null, level: null, name: 'Empty', stats: [] });
-  assert.deepEqual(swarm[2].stats, [['Damage', '145'], ['Charge time', '1.08 s'], ['Range', '1200'], ['Charges', '1'], ['Recharge', '9 s']]);
+  assert.deepEqual(swarm[2].stats, [
+    ['Damage', '435'], ['Overcharged', '870'], ['Charge time', '1.08 s'], ['Overcharge time', '1.38 s'], ['Range', '1200'], ['Charges', '1'], ['Recharge', '7.25 s'],
+  ]);
 });
 
 test('editLoadout applies one secondary pick as closing the panel would save it', async () => {

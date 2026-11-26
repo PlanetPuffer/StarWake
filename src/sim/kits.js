@@ -27,7 +27,13 @@ export const KIT_DPS = 1.25; // a kit primary deals this many times its role's o
  * A kit secondary's damage, as a share of the item's at its level (before the difficulty's, or for a wingman the
  * wing's growth). Only an elite wingman carries the penetrator.
  */
-export const KIT_SCALE = Object.freeze({ seeker: 0.8, penetrator: 0.8, swarm: 0.75, lance: 0.375, flak: 0.5, mines: 0.4 });
+export const KIT_SCALE = Object.freeze({ seeker: 0.8, penetrator: 0.8, swarm: 0.75, lance: 0.125, flak: 0.5, mines: 0.4 });
+/**
+ * A kit secondary's recharge where it is not the item's, at levels 1 and 5 (between, linearly): the lance keeps the
+ * one from before the player's was reworked (docs/superpowers/specs/2026-11-25-lance-rework-design.md), so a sniper,
+ * an ace and a wingman fire theirs as often as they did. (Its damage stays too, by KIT_SCALE.)
+ */
+export const KIT_RECHARGE = Object.freeze({ lance: Object.freeze([10, 6]) });
 const KIT_SLOW = 1.5; // an enemy's lock and paint take this many times the player's
 
 /** The modules a kit may carry (overdrive only with a roster primary to drive); the cloak and the drone stay the player's. */
@@ -94,11 +100,17 @@ export function kitShot(primary, tuning, roleDps, rateMul = 1) {
 
 /**
  * A kit secondary's numbers: the item's at `level`, its damage (where it deals any) scaled by KIT_SCALE and
- * `damageMul` (the difficulty's, or the wing's growth), one charge (two for an `ace`), and its lock or paint KIT_SLOW times slower.
+ * `damageMul` (the difficulty's, or the wing's growth), its recharge KIT_RECHARGE's where it has one, one charge (two
+ * for an `ace`), its lock or paint KIT_SLOW times slower, and no overcharge: a kit's lance fires its minimum shot.
  */
 export function kitSecondaryStats(id, level, ace, damageMul) {
   const st = statsFor(id, level);
   if (Object.hasOwn(KIT_SCALE, id)) st.damage *= KIT_SCALE[id] * damageMul;
+  if (Object.hasOwn(KIT_RECHARGE, id)) {
+    const [l1, l5] = KIT_RECHARGE[id];
+    st.recharge = l1 + ((l5 - l1) * (level - MIN_LEVEL)) / (MAX_LEVEL - MIN_LEVEL);
+  }
+  if (st.overchargeTime !== undefined) st.overchargeTime = 0;
   st.charges = ace ? 2 : 1;
   if (st.lockTime !== undefined) st.lockTime *= KIT_SLOW;
   if (st.paintInterval !== undefined) st.paintInterval *= KIT_SLOW;

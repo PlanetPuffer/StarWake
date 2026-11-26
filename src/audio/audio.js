@@ -24,7 +24,7 @@ const MISSILE_WARN_GAP = [0.22, 0.09]; // s between a homing missile's warning c
 const NOOP = () => {};
 const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
-  'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'beam',
+  'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
   'flak', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch',
   'flares', 'breach', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
@@ -250,7 +250,7 @@ function buildSound(ctx, every) {
   windNoise.connect(windFilter);
   windNoise.start();
 
-  // The lance's charge: a rising whine that only sounds while the trigger charges it.
+  // The lance's charge: a rising whine that only sounds while the trigger charges it, and climbs on as it overcharges.
   const chargeOsc = ctx.createOscillator();
   chargeOsc.type = 'sawtooth';
   chargeOsc.frequency.value = 180;
@@ -420,12 +420,18 @@ function buildSound(ctx, every) {
       tone('triangle', 420, 80, t, 0.07, 0.1 * loud);
       burst(t + 0.02, 0.6, 0.12 * loud, 'bandpass', 380, 2800);
     },
-    /** The lance's charge, 0 (silent) to 1 (full). */
+    /** The lance's charge, 0 (silent) to 1 (charged), then on to 2 at full overcharge. */
     setCharge(level) {
       const t = ctx.currentTime;
-      chargeGain.gain.setTargetAtTime(level > 0 ? 0.02 + 0.05 * level : 0, t, 0.04);
+      chargeGain.gain.setTargetAtTime(level > 0 ? 0.02 + 0.05 * Math.min(1, level) + 0.02 * Math.max(0, level - 1) : 0, t, 0.04);
       chargeOsc.frequency.setTargetAtTime(180 + 620 * level, t, 0.04);
       chargeFilter.frequency.setTargetAtTime(700 + 1800 * level, t, 0.04);
+    },
+    /** The lance reached full overcharge: two bright ticks. */
+    overcharged() {
+      const t = ctx.currentTime;
+      tone('square', 2400, 2400, t, 0.03, 0.05);
+      tone('square', 3200, 3200, t + 0.06, 0.04, 0.05);
     },
     beam() {
       const t = ctx.currentTime;
