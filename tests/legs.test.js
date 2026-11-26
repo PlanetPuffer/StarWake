@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3, Matrix4 } from 'three';
-import { createSim, BOSS_DELAY, BOUNDARY_RADIUS } from '../src/sim/world.js';
+import { createSim, BOSS_DELAY } from '../src/sim/world.js';
 import { ATMOSPHERE_SHELL } from '../src/gen/scene.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { DT, controls } from './simkit.js';
@@ -104,7 +104,7 @@ test('the orbit leg starts beside the planet, heading away, inside the arena, wi
     const p = sim.player.flight.position;
     const d = p.distanceTo(center);
     assert.ok(d > radius * ATMOSPHERE_SHELL && d < radius * ATMOSPHERE_SHELL + 100, `seed ${seed}: ${d.toFixed(0)} from the centre of a planet of ${radius.toFixed(0)}`);
-    assert.ok(p.length() < BOUNDARY_RADIUS - 100, `seed ${seed}: ${p.length().toFixed(0)} out`);
+    assert.ok(p.length() < sim.plan.arena - 100, `seed ${seed}: ${p.length().toFixed(0)} out`);
     assert.ok(forwardOf(sim.player.flight.quaternion, new Vector3()).dot(p.clone().sub(center).normalize()) > 0.9, `seed ${seed}: not heading away`);
     assert.ok(sim.player.flight.velocity.dot(p.clone().sub(center)) > 0, `seed ${seed}: falling back`);
     assert.equal(sim.phase, 'boss');

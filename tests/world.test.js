@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3, Matrix4 } from 'three';
-import { createSim, spreadDirection, rockHp, ROCK_TOUGHNESS, EVENT_TYPES, BOUNDARY_RADIUS, MAX_ENEMIES } from '../src/sim/world.js';
+import { createSim, spreadDirection, rockHp, ROCK_TOUGHNESS, EVENT_TYPES, MAX_ENEMIES } from '../src/sim/world.js';
 import { createRng } from '../src/core/rng.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { leadTarget, ROLE_STATS } from '../src/sim/ai.js';
@@ -148,7 +148,7 @@ test('a rammer explodes on the player', () => {
 function openDirection(sim) {
   const dirs = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]].map((d) => new Vector3(...d));
   return dirs.find((d) => sim.bodies.every((b) => {
-    const along = Math.max(0, Math.min(BOUNDARY_RADIUS + 600, b.pos.dot(d)));
+    const along = Math.max(0, Math.min(sim.plan.arena + 600, b.pos.dot(d)));
     return b.pos.distanceTo(d.clone().multiplyScalar(along)) > b.radius + 200;
   }));
 }
@@ -157,7 +157,7 @@ test('the boundary turns the player back', () => {
   const sim = createSim({ seed: 1, environment: 'belt' });
   const p = sim.player;
   const out = openDirection(sim);
-  p.flight.position.copy(out).multiplyScalar(BOUNDARY_RADIUS + 100);
+  p.flight.position.copy(out).multiplyScalar(sim.plan.arena + 100);
   p.flight.quaternion.copy(facing(p.flight.position, p.flight.position.clone().add(out))); // straight out
   p.flight.velocity.copy(out).multiplyScalar(34);
   const start = p.flight.position.length();
@@ -500,7 +500,7 @@ test("outside the boundary only the player's own autopilot turns the ship home",
   const sim = createSim({ seed: 1 });
   const p = sim.player.flight;
   const out = new Vector3(1, 0, 0);
-  p.position.copy(out).multiplyScalar(BOUNDARY_RADIUS + 20);
+  p.position.copy(out).multiplyScalar(sim.plan.arena + 20);
   p.quaternion.copy(facing(p.position, p.position.clone().add(out))); // facing straight away from home
   sim.step(DT, hold(sim));
   const before = p.quaternion.clone();

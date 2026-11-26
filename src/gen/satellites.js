@@ -20,9 +20,9 @@ const ATTEMPTS = 40;
  * (ringed), inside a cloud bank (nebula), near a rock (belt), or anywhere in the field (corona; the heat is kept out
  * after).
  */
-function sampler(r, env, { rocks, hulks, normal, clouds }) {
+function sampler(r, env, { rocks, hulks, normal, clouds, field }) {
   const anywhere = () => {
-    const v = scale(unitVector(r), FIELD_RADIUS * Math.cbrt(r.next()));
+    const v = scale(unitVector(r), field * Math.cbrt(r.next()));
     v[1] *= 0.5;
     return v;
   };
@@ -36,7 +36,7 @@ function sampler(r, env, { rocks, hulks, normal, clouds }) {
     case 'ringed': {
       const [u, w] = basis(normal);
       return () => {
-        const a = r.range(0, Math.PI * 2), d = Math.sqrt(r.next()) * FIELD_RADIUS;
+        const a = r.range(0, Math.PI * 2), d = Math.sqrt(r.next()) * field;
         return add(add(scale(u, Math.cos(a) * d), scale(w, Math.sin(a) * d)), scale(normal, r.range(-RING_HALF, RING_HALF)));
       };
     }
@@ -58,20 +58,22 @@ function sampler(r, env, { rocks, hulks, normal, clouds }) {
 
 /**
  * The derelicts of a sector in `env`, each `{ pos, radius, design, axis, spin }`, drawn from `r` (its own fork): its
- * SATELLITE_COUNTS, twice that with `salvage`, as many as fit inside the field, clear of the spawn, the `rocks`, the
+ * SATELLITE_COUNTS, twice that with `salvage`, as many as fit inside the field (`field` in radius), clear of the spawn, the `rocks`, the
  * `hulks` and each other, and outside `heat` of the `star` (its heat radius).
  */
-export function planSatellites(r, env, { rocks = [], hulks = [], normal = null, clouds = [], star = null, heat = 0, salvage = false } = {}) {
+export function planSatellites(r, env, {
+  rocks = [], hulks = [], normal = null, clouds = [], star = null, heat = 0, salvage = false, field = FIELD_RADIUS,
+} = {}) {
   const [lo, hi] = SATELLITE_COUNTS[env];
   const count = r.int(lo, hi) * (salvage ? 2 : 1);
-  const draw = sampler(r, env, { rocks, hulks, normal, clouds });
+  const draw = sampler(r, env, { rocks, hulks, normal, clouds, field });
   const placed = [];
   for (let i = 0; i < count; i++) {
     const radius = r.range(...SATELLITE_RADIUS);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const pos = draw();
       const l = len(pos);
-      if (l + radius > FIELD_RADIUS || l - radius < CLEAR_RADIUS) continue;
+      if (l + radius > field || l - radius < CLEAR_RADIUS) continue;
       if (star && dist(star.pos, pos) - radius <= heat) continue;
       if ([...rocks, ...hulks, ...placed].some((o) => dist(o.pos, pos) < (o.radius + radius) * ROCK_EXTENT)) continue;
       placed.push({ pos, radius, design: r.pick(SATELLITE_DESIGNS), axis: unitVector(r), spin: r.range(SPIN[0], SPIN[1]) });

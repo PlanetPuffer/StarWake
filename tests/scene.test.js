@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   planSector, nextEnvironment, seedFor, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
-  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CITY_FROM, nextBiome,
+  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, ARENA_RADIUS, CITY_FROM, nextBiome,
 } from '../src/gen/scene.js';
 import { SLAB_HALF, planField } from '../src/gen/field.js';
 import { createRng } from '../src/core/rng.js';
@@ -209,7 +209,7 @@ test("seedFor finds a seed whose own sector is the environment asked for, so the
 });
 
 test('a planet sector has a descendable planet, never a moon, whose atmosphere is well inside the arena, clear of the other bodies', () => {
-  assert.equal(BOUNDARY_RADIUS, 1600);
+  assert.equal(ARENA_RADIUS, 1600);
   const belt48 = planSector(48, 'belt', { descent: true }); // a small ice moon by a gas giant qualified here
   assert.ok(belt48.planets.some((o) => o.moon), 'seed 48 no longer has a moon to pass over');
   assert.equal(belt48.planets[belt48.descent].moon, false);
@@ -219,7 +219,7 @@ test('a planet sector has a descendable planet, never a moon, whose atmosphere i
     const p = plan.planets[plan.descent];
     assert.ok(p && BIOMES.includes(p.type), `${where}: no descendable planet`);
     assert.equal(p.moon, false, `${where}: it is a moon`);
-    assert.ok(len(p.pos) - p.radius * ATMOSPHERE_SHELL <= BOUNDARY_RADIUS - 200, `${where}: its atmosphere starts ${(len(p.pos) - p.radius * ATMOSPHERE_SHELL).toFixed(0)} out`);
+    assert.ok(len(p.pos) - p.radius * ATMOSPHERE_SHELL <= plan.arena - 200, `${where}: its atmosphere starts ${(len(p.pos) - p.radius * ATMOSPHERE_SHELL).toFixed(0)} out`);
     assert.ok(len(p.pos) - p.radius >= FIELD_RADIUS, `${where}: it reaches into the field`);
     for (const o of plan.planets) if (o !== p) assert.ok(dist(o.pos, p.pos) > o.radius + p.radius, `${where}: it overlaps a planet`);
     assert.ok(dist(plan.star.pos, p.pos) > plan.star.radius * STAR_HEAT_RANGE + p.radius, `${where}: it sits in the star's heat`);

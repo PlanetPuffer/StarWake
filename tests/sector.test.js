@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import {
-  createSim, EVENT_TYPES, MAX_ENEMIES, BOUNDARY_RADIUS, ARRIVE_TIME, BREATHER, GATE_AHEAD, GATE_RADIUS, GATE_CLEAR, BOSS_DELAY,
+  createSim, EVENT_TYPES, MAX_ENEMIES, ARRIVE_TIME, BREATHER, GATE_AHEAD, GATE_RADIUS, GATE_CLEAR, BOSS_DELAY,
 } from '../src/sim/world.js';
 import { waveSize, WAVE_WEIGHT } from '../src/sim/run.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -190,7 +190,7 @@ test('the gate opens clear of rocks, hulks, bodies and the edge', () => {
           assert.ok(a.pos.distanceTo(g) - a.radius >= GATE_RADIUS + GATE_CLEAR, `${label}: an obstacle at ${(a.pos.distanceTo(g) - a.radius).toFixed(0)}`);
         }
         for (const b of sim.bodies) assert.ok(b.pos.distanceTo(g) >= b.radius * STAR_HEAT_RANGE + 100, `${label}: too near a ${b.kind}`);
-        assert.ok(g.length() <= BOUNDARY_RADIUS - 200, `${label}: at ${g.length().toFixed(0)} from the centre`);
+        assert.ok(g.length() <= sim.plan.arena - 200, `${label}: at ${g.length().toFixed(0)} from the centre`);
       }
     }
   }
@@ -230,7 +230,7 @@ test('a ship with no room near it still gets a clear gate', () => {
       assert.ok(a.pos.distanceTo(g) - a.radius >= GATE_RADIUS + GATE_CLEAR, `${label}: an obstacle at ${(a.pos.distanceTo(g) - a.radius).toFixed(0)}`);
     }
     for (const b of sim.bodies) assert.ok(b.pos.distanceTo(g) >= b.radius * STAR_HEAT_RANGE + 100, `${label}: too near a ${b.kind}`);
-    assert.ok(g.length() <= BOUNDARY_RADIUS - 200, `${label}: at ${g.length().toFixed(0)} from the centre`);
+    assert.ok(g.length() <= sim.plan.arena - 200, `${label}: at ${g.length().toFixed(0)} from the centre`);
   }
 });
 
