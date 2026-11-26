@@ -24,7 +24,8 @@ const HULL_STEP = 0.12;    // the enemies' hull grows this much a sector to CURV
 const HULL_LATE = 0.06;    // …and this much after it…
 const HULL_CAP = 2.5;      // …up to this
 const DAMAGE_STEP = 0.06;  // their damage grows this much a sector to CURVE_TOP
-const SECTOR_CREDITS = 100;
+/** A cleared sector pays this many credits on top of its score. */
+export const SECTOR_CREDITS = 100;
 const NONE = Object.freeze([]);
 
 /** Sector 1's environments: the corona's heat edge and the nebula's fog are kept for later sectors. */

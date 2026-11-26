@@ -15,6 +15,7 @@ import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, bossPool, roleMix, surfa
 import { ITEMS } from './arsenal.js';
 import { ACE_SHIELDS, KITS, KIT_MODULES, aceSecondaries } from './kits.js';
 import { POINTS, WARD_FACTOR, rockHp, targetKinds } from './world.js';
+import { bossPay } from './bosspay.js';
 import { SATELLITE_COUNTS, SATELLITE_MIDDLE } from '../gen/satellites.js';
 import { HOSTILE_RANGE, RELAY_FROM, TENDER_FIELDS, TENDER_FROM } from './hostiles.js';
 
@@ -329,17 +330,18 @@ function partsOf(id) {
 
 /**
  * Everything the Encounters tab shows about `id`: its name, description and tip; its class, traits, type colour (null
- * for none) and base hull, shield and points; its weaknesses layer by layer (the matchup table's); where it is found
+ * for none) and base hull, shield and points (a boss's, its whole pay where it is first found); its weaknesses layer by layer (the matchup table's); where it is found
  * and from which sector; for a boss, its parts; and for a kit role, its elites (see eliteOf).
  */
 export function encounterFacts(id) {
   if (!isEncounter(id)) throw new Error(`unknown encounter '${id}'`);
   const section = ENCOUNTER_SECTIONS.find((s) => s.ids.includes(id)).title;
-  const stats = statsOf(id);
+  const stats = statsOf(id), found = foundOf(id, section);
   const traits = [CLASS_NAMES[stats.class], ...(stats.shield > 0 ? ['Shielded'] : []), ...(stats.explodes ? ['Explodes'] : [])];
   return {
-    id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield, points: stats.points,
-    weaknesses: weaknessesOf(stats), found: foundOf(id, section), parts: section === 'Bosses' ? partsOf(id) : [],
+    id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
+    points: section === 'Bosses' ? 10 * bossPay(id, found.from) : stats.points, // a boss's pay grows with the sector (see bosspay.js)
+    weaknesses: weaknessesOf(stats), found, parts: section === 'Bosses' ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

@@ -155,7 +155,7 @@ test("a plate's fall bares its gland, which then takes hits as itself; the plate
   const before = sim.score;
   shootAt(sim, above(plate, 40), plate.flight.position, 10);
   assert.equal(plate.alive, false);
-  assert.ok(sim.score >= before + POINTS.plate, 'scored');
+  assert.ok(sim.score > before, 'scored'); // its share of the ovarch's pay (see bosspay.test.js)
   assert.equal(gland.hidden, false);
   assert.equal(targetable(gland), true);
   assert.ok(glands.filter((g) => g !== gland).every((g) => g.hidden), 'the others stay covered');

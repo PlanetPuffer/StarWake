@@ -5,6 +5,7 @@ import {
   createSim, EVENT_TYPES, POINTS, COMBO_WINDOW, COMBO_MAX, DROP_LIFE, MAX_PICKUPS, MAGNET, ARRIVE_TIME, BREATHER, BOSS_DELAY,
 } from '../src/sim/world.js';
 import { forwardOf } from '../src/sim/flight.js';
+import { BOSS_CLEAR_SHARE, bossPay } from '../src/sim/bosspay.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -96,14 +97,15 @@ function clearSector(sim) {
   return run(sim, DT, hold(sim));
 }
 
-test('clearing a sector pays 500 × sector, plus 300 × sector when the hull took no damage, plus 1000 × sector for the boss', () => {
+test('clearing a sector pays 500 × sector, plus 300 × sector when the hull took no damage, plus the clear share of the boss pay', () => {
+  const boss = Math.round(10 * bossPay('dreadnought', 3) * BOSS_CLEAR_SHARE);
   const flawless = createSim({ seed: 3, environment: 'belt', sector: { number: 3, boss: 'dreadnought' } });
   flawless.invincible = true;
   const ev = clearSector(flawless);
   const types = ev.map((e) => e.type);
   assert.ok(types.indexOf('sectorClear') >= 0 && types.indexOf('sectorClear') < types.indexOf('gateOpen'), 'the bonus comes before the gate');
-  assert.deepEqual(ofType(ev, 'sectorClear').map(({ bonus, flawless: f, boss }) => [bonus, f, boss]), [[2400, true, 3000]]);
-  assert.equal(flawless.score, 5400, 'a debug kill of the boss scores no kill points');
+  assert.deepEqual(ofType(ev, 'sectorClear').map(({ bonus, flawless: f, boss }) => [bonus, f, boss]), [[2400, true, boss]]);
+  assert.equal(flawless.score, 2400 + boss, 'a debug kill of the boss scores no kill points');
   assert.equal(flawless.cleared, true);
 
   const hurt = createSim({ seed: 3, environment: 'belt', sector: { number: 3, boss: 'dreadnought' } });
@@ -113,7 +115,7 @@ test('clearing a sector pays 500 × sector, plus 300 × sector when the hull too
   run(hurt, DT * 2, hold(hurt));
   assert.equal(hurt.flawless, false);
   hurt.invincible = true;
-  assert.deepEqual(ofType(clearSector(hurt), 'sectorClear').map((e) => [e.bonus, e.boss]), [[1500, 3000]]);
+  assert.deepEqual(ofType(clearSector(hurt), 'sectorClear').map((e) => [e.bonus, e.boss]), [[1500, boss]]);
   assert.equal(createSim({ seed: 3 }).cleared, false);
 });
 

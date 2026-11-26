@@ -11,6 +11,7 @@ import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { isEncounter } from './encounters.js';
 import { bossParts, mountOn, trailLength } from './bossparts.js';
+import { BOSS_CLEAR_SHARE, bossPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
@@ -105,7 +106,10 @@ const FIN_GAP = 1.5;           // …touching: this close to the hull
 export const GATE_AHEAD = 400;
 export const GATE_RADIUS = 30;
 export const GATE_CLEAR = 60;
-/** Scoring: points per kill times the combo, which rises by one per kill inside the window, up to ×8. */
+/**
+ * Scoring: points per kill times the combo, which rises by one per kill inside the window, up to ×8. A boss and its
+ * parts are paid apart (see bosspay.js): their POINTS only split their share of the boss's pay between them.
+ */
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300,
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150,
@@ -117,9 +121,8 @@ export const POINTS = Object.freeze({
   maelstrom: 3200, clamp: 250,
   reflector: 200,
 });
-/** After the last wave, the boss arrives this long after its warning; killing it pays BOSS_BONUS × the sector. */
+/** After the last wave, the boss arrives this long after its warning. */
 export const BOSS_DELAY = 4;
-export const BOSS_BONUS = 1000;
 /** On a surface in a run, destroying every ground target pays this × the sector. */
 export const SURFACE_BONUS = 400;
 /** The most ground targets a surface has. */
@@ -755,6 +758,7 @@ export function createSim({
      */
     spawnBoss(position, role = 'carrier', look) {
       if (sim.boss || terrain) return null; // bosses stay in space
+      const pay = bossPay(role, sim.sector ?? 1); // a boss without a weight is refused here
       const pos = position ?? findBossSpot();
       const host = sim.spawnEnemy(role, pos, undefined, look);
       if (!host) return null;
@@ -766,6 +770,8 @@ export function createSim({
       host.split = null; // split into shards: `{ timer, fusing, shards }` (see stepSplit); null while whole
       host.whole = 0; // seconds whole before it may shatter again
       const parts = bossParts(host.plan, host.look);
+      // its kill and its parts' share its pay less the clear's, by their POINTS (a part that never dies has none)
+      host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role]);
       if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
       for (const p of parts) {
         const ship = addPart(host, p.plan, mountOn(p.mount, host.parts));
@@ -2516,26 +2522,35 @@ export function createSim({
   }
 
   /**
-   * A player kill scores its points (ELITE_POINTS or ACE_POINTS times them for a kitted elite or an ace) times the
-   * combo; a kill inside the window first raises the combo.
+   * A player kill scores its points (pointsOf) times the combo, but for a boss or its part, which the combo never
+   * multiplies; any kill inside the window first raises the combo, and every kill restarts its window.
    */
   function scoreKill(ship) {
     sim.combo = sim.comboTimer > 0 ? Math.min(COMBO_MAX, sim.combo + 1) : 1;
     sim.comboTimer = COMBO_WINDOW;
-    const points = POINTS[ship.role] * rankOf(ship) * sim.combo;
+    const points = pointsOf(ship) * (payScaleOf(ship) ? 1 : sim.combo);
     sim.score += points;
     emit({ type: 'kill', role: ship.role, points, combo: sim.combo, by: 'player', pos: ship.flight.position.clone() });
   }
 
-  /** How many times its role's POINTS a kill of `ship` pays before the combo: an elite's ELITE_POINTS, an ace's ACE_POINTS. */
-  const rankOf = (ship) => (!ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
+  /** The pay scale of the boss `ship` is or rides (see spawnBoss), or undefined for any other ship. */
+  const payScaleOf = (ship) => (ship.mount?.host ?? ship).payScale;
 
   /**
-   * The wing destroyed `ship`: WING_SHARE of its points by its rank, rounded, and no combo (neither raised nor reset,
+   * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
+   * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace.
+   */
+  function pointsOf(ship) {
+    const scale = payScaleOf(ship);
+    return scale ? Math.round(POINTS[ship.role] * scale) : POINTS[ship.role] * (!ship.kit ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
+  }
+
+  /**
+   * The wing destroyed `ship`: WING_SHARE of its points (pointsOf), rounded, and no combo (neither raised nor reset,
    * nor its window restarted). It is not your kill: no kill, defeat or elite is counted.
    */
   function scoreWingKill(ship) {
-    const points = Math.round(POINTS[ship.role] * rankOf(ship) * WING_SHARE);
+    const points = Math.round(pointsOf(ship) * WING_SHARE);
     sim.score += points;
     emit({ type: 'kill', role: ship.role, points, combo: 1, by: 'wing', pos: ship.flight.position.clone() });
   }
@@ -2651,7 +2666,10 @@ export function createSim({
     }
   }
 
-  /** A pickup touched: a hull patch mends, a chip pays (each times the ship's), a consumable is supplied (into the carry, or stowed). */
+  /**
+   * A pickup touched: a hull patch mends, a chip pays (each times the ship's; its `pickup` event carries the `credits`
+   * it paid), a consumable is supplied (into the carry, or stowed).
+   */
   function collect(p) {
     p.alive = false;
     if (p.kind === 'consumable') {
@@ -2659,9 +2677,14 @@ export function createSim({
       return;
     }
     const d = player.dmg;
-    if (p.kind === 'hull') d.hull = Math.min(d.hullMax, d.hull + HULL_PATCH * ship.drops.patch * d.hullMax);
-    else sim.chips += Math.round(CHIP_CREDITS * ship.drops.chip);
-    emit({ type: 'pickup', kind: p.kind });
+    if (p.kind === 'hull') {
+      d.hull = Math.min(d.hullMax, d.hull + HULL_PATCH * ship.drops.patch * d.hullMax);
+      emit({ type: 'pickup', kind: p.kind });
+      return;
+    }
+    const credits = Math.round(CHIP_CREDITS * ship.drops.chip);
+    sim.chips += credits;
+    emit({ type: 'pickup', kind: p.kind, credits });
   }
 
   /** The nova shield broke: a shockwave around the player hurts every enemy close by. */
@@ -4514,7 +4537,7 @@ export function createSim({
 
   /**
    * The boss of `role` is down: the sector-clear bonus, the flawless bonus when the hull took no damage, and
-   * `boss` (the boss bonus).
+   * `boss`, the boss pay's clear share (see bosspay.js).
    */
   function payClear(boss, role) {
     const n = sim.sector;
@@ -4551,7 +4574,7 @@ export function createSim({
       if (sim.calls) callPack(dt);
       if (stageBoss) {
         if (stageBoss.alive) return;
-        payClear(BOSS_BONUS * sim.sector, stageBoss.role);
+        payClear(Math.round(10 * bossPay(stageBoss.role, sim.sector) * BOSS_CLEAR_SHARE), stageBoss.role);
         deliver(supplyKind(), 'boss');
         openGate();
       } else if (sim.phaseTimer <= 0) stageBoss = sim.spawnBoss(undefined, sector.boss); // null while another boss flies or there is no room: it tries again next step

@@ -4,8 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ACE_POINTS, ARRIVE_TIME, BOSS_BONUS, BOSS_DELAY, BREATHER, ELITE_POINTS, POINTS, createSim } from '../src/sim/world.js';
+import { ACE_POINTS, ARRIVE_TIME, BOSS_DELAY, BREATHER, ELITE_POINTS, POINTS, createSim } from '../src/sim/world.js';
 import { bountyFor } from '../src/sim/twists.js';
+import { BOSS_CLEAR_SHARE, bossPay } from '../src/sim/bosspay.js';
 import { ALLY_COLOR, RIMMED_FINISHES, TYPE_COLORS, pickPalette } from '../src/gen/palettes.js';
 import { ALLY_ARROW_RANGE, rosterLayout, rosterRows, wingText } from '../src/ui/hud.js';
 import { DT, arena, controls, dartAhead, inRun, landed, placeAhead, run, topOf } from './simkit.js';
@@ -777,10 +778,11 @@ test('a boss the wing finishes still clears the sector in full; only its own poi
   sim.ordnance.spawn({ kind: 'mine', pos: boss.flight.position.clone(), vel: new Vector3(), damage: 1e7, blast: 400, fuse: 400, arm: 0, life: 5, owner: 'wing' });
   const ev = run(sim, 0.2, () => controls(sim));
   assert.equal(boss.alive, false);
-  assert.deepEqual(typed(ev, 'kill').filter((k) => k.role === 'carrier').map((k) => k.points), [POINTS.carrier / 4]);
+  // sector 3's carrier pays 275: half on the clear, half in its kills (2,000 of their 2,900 points its own, so 948), a quarter of that the wing's
+  assert.deepEqual(typed(ev, 'kill').filter((k) => k.role === 'carrier').map((k) => k.points), [237]);
   const clear = typed(ev, 'sectorClear');
   assert.equal(clear.length, 1);
-  assert.equal(clear[0].boss, BOSS_BONUS * 3);
+  assert.equal(clear[0].boss, Math.round(10 * bossPay('carrier', 3) * BOSS_CLEAR_SHARE));
   assert.equal(typed(ev, 'gateOpen').length, 1);
   assert.equal(sim.kills, 0);
 });
