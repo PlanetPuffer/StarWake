@@ -164,8 +164,10 @@ Four choices were put to the owner; each record says what was picked and why.
 ### 4. Each side's look
 
 - Each side has a shape language and a paint set, applied by the ship generator to every shared role it builds:
-  Compact long, symmetrical, blade wings, ring emitters; Hegemony angular, layered, pronged, terraced; rogue built from
-  mismatched parts of both, black with hazard yellow and red bounty rings. The concept sheet's ships are the reference
+  Compact long, symmetrical, blade wings, ring emitters; Hegemony angular, layered, pronged, terraced; rogue a sound,
+  symmetrical airframe (both wings the same shape, its engines balanced) whose patching shows in panels and paint,
+  not in mismatched halves: a replaced wing panel in Compact ivory, a bolted-on plate in Hegemony graphite or
+  bronze, hazard-yellow markings, black, and red bounty rings. The concept sheet's ships are the reference
   for each side's feel, not exact geometry.
 - Enemy lights and rims keep their role's type colour (`TYPE_COLORS`), so what a ship does still reads at a glance; the
   side shows in hull shape and paint.
@@ -302,14 +304,18 @@ the generator is given a side.
     a strafer's wingtips, a sniper's muzzle and round a shield drone).
   - Hegemony: a blunt angular hull with layered armour down each flank under a bronze edge, two forward prongs tipped
     in bronze, terraced decks lipped in bronze, square engine housings with bronze collars, and square frame emitters.
-  - Rogue: one kit's hull and emitters under the other kit's prow, wings, tower and engines (drawn per ship), black
-    with hazard-yellow trim and bars across the nose, a patch of grey plate on one flank, and red bounty rings round
-    the hull: one now (`planSideShip`'s `bounty` option takes the count when bounties come).
+  - Rogue: a whole airframe of one kit's (drawn per ship), every part of it that kit's and as symmetrical as the kit
+    builds it, in black with hazard-yellow trim and bars across the nose. Its patching is panels and paint, each on
+    one side only: a panel mid-span on one wing replaced in Compact ivory (on a wingless frame, an ivory plate on one
+    side of its deck), a plate of Hegemony graphite bolted to the other flank, and red bounty rings round the hull:
+    one now (`planSideShip`'s `bounty` option takes the count when bounties come). Amended on the owner's review:
+    the first build mixed one kit's hull under the other's wings, prow and engines, which read as too patched to fly.
   - The shared sizing half of `planShip` is `finishPlan`, so a side's ship is sized into its role's radius like any
     other; its hit size is unchanged.
 - **The paints** (`src/gen/sidepaints.js`, beside `palettes.js`, in its raider finish `RAIDER_FINISH`): Compact
   ivory `#dcd8cc`, azure `#2f6db5`, pale blue engines `#9fd8ff`; Hegemony graphite `#3a3f47` or `#565d68`, bronze
-  `#c8964a`, amber engines `#ffc860`; rogue black `#1c1d21`, hazard yellow `#ffd23a`, red rings `#e0242c`. The
+  `#c8964a`, amber engines `#ffc860`; rogue black `#1c1d21`, hazard yellow `#ffd23a`, red rings `#e0242c`, its replaced panels ivory
+  `#dcd8cc` and its bolted-on plates graphite `#565d68`. The
   engine colours are PR 1's worn paints' glows, so your side's ships and its raiders burn alike. Lights and rim stay
   the role's type colour.
 - **Rulings (mine):**
@@ -320,7 +326,8 @@ the generator is given a side.
     both; they sit on the engine glow only, never on the eyes or rim, so the type still reads.
   - Bosses, their parts, ground targets, the relay, the tender and the freighter keep their own looks: "shared roles"
     is read as the wave roles. Creatures and the crystal faction are untouched.
-  - The renderer gains a `mark` paint (a rogue's rings) beside `patch`; `emitter` joins the thrusters' appendages, so
+  - The renderer gains a `mark` paint (a rogue's rings) and a `scrap` paint (its bolted-on plates) beside
+    `patch`; `emitter` joins the thrusters' appendages, so
     no turning jet sits on one.
 - **Seeing them now:** debug key **Y** cycles the side that builds this sector's newly spawned raiders (none,
   Compact, Hegemony, rogues), through `sim.raiderSide`, and marks the run assisted. Sides in the sim (§2/§3) should

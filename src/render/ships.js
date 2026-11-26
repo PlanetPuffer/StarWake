@@ -284,6 +284,7 @@ function materialsFor(palette) {
     body: painted(palette.body),
     accent: painted(palette.accent),
     patch: painted(palette.patch ?? palette.body),
+    scrap: painted(palette.scrap ?? palette.body), // a rogue's bolted-on plates
     mark: painted(palette.mark ?? palette.accent), // a rogue's bounty rings
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),

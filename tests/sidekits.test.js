@@ -11,7 +11,7 @@ import { RAIDER_FINISH, pickPalette, typeColor } from '../src/gen/palettes.js';
 
 const ROLES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'pulsedrone', 'scavenger', 'buzzsaw'];
 const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc']);
-const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glow', 'heat', 'engine', 'mark']);
+const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'scrap', 'glow', 'heat', 'engine', 'mark']);
 /** Every side's plan of every shared role over `n` seeds, with where it came from. */
 const each = (n, f) => { for (const side of RAIDER_SIDES) for (const role of ROLES) for (let seed = 0; seed < n; seed++) f(planSideShip(createRng(seed), role, side), `${side} ${role} ${seed}`, side, role, seed); };
 
@@ -63,7 +63,7 @@ test("a side's ship keeps what its role works by: its guns and mounts, an eye, i
     assert.equal(Boolean(p.maw), Boolean(own.maw), `${at}: maw`);
     assert.ok(p.parts.some((x) => (x.kind === 'eye' || x.kind === 'core') && x.material === 'glow'), `${at}: no eye`);
     if (p.engines.length) assert.ok(p.parts.some((x) => x.kind === 'nozzle' && x.material === 'engine'), `${at}: no nozzle in the engine colour`);
-    if (side !== 'rogue') assert.ok(!p.parts.some((x) => x.material === 'patch' || x.material === 'mark'), `${at}: patched`);
+    if (side !== 'rogue') assert.ok(!p.parts.some((x) => ['patch', 'scrap', 'mark'].includes(x.material)), `${at}: patched`);
   });
 });
 
@@ -102,16 +102,48 @@ test('each side reads in its shape: the Compact ringed and striped, its wings sw
   }
 });
 
-test("a rogue is built from both kits, patched, hazard-striped and ringed with its bounty", () => {
-  const hulls = new Set();
+/** Whether `x` has a twin at -x in `parts` (a gunboat's two domes are listed side by side). */
+const twinned = (x, parts) => parts.some((y) => y !== x && y.kind === x.kind && y.shape === x.shape && Math.abs(y.pos[0] + x.pos[0]) < 1e-9
+  && Math.abs(y.pos[1] - x.pos[1]) < 1e-9 && Math.abs(y.pos[2] - x.pos[2]) < 1e-9);
+/** Whether two parts' boxes (unrotated, as laid out) intersect. */
+const overlaps = (a, b) => [0, 1, 2].every((k) => Math.abs(a.pos[k] - b.pos[k]) < (a.size[k] + b.size[k]) / 2);
+const PATCHES = new Set(['patch', 'scrap']); // a rogue's replaced panels and bolted-on plates: paint, not airframe
+const WINGED = ['dart', 'strafer', 'rammer', 'sniper', 'frigate', 'gunboat', 'pulsedrone'];
+
+test('a rogue flies a sound airframe of one kit, symmetrical, its patching in panels and paint, its bounty ringed', () => {
+  const kits = new Set();
   for (const role of ROLES) for (let seed = 0; seed < 20; seed++) {
     const p = planSideShip(createRng(seed), role, 'rogue'), at = `${role} ${seed}`;
-    assert.ok(p.parts.some(compactPart) && p.parts.some(hegemonyPart), `${at}: one kit only`);
+    const frame = p.parts.filter((x) => !PATCHES.has(x.material));
+    // A Hegemony hull is always armoured; a buzzsaw's fork is its saw's mount, in every kit, not a Hegemony prong.
+    const hegemonyBuilt = frame.some((x) => x.kind === 'armour');
+    const foreign = hegemonyBuilt ? compactPart : (x) => hegemonyPart(x) && !(role === 'buzzsaw' && x.kind === 'prong');
+    assert.ok(!frame.some(foreign), `${at}: an airframe of both kits`);
+    for (const x of frame) if (!x.mirror) assert.ok(Math.abs(x.pos[0]) < 1e-9 || twinned(x, frame), `${at}: a one-sided ${x.kind} at x=${x.pos[0]}`);
+    assert.ok(p.parts.some((x) => x.material === 'patch'), `${at}: no panel in Compact ivory`);
+    assert.ok(p.parts.some((x) => x.material === 'scrap'), `${at}: no plate in Hegemony graphite`);
+    assert.ok(p.parts.filter((x) => PATCHES.has(x.material)).every((x) => !x.mirror), `${at}: a patch on both sides`);
+    if (WINGED.includes(role)) {
+      const wing = frame.find((x) => x.kind === 'wing'), hw = frame.find((x) => x.kind === 'hull').size[0] / 2;
+      const panel = p.parts.find((x) => x.material === 'patch' && Math.abs(x.pos[0]) > hw && Math.abs(x.pos[1] - wing.pos[1]) < wing.size[1] * 2);
+      assert.ok(panel, `${at}: no wing panel`);
+      const reach = Math.abs(panel.pos[0]) + panel.size[0] / 2; // nothing hung on the wing (a frigate's pods) hides it
+      for (const pod of frame.filter((x) => x.kind === 'pod')) assert.ok(reach < pod.pos[0] - pod.size[0] / 2, `${at}: its wing panel under a pod`);
+      assert.ok(panel.size[1] - wing.size[1] >= wing.size[1] * 0.25, `${at}: its wing panel all but flush with the wing (it would flicker)`);
+    }
+    const [ivory, graphite] = ['patch', 'scrap'].map((m) => p.parts.find((x) => x.material === m));
+    assert.ok(Math.sign(ivory.pos[0]) === -Math.sign(graphite.pos[0]) && ivory.pos[0] !== 0, `${at}: its patches on one side`);
+    for (const x of [ivory, graphite]) for (const y of frame) if (y.kind !== 'hull' && y.kind !== 'wing' && y.shape !== 'plate') {
+      assert.ok(!(overlaps(x, y) || (y.mirror && overlaps(x, { ...y, pos: [-y.pos[0], y.pos[1], y.pos[2]] }))), `${at}: its ${x.material} buried under its ${y.kind}`);
+    }
     assert.equal(p.parts.filter((x) => x.material === 'mark' && x.shape === 'ring').length, 1, `${at}: one bounty ring`);
-    assert.ok(p.parts.some((x) => x.material === 'patch'), `${at}: no patch`);
-    hulls.add(p.parts.some((x) => x.kind === 'armour'));
+    const hull = frame.find((x) => x.kind === 'hull'), [, , hz] = hull.pos, hl = hull.size[2];
+    for (const k of [0.42, 0.35]) {
+      assert.ok(frame.some((x) => x.kind === 'panel' && x.material === 'accent' && x.pos[0] === 0 && Math.abs(x.pos[2] - (hz - hl * k)) < 1e-9), `${at}: no hazard bar across its nose`);
+    }
+    kits.add(hegemonyBuilt);
   }
-  assert.equal(hulls.size, 2, 'either kit gives the hull');
+  assert.equal(kits.size, 2, 'either kit gives the airframe');
   const three = planSideShip(createRng(3), 'dart', 'rogue', { bounty: 3 });
   assert.equal(three.parts.filter((x) => x.material === 'mark').length, 3, 'a ring per bounty');
 });
@@ -135,7 +167,8 @@ test("each side's paint: its own hull, trim and engines; its lights and rim its 
   assert.equal(pickSidePalette(createRng(0), 'hegemony', 'dart').engine, 0xffc860, 'amber engines, as your Hegemony paint: clear of the amber type colour');
   const rogue = pickSidePalette(createRng(0), 'rogue', 'dart');
   assert.equal(rogue.mark, 0xe0242c, 'red bounty rings');
-  assert.ok(Number.isInteger(rogue.patch));
+  assert.equal(rogue.patch, 0xdcd8cc, 'its replaced panels in Compact ivory');
+  assert.equal(rogue.scrap, 0x565d68, 'its bolted-on plates in Hegemony graphite');
   const hues = new Set(Array.from({ length: 20 }, (_, s) => pickSidePalette(createRng(s), 'hegemony', 'dart').body));
   assert.equal(hues.size, 2, 'both graphites');
 });

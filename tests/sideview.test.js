@@ -38,6 +38,15 @@ test("a rogue's bounty rings are painted red over its black hull", () => {
   assert.equal(mark.color.getHex(), new THREE.Color(palette.mark).getHex());
 });
 
+test("a rogue's replaced panel is painted ivory and its bolted-on plate graphite", () => {
+  const palette = pickSidePalette(createRng(2), 'rogue', 'dart'), mesh = buildShipMesh(planSideShip(createRng(2), 'dart', 'rogue'), palette);
+  for (const name of ['patch', 'scrap']) {
+    const [paint] = materialsNamed(mesh, name);
+    assert.ok(paint, `no ${name} material`);
+    assert.equal(paint.color.getHex(), new THREE.Color(palette[name]).getHex(), name);
+  }
+});
+
 test("with no engine colour a ship's engines burn its glow, as they always have", () => {
   const palette = pickPalette(createRng(2), 'raider', 'dart');
   const mesh = buildShipMesh(planShip(createRng(2), 'dart'), palette);
