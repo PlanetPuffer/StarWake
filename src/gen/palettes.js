@@ -33,6 +33,9 @@ const WORN = {
 };
 const WORN_FINISH = { finish: 'worn', glare: 0.3 };
 
+/** Side `side`'s worn paints (null: the independents'), copies, for showing them (the side-choice screen). */
+export const wornPaints = (side) => WORN[side ?? 'none'].map((p) => ({ ...p }));
+
 /**
  * A worn paint of side `side`'s (null: none chosen yet), picked by `rng`: yours, or with `ally` a wingman's (or a
  * freighter's), the same paint for the same draw with the ally colour's lights and rim.

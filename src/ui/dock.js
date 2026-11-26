@@ -1,6 +1,6 @@
-// The dock: one screen between runs, and over the pause screen mid-run, with a tab per job. Shop (amber) sells
-// ships, upgrades, items, consumables and slots, with the viewed ship turning beside the cards: the one you fly, or
-// another picked by its name, whose own upgrades and slots the shop then sells. Loadout (cyan) draws your
+// The dock: one screen between runs, and over the pause screen mid-run, with a tab per job. Shop (amber) switches
+// the side you fly for and sells ships, upgrades, items, consumables and slots, with the viewed ship turning beside
+// the cards: the one you fly, or another picked by its name, whose own upgrades and slots the shop then sells. Loadout (cyan) draws your
 // ship from above as a blueprint, with a label on each open slot's hardware, the consumable kinds you carry under it
 // (fixed mid-run), and the chosen slot's cards and numbers under those.
 // Encounters (violet) lists every enemy and structure, ??? until you have destroyed one. The side pane shows the
@@ -138,11 +138,11 @@ function drawMastery(parent, panel, ship, where) {
 
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
- * `onChooseShip(id)`, `onChoosePerk(ship, rank, choice)` and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
+ * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)` and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
  * `refresh`. `onLoadout(loadout)` gets the flown ship's re-armed loadout after every slot pick. `onLaunch()` starts a run and
  * `onResume()` flies on mid-run. Esc is main.js's: mid-run it goes back to the pause screen.
  */
-export function createDock(root, { tuning, onBuy, onChooseShip, onChoosePerk, onReset, onLaunch, onResume, onLoadout }) {
+export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onReset, onLaunch, onResume, onLoadout }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let loadouts = null;   // every owned ship's loadout (see progress.js mergeLoadouts); `draft` is the flown one's, armed
   let viewed = null;     // the ship the Shop shows and sells upgrades for: the flown one until another is picked
@@ -227,7 +227,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChoosePerk, on
     }
     const actions = el('div', 'dock-actions', foot);
     if (!midRun && confirming) {
-      el('span', 'dock-confirm', actions, 'Really reset? Credits, ships and upgrades all go. Encounters and mastery are kept.');
+      el('span', 'dock-confirm', actions, 'Really reset? Credits, ships and upgrades all go. Encounters, mastery, your side and standing are kept.');
       button(actions, 'dock-yes', 'Yes', { act: 'reset-yes' });
       button(actions, null, 'No', { act: 'reset-no' }).focus();
     } else if (!midRun) {
@@ -342,6 +342,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChoosePerk, on
         b.disabled = c.action === null || (c.action === 'buy' && !c.affordable);
         if (c.maxLevel !== null) el('span', 'card-level', cardEl, c.level === null ? 'Locked' : `Level ${c.level}/${c.maxLevel}`);
         if (c.held !== undefined) el('span', 'card-level', cardEl, `Held: ${c.held}`);
+        if (c.standing) el('span', 'card-level', cardEl, c.standing);
         el('span', 'card-blurb', cardEl, c.blurb);
         if (c.effect) el('span', 'card-effect', cardEl, c.effect);
         if (c.matchup) el('span', 'card-matchup', cardEl, c.matchup);
@@ -632,6 +633,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChoosePerk, on
         break;
       case 'buy': onBuy(cards.get(d.key).purchase); break;
       case 'perk': onChoosePerk(d.ship, Number(d.rank), d.choice); break;
+      case 'side': onChooseSide(d.key.slice('side:'.length)); break;
       case 'choose':
         viewed = d.key.slice('ship:'.length);
         onChooseShip(viewed);

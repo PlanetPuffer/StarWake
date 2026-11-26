@@ -1,10 +1,12 @@
-// Title, pause and run-summary screens. The markup lives in the page template so the title
+// Title, side-choice, pause and run-summary screens. The markup lives in the page template so the title
 // shows while Three.js is still loading; this wires it up.
 import { scoreText, signedText } from './hud.js';
 import { MODULE_KEYS, NEXT_KEY, USE_KEY } from '../input/input.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
 import { SHIPS } from '../sim/progress.js';
-import { SIDES } from '../sim/sides.js';
+import { SIDES, SIDE_IDS, standingText } from '../sim/sides.js';
+import { standingOf } from '../sim/progress.js';
+import { wornPaints } from '../gen/palettes.js';
 
 const keyName = (code) => code.slice(3);
 
@@ -47,7 +49,23 @@ export function summaryRows(s) {
   return rows;
 }
 
-export function createScreens(root, { onStart, onResume, onQuality, onLoadout, onEndRun, onContinue }) {
+const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
+
+/**
+ * The side-choice screen's cards, one per playable side: its name, who they are, how they fight, its refit, your
+ * standing with it, and its look as three swatches of its first paint (hull, trim and lights, as CSS colours).
+ */
+export function sideCards(progress) {
+  return SIDE_IDS.map((id) => {
+    const s = SIDES[id], [paint] = wornPaints(id);
+    return {
+      id, name: s.name, blurb: s.blurb, fights: s.fights, refit: s.refitLine, standing: standingText(standingOf(progress, id)),
+      swatches: [paint.body, paint.accent, paint.glow].map(css),
+    };
+  });
+}
+
+export function createScreens(root, { onStart, onResume, onQuality, onLoadout, onEndRun, onContinue, onChooseSide }) {
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
@@ -57,6 +75,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
   const extra = root.querySelector('.screen-extra');
   const summary = root.querySelector('#summary');
   const summaryList = summary.querySelector('dl');
+  const sides = root.querySelector('#sides');
   const quality = root.querySelector('#btn-quality');
   let onTitle = true;
 
@@ -67,17 +86,22 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
   quality.addEventListener('click', onQuality);
   root.querySelector('#btn-loadout').addEventListener('click', onLoadout);
   root.querySelector('#btn-endrun').addEventListener('click', onEndRun);
+  sides.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-side]');
+    if (b) onChooseSide(b.dataset.side);
+  });
   root.querySelector('#btn-continue').addEventListener('click', (e) => {
     e.stopPropagation(); // what Continue opens may put the title up before this click reaches the screen
     onContinue();
   });
 
-  /** Lay the screen out as one of its three faces. */
+  /** Lay the screen out as one of its four faces. */
   function face(name, heading, subText) {
     onTitle = name === 'title';
     title.textContent = heading;
     sub.textContent = subText;
-    keys.hidden = name === 'summary';
+    keys.hidden = name === 'summary' || name === 'sides';
+    sides.hidden = name !== 'sides';
     action.hidden = name !== 'title';
     buttons.hidden = name !== 'pause';
     extra.hidden = name !== 'pause';
@@ -89,6 +113,33 @@ export function createScreens(root, { onStart, onResume, onQuality, onLoadout, o
   return {
     showTitle(best) {
       face('title', 'STARWAKE', `Best ${scoreText(best)}`);
+    },
+    /** Ask for a side (a save with none: every save from before sides, and a fresh one), a card per playable side. */
+    showSides(progress) {
+      sides.replaceChildren();
+      for (const c of sideCards(progress)) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'side-card';
+        b.dataset.side = c.id;
+        const look = document.createElement('span');
+        look.className = 'side-look';
+        for (const color of c.swatches) {
+          const chip = document.createElement('span');
+          chip.className = 'side-swatch';
+          chip.style.setProperty('--swatch', color);
+          look.append(chip);
+        }
+        b.append(look);
+        for (const [cls, text] of [['side-name', c.name], ['side-blurb', c.blurb], ['side-fights', c.fights], ['side-refit', `Refit: ${c.refit}`], ['side-standing', c.standing]]) {
+          const line = document.createElement('span');
+          line.className = cls;
+          line.textContent = text;
+          b.append(line);
+        }
+        sides.append(b);
+      }
+      face('sides', 'CHOOSE A SIDE', 'Free to switch in the dock between runs · everything you own is shared');
     },
     showPause() {
       face('pause', 'PAUSED', 'Loadout changes apply at the next sector');

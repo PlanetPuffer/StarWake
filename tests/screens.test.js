@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { controlKeys, summaryRows } from '../src/ui/screens.js';
+import { controlKeys, sideCards, summaryRows } from '../src/ui/screens.js';
+import { startingProgress } from '../src/sim/progress.js';
+import { wornPalette } from '../src/gen/palettes.js';
+import { createRng } from '../src/core/rng.js';
 
 const summary = (over = {}) => ({
   score: 4340, best: 9000, newBest: false, sector: 3, sectorsCleared: 2, kills: 14, credits: 654,
@@ -67,4 +70,21 @@ test('an assisted run says it set no best score', () => {
   assert.equal(rows.length, 9);
   assert.deepEqual(rows.at(-1), ['Assisted run', 'no best score']);
   assert.deepEqual(rows[0], ['Score', '4,340'], 'and is never marked a new best');
+});
+
+test("the side-choice screen offers both playable sides: their look, how they fight, their refit and standing", () => {
+  const progress = { ...startingProgress(1), standing: { hegemony: { points: 12 } } };
+  const cards = sideCards(progress);
+  assert.deepEqual(cards.map((c) => c.id), ['compact', 'hegemony']);
+  const [compact, hegemony] = cards;
+  assert.equal(compact.name, 'Meridian Compact');
+  assert.match(compact.blurb, /ivory hulls, azure stripes/);
+  assert.equal(compact.fights, 'Fights in formation and at range, behind heavy shields, with energy weapons.');
+  assert.equal(compact.refit, '+15% shield, −10% hull; energy weapons +5%.');
+  assert.equal(hegemony.standing, 'Rank 1 · 12 standing · rank 2 at 30');
+  assert.equal(compact.standing, 'Rank 0 · 0 standing · rank 1 at 10');
+  const paint = new Set(Array.from({ length: 40 }, (_, seed) => wornPalette(createRng(seed), 'hegemony').body));
+  assert.equal(hegemony.swatches.length, 3, 'body, trim and lights');
+  assert.ok(hegemony.swatches.every((c) => /^#[0-9a-f]{6}$/.test(c)));
+  assert.ok(paint.has(parseInt(hegemony.swatches[0].slice(1), 16)), 'its swatch is its paint');
 });

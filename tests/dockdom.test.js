@@ -139,7 +139,7 @@ test("the Shop pane's mastery panel: three ranks of two perk toggles, the chosen
 test('the reset prompt says the encounters and mastery are kept', () => {
   const { root } = openDock({ tab: 'shop' });
   root.querySelector('[data-act="reset"]').click();
-  assert.equal(root.querySelector('.dock-confirm').textContent, 'Really reset? Credits, ships and upgrades all go. Encounters and mastery are kept.');
+  assert.equal(root.querySelector('.dock-confirm').textContent, 'Really reset? Credits, ships and upgrades all go. Encounters, mastery, your side and standing are kept.');
 });
 
 test("a sheet bar shows a cut only where a perk takes the number below the ship's base", () => {
@@ -153,4 +153,19 @@ test("a sheet bar shows a cut only where a perk takes the number below the ship'
   };
   assert.deepEqual(cuts({}), [], 'no perk, no cut');
   assert.deepEqual(cuts({ wayfarer: { points: 10, perks: ['b'] } }), ['Hull'], 'Trim takes 10% off the hull');
+});
+
+test("the Shop's side card switches sides: it asks main.js, which saves and refreshes", () => {
+  const root = new FakeElement('aside');
+  const chosen = [];
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: (id) => chosen.push(id), onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  const progress = { ...startingProgress(1), side: 'compact' };
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'shop' });
+  const buy = (key) => root.querySelectorAll('.hcard-buy').find((b) => b.dataset.key === key);
+  assert.equal(buy('side:compact').disabled, true, 'the side you fly for');
+  assert.equal(buy('side:hegemony').textContent, 'Fly for');
+  buy('side:hegemony').click();
+  assert.deepEqual(chosen, ['hegemony']);
+  const card = buy('side:compact').parentElement.parentElement;
+  assert.ok(card.querySelectorAll('.card-level').some((e) => e.textContent === 'Rank 0 · 0 standing · rank 1 at 10'), 'the standing shows on its card');
 });

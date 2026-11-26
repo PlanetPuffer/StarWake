@@ -38,3 +38,10 @@ export const STANDING_RANKS = Object.freeze([10, 30, 60, 100, 150]);
 
 /** How many ranks `points` of standing reach (0–5; see STANDING_RANKS). */
 export const standingRank = (points) => STANDING_RANKS.filter((at) => points >= at).length;
+
+/** Standing in a line: its rank, its points and the next rank's (none past rank 5), e.g. "Rank 2 · 34 standing · rank 3 at 60". */
+export function standingText(points) {
+  const rank = standingRank(points);
+  const next = rank < STANDING_RANKS.length ? ` · rank ${rank + 1} at ${STANDING_RANKS[rank]}` : '';
+  return `Rank ${rank} · ${points} standing${next}`;
+}
