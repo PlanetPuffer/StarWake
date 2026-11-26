@@ -1,7 +1,7 @@
 // The shop's stock: a card for every side you can fly for, and for every ship, upgrade track, item, consumable and
 // slot, each with what it costs or what it is, in the sections the dock's Shop tab draws (see ui/dock.js). The tracks
 // and slots are the viewed ship's own: the one flown, or another picked in the Ships section.
-import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, commonIds, gearOf } from '../sim/arsenal.js';
+import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf, commonIds, gearOf } from '../sim/arsenal.js';
 import { PRICES, SHIPS, SHIP_IDS, TRACKS, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
 import { MODULE_KEYS } from '../input/input.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
@@ -63,10 +63,10 @@ function itemCard(progress, id) {
   };
 }
 
-const KIND_NAMES = { primary: 'Primary', secondary: 'Secondary', shield: 'Shield', module: 'Module' };
+const KIND_NAMES = { primary: 'Primary', secondary: 'Secondary', shield: 'Shield', module: 'Module', ability: 'Side ability' };
 
 /**
- * A side gear card: an item's card, with what it is and the rank it is sold from (`effect`). Off its side it says to fly
+ * A side gear or side ability card: an item's card, with what it is and the rank it is sold from (`effect`). Off its side it says to fly
  * for it, and below its rank which rank it waits for, each with the price it will cost (as a ship waiting on its
  * milestone shows its price).
  */
@@ -120,8 +120,8 @@ function slotCards(progress, ship) {
 }
 
 /**
- * The shop's sections in order, the sides first, then each side's gear (sold only while you fly for it, from its rank;
- * the item sections list none of it), each with its cards as the dock's Shop tab draws them; the Upgrades
+ * The shop's sections in order, the sides first, then each side's gear and its abilities (sold only while you fly for
+ * it, from their ranks; the item sections list none of them), each with its cards as the dock's Shop tab draws them; the Upgrades
  * and Slots are `viewed`'s (a ship id: the flown ship unless another is being viewed), and say whose in their titles.
  */
 export function hangarSections(progress, viewed = progress.ship) {
@@ -129,7 +129,10 @@ export function hangarSections(progress, viewed = progress.ship) {
   const whose = SHIPS[viewed].name;
   return [
     { title: 'Side', cards: SIDE_IDS.map((id) => sideCard(progress, id)) },
-    ...SIDE_IDS.map((id) => ({ title: `${SIDES[id].name} gear`, cards: gearOf(id).map((g) => gearCard(progress, g)) })),
+    ...SIDE_IDS.flatMap((id) => [
+      { title: `${SIDES[id].name} gear`, cards: gearOf(id).map((g) => gearCard(progress, g)) },
+      { title: `${SIDES[id].name} abilities`, cards: abilitiesOf(id).map((a) => gearCard(progress, a)) },
+    ]),
     { title: 'Ships', cards: SHIP_IDS.map((id) => shipCard(progress, id, viewed)) },
     { title: `Upgrades · ${whose}`, cards: trackIds(viewed).map((id) => trackCard(progress, viewed, id)) },
     { title: 'Primaries', cards: items(PRIMARY_IDS) },

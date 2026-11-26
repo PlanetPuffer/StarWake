@@ -9,6 +9,12 @@ import { createModule } from '../src/sim/modules.js';
 import { createAbility } from '../src/sim/abilities.js';
 import { MODULE_ICONS, moduleLayout, moduleRows } from '../src/ui/hud.js';
 import { ABILITY_IDS, ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
+import { PRICES, shipStats, startingProgress } from '../src/sim/progress.js';
+import { SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { hangarSections } from '../src/ui/hangar.js';
+import { loadoutRows, pickLoadout } from '../src/ui/loadout.js';
+import { SLOT_GROUPS } from '../src/ui/dockmodel.js';
 
 const DT = 1 / 60;
 const fakeInput = (held = []) => ({
@@ -36,6 +42,51 @@ test('the HUD shows the ability after the modules, on key X, cooling down as a m
   assert.equal(moduleLayout(rows), 'Q:cloak|X:armoursurge');
   assert.deepEqual(moduleRows({ modules: [], ability: null }), []);
   for (const id of ABILITY_IDS) assert.equal(typeof MODULE_ICONS[id], 'string', `${id} has an icon`);
+});
+
+/** A rich pilot flying for `side` at standing `rank`, owning `items` at level 1. */
+function pilot(side, rank, items = []) {
+  const p = startingProgress(1);
+  p.credits = 100000;
+  p.side = side;
+  if (side && rank > 0) p.standing = { [side]: { points: STANDING_RANKS[rank - 1] } };
+  for (const id of items) p.items[id] = 1;
+  return p;
+}
+
+test('the Shop lists each side\'s abilities after its gear, each with its rank, sold only on its side from that rank', () => {
+  const titles = hangarSections(pilot('compact', 1)).map((s) => s.title);
+  assert.deepEqual(titles.slice(0, 5), ['Side', 'Meridian Compact gear', 'Meridian Compact abilities', 'Corvane Hegemony gear', 'Corvane Hegemony abilities']);
+  const cards = (p, side) => hangarSections(p).find((s) => s.title === `${side} abilities`).cards;
+  const p = pilot('compact', 1);
+  assert.deepEqual(cards(p, 'Meridian Compact').map((c) => c.name), ['Shield link', 'Phase blink', 'Beam surge']);
+  const [link, , surge] = cards(p, 'Meridian Compact');
+  assert.equal(link.effect, 'Side ability · from rank 1 with the Compact');
+  assert.equal(link.label, `Unlock ${PRICES.unlock.shieldlink}`);
+  assert.equal(surge.label, `Rank 2 first · ${PRICES.unlock.beamsurge}`);
+  assert.equal(cards(p, 'Corvane Hegemony')[0].label, `Fly for the Hegemony · ${PRICES.unlock.tractorclamp}`);
+  for (const s of hangarSections(pilot('compact', 5))) {
+    if (s.title.endsWith('abilities')) continue;
+    for (const c of s.cards) assert.ok(!ABILITY_IDS.some((id) => c.key === `item:${id}`), `${s.title} lists no ability`);
+  }
+});
+
+test('the loadout shows a side-ability slot for the flown side, and a pick there keeps the other side\'s', () => {
+  const ship = shipStats(pilot('hegemony', 1));
+  const saved = mergeLoadout({ abilities: { compact: { id: 'phaseblink', level: 1 }, hegemony: { id: 'armoursurge', level: 2 } } });
+  const row = loadoutRows(saved, TUNING_DEFAULTS, ship).at(-1);
+  assert.deepEqual([row.group, row.slot, row.id, row.level, row.name], ['ability', SIDE_IDS.indexOf('hegemony'), 'armoursurge', 2, 'Armour surge']);
+  assert.deepEqual(row.stats.map(([label]) => label), ['Duration', 'Cooldown', 'Damage taken']);
+  assert.ok(!loadoutRows(saved, TUNING_DEFAULTS, shipStats(pilot(null, 0))).some((r) => r.group === 'ability'), 'unaligned: no slot');
+  const picked = pickLoadout(saved, { group: 'ability', slot: row.slot, id: 'tractorclamp' });
+  assert.deepEqual(picked.abilities, { compact: { id: 'phaseblink', level: 1 }, hegemony: { id: 'tractorclamp', level: 1 } });
+  assert.equal(pickLoadout(picked, { group: 'ability', slot: row.slot, id: '' }).abilities.hegemony, null, 'it may be left empty');
+  assert.equal(SLOT_GROUPS.ability.title(row.slot), 'Side ability · key X');
+  assert.equal(SLOT_GROUPS.ability.emptyFrom, 0);
+  for (const id of ABILITY_IDS) {
+    const r = loadoutRows(mergeLoadout({ abilities: { [ITEMS[id].side]: { id, level: 1 } } }), TUNING_DEFAULTS, shipStats(pilot(ITEMS[id].side, 1))).at(-1);
+    assert.ok(r.stats.length > 0 && r.stats.every(([, text]) => !text.includes('NaN') && !text.includes('undefined')), id);
+  }
 });
 
 test('every ability names its rule in its blurb', () => {
