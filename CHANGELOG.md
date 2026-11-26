@@ -250,6 +250,27 @@ All notable changes to Starwake are recorded here. The format follows
   battles arrive; debug key `O` rebuilds the current sector at that size (and
   again back to normal), marking the run assisted. Every other sector is as it
   was.
+- **Each playable side sells two items of its own.** The Shop has a gear section
+  for each side, showing what each item is and the rank it is sold from. Each
+  item is sold, and levels up, only while you fly for its side and once you hold
+  that rank with it. Once bought, it is yours to keep. You can fit it on any ship
+  while you fly for its side. For another side, its slot arms the stock item in
+  its place, and your loadout keeps it for when you switch back. The loadout
+  picker shows only the side you fly for.
+  - **Meridian Compact:**
+    - **Beam carbine** (rank 2, 800 credits): an energy primary whose short
+      beam strikes at once, with no lead to give, and burns up to 1.8× harder
+      the longer you hold it on one target.
+    - **Refractor shield** (rank 4, 1,000 credits): while it holds, it turns
+      enemy bolts back at whoever fired them, as your own energy shots at half
+      their damage (80% at level 5).
+  - **Corvane Hegemony:**
+    - **Mass driver** (rank 2, 800 credits): a kinetic primary of heavy slugs
+      that opens at under a third of its rate and spins up to its full rate in
+      1.5 seconds of held fire.
+    - **Siege mortar** (rank 4, 1,000 credits): an explosive secondary that
+      lobs a slow shell over every ship in the way. The shell bursts in a wide
+      blast where your target is headed.
 - **Each side's raiders have their own look, for now behind a debug key.** The
   Compact builds every raider type long and symmetrical in ivory with azure
   stripes, swept blade wings and ring emitters; the Hegemony angular in graphite
