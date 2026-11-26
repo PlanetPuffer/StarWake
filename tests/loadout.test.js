@@ -233,3 +233,30 @@ test("the loadout panel's secondary and module numbers are the ship's, as the si
   assert.deepEqual(shown('mattock')[0], [['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '3'], ['Recharge', '5 s']], 'Deep racks: one more charge');
   assert.deepEqual(shown('nightjar')[1], [['Duration', '4 s'], ['Cooldown', '10 s']], 'Shade: the cloak cools in half');
 });
+
+test("a pick edits the saved loadout, not the armed one, so another side's gear in another slot survives it", async () => {
+  const { pickLoadout } = await import('../src/ui/loadout.js');
+  const p = { ...startingProgress(1), side: 'hegemony', items: { ...startingProgress(1).items, beamcarbine: 1, rail: 1 } };
+  const saved = { ...DEFAULT_LOADOUT, primary: { id: 'beamcarbine', level: 1 } };
+  assert.equal(armedLoadout(p, saved).primary.id, 'pulse', 'flying for the Hegemony, the carbine is not armed');
+  const next = pickLoadout(saved, { group: 'shield', slot: 0, id: 'standard' });
+  assert.equal(next.primary.id, 'beamcarbine', 'still saved, for when you fly for the Compact again');
+  assert.equal(pickLoadout(saved, { group: 'primary', slot: 0, id: 'rail' }).primary.id, 'rail', 'a pick in its own slot replaces it');
+  assert.equal(pickLoadout(null, { group: 'primary', slot: 0, id: 'rail' }).secondaries[0].id, 'seeker', 'nothing saved: the default, edited');
+});
+
+test("the loadout rows show each side gear item's numbers", async () => {
+  const { loadoutRows } = await import('../src/ui/loadout.js');
+  const l = {
+    ...mergeLoadout(null), primary: { id: 'beamcarbine', level: 1 }, shield: { id: 'refractor', level: 1 },
+    secondaries: [{ id: 'siegemortar', level: 1 }, null, null, null],
+  };
+  const rows = loadoutRows(l, TUNING_DEFAULTS, BASE_SHIP);
+  const labels = (id) => rows.find((r) => r.id === id).stats.map(([label]) => label);
+  assert.deepEqual(labels('beamcarbine'), ['Fire rate', 'Damage', 'Focused', 'Focus time', 'Range']);
+  assert.deepEqual(labels('siegemortar'), ['Damage', 'Burst radius', 'Range', 'Charges', 'Recharge']);
+  assert.deepEqual(labels('refractor'), ['Capacity', 'Recharge delay', 'Recharge rate', 'Turned back']);
+  assert.equal(rows.find((r) => r.id === 'refractor').stats[3][1], '50%');
+  const driver = loadoutRows({ ...l, primary: { id: 'massdriver', level: 1 } }, TUNING_DEFAULTS, BASE_SHIP).find((r) => r.id === 'massdriver');
+  assert.deepEqual(driver.stats.map(([label]) => label), ['Fire rate', 'Opening rate', 'Damage', 'Spin-up', 'Range']);
+});

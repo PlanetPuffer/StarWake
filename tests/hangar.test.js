@@ -14,7 +14,7 @@ const SHIP = (hull = 1, engines = 1, boost = 1, secondarySlots = 1, moduleSlots 
 
 test('the hangar lists ships, tracks, items and slots with their prices', () => {
   const sections = hangarSections({ ...startingProgress(1), credits: 500 });
-  assert.deepEqual(sections.map((s) => s.title), ['Side', 'Ships', UPGRADES, 'Primaries', 'Secondaries', 'Shields', 'Modules', 'Consumables', SLOTS]);
+  assert.deepEqual(sections.map((s) => s.title), ['Side', 'Meridian Compact gear', 'Corvane Hegemony gear', 'Ships', UPGRADES, 'Primaries', 'Secondaries', 'Shields', 'Modules', 'Consumables', SLOTS]);
 
   const wayfarer = card(sections, 'Ships', 'Wayfarer');
   assert.deepEqual([wayfarer.label, wayfarer.chosen, wayfarer.owned, wayfarer.action, wayfarer.purchase], ['Flying', true, true, null, null]);
@@ -196,4 +196,29 @@ test('the Side section comes first: a card per playable side with its refit and 
   assert.equal(hegemony.standing, 'Rank 0 · 0 standing · rank 1 at 10');
   const none = hangarSections(startingProgress(1))[0].cards;
   assert.deepEqual(none.map((c) => c.label), ['Fly for', 'Fly for'], 'no side yet: both on offer');
+});
+
+test("each side's gear shows under its side with its rank, sold only while you fly for it from that rank", () => {
+  const p = { ...startingProgress(1), credits: 5000 };
+  const gear = (progress, side) => hangarSections(progress).find((s) => s.title === `${side} gear`).cards;
+  assert.deepEqual(gear(p, 'Meridian Compact').map((c) => c.name), ['Beam carbine', 'Refractor shield']);
+  assert.deepEqual(gear(p, 'Corvane Hegemony').map((c) => c.name), ['Mass driver', 'Siege mortar']);
+  const [carbine, refractor] = gear(p, 'Meridian Compact');
+  assert.equal(carbine.effect, 'Primary · from rank 2 with the Compact');
+  assert.equal(refractor.effect, 'Shield · from rank 4 with the Compact');
+  assert.deepEqual([carbine.label, carbine.purchase], ['Fly for the Compact', null], 'with no side');
+  const rank1 = { ...p, side: 'compact', standing: { compact: { points: 10 } } };
+  const [low] = gear(rank1, 'Meridian Compact');
+  assert.deepEqual([low.label, low.purchase, low.price], ['Rank 2 first', null, PRICES.unlock.beamcarbine]);
+  const rank2 = { ...rank1, standing: { compact: { points: 30 } } };
+  const [onSale, waits] = gear(rank2, 'Meridian Compact');
+  assert.deepEqual([onSale.label, onSale.purchase], [`Unlock ${PRICES.unlock.beamcarbine}`, { kind: 'unlock', id: 'beamcarbine' }]);
+  assert.equal(waits.label, 'Rank 4 first');
+  assert.equal(gear(rank2, 'Corvane Hegemony')[0].label, 'Fly for the Hegemony');
+  const owned = { ...rank2, items: { ...rank2.items, beamcarbine: 2 } };
+  assert.deepEqual(gear(owned, 'Meridian Compact')[0].purchase, { kind: 'level', id: 'beamcarbine' });
+  assert.equal(gear({ ...owned, side: 'hegemony' }, 'Meridian Compact')[0].label, 'Fly for the Compact', 'owned, on another side: no levels');
+  for (const t of ['Primaries', 'Secondaries', 'Shields', 'Modules']) {
+    assert.ok(hangarSections(p).find((s) => s.title === t).cards.every((c) => !c.key.match(/beamcarbine|massdriver|refractor|siegemortar/)), t);
+  }
 });

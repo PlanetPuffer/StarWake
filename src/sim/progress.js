@@ -451,6 +451,11 @@ export function priceOf(progress, purchase) {
   return quote(progress, purchase).price ?? null;
 }
 
+/** Why a purchase can't be bought now (see quote: 'owned', 'max', 'side', 'rank' and the rest), or null when it can. */
+export function refusalOf(progress, purchase) {
+  return quote(progress, purchase).reason ?? null;
+}
+
 /** Buy something: a new progress record with the credits paid, or why not. The record passed in is never changed. */
 export function buy(progress, purchase) {
   const { price, reason } = quote(progress, purchase);

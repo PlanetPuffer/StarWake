@@ -11,6 +11,7 @@ const round2 = (v) => String(Math.round(v * 100) / 100);
 const seconds = (v) => `${round2(v)} s`;
 const perSecond = (v) => `${round2(v)} /s`;
 const times = (v) => `×${round2(v)}`;
+const percent = (v) => `${Math.round(v * 100)}%`;
 
 /** The numbers each item shows, in order: [key into its numbers (see numbersOf), label, format]. */
 const CHARGES = [['charges', 'Charges', round2], ['recharge', 'Recharge', seconds]];
@@ -20,6 +21,8 @@ const SHOWN = {
   pulse: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2]],
   scatter: [['rate', 'Fire rate', perSecond], ['damage', 'Damage per pellet', round2], ['pellets', 'Pellets', round2], ['range', 'Range', round2]],
   rail: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['pierce', 'Pierces', round2]],
+  beamcarbine: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['fullDamage', 'Focused', round2], ['focusTime', 'Focus time', seconds], ['range', 'Range', round2]],
+  massdriver: [['rate', 'Fire rate', perSecond], ['openRate', 'Opening rate', perSecond], ['damage', 'Damage', round2], ['spinUp', 'Spin-up', seconds], ['range', 'Range', round2]],
   seeker: [['damage', 'Damage', round2], ['lockTime', 'Lock time', seconds], ...CHARGES],
   penetrator: [['damage', 'Damage', round2], ['lockTime', 'Lock time', seconds], ['breachFactor', 'Breach', times], ['breachTime', 'Breach time (big)', seconds], ...CHARGES],
   swarm: [['damage', 'Damage per missile', round2], ['targets', 'Targets', round2], ['perTarget', 'Missiles per target', round2], ...CHARGES],
@@ -30,10 +33,12 @@ const SHOWN = {
   flak: [['damage', 'Damage', round2], ['blast', 'Burst radius', round2], ...CHARGES],
   mines: [['damage', 'Damage', round2], ['blast', 'Burst radius', round2], ['maxLive', 'Mines out at once', round2], ...CHARGES],
   emp: [['radius', 'Radius', round2], ['stun', 'Stun', seconds], ...CHARGES],
+  siegemortar: [['damage', 'Damage', round2], ['blast', 'Burst radius', round2], ['range', 'Range', round2], ...CHARGES],
   standard: SHIELD,
   rapid: SHIELD,
   bulwark: SHIELD,
   nova: [...SHIELD, ['novaDamage', 'Shockwave damage', round2], ['novaRadius', 'Shockwave radius', round2]],
+  refractor: [...SHIELD, ['returnShare', 'Turned back', percent]],
   cloak: TIMED,
   repair: [['amount', 'Hull restored', round2], ['duration', 'Over', seconds], ['cooldown', 'Cooldown', seconds]],
   overdrive: [...TIMED, ['rateMul', 'Fire rate', times], ['damageMul', 'Damage', times]],
@@ -42,14 +47,18 @@ const SHOWN = {
 };
 
 /**
- * An item's numbers as `ship` gets them, as the sim arms them: a primary's shot at `tuning` through the ship's gun, a
+ * An item's numbers as `ship` gets them, as the sim arms them: a primary's shot at `tuning` through the ship's gun (the
+ * mass driver's rate spun up, `openRate` unspun; the beam carbine's damage unfocused, `fullDamage` focused), a
  * shield at `tuning` scaled by the ship's shield multiplier, a secondary's and a module's the ship's (see
  * weapons.js secondaryStats, modules.js moduleStats), and the Lance's fully overcharged shot.
  */
 function numbersOf(group, item, tuning, ship) {
-  if (group === 'primary') {
-    const shot = primaryShot(createPrimary(item.id, item.level), tuning, null, ship);
-    return { ...shot, rate: 1 / shot.period, range: shot.speed * shot.life };
+  if (group === 'primary') { // a ramped gun's numbers (see guns.js stepPrimary) at no ramp, its rate and damage at full too
+    const gun = createPrimary(item.id, item.level);
+    const shot = { ...primaryShot(gun, tuning, null, ship) };
+    gun.ramp = 1;
+    const full = primaryShot(gun, tuning, null, ship);
+    return { ...gun.stats, ...shot, rate: 1 / full.period, openRate: 1 / shot.period, fullDamage: full.damage, range: shot.speed * shot.life };
   }
   if (group === 'shield') {
     const s = shieldFor(item, tuning);
@@ -117,3 +126,10 @@ export function editLoadout(loadout, { group, slot, id }) {
   else next[group] = picked;
   return mergeLoadout(next);
 }
+
+/**
+ * A pick (see editLoadout) applied to the *saved* loadout `saved` (null: none yet, the default), as the dock keeps it:
+ * arming drops what you can't arm now (another side's gear, see progress.js usable), so editing the armed one would
+ * lose that gear from every other slot, and switching sides back must find it where you left it.
+ */
+export const pickLoadout = (saved, pick) => editLoadout(mergeLoadout(saved), pick);

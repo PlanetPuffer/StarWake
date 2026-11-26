@@ -6,7 +6,8 @@ import { ITEMS, statsFor } from './arsenal.js';
  * The shield `{ id, level }`'s numbers on the ship. The catalogue holds the spec's table; the tuning panel's
  * `playerShield` and `shieldRegen` are the standard shield's level-1 capacity and regen rate, and every shield
  * scales from them, so at default tuning the standard shield is the ship's original one and the four keep the
- * table's proportions. `novaRadius` and `novaDamage` are 0 except for the nova.
+ * table's proportions. `novaRadius` and `novaDamage` are 0 except for the nova, and `returnShare` (the share of an
+ * enemy bolt's damage it turns back) 0 except for the refractor.
  */
 export function shieldFor(shield, tuning) {
   const st = statsFor(shield.id, shield.level);
@@ -17,6 +18,7 @@ export function shieldFor(shield, tuning) {
     regenRate: (st.regenRate * tuning.shieldRegen) / base.regenRate,
     novaRadius: st.novaRadius ?? 0,
     novaDamage: st.novaDamage ?? 0,
+    returnShare: st.returnShare ?? 0,
   };
 }
 

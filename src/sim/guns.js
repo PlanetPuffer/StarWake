@@ -1,9 +1,9 @@
-// Primary weapons: what the equipped primary fires this step, and the scatter
-// gun's pellet pattern. Pure; the world spawns the shots.
+// Primary weapons: what the equipped primary fires this step, the two side gear guns' ramps (see stepPrimary), and the
+// scatter gun's pellet pattern. Pure; the world spawns the shots.
 import { ITEMS, statsFor } from './arsenal.js';
 import { kindOf } from './matchups.js';
 
-const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug' };
+const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug', beamcarbine: 'beamlet', massdriver: 'driver' };
 const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the golden angle: sunflower spacing
 const DEG = Math.PI / 180;
 
@@ -13,12 +13,13 @@ const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.f
 /**
  * The primary `id` at `level`, armed: its catalogue numbers and the shot primaryShot refills every step. Projectiles
  * per pull, cone half-angle (degrees) and its look never change, so they are set here; the ships each one may hit
- * start at the catalogue's, which primaryShot adds a ship's Needle to.
+ * start at the catalogue's, which primaryShot adds a ship's Needle to. `ramp` (0–1) is how far the beam carbine has
+ * focused or the mass driver spun up (see stepPrimary), on `rampTarget` (the carbine's: a ship id, or null).
  */
 export function createPrimary(id, level) {
   const st = statsFor(id, level);
   return {
-    id, level, stats: st,
+    id, level, stats: st, ramp: 0, rampTarget: null,
     shot: { period: 0, damage: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id) },
   };
 }
@@ -30,12 +31,14 @@ export function createPrimary(id, level) {
  * rail driver run on their own numbers. `boost` (overdrive) multiplies fire rate and damage. `gun` is the ship's
  * (see progress.js shipStats): its fire rate and damage multiply, and its range lengthens each shot's life at the
  * gun's own speed, the rail driver's by the ship's rail reach too, its fire rate times the ship's rail rate and its
- * pierce added to (Needle). NO_GUN, the stock gun, for any ship without one.
+ * pierce added to (Needle). NO_GUN, the stock gun, for any ship without one. The mass driver's rate and the beam
+ * carbine's damage follow their ramp (see stepPrimary).
  */
 export function primaryShot(primary, tuning, boost = null, gun = NO_GUN) {
   const st = primary.stats, shot = primary.shot;
   const rail = primary.id === 'rail';
-  const rateMul = (boost?.rateMul ?? 1) * gun.fireRate * (rail ? gun.rail.rate : 1), damageMul = (boost?.damageMul ?? 1) * gun.damage;
+  const rateMul = (boost?.rateMul ?? 1) * gun.fireRate * (rail ? gun.rail.rate : 1) * spun(primary);
+  const damageMul = (boost?.damageMul ?? 1) * gun.damage * focused(primary);
   const reach = gun.range * (rail ? gun.reach.rail : 1);
   shot.pierce = (st.pierce ?? 1) + (rail ? gun.rail.pierce : 0);
   if (primary.id === 'pulse') {
@@ -51,6 +54,30 @@ export function primaryShot(primary, tuning, boost = null, gun = NO_GUN) {
     shot.life = (st.range / st.speed) * reach;
   }
   return shot;
+}
+
+/** The mass driver's fire rate for its spin: from `spinFloor` of its rate unspun to all of it spun up; 1 for any other gun. */
+const spun = (p) => (p.id === 'massdriver' ? p.stats.spinFloor + (1 - p.stats.spinFloor) * p.ramp : 1);
+
+/** The beam carbine's damage for its focus: its own at none, `focus` times it at full; 1 for any other gun. */
+const focused = (p) => (p.id === 'beamcarbine' ? 1 + (p.stats.focus - 1) * p.ramp : 1);
+
+/**
+ * One step of the primary's ramp, given the trigger (`held`), whether a shot now would be on the player's target
+ * (`onTarget`) and that target (a ship, or null). The mass driver spins up over `spinUp` seconds while held and down
+ * over `spinDown` once let go. The beam carbine focuses over `focusTime` while held on target, on that one target: let
+ * go, off target or on a new one, it starts over. Other guns have no ramp.
+ */
+export function stepPrimary(primary, { held, onTarget, target }, dt) {
+  const st = primary.stats;
+  if (primary.id === 'massdriver') {
+    primary.ramp = Math.min(1, Math.max(0, primary.ramp + (held ? dt / st.spinUp : -dt / st.spinDown)));
+  } else if (primary.id === 'beamcarbine') {
+    const on = held && onTarget && target ? target.id : null;
+    if (on === null || on !== primary.rampTarget) primary.ramp = 0;
+    primary.rampTarget = on;
+    if (on !== null) primary.ramp = Math.min(1, primary.ramp + dt / st.focusTime);
+  }
 }
 
 /**
