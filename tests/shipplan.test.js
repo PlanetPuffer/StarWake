@@ -278,8 +278,8 @@ test('raiders read apart: one barrel for a sniper, launch points for a frigate, 
     assert.ok(sniper.guns[0][2] < -sniper.radius * 0.8, 'at the far end of a long nose');
     assert.equal(plan('frigate').guns.length, 2);
     const gunboat = plan('gunboat');
-    assert.equal(gunboat.guns.length, 4, 'twin barrels on each of its two domes');
-    assert.ok(gunboat.parts.filter((x) => x.kind === 'turret' && x.shape === 'sphere').length >= 1);
+    assert.equal(gunboat.guns.length, 6, 'twin barrels on each of its three domes');
+    assert.equal(gunboat.parts.filter((x) => x.kind === 'turret' && x.shape === 'sphere').length, 3, 'two on its deck, one under its belly');
     for (const role of ['minelayer', 'shielder']) assert.equal(plan(role).guns.length, 0, role);
   }
 });

@@ -74,8 +74,12 @@ All notable changes to Starwake are recorded here. The format follows
   its head you are out of its line.
 - **Raider guns turn and aim.** A gunboat's domes now carry twin barrels and
   turn on their own after you, each about its own centre, wherever its nose
-  points; a dome fires once its barrels are on you, so it holds fire while it
-  comes round and at a player well below it. A missile frigate's pods and a
+  points, round in about a second; a dome fires once its barrels are on you,
+  so it holds fire while it comes round. Two domes sit on its deck and a third
+  hangs under its belly, so it covers you above and below, and a dome that
+  cannot bear on you never holds back one that can. Circling close, you take
+  nearly as many hits from it as before its domes turned; further out, a few
+  more. A missile frigate's pods and a
   dreadnought's tubes launch along themselves, the frigate's forward and the
   dreadnought's straight up out of its back, before the missiles turn after
   you; the pods kick back and the dreadnought's hatches pop out as they fire,

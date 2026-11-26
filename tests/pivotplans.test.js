@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
-import { createPivots, gunLocal, pivotPoint } from '../src/sim/pivots.js';
+import { barrel, createPivots, gunLocal, pivotPoint } from '../src/sim/pivots.js';
 
 const ROLES = ['turret', 'broadside', 'ringfort', 'flak', 'battery', 'beamtower', 'pointdef', 'mortar', 'gunboat', 'frigate', 'dreadnought'];
 
@@ -24,14 +24,23 @@ const nearest = (a, b, c) => {
   return a.clone().addScaledVector(ab, t);
 };
 
+/** Whether a gunboat's mount sits under its belly (it yaws about -Y). */
+const belly = (v) => v.up?.[1] === -1;
+
+/** A gunboat of `seed`'s plan, posed at the origin, its mounts at rest. */
+function boatAt(seed) {
+  const plan = planShip(createRng(seed), 'gunboat');
+  return { plan, at: `gunboat seed ${seed} (${plan.design})`, ship: { plan, pivots: createPivots(plan), flight: { position: new Vector3(), quaternion: new Quaternion() } } };
+}
+
 test("a gunboat's barrels clear its deck, its other dome and its bridge at every turn its domes can take", () => {
   for (let seed = 0; seed < 40; seed++) {
-    const plan = planShip(createRng(seed), 'gunboat'), at = `gunboat seed ${seed} (${plan.design})`;
-    const ship = { plan, pivots: createPivots(plan), flight: { position: new Vector3(), quaternion: new Quaternion() } };
+    const { plan, at, ship } = boatAt(seed);
     const hull = plan.parts.find((x) => x.kind === 'hull'), bridge = plan.parts.find((x) => x.kind === 'bridge');
-    const domes = plan.parts.filter((x) => x.kind === 'turret' && x.shape === 'sphere');
-    const [lo, hi] = plan.pivots[0].pitch;
+    const domes = plan.parts.filter((x) => x.kind === 'turret' && x.shape === 'sphere' && !belly(plan.pivots[x.pivot])); // the belly's is a hull's depth away
     plan.pivots.forEach((v, k) => {
+      if (belly(v)) return; // its own test, below
+      const [lo, hi] = v.pitch;
       const clear = Math.max(...plan.parts.filter((x) => x.kind === 'gun' && x.pivot === k).map((x) => x.size[0])) / 2; // its widest gun part
       for (let yaw = -Math.PI; yaw < Math.PI; yaw += Math.PI / 18) for (const pitch of [lo, lo / 2, 0, 0.5, hi]) {
         Object.assign(ship.pivots[k], { yaw, pitch });
@@ -53,6 +62,40 @@ test("a gunboat's barrels clear its deck, its other dome and its bridge at every
         }
       }
     });
+  }
+});
+
+/** Whether ship point `q` lies in part `p`: its box (a tapered part's narrowed along it, a ring laid flat turned), either side if mirrored. */
+function inside(p, q) {
+  const flat = Math.abs(p.rot?.[0] ?? 0) > 1, size = flat ? [p.size[0], p.size[2], p.size[1]] : p.size;
+  const t = Math.min(1, Math.max(0, (q.z - p.pos[2]) / size[2] + 0.5)), [fx, fy] = p.taper ?? [1, 1];
+  const hw = (size[0] / 2) * (fx + (1 - fx) * t), hh = (size[1] / 2) * (fy + (1 - fy) * t), x = p.mirror ? Math.abs(q.x) : q.x;
+  return Math.abs(x - p.pos[0]) < hw && Math.abs(q.y - p.pos[1]) < hh && Math.abs(q.z - p.pos[2]) < size[2] / 2;
+}
+
+test("a gunboat's belly dome clears its belly at every turn, and fires through no part of its ship", () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const { plan, at, ship } = boatAt(seed);
+    const k = plan.pivots.findIndex(belly), v = plan.pivots[k];
+    assert.ok(k >= 0, `${at}: a belly dome`);
+    assert.deepEqual(v.pitch, [0, Math.PI / 2], `${at}: from level with its belly to straight down`);
+    const hull = plan.parts.find((x) => x.kind === 'hull');
+    const bottom = (z) => 2 * hull.pos[1] - deckAt(hull, z)[0]; // the hull's underside at ship z
+    assert.ok(v.at[1] < bottom(v.at[2]), `${at}: under the hull`);
+    const clear = Math.max(...plan.parts.filter((x) => x.kind === 'gun' && x.pivot === k).map((x) => x.size[0])) / 2; // its widest gun part
+    const others = plan.parts.filter((x) => x.pivot !== k && x.kind !== 'eye' && x.kind !== 'gun'); // what its shots could pass through
+    for (let yaw = -Math.PI; yaw < Math.PI; yaw += Math.PI / 36) for (let deg = 0; deg <= 90; deg += 2) {
+      Object.assign(ship.pivots[k], { yaw, pitch: (deg * Math.PI) / 180 });
+      const dir = barrel(ship, k, new Vector3()), where = `${at}, belly dome at ${(yaw * 57.3).toFixed(0)}°, ${deg}° down`;
+      for (const g of v.guns) {
+        const tip = gunLocal(ship, g, new Vector3()), under = bottom(tip.z);
+        if (Math.abs(tip.z - hull.pos[2]) < hull.size[2] / 2) assert.ok(under - tip.y >= clear, `${where}: its muzzle ${(tip.y - under).toFixed(3)} into the belly`);
+        for (let s = 0; s <= plan.radius * 2; s += 0.05) {
+          const hit = others.find((p) => inside(p, tip.clone().addScaledVector(dir, s)));
+          assert.ok(!hit, `${where}: its shot through its ${hit?.kind}`);
+        }
+      }
+    }
   }
 });
 
@@ -81,8 +124,9 @@ test("turrets, batteries, the ringfort's cannons and the ground guns each carry 
   assert.deepEqual(fort.pivots.map((v) => v.up), [[0, 1, 0], [0, -1, 0]], 'the upper cannon yaws about +Y, the lower about -Y');
   for (let seed = 0; seed < 10; seed++) {
     const boat = planShip(createRng(seed), 'gunboat');
-    assert.equal(boat.pivots.length, 2, `gunboat seed ${seed}: a mount per dome`);
+    assert.equal(boat.pivots.length, 3, `gunboat seed ${seed}: a mount per dome, two on its deck and one under its belly`);
     assert.ok(boat.pivots.every((v) => v.guns.length === 2), `gunboat seed ${seed}: twin barrels on each`);
+    assert.deepEqual(boat.pivots.map(belly), [false, false, true], `gunboat seed ${seed}: its belly dome last`);
   }
   assert.deepEqual(planShip(createRng(3), 'dreadnought').pivots.map((v) => [v.face, v.kick < 0]), [[[0, 1, 0], true]], "the dreadnought's hatches face up and pop out");
   const mortar = planShip(createRng(3), 'mortar').pivots[0];
