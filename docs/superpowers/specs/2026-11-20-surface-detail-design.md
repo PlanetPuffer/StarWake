@@ -264,9 +264,11 @@ no existing stream shifts: the sky, palette, sun and wind (`surface`), the noise
 hazards and landmark all draw as before. The kind is an even pick of the biome's list, then the kind's parameters
 from the same stream. When PR B lengthens a list, a seed's pick changes; nothing stores a pick, so that is fine.
 
-**The crater field.** A field 650–950 across in radius, its centre 450–900 from the start (so it keeps inside the arena), holding 7–12 craters:
-the first big (radius 150–220), the rest mostly small (30–140, skewed small). A crater's profile, by `t` its
-distance over its radius: a flat floor `depth` (0.18–0.28 of its radius) under the ground out to 0.3; a bowl
+**The crater field.** A field of radius 650–950, its centre 450–900 from the start (so it keeps inside the
+arena), holding up to 12 craters: 7–12 are drawn, and one that finds no room in the field is left out (never
+fewer than 5 over the first thousand seeds). The first is big (radius 150–220), the rest mostly small (30–140,
+skewed small). A crater's profile, by `t` its distance over its radius: a floor `depth` (0.18–0.28 of its radius)
+under the ground out to 0.3, keeping the ground's own gentle relief; a bowl
 rising to a rim crest `rim` (0.05–0.09 of its radius) over the ground at 1; an apron falling back to the ground by
 1.5. Craters are kept apart by their aprons, so each point is in at most one, and its depth and rim are bounded.
 The profile is added to the ground, so a crater on a slope tilts with it, as real ones do. On lava a deep crater
@@ -279,9 +281,10 @@ fixed `floor` level, then walls rising back to the ground over `bank` (90–140)
 wall through a high ridge is wider and on average never steeper than about 2.9 rise over run, while one through a
 plain is a short bank. Its water is the surface's liquid:
 - **rocky, ice, desert** have none of their own, so a river brings water: `plan.liquid` becomes water at a level
-  just under the lowest the biome's noise can reach (its `low`), and the floor 8–16 under that. The water is
-  drawn and flown over exactly as an ocean's (one plane at the level), and since no ground but the river's floor
-  is lower, only the river is wet.
+  just under the lowest the biome's noise can reach (its `low`), and the floor 8–16 under that. The water is the
+  same plane at the level an ocean's is, flown over the same way, and since no ground but the river's floor is
+  lower, only the river is wet. It has no wet shore, seabed tint or foam yet: the ground detail table gives those
+  to the ocean alone (backlog).
 - **lava** has its lava: the floor goes 8–16 under the lava's level, and the canyon fills with a lava river.
 
 The canyon only lowers the ground (it never raises a low under its floor).
@@ -298,18 +301,24 @@ pads come last, so a site levels whatever ground it stands on, overlay and all.
 - **The start stays as it was.** No overlay reaches within 300 of it, so the arrival, the start's height and a
   bare sim's centre pad are unchanged.
 - **Ground targets, formations, props, hazards, the landmark** judge their ground through the terrain as they
-  do now: dry, level enough, the right depth. A rockfall finds the canyon's walls as cliffs; a vent stays off the
-  lava river.
+  do now: dry, level enough, the right depth. A vent stays off the lava river. A rockfall still falls where the
+  ground was already a cliff; the canyon's walls, kept under about 2.8 rise over run, seldom pass its 3.
 - **Low flight, collision, AI terrain-follow, bolts meeting the ground** all read `surfaceAt`, so a ship skims
   the river's water and dives into a crater on the same height the view draws.
 - **The ground view and detail shader** read heights per vertex and the liquid's level as uniforms, so a canyon's
-  walls take the steep colour and strata, and the river's water is the sea's water.
-- **Determinism.** Where the overlay is absent the height is the base's to the bit, so a site, target or
-  formation whose ground the overlay does not reach stands exactly where it did. A test over many seeds proves it.
+  walls take the steep colour and strata.
+- **Determinism.** Where the overlay is absent the height is the base's to the bit. A formation whose ground the
+  overlay does not reach stands exactly where it did. Sites stand exactly as they did when the overlay reaches
+  none of them. When it moves one, the sites after it may move or be laid out differently even where the overlay
+  is far, because every site's layout draws from the one `sites` stream in turn (and the run's later draws with
+  them). A per-site stream is the root fix, but it would re-lay every existing surface's sites, so it waits
+  (backlog). Tests over many seeds prove what holds.
 
-**Cost.** Generation time only: the overlay's shapes are drawn once with the plan. A height sample past the
-overlay pays one distance check (the craters' bounding circle, or the river's band); inside it, a few more
-operations. No per-frame work is added.
+**Cost.** The shapes are drawn once with the plan (some 50 µs). A height sample, which the sim takes every frame
+(collision, terrain-follow, shots meeting the ground), pays one distance check past the overlay: the craters'
+bounding circle, or the river's meander band, outside which it skips the meander's sines. Measured over 80,000
+samples, an overlaid sample costs 0.95–1.10 of the base's with craters and 1.15–1.19 with a river; a test holds it
+under 1.3 in every biome.
 
 **PR B: overgrowth and ruins (planned, not built).** These two stand on the ground rather than reshape it, so
 they go in through props, not the height function:

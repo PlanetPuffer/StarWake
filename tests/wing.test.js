@@ -40,7 +40,8 @@ test('with no wing, a surface\'s fliers pull up exactly as before', () => {
   sim.invincible = true;
   for (let i = 0; i < 60 * 20; i++) sim.step(DT, controls(sim));
   // Re-pinned when the ground guns came to turn and fire only on their aim, so their spread draws fell elsewhere; and
-  // when overlays came: this surface's crater field lies under where the fliers spawn and pull up.
+  // when overlays came: this surface's crater field moves its first site's hive and guns, whose draws come before
+  // the waves' on the sim's stream, so two of the fliers drawn are frigates.
   assert.deepEqual(flying(sim), [
     ['mimic', -583.41, 55.606, 501.114], ['mimic', 596.786, 46.035, -733.633], ['frigate', 333.959, 468.18, -629.44],
     ['spore', 10.466, 285.257, -753.447], ['frigate', -16.905, 107.42, -476.45], ['spore', 99.109, 172.193, -660.693],

@@ -58,7 +58,7 @@ test('the ground is the base to the bit wherever the overlay is absent, and chan
       else { inside++; if (over.heightAt(x, z) !== base.heightAt(x, z)) changed++; }
     }
     // A river's walls reach their furthest only through the highest ground, so not all of its reach is changed.
-    assert.ok(inside > 50 && changed > inside * 0.5,`${biome} seed ${seed}: ${changed} of ${inside} changed`);
+    assert.ok(inside > 50 && changed > inside * 0.5, `${biome} seed ${seed}: ${changed} of ${inside} changed`);
   }
   for (const biome of ['ocean', 'city']) for (let seed = 1; seed <= 10; seed++) assert.equal(planSurface(seed, biome).overlay, null);
 });
@@ -73,12 +73,19 @@ test('the start is as it was: no overlay reaches within START_CLEAR of it', () =
   }
 });
 
-test('a crater field: 7 to 12 craters, apart, each a flat floor, a bowl and a rim in bounds', () => {
+test('a crater field: up to 12 craters, never fewer than 5, one of them big', () => {
+  for (const biome of OVERLAID) for (let seed = 1; seed <= 1000; seed++) {
+    const { overlay } = planSurface(seed, biome);
+    if (overlay.kind !== 'craters') continue;
+    assert.ok(overlay.craters.length >= 5 && overlay.craters.length <= 12, `${biome} seed ${seed}: ${overlay.craters.length} craters`);
+    assert.ok(overlay.craters[0].radius >= CRATER.big, `${biome} seed ${seed}: no big crater`);
+  }
+});
+
+test('a crater: apart from the others, a floor sunk under the ground, a bowl and a rim in bounds', () => {
   for (const biome of OVERLAID) for (const seed of seedsWith(biome, 'craters', 12)) {
     const plan = planSurface(seed, biome), { craters } = plan.overlay, base = createTerrain(bare(plan)), t = createTerrain(plan);
     const where = `${biome} seed ${seed}`;
-    assert.ok(craters.length >= 7 && craters.length <= 12, `${where}: ${craters.length} craters`);
-    assert.ok(craters[0].radius >= 150, `${where}: no big crater`);
     for (const [i, c] of craters.entries()) {
       assert.ok(c.radius >= CRATER.radius[0] && c.radius <= CRATER.radius[1], `${where}: radius ${c.radius}`);
       assert.ok(c.depth >= CRATER.depth[0] * c.radius && c.depth <= CRATER.depth[1] * c.radius, `${where}: depth ${c.depth}`);
@@ -141,7 +148,9 @@ test("a river's water lies only in its canyon: everywhere the overlay is absent 
   }
 });
 
-test('sites stand exactly as they did wherever the overlay leaves their ground alone, and never fewer', () => {
+// Sites share one stream for their layouts, so a site the overlay moves can move or re-lay the ones after it: what
+// holds is that a surface whose sites the overlay reaches none of keeps every one exactly, and none loses a site.
+test('sites stand exactly as they did when the overlay reaches none of them, and never fewer', () => {
   const opts = { roles: ROLES, sector: 6, start: { x: 0, z: 0 } };
   const SAMPLED = PAD_RADIUS + 60; // a site judges its ground out to its pad's edge, and its approach 150 out
   let untouched = 0, moved = 0;
@@ -248,10 +257,10 @@ test("the sim flies over the overlay's ground: it is the height it collides with
   assert.ok(Math.abs(f.position.y - (base.heightAt(c.x, c.z) + 1)) < 1, 'it met ground the crater took away');
 });
 
-test('an overlay costs a height sample little', () => {
+test('an overlay costs a height sample little, in every biome, the cheaper ice and lava noise included', () => {
   const time = (t) => {
     let best = Infinity;
-    for (let rep = 0; rep < 3; rep++) {
+    for (let rep = 0; rep < 5; rep++) {
       const t0 = performance.now();
       let sum = 0;
       for (let k = 0; k < 40000; k++) sum += t.heightAt(((k * 97) % 4000) - 2000, ((k * 61) % 4000) - 2000);
@@ -260,9 +269,9 @@ test('an overlay costs a height sample little', () => {
     }
     return best;
   };
-  for (const kind of ['craters', 'river']) {
-    const plan = planSurface(seedsWith('rocky', kind, 1)[0], 'rocky');
+  for (const biome of OVERLAID) for (const kind of ['craters', 'river']) {
+    const plan = planSurface(seedsWith(biome, kind, 1)[0], biome);
     const base = time(createTerrain(bare(plan))), over = time(createTerrain(plan));
-    assert.ok(over < base * 1.6, `${kind}: ${over.toFixed(1)} ms against ${base.toFixed(1)} ms`);
+    assert.ok(over < base * 1.3, `${biome} ${kind}: ${over.toFixed(1)} ms against ${base.toFixed(1)} ms`);
   }
 });

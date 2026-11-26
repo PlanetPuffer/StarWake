@@ -6,9 +6,8 @@
 import { createRng } from '../core/rng.js';
 
 /** The kinds of overlay each biome draws from (see the surface-detail design for why the ocean and the city have none). */
-export const OVERLAYS = Object.freeze({
-  rocky: ['craters', 'river'], ice: ['craters', 'river'], desert: ['craters', 'river'], lava: ['craters', 'river'], ocean: [], city: [],
-});
+const BOTH = Object.freeze(['craters', 'river']);
+export const OVERLAYS = Object.freeze({ rocky: BOTH, ice: BOTH, desert: BOTH, lava: BOTH, ocean: Object.freeze([]), city: Object.freeze([]) });
 
 /** No overlay reaches within this of the start, so the arrival and the ground under it are as they were. */
 export const START_CLEAR = 300;
@@ -21,8 +20,8 @@ export const START_CLEAR = 300;
 export const CRATER = Object.freeze({ radius: [30, 220], big: 150, depth: [0.18, 0.28], rim: [0.05, 0.09], floor: 0.3, apron: 0.5 });
 const FIELD_RADIUS = [650, 950]; // the field's craters stand within this of its centre…
 const FIELD_FROM = [450, 900];   // …which stands this far from the start, so the field keeps inside the arena
-const CRATERS = [7, 12];
-const SMALL_RADIUS = [30, 140];  // the craters after the first, skewed small
+const CRATERS = [7, 12];         // craters drawn; one that finds no room in CRATER_TRIES is left out
+const SMALL_RADIUS = [CRATER.radius[0], 140]; // the craters after the first, skewed small
 const CRATER_TRIES = 60;
 
 /**
@@ -115,11 +114,16 @@ function centre(river, u) {
   return [v, slope];
 }
 
+/** How far the point `u` along the river's direction and `v` across it is from its centreline, along the normal. */
+function acrossDistance(river, u, v) {
+  const [mid, slope] = centre(river, u);
+  return Math.abs(v - mid) / Math.sqrt(1 + slope * slope);
+}
+
 /** How far (x, z) is from the river's centreline: its offset from it across the river's direction, along the normal. */
 function riverDistance(river, x, z) {
   const c = Math.cos(river.angle), s = Math.sin(river.angle);
-  const u = x * c + z * s, [v, slope] = centre(river, u);
-  return Math.abs(-x * s + z * c - v) / Math.sqrt(1 + slope * slope);
+  return acrossDistance(river, x * c + z * s, -x * s + z * c);
 }
 
 /** The point `u` along the river's direction and `across` off its centreline, across its direction: [x, z]. */
@@ -147,10 +151,16 @@ function craterProfile(c, t) {
 /** The height function of `base` (`(x, z) => height`) with `overlay` laid over it. */
 export function overlaid(overlay, base) {
   if (overlay.kind === 'river') {
-    const { half, bank, floor } = overlay;
+    const { half, bank, floor, offset, reach, waves } = overlay, c = Math.cos(overlay.angle), s = Math.sin(overlay.angle);
+    // The band the centreline meanders in, widened so that a point outside it is past the walls at any slope: there
+    // a sample skips the meander's sines.
+    const swing = waves.reduce((sum, [amp]) => sum + amp, 0), steep = waves.reduce((sum, [amp, len]) => sum + amp / len, 0);
+    const band = swing + reach * Math.sqrt(1 + steep * steep);
     return (x, z) => {
-      const h = base(x, z), d = riverDistance(overlay, x, z), wall = half + bank + RIVER.spread * (h - floor);
-      return d >= wall || h <= floor ? h : floor + (h - floor) * (1 - smooth(wall, half, d));
+      const h = base(x, z), v = -x * s + z * c;
+      if (h <= floor || Math.abs(v - offset) >= band) return h;
+      const d = acrossDistance(overlay, x * c + z * s, v), wall = half + bank + RIVER.spread * (h - floor);
+      return d >= wall ? h : floor + (h - floor) * (1 - smooth(wall, half, d));
     };
   }
   const { field, craters } = overlay, reach2 = field.radius * field.radius, apron = 1 + CRATER.apron;

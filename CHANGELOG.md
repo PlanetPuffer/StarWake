@@ -10,15 +10,16 @@ All notable changes to Starwake are recorded here. The format follows
 
 - **Surface overlays: crater fields and river canyons.** Every rocky, ice, desert
   and lava surface now has one, picked by its seed, reshaping the ground at the
-  largest scale. A crater field pocks one part of the map with 7–12 craters, one
-  of them big (up to 220 in radius), each a flat floor, a bowl and a raised rim; on
-  lava the deep ones fill with lava. A river canyon winds across the whole map, a
+  largest scale. A crater field pocks one part of the map with up to 12 craters,
+  one of them big (up to 220 in radius), each a sunken floor, a bowl and a raised
+  rim; on lava the deep ones fill with lava. A river canyon winds across the whole map, a
   river 50–90 wide between walls rising back to the ground: water on rock, ice and
   sand, lava on a lava world. Sites, targets, formations, props and hazards keep to
   sound ground round them as they always have, and the ground under the start is
-  as it was. Ocean and city surfaces have none. Surfaces of the same seed are
-  otherwise unchanged: sky, colours, sun and wind, and everything placed where the
-  overlay does not reach.
+  as it was. Ocean and city surfaces have none. A surface's sky, colours, sun and
+  wind are as before for its seed, and so is the ground wherever the overlay does
+  not reach; but a site the overlay moves can move or re-lay the sites after it,
+  so the same seed's sites, targets and enemies may differ.
 
 ### Changed
 
