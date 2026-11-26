@@ -330,8 +330,9 @@ function partsOf(id) {
 
 /**
  * Everything the Encounters tab shows about `id`: its name, description and tip; its class, traits, type colour (null
- * for none) and base hull, shield and points (a boss's, its whole pay where it is first found); its weaknesses layer by layer (the matchup table's); where it is found
- * and from which sector; for a boss, its parts; and for a kit role, its elites (see eliteOf).
+ * for none) and base hull, shield and points (a boss's: its whole pay where it is first found); its weaknesses layer by
+ * layer (the matchup table's); where it is found and from which sector; for a boss, its parts; and for a kit role, its
+ * elites (see eliteOf).
  */
 export function encounterFacts(id) {
   if (!isEncounter(id)) throw new Error(`unknown encounter '${id}'`);
