@@ -420,3 +420,6 @@ it), and add new deferred findings here in the PR that defers them.
   would use the band but put bosses at about 31% of a run (over the 30% ceiling). The owner's call.
 - The pacing model (`tests/economykit.js`) leaves out derelicts' chips, a boss's fighters and broods, twists, bounties
   and rescues. If the ×1 ship pacing (the Mattock at 4.13 good runs) is to be tested at ×1, model those first.
+- A Prism whose shards fuse back shatters again, and the shards killed in each later shattering pay again at its pay
+  scale (about 20 credits each in sector 7; the scale counts one shattering's). Pay only the first shattering's, if it
+  shows on the bench.

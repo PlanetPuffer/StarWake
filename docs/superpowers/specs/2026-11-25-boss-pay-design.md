@@ -8,7 +8,7 @@ The targets, the no-combo rule, keeping one credit rule and the generic opt-in a
 bands, the weights, the split between the kill, the parts and the clear, and the combo ruling are the builder's
 calls, recorded here.
 
-## Where it stood (main at b32579c)
+## Where it stood (main at b32579c, rebased onto 67f485b)
 
 Credits are `floor(score ÷ 10)`, plus 100 a cleared sector (`SECTOR_CREDITS`), chips, bounties, rescues and twist
 shares, banked even on death (`run.js` `endRun`). A boss paid three ways, all in score:
@@ -104,9 +104,11 @@ the band's width.
 
 ### How a boss scores it *(builder's call: the split)*
 
-One exception to "its whole take is its pay": the Ironmaw's pulsers rebuild every 15 s, and a rebuilt one pays
-again (about 7 credits in sector 8), so a long Ironmaw fight pays a little past its pay. Before, each paid 100 × the
-combo. It is in the backlog.
+Two exceptions to "its whole take is its pay", both in the backlog:
+- **The Ironmaw's pulsers rebuild every 15 s**, and a rebuilt one pays again (about 7 credits in sector 8), so a long
+  Ironmaw fight pays a little past its pay. Before, each paid 100 × the combo.
+- **A Prism whose shards fuse back** shatters again, and the shards killed in a later shattering pay again (about 20
+  credits each in sector 7).
 
 The pay is still all score, so credits stay `floor(score ÷ 10)`:
 
@@ -115,7 +117,8 @@ The pay is still all score, so credits stay `floor(score ÷ 10)`:
   boss skipped by the debug key still pays the clear.
 - **The other half is its kills.** The boss and its parts split it by their `POINTS`, which now only set the split:
   `spawnBoss` gives the boss a pay scale, half the pay over its own and its planned parts' `POINTS`, and each of their
-  kills pays its `POINTS` times that, rounded. A part left standing goes down unscored with its boss, as before, so
+  kills pays its `POINTS` times that, rounded. A boss that shatters (the Prism, since main's 67f485b) counts one
+  shattering's shards too, since a fight goes through them: its last shard takes it down. A part left standing goes down unscored with its boss, as before, so
   killing the parts still pays.
 - **No combo and no rank** on the boss or its parts. A wing kill of one pays a quarter of those points, as any wing
   kill does.
@@ -142,7 +145,8 @@ chip's `pickup` event now carries the `credits` it paid, and the note (`pickupTe
 
 ## Before and after
 
-**A boss's whole take, in credits at ×1** (before: its kill, all its parts and the bonus; after: `bossPay`). Before,
+**A boss's whole take, in credits at ×1** (before: its kill, all its parts, the Prism's three shards and the bonus;
+after: `bossPay`). Before,
 the kill and the parts also took the combo, so a boss inside a combo paid far more than the "before" here.
 
 | Boss | S1 | S2 | S3 | S4 | S5 | S6 | S7 | S8 | S10 |
@@ -153,7 +157,7 @@ the kill and the parts also took the combo, so a boss inside a combo paid far mo
 | Ringfort | — | — | — | 855 → 443 | 955 → 443 | 1,055 → 557 | 1,155 → 671 | 1,255 → 786 | 1,455 → 1,014 |
 | Maelstrom | — | — | — | — | 955 → 457 | 1,055 → 576 | 1,155 → 695 | 1,255 → 814 | 1,455 → 1,052 |
 | Ovarch | — | — | — | — | — | 1,110 → 595 | 1,210 → 719 | 1,310 → 843 | 1,510 → 1,090 |
-| Prism | — | — | — | — | — | — | 1,160 → 743 | 1,260 → 871 | 1,460 → 1,129 |
+| Prism | — | — | — | — | — | — | 1,250 → 743 | 1,350 → 871 | 1,550 → 1,129 |
 | Ironmaw | — | — | — | — | — | — | — | 1,450 → 900 | 1,650 → 1,167 |
 
 **A run that clears 5 sectors** (the pacing model below; bosses at ×1 in both columns):
@@ -202,7 +206,7 @@ After the change it banks 474, 686, 932, 1,422 and 1,564 a sector at ×1.
 
 - `src/sim/bosspay.js` (new): `BOSS_WEIGHT`, the bands, `BOSS_CLEAR_SHARE` and `bossPay`.
 - `src/sim/world.js`:
-  - `spawnBoss` gives the boss its pay scale, and refuses a boss with no weight.
+  - `spawnBoss` gives the boss its pay scale (one shattering's shards counted), and refuses a boss with no weight.
   - `scoreKill` and `scoreWingKill` score through `pointsOf`: a boss's or its part's points at its pay scale, with no
     combo or rank.
   - The director pays the clear share as `sectorClear`'s `boss`.
@@ -214,7 +218,7 @@ After the change it banks 474, 686, 932, 1,422 and 1,564 a sector at ×1.
 - Tests:
   - `tests/bosspay.test.js` (new): the opt-in, the ladder, the bands, the curve, the hangar levels, the 30%
     ceiling, the ship pacing and the first purchase, plus a sim test. That test takes every boss, at the sector it
-    joins and at sector 8, and kills its parts and then itself inside a combo. Its take comes to its pay, and the
+    joins and at sector 8, and kills its parts and then itself (the Prism through its shards) inside a combo. Its take comes to its pay, and the
     combo keeps running for the next ordinary kill.
-  - The tests that pinned the old numbers now pin the new ones: `score`, `wing`, `carrier`, `ovarch`, `perks`,
-    `consumablehud` and `encounters`.
+  - The tests that pinned the old numbers now pin the new ones: `score`, `wing`, `carrier`, `ovarch`, `prismshatter`,
+    `perks`, `consumablehud` and `encounters`.

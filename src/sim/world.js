@@ -770,8 +770,10 @@ export function createSim({
       host.split = null; // split into shards: `{ timer, fusing, shards }` (see stepSplit); null while whole
       host.whole = 0; // seconds whole before it may shatter again
       const parts = bossParts(host.plan, host.look);
-      // its kill and its parts' share its pay less the clear's, by their POINTS (a part that never dies has none)
-      host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role]);
+      // its kill, its parts' and (as a fight goes through them) one shattering's shards' share its pay less the
+      // clear's, by their POINTS (a part that never dies has none)
+      const shatter = ROLE_STATS[role].shatter, shards = shatter ? shatter.count * POINTS[shatter.into] : 0;
+      host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + shards);
       if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
       for (const p of parts) {
         const ship = addPart(host, p.plan, mountOn(p.mount, host.parts));

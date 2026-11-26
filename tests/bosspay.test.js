@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ROLE_STATS } from '../src/sim/ai.js';
+import { BOSS_PHASES } from '../src/sim/boss.js';
 import { BOSS_CLEAR_SHARE, BOSS_WEIGHT, bossPay } from '../src/sim/bosspay.js';
 import { ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { PRICES, SHIPS } from '../src/sim/progress.js';
@@ -95,9 +96,9 @@ test('a first purchase is affordable after one or two runs', () => {
 });
 
 /**
- * Sector `s` flown to its stage boss of `role`, then each of the boss's parts and the boss itself destroyed by an
- * overwhelming player bolt from just above it, all inside one combo (a dart first starts it). Returns the sim, the
- * boss's and its parts' kill events, the sector-clear event and the combo at the end.
+ * Sector `s` flown to its stage boss of `role`, then each of the boss's parts and the boss itself (a boss that shatters
+ * through its shards, as a fight goes) destroyed by a player blast on it, all inside one combo (a dart first starts
+ * it). Returns the sim, the boss's and its parts' kill events, the sector-clear event and the combo at the end.
  */
 function killBoss(role, s) {
   const sim = createSim({ seed: 5, environment: 'belt', sector: { number: s, boss: role } });
@@ -122,6 +123,17 @@ function killBoss(role, s) {
   boss.dmg.floor = 1; // the blasts on its parts leave its hull as it is (see damage.js)
   for (let tries = 0; tries < 60 && boss.parts.some(killable); tries++) blow(boss.parts.find((p) => killable(p) && !p.hidden));
   boss.dmg.floor = 0;
+  const shatter = ROLE_STATS[role].shatter;
+  if (shatter) { // into its shattering phase, and on until it breaks, then its shards, the last taking it down
+    boss.dmg.hull = 0.9 * BOSS_PHASES[role].find((p) => p.shatters).at * boss.dmg.hullMax;
+    sim.updateBossPhase();
+    for (let i = 0; i < (shatter.whole + 1) / DT && !boss.split; i++) {
+      for (const e of sim.enemies) e.stun = 1e9;
+      events.push(...run(sim, DT, hold(sim)));
+    }
+    assert.ok(boss.split, `${role}: it never shattered`);
+    for (let tries = 0; tries < 30 && boss.alive; tries++) blow(boss.split.shards.find((x) => x.alive));
+  }
   for (let tries = 0; tries < 30 && boss.alive; tries++) blow(boss);
   assert.equal(boss.alive, false, `${role}: the boss survived`);
   const kills = ofType(events, 'kill').filter((k) => k.role !== 'dart');
