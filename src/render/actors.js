@@ -1,7 +1,7 @@
-// The sim's actors in the scene: its ships with their looks, the effects, ordnance, a leviathan's acid cloud, drone,
-// flares, breach marks, aim lines and tethers, and on a surface its sites and domes, with the handling of every event
-// they draw. The game's view composes them with a sector's world (see view.js); the encounters show with a tiny scene
-// of its own (see show.js).
+// The sim's actors in the scene: its ships with their looks and their damage (see damagelook.js), the effects,
+// ordnance, a leviathan's acid cloud, drone, flares, breach marks, aim lines and tethers, and on a surface its sites
+// and domes, with the handling of every event they draw. The game's view composes them with a sector's world (see
+// view.js); the encounters show with a tiny scene of its own (see show.js).
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
 import { createFins } from './needlefins.js';
@@ -18,6 +18,7 @@ import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
+import { createDamageLook } from './damagelook.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createCloudView } from './cloud.js';
 import { createLines, raiderLines } from './lines.js';
@@ -175,6 +176,7 @@ export function createActors(sim, root) {
   const effects = createEffects(group);
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
+  const damage = createDamageLook(effects);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   const cloud = createCloudView(group, sim.cloud.max);
   const drone = createDroneView(group);
@@ -331,6 +333,11 @@ export function createActors(sim, root) {
         if (entry) entry.wind = { radius: ev.radius, time: ev.wind };
         break;
       }
+      case 'bossPhase': { // the boss sheds armour at its phase mark
+        const entry = sim.boss ? ships.get(sim.boss.id) : null;
+        if (entry) damage.shed(entry);
+        break;
+      }
       case 'domeHit': domes?.hit(ev); break;
       case 'domeDown': domes?.down(ev); break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
@@ -375,6 +382,7 @@ export function createActors(sim, root) {
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
+        damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
       }
       thrusters.end();
       fins.update(ships.values());
