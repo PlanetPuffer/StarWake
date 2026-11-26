@@ -18,7 +18,6 @@ it), and add new deferred findings here in the PR that defers them.
   quad. Its outer barrels sit about 2.8 to the side of the mount's centre, against a player radius of about 2.84; the
   hit radius (0.9 of the radius plus the bolt's) still takes them. Test the miss against the hit radius instead.
 
-
 ## Aimed guns, part 3 (the gunboat, the launch tubes, the drone)
 
 - **Owner's call: the gunboat's close-range threat.** Close in, it now lands 30 to 40% fewer hits: its domes cannot fire
@@ -410,3 +409,14 @@ it), and add new deferred findings here in the PR that defers them.
 - `ROLE_STATS.shard.hull` (170) is never read: a shard's hull is its share of its boss's.
 - `prismDesign`'s doc line (shipplan.js) runs to about 150 columns and repeats the hit shape that `crystal()`'s now
   describes; `LANCE_STAGGER`'s comment (world.js) is a column off its neighbours'.
+
+## Boss pay
+
+- The Ironmaw's pulsers rebuild every 15 s (`rebuild` in `ai.js`), and each rebuilt one pays again at its boss's pay
+  scale (about 7 credits in sector 8). So an Ironmaw fought long pays a little past its `bossPay`. Pay a rebuilt part
+  nothing, or count its rebuilds into the scale, if the bench shows players farming it.
+- The weights are one table across all eight bosses, so in sectors 1–2 the bosses there pay 150–164 of the 150–250
+  band, and in sectors 4–5 400–457 of 400–500; only from sector 8 is the whole band used. Weights by each sector's pool
+  would use the band but put bosses at about 31% of a run (over the 30% ceiling). The owner's call.
+- The pacing model (`tests/economykit.js`) leaves out derelicts' chips, a boss's fighters and broods, twists, bounties
+  and rescues. If the ×1 ship pacing (the Mattock at 4.13 good runs) is to be tested at ×1, model those first.

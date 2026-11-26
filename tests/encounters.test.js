@@ -132,6 +132,7 @@ test("a boss's points are its whole pay where it is first found, its kill, its p
     const f = encounterFacts(id);
     assert.equal(f.points, 10 * bossPay(id, f.found.from), id);
   }
+  assert.deepEqual(['carrier', 'ironmaw'].map((id) => encounterFacts(id).points), [1500, 9000], 'sector 1, its bottom; sector 8, its top');
 });
 
 test("weaknesses are the matchup table's", () => {

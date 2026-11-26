@@ -33,9 +33,9 @@ function sectorKills(s) {
         points += POINTS[g.role] * (size - lead + ELITE_POINTS * lead);
         plain += size - lead;
         elites += lead;
-        if (ROLE_STATS[g.role].brood) {
-          points += BROOD * POINTS[ROLE_STATS[g.role].brood];
-          plain += BROOD;
+        if (ROLE_STATS[g.role].brood) { // each of the group bursts into its brood
+          points += BROOD * g.count * POINTS[ROLE_STATS[g.role].brood];
+          plain += BROOD * g.count;
         }
       }
     }
@@ -51,17 +51,20 @@ const average = (list, f) => list.reduce((n, x) => n + f(x), 0) / list.length;
 
 /**
  * What a cleared space sector `s` banks on average, by source, in credits: `kills` (ordinary kills, at `combo`),
- * `clear` (the clear bonus, not flawless), `sector` (SECTOR_CREDITS), `chips` (the kills', the elites' and the boss's
- * and its parts'), and `boss` (bossPay, averaged over the sector's pool, every part killed); `total`. Left out: twists,
- * bounties, rescues, derelicts, a boss's fighters and broods, and the flawless bonus, so it is a floor.
+ * `clear` (the clear bonus, not flawless), `sector` (SECTOR_CREDITS), `chips` (the ordinary kills' and the elites'),
+ * `bossChips` (the boss's and its parts'), and `boss` (bossPay, averaged over the sector's pool, every part killed);
+ * `total`. Left out: twists, bounties, rescues, derelicts, a boss's fighters and broods, and the flawless bonus, so it
+ * is a floor.
  */
 export function sectorCredits(s, { combo = 1 } = {}) {
   const k = sectorKills(s), pool = bossPool(s);
   const kills = (k.points * combo) / 10;
   const clear = (CLEAR_BONUS * s) / 10;
-  const chips = CHIP_CREDITS * (DROP_CHIP * (k.plain + average(pool, bossKills)) + k.elites);
+  const chips = CHIP_CREDITS * (DROP_CHIP * k.plain + k.elites);
+  const bossChips = CHIP_CREDITS * DROP_CHIP * average(pool, bossKills);
   const boss = average(pool, (role) => bossPay(role, s));
-  return { kills, clear, sector: SECTOR_CREDITS, chips, boss, total: kills + clear + SECTOR_CREDITS + chips + boss };
+  const total = kills + clear + SECTOR_CREDITS + chips + bossChips + boss;
+  return { kills, clear, sector: SECTOR_CREDITS, chips, bossChips, boss, total };
 }
 
 /** A run that clears sectors 1 to `n`: each sector's sectorCredits, `total` and `boss` (the bosses' share of it, summed). */

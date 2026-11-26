@@ -117,8 +117,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   most of a hit while shut, and open to loose a fan of slow barbs; hit one
   while it is open.
 - Kills score by type, times a **combo** that rises with each kill inside
-  3 seconds, up to ×8. Clearing a sector pays a bonus, and more when the hull
-  took no damage. Kills sometimes drop a hull patch or a credit chip, which
+  3 seconds, up to ×8; a boss and its parts pay about one hangar upgrade,
+  with no combo, half of it as the sector clears. Clearing a sector pays a
+  bonus, and more when the hull took no damage. Kills sometimes drop a hull patch or a credit chip, which
   drift to you when you fly close. **Derelict satellites** drift among the
   scenery of every space sector (most in a wreck field, twice as many in a
   salvage field): shoot one open for a hull patch, a credit chip or, about one

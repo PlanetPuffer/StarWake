@@ -93,13 +93,20 @@ the band's width.
 - **Hull alone would mis-rank them.** It puts the leviathan (2,080) and the Prism (2,240) next to the carrier. It
   misses what makes them hard: the leviathan's speed and the body segments that pass on only half a hit, and the
   Prism's mirrors, which send unguided shots back.
-- **One even step apart.** With eight bosses, the weakest two use the bottom of the early band. They can't sit
-  higher without breaking the 30% ceiling (see "The pacing test"): at these weights bosses are 28.6% of a 5-sector run.
+- **One even step apart, across all eight.** So in play the early bands are only partly used: the carrier and the
+  dreadnought, all sectors 1–2 can draw, pay 150 and 164 of the 150–250, and sectors 4–5's bosses 400–457 of 400–500.
+  Only from sector 8, where all eight can come, is the whole band used. Weights by each sector's own pool would use
+  the band but put bosses at about 31% of a run, over the 30% ceiling (see "The pacing test"); at these weights they
+  are 28.6%. *(For the owner to confirm.)*
 - **A new boss opts in** by taking the place its toughness earns in this table. `spawnBoss` refuses a boss with no
   weight (`bossPay` throws), and a test lists every boss role (every boss a sector draws, every boss the Encounters
   tab lists, and `spawnBoss`'s default) and fails on one without.
 
 ### How a boss scores it *(builder's call: the split)*
+
+One exception to "its whole take is its pay": the Ironmaw's pulsers rebuild every 15 s, and a rebuilt one pays
+again (about 7 credits in sector 8), so a long Ironmaw fight pays a little past its pay. Before, each paid 100 × the
+combo. It is in the backlog.
 
 The pay is still all score, so credits stay `floor(score ÷ 10)`:
 
@@ -174,19 +181,22 @@ After the change it banks 474, 686, 932, 1,422 and 1,564 a sector at ×1.
   within one upgrade level of the hangar (see "The bands").
 - **Bosses are at most 30%** of a 5-sector run at ×1, where their share is greatest: 28.6%.
 - **A first purchase after one or two runs** (`sector-run-design.md`, "Anti-goals"): a run that clears sector 1 banks
-  about 474, and one that dies before sector 1's boss about 167, against a cheapest first buy of 120.
+  about 474, and one that dies before sector 1's boss about 140, against a cheapest first buy of 120.
 - **"A whole ship is two to four good runs"** (`2026-11-23-ships-design.md`, "What a ship costs to max"):
   - **It means maxing the ship**, not buying it. The line sits under the table "What a ship costs to max" (every
     track, every slot, the unlock: 17,800–21,000), and it adds up to "all six about 114,400". That is more than
     the 14,800 of a ship's tracks alone.
-  - **A good run** is one that clears five sectors, the top of that spec's mid-game "3–5".
+  - **A good run** is one that clears five sectors, the top of that spec's mid-game "3–5". It is the reading that
+    fits "two to four": a run that clears three banks about 2,400 at ×1.5, so a whole ship would be seven to nine of
+    them.
   - **The combo it assumed:** the spec's run figures come from the consumables design's economy, which assumed an
     average combo of 1.5–2.5 on kills. The test checks every ship at both ends of that: 2.31–3.53 runs at ×1.5–×2.5.
   - **At ×1, with no combo at all,** the dearest ship (the Mattock, 21,000) takes 4.13 runs. That is just past four.
     The other ships take 3.50–3.74. It can't be brought under four at ×1 within the owner's targets: with ordinary
     pay fixed, it would take bosses at more than 30% of the run. So the test checks the claim at the combo the claim
-    assumed, and the ×1 figure is recorded here. Before this change the same model at ×2.5 put every ship
-    under two runs (1.86–2.19), so the change also brings the high end back inside the spec.
+    assumed, and the ×1 figure is recorded here. Before this change the same model at ×2.5 put five of the
+    six ships under two runs (1.86–1.98; the Mattock 2.19), so the change also brings the high end back inside the
+    spec.
 
 ## Built
 

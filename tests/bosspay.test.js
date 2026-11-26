@@ -91,7 +91,7 @@ test('a first purchase is affordable after one or two runs', () => {
   const first = Math.min(PRICES.level[0], PRICES.track[0], PRICES.gunTrack[0], ...Object.values(PRICES.unlock));
   const one = sectorCredits(1);
   assert.ok(one.total >= first, `a run clearing sector 1 banks ${Math.round(one.total)}`);
-  assert.ok(2 * (one.kills + one.chips) >= first, 'two runs that die before sector 1\'s boss');
+  assert.ok(2 * (one.kills + one.chips) >= first, 'two runs that die before sector 1\'s boss'); // no clear, no boss, none of its chips
 });
 
 /**
@@ -124,7 +124,7 @@ function killBoss(role, s) {
   boss.dmg.floor = 0;
   for (let tries = 0; tries < 30 && boss.alive; tries++) blow(boss);
   assert.equal(boss.alive, false, `${role}: the boss survived`);
-  const kills = ofType(events, "kill").filter((k) => k.role !== "dart");
+  const kills = ofType(events, 'kill').filter((k) => k.role !== 'dart');
   return { sim, kills, clear: ofType(events, 'sectorClear')[0], combo: sim.combo };
 }
 
