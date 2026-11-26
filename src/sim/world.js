@@ -44,7 +44,7 @@ import { LOB_PUFF, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT } from './loadout.js';
-import { GOLDEN, createPrimary, primaryShot, scatterPattern } from './guns.js';
+import { GOLDEN, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
@@ -74,7 +74,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeDown',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
@@ -183,6 +183,7 @@ const EMP_DWELL = 0.5;            // …this long; the wind-up lasts…
 const EMP_WIND = 1;               // …this long before the pulse
 // A kit's module (kits.js KIT_MODULES), run by stepKitModule, and an ace's shield (ACE_SHIELDS; the nova's burst in hurt):
 const REPAIR_AT = 0.5;            // repair starts once its hull is down to this share
+const REFRACT_LIFE = 2;           // seconds a bolt a refractor shield turned back flies
 const OVERDRIVE_RANGE = 500;      // overdrive starts with its prey this close inside SEEK_CONE
 export const NOVA_SCALE = 0.5;    // a kit nova's burst deals this share of the item's damage (times kitDamage)
 export const ELITE_THROWS = 2;    // a flares module's throws: an elite's…
@@ -4282,7 +4283,7 @@ export function createSim({
     if (!sim.wells.length) return;
     const bend = (s) => s.vel.addScaledVector(pullOfWells(sim.wells, s.pos, _bend, true, sim.wellOf.get(s.source) ?? null), dt);
     sim.projectiles.forEachActive(bend);
-    sim.ordnance.forEachActive((o) => { if (o.kind === 'flak' || o.kind === 'glob') bend(o); });
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'flak' || o.kind === 'shell' || o.kind === 'glob') bend(o); });
   }
 
   /** A player inside a danger zone is drained its damage a second (the highest zone's, times the damage scale), once a step. */
@@ -4823,6 +4824,17 @@ export function createSim({
           _hitShips.fill(null, 0, n);
           return;
         }
+        if (ship === player && b.owner === 'enemy' && refracts()) { // the shield takes it, and turns it back at its shooter
+          _at.copy(_v);
+          hurt(ship, b.damage, _at, _w, credit(b.owner), b.damageKind, b.source);
+          const from = sim.enemies.find((e) => e.id === b.source && e.alive);
+          if (from) _bounce.copy(from.flight.position).sub(_at).normalize();
+          else _bounce.copy(b.vel).normalize().negate();
+          reflectBolt(b, _at, _bounce, { damage: player.shield.returnShare, life: REFRACT_LIFE }, -1, 'player', kindOf('refractor'));
+          emit({ type: 'refract', pos: _at.clone() });
+          _hitShips.fill(null, 0, n);
+          return;
+        }
         b.hits.push(oneBody(ship).id);
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
@@ -5146,6 +5158,9 @@ export function createSim({
     }
   }
 
+  /** Does the player's shield turn an enemy bolt back now: a refractor (see arsenal.js), up, on a ship that can be hurt. */
+  const refracts = () => player.alive && !sim.invincible && player.shield.returnShare > 0 && player.dmg.shield > 0;
+
   /** Is secondary `s` (the lance) charging at full overcharge? */
   const fullyOvercharged = (s) => s.phase === 'charging' && overcharge(s) >= 1;
 
@@ -5169,6 +5184,7 @@ export function createSim({
       case 'lance': fireLance(shooter, st, kind, shot.over); return true;
       case 'flak': return launchFlak(shooter, st, kind);
       case 'mines': return dropMine(shooter, st, kind);
+      case 'siegemortar': return lobShell(shooter, st, kind);
       case 'emp': pulse(shooter, st); return true;
       default: return false;
     }
@@ -5279,6 +5295,29 @@ export function createSim({
     const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id });
     if (!shell) return false;
     emit({ type: 'flakFire', pos: from.clone(), owner });
+    return true;
+  }
+
+  /**
+   * The siege mortar: a heavy shell from `shooter`'s nose, lobbed at where the player's target will be (see
+   * leadTarget), or straight ahead with none. It flies over every ship (see collideOrdnance) and bursts at that point,
+   * or at its full range when the point lies farther; it still stops at a dome or the ground. False when the ordnance
+   * pool has no room.
+   */
+  function lobShell(shooter, st, kind) {
+    const f = shooter.flight, t = shooter === player ? player.target : null;
+    forwardOf(f.quaternion, _fwd);
+    _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
+    let life = st.range / st.speed;
+    if (t && leadTarget(_from, t.flight.position, t.flight.velocity, st.speed, _to)) {
+      _fwd.copy(_to).sub(_from);
+      life = Math.min(life, _fwd.length() / st.speed);
+      _fwd.normalize();
+    }
+    _w.copy(_fwd).multiplyScalar(st.speed);
+    const shell = sim.ordnance.spawn({ kind: 'shell', pos: _from, vel: _w, damage: st.damage, blast: st.blast, life, owner: ownerOf(shooter), damageKind: kind, source: shooter.id });
+    if (!shell) return false;
+    emit({ type: 'mortarFire', pos: _from.clone(), owner: ownerOf(shooter) });
     return true;
   }
 
@@ -5449,11 +5488,11 @@ export function createSim({
   }
 
   /**
-   * Ordnance that goes off wherever it stops, at `at`: a flak shell bursts, an ovarch's lob splashes (see splashAcid).
+   * Ordnance that goes off wherever it stops, at `at`: a flak or mortar shell bursts, an ovarch's lob splashes (see splashAcid).
    * Returns whether `o` is such ordnance; the rest a caller stops itself.
    */
   function goesOff(o, at) {
-    if (o.kind === 'flak') burst(o, at, 'flak');
+    if (o.kind === 'flak' || o.kind === 'shell') burst(o, at, o.kind);
     else if (isLob(o)) splashAcid(o, at);
     else return false;
     return true;
@@ -5567,7 +5606,7 @@ export function createSim({
         sim.ordnance.kill(o);
         return;
       }
-      for (const e of foesOf(o.owner)) {
+      for (const e of o.kind === 'shell' ? NONE : foesOf(o.owner)) { // a mortar's shell flies over every ship
         if (!e.alive) continue;
         const t = o.kind === 'missile' ? shipHit(e, o.prev, o.pos, MISSILE_FUSE, 1) : shipHit(e, o.prev, o.pos, o.fuse, HIT_SCALE);
         if (t === null || (td !== null && t >= td)) continue;
@@ -5705,6 +5744,8 @@ export function createSim({
     stepConsumables(controls, dt); // before the guns, so an overcharge used now drives this step's shot
     const shot = primaryShot(player.primary, tuning, primaryBoost(), ship);
     aimAtTarget(controls.aimDir, shot);
+    stepPrimary(player.primary, { held: player.alive && controls.fire, onTarget: player.onTarget, target: player.target }, dt);
+    primaryShot(player.primary, tuning, primaryBoost(), ship); // the shot again, after its ramp's step (see guns.js)
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = aiGuns(e, sim, dt) ?? c.fire;

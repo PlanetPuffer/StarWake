@@ -28,11 +28,15 @@ const PLAYER_BOLT = new THREE.Color(0x7fe6ff).multiplyScalar(3);
 const ENEMY_BOLT = new THREE.Color(0xff6a3a).multiplyScalar(3);
 const WING_BOLT = new THREE.Color(ALLY_COLOR).multiplyScalar(3); // a wingman's, in the ally colour
 const SLUG = new THREE.Color(0xd8c8ff).multiplyScalar(3);
+const BEAMLET = new THREE.Color(0xa8e4ff).multiplyScalar(3.5); // the beam carbine's: the Compact's azure, hot
+const DRIVER = new THREE.Color(0xffb060).multiplyScalar(3);     // the mass driver's: the Hegemony's amber
 const SHAPES = {
   bolt: [1, 1, 7],
   pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
+  beamlet: [0.55, 0.55, 60], // the beam carbine's: a thin line, as long as a step of its flight, so the shots read as one beam
+  driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
 };
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
@@ -51,10 +55,12 @@ const LOOKS = {
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
+  beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
+  driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
 };
 
 /**
- * How a projectile of `kind` (bolt, pellet, slug or barb) fired by `owner` (the player, the enemies or the wing) is
+ * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet or driver) fired by `owner` (the player, the enemies or the wing) is
  * drawn: its scale and colour, shared, never built per bolt.
  */
 export function boltShape(kind, owner) {
@@ -63,9 +69,10 @@ export function boltShape(kind, owner) {
 
 const MUZZLE = {
   pulse: new THREE.Color(0x9ff0ff), scatter: new THREE.Color(0xffe2a0), rail: new THREE.Color(0xe0d0ff),
+  beamcarbine: new THREE.Color(0xc0ecff), massdriver: new THREE.Color(0xffc070),
   enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
-/** The colour of a muzzle flash for a shot by `owner` from `weapon` (pulse, scatter or rail; the player's). */
+/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id; the player's). */
 export function muzzleColor(owner, weapon) {
   if (owner !== 'player') return MUZZLE[owner];
   return MUZZLE[weapon] ?? MUZZLE.pulse;

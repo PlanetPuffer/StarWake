@@ -177,3 +177,53 @@ test('a rock shields a ship just behind it, wherever in a step the slug crosses 
     assert.ok(rock.hp < 10000, `rock at ${ahead}: the rock took the slug`);
   }
 });
+
+test('the mass driver spins up over its spin-up while held, from its floor to its full rate, and down once let go', async () => {
+  const { stepPrimary } = await import('../src/sim/guns.js');
+  const { statsFor } = await import('../src/sim/arsenal.js');
+  const st = statsFor('massdriver', 1);
+  const g = createPrimary('massdriver', 1);
+  assert.ok(Math.abs(primaryShot(g, TUNING_DEFAULTS).period - 1 / (st.rate * st.spinFloor)) < 1e-9, 'it opens slow');
+  stepPrimary(g, { held: true, onTarget: false, target: null }, st.spinUp / 2);
+  assert.ok(Math.abs(g.ramp - 0.5) < 1e-6, `halfway: ${g.ramp}`);
+  for (let i = 0; i < 40; i++) stepPrimary(g, { held: true, onTarget: false, target: null }, 0.1);
+  assert.equal(g.ramp, 1);
+  assert.ok(Math.abs(primaryShot(g, TUNING_DEFAULTS).period - 1 / st.rate) < 1e-9, 'spun up: its full rate');
+  stepPrimary(g, { held: false, onTarget: false, target: null }, st.spinDown / 2);
+  assert.ok(Math.abs(g.ramp - 0.5) < 1e-6, 'it winds down over its spin-down');
+  stepPrimary(g, { held: false, onTarget: false, target: null }, st.spinDown);
+  assert.equal(g.ramp, 0);
+});
+
+test('the beam carbine focuses over its focus time held on one target, and starts over off it, on another, or let go', async () => {
+  const { stepPrimary } = await import('../src/sim/guns.js');
+  const { statsFor } = await import('../src/sim/arsenal.js');
+  const st = statsFor('beamcarbine', 1);
+  const g = createPrimary('beamcarbine', 1), a = { id: 7 }, b = { id: 8 };
+  const base = primaryShot(g, TUNING_DEFAULTS).damage;
+  assert.equal(base, st.damage);
+  const on = (target, onTarget = true, held = true) => stepPrimary(g, { held, onTarget, target }, st.focusTime / 4);
+  on(a); on(a);
+  assert.ok(Math.abs(g.ramp - 0.5) < 1e-9);
+  on(a); on(a); on(a);
+  assert.equal(g.ramp, 1);
+  assert.ok(Math.abs(primaryShot(g, TUNING_DEFAULTS).damage - st.damage * st.focus) < 1e-9, 'focused: focus times its damage');
+  on(b);
+  assert.ok(Math.abs(g.ramp - 0.25) < 1e-9, 'a new target starts over');
+  on(b, false);
+  assert.equal(g.ramp, 0, 'off target');
+  on(b); on(b, true, false);
+  assert.equal(g.ramp, 0, 'let go');
+  on(null);
+  assert.equal(g.ramp, 0, 'no target');
+});
+
+test('the other primaries have no ramp', async () => {
+  const { stepPrimary } = await import('../src/sim/guns.js');
+  for (const id of ['pulse', 'scatter', 'rail']) {
+    const g = createPrimary(id, 3), before = { ...primaryShot(g, TUNING_DEFAULTS) };
+    stepPrimary(g, { held: true, onTarget: true, target: { id: 1 } }, 5);
+    assert.equal(g.ramp, 0, id);
+    assert.deepEqual({ ...primaryShot(g, TUNING_DEFAULTS) }, before, id);
+  }
+});
