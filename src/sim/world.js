@@ -73,7 +73,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
-  'railCharge', 'railLock',
+  'railCharge', 'railLock', 'gearJam',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -600,6 +600,7 @@ export function createSim({
       pivots: createPivots(shipPlan), // its gun mounts' turns and last shots (see pivots.js)
       stun: 0, // seconds an EMP leaves the ship drifting
       touched: -Infinity, // when its contact last hurt the player (see stepContact)
+      jam: 0, // seconds a gear has left jammed (see jamGear)
       arrival: 0, // seconds left of its hyperspace arrival (see warpIn); 0 once it is here
       spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
@@ -2447,7 +2448,8 @@ export function createSim({
    * (-1: none), which a wingman remembers as its attacker. The player's damage to a breached enemy is multiplied by its
    * breach. A shut
    * barbshell's shell (see shut) takes SHELL_TAKES of any damage, and the hit reads weaker for it. A covered gland
-   * takes none: the hit lands on the plate over it.
+   * takes none: the hit lands on the plate over it. A jammed gear takes none, and one a hit would break jams what it
+   * drives instead (see jamGear).
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
@@ -2460,6 +2462,10 @@ export function createSim({
     if (relay !== undefined) { // a part that never dies: a leviathan's segment passes its head a share, a ringfort's ring none
       if (relay > 0) hurt(ship.mount.host, amount * relay, hitPos, fromDir, by, kind, source);
       else if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' }); // armour
+      return;
+    }
+    if (ship.jam > 0) { // a jammed gear
+      if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
     const mult = ship === player || ship.wing || !kind ? UNTYPED : { shield: multiplier(kind, 'shield'), hull: multiplier(kind, classOf(ship.role)) };
@@ -2482,7 +2488,23 @@ export function createSim({
       ship.attackedAt = sim.time;
     }
     REVEALS[ship.role]?.(ship, by);
-    if (r.destroyed) destroy(ship, by);
+    if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
+    else if (r.destroyed) destroy(ship, by);
+  }
+
+  /**
+   * A gear a hit would have broken (see the gear's role) jams what its mount drives for its role's `jam` instead: a part
+   * (its ship) is stunned that long, and an act of its host's (its name) held (see boss.js jammed). Its hull and shield
+   * refill, and it takes no damage until its jam ends.
+   */
+  function jamGear(gear) {
+    const d = gear.dmg, { jam } = ROLE_STATS[gear.role], drives = gear.mount.drives;
+    d.dead = false;
+    d.hull = d.hullMax;
+    d.shield = d.shieldMax;
+    gear.jam = jam;
+    if (drives && typeof drives === 'object') drives.stun = Math.max(drives.stun, jam);
+    emit({ type: 'gearJam', id: gear.id, pos: gear.flight.position.clone() });
   }
 
   /** An ovarch's gland while the plate it lies under stands: hidden, and whatever reaches it lands on the plate. */
@@ -5443,6 +5465,7 @@ export function createSim({
       if (refills(e)) stepDamageable(e.dmg, dt);
       stepBreach(e.breach, dt);
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
+      if (e.jam > 0) e.jam = Math.max(0, e.jam - dt);
     }
     for (const s of sim.structures) if (s.alive) stepBreach(s.breach, dt);
 

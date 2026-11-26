@@ -97,6 +97,9 @@ export const ROLE_STATS = {
     class: 'armoured', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, untargeted: true, spin: 2.5,
     contact: Object.freeze({ damage: 25, shove: 60, rest: 1 }), flight: FLIGHT_DEFAULTS,
   },
+  // A jammable gear: it never breaks; a hit that would break it jams what its mount `drives` for `jam` seconds instead
+  // (see the world's jamGear and boss.js jammed), and it takes no damage until the jam ends.
+  gear: { class: 'armoured', big: true, hull: 80, shield: 0, fireInterval: Infinity, jam: 5, flight: FLIGHT_DEFAULTS },
   turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
   hangar: { class: 'armoured', big: true, hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   vent: { class: 'armoured', big: true, hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
@@ -1870,7 +1873,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,
-  ironmaw, capacitor: () => HOLD, pulser, saw: () => HOLD,
+  ironmaw, capacitor: () => HOLD, pulser, saw: () => HOLD, gear: () => HOLD,
   maelstrom, clamp: () => HOLD,
   prism, reflector: () => HOLD, shard,
   leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell,

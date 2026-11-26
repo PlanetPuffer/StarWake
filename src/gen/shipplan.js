@@ -21,7 +21,7 @@ export const ROLE_RADIUS = {
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [2.7, 3.3],
   ringfort: [55, 65], ring: [36, 65], pylon: [4, 5], // a ring is planned at its share of its fort's radius
   ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4],
-  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], // the biggest boss, twice the ringfort; a saw is planned at its share of its host's radius
+  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // the biggest boss, twice the ringfort; a saw is planned at its share of its host's radius
   maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
   reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
   prism: [74, 82], shard: [32, 38], // a prism's shard: broken off it, flying free (see shatter.js)
@@ -2340,6 +2340,27 @@ function sawDesign(r) {
   return { design: grinder ? 'grinder' : 'ripper', parts, engines: [], guns: [], boxes: [[0, 0, 0, H, T / 2, H], [0, 0, 0, H, T / 2, H, Math.PI / 4]] };
 }
 
+/**
+ * A jammable gear, its axis (+Y) out along its mount's normal: a toothed wheel of dark iron on a collar, its hub
+ * glowing (sparking as it jams; see the view). A spur gear is a solid wheel with square teeth; a spoked one is a rim on
+ * four spokes, its teeth longer.
+ */
+function gearDesign(r) {
+  const spoked = r.chance(0.5), N = 12, T = 0.3, [len, w] = spoked ? [0.26, 0.2] : [0.18, 0.24];
+  const parts = [
+    part('collar', 'cylinder', [1.3, 1.3, 0.2], [0, -T / 2 - 0.1, 0], { rot: UPRIGHT, material: 'accent' }),
+    part('hub', 'cylinder', [0.6, 0.6, T * 1.4], [0, 0, 0], { rot: UPRIGHT }),
+    part('core', 'sphere', [0.34, T * 1.8, 0.34], [0, 0.05, 0], { material: 'glow' }),
+  ];
+  if (spoked) {
+    parts.push(part('wheel', 'ring', [2, 2, 0.24], [0, 0, 0], { rot: UPRIGHT, material: 'dark' }));
+    parts.push(part('spoke', 'chamfer', [0.16, T * 0.8, 1.8], [0, 0, 0], { material: 'dark' }), part('spoke', 'chamfer', [1.8, T * 0.8, 0.16], [0, 0, 0], { material: 'dark' }));
+  } else parts.push(part('wheel', 'cylinder', [2, 2, T], [0, 0, 0], { rot: UPRIGHT, material: 'dark' }));
+  const step = (2 * Math.PI) / N, round = (a, out) => [Math.sin(a) * out, 0, -Math.cos(a) * out];
+  for (let k = 0; k <= N / 2; k++) parts.push(part('tooth', 'box', [w, T, len], round(k * step, 1 + len / 2 - 0.02), { rot: [0, -k * step, 0], mirror: k > 0 && k < N / 2, material: 'dark' }));
+  return { design: spoked ? 'spoked' : 'spur', parts, engines: [], guns: [] };
+}
+
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign],
@@ -2356,7 +2377,7 @@ const DESIGNS = {
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign],
   ringfort: [ringfortDesign], ring: [ringDesign], pylon: [pylonDesign],
   ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
-  ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign], saw: [sawDesign],
+  ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign], saw: [sawDesign], gear: [gearDesign],
   maelstrom: [maelstromDesign], clamp: [clampDesign],
   reflector: [reflectorDesign], prism: [prismDesign], shard: [shardDesign],
 };

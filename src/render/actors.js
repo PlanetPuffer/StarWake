@@ -127,6 +127,9 @@ const LOOKS = {
   saw(ship, mesh, t) { // its hub glows as it spins; stopped (jammed), it goes dark
     mesh.userData.setGlow(ship.stun > 0 ? 0.05 : 0.55 + 0.15 * Math.sin(t * 9));
   },
+  gear(ship, mesh, t) { // its hub sparks while it is jammed
+    mesh.userData.setGlow(ship.jam > 0 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.15);
+  },
   gland(ship, mesh, t) {
     mesh.userData.setGlow(0.5 + 0.3 * Math.sin(t * 4)); // a bared gland throbs
   },

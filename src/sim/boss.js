@@ -85,7 +85,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
   ]),
 });
-const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, saw: 0.05, clamp: 0.4, reflector: 0.05 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, saw: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -199,18 +199,19 @@ export function boxContact(ship, box, p, normal) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'node', 'ring', 'saw', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'node', 'ring', 'saw', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
- * a ring's or a saw's (its axis), a pylon's, a plate's, a gland's, a clamp's or a reflector's top (+Y), or a hangar bay's, a vent's or a battery's face
+ * a ring's, a saw's or a gear's (its axis), a pylon's, a plate's, a gland's, a clamp's or a reflector's top (+Y), or a hangar bay's, a vent's or a battery's face
  * (-Z), to face along the normal. A node rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
  * (`coil`) lies `dist` back along the host's trail. A ring or a saw is turned `spin` about its axis past its rest, and
  * the world turns it on in the way of `turn` (1 or -1; 0 holds it): a ring by its host's phase, a saw by its own. A turret fires at a player
  * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull). An ovarch's
  * gland lies `under` its plate (the plate's ship): covered while the plate stands (see the world). A capacitor bank
  * lights in its `order` (see charge.js). A part on a mount that can `detach` rides it until its host launches it;
- * then it is `free`, no longer pinned, and flies (see the world's launchPart). A shard a boss shatters into (see
+ * then it is `free`, no longer pinned, and flies (see the world's launchPart). A gear `drives` a part (its ship) or an
+ * act of its host's (its name), which it jams when a hit would break it (see the world's jamGear, and jammed). A shard a boss shatters into (see
  * shatter.js) has a mount of its host alone, free from its start.
  */
 /**
@@ -228,10 +229,13 @@ export const bodily = (boss) => !boss.split;
 /** The most parts a boss flies free at once: the Ironmaw's three sockets (see the world's launchPart). */
 export const MOST_FREE_PARTS = 3;
 
-export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false }) {
+/** Whether `host`'s act `act` is held: a gear of its that drives it is jammed (see the world's jamGear). */
+export const jammed = (host, act) => host.parts.some((p) => p.alive && p.jam > 0 && p.mount.drives === act);
+
+export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false }) {
   const n = new Vector3(...normal);
   return {
-    host, kind, on, under, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false,
+    host, kind, on, under, drives, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false,
     rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n),
     up: new Vector3(), // the normal in the world, set by pin
   };
