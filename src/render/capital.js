@@ -85,7 +85,7 @@ function lightPieces(plan, quality, sides) {
   for (const b of plan.bays) {
     const [x, y, z] = b.center, [hx, hy, hz] = b.half, edge = x + b.open[0] * hx;
     out.push(paint(new THREE.BoxGeometry(1, 0.8, 2 * hz - 4), plan.colors.stripe).translate(edge - b.open[0] * 1, y + hy - 0.6, z)); // its lamp, along the top of the opening
-    out.push(paint(new THREE.BoxGeometry(0.4, 2 * hy - 6, 2 * hz - 6), plan.colors.engine).translate(x - b.open[0] * (hx - 0.3), y, z)); // its back wall's glow, dim at the far end of the slot
+    out.push(paint(new THREE.BoxGeometry(0.4, 2 * hy - 6, 2 * hz - 6), plan.colors.bayGlow).translate(x - b.open[0] * (hx - 0.3), y, z)); // its back wall's glow, dim at the far end of the slot
   }
   if (quality === 'high') {
     for (const x of [-40.25, 40.25]) for (const zs of [[-214, -166], [164, 226]]) {

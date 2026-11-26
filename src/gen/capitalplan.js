@@ -87,7 +87,7 @@ export const MERIDIAN = freeze({
   bays: meridianBays(),
   rings: RINGS,
   engines: [-30, 0, 30].map((x) => ({ pos: [x, 0, STERN], radius: 10 })),
-  colors: { hull: 0xebe5d3, stripe: 0x2d8ae6, engine: 0xa9dcff, bay: 0x1d222c, trim: 0xc9c2ad },
+  colors: { hull: 0xebe5d3, stripe: 0x2d8ae6, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad },
 });
 
 /** Every capital ship's plan by its design. */

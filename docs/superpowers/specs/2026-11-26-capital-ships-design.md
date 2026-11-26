@@ -174,3 +174,55 @@ Semver: minor each.
   the crippled rule, raid-sector odds, the share of front-line sectors with a capital, the fighter cap.
 - The solids' layout per ship and how fine it needs to be to fly through the gaps fairly.
 - The arrival effect and the crippled look.
+
+## Built
+
+### PR 1: the class (the Meridian carrier, the solid hull, movement, arrival, the look, the budget)
+
+Numbers as above unless named here.
+
+- *(My call)* **A capital ship is not an enemy.** It lives in `sim.capitals` (`src/sim/capital.js`), so no targeting,
+  quarry, foe list, scoring or hurt code sees it. It has no `dmg`: nothing can hurt it, and the player's Ram plate
+  does nothing to it. One at a time (`sim.warpCapital(position, quaternion)` returns null while one flies, and on a
+  surface).
+- **The solid hull is the bosses' hull, generalised.** `src/sim/solids.js` has three solids, each in its host's frame
+  and perhaps turned: a box, a cylinder round its z, and a ring (an annulus round its z, its hole a face of its own):
+  a distance, a way out and a segment's first entry, exact (a ring's entry solves the quadratic against its outer and
+  inner faces). `hullOf` builds `{ solids, min, max, reach }` from a plan's `boxes` (the bosses', as before) and its
+  `solids`; `shipHit` checks the reach sphere, then the hull's own bounding box, before any solid; `nearHull` is that
+  box check for a point. The bosses' boxes are box solids now (`hull.boxes` → `hull.solids`, `boxContact` →
+  `solidContact`); they hit, measure and push out exactly as before.
+- **The Meridian carrier** (`src/gen/capitalplan.js`, `MERIDIAN`) is 550 long and 216 across its rings: a box spine
+  (80 wide, 50 tall) from a round prow (a cylinder, 30 round) to an engine block with three nozzles, three rings
+  (inner 90, outer 108, 18 thick) at −150, 0 and +150 on four diagonal spokes each, a bridge on its back, and eight
+  hangar slots, four a flank, cut into the spine between the rings (40 long, 36 tall, 32 deep, open to the side;
+  floor and ceiling plates, bulkheads between them and the core at their back). 42 solids. It is drawn from the same
+  solids, so every gap you see is one you can fly through: a ring leaves about 40 to 65 clear round the spine above,
+  below and on both sides. Ivory hull, darker trim on the spokes, engine block and bridge, azure stripes down its back
+  and flanks, round each ring and the prow, pale blue engine mouths, an azure lamp over each slot.
+- **Movement.** 6 a second (a tenth of cruise, `CAPITAL_SPEED`), straight on; past 1100 from the centre (the arena's
+  edge less 500) and heading out, it turns for the centre at 1.5° a second (`CAPITAL_TURN`), its top kept up.
+- *(My call)* **The arrival** takes 2.5 s (`CAPITAL_ARRIVAL`, against a boss's 0.8): it is drawn sliding in from three
+  lengths (1650) behind its spot with the boss arrival's (1 − p)⁴ easing (shared through `slideShare` in
+  render/arrival.js), with streaks laid along the way its stern and its middle ring's two tips came, and three flashes
+  (nose, middle, stern) as it arrives. Its jump sounds at full volume, stretched to its 2.5 s and pitched down. Until
+  it has arrived nothing collides with it and it breaks no rocks (the hyperspace rule).
+- **What collides with it.** The player, enemies, the wing and a distress call's freighter are pushed out of its
+  solids, a crash by their closing speed as into rock. Bolts stop on it with a puff (the ground's hit), the lance
+  stops at it, and missiles, mines in flight, beams, a sniper's or a beam tower's trace and a rail slug stop on it
+  (it is in `hitsTerrain`). The hull is in `ai.js` `avoidance`, which the enemies and the wing both steer by: a ship
+  whose path ahead comes within its radius and the avoidance margin of a solid is pushed across its path, away from
+  the solid; a path through a ring's gap or far from it feels nothing.
+- *(My call, for the budget)* **It breaks the rocks it meets every 0.25 s** (`CAPITAL_GRIND`), not every step as a
+  boss does: it crawls 0.1 a step, and a sweep of its bulk every step cost the busiest fight a third of its step time.
+  The sweep checks each rock against the hull's box before any solid.
+- **The debug key, Shift+H,** warps a Meridian carrier in 650 ahead of the player, broadside (its nose along their
+  right), its whole length in view, and marks the run assisted.
+- **Draw cost.** Two meshes a ship (its hull, painted by vertex colour, and its lights), built once as it first
+  appears; at low quality its round parts have 24 sides instead of 64 and it has no windows.
+- **The performance baseline and budget.** `npm run bench` (`bench/step.mjs`, on `tests/benchkit.js`) times every
+  boss's sector-12 fight headless. As built, in ms a step: carrier 0.07, dreadnought 0.08 to 0.09, leviathan 0.06,
+  ringfort 0.04, ovarch 0.06, Ironmaw 0.11 to 0.15, maelstrom 0.10 to 0.12, prism 0.17 to 0.20. The prism's is the
+  baseline (`BUSIEST_BOSS`). `tests/capitalperf.test.js` holds a sector with the carrier in it (its waves coming,
+  the player fighting along its hull, about 0.11) within 15% of it, and the carrier stacked on the prism's own fight
+  (which no sector does) within 40% (it adds about 0.02 ms, 12%). Nothing was cut from the hull.

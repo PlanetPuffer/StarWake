@@ -508,3 +508,14 @@ it), and add new deferred findings here in the PR that defers them.
   off the flank instead of following it (as `sidePanel` in shipplan.js does). It predates this change.
 - The plan `docs/superpowers/plans/2026-11-26-sides-looks.md` still describes rogues mixing both kits; it is the
   record of #145 and was left as written. The spec is current.
+
+## Capital ships, PR 1 (the class)
+
+- A boss is not pushed out of a capital ship's hull (a ship with a hull grinds rocks instead of being pushed): the
+  debug keys can stack a boss on the carrier and it flies through it. No sector stacks them (PR 2's raid sector has
+  no other boss), but the front line (PR 4) may: push a boss out of a capital's solids, or keep it clear.
+- Hulks, props and unbreakable rocks (`hp` Infinity) are never broken by a capital and it passes through them. PR 2
+  should place the raid's capital on a line clear of them, or have it steer.
+- A capital ship has no radar blip or edge arrow yet. PR 2's raid sector will want one for its boss.
+- Its hull's detail is chosen by the quality setting as it first appears; changing the quality mid-sector keeps the
+  detail it had until the next sector.
