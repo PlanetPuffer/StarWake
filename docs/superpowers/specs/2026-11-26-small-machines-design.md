@@ -275,3 +275,39 @@ Built as designed above, with these changes and facts:
   of the time (a test flies twelve seeds of real waves). Its station is now 30 past its ward's hull, not its centre,
   so it never sits inside a big ward. A stunned emitter (drone or shock machine) is dim and its arrow does not warn
   (`emitterTell`), as it cannot pulse. Its show stages it behind a gunboat, since it no longer screens darts.
+
+## Built: PR 2, the scavenger
+
+Built as designed above, with these changes and facts:
+
+- **The intake's root fix** (`stepIntakes`, world.js): a well with a `drift` drags rocks and hulks no bigger than its
+  `most`, then live pickups, and takes one within its `bite` into `ai.hoard` while the hoard is under its **`hold`**
+  (a capacity the design didn't name: the scavenger's is **6**; full, it drags and takes no more drops). Both default
+  to no limit, so the Ironmaw is unchanged but for taking drops (its spec gains the rule). Any ship whose well has a
+  `drift` gets a hoard (`createAiState`).
+- **The return** (`spillHoard`): in `destroy`, whoever destroyed it, the hoard goes back out through `addPickup` on a
+  fixed golden-angle spiral at the ship's radius (no RNG, so nothing else's draws move), kicked out at 6 plus a share
+  of its velocity, each with a fresh `DROP_LIFE`; then the hoard is emptied. A despawn (`raze`, a skipped boss) empties
+  the hoard first and returns nothing. *(My call)* The spill takes the same room rule as any drop: with the pickup pool
+  full (12), the rest are lost.
+- **Hunting:** it flies to the nearest live drop (while its hoard has room) or hulk no bigger than its `most`, within
+  600; with none, it holds 250 off the player. It spits only when it sees the player in its spit's reach and cone, its
+  clock (`ai.spew`, 4 s) running only then.
+- **Its wave share is 0.04 from minelayers and frigates** (sector 6's row). The curve's 6 to 7 step is now **7.94%**
+  (from about 7.2%), inside the 8% band but close: PR 3's share must come from a row where it costs less.
+- **Look:** a grille or a scoop on a squat hull, the maw a heated disc; it swells up to 15% with its hoard and its maw
+  glows hotter for what it has chewed (`hoardSwell`, `mawHeat`). No HUD tell: it has no wind-up.
+- **Encounters:** in Machines after the pulse drone; its show stages chips past it to hunt. Debug key `Shift+.`.
+- **The harness** (`tests/scavengerfight.test.js`, sector 6, 60 s a fight, six seeds, a chip falling every 5 s between
+  the pilot and it, per fight):
+
+  | Pilot | Chips | Taken | Gathered | Spilled | Held | Spits | Hits | Hull lost | Down |
+  |---|---|---|---|---|---|---|---|---|---|
+  | idle | 12.0 | 6.0 | 0.0 | 0.0 | 6.0 | 11.5 | 4.7 | 36.4 | never |
+  | racer | 12.0 | 1.0 | 11.0 | 0.0 | 1.0 | 12.2 | 33.0 | 257.4 | never |
+  | hunter | 12.0 | 1.0 | 12.0 | 1.0 | 0.0 | 0.0 | 0.0 | 0.0 | 5.1 s |
+  | close | 12.0 | 5.8 | 4.3 | 0.0 | 5.8 | 14.0 | 9.5 | 74.1 | never |
+
+  Left alone it fills its hoard (6) and the pilot gathers nothing; the rest fade. A racer beats it to most chips but
+  flies into its nose and loses the most hull (each bolt 6 at sector 6's ×1.3). Guns bring it down in about 5 s, and
+  then every chip that fell is gathered, never one more (a double spill fails that band: 78 of 72).

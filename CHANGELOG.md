@@ -11,6 +11,8 @@ All notable changes to Starwake are recorded here. The format follows
 - **Waves from sector 5 can bring a pulse drone,** in place of a few rammers
   and snipers. Sectors 1 to 4 are as they were; a given seed's waves from sector
   5 on change.
+- **Waves from sector 6 can bring a scavenger,** in place of a few minelayers
+  and frigates. A given seed's waves from sector 6 on change.
 - **A shock machine's off-screen arrow warns while it is about to pulse,** as an
   armed enemy's does: the Ironmaw's shock machines and pulse drones alike.
 
@@ -236,6 +238,18 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **A new enemy: the scavenger.** From sector 6 a small armoured machine can
+  come in a wave (at most one). It flies for the nearest drop or small piece of
+  wreckage and sucks it into its glowing maw before you reach it, holding up to
+  six drops, and swells a little as it fills. It spits what it has chewed back
+  at you as a fan of bolts, more for what it took, when you are in front of its
+  nose. Kill it and everything it took spills out again, once, wherever it dies;
+  a scavenger left behind when you leave keeps what it took. Get to the drops
+  first or kill it near them, and keep out of its nose. It pays 220 points, with
+  the combo. It has its own Encounters entry under **Machines**, a red radar
+  dot, and **Shift+.** brings one in for testing.
+- **The Ironmaw's intake takes drops too.** A drop it sucks into its maw is
+  lost until it dies, then spills out again with the rest it took.
 - **A new enemy: the pulse drone.** From sector 5 a small machine can escort a
   wave's slower ships (never its darts, strafers or shield drones, which outfly
   it), keeping between its ship and you. Its emitter glows before each pulse:

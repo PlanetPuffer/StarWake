@@ -207,6 +207,12 @@ isn't the Ironmaw.
   and wreck hulk in a well with a `drift` toward its centre at `wellDrag`, and chews up one within its `bite`: a rock
   shatters (unscored), a hulk is crushed. Each adds one to its carrier's `ai.chewed` and emits
   `chew { id, pos, radius }`.
+- **Drops too** *(since small machines PR 2, the scavenger)*: the intake drags live pickups the same way, and one
+  within its `bite` is taken into its carrier's hoard (`ai.hoard`: kind, item, salvage flag), adds one to `chewed`
+  and emits `chew { id, pos, radius: 0, drop }`. A drop by the Ironmaw's maw is lost until it dies: its death spills
+  its hoard back out once, each drop with a fresh life, whoever killed it; a despawn returns nothing. A well's `most`
+  (largest rock or hulk radius it drags) and `hold` (hoard capacity) both default to no limit, so the Ironmaw's rocks
+  and hulks are dragged as before.
 
 ### Shrapnel spit (`spew`) *(PR 2)*
 
