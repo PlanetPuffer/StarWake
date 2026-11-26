@@ -123,7 +123,10 @@ test('a rogue flies a sound airframe of one kit, symmetrical, its patching in pa
     assert.ok(p.parts.filter((x) => PATCHES.has(x.material)).every((x) => !x.mirror), `${at}: a patch on both sides`);
     if (WINGED.includes(role)) {
       const wing = frame.find((x) => x.kind === 'wing'), hw = frame.find((x) => x.kind === 'hull').size[0] / 2;
-      assert.ok(p.parts.some((x) => x.material === 'patch' && Math.abs(x.pos[0]) > hw && Math.abs(x.pos[1] - wing.pos[1]) < wing.size[1] * 2), `${at}: no wing panel`);
+      const panel = p.parts.find((x) => x.material === 'patch' && Math.abs(x.pos[0]) > hw && Math.abs(x.pos[1] - wing.pos[1]) < wing.size[1] * 2);
+      assert.ok(panel, `${at}: no wing panel`);
+      const reach = Math.abs(panel.pos[0]) + panel.size[0] / 2; // nothing hung on the wing (a frigate's pods) hides it
+      for (const pod of frame.filter((x) => x.kind === 'pod')) assert.ok(reach < pod.pos[0] - pod.size[0] / 2, `${at}: its wing panel under a pod`);
     }
     assert.equal(p.parts.filter((x) => x.material === 'mark' && x.shape === 'ring').length, 1, `${at}: one bounty ring`);
     assert.ok(p.parts.some((x) => x.kind === 'panel' && x.material === 'accent'), `${at}: no hazard markings`);

@@ -306,7 +306,7 @@ the generator is given a side.
     in bronze, terraced decks lipped in bronze, square engine housings with bronze collars, and square frame emitters.
   - Rogue: a whole airframe of one kit's (drawn per ship), every part of it that kit's and as symmetrical as the kit
     builds it, in black with hazard-yellow trim and bars across the nose. Its patching is panels and paint, each on
-    one side only: the outer half of one wing replaced in Compact ivory (on a wingless frame, an ivory plate on one
+    one side only: a panel mid-span on one wing replaced in Compact ivory (on a wingless frame, an ivory plate on one
     side of its deck), a plate of Hegemony graphite bolted to the other flank, and red bounty rings round the hull:
     one now (`planSideShip`'s `bounty` option takes the count when bounties come). Amended on the owner's review:
     the first build mixed one kit's hull under the other's wings, prow and engines, which read as too patched to fly.

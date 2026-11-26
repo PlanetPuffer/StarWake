@@ -127,8 +127,8 @@ function visor(parts, n, w, y, z) {
 /**
  * A rogue's kit: a sound airframe of one side's, drawn by `r`, every part of it that kit's own and as symmetrical as
  * the kit builds it. What makes it a rogue is its patching and paint (`finish`): its bounty rings round the hull's
- * forward half, one per ring of `bounty`, hazard bars across its nose, a replaced panel in Compact ivory (the outer
- * half of one wing, or on a wingless frame a plate on one side of its deck) and a plate of Hegemony graphite bolted
+ * forward half, one per ring of `bounty`, hazard bars across its nose, a replaced panel in Compact ivory (mid-span on
+ * one wing, or on a wingless frame a plate on one side of its deck) and a plate of Hegemony graphite bolted
  * to the other flank.
  */
 function rogueKit(r) {
@@ -156,13 +156,14 @@ function scavenged(parts, hull, r, bounty) {
 }
 
 /**
- * The outer half of `wing`'s plate (its outline root-lead, tip-lead, tip-trail, root-trail), replaced in ivory, on the
- * listed +x wing (`side` 1) or its mirror (-1).
+ * A mid-span panel of `wing`'s plate (its outline root-lead, tip-lead, tip-trail, root-trail), from a fifth to
+ * seven tenths of the way out, clear of whatever hangs at the tip, replaced in ivory, on the listed +x wing (`side` 1)
+ * or its mirror (-1).
  */
 function replacedPanel(wing, side) {
   const [cx, y, cz] = wing.pos, [p0, p1, p2, p3] = wing.outline.map(([x, dz]) => [cx + x, cz + dz]);
-  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  const outline = [mid(p0, p1), p1, p2, mid(p3, p2)].map(([x, pz]) => [side * x, pz]);
+  const along = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  const outline = [along(p0, p1, 0.2), along(p0, p1, 0.7), along(p3, p2, 0.7), along(p3, p2, 0.2)].map(([x, pz]) => [side * x, pz]);
   return plate('patch', side > 0 ? outline : outline.reverse(), wing.size[1] * 1.15, y, { material: 'patch' });
 }
 
