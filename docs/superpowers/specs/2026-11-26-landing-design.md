@@ -181,7 +181,8 @@ from the capital's plan, never fixed in the code or the tests, so a resized carr
   Rearm, the credits and Launch. *(My call)* It is not the full dock: PR 1 has only these jobs; PR 2 adds the loadout
   and ship change, and can open the dock's Loadout tab from it. The HUD's gauges, status lines and centre messages (a
   boss inbound, the gate open) stay visible behind it; the aim overlay does not. The strip is read out (`aria-live`) as
-  it changes, and written only then. A fleet battle's capitals' health joins the strip with fleet battles.
+  it changes, and written only then. *(My call)* In a fleet exchange the capitals' hull bars are the HUD's (its status
+  column, from fleet battles PR 2), visible behind the panel, rather than repeated in the strip.
 - **Repair:** one button showing the price to full ("Repair · 143 cr to full"); pressed, it mends to full, or as far as
   the wallet goes in whole points ("· 40 cr mends 8"), refused only with nothing to mend or not one point affordable.
   A hull point costs the warp shop's repair kit price over the hull a kit restores on the flown ship (190 over 40% of

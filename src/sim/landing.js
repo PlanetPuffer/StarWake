@@ -14,7 +14,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hullPoint, riding, toLocal } from './boss.js';
 import { arriving } from './hyperspace.js';
 import { statsFor } from './arsenal.js';
-import { affords, pay, spendable, walletOf, warpPrice } from './warpshop.js';
+import { affords, pay, spendable, warpPrice } from './warpshop.js';
 import { copyCarry } from './consumables.js';
 
 /**
@@ -84,11 +84,11 @@ export const rearmPrice = (sim) => Math.round(REARM_PRICE * factorOf(sim));
 /** What a rearm takes from the wallet now: its price (see rearmPrice), or what can be spent (see spendable) when that is less. */
 const rearmCharge = (run, sim, progress) => Math.min(rearmPrice(sim), spendable(run, sim, progress));
 
-/** Whether the player in `sim` has nothing for sim.rearm to refill: every secondary charged, every module ready, the boost full. */
+/** Whether the player in `sim` has nothing for sim.rearm to refill: every secondary charged, every module ready (none running), the boost full. */
 const armed = (sim) => {
   const p = sim.player;
   return p.secondaries.every((s) => s.charges >= s.stats.charges && s.rechargeT <= 0)
-    && p.modules.every((m) => m.cooldown <= 0) && p.flight.boost >= sim.playerParams.boostMax;
+    && p.modules.every((m) => m.active <= 0 && m.cooldown <= 0) && p.flight.boost >= sim.playerParams.boostMax;
 };
 
 /**
@@ -135,7 +135,7 @@ function repairLabel(q) {
 }
 
 /**
- * The bay panel as it stands (see ui/bay.js): the `wallet`'s total; Repair with its `price` to full, its `label` (see
+ * The bay panel as it stands (see ui/bay.js): what the `wallet` can spend (see spendable); Repair with its `price` to full, its `label` (see
  * repairLabel) and whether it is `disabled` (nothing to mend, no point affordable); Rearm with the `price` it takes
  * (see rearmCharge), whether it is `disabled` (nothing to refill or restock) and its label (see rearmLabel); and the fight's `strip`: the `enemies`
  * left (a host's parts counted with it) and your `allies` out (the wing and a distress call's freighter).
@@ -144,7 +144,7 @@ export function bayModel(run, sim, progress) {
   const q = repairQuote(run, sim, progress), price = rearmCharge(run, sim, progress);
   const fullyArmed = !rearmAboard(run, sim, progress).ok;
   return {
-    wallet: walletOf(run, sim, progress).total,
+    wallet: spendable(run, sim, progress),
     repair: { price: q.toFull, disabled: q.missing === 0 || q.points === 0, label: repairLabel(q) },
     rearm: { price, disabled: fullyArmed, label: rearmLabel(rearmPrice(sim), price, fullyArmed) },
     strip: {

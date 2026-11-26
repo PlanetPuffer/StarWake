@@ -1,7 +1,7 @@
 // The warp shop: on the route screen at each warp, a few consumables at a markup, paid from one wallet, the bank
 // plus what the run has earned so far (see run.js runCredits). A purchase is added to what the run has spent and goes
 // into the carry at once; saved progress is untouched until the run banks, and the bank can never fall below 0, since
-// a price above the wallet is refused and neither side of the wallet falls during a run. Pure.
+// a price above what can be spent is refused (see spendable: landing spends mid-sector, see landing.js). Pure.
 import { createRng, hashSeed } from '../core/rng.js';
 import { CONSUMABLE_IDS } from './arsenal.js';
 import { PRICES, shipStats } from './progress.js';

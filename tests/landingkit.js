@@ -46,6 +46,7 @@ export function withCarrier(sim, side = sim.ship.side) {
  */
 export function approach(sim, cap, speed, { bay = BAY, out = 20, along = 0, up = 0, angle = 0 } = {}) {
   const b = cap.plan.bays[bay], n = new Vector3(...b.open);
+  if (Math.abs(n.x) !== 1) throw new Error('approach() flies into bays that open to the side (±x)');
   const cross = new Vector3(...b.center).addScaledVector(n, b.half[0]).add(new Vector3(0, up, along));
   const dir = n.clone().negate().applyAxisAngle(new Vector3(0, 1, 0), Math.sign(n.x) * (angle * Math.PI) / 180);
   const f = sim.player.flight, p = sim.playerParams;

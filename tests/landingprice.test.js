@@ -12,6 +12,7 @@ import {
   REARM_PRICE, bayModel, hullPointPrice, landingFactor, rearmAboard, rearmPrice, repairAboard, repairQuote,
 } from '../src/sim/landing.js';
 import { aboard } from './landingkit.js';
+import { controls, run } from './simkit.js';
 
 const bank = (credits, stock = {}) => ({ ...startingProgress(1), side: 'compact', credits, stock });
 const runOf = (consumables = []) => createRun(7, consumables, 'wayfarer', 'compact');
@@ -120,6 +121,25 @@ test('Rearm\'s flat price scales as repair does, and short of it takes what the 
   assert.equal(walletOf(r.run, sim, progress).total, 0);
 });
 
+test('a module still running as you land: Rearm is not refused, and leaves it ready, not cooling down once its run ends', () => {
+  const { sim } = aboard(); // the default loadout: a cloak in its module slot
+  const p = sim.player, m = p.modules[0];
+  p.flight.boost = sim.playerParams.boostMax;
+  for (const s of p.secondaries) { s.charges = s.stats.charges; s.rechargeT = 0; }
+  p.consumables = [];
+  m.active = 3; // still running
+  m.cooldown = 0;
+  const r = rearmAboard(runOf(), sim, bank(1000));
+  assert.equal(r.ok, true, 'a running module is not armed');
+  assert.equal(sim.rearm(r.consumables), true);
+  assert.equal(m.active, 0, 'its run ended');
+  assert.equal(m.cooldown, 0);
+  const after = run(sim, 4, () => controls(sim));
+  assert.equal(m.cooldown, 0, 'ready, not cooling down');
+  assert.equal(p.cloaked, false);
+  assert.ok(after.every((e) => e.type !== 'module' || e.on !== true), 'nothing started again');
+});
+
 test('the rearm refills only aboard', () => {
   const { sim } = aboard();
   sim.launch();
@@ -162,7 +182,10 @@ test('the bay panel\'s model: Repair with its price to full, Rearm with its pric
   assert.equal(m.rearm.price, rearmPrice(sim));
   assert.equal(m.rearm.label, `Rearm · ${rearmPrice(sim)} cr`);
   assert.equal(m.rearm.disabled, false);
-  assert.equal(m.wallet, walletOf(run, sim, progress).total);
+  assert.equal(m.wallet, walletOf(run, sim, progress).total, 'all of it, while it is not below nothing');
+  const over = { ...run, spent: run.spent + 6000 };
+  assert.ok(walletOf(over, sim, progress).total < 0);
+  assert.equal(bayModel(over, sim, progress).wallet, 0, 'what can be spent, never below nothing');
   assert.deepEqual(m.strip, { enemies: 0, allies: 0 });
   sim.spawnEnemy('dart');
   assert.equal(bayModel(run, sim, progress).strip.enemies, 1);

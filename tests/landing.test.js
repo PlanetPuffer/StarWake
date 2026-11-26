@@ -45,7 +45,7 @@ test('a bay\'s mouth is crossed only inward, through its opening', () => {
 test('the deck pose lies inside the bay, on its floor, facing out of the mouth', () => {
   const sim = quiet();
   const cap = sim.warpCapital(AT, ALONG);
-  const bay = cap.plan.bays[1]; // open to -x
+  const bay = cap.plan.bays.find((b) => b.open[0] < 0); // one open to -x
   const pos = new Vector3(), q = new Quaternion();
   deckPose(cap, bay, 5, pos, q);
   const local = toLocal(cap, pos, new Vector3());
@@ -172,7 +172,8 @@ test('too fast (boosting) is a soft refusal: TOO FAST TO LAND, no landing, and t
   assert.equal(sim.player.landing, null);
   assert.equal(health(sim), h, 'no crash damage from the deck');
   const local = toLocal(cap, sim.player.flight.position, new Vector3());
-  assert.ok(local.x > 8 + sim.player.radius * 0.5, `kept out of the core at the bay's back: x ${local.x.toFixed(1)}`);
+  const back = cap.plan.bays[BAY].center[0] - cap.plan.bays[BAY].half[0];
+  assert.ok(local.x > back + sim.player.radius * 0.5, `kept off the bay's back wall at ${back}: x ${local.x.toFixed(1)}`);
   assert.ok(EVENT_TYPES.includes('bayRefused'));
 });
 
@@ -180,7 +181,10 @@ test('an ordinary crash into your own capital\'s hull still hurts, away from its
   const sim = quiet();
   const cap = withCarrier(sim);
   const f = sim.player.flight;
-  f.position.copy(hullPoint(cap, new Vector3(60, 0, -190), new Vector3())); // off the fore block's flank
+  const block = cap.plan.solids.find((s) => s.type === 'box' && s.part === 'spine' && !s.turn); // the fore block, no bay in it
+  assert.ok(block, 'the plan has a spine block');
+  const [x, y, z] = block.center;
+  f.position.copy(hullPoint(cap, new Vector3(x + block.half[0] + 20, y, z), new Vector3())); // off its flank
   f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(-1, 0, 0));
   f.throttle = 1;
   f.velocity.set(-sim.playerParams.maxSpeed, 0, 0).add(cap.flight.velocity);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceRun, createRun, endRun, routeCards, runCredits } from '../src/sim/run.js';
-import { affords, buyOffer, spendable, drawOffers, pay, offerRefusal, walletOf, warpOffers, warpPrice, warpShop } from '../src/sim/warpshop.js';
+import { affords, buyOffer, drawOffers, offerRefusal, pay, spendable, walletOf, warpOffers, warpPrice, warpShop } from '../src/sim/warpshop.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
 import { BASE_SHIP, PRICES, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';

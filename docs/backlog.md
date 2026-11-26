@@ -680,3 +680,7 @@ it), and add new deferred findings here in the PR that defers them.
 - Owner's call: a rearm the wallet cannot cover takes what it holds, so with nothing spendable it is free (my reading
   of "nothing aboard but the ship change is refused for want of credits"). If that is too generous, refuse it short
   of its price instead (`rearmAboard`, reason 'credits').
+- A debug restart of the sector after a landing (`restartSector`: the seed, twist, arena or exchange keys) keeps what
+  landing paid and the restock in `took` (neither is in run.js `BANKED`) while the carry and the sector's earnings go
+  back to the entry snapshot, so the stock loses the restock and the wallet can go below nothing. Debug only (the run
+  is marked assisted); snapshot `spent` and `took` with the sector's entry if it ever matters.

@@ -858,9 +858,9 @@ export function createSim({
       return launch();
     },
     /**
-     * Rearm the player aboard: every secondary full of charges, every module's cooldown over, the boost full, and the
-     * carry restocked to `consumables` (a copy kept; the selection moved on if its kind has none, see consumables.js
-     * cleanPick). Its price and the restock are the run's (see landing.js rearmAboard). False unless aboard.
+     * Rearm the player aboard: every secondary full of charges, every module ready (one still running ended, its cooldown
+     * over), the boost full, and the carry restocked to `consumables` (a copy kept; the selection moved on if its kind
+     * has none, see consumables.js cleanPick). Its price and the restock are the run's (see landing.js rearmAboard). False unless aboard.
      */
     rearm(consumables) {
       if (player.landing?.phase !== 'aboard') return false;
@@ -870,7 +870,11 @@ export function createSim({
         s.charges = s.stats.charges;
         s.rechargeT = 0;
       }
-      for (const m of player.modules) m.cooldown = 0;
+      for (const m of player.modules) {
+        if (endModule(m)) announce(m, false); // a module still running ends, ready again rather than cooling down after
+        m.cooldown = 0;
+      }
+      player.cloaked = false;
       player.flight.boost = playerParams.boostMax;
       return true;
     },
