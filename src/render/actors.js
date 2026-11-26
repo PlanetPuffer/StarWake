@@ -10,7 +10,7 @@ import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
-import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs } from '../sim/ai.js';
+import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -68,12 +68,16 @@ export function emitterGlow(ship, t) {
 const HOARD_SWELL = 0.15; // a scavenger with a full hoard is drawn this much bigger…
 const CHEW_HEAT = 0.12;   // …and its maw burns this much hotter for each thing chewed toward its next spit, up to…
 const CHEW_TOP = 4;       // …this many
+const SPIT_FLARE = 0.9;   // in its spit's tell its maw flares up to this much hotter again (see spitTell)
 
 /** How big a scavenger is drawn: it fattens with its hoard, up to HOARD_SWELL more at its intake's `hold`. */
 export const hoardSwell = (ship) => 1 + (HOARD_SWELL * ship.ai.hoard.length) / ROLE_STATS[ship.role].well.hold;
 
-/** How hot a scavenger's maw burns at time `t`: a low flicker, hotter for what it has chewed toward its next spit. */
-export const mawHeat = (ship, t) => 0.35 + CHEW_HEAT * Math.min(CHEW_TOP, ship.ai.chewed) + 0.06 * Math.sin(t * 7);
+/**
+ * How hot a scavenger's maw burns at time `t`: a low flicker, hotter for what it has chewed toward its next spit, and
+ * flaring through its spit's tell (spitTell), brighter as the spit nears.
+ */
+export const mawHeat = (ship, t) => 0.35 + CHEW_HEAT * Math.min(CHEW_TOP, ship.ai.chewed) + SPIT_FLARE * spitTell(ship) + 0.06 * Math.sin(t * 7);
 
 /**
  * How lit a saw ring's hub is at time `t` (the Ironmaw's, a buzzsaw's): dark while it is stopped (jammed or stunned),

@@ -6,11 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { barrel, createPivots, gunLocal, pivotPoint } from '../src/sim/pivots.js';
-
-const ROLES = ['turret', 'broadside', 'ringfort', 'flak', 'battery', 'beamtower', 'pointdef', 'mortar', 'gunboat', 'frigate', 'dreadnought'];
-
-/** Whether a mount never turns: it only kicks (a launcher's pod or hatch). */
-const fixed = (v) => v.yaw !== null && v.yaw.every((a) => a === 0) && v.pitch.every((a) => a === 0);
+import { PIVOT_ROLES as ROLES, fixedMount } from './pivotkit.js';
 
 /** The height of a box or chamfer part's top over ship z (its taper narrowing it toward the front). */
 function deckAt(p, z) {
@@ -32,6 +28,26 @@ function boatAt(seed) {
   const plan = planShip(createRng(seed), 'gunboat');
   return { plan, at: `gunboat seed ${seed} (${plan.design})`, ship: { plan, pivots: createPivots(plan), flight: { position: new Vector3(), quaternion: new Quaternion() } } };
 }
+
+test("each of a gunboat's domes sits on its hull: its ring on the deck (the belly's under the belly), its dome and mount standing out of it", () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const { plan, at } = boatAt(seed);
+    const hull = plan.parts.find((x) => x.kind === 'hull');
+    plan.pivots.forEach((v, k) => {
+      const out = belly(v) ? -1 : 1, [x, , z] = v.at;
+      const surface = out > 0 ? deckAt(hull, z)[0] : 2 * hull.pos[1] - deckAt(hull, z)[0]; // its deck, or its underside
+      const ring = plan.parts.find((p) => p.kind === 'turret' && p.shape === 'ring' && p.pos[0] === x && p.pos[2] === z);
+      const dome = plan.parts.find((p) => p.kind === 'turret' && p.shape === 'sphere' && p.pivot === k);
+      const where = `${at}, dome ${k}`;
+      assert.ok(ring && dome, `${where}: its ring and dome`);
+      const u = ring.size[0]; // the design's unit as planned (its ring is 1 across)
+      assert.ok(Math.abs(ring.pos[1] - (surface + 0.02 * u * out)) < 1e-9, `${where}: its ring ${(ring.pos[1] - surface).toFixed(3)} off the hull`);
+      assert.ok(Math.abs(dome.pos[1] - (surface + 0.1 * u * out)) < 1e-9, `${where}: its dome ${(dome.pos[1] - surface).toFixed(3)} off the hull`);
+      assert.ok(Math.abs(v.at[1] - (surface + 0.35 * u * out)) < 1e-9, `${where}: its mount ${(v.at[1] - surface).toFixed(3)} off the hull`);
+      assert.deepEqual([dome.pos[0], dome.pos[2]], [x, z], `${where}: its dome over its mount`);
+    });
+  }
+});
 
 test("a gunboat's barrels clear its deck, its other dome and its bridge at every turn its domes can take", () => {
   for (let seed = 0; seed < 40; seed++) {
@@ -110,7 +126,7 @@ test("turrets, batteries, the ringfort's cannons and the ground guns each carry 
     p.pivots.forEach((v, k) => {
       const own = p.parts.filter((x) => x.pivot === k);
       assert.ok(own.some((x) => x.elevates), `${at}: pivot ${k} has barrels`);
-      if (!fixed(v)) assert.ok(own.some((x) => !x.elevates), `${at}: pivot ${k} turns a body under its barrels`);
+      if (!fixedMount(v)) assert.ok(own.some((x) => !x.elevates), `${at}: pivot ${k} turns a body under its barrels`);
       for (const x of own) assert.ok(new Vector3(...x.pos).distanceTo(new Vector3(...v.at)) < p.radius * 1.5, `${at}: its ${x.kind} about its pivot`);
       for (const g of v.guns) {
         const muzzle = new Vector3(...p.guns[g]);

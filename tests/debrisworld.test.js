@@ -234,6 +234,18 @@ test('in its last phase its horizon drags the rocks within 1500 in, at up to 25 
   assert.ok(!later.events.some((ev) => ev.type === 'debrisBreak' && ev.pos.distanceTo(AT) < 100), 'its own debris stays in orbit');
 });
 
+test('a barbshell clamped to a rock the collapse drags rides it in, seated as it was', () => {
+  let shell = null, seat = null;
+  const { sim } = collapse(3, 2, [{ pos: [300, 0, -450], radius: 30 }], (s) => {
+    [shell] = s.spawnGroup('barbshell');
+    seat = shell.flight.position.clone().sub(s.asteroids[0].pos);
+  });
+  const [rock] = sim.asteroids;
+  assert.equal(shell.ai.perch, rock, 'clamped to the rock');
+  assert.ok(rock.alive && rock.pos.distanceTo(new Vector3(300, 0, -450)) > 20, `dragged ${rock.pos.distanceTo(new Vector3(300, 0, -450)).toFixed(1)}`);
+  assert.ok(shell.flight.position.clone().sub(rock.pos).distanceTo(seat) < 1e-6, 'it went with its rock');
+});
+
 test('its horizon grows 3 a second to 2.4 of its radius in the collapse, and not before', () => {
   const before = collapse(2, 5, []);
   assert.ok(Math.abs(before.boss.zone.radius - 1.4 * before.boss.radius) < 1e-6);

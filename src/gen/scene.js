@@ -46,6 +46,15 @@ const TRIES = 20;
 /** The sector a planet sector's descent planet may first be a city from. */
 export const CITY_FROM = 5;
 
+/**
+ * The biome after `biome` in BIOMES at run sector `sector` (debug `L` on a surface): round them in turn, past the city
+ * before CITY_FROM, where no sector plans one (a city there has no district target unlocked to stand).
+ */
+export function nextBiome(biome, sector) {
+  const biomes = BIOMES.filter((b) => b !== 'city' || sector >= CITY_FROM);
+  return biomes[(biomes.indexOf(biome) + 1) % biomes.length];
+}
+
 // A gas giant's palettes; a planet with a surface wears one of its biome's ground palettes (see groundPalettes).
 const GAS_COLORS = [[0xd9a066, 0xa8623a, 0xf2d6a2], [0x6fa3c9, 0x2f5c8a, 0xbfe0f0], [0xb58fd1, 0x5e3f8a, 0xe7d3f2], [0xc97f6a, 0x7a3b33, 0xf0c2a8]];
 export const STAR_COLORS = [0xfff1d6, 0xffd27a, 0xffa552, 0xff7a4a, 0xcfe0ff];

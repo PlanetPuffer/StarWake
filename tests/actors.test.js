@@ -296,15 +296,20 @@ test("a shockwave emitter's glow, from its role's own pulse: a shock machine's a
   assert.ok(emitterGlow({ role: 'pulsedrone', ai: { pulse: 0.8 } }, 0) === 0.2 && emitterGlow({ role: 'pulser', ai: { pulse: 0.8 } }, 0) > 0.2, 'each by its own tell');
 });
 
-test('a scavenger fattens with its hoard, up to its hold, and its maw burns hotter for what it has chewed', async () => {
-  const { ROLE_STATS } = await import('../src/sim/ai.js');
-  const hold = ROLE_STATS.scavenger.well.hold;
-  const ship = (taken, chewed) => ({ role: 'scavenger', ai: { hoard: Array.from({ length: taken }, () => ({ kind: 'credits' })), chewed } });
+test('a scavenger fattens with its hoard, up to its hold, and its maw burns hotter for what it has chewed, and flares in its tell', async () => {
+  const { ROLE_STATS, SCAVENGER_SPEW } = await import('../src/sim/ai.js');
+  const hold = ROLE_STATS.scavenger.well.hold, tell = ROLE_STATS.scavenger.spew.tell;
+  const ship = (taken, chewed, spew = SCAVENGER_SPEW) => ({ role: 'scavenger', ai: { hoard: Array.from({ length: taken }, () => ({ kind: 'credits' })), chewed, spew } });
   assert.equal(hoardSwell(ship(0, 0)), 1, 'empty: its own size');
   assert.ok(hoardSwell(ship(hold, 0)) > 1.1 && hoardSwell(ship(hold, 0)) <= 1.2, 'full: a little fatter');
   assert.ok(hoardSwell(ship(2, 0)) < hoardSwell(ship(4, 0)));
   assert.ok(mawHeat(ship(0, 3), 0) > mawHeat(ship(0, 0), 0), 'hotter for what it chewed');
   assert.equal(mawHeat(ship(0, 40), 0), mawHeat(ship(0, 4), 0), 'up to a cap');
+  assert.equal(mawHeat(ship(0, 4, tell + 0.1), 0), mawHeat(ship(0, 4), 0), 'short of its tell: as it was');
+  for (let t = 0; t < 1; t += 0.05) {
+    assert.ok(mawHeat(ship(0, 4, tell / 2), t) > mawHeat(ship(0, 40), t), 'into its tell, it flares past the hottest chewing');
+    assert.ok(mawHeat(ship(0, 0, 0.01), t) > mawHeat(ship(0, 0, tell / 2), t), 'brighter as its spit nears');
+  }
 
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());

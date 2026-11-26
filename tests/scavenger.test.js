@@ -3,9 +3,9 @@
 // has chewed back as shrapnel (the Ironmaw's spit). Its death spills its hoard, once.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { ROLE_STATS, SCAVENGE_RANGE, SCAVENGER_SPEW, SCAVENGER_STAND, spewCount } from '../src/sim/ai.js';
+import { ROLE_STATS, SCAVENGE_RANGE, SCAVENGER_SPEW, SCAVENGER_STAND, spewCount, spitTell } from '../src/sim/ai.js';
 import { mawOf } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
@@ -14,6 +14,7 @@ import { WAVE_WEIGHT, extraGroup, planWave, planWaves, roleMix } from '../src/si
 import { CHIP_CREDITS, POINTS, createSim } from '../src/sim/world.js';
 import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { dangerous } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { DT, arena, controls } from './simkit.js';
@@ -53,7 +54,7 @@ test("the scavenger's numbers: armoured, 90 hull and no shield, 220 points; the 
   assert.deepEqual(well, { strength: 6, core: 20, reach: 220, swirl: 0, bend: 0, at: 'maw', pulse: null, drift: 60, bite: 8, most: 6, hold: 6 });
   assert.ok(near(cone, 60 * DEG));
   const { cone: spitCone, fan, ...spew } = STATS.spew;
-  assert.deepEqual(spew, { reach: 260, count: 4, chew: 2, most: 8, speed: 300, damage: 6, life: 1.2 });
+  assert.deepEqual(spew, { reach: 260, count: 4, chew: 2, most: 8, speed: 300, damage: 6, life: 1.2, tell: 0.8 });
   assert.ok(near(spitCone, 45 * DEG) && near(fan, 6 * DEG));
   assert.ok(Object.isFrozen(STATS.well) && Object.isFrozen(STATS.spew));
   assert.ok(STATS.well.strength < 0.2 * 40, "a nudge on the player, far under a stock ship's thrust");
@@ -107,6 +108,41 @@ test('with nothing to hunt it keeps 250 off the player, nose on them, spitting e
   assert.equal(s[0].count, STATS.spew.count, 'nothing chewed: its base count');
   const again = steps(sim, 3 * SCAVENGER_SPEW + 0.1);
   assert.equal(spits(again, e).length, 3, 'one every SCAVENGER_SPEW');
+});
+
+test('its spit has a tell: through the last spew.tell of its clock its edge arrow warns, up to the spit; stunned, none', () => {
+  const sim = quiet();
+  const e = sim.spawnEnemy('scavenger', new Vector3(0, 0, -240));
+  e.ai.spew = STATS.spew.tell + 0.5;
+  assert.equal(spitTell(e), 0);
+  assert.equal(dangerous(e), false, 'its clock short of its tell: no warning');
+  const warned = [];
+  const s = spits(steps(sim, 1.5, new Vector3(), () => warned.push([spitTell(e), dangerous(e)])), e);
+  assert.equal(s.length, 1, 'it spat');
+  const into = warned.filter(([tell]) => tell > 0);
+  assert.ok(into.length >= Math.floor(STATS.spew.tell / DT) - 1, `${into.length} steps of tell`);
+  assert.ok(into.every(([, warns]) => warns), 'its arrow warns through its tell');
+  assert.ok(into.some(([tell]) => tell > 0.9), 'its tell runs to its spit');
+  e.ai.spew = STATS.spew.tell / 2;
+  assert.ok(near(spitTell(e), 0.5));
+  e.stun = 1;
+  assert.equal(spitTell(e), 0);
+  assert.equal(dangerous(e), false, 'stunned, it warns of nothing');
+  assert.equal(spitTell(sim.spawnEnemy('strafer', new Vector3(0, 0, -400))), 0, 'a role with no spit tell has none');
+});
+
+test('out of its cone its spit clock holds no lower than its tell: it warns only of a spit it will send, a whole tell before it', () => {
+  const sim = quiet();
+  const e = sim.spawnEnemy('scavenger', new Vector3(0, 0, -240));
+  const hold = (q) => () => { e.flight.position.set(0, 0, -240); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(q); };
+  e.ai.spew = STATS.spew.tell / 4; // into its tell, as the player slips out of its cone: its nose held away from them
+  assert.equal(spits(steps(sim, 0.5, new Vector3(), hold(new Quaternion())), e).length, 0);
+  assert.equal(spitTell(e), 0, 'out of its cone, no tell');
+  assert.equal(dangerous(e), false);
+  let first = null;
+  const facing = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI); // its nose on them again
+  for (let i = 0; i < 2 / DT && first === null; i++) if (spits(steps(sim, DT, new Vector3(), hold(facing)), e).length) first = (i + 1) * DT;
+  assert.ok(first !== null && first >= STATS.spew.tell - 1e-9, `back in its cone, it spat ${first} s on: a whole tell first`);
 });
 
 test('a spit spends what it chewed (more bolts for it), but never its hoard', () => {

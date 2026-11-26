@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   planSector, nextEnvironment, seedFor, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
-  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CITY_FROM,
+  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CITY_FROM, nextBiome,
 } from '../src/gen/scene.js';
 import { SLAB_HALF, planField } from '../src/gen/field.js';
 import { createRng } from '../src/core/rng.js';
@@ -240,6 +240,18 @@ test('planets in space come in six types, the five wild surfaces and gas giants:
   for (let seed = 1; seed <= 200; seed++) for (const p of planSector(seed, 'belt').planets) types.add(p.type);
   assert.deepEqual([...types].sort(), ['desert', 'gas', 'ice', 'lava', 'ocean', 'rocky']);
   assert.deepEqual(WILDS, BIOMES.filter((b) => b !== 'city'));
+});
+
+test('debug L steps through the biomes in turn, past the city before CITY_FROM, as no sector plans one there', () => {
+  const tour = (sector) => {
+    const seen = [];
+    for (let b = BIOMES[0], k = 0; k < BIOMES.length; k++, b = nextBiome(b, sector)) seen.push(b);
+    return seen;
+  };
+  assert.deepEqual(tour(CITY_FROM), BIOMES, 'from CITY_FROM, every biome');
+  assert.deepEqual(tour(CITY_FROM - 1), [...BIOMES.filter((b) => b !== 'city'), BIOMES[0]], 'before it, round again without the city');
+  assert.equal(nextBiome('ocean', 1), 'rocky');
+  assert.equal(nextBiome('city', CITY_FROM), BIOMES[0]);
 });
 
 test('a city is a descent planet from sector CITY_FROM only, about one in six, and the draw changes nothing else', () => {

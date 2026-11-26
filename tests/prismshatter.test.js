@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { ARRIVE_TIME, BOSS_DELAY, BREATHER, POINTS, createSim } from '../src/sim/world.js';
+import { ARRIVE_TIME, BOSS_DELAY, BREATHER, MAX_ENEMIES, POINTS, createSim } from '../src/sim/world.js';
 import { BEAMS, BOSS_PHASES, SHARD_LANCE, bodily } from '../src/sim/boss.js';
 import { ROLE_STATS, targetable } from '../src/sim/ai.js';
 import { bossBar } from '../src/ui/hud.js';
@@ -148,6 +148,7 @@ test('after its fuse its shards fly together and fuse: back in the fight at thei
   assert.ok(ofType(ev, 'spawn').some((e) => e.ship === boss));
   assert.ok(near(boss.dmg.hull, 300 + RULE.regain * boss.dmg.hullMax));
   assert.equal(shardsOf(boss).length, 0, 'its shards are gone');
+  assert.ok(!boss.parts.some((p) => p.role === 'shard'), 'and dropped from its parts');
   assert.equal(ofType(ev, 'explode').length, 0, 'none exploded');
   assert.equal(sim.score, score, 'unscored');
   assert.equal(boss.phase, 3);
@@ -291,6 +292,14 @@ test('a split boss is never bumped into, targeted or chased; its shards are', ()
   sim.step(DT, controls(sim));
   sim.drainEvents();
   assert.ok(sim.player.flight.position.distanceTo(at) < 1, 'not pushed out of where its body was');
+});
+
+test("split, it still takes one flier's room under MAX_ENEMIES: a pack called meanwhile cannot put the fuse over it", () => {
+  const { sim, boss, hold } = shatterArena();
+  shatter(sim, boss, hold);
+  let spawned = 0;
+  while (sim.spawnEnemy('dart', new Vector3(0, 300 + spawned * 20, 0))) spawned++;
+  assert.equal(spawned, MAX_ENEMIES - 1, 'the split prism is one of the eight');
 });
 
 test("a split boss's readers see its shards, not the body it no longer has: the radar, a wingman's bulk, the show's pilot", () => {

@@ -7,6 +7,7 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
 import { barrel, createPivots, gunPoint } from '../src/sim/pivots.js';
+import { PIVOT_ROLES as ROLES, fixedMount } from './pivotkit.js';
 
 // Enough of a 2D canvas for the engine glow texture (see actors.test.js); there is no WebGL in node.
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -36,8 +37,6 @@ function drawnGun(mesh, plan, k, g) {
   return barrels.localToWorld(new Vector3(...plan.guns[g]));
 }
 
-const ROLES = ['turret', 'broadside', 'ringfort', 'flak', 'battery', 'beamtower', 'pointdef', 'mortar', 'gunboat', 'frigate', 'dreadnought'];
-
 test("each mount's drawn barrels lie where the sim fires from, at any turn", () => {
   for (const role of ROLES) for (let seed = 0; seed < 8; seed++) {
     const { plan, ship, mesh } = posed(role, seed);
@@ -55,8 +54,7 @@ test('the parts on each mount are drawn under it, the turning body apart from th
   for (const role of ROLES) {
     const plan = planShip(createRng(2), role), keys = Object.keys(shipGeometries(plan));
     plan.pivots.forEach((v, k) => {
-      const fixed = v.yaw !== null && [...v.yaw, ...v.pitch].every((a) => a === 0); // a launcher that only kicks may have no body
-      if (!fixed) assert.ok(keys.some((key) => key.endsWith(`@pivot${k}`)), `${role}: pivot ${k}'s body in ${keys}`);
+      if (!fixedMount(v)) assert.ok(keys.some((key) => key.endsWith(`@pivot${k}`)), `${role}: pivot ${k}'s body in ${keys}`);
       assert.ok(keys.some((key) => key.endsWith(`@elev${k}`)), `${role}: pivot ${k}'s barrels in ${keys}`);
     });
     assert.ok(!keys.some((key) => key.includes('@cannon')), 'no cannon groups left');

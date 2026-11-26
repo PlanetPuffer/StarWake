@@ -7,7 +7,7 @@ import { Quaternion, Vector3 } from 'three';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { createWell, placeWell, wellDrag, wellPull } from '../src/sim/wells.js';
-import { CHIP_CREDITS, DROP_LIFE } from '../src/sim/world.js';
+import { CHIP_CREDITS, DROP_LIFE, MAX_PICKUPS } from '../src/sim/world.js';
 import { DT, arena, controls } from './simkit.js';
 
 const INTAKE = Object.freeze({ strength: 20, core: 50, reach: 300, swirl: 0, bend: 0, at: [0, 0, -5], pulse: null, cone: Math.PI / 4, drift: 30, bite: 15 });
@@ -203,6 +203,33 @@ test("a carrier's death spills its hoard where it dies, each drop fresh, once: e
   assert.equal(gathered.filter((v) => v.type === 'pickup' && v.kind === 'consumable' && v.item === 'repair').length, 1, 'the consumable once');
   assert.equal(sim.chips - chips, (2 + ownChips) * CHIP_CREDITS, 'each chip once');
   assert.equal(gathered.filter((v) => v.type === 'drop').length, 0, 'and nothing spills again');
+});
+
+test('what a hoard took keeps its room in the pool: with the field full, its carrier dying still gives all of it back', (t) => {
+  const { sim, e } = host(t);
+  for (let k = 0; k < 6; k++) sim.addPickup('credits', before(sim, e, 80 + 12 * k, 4 * k - 10), new Vector3());
+  holding(sim, e, 10);
+  assert.equal(e.ai.hoard.length, 6, 'six taken');
+  const behind = e.flight.position.clone().add(new Vector3(0, 0, -150)); // out of its cone
+  let fill = 0;
+  while (sim.addPickup('hull', behind.clone().add(new Vector3(3 * fill, 0, 0)), new Vector3())) fill++;
+  assert.equal(fill, MAX_PICKUPS - 6, 'the field fills to the pool less what the hoard holds');
+  e.dmg.shield = 0;
+  e.dmg.hull = 1;
+  sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 0, 20)), vel: new Vector3(0, 0, -400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  const events = holding(sim, e, 0.2);
+  assert.equal(e.alive, false);
+  assert.equal(events.filter((v) => v.type === 'drop' && v.kind === 'credits').length, 6, 'its six chips back (its own kill drop finds no room)');
+  assert.equal(live(sim).filter((p) => p.kind === 'credits').length, 6);
+});
+
+test('a hoard with no `hold` (the Ironmaw\'s) still takes no more than the pool can give back', (t) => {
+  const { sim, e } = host(t);
+  for (let wave = 0; wave < 3; wave++) {
+    for (let k = 0; sim.addPickup('credits', before(sim, e, 80 + 6 * k, 3 * (k % 5) - 6), new Vector3()); k++);
+    holding(sim, e, 12);
+  }
+  assert.equal(e.ai.hoard.length, MAX_PICKUPS, 'it holds the whole pool, and no more');
 });
 
 test("a carrier killed before the intakes step (by a flare) takes nothing back: its spill all stays in the field", (t) => {

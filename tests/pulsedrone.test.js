@@ -301,22 +301,29 @@ test('the waves: pulse drones join the mix from sector 5 at 0.04 (from the ramme
   assert.equal(extraGroup(createRng(1), only, [{ role: 'pulsedrone', count: 1 }]).role, 'dart', "a relay's call keeps the cap");
 });
 
-test('determinism: the same seed flies a drone and its ward the same way, pulse for pulse', () => {
+test('determinism: a seeded sector-6 run brings a drone in its waves and flies it the same way, pulse for pulse', () => {
   const fly = () => {
-    const sim = createSim({ seed: 77, environment: 'belt', tuning: TUNING_DEFAULTS });
+    const sim = createSim({ seed: 26, environment: 'belt', sector: { number: 6, boss: 'carrier' }, tuning: TUNING_DEFAULTS });
     sim.invincible = true;
-    sim.spawnEnemy('frigate', new Vector3(30, 0, -350));
-    const drone = sim.spawnEnemy('pulsedrone', new Vector3(-30, 0, -320));
-    const rings = [];
-    for (let i = 0; i < 20 / DT; i++) {
-      sim.step(DT, controls(sim, { throttle: 0.5 }));
-      for (const v of sim.drainEvents()) if (v.type === 'shockRing') rings.push(Math.round(sim.time * 60));
+    const log = [];
+    let drone = null;
+    for (let i = 0; i < 40 / DT; i++) {
+      drone = drone?.alive ? drone : sim.enemies.find((e) => e.alive && e.role === 'pulsedrone') ?? drone;
+      const aimDir = drone?.alive ? drone.flight.position.clone().sub(sim.player.flight.position).normalize() : undefined;
+      sim.step(DT, controls(sim, { throttle: 0.6, fire: true, ...(aimDir && { aimDir }) })); // at the drone, shooting
+      const tick = Math.round(sim.time * 60);
+      for (const v of sim.drainEvents()) {
+        if (v.type === 'spawn') log.push(['spawn', tick, v.ship.role]);
+        if (v.type === 'shockRing') log.push(['ring', tick, v.pos.toArray().map((x) => x.toFixed(3)).join()]);
+        if (v.type === 'kill') log.push(['kill', tick, v.role]);
+      }
     }
-    return { at: drone.flight.position.toArray(), rings };
+    return { log, at: drone?.flight.position.toArray() ?? null };
   };
   const a = fly(), b = fly();
+  assert.ok(a.log.some(([type, , role]) => type === 'spawn' && role === 'pulsedrone'), 'a wave brought a drone');
+  assert.ok(a.log.filter(([type]) => type === 'ring').length >= 3, 'it pulsed');
   assert.deepEqual(a, b);
-  assert.ok(a.rings.length > 0, 'it pulsed');
 });
 
 test('its look: two designs (dish, horn) in its radius, each wearing the emitter and an engine; pink', () => {

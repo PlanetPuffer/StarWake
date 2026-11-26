@@ -79,7 +79,7 @@ const ENTRIES = {
   },
   scavenger: {
     name: 'Scavenger', description: 'A small machine that sucks up drops and wreckage before you reach them, and spits what it has chewed back at you as shrapnel. Destroy it and everything it took spills out again.',
-    tip: 'Get to the drops first, or kill it near them: it gives back all it took. Keep out of its nose: its pull is weak and its spit is short. Explosives and kinetic shots tear its armour.',
+    tip: 'Get to the drops first, or kill it near them: it gives back all it took. Keep out of its nose when its maw flares: its pull is weak and its spit is short. Explosives and kinetic shots tear its armour.',
   },
   leech: {
     name: 'Leech', description: 'Flies straight at you and latches on, draining your shield, then your hull.',
