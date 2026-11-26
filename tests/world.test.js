@@ -933,3 +933,21 @@ test("an enemy's looks draw one number from the sim's random stream, however its
   b.spawnEnemy('dart', new Vector3(0, 0, -200), new Quaternion()); // a dart's AI draws nothing, so the one draw is its looks
   for (let i = 0; i < 5; i++) assert.equal(b.rng.next(), a.rng.next());
 });
+
+test("raiders spawned while a side is set wear its look; creatures keep theirs, and with no side every raider is as it was", () => {
+  const plain = createSim({ seed: 3 }).spawnGroup('dart', new Vector3(0, 100, -300))[0];
+  const sim = createSim({ seed: 3 });
+  assert.equal(sim.raiderSide, null, 'no side to begin with');
+  sim.raiderSide = 'hegemony';
+  const dart = sim.spawnGroup('dart', new Vector3(0, 100, -300))[0];
+  assert.equal(dart.plan.design, 'hegemony-dart');
+  assert.ok([0x3a3f47, 0x565d68].includes(dart.palette.body), 'graphite');
+  assert.equal(dart.palette.rim, plain.palette.rim, 'its rim its type colour');
+  const jelly = sim.spawnGroup('jelly', new Vector3(0, 100, 300))[0];
+  assert.equal(jelly.palette.finish, 'flesh', 'a creature is no side');
+  assert.ok(!jelly.plan.design.includes('-'), jelly.plan.design);
+  sim.raiderSide = null;
+  const again = sim.spawnGroup('strafer', new Vector3(300, 100, 0))[0];
+  assert.ok(!again.plan.design.startsWith('hegemony'), 'none again');
+  assert.equal(plain.plan.design.includes('-'), false);
+});

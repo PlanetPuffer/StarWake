@@ -10,7 +10,7 @@ export const BIG_RADIUS = 20;
  * The kinds of part that stand out of a hull or are painted on it rather than make it: no turning or braking jet sits
  * on one.
  */
-export const APPENDAGES = new Set(['fin', 'wing', 'canard', 'gun', 'barrel', 'antenna', 'mast', 'spike', 'prong', 'muzzle', 'lamp', 'strut', 'greeble', 'panel', 'patch', 'stripe', 'eye']);
+export const APPENDAGES = new Set(['fin', 'wing', 'canard', 'gun', 'barrel', 'antenna', 'mast', 'spike', 'prong', 'muzzle', 'lamp', 'strut', 'greeble', 'panel', 'patch', 'stripe', 'eye', 'emitter']);
 const SURFACES = new Set(['fin', 'wing', 'canard']); // the appendages a wingtip jet may sit on
 /** What a jet turns the ship about, as the index of the ship's own axis: none (a retro), pitch (X), yaw (Y), roll (Z). */
 export const AXIS = Object.freeze({ none: -1, pitch: 0, yaw: 1, roll: 2 });

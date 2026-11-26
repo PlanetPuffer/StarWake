@@ -269,6 +269,9 @@ export function shipGeometries(plan) {
   return out;
 }
 
+/** The colour a palette's engines burn: a side's own (see sidepaints.js), else its glow. */
+const engineColor = (palette) => palette.engine ?? palette.glow;
+
 /**
  * A palette's materials. A flesh palette's skin is smooth (no hull panels); a palette with a `rock` kind (a mimic)
  * draws its rock parts like the field's rocks of that kind.
@@ -281,9 +284,11 @@ function materialsFor(palette) {
     body: painted(palette.body),
     accent: painted(palette.accent),
     patch: painted(palette.patch ?? palette.body),
+    mark: painted(palette.mark ?? palette.accent), // a rogue's bounty rings
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.glow).multiplyScalar(GLOW_BOOST), toneMapped: false }),
+    engine: new THREE.MeshBasicMaterial({ color: new THREE.Color(engineColor(palette)).multiplyScalar(GLOW_BOOST), toneMapped: false }), // a side's nozzles
     // The docked drone's hull and lights, as it flies (render/drone.js); in the ship's finish, so they compile nothing new.
     droneHull: paintedMaterial(palette.finish, DRONE_PALETTE.body),
     droneGlow: new THREE.MeshBasicMaterial({ color: new THREE.Color(DRONE_GLOW).multiplyScalar(GLOW_BOOST), toneMapped: false }),
@@ -351,16 +356,16 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff 
   });
   for (const g of Object.values(groups)) if (g.children.length) group.add(g);
 
-  const glowColor = new THREE.Color(palette.glow);
+  const burn = new THREE.Color(engineColor(palette));
   const engines = plan.engines.map((e) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: glowColor.clone().multiplyScalar(palette.glare),
+      map: glowTexture(), color: burn.clone().multiplyScalar(palette.glare),
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // fog tints additive glows into haze
     }));
     sprite.position.fromArray(e);
     group.add(sprite);
     const flame = new THREE.Mesh(flameGeometry(), new THREE.MeshBasicMaterial({
-      color: glowColor.clone().multiplyScalar(1.3), vertexColors: true,
+      color: burn.clone().multiplyScalar(1.3), vertexColors: true,
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false,
     }));
     flame.position.fromArray(e);

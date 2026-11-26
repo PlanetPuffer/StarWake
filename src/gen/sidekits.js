@@ -1,0 +1,368 @@
+// Each side's look (see docs/superpowers/specs/2026-11-26-sides-design.md §4): the shared raider roles as a side
+// builds them. A side's kit is its shape language: the Compact's long, symmetrical hulls with an azure stripe, swept
+// blade wings and ring-shaped emitters; the Hegemony's angular hulls with layered armour down the flanks, forward
+// prongs and terraced decks trimmed in bronze; a rogue's mismatched, one kit's hull under the other's wings, prow and
+// engines, patched, hazard-striped and ringed with its bounty. Each role has one frame here, which lays out what the
+// role works by as its own designs do (its guns and gun mounts, a saw's mount, a scavenger's maw, a pulse drone's
+// emitter, a rammer's spike and glowing core) and dresses it in a kit. The paint is sidepaints.js's.
+// Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
+
+import { SINK, cannon, pair, part } from './parts.js';
+import { SIDE_IDS } from '../sim/sides.js';
+import { BELLY_MOUNT, BUZZ_SAW, GUNBOAT_MOUNT, KICKS, POD_MOUNT, UPRIGHT, eye, finishPlan, halfAt, nacelle, plate, shockEmitter, topAt } from './shipplan.js';
+
+/** The sides that build the shared raider roles: the playable sides (sim/sides.js), and rogues. */
+export const RAIDER_SIDES = Object.freeze([...SIDE_IDS, 'rogue']);
+
+/**
+ * A kit's parts, each pushed onto `parts`:
+ * - `hull(parts, { L, W, H, y, z, taper, nose })`: the main hull (always its first part, a flat-topped chamfer of kind
+ *   `hull`, `taper` its share at the nose) and what the side bolts to it; returns the hull part.
+ * - `prow(parts, { z, W, H, y })`: what stands ahead of a hull whose nose is at `z`.
+ * - `wings(parts, { x0, span, z, chord, y })`: a mirrored pair, roots at x0; returns the +x tip's point.
+ * - `tower(parts, { z, w, l, top, eyes })`: a superstructure on a deck at height `top`, its first part of kind
+ *   `bridge`, a visor of `eyes` across its face; returns the bridge part.
+ * - `emitter(parts, at, d, { mirror })`: a field emitter `d` across, facing along Z.
+ * - `engine(parts, at, rad, len, { mirror })`: an engine, its nozzle in the side's engine colour; returns where it burns.
+ */
+const compact = {
+  hull(parts, { L, W, H, y = 0, z = 0, taper = 0.3, nose = true }) {
+    const hull = part('hull', 'chamfer', [W, H, L], [0, y, z], { taper: [taper, 1] });
+    parts.push(hull, part('stripe', 'box', [W * taper * 0.45, 0.04, L * 0.8], [0, y + H / 2 + 0.01, z + L * 0.08], { material: 'accent' }));
+    if (nose) parts.push(part('nose', 'cone', [W * taper, H * 0.5, L * 0.22], [0, y, z - L / 2 - L * 0.1]));
+    return hull;
+  },
+  prow(parts, { z, W, y = 0 }) {
+    const d = W * 0.45;
+    parts.push(part('emitter', 'ring', [d, d, d * 0.14], [0, y, z - 0.02], { material: 'accent' }));
+  },
+  wings(parts, { x0, span, z, chord, y = 0 }) {
+    const t = chord * 0.05;
+    parts.push(plate('wing', [[x0, z - chord * 0.5], [span, z + chord * 0.8], [span, z + chord * 1.05], [x0, z + chord * 0.5]], t, y, { mirror: true }));
+    parts.push(plate('stripe', [[x0, z - chord * 0.5], [span, z + chord * 0.8], [span, z + chord * 0.88], [x0, z - chord * 0.3]], t * 1.3, y, { mirror: true, material: 'accent' }));
+    return [span, y, z + chord * 0.92];
+  },
+  tower(parts, { z, w, l, top, eyes = 0 }) {
+    const h = w * 0.5, bridge = part('bridge', 'chamfer', [w, h, l], [0, top + h / 2 - SINK, z], { taper: [0.5, 0.6] });
+    parts.push(bridge, part('stripe', 'chamfer', [w * 0.9, h * 0.25, l * 0.14], [0, top + h * 0.55, z + l * 0.3], { material: 'accent' }));
+    visor(parts, eyes, w * 0.5, top + h * 0.5, z - l / 2 - 0.01);
+    return bridge;
+  },
+  emitter(parts, [x, y, z], d, { mirror = false } = {}) {
+    parts.push(part('emitter', 'ring', [d, d, d * 0.12], [x, y, z], { mirror, material: 'accent' }));
+    parts.push(part('emitter', 'ring', [d * 0.8, d * 0.8, d * 0.05], [x, y, z], { mirror, material: 'glow' }));
+  },
+  engine(parts, [x, y, z], rad, len, { mirror = x > 0 } = {}) {
+    const out = nacelle(parts, [x, y, z], rad, len, { mirror, glow: false });
+    parts.push(part('nozzle', 'disc', [rad * 1.4, rad * 1.4, 0.01], [x, y, z + len * 0.585], { mirror, material: 'engine' }));
+    return out;
+  },
+};
+
+const hegemony = {
+  hull(parts, { L, W, H, y = 0, z = 0, taper = 0.62 }) {
+    const hull = part('hull', 'chamfer', [W, H, L], [0, y, z], { taper: [taper, 1] });
+    const az = z + L * 0.12, ax = halfAt(hull, az - L * 0.25)[0] + W * 0.04, ay = y - H * 0.06; // the armour, down each flank
+    parts.push(
+      hull,
+      part('armour', 'chamfer', [W * 0.14, H * 0.72, L * 0.5], [ax, ay, az], { mirror: true }),
+      part('panel', 'box', [W * 0.15, 0.04, L * 0.5], [ax, ay + H * 0.36 + 0.01, az], { mirror: true, material: 'accent' }),
+    );
+    return hull;
+  },
+  prow(parts, { z, W, H, y = 0 }) {
+    const x = W * 0.26, l = W * 0.6;
+    parts.push(
+      part('prong', 'chamfer', [W * 0.16, H * 0.4, l], [x, y, z - l * 0.4], { mirror: true, taper: [0.45, 0.6] }),
+      part('prong', 'chamfer', [W * 0.1, H * 0.26, l * 0.3], [x, y, z - l * 0.95], { mirror: true, material: 'accent', taper: [0.3, 0.5] }),
+    );
+  },
+  wings(parts, { x0, span, z, chord, y = 0 }) {
+    parts.push(plate('wing', [[x0, z - chord * 0.4], [span, z - chord * 0.15], [span, z + chord * 0.55], [x0, z + chord * 0.75]], chord * 0.12, y, { mirror: true }));
+    parts.push(part('panel', 'chamfer', [chord * 0.1, chord * 0.16, chord * 0.7], [span, y, z + chord * 0.2], { mirror: true, material: 'accent' }));
+    return [span, y, z + chord * 0.2];
+  },
+  tower(parts, { z, w, l, top, eyes = 0 }) { // two terraced decks, each lipped in bronze
+    const h1 = w * 0.4, h2 = w * 0.36, z2 = z + l * 0.2;
+    const bridge = part('bridge', 'chamfer', [w, h1, l], [0, top + h1 / 2 - SINK, z], { taper: [0.8, 1] });
+    const top1 = top + h1 - SINK;
+    parts.push(
+      bridge,
+      part('panel', 'box', [w * 0.8, 0.04, l * 0.06], [0, top1 + 0.01, z - l * 0.47], { material: 'accent' }),
+      part('deck', 'chamfer', [w * 0.62, h2, l * 0.55], [0, top1 + h2 / 2 - SINK, z2], { taper: [0.8, 1] }),
+      part('panel', 'box', [w * 0.5, 0.04, l * 0.05], [0, top1 + h2 - SINK + 0.01, z2 - l * 0.25], { material: 'accent' }),
+    );
+    visor(parts, eyes, w * 0.8, top + h1 * 0.6, z - l / 2 - 0.01);
+    return bridge;
+  },
+  emitter(parts, at, d, { mirror = false } = {}) { // a square bronze frame lit inside by a thinner one
+    square(parts, at, d, d * 0.12, 'accent', mirror);
+    square(parts, at, d * 0.8, d * 0.04, 'glow', mirror);
+  },
+  engine(parts, [x, y, z], rad, len, { mirror = x > 0 } = {}) { // a square housing, a bronze collar, a slot of a nozzle
+    parts.push(
+      part('engine', 'chamfer', [rad * 2.2, rad * 1.9, len], [x, y, z], { mirror, material: 'dark', taper: [0.85, 0.85] }),
+      part('engine', 'chamfer', [rad * 2.5, rad * 2.2, len * 0.18], [x, y, z - len * 0.38], { mirror, material: 'accent' }),
+      part('nozzle', 'box', [rad * 1.6, rad * 1.2, 0.04], [x, y, z + len / 2 + 0.01], { mirror, material: 'engine' }),
+    );
+    return [x, y, z + len / 2 + 0.06];
+  },
+};
+
+/** A square frame `d` across of `bar`-thick bars in `material`, standing across Z at `at` (and its twin, if `mirror`). */
+function square(parts, [x, y, z], d, bar, material, mirror) {
+  for (const dy of [d / 2, -d / 2]) parts.push(part('emitter', 'chamfer', [d + bar, bar, bar], [x, y + dy, z], { mirror, material }));
+  for (const sx of x === 0 ? [d / 2] : [x + d / 2, x - d / 2]) parts.push(part('emitter', 'chamfer', [bar, d, bar], [sx, y, z], { mirror: mirror || x === 0, material }));
+}
+
+/** `n` eyes in a row across a face `w` wide at height y, facing forward at z. */
+function visor(parts, n, w, y, z) {
+  const e = Math.min(0.2, (w * 0.8) / Math.max(n, 1));
+  for (let k = 0; k < n; k++) {
+    const x = (k - (n - 1) / 2) * e * 1.2;
+    if (x >= 0) parts.push(eye(e, [x, y, z], { mirror: x > 0 }));
+  }
+}
+
+/**
+ * A rogue's kit: one side's hull and emitters under the other's prow, wings, tower and engines, drawn by `r`. Then
+ * what makes it a rogue (`finish`): its bounty rings round the hull's forward half, one per ring of `bounty`, hazard
+ * bars across its nose and a patch of other plate on one flank.
+ */
+function rogueKit(r) {
+  const [a, b] = r.chance(0.5) ? [compact, hegemony] : [hegemony, compact];
+  return { hull: a.hull, emitter: a.emitter, prow: b.prow, wings: b.wings, tower: b.tower, engine: b.engine, finish: scavenged };
+}
+
+function scavenged(parts, hull, r, bounty) {
+  const [, y, z] = hull.pos, [, H, L] = hull.size, top = y + H / 2;
+  for (let k = 0; k < bounty; k++) {
+    const at = z - L * (0.22 - 0.09 * k), [hw, hh] = halfAt(hull, at), t = Math.min(hw, hh) * 0.2;
+    parts.push(part('stripe', 'ring', [2 * hw + t, 2 * hh + t, t], [0, y, at], { material: 'mark' }));
+  }
+  for (const dz of [0.42, 0.35]) {
+    const bz = z - L * dz;
+    parts.push(part('panel', 'box', [halfAt(hull, bz)[0] * 1.6, 0.05, L * 0.03], [0, top + 0.03, bz], { material: 'accent' }));
+  }
+  const pz = z - L * 0.3, side = r.chance(0.5) ? 1 : -1;
+  parts.push(part('patch', 'chamfer', [0.05, H * 0.55, L * 0.18], [side * (halfAt(hull, pz)[0] + 0.01), y, pz], { material: 'patch' }));
+}
+
+// ---------- the frames: each role as a side builds it ----------
+
+/** A fighter: a slim hull behind its prow, wings at mid-length, guns under the wing roots, twin engines. */
+function dartFrame(r, kit) {
+  const L = r.range(3.8, 4.4), W = r.range(0.7, 0.85), H = 0.42, parts = [];
+  const hull = kit.hull(parts, { L, W, H });
+  kit.prow(parts, { z: -L / 2, W, H });
+  const wz = L * 0.05, root = halfAt(hull, wz)[0];
+  kit.wings(parts, { x0: root - SINK, span: r.range(1.5, 1.9), z: wz, chord: r.range(0.9, 1.1) });
+  parts.push(eye(0.22, [0, H * 0.32, -L / 2 - 0.01]));
+  kit.tower(parts, { z: L * 0.12, w: W * 0.55, l: L * 0.35, top: H / 2 });
+  const gx = root * 0.7, gy = -H / 2 - 0.04, gz = wz - 0.55;
+  parts.push(part('gun', 'cylinder', [0.1, 0.1, 0.9], [gx, gy, gz], { mirror: true, material: 'dark' }));
+  const engine = kit.engine(parts, [W * 0.22, 0, L / 2 + 0.2], 0.16, 0.45);
+  return { parts, hull, engines: pair(...engine), guns: pair(gx, gy, gz - 0.5) };
+}
+
+/** A broad wing behind a heavier hull, gun pods along the wingtips with an emitter behind each, a visor of three eyes. */
+function straferFrame(r, kit) {
+  const L = r.range(3.2, 3.8), W = r.range(1.1, 1.3), H = 0.7, parts = [];
+  const hull = kit.hull(parts, { L, W, H });
+  kit.prow(parts, { z: -L / 2, W, H });
+  const wz = 0.2, tip = kit.wings(parts, { x0: halfAt(hull, wz)[0] - SINK, span: r.range(3.2, 3.8), z: wz, chord: r.range(1.3, 1.6) });
+  parts.push(part('gun', 'cylinder', [0.26, 0.26, 1.4], [tip[0], tip[1], tip[2] - 0.4], { mirror: true, material: 'dark', taper: [0.6, 0.6] }));
+  kit.emitter(parts, [tip[0], tip[1], tip[2] + 0.4], 0.5, { mirror: true });
+  kit.tower(parts, { z: L * 0.1, w: W * 0.6, l: L * 0.4, top: H / 2, eyes: 3 });
+  const engine = kit.engine(parts, [W * 0.25, 0, L / 2 + 0.25], 0.22, 0.6);
+  return { parts, hull, engines: pair(...engine), guns: pair(tip[0], tip[1], tip[2] - 1.15) };
+}
+
+/** A short heavy hull behind its ram spike, its core glowing in a slot on its back, stub wings, twin engines. */
+function rammerFrame(r, kit) {
+  const L = r.range(2.8, 3.4), W = r.range(1.4, 1.8), H = r.range(0.9, 1.1), parts = [];
+  const hull = kit.hull(parts, { L, W, H });
+  kit.prow(parts, { z: -L / 2, W, H });
+  parts.push(
+    part('spike', 'cone', [W * 0.35, H * 0.45, L * 0.6], [0, 0, -L / 2 - L * 0.25], { material: 'accent' }),
+    part('core', 'box', [W * 0.3, 0.06, L * 0.28], [0, H / 2 + 0.04, -L * 0.22], { material: 'glow' }),
+    eye(0.24, [0, H * 0.32, -L / 2 - 0.01]),
+  );
+  kit.wings(parts, { x0: halfAt(hull, L * 0.15)[0] - SINK, span: W * 0.95, z: L * 0.15, chord: 0.8 });
+  const engine = kit.engine(parts, [W * 0.28, 0, L / 2 + 0.2], 0.3, 0.6);
+  return { parts, hull, engines: pair(...engine), guns: [] };
+}
+
+/** A narrow hull over one long barrel on its centre line, an emitter at the muzzle, wings aft and one engine. */
+function sniperFrame(r, kit) {
+  const L = r.range(3.2, 3.8), W = 0.7, H = 0.55, B = r.range(2.4, 3.0), parts = [];
+  const hull = kit.hull(parts, { L, W, H });
+  kit.prow(parts, { z: -L / 2, W, H });
+  const front = -L / 2, by = -H / 2 - 0.08, back = front + 0.6, tip = back - B;
+  parts.push(
+    part('gun', 'cylinder', [0.16, 0.16, B], [0, by, back - B / 2], { material: 'dark' }),
+    part('gun', 'ring', [0.25, 0.25, 0.06], [0, by, back - B * 0.4], { material: 'accent' }),
+    part('gun', 'ring', [0.25, 0.25, 0.06], [0, by, back - B * 0.65], { material: 'accent' }),
+    eye(0.2, [0, H * 0.32, front - 0.01]),
+  );
+  kit.emitter(parts, [0, by, tip + 0.25], 0.42);
+  kit.wings(parts, { x0: halfAt(hull, L * 0.15)[0] - SINK, span: r.range(1.2, 1.6), z: L * 0.15, chord: 0.8 });
+  const engine = kit.engine(parts, [0, 0, L / 2 + 0.15], 0.25, 0.5, { mirror: false });
+  return { parts, hull, engines: [engine], guns: [[0, by, tip - 0.1]] };
+}
+
+/** A wide flat hull, mines racked down its flanks, a dispenser bay glowing at its tail between twin engines. */
+function minelayerFrame(r, kit) {
+  const W = r.range(2.4, 2.9), L = r.range(2.6, 3.1), H = 0.7, parts = [];
+  const hull = kit.hull(parts, { L, W, H, taper: 0.55 });
+  kit.prow(parts, { z: -L / 2, W, H });
+  parts.push(
+    part('bay', 'chamfer', [W * 0.45, 0.5, 0.6], [0, -0.05, L / 2 + 0.2], { material: 'dark' }),
+    part('core', 'box', [W * 0.32, 0.08, 0.04], [0, -0.05, L / 2 + 0.51], { material: 'glow' }),
+    eye(0.2, [W * 0.1, H * 0.32, -L / 2 - 0.01], { mirror: true }),
+  );
+  for (const z of [-L * 0.15, L * 0.12]) parts.push(part('mine', 'sphere', [0.42, 0.42, 0.42], [halfAt(hull, z)[0] + 0.12, -0.05, z], { mirror: true, material: 'accent' }));
+  kit.tower(parts, { z: L * 0.05, w: W * 0.35, l: L * 0.4, top: H / 2 });
+  const engine = kit.engine(parts, [W * 0.36, 0, L / 2 + 0.2], 0.28, 0.5);
+  return { parts, hull, engines: pair(...engine), guns: [] };
+}
+
+/** A long hull under its tower, missile pods slung at the tips of its wings (its guns their launch points). */
+function frigateFrame(r, kit) {
+  const L = r.range(5, 6), W = 1.1, H = 0.9, parts = [];
+  const hull = kit.hull(parts, { L, W, H });
+  kit.prow(parts, { z: -L / 2, W, H });
+  parts.push(eye(0.3, [0, H * 0.32, -L / 2 - 0.01]));
+  kit.tower(parts, { z: L * 0.15, w: 0.7, l: 1.4, top: H / 2, eyes: 1 });
+  const py = -0.1, wz = L * 0.05, tip = kit.wings(parts, { x0: halfAt(hull, wz)[0] - SINK, span: r.range(1.4, 1.7), z: wz, chord: 1.2, y: py });
+  const px = tip[0], pl = 2.0, pz = tip[2] - 0.3, mouth = pz - pl / 2;
+  parts.push(part('pod', r.chance(0.5) ? 'cylinder' : 'chamfer', [0.45, 0.45, pl], [px, py, pz], { mirror: true, material: 'accent', ...KICKS }));
+  for (const dy of [-0.11, 0.11]) parts.push(part('tube', 'cylinder', [0.14, 0.14, 0.12], [px, py + dy, mouth], { mirror: true, material: 'dark', ...KICKS }));
+  const engine = kit.engine(parts, [0.35, 0, L / 2 + 0.25], 0.32, 0.6);
+  const pivots = [{ ...POD_MOUNT, at: [0, py, pz], guns: [0, 1] }]; // its pods launch along themselves and kick back
+  return { parts, hull, engines: pair(...engine), guns: pair(px, py, mouth - 0.3), pivots };
+}
+
+/** A small hull inside its side's emitter, on struts, its core glowing on its back. */
+function shielderFrame(r, kit) {
+  const R = r.range(1.1, 1.3), L = 1.6, W = 1, H = 0.8, parts = [];
+  const hull = kit.hull(parts, { L, W, H, taper: 0.6, nose: false });
+  const ez = 0.15, hw = halfAt(hull, ez)[0];
+  parts.push(
+    part('core', 'sphere', [0.45, 0.45, 0.45], [0, H / 2 + 0.12, -0.1], { material: 'glow' }),
+    eye(0.24, [0, 0, -L / 2 - 0.01]),
+    part('strut', 'chamfer', [R - hw, 0.1, 0.2], [(R + hw) / 2, 0, ez], { mirror: true, material: 'dark' }),
+  );
+  kit.emitter(parts, [0, 0, ez], R * 2);
+  const engine = kit.engine(parts, [0, 0, L / 2 + 0.15], 0.2, 0.35, { mirror: false });
+  return { parts, hull, engines: [engine], guns: [] };
+}
+
+/**
+ * A gunboat as its own designs lay it out (see gunboatDesign): two turret domes on its deck, fore and aft (a monitor)
+ * or side by side (a bastion), and one under its belly, each a gun mount with twin barrels, its tower aft of them.
+ */
+function gunboatFrame(r, kit) {
+  const W = r.range(2.6, 3.0), H = 1.3, L = r.range(5, 5.8), parts = [];
+  const hull = kit.hull(parts, { L, W, H, taper: 0.7 });
+  kit.prow(parts, { z: -L / 2, W, H });
+  kit.tower(parts, { z: L * 0.25, w: 1.0, l: 1.2, top: H / 2, eyes: 3 });
+  kit.wings(parts, { x0: halfAt(hull, L * 0.2)[0] - SINK, span: W * 0.95, z: L * 0.2, chord: L * 0.22 });
+  const monitor = r.chance(0.5);
+  const spots = monitor ? [[0, -L * 0.31], [0, -L * 0.04]] : [[W * 0.3, -L * 0.12], [-W * 0.3, -L * 0.12]];
+  const domes = [...spots.map(([x, z]) => [x, z, 1, GUNBOAT_MOUNT]), [0, 0, -1, BELLY_MOUNT]];
+  const guns = [], pivots = [];
+  domes.forEach(([x, z, out, mount], k) => {
+    const y = out > 0 ? topAt(hull, x, z) : hull.pos[1] - halfAt(hull, z)[1], on = { pivot: k }, axis = y + 0.35 * out;
+    parts.push(part('turret', 'ring', [1.0, 1.0, 0.12], [x, y + 0.02 * out, z], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
+    parts.push(part('turret', 'sphere', [0.9, 0.9, 0.9], [x, y + 0.1 * out, z], on));
+    parts.push(part('eye', 'box', [0.36, 0.07, 0.04], [x, y + 0.2 * out, z - 0.43], { material: 'glow', ...on }));
+    for (const dx of [-0.16, 0.16]) guns.push(cannon(parts, [x + dx, axis, z - 0.36], 0.55, 0.05, { mirror: false, rings: 1, pivot: k }));
+    pivots.push({ ...mount, at: [x, axis, z], guns: [guns.length - 2, guns.length - 1] });
+  });
+  const engine = kit.engine(parts, [W * 0.3, 0, L / 2 + 0.3], 0.45, 0.8);
+  return { parts, hull, engines: pair(...engine), guns, pivots };
+}
+
+/** A pulse drone's emitter (a dish or a horn) on the nose of a short hull with small wings, one engine astern. */
+function pulsedroneFrame(r, kit) {
+  const horn = r.chance(0.5), L = 2, W = 1.5, H = 1.2, parts = [];
+  const hull = kit.hull(parts, { L, W, H, z: 0.3, taper: 0.7, nose: false });
+  parts.push(...shockEmitter(horn), eye(0.3, [0, -0.4, -0.71]));
+  kit.wings(parts, { x0: halfAt(hull, 0.4)[0] - SINK, span: 1.5, z: 0.4, chord: 0.7 });
+  const engine = kit.engine(parts, [0, 0, 1.4], 0.3, 0.5, { mirror: false });
+  return { parts, hull, engines: [engine], guns: [] };
+}
+
+/** A scavenger's intake (a grille or a scoop, its maw glowing deep inside) on the front of a squat hull. */
+function scavengerFrame(r, kit) {
+  const scoop = r.chance(0.5), W = r.range(2.7, 3.1), H = r.range(1.6, 1.9), L = 3.4, front = 0.3 - L / 2, parts = [];
+  const hull = kit.hull(parts, { L, W, H, z: 0.3, taper: 0.85, nose: false });
+  parts.push(eye(0.6, [0, H / 2 - 0.15, front - 0.03]));
+  if (scoop) {
+    parts.push(
+      part('scoop', 'cone', [W * 0.95, W * 0.95, 1.0], [0, -0.1, front - 0.45], { rot: [0, Math.PI, 0], material: 'accent' }),
+      part('lip', 'ring', [W * 0.95, W * 0.95, 0.18], [0, -0.1, front - 0.9], { material: 'dark' }),
+      part('maw', 'disc', [W * 0.5, W * 0.5, 0.01], [0, -0.1, front - 0.02], { rot: [0, Math.PI, 0], material: 'heat' }),
+    );
+  } else {
+    parts.push(
+      part('maw', 'disc', [W * 0.8, H * 0.6, 0.01], [0, -0.1, front - 0.02], { rot: [0, Math.PI, 0], material: 'heat' }),
+      part('lip', 'chamfer', [W * 0.95, 0.25, 0.5], [0, H * 0.35, front - 0.15], { material: 'dark' }),
+      part('lip', 'chamfer', [W * 0.95, 0.25, 0.5], [0, -H * 0.45, front - 0.15], { material: 'dark' }),
+    );
+    for (const y of [-0.3, 0, 0.3]) parts.push(part('grate', 'box', [W * 0.78, 0.1, 0.12], [0, y * H - 0.1, front - 0.1], { material: 'dark' }));
+  }
+  kit.tower(parts, { z: 0.8, w: W * 0.5, l: L * 0.45, top: H / 2 });
+  const engine = kit.engine(parts, [W * 0.3, 0, 0.3 + L / 2 + 0.3], 0.35, 0.7);
+  return { parts, hull, engines: pair(...engine), guns: [], maw: [0, -0.1, front - (scoop ? 0.6 : 0.3)] };
+}
+
+/** A buzzsaw's saw on its mount (stood upright in a fork, or laid flat on a sled) ahead of a short hull. */
+function buzzsawFrame(r, kit) {
+  const fork = r.chance(0.5), parts = [];
+  const [W, H] = fork ? [1.5, 1] : [2, 0.6];
+  const hull = kit.hull(parts, { L: 2.4, W, H, z: 0.5, taper: 0.6, nose: false });
+  let mount;
+  if (fork) {
+    parts.push(
+      part('prong', 'chamfer', [0.22, 0.5, 1.6], [0.32, 0, -1.1], { mirror: true, material: 'accent', taper: [0.7, 0.6] }),
+      part('strut', 'cylinder', [0.2, 0.2, 0.86], [0, 0, -1.8], { rot: [0, Math.PI / 2, 0] }),
+      eye(0.36, [0, 0.36, -0.71]),
+    );
+    mount = { kind: 'buzzblade', size: BUZZ_SAW, pos: [0, 0, -1.8], normal: [1, 0, 0], turn: 1 };
+  } else {
+    parts.push(
+      part('shelf', 'chamfer', [1.2, 0.22, 1.1], [0, -0.12, -1.1], { material: 'accent', taper: [0.6, 1] }),
+      part('strut', 'cylinder', [0.3, 0.3, 0.3], [0, 0.05, -1.9], { rot: UPRIGHT }),
+      eye(0.42, [0, 0.22, -0.71]),
+    );
+    mount = { kind: 'buzzblade', size: BUZZ_SAW, pos: [0, 0.15, -1.9], normal: [0, 1, 0], turn: 1 };
+  }
+  kit.tower(parts, { z: 0.8, w: W * 0.45, l: 1.2, top: H / 2 });
+  const engine = kit.engine(parts, [fork ? 0 : 0.5, 0, 1.95], 0.34, 0.6, { mirror: !fork });
+  return { parts, hull, engines: fork ? [engine] : pair(...engine), guns: [], mounts: [mount] };
+}
+
+const FRAMES = {
+  dart: dartFrame, strafer: straferFrame, rammer: rammerFrame, sniper: sniperFrame, minelayer: minelayerFrame, frigate: frigateFrame,
+  shielder: shielderFrame, gunboat: gunboatFrame, pulsedrone: pulsedroneFrame, scavenger: scavengerFrame, buzzsaw: buzzsawFrame,
+};
+
+/** The shared raider roles: the ones every side builds in its own look. */
+export const SIDE_ROLES = Object.freeze(new Set(Object.keys(FRAMES)));
+
+const KITS = { compact: () => compact, hegemony: () => hegemony, rogue: rogueKit };
+
+/**
+ * `role` (one of SIDE_ROLES) as `side` (one of RAIDER_SIDES) builds it, sized and scaled as planShip's are, its design
+ * `<side>-<role>`. A rogue carries `bounty` rings (one for now; who carries more comes with the bounties).
+ */
+export function planSideShip(rng, role, side, { bounty = 1 } = {}) {
+  if (!SIDE_ROLES.has(role)) throw new Error(`no side builds a ${role}`);
+  if (!Object.hasOwn(KITS, side)) throw new Error(`no side ${side}`);
+  const kit = KITS[side](rng);
+  const { hull, ...built } = FRAMES[role](rng, kit);
+  kit.finish?.(built.parts, hull, rng, bounty);
+  return finishPlan(rng, role, { ...built, design: `${side}-${role}` });
+}

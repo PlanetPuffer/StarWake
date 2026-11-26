@@ -69,8 +69,10 @@ const PALETTES = {
   ],
 };
 
+/** A raider's finish: clean paint, its engines burning bright. A side's raiders wear it too (see sidepaints.js). */
+export const RAIDER_FINISH = Object.freeze({ finish: 'clean', glare: 0.55 });
 const FINISH = {
-  raider: { finish: 'clean', glare: 0.55 },
+  raider: RAIDER_FINISH,
   creature: { finish: 'flesh', glare: 0.4 },
   crystal: { finish: 'clean', glare: 0.55 },
 };
