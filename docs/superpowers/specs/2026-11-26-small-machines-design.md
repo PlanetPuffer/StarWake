@@ -300,7 +300,10 @@ Built as designed above, with these changes and facts:
 - **Look:** a grille or a scoop on a squat hull, the maw a heated disc; it swells up to 15% with its hoard and its maw
   glows hotter for what it has chewed (`hoardSwell`, `mawHeat`). *(Backlog cleanup: first built with no wind-up, so
   its edge arrow never warned.)* Its spit has a tell: `spew.tell` (0.8 s), the last of its spit clock, in which its maw
-  flares (`mawHeat`) and its edge arrow warns (`spitTell`). The clock is unchanged, so it spits when it did.
+  flares (`mawHeat`) and its edge arrow warns (`spitTell`). Out of the player's sight or its cone, its clock holds no
+  lower than the tell (the pulse clock's rule), so a tell always leads to a spit and a spit always comes a whole tell
+  after its tell starts: a player coming back into its cone waits at least 0.8 s for the spit, where they once might
+  wait none.
 - **Encounters:** in Machines after the pulse drone; its show stages chips past it to hunt. Debug key `Shift+.`.
 - **The harness** (`tests/scavengerfight.test.js`, sector 6, 60 s a fight, six seeds, a chip falling every 5 s between
   the pilot and it, per fight):

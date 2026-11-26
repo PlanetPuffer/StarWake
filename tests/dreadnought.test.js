@@ -376,9 +376,9 @@ test("a salvo's missiles leave each hatch straight up its tube, the hatches popp
   const missiles = [];
   sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === boss.id) missiles.push(o); });
   assert.equal(missiles.length, 3);
-  missiles.forEach((o, g) => { // each left its own tube's mouth, a step's flight on
-    const mouth = gunPoint(boss, g, new Vector3());
-    assert.ok(o.pos.distanceTo(mouth) <= o.vel.length() * DT + 1e-6, `tube ${g}'s missile ${o.pos.distanceTo(mouth).toFixed(2)} from its mouth`);
+  missiles.forEach((o, g) => { // each left its own tube's mouth: a step's flight back, it is there
+    const mouth = gunPoint(boss, g, new Vector3()), off = o.pos.clone().addScaledVector(o.vel, -DT).distanceTo(mouth);
+    assert.ok(off < 0.1, `tube ${g}'s missile ${off.toFixed(3)} off its mouth`);
   });
   for (const o of missiles) assert.ok(o.vel.angleTo(tube) < 4 * DEG + 1.2 * DT + 1e-6, `${(o.vel.angleTo(tube) / DEG).toFixed(1)}° off its tube`);
   boss.ai.salvo = Infinity; // only this salvo

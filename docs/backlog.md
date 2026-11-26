@@ -455,6 +455,9 @@ it), and add new deferred findings here in the PR that defers them.
 - An elite-twist wave toughens every group in it (`planWaves` marks them all `elite`), so a pulse drone, like a
   creature, can come toughened but unkitted, and its Encounters entry says nothing of it. Either say so in the
   entry or keep non-kit roles out of the elite wave.
+- `tests/pulsedrone.test.js`'s determinism test (now a seeded sector-6 wave) flies only a drone with a ward: a draw
+  gone wrong in the lone drone's stand-off (`DRONE_STAND`) passes it. A seed whose drone outlives its ward would cover
+  it.
 
 ## Terrain overlays, PR B (overgrowth and ruins)
 

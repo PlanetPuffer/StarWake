@@ -116,8 +116,8 @@ export const ROLE_STATS = {
   // A scavenger: a small machine that hunts drops and small wreckage (see scavenger). Its intake (a small well at its
   // maw, see wells.js and the world's stepIntakes) nudges the player and drags into its maw what lies within its cone:
   // drops into its hoard, at most `hold`, and rocks and hulks no bigger than `most`, chewed up. Its shrapnel `spew`
-  // (see the world's spew) comes every SCAVENGER_SPEW, more for what it has chewed, its `tell` off (see spitTell). Its
-  // death spills its hoard.
+  // (see the world's spew) comes every SCAVENGER_SPEW, more for what it has chewed, warning `tell` seconds before (see
+  // spitTell). Its death spills its hoard.
   scavenger: {
     class: 'armoured', hull: 90, shield: 0, fireInterval: Infinity,
     well: Object.freeze({ strength: 6, core: 20, reach: 220, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (60 * Math.PI) / 180, drift: 60, bite: 8, most: 6, hold: 6 }),
@@ -1283,8 +1283,9 @@ export const spewCount = (spec, chewed) => spec.count + Math.min(spec.most, spec
 
 /**
  * How far a ship whose spit has a `tell` (a scavenger) is into it: from 0 at its spit clock's `tell` off to 1 as it
- * spits. The clock runs only while it sees the player in its spit's cone, so a tell held there means a spit is loaded
- * for the moment they come into it. 0 for a spit with no tell, and while it is stunned (it cannot spit).
+ * spits. Its clock runs only while it sees the player in its spit's cone and holds no lower than its tell otherwise
+ * (see scavenger), so a tell comes only before a spit it will send. 0 for a spit with no tell, and while it is
+ * stunned (it cannot spit).
  */
 export function spitTell(ship) {
   const tell = ROLE_STATS[ship.role]?.spew?.tell;
@@ -1671,12 +1672,16 @@ function preyOf(ship, sim) {
 /**
  * A scavenger flies for its prey (preyOf) nose first, slowing as it nears, and hangs over it until its intake has it
  * (see the world's stepIntakes); with none, it hangs SCAVENGER_STAND off the player, its nose on them. It spits its
- * role's spew (`act: 'spew'`) every SCAVENGER_SPEW of seeing the player within the spit's reach and cone off its maw.
+ * role's spew (`act: 'spew'`) every SCAVENGER_SPEW of seeing the player within the spit's reach and cone off its maw;
+ * out of them, its clock holds no lower than its spit's `tell`, so a spit always comes a whole tell after it shows.
  */
 function scavenger(ship, sim, dt) {
   const ai = ship.ai, stats = ROLE_STATS.scavenger, prey = preyOf(ship, sim);
   const c = prey ? closeOn(ship, sim, prey.pos, prey.vel, stats.flight, 0.5) : hangOff(ship, sim, SCAVENGER_STAND, stats.flight);
-  if (!visible(sim, ship) || !inFront(ship, target(sim).position, stats.spew)) return c;
+  if (!visible(sim, ship) || !inFront(ship, target(sim).position, stats.spew)) {
+    ai.spew = Math.max(ai.spew, stats.spew.tell); // its clock holds, no lower than its tell (see spitTell)
+    return c;
+  }
   ai.spew -= dt;
   if (ai.spew > 0) return c;
   ai.spew = SCAVENGER_SPEW;

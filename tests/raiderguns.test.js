@@ -182,9 +182,9 @@ test("a frigate's missiles leave each pod's mouth along the pod, the launch flas
   const missiles = [];
   sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === frigate.id) missiles.push(o); });
   assert.equal(missiles.length, 2);
-  missiles.forEach((o, g) => { // each left its own pod's mouth, a step's flight on
-    const mouth = gunPoint(frigate, g, new Vector3());
-    assert.ok(o.pos.distanceTo(mouth) <= o.vel.length() * DT + 1e-6, `pod ${g}'s missile ${o.pos.distanceTo(mouth).toFixed(2)} from its mouth`);
+  missiles.forEach((o, g) => { // each left its own pod's mouth: a step's flight back, it is there
+    const mouth = gunPoint(frigate, g, new Vector3()), off = o.pos.clone().addScaledVector(o.vel, -DT).distanceTo(mouth);
+    assert.ok(off < 0.1, `pod ${g}'s missile ${off.toFixed(3)} off its mouth`);
   });
   for (const o of missiles) assert.ok(o.vel.angleTo(pod) < 4 * DEG + 1.2 * DT + 1e-6, `${(o.vel.angleTo(pod) / DEG).toFixed(1)}° off its pod`);
 });

@@ -260,13 +260,17 @@ All notable changes to Starwake are recorded here. The format follows
   wreckage and sucks it into its glowing maw before you reach it, holding up to
   six drops, and swells a little as it fills. It spits what it has chewed back
   at you as a fan of bolts, more for what it took, when you are in front of its
-  nose. Kill it and everything it took spills out again, once, wherever it dies;
-  a scavenger left behind when you leave keeps what it took. Get to the drops
+  nose; its maw flares and its off-screen arrow warns for 0.8 s before each spit.
+  Kill it and everything it took spills out again, once, wherever it dies, even
+  into a busy field: what it holds keeps its room among the drops, so a new drop
+  finds no room a little sooner while it holds some. A scavenger left behind when
+  you leave keeps what it took. Get to the drops
   first or kill it near them, and keep out of its nose. It pays 220 points, with
   the combo. It has its own Encounters entry under **Machines**, a red radar
   dot, and **Shift+.** brings one in for testing.
 - **The Ironmaw's intake takes drops too.** A drop it sucks into its maw is
-  lost until it dies, then spills out again with the rest it took.
+  lost until it dies, then spills out again with the rest it took; it holds no
+  more than the field has room to give back.
 - **A new enemy: the pulse drone.** From sector 5 a small machine can escort a
   wave's slower ships (never its darts, strafers or shield drones, which outfly
   it), keeping between its ship and you. Its emitter glows before each pulse:
@@ -1642,13 +1646,6 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Fixed
 
-- **A scavenger warns before it spits.** Its maw flares through the last 0.8 s
-  before each spit and its off-screen arrow turns to danger, as other machines'
-  do in their tells. It spits when it did before.
-- **A scavenger (or the Ironmaw) always gives back all it took.** What it holds
-  keeps its room among the drops, so its death spills every drop it took even
-  in a busy fight; before, a spill into a full field of drops lost the rest. In
-  a field crowded with drops, a new drop now finds no room a little sooner.
 - **A barbshell rides its rock.** One clamped to a rock that the Maelstrom's
   collapse (or an intake) drags now moves with it, instead of floating where the
   rock was.
