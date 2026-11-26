@@ -13,8 +13,7 @@ import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
 import { createSim, ARRIVE_TIME, BOSS_DELAY, MAX_ENEMIES } from './sim/world.js';
-import { nextEnvironment, seedFor } from './gen/scene.js';
-import { BIOMES } from './gen/terrain.js';
+import { nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { armedLoadout, buy, choosePerk, chooseShip, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
@@ -569,12 +568,12 @@ function spawnBossAhead(role) {
 
 /**
  * Debug: down to this sector's surface leg, making it a planet sector, on its descent planet's biome; on a surface
- * already, the next biome. Marks the run assisted.
+ * already, the next biome (nextBiome: no city before CITY_FROM). Marks the run assisted.
  */
 function debugSurface() {
   if (!sim.player.alive) return;
   run.assisted = true;
-  const biome = sim.terrain ? BIOMES[(BIOMES.indexOf(sim.terrain.plan.biome) + 1) % BIOMES.length] : null;
+  const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
   run = foldLeg({ ...run, planet: true }, sim, 'surface');
   buildSector({ biome });
 }

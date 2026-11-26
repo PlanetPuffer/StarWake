@@ -16,7 +16,7 @@
 // the left edge.
 // A radar above the gauges shows what is round you, flat on your ship's plane (see radarmodel.js and radar.js).
 import * as THREE from 'three';
-import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs } from '../sim/ai.js';
+import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
 import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
@@ -34,12 +34,12 @@ import { createBlips, radarBlips } from './radarmodel.js';
 import { createRadar } from './radar.js';
 
 /**
- * An enemy whose edge arrow warns of danger: one charging, aiming, lunging, about to rake or pulse, coming with its saw,
- * or opening to fire.
+ * An enemy whose edge arrow warns of danger: one charging, aiming, lunging, about to rake, pulse or spit, coming with its
+ * saw, or opening to fire.
  */
 export function dangerous(e) {
   const { mode } = e.ai;
-  return e.role === 'rammer' || emitterTell(e) > 0 || sawRevs(e) || (e.role === 'sniper' && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
+  return e.role === 'rammer' || emitterTell(e) > 0 || spitTell(e) > 0 || sawRevs(e) || (e.role === 'sniper' && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && mode === 'charge') || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'barbshell' && mode === 'tell');
 }

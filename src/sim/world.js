@@ -314,7 +314,7 @@ const BOSS_BODY = 120;         // …and this far beyond a body's heat
 const BOSS_TRIES = 24;         // random directions tried when straight ahead is not clear
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
-const LANCE_STAGGER = 2;      // a shattered boss's shards first charge their lances this far apart from the break, the first this long after it
+const LANCE_STAGGER = 2;       // a shattered boss's shards first charge their lances this far apart from the break, the first this long after it
 const isCreature = (role) => ROLE_STATS[role].creature === true; // a creature palette, not a raider's; floats on a surface
 const LATCH_GAP = 1;           // a leech this close to the hull latches on
 export const LEECH_DRAIN = 10; // per second, a latched leech's drain on the shield…
@@ -2180,6 +2180,7 @@ export function createSim({
     f.velocity.set(0, 0, 0);
     f.throttle = 0;
     e.ai.perch = on;
+    e.ai.seat.subVectors(f.position, on.pos);
     return [e];
   }
 
@@ -2213,9 +2214,13 @@ export function createSim({
   /** The room under MAX_ENEMIES a group of `count` `role` takes: a needlefin group is a whole shoal. */
   const roomFor = (role, count) => (role === 'needlefin' ? SHOAL_SIZE / FINS_PER_SLOT : count);
 
-  /** Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES. */
+  /**
+   * Enemies that fly on their own: a boss's parts, ground targets and hostile satellites don't count toward MAX_ENEMIES.
+   * A boss split into shards has left `sim.enemies` (its shards are its parts) but still counts as the one flier it
+   * fuses back into.
+   */
   function freeEnemies() {
-    let n = 0;
+    let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
     let fins = 0;
     for (const e of sim.enemies) {
       if (e.mount || e.grounded || ROLE_STATS[e.role].moored === true) continue;
@@ -2686,13 +2691,18 @@ export function createSim({
     if (item) addPickup('consumable', _v.set(0, ship.radius, 0).add(ship.flight.position), vel, false, item);
   }
 
+  /** The drops held in hoards (see stepIntakes): each keeps its slot in the pickup pool until its hoard spills. */
+  const hoarded = () => sim.enemies.reduce((n, e) => n + (e.ai?.hoard?.length ?? 0), 0);
+
   /**
-   * A pickup of `kind` at `pos` moving at `vel`, if the pool has room (it, else null); `salvage` when a salvage field
-   * sent it; `item` the consumable's id when `kind` is 'consumable', else null.
+   * A pickup of `kind` at `pos` moving at `vel`, if the pool has room (it, else null): a slot free and not kept for a
+   * hoard, so the field's drops and the hoards' never outnumber the pool and every hoard's spill has room. `salvage`
+   * when a salvage field sent it; `item` the consumable's id when `kind` is 'consumable', else null.
    */
   function addPickup(kind, pos, vel, salvage, item = null) {
+    const free = sim.pickups.reduce((n, x) => n + (x.alive ? 0 : 1), 0);
+    if (free <= hoarded()) return null;
     const p = sim.pickups.find((x) => !x.alive);
-    if (!p) return null;
     Object.assign(p, { id: nextPickupId++, kind, item, life: DROP_LIFE, alive: true, salvage });
     p.pos.copy(pos);
     p.vel.copy(vel);
@@ -2702,21 +2712,21 @@ export function createSim({
 
   /**
    * `ship`'s hoard (the drops its intake took, see stepIntakes) spills where it died: each a drop again as it was (its
-   * kind, item and salvage flag) with a fresh life, if the pool has room, laid round its middle on a fixed spiral (no
-   * draw: what it took never shifts a stream) and drifting out from it at SPILL_KICK on top of DROP_CARRY of its
-   * velocity. The hoard empties as it spills, so nothing it took comes back twice.
+   * kind, item and salvage flag) with a fresh life, in the slots it kept in the pool (see addPickup), laid round its
+   * middle on a fixed spiral (no draw: what it took never shifts a stream) and drifting out from it at SPILL_KICK on
+   * top of DROP_CARRY of its velocity. The hoard empties as it spills (freeing its slots for its drops), so nothing it
+   * took comes back twice.
    */
   function spillHoard(ship) {
     const hoard = ship.ai?.hoard;
     if (!hoard?.length) return;
     const n = hoard.length, f = ship.flight;
-    hoard.forEach((h, k) => {
+    hoard.splice(0).forEach((h, k) => {
       const y = n > 1 ? 1 - (2 * k) / (n - 1) : 0, round = Math.sqrt(1 - y * y), a = k * GOLDEN_ANGLE;
       _w.set(round * Math.cos(a), y, round * Math.sin(a));
       _v.copy(_w).multiplyScalar(ship.radius).add(f.position);
       addPickup(h.kind, _v, _w.multiplyScalar(SPILL_KICK).addScaledVector(f.velocity, DROP_CARRY), h.salvage, h.item);
     });
-    hoard.length = 0;
   }
 
   /**
@@ -3232,8 +3242,8 @@ export function createSim({
 
   /**
    * `boss`'s `shards` have met: it fuses, back in the fight where they met (its position, see stepSplit), its hull
-   * fusedHull of theirs, no higher than the top of its phase; they are gone (unscored, unexploded), and it is whole
-   * for `rule.whole`.
+   * fusedHull of theirs, no higher than the top of its phase; they are gone (unscored, unexploded), dropped from its
+   * parts with those shot down meanwhile, and it is whole for `rule.whole`.
    */
   function fuseBoss(boss, rule, shards) {
     boss.dmg.hull = fusedHull(pooledHull(shards), rule, boss.dmg.hullMax, phaseOf(boss).at);
@@ -3241,6 +3251,8 @@ export function createSim({
       s.alive = false;
       emit({ type: 'despawn', id: s.id });
     }
+    const split = boss.split.shards, parts = boss.parts;
+    for (let i = parts.length - 1; i >= 0; i--) if (split.includes(parts[i])) parts.splice(i, 1);
     boss.split = null;
     boss.whole = rule.whole;
     sim.enemies.push(boss);
@@ -5657,6 +5669,7 @@ export function createSim({
     stepCollapses(dt);
     stepIntakes(dt);
     stepWrecks(dt);
+    for (const e of sim.enemies) if (e.alive && clamped(e)) e.flight.position.addVectors(e.ai.perch.pos, e.ai.seat); // a barbshell rides its perch where these moved it
     if (gridMoved) {
       rebuildObstacleGrid();
       gridMoved = false;

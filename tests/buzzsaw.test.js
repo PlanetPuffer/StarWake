@@ -345,7 +345,9 @@ test('the radar shows it as a dot in its amber; its edge arrow warns through its
   const e = sim.spawnEnemy('buzzsaw', new Vector3(0, 0, -300));
   const out = createBlips();
   const n = radarBlips(sim, { position: sim.player.flight.position, quaternion: sim.player.flight.quaternion }, [], out);
-  assert.ok(out.slice(0, n).find((b) => b.shape === 'dot' && b.color === e.palette.glow), 'a dot in its glow');
+  assert.ok(e.parts.some((p) => p.role === 'buzzblade' && sim.enemies.includes(p)), 'its saw rides it');
+  assert.equal(n, 1, 'one blip: its saw adds none');
+  assert.ok(out[0].shape === 'dot' && out[0].color === e.palette.glow, 'a dot in its glow');
   assert.equal(e.palette.glow, TYPE_COLORS.amber.hex);
   for (const mode of ['rev', 'dash', 'grind']) {
     e.ai.mode = mode;

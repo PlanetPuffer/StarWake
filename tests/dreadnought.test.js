@@ -370,14 +370,16 @@ test("a salvo's missiles leave each hatch straight up its tube, the hatches popp
   const launch = ofType(ev, 'missile')[0];
   assert.ok(launch, 'it never launched');
   assert.equal(boss.pivots[0].fired, sim.time, 'its hatches stamped');
-  assert.ok(boss.plan.pivots[0].kick < 0, 'the hatches pop out');
   assert.equal(launch.mouths.length, 3);
-  launch.mouths.forEach((m, g) => assert.ok(m.distanceTo(gunPoint(boss, g, new Vector3())) < 1e-9, `tube ${g}'s mouth`));
   const tube = barrel(boss, 0, new Vector3());
   assert.ok(tube.angleTo(new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion)) < 1e-9, 'its tubes stand up out of its back');
   const missiles = [];
   sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === boss.id) missiles.push(o); });
   assert.equal(missiles.length, 3);
+  missiles.forEach((o, g) => { // each left its own tube's mouth, a step's flight on
+    const mouth = gunPoint(boss, g, new Vector3());
+    assert.ok(o.pos.distanceTo(mouth) <= o.vel.length() * DT + 1e-6, `tube ${g}'s missile ${o.pos.distanceTo(mouth).toFixed(2)} from its mouth`);
+  });
   for (const o of missiles) assert.ok(o.vel.angleTo(tube) < 4 * DEG + 1.2 * DT + 1e-6, `${(o.vel.angleTo(tube) / DEG).toFixed(1)}° off its tube`);
   boss.ai.salvo = Infinity; // only this salvo
   const after = fly(sim, hold, 8, () => { boss.ai.beam.timer = 1e9; });

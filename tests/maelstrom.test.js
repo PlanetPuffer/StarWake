@@ -190,6 +190,34 @@ test('at its peak a bolt aimed straight at its core curves off it, and one led r
   assert.equal(hitsCore(led), true, 'led round the pull, it meets it');
 });
 
+test('at its peak a bolt aimed straight at a clamp curves off it, and one led round the pull meets it', () => {
+  const { sim, boss, clamps } = maelArena({ at: new Vector3() });
+  sim.step(DT, controls(sim));
+  boss.stun = 1e6; // it holds still, so its clamps do
+  const clamp = clamps[0], c = clamp.flight.position.clone();
+  const out = c.clone().sub(boss.flight.position).normalize(), side = new Vector3(0, 1, 0).cross(out).normalize();
+  const from = c.clone().addScaledVector(out.clone().add(side).normalize(), 450); // off to its side, across the pull
+  /** Whether a bolt from `from` aimed at `aim` hits the clamp. */
+  const hitsClamp = (aim) => {
+    boss.well.clock = HOLD_AT();
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    sim.projectiles.spawn({ pos: from.clone(), vel: aim.clone().sub(from).normalize().multiplyScalar(420), damage: 0, owner: 'player', life: 1.5, radius: 0.5 });
+    let hit = false;
+    for (let i = 0; i < 90; i++) {
+      sim.player.flight.position.set(0, 5000, 0);
+      sim.step(DT, controls(sim));
+      for (const ev of sim.drainEvents()) if (ev.type === 'hit' && ev.targetId === clamp.id) hit = true;
+    }
+    return hit;
+  };
+  assert.equal(hitsClamp(c), false, 'straight at it, it curves off');
+  boss.well.clock = HOLD_AT();
+  sim.step(DT, controls(sim));
+  const led = bentLead(sim.wells, { from, carry: new Vector3(), speed: 420, life: 1.5 }, clamp.flight.position, new Vector3(), new Vector3());
+  assert.equal(hitsClamp(led), true, 'led round the pull, it meets it');
+});
+
 test('inside its horizon the player burns, more the deeper they are, times the damage scale', () => {
   const burn = (share) => {
     const { sim, boss, out } = inWell(0, REST_AT);

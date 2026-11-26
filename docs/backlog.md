@@ -24,9 +24,6 @@ it), and add new deferred findings here in the PR that defers them.
   their ship moves, so a boss turning under them carries their barrels a little off their aim by the time they fire.
   It is well under a player's width at a boss's turn rates. Move them to `aiGuns` (ai.js), as the gunboat's domes are,
   and re-pin the traces that moves.
-- In `tests/raiderguns.test.js` and `tests/dreadnought.test.js` the `kick > 0` and `kick < 0` checks only read the plan's
-  constants, and the mouths-at-`gunPoint` check holds by construction. Drop them or check the drawn pose.
-- The fixed-mount check is written twice, in `tests/pivotplans.test.js` and inline in `tests/pivotview.test.js`.
 
 ## Gunboat cover (the belly dome)
 
@@ -35,8 +32,6 @@ it), and add new deferred findings here in the PR that defers them.
   the old 7.5 (the belt set-up is back to 7.5). Only domes near 6 / 5 close it, and those push far-off hits up further.
   Far off, it already lands 15 to 30% more than the old game and 15 to 50% more than before this change. The numbers
   are in the aimed guns spec's "Built: gunboat cover".
-- `tests/pivotplans.test.js`'s clearance tests check the barrels and lines of fire, not where each dome sits: moving the
-  belly dome 0.25 up into the hull passes them (the deck domes' test has the same gap). Pin each dome's seat.
 - The deck domes' lines of fire cross the deck when they elevate below about -3° (their floor is -20°), and the bridge
   up to 24° up, on both designs (measured on 40 plans). Bolts never hit their own ship, so it only shows. Raise the
   deck domes' floor to about -2°, now that the belly dome covers below, and hold fire while the bridge masks a dome;
@@ -308,12 +303,6 @@ it), and add new deferred findings here in the PR that defers them.
 - The dock's DOM tests (`tests/dockdom.test.js`, on `tests/domkit.js`) cover the Encounters tab only; the Shop's and
   Loadout's clicks, the tab bar's arrow keys and the variant arrows' keys are still checked in the browser only.
 
-## Backlog: world items (planets, routes, surfaces)
-
-- Found in passing: debug `L` to a city surface before CITY_FROM (sector 1, say) throws in `planShip`: no ground
-  role that early is a district target (`TARGETS` in gen/districts.js), so the target's role is `undefined`. Normal
-  play reaches no city that early; a city could skip a target it has no role for, or debug `L` skip the city.
-
 ## Hyperspace arrival
 
 - The weather gate (`weatherOn` skips an arriving ship) has no test: a fire or a spout under an arriving ship needs a
@@ -382,7 +371,6 @@ it), and add new deferred findings here in the PR that defers them.
   and free enemies still aim with the straight `leadTarget`, so near a well they miss more than the player does.
 - `createZoneView` (`src/render/zones.js`) draws at most 4 zones; a fifth is silently undrawn. Size it from the sim, or
   grow it as zones appear, once anything carries a zone beside a boss.
-- The spec says a bolt aimed straight at a clamp curves off it; the test pins only the core.
 - A stock boost lasts 2.5 s (boostMax 100 at drain 40) against a surge of 5 s (rise, hold, fall). Boosting gains on
   the peak pull, but a pilot who starts boosting at the tell runs dry before the fall: watch it on the bench.
 
@@ -390,7 +378,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The collapse drags and crushes only asteroids and drifting wreck hulks. Field hulks, props and site structures are
   static merged meshes and stay put inside the zone; dragging them needs per-object transforms in their views.
-- A barbshell perched on a rock the collapse drags stays where it was, floating off its rock.
 - A flung piece strikes only the player: it flies through wingmen and enemies. Enemy bolts (the maelstrom's own
   turrets included) wear held pieces as they wear rocks, but enemy blasts don't (only the player's do).
 - Only a flung piece is replaced (as the spec says): orbiting pieces the player shoots down never come back, so a
@@ -407,18 +394,10 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The Prism, PR 2 (shatter and fuse)
 
-- `freeEnemies` (world.js) counts `sim.enemies`, which a split boss has left, so a shatter frees a slot: a pack called
-  while it is split can fill it, and the fuse then puts the field one over `MAX_ENEMIES`. Count a split boss as one
-  flier there.
 - The shatter is reusable in data, but these hold only for a boss like the Prism (the spec's "Limits, as built"):
   its phase does not move on while split (a shard's hit asks no `updatePhase`); `rebuildSockets` still runs while
   split; guard parts broken off at the shatter tear its hull (`tearHull`); its wells and zones are off while split;
   a breach or stun on its ship waits for the fuse; `count` past `MOST_FREE_PARTS` outruns the HUD's free-part arrows.
-- Fused shards stay in `boss.parts`, dead: three more each cycle, which `fightkit`'s `tally.broken` counts. Drop
-  them at the fuse.
-- `ROLE_STATS.shard.hull` (170) is never read: a shard's hull is its share of its boss's.
-- `prismDesign`'s doc line (shipplan.js) runs to about 150 columns and repeats the hit shape that `crystal()`'s now
-  describes; `LANCE_STAGGER`'s comment (world.js) is a column off its neighbours'.
 
 ## Boss pay
 
@@ -433,8 +412,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The Ironmaw, PR 2 (the Thresher's front)
 
-- No test checks that a boss's free parts (the Ironmaw's launched machines) stay out of `MAX_ENEMIES`: a pack called
-  while they fly could count them. Add one beside the launch tests.
 - The banks band passes at 69% (9 of 13 shots with half the banks down) against at most 70%: one more shot a phase
   across the six seeds breaks it. Widen the band's margin, or slow the half-banked charge a little.
 - No pilot in the harness touches a saw, so the saws' contact is shown only by its tests. A pilot that strafes the
@@ -457,11 +434,6 @@ it), and add new deferred findings here in the PR that defers them.
   on the bench.
 - The space dust's shader skips `tonemapping_fragment` and `colorspace_fragment`, so it looks a little different at
   Low (drawn straight to the screen) than at High (through the OutputPass). The weather now includes both.
-- On a game build, cycling surfaces with the debug key L threw `Cannot read properties of undefined (reading
-  'length')` from `pick` inside `spawnGround` while building the sim, and the next biome never loaded. It is in the
-  sim, not the weather. Traced in Terrain overlays PR B: it is the city-before-CITY_FROM entry under "Backlog: world
-  items" above. Before sector 3 no district target role is unlocked, so `r.pick([])` in `planDistricts` gives
-  `undefined` and `planShip` throws.
 
 ## Terrain overlays, PR A (crater fields and river canyons)
 
@@ -483,8 +455,6 @@ it), and add new deferred findings here in the PR that defers them.
 - An elite-twist wave toughens every group in it (`planWaves` marks them all `elite`), so a pulse drone, like a
   creature, can come toughened but unkitted, and its Encounters entry says nothing of it. Either say so in the
   entry or keep non-kit roles out of the elite wave.
-- `tests/pulsedrone.test.js`'s determinism test compares two fresh runs of a drone that draws nothing from the RNG,
-  so it can barely fail. A test that flies it in a seeded sector wave would bite.
 
 ## Terrain overlays, PR B (overgrowth and ruins)
 
@@ -499,12 +469,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Small machines, PR 2 (the scavenger)
 
-- A dying scavenger's (or Ironmaw's) hoard spills through `addPickup`, which drops what doesn't fit in the pickup
-  pool (12). A full hoard of 6 dying in a busy fight can lose some of what it took, and the Ironmaw's hoard has no
-  `hold`, so it can take more than the pool can give back. Give the spill room (or raise the pool, or give the
-  Ironmaw a `hold`) if it shows in play.
-- The scavenger has no wind-up before a spit, so its off-screen arrow never warns. A short maw flare before the spit
-  would give it a tell for the arrow and the player.
 - The curve's 6 to 7 step is 7.94% with the scavenger, against the band's 8%. PR 3's buzzsaw needs its share from a
   row where it costs less, or the band rebased.
 
@@ -517,5 +481,3 @@ it), and add new deferred findings here in the PR that defers them.
 - A shield drone picking whom to shelter counts a host's parts as ships (`shelters` in ai.js does not skip
   `e.mount`), so a lone buzzsaw ranks like two ships, as a boss with its turrets always has. It only biases the
   choice; skip riding parts there if it shows.
-- The radar test checks the buzzsaw's dot but not that its saw adds none (the radar skips riding parts, as the
-  review checked).

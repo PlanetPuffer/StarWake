@@ -116,11 +116,12 @@ export const ROLE_STATS = {
   // A scavenger: a small machine that hunts drops and small wreckage (see scavenger). Its intake (a small well at its
   // maw, see wells.js and the world's stepIntakes) nudges the player and drags into its maw what lies within its cone:
   // drops into its hoard, at most `hold`, and rocks and hulks no bigger than `most`, chewed up. Its shrapnel `spew`
-  // (see the world's spew) comes every SCAVENGER_SPEW, more for what it has chewed. Its death spills its hoard.
+  // (see the world's spew) comes every SCAVENGER_SPEW, more for what it has chewed, its `tell` off (see spitTell). Its
+  // death spills its hoard.
   scavenger: {
     class: 'armoured', hull: 90, shield: 0, fireInterval: Infinity,
     well: Object.freeze({ strength: 6, core: 20, reach: 220, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (60 * Math.PI) / 180, drift: 60, bite: 8, most: 6, hold: 6 }),
-    spew: Object.freeze({ reach: 260, cone: (45 * Math.PI) / 180, count: 4, chew: 2, most: 8, fan: (6 * Math.PI) / 180, speed: 300, damage: 6, life: 1.2 }),
+    spew: Object.freeze({ reach: 260, cone: (45 * Math.PI) / 180, count: 4, chew: 2, most: 8, fan: (6 * Math.PI) / 180, speed: 300, damage: 6, life: 1.2, tell: 0.8 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 0, accel: 40, pitchRate: 1.5, yawRate: 1.4, rollRate: 2, alignRate: 2 }, // a cruising ship outflies it to a drop
   },
   // A saw ring (SAW_RING): the Ironmaw's, hurting 25 a touch at most once a second; in a host's phase with a `blade`
@@ -195,9 +196,9 @@ export const ROLE_STATS = {
     shatter: Object.freeze({ into: 'shard', count: 3, fuse: 24, whole: 12, regain: 0.05, meet: 1.4, spread: 0.45, kick: 30 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 0, accel: 8, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
   },
-  // A prism's shard: its hull is its boss's share as it breaks off (`hull` is its share of a prism at its third phase).
+  // A prism's shard: no hull of its own, as it takes its share of its boss's as it breaks off (see the world's shatterBoss).
   shard: {
-    class: 'structure', big: true, hull: 170, shield: 0, fireInterval: Infinity,
+    class: 'structure', big: true, shield: 0, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 },
   },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
@@ -1281,6 +1282,16 @@ export function pulseClock(ai, pulse, may, dt) {
 export const spewCount = (spec, chewed) => spec.count + Math.min(spec.most, spec.chew * chewed);
 
 /**
+ * How far a ship whose spit has a `tell` (a scavenger) is into it: from 0 at its spit clock's `tell` off to 1 as it
+ * spits. The clock runs only while it sees the player in its spit's cone, so a tell held there means a spit is loaded
+ * for the moment they come into it. 0 for a spit with no tell, and while it is stunned (it cannot spit).
+ */
+export function spitTell(ship) {
+  const tell = ROLE_STATS[ship.role]?.spew?.tell;
+  return tell && !(ship.stun > 0) ? Math.min(1, Math.max(0, 1 - ship.ai.spew / tell)) : 0;
+}
+
+/**
  * Crusher jaws' clock (`spec` a role's `jaws`; `ai.slam` the seconds until they are due, `ai.jaws` those left of a
  * tell), run a step, `every` seconds apart (Infinity: never): returns 'jaws' as a tell starts (due, `able` and a
  * player `near`), 'slam' as one ends (wherever the player went), else null. A tell its host stops being `able` to
@@ -2188,7 +2199,7 @@ function roleState(role, rng) {
   if (role === 'jelly') return { timer: rng.range(1.5, 3) };
   if (role === 'spore') return { life: SPORE_LIFE };
   if (role === 'mimic') return { mode: 'dormant', timer: MIMIC_SLEEP, axis: randomUnit(rng, new Vector3()) };
-  if (role === 'barbshell') return { mode: 'shut', timer: SHELL_EVERY, perch: null };
+  if (role === 'barbshell') return { mode: 'shut', timer: SHELL_EVERY, perch: null, seat: new Vector3() }; // `seat`: where it sits off its perch's centre
   if (role === 'veilwing') return { mode: 'glide', timer: VEIL_EVERY, shown: 0, side: rng.chance(0.5) ? 1 : -1, past: false, struck: false };
   return { charge: 0 };
 }

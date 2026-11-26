@@ -1642,6 +1642,20 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Fixed
 
+- **A scavenger warns before it spits.** Its maw flares through the last 0.8 s
+  before each spit and its off-screen arrow turns to danger, as other machines'
+  do in their tells. It spits when it did before.
+- **A scavenger (or the Ironmaw) always gives back all it took.** What it holds
+  keeps its room among the drops, so its death spills every drop it took even
+  in a busy fight; before, a spill into a full field of drops lost the rest. In
+  a field crowded with drops, a new drop now finds no room a little sooner.
+- **A barbshell rides its rock.** One clamped to a rock that the Maelstrom's
+  collapse (or an intake) drags now moves with it, instead of floating where the
+  rock was.
+- **A shattered Prism still counts toward the enemy limit,** so a pack called
+  while it is split can no longer put the field one over the limit when it fuses.
+- **Debug L no longer crashes cycling to a city before sector 5.** It skips the
+  city there, as no sector before 5 has one.
 - **A credit chip's note says what it paid.** With the Scrapper or Prospector perk
   a chip pays 15 or 40 credits, but its note always said +25.
 - **Effects in the Encounters tab's show are drawn at their true size.**

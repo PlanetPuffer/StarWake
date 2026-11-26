@@ -10,7 +10,7 @@ import { BOSS_PHASES, mawOf } from '../src/sim/boss.js';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf } from '../src/sim/flight.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { pivotPoint } from '../src/sim/pivots.js';
-import { POINTS } from '../src/sim/world.js';
+import { MAX_ENEMIES, POINTS } from '../src/sim/world.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
 const plans = [1, 2, 3, 4, 5].map((seed) => planShip(createRng(seed), 'ironmaw'));
@@ -224,6 +224,17 @@ test('it launches a machine LAUNCH_FIRST after it lands, then each phase\'s laun
   const more = ofType(steps(sim, 3 * BOSS_PHASES.ironmaw[2].launch, still(sim)), 'scramble');
   assert.equal(more.length, BOSS_PHASES.ironmaw[2].machines - 1, 'phase 3: its machines out');
   assert.deepEqual(machines.map((m) => m.mount.free), [true, true, false], 'the oldest riding first');
+});
+
+test('its machines flying free take no room under MAX_ENEMIES: the Ironmaw is the one flier among them', () => {
+  const { sim, boss, machines } = ironmawArena();
+  boss.ai.charge.timer = Infinity;
+  boss.ai.launch = Infinity;
+  for (const m of machines) assert.equal(sim.launchPart(boss), m);
+  assert.ok(machines.every((m) => m.alive && m.mount.free), 'all three out');
+  let spawned = 0;
+  while (sim.spawnEnemy('dart', new Vector3(0, 300 + spawned * 20, 0))) spawned++;
+  assert.equal(spawned, MAX_ENEMIES - 1);
 });
 
 test('a launched machine leaves along its socket\'s normal and flies itself off the hull; it stands off the player and pulses', () => {

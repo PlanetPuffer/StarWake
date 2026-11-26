@@ -2108,11 +2108,11 @@ function crystal(half, top, foot) {
 }
 
 /**
- * A prism: a tall hexagonal crystal standing upright (see crystal), and a belt of crystal spurs: at the six edges below its middle (spurred), or a
- * crown of three round its top point over its back facets (crowned). Its emitter (its lance's) is on its front facet, on its upright axis.
- * Its mounts are three mirror plates, one at the middle of each front facet (-Z, and 60° to either side), facing out
- * and turned (`spin`) so each stands up the column, sized (`size`) to cover PRISM_MIRROR of the facet's width. Its hit shape:
- * its column as three boxes turned 0° and 60° either way (their union is the hexagon), and its points as stacked boxes.
+ * A prism: a tall hexagonal crystal standing upright (see crystal, which gives its hit shape), and a belt of crystal
+ * spurs: at the six edges below its middle (spurred), or a crown of three round its top point over its back facets
+ * (crowned). Its emitter (its lance's) is on its front facet, on its upright axis. Its mounts are three mirror plates,
+ * one at the middle of each front facet (-Z, and 60° to either side), facing out and turned (`spin`) so each stands
+ * up the column, sized (`size`) to cover PRISM_MIRROR of the facet's width.
  */
 function prismDesign(r) {
   const crowned = r.chance(0.5);

@@ -288,15 +288,19 @@ Built as designed above, with these changes and facts:
 - **The return** (`spillHoard`): in `destroy`, whoever destroyed it, the hoard goes back out through `addPickup` on a
   fixed golden-angle spiral at the ship's radius (no RNG, so nothing else's draws move), kicked out at 6 plus a share
   of its velocity, each with a fresh `DROP_LIFE`; then the hoard is emptied. A despawn (`raze`, a skipped boss) empties
-  the hoard first and returns nothing. *(My call)* The spill takes the same room rule as any drop: with the pickup pool
-  full (12), the rest are lost.
+  the hoard first and returns nothing. *(My call)* What a hoard holds keeps its slot in the pickup pool (12): a new drop
+  needs a slot that is free and not kept for a hoard, so the field's drops and the hoards' never outnumber the pool,
+  every spill has room, and a hoard with no `hold` (the Ironmaw's) takes no more than the pool can give back.
+  *(Backlog cleanup: first built under any drop's room rule, which lost a spill into a full pool.)*
 - **Hunting:** it flies to the nearest live drop (while its hoard has room) or hulk no bigger than its `most`, within
   600; with none, it holds 250 off the player. It spits only when it sees the player in its spit's reach and cone, its
   clock (`ai.spew`, 4 s) running only then.
 - **Its wave share is 0.04 from minelayers and frigates** (sector 6's row). The curve's 6 to 7 step is now **7.94%**
   (from about 7.2%), inside the 8% band but close: PR 3's share must come from a row where it costs less.
 - **Look:** a grille or a scoop on a squat hull, the maw a heated disc; it swells up to 15% with its hoard and its maw
-  glows hotter for what it has chewed (`hoardSwell`, `mawHeat`). No HUD tell: it has no wind-up.
+  glows hotter for what it has chewed (`hoardSwell`, `mawHeat`). *(Backlog cleanup: first built with no wind-up, so
+  its edge arrow never warned.)* Its spit has a tell: `spew.tell` (0.8 s), the last of its spit clock, in which its maw
+  flares (`mawHeat`) and its edge arrow warns (`spitTell`). The clock is unchanged, so it spits when it did.
 - **Encounters:** in Machines after the pulse drone; its show stages chips past it to hunt. Debug key `Shift+.`.
 - **The harness** (`tests/scavengerfight.test.js`, sector 6, 60 s a fight, six seeds, a chip falling every 5 s between
   the pilot and it, per fight):
