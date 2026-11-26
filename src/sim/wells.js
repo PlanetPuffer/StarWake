@@ -2,13 +2,17 @@
 // spec. The pull is the spec's `strength` (u/s²) anywhere within `core` of its centre, falling evenly to nothing at
 // `reach`; a `swirl` share of it runs round the carrier's up axis on top (by the right hand), so it whirls as it pulls.
 // Unguided shots feel it `bend` times as hard as ships (0: shots fly straight). Its centre is `at` in the carrier's own
-// frame. A `pulse` (null: steady, at full strength) rests at `rest` of its strength, then each `period` rises to all
-// of it over `rise` (the tell), holds it for `hold` and falls back over `fall`; a carrier with phases may give each its
-// own period, which only ever lengthens or shortens a rest (a surge under way runs its course, and one never starts
-// part way up). The world places each well on its carrier, runs its pulse and pulls by it (see world.js stepWells).
+// frame, or the name of a point on its plan (an intake's `'maw'`). A `pulse` (null: steady, at full strength) rests at
+// `rest` of its strength, then each `period` rises to all of it over `rise` (the tell), holds it for `hold` and falls
+// back over `fall`; a carrier with phases may give each its own period, which only ever lengthens or shortens a rest (a
+// surge under way runs its course, and one never starts part way up). A suction intake is a well with three more
+// fields: a `cone` (radians off its carrier's nose, -Z) it pulls within, nothing pulling outside it (left out: all
+// round); a `drift` (u/s) it drags rocks and wreck hulks in at, at its full strength (as its pull falls off, so does
+// its drag; left out: none); and a `bite`, how near its centre what it drags in is chewed up (see world.js
+// stepIntakes). The world places each well on its carrier, runs its pulse and pulls by it (see world.js stepWells).
 import { Vector3 } from 'three';
 import { hullPoint } from './boss.js';
-import { upOf } from './flight.js';
+import { forwardOf, upOf } from './flight.js';
 import { leadTarget } from './ai.js';
 
 export const LEAD_STEP = 1 / 60; // bentLead flies a shot in steps this long (the world's)…
@@ -33,11 +37,16 @@ const smooth = (t) => t * t * (3 - 2 * t);
 const surgeOf = (pulse) => pulse.rise + pulse.hold + pulse.fall;
 
 /**
- * A well's state from its spec: where it is (see placeWell), and its pulse's level and `clock`, the seconds since its
- * last rise began. It starts at the start of a rest, so its first surge comes a rest after it does.
+ * A well's state from its spec, carried by a ship of plan `plan`: its centre in the carrier's frame (`at`: its spec's,
+ * or the plan's point its spec names), where it is (see placeWell), and its pulse's level and `clock`, the seconds
+ * since its last rise began. It starts at the start of a rest, so its first surge comes a rest after it does.
  */
-export function createWell(spec) {
-  return { spec, clock: spec.pulse ? surgeOf(spec.pulse) : 0, level: spec.pulse ? spec.pulse.rest : 1, center: new Vector3(), axis: new Vector3(0, 1, 0), carrier: null };
+export function createWell(spec, plan = null) {
+  const at = typeof spec.at === 'string' ? plan[spec.at] : spec.at;
+  return {
+    spec, at, clock: spec.pulse ? surgeOf(spec.pulse) : 0, level: spec.pulse ? spec.pulse.rest : 1,
+    center: new Vector3(), axis: new Vector3(0, 1, 0), front: new Vector3(0, 0, -1), carrier: null,
+  };
 }
 
 /** The share (rest to 1) of its strength a pulse pulls `clock` seconds after its rise began: up, held, down, rested. */
@@ -72,24 +81,38 @@ export function stepWell(well, dt, period = well.spec.pulse?.period) {
   return rises;
 }
 
-/** Put a well on its carrier: its centre the carrier's point `at`, its axis the carrier's up. */
+/** Put a well on its carrier: its centre the carrier's point `at`, its axis the carrier's up, its front its nose. */
 export function placeWell(well, ship) {
-  hullPoint(ship, _one.fromArray(well.spec.at), well.center);
+  hullPoint(ship, _one.fromArray(well.at), well.center);
   upOf(ship.flight.quaternion, well.axis);
+  forwardOf(ship.flight.quaternion, well.front);
   well.carrier = ship;
 }
 
-/** The well's pull at `pos` (u/s², times `scale`), into `out`: inward by its shape and level, its swirl round its axis. */
+/**
+ * The well's pull at `pos` (u/s², times `scale`), into `out`: inward by its shape and level, its swirl round its axis;
+ * none outside its cone, if it has one.
+ */
 export function wellPull(well, pos, out, scale = 1) {
-  const { strength, core, reach, swirl } = well.spec;
+  const { strength, core, reach, swirl, cone } = well.spec;
   _in.copy(well.center).sub(pos);
   const d = _in.length();
   if (d < 1e-6 || d >= reach) return out.set(0, 0, 0);
+  if (cone !== undefined && -_in.dot(well.front) < d * Math.cos(cone)) return out.set(0, 0, 0); // behind its mouth
   const a = strength * well.level * scale * (d <= core ? 1 : (reach - d) / (reach - core));
   _in.divideScalar(d);
   out.copy(_in).multiplyScalar(a);
   if (swirl) out.addScaledVector(_round.crossVectors(_in, well.axis), a * swirl);
   return out;
+}
+
+/**
+ * How fast an intake (a well with a `drift`) drags a rock or a hulk at `pos` toward its centre (u/s): its drift, as
+ * much of it as the share of its strength it pulls with there (none outside its cone or reach, or with no drift).
+ */
+export function wellDrag(well, pos) {
+  const { drift = 0, strength } = well.spec;
+  return drift ? (drift * wellPull(well, pos, _g).length()) / strength : 0;
 }
 
 /**

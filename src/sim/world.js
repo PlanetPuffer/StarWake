@@ -19,7 +19,7 @@ import { GUARD_FROM, LAYOUTS, PAD_RADIUS, PAD_RIM, STRUCTURES, planSites, struct
 import { planDistricts } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { gravityAt } from './gravity.js';
-import { bentLead, createWell, placeWell, pullOfWells, stepWell } from './wells.js';
+import { bentLead, createWell, placeWell, pullOfWells, stepWell, wellDrag } from './wells.js';
 import { createZone, placeZone, zonesDps } from './zones.js';
 import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.js';
 import { stepCollapse } from './collapse.js';
@@ -73,7 +73,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
-  'railCharge', 'railLock', 'gearJam', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
+  'railCharge', 'railLock', 'gearJam', 'chew', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -2035,7 +2035,7 @@ export function createSim({
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
     enemy.hidden = stats.disguised === true || stats.veiled === true; // a hidden enemy is never targeted or marked until it shows itself
-    if (stats.well) enemy.well = createWell(stats.well); // a gravity well it carries (see wells.js)
+    if (stats.well) enemy.well = createWell(stats.well, shipPlan); // a gravity well it carries (see wells.js)
     if (stats.zone) enemy.zone = createZone(stats.zone, enemy); // a danger zone it carries (see zones.js)
     if (stats.disguised) enemy.flight.throttle = 0;
     sim.enemies.push(enemy);
@@ -4240,6 +4240,31 @@ export function createSim({
     }
   }
 
+  /**
+   * Each intake (a well with a `drift`, see wells.js) drags the field's rocks and wreck hulks in toward its centre, each
+   * by its drag there (never past the centre), and chews up what comes within its `bite`: a rock crumbles whole
+   * (unscored), a hulk is crushed, and each counts toward its carrier's next spit (`ai.chewed`, see the world's spew).
+   */
+  function stepIntakes(dt) {
+    for (const w of sim.wells) {
+      const { drift, bite } = w.spec;
+      if (!drift) continue;
+      for (const o of [...asteroids.filter((a) => a.alive), ...wreckHulks]) {
+        const v = wellDrag(w, o.pos);
+        if (v <= 0) continue;
+        _w.copy(w.center).sub(o.pos);
+        const d = _w.length();
+        o.pos.addScaledVector(_w, Math.min(d, v * dt) / d);
+        gridMoved = true;
+        if (o.pos.distanceTo(w.center) > bite) continue;
+        if (wreckHulks.includes(o)) crushHulk(o);
+        else shatter(o, false, false);
+        w.carrier.ai.chewed = (w.carrier.ai.chewed ?? 0) + 1;
+        emit({ type: 'chew', id: w.carrier.id, pos: o.pos.clone(), radius: o.radius });
+      }
+    }
+  }
+
   /** A wreck hulk crushed: gone at once. */
   function crushHulk(h) {
     h.alive = false;
@@ -5537,6 +5562,7 @@ export function createSim({
 
     stepDebrisField(dt); // these move rocks, hulks and debris before the shots move, so they meet them where they are now
     stepCollapses(dt);
+    stepIntakes(dt);
     stepWrecks(dt);
     if (gridMoved) {
       rebuildObstacleGrid();
