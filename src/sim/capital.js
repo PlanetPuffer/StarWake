@@ -16,7 +16,7 @@ import { capitalPaint } from '../gen/capitalplan.js';
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
 export const CAPITAL_TURN = (1.5 * Math.PI) / 180;        // rad/s: a half-turn takes two minutes
 export const CAPITAL_ARRIVAL = 2.5;                          // seconds it takes to jump in
-export const CAPITAL_TURN_BACK = 500;                        // past the arena's edge less this, it turns for the centre
+export const CAPITAL_TURN_BACK = 700;                        // past the arena's edge less this, it turns for the centre: its whole hull keeps a 1,600 arena
 export const CAPITAL_GRIND = 0.25; // seconds between its breaking the rocks it meets: it crawls a step's 0.1, and a sweep of its bulk costs
 
 const AVOID_MOST = 12; // the most points along a ship's path ahead it feels the hull at

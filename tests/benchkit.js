@@ -44,15 +44,15 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
   return sim;
 }
 
-/** A Meridian carrier warped in broadside 150 ahead of the player, so the fight goes on round and along its hull. */
+/** A Meridian carrier warped in broadside 250 ahead of the player (50 clear of its rings), so the fight goes on round and along its hull. */
 const warpBroadside = (sim) => {
-  const { position, quaternion } = broadside(sim.player.flight, 150);
+  const { position, quaternion } = broadside(sim.player.flight, 250);
   sim.warpCapital(position, quaternion);
 };
 
 /**
  * A sector with a capital ship in it, as PR 1 can stage one (no raid sector yet): belt sector BENCH_SECTOR of `seed`,
- * its waves coming as the director sends them, a Meridian carrier broadside 150 ahead of the player (unless `capital`
+ * its waves coming as the director sends them, a Meridian carrier broadside 250 ahead of the player (unless `capital`
  * is false: the same sector without it), the player fighting the waves round and along its hull.
  */
 export function capitalSector({ seed = 7, capital = true } = {}) {
