@@ -45,7 +45,7 @@ export const BOSS_PHASES = Object.freeze({
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),
     Object.freeze({ at: 0.6, cooldown: 5.5, spores: 0, spit: 5, coil: false, fire: 1, range: 200 }),
-    Object.freeze({ at: 0.3, cooldown: 6, spores: 3, spit: 4, coil: true, fire: 1, range: 70 }),
+    Object.freeze({ at: 0.3, cooldown: 6, spores: 3, spit: 4, coil: true, fire: 1, range: 75 }),
   ]),
   ringfort: Object.freeze([
     Object.freeze({ at: 1, spin: (10 * Math.PI) / 180, sow: Infinity, fire: 1, range: 500 }),

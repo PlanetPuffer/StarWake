@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import {
-  ARRIVE_TIME, BODY_DAMAGE, BODY_REST, BODY_SHOVE, BOSS_DELAY, BREATHER, CLOUD_DPS, GLOB_DAMAGE, GLOB_FAN, GLOB_SPEED, GLOB_SPREAD, MAX_GLOBS, createSim,
+  ARRIVE_TIME, BODY_DAMAGE, JAWS_GAP, BODY_REST, BODY_SHOVE, BOSS_DELAY, BREATHER, CLOUD_DPS, GLOB_DAMAGE, GLOB_FAN, GLOB_SPEED, GLOB_SPREAD, MAX_GLOBS, createSim,
 } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEAR, SPACING, along, createTrail, follow, phaseOf } from '../src/sim/boss.js';
-import { COIL_TURN, ROLE_STATS, SPIT_REACH, flightOf, leadCurve, leadTarget } from '../src/sim/ai.js';
+import { COIL_TURN, ROLE_STATS, WEAVE_WIDTH, SPIT_REACH, flightOf, leadCurve, leadTarget } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
-import { CLOUD_STEP } from '../src/sim/cloud.js';
+import { CLOUD_STEP, WAKE_PUFF } from '../src/sim/cloud.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls, landed } from './simkit.js';
 import { pilot } from './bosskit.js';
@@ -40,6 +40,88 @@ test('a body segment can be planned at a given radius', () => {
   const p = planShip(createRng(4), 'coil', 7.25);
   assert.equal(p.radius, 7.25);
   assert.ok(Math.max(...p.parts.map((x) => Math.hypot(...x.pos) + Math.max(...x.size) / 2)) <= 7.25 + 1e-9);
+});
+
+/** Its drawn reach: the farthest any part's bounding sphere comes from its centre. */
+const reachOf = (p) => Math.max(...p.parts.map((x) => Math.hypot(...x.pos) + Math.max(...x.size) / 2));
+const kinds = (p, kind) => p.parts.filter((x) => x.kind === kind).reduce((n, x) => n + (x.mirror ? 2 : 1), 0);
+
+test('a leviathan stands half again its first size: its head 13.5–15, its segments still 0.6 to 0.3 of it, its nodes 2.7–3.3', () => {
+  assert.deepEqual([ROLE_RADIUS.leviathan, ROLE_RADIUS.coil, ROLE_RADIUS.node], [[13.5, 15], [4, 9], [2.7, 3.3]]);
+  for (const seed of [1, 5, 9]) {
+    const { boss } = lairArena({ seed });
+    assert.ok(boss.radius >= 13.5 && boss.radius <= 15, `seed ${seed}: a head of ${boss.radius}`);
+    const coils = boss.parts.filter((p) => p.role === 'coil'), nodes = boss.parts.filter((p) => p.role === 'node');
+    assert.ok(Math.abs(coils[0].radius - 0.6 * boss.radius) < 1e-9 && Math.abs(coils[11].radius - 0.3 * boss.radius) < 1e-9);
+    for (const n of nodes) assert.ok(n.radius >= 2.7 && n.radius <= 3.3, `seed ${seed}: a node of ${n.radius}`);
+  }
+});
+
+test("its fixed distances grew with it: the weave swings 90, the coil rings it 75 out (its head's gap kept), its bite reaches 4.5 past both", () => {
+  assert.equal(WEAVE_WIDTH, 90);
+  assert.equal(BOSS_PHASES.leviathan[2].range, 75);
+  assert.deepEqual(BOSS_PHASES.leviathan.map((p) => p.range).slice(0, 2), [220, 200], "the weave's ranges keep their gap");
+  assert.equal(JAWS_GAP, 4.5);
+});
+
+test("a leviathan's head has real anatomy: brows over its eyes, teeth in both jaws, plated jaws, scutes, a ridge, and its own neck", () => {
+  const designs = new Set();
+  for (let seed = 0; seed < 30; seed++) {
+    const p = planShip(createRng(seed), 'leviathan'), at = `seed ${seed} (${p.design})`;
+    designs.add(p.design);
+    assert.ok(p.parts.length >= 24, `${at}: ${p.parts.length} parts (8 before its detail)`);
+    assert.ok(reachOf(p) <= p.radius + 1e-9, `${at}: drawn inside its radius`);
+    const hull = p.parts.find((x) => x.kind === 'hull');
+    const was = p.design === 'serpent' ? 2.6 / (Math.hypot(0.25, 1.6) + 0.7) : 2.2 / (Math.hypot(0.2, 1.4) + 0.6); // its hull over its upper jaw's reach
+    assert.ok(Math.abs(hull.size[2] / p.radius - was) < 1e-9, `${at}: its skull fills its radius as before (no detail past its jaws)`);
+    assert.ok(kinds(p, 'brow') >= 2 && kinds(p, 'tooth') >= 16 && kinds(p, 'jawplate') >= 4, `${at}: brows, teeth, jaw plates`);
+    assert.ok(kinds(p, 'scute') >= 6 && kinds(p, 'ridge') >= 2, `${at}: scutes and a ridge`);
+    if (p.design === 'serpent') assert.ok(kinds(p, 'frill') >= 4 && kinds(p, 'gill') >= 6, `${at}: fins swept back from its neck, gill slits`);
+    else assert.ok(kinds(p, 'frillspine') >= 12 && kinds(p, 'barbel') >= 4, `${at}: a fan of spines round its frill, barbels at its jaws`);
+  }
+  assert.deepEqual([...designs].sort(), ['eel', 'serpent']);
+});
+
+test("a body segment is armoured in scutes down its flanks, lit along its belly, and keeps its back clear for a node", () => {
+  const designs = new Set();
+  for (let seed = 0; seed < 30; seed++) {
+    const p = planShip(createRng(seed), 'coil', 6), at = `seed ${seed} (${p.design})`;
+    designs.add(p.design);
+    assert.ok(p.parts.length >= 12, `${at}: ${p.parts.length} parts (4 before its detail)`);
+    assert.ok(kinds(p, 'scute') >= 12, `${at}: scutes down both flanks`);
+    assert.ok(p.parts.filter((x) => x.kind === 'core' && x.pos[1] < 0).length >= 3, `${at}: lights along its belly`);
+    for (const x of p.parts) {
+      if (x.kind === 'hull' || x.kind === 'band') continue; // its skin, and a banded one's ring round it
+      const [px, py, pz] = x.pos, off = Math.acos(Math.max(-1, Math.min(1, py / Math.hypot(px, py, pz))));
+      assert.ok(off > (55 * Math.PI) / 180, `${at}: its ${x.kind} stands on its back, under a node`);
+    }
+  }
+  assert.deepEqual([...designs].sort(), ['banded', 'ridged']);
+});
+
+test('a node is detailed: a bulb in petals of flesh, veined, on a root; or a cluster of lights on a mound', () => {
+  const designs = new Set();
+  for (let seed = 0; seed < 30; seed++) {
+    const p = planShip(createRng(seed), 'node'), at = `seed ${seed} (${p.design})`;
+    designs.add(p.design);
+    assert.ok(p.parts.length >= (p.design === 'bulb' ? 6 : 8), `${at}: ${p.parts.length} parts (${p.design === 'bulb' ? 2 : 4} before)`);
+    assert.equal(kinds(p, 'root'), 1, `${at}: on a root`);
+    if (p.design === 'bulb') assert.ok(kinds(p, 'petal') >= 6 && kinds(p, 'vein') >= 6, `${at}: petals and veins`);
+    else assert.ok(p.parts.filter((x) => x.kind === 'core').length >= 6, `${at}: its lights`);
+  }
+  assert.deepEqual([...designs].sort(), ['bulb', 'cluster']);
+});
+
+test("a leviathan's detail draws nothing from its plan's stream: each look keeps its design, and the draw after it", () => {
+  const before = { // at origin/main a194e1a: [design, the next draw]
+    leviathan: [['serpent', 0.146202147938], ['serpent', 0.981050967472], ['serpent', 0.537955157459], ['serpent', 0.07492800965], ['serpent', 0.081841019914], ['eel', 0.623178822221], ['serpent', 0.202162700938], ['serpent', 0.699028705712]],
+    coil: [['ridged', 0.223272027448], ['ridged', 0.52744703996], ['ridged', 0.285296055255], ['ridged', 0.456192192622], ['ridged', 0.221667900914], ['banded', 0.219763010275], ['ridged', 0.663171421504], ['ridged', 0.976907632779]],
+    node: [['bulb', 0.146202147938], ['bulb', 0.981050967472], ['bulb', 0.537955157459], ['bulb', 0.07492800965], ['bulb', 0.081841019914], ['cluster', 0.623178822221], ['bulb', 0.202162700938], ['bulb', 0.699028705712]],
+  };
+  for (const role of ['leviathan', 'coil', 'node']) for (let seed = 0; seed < 8; seed++) {
+    const r = createRng(seed), p = planShip(r, role, role === 'coil' ? 6 : null);
+    assert.deepEqual([p.design, +r.next().toFixed(12)], before[role][seed], `${role} seed ${seed}`);
+  }
 });
 
 // ---------- the trail ----------
@@ -325,7 +407,7 @@ test('a charge that never reaches the player runs out after 6 s', () => {
   assert.ok(Math.abs((end - start) * DT - 6) < 0.05, `charged for ${((end - start) * DT).toFixed(2)} s`);
 });
 
-test("the cooldown after a charge shortens by phase, 7 s then 5.5 s, and is its coil's 6 s in the last; the range it flies at closes in, to its coil's 70", () => {
+test("the cooldown after a charge shortens by phase, 7 s then 5.5 s, and is its coil's 6 s in the last; the range it flies at closes in, to its coil's 75", () => {
   const { sim, boss } = lairArena();
   sim.invincible = true;
   const seen = [1, 2, 3].map((phase) => {
@@ -337,7 +419,7 @@ test("the cooldown after a charge shortens by phase, 7 s then 5.5 s, and is its 
     assert.equal(boss.ai.mode, phase === 3 ? 'coil' : 'weave');
     return [Math.round((boss.ai.timer + DT) * 100) / 100, phaseOf(boss).range];
   });
-  assert.deepEqual(seen, [[7, 220], [5.5, 200], [6, 70]]);
+  assert.deepEqual(seen, [[7, 220], [5.5, 200], [6, 75]]);
 });
 
 test('in phase 3 its charge sheds three spores from its tail', () => {
@@ -506,7 +588,8 @@ test('its globs and its cloud go with it', () => {
 
 // ---------- the cloud ----------
 
-test('its head leaves a cloud along its path: a puff every 20 of its travel, the newest close behind it', () => {
+test('its head leaves a cloud along its path: a puff every 30 of its travel, 13.5 across its radius, the newest close behind it', () => {
+  assert.deepEqual([CLOUD_STEP, WAKE_PUFF], [30, 13.5]);
   const { sim, boss } = lairArena();
   sim.invincible = true;
   boss.ai.timer = boss.ai.spit = Infinity;
@@ -523,13 +606,14 @@ test('its head leaves a cloud along its path: a puff every 20 of its travel, the
   assert.ok(Math.abs(puffs.length - flown / CLOUD_STEP) <= 1, `${puffs.length} puffs over ${flown.toFixed(0)}`);
   const newest = puffs.reduce((a, b) => (b.age < a.age ? b : a));
   assert.ok(newest.pos.distanceTo(boss.flight.position) <= CLOUD_STEP + 1e-6, 'close behind its head');
+  assert.ok(puffs.every((p) => p.radius === WAKE_PUFF), 'each its size');
 });
 
 test('a player in the cloud takes 12 a second (times the damage scale) as acid, once a step however many puffs overlap', () => {
   const { sim, boss } = lairArena();
   boss.ai.timer = boss.ai.spit = Infinity;
   const p = sim.player;
-  for (let k = 0; k < 3; k++) sim.cloud.lay(p.flight.position.clone().add(new Vector3(k, 0, 0)));
+  for (let k = 0; k < 3; k++) sim.cloud.lay(p.flight.position.clone().add(new Vector3(k, 0, 0)), WAKE_PUFF);
   const hull = p.dmg.hull;
   sim.step(DT, controls(sim));
   const ev = sim.drainEvents();
@@ -572,7 +656,7 @@ test("in its last phase it coils: it boosts round the player at its phase's rang
   assert.ok(charged > 0 && Math.abs((charged + 1) * DT - phaseOf(boss).cooldown) < 0.05, `charged at ${((charged + 1) * DT).toFixed(2)} s`);
   const last = (xs) => xs.slice(-Math.round(2 / DT));
   const range = phaseOf(boss).range;
-  for (const d of last(out)) assert.ok(Math.abs(d - range) < 20, `its last 2 s's ring ${d.toFixed(0)} from them (its range ${range})`); // its path trails its nose: about 85
+  for (const d of last(out)) assert.ok(Math.abs(d - range) < 20, `its last 2 s's ring ${d.toFixed(0)} from them (its range ${range})`); // its path trails its nose: about 90
   for (const v of last(speed)) assert.ok(Math.abs(v - ROLE_STATS.leviathan.flight.boostSpeed) < 1, `boosting (${v.toFixed(0)})`);
   assert.ok(swept > 2 * Math.PI, `round them ${(swept / (2 * Math.PI)).toFixed(1)} times`);
 });
