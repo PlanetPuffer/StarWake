@@ -558,3 +558,9 @@ it), and add new deferred findings here in the PR that defers them.
   sim/show.js). Stage a creature on alien ground if the look matters there.
 - The "Alien worlds" wording in encounterfacts.js's places for a replacement creature names the alien world by hand.
   A second biome with ground creatures (GROUND_CREATURES) needs a name per biome there.
+- Owner to look at the alien world on the bench build and check its frame rate. Steps:
+  1. Launch a run and press `L` to drop to the sector's planet surface.
+  2. Press `L` again until the banner reads "ALIEN SURFACE". The cycle goes rocky → ice → desert → lava → ocean → (city, from sector 5) → alien, so it takes at most six more presses (seven from sector 5).
+  3. Press `P` for the frame probe under the FPS. Compare it with a rocky surface (the next `L`) at the default quality (High).
+
+  The browser check in the PR could not be done because the Browser pane was hidden.

@@ -217,4 +217,6 @@ Semver: minor each.
   defence) and shield generators still stand as they would: only the two §6 names are replaced.
 - *(Left out)* **The Bloom pilot's descent** (home ground, friendly defences, a human landing force) is not built:
   it waits for the playable Bloom.
-- *(Measured)* Frame rate on a surface at default quality: see the PR.
+- *(Not done)* **The browser check and the frame rate.** Neither the look in a browser nor the before/after frame
+  rate on a surface at default quality could be measured: the Browser pane was hidden, so the page was throttled and
+  drew no frames. The owner checks both on the bench build (see docs/backlog.md).
