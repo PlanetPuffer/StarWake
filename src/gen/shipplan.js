@@ -1950,6 +1950,9 @@ function ironmawDesign(r) {
     part('furnace', 'box', [2.4, 0.06, 7], [0, -top - 0.56, 2.5], { material: 'heat' }), // the belly's glow along the keel
   ];
   if (crusher) parts.push(part('brow', 'chamfer', [8.6, 0.8, 1.6], [0, 2.5, front + 0.9], { material: 'dark' }));
+  const grate = crusher ? 3.4 : 2.8; // dark bars across the maw, its furnace glowing between them
+  parts.push(part('grate', 'box', [0.35, grate, 0.2], [0, 0.1, front - 0.1], { material: 'dark' }));
+  for (const x of [1.1, 2.2]) parts.push(part('grate', 'box', [0.35, grate * (x > 2 ? 0.7 : 0.92), 0.2], [x, 0.1, front - 0.1], { mirror: true, material: 'dark' }));
   for (const z of [front + 1, front + 3.5]) parts.push(part('eye', 'box', [0.06, 0.18, 0.9], [hw / 2 + 0.02, 1.3, z], { mirror: true, material: 'glow' }));
   for (const z of [-2, 2, 6]) { // piston rams along each flank: a cylinder and its rod
     parts.push(part('piston', 'cylinder', [0.7, 0.7, 2.4], [3.15, -0.3, z], { mirror: true, material: 'dark' }));
