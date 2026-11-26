@@ -19,6 +19,8 @@ export const AIM_LEASH = (70 * Math.PI) / 180;  // how far the aim may lead the 
  * None counts while Shift is down, as with the number keys, F and R: Shift+C is a debug key (main.js).
  */
 export const MODULE_KEYS = ['KeyQ', 'KeyE', 'KeyC'];
+/** The side ability's key (see sim/abilities.js); like the module keys, none while Shift is down. */
+export const ABILITY_KEY = 'KeyX';
 export const USE_KEY = 'KeyF';  // uses the selected consumable
 export const NEXT_KEY = 'KeyR'; // selects the next consumable carried
 const WHEEL_STEP = 50;                           // pixels of wheel travel for one selection step (a mouse notch is ~100)
@@ -70,6 +72,7 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
     secondary: input.secondary,
     ...takeSelection(input, player),
     modules: MODULE_KEYS.map((code) => input.isDown(code) && !shift),
+    ability: input.isDown(ABILITY_KEY) && !shift,
     ...takeConsumable(input),
   };
 }

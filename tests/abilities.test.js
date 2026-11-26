@@ -7,6 +7,7 @@ import { ABILITY_IDS, ITEMS, SIDE_GEAR, abilitiesOf, statsFor } from '../src/sim
 import { PRICES, armedLoadout, buy, chooseSide, mergeLoadouts, mergeProgress, ownedIds, priceOf, startingProgress } from '../src/sim/progress.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from '../src/sim/loadout.js';
 import { SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
+import { createModule, stepModule } from '../src/sim/modules.js';
 
 /** A rich pilot flying for `side` at standing `rank`, owning `items` at level 1. */
 function pilot(side, rank, items = []) {
@@ -79,6 +80,16 @@ test('the picker lists the flown side\'s owned abilities only', () => {
   assert.deepEqual(ownedIds(p, 'ability'), ['shieldlink', 'phaseblink', 'beamsurge']);
   assert.deepEqual(ownedIds(chooseSide(p, 'hegemony'), 'ability'), ['tractorclamp', 'armoursurge', 'mortarstrike']);
   assert.deepEqual(ownedIds({ ...p, side: null }, 'ability'), []);
+});
+
+test('a press that canStart refuses starts nothing and spends nothing', () => {
+  const m = createModule('repair', 1, 0);
+  stepModule(m, false, 1 / 60);
+  assert.equal(stepModule(m, true, 1 / 60, false), 'refused');
+  assert.deepEqual([m.active, m.cooldown], [0, 0]);
+  assert.equal(stepModule(m, true, 1 / 60), null, 'still held: no new press');
+  stepModule(m, false, 1 / 60);
+  assert.equal(stepModule(m, true, 1 / 60), 'start');
 });
 
 test('an older save merges cleanly: no abilities owned, none fitted; owned ones and their levels survive a merge', () => {
