@@ -306,6 +306,9 @@ export const wingText = (ev) => (ev.type === 'wingLeaving' ? 'WING BREAKING OFF'
 /** The message for one consumable of `id` dropped or delivered to you, and whether it was `stowed` for the stock. */
 export const supplyText = (id, stowed) => `+1 ${ITEMS[id].name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
 
+/** What a `pickup` event's note says: a consumable's (supplyText), a patch's, or a chip's, with the credits it paid. */
+export const pickupText = (ev) => (ev.kind === 'consumable' ? supplyText(ev.item, ev.stowed) : ev.kind === 'hull' ? 'HULL PATCHED' : `+${ev.credits} CREDITS`);
+
 /**
  * How a running scan marks enemy `e`: 'shown', 'hidden' (a dormant mimic or a veiled veilwing: dashed, still not a
  * target), or null for none of its own: a boss's part riding it rides a boss already marked, and a surface's objective

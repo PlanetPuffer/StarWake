@@ -228,7 +228,10 @@ test('its last shard destroyed destroys it, by whoever destroyed it: its score a
   assert.equal(boss.alive, false);
   assert.equal(sim.boss, null);
   assert.equal(sim.defeated.prism, 1);
-  assert.ok(sim.score - score >= POINTS.prism + 2 * POINTS.shard);
+  // outside a run a boss pays as in sector 1: the prism 236, half in its kills, 1,180 points split by 4000 : 3 × 200
+  // (its mirrors) : 3 × 300 (one shattering's shards), so 858 its own and 64 a shard
+  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]).sort(), [['prism', 858], ['shard', 64], ['shard', 64]]);
+  assert.equal(sim.score - score, 858 + 2 * 64);
   const down = ofType(ev, 'explode').filter((e) => e.id === boss.id);
   assert.equal(down.length, 1);
   assert.equal(down[0].wreck, null);
@@ -339,5 +342,8 @@ test('in a sector planned with it, its last shard destroyed clears the sector an
   assert.equal(sim.boss, null);
   assert.deepEqual(ofType(ev, 'sectorClear').map((e) => e.role), ['prism']);
   assert.equal(sim.defeated.prism, 1);
-  assert.ok(sim.score - score >= POINTS.prism + 3 * POINTS.shard, 'it and its shards scored');
+  const kills = ofType(ev, 'kill'), [clear] = ofType(ev, 'sectorClear');
+  assert.deepEqual(kills.map((k) => k.role).sort(), ['prism', 'shard', 'shard', 'shard'], 'it and its shards scored');
+  assert.ok(kills.every((k) => k.points > 0));
+  assert.equal(sim.score - score, kills.reduce((n, k) => n + k.points, 0) + clear.bonus + clear.boss, 'and the clear');
 });

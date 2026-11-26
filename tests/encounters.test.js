@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS, addCounts, isEncounter } from '../src/sim/encounters.js';
 import { countWords, encounterFacts, shareWords } from '../src/sim/encounterfacts.js';
+import { bossPay } from '../src/sim/bosspay.js';
 import { foundLine } from '../src/ui/dockmodel.js';
 import { ROLE_STATS, SHOAL_SIZE } from '../src/sim/ai.js';
 import { DART_PACK, PLANET_FROM } from '../src/sim/run.js';
@@ -124,6 +125,14 @@ test('every entry is complete', () => {
     assert.equal(f.section, ENCOUNTER_SECTIONS.find((s) => s.ids.includes(id)).title);
   }
   assert.throws(() => encounterFacts('turret'));
+});
+
+test("a boss's points are its whole pay where it is first found, its kill, its parts and its share of the clear", () => {
+  for (const id of ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids) {
+    const f = encounterFacts(id);
+    assert.equal(f.points, 10 * bossPay(id, f.found.from), id);
+  }
+  assert.deepEqual(['carrier', 'ironmaw'].map((id) => encounterFacts(id).points), [1500, 9000], 'sector 1, its bottom; sector 8, its top');
 });
 
 test("weaknesses are the matchup table's", () => {

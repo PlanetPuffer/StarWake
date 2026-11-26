@@ -213,7 +213,8 @@ test('while a bay stands the hull takes 40% of the damage; a bay destroyed breac
   intoPart(sim, bay, 10);
   const ev = run(sim, 0.3, hold(sim));
   assert.equal(bay.alive, false);
-  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]), [['hangar', 250]]);
+  // outside a run a boss pays as in sector 1: the carrier 150, half in its kills, 750 points split 2000 : 4 × 100 : 2 × 250
+  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]), [['hangar', 65]]);
   assert.ok(Math.abs(boss.dmg.hull - (hull - GUARD_TEAR * hullMax)) < 1e-9, 'the breach');
   assert.equal(boss.dmg.shield, shield, 'past the shield');
 
@@ -291,7 +292,7 @@ test('at 60% and 30% of its hull the carrier enters a new phase, and its turrets
   assert.deepEqual(BOSS_PHASES.carrier.map((p) => p.launch), [9, 6, 4]);
 });
 
-test('the carrier going down scores 2000 and takes its parts with it unscored; outside a run no gate opens', () => {
+test('the carrier going down scores its share of its pay and takes its parts with it unscored; outside a run no gate opens', () => {
   const { sim, boss, parts } = bossArena();
   boss.dmg.shield = 0;
   boss.dmg.hull = 1;
@@ -299,7 +300,7 @@ test('the carrier going down scores 2000 and takes its parts with it unscored; o
   const ev = run(sim, 0.3, hold(sim));
   assert.equal(boss.alive, false);
   for (const p of parts) assert.equal(p.alive, false);
-  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]), [['carrier', 2000]]);
+  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]), [['carrier', 517]]); // 2000 of the 2900 points of 750
   assert.equal(sim.boss, null);
   assert.equal(ofType(ev, 'gateOpen').length, 0);
   assert.equal(sim.gate, null);

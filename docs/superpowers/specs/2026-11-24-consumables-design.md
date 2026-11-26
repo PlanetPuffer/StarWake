@@ -249,6 +249,9 @@ pause, or the dock. A refused use spends nothing and says why in a short message
 
 ### The economy, checked
 
+> Superseded for bosses: they now pay about one hangar upgrade each, with no combo, so these figures are high. See
+> `2026-11-25-boss-pay-design.md`, "Before and after".
+
 The figures below are this design's own estimate from the code: `planWaves` averaged over 300 seeds and the five
 environments, the score's bonuses, and an average combo of 1.5–2.5 on kills (an assumption).
 

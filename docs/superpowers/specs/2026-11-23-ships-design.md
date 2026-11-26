@@ -205,6 +205,9 @@ scale the primary only, like the numbers they raise. *(Owner)*
 | Nightjar | 7,600 | 7,200 | 1,600 | 2,200 | **18,600** |
 | Mattock | 7,600 | 7,200 | 3,600 | 2,600 | **21,000** |
 
+> Since the boss-pay change runs bank less (a 5-sector clear about 5,100 at ×1): see `2026-11-25-boss-pay-design.md`,
+> "The pacing test", which checks the line below.
+
 Against what a run banks (consumables design, "The economy, checked": a cleared sector pays about 700–1,000 in sector
 1 and 2,400–3,500 by sector 6, so a run clearing 3–5 sectors banks about 4,000–9,000):
 - **A first gun level** (200) is about a quarter of a sector-1 clear: something a new player can buy early.

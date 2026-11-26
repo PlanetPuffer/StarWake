@@ -138,6 +138,7 @@ test('Scrapper: a hull patch mends 25%; Prospector: a chip pays 40', () => {
     Object.assign(p, { kind, alive: true, life: DROP_LIFE });
     p.pos.copy(sim.player.flight.position);
     sim.step(DT, controls(sim));
+    return sim.drainEvents().filter((e) => e.type === 'pickup');
   };
   for (const [perks, mend, pay] of [[['a', 'a'], 0.25, 15], [['a', 'b'], 0.1, 40], [[], HULL_PATCH, CHIP_CREDITS]]) {
     const sim = flown('wayfarer', perks);
@@ -145,7 +146,7 @@ test('Scrapper: a hull patch mends 25%; Prospector: a chip pays 40', () => {
     d.hull = d.hullMax / 2;
     touch(sim, 'hull');
     close(d.hull, d.hullMax * (0.5 + mend), `${perks}: mended`);
-    touch(sim, 'credits');
+    assert.deepEqual(touch(sim, 'credits').map((e) => [e.kind, e.credits]), [['credits', pay]], `${perks}: the pickup says what it paid`);
     assert.equal(sim.chips, pay, `${perks}: paid`);
   }
 });

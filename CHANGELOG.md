@@ -8,6 +8,19 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **Bosses pay about one hangar upgrade.** A boss's whole take (its kill, all its
+  parts and its share of the sector clear) now grows with the sector, the tougher
+  bosses paying more: 150–164 credits in sectors 1–2, 400–457 in sectors 4–5 and
+  700–900 in sector 8 (from the carrier to the Ironmaw), rising on past it. Before,
+  a sector-1 carrier paid 390 at no combo and over 2,000 inside a ×8 combo.
+  Neither a boss nor its parts take the combo any more, though killing them still
+  raises and keeps the combo going for the kills after. Half the pay comes as each
+  part and the boss go down, half with the sector clear. Ordinary kills, clears,
+  chips, bounties and rescues pay as before, so runs bank less: a run that clears
+  five sectors banks about 5,100 at no combo, down from about 7,000. Scores drop
+  too, most for runs that chained a combo into the boss, so a best score set before
+  this is hard to beat. The Encounters tab shows a boss's points as its whole pay
+  where it is first met.
 - **The leviathan is half again its size, with real anatomy.** Its head stands
   about 13.5–15 across its radius (from 9–10), its body and nodes with it. Its
   head has real anatomy: a serpent's brows, scutes, ridge, swept-back fins and
@@ -1507,6 +1520,8 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Fixed
 
+- **A credit chip's note says what it paid.** With the Scrapper or Prospector perk
+  a chip pays 15 or 40 credits, but its note always said +25.
 - **Effects in the Encounters tab's show are drawn at their true size.**
   Smoke, sparks, flames and blasts there were drawn at about half the size
   they have in play, because the show's narrow camera was sized like the
