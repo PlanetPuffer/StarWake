@@ -59,11 +59,27 @@ test("a front line says itself as you arrive: whose space, the attacker, and the
   one.wing.length = 1;
   one.wing[0].kit = one.wing[0].kit ?? { plan: {} };
   assert.equal(arrivalText(one).split(/\r?\n/)[1], 'FRONT LINE · THE HEGEMONY ATTACKS · AN ELITE WINGMAN FLIES WITH YOU');
+  one.wing[0].kit = null; // one plain wingman left (on a surface leg, say, once the other is lost)
+  assert.equal(arrivalText(one).split(/\r?\n/)[1], 'FRONT LINE · THE HEGEMONY ATTACKS · A WINGMAN FLIES WITH YOU');
 });
 
 test("a front line's wing arrives from the wing's own stream: the sim's other draws go on as without it", () => {
   const front = sector(FRONT).sim, solo = sector({ ...FRONT, kind: 'rival', wing: 0 }).sim;
   assert.equal(front.rng.next(), solo.rng.next());
+});
+
+test("the biggest field, a front line's with four wingmen, fits the sim's MAX_FIELD and the HUD's edge arrows", async () => {
+  const { ARROWS } = await import('../src/ui/hud.js');
+  const { MAX_HOSTILES } = await import('../src/sim/hostiles.js');
+  const { MAX_FIELD } = await import('../src/sim/world.js');
+  const { sim } = sector(FRONT, { wing: 4 });
+  const start = sim.enemies.filter((e) => e.alive).length;
+  let n = 0;
+  while (sim.spawnEnemy('strafer', new Vector3(n * 40 - 200, 200, -300))) n++;
+  const fliers = sim.enemies.filter((e) => e.alive && !e.mount && !e.grounded).length;
+  assert.equal(start + n, sim.fieldMax, 'the field fills to its own cap');
+  assert.ok(sim.fieldMax <= MAX_FIELD);
+  assert.ok(ARROWS >= fliers + MAX_HOSTILES, `${ARROWS} arrows for ${fliers} fliers`);
 });
 
 test('a beacon in a front line adds its own wing, up to MAX_WING', () => {
@@ -129,4 +145,8 @@ test('a cleared front line earns a point of standing on top of the usual; one no
   assert.equal(ended(FRONT, true) - ended(RIVAL, true), 1);
   assert.equal(ended(FRONT, false), ended(RIVAL, false));
   assert.equal(ended(RIVAL, true, 2) - ended(RIVAL, true), 2, 'the fronts cleared before count too');
+  const assisted = endRun({ ...createRun(3, [], 'wayfarer', 'compact'), territory: FRONT, frontsCleared: 2, assisted: true },
+    { score: 0, kills: 0, defeated: {}, elites: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true, player: { consumables: [] } },
+    { ...startingProgress(1), side: 'compact' });
+  assert.equal(assisted.progress.standing.compact?.points ?? 0, 0, 'an assisted run earns no standing, its front lines none either');
 });

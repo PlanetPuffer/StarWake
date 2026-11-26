@@ -635,9 +635,10 @@ const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.tr
 
 /**
  * A run summary read back from storage (endRun makes them): amounts as whole numbers of at least 0, but the net
- * `credits` a whole number of any sign (a run that spent more than it earned banks less than nothing); the sector at
- * least 1; flags only when true; the mastery line for a known ship that gained some, its rank as its points reach
- * (else none), and the standing line likewise for a playable side. Null when it is not a record.
+ * `credits` a whole number of any sign (a run that spent more than it earned banks less than nothing; a summary from
+ * before the Allied patrol went may hold a negative `fromTwists`, its cut, which now reads 0); the sector at least 1;
+ * flags only when true; the mastery line for a known ship that gained some, its rank as its points reach (else none),
+ * and the standing line likewise for a playable side. Null when it is not a record.
  */
 export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;

@@ -29,7 +29,7 @@ import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { effectOf, kindOf, multiplier, structureClass } from './matchups.js';
 import { ROGUE_BOUNTY, ROGUE_RINGS, classFor, fireKind, hostile, leanRole } from './sides.js';
-import { fieldRoom } from './territory.js';
+import { MAX_FIELD_ROOM, fieldRoom } from './territory.js';
 import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, cutPlan, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
@@ -95,6 +95,8 @@ export const EVENT_TYPES = [
   'distress', 'freighterSafe', 'freighterLost',
 ];
 export const MAX_ENEMIES = 8;
+/** The most enemies any field holds at once: MAX_ENEMIES and the most room a territory adds (see territory.js). */
+export const MAX_FIELD = MAX_ENEMIES + MAX_FIELD_ROOM;
 /** Rock hit points per radius^1.5: the smallest rock breaks in one pulse shot, the largest in about fifty. */
 export const ROCK_TOUGHNESS = 1.6;
 /** A sector: seconds of quiet on arrival, and between waves. */
@@ -706,6 +708,7 @@ export function createSim({
     ship, // the ship flown (see progress.js shipStats): what a warp mends of it is read from here (see run.js advanceRun)
     raiders, // the holder: the side the raider roles fly for but where a wave plans another (see createSim)
     territory, // who holds the sector (see territory.js), or null
+    fieldMax, // the enemies that may fly at once here (see createSim)
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)
     stowed: {},   // { [id]: count } consumables collected with no room in the carry, for the stock when the run banks
@@ -807,7 +810,7 @@ export function createSim({
     },
     /**
      * Spawn one enemy at `position` (or a free point around the player), facing `quaternion` (or the player),
-     * unless MAX_ENEMIES already fly. `look` seeds its design and livery: one number from the sim's stream unless
+     * unless the field is full (fieldMax: MAX_ENEMIES, and more in a front line or a border). `look` seeds its design and livery: one number from the sim's stream unless
      * given, so a design never shifts the sim's later draws. A needlefin flies only in a shoal: one alone is a shoal
      * of one, under the shoals' rule (see spawnShoal), else null. `fenced` fences it off from the other sides (see makeShip);
      * `side` and `rings` are addEnemy's.
@@ -2340,7 +2343,8 @@ export function createSim({
    * a creature palette; a disguised one (a mimic) also carries the field's rock kind, starts at rest and is hidden; a
    * veiled one (a veilwing) starts hidden and flies. A creature is the Bloom's, any other role `side`'s (the holder's,
    * `raiders`, unless given), its toughness leaned as that side builds it (see sides.js leanRole); a `fenced` one (see
-   * makeShip) keeps its role's own. A rogue wears `rings` bounty rings (ROGUE_RINGS: a plain rogue's unless given).
+   * makeShip) keeps its role's own. A rogue wears `rings` bounty rings (ROGUE_RINGS: a plain rogue's unless given), but
+   * a fenced one none: it carries no bounty (see destroy).
    */
   function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings = ROGUE_RINGS.plain } = {}) {
     const side = isCreature(role) ? 'bloom' : given ?? raiders;
@@ -2352,7 +2356,7 @@ export function createSim({
     // A raider role wears its side's look; in a bare sim (the Encounters catalogue's show, which still draws the roles'
     // own designs) its role's own.
     const built = !bare && SIDE_ROLES.has(role);
-    const shipPlan = built ? planSideShip(looks, role, side, { bounty: rings }) : planShip(looks, role);
+    const shipPlan = built ? planSideShip(looks, role, side, { bounty: fenced ? 0 : rings }) : planShip(looks, role);
     const palette = built ? pickSidePalette(looks, side, role) : pickPalette(looks, factionOf(role, isCreature(role)), role);
     if (stats.disguised) palette.rock = plan.material;
     const dmg = createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate });
@@ -2466,7 +2470,7 @@ export function createSim({
 
   /**
    * A barbshell clamped to a perch (see findPerch), sat PERCH_LIFT of its radius off the perch's surface, its mouth out
-   * from it; with no perch in reach, loose at a spawn point. Unless MAX_ENEMIES already fly.
+   * from it; with no perch in reach, loose at a spawn point. Unless the field is full (fieldMax).
    */
   function spawnBarbshell(look) {
     const perch = findPerch();
@@ -2514,7 +2518,7 @@ export function createSim({
     return null;
   }
 
-  /** The room under MAX_ENEMIES a group of `count` `role` takes: a needlefin group is a whole shoal. */
+  /** The room under fieldMax a group of `count` `role` takes: a needlefin group is a whole shoal. */
   const roomFor = (role, count) => (role === 'needlefin' ? SHOAL_SIZE / FINS_PER_SLOT : count);
 
   /**
@@ -2533,7 +2537,7 @@ export function createSim({
     return n + Math.ceil(fins / FINS_PER_SLOT);
   }
 
-  /** Room for a whole needlefin shoal: under MAX_ENEMIES, with fewer than MAX_SHOALS live. */
+  /** Room for a whole needlefin shoal: under fieldMax, with fewer than MAX_SHOALS live. */
   function roomForShoal() {
     const shoals = new Set(sim.enemies.filter((e) => e.alive && e.role === 'needlefin').map((e) => e.ai.shoal));
     return shoals.size < MAX_SHOALS && fieldMax - freeEnemies() >= roomFor('needlefin', 1);
@@ -2610,8 +2614,8 @@ export function createSim({
 
   /**
    * `ship` is destroyed, `by` the side whose damage finished it (`'player'`, `'wing'`, or null for anything else: an
-   * enemy, the ground, a debug key). The player's kills score, count and drop; the wing's score a quarter (see
-   * creditWing).
+   * enemy, the ground, a debug key). The player's kills score, count and drop; the wing's score WING_SHARE (all in a
+   * front line, see scoreWingKill). A rogue you or the wing down pays its bounty (ROGUE_BOUNTY), unless fenced.
    */
   function destroy(ship, by) {
     if (!ship.alive) return;
@@ -3980,7 +3984,7 @@ export function createSim({
   }
 
   /**
-   * An egg left unshot hatches: EGG_SPORES spores burst from it, as many as there is room for under MAX_ENEMIES, its
+   * An egg left unshot hatches: EGG_SPORES spores burst from it, as many as there is room for under fieldMax, its
    * mother's (its `source`), and only if she lives through the step (an egg never outlives her: see bossDown).
    */
   function hatchEgg(o) {
@@ -5313,7 +5317,7 @@ export function createSim({
 
   /**
    * The wave director: a quiet arrival, then each wave's groups in order every GROUP_GAP while the field has room
-   * (at most MAX_ENEMIES fly at once), a breather between waves, and after the last the boss, warned of
+   * (at most fieldMax fly at once), a breather between waves, and after the last the boss, warned of
    * BOSS_DELAY ahead (the sector is cleared and the gate opens when it dies; a debug boss flying then holds it
    * back and clears nothing). A wave is cleared once all of it has spawned and died. It stops with the ship.
    */
@@ -5385,7 +5389,7 @@ export function createSim({
     if (queue.length === 0 && !sim.enemies.some((e) => e.alive && e.wave === sim.waveIndex)) clearWave();
   }
 
-  /** In the boss stage, a standing caller's dart pack every RELAY_PACK_EVERY, waiting for room under MAX_ENEMIES. */
+  /** In the boss stage, a standing caller's dart pack every RELAY_PACK_EVERY, waiting for room under fieldMax. */
   function callPack(dt) {
     sim.callTimer -= dt;
     if (sim.callTimer > 0 || fieldMax - freeEnemies() < DART_PACK) return;
@@ -5409,7 +5413,7 @@ export function createSim({
 
   /**
    * The surface director: while the objective stands, a group from the sector's mix every SURFACE_GAP, once it fits
-   * under MAX_ENEMIES, at a clear spot round the player (see findSpawnPoint). Without an objective, nothing.
+   * under fieldMax, at a clear spot round the player (see findSpawnPoint). Without an objective, nothing.
    */
   function directSurface(dt) {
     if (!sim.objective || sim.objective.done) return;

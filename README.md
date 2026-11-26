@@ -174,8 +174,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   out first counts as safe; if it is lost, you lose only the pay. It has an
   azure box and hull bar on the HUD, an edge arrow at any range, a roster
   line with its seconds to the jump, and a square on the radar.
-- Sometimes allies arrive as one **elite wingman** in place of two, a beacon's
-  or a front line's (one time in four in sector 1, one in two from sector 6). It
+- Sometimes allies arrive as **elite wingmen**, half as many (one in place of
+  two, two in place of three or four), a beacon's or a front line's (one time in four in sector 1, one in two from sector 6). It
   carries a kit from your own roster (a primary, a secondary, a module and a
   shield at one level, never the cloak or the drone), shows that hardware on
   its ship, and fights it at the enemy it is on as enemy elites fight theirs

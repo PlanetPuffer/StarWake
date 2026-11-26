@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, emitAlong } from './effects.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { ACID_LOB } from '../sim/ai.js';
-import { MAX_ENEMIES } from '../sim/world.js';
+import { MAX_FIELD } from '../sim/world.js';
 
 const MAX_BEAMS = 4;
 const MAX_RINGS = 8;
@@ -175,7 +175,7 @@ export function createOrdnanceView(scene, effects, max) {
   });
   // An elite's EMP wind-up, drawn each frame it lasts from the elite's own state (see windRing), so it rides on the
   // elite and is gone the frame the wind is called off or the elite dies.
-  const windRings = Array.from({ length: MAX_ENEMIES }, () => { // only an enemy elite winds up, and no more than MAX_ENEMIES fly
+  const windRings = Array.from({ length: MAX_FIELD }, () => { // only an enemy elite winds up, and no more than MAX_FIELD fly
     const mesh = new THREE.Mesh(ringGeo, additive(JELLY_RING, 1));
     mesh.name = 'empWindRing';
     mesh.visible = false;

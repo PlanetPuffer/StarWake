@@ -14,7 +14,7 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
-import { createSim, ARRIVE_TIME, BOSS_DELAY, MAX_ENEMIES } from './sim/world.js';
+import { createSim, ARRIVE_TIME, BOSS_DELAY } from './sim/world.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
@@ -649,7 +649,7 @@ function spawnAhead(role) {
   const p = sim.player;
   if (!p.alive) return;
   const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(SPAWN_AHEAD).add(p.flight.position);
-  if (sim.spawnGroup(role, at).length === 0) hud.message(`ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
+  if (sim.spawnGroup(role, at).length === 0) hud.message(`ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
 }
 
 // With Shift; plain 1–3 pick a secondary.
@@ -664,7 +664,7 @@ function spawnBossAhead(role) {
   if (!p.alive) return;
   const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(BOSS_AHEAD_DEBUG).add(p.flight.position);
   if (sim.spawnBoss(at, role)) return;
-  hud.message(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${MAX_ENEMIES}`, 1.5);
+  hud.message(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${sim.fieldMax}`, 1.5);
 }
 
 /**

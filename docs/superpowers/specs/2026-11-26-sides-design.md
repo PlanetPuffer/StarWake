@@ -564,13 +564,14 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   are your wing as it stands: your azure livery, unchanged stats. The attacker is drawn from your playable rivals
   (one today) and is the holder: the sector's boss, objectives and fenced ships fly for it. *(Ruling)* Waves are
   `1 + FRONT_STEP × wing` times a solo sector's, `FRONT_STEP` = 0.1, and the field holds `FRONT_FIELD` = 1 more enemy
-  per wingman over `MAX_ENEMIES` (8), so a wing of four meets up to 12 at once. A flat 1.5× broke the kill-time
-  ceiling for a wing of two; 0.08 left a stock pilot on the beam carbine under the upgrades floor (2.92× at sector
-  8) in a front line of four once the creatures came to hunt (#153). Wing kills pay full points, no combo. +1 standing per front line cleared (`frontsCleared`
-  on the run; none for an assisted run).
+  per wingman over `MAX_ENEMIES` (8), so a wing of four meets up to 12 at once (`MAX_FIELD`, which the HUD's edge
+  arrows and the elites' wind-up rings are sized for). A flat 1.5× broke the kill-time ceiling for a wing of two;
+  0.08 left a stock pilot on the beam carbine under the upgrades floor (2.92× at sector 8) in a front line of four
+  once the creatures came to hunt (#153). Wing kills pay full points, no combo. +1 standing per front line cleared
+  (`frontsCleared` on the run; none for an assisted run).
 - **Front-line credits against a solo sector's** (the harness's credit model, sectors 3–12, both playable sides, the
-  front line against the same pilot's rival space): with refits ×1.04–1.14, stock ×0.86–0.95, falling a little as the wing grows. A stock pilot banks a
-  little less there: the wing takes kills you would have chained into a combo. The test holds it within 0.8–1.2.
+  front line against the same pilot's rival space): with refits ×1.04–1.14, stock ×0.86–0.95, falling a little as
+  the wing grows. A stock pilot banks a little less there: the wing takes kills you would have chained into a combo. The test holds it within 0.8–1.2.
 - **Border.** *(Ruling)* A border opens from `BORDER_FROM` = 7; before it a border slot is rival 1's space. Measured:
   a border's infighting draws darts and strafers off you, and the creatures the mix shift adds from sector 7 made the
   step into sector 7 a wall (the step band). A border group flies for its second side with `BORDER_SHARE` = 1/3, drawn
@@ -586,7 +587,8 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   to `planSideShip`'s `bounty`. Sized against the shop: a sector of open space (about twenty rogues) pays about one
   warp-shop consumable, a plain rogue about a third of a credit chip. Paid in full whether you or your wing down it;
   the ace keeps its `bountyFor` (half when the wing kills it, `WING_BOUNTY`). A fenced rogue or a rogue another side
-  kills pays nothing. Rogue bounties go into `sim.bounty` and bank with the twists; `sim.acePaid` is the ace's share,
+  kills pays nothing, and a fenced rogue (a boss's add, a caller's pack: it fights only you) wears no rings.
+  Rogue bounties go into `sim.bounty` and bank with the twists; `sim.acePaid` is the ace's share,
   for the HUD's bounty tag. The summary row is "From twists and bounties".
 - **Deleted:** the Allied patrol twist (its id, reward, draw stream, `PATROL_WING`, card cut line, HUD note,
   tests), `rivalSide` and the `'raider side'` fork. A sim with no territory is the rogues'. The debug Y key's side

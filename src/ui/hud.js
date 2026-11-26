@@ -20,7 +20,7 @@ import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } fr
 import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
-import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
+import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { BOSS_PHASES, MOST_FREE_PARTS, riding } from '../sim/boss.js';
 import { ABILITY_KEY, MODULE_KEYS, NEXT_KEY, STEER_DEAD_ZONE, USE_KEY } from '../input/input.js';
@@ -51,10 +51,11 @@ export function dangerous(e) {
 export const arrowRange = (e) => (e.role === 'barbshell' ? Infinity : ARROW_RANGE);
 
 /**
- * Edge arrows in the pool: one for every flier the field can hold, MAX_ENEMIES of room, the fins of MAX_SHOALS full
- * shoals beyond the room they take, the hostile satellite, and a boss's parts flying free (outside that room).
+ * Edge arrows in the pool: one for every flier the field can hold, MAX_FIELD of room (the biggest field's), the fins
+ * of MAX_SHOALS full shoals beyond the room they take, the hostile satellite, and a boss's parts flying free
+ * (outside that room).
  */
-export const ARROWS = MAX_ENEMIES + MAX_SHOALS * (SHOAL_SIZE - SHOAL_SIZE / FINS_PER_SLOT) + MAX_HOSTILES + MOST_FREE_PARTS;
+export const ARROWS = MAX_FIELD + MAX_SHOALS * (SHOAL_SIZE - SHOAL_SIZE / FINS_PER_SLOT) + MAX_HOSTILES + MOST_FREE_PARTS;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
@@ -401,7 +402,7 @@ export function arrivalText(sim) {
 export function frontNote(sim) {
   if (sim.territory?.kind !== 'yours') return '';
   const wing = sim.wing.filter((w) => w.alive && !w.beacon), n = wing.length, elite = wing.some((w) => w.kit) ? 'ELITE ' : '';
-  const flies = n === 1 ? `AN ${elite}WINGMAN FLIES WITH YOU` : `${n} ${elite}WINGMEN FLY WITH YOU`;
+  const flies = n === 1 ? `${elite ? 'AN ELITE' : 'A'} WINGMAN FLIES WITH YOU` : `${n} ${elite}WINGMEN FLY WITH YOU`;
   return `FRONT LINE · THE ${SIDES[sim.territory.sides[0]].short.toUpperCase()} ATTACKS${n > 0 ? ` · ${flies}` : ''}`;
 }
 
@@ -1061,7 +1062,7 @@ export function createHud(root) {
       if (c) { steer.setAttribute('cx', c.x); steer.setAttribute('cy', c.y); }
 
       // One arrow per enemy that flies on its own (a boss's parts ride on it; ground targets have their own markers)
-      // and has shown itself (a dormant mimic has not), as many as the pool holds: MAX_ENEMIES and the sector's
+      // and has shown itself (a dormant mimic has not), as many as the pool holds: the field's room and the sector's
       // hostile satellite, which counts outside them, and the fins beyond the room their shoals take (a jelly's brood
       // can take the field past that). While a scan runs, every enemy it marks (see scanMark) gets an arrow at any
       // range, ground guns and hidden ones too, and a ring while it is in view.

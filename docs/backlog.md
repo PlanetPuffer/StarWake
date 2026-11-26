@@ -203,11 +203,6 @@ it), and add new deferred findings here in the PR that defers them.
   radar's own update measured 0.03–0.07 ms a frame. A check on a visible window in a missile-heavy fight is still
   to make.
 
-## Allies, part 3
-
-- Not checked in the browser: the patrol's arrival line, its HUD tag, and its wingmen coming down to a surface (the
-  card's cut line wears the danger colour).
-
 ## Toughness cut
 
 - Not checked in play: the new hulls against the owner's own feel, an elite one (about twice the hits) and a shut
@@ -742,4 +737,14 @@ it), and add new deferred findings here in the PR that defers them.
 - A border before sector 7 is rival 1's space (`BORDER_FROM`), so an early run never sees one. Revisit once the mix
   shift's creatures no longer make its sector-7 step a wall.
 - A raid is plain rogues only; an elite raid (two rings) and raids on a surface leg are not built.
+- A front line's field room (a ship more a wingman) holds on its surface leg too, so up to 8 + wing fliers may fly
+  there; the harness measures only space waves. Measure the surface, or keep the room to space.
+- A front line's credits fall as its wing grows (a stock Hegemony pilot in sector 6: ×0.91, ×0.90, ×0.86 of rival
+  space's for wings of 2, 3, 4), since the wing takes more of the kills you would chain. The owner's call whether a
+  bigger front should pay more.
+- The HUD has one message slot: in open space or a raid each rogue's "ROGUE BOUNTY · +8 CREDITS" (1.2 s) can cut short
+  the raid's message, an ace's bounty message or a wave's text. Not checked in a browser. A kill-feed line, or no
+  message for a plain rogue's bounty, would fix it.
+- A front line's card names the wing it draws ("3 WINGMEN"); an elite arrival brings half as many, armed, and the card
+  does not say so (it cannot know before the sector). The owner's call whether the card should hint at it.
 

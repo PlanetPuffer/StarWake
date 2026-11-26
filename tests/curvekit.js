@@ -405,7 +405,8 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
  * the damage on them, the wing the rest (its kills at WING_SHARE, or in full in a front line, with no combo). The
  * pilot's kills come one each kill time (a ship's soak over the pilot's damage per second, as the wing kills others
  * meanwhile), so its combo climbs one a kill up to COMBO_MAX while that is inside COMBO_WINDOW and starts over each
- * wave, else it stays 1. Chips, drops and bounties are left out: alike in every kind of sector, or the twist's.
+ * wave, else it stays 1. Chips, drops and bounties are left out: chips and drops are alike in every kind of sector; rogue bounties are not
+ * (open space pays about 160 a sector, rival space only its raids'), but a front line and rival space have the same raids.
  */
 export function sectorCredits(s, player, territory = null) {
   const { hull, damage } = difficulty(s);

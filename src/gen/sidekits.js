@@ -403,7 +403,7 @@ const KITS = { compact: () => compact, hegemony: () => hegemony, rogue: rogueKit
 
 /**
  * `role` (one of SIDE_ROLES) as `side` (one of RAIDER_SIDES) builds it, sized and scaled as planShip's are, its design
- * `<side>-<role>`. A rogue carries `bounty` rings (one for now; who carries more comes with the bounties).
+ * `<side>-<role>`. A rogue carries `bounty` rings (see sim/sides.js ROGUE_RINGS: none for a fenced one).
  */
 export function planSideShip(rng, role, side, { bounty = 1 } = {}) {
   if (!SIDE_ROLES.has(role)) throw new Error(`no side builds a ${role}`);

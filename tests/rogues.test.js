@@ -50,9 +50,20 @@ test('a rogue wears its bounty in rings: one for a plain rogue, two for an elite
   assert.equal(rings(field('hegemony').spawnEnemy('strafer', at(sim, 300))), 0);
 });
 
-test("a rogue's bounty is small against the shop: a sector's rogues pay about one warp-shop consumable", () => {
-  const cheapest = Math.min(...Object.keys(PRICES.consumable).map(warpPrice));
-  assert.ok(ROGUE_BOUNTY.plain > 0 && ROGUE_BOUNTY.plain * 10 <= cheapest, `${ROGUE_BOUNTY.plain} a rogue, ${cheapest} the cheapest`);
+test("a fenced rogue (a boss's add, a caller's pack) fights only you and carries no bounty: no rings, and it pays nothing", () => {
+  const sim = field();
+  const e = sim.spawnEnemy('strafer', at(sim, 300), undefined, undefined, { fenced: true });
+  assert.equal(e.side, 'rogue');
+  assert.equal(rings(e), 0);
+  const ev = killBy(sim, e, 'player');
+  assert.equal(sim.bounty, 0);
+  assert.equal(typed(ev, 'bounty').length, 0);
+});
+
+test("a rogue's bounty is small against the shop: a sector's twenty rogues pay about one warp-shop consumable", () => {
+  const prices = Object.keys(PRICES.consumable).map(warpPrice);
+  const sector = 20 * ROGUE_BOUNTY.plain;
+  assert.ok(sector >= 0.5 * Math.min(...prices) && sector <= Math.max(...prices), `${sector} for twenty, the shop ${Math.min(...prices)}–${Math.max(...prices)}`);
   assert.ok(ROGUE_BOUNTY.elite > ROGUE_BOUNTY.plain && ROGUE_BOUNTY.elite < bountyFor(1));
 });
 
@@ -102,7 +113,7 @@ test("the bounty twist's ace is a rogue in three rings, and still pays bountyFor
   assert.equal(twistTag(sim), `BOUNTY PAID · +${bountyFor(5)} CREDITS`);
 });
 
-test('a group flies for the side its wave plans it on; a raid jumps in from hyperspace, says so, and its rogues go for everyone', () => {
+test('a group flies for the side its wave plans it on; a raid jumps in from hyperspace, its rogues, and says so', () => {
   let seed = 0, waves;
   const find = (s) => planWaves(createRng(s).fork('waves'), 5, environmentOf(s), {
     eliteRng: createRng(s).fork('elites'), kitRng: createRng(s).fork('kits'), territory: RIVAL, sideRng: createRng(s).fork('wave sides'), raidRng: createRng(s).fork('rogue raid'),

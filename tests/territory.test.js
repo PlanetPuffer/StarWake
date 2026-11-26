@@ -50,8 +50,17 @@ test('unaligned there is no territory of yours: that slot is open space, and the
   for (const t of all.filter((u) => u.kind === 'border')) assert.deepEqual(t.sides, ['compact', 'hegemony']);
 });
 
-test('a territory is drawn from its stream alone', () => {
-  assert.deepEqual(drawTerritory(createRng(7), 'compact', 3), drawTerritory(createRng(7), 'compact', 3));
+test('a territory is always three draws, whatever the side, the sector or the slot, so one card never shifts the next', () => {
+  for (const side of [null, 'compact', 'hegemony']) {
+    for (const sector of [BORDER_FROM - 1, BORDER_FROM]) {
+      for (let seed = 0; seed < 200; seed++) {
+        const rng = createRng(seed), ref = createRng(seed);
+        drawTerritory(rng, side, sector);
+        for (let i = 0; i < 3; i++) ref.next();
+        assert.equal(rng.next(), ref.next(), `${side} sector ${sector} seed ${seed}`);
+      }
+    }
+  }
 });
 
 test("before BORDER_FROM a border's slot is rival 1's space; the rest of the draw is the same", () => {
