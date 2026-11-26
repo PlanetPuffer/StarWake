@@ -96,3 +96,42 @@ test('a standard shield turns nothing back, and a refractor with its shield down
     assert.equal(shooter.dmg.hull, 1000, shield);
   }
 });
+
+test('the beam carbine does not focus on a target beyond its reach, however long it is held there', () => {
+  const sim = arena({ primary: { id: 'beamcarbine', level: 1 } });
+  const { range } = statsFor('beamcarbine', 1);
+  const far = dartAhead(sim, range * 2);
+  run(sim, 2, () => controls(sim, { fire: true }));
+  assert.equal(sim.player.target, far, 'it is the target');
+  assert.equal(sim.player.primary.ramp, 0);
+});
+
+test('a refractor leads its return onto a moving shooter', () => {
+  const sim = arena({ shield: { id: 'refractor', level: 1 } });
+  sim.invincible = false;
+  const shooter = dartAhead(sim, 150);
+  const p = sim.player.flight.position, from = shooter.flight.position.clone().lerp(p, 0.8);
+  const drift = new Vector3(1, 0, 0).applyQuaternion(sim.player.flight.quaternion).multiplyScalar(60);
+  sim.projectiles.spawn({ pos: from, vel: p.clone().sub(from).setLength(300), damage: 10, owner: 'enemy', life: 2, radius: 0.6, source: shooter.id });
+  const start = shooter.flight.position.clone();
+  let t = 0;
+  run(sim, 1.5, () => { t += DT; shooter.flight.position.copy(start).addScaledVector(drift, t); shooter.flight.velocity.copy(drift); shooter.stun = 5; return controls(sim); });
+  assert.ok(shooter.dmg.hull < 1000, 'the turned bolt met it where it was going');
+});
+
+test('the mortar leads a moving target', () => {
+  const sim = arena({ secondaries: [{ id: 'siegemortar', level: 1 }, null, null, null] });
+  const target = dartAhead(sim, 400);
+  const start = target.flight.position.clone();
+  const drift = new Vector3(1, 0, 0).applyQuaternion(sim.player.flight.quaternion).multiplyScalar(40);
+  let burst = null, there = null; // the burst, and where its target was then
+  for (let i = 0; i < 3 / DT && !burst; i++) {
+    target.flight.position.copy(start).addScaledVector(drift, (i + 1) * DT); target.flight.velocity.copy(drift); target.stun = 5;
+    sim.step(DT, controls(sim, { secondary: i === 3, aimDir: target.flight.position.clone().sub(sim.player.flight.position).normalize() }));
+    burst = sim.drainEvents().find((e) => e.type === 'burst' && e.kind === 'shell') ?? null;
+    there = target.flight.position.clone();
+  }
+  assert.ok(burst, 'it burst');
+  assert.ok(burst.pos.distanceTo(there) < 25, `burst ${burst.pos.distanceTo(there).toFixed(1)} from it`);
+  assert.ok(burst.pos.distanceTo(start) > 60, 'not where it was when fired');
+});

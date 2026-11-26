@@ -4827,8 +4827,8 @@ export function createSim({
         if (ship === player && b.owner === 'enemy' && refracts()) { // the shield takes it, and turns it back at its shooter
           _at.copy(_v);
           hurt(ship, b.damage, _at, _w, credit(b.owner), b.damageKind, b.source);
-          const from = sim.enemies.find((e) => e.id === b.source && e.alive);
-          if (from) _bounce.copy(from.flight.position).sub(_at).normalize();
+          const from = sim.enemies.find((e) => e.id === b.source && e.alive), speed = b.vel.length();
+          if (from && leadTarget(_at, from.flight.position, from.flight.velocity, speed, _bounce)) _bounce.sub(_at).normalize(); // where it is going
           else _bounce.copy(b.vel).normalize().negate();
           reflectBolt(b, _at, _bounce, { damage: player.shield.returnShare, life: REFRACT_LIFE }, -1, 'player', kindOf('refractor'));
           emit({ type: 'refract', pos: _at.clone() });
@@ -5742,10 +5742,12 @@ export function createSim({
 
     stepVeils(dt);
     stepConsumables(controls, dt); // before the guns, so an overcharge used now drives this step's shot
+    // The ramp (see guns.js stepPrimary) steps on last step's aim: on its target only while that is within the shot's reach.
+    const reach = player.primary.shot.speed * player.primary.shot.life, t = player.target;
+    const inReach = t !== null && t.flight.position.distanceTo(player.flight.position) <= reach;
+    stepPrimary(player.primary, { held: player.alive && controls.fire, onTarget: player.onTarget && inReach, target: t }, dt);
     const shot = primaryShot(player.primary, tuning, primaryBoost(), ship);
     aimAtTarget(controls.aimDir, shot);
-    stepPrimary(player.primary, { held: player.alive && controls.fire, onTarget: player.onTarget, target: player.target }, dt);
-    primaryShot(player.primary, tuning, primaryBoost(), ship); // the shot again, after its ramp's step (see guns.js)
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = aiGuns(e, sim, dt) ?? c.fire;
