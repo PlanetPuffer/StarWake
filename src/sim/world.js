@@ -73,7 +73,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
-  'railCharge', 'railLock', 'gearJam', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught',
+  'railCharge', 'railLock', 'gearJam', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
@@ -868,6 +868,10 @@ export function createSim({
     /** Ship `ship` spits a fan of `count` shrapnel bolts of `spec`'s numbers from `from` along `dir` now (see spew). */
     spew(ship, from, dir, spec, count) {
       spew(ship, from, dir, spec, count);
+    },
+    /** Ship `ship`'s crusher jaws of `spec`'s numbers close on `from`, facing `dir`, now (see slam). */
+    slam(ship, from, dir, spec) {
+      slam(ship, from, dir, spec);
     },
     /** Ship `ship` throws a returning blade of `spec`'s numbers now (see throwBlade). */
     throwBlade(ship, spec) {
@@ -3406,6 +3410,28 @@ export function createSim({
     if (segmentSphereHit(o.prev, o.pos, home.flight.position, home.radius) === null) return;
     emit({ type: 'bladeCaught', id: home.id, pos: o.pos.clone() });
     sim.ordnance.kill(o);
+  }
+
+  /**
+   * Crusher jaws closing (`spec` is a role's `jaws`: see the Ironmaw's spec, Reusable parts) on the point `from` (a
+   * maw), facing `dir` (a unit vector): a player within `spec.reach` of it (past their radius) and within `spec.cone` of
+   * `dir` is shoved `spec.shove` out of the cone, square to its axis, and hurt `spec.damage` times the damage scale;
+   * every rock there is crushed (unscored).
+   */
+  function slam(ship, from, dir, spec) {
+    const inside = (pos, pad) => {
+      _w.copy(pos).sub(from);
+      const d = _w.length();
+      return d <= spec.reach + pad && (d < 1e-6 || _w.angleTo(dir) <= spec.cone);
+    };
+    emit({ type: 'jawsSlam', id: ship.id, pos: from.clone() });
+    for (const a of asteroids) if (a.alive && !a.satellite && inside(a.pos, a.radius)) shatter(a, false, false);
+    if (!player.alive || !inside(player.flight.position, player.radius)) return;
+    const out = _w.addScaledVector(dir, -_w.dot(dir));
+    if (out.lengthSq() < 1e-6) rightOf(ship.flight.quaternion, out);
+    out.normalize();
+    player.flight.velocity.addScaledVector(out, spec.shove); // before the hurt (see the mimic's bite)
+    hurt(player, spec.damage * sim.difficulty.damage, player.flight.position.clone(), out.clone().negate(), null, null, ship.id);
   }
 
   /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */

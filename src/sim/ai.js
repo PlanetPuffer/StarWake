@@ -1210,6 +1210,34 @@ export function pulseClock(ai, pulse, may, dt) {
  */
 export const spewCount = (spec, chewed) => spec.count + Math.min(spec.most, spec.chew * chewed);
 
+/**
+ * Crusher jaws' clock (`spec` a role's `jaws`; `ai.slam` the seconds until they are due, `ai.jaws` those left of a
+ * tell), run a step, `every` seconds apart (Infinity: never): returns 'jaws' as a tell starts (due, `able` and a
+ * player `near`), 'slam' as one ends (wherever the player went), else null. A tell its host stops being `able` to
+ * finish (its jaws jammed) is broken off, harmless, and the clock rests `every` again.
+ */
+export function jawsClock(ai, spec, every, able, near, dt) {
+  if (ai.jaws > 0) {
+    if (!able) {
+      ai.jaws = 0;
+      ai.slam = every;
+      return null;
+    }
+    ai.jaws = Math.max(0, ai.jaws - dt);
+    if (ai.jaws > 0) return null;
+    ai.slam = every;
+    return 'slam';
+  }
+  ai.slam = Math.max(0, ai.slam - dt);
+  if (ai.slam > 0 || !able || !near || !Number.isFinite(every)) return null;
+  ai.jaws = spec.tell;
+  return 'jaws';
+}
+
+const JAWS_OPEN = 0.3; // crusher jaws open wide over this much of their tell
+/** How open a role's crusher jaws are (0 shut, 1 wide): wide over the first JAWS_OPEN of a tell, held through it. */
+export const jawsOpen = (ai, spec) => (ai.jaws > 0 ? Math.min(1, (spec.tell - ai.jaws) / JAWS_OPEN) : 0);
+
 /** How lit an emitter is before its pulse: from 0 at its `tell` off to 1 as it pulses. */
 export const pulseGlow = (ai, pulse) => Math.min(1, Math.max(0, 1 - ai.pulse / pulse.tell));
 
