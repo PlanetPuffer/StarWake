@@ -1377,7 +1377,7 @@ function leviathanDesign(r) {
     parts.push(part('spine', 'cone', [0.3, 0.3, 1.0], [0, 0.95, 0.2], { rot: up, material: 'accent' }));
 
     maw(parts, upper, lower);
-    parts.push(spot(0.3, [0, -0.06, -1.5])); // the maw's glow, deep between its jaws
+    parts.push(spot(0.3, [0, -0.06, -1.4])); // the maw's glow, deep between its jaws
     parts.push(part('brow', 'sphere', [0.34, 0.1, 0.4], [0.47, 0.56, -0.62], { rot: [0, 0, -0.4], mirror: true, material: 'dark' }));
     for (const z of [0.7, 0.95]) parts.push(part('ridge', 'cone', [0.16, 0.16, 0.4], [0, skin(head, 0, z) + 0.14, z], { rot: up, material: 'accent' }));
     for (const z of [-0.4, -0.1, 0.15]) parts.push(part('scute', 'sphere', [0.38, 0.1, 0.3], [0.4, skin(head, 0.4, z) - 0.02, z], { rot: [0, 0, -0.5], mirror: true, material: 'accent' }));
@@ -1444,7 +1444,7 @@ function nodeDesign(r) {
     }
     parts.push(part('root', 'sphere', [0.9, 0.28, 0.9], [0, -0.4, 0], { material: 'accent' }));
   } else {
-    parts.push(spot(0.2, [0.36, -0.2, 0.36], { mirror: true }), spot(0.2, [0.36, -0.2, -0.36], { mirror: true }));
+    parts.push(spot(0.2, [0.26, -0.18, 0.26], { mirror: true }), spot(0.2, [0.26, -0.18, -0.26], { mirror: true })); // against its middle light
     for (const [x, z, mirror] of [[0.45, 0, true], [0, 0.45, false], [0, -0.45, false]]) parts.push(part('stalk', 'cylinder', [0.06, 0.06, 0.25], [x, -0.3, z], { rot: UP_, mirror, material: 'dark' }));
     parts.push(part('root', 'sphere', [0.75, 0.24, 0.75], [0, -0.3, 0], { material: 'accent' }));
   }
