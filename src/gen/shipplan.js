@@ -37,14 +37,14 @@ export const ROLE_RADIUS = {
 };
 
 /** Half width and half height of a box, chamfer or cylinder part at ship z, after its taper. */
-function halfAt(p, z) {
+export function halfAt(p, z) {
   const t = Math.min(1, Math.max(0, (z - p.pos[2]) / p.size[2] + 0.5));
   const [fx, fy] = p.taper ?? [1, 1];
   return [(p.size[0] / 2) * (fx + (1 - fx) * t), (p.size[1] / 2) * (fy + (1 - fy) * t)];
 }
 
 /** The height of part `p`'s top at ship (x, z): flat across a box or chamfer, round over a cylinder. */
-function topAt(p, x, z) {
+export function topAt(p, x, z) {
   const [hw, hh] = halfAt(p, z);
   if (p.shape !== 'cylinder') return p.pos[1] + hh;
   const u = Math.min(1, Math.abs(x - p.pos[0]) / hw);
@@ -79,7 +79,7 @@ function topPanel(kind, p, x, z, w, d, opts) {
  * A fin standing on `root` [x, y, z], leaning out from upright by `cant` (radians; a mirrored fin leans away
  * from the centre line). Its outline is [height, z] points: height up the fin from the root, z back from it.
  */
-function fin(kind, outline, t, [x, y, z], cant, opts = {}) {
+export function fin(kind, outline, t, [x, y, z], cant, opts = {}) {
   const p = plate(kind, outline, t, 0, opts);
   const [hc, , zc] = p.pos;
   p.pos = [x + hc * Math.sin(cant), y + hc * Math.cos(cant), z + zc];
@@ -88,7 +88,7 @@ function fin(kind, outline, t, [x, y, z], cant, opts = {}) {
 }
 
 /** A plate from an outline of [x, z] points (x right, z back) at height `y`, `t` thick; its centre is the outline's. */
-function plate(kind, points, t, y, opts = {}) {
+export function plate(kind, points, t, y, opts = {}) {
   const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
@@ -102,7 +102,7 @@ function strip(kind, [x0, z0], [x1, z1], y, w, opts) {
 }
 
 /** An engine nacelle: a tapered can, an intake ring, a dark nozzle and a glowing face. Returns the exhaust point. */
-function nacelle(parts, [x, y, z], rad, len, { mirror = x > 0, material = 'body', ring = 'accent', glow = true } = {}) {
+export function nacelle(parts, [x, y, z], rad, len, { mirror = x > 0, material = 'body', ring = 'accent', glow = true } = {}) {
   parts.push(part('engine', 'cylinder', [rad * 2, rad * 2, len], [x, y, z], { mirror, material, taper: [0.82, 0.82] }));
   parts.push(part('engine', 'ring', [rad * 1.95, rad * 1.95, rad * 0.28], [x, y, z - len * 0.45], { mirror, material: ring }));
   parts.push(part('engine', 'cylinder', [rad * 1.8, rad * 1.8, len * 0.12], [x, y, z + len * 0.52], { mirror, material: 'dark' }));
@@ -474,10 +474,10 @@ function mattockDesign(r) {
 // ---------- the enemies' ships ----------
 
 /** A sensor eye: a glowing slit `w` wide. */
-const eye = (w, pos, opts = {}) => part('eye', 'box', [w, w * 0.2, 0.04], pos, { material: 'glow', ...opts });
+export const eye = (w, pos, opts = {}) => part('eye', 'box', [w, w * 0.2, 0.04], pos, { material: 'glow', ...opts });
 
 /** A flat engine slit: a glowing face with no can, for flat hulls. Returns the exhaust point. */
-function slit(parts, [x, y, z], w, h) {
+export function slit(parts, [x, y, z], w, h) {
   parts.push(part('nozzle', 'box', [w, h, 0.04], [x, y, z], { mirror: x > 0, material: 'glow' }));
   return [x, y, z + 0.06];
 }
@@ -1025,12 +1025,12 @@ const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate:
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
 const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0 }); // round in about a second, inside its aim
 const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [5, 4], kick: 0.2 }); // quick: it turns to each shot it brings down
-const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0.2 }); // a deck dome, overhead included: round in about a second
-const BELLY_MOUNT = Object.freeze({ ...GUNBOAT_MOUNT, up: [0, -1, 0], pitch: [0, 90 * DEG] }); // turned over: level with the belly to straight down
-const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.15 }); // a frigate's pods: they only kick
+export const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0.2 }); // a deck dome, overhead included: round in about a second
+export const BELLY_MOUNT = Object.freeze({ ...GUNBOAT_MOUNT, up: [0, -1, 0], pitch: [0, 90 * DEG] }); // turned over: level with the belly to straight down
+export const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.15 }); // a frigate's pods: they only kick
 const HATCH_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: -0.3 }); // a dreadnought's hatches pop out
 const TUBE_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.4 }); // a mortar's: it stands, and only kicks
-const KICKS = Object.freeze({ pivot: 0, elevates: true }); // a part that slides on its ship's one fixed launch mount as it fires
+export const KICKS = Object.freeze({ pivot: 0, elevates: true }); // a part that slides on its ship's one fixed launch mount as it fires
 const BROADSIDE_AT = [0.25, 0.47]; // a dreadnought's batteries sit these shares of the way down its hull from the prow…
 const BROADSIDE_LOW = -0.25;     // …this far under its flank's middle, clear of the windows…
 const BROADSIDE_CONE = 0.5;      // …and fire at a player within acos(0.5), 60°, of straight out from their flank
@@ -1557,7 +1557,7 @@ function hiveDesign(r) {
   return { design: mound ? 'mound' : 'spire', parts, engines: [], guns: [], foot };
 }
 
-const UPRIGHT = [Math.PI / 2, 0, 0]; // a cylinder, cone, ring or disc stood upright
+export const UPRIGHT = [Math.PI / 2, 0, 0]; // a cylinder, cone, ring or disc stood upright
 
 /**
  * A missile battery: a squat housing on a ring, its launcher (three rails side by side, each with a glowing strip
@@ -2318,7 +2318,7 @@ function capacitorDesign(r) {
  * the same place on either body: a wide dish or a long horn, its glowing core and ring (lit before each pulse; see the
  * view's emitterGlow).
  */
-const shockEmitter = (horn) => [
+export const shockEmitter = (horn) => [
   horn
     ? part('horn', 'cone', [1.2, 1.2, 1.4], [0, 0, -1.4], { rot: [0, Math.PI, 0], material: 'accent' })
     : part('dish', 'cone', [1.7, 1.7, 0.5], [0, 0, -0.95], { rot: [0, Math.PI, 0], material: 'accent' }),
@@ -2361,7 +2361,7 @@ function pulseDroneDesign(r) {
   return { design: horn ? 'horn' : 'dish', parts, engines: [engine], guns: [] };
 }
 
-const BUZZ_SAW = 0.55; // a buzzsaw's saw ring's share of its radius
+export const BUZZ_SAW = 0.55; // a buzzsaw's saw ring's share of its radius
 
 /**
  * A buzzsaw, facing -Z: a wedge of dark plate behind its saw ring (a part on its mount, the world's to turn; see the
@@ -2509,8 +2509,13 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a ringfort, whose rings are parts of their own).
  */
-export function planShip(rng, role, radius = null, loadout = null) {
-  const built = rng.pick(DESIGNS[role])(rng);
+export const planShip = (rng, role, radius = null, loadout = null) => finishPlan(rng, role, rng.pick(DESIGNS[role])(rng), radius, loadout);
+
+/**
+ * `built` (what one of `role`'s designs returns) as its plan, sized and scaled as planShip says. A side's frames
+ * (sidekits.js) finish their designs here too.
+ */
+export function finishPlan(rng, role, built, radius = null, loadout = null) {
   const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge, reach, sac, maw, pivots } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over

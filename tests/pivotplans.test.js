@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { SIDES, planSideShip } from '../src/gen/sidekits.js';
 import { barrel, createPivots, gunLocal, pivotPoint } from '../src/sim/pivots.js';
 import { PIVOT_ROLES as ROLES, fixedMount } from './pivotkit.js';
 
@@ -23,15 +24,17 @@ const nearest = (a, b, c) => {
 /** Whether a gunboat's mount sits under its belly (it yaws about -Y). */
 const belly = (v) => v.up?.[1] === -1;
 
-/** A gunboat of `seed`'s plan, posed at the origin, its mounts at rest. */
-function boatAt(seed) {
-  const plan = planShip(createRng(seed), 'gunboat');
+/** A gunboat of `seed`'s plan, its own or `side`'s, posed at the origin, its mounts at rest. */
+function boatAt(seed, side = null) {
+  const plan = side ? planSideShip(createRng(seed), 'gunboat', side) : planShip(createRng(seed), 'gunboat');
   return { plan, at: `gunboat seed ${seed} (${plan.design})`, ship: { plan, pivots: createPivots(plan), flight: { position: new Vector3(), quaternion: new Quaternion() } } };
 }
 
+/** Forty gunboats of each look: their own and each side's. */
+const boats = () => [null, ...SIDES].flatMap((side) => Array.from({ length: 40 }, (_, seed) => boatAt(seed, side)));
+
 test("each of a gunboat's domes sits on its hull: its ring on the deck (the belly's under the belly), its dome and mount standing out of it", () => {
-  for (let seed = 0; seed < 40; seed++) {
-    const { plan, at } = boatAt(seed);
+  for (const { plan, at } of boats()) {
     const hull = plan.parts.find((x) => x.kind === 'hull');
     plan.pivots.forEach((v, k) => {
       const out = belly(v) ? -1 : 1, [x, , z] = v.at;
@@ -50,8 +53,7 @@ test("each of a gunboat's domes sits on its hull: its ring on the deck (the bell
 });
 
 test("a gunboat's barrels clear its deck, its other dome and its bridge at every turn its domes can take", () => {
-  for (let seed = 0; seed < 40; seed++) {
-    const { plan, at, ship } = boatAt(seed);
+  for (const { plan, at, ship } of boats()) {
     const hull = plan.parts.find((x) => x.kind === 'hull'), bridge = plan.parts.find((x) => x.kind === 'bridge');
     const domes = plan.parts.filter((x) => x.kind === 'turret' && x.shape === 'sphere' && !belly(plan.pivots[x.pivot])); // the belly's is a hull's depth away
     plan.pivots.forEach((v, k) => {
@@ -90,8 +92,7 @@ function inside(p, q) {
 }
 
 test("a gunboat's belly dome clears its belly at every turn, and fires through no part of its ship", () => {
-  for (let seed = 0; seed < 40; seed++) {
-    const { plan, at, ship } = boatAt(seed);
+  for (const { plan, at, ship } of boats()) {
     const k = plan.pivots.findIndex(belly), v = plan.pivots[k];
     assert.ok(k >= 0, `${at}: a belly dome`);
     assert.deepEqual(v.pitch, [0, Math.PI / 2], `${at}: from level with its belly to straight down`);
