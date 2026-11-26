@@ -8,6 +8,7 @@
 
 import { SINK, cannon, pair, part } from './parts.js';
 import { hardwareParts } from './hardware.js';
+import { planThrusters } from './thrusters.js';
 
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
@@ -1772,16 +1773,19 @@ export function planShip(rng, role, radius = null, loadout = null) {
   const [lo, hi] = ROLE_RADIUS[role];
   radius ??= rng.range(lo, hi);
   const s = radius / natural;
+  const scale = (p) => {
+    const scaled = { ...p, size: scale3(p.size, s), pos: scale3(p.pos, s) };
+    if (p.outline) scaled.outline = p.outline.map(([x, z]) => [x * s, z * s]);
+    return scaled;
+  };
   return {
     role,
     design,
     radius,
-    parts: parts.map((p) => {
-      const scaled = { ...p, size: scale3(p.size, s), pos: scale3(p.pos, s) };
-      if (p.outline) scaled.outline = p.outline.map(([x, z]) => [x * s, z * s]);
-      return scaled;
-    }),
+    parts: parts.map(scale),
     engines: engines.map((e) => scale3(e, s)),
+    // An engined ship's manoeuvring jets, placed on what it is sized by, so nothing fitted moves them.
+    thrusters: engines.length > 0 ? planThrusters(sized.map(scale), radius) : [],
     guns: guns.map((g) => scale3(g, s)),
     ...(boxes && { boxes: boxes.map((b) => b.map((v, i) => (i < 6 ? v * s : v))) }), // a box's yaw stays
     ...(mounts && { mounts: mounts.map((m) => ({ ...m, pos: scale3(m.pos ?? [0, 0, 0], s) })) }),

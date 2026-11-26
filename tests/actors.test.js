@@ -230,3 +230,22 @@ test("a breach's mark faces the camera the frame is drawn through, not the one b
   assert.ok(rings[0].quaternion.angleTo(placed.quaternion) < 1e-9, 'the mark faces the camera as it was');
   actors.dispose();
 });
+
+test("the player's thrusters fire as it turns and not as it flies straight at a steady speed", () => {
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  const jets = root.getObjectByName('thrusters');
+  assert.ok(jets, 'no thrusters drawn');
+  for (let i = 0; i < 60; i++) step(sim, actors); // flying straight on at its cruising speed
+  frame(actors, DT);
+  assert.equal(jets.count, 0, 'jets fire in straight, steady flight');
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(sim.player.flight.quaternion);
+  for (let i = 0; i < 10; i++) {
+    actors.beforeStep();
+    sim.step(DT, controls(sim, { aimDir: right }));
+  }
+  frame(actors, 2 * DT);
+  assert.ok(jets.count > 0, 'no jets fire in a hard turn');
+  actors.dispose();
+});
