@@ -128,6 +128,12 @@ export const ROLE_STATS = {
   },
   clamp: { class: 'armoured', big: true, hull: 150, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   gland: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  // The prism: a crystal that hangs off the player, its face to them, mirror plates on its front facets, firing a
+  // lance it splits into a fan of beams.
+  prism: {
+    class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 0, accel: 8, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
+  },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
   reflector: { class: 'armoured', big: true, hull: 180, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.75, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
@@ -1232,16 +1238,7 @@ function ovarch(ship, sim, dt) {
   const spraying = ai.stream > 0 || (sprays && ai.spray < ACID_TELL);
   const lobs = !spraying && visible(sim, ship) && gunPoint(ship, 0, _c).distanceTo(t.position) <= ACID_LOB.reach;
   ai.lob = lobs ? ai.lob - dt : Math.max(ai.lob - dt, ACID_LOB.tell);
-  let c;
-  if (spraying) c = { ...HOLD, throttle: throttleFor(f, params, 0) };
-  else {
-    _a.copy(t.position).sub(f.position);
-    const d = _a.length();
-    _a.normalize();
-    c = d > phase.range
-      ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a, -phase.range), params, 0.5)
-      : { ...steer(ship, sim, _a, 0), throttle: throttleFor(f, params, 0), boost: false, fire: false };
-  }
+  const c = spraying ? { ...HOLD, throttle: throttleFor(f, params, 0) } : hangOff(ship, sim, phase.range, params);
   if (sprays && ai.spray <= 0) {
     ai.spray = phase.spray;
     ai.stream = ACID_STREAM.time;
@@ -1316,6 +1313,26 @@ function pulser(ship, sim, dt) {
   if (d < 1e-6) _a.set(0, 0, 1);
   const c = ship.mount.free ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a.normalize(), PULSER_STAND), stats.flight) : HOLD;
   return pulseClock(ship.ai, stats.pulse, visible(sim, ship) && d <= stats.wave.max, dt) ? { ...c, act: 'pulse' } : c;
+}
+
+/**
+ * A boss that hangs off the player `range` away (an ovarch, a prism), flying on `params`: beyond it, it closes, its
+ * nose on them; inside it, it slows to a stop and turns its nose onto them at its turn rates.
+ */
+function hangOff(ship, sim, range, params) {
+  const f = ship.flight, t = target(sim);
+  _a.copy(t.position).sub(f.position);
+  const d = _a.length();
+  _a.normalize();
+  return d > range
+    ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a, -range), params, 0.5)
+    : { ...steer(ship, sim, _a, 0), throttle: throttleFor(f, params, 0), boost: false, fire: false };
+}
+
+/** A prism hangs off the player at its phase's range, its face (its nose) to them, and fires its lance (see lance). */
+function prism(ship, sim, dt) {
+  const phase = phaseOf(ship), c = hangOff(ship, sim, phase.range, ROLE_STATS.prism.flight);
+  return lance(ship, sim, dt, phase) ? { ...c, act: 'charge' } : c;
 }
 
 /** A flak gun turns its mount after the player above it, and fires once its barrel is on them. */
@@ -1762,6 +1779,7 @@ function roleState(role, rng) {
       stream: 0, start: new Vector3(0, 0, -1), sweep: new Vector3(0, 1, 0), line: new Vector3(0, 0, -1), reach: 0, burned: false, // its stream (see the world's startStream)
     };
   }
+  if (role === 'prism') return { beam: createBeam(rng.range(3, 5)) };
   if (role === 'turret' || role === 'flak') return {};
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
@@ -1789,7 +1807,7 @@ const BEHAVIOURS = {
   ovarch, plate: () => HOLD, gland: () => HOLD,
   ironmaw, capacitor: () => HOLD, pulser,
   maelstrom, clamp: () => HOLD,
-  reflector: () => HOLD,
+  prism, reflector: () => HOLD,
   leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,

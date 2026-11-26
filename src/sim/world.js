@@ -108,7 +108,7 @@ export const POINTS = Object.freeze({
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, ringfort: 3000, pylon: 250, ovarch: 3500, plate: 150, gland: 250,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, ringfort: 3000, pylon: 250, ovarch: 3500, plate: 150, gland: 250, prism: 4000,
   ironmaw: 4500, capacitor: 200, pulser: 100,
   maelstrom: 3200, clamp: 250,
   reflector: 200,

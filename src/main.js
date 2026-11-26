@@ -50,8 +50,9 @@ const BOSS_PHASE_NOTES = {
   maelstrom: { 2: 'PULL SURGING', 3: 'HORIZON BURNING' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'FURNACE CRITICAL' },
+  prism: { 2: 'LANCE DOUBLING', 3: 'LANCE SPLINTERING' },
 };
-const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan', Equal: 'ringfort', BracketLeft: 'ovarch', BracketRight: 'ironmaw', Backslash: 'maelstrom' };
+const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan', Equal: 'ringfort', BracketLeft: 'ovarch', BracketRight: 'ironmaw', Backslash: 'maelstrom', Semicolon: 'prism' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
 const SUPPLY_NOTE_DELAY = 1.4; // the boss's consumable is announced between the two
@@ -67,7 +68,7 @@ const DEBUG_KEYS = [
   ['Shift+2', 'Spawn a strafer ahead'],
   ['Shift+3', 'Spawn a rammer ahead'],
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
-  ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom (no gate when it dies)'],
+  ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
   ['N', 'Jump to the next sector, by its first route card (no clear bonus)'],

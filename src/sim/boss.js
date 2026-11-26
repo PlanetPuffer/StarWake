@@ -19,6 +19,7 @@ export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many
  */
 export const BEAMS = Object.freeze({
   dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
+  prism: Object.freeze({ charge: 2, sweep: 4, track: 45, range: 1200, damage: 30, width: 4, fan: (4 * Math.PI) / 180 }),
 });
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
@@ -30,7 +31,8 @@ export const BEAMS = Object.freeze({
  * its range is how far off it lets the player be before it drifts after them. The ovarch's: seconds between the
  * shoals it births, between its clutches of eggs, between its sprays of acid (Infinity: none) and between its acid
  * lobs, and the part it
- * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The Ironmaw's: seconds its
+ * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: its lance's
+ * pattern, as the dreadnought's beam's; its range is how far off it hangs. The Ironmaw's: seconds its
  * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying; its
  * range is how far off it closes to. The maelstrom's: seconds between its well's surges (its `period`, see wells.js);
  * its range is how far off it lets the player be before it drifts after them.
@@ -55,6 +57,11 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 1, spin: (10 * Math.PI) / 180, sow: Infinity, fire: 1, range: 500 }),
     Object.freeze({ at: 0.6, spin: (18 * Math.PI) / 180, sow: Infinity, fire: 0.7, range: 500 }),
     Object.freeze({ at: 0.3, spin: 0, sow: 8, fire: 0.5, range: 500 }),
+  ]),
+  prism: Object.freeze([
+    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (200 * Math.PI) / 180, split: 3, fire: 1, range: 420 }),
+    Object.freeze({ at: 0.6, cooldown: 5, passes: 2, arc: (240 * Math.PI) / 180, split: 3, fire: 1, range: 400 }),
+    Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380 }),
   ]),
   ironmaw: Object.freeze([
     Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, fire: 1, range: 380 }),
