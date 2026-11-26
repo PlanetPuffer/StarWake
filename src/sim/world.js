@@ -112,7 +112,7 @@ export const GATE_CLEAR = 60;
  * parts are paid apart (see bosspay.js): their POINTS only split their share of the boss's pay between them.
  */
 export const POINTS = Object.freeze({
-  dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, pulsedrone: 180,
+  dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, pulsedrone: 180, scavenger: 220,
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150,
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
@@ -399,6 +399,8 @@ const NONE = Object.freeze([]);
 const OVERCHARGE = statsFor('overcharge'); // an overcharge cell's numbers, read by the guns every step
 const NO_SCALING = Object.freeze({ hull: 1, damage: 1 });
 const DROP_CARRY = 0.3;      // a drop keeps this share of the dead ship's velocity…
+const SPILL_KICK = 6;        // …and a hoard's spill drifts out from it at this, laid on a spiral this far round
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const PICKUP_DRAG = 0.8;     // …and slows by this rate (per second) unless pulled
 const PICKUP_PULL = 120;     // inside the magnet it closes on the ship at this speed…
 const PICKUP_STEER = 6;      // …turning onto that course at this rate
@@ -896,6 +898,10 @@ export function createSim({
     act(ship, act) {
       ACTS[act](ship, 0);
     },
+    /** A drop of `kind` at `pos` moving at `vel` now, if the pool has room: the pickup, else null (see addPickup). */
+    addPickup(kind, pos, vel, salvage = false, item = null) {
+      return addPickup(kind, pos, vel, salvage, item);
+    },
     /** Ship `ship` sends a shockwave of `wave`'s numbers now (see emitWave). */
     emitWave(ship, wave) {
       emitWave(ship, wave);
@@ -911,7 +917,7 @@ export function createSim({
     /** Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or arrives now). */
     skipWave() {
       if (sim.phase === 'boss') {
-        if (sim.boss) destroy(sim.boss, null);
+        if (sim.boss) destroy(forget(sim.boss), null);
         else sim.phaseTimer = 0;
         compactEnemies();
         return;
@@ -2024,10 +2030,19 @@ export function createSim({
     return part;
   }
 
-  /** Debug: blow up (unscored) every enemy that `match`es, the broods they burst into as well. */
+  /** `e` with its hoard (see stepIntakes) forgotten, as it is despawned rather than killed: none of it comes back. */
+  function forget(e) {
+    if (e.ai?.hoard) e.ai.hoard.length = 0;
+    return e;
+  }
+
+  /**
+   * Debug: blow up (unscored) every enemy that `match`es, the broods they burst into as well. It is a despawn, as a
+   * skipped wave is: what an intake's carrier took comes back to no one (see spillHoard).
+   */
   function raze(match) {
     do {
-      for (const e of sim.enemies) if (e.alive && match(e)) destroy(e, null);
+      for (const e of sim.enemies) if (e.alive && match(e)) destroy(forget(e), null);
       hatch();
     } while (sim.enemies.some((e) => e.alive && match(e)));
   }
@@ -2319,6 +2334,8 @@ export function createSim({
         emit({ type: 'bounty', name: ship.ace, credits, by });
       }
     }
+    spillHoard(ship); // whoever destroyed it, what it took comes back
+
     emit({ type: 'despawn', id: ship.id });
     for (const dome of sim.domes) {
       if (!dome.up || dome.generator !== ship.id) continue;
@@ -2661,16 +2678,36 @@ export function createSim({
   }
 
   /**
-   * A pickup of `kind` at `pos` moving at `vel`, if the pool has room; `salvage` when a salvage field sent it; `item`
-   * the consumable's id when `kind` is 'consumable', else null.
+   * A pickup of `kind` at `pos` moving at `vel`, if the pool has room (it, else null); `salvage` when a salvage field
+   * sent it; `item` the consumable's id when `kind` is 'consumable', else null.
    */
   function addPickup(kind, pos, vel, salvage, item = null) {
     const p = sim.pickups.find((x) => !x.alive);
-    if (!p) return;
+    if (!p) return null;
     Object.assign(p, { id: nextPickupId++, kind, item, life: DROP_LIFE, alive: true, salvage });
     p.pos.copy(pos);
     p.vel.copy(vel);
     emit({ type: 'drop', kind, item, pos: p.pos.clone(), salvage });
+    return p;
+  }
+
+  /**
+   * `ship`'s hoard (the drops its intake took, see stepIntakes) spills where it died: each a drop again as it was (its
+   * kind, item and salvage flag) with a fresh life, if the pool has room, laid round its middle on a fixed spiral (no
+   * draw: what it took never shifts a stream) and drifting out from it at SPILL_KICK on top of DROP_CARRY of its
+   * velocity. The hoard empties as it spills, so nothing it took comes back twice.
+   */
+  function spillHoard(ship) {
+    const hoard = ship.ai?.hoard;
+    if (!hoard?.length) return;
+    const n = hoard.length, f = ship.flight;
+    hoard.forEach((h, k) => {
+      const y = n > 1 ? 1 - (2 * k) / (n - 1) : 0, round = Math.sqrt(1 - y * y), a = k * GOLDEN_ANGLE;
+      _w.set(round * Math.cos(a), y, round * Math.sin(a));
+      _v.copy(_w).multiplyScalar(ship.radius).add(f.position);
+      addPickup(h.kind, _v, _w.multiplyScalar(SPILL_KICK).addScaledVector(f.velocity, DROP_CARRY), h.salvage, h.item);
+    });
+    hoard.length = 0;
   }
 
   /**
@@ -4268,28 +4305,46 @@ export function createSim({
   }
 
   /**
-   * Each intake (a well with a `drift`, see wells.js) drags the field's rocks and wreck hulks in toward its centre, each
-   * by its drag there (never past the centre), and chews up what comes within its `bite`: a rock crumbles whole
-   * (unscored), a hulk is crushed, and each counts toward its carrier's next spit (`ai.chewed`, see the world's spew).
+   * Each intake (a well with a `drift`, see wells.js) drags what it can toward its centre, each by its drag there (never
+   * past the centre), and chews up or takes what comes within its `bite`. Rocks and wreck hulks no bigger than its
+   * `most` (any, without one): a rock crumbles whole (unscored), a hulk is crushed. Live drops, while its carrier's
+   * hoard holds fewer than its `hold` (any number, without one): each leaves the field, no credit and no fade, into the
+   * hoard (`ai.hoard`, `{ kind, item, salvage }`), until its carrier dies (see spillHoard). Each counts toward its
+   * carrier's next spit (`ai.chewed`, see the world's spew) and emits `chew { id, pos, radius }` (a drop's radius 0,
+   * its `drop` its kind).
    */
   function stepIntakes(dt) {
     for (const w of sim.wells) {
-      const { drift, bite } = w.spec;
-      if (!drift) continue;
+      const { drift, bite, most = Infinity, hold = Infinity } = w.spec;
+      if (!drift || !w.carrier.alive) continue; // sim.wells is gathered as the step starts: one killed since takes nothing
+      const ai = w.carrier.ai;
       for (const o of [...asteroids.filter((a) => a.alive), ...wreckHulks]) {
-        const v = wellDrag(w, o.pos);
-        if (v <= 0) continue;
-        _w.copy(w.center).sub(o.pos);
-        const d = _w.length();
-        o.pos.addScaledVector(_w, Math.min(d, v * dt) / d);
+        if (o.radius > most || !dragIn(w, o.pos, dt)) continue;
         gridMoved = true;
         if (o.pos.distanceTo(w.center) > bite) continue;
         if (wreckHulks.includes(o)) crushHulk(o);
         else shatter(o, false, false);
-        w.carrier.ai.chewed = (w.carrier.ai.chewed ?? 0) + 1;
+        ai.chewed = (ai.chewed ?? 0) + 1;
         emit({ type: 'chew', id: w.carrier.id, pos: o.pos.clone(), radius: o.radius });
       }
+      for (const p of sim.pickups) {
+        if (!p.alive || ai.hoard.length >= hold || !dragIn(w, p.pos, dt) || p.pos.distanceTo(w.center) > bite) continue;
+        p.alive = false;
+        ai.hoard.push({ kind: p.kind, item: p.item, salvage: p.salvage });
+        ai.chewed = (ai.chewed ?? 0) + 1;
+        emit({ type: 'chew', id: w.carrier.id, pos: p.pos.clone(), radius: 0, drop: p.kind });
+      }
     }
+  }
+
+  /** Move `pos` toward well `w`'s centre by its drag there over `dt` (wellDrag), never past it; whether it dragged. */
+  function dragIn(w, pos, dt) {
+    const v = wellDrag(w, pos);
+    if (v <= 0) return false;
+    _w.copy(w.center).sub(pos);
+    const d = _w.length();
+    pos.addScaledVector(_w, Math.min(d, v * dt) / d);
+    return true;
   }
 
   /** A wreck hulk crushed: gone at once. */

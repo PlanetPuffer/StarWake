@@ -393,6 +393,20 @@ test('its intake pulls a player before its maw in, and not one off its side', ()
   assert.ok(after(beside, true).v.distanceTo(after(beside, false).v) < 1e-9, 'beside it: nothing');
 });
 
+test('its intake takes a drop by its maw into its hoard as it chews a boulder (no `most`): lost until it dies', () => {
+  const { sim, boss } = frontArena({ quiet: ['spew', 'blade'] });
+  const maw = mawOf(boss, new Vector3()), nose = forwardOf(boss.flight.quaternion, new Vector3());
+  const chip = sim.addPickup('credits', maw.clone().addScaledVector(nose, 80), new Vector3());
+  const rock = sim.asteroids.find((a) => a.alive && !a.satellite);
+  rock.radius = 30;
+  rock.pos.copy(maw).addScaledVector(nose, 120).addScaledVector(rightOf(boss.flight.quaternion, new Vector3()), 20);
+  const hold = before(sim, boss, 400, 300); // the player well off its front
+  steps(sim, 12, hold);
+  assert.equal(chip.alive, false);
+  assert.deepEqual(boss.ai.hoard, [{ kind: 'credits', item: null, salvage: false }]);
+  assert.equal(rock.alive, false, 'a boulder is chewed, as before');
+});
+
 test('it spits a fan of shrapnel at a player before it every its phase\'s spew seconds, and none at one off its side', () => {
   const { sim, boss } = frontArena({ quiet: ['blade'] });
   boss.ai.spew = 0.5;

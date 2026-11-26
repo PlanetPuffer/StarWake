@@ -496,3 +496,14 @@ it), and add new deferred findings here in the PR that defers them.
   replans the landmark from `sim.terrain` is reading other ground.
 - A drowned plaza's rim on the ocean is steep (slope up to about 1.8 between the pad and the seabed beside it). It
   reads as a sunken step from the air; a softer rim would want a wider `SEA_RIM` and fewer shore spots fit.
+
+## Small machines, PR 2 (the scavenger)
+
+- A dying scavenger's (or Ironmaw's) hoard spills through `addPickup`, which drops what doesn't fit in the pickup
+  pool (12). A full hoard of 6 dying in a busy fight can lose some of what it took, and the Ironmaw's hoard has no
+  `hold`, so it can take more than the pool can give back. Give the spill room (or raise the pool, or give the
+  Ironmaw a `hold`) if it shows in play.
+- The scavenger has no wind-up before a spit, so its off-screen arrow never warns. A short maw flare before the spit
+  would give it a tell for the arrow and the player.
+- The curve's 6 to 7 step is 7.94% with the scavenger, against the band's 8%. PR 3's buzzsaw needs its share from a
+  row where it costs less, or the band rebased.

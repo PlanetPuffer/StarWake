@@ -68,6 +68,7 @@ const TYPE_GROUP = {
   frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', leviathan: 'gold', ringfort: 'gold', maelstrom: 'gold', ovarch: 'gold', ironmaw: 'gold', prism: 'gold',
   leech: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber', veilwing: 'amber', barbshell: 'red',
   pulsedrone: 'pink', // a pulse drone pulses a shockwave, as a jelly does
+  scavenger: 'red', // a scavenger's spit is bolts
 };
 
 /** The roles of a faction of their own (a crystal's); every other role is a creature's or a raider's, as `creature` says. */

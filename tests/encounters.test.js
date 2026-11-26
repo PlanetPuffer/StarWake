@@ -13,13 +13,13 @@ import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../sr
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf } from './simkit.js';
 
-test('the encounters are 39, in six sections, each once', () => {
+test('the encounters are 40, in six sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 39);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 39);
+  assert.equal(ENCOUNTER_IDS.length, 40);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 40);
   const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
-  assert.deepEqual(ids('Machines'), ['pulsedrone']);
+  assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger']);
   assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);
   assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw']);
   assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'tank', 'pod', 'mast', 'silo']);
