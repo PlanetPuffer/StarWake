@@ -58,8 +58,8 @@ function sampler(r, env, { rocks, hulks, normal, clouds, field }) {
 
 /**
  * The derelicts of a sector in `env`, each `{ pos, radius, design, axis, spin }`, drawn from `r` (its own fork): its
- * SATELLITE_COUNTS, twice that with `salvage`, as many as fit inside the field (`field` in radius), clear of the spawn, the `rocks`, the
- * `hulks` and each other, and outside `heat` of the `star` (its heat radius).
+ * SATELLITE_COUNTS, twice that with `salvage`, as many as fit inside the field (`field` in radius), clear of the
+ * spawn, the `rocks`, the `hulks` and each other, and outside `heat` of the `star` (its heat radius).
  */
 export function planSatellites(r, env, {
   rocks = [], hulks = [], normal = null, clouds = [], star = null, heat = 0, salvage = false, field = FIELD_RADIUS,

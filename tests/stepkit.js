@@ -24,7 +24,6 @@ export function busySim({ seed = 4, environment = 'belt', number = 6, arena } = 
   return sim;
 }
 
-let step = 0;
 function stepOnce(sim, i) {
   sim.step(DT, controls(sim, { throttle: 0.6, fire: i % 90 < 30 }));
   sim.drainEvents();
@@ -33,7 +32,7 @@ function stepOnce(sim, i) {
 /** The milliseconds `sim` takes a step, over `steps` of them. */
 export function stepTime(sim, steps = 240) {
   const t0 = performance.now();
-  for (let i = 0; i < steps; i++) stepOnce(sim, step++);
+  for (let i = 0; i < steps; i++) stepOnce(sim, i);
   return (performance.now() - t0) / steps;
 }
 

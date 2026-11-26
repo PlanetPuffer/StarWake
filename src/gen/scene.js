@@ -314,5 +314,5 @@ export function planSector(seed, environment = null, { descent = false, sector =
     rocks: asteroids, hulks: hulkSpheres(wrecks), normal, clouds, star, heat: star.radius * STAR_HEAT_RANGE, salvage, field,
   });
 
-  return { seed, environment: env, arena, field, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds, satellites, descent: descentIndex };
+  return { seed, environment: env, arena, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds, satellites, descent: descentIndex };
 }

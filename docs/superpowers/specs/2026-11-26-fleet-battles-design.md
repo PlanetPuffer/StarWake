@@ -178,7 +178,9 @@ Semver: minor each.
   the run assisted.
 - **Performance.** `tests/stepkit.js` builds a busy sector (eight enemies round an invincible player, waves running)
   and times the sim's step in back-to-back pairs; `tests/arenaperf.test.js` holds the battle-size sector within 1.2× of
-  the normal one in a belt and a ringed sector. Measured: belt 0.045–0.06 ms a step normal, 0.044–0.045 large (ratio
+  the normal one in a belt and a ringed sector (the step barely depends on the rock count, which the sim finds through
+  a spatial grid, so this holds the larger arena's searches and edges; the field's own cost, its instances, is held by
+  the thinned field's counts in `tests/arena.test.js` and by the browser's frame rate). Measured: belt 0.045–0.06 ms a step normal, 0.044–0.045 large (ratio
   0.83–0.92); ringed 0.030 against 0.029 (0.94–0.96). In the browser (this build, headless Chrome on an RTX 5060, high
   quality, 1584×805) both hold 60 fps with the same frame parts: sim 0.4 ms, scene 0.6–0.8, draw 1.4–2.0, GPU 1.6.
   Capital ships PR 1's boss-sector benchmark had not merged; when it does, the two helpers become one.

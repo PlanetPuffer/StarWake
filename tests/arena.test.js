@@ -14,7 +14,6 @@ test('the arena is 1,600 by default and 2,600 for a battle', () => {
   assert.equal(BATTLE_ARENA_RADIUS, 2600);
   const plan = planSector(7);
   assert.equal(plan.arena, ARENA_RADIUS);
-  assert.equal(plan.field, FIELD_RADIUS);
   assert.deepEqual(planSector(7, null, { arena: ARENA_RADIUS }), plan);
 });
 
@@ -24,7 +23,6 @@ test('a large sector keeps the same field, thinned: the same counts spread over 
     const where = `${env} seed ${seed}`;
     const normal = planSector(seed, env), large = planSector(seed, env, { arena: BATTLE_ARENA_RADIUS });
     assert.equal(large.arena, BATTLE_ARENA_RADIUS);
-    assert.equal(large.field, field);
     assert.equal(large.wrecks.length, normal.wrecks.length, `${where}: hulks`);
     assert.equal(large.clouds.length, normal.clouds.length, `${where}: clouds`);
     // Placement can reject a try either way, so the counts stay near each other rather than equal.
@@ -33,6 +31,7 @@ test('a large sector keeps the same field, thinned: the same counts spread over 
     for (const a of large.asteroids) assert.ok(len(a.pos) <= field, `${where}: a rock past the field`);
     if (env !== 'wrecks') assert.ok(large.asteroids.some((a) => len(a.pos) > FIELD_RADIUS), `${where}: nothing past today's field`);
     for (const s of large.satellites) assert.ok(len(s.pos) + s.radius <= field, `${where}: a derelict past the field`);
+    for (const w of large.wrecks) for (const p of w.pieces) for (const c of p.centers) assert.ok(len(c) <= field, `${where}: a hulk past the field`);
     for (const p of large.planets) assert.ok(len(p.pos) - p.radius >= field, `${where}: a planet reaches into the field`);
   }
 });

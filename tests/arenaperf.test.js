@@ -1,5 +1,7 @@
-// A fleet battle's larger arena must run as smoothly as a normal sector (see the fleet battles design, Performance):
-// its thinned field keeps the sim's step about what a normal sector's costs.
+// A fleet battle's larger arena must run as smoothly as a normal sector (see the fleet battles design, Performance).
+// This holds the sim's step: the larger arena's searches and edges cost no more. The step barely depends on how many
+// rocks there are (it finds them through a spatial grid), so what holds the field's own cost, its draw calls and
+// instances, is the thinned field's counts (see arena.test.js) and the frame rate measured in the browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';

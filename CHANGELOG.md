@@ -243,6 +243,13 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **A fleet battle's larger arena, for now behind a debug key.** A sector can be
+  built with an arena of 2,600 in radius against the usual 1,600, its field
+  spread wider and thinner (as many rocks, wrecks and derelicts as a normal
+  sector), so it runs as smoothly. Nothing builds one in play until fleet
+  battles arrive; debug key `O` rebuilds the current sector at that size (and
+  again back to normal), marking the run assisted. Every other sector is as it
+  was.
 - **Each side's raiders have their own look, for now behind a debug key.** The
   Compact builds every raider type long and symmetrical in ivory with azure
   stripes, swept blade wings and ring emitters; the Hegemony angular in graphite
