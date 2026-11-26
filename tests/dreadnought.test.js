@@ -84,6 +84,20 @@ test('a dreadnought is detailed: plated and seamed, two rows of windows, a bridg
   assert.deepEqual([...designs].sort(), ['monitor', 'trident']);
 });
 
+test("a dreadnought's detail leaves its missile hatches clear to pop out", () => {
+  const under = new Set(['hull', 'spine', 'keel', 'hatch']);
+  for (let seed = 0; seed < 30; seed++) {
+    const p = planShip(createRng(seed), 'dreadnought'), hatches = p.parts.filter((q) => q.kind === 'hatch');
+    assert.equal(hatches.length, 3, `seed ${seed}: a hatch on each tube`);
+    for (const h of hatches) for (const q of p.parts) {
+      if (under.has(q.kind)) continue;
+      const apart = [0, 2].some((k) => Math.abs(q.pos[k] - h.pos[k]) >= (q.size[k] + h.size[k]) / 2);
+      const below = q.pos[1] + q.size[1] / 2 <= h.pos[1] - h.size[1] / 2;
+      assert.ok(apart || below, `seed ${seed} (${p.design}): its ${q.kind} lies over a hatch`);
+    }
+  }
+});
+
 test('a vent has heat fins along its frame and a bolt at each corner; a battery is plated (or mantled) on its mount, its guns as they were', () => {
   for (let seed = 0; seed < 20; seed++) {
     const v = planShip(createRng(seed), 'vent');
