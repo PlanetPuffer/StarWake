@@ -169,14 +169,14 @@ the drawn beam 4.8 round 1.3, the tower's own 1.8 and 0.48), with one retune:
 
 | Pilot, phase | Hull lost | Beam hits / passes | Bolts | Missiles |
 |---|---|---|---|---|
-| Strafer 1 | 56 → 47 | 2.8 → 3.2 / 5 | 16.8 → 17.5 | 0 |
-| Strafer 2 | 223 → 182 | 3.5 → 3.5 / 6 | 22.0 → 20.8 | 12.0 |
-| Strafer 3 | 425 → 446 | 5.0 → 5.0 / 10 | 34.3 → 36.0 | 15.0 |
-| Ace 1–3 | 0 / 0 / 0 → 0 / 0 / 0 | 0 of 21 → 0 of 21 | | 1.0 → 1.3 (phase 2) |
+| Strafer 1 | 56 → 47 | 2.8 → 3.2 / 5 | 16.8 → 17.7 | 0 |
+| Strafer 2 | 223 → 183 | 3.5 → 3.5 / 6 | 22.0 → 21.0 | 12.0 → 11.5 |
+| Strafer 3 | 425 → 432 | 5.0 → 5.0 / 10 | 34.3 → 35.7 | 15.0 → 14.0 |
+| Ace 1–3 | 0 / 0 / 0 → 0 / 0 / 0 | 0 of 21 → 0 of 21 | | 1.0 → 0.2 (phase 2) |
 
-Every band holds: the beam lands on 56–64% of the strafer's passes (at least 40%), the strafer loses 225 hull a minute
-(at least 40), the ace 0 (at most 10), the batteries destroyed leave 2.0 bolts of 17.5 (at most 60%), and the ace takes
-1.3 of the strafer's 27 missiles (at most a third).
+Every band holds: the beam lands on 50–64% of the strafer's passes (at least 40%), the strafer loses 221 hull a minute
+(at least 40), the ace 0 (at most 10), the batteries destroyed leave 2.0 bolts of 17.7 (at most 60%), and the ace takes
+0.2 of the strafer's 25.5 missiles (at most a third).
 
 The distress test's pinned sector traces (a carrier fight) were re-pinned: the bigger carrier changes the fight's shots
 and positions.
