@@ -1,0 +1,102 @@
+// Side abilities in the controls, the HUD, the dock's Loadout tab and the Shop (the sides design, §5).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Quaternion } from 'three';
+import { ABILITY_KEY, MODULE_KEYS, controlsFromInput } from '../src/input/input.js';
+import { createAimFrame } from '../src/input/aimframe.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { createModule } from '../src/sim/modules.js';
+import { createAbility } from '../src/sim/abilities.js';
+import { MODULE_ICONS, abilityText, moduleLayout, moduleRows } from '../src/ui/hud.js';
+import { ABILITY_IDS, ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
+import { PRICES, shipStats, startingProgress } from '../src/sim/progress.js';
+import { SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { hangarSections } from '../src/ui/hangar.js';
+import { loadoutRows, pickLoadout } from '../src/ui/loadout.js';
+import { SLOT_GROUPS } from '../src/ui/dockmodel.js';
+
+const DT = 1 / 60;
+const fakeInput = (held = []) => ({
+  fire: false, secondary: false, selectSlot: null, selectStep: 0, useConsumable: false, nextConsumable: false,
+  locked: true, lockPending: false, steerArmed: true, cursor: { x: 400, y: 300 }, viewport: { width: 800, height: 600 }, isDown: (code) => held.includes(code),
+});
+const ship = { alive: true, flight: { quaternion: new Quaternion() } };
+
+test('X is the side ability\'s key, no module\'s, and not with Shift', () => {
+  assert.equal(ABILITY_KEY, 'KeyX');
+  assert.ok(!MODULE_KEYS.includes(ABILITY_KEY));
+  const ability = (held) => controlsFromInput(fakeInput(held), createAimFrame(), ship, TUNING_DEFAULTS, DT).ability;
+  assert.equal(ability([]), false);
+  assert.equal(ability(['KeyX']), true);
+  assert.equal(ability(['ShiftLeft', 'KeyX']), false);
+});
+
+test('the HUD shows the ability after the modules, on key X, cooling down as a module does', () => {
+  const a = createAbility('armoursurge', 1);
+  a.cooldown = a.stats.cooldown / 2;
+  const rows = moduleRows({ modules: [createModule('cloak', 1, 0)], ability: a });
+  assert.deepEqual(rows.map((r) => [r.key, r.id, r.state]), [['Q', 'cloak', 'ready'], ['X', 'armoursurge', 'cooling']]);
+  assert.equal(rows[1].name, 'ARMOUR SURGE');
+  assert.ok(Math.abs(rows[1].sweep - 0.5) < 1e-9);
+  assert.equal(moduleLayout(rows), 'Q:cloak|X:armoursurge');
+  assert.deepEqual(moduleRows({ modules: [], ability: null }), []);
+  for (const id of ABILITY_IDS) assert.equal(typeof MODULE_ICONS[id], 'string', `${id} has an icon`);
+});
+
+/** A rich pilot flying for `side` at standing `rank`, owning `items` at level 1. */
+function pilot(side, rank, items = []) {
+  const p = startingProgress(1);
+  p.credits = 100000;
+  p.side = side;
+  if (side && rank > 0) p.standing = { [side]: { points: STANDING_RANKS[rank - 1] } };
+  for (const id of items) p.items[id] = 1;
+  return p;
+}
+
+test('the Shop lists each side\'s abilities after its gear, each with its rank, sold only on its side from that rank', () => {
+  const titles = hangarSections(pilot('compact', 1)).map((s) => s.title);
+  assert.deepEqual(titles.slice(0, 5), ['Side', 'Meridian Compact gear', 'Meridian Compact abilities', 'Corvane Hegemony gear', 'Corvane Hegemony abilities']);
+  const cards = (p, side) => hangarSections(p).find((s) => s.title === `${side} abilities`).cards;
+  const p = pilot('compact', 1);
+  assert.deepEqual(cards(p, 'Meridian Compact').map((c) => c.name), ['Arc burst', 'Phase blink', 'Beam surge']);
+  const [burst, , surge] = cards(p, 'Meridian Compact');
+  assert.equal(burst.effect, 'Side ability · from rank 1 with the Compact');
+  assert.equal(burst.label, `Unlock ${PRICES.unlock.arcburst}`);
+  assert.equal(surge.label, `Rank 2 first · ${PRICES.unlock.beamsurge}`);
+  assert.equal(cards(p, 'Corvane Hegemony')[0].label, `Fly for the Hegemony · ${PRICES.unlock.tractorclamp}`);
+  for (const s of hangarSections(pilot('compact', 5))) {
+    if (s.title.endsWith('abilities')) continue;
+    for (const c of s.cards) assert.ok(!ABILITY_IDS.some((id) => c.key === `item:${id}`), `${s.title} lists no ability`);
+  }
+});
+
+test('the loadout shows a side-ability slot for the flown side, and a pick there keeps the other side\'s', () => {
+  const ship = shipStats(pilot('hegemony', 1));
+  const saved = mergeLoadout({ abilities: { compact: { id: 'phaseblink', level: 1 }, hegemony: { id: 'armoursurge', level: 2 } } });
+  const row = loadoutRows(saved, TUNING_DEFAULTS, ship).at(-1);
+  assert.deepEqual([row.group, row.slot, row.id, row.level, row.name], ['ability', SIDE_IDS.indexOf('hegemony'), 'armoursurge', 2, 'Armour surge']);
+  assert.deepEqual(row.stats.map(([label]) => label), ['Duration', 'Cooldown', 'Damage taken']);
+  assert.ok(!loadoutRows(saved, TUNING_DEFAULTS, shipStats(pilot(null, 0))).some((r) => r.group === 'ability'), 'unaligned: no slot');
+  const picked = pickLoadout(saved, { group: 'ability', slot: row.slot, id: 'tractorclamp' });
+  assert.deepEqual(picked.abilities, { compact: { id: 'phaseblink', level: 1 }, hegemony: { id: 'tractorclamp', level: 1 } });
+  assert.equal(pickLoadout(picked, { group: 'ability', slot: row.slot, id: '' }).abilities.hegemony, null, 'it may be left empty');
+  assert.equal(SLOT_GROUPS.ability.title(row.slot), 'Side ability · key X');
+  assert.equal(SLOT_GROUPS.ability.emptyFrom, 0);
+  for (const id of ABILITY_IDS) {
+    const r = loadoutRows(mergeLoadout({ abilities: { [ITEMS[id].side]: { id, level: 1 } } }), TUNING_DEFAULTS, shipStats(pilot(ITEMS[id].side, 1))).at(-1);
+    assert.ok(r.stats.length > 0 && r.stats.every(([, text]) => !text.includes('NaN') && !text.includes('undefined')), id);
+  }
+});
+
+test('a refused clamp says why, and a started ability names itself', () => {
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'none' }), 'NO TARGET TO CLAMP');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'big' }), 'TOO BIG TO CLAMP');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'far' }), 'OUT OF CLAMP REACH');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'fast' }), 'HELD FAST · NO CLAMP');
+  assert.equal(abilityText({ type: 'ability', id: 'armoursurge', on: true }), 'ARMOUR SURGE');
+});
+
+test('every ability names its rule in its blurb', () => {
+  for (const side of ['compact', 'hegemony']) for (const id of abilitiesOf(side)) assert.ok(ITEMS[id].blurb.length > 40, id);
+});

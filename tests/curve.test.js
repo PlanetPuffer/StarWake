@@ -14,6 +14,7 @@ import {
 } from '../src/sim/world.js';
 import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_RAIDERS, REFERENCE_SECTOR, STOCK, THREAT, armedCost, onYou, bossSoak, cost, groupCost, pilot, rampAverage, sectorWaves } from './curvekit.js';
 import { SIDES, SIDE_IDS } from '../src/sim/sides.js';
+import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
 
 const LAST = 15;
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
@@ -279,4 +280,44 @@ test('the model takes a ramped gun at its average over the fire it is held for, 
   assert.equal(plain.extra.dps, 0);
   assert.equal(plain.refract, 0);
   assert.ok(Math.abs(armedCost(12, plain).attrition - at(12).maxed.attrition) < 1e-9, 'the curve\'s own pilot costs what cost says');
+});
+
+// Side abilities (the sides design, §5): each fitted to the stock loadout, flying for its side against its rival's
+// raiders, holds every band against the curve's own reference (see curvekit's abilities' model). Their worth to each
+// side is measured against the reference's rogues, as the gear's is, rung against rung.
+const LADDERS = Object.freeze({ compact: abilitiesOf('compact'), hegemony: abilitiesOf('hegemony') });
+
+for (const [side, ids] of Object.entries(LADDERS)) {
+  for (const ability of ids) {
+    test(`the bands hold for the ${SIDES[side].short} with ${ITEMS[ability].name} fitted`, (t) => {
+      const fit = { ability };
+      const stock = pilot(1, 1, side, 'pulse', fit), maxed = pilot(5, 1, side, 'pulse', fit), gunned = pilot(5, 5, side, 'pulse', fit);
+      const raiders = SIDE_IDS.find((r) => r !== side);
+      const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, raiders), maxed: armedCost(s, maxed, raiders) }));
+      const g = armedCost(12, gunned, raiders);
+      t.diagnostic(`${side} ${ability}: sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+      holdsBands(of, g);
+    });
+  }
+}
+
+/** What a maxed Wayfarer flying for `side` gains in sector 12 from ability `id` at level 5, on the stock fit. */
+const abilityGain = (side, id) => armedCost(12, pilot(5, 1, side)).attrition / armedCost(12, pilot(5, 1, side, 'pulse', { ability: id })).attrition;
+
+// Neither side's ladder worth more than the other's (the design's anti-goal, as the refits and the gear are held):
+// each rung against the other side's same rung, within 5%, and every rung worth something.
+test("neither side's abilities are worth more than the other's: rung against rung, within 5%", (t) => {
+  assert.equal(LADDERS.compact.length, LADDERS.hegemony.length);
+  LADDERS.compact.forEach((id, k) => {
+    const compact = abilityGain('compact', id), hegemony = abilityGain('hegemony', LADDERS.hegemony[k]);
+    t.diagnostic(`rung ${k + 1}: ${id} ×${compact.toFixed(3)}, ${LADDERS.hegemony[k]} ×${hegemony.toFixed(3)}`);
+    assert.ok(compact > 1 && hegemony > 1, 'each is worth something');
+    assert.ok(Math.abs(hegemony / compact - 1) <= 0.05, `rung ${k + 1}: ×${hegemony.toFixed(3)} against ×${compact.toFixed(3)}`);
+  });
+});
+
+test('the model takes no ability as none, and beam surge as nothing on a kinetic gun', () => {
+  assert.equal(pilot(5).ability, null);
+  const rail = pilot(5, 1, 'compact', 'rail');
+  assert.equal(armedCost(12, pilot(5, 1, 'compact', 'rail', { ability: 'beamsurge' })).attrition, armedCost(12, rail).attrition);
 });

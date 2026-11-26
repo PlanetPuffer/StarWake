@@ -1,7 +1,7 @@
 // Title, side-choice, pause and run-summary screens. The markup lives in the page template so the title
 // shows while Three.js is still loading; this wires it up.
 import { scoreText, signedText } from './hud.js';
-import { MODULE_KEYS, NEXT_KEY, USE_KEY } from '../input/input.js';
+import { ABILITY_KEY, MODULE_KEYS, NEXT_KEY, USE_KEY } from '../input/input.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
 import { SHIPS, standingOf } from '../sim/progress.js';
 import { SIDES, SIDE_IDS, standingText } from '../sim/sides.js';
@@ -10,13 +10,14 @@ import { wornPaints } from '../gen/palettes.js';
 const keyName = (code) => code.slice(3);
 
 /**
- * The keys the controls list names from input.js: the secondary and module slots a ship can have, and the
+ * The keys the controls list names from input.js: the secondary and module slots a ship can have, the side ability, and the
  * consumables' use and switch.
  */
 export function controlKeys() {
   return {
     secondaries: `${Array.from({ length: MAX_SECONDARY_SLOTS }, (_, i) => i + 1).join(' / ')} · wheel`,
     modules: MODULE_KEYS.slice(0, MAX_MODULE_SLOTS).map(keyName).join(' / '),
+    ability: keyName(ABILITY_KEY),
     consumables: `${keyName(USE_KEY)} / ${keyName(NEXT_KEY)}`,
   };
 }

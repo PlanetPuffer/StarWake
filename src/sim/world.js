@@ -47,6 +47,7 @@ import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStat
 import { DEFAULT_LOADOUT } from './loadout.js';
 import { GOLDEN, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
+import { ATTACKS, CLAMP_GAP, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, phased, reelShare, shellLeaves, strikePattern, surgePierce, takenMul } from './abilities.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
@@ -78,6 +79,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
+  'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
@@ -330,6 +332,8 @@ const SHAKE_TIME = 0.5;        // seconds of boost that throw a leech off…
 const SHED_SPEED = 50;         // …flung away this fast,
 const SHED_STUN = 1.5;         // …stunned this long,
 const RELATCH = 4;             // …and unable to latch again for this long
+const BLINK_STEP = 10;         // a phase blink that would land in rock tries this much shorter, and again…
+const BLINK_CLEAR = 1.5;       // …until it lands this many of its radii clear
 export const BROOD = 3;        // a jelly bursts into this many spores…
 const BROOD_SPEED = 25;        // …thrown out this fast
 const BROOD_RISE = 1.5;        // a ground target's brood is thrown up, within asin(1 / 1.5) (about 42°) of the sky's up
@@ -1042,6 +1046,7 @@ export function createSim({
   player.secondaries = [];      // one runtime state per filled, open secondary slot (see weapons.js)
   player.selected = 0;          // the one the right mouse fires
   player.modules = [];          // one runtime state per filled, open module slot (see modules.js)
+  player.ability = null;        // the side ability in its slot (see abilities.js), or none
   player.shield = null;         // the equipped shield's numbers on this ship (see modules.js shieldFor)
   player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
   player.cloaked = false;       // a cloak is running
@@ -1106,10 +1111,10 @@ export function createSim({
 
   /**
    * What the last leg of a planet sector left (see foldLeg): the shield, boost, combo, whether the hull is untouched,
-   * the nova, each secondary's charges and recharge and each module's run or cooldown, by slot, a running overcharge
+   * the nova, each secondary's charges and recharge and each module's run or cooldown, by slot, the ability's, a running overcharge
    * and scan, and the wing that came with you (arriving beside you as a called one does) with the beacon's timer.
    */
-  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules, overcharge, scan, wing = [], beacon = null }) {
+  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules, ability = null, overcharge, scan, wing = [], beacon = null }) {
     player.dmg.shield = Math.min(shield, player.dmg.shieldMax);
     player.flight.boost = Math.min(boost, playerParams.boostMax);
     sim.combo = combo;
@@ -1120,6 +1125,7 @@ export function createSim({
     sim.scan = scan;
     for (const { slot, charges, rechargeT } of secondaries) Object.assign(player.secondaries.find((s) => s.slot === slot), { charges, rechargeT });
     for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
+    if (ability && player.ability?.id === ability.id) Object.assign(player.ability, { active: ability.active, cooldown: ability.cooldown });
     sim.beacon = beacon && { ...beacon };
     arrive(wing);
   }
@@ -1291,6 +1297,8 @@ export function createSim({
     player.selected = Math.max(0, player.secondaries.findIndex((w) => w.slot === slot));
     const { moduleSlots, modules } = sim.loadout;
     player.modules = modules.slice(0, moduleSlots).flatMap((m, slot) => (m ? [createModule(m.id, m.level, slot, moduleStats(m.id, m.level, ship))] : []));
+    const ability = sim.loadout.abilities?.[ship.side] ?? null; // only the flown side's (see progress.js armedLoadout)
+    player.ability = ability ? createAbility(ability.id, ability.level) : null;
     player.cloaked = false;
     player.shade = 0;
   }
@@ -1299,6 +1307,7 @@ export function createSim({
   function cancelHolds() {
     for (const s of player.secondaries) resetSecondary(s);
     for (const m of player.modules) m.wasHeld = true;
+    if (player.ability) player.ability.wasHeld = true;
   }
 
   /**
@@ -1760,11 +1769,130 @@ export function createSim({
     });
   }
 
-  /** The ship died: every running module stops, with no Relay and no Shade. */
+  /** The ship died: every running module stops, with no Relay and no Shade, and so does the ability. */
   function endModules() {
     for (const m of player.modules) if (endModule(m)) announce(m, false);
     player.cloaked = false;
     player.shade = 0;
+    if (player.ability?.active > 0) endAbility();
+  }
+
+  /** The running ability stops now (its time is up, the ship died, a clamped ship is gone): a clamp lets go. */
+  function endAbility() {
+    const a = player.ability;
+    endModule(a);
+    a.held = null;
+    emit({ type: 'ability', id: a.id, on: false });
+  }
+
+  /**
+   * The side ability this step (key X; see abilities.js): a press starts it, as a module's does, but a tractor clamp
+   * with nothing it can take refuses (`abilityRefused`, with why) and spends nothing. Its start does what it does at
+   * once (an arc burst's ring, a blink's jump, a clamp's grip, a strike's mark), and an attack's (abilities.js ATTACKS)
+   * breaks a cloak; a strike's shells fall on their time, whatever the ability does meanwhile.
+   */
+  function stepAbility(controls, dt) {
+    const a = player.ability;
+    if (!a) return;
+    const t = player.target && targetable(player.target) ? player.target : null;
+    const refusal = a.id === 'tractorclamp' ? clampRefusal(a, t, t ? t.flight.position.distanceTo(player.flight.position) : Infinity, t !== null && anchored(t)) : null;
+    const was = a.active > 0;
+    const r = stepModule(a, player.alive && controls.ability === true, dt, refusal === null);
+    if (r === 'refused') emit({ type: 'abilityRefused', id: a.id, reason: refusal });
+    if (r === 'start') {
+      emit({ type: 'ability', id: a.id, on: true });
+      if (ATTACKS.has(a.id)) breakCloak();
+      if (a.id === 'arcburst') arcBurst(a.stats);
+      else if (a.id === 'phaseblink') blink(a.stats);
+      else if (a.id === 'tractorclamp') grip(a, t);
+      else if (a.id === 'mortarstrike') markStrike(a, t);
+    }
+    if (r === 'end') {
+      a.held = null;
+      emit({ type: 'ability', id: a.id, on: false });
+    } else if (was && a.active > 0 && a.id === 'tractorclamp' && !a.held?.alive) endAbility(); // its ship is gone
+    if (a.strike) stepStrike(a, dt);
+  }
+
+  /**
+   * A phase blink: the ship jumps `distance` along its nose at once, as far as it can land clear (out of rock, hulk
+   * and prop by BLINK_CLEAR of its radius, above the ground, inside the arena), keeping its speed and heading.
+   */
+  function blink({ distance }) {
+    const f = player.flight, from = f.position.clone();
+    forwardOf(f.quaternion, _fwd);
+    let to = from;
+    for (let d = distance; d > 0; d -= BLINK_STEP) {
+      const p = from.clone().addScaledVector(_fwd, d);
+      if (roomAt(p) < player.radius * BLINK_CLEAR || outsideArena(p) || (terrain && groundHit(from, p) !== null)) continue;
+      to = p;
+      break;
+    }
+    f.position.copy(to);
+    emit({ type: 'blink', from, to: to.clone() });
+  }
+
+  /** A tractor clamp takes `target`: held for the clamp's run, jammed (stunned) as long. */
+  function grip(a, target) {
+    a.held = target;
+    target.stun = Math.max(target.stun, a.stats.duration);
+    emit({ type: 'clamp', id: target.id, pos: target.flight.position.clone() });
+  }
+
+  /**
+   * A clamped ship is reeled toward its hold point, CLAMP_GAP beyond both hulls before the nose, and carried along with
+   * the ship's velocity, about all the way in over the clamp's `reel`.
+   */
+  function holdClamped(dt) {
+    const a = player.ability, e = a?.held;
+    if (!e?.alive || !player.alive) return;
+    const f = player.flight;
+    forwardOf(f.quaternion, _fwd);
+    _to.copy(f.position).addScaledVector(_fwd, player.radius + e.radius + CLAMP_GAP);
+    e.flight.position.lerp(_to, reelShare(dt, a.stats.reel));
+    e.flight.velocity.copy(f.velocity);
+  }
+
+  /**
+   * An arc burst: a blast of its `damage` (energy) about the ship out to its `radius`, falling off as a blast does,
+   * on every enemy in it (not under a dome) and the structures, satellites and debris it reaches, as a player's burst.
+   */
+  function arcBurst({ radius, damage }) {
+    const center = player.flight.position.clone(), kind = ITEMS.arcburst.damageKind;
+    emit({ type: 'arcBurst', pos: center.clone(), radius });
+    blast(center, radius, damage, 'player', kind, player.id);
+    blastStructures(center, radius, damage, kind);
+    blastDerelicts(center, radius, damage, kind);
+    blastDebris(center, radius, damage, kind);
+  }
+
+  /**
+   * A mortar strike's mark: where its target will be once the delay is up, if it has one within `reach`, else the spot
+   * `ahead` along the nose.
+   */
+  function markStrike(a, target) {
+    const { delay, reach, ahead, radius, shells } = a.stats, f = player.flight;
+    const at = target && target.flight.position.distanceTo(f.position) <= reach
+      ? target.flight.position.clone().addScaledVector(target.flight.velocity, delay)
+      : f.position.clone().addScaledVector(forwardOf(f.quaternion, _fwd), ahead);
+    a.strike = { at, t: 0, sent: 0, spots: strikePattern(shells, radius) };
+    emit({ type: 'strikeMark', pos: at.clone(), radius, delay });
+  }
+
+  /**
+   * A marked strike's clock: each shell, on its time (see abilities.js shellLeaves), drops from STRIKE_HEIGHT above its
+   * spot and falls for STRIKE_FALL, flying over every ship, to burst on it (or on the ground or a dome it meets first).
+   */
+  function stepStrike(a, dt) {
+    const s = a.strike, { delay, damage, blast } = a.stats;
+    s.t += dt;
+    while (s.sent < s.spots.length && s.t >= shellLeaves(delay, s.sent)) {
+      const [x, z] = s.spots[s.sent++];
+      _to.set(s.at.x + x, s.at.y + STRIKE_HEIGHT, s.at.z + z);
+      _w.set(0, -STRIKE_HEIGHT / STRIKE_FALL, 0);
+      sim.ordnance.spawn({ kind: 'shell', pos: _to, vel: _w, damage, blast, life: STRIKE_FALL, owner: 'player', damageKind: ITEMS.mortarstrike.damageKind, source: player.id });
+    }
+    if (s.sent === s.spots.length) a.strike = null;
   }
 
   /**
@@ -2629,7 +2757,7 @@ export function createSim({
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
-    if (ship === player && sim.invincible) return;
+    if (ship === player && (sim.invincible || phased(player.ability))) return; // out of phase after a blink, nothing lands
     if (covered(ship)) {
       hurt(ship.mount.under, amount, hitPos, fromDir, by, kind, source);
       return;
@@ -2706,12 +2834,15 @@ export function createSim({
    */
   const lean = (kind) => (kind ? sim.ship.kinds[kind] : 1);
 
-  /** What damage to the player is multiplied by as it flies now (Fortress, Momentum): its brace while boosting or not. */
-  const braced = () => (player.flight.boosting ? sim.ship.brace.boosting : sim.ship.brace.cruising);
+  /**
+   * What damage to the player is multiplied by as it flies now: its brace while boosting or not (Fortress, Momentum),
+   * and an armour surge's cut while it runs.
+   */
+  const braced = () => (player.flight.boosting ? sim.ship.brace.boosting : sim.ship.brace.cruising) * takenMul(player.ability);
 
   /** A leech's drain on the player: damage like a hit, but with no hit flash or sound every step. */
   function drain(amount) {
-    if (!player.alive || sim.invincible) return;
+    if (!player.alive || sim.invincible || phased(player.ability)) return;
     const r = applyDamage(player.dmg, amount * braced());
     afterPlayerDamage(r);
     if (r.destroyed) destroy(player, null);
@@ -5852,6 +5983,7 @@ export function createSim({
     const inReach = t !== null && t.flight.position.distanceTo(player.flight.position) <= reach;
     stepPrimary(player.primary, { held: player.alive && controls.fire, onTarget: player.onTarget && inReach, target: t }, dt);
     const shot = primaryShot(player.primary, tuning, primaryBoost(), ship);
+    shot.pierce += surgePierce(player.ability, shot.damageKind); // a beam surge's energy shots go on through
     aimAtTarget(controls.aimDir, shot);
     if (trigger(player, player.alive && controls.fire, shot.period, dt)) firePrimary(shot);
     sim.enemies.forEach((e, i) => {
@@ -5881,6 +6013,7 @@ export function createSim({
     stepRings(dt);
     if (player.alive && !player.unseen) sim.lastSeen.copy(player.flight.position); // before a cloak can start this step
     stepModules(controls, dt);
+    stepAbility(controls, dt); // after the modules, so an attack pressed with the cloak breaks it
     stepDrone(dt);
     stepFlares(dt);
 
@@ -5889,6 +6022,7 @@ export function createSim({
     stepIntakes(dt);
     stepWrecks(dt);
     for (const e of sim.enemies) if (e.alive && clamped(e)) e.flight.position.addVectors(e.ai.perch.pos, e.ai.seat); // a barbshell rides its perch where these moved it
+    holdClamped(dt); // and a tractor clamp's ship hangs before the nose
     if (gridMoved) {
       rebuildObstacleGrid();
       gridMoved = false;

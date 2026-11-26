@@ -169,3 +169,19 @@ test("the Shop's side card switches sides: it asks main.js, which saves and refr
   const card = buy('side:compact').parentElement.parentElement;
   assert.ok(card.querySelectorAll('.card-level').some((e) => e.textContent === 'Rank 0 · 0 standing · rank 1 at 10'), 'the standing shows on its card');
 });
+
+test("the Loadout tab has the flown side's ability slot: its pin, its owned abilities and Empty; a pick is saved for that side", () => {
+  const root = new FakeElement('aside');
+  const saved = [];
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: (l) => saved.push(l) });
+  const progress = { ...startingProgress(1), side: 'hegemony', items: { ...startingProgress(1).items, armoursurge: 2, arcburst: 1 } };
+  const loadouts = mergeLoadouts({ wayfarer: { abilities: { compact: { id: 'arcburst', level: 1 } } } }, null, progress);
+  dock.open({ progress, loadouts, midRun: false, tab: 'loadout' });
+  const pin = root.querySelectorAll('.dock-pin').find((b) => b.dataset.group === 'ability');
+  assert.ok(pin, 'the slot has its pin');
+  pin.click();
+  const cards = root.querySelectorAll('.card').filter((c) => c.dataset.act === 'pick' && c.dataset.group === 'ability');
+  assert.deepEqual(cards.map((c) => c.dataset.id), ['armoursurge', ''], "the Hegemony's owned one and Empty; not the Compact's");
+  cards[0].click();
+  assert.deepEqual(saved.at(-1).abilities, { compact: { id: 'arcburst', level: 1 }, hegemony: { id: 'armoursurge', level: 1 } });
+});

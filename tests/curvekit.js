@@ -16,6 +16,7 @@ import {
 import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
+import { statsFor } from '../src/sim/arsenal.js';
 import { classFor, fireKind, leanRole } from '../src/sim/sides.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
@@ -94,6 +95,22 @@ export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6 });
 /** The roles whose attacks are projectiles, which a refractor turns back: bolts, a scavenger's spew and barbs. */
 const BOLT_ROLES = new Set(['dart', 'strafer', 'gunboat', 'scavenger', 'barbshell']);
 
+/**
+ * The side abilities' model (the sides design, §5): each is taken at its average over its cycle (its `duration`, then
+ * its `cooldown`), used as soon as it is ready, uniformly through the sector: a player who times it well gets more.
+ * - Armour surge: what the field deals is cut by its `cut` for the share of the cycle it runs.
+ * - Phase blink: nothing lands for its window (`duration`) a cycle; the jump itself is not modelled.
+ * - Tractor clamp: one ship of the field (its average size, as cost has it) is silenced for the hold a cycle.
+ * - Beam surge: on an energy primary, each extra ship pierced finds another ship PIERCE_FINDS of the time while it runs.
+ * - Mortar strike: its shells as damage of its kind, each landing on STRIKE_CATCHES ships at full damage (the blasts
+ *   spread over the mark and fall off to their edges), a strike a cycle.
+ * - Arc burst: its ring as damage of its kind on ARC_CATCHES ships at full damage (it reaches what is close, falling
+ *   off to its edge), a burst a cycle.
+ */
+export const PIERCE_FINDS = 0.3;
+export const STRIKE_CATCHES = 0.5;
+export const ARC_CATCHES = 0.75;
+
 /** A ramp filling linearly over `fill` seconds, then held: its average over `over` seconds of fire from cold. */
 export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (fill / 2 + (over - fill)) / over);
 
@@ -106,9 +123,11 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  * effective hull (hull plus shield), `against(kind)`, its effective hull against damage of `kind` (each layer over that
  * kind's multiplier on it, the shield's and its side's class's; untyped for an unaligned pilot, as in the sim), and
  * what the gear adds that cost leaves out: `extra`, damage per second of another
- * kind (`{ kind, dps }`: the secondary's over the seeker's), and `refract` with `shieldShare` (see armedCost).
+ * kind (`{ kind, dps }`: the secondary's over the seeker's), `refract` with `shieldShare` (see armedCost), and
+ * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
+ * cycle }` (its numbers, the share of its cycle it runs, and its cycle).
  */
-export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker' } = {}) {
+export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null } = {}) {
   const tracks = { hull: level, engines: level, boost: level, tractor: level, rate: guns, range: guns, damage: guns };
   const ship = shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side });
   const gun = createPrimary(primary, level), kind = kindOf(primary);
@@ -126,11 +145,36 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     return ((st.damage * CATCHES[id]) / st.recharge) * ship.kinds[kindOf(id)];
   };
   return {
-    kind, dps: dpsAt(fill === undefined ? 0 : 1), hull, against,
+    kind, kinds: ship.kinds, dps: dpsAt(fill === undefined ? 0 : 1), hull, against,
     ramp: fill === undefined ? null : { fill, open: dpsAt(0), held: gun.stats.focusTime !== undefined ? 'ship' : 'wave' },
     extra: { kind: kindOf(secondary), dps: sustained(secondary) - sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
+    ability: ability && abilityOf(ability, level),
   };
+}
+
+/** Ability `id` at `level` (see pilot's `ability`). */
+function abilityOf(id, level) {
+  const st = statsFor(id, level), cycle = st.duration + st.cooldown;
+  return { id, st, cycle, duty: st.duration / cycle };
+}
+
+/**
+ * What ability `a` (see pilot) changes in a sector, on a pilot with primary damage `kind` and damage kinds `kinds`,
+ * its field `size` ships on average: `gun` (its damage per second times this), `taken` (what the field deals it times
+ * this) and `strike` (damage per second of the ability's own kind).
+ */
+function abilityEffect(a, kind, kinds, size) {
+  const out = { gun: 1, taken: 1, strike: 0 };
+  if (!a) return out;
+  const { st, duty, cycle } = a;
+  if (a.id === 'armoursurge') out.taken = 1 - st.cut * duty;
+  else if (a.id === 'phaseblink') out.taken = 1 - duty;
+  else if (a.id === 'tractorclamp') out.taken = 1 - duty / size;
+  else if (a.id === 'beamsurge') out.gun = kind === 'energy' ? 1 + duty * st.pierce * PIERCE_FINDS : 1;
+  else if (a.id === 'mortarstrike') out.strike = (st.shells * st.damage * STRIKE_CATCHES * kinds[kindOf(a.id)]) / cycle;
+  else if (a.id === 'arcburst') out.strike = (st.damage * ARC_CATCHES * kinds[kindOf(a.id)]) / cycle;
+  return out;
 }
 
 /**
@@ -139,7 +183,8 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
  *   second, settled to a fixed point);
  * - its extra damage, and a refractor's return (the bolts of the field as full as cost has it), as damage per second
  *   of the primary's kind, each scaled by how much more work its own kind has in that sector's waves (so a second
- *   weapon of another kind is worth what it kills).
+ *   weapon of another kind is worth what it kills);
+ * - its side ability, as the abilities' model says: its gun's share, its strike as a second weapon, and what it is dealt.
  * Its raiders fly for `raiders` (the reference's rogues unless given).
  */
 export function armedCost(s, player, raiders = REFERENCE_RAIDERS) {
@@ -162,8 +207,10 @@ export function armedCost(s, player, raiders = REFERENCE_RAIDERS) {
   const returned = player.refract > 0
     ? player.refract * waves.boltPerSlot * damage * (field / soak) * player.shieldShare * LANDS.bolt
     : 0;
-  const dps = gun + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned);
-  return cost(s, { ...player, dps }, { waves, boss: bossOf(s, player.kind) });
+  const ab = abilityEffect(player.ability, player.kind, player.kinds, field / soak);
+  const dps = gun * ab.gun + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned) + inKind(kindOf(player.ability?.id ?? ''), ab.strike);
+  const c = cost(s, { ...player, dps }, { waves, boss: bossOf(s, player.kind) });
+  return ab.taken === 1 ? c : { ...c, attrition: c.attrition * ab.taken };
 }
 
 const memo = new Map();

@@ -540,7 +540,7 @@ test('a leg hands the next one its score, hull (unrepaired), shield, boost, comb
     shield: 17, boost: 6, combo: 3, comboTimer: 1.2, flawless: false, loadout: LEG_LOADOUT, novaArmed: false, overcharge: 0, scan: 0, wing: [], beacon: null,
     perkUses: { secondWind: true, spare: false },
     secondaries: [{ slot: 0, charges: 2, rechargeT: 0.5 }, { slot: 2, charges: 0, rechargeT: 3 }],
-    modules: [{ slot: 1, active: 0, cooldown: 7 }],
+    modules: [{ slot: 1, active: 0, cooldown: 7 }], ability: null,
   });
   assert.equal(next.sector, 4);
   assert.equal(next.sectorsCleared, run.sectorsCleared);

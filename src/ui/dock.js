@@ -369,7 +369,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       const line = matchupLine(kindOf(id));
       if (line) el('span', 'card-matchup', card, line);
     }
-    if (list && slot >= g.emptyFrom) {
+    if (g.emptyFrom !== undefined && slot >= g.emptyFrom) { // a slotted group's later slots, and the ability's
       const empty = button(grid, 'card card-empty', '', { act: 'pick', group, slot: String(slot), id: '' }, { pressed: row.id === null });
       el('span', 'card-name', empty, 'Empty');
     }

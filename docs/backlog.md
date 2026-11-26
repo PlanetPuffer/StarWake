@@ -562,6 +562,38 @@ it), and add new deferred findings here in the PR that defers them.
 
   The browser check in the PR could not be done because the Browser pane was hidden.
 
+## Side abilities (§5), the first three of each ladder
+
+- **Owner's decision: the abilities are held to a stricter standard than the modules.** The curve has never modelled
+  the modules (cloak, repair, overdrive, drone, flares), but it does model each ability, and the gunned floor (0.9×)
+  binds: a Compact against the Hegemony sits at 0.913× with none (0.937× before #153 and #154 landed), so each
+  Compact ability is worth about 1.3% on the average (beam surge 2–2.5 s on 60–55 s, a blink's window 0.2–0.25 s,
+  an arc burst every 32–28 s), while the Hegemony's, with room under the floor, are worth about 3.5% (armour surge
+  2–3 s on 40–36 s). The rungs pass the 5% parity test as ratios of attrition, but in gains the Hegemony's are about
+  two and a half times the Compact's. Owner to choose: lower the floor for the Compact's abilities by a named margin
+  (and raise them to the Hegemony's), model the modules too and loosen the floor for both, or bring the Hegemony's
+  down to the Compact's. The numbers are in `arsenal.js`.
+- **Not checked in a browser.** The abilities' feel, looks and sounds (the clamp's beam, a blink's flashes, the arc
+  burst's ring, a strike's ripple and shells) are tested in the sim and in the view's pure parts only. Owner to try
+  them on the bench build: fly for a side until rank 1 (10 standing), buy its rank-1 abilities in the Shop,
+  fit one on the Loadout tab's Side ability row, and press X in a sector.
+- The sounds reuse the module and weapon sounds (EMP for the arc burst, the cloak's for a blink, overdrive for
+  armour surge, overcharge for beam surge, the lock tone for the clamp, flak for a strike). Give each its own if they
+  read as the same.
+- The remaining six abilities (aegis bubble, call Needles, barrier; ram prow, call Talons, siege lock) are not built.
+  Aegis bubble and barrier are shields: they meet the same problem shield link did in the harness (any shield worth
+  is large against a field that deals about 14 a second), so model the shield's regen before building them.
+- The phase blink's jump is not modelled in the harness, only its window out of phase.
+- A phase blink checks only where it lands (rock, hulk, prop, debris, the ground on the way, the arena), not the
+  path: it can pass through a rock to clear space beyond. It ignores domes and big hulls (a boss's, a capital's),
+  landing inside one and then being pushed out as any ship is. With no clear spot it stays put and still cools down;
+  a refusal (as the clamp's) would be kinder.
+- The rung parity test compares each rung's attrition gains as a ratio within 5%, the gear's and the refits'
+  precedent. At abilities worth 3–4% that is loose (×1.001 against ×1.049 would pass); compare the gains themselves
+  if the ladders' numbers move.
+- The Encounters tab's "what to bring" lists arc burst (energy) and mortar strike (explosive) among the weapons, as
+  it lists the side gear, since it reads every item with a damage kind.
+
 ## Sides, PR 2 (sides in the sim)
 
 - **Debt: the Encounters catalogue still lists the shared raider roles' own designs** (encountervariants.js builds

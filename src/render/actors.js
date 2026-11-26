@@ -26,7 +26,7 @@ import { createZoneView, zoneGlow } from './zones.js';
 import { createDebrisView } from './debris.js';
 import { ROCK_LOOKS } from './asteroids.js';
 import { surgeShare } from '../sim/wells.js';
-import { createLines, raiderLines } from './lines.js';
+import { abilityLines, createLines, raiderLines } from './lines.js';
 import { createSites } from './sites.js';
 import { createDomes } from './domes.js';
 
@@ -413,6 +413,10 @@ export function createActors(sim, root) {
       case 'contact': case 'spew': case 'bladeThrow': case 'bladeHit': case 'bladeCaught': case 'gearJam': effects.sparks(ev.pos, false); break;
       case 'jawsSlam': effects.debris(ev.pos, 10); ordnance.shockwave(ev.pos, 24); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
+      case 'arcBurst': ordnance.shockwave(ev.pos, ev.radius); effects.sparks(ev.pos, true, 'strong'); break; // your side ability's ring
+      case 'blink': effects.warpFlash(ev.from); effects.warpFlash(ev.to); break; // a phase blink leaves and lands
+      case 'strikeMark': ordnance.ripple(ev.pos, ev.radius); break; // where a mortar strike will fall
+      case 'clamp': effects.sparks(ev.pos, true); break;
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': { // an elite's EMP: its ring is drawn from the elite's wind (see eliteLook)
         const entry = ships.get(ev.id);
@@ -507,6 +511,7 @@ export function createActors(sim, root) {
 
       lines.begin();
       raiderLines(lines, sim, poseOf, time);
+      abilityLines(lines, sim, poseOf);
       lines.end();
       effects.syncBolts(sim.projectiles);
       wreckage.update(dt, sim.terrain?.surfaceAt ?? null); // on a surface the chunks fall to the ground

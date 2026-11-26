@@ -1,9 +1,10 @@
 // The loadout: the primary, which secondaries and modules sit in which slots, the
-// shield, every item's level, how many secondary and module slots are open, and the
-// consumable kinds you carry into a run.
+// shield, every item's level, how many secondary and module slots are open, the
+// consumable kinds you carry into a run, and the side ability picked for each side.
 // A saved loadout may come from an older build or be garbage, so mergeLoadout
 // repairs it field by field and slot by slot rather than throwing it all away.
-import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
+import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf } from './arsenal.js';
+import { SIDE_IDS } from './sides.js';
 
 /** The most slots any ship has (each ship's own most is in progress.js SHIPS): the loadout keeps a pick for each. */
 export const MAX_SECONDARY_SLOTS = 4;
@@ -21,6 +22,7 @@ export const DEFAULT_LOADOUT = Object.freeze({
   moduleSlots: 1,
   modules: Object.freeze([item('cloak'), null, null]),
   consumables: Object.freeze([null, null, null, null]),
+  abilities: Object.freeze(Object.fromEntries(SIDE_IDS.map((side) => [side, null]))),
 });
 
 /** A level is a number, floored and clamped to 1–5; anything else is level 1. */
@@ -65,10 +67,20 @@ function cleanKinds(ids) {
 }
 
 /**
+ * The side abilities from whatever was saved: for each playable side its own ability at a clean level, or none. One
+ * pick per side, so a pick made flying for one side never displaces another's, and switching back finds it.
+ */
+function cleanAbilities(saved) {
+  const src = saved !== null && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  return Object.fromEntries(SIDE_IDS.map((side) => [side, cleanItem(src[side], abilitiesOf(side))]));
+}
+
+/**
  * A fresh, valid loadout from whatever was saved. The primary and shield fall back to the defaults. Secondary
  * slot 0 is never empty (it falls back to the seeker); module slots may all be empty, but a saved loadout with no
  * module list at all (one from before modules) gets the default modules. Slot counts are whole numbers in range,
- * else 1. The consumable kinds are kept slot by slot (see cleanKinds); one from before consumables carries none.
+ * else 1. The consumable kinds are kept slot by slot (see cleanKinds); one from before consumables carries none. The
+ * abilities are kept side by side (see cleanAbilities); one from before abilities has none.
  */
 export function mergeLoadout(saved) {
   const src = saved !== null && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
@@ -81,5 +93,6 @@ export function mergeLoadout(saved) {
     moduleSlots: cleanCount(src.moduleSlots, MAX_MODULE_SLOTS, d.moduleSlots),
     modules: cleanSlots(Array.isArray(src.modules) ? src.modules : d.modules, MODULE_IDS, MAX_MODULE_SLOTS),
     consumables: cleanKinds(src.consumables),
+    abilities: cleanAbilities(src.abilities),
   };
 }

@@ -1,5 +1,5 @@
-// The arsenal catalogue: every equippable item (primary, secondary, shield or
-// module), how a secondary's trigger is used, and its numbers at upgrade levels 1 and 5. Levels in between interpolate
+// The arsenal catalogue: every equippable item (primary, secondary, shield, module or
+// side ability), how a secondary's trigger is used, and its numbers at upgrade levels 1 and 5. Levels in between interpolate
 // linearly; counts round to whole numbers. Consumables are single-use and have no levels: only their `base` numbers.
 // Pure data — the runtime lives in guns.js (primaries), weapons.js (secondaries), modules.js (shields and modules)
 // and the world (modules' and consumables' effects).
@@ -16,6 +16,7 @@ export const MAX_LEVEL = 5;
 //   click  fire on press
 // `side` and `rank`: side gear (see the sides design, §6), sold only while you fly for that side (sides.js SIDE_IDS)
 // from that standing rank, and armed only while you fly for it (see progress.js usable). Every other item is anyone's.
+// The side abilities (kind 'ability', the sides design §5) carry them too: each side's ladder, a rung opened a rank.
 export const ITEMS = {
   pulse: {
     kind: 'primary', damageKind: 'energy', name: 'Pulse blasters',
@@ -178,6 +179,50 @@ export const ITEMS = {
     l1: { count: 6, cooldown: 18, burn: 4, seek: 250 },
     l5: { count: 12, cooldown: 10, burn: 6, seek: 350 },
   },
+  // Side abilities (the sides design, §5): one in a ship's ability slot, on its key, run like a module (a `duration`,
+  // 0 for an instant one, then a `cooldown`); the runtime is abilities.js. Each side's ladder opens a rung a rank.
+  arcburst: {
+    kind: 'ability', damageKind: 'energy', side: 'compact', rank: 1, name: 'Arc burst',
+    blurb: 'Your capacitors discharge in a ring of arcs: every enemy close around you is struck at once, hardest nearest.',
+    base: { duration: 0 },
+    l1: { radius: 180, damage: 50, cooldown: 32 },
+    l5: { radius: 240, damage: 90, cooldown: 28 },
+  },
+  phaseblink: {
+    kind: 'ability', side: 'compact', rank: 1, name: 'Phase blink',
+    blurb: 'Jump a short way straight ahead in an instant, landing short if the spot would be in rock or ground, and stay out of phase a moment after: nothing that hits you then lands.',
+    base: {},
+    l1: { distance: 200, duration: 0.2, cooldown: 22 },
+    l5: { distance: 300, duration: 0.25, cooldown: 19 },
+  },
+  beamsurge: {
+    kind: 'ability', side: 'compact', rank: 2, name: 'Beam surge',
+    blurb: 'For a few seconds your energy shots pierce: each goes on through the ship it hits to the next.',
+    base: { pierce: 1 },
+    l1: { duration: 2, cooldown: 60 },
+    l5: { duration: 2.5, cooldown: 55 },
+  },
+  tractorclamp: {
+    kind: 'ability', side: 'hegemony', rank: 1, name: 'Tractor clamp',
+    blurb: 'Clamp the ship you target and reel it in to hang before your guns, jammed: it cannot fire or turn while held. Not a boss, its parts, an emplacement, anything big, or a ship held in place.',
+    base: { reel: 0.6 },
+    l1: { duration: 3, cooldown: 22, reach: 450 },
+    l5: { duration: 5, cooldown: 15, reach: 650 },
+  },
+  armoursurge: {
+    kind: 'ability', side: 'hegemony', rank: 1, name: 'Armour surge',
+    blurb: 'For a few seconds every hit, crash and drain on you lands lighter, on shield and hull alike.',
+    base: {},
+    l1: { duration: 2, cooldown: 40, cut: 0.35 },
+    l5: { duration: 3, cooldown: 36, cut: 0.45 },
+  },
+  mortarstrike: {
+    kind: 'ability', damageKind: 'explosive', side: 'hegemony', rank: 2, name: 'Mortar strike',
+    blurb: 'Mark a spot (your target, where it is headed, or straight ahead) and the guns behind the lines shell it a moment later: a pattern of heavy bursts that falls over everything there.',
+    base: { duration: 0, delay: 1.5, reach: 900, ahead: 500, radius: 70, blast: 45 },
+    l1: { shells: 4, damage: 40, cooldown: 24 },
+    l5: { shells: 6, damage: 50, cooldown: 16 },
+  },
   repairkit: {
     kind: 'consumable', name: 'Repair kit',
     blurb: 'Restores 40% of your maximum hull at once.',
@@ -216,8 +261,12 @@ export const SECONDARY_IDS = idsOf('secondary');
 export const SHIELD_IDS = idsOf('shield');
 export const MODULE_IDS = idsOf('module');
 export const CONSUMABLE_IDS = idsOf('consumable');
-/** The side gear (see `side` above), in catalogue order. */
-export const SIDE_GEAR = Object.keys(ITEMS).filter((id) => ITEMS[id].side !== undefined);
+/** The side abilities, in catalogue order: each side's ladder, rung by rung. */
+export const ABILITY_IDS = idsOf('ability');
+/** Side `side`'s abilities, in catalogue order (its ladder). */
+export const abilitiesOf = (side) => ABILITY_IDS.filter((id) => ITEMS[id].side === side);
+/** The side gear (see `side` above), in catalogue order: the side's items, not its abilities. */
+export const SIDE_GEAR = Object.keys(ITEMS).filter((id) => ITEMS[id].side !== undefined && ITEMS[id].kind !== 'ability');
 /** Side `side`'s gear, in catalogue order. */
 export const gearOf = (side) => SIDE_GEAR.filter((id) => ITEMS[id].side === side);
 /** `ids` without the side gear: what anyone may carry, as the kits draw it. */
@@ -225,7 +274,7 @@ export const commonIds = (ids) => ids.filter((id) => ITEMS[id].side === undefine
 /** Every item owned at a level (all but the consumables), in catalogue order. */
 export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable');
 
-const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count']);
+const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells']);
 
 /**
  * An item's numbers at `level` (clamped to 1–5 and rounded down to a whole level); a consumable's are its `base` at

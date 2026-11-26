@@ -30,7 +30,7 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, chargeState, ENTRY_SWAP, ENTRY_TIME, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
+import { BOSS_NAMES, chargeState, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
@@ -357,6 +357,17 @@ function route(ev) {
       else audio.pickup(ev.id);
       break;
     case 'consumableRefused': hud.message(consumableText(ev), 1.2); break;
+    case 'abilityRefused': hud.message(abilityText(ev), 1.2); break;
+    case 'ability': // your side ability: its name as it starts, and a sound of its kind
+      if (!ev.on) break;
+      hud.message(abilityText(ev), 1);
+      if (ev.id === 'arcburst') audio.emp();
+      else if (ev.id === 'phaseblink') audio.cloak(true);
+      else if (ev.id === 'armoursurge') audio.overdrive();
+      else if (ev.id === 'beamsurge') audio.overcharged();
+      else if (ev.id === 'tractorclamp') audio.lockTone();
+      else if (ev.id === 'mortarstrike') audio.flak();
+      break;
     case 'wingLeaving': case 'wingDown': hud.message(wingText(ev), 2); break;
     case 'module':
       if (!ev.on) break;

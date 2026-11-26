@@ -6,7 +6,7 @@
 // as a small dot (with the dead zone's ring until steering starts), and says briefly why the mouse isn't held.
 // Secondaries get a panel (charges and recharge per slot), a lock diamond that
 // closes onto the seeker's target, paint marks for the swarm and a charge ring
-// for the lance. Modules (Q/E) get a row above it: an icon per module with its
+// for the lance. Modules (Q/E/C) get a row above it, the side ability (X) last in it: an icon per module with its
 // cooldown sweep and the seconds left; the screen edge goes cool blue while cloaked.
 // Consumables get a row beside the modules: an icon per kind carried with its count, greyed at 0,
 // the selected one keyed F (R switches, when another kind has one left). A scanner pulse sweeps a ring out and marks
@@ -23,7 +23,7 @@ import { SHIPS } from '../sim/progress.js';
 import { MAX_ENEMIES, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { BOSS_PHASES, MOST_FREE_PARTS, riding } from '../sim/boss.js';
-import { MODULE_KEYS, NEXT_KEY, STEER_DEAD_ZONE, USE_KEY } from '../input/input.js';
+import { ABILITY_KEY, MODULE_KEYS, NEXT_KEY, STEER_DEAD_ZONE, USE_KEY } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { ATMOSPHERE_SHELL, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { TWISTS } from '../sim/twists.js';
@@ -171,21 +171,25 @@ export function panelLayout(rows) {
 }
 
 /**
- * One row per equipped module for the HUD: its key, id, name, state, the seconds left of its effect (active)
- * or its cooldown (cooling), and the share of the cooldown still to run (1 just after the end, 0 ready).
+ * One row per equipped module for the HUD, then one for the side ability (on its own key) if one is fitted: its key,
+ * id, name, state, the seconds left of its effect (active) or its cooldown (cooling), and the share of the cooldown
+ * still to run (1 just after the end, 0 ready).
  */
 export function moduleRows(player) {
-  return player.modules.map((m) => {
+  const row = (m, key) => {
     const state = m.active > 0 ? 'active' : m.cooldown > 0 ? 'cooling' : 'ready';
     return {
-      key: MODULE_KEYS[m.slot].slice(3),
+      key: key.slice(3),
       id: m.id,
       name: ITEMS[m.id].name.toUpperCase(),
       state,
       left: state === 'active' ? m.active : state === 'cooling' ? m.cooldown : 0,
       sweep: state === 'cooling' ? m.cooldown / m.stats.cooldown : 0,
     };
-  });
+  };
+  const rows = player.modules.map((m) => row(m, MODULE_KEYS[m.slot]));
+  if (player.ability) rows.push(row(player.ability, ABILITY_KEY));
+  return rows;
 }
 
 /** What the module row is built from; it is rebuilt only when this changes (states and timers are drawn every frame). */
@@ -200,13 +204,22 @@ export function moduleTime(left) {
 }
 
 // 16-unit icons, one per module: an eye (cloak), a cross (repair), a lightning bolt (overdrive),
-// a small diamond wingman beside a ship's chevron (drone), three flares fanning out below a chevron (flares).
+// a small diamond wingman beside a ship's chevron (drone), three flares fanning out below a chevron (flares); and one
+// per side ability: a ring of sparks (arc burst), a chevron leaving a dashed trail (phase blink), a line through
+// three bars (beam surge), an open claw (tractor clamp), a shield cut with an up arrow (armour surge), crosshairs
+// (mortar strike). Drawn even-odd, so the inner shapes are cut out.
 export const MODULE_ICONS = {
   cloak: 'M1 8 Q8 1 15 8 Q8 15 1 8 Z M8 5.5 A2.5 2.5 0 1 0 8 10.5 A2.5 2.5 0 1 0 8 5.5 Z',
   repair: 'M6.5 2h3v4.5H14v3H9.5V14h-3V9.5H2v-3h4.5Z',
   overdrive: 'M9.5 1 L3.5 9 H7.5 L6.5 15 L12.5 7 H8.5 Z',
   drone: 'M2 13 L6 3 L10 13 L6 10.5 Z M12.5 2 L15 4.5 L12.5 7 L10 4.5 Z',
   flares: 'M4 1 L8 6 L12 1 L8 3.5 Z M1.2 11 A1.8 1.8 0 1 0 4.8 11 A1.8 1.8 0 1 0 1.2 11 Z M6.2 13.5 A1.8 1.8 0 1 0 9.8 13.5 A1.8 1.8 0 1 0 6.2 13.5 Z M11.2 11 A1.8 1.8 0 1 0 14.8 11 A1.8 1.8 0 1 0 11.2 11 Z',
+  arcburst: 'M6.5 6.5h3v3h-3Z M7 0h2l-1 4Z M7 16h2l-1-4Z M0 7v2l4-1Z M16 7v2l-4-1Z M2 3.4 3.4 2 5.8 5.1Z M12.6 2 14 3.4 10.9 5.8Z M2 12.6 3.4 14 5.1 10.2Z M14 12.6 12.6 14 10.2 10.9Z',
+  phaseblink: 'M9 2 L15 8 L9 14 V10.5 L11.5 8 L9 5.5 Z M1 7h2v2H1Z M4.5 7h2.5v2H4.5Z',
+  beamsurge: 'M1 7h14v2H1Z M3.5 3.5h1.5v9H3.5Z M7.25 3.5h1.5v9h-1.5Z M11 3.5h1.5v9H11Z',
+  tractorclamp: 'M2 2h3v6a3 3 0 0 0 6 0V2h3v6a6 6 0 0 1-12 0Z M6.5 6.5h3v3h-3Z',
+  armoursurge: 'M8 1 L14 3.5 V8 Q14 13 8 15 Q2 13 2 8 V3.5 Z M8 4.5 L11.5 8.5 H9.5 V11.5 H6.5 V8.5 H4.5 Z',
+  mortarstrike: 'M8 2 A6 6 0 1 0 8 14 A6 6 0 1 0 8 2 Z M8 3.8 A4.2 4.2 0 1 0 8 12.2 A4.2 4.2 0 1 0 8 3.8 Z M7.2 0h1.6v6H7.2Z M7.2 10h1.6v6H7.2Z M0 7.2h6v1.6H0Z M10 7.2h6v1.6h-6Z',
 };
 
 /** One row per consumable kind carried, in carry order: its id, name, count, whether it is out and whether F uses it. */
@@ -252,6 +265,12 @@ export function consumableText(ev) {
   if (ev.id === 'beacon') return `WING ON STATION · ${Math.round(ev.amount)} S`;
   return `${name} · ${Math.round(ev.amount)} S`;
 }
+
+/** What a refused side ability (`abilityRefused`'s reason: see abilities.js clampRefusal) says. */
+const ABILITY_REFUSALS = { none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH', fast: 'HELD FAST · NO CLAMP' };
+
+/** The message a side ability's start (its name) or refusal (why not) shows. */
+export const abilityText = (ev) => (ev.type === 'abilityRefused' ? ABILITY_REFUSALS[ev.reason] : ITEMS[ev.id].name.toUpperCase());
 
 /** How far off a wingman's edge arrow still shows: farther than an enemy's, since it roams the fight. */
 export const ALLY_ARROW_RANGE = 1500;
