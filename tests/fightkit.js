@@ -3,9 +3,9 @@
 // design, The harness).
 import { Vector3 } from 'three';
 import { difficulty } from '../src/sim/run.js';
-import { BOSS_PHASES, shipGap } from '../src/sim/boss.js';
+import { BOSS_PHASES, mawOf, shipGap } from '../src/sim/boss.js';
 import { CORE_FLAK, ROLE_STATS, leadTarget, pulseGlow } from '../src/sim/ai.js';
-import { forwardOf } from '../src/sim/flight.js';
+import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { bentLead } from '../src/sim/wells.js';
@@ -22,6 +22,8 @@ const START = new Vector3(0, 0, -420); // the boss spawns this far ahead of the 
 const RING = 400;               // the pilots circle the boss this far out (the ovarch, the maelstrom and the Ironmaw: RINGS)…
 const RINGS = Object.freeze({ ovarch: 260, maelstrom: 450, ironmaw: 450 }); // …its station
 const FAR = 500;                // the far strafer circles this far out
+const CLOSE = 250;              // the close strafer circles this far from the boss…
+const FRONT_OFF = (20 * Math.PI) / 180; // …this far off its nose, round it: in front of it
 const RING_AXIS = new Vector3(0.3, 1, 0.2).normalize(); // …about this axis…
 const RING_PULL = 100;          // …steering back onto the ring by their miss over this
 const NEAR = 250;               // the ace, closing on a battery, turns back to the ring this close to the boss
@@ -32,7 +34,8 @@ const JINK = 1.5;               // the ace, as a ringfort's shell leaves, turns 
 const HIT_SCALE = 0.9;          // a blast reaches a ship this far into its radius (world.js's)
 const PREY = 350;               // the ace shoots an ovarch's running fins and eggs this close
 const AIMED = (3 * Math.PI) / 180; // …with its nose this near its lead on them
-const SHY = 30;                 // the ace boosts away from an Ironmaw's machine in its tell within its wave's reach and this
+const SHY = 30;                 // the ace boosts away from an Ironmaw's machine in its tell within its wave's reach and this…
+const FRONT_SHY = (15 * Math.PI) / 180; // …and off its front: out of its spit's cone, within its reach and SHY, and this off it
 
 /** The way round the boss on its ring (`ring` out), steering back onto it by its miss over `pull` (into `out`). */
 function roundTheRing(sim, boss, out, ring = RINGS[boss.role] ?? RING, pull = RING_PULL) {
@@ -40,6 +43,22 @@ function roundTheRing(sim, boss, out, ring = RINGS[boss.role] ?? RING, pull = RI
   const d = outward.length();
   outward.divideScalar(d);
   return out.crossVectors(RING_AXIS, outward).normalize().addScaledVector(outward, (ring - d) / pull).normalize();
+}
+
+/**
+ * The way round the boss's nose on a ring in front of it (into `out`): CLOSE from it and FRONT_OFF off its nose, so
+ * round the nose's line CLOSE·cos(FRONT_OFF) ahead, CLOSE·sin(FRONT_OFF) off it; steering back onto it by the miss
+ * (off the ring, and off its plane) over RING_PULL.
+ */
+function roundTheFront(sim, boss, out) {
+  const nose = forwardOf(boss.flight.quaternion, new Vector3());
+  const off = sim.player.flight.position.clone().sub(boss.flight.position).addScaledVector(nose, -CLOSE * Math.cos(FRONT_OFF));
+  const along = off.dot(nose);
+  off.addScaledVector(nose, -along);
+  const d = off.length();
+  if (d < 1e-6) rightOf(boss.flight.quaternion, off);
+  else off.divideScalar(d);
+  return out.crossVectors(nose, off).normalize().addScaledVector(off, (CLOSE * Math.sin(FRONT_OFF) - d) / RING_PULL).addScaledVector(nose, -along / RING_PULL).normalize();
 }
 
 /** The swept beams the boss's bodies carry (see beam.js): its own, and those of its parts that have one. */
@@ -116,6 +135,13 @@ function aceOnIronmaw(sim, boss, mind) {
   }
   mind.locked = locked;
   if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
+  const front = ROLE_STATS.ironmaw.spew; // it keeps off its front: out of its spit's cone, square to its axis, boosting through its jaws' tell
+  const nose = forwardOf(boss.flight.quaternion, new Vector3()), off = p.position.clone().sub(mawOf(boss, new Vector3()));
+  if (off.length() < front.reach + SHY && off.angleTo(nose) < front.cone + FRONT_SHY) {
+    off.addScaledVector(nose, -off.dot(nose));
+    if (off.lengthSq() < 1e-6) rightOf(boss.flight.quaternion, off);
+    return controls(sim, { aimDir: off.normalize(), throttle: 1, boost: boss.ai.jaws > 0 });
+  }
   const wave = ROLE_STATS.pulser.wave, pulse = ROLE_STATS.pulser.pulse;
   const live = boss.parts.filter((x) => x.alive && x.role === 'pulser');
   const away = new Vector3();
@@ -190,7 +216,8 @@ function aceOnMaelstrom(sim, boss) {
  * The pilots, each `(sim, boss, mind) => controls` (`mind` is the pilot's own, one a fight), with the loadout each
  * flies (merged over the stock one):
  * - the strafer circles at cruise (the boss's ring: RINGS, else RING), never shooting, never reacting to anything;
- * - the far strafer is the strafer at FAR;
+ * - the far strafer is the strafer at FAR; the close strafer circles in front of the boss, CLOSE from it and
+ *   FRONT_OFF off its nose, round it (see roundTheFront), as heedless;
  * - the drifter circles at cruise as the strafer does but never steers back onto its ring, going wherever a pull
  *   takes it;
  * - the ace reads every tell: as a dreadnought's beam charges, it turns square to the beam's plane (the arc's axis,
@@ -202,9 +229,10 @@ function aceOnMaelstrom(sim, boss) {
  *   its own motion and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its
  *   plane), boosting; otherwise it shoots the nearest of the ovarch's running fins and eggs within PREY, and circles.
  *   Against an Ironmaw: as its rail locks it turns square to the rail's line and its own motion and boosts for JINK;
- *   with machines in their tell within their wave's reach (and SHY), it boosts away from them all (the nearer
- *   weighing more); otherwise it
- *   shoots the nearest flying machine within PREY, then the nearest bank, turning back to the ring NEAR the hull.
+ *   it keeps off its front: within its spit's reach and cone (and SHY, and FRONT_SHY), it flies out of the cone,
+ *   square to its axis, boosting through its jaws' tell; with machines in their tell within their wave's reach (and SHY), it boosts away from them
+ *   all (the nearer weighing more); otherwise it shoots the nearest flying machine within PREY, then the nearest
+ *   bank, turning back to the ring NEAR the hull.
  *   Against a maelstrom: see aceOnMaelstrom.
  */
 const PILOTS = {
@@ -215,6 +243,10 @@ const PILOTS = {
   far: {
     loadout: {},
     fly: (sim, boss) => controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3(), FAR), throttle: 1 }),
+  },
+  close: {
+    loadout: {},
+    fly: (sim, boss) => controls(sim, { aimDir: roundTheFront(sim, boss, new Vector3()), throttle: 1 }),
   },
   drifter: {
     loadout: {},
@@ -291,7 +323,9 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * burst with them in its blast), its `streams` with how many `crossed` them (hurt them), its shoals' nips (`fins`), and
  * the damage taken in steps with no hit (`cloud`: its acid drains with none). A splash, a stream that crossed and a nip
  * are not counted among the bolts. Against an Ironmaw, its rail shots (`rails`) and those that hit the player
- * (`railed`; not counted among the bolts). Against any boss with a danger zone, the damage taken in steps the player
+ * (`railed`), its shrapnel spits (`spits`; their bolts are bolts), its saws' blades thrown (`blades`) and those that hit
+ * (`bladed`), the player's touches on a saw (`sawed`), and its jaws' slams (`slams`) and those that caught the player
+ * (`slammed`); none but the spits' bolts counted among the bolts. Against any boss with a danger zone, the damage taken in steps the player
  * ends inside one (`horizon`) and the seconds spent there (`inside`). Against any boss with debris, the pieces it
  * flung (`flung`) and those that struck the player (`struck`; not counted among the bolts). The boss's parts broken in
  * the fight (`broken`).
@@ -306,7 +340,10 @@ function fight(role, phase, name, seed, setup = () => {}) {
   const d = sim.player.dmg, id = sim.player.id;
   d.hull = d.hullMax = DEEP;
   setup(sim, boss);
-  const tally = { taken: 0, hull: 0, horizon: 0, inside: 0, broken: 0, flung: 0, struck: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0, rails: 0, railed: 0 };
+  const tally = {
+    taken: 0, hull: 0, horizon: 0, inside: 0, broken: 0, flung: 0, struck: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0,
+    lobs: 0, splashed: 0, streams: 0, crossed: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, sawed: 0, slams: 0, slammed: 0,
+  };
   const bySource = role === 'leviathan';
   if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
   const mind = {}; // the pilot's own, for this fight
@@ -329,7 +366,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
         tally[`${s}Hits`]++;
       }
     }
-    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, splashes = 0, crossed = 0, railed = 0, struck = 0;
+    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, splashes = 0, crossed = 0, railed = 0, struck = 0, bladed = 0, sawed = 0, slammed = 0;
     const rails = events.filter((ev) => ev.type === 'beam' && ev.heavy);
     const nips = [...nipped].filter(([e, run]) => e.ai.nipped !== run).length;
     for (const ev of events) {
@@ -345,6 +382,11 @@ function fight(role, phase, name, seed, setup = () => {}) {
       if (ev.type === 'acid' && ev.id === boss.id) { tally.streams++; streamed = false; }
       if (ev.type === 'debrisFling' && ev.id === boss.id) tally.flung++;
       if (ev.type === 'debrisStrike' && ev.id === boss.id) struck++;
+      if (ev.type === 'spew' && ev.id === boss.id) tally.spits++;
+      if (ev.type === 'bladeThrow') tally.blades++;
+      if (ev.type === 'bladeHit') bladed++;
+      if (ev.type === 'contact' && ev.role === 'saw') sawed++;
+      if (ev.type === 'jawsSlam' && ev.id === boss.id) { tally.slams++; if (ev.hit) slammed++; }
     }
     if (role === 'ovarch' && boss.ai.burned && !streamed) { streamed = true; crossed = 1; }
     for (const b of beamsOf(boss)) {
@@ -368,8 +410,11 @@ function fight(role, phase, name, seed, setup = () => {}) {
     tally.railed += railed;
     tally.struck += struck;
     tally.fins += nips;
+    tally.bladed += bladed;
+    tally.sawed += sawed;
+    tally.slammed += slammed;
     if (hits === 0) tally.cloud += taken;
-    tally.bolts += hits - beamHits - missiles - landed - splashes - crossed - nips - railed - struck;
+    tally.bolts += hits - beamHits - missiles - landed - splashes - crossed - nips - railed - struck - bladed - sawed - slammed;
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;

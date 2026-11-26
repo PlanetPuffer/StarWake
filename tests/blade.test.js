@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { curveAhead } from '../src/sim/ai.js';
 import { DT, arena, controls } from './simkit.js';
 
 const SPEC = Object.freeze({ speed: 150, reach: 450, bend: (35 * Math.PI) / 180, turn: 2.5, damage: 18, radius: 3 });
@@ -43,6 +44,40 @@ test('a blade leaves turned its bend off the line to the player, and flies out i
   assert.ok(Math.abs(wide - sag) < 2, `it swings out ${wide.toFixed(0)} from its line, not ${sag.toFixed(0)}`);
   assert.ok(off < 0.05 * SPEC.reach, `back on its line at the end of its flight out (${off.toFixed(1)} off)`);
   assert.ok(along > 0.85 * SPEC.reach, `${along.toFixed(0)} along it`);
+});
+
+test('nearer than its reach, a blade flies out to where the player will be as it gets there, and meets them', () => {
+  const { sim, e } = thrower({ ahead: 300 });
+  const p = sim.player;
+  const fly = () => { p.flight.velocity.set(60, 0, 0); };
+  fly();
+  sim.throwBlade(e, SPEC);
+  let met = null;
+  for (let i = 0; i < Math.round(SPEC.reach / SPEC.speed / DT) && met === null; i++) {
+    hold(e);
+    fly();
+    sim.step(DT, controls(sim));
+    if (sim.drainEvents().some((ev) => ev.type === 'bladeHit')) met = (i + 1) * DT;
+  }
+  assert.ok(met !== null, 'it met a player flying straight across it');
+  let out = 0; // its flight out: along its arc (an arc of twice its bend) to where they will be by its end
+  for (let k = 0; k < 20; k++) out = (Math.hypot(300, 60 * out) * SPEC.bend) / Math.sin(SPEC.bend) / SPEC.speed;
+  assert.ok(Math.abs(met - out) < 0.15, `at the end of its flight out (${met.toFixed(2)} of ${out.toFixed(2)})`);
+});
+
+test('a thrower that reads the player\'s turn throws along it: to where they will be on their circle', () => {
+  const { sim, e } = thrower({ ahead: 300 });
+  const p = sim.player.flight, from = e.flight.position.clone();
+  p.velocity.set(60, 0, 0);
+  e.ai.turn = new Vector3(0, 60, 0); // pulling hard up off their flight
+  sim.throwBlade(e, SPEC);
+  const [b] = bladesOf(sim);
+  let out = 0, at = new Vector3();
+  for (let k = 0; k < 20; k++) out = Math.min(SPEC.reach, Math.max(SPEC.radius, curveAhead(p.position, p.velocity, e.ai.turn, out, at).distanceTo(from)) * (SPEC.bend / Math.sin(SPEC.bend))) / SPEC.speed;
+  at = curveAhead(p.position, p.velocity, e.ai.turn, out, at).sub(from);
+  const straight = p.position.clone().addScaledVector(p.velocity, out).sub(from);
+  assert.ok(at.angleTo(straight) > 0.05, 'the two leads part');
+  assert.ok(Math.abs(b.vel.angleTo(at) - SPEC.bend) < 1e-3, `its bend off the line to their place along their turn (${b.vel.angleTo(at)})`);
 });
 
 test('then it comes back to its thrower and is caught there', () => {

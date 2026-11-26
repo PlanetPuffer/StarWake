@@ -38,8 +38,9 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: its lance's
  * pattern, as the dreadnought's beam's; its range is how far off it hangs; in a phase that `shatters` it breaks into
  * shards and fuses back (see shatter.js and the world's stepSplit). The Ironmaw's: seconds its
- * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying; its
- * range is how far off it closes to. The maelstrom's: seconds between its well's surges (its `period`, see wells.js)
+ * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying,
+ * seconds between its shrapnel spits (`spew`), between each saw's blades (`blade`) and between its jaws' slams (`slam`,
+ * Infinity: shut, until its third); its range is how far off it closes to. The maelstrom's: seconds between its well's surges (its `period`, see wells.js)
  * and between the debris it flings (`fling`, see debris.js), and in the third its `collapse` (see collapse.js); its
  * range is how far off it lets the player be before it drifts after them.
  */
@@ -70,9 +71,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380, shatters: true }),
   ]),
   ironmaw: Object.freeze([
-    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, fire: 1, range: 380 }),
-    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, fire: 0.7, range: 380 }),
-    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, fire: 0.5, range: 300 }),
+    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 5, blade: 7, slam: Infinity, fire: 1, range: 380 }),
+    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, spew: 4, blade: 6, slam: Infinity, fire: 0.7, range: 380 }),
+    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, spew: 3.5, blade: 5, slam: 6, fire: 0.5, range: 300 }),
   ]),
   ovarch: Object.freeze([
     Object.freeze({ at: 1, brood: 12, clutch: Infinity, spray: Infinity, lob: 4, fire: 1, range: 260 }),

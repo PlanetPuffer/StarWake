@@ -10,7 +10,7 @@ import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
-import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, pulseGlow } from '../sim/ai.js';
+import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, jawsOpen, pulseGlow } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -40,6 +40,7 @@ const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
 const DISC_TURN = 0.6;  // a maelstrom's captive disc whirls this fast (radians a second), the way its well swirls…
 const DISC_SURGE = 2;   // …and this many times faster again at the peak of a surge
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
+const JAW_OPEN = 0.5;  // an Ironmaw's upper jaw swings this far open through its jaws' tell (radians)
 const VOLLEY_TELL = 0.5; // a dreadnought's battery's eye flares over the last half second before each volley
 const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
 const SPIT_CONE = 0.35; // …within this of its line (radians)
@@ -111,9 +112,10 @@ const LOOKS = {
     mesh.userData.setSwell(sacSwell(ship));
     mesh.userData.setGlow(mawLit(ship) ? 0.8 + 0.2 * Math.sin(t * 22) : 0.2 + 0.1 * Math.sin(t * 1.8));
   },
-  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt; its rail's muzzle gathers through the charge and blazes through the lock
-    const { dmg, ai } = ship, lock = ai.charge.mode === 'lock';
-    mesh.userData.setHeat(0.35 + 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3));
+  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, and its maw blazes as its jaws open; its rail's muzzle gathers through the charge and blazes through the lock
+    const { dmg, ai } = ship, lock = ai.charge.mode === 'lock', open = jawsOpen(ai, ROLE_STATS.ironmaw.jaws);
+    mesh.userData.setLid(open * JAW_OPEN);
+    mesh.userData.setHeat(Math.max(open * (0.9 + 0.1 * Math.sin(t * 26)), 0.35 + 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3)));
     mesh.userData.setGlow(lock ? 0.8 + 0.2 * Math.sin(t * 30) : 0.25);
     mesh.userData.setPivotGlow(0, lock ? 1 : ai.charge.mode === 'charge' ? 0.5 * ai.charge.charge : 0);
   },
@@ -368,7 +370,9 @@ export function createActors(sim, root) {
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
       case 'acid': case 'spit': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a fling at the jaws or maw: a leviathan's spit, an ovarch's lob or stream leaving
       case 'acidStream': effects.acidStream(ev.pos, ev.dir, ev.reach); break;
-      case 'contact': effects.sparks(ev.pos, false); break;
+      case 'contact': case 'spew': case 'bladeThrow': case 'bladeHit': case 'bladeCaught': case 'gearJam': effects.sparks(ev.pos, false); break;
+      case 'chew': effects.debris(ev.pos, ev.radius); break; // a rock or a hulk chewed up in an intake
+      case 'jawsSlam': effects.debris(ev.pos, 10); ordnance.shockwave(ev.pos, 24); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': { // an elite's EMP: its ring is drawn from the elite's wind (see eliteLook)

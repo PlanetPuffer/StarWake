@@ -33,7 +33,7 @@ import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, SNIPE_RANGE, VEIL_EXPOSE, WARD_RADIUS, sideQuarry, visible } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
@@ -212,7 +212,8 @@ const RAID_STEP = 25;      // each stepped this much farther back for a clear sp
 const RAID_TRIES = 12;     // this many times at most
 const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
-const BLADE_LIVES = 4;    // a returning blade lives this many times its flight out (it is caught long before)
+const BLADE_LIVES = 4;    // a returning blade lives this many times its longest flight out (it is caught long before)
+const BLADE_LEADS = 4;    // it is thrown at where the player will be as it gets there, worked out in this many passes
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const MAX_DEBRIS = 32;      // the pieces of debris every host holds and flings, at most, at once (see debris.js)
 const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
@@ -3369,14 +3370,21 @@ export function createSim({
 
   /**
    * A returning blade (`spec` is a role's `blade`: see the Ironmaw's spec, Reusable parts) leaves `ship`, its thrower,
-   * at `spec.speed` turned `spec.bend` off its line to what it aims at, away from its host's middle (to its own right
-   * with no host, or one dead ahead), and flies out `spec.reach`, its path turning back across the line by twice its
-   * bend, so it meets the line again as its flight out ends; then it turns for its thrower at `spec.turn` radians a
-   * second and is caught there (see flyBlade). It lives BLADE_LIVES times its flight out.
+   * at `spec.speed` turned `spec.bend` off its line to where the player will be as it gets there (BLADE_LEADS passes
+   * of a lead along its arc, along the turn its thrower, or its thrower's host, reads them flying: see ai.js readTurn and
+   * curveAhead; straight on with none), away from its host's middle (to its own right with no host, or
+   * one dead ahead), and flies out along an arc to that point, at most `spec.reach` of it, its path turning back across
+   * the line by twice its bend, so it meets the line again as its flight out ends; then it turns for its thrower at
+   * `spec.turn` radians a second and is caught there (see flyBlade). It lives BLADE_LIVES times its longest flight out.
    */
   function throwBlade(ship, spec) {
-    const from = ship.flight.position, t = enemyAim(sim), out = spec.reach / spec.speed;
-    const line = _to.copy(t.position).sub(from);
+    const from = ship.flight.position, t = enemyAim(sim), arc = spec.bend / Math.sin(spec.bend); // an arc's length to its chord's
+    const turn = (ship.mount?.host ?? ship).ai?.turn ?? sim.zero;
+    let out = 0;
+    for (let k = 0; k < BLADE_LEADS; k++) { // never under its radius out, so a player on top of it still gives it a flight
+      out = Math.min(spec.reach, Math.max(spec.radius, curveAhead(t.position, t.velocity, turn, out, _to).distanceTo(from)) * arc) / spec.speed;
+    }
+    const line = curveAhead(t.position, t.velocity, turn, out, _to).sub(from);
     if (line.lengthSq() < 1e-9) forwardOf(ship.flight.quaternion, line);
     line.normalize();
     const side = _w.copy(from).sub((ship.mount?.host ?? ship).flight.position);
@@ -3385,7 +3393,7 @@ export function createSim({
     side.normalize();
     const vel = _dir.copy(line).multiplyScalar(Math.cos(spec.bend)).addScaledVector(side, Math.sin(spec.bend)).multiplyScalar(spec.speed);
     const thrown = sim.ordnance.spawn({
-      kind: 'blade', pos: from, vel, speed: spec.speed, damage: spec.damage * sim.difficulty.damage, fuse: spec.radius, life: out * BLADE_LIVES,
+      kind: 'blade', pos: from, vel, speed: spec.speed, damage: spec.damage * sim.difficulty.damage, fuse: spec.radius, life: (spec.reach / spec.speed) * BLADE_LIVES,
       turnRate: spec.turn, target: ship, targetId: ship.id, owner: 'enemy', source: ship.id, out, curve: (2 * spec.bend) / out, axis: side.cross(line),
     });
     if (thrown) emit({ type: 'bladeThrow', id: ship.id, pos: from.clone(), dir: vel.clone().normalize() });
@@ -3416,7 +3424,7 @@ export function createSim({
    * Crusher jaws closing (`spec` is a role's `jaws`: see the Ironmaw's spec, Reusable parts) on the point `from` (a
    * maw), facing `dir` (a unit vector): a player within `spec.reach` of it (past their radius) and within `spec.cone` of
    * `dir` is shoved `spec.shove` out of the cone, square to its axis, and hurt `spec.damage` times the damage scale;
-   * every rock there is crushed (unscored).
+   * every rock there is crushed (unscored). It emits `jawsSlam { id, pos, hit }` (`hit`: whether it caught the player).
    */
   function slam(ship, from, dir, spec) {
     const inside = (pos, pad) => {
@@ -3424,9 +3432,10 @@ export function createSim({
       const d = _w.length();
       return d <= spec.reach + pad && (d < 1e-6 || _w.angleTo(dir) <= spec.cone);
     };
-    emit({ type: 'jawsSlam', id: ship.id, pos: from.clone() });
     for (const a of asteroids) if (a.alive && !a.satellite && inside(a.pos, a.radius)) shatter(a, false, false);
-    if (!player.alive || !inside(player.flight.position, player.radius)) return;
+    const hit = player.alive && inside(player.flight.position, player.radius);
+    emit({ type: 'jawsSlam', id: ship.id, pos: from.clone(), hit });
+    if (!hit) return;
     const out = _w.addScaledVector(dir, -_w.dot(dir));
     if (out.lengthSq() < 1e-6) rightOf(ship.flight.quaternion, out);
     out.normalize();
@@ -3761,14 +3770,16 @@ export function createSim({
     },
     pulse: (ship) => emitWave(ship, ROLE_STATS[ship.role].wave),
     throw: (ship) => throwBlade(ship, ROLE_STATS[ship.role].blade),
-    spew: (ship) => { // a shrapnel spit from its maw at the player's lead, spending what it has chewed
+    spew: (ship) => { // a shrapnel spit from its maw at the player's lead (along the turn it reads them flying, if it reads one), spending what it has chewed
       const spec = ROLE_STATS[ship.role].spew, t = enemyAim(sim), from = mawOf(ship, new Vector3());
-      if (!leadTarget(from, t.position, _v.copy(t.velocity).sub(ship.flight.velocity), spec.speed, _to)) _to.copy(t.position);
+      if (!leadCurve(from, t.position, _v.copy(t.velocity).sub(ship.flight.velocity), ship.ai.turn ?? sim.zero, spec.speed, _to)) _to.copy(t.position);
       const dir = _to.sub(from);
       if (dir.lengthSq() < 1e-9) forwardOf(ship.flight.quaternion, dir);
       spew(ship, from, dir.normalize(), spec, spewCount(spec, ship.ai.chewed ?? 0));
       ship.ai.chewed = 0;
     },
+    jaws: (ship) => emit({ type: 'jawsOpen', id: ship.id, pos: mawOf(ship, new Vector3()) }), // its jaws' tell starts
+    slam: (ship) => slam(ship, mawOf(ship, new Vector3()), forwardOf(ship.flight.quaternion, new Vector3()), ROLE_STATS[ship.role].jaws),
     railCharge: (ship) => emit({ type: 'railCharge', id: ship.id, pos: ship.flight.position.clone() }),
     railLock: (ship) => emit({ type: 'railLock', id: ship.id, pos: ship.flight.position.clone() }),
     rail: (ship) => { // an Ironmaw's rail shot, from its muzzle along its barrel

@@ -2204,6 +2204,7 @@ const RAIL_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate
 const BANKS_AT = [7, 4, 1];        // its capacitor banks: pairs across its spine at these z (it is 20 long), stern first…
 const BANK_OUT = 1.25;             // …this far out from its middle, on its back's top…
 const BANK_LEAN = 0.5;             // …leaning out by this much of their up (their normal's x to y)
+const SAW_SIZE = 0.28;             // its saw rings' share of its radius
 
 /**
  * The Ironmaw: a long, heavy chassis (its nose -Z) under a wider head, the Thresher's mouth glowing with its furnace,
@@ -2212,26 +2213,32 @@ const BANK_LEAN = 0.5;             // …leaning out by this much of their up (t
  * its belly (`heat` parts) and a bank of engines astern. Its mounts: two vents set in its belly (its guards, the
  * furnace's grates), six capacitor banks along its spine, a pair across it at each of BANKS_AT from the stern forward
  * (their `order`, the way they light), and three sockets for its shock machines (`detach`: they ride there until
- * it launches them), on its flanks and its back aft. Two designs, alike but for the head: the thresher's wide, tapering
- * head, its stacks aft, or the crusher's blunt, tall one under a heavy brow, its stacks forward of the engines and
- * taller; its mounts are the same on both.
+ * it launches them), on its flanks and its back aft; then its Thresher's front: two saw rings standing either side of its
+ * prow (SAW_SIZE of its radius, their axes out across it, counter-spinning by their `turn`), and three gears on its
+ * flanks, two driving the saws (by their indices) and one its jaws' `slam`. Its upper jaw, the top lip and its fangs, is
+ * `hinged` behind the lip (its plan's `hinge`), and its `maw` is the point just before its mouth. Two designs, alike but
+ * for the head: the thresher's wide, tapering head, its stacks aft, or the crusher's blunt, tall one under a heavy
+ * brow, its stacks forward of the engines and taller; its mounts are the same on both.
  */
 function ironmawDesign(r) {
   const crusher = r.chance(0.5);
   const W = 6, H = 3, L = 15, top = H / 2;
   const hull = part('hull', 'chamfer', [W, H, L], [0, 0, 2], { taper: [0.92, 0.9] });
   const [hw, hh, hl, hz] = crusher ? [8.4, 4.6, 4.4, -7.3] : [8, 4, 5, -7.5], front = hz - hl / 2;
+  const [upper, lower] = crusher ? [1.9, -1.7] : [1.6, -1.4]; // its jaws' lips
   const head = part('deck', 'chamfer', [hw, hh, hl], [0, 0.2, hz], { taper: crusher ? [0.75, 0.95] : [0.9, 0.85], material: 'accent' });
   const spine = part('spine', 'chamfer', [2, 1.2, 12], [0, top + 0.55, 2.5], { taper: [0.8, 1] });
   const parts = [
     hull, head, spine,
     part('keel', 'chamfer', [3.4, 0.6, 11], [0, -top - 0.25, 2.5], { material: 'dark' }),
     part('maw', 'disc', crusher ? [6.4, 3.2, 0.01] : [6, 2.6, 0.01], [0, 0.1, front - 0.01], { rot: [0, Math.PI, 0], material: 'heat' }), // the mouth's furnace glow
-    part('lip', 'chamfer', [7, 0.5, 0.8], [0, crusher ? 1.9 : 1.6, front + 0.1], { material: 'dark' }),
-    part('lip', 'chamfer', [7, 0.5, 0.8], [0, crusher ? -1.7 : -1.4, front + 0.1], { material: 'dark' }),
+    part('lip', 'chamfer', [7, 0.5, 0.8], [0, upper, front + 0.1], { material: 'dark', hinged: true }), // the upper jaw, on its hinge
+    part('lip', 'chamfer', [7, 0.5, 0.8], [0, lower, front + 0.1], { material: 'dark' }),
     part('furnace', 'box', [2.4, 0.06, 7], [0, -top - 0.56, 2.5], { material: 'heat' }), // the belly's glow along the keel
   ];
   if (crusher) parts.push(part('brow', 'chamfer', [8.6, 0.8, 1.6], [0, 2.5, front + 0.9], { material: 'dark' }));
+  for (const x of [0.7, 1.9, 3.1]) parts.push(part('fang', 'cone', [0.4, 0.4, 0.7], [x, upper - 0.55, front + 0.1], { rot: [Math.PI / 2, 0, 0], mirror: true, material: 'accent', hinged: true }));
+  for (const x of [1.3, 2.5]) parts.push(part('fang', 'cone', [0.4, 0.4, 0.6], [x, lower + 0.5, front + 0.1], { rot: [-Math.PI / 2, 0, 0], mirror: true, material: 'accent' }));
   const grate = crusher ? 3.4 : 2.8; // dark bars across the maw, its furnace glowing between them
   parts.push(part('grate', 'box', [0.35, grate, 0.2], [0, 0.1, front - 0.1], { material: 'dark' }));
   for (const x of [1.1, 2.2]) parts.push(part('grate', 'box', [0.35, grate * (x > 2 ? 0.7 : 0.92), 0.2], [x, 0.1, front - 0.1], { mirror: true, material: 'dark' }));
@@ -2240,7 +2247,6 @@ function ironmawDesign(r) {
     parts.push(part('piston', 'cylinder', [0.7, 0.7, 2.4], [3.15, -0.3, z], { mirror: true, material: 'dark' }));
     parts.push(part('rod', 'cylinder', [0.3, 0.3, 1.6], [3.15, -0.3, z - 1.9], { mirror: true, material: 'accent' }));
   }
-  for (const z of [0, 4]) parts.push(part('cog', 'ring', [1.6, 1.6, 0.35], [3.05, 0.55, z], { rot: [0, Math.PI / 2, 0], mirror: true, material: 'dark' }));
   const [sz, sh] = crusher ? [5.6, 2.6] : [7.8, 1.8];
   parts.push(part('stack', 'cylinder', [0.8, 0.8, sh], [1.9, top + sh / 2, sz], { rot: UPRIGHT, mirror: true, material: 'dark' })); // exhaust stacks…
   parts.push(part('stack', 'disc', [0.6, 0.6, 0.01], [1.9, top + sh + 0.01, sz], { rot: [-Math.PI / 2, 0, 0], mirror: true, material: 'heat' })); // …glowing at their mouths
@@ -2266,7 +2272,17 @@ function ironmawDesign(r) {
     { kind: 'pulser', pos: [-W / 2, 0.6, -3.6], normal: [-1, 0, 0], detach: true },
     { kind: 'pulser', pos: [0, top, 9], normal: [0, 1, 0], detach: true },
   );
-  return { design: crusher ? 'crusher' : 'thresher', parts, engines, guns, boxes: hitBoxes(parts), mounts, pivots: [{ ...RAIL_MOUNT, at, guns: [0] }] };
+  const saws = mounts.length;
+  for (const side of [1, -1]) mounts.push({ kind: 'saw', size: SAW_SIZE, pos: [side * (hw / 2 + 0.35), 0.2, front + 0.8], normal: [side, 0, 0], turn: side });
+  mounts.push(
+    { kind: 'gear', pos: [W / 2 + 0.05, 0.55, 0], normal: [1, 0, 0], drives: saws },
+    { kind: 'gear', pos: [-W / 2 - 0.05, 0.55, 0], normal: [-1, 0, 0], drives: saws + 1 },
+    { kind: 'gear', pos: [W / 2 + 0.05, 0.55, 4], normal: [1, 0, 0], drives: 'slam' },
+  );
+  return {
+    design: crusher ? 'crusher' : 'thresher', parts, engines, guns, boxes: hitBoxes(parts), mounts, pivots: [{ ...RAIL_MOUNT, at, guns: [0] }],
+    maw: [0, 0.1, front - 0.5], hinge: [0, upper, front + 1.5],
+  };
 }
 
 /**
@@ -2389,7 +2405,8 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * about its upright axis when turned) and `mounts` (`{ kind, pos, normal }`: where its parts sit, and which way each
  * faces, with whatever else the mount carries; see createMount); a dreadnought's or a prism's,
  * `emitter` (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
- * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from); a plan with gun mounts, `pivots`
+ * far its base sits under its centre); an ovarch's, `sac` (where its sac swells from); an Ironmaw's, `maw` (the point between its
+ * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
  * (see sim/pivots.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
  * taper). `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
@@ -2397,7 +2414,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  */
 export function planShip(rng, role, radius = null, loadout = null) {
   const built = rng.pick(DESIGNS[role])(rng);
-  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge, reach, sac, pivots } = built;
+  const { design, engines, boxes, mounts, emitter, body, nodes, foot, hardpoints, hinge, reach, sac, maw, pivots } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2435,6 +2452,7 @@ export function planShip(rng, role, radius = null, loadout = null) {
     ...(foot !== undefined && { foot: foot * s }),
     ...(hinge && { hinge: scale3(hinge, s) }),
     ...(sac && { sac: scale3(sac, s) }),
+    ...(maw && { maw: scale3(maw, s) }),
     ...(pivots && { pivots: pivots.map((p) => ({ ...p, at: scale3(p.at, s), kick: p.kick * s })) }),
   };
 }

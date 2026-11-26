@@ -153,7 +153,7 @@ function sniperReady(sim, d = 300) {
 }
 
 test('every role scores', () => {
-  for (const role of Object.keys(ROLE_STATS)) if (ROLE_STATS[role].relay === undefined) assert.ok(POINTS[role] > 0, role); // a leviathan's segment and a ringfort's ring never die
+  for (const role of Object.keys(ROLE_STATS)) if (ROLE_STATS[role].relay === undefined && ROLE_STATS[role].jam === undefined) assert.ok(POINTS[role] > 0, role); // a leviathan's segment, a ringfort's ring, a saw and a gear never die
 });
 
 test('a sniper warns, aims for its charge time, then its beam hurts a player who stayed on the line', () => {

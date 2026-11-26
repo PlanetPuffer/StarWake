@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ROLE_STATS, spewCount } from '../src/sim/ai.js';
+import { ROLE_STATS, leadCurve, leadTarget, spewCount } from '../src/sim/ai.js';
 import { DT, arena, controls } from './simkit.js';
 
 const SPEC = Object.freeze({ every: 4, reach: 400, cone: Math.PI / 3, count: 6, chew: 2, most: 6, fan: (12 * Math.PI) / 180, speed: 300, damage: 5, life: 1.5 });
@@ -56,4 +56,24 @@ test('a role that spits, spits its act at the player\'s lead from its maw (its m
   assert.ok(mean.angleTo(toPlayer) < 0.02, `${mean.angleTo(toPlayer)} off the player (who sits still)`);
   for (const b of bolts) assert.ok(b.pos.distanceTo(e.flight.position) < 6, 'from its middle');
   sim.step(DT, controls(sim));
+});
+
+test('a spitter that reads the player\'s turn spits along it: where they will be on their circle as the fan gets there', (t) => {
+  ROLE_STATS.gunboat.spew = SPEC;
+  t.after(() => { delete ROLE_STATS.gunboat.spew; });
+  const sim = arena();
+  const e = sim.spawnEnemy('gunboat', new Vector3(0, 0, -300));
+  e.flight.velocity.set(0, 0, 0);
+  const p = sim.player.flight;
+  p.velocity.set(60, 0, 0);
+  e.ai.turn = new Vector3(0, 60, 0); // pulling hard up off their flight
+  sim.act(e, 'spew');
+  const mean = enemyBolts(sim).reduce((v, b) => v.add(b.vel.clone().normalize()), new Vector3()).normalize();
+  const straight = new Vector3(), curved = new Vector3();
+  leadTarget(e.flight.position, p.position, p.velocity, SPEC.speed, straight);
+  leadCurve(e.flight.position, p.position, p.velocity, e.ai.turn, SPEC.speed, curved);
+  curved.sub(e.flight.position).normalize();
+  const apart = curved.angleTo(straight.sub(e.flight.position).normalize());
+  assert.ok(apart > 0.02, `the two leads part (${apart})`);
+  assert.ok(mean.angleTo(curved) < apart / 5, `on the lead along their turn (${mean.angleTo(curved)} off it)`);
 });

@@ -49,7 +49,7 @@ const BOSS_PHASE_NOTES = {
   ringfort: { 2: 'RINGS ACCELERATING', 3: 'CORE BREACHED' },
   maelstrom: { 2: 'PULL SURGING', 3: 'COLLAPSE' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
-  ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'FURNACE CRITICAL' },
+  ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
 };
 const BEAM_NOTES = { dreadnought: 'DREADNOUGHT · BEAM CHARGING', prism: 'PRISM · LANCE CHARGING', shard: 'SHARD · LANCE CHARGING' }; // as a swept beam starts its charge
@@ -241,7 +241,13 @@ function route(ev) {
     case 'railLock': audio.lockTone(); break;
     case 'wellSurge': audio.lockTone(); break; // a maelstrom's pull starts to surge (its tell)
     case 'debrisFling': audio.droneLaunch(); break; // a piece of its debris leaves its orbit
-    case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
+    case 'debrisBreak': case 'hulkCrush': case 'chew': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
+    case 'spew': audio.flak(); break; // an Ironmaw's shrapnel
+    case 'bladeThrow': audio.droneLaunch(); break;
+    case 'bladeHit': audio.hit(false); break;
+    case 'gearJam': audio.hit(false, 0.6 * falloff(ev.pos)); break;
+    case 'jawsOpen': audio.lockTone(); break; // its jaws' tell
+    case 'jawsSlam': audio.explosion(1, falloff(ev.pos)); break;
     case 'scramble': case 'clutch': audio.droneLaunch(); break;
     case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
     case 'acid': case 'spit': audio.breach(falloff(ev.pos)); break; // an ovarch's stream starting, a leviathan's spit or an ovarch's lob

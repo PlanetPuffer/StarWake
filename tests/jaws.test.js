@@ -30,7 +30,7 @@ test('a slam hurts a player within its reach and cone its damage (times the dama
   const across = p.flight.velocity.clone().addScaledVector(dir, -p.flight.velocity.dot(dir));
   assert.ok(Math.abs(across.length() - SPEC.shove) < 1e-6, 'shoved square to its axis');
   assert.ok(across.x > 0, 'out the way they sat off it');
-  assert.equal(sim.drainEvents().filter((ev) => ev.type === 'jawsSlam' && ev.id === e.id).length, 1);
+  assert.equal(sim.drainEvents().filter((ev) => ev.type === 'jawsSlam' && ev.id === e.id && ev.hit).length, 1, 'its event says it hit');
 });
 
 test('a slam misses a player outside its reach or its cone', () => {
@@ -41,6 +41,7 @@ test('a slam misses a player outside its reach or its cone', () => {
     const before = total(p.dmg);
     sim.slam(e, from, dir, SPEC);
     assert.equal(total(p.dmg), before);
+    assert.equal(sim.drainEvents().find((ev) => ev.type === 'jawsSlam').hit, false);
   }
 });
 
