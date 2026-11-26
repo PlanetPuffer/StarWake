@@ -70,6 +70,12 @@ const VERTEX = /* glsl */ `
     float ph = aPhase * 6.2831853;
     vec2 swing = vec2(uTime * 1.3 + ph, uTime * 1.1 + ph * 1.7);
     vec3 p = aroundCamera(position + uOffset + uSway * vec3(sin(swing.x), 0.0, cos(swing.y)), uCam, uBox);
+    // Faded out past the sphere the box holds, up close, and over the ceiling; a mote faded to nothing is culled here,
+    // not drawn as a sprite of empty fragments.
+    float d = length(p - uCam);
+    float fade = smoothstep(uBox * 0.5, uBox * 0.3, d) * smoothstep(1.0, 4.0, d);
+    if (uCeiling.y > 0.0) fade *= 1.0 - smoothstep(uCeiling.x + 0.5 * uCeiling.y, uCeiling.x + uCeiling.y, p.y);
+    if (fade <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
     vec3 motion = uWind + uSway * vec3(1.3 * cos(swing.x), 0.0, -1.1 * sin(swing.y)) - uCamVel; // as the camera sees it
     vec4 head = modelViewMatrix * vec4(p, 1.0);
     if (head.z > -0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; } // behind the camera
@@ -90,9 +96,6 @@ const VERTEX = /* glsl */ `
     gl_PointSize = size;
     vShape = vec4(dir.x, -dir.y, 0.5 * len / size, r / size); // a sprite's y runs down the screen
     vPixel = 1.0 / size;
-    float d = length(p - uCam);
-    float fade = smoothstep(uBox * 0.5, uBox * 0.3, d) * smoothstep(1.0, 4.0, d);
-    if (uCeiling.y > 0.0) fade *= 1.0 - smoothstep(uCeiling.x + 0.5 * uCeiling.y, uCeiling.x + uCeiling.y, p.y);
     vAlpha = uOpacity * fade * dim * (0.4 + 0.6 * sqrt(2.0 * r / (2.0 * r + len))); // a longer streak is thinner light
   }`;
 
@@ -110,6 +113,8 @@ const FRAGMENT = /* glsl */ `
     a *= vAlpha;
     if (a < 0.004) discard;
     gl_FragColor = vec4(uColor, a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`;
 
 /** `v` wrapped into [-half, half]. */
@@ -151,7 +156,9 @@ export function createWeather(terrain, seed) {
   const points = new THREE.Points(geometry, material);
   points.name = 'weather';
   points.frustumCulled = false;
-  points.renderOrder = 1; // the air nearest the camera draws over the far clouds and water
+  // The air nearest the camera draws after the other see-through things, so the water (drawn first) never hides a
+  // mote over it; the cost is that a mote behind a glow or a blast, which write no depth, draws over it.
+  points.renderOrder = 1;
 
   const half = look.box / 2;
   const last = new THREE.Vector3(), step = new THREE.Vector3();

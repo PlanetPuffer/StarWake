@@ -430,3 +430,19 @@ it), and add new deferred findings here in the PR that defers them.
 - A kill in a paid place (a rebuilt Ironmaw machine, a re-shattered Prism shard) pays, drops and raises nothing, but
   it still counts in the run's Kills and still refunds Slipstream's boost. An Ironmaw fight can repeat that refund
   every 15 s per socket. Neither is pay or combo, so whether they should be cut too is the owner's call.
+
+## Surface weather
+
+- The spec's performance budget wants a surface's frame and GPU times at High and Low with the `P` overlay, before
+  and after. The weather was not timed: the bench check ran in a hidden pane, where frames are throttled. A mote's
+  sprite is a square of side `len + 2r + 2`, so its fill cost grows with the square of the streak, worst for snow at
+  boost. If it misses the budget, cut the count or `STREAK_CAP.high` before anything else.
+- A streak's sprite sits on its midpoint, and some GL drivers clip a point by its centre: a streak raking outward
+  off the screen's edge can vanish once its midpoint leaves the view. On hardware whose largest point is under
+  about a tenth of the screen's height, a long streak's sprite is clamped and its capsule cut short. Neither was seen
+  on the bench.
+- The space dust's shader skips `tonemapping_fragment` and `colorspace_fragment`, so it looks a little different at
+  Low (drawn straight to the screen) than at High (through the OutputPass). The weather now includes both.
+- On a game build, cycling surfaces with the debug key L threw `Cannot read properties of undefined (reading
+  'length')` from `pick` inside `spawnGround` while building the sim, and the next biome never loaded. It is in the
+  sim, not the weather, and was not traced.

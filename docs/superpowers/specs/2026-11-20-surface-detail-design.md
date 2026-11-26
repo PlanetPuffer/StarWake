@@ -274,12 +274,12 @@ every visit and the sim never sees them.
 
 | Biome  | Mote | Look | Drift |
 |--------|------|------|-------|
-| rocky  | dust | sparse grey-brown specks, soft | a slow drift down the wind |
+| rocky  | dust | pale grey-brown specks, soft | a slow drift down the wind |
 | ice    | snow | the most, white flakes, the biggest | falling and swaying, a little wind |
 | desert | blown sand | many fine tan grains, low over the dunes | fast along the wind, barely falling |
 | lava   | embers | the fewest, orange, glowing (additive) | rising and wavering, thinning out above the lava |
 | ocean  | sea spray | pale droplets, low over the water | fast along the wind, thinning out above the sea |
-| city   | drizzle | thin, cool grey drops, sparse | falling fast, so even at a standstill each is a short streak |
+| city   | drizzle | thin, cool grey drops | falling fast, so even at a standstill each is a short streak |
 
 The city's is my call: a light drizzle, not the haze or ash first guessed. A haze is what the fog already draws, and
 ash says "ruin" when the city is lived in; rain is the one kind of weather a city reads as, and its fall is a streak
@@ -290,8 +290,10 @@ in world units (0.05 for a raindrop's width up to 0.18 for a snowflake), a colou
 additive for embers), a drift (a speed along the surface's own `plan.wind`, a fall that is negative for rising
 embers, and a sway), and optionally a ceiling: how high over the liquid (or over the mean ground, for sand) the
 motes thin out, so spray hugs the sea and embers the lava. Motes are sized in the world, so a near one is a
-flake and a far one a speck; one that would draw under a pixel is held at a pixel and dimmed instead, so far motes
-never sparkle.
+flake and a far one a speck. One that would draw under a pixel is held at a pixel and dimmed instead, so far motes
+never sparkle. One right by the camera is held at 1.2% of the screen's height across. A mote faded to nothing (past
+the sphere its box holds, or over its ceiling) is culled in the vertex shader rather than drawn as an empty sprite.
+The motes are tone-mapped and put in the output colour space as the sky is, so they look the same at both qualities.
 
 **Streaks with speed.** Each mote is drawn as a short streak along its motion relative to the camera over a fixed
 exposure (about a twentieth of a second): the drift less the camera's own velocity, measured from the camera's

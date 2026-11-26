@@ -63,7 +63,23 @@ test("a surface's motes are scattered from its seed alone, never from Math.rando
 /** Every uniform's value object, by name: a frame that allocates would replace one. */
 const uniformObjects = (material) => Object.fromEntries(Object.entries(material.uniforms).map(([k, u]) => [k, [u, u.value]]));
 
-test('a frame only moves uniforms: no buffer is written and no uniform replaced, so it allocates nothing', () => {
+test("a mote faded to nothing (past the box's sphere, over the ceiling) is culled before it is sized, not drawn as an empty sprite", () => {
+  const { vertexShader } = createWeather(terrainOf('ocean'), 3).object.material;
+  const main = vertexShader.slice(vertexShader.indexOf('void main()'));
+  const cull = main.search(/if \(fade <= 0\.0\) \{ gl_Position = vec4\(2\.0, 2\.0, 2\.0, 1\.0\); gl_PointSize = 0\.0; return; \}/);
+  assert.ok(cull > 0, 'a faded mote is not culled');
+  assert.ok(cull > main.indexOf('uCeiling'), 'culled before the ceiling has faded it');
+  assert.ok(cull < main.indexOf('gl_PointSize = size'), 'culled only after the sprite is sized');
+});
+
+test('the motes are tone-mapped and put in the output colour space as the sky is, so Low (drawn straight to the screen) matches High', () => {
+  const { fragmentShader } = createWeather(terrainOf('lava'), 3).object.material;
+  const colour = fragmentShader.indexOf('gl_FragColor');
+  assert.ok(colour > 0 && fragmentShader.indexOf('#include <tonemapping_fragment>') > colour, 'not tone-mapped after the colour is set');
+  assert.ok(fragmentShader.indexOf('#include <colorspace_fragment>') > fragmentShader.indexOf('#include <tonemapping_fragment>'), 'no colour-space conversion after the tone mapping');
+});
+
+test('a frame only moves uniforms: no buffer is written and no uniform or buffer replaced', () => {
   for (const biome of BIOMES) {
     const w = createWeather(terrainOf(biome), 3);
     const { geometry, material } = w.object;
