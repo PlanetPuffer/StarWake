@@ -1969,6 +1969,7 @@ function pointdef(ship, sim, dt) {
 export function createAiState(role, rng) {
   const ai = roleState(role, rng);
   if (QUARRY_ROLES.includes(role)) Object.assign(ai, { quarry: null, quarryT: 0 }); // see stepQuarry
+  if (ROLE_STATS[role].well?.drift) ai.hoard = []; // an intake's carrier: the drops it has taken (see the world's stepIntakes)
   return ai;
 }
 
