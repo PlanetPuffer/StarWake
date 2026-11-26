@@ -2,15 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { NPC_SIDES, SHIELD_SHARE, SIDE_IDS, classFor, fireKind, hostile, leanRole, rivalSide } from '../src/sim/sides.js';
+import { SHIELD_SHARE, SIDE_IDS, classFor, fireKind, hostile, leanRole, rivalSide } from '../src/sim/sides.js';
 import { KINDS, WEAPON_KINDS, layerHits, multiplier } from '../src/sim/matchups.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 
-test('four NPC sides, the two playable ones among them', () => {
-  assert.deepEqual(NPC_SIDES, ['compact', 'hegemony', 'bloom', 'rogue']);
-  for (const id of SIDE_IDS) assert.ok(NPC_SIDES.includes(id));
-});
+/** Every side a ship in the sim can be on: the playable ones, the Bloom (the creatures) and the rogues. */
+const NPC_SIDES = [...SIDE_IDS, 'bloom', 'rogue'];
 
 test('every side is hostile to every other and never to itself; the unaligned pilot to all', () => {
   for (const a of NPC_SIDES) {

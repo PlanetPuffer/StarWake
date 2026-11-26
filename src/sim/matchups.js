@@ -2,7 +2,6 @@
 // one table multiplies a hit by its kind against the layer it lands on (the target's shield while it has one, then
 // its class). Untyped damage (a null kind: crashes, the ground, contact) is never multiplied.
 import { ITEMS } from './arsenal.js';
-import { ROLE_STATS } from './ai.js';
 import { STRUCTURES } from '../gen/sites.js';
 
 export const KINDS = Object.freeze(['energy', 'kinetic', 'explosive', 'acid']);
@@ -32,9 +31,6 @@ export const layerHits = (layer) => WEAPON_KINDS.map((kind) => ({ kind, multipli
 
 /** The kind of damage item `id` deals, or null for one that deals none. */
 export const kindOf = (id) => ITEMS[id]?.damageKind ?? null;
-
-/** The class of an enemy of `role`. */
-export const classOf = (role) => ROLE_STATS[role].class;
 
 /** The class of a structure of `kind`, or null for one that never breaks. */
 export const structureClass = (kind) => STRUCTURES[kind].class ?? null;

@@ -3,7 +3,7 @@
 // runs flown for it (see run.js endRun). Everything you own is shared. A side refits every ship you fly for it: a
 // small defensive lean and a small lean toward its kinds of damage, as edits to the ship record (see progress.js
 // shipStats), in the perks' `[path, op, value]` form. The Bloom is a side too, but not playable until the creature
-// expansion gives it a roster, and rogues never are: both are NPC sides only (NPC_SIDES).
+// expansion gives it a roster, and rogues never are: both are NPC sides only (`bloom`, `rogue`).
 //
 // In the sim (§2) every ship carries a side. Every side is hostile to every other and never to itself (`hostile`);
 // each side's fire deals its kind of damage (`fireKind`), and each leans the toughness of the roles it builds
@@ -53,9 +53,6 @@ export function standingText(points) {
   const next = rank < STANDING_RANKS.length ? ` · rank ${rank + 1} at ${STANDING_RANKS[rank]}` : '';
   return `Rank ${rank} · ${points} standing${next}`;
 }
-
-/** Every side a ship in the sim can be on: the playable ones, the Bloom (the creatures) and the rogues. */
-export const NPC_SIDES = Object.freeze(['compact', 'hegemony', 'bloom', 'rogue']);
 
 /**
  * Whether sides `a` and `b` fight: every side fights every other and never itself. The unaligned pilot's side is

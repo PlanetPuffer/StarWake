@@ -323,8 +323,8 @@ All notable changes to Starwake are recorded here. The format follows
   go for the nearest ship of any hostile side, still preferring you, so a wave of
   raiders will turn on the creatures beside it. Enemy shots, missiles, mines,
   sniper beams and rammer blasts hurt any ship of a hostile side and never their
-  own. A ship killed by another side pays you nothing: no score, combo, kill or
-  drop. Bosses, their parts and fighters, ground targets and hostile satellites
+  own, and a shield drone shelters only its own side. A ship killed by another
+  side pays you nothing: no score, combo, kill or drop. Bosses, their parts and fighters, ground targets and hostile satellites
   stay out of it: only you and your wing can hurt them, and they fight only you.
 - **Enemy fire has a kind.** The Compact's is energy, the Hegemony's kinetic
   (explosive from frigates, minelayers and rammers), the Bloom's acid, a new kind

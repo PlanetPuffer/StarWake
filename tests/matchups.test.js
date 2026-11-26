@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES, KINDS, classOf, effectOf, kindOf, matchupLine, multiplier, structureClass } from '../src/sim/matchups.js';
+import { CLASSES, KINDS, effectOf, kindOf, matchupLine, multiplier, structureClass } from '../src/sim/matchups.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { STRUCTURES } from '../src/gen/sites.js';
@@ -32,7 +32,7 @@ test('every role has a class, and every breakable structure', () => {
   };
   const named = Object.values(want).flat();
   assert.deepEqual([...named].sort(), Object.keys(ROLE_STATS).sort(), 'the table covers every role');
-  for (const [cls, roles] of Object.entries(want)) for (const role of roles) assert.equal(classOf(role), cls, role);
+  for (const [cls, roles] of Object.entries(want)) for (const role of roles) assert.equal(ROLE_STATS[role].class, cls, role);
   for (const c of Object.keys(want)) assert.ok(CLASSES.includes(c));
   assert.deepEqual(Object.fromEntries(Object.keys(STRUCTURES).map((k) => [k, structureClass(k)])),
     { tank: 'structure', pod: 'creature', mast: 'structure', silo: 'structure', wall: null, bunker: null, spire: null });
@@ -64,7 +64,7 @@ test('the starting loadout meets nothing below ×1 on a required target, a boss 
   const required = ['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node'];
   for (const kind of [kindOf('pulse'), kindOf('seeker')]) {
     assert.ok(multiplier(kind, 'shield') >= 1, `${kind} vs shield`);
-    for (const role of required) assert.ok(multiplier(kind, classOf(role)) >= 1, `${kind} vs ${role}`);
+    for (const role of required) assert.ok(multiplier(kind, ROLE_STATS[role].class) >= 1, `${kind} vs ${role}`);
   }
 });
 
@@ -72,7 +72,7 @@ test('the report: raw damage to kill each role, today and by kind, and the start
   const required = new Set(['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node']);
   const toKill = (role, kind) => {
     const { shield, hull } = ROLE_STATS[role];
-    return shield / multiplier(kind, 'shield') + hull / multiplier(kind, classOf(role));
+    return shield / multiplier(kind, 'shield') + hull / multiplier(kind, ROLE_STATS[role].class);
   };
   const lines = [`role        today  ${KINDS.map((k) => k.padStart(11)).join('')}`];
   for (const role of Object.keys(ROLE_STATS)) {

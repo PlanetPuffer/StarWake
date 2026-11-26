@@ -405,8 +405,8 @@ sides.
 
 Numbers as above unless named here. The Aegis, the Tether and the Reaver are their own PR.
 
-- **Sides on ships** (`src/sim/sides.js`). `NPC_SIDES` (`compact`, `hegemony`, `bloom`, `rogue`) beside the playable
-  `SIDE_IDS`; `hostile(a, b)` is `a !== b` (the unaligned pilot's side is null, so every NPC side is hostile to it).
+- **Sides on ships** (`src/sim/sides.js`). The sides in the sim are `compact`, `hegemony`, `bloom` and `rogue`, the
+  playable `SIDE_IDS` among them; `hostile(a, b)` is `a !== b` (the unaligned pilot's side is null, so every NPC side is hostile to it).
   Every ship carries `side` and `class`: you, your wingmen and the freighter yours (your class under the shield:
   Compact light, Hegemony armoured, unaligned none, so untyped as before); a creature the Bloom's; every other role the
   sector's raiders' (`sim.raiders`).
@@ -421,9 +421,12 @@ Numbers as above unless named here. The Aegis, the Tether and the Reaver are the
 - **Acid** joins `KINDS` with the spec's row. `shipStats().kinds` is now built from `KINDS` (acid 1).
   `WEAPON_KINDS` (the kinds some item deals) drives the layer hits the dock shows, so acid shows once gear deals it.
 - **Fenced ships (my call, from "Bosses and objectives fight only you").** Bosses, their parts and adds (carrier
-  darts, ovarch fins and spores), ground sites, hostile satellites and the packs they call are `fenced`: never a
-  quarry, never hurt by NPC fire, unleaned and untyped (their fire is as before), and their fire hurts only your side.
-  They take the sector's raiders' side ("the holder").
+  darts, ovarch fins and spores, the Prism's shards), ground sites, hostile satellites and the packs they call are
+  `fenced`: never a quarry, never hurt by NPC fire, unleaned and untyped (their fire is as before, the ringfort
+  core's flak included), their fire hurts only your side, and a fenced quarry role takes only your side for its
+  quarry. They take the sector's raiders' side ("the holder"). Every ship is built on a side, class and fence
+  (`makeShip`), so no spawn path leaves one out.
+  - A shield drone wards only its own side's ships.
 - **Rulings (mine):**
   - Every enemy shot and ordnance carries the `side` it was fired for (null for a fenced shooter's), so a missile still
     homing after its frigate dies keeps it. `foesOf('enemy', side)` is your side when hostile, plus every live,

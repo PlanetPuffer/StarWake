@@ -133,7 +133,7 @@ test('still harder: sector 12 costs a maxed Wayfarer more than sector 6', () => 
 test('the mix earns its place: sector 12\'s maxed attrition is at least 4% above the same sector without its mix shift', () => {
   const plain = cost(12, MAXED, { waves: sectorWaves(12, { shift: NO_SHIFT }) });
   const gain = at(12).maxed.attrition / plain.attrition;
-  assert.ok(gain >= 1.04,`the mix shift adds ${((gain - 1) * 100).toFixed(1)}%`);
+  assert.ok(gain >= 1.04, `the mix shift adds ${((gain - 1) * 100).toFixed(1)}%`);
 });
 
 test('upgrades matter: a stock Wayfarer\'s attrition in sector 8 is at least 3× the reference', () => {

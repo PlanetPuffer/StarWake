@@ -578,3 +578,8 @@ it), and add new deferred findings here in the PR that defers them.
 - Elite flares (an elite's kit decoys) only lure missiles fired at their own owner; a rival side's missile homing on
   the elite ignores them.
 - The Encounters catalogue's facts show a role's own class and toughness, not the leaned ones a side builds.
+- A bounty twist's ace is not fenced, so a rival's fire can kill it and its bounty is lost (a kill by an NPC pays
+  nothing), though the wing treats it as yours to take (wing.js `huntable`). The owner's call: fence the ace, or
+  accept the loss as part of infighting.
+- The surface director's fliers (faster while a radar dish stands) are not fenced: only the packs a caller summons
+  are read as the spec's "reinforcements". The owner's call whether that stream counts too.

@@ -672,7 +672,8 @@ export function sideQuarry(ship, sim) {
  * player counts (seen and alive) at QUARRY_YOU of their distance, so it prefers them; then the live wing, a distress
  * call's freighter, and every other enemy of a hostile side that shows (not hidden), flies free (not a part pinned
  * to its host) and is not fenced off (see the world's makeShip: no boss, add, ground site or hostile satellite). A
- * ship still jumping in is no one's quarry yet. With no one else out, the player or null. Draws nothing.
+ * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. With
+ * no one else out, the player or null. Draws nothing.
  */
 function pickQuarry(ship, sim) {
   const pos = ship.flight.position, p = sim.player;
@@ -685,7 +686,7 @@ function pickQuarry(ship, sim) {
   if (p.alive && !p.unseen && hostile(ship.side, p.side)) [best, bestD] = [p, p.flight.position.distanceTo(pos) * QUARRY_YOU];
   for (const w of sim.wing) nearer(w);
   nearer(sim.freighter);
-  for (const e of sim.enemies) if (!e.fenced && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
+  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
   return best;
 }
 
@@ -702,14 +703,14 @@ function stepQuarry(ship, sim, dt) {
 }
 
 /**
- * What `ship` flies at: the decoy, a wingman or the freighter while one is its side quarry (see sideQuarry), else what
+ * What `ship` flies at: the decoy, a wingman, the freighter or a rival while one is its side quarry (see sideQuarry), else what
  * every enemy flies at (target): so with none out, the roles that take a quarry fly exactly as the rest.
  */
 export const quarry = (ship, sim) => sideQuarry(ship, sim)?.flight ?? target(sim);
 
 /**
  * `ship` can see what it flies at, and is not in a sandstorm itself (nothing sees into or out of one): its side
- * quarry (the decoy, a wingman or the freighter), arrived (not still jumping in) and out of any storm, cloaked player
+ * quarry (the decoy, a wingman, the freighter or a rival), arrived (not still jumping in) and out of any storm, cloaked player
  * or not; else the player, alive and not unseen. Only then does it fire, charge or boost at them (and a rail elite's glint runs on).
  */
 export const visible = (sim, ship) => {
@@ -2307,7 +2308,7 @@ export function pullUp(ship, sim, c, { params, goal, floats = false }) {
 
 /**
  * What a free ship flies to, for its pull-up, with how near its path must pass to count as meeting it and the least
- * clearance kept chasing it: its side quarry (the decoy, a wingman or the freighter) or the living player (met when
+ * clearance kept chasing it: its side quarry (the decoy, a wingman, the freighter or a rival) or the living player (met when
  * the hulls touch; LOW_CLEARANCE); null when the player is dead.
  */
 function goalOf(ship, sim) {

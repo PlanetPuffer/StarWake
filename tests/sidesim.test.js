@@ -73,6 +73,30 @@ test('a boss, its parts and its fighters are fenced and keep their own toughness
   assert.equal(ahead(sim, 'dart', 200).fenced, false, 'a wave raider is not');
 });
 
+test("the Prism's shards are its parts: fenced on its side, structures under their shields, and no rival's foes", () => {
+  const sim = field({ raiders: 'hegemony' });
+  sim.invincible = true;
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -420), 'prism'));
+  boss.ai.beam.timer = Infinity;
+  sim.step(DT, controls(sim));
+  boss.dmg.hull = 0.29 * boss.dmg.hullMax;
+  sim.updateBossPhase();
+  sim.step(DT, controls(sim));
+  const shards = boss.parts.filter((p) => p.alive && p.role === 'shard');
+  assert.ok(shards.length > 0, 'it shatters');
+  for (const s of shards) assert.deepEqual([s.side, s.class, s.fenced], ['hegemony', ROLE_STATS.shard.class, true]);
+  for (const side of ['compact', 'bloom']) assert.equal(sim.foesOf('enemy', side).filter((e) => e.role === 'shard').length, 0, side);
+});
+
+test("a shield drone wards only its own side's ships", () => {
+  const sim = field({ raiders: 'compact' });
+  const drone = ahead(sim, 'shielder', 300), mate = ahead(sim, 'dart', 300, 15), leech = ahead(sim, 'leech', 300, -15);
+  leech.stun = mate.stun = 100;
+  run(sim, 0.2, () => controls(sim));
+  assert.equal(mate.wardedBy, drone.id);
+  assert.equal(leech.wardedBy, null, 'not a Bloom ship');
+});
+
 // ---- Typed fire on you ----
 
 test('enemy fire is typed on you by your class: acid strong on a Compact shield, kinetic strong on Hegemony armour, untyped unaligned', () => {
@@ -188,6 +212,19 @@ test('a quarry is never its own side nor fenced, and is re-picked at once when i
   boltOn(sim, leech, { side: 'hegemony', damage: 1000 });
   assert.equal(leech.alive, false);
   assert.equal(dart.ai.quarry, sim.player, 'it re-picks at once');
+});
+
+test("a fenced ship (a boss's fighter, a called pack's) takes no rival for its quarry: it fights only your side", () => {
+  const sim = field({ raiders: 'hegemony' });
+  sim.invincible = true;
+  const [dart] = sim.spawnGroup('dart', new Vector3(0, 0, -600), 1, undefined, undefined, { fenced: true });
+  landed(dart);
+  placeAhead(sim, dart, 600);
+  const leech = ahead(sim, 'leech', 600, 10);
+  leech.stun = 100;
+  run(sim, 2, () => (placeAhead(sim, leech, 600, 10), controls(sim)));
+  assert.equal(dart.fenced, true);
+  assert.equal(dart.ai.quarry, sim.player);
 });
 
 test('the roles that take no quarry stay on you, rivals or not', () => {

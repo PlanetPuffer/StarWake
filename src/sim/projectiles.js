@@ -11,7 +11,7 @@ export function createProjectiles(max = 400) {
     pierce: 1,    // ships it may still hit before it stops
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     source: -1,   // the id of the ship that fired it (an enemy's, so a wingman knows its attacker); -1: none
-    side: null,   // an enemy's: the side it was fired for, whose rivals it hurts (see world.js foesOf); null: your side only
+    side: null,   // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
     hits: [],     // ids of the ships it has hit, so a piercing slug hurts each one once
   }));
   const free = slots.slice().reverse();
