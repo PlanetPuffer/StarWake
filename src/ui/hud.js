@@ -31,7 +31,6 @@ import { SIDES } from '../sim/sides.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
 import { MAX_WING } from '../sim/wing.js';
-import { SIDES } from '../sim/sides.js';
 import { createBlips, radarBlips } from './radarmodel.js';
 import { createRadar } from './radar.js';
 import { approachOf } from '../sim/landing.js';
