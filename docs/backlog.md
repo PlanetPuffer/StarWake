@@ -562,6 +562,26 @@ it), and add new deferred findings here in the PR that defers them.
 
   The browser check in the PR could not be done because the Browser pane was hidden.
 
+## Side abilities (§5), the first three of each ladder
+
+- **Owner's decision: the abilities are held to a stricter standard than the modules.** The curve has never modelled
+  the modules (cloak, repair, overdrive, drone, flares), but it does model each ability, and the gunned floor (0.9×)
+  binds: a Compact against the Hegemony sits at 0.937× with none, so each ability is worth about 3.5% on the average
+  (short, strong runs on long cooldowns: armour surge 2–3 s on 40–36 s, beam surge 3–4 s on 36–30 s). If they feel
+  thin on the bench, either model the modules too and loosen the floor for both, or let the abilities break it by a
+  named margin; the numbers are in `arsenal.js`.
+- **Not checked in a browser.** The abilities' feel, looks and sounds (the clamp's beam, a blink's flashes, the arc
+  burst's ring, a strike's ripple and shells) are tested in the sim and in the view's pure parts only. Owner to try
+  them on the bench build: fly for a side until rank 1 (10 standing), buy its rank-1 abilities in the Shop,
+  fit one on the Loadout tab's Side ability row, and press X in a sector.
+- The sounds reuse the module and weapon sounds (EMP for the arc burst, the cloak's for a blink, overdrive for
+  armour surge, overcharge for beam surge, the lock tone for the clamp, flak for a strike). Give each its own if they
+  read as the same.
+- The remaining six abilities (aegis bubble, call Needles, barrier; ram prow, call Talons, siege lock) are not built.
+  Aegis bubble and barrier are shields: they meet the same problem shield link did in the harness (any shield worth
+  is large against a field that deals about 14 a second), so model the shield's regen before building them.
+- The phase blink's jump is not modelled in the harness, only its window out of phase.
+
 ## Sides, PR 2 (sides in the sim)
 
 - **Debt: the Encounters catalogue still lists the shared raider roles' own designs** (encountervariants.js builds

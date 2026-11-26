@@ -468,3 +468,74 @@ Numbers as above unless named here. The Aegis, the Tether and the Reaver are the
   builder, no band loosened)* **The mass driver's damage goes from 17.5–27 to 17.7–27.3** (about 1%): against
   Compact raiders, whose shields take kinetic fire at 0.75×, it broke the attrition ceiling at sector 12 (1.507×
   against 1.5×); now 1.492×. Parity holds: the primaries Compact ×0.987, Hegemony ×1.006; both items ×0.991 and ×1.027.
+
+### Side abilities (§5), the first three of each ladder
+
+Built in parallel with PR 3 (territory), the creature work and the fleet-battle and landing PRs. The runtime is its
+own module (`src/sim/abilities.js`); the world applies it in `world.js` `stepAbility`.
+
+- **Scope (the brief's fallback).** Twelve abilities do not fit one PR at a finished standard, so this one builds
+  the first three of each ladder (ranks 1 and 2), each with its runtime, its look, its sound, its harness model and its
+  tests. **Remaining, not built:** Compact aegis bubble (rank 3), call Needles (rank 4) and barrier (rank 5);
+  Hegemony ram prow (rank 3), call Talons (rank 4) and siege lock (rank 5). Their rungs are open; nothing names them yet.
+- **The slot.** Every ship has one side-ability slot, on key **X** (`ABILITY_KEY`), shown in the HUD after the modules
+  with its key and cooldown, in the module rows' pattern. An ability runs as a module does (`modules.js`): a press
+  starts it, it runs its `duration` (0 for an instant one) and then cools down. `stepModule` takes a `canStart`; a
+  start it refuses is told (`abilityRefused`, with why) and spends nothing.
+- **The loadout (my ruling).** A loadout keeps one pick per playable side (`abilities: { compact, hegemony }`), so
+  choosing one side's ability never overwrites the other's: switching sides and back restores it. `armedLoadout`
+  arms only the flown side's pick, and only if it is owned; another side's, or an unaligned pilot, arms nothing. Old
+  saves merge with no abilities; a stale or foreign pick is dropped by `mergeLoadout`.
+- **The sale.** Each is an item of kind `ability` with a `side` and a `rank`, so it unlocks, levels (1 to 5) and is
+  refused (`side`, `rank`) exactly as the side gear is. Rank 1 opens two (500 credits each), rank 2 one (700 credits).
+  The Shop shows each side's abilities in a section after its gear; the dock's Loadout tab has a Side ability row
+  (key X) for the flown side, with an Empty card.
+- **Module perks (my ruling).** The ship's module perks (Relay, Workshop, Steady supply, Spare parts) are a module's,
+  not an ability's: an ability's numbers are its item's at its level.
+- **Leg carry.** An ability's run and cooldown carry from orbit to surface and back, as the modules' do.
+- **The rules, one line each** (numbers level 1 to level 5):
+  - **Arc burst** (Compact, rank 1; energy): an instant ring of 60–110 damage about the ship out to 180–240, falling
+    off as a blast does (full at the middle, half at the edge), on every enemy in it not behind a dome, and on the
+    structures, satellites and debris it reaches. Cooldown 20–14 s.
+  - **Phase blink** (Compact, rank 1): an instant jump of 200–300 along the nose, keeping speed and heading, cut
+    short in steps of 10 (`BLINK_STEP`) until it lands 1.5 radii (`BLINK_CLEAR`) clear of rock, hulk and prop, above the
+    ground and inside the arena; then 0.4–0.5 s out of phase, when no hit, crash or drain lands. Cooldown 18–14 s.
+  - **Beam surge** (Compact, rank 2): for 3–4 s each of your energy shots pierces one more ship. Kinetic shots are
+    unchanged. Cooldown 36–30 s.
+  - **Tractor clamp** (Hegemony, rank 1): takes your target within 450–650 and reels it in over about 0.6 s to hang
+    14 (`CLAMP_GAP`) before your nose beyond both hulls, moving with you, stunned (it cannot fire or turn) for 3–5 s.
+    It refuses, costing nothing, with no target, a target out of reach, or anything big (a boss, its parts, an
+    emplacement, any `big` role) or fenced (a boss's add, a site's pack). It lets go early if the ship dies. Cooldown 22–15 s.
+  - **Armour surge** (Hegemony, rank 1): for 2–3 s every hit, crash and drain on you is cut by 35–45%, shield and
+    hull alike (it multiplies the ship's brace). Cooldown 40–36 s.
+  - **Mortar strike** (Hegemony, rank 2; explosive): marks where your target will be in 1.5 s if it is within 900,
+    else the spot 500 ahead, and 4–6 shells of 40–50 damage (burst radius 45) fall on it from 240 up over 0.6 s, one
+    every 0.12 s, in a golden-angle spiral over a disc of 70 (no draws: it falls the same way every time). Cooldown
+    24–16 s.
+- **Swap (the brief allows one a side): arc burst in for shield link.** Shield link (the shield skips its wait and
+  refills fast, shared with the wingmen near you) is, for the pilot, a timed refill: the Repair module for the shield
+  (and the shield cell on a key). In the harness any refill is worth far more than its seconds: the standard shield
+  regens about 37 a second at level 5 against a field that deals about 14, so a link that holds the gunned floor would
+  restore about ten points a use, too thin to feel. The Compact's rank 1 takes an energy ring instead; it is unlike
+  any module (none deals damage about you) and unlike the Nova shield (which goes off on its own when the shield
+  breaks). The Hegemony's ladder is unchanged.
+- **The look and the sound.** The clamp draws an amber beam to the ship it holds (`render/lines.js` `abilityLines`);
+  a blink flashes where it leaves and where it lands; an arc burst throws a shockwave and sparks; a strike's mark
+  ripples where it will fall, and its shells are drawn and burst as the mortar's. Each start shows the ability's name;
+  a refused clamp says why (NO TARGET TO CLAMP, OUT OF CLAMP REACH, TOO BIG TO CLAMP).
+- **The harness** (`tests/curvekit.js`, the abilities' model). Each ability is taken at its average over its cycle
+  (duration plus cooldown), used as soon as it is ready: armour surge cuts what the field deals by its cut for its
+  share of the cycle; phase blink stops everything for its window (the jump is not modelled); the clamp silences one
+  ship of the field's average size for its hold; beam surge adds a pierced ship 30% of the time (`PIERCE_FINDS`); a
+  strike's shells each catch half a ship (`STRIKE_CATCHES`); an arc burst catches 0.75 of one (`ARC_CATCHES`).
+  - **Every band holds with each fitted**, each side against its rival (sector 12, maxed; attrition, kill time,
+    gunned): arc burst 1.223×, 1.812×, 0.916×; phase blink 1.217×, 1.868×, 0.905×; beam surge 1.218×, 1.804×, 0.905×;
+    tractor clamp 1.333×, 1.722×, 0.991×; armour surge 1.328×, 1.722×, 0.987×; mortar strike 1.323×, 1.656×, 0.993×.
+  - **Rung against rung, within 5%**, measured against the rogue reference as the gear is (what a maxed Wayfarer
+    gains in sector 12 at level 5): rung 1 arc burst ×1.031, tractor clamp ×1.032; rung 2 phase blink ×1.036, armour
+    surge ×1.036; rung 3 beam surge ×1.035, mortar strike ×1.041.
+  - **What binds:** the gunned floor (0.9×, the owner's). A Compact flying against the Hegemony sits at 0.937× with no
+    ability, so nothing the Compact fits may be worth more than about 4% on the average, and the ladders are held level
+    with it. The numbers are tuned to it, no band loosened: the timed abilities are short and strong with long
+    cooldowns, so they are felt when used. The curve has never modelled the modules (cloak, repair, overdrive, drone,
+    flares), so the abilities are held to a standard the modules are not: see the backlog.

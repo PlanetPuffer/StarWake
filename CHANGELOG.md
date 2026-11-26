@@ -251,6 +251,21 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Side abilities: a slot of their own on every ship, on key X.** While you fly
+  for a side you can buy its abilities in the Shop (each side's section after its
+  gear), one opening at each standing rank (two at rank 1, 500 credits each; the
+  third at rank 2, 700), and level them as you would a module. Pick one for each
+  side on the Loadout tab; only the side you fly for arms, so switching sides and
+  back keeps your pick. The HUD shows it after your modules, with its cooldown.
+  - **Meridian Compact:** **Arc burst** (a ring of energy that strikes every
+    enemy close around you), **Phase blink** (jump ahead in an instant, then a
+    moment out of phase when nothing lands on you), **Beam surge** (for a few
+    seconds your energy shots pierce one more ship).
+  - **Hegemony:** **Tractor clamp** (reel in the ship you target and hold it
+    jammed before your guns; it refuses a boss or anything big, costing nothing),
+    **Armour surge** (for a few seconds every hit lands lighter), **Mortar
+    strike** (mark a spot and a pattern of shells falls on it a moment later).
+  - The other three of each side's six are still to come.
 - **A fleet battle's larger arena, for now behind a debug key.** A sector can be
   built with an arena of 2,600 in radius against the usual 1,600, its field
   spread wider and thinner (as many rocks, wrecks and derelicts as a normal
