@@ -292,10 +292,10 @@ test('a sniper\'s beam is red where the lance is blue', () => {
 });
 
 test("an overcharged lance's beam is thicker and brighter, scaling with the overcharge", () => {
-  const look = (owner, over) => {
+  const look = (owner, over, heavy) => {
     const scene = new Group();
     const view = createOrdnanceView(scene, createEffects(new Group()), 4);
-    view.beam(new Vector3(), new Vector3(0, 0, -100), owner, over);
+    view.beam(new Vector3(), new Vector3(0, 0, -100), owner, { over, heavy });
     view.update(0.05, camera);
     const [core, glow] = named(scene, 'beam').find((g) => g.visible).children;
     return { width: glow.scale.x, core: core.scale.x, bright: core.material.color.r + core.material.color.g + core.material.color.b };
@@ -305,6 +305,7 @@ test("an overcharged lance's beam is thicker and brighter, scaling with the over
   assert.ok(full.core > plain.core, 'the core thickens');
   assert.ok(half.bright > plain.bright && full.bright > half.bright, 'and brightens');
   assert.deepEqual(look('enemy', undefined), look('enemy', 0), "a beam with no overcharge (a sniper's) is the plain one");
+  assert.ok(Math.abs(look('enemy', 0, true).width - 3 * look('enemy', 0).width) < 1e-9, "a heavy beam (an Ironmaw's rail) is still three times as wide");
 });
 
 // ---- flares and breaches ----
