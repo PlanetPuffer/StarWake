@@ -1,10 +1,11 @@
 // Boot: wires the sim, the view, input, sound, HUD, screens, the dock and the
 // tuning panel to the fixed-step loop, and carries a run from sector to sector.
-// The game is in one of eight modes:
+// The game is in one of nine modes:
 //   title   → the start screen over a still of a sector
 //   sides   → a save with no side yet chooses one before the hangar
 //   hangar  → between runs, in the dock: buy, choose the ship and the loadout, launch
 //   playing → the loop runs
+//   aboard  → landed in a bay of your side's capital: the loop runs, the bay panel is open, the cursor free
 //   route   → through a warp gate: the warp tunnel and the route screen's cards (sim frozen, cursor free)
 //   paused  → Esc, losing pointer lock, or leaving the window/tab
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
@@ -23,6 +24,7 @@ import { advanceRun, createRun, endRun, foldLeg, mergeSummary, restartSector, ro
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf } from './sim/flight.js';
 import { CAPITAL_ARRIVAL, broadside } from './sim/capital.js';
+import { GLIDE_TIME, bayModel, rearmAboard, repairAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { createAimFrame } from './input/aimframe.js';
@@ -37,6 +39,7 @@ import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
 import { createRouteScreen } from './ui/route.js';
+import { createBay } from './ui/bay.js';
 import { createFrameStats, probeText } from './ui/perf.js';
 
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
@@ -76,7 +79,7 @@ const DEBUG_KEYS = [
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
   ['Shift+, / Shift+. / Shift+/', 'Spawn a pulse drone / a scavenger / a buzzsaw ahead'],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
-  ['Shift+H', 'Warp in a Meridian carrier (a capital ship) ahead, broadside, crawling across your view'],
+  ['Shift+H', "Warp in a Meridian carrier (a capital ship) of your side's ahead, broadside, crawling across your view: fly into one of its bays at anything short of boost to land"],
   ['Shift+X', 'A fleet exchange: in a battle-size sector, a Compact and a Hegemony carrier ahead trade broadsides (bars at 15%); shoot the exposed core to finish one'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
@@ -225,6 +228,10 @@ function route(ev) {
     case 'bounty': hud.message(bountyText(ev), 2.5); break;
     case 'eliteArrive': hud.message(eliteText(ev), 2.5); break;
     case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
+    case 'landing': hud.message('LANDING', GLIDE_TIME); break;
+    case 'landed': enterBay(); break;
+    case 'launch': if (ev.forced) thrownOut(); break;
+    case 'bayRefused': hud.message('TOO FAST TO LAND', 1.5); break;
     case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
     case 'sectorClear': hud.message(`${BOSS_NAMES[ev.role]} DOWN · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`, GATE_NOTE_DELAY); break;
     case 'bossWarning':
@@ -404,6 +411,7 @@ function frame(dt, alpha, interval = null) {
   const incoming = incomingMissiles(sim);
   if (incoming.length > 0) audio.missileWarn(incoming[0].urgent);
   hud.update(sim, view, gfx.camera, fps, dt, input, { lock, incoming });
+  if (mode === 'aboard') bay.update(bayModel(run, sim, progress));
   hud.setEntry(wash);
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
@@ -439,6 +447,7 @@ function step(dt) {
   const t0 = probe ? performance.now() : 0;
   view.beforeStep();
   if (sim.terrain) aim.level(SKY_UP, AIM_LEVEL_RATE, dt);
+  if (sim.player.landing) aim.reset(sim.player.flight.quaternion); // the stick is the game's: the view looks where the ship does
   const controls = controlsFromInput(input, aim, sim.player, sim.playerParams, dt);
   if (controls.emptySlot !== null && sim.player.alive) hud.message(slotHint(controls.emptySlot, sim.loadout, run.ship), 1.8);
   sim.step(dt, controls);
@@ -462,21 +471,71 @@ function stopPlaying() {
   audio.suspend();
 }
 
+/** Pause, in flight or aboard (the bay panel closes under the pause screen and opens again on Resume). */
 function pause() {
-  if (mode !== 'playing') return;
+  if (mode !== 'playing' && mode !== 'aboard') return;
+  bay.close();
   setMode('paused');
   stopPlaying();
   screens.showPause();
 }
 
+/** Fly on: in flight with the mouse locked, or, landed, aboard with the bay panel open. */
 function play() {
-  setMode('playing');
+  const aboard = sim.player.landing?.phase === 'aboard';
+  setMode(aboard ? 'aboard' : 'playing');
   panel.close();
   screens.hide();
   audio.resume();
-  input.requestLock();
+  if (aboard) bay.open(bayModel(run, sim, progress));
+  else input.requestLock();
   loop.setPaused(false);
   loop.start();
+}
+
+/**
+ * Landed in a bay of your side's capital: the bay panel opens over the view out of the bay and the fight runs on. The
+ * mode changes before the mouse is let go, so losing the lock pauses nothing.
+ */
+function enterBay() {
+  setMode('aboard');
+  releaseControls();
+  if (document.pointerLockElement) document.exitPointerLock();
+  bay.open(bayModel(run, sim, progress));
+}
+
+/** Thrown out of the bay by the capital breaking up (see world.js flingOut): flying again, the panel closed if it was open. */
+function thrownOut() {
+  hud.message('CAPITAL BREAKING UP · LAUNCHED', 2.5);
+  if (mode !== 'aboard') return; // still gliding in: flying already
+  bay.close();
+  play();
+}
+
+/** Out of the bay: flung out of it, flying again. */
+function launchFromBay() {
+  if (!sim.launch()) return;
+  bay.close();
+  play();
+}
+
+/** Repair aboard: the run pays (when it banks) and the hull is mended at once (see landing.js repairAboard). */
+function repairInBay() {
+  const r = repairAboard(run, sim, progress);
+  if (!r.ok) return;
+  run = r.run;
+  sim.player.dmg.hull = r.hull;
+  audio.repair();
+  bay.update(bayModel(run, sim, progress));
+}
+
+/** Rearm aboard: the run pays and records the restock it took from the stock; the sim refills and carries the restock (see landing.js rearmAboard). */
+function rearmInBay() {
+  const r = rearmAboard(run, sim, progress);
+  if (!r.ok || !sim.rearm(r.consumables)) return;
+  run = r.run;
+  audio.pickup('consumable');
+  bay.update(bayModel(run, sim, progress));
 }
 
 /** Into the dock between runs; a save with no side yet chooses one first (see sides.js). */
@@ -517,10 +576,11 @@ function finishRun() {
   progress = r.progress;
   saveProgress();
   storage.set('lastRun', r.summary);
-  if (mode === 'playing' || mode === 'route') stopPlaying();
+  if (mode === 'playing' || mode === 'aboard' || mode === 'route') stopPlaying();
   routeScreen.hide(); // pagehide can come on the route screen
   panel.close(); // pagehide can come with the tuning panel or the dock open
   dock.close();
+  bay.close();
   setMode('summary');
   screens.showSummary(r.summary);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -603,14 +663,14 @@ function spawnBossAhead(role) {
 }
 
 /**
- * Debug: a Meridian carrier warps in CAPITAL_AHEAD_DEBUG ahead of the player, broadside (its nose along their right),
- * unless one already flies or the player is on a surface. Marks the run assisted.
+ * Debug: a Meridian carrier of your side's warps in CAPITAL_AHEAD_DEBUG ahead of the player, broadside (its nose along
+ * their right), unless one already flies or the player is on a surface. Marks the run assisted.
  */
 function warpCapitalAhead() {
   const p = sim.player;
   if (!p.alive) return;
   const { position, quaternion } = broadside(p.flight, CAPITAL_AHEAD_DEBUG);
-  if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion)) {
+  if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion, 'meridian', { side: sim.ship.side })) { // your side's, so you can land on it
     run.assisted = true;
     hud.message('MERIDIAN CARRIER INBOUND', 2);
     return;
@@ -792,6 +852,8 @@ function debugKey(e) {
   }
 }
 
+const bay = createBay(document.getElementById('landing-bay'), { onRepair: repairInBay, onRearm: rearmInBay, onLaunch: launchFromBay });
+
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });
 
 const screens = createScreens(document.getElementById('screen'), {
@@ -928,7 +990,7 @@ window.addEventListener('keydown', (e) => {
 });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
-  if (hadLock && !locked) pause();
+  if (hadLock && !locked && mode === 'playing') pause(); // aboard, the mouse is let go on purpose
   hadLock = locked;
 });
 window.addEventListener('blur', pause);

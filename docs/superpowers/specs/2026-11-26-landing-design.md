@@ -36,9 +36,12 @@ fight now to come back stronger, or stay.
 
 - **Where:** any sector with your side's capital ship: the front-line sectors that have one, and fleet battles. Never
   on a rival's capital: its bays are just openings with guns covering them.
-- **Flying in:** cross a bay's mouth flying inward, under a speed limit the HUD shows as you approach (too fast and you
-  bounce off the deck as off any hull). From the mouth the game takes the stick: a short guided glide to the deck (about
-  two seconds), and you are aboard.
+- **Flying in:** cross a bay's mouth flying roughly inward, anywhere in its opening, under a speed limit the HUD shows
+  as you head for the bay. The limit is above any ship's full cruise, so only boosting is too fast; too fast is a soft
+  refusal ("TOO FAST TO LAND"): the bay turns you away without crash damage from its deck. *(Amended after the owner
+  tried PR 1: the limit first sat below cruise, and too fast meant bouncing off the deck as off any hull.)* From the
+  mouth the game takes the stick: a short guided glide to the deck (about two seconds) that does the slowing and the
+  lining up, and you are aboard.
 - **Aboard:** you cannot be hit. The dock opens over a view out of the bay, with a strip showing the fight as it goes:
   enemies left, your allies, and in a fleet battle both capitals' health. The sim keeps running. The pause key pauses
   as always.
@@ -121,3 +124,92 @@ Semver: minor each.
 
 - Prices and ratios, the approach speed limit, glide and launch timings, the protection window, the strip's layout.
 - How the warp shop's payment rule is shared rather than copied.
+
+## Built
+
+### PR 1: landing and launching, with repair and rearm and the cost
+
+Capital ships PR 4 (your side's capital in front-line sectors) is not built yet, so this PR lands on the debug key's
+carrier. A capital carries a `side` (an id of `sides.js`), the one fleet battles PR 2 gave it, set by
+`sim.warpCapital(position, quaternion, design, { side, hull })`'s caller (the plan's own when none is given); the debug
+key, Shift+H, passes the flown ship's side, and Shift+X's fleet exchange flies a carrier of each side, so you can land
+on yours. You land on any capital whose `side` is yours, so when front-line capitals arrive carrying a side, landing
+works on them with no further change. A rival's bays are only openings in its hull. The bays' sizes and places are read
+from the capital's plan, never fixed in the code or the tests, so a resized carrier lands as it is.
+
+- **The module.** `src/sim/landing.js` holds the numbers, the bays' geometry (a mouth crossed inward through its
+  opening, the capture cone, the deck pose, the approach the HUD cues) and the prices; `world.js` flies the glide, the
+  stay and the launch (`player.landing`, `player.guard`, `sim.landings`, `sim.launch()`, `sim.rearm()`); `main.js` has
+  an `aboard` mode with the bay panel (`src/ui/bay.js`).
+- **Owner's feedback, built in before merging.** The owner flew into the carrier's bays on the first build and found it
+  "super hard to land, my cruise speed is always higher than landing speed" (the limit was 35). So the approach is
+  forgiving:
+  - **The limit is 100** against the capital: above the fastest full cruise of any of the six ships with its tracks
+    maxed (the Compact's Interceptor, 82.8) closing on a capital crawling at 6, and below the slowest boost (the
+    Hegemony's Mattock, 140). Any ship at full throttle lands without touching it; only a boost is too fast. A test
+    holds both bounds over every ship and side, and lands each at full throttle. *(Mastery perks that add speed are
+    not counted; none reaches 100 today.)*
+  - **Capture is generous:** a mouth crossed within 70° of straight in, anywhere in its opening, takes the stick (a skim
+    across the mouth past that does not). It is taken as the ship's collision sphere reaches the mouth, and over the
+    opening's rim by that sphere, so a ship that clips the rim on the way in lands rather than crashing; inside a bay
+    of your side's, its edges within two collision radii turn you away unhurt.
+  - **The glide does the slowing:** it leaves the mouth at about the speed you came in at and eases out onto the deck,
+    `1 − (1 − s)^ease` of the way, the ease (2 to 12) set by your speed and the way to the deck, so it never overshoots
+    and stays in the bay. The ship turns to face out on the way (smoothstep).
+  - **Too fast is a soft refusal:** "TOO FAST TO LAND" on the HUD as you cross the mouth, no landing, and inside a bay
+    of your side's capital its deck, bulkheads and core turn you away without crash damage. A crash anywhere else on the
+    hull hurts as before.
+  - **The approach cue** names the bay you are heading for (within 250 of its mouth: your velocity against the capital
+    carries you into its opening, or, not yet aimed into it, is within 35° of the way to its middle) and whether your
+    speed is fine: "BAY 3 · SPEED OK · 74 / 100" or "BAY 3 · TOO FAST TO LAND
+    · 140 / 100" in the status column, and a dashed bracket on its mouth, red when too fast.
+- **Aboard (and through the glide):** you cannot be hit (nor an enemy EMP strip your shield), you count as unseen (the
+  enemies' `lastSeen` is the bay's mouth), the stick is the game's (nothing fires, a held lock or charge is let go
+  unfired, the side ability's key does nothing), a latched leech is scraped off as the glide starts, and the sim runs on. You sit on the bay's deck facing
+  out, carried with the capital; the camera looks out of the bay. The pause key pauses as always and Resume returns to
+  the bay.
+- *(My call)* **Protection starts at the mouth,** not on the deck: the glide is the game's flying, and the anti-goals
+  rule out a landing that kills you on the way in.
+- **Launching:** the Launch button or the panel's close (×). Flung out from the deck along the bay's opening at 110
+  against the capital, full throttle, nose out, untouchable for 2 s (`LAUNCH_GUARD`).
+- *(My call)* **A capital breaking up throws you out.** Once a fleet fight finishes its core (`finishedBy`), it takes no
+  one in, and whoever is gliding in or aboard is flung out as by a launch (from where they are, mid-glide), protected
+  the same, with "CAPITAL BREAKING UP · LAUNCHED". The spec is silent; staying aboard a ship that splits apart is no
+  choice, and the anti-goals rule out a landing that kills you.
+- **The bay panel** is the dock's look in a compact panel to one side, so the view out of the bay shows: the strip (the
+  enemies left, a host's parts counted with it, and your allies out: the wing and a distress call's freighter), Repair,
+  Rearm, the credits and Launch. *(My call)* It is not the full dock: PR 1 has only these jobs; PR 2 adds the loadout
+  and ship change, and can open the dock's Loadout tab from it. The HUD's gauges, status lines and centre messages (a
+  boss inbound, the gate open) stay visible behind it; the aim overlay does not. The strip is read out (`aria-live`) as
+  it changes, and written only then. *(My call)* In a fleet exchange the capitals' hull bars are the HUD's (its status
+  column, from fleet battles PR 2), visible behind the panel, rather than repeated in the strip.
+- **Repair:** one button showing the price to full ("Repair · 143 cr to full"); pressed, it mends to full, or as far as
+  the wallet goes in whole points ("· 40 cr mends 8"), refused only with nothing to mend or not one point affordable.
+  A hull point costs the warp shop's repair kit price over the hull a kit restores on the flown ship (190 over 40% of
+  its hull), times the landing factor.
+- **Rearm:** every secondary full, every module's cooldown over (one still running ended, ready again), *(my call)*
+  the side ability (sides PR #155) readied as a module is, the boost full, for 60 times the landing factor; each
+  kind carried is restocked up to the ship's carry from the stock less what the run has taken, free, the restock added
+  to `took`, so the stock settles once at the bank. *(My call)* Kinds not carried are not added (choosing kinds is the
+  loadout's, PR 2). *(My call)* **A rearm the wallet cannot cover takes what the wallet holds**: the spec says nothing
+  aboard but the ship change is refused for want of credits, and a flat price cannot be paid in part. Repair is never
+  free this way. Rearm is refused, and its button reads "Rearm · fully armed", only with nothing to refill and nothing
+  to restock. The run pays; `sim.rearm(consumables)` refills and carries the restock, keeping the selection on a kind
+  with one left.
+- **The cost scales:** `landingFactor(sector, n) = (1 + 0.08 × (sector − 1)) × (1 + 0.5 × (n − 1))` for the n-th landing
+  of a sector (`sim.landings`, so it resets each sector): sector 12 costs 1.88× sector 1; the second landing 1.5×, the
+  third 2×. Both repair and rearm scale; the warp shop does not.
+- **Payment, shared:** `warpshop.js` exports its rule as `spendable(run, sim, progress)` (the wallet, never below
+  nothing), `affords(run, sim, progress, price)` and `pay(run, price)`; the warp shop's refusals and purchases and
+  landing's repair, its part-repair and rearm all go through them. Nothing aboard touches saved
+  progress: it changes the run, banked at its end as today.
+- **No clear while aboard:** if the boss falls while you are aboard (a wingman's kill), the clear and the gate wait for
+  your launch, and pay then. You cannot warp while aboard.
+- **What is not built yet, and why it matters here.** The capital's turrets (capital ships PR 2) are not built, so
+  nothing drives enemies off the bay's mouth: the roles that hunt only you gather where they last saw you, at the
+  mouth, and you launch into them under the launch's protection. A planet sector's legs are separate sims, so a landing
+  count would reset between its space and orbit legs; no capital appears in a planet sector today.
+- **Checked in a browser** (the bench build on a port of its own): Shift+H, a slow approach into a bay, the glide
+  inside the bay with "LANDING", the bay panel over the view out of the bay with the strip and prices, and the HUD's bay
+  line after launching. That check was of the first build (limit 35); the forgiving approach is covered by the sim
+  tests only. Frame rate was not measured.

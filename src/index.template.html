@@ -44,6 +44,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* The open warp gate: a cyan diamond with its distance in view, a cyan edge arrow out of it. */
 .hud-svg .arrow-gate { fill: var(--gate); opacity: 1; }
 .hud-svg .gate-mark polygon { fill: none; stroke: var(--gate); stroke-width: 1.5; }
+.hud-svg .bay-mark { fill: none; stroke: var(--hud); stroke-width: 1.5; stroke-dasharray: 8 12; }
+.hud-svg .bay-mark.fast { stroke: var(--danger); }
 .hud-svg .gate-mark text { fill: var(--gate); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
 /* A planet surface's ground targets: an amber diamond with its distance in view, an amber edge arrow out of it. */
 .hud-svg .arrow-target { fill: var(--hull); opacity: 1; }
@@ -89,8 +91,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 @keyframes overcharge-flash { from { opacity: 1; } to { opacity: 0.35; } }
 /* While dead the aim and sight go, but the steer marker stays: the system cursor is hidden in unlocked flight. */
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
-/* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js). */
-body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar, body:not([data-mode="playing"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
+/* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js); messages show aboard too. */
+body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar, body:not([data-mode="playing"]):not([data-mode="aboard"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="sides"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud { visibility: hidden; }
 body[data-mode="route"] .warp-flash { visibility: visible; } /* the flash into the warp tunnel */
@@ -223,6 +225,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .status-phase { min-height: 24px; font-size: 20px; font-weight: 600; letter-spacing: 0.14em; color: var(--hud); }
 .status-twist { min-height: 14px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--boost); }
 .status-calls { min-height: 14px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--danger); }
+.status-bay { min-height: 14px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--hud); }
+.status-bay.fast { color: var(--danger); }
 .board { position: absolute; right: 28px; top: 20px; display: grid; justify-items: end; gap: 4px; }
 .score { font: 500 24px var(--font-mono); color: var(--ink); text-shadow: 0 0 12px rgba(159, 226, 255, 0.35); }
 .combo { display: flex; align-items: center; gap: 8px; height: 16px; opacity: 0; }
@@ -291,6 +295,15 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 
 /* The dock: one framed screen with a tab bar, a body, the preview pane and a foot. Each tab has its own accent on
    its tab, headings and card borders: Shop amber, Loadout cyan, Encounters violet. */
+/* The bay panel aboard your capital: the dock's look, to one side, so the view out of the bay shows. */
+#landing-bay { position: fixed; right: 24px; top: 50%; transform: translateY(-50%); width: min(380px, calc(100vw - 32px)); }
+#landing-bay .dock-box { --accent: var(--hud); --accent-dim: var(--hud-dim); --accent-wash: rgba(159, 226, 255, 0.06); display: block; height: auto; }
+.bay-box .dock-head { justify-content: space-between; align-items: center; }
+.bay-close { margin: 0 0 10px; padding: 2px 10px; font-size: 18px; }
+.bay-strip { padding: 12px 20px 0; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud); }
+.bay-jobs { display: grid; gap: 8px; padding: 12px 20px 4px; }
+.bay-job { text-align: left; padding: 12px 14px; }
+.bay-box .dock-note { padding: 0 20px; }
 #dock { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); } /* the column never grows past the window for what is in it */
 .dock-box {
   --accent: var(--hull); --accent-dim: rgba(255, 178, 74, 0.34); --accent-wash: rgba(255, 178, 74, 0.06);
@@ -656,6 +669,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 </div>
 <aside id="dock" hidden></aside>
 <div id="route" hidden></div>
+<aside id="landing-bay" hidden></aside>
 <aside id="tuning" hidden></aside>
 <button type="button" id="btn-sound" class="sound-toggle off" aria-pressed="false">Sound off · M</button>
 <script type="importmap">

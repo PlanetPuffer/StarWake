@@ -267,6 +267,19 @@ All notable changes to Starwake are recorded here. The format follows
     **Armour surge** (for a few seconds every hit lands lighter), **Mortar
     strike** (mark a spot and a pattern of shells falls on it a moment later).
   - The other three of each side's six are still to come.
+- **Landing on your side's capital ship, for now behind a debug key.** Fly into
+  one of a friendly capital's hangar bays at anything short of boosting and you
+  glide to its deck, safe and unseen while the fight goes on outside. Aboard,
+  Repair mends the hull (to full, or as far as your credits go) and Rearm refills
+  secondaries, modules, your side ability and boost and restocks your consumables from your own
+  stock, both at a small price that grows with the sector and with each landing
+  in it. Launch flings you out of the bay with two seconds of protection. Too
+  fast, and the bay turns you away without harm (TOO FAST TO LAND); the HUD marks
+  the bay you are heading for and whether your speed will do.
+  A friendly capital breaking up in a fleet fight throws you out of its bay.
+  - Debug: Shift+H's carrier now flies for your side, so you can land on it, as
+    can your side's carrier in Shift+X's fleet exchange.
+
 - **A fleet battle's larger arena, for now behind a debug key.** A sector can be
   built with an arena of 2,600 in radius against the usual 1,600, its field
   spread wider and thinner (as many rocks, wrecks and derelicts as a normal

@@ -69,8 +69,11 @@ import {
 } from './wing.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEAR, awayFrom, bodily, bossPhase, solidContact, createMount,
-  createTrail, emitterOf, follow, mawOf, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
+  createTrail, emitterOf, follow, mawOf, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, toLocal,
 } from './boss.js';
+import {
+  FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, deckLocal, deckPose, glideAlong, glideEase, glideShare, inBay, localTurn, mouthCrossing, straightIn, takesIn,
+} from './landing.js';
 
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
@@ -81,7 +84,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -455,6 +458,9 @@ const _dir = new Vector3();
 const _nose = new Vector3(); // a wingman's nose, as its swarm paints along it
 const _pattern = [];
 const _prevPos = new Vector3();
+const SOFT_RIM = 2; // a bay of your side's capital turns you away unhurt within this many collide radii of its box (see softBay)
+const _dock = new Vector3(), _dockTurn = new Quaternion(), _glide = new Quaternion(); // the deck pose and a glide's turn, in a capital's frame
+const _flungFrom = new Vector3(); // the deck a launch flings you from (see flingOut)
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
 const _at = new Vector3(), _bounce = new Vector3(), _face = new Vector3(); // where a reflected shot turns, its way back, and the face of the mirror it met
 const _hostile = []; // the enemy missiles, mines, eggs and globs live this step, which the player's bolts can shoot
@@ -748,6 +754,7 @@ export function createSim({
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
+    landings: 0,        // the times the player has landed on one in this sector (see landing.js), which its price climbs by
     difficulty: sector ? difficulty(sector.number) : NO_SCALING,
     score: sector?.score ?? 0, // the run's score, carried in from the last sector
     combo: 1,
@@ -845,6 +852,35 @@ export function createSim({
       sim.capitals.push(cap);
       emit({ type: 'capitalIn', id: cap.id, design, pos: cap.flight.position.clone() });
       return cap;
+    },
+    /** Launch from the bay the player is aboard (see launch): false unless aboard. */
+    launch() {
+      return launch();
+    },
+    /**
+     * Rearm the player aboard: every secondary full of charges, every module and the side ability ready (one still
+     * running ended, its cooldown over), the boost full, and the carry restocked to `consumables` (a copy kept; the selection moved on if its kind
+     * has none, see consumables.js cleanPick). Its price and the restock are the run's (see landing.js rearmAboard). False unless aboard.
+     */
+    rearm(consumables) {
+      if (player.landing?.phase !== 'aboard') return false;
+      player.consumables = copyCarry(consumables);
+      player.pick = cleanPick(player.consumables, player.pick);
+      for (const s of player.secondaries) {
+        s.charges = s.stats.charges;
+        s.rechargeT = 0;
+      }
+      for (const m of player.modules) {
+        if (endModule(m)) announce(m, false); // a module still running ends, ready again rather than cooling down after
+        m.cooldown = 0;
+      }
+      if (player.ability) {
+        if (player.ability.active > 0) endAbility(); // as a module: ready again, a clamp letting go
+        player.ability.cooldown = 0;
+      }
+      player.cloaked = false;
+      player.flight.boost = playerParams.boostMax;
+      return true;
     },
     /**
      * Spawn a role's usual group: darts fly in packs of three of one design and livery, others alone.
@@ -1056,8 +1092,19 @@ export function createSim({
   player.consumables = copyCarry(sector?.consumables ?? NONE); // what the player carries (see consumables.js)
   player.pick = cleanPick(player.consumables, sector?.pick); // the one F uses
   player.overcharge = 0;        // seconds left of a running overcharge cell
-  // Cloaked or in a storm, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
-  Object.defineProperty(player, 'unseen', { get: () => player.alive && (player.cloaked || player.stormed) });
+  // Landing on a capital (see landing.js): `{ cap, bay, phase ('glide', then 'aboard'), t (seconds since the mouth),
+  // from, turn (the pose at the mouth, in the capital's frame), ease (the glide's, see glideAlong) }`, or null while
+  // flying.
+  player.landing = null;
+  player.guard = 0;             // seconds left of a launch's protection
+  // Cloaked, in a storm or landing, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
+  Object.defineProperty(player, 'unseen', { get: () => player.alive && (player.cloaked || player.stormed || player.landing !== null) });
+  /** The player is sheltered by a capital: from a bay's mouth until the launch, and for a launch's protection after it. */
+  const sheltered = () => player.landing !== null || player.guard > 0;
+  /** Nothing hurts the player: debug, or sheltered. */
+  const untouchable = () => sim.invincible || sheltered();
+  /** No hit lands on the player: untouchable, or out of phase after a blink (see abilities.js phased). */
+  const unhit = () => untouchable() || phased(player.ability);
   armLoadout();
   if (terrain) {
     const f = player.flight;
@@ -2757,7 +2804,7 @@ export function createSim({
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
-    if (ship === player && (sim.invincible || phased(player.ability))) return; // out of phase after a blink, nothing lands
+    if (ship === player && unhit()) return;
     if (covered(ship)) {
       hurt(ship.mount.under, amount, hitPos, fromDir, by, kind, source);
       return;
@@ -2842,7 +2889,7 @@ export function createSim({
 
   /** A leech's drain on the player: damage like a hit, but with no hit flash or sound every step. */
   function drain(amount) {
-    if (!player.alive || sim.invincible || phased(player.ability)) return;
+    if (!player.alive || unhit()) return;
     const r = applyDamage(player.dmg, amount * braced());
     afterPlayerDamage(r);
     if (r.destroyed) destroy(player, null);
@@ -4710,6 +4757,88 @@ export function createSim({
   }
 
   /**
+   * Landing (see landing.js), after the player has flown: a mouth of a capital of your side's crossed inward this step,
+   * anywhere in its opening and within its capture cone (straightIn), starts the glide, under LAND_SPEED against the
+   * capital; over it the bay refuses you, said once (the deck then turns you away unhurt, see softBay). The stick is the
+   * game's from here, a lock or charge is let go unfired, a latched leech is scraped off, and the sector counts the
+   * landing. The glide eases out from the speed you came in at (see glideEase).
+   */
+  function boardBay() {
+    const f = player.flight;
+    for (const cap of sim.capitals) {
+      if (!takesIn(cap, sim.ship.side)) continue;
+      const rel = _rel.copy(f.velocity).sub(cap.flight.velocity);
+      const bay = cap.plan.bays.find((b) => mouthCrossing(cap, b, _prevPos, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel));
+      if (!bay) continue;
+      if (rel.length() > LAND_SPEED) {
+        emit({ type: 'bayRefused', capital: cap.id });
+        return;
+      }
+      const from = toLocal(cap, f.position, new Vector3());
+      const ease = glideEase(rel.length(), from.distanceTo(deckLocal(bay, player.radius, _dock, _dockTurn)));
+      player.landing = { cap, bay, phase: 'glide', t: 0, from, ease, turn: localTurn(cap, f.quaternion, new Quaternion()) };
+      sim.landings++;
+      cancelHolds();
+      for (const e of sim.enemies) if (e.alive && e.role === 'leech' && e.ai.mode === 'latched') shed(e);
+      emit({ type: 'landing', capital: cap.id });
+      return;
+    }
+  }
+
+  /**
+   * The player landing, in place of its flight: the glide eases it out from the mouth to the deck over GLIDE_TIME (see
+   * glideAlong), turning it to face out (see landing.js deckLocal); aboard it stays on the deck, carried with the capital.
+   */
+  function stepLanding(dt) {
+    const l = player.landing, f = player.flight, cap = l.cap;
+    _prevPos.copy(f.position);
+    l.t += dt;
+    deckLocal(l.bay, player.radius, _dock, _dockTurn);
+    hullPoint(cap, _dock.lerp(l.from, 1 - glideAlong(l.t, l.ease)), f.position);
+    f.quaternion.copy(cap.flight.quaternion).multiply(_glide.copy(l.turn).slerp(_dockTurn, glideShare(l.t)));
+    if (l.phase === 'aboard') f.velocity.copy(cap.flight.velocity);
+    else f.velocity.copy(f.position).sub(_prevPos).divideScalar(dt);
+    if (l.phase === 'glide' && l.t >= GLIDE_TIME) {
+      l.phase = 'aboard';
+      emit({ type: 'landed', capital: cap.id });
+    }
+  }
+
+  /** Launch from the bay the player is aboard (see flingOut). False unless aboard. */
+  function launch() {
+    if (player.landing?.phase !== 'aboard') return false;
+    flingOut(false);
+    return true;
+  }
+
+  /**
+   * The player out of its bay: facing out of the mouth, flung out at FLING_SPEED against the capital at full throttle,
+   * untouchable for LAUNCH_GUARD; from the deck when aboard, from where it is mid-glide. `forced` when its capital, no
+   * longer taking anyone in (see landing.js takesIn: breaking up), throws it out.
+   */
+  function flingOut(forced) {
+    const l = player.landing, f = player.flight;
+    deckPose(l.cap, l.bay, player.radius, _flungFrom, f.quaternion);
+    if (l.phase === 'aboard') f.position.copy(_flungFrom);
+    f.velocity.copy(forwardOf(f.quaternion, _w)).multiplyScalar(FLING_SPEED).add(l.cap.flight.velocity);
+    f.throttle = 1;
+    f.knock = 0;
+    f.spin.set(0, 0, 0);
+    player.landing = null;
+    player.guard = LAUNCH_GUARD;
+    emit({ type: 'launch', capital: l.cap.id, forced });
+  }
+
+  /** `controls` with the stick the game's while landing: the aim held along the nose, nothing pressed or held. */
+  function stick(controls) {
+    const f = player.flight;
+    return {
+      ...controls, aimDir: forwardOf(f.quaternion, new Vector3()), aimUp: upOf(f.quaternion, new Vector3()),
+      throttle: 0, boost: false, fire: false, secondary: false, select: null, modules: [], ability: false, useConsumable: false, nextConsumable: false,
+    };
+  }
+
+  /**
    * Push a ship out of each solid of `host`'s hull it touches (a boss's, a part's or a capital ship's), each a crash by
    * its closing speed; its own brood (an ovarch's shoal, born behind it and flying past it) is pushed out without one.
    * A host that can be hurt (not a capital ship) takes the player's Ram plate. Nothing far from the hull's bounding box
@@ -4722,10 +4851,19 @@ export function createSim({
       const gap = solidContact(host, solid, pos, _n);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
-      if (ship.parent !== host.id) crash(ship, impact);
+      if (ship.parent !== host.id && !softBay(ship, host, minD)) crash(ship, impact);
       if (host.dmg && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
     }
   }
+
+  /**
+   * Whether a ship pushed out of `host`'s hull (its collide radius `pad`) is the player in or at a bay of a capital of
+   * its side's, which turns it away (too fast to land, or just past the opening's rim, see boardBay) unhurt: within
+   * SOFT_RIM of its collide radius of a bay's box, so a shove that leaves it exactly its radius off a face is inside by
+   * a margin, not by rounding. Everywhere else a hull crash hurts.
+   */
+  const softBay = (ship, host, pad) => ship === player && sim.capitals.includes(host) && takesIn(host, sim.ship.side)
+    && host.plan.bays.some((b) => inBay(host, b, ship.flight.position, pad * SOFT_RIM));
 
   /**
    * Move a ship `depth` along the surface normal `_n`; returns the closing speed it hit at (0 if it wasn't closing).
@@ -5180,7 +5318,7 @@ export function createSim({
       sim.phaseTimer -= dt;
       if (sim.calls) callPack(dt);
       if (stageBoss) {
-        if (stageBoss.alive) return;
+        if (stageBoss.alive || player.landing) return; // a sector is never cleared with you aboard (see landing.js)
         payClear(Math.round(10 * bossPay(stageBoss.role, sim.sector) * BOSS_CLEAR_SHARE), stageBoss.role);
         deliver(supplyKind(), 'boss');
         openGate();
@@ -5387,7 +5525,7 @@ export function createSim({
   }
 
   /** Does the player's shield turn an enemy bolt back now: a refractor (see arsenal.js), up, on a ship that can be hurt. */
-  const refracts = () => player.alive && !sim.invincible && player.shield.returnShare > 0 && player.dmg.shield > 0;
+  const refracts = () => player.alive && !untouchable() && player.shield.returnShare > 0 && player.dmg.shield > 0;
 
   /** Is secondary `s` (the lance) charging at full overcharge? */
   const fullyOvercharged = (s) => s.phase === 'charging' && overcharge(s) >= 1;
@@ -5600,7 +5738,7 @@ export function createSim({
   function pulse(shooter, st) {
     const c = shooter.flight.position, owner = ownerOf(shooter);
     if (owner === 'enemy') {
-      if (player.alive && shipGap(player, c, 0) <= st.radius) {
+      if (player.alive && !sheltered() && shipGap(player, c, 0) <= st.radius) {
         player.dmg.shield = 0;
         player.dmg.regenTimer = Math.max(player.dmg.regenTimer, player.dmg.regenDelay);
         cancelHolds();
@@ -5923,6 +6061,9 @@ export function createSim({
   function step(dt, controls) {
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
+    player.guard = Math.max(0, player.guard - dt);
+    if (player.landing && !takesIn(player.landing.cap, sim.ship.side)) flingOut(true); // a capital breaking up throws you out
+    if (player.landing) controls = stick(controls); // from the mouth on, the stick is the game's
     refreshPlayerParams(player.cloaked);
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);
@@ -5943,7 +6084,8 @@ export function createSim({
     });
     ward();
 
-    if (player.alive) {
+    if (player.alive && player.landing) stepLanding(dt);
+    else if (player.alive) {
       // The player steers by aim direction; past the boundary the autopilot is pointed home.
       const f = player.flight;
       const aimDir = player.outside ? _home.copy(startPoint).sub(f.position).normalize() : controls.aimDir;
@@ -5953,6 +6095,7 @@ export function createSim({
       fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: controls.throttle, boost: controls.boost }, playerParams, dt);
       pull(player, dt);
       keepInside(player, dt);
+      boardBay();
     }
     sim.enemies.forEach((e, i) => {
       if (anchored(e)) return;
@@ -6036,7 +6179,7 @@ export function createSim({
     soakOrdnance();
     collideOrdnance();
     detonateRammers();
-    if (player.alive) collideTerrain(player, dt);
+    if (player.alive && !player.landing) collideTerrain(player, dt);
     stepContact();
     if (terrain) stepLowFlight(dt);
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
@@ -6068,7 +6211,7 @@ export function createSim({
     if (twist === 'salvage') driftSalvage(dt);
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
-    if (sim.phase === 'gate' && player.alive && crossesGate(_prevPos, player.flight.position)) {
+    if (sim.phase === 'gate' && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position)) {
       if (sim.freighter?.alive) freighterSafe(sim.freighter); // a warp before its jump counts as safe
       sim.phase = 'warped';
       emit({ type: 'warp' });

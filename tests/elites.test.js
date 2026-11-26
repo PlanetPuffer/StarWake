@@ -9,6 +9,7 @@ import { ROLE_STATS } from '../src/sim/ai.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { ACE_POINTS, ELITE_POINTS, KIT_GAP, NOVA_SCALE, POINTS, createSim } from '../src/sim/world.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
+import { LAUNCH_GUARD } from '../src/sim/landing.js';
 import { DT, arena, controls, placeAhead, run } from './simkit.js';
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, msg ?? `${a} is not ${b}`);
@@ -725,4 +726,18 @@ test("your nova's shockwave breaking a nova ace's shield sets its burst off in t
   assert.equal(nova.length, 2, `${nova.length} bursts`);
   assert.equal(nova[1].id, a.e.id, "the ace's comes second, from its own shield breaking");
   assert.equal(a.e.kit.novaArmed, false);
+});
+
+test("an enemy EMP strips nothing from a player under a launch's protection (see landing.js)", () => {
+  const sim = arena();
+  const s = kitted(sim, 'shielder', 80, ['emp']);
+  sim.player.guard = LAUNCH_GUARD; // as a launch from a capital's bay leaves it
+  const events = [];
+  for (let i = 0; i < Math.round(1.8 / DT); i++) {
+    s.hold();
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  assert.equal(ofType(events, 'emp', 'enemy').length, 1, 'it went off');
+  assert.equal(sim.player.dmg.shield, sim.player.dmg.shieldMax);
 });

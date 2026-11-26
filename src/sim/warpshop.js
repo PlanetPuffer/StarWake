@@ -1,7 +1,7 @@
 // The warp shop: on the route screen at each warp, a few consumables at a markup, paid from one wallet, the bank
 // plus what the run has earned so far (see run.js runCredits). A purchase is added to what the run has spent and goes
 // into the carry at once; saved progress is untouched until the run banks, and the bank can never fall below 0, since
-// a price above the wallet is refused and neither side of the wallet falls during a run. Pure.
+// a price above what can be spent is refused (see spendable: landing spends mid-sector, see landing.js). Pure.
 import { createRng, hashSeed } from '../core/rng.js';
 import { CONSUMABLE_IDS } from './arsenal.js';
 import { PRICES, shipStats } from './progress.js';
@@ -52,6 +52,19 @@ export function walletOf(run, sim, progress) {
 }
 
 /**
+ * The payment rule, the warp shop's and anything else the run pays for mid-run (landing's, see landing.js): what can
+ * be spent is the wallet's total (see walletOf), never below nothing, and a price can be paid while it is within that,
+ * so the bank never falls below 0 when the run banks.
+ */
+export const spendable = (run, sim, progress) => Math.max(0, walletOf(run, sim, progress).total);
+
+/** Whether `price` can be paid now (see spendable). */
+export const affords = (run, sim, progress, price) => price <= spendable(run, sim, progress);
+
+/** The run with `price` paid: added to what it has spent, taken from what it earns when it banks (see runCredits). */
+export const pay = (run, price) => ({ ...run, spent: run.spent + price });
+
+/**
  * Why one of `id` can't be bought now, or null when it can: 'unknown' when this warp doesn't offer it, 'full' when
  * the kind is carried at the ship's cap of each, 'slots' when it is not carried, every kind slot is taken and every kind
  * carried has one left (see consumables.js carryRefusal), and 'credits' when its price is above the wallet. The carry is checked first, since no
@@ -61,7 +74,7 @@ export function offerRefusal(run, sim, progress, id) {
   const offer = warpOffers(run).find((o) => o.id === id);
   if (!offer) return 'unknown';
   return carryRefusal(sim.player.consumables, id, shipStats(progress).carry)
-    ?? (offer.price > walletOf(run, sim, progress).total ? 'credits' : null);
+    ?? (affords(run, sim, progress, offer.price) ? null : 'credits');
 }
 
 /**
@@ -87,5 +100,5 @@ export function buyOffer(run, sim, progress, id) {
   if (reason) return { ok: false, reason };
   const consumables = copyCarry(sim.player.consumables);
   addOne(consumables, id, shipStats(progress).carry);
-  return { ok: true, run: { ...run, spent: run.spent + warpPrice(id) }, consumables };
+  return { ok: true, run: pay(run, warpPrice(id)), consumables };
 }

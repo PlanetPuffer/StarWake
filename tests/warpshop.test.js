@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceRun, createRun, endRun, routeCards, runCredits } from '../src/sim/run.js';
-import { buyOffer, drawOffers, offerRefusal, walletOf, warpOffers, warpPrice, warpShop } from '../src/sim/warpshop.js';
+import { affords, buyOffer, drawOffers, offerRefusal, pay, spendable, walletOf, warpOffers, warpPrice, warpShop } from '../src/sim/warpshop.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
 import { BASE_SHIP, PRICES, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
@@ -201,4 +201,21 @@ test('whatever a run buys, the bank never falls below 0 once it banks', () => {
     }
   }
   assert.ok(fromBank > 0, 'some runs spent banked credits');
+});
+
+test('the payment rule is one, shared: a price within the wallet is paid into what the run spent, one above it is not', () => {
+  const run = createRun(3), sim = warping(run, { score: 0, cleared: false, chips: 0 }), progress = bank(200);
+  assert.equal(walletOf(run, sim, progress).total, 200);
+  assert.equal(affords(run, sim, progress, 200), true);
+  assert.equal(affords(run, sim, progress, 201), false);
+  const paid = pay(run, 150);
+  assert.equal(paid.spent, run.spent + 150);
+  assert.equal(run.spent, 0, 'nothing passed in is changed');
+  assert.equal(walletOf(paid, sim, progress).total, 50);
+  assert.equal(spendable(paid, sim, progress), 50, 'what can be spent: the wallet');
+  const over = pay(run, 260);
+  assert.equal(walletOf(over, sim, progress).total, -60);
+  assert.equal(spendable(over, sim, progress), 0, 'never below nothing');
+  assert.equal(affords(over, sim, progress, 0), true, 'nothing costs nothing');
+  assert.equal(affords(over, sim, progress, 1), false);
 });
