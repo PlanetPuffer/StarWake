@@ -547,8 +547,8 @@ export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', levi
 
 /**
  * The boss health bar while a boss lives (else null): its name, its hull and shield as shares of their maximums,
- * whether a guard (a hangar bay, a vent, a node, a pylon or a gland) still armours it, and the hull shares where its phases
- * change.
+ * whether a guard (a hangar bay, a vent, a node, a pylon or a gland) still armours it, the hull shares where its phases
+ * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole).
  */
 export function bossBar(sim) {
   const b = sim.boss;
@@ -560,6 +560,7 @@ export function bossBar(sim) {
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
     armored: b.parts.some((p) => p.alive && ROLE_STATS[p.role].guard),
     marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
+    fuse: b.split ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
   };
 }
 
@@ -677,7 +678,8 @@ export function createHud(root) {
   const radar = createRadar(gauges); // above the gauges, rising with them
   const blips = createBlips();
 
-  // Top centre while a boss lives: its name, an ARMORED tag, the hull bar with a shield line and the phase marks.
+  // Top centre while a boss lives: its name, an ARMORED tag, the hull bar with a shield line and the phase marks, and
+  // while it is split into shards a thin strip under it that empties as its fuse runs down.
   const bossEl = el('div', 'boss', root);
   const bossHead = el('div', 'boss-head', bossEl);
   const bossName = el('span', 'boss-name', bossHead);
@@ -685,6 +687,8 @@ export function createHud(root) {
   const bossTrack = el('div', 'boss-track', bossEl);
   const bossShield = el('div', 'boss-shield', bossTrack);
   const bossHull = el('div', 'boss-hull', bossTrack);
+  const bossFuse = el('div', 'boss-fuse', bossEl);
+  const bossFuseFill = el('div', 'boss-fuse-fill', bossFuse);
   let bossMarks = null;
   bossEl.hidden = true;
 
@@ -953,6 +957,8 @@ export function createHud(root) {
         bossTag.hidden = !bar.armored;
         bossHull.style.transform = `scaleX(${bar.hull.toFixed(4)})`;
         bossShield.style.transform = `scaleX(${bar.shield.toFixed(4)})`;
+        bossFuse.hidden = bar.fuse === null;
+        if (bar.fuse !== null) bossFuseFill.style.transform = `scaleX(${bar.fuse.toFixed(4)})`;
       }
 
       const cx = width / 2, cy = height / 2;

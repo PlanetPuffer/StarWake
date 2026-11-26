@@ -50,9 +50,9 @@ const BOSS_PHASE_NOTES = {
   maelstrom: { 2: 'PULL SURGING', 3: 'COLLAPSE' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'FURNACE CRITICAL' },
-  prism: { 2: 'LANCE DOUBLING', 3: 'LANCE SPLINTERING' },
+  prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
 };
-const BEAM_NOTES = { dreadnought: 'DREADNOUGHT · BEAM CHARGING', prism: 'PRISM · LANCE CHARGING' }; // as a swept beam starts its charge
+const BEAM_NOTES = { dreadnought: 'DREADNOUGHT · BEAM CHARGING', prism: 'PRISM · LANCE CHARGING', shard: 'SHARD · LANCE CHARGING' }; // as a swept beam starts its charge
 const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan', Equal: 'ringfort', BracketLeft: 'ovarch', BracketRight: 'ironmaw', Backslash: 'maelstrom', Semicolon: 'prism' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
@@ -229,6 +229,12 @@ function route(ev) {
       hud.message('IRONMAW · RAIL CHARGING', 1.8);
       audio.lockTone();
       break;
+    case 'bossShatter':
+      hud.message(`${BOSS_NAMES[ev.role]} SHATTERED · DESTROY THE SHARDS`, 2.5);
+      audio.explosion(2, falloff(ev.pos));
+      break;
+    case 'shardsFusing': hud.message('SHARDS FUSING', 2); break;
+    case 'bossFuse': hud.message(`${BOSS_NAMES[ev.role]} FUSED`, 2); break;
     case 'railLock': audio.lockTone(); break;
     case 'wellSurge': audio.lockTone(); break; // a maelstrom's pull starts to surge (its tell)
     case 'debrisFling': audio.droneLaunch(); break; // a piece of its debris leaves its orbit

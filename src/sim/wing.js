@@ -8,6 +8,7 @@ import { Vector3 } from 'three';
 import { SHIPS, SHIP_IDS } from './progress.js';
 import { LOW_CLEARANCE, avoidance, leadTarget, pullUp, sideQuarry, steerToward, targetable, throttleFor } from './ai.js';
 import { forwardOf } from './flight.js';
+import { bodily } from './boss.js';
 import { planKit } from './kits.js';
 
 export const MAX_WING = 4;            // wingmen out at once, whatever called them
@@ -223,16 +224,17 @@ function keepApart(w, sim, out) {
 
 /**
  * The big ships' bulk, for a wingman to fly round as it does a rock: a distress call's freighter by its radius; the
- * boss's hull out to its reach (its radius, with no hull), and each part a ship is pushed out of too (a ringfort's ring
- * by its hull, a leviathan's coil by its radius). Empty with neither.
+ * boss's hull out to its reach (its radius, with no hull) while it has a body (see boss.js bodily), and each part a
+ * ship is pushed out of too (a ringfort's ring or a prism's shard by its hull, a leviathan's coil by its radius).
+ * Empty with neither.
  */
-function bulk(sim) {
+export function bulk(sim) {
   _bulk.length = 0;
   const fr = sim.freighter;
   if (fr?.alive) _bulk.push({ pos: fr.flight.position, radius: fr.radius });
   const b = sim.boss;
   if (!b?.alive) return _bulk;
-  _bulk.push({ pos: b.flight.position, radius: b.hull?.reach ?? b.radius });
+  if (bodily(b)) _bulk.push({ pos: b.flight.position, radius: b.hull?.reach ?? b.radius });
   for (const p of b.parts) {
     if (!p.alive) continue;
     if (p.hull) _bulk.push({ pos: p.flight.position, radius: p.hull.reach });

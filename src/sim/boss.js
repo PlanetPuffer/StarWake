@@ -20,7 +20,11 @@ export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many
 export const BEAMS = Object.freeze({
   dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
   prism: Object.freeze({ charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
+  shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 50, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
 });
+
+/** A prism's shard's lance pattern, its own and the same in every phase (see BEAMS.shard): as a boss's phase gives one. */
+export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * Math.PI) / 180, split: 2 });
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
  * from the player. The carrier's: seconds between a bay's launches. The dreadnought's: its beam's pattern (seconds
@@ -32,7 +36,8 @@ export const BEAMS = Object.freeze({
  * shoals it births, between its clutches of eggs, between its sprays of acid (Infinity: none) and between its acid
  * lobs, and the part it
  * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: its lance's
- * pattern, as the dreadnought's beam's; its range is how far off it hangs. The Ironmaw's: seconds its
+ * pattern, as the dreadnought's beam's; its range is how far off it hangs; in a phase that `shatters` it breaks into
+ * shards and fuses back (see shatter.js and the world's stepSplit). The Ironmaw's: seconds its
  * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying; its
  * range is how far off it closes to. The maelstrom's: seconds between its well's surges (its `period`, see wells.js)
  * and between the debris it flings (`fling`, see debris.js), and in the third its `collapse` (see collapse.js); its
@@ -62,7 +67,7 @@ export const BOSS_PHASES = Object.freeze({
   prism: Object.freeze([
     Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (200 * Math.PI) / 180, split: 3, fire: 1, range: 420 }),
     Object.freeze({ at: 0.6, cooldown: 5, passes: 2, arc: (240 * Math.PI) / 180, split: 3, fire: 1, range: 400 }),
-    Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380 }),
+    Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380, shatters: true }),
   ]),
   ironmaw: Object.freeze([
     Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, fire: 1, range: 380 }),
@@ -212,6 +217,12 @@ const UPRIGHT = new Set(['turret', 'node', 'ring', 'pylon', 'plate', 'gland', 'c
  * one its host has launched (`mount.free`), which flies, and is marked, as a ship of its own.
  */
 export const riding = (e) => Boolean(e.mount) && !e.mount.free;
+
+/**
+ * Whether a boss has a body to bump into, fly round, target and mark: not while it is split into shards (see
+ * shatter.js), when its own ship is out of the fight and its shards, its parts, are its bodies.
+ */
+export const bodily = (boss) => !boss.split;
 
 /** The most parts a boss flies free at once: the Ironmaw's three sockets (see the world's launchPart). */
 export const MOST_FREE_PARTS = 3;
