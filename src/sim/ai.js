@@ -23,6 +23,7 @@ import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, j
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
+import { hostile } from './sides.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -647,49 +648,55 @@ export function target(sim) {
 
 const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often…
 const QUARRY_YOU = 0.6;   // …counting your distance as this much of it, so it prefers you
-/** The roles that take a quarry: the rest stay on you, their mechanics built around your ship. */
+/**
+ * The roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry): the rest stay on you,
+ * their mechanics built around your ship.
+ */
 export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']);
 
 /**
- * What on your side, other than you, `ship` goes for: a live decoy within its reach, for a role that takes a quarry,
- * whatever else is near (an override, not a rival in the pick: the pick and a raid's hold run on beneath it, so all
- * comes back as it was once the decoy ends or `ship` leaves its reach); else the wingman or the distress call's
- * freighter its quarry is, while that lives. Null when it goes for you or has no quarry.
+ * What, other than you, `ship` goes for: a live decoy within its reach, for a role that takes a quarry, whatever else
+ * is near (an override, not a rival in the pick: the pick and a raid's hold run on beneath it, so all comes back as it
+ * was once the decoy ends or `ship` leaves its reach); else the ship its quarry is (a wingman, the distress call's
+ * freighter, a rival), while that lives and shows. Null when it goes for you or has no quarry.
  */
 export function sideQuarry(ship, sim) {
   const d = sim.decoy;
   if (d?.alive && QUARRY_ROLES.includes(ship.role) && d.flight.position.distanceTo(ship.flight.position) < d.reach) return d;
   const q = ship.ai?.quarry;
-  return q?.wing && q.alive ? q : null;
+  return q && q !== sim.player && q.alive && !q.hidden ? q : null;
 }
 
 /**
- * The nearest of the player (seen and alive, at QUARRY_YOU of their distance), the live wing and a distress call's
- * freighter to `ship`, or null with none: what an enemy that takes a quarry goes for. With no wing or freighter out,
- * the player or null. Draws nothing.
+ * The nearest ship of a side hostile to `ship`'s, or null with none: what an enemy that takes a quarry goes for. The
+ * player counts (seen and alive) at QUARRY_YOU of their distance, so it prefers them; then the live wing, a distress
+ * call's freighter, and every other enemy of a hostile side that shows (not hidden), flies free (not a part pinned
+ * to its host) and is not fenced off (see the world's makeShip: no boss, add, ground site or hostile satellite). A
+ * ship still jumping in is no one's quarry yet. With no one else out, the player or null. Draws nothing.
  */
 function pickQuarry(ship, sim) {
   const pos = ship.flight.position, p = sim.player;
   let best = null, bestD = Infinity;
-  if (p.alive && !p.unseen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * QUARRY_YOU];
   const nearer = (w) => {
-    if (!w?.alive || arriving(w)) return; // a ship still jumping in is no one's quarry yet
+    if (!w?.alive || arriving(w) || !hostile(ship.side, w.side)) return;
     const d = w.flight.position.distanceTo(pos);
     if (d < bestD) [best, bestD] = [w, d];
   };
+  if (p.alive && !p.unseen && hostile(ship.side, p.side)) [best, bestD] = [p, p.flight.position.distanceTo(pos) * QUARRY_YOU];
   for (const w of sim.wing) nearer(w);
   nearer(sim.freighter);
+  for (const e of sim.enemies) if (!e.fenced && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
   return best;
 }
 
 /**
- * An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when the ship of your side it is on is gone.
- * A distress call's raid is held on its freighter (`quarryT` Infinity) until then.
+ * An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when the ship other than you it is on is
+ * gone. A distress call's raid is held on its freighter (`quarryT` Infinity) until then.
  */
 function stepQuarry(ship, sim, dt) {
   const ai = ship.ai;
   ai.quarryT -= dt;
-  if (ai.quarryT > 0 && (!ai.quarry?.wing || ai.quarry.alive)) return;
+  if (ai.quarryT > 0 && (!ai.quarry || ai.quarry === sim.player || ai.quarry.alive)) return;
   ai.quarryT = QUARRY_EVERY;
   ai.quarry = pickQuarry(ship, sim);
 }

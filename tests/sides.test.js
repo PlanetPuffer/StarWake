@@ -140,9 +140,9 @@ test('a refit stacks on every ship, its tracks and its perks (a Gunship with Abl
   close(c.hull, plain.hull * 0.9, 'hull');
 });
 
-/** What one player bolt of `damage` and `damageKind` does to a shieldless dart, flying ship `ship`, from `owner`. */
+/** What one player bolt of `damage` and `damageKind` does to a shieldless (rogue: unleaned) dart, flying ship `ship`, from `owner`. */
 function boltOnDart(ship, damageKind, owner = 'player') {
-  const sim = createSim({ seed: 5, environment: 'belt', tuning: TUNING_DEFAULTS, loadout: mergeLoadout({}), ship });
+  const sim = createSim({ seed: 5, environment: 'belt', tuning: TUNING_DEFAULTS, loadout: mergeLoadout({}), ship, raiders: 'rogue' });
   sim.invincible = true;
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();

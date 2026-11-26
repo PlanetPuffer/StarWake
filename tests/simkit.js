@@ -9,9 +9,12 @@ import { STRUCTURES } from '../src/gen/sites.js';
 
 export const DT = 1 / 60;
 
-/** A quiet, invincible belt sim (no sector, so nothing spawns; rocks moved far away) armed with `loadout` (merged, so partial is fine). */
+/**
+ * A quiet, invincible belt sim (no sector, so nothing spawns; rocks moved far away) armed with `loadout` (merged, so
+ * partial is fine). Its raiders are the rogues', who build every role as its stats say (no side's lean: see sides.js).
+ */
 export function arena(loadout = {}, tuning = {}, seed = 5) {
-  const sim = createSim({ seed, environment: 'belt', tuning: { ...TUNING_DEFAULTS, ...tuning }, loadout: mergeLoadout(loadout) });
+  const sim = createSim({ seed, environment: 'belt', tuning: { ...TUNING_DEFAULTS, ...tuning }, loadout: mergeLoadout(loadout), raiders: 'rogue' });
   sim.invincible = true;
   for (const a of sim.asteroids) a.pos.multiplyScalar(50);
   sim.obstacleGrid.clear();

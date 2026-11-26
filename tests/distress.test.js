@@ -61,7 +61,8 @@ const PINNED = [ // re-pinned when part hosting went to any ship (the small mach
   [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -4130.71, shots: 117, spawns: 37, next: 0.84791305125691 }],
   [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 1519.06, shots: 94, spawns: 44, next: 0.07277529849670827 }],
   [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: 3058.08, shots: 85, spawns: 53, next: 0.1723090943414718 }],
-  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: -985.78, shots: 112, spawns: 57, next: 0.488342278636992 }],
+  // re-pinned when the sides came to fight each other (the sides design, §2): its nebula's creatures and raiders trade fire
+  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: 264.35, shots: 101, spawns: 57, next: 0.13612487656064332 }],
 ];
 
 test('a sector with no distress call flies exactly as before', () => {

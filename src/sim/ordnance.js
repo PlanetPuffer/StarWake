@@ -33,6 +33,7 @@ export function createOrdnance(max = 160) {
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     breachFactor: 0, breachTime: 0, // a penetration missile's breach on what it hits (see breach.js); 0: none
     source: -1, // the id of the ship that made it (a mortar's mines, an enemy's missiles and flak); -1: none (a dropped mine)
+    side: null, // an enemy's: the side it was fired for, whose rivals it hurts (see world.js foesOf); null: your side only
     out: 0, curve: 0, axis: new Vector3(), // a blade's: seconds left flying out, its path turning `curve` rad/s about `axis`
   }));
   const free = slots.slice().reverse();
@@ -117,6 +118,7 @@ export function createOrdnance(max = 160) {
       s.breachFactor = spec.breachFactor ?? 0;
       s.breachTime = spec.breachTime ?? 0;
       s.source = spec.source ?? -1;
+      s.side = spec.side ?? null;
       s.out = spec.out ?? 0;
       s.curve = spec.curve ?? 0;
       s.axis.copy(spec.axis ?? Z0);
