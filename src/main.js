@@ -52,6 +52,7 @@ const BOSS_PHASE_NOTES = {
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'FURNACE CRITICAL' },
   prism: { 2: 'LANCE DOUBLING', 3: 'LANCE SPLINTERING' },
 };
+const BEAM_NOTES = { dreadnought: 'DREADNOUGHT · BEAM CHARGING', prism: 'PRISM · LANCE CHARGING' }; // as a swept beam starts its charge
 const BOSS_KEYS = { Digit9: 'carrier', Digit0: 'dreadnought', Minus: 'leviathan', Equal: 'ringfort', BracketLeft: 'ovarch', BracketRight: 'ironmaw', Backslash: 'maelstrom', Semicolon: 'prism' };
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const GATE_NOTE_DELAY = 2.5; // the gate's message follows the sector-clear one
@@ -221,7 +222,7 @@ function route(ev) {
       break;
     case 'bossPhase': hud.message(`${BOSS_NAMES[ev.role]} · ${BOSS_PHASE_NOTES[ev.role][ev.phase]}`, 2.5); break;
     case 'beamCharge':
-      hud.message('DREADNOUGHT · BEAM CHARGING', 1.8);
+      hud.message(BEAM_NOTES[ev.role], 1.8);
       audio.lockTone();
       break;
     case 'railCharge':

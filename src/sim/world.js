@@ -3456,7 +3456,7 @@ export function createSim({
     },
     intercept,
     scramble,
-    charge: (ship) => emit({ type: 'beamCharge', id: ship.id, pos: ship.flight.position.clone() }),
+    charge: (ship) => emit({ type: 'beamCharge', id: ship.id, role: ship.role, pos: ship.flight.position.clone() }),
     strike: (ship) => {
       emit({ type: 'leviathanCharge', id: ship.id, pos: ship.flight.position.clone() });
       const spores = phaseOf(ship).spores;

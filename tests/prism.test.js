@@ -178,7 +178,7 @@ test('the lance: its numbers, and its phases fanning 3, 3 and 5 beams over 200°
     boss.phase = phase;
     boss.ai.beam.timer = 0;
     const ev = fly(sim, hold, DT);
-    assert.equal(ofType(ev, 'beamCharge').length, 1);
+    assert.deepEqual(ofType(ev, 'beamCharge').map((e) => e.role), ['prism'], 'the charge is announced as its own');
     assert.equal(boss.ai.beam.aims.length, split, `phase ${phase}: a fan of ${split}`);
     assert.ok(Math.abs(boss.ai.beam.arc - arc * DEG) < 1e-9);
     fly(sim, hold, BEAMS.prism.charge + 0.1);
