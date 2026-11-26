@@ -507,3 +507,15 @@ it), and add new deferred findings here in the PR that defers them.
   would give it a tell for the arrow and the player.
 - The curve's 6 to 7 step is 7.94% with the scavenger, against the band's 8%. PR 3's buzzsaw needs its share from a
   row where it costs less, or the band rebased.
+
+## Small machines, PR 3 (the buzzsaw)
+
+- The curve's 6 to 7 step is 7.87% with the buzzsaw (7.94% before it), inside the 8% band by less than the tenths of
+  a percent the sampled waves move it. No wave row does much better: every one tried gave 7.87% to 8.5%, as the step
+  comes from the hull growth past sector 6. The next role in sector 6's row will need the band, or the hull growth
+  past sector 6, looked at again.
+- A shield drone picking whom to shelter counts a host's parts as ships (`shelters` in ai.js does not skip
+  `e.mount`), so a lone buzzsaw ranks like two ships, as a boss with its turrets always has. It only biases the
+  choice; skip riding parts there if it shows.
+- The radar test checks the buzzsaw's dot but not that its saw adds none (the radar skips riding parts, as the
+  review checked).

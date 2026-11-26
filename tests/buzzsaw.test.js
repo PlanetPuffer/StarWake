@@ -12,7 +12,7 @@ import { ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { encounterVariants } from '../src/sim/encountervariants.js';
 import { WAVE_WEIGHT, extraGroup, planWave, planWaves, roleMix } from '../src/sim/run.js';
-import { POINTS, createSim } from '../src/sim/world.js';
+import { MAX_ENEMIES, POINTS, createSim } from '../src/sim/world.js';
 import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { dangerous } from '../src/ui/hud.js';
@@ -184,7 +184,7 @@ test('it circles in: round the player at 140, its circle closing 20 a second to 
   }
 });
 
-test('it grinds a cruising player for its whole grind, then swings out to circle again', () => {
+test('it grinds a cruising player for at most its grind, touching again and again, then swings out to circle again', () => {
   const sim = quiet(2);
   const e = sim.spawnEnemy('buzzsaw', new Vector3(0, 30, -400));
   let grind = null, during = 0, after = null;
@@ -241,6 +241,13 @@ test('it goes down like any ship, its saw with it, unscored; the saw takes no ro
   assert.equal(e.alive, false);
   assert.equal(saw.alive, false, 'with its host');
   assert.deepEqual(ofType(events, 'kill').map((k) => k.role), ['buzzsaw'], 'only its host scores');
+});
+
+test('its saw takes no room under MAX_ENEMIES: as many buzzsaws fly as any other ship', () => {
+  const sim = quiet();
+  for (let k = 0; k < MAX_ENEMIES; k++) assert.ok(sim.spawnEnemy('buzzsaw', new Vector3(40 * k, 0, -300)), `buzzsaw ${k + 1}`);
+  assert.equal(sim.enemies.length, 2 * MAX_ENEMIES, 'each with its saw');
+  assert.equal(sim.spawnEnemy('buzzsaw', new Vector3(0, 40, -300)), null, 'and no more');
 });
 
 test('the waves: buzzsaws join the mix from sector 6 at 0.04 (from the rammers and minelayers), at most two a wave', () => {

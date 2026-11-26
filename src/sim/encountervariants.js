@@ -6,13 +6,12 @@ import { createRng } from '../core/rng.js';
 import { planShip } from '../gen/shipplan.js';
 import { SATELLITE_DESIGNS } from '../gen/satellites.js';
 import { STRUCTURES } from '../gen/sites.js';
-import { bossParts } from './bossparts.js';
+import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS } from './encounters.js';
 
 const SCAN = 32;       // looks tried for a role's designs; every role's come up well within it
 const HOST_SCAN = 512; // looks tried at most for a host's combinations; every host's come up well within it
 const SHIPS = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids);
-const BOSSES = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids);
 
 /**
  * What a host is called in its label (a hull unless named here: an ovarch's design is where its egg sac
@@ -20,8 +19,8 @@ const BOSSES = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids)
  */
 const HOST_NOUNS = { leviathan: 'head', ringfort: 'hub', ovarch: 'sac', prism: 'crystal' };
 const PART_NOUNS = { turret: 'turrets', hangar: 'bays', vent: 'vents', broadside: 'batteries', coil: 'body', node: 'nodes', ring: 'rings', pylon: 'pylons', capacitor: 'banks', pulser: 'machines', saw: 'saws', buzzblade: 'saw', gear: 'gears', reflector: 'mirrors' };
-/** Whether `id` carries parts of its own (a boss, a buzzsaw), so its variants are its combinations. */
-const hosts = (id) => BOSSES.has(id) || Boolean(planShip(createRng(0), id).mounts);
+/** Whether ship `id` carries parts of its own (a boss, a buzzsaw), so its variants are its combinations. */
+const hosts = (id) => hostsParts(planShip(createRng(0), id));
 
 const capital = (s) => s[0].toUpperCase() + s.slice(1);
 

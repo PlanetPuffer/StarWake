@@ -8,7 +8,7 @@ import { typeColor } from '../gen/palettes.js';
 import { planShip } from '../gen/shipplan.js';
 import { GUARD_FROM, LAYOUTS, STRUCTURES } from '../gen/sites.js';
 import { ROLE_STATS, SHOAL_SIZE } from './ai.js';
-import { bossParts } from './bossparts.js';
+import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
 import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, bossPool, roleMix, surfaceMix } from './run.js';
@@ -71,7 +71,7 @@ const ENTRIES = {
   },
   buzzsaw: {
     name: 'Buzzsaw', description: 'A small machine with a spinning saw on its nose. It circles in on you, then dashes: touch the saw and it grinds you for as long as you stay on it.',
-    tip: 'Kill it as it circles: kinetic tears its armour. Its saw blazes as it turns its nose onto you, so boost straight away when it dashes. An EMP stops its saw.',
+    tip: 'Kill it as it circles: kinetic and explosive tear its armour. Its saw blazes as it turns its nose onto you: boost away then, before it dashes. An EMP stops its saw.',
   },
   pulsedrone: {
     name: 'Pulse drone', description: 'A small machine that escorts the ships around it, keeping between them and you. Its emitter glows before each pulse: a shockwave that hurts and shoves you, and sets off every missile it passes, yours and theirs. It pulses when you come close, or when a missile does.',
@@ -346,8 +346,8 @@ function partsOf(id) {
 /**
  * Everything the Encounters tab shows about `id`: its name, description and tip; its class, traits, type colour (null
  * for none) and base hull, shield and points (a boss's: its whole pay where it is first found); its weaknesses layer by
- * layer (the matchup table's); where it is found and from which sector; for a boss or a machine, its parts; and for a kit role, its
- * elites (see eliteOf).
+ * layer (the matchup table's); where it is found and from which sector; for a host (a boss, a machine with parts), its
+ * parts; and for a kit role, its elites (see eliteOf).
  */
 export function encounterFacts(id) {
   if (!isEncounter(id)) throw new Error(`unknown encounter '${id}'`);
@@ -357,7 +357,7 @@ export function encounterFacts(id) {
   return {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : stats.points, // a boss's pay grows with the sector (see bosspay.js)
-    weaknesses: weaknessesOf(stats), found, parts: section === 'Bosses' || section === 'Machines' ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), found, parts: ROLE_STATS[id] && hostsParts(planShip(createRng(0), id)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

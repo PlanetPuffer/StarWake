@@ -338,13 +338,16 @@ Built as designed above, with these changes and facts:
     eye blazing, its edge arrow warning: `sawRevs`), easing off, then dashes at full boost. Its saw meeting the player
     from its rev on is a **bite**: it takes their velocity (the world's `bite` act) and **grinds** up to 1.5 s, its
     nose on them, while they stay within 12. A missed dash ends 40 past them or after 2.5 s; then it swings out.
+    The bite is the spec's "touch the saw and it grinds you for as long as you stay on it": dashing through, its
+    saw met a player for one touch a pass, and its contact's short rest never came into play. Its shoves can still
+    throw a cruising player off early (some grinds the review flew ended in under half a second).
   - Stunned, it breaks off and swings out, and its saw stops (the part's rule).
 - **It differs from the rammer:** a rammer is light (25 hull), runs straight at its quarry and dies in its blast; a
   buzzsaw is armoured (60), hunts only the player, circles, comes again and again, and hurts by touch.
 - **Its wave share is 0.04 from rammers and minelayers** (sector 6's row, after the scavenger's), at most two a
   wave. Every row tried left the curve's 6 to 7 step between 7.87% and 8.5% (the step comes from the hull growth past
   sector 6, and the sampled waves move it by tenths of a percent either way); this one gives **7.87%**, under the
-  scavenger's 7.94%. The threat model counts a whole grind (5 touches) each circling in, tell and dash
+  scavenger's 7.94%, but by less than that noise: the band's margin is in the backlog. The threat model counts a whole grind (5 touches) each circling in, tell and dash
   (`THREAT.buzzsaw`, about 2.1 a second before the damage scale); the harness's cruising pilot takes about 1.4.
 - **Encounters:** last in Machines, its saw listed as its part; its variants are each hull with each saw
   (`hostCombos`, generalised from the bosses' to any host); its show's act is its rev or its touch. `Shift+/` spawns

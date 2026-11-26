@@ -150,7 +150,7 @@ test('on a small host, a hit on it passes its relay to its host, and a stunned s
   assert.equal(total(sim.player.dmg), before);
 });
 
-test("a small host's saw goes down with it, unscored, and takes no room under MAX_ENEMIES", () => {
+test("a small host's saw goes down with it, unscored, and is no ship of its own", () => {
   const { sim, host, saw, hold } = smallHost();
   assert.deepEqual(sim.enemies.filter((e) => !e.mount), [host], 'the saw is a part, not a ship of its own');
   host.dmg.shield = 0;

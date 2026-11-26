@@ -78,7 +78,7 @@ test('the table: sector 6, a minute a fight, six seeds (per fight)', (t) => {
   assert.equal(table.length, 4);
 });
 
-test('it comes again and again: every pilot it lives against meets a rev about every 10 s, and every rev a dash or a bite', () => {
+test('it comes again and again: every pilot it lives against meets a rev at least every 15 s, and every rev a dash or a bite', () => {
   for (const pilot of ['still', 'cruise', 'boost']) {
     const r = row(pilot);
     assert.ok(r.revs >= 4 * r.fights, `${pilot}: ${r.revs} revs`);

@@ -397,7 +397,7 @@ export const BUZZ_DASH = 2.5;  // a dash lasts at most this long, ending BUZZ_PA
 const BUZZ_PAST = 40;
 const BUZZ_COMMIT = 10;        // (within this of them it holds its line, so it dashes through, not round them)
 export const BUZZ_GRIND = 1.5; // …when it grinds, its nose held on them, for at most this long or until they get
-export const BUZZ_HOLD = 12;   // this far off it (a cruising ship can't, a boosting one can); then it swings out again
+export const BUZZ_HOLD = 12;   // this far off it (boosting, at once; its shoves may throw a cruiser off); then it swings out again
 const BUZZ_EASE = 20;          // (grinding, it flies up to this much faster or slower than them…
 const BUZZ_EASE_GAIN = 4;      // …this much a unit its saw is off them)
 const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
@@ -1584,8 +1584,8 @@ export const sawRevs = (ship) => ship.role === 'buzzsaw' && ship.ai.mode !== 'ci
  * within BUZZ_COMMIT of them so it goes through. It steers its course, not its nose (see onCourse), so it comes out of
  * its circle onto them, not sliding past. Its saw meeting them as it revs or dashes, it bites (`act: 'bite'`: its dash
  * spent, it takes their velocity) and grinds (`grind`): its nose held on them at their speed, for at most BUZZ_GRIND,
- * while they are within BUZZ_HOLD (a boosting ship breaks away, a cruising one can't). A dash that misses ends
- * BUZZ_PAST past them, or after BUZZ_DASH. Then it swings out to circle again.
+ * while they are within BUZZ_HOLD (a boosting ship breaks away; its shoves may throw a cruising one off early). A dash
+ * that misses ends BUZZ_PAST past them, or after BUZZ_DASH. Then it swings out to circle again.
  */
 function buzzsaw(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, t = target(sim), params = ROLE_STATS.buzzsaw.flight, seen = visible(sim, ship);

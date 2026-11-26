@@ -10,7 +10,7 @@ import { factionOf, pickPalette } from '../gen/palettes.js';
 import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { isEncounter } from './encounters.js';
-import { bossParts, mountOn, trailLength } from './bossparts.js';
+import { bossParts, hostsParts, mountOn, trailLength } from './bossparts.js';
 import { BOSS_CLEAR_SHARE, bossPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
@@ -2062,7 +2062,7 @@ export function createSim({
     if (stats.disguised) enemy.flight.throttle = 0;
     sim.enemies.push(enemy);
     emit({ type: 'spawn', ship: enemy });
-    if (shipPlan.mounts || shipPlan.body) mountParts(enemy);
+    if (hostsParts(shipPlan)) mountParts(enemy);
     return enemy;
   }
 
