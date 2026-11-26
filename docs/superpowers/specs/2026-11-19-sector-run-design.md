@@ -177,6 +177,9 @@ at level 1, and the Wayfarer.
 Prices (**calls**, tuned so a first purchase lands after a run or two; a first
 run that clears sector 1 earns about 300 credits):
 
+> Since the boss-pay change, a run that clears sector 1 banks about 470: see
+> `2026-11-25-boss-pay-design.md`, "The pacing test".
+
 | Purchase | Price |
 |---|---|
 | Upgrade track level 2 / 3 / 4 / 5 | 150 / 300 / 550 / 900 |
