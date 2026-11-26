@@ -366,7 +366,7 @@ test("a salvo's missiles leave each hatch straight up its tube, the hatches popp
   const { sim, boss, hold } = beamArena();
   boss.phase = 2;
   boss.ai.salvo = DT / 2;
-  const ev = fly(sim, hold, DT, () => { boss.ai.timer = 1e9; });
+  const ev = fly(sim, hold, DT, () => { boss.ai.beam.timer = 1e9; });
   const launch = ofType(ev, 'missile')[0];
   assert.ok(launch, 'it never launched');
   assert.equal(boss.pivots[0].fired, sim.time, 'its hatches stamped');
@@ -380,7 +380,7 @@ test("a salvo's missiles leave each hatch straight up its tube, the hatches popp
   assert.equal(missiles.length, 3);
   for (const o of missiles) assert.ok(o.vel.angleTo(tube) < 4 * DEG + 1.2 * DT + 1e-6, `${(o.vel.angleTo(tube) / DEG).toFixed(1)}° off its tube`);
   boss.ai.salvo = Infinity; // only this salvo
-  const after = fly(sim, hold, 8, () => { boss.ai.timer = 1e9; });
+  const after = fly(sim, hold, 8, () => { boss.ai.beam.timer = 1e9; });
   assert.equal(ofType(after, 'playerHit').length, 3, 'each missile turned over and came down on the player');
 });
 
