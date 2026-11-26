@@ -13,7 +13,8 @@ import { planThrusters } from './thrusters.js';
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
-  pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler
+  pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
+  buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
   // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
   // at, so they read as capital ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
   // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
@@ -2360,6 +2361,39 @@ function pulseDroneDesign(r) {
   return { design: horn ? 'horn' : 'dish', parts, engines: [engine], guns: [] };
 }
 
+const BUZZ_SAW = 0.55; // a buzzsaw's saw ring's share of its radius
+
+/**
+ * A buzzsaw, facing -Z: a wedge of dark plate behind its saw ring (a part on its mount, the world's to turn; see the
+ * buzzblade's role), a lit eye under its brow and engines astern. A fork stands its saw upright between two prongs,
+ * its edge leading like a circular saw's, a fin along its spine; a sled lays its saw flat over a low shelf on its prow,
+ * between two skids.
+ */
+function buzzsawDesign(r) {
+  const fork = r.chance(0.5);
+  const parts = [part('hull', 'chamfer', fork ? [1.5, 1, 2.4] : [2, 0.6, 2.4], [0, 0, 0.5], { taper: fork ? [0.6, 0.7] : [0.5, 0.8], material: 'dark' })];
+  let mount;
+  if (fork) {
+    parts.push(
+      part('prong', 'chamfer', [0.22, 0.5, 1.6], [0.32, 0, -1.1], { mirror: true, material: 'accent', taper: [0.7, 0.6] }),
+      part('strut', 'cylinder', [0.2, 0.2, 0.86], [0, 0, -1.8], { rot: [0, Math.PI / 2, 0] }),
+      part('fin', 'chamfer', [0.14, 0.5, 1.3], [0, 0.65, 0.7], { material: 'accent', taper: [0.3, 0.8] }),
+      eye(0.36, [0, 0.36, -0.72]),
+    );
+    mount = { kind: 'buzzblade', size: BUZZ_SAW, pos: [0, 0, -1.8], normal: [1, 0, 0], turn: 1 };
+  } else {
+    parts.push(
+      part('shelf', 'chamfer', [1.2, 0.22, 1.1], [0, -0.12, -1.1], { material: 'accent', taper: [0.6, 1] }),
+      part('strut', 'cylinder', [0.3, 0.3, 0.3], [0, 0.05, -1.9], { rot: UPRIGHT }),
+      part('skid', 'chamfer', [0.2, 0.4, 2.3], [1.05, -0.12, 0.35], { mirror: true, material: 'accent' }),
+      eye(0.42, [0, 0.31, -0.62]),
+    );
+    mount = { kind: 'buzzblade', size: BUZZ_SAW, pos: [0, 0.15, -1.9], normal: [0, 1, 0], turn: 1 };
+  }
+  const engine = nacelle(parts, [fork ? 0 : 0.5, 0, 1.95], 0.34, 0.6, { material: 'dark' });
+  return { design: fork ? 'fork' : 'sled', parts, engines: fork ? [engine] : pair(...engine), guns: [], mounts: [mount] };
+}
+
 /**
  * A scavenger, facing -Z: a squat armoured hauler behind a wide intake mouth, its maw glowing deep inside (the plan's
  * `maw`, just before the mouth: where its intake pulls to and its spit leaves). A grille is a square mouth barred
@@ -2446,7 +2480,7 @@ const DESIGNS = {
   strafer: [bladeStrafer, twinBoomStrafer, ringWingStrafer],
   rammer: [spikeBallRammer, wedgeRammer],
   sniper: [sniperDesign], minelayer: [minelayerDesign], frigate: [frigateDesign], shielder: [shielderDesign], gunboat: [gunboatDesign],
-  pulsedrone: [pulseDroneDesign], scavenger: [scavengerDesign],
+  pulsedrone: [pulseDroneDesign], scavenger: [scavengerDesign], buzzsaw: [buzzsawDesign], buzzblade: [sawDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
   leech: [leechDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign],

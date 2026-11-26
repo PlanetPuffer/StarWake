@@ -13,6 +13,11 @@ All notable changes to Starwake are recorded here. The format follows
   5 on change.
 - **Waves from sector 6 can bring a scavenger,** in place of a few minelayers
   and frigates. A given seed's waves from sector 6 on change.
+- **Waves from sector 6 can bring a buzzsaw,** in place of a few rammers and
+  minelayers. A given seed's waves from sector 6 on change.
+- **A boss fight from a given seed plays out differently.** A boss's parts are
+  now fitted as it arrives, before it picks its fighters' look, so the same seed
+  draws a little differently; the bosses themselves are unchanged.
 - **A shock machine's off-screen arrow warns while it is about to pulse,** as an
   armed enemy's does: the Ironmaw's shock machines and pulse drones alike.
 
@@ -238,6 +243,18 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **A new enemy: the buzzsaw.** From sector 6 a small armoured machine with a
+  spinning saw across its nose can come in a wave (at most two). It circles in
+  on you, then its saw blazes, a warning tone sounds and its off-screen arrow
+  warns as it turns its nose onto you, and it dashes at full boost. If its saw
+  meets you it holds on at your speed and grinds you, about 20 a second at
+  sector 1's scale, for up to 1.5 s or until you break away. Boost away as soon
+  as it revs and it misses; shoot it while it circles (kinetic and explosive
+  tear its armour); an EMP stops its saw. It pays 160 points, with the combo.
+  It has its own Encounters entry under **Machines**, with its saw listed as its
+  part, an amber radar dot, and **Shift+/** brings one in for testing.
+- **The debug keys list shows the machines' spawn keys** (Shift+, Shift+. and
+  Shift+/) in the pause screen.
 - **A new enemy: the scavenger.** From sector 6 a small armoured machine can
   come in a wave (at most one). It flies for the nearest drop or small piece of
   wreckage and sucks it into its glowing maw before you reach it, holding up to

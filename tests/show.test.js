@@ -41,7 +41,7 @@ function play(show, seconds, each = () => {}) {
 /** The acts: events an encounter's weapons, launches and contacts send. */
 const ACTS = new Set([
   'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid', 'acidStream',
-  'leechLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
+  'leechLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
   'chew', 'spew',
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
@@ -74,7 +74,10 @@ test('every encounter, at every variant (and every phase of a boss), stages in i
         if (variant.look !== null && !BOSSES.includes(id)) {
           const own = ships.filter((e) => e.role === id);
           assert.ok(own.length > 0, `${label}: no ${id} staged`);
-          for (const e of own) assert.equal(e.plan.design, variant.design, label);
+          for (const e of own) { // a machine with parts: its own design, then its parts' (see encountervariants.js)
+            const design = e.parts ? [e.plan.design, ...new Set(e.parts.map((p) => p.plan.design))] : e.plan.design;
+            assert.deepEqual(design, variant.design, label);
+          }
         }
         if (BOSSES.includes(id)) {
           assert.equal(show.sim.boss?.look, variant.look, label);

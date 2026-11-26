@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
-  AIM_TIME, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RAKE_TIME, REARM_TIME, ROLE_STATS, RUN_UP,
+  AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, RAKE_TIME, REARM_TIME, ROLE_STATS, RUN_UP,
   SCAVENGER_SPEW, SHELL_EVERY, SHELL_OPEN, SHELL_TELL, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE, SHOAL_TELL, SNIPER_REST, SPORE_LIFE, STRAFER_BURST_TIME,
   STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL,
 } from '../src/sim/ai.js';
@@ -54,6 +54,7 @@ export const THREAT = Object.freeze({
   shielder: 0,                                                                  // it wards; it never fires
   pulsedrone: at(ROLE_STATS.pulsedrone.wave.damage, ROLE_STATS.pulsedrone.pulse.every, 'ring'), // a wave a pulse (its missiles popped are the player's loss, not its damage)
   scavenger: at(ROLE_STATS.scavenger.spew.damage * ROLE_STATS.scavenger.spew.count, SCAVENGER_SPEW, 'bolt'), // a spit's base fan a clock (what it chews adds, when there is any; the drops it takes are the player's loss, not its damage)
+  buzzsaw: at(BUZZ_CONTACT.damage * (BUZZ_GRIND / BUZZ_CONTACT.rest), (BUZZ_ORBIT - BUZZ_FLOOR) / BUZZ_CLOSE + BUZZ_TELL + BUZZ_DASH, 'contact'), // a whole grind a circling in, its tell and its dash
   leech: at(LEECH_DRAIN, 1, 'latch'),                                           // its drain while latched
   jelly: at(JELLY_WAVE.damage, JELLY_PULSE, 'ring'),                                  // a shock ring each pulse
   spore: at(SPORE_DAMAGE, SPORE_LIFE / 2, 'contact'),                           // pops once, about halfway through its life

@@ -1,11 +1,14 @@
-// A boss's parts: which ships it carries, their plans, and where each is mounted, from its plan and look alone. The
-// sim pins these on when a boss arrives.
+// A host's parts (a boss's, a small machine's): which ships it carries, their plans, and where each is mounted, from
+// its plan and look alone. The sim pins these on as a host spawns (see the world's mountParts).
 import { createRng } from '../core/rng.js';
 import { planShip } from '../gen/shipplan.js';
 import { SPACING, TRAIL_STEP } from './boss.js';
 
+/** Whether a ship planned as `plan` hosts parts (see bossParts): it has mounts, or a body. */
+export const hostsParts = (plan) => Boolean(plan.mounts || plan.body);
+
 /**
- * The parts of a boss planned as `hostPlan` with look `look`, in the order the sim adds them: `[{ role, plan,
+ * The parts of a host planned as `hostPlan` with look `look`, in the order the sim adds them: `[{ role, plan,
  * mount }]`. First its plan's mounts (its parts of a kind share a design: its turrets, its bays, its vents; a mount
  * with a `size` is planned at that share of the host's radius: a ringfort's rings), then the mounts of those parts'
  * own plans, each riding its part (`mount.on` is the index of that part: a ringfort's turrets on its rings), then a

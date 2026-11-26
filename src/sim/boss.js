@@ -86,7 +86,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
   ]),
 });
-const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, saw: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05 }; // a part sits this many of its radii out from its mount, along the mount's normal
+const SEAT = { turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.3, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -110,8 +110,17 @@ export function bossPhase(role, fraction) {
   return phase;
 }
 
-/** The phase entry a boss is in now. */
-export const phaseOf = (boss) => BOSS_PHASES[boss.role][boss.phase - 1];
+/**
+ * The phase of a host whose role has none (a small machine's, see the world's mountParts): its parts fire at their own
+ * rate, turn by their own spin alone and throw nothing.
+ */
+const NO_PHASES = Object.freeze({ fire: 1 });
+
+/**
+ * The phase entry a ship is in now: a boss's by its `phase` (its first while it has none: a boss's role spawned as a
+ * plain enemy, not by spawnBoss), or NO_PHASES for a role without phases.
+ */
+export const phaseOf = (ship) => BOSS_PHASES[ship.role]?.[(ship.phase ?? 1) - 1] ?? NO_PHASES;
 
 /**
  * A ship's hull from its plan: its boxes (a centre and half-sizes in its own frame, and a yaw it is turned by about
@@ -203,7 +212,7 @@ export function boxContact(ship, box, p, normal) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'node', 'ring', 'saw', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,

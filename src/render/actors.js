@@ -10,7 +10,7 @@ import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
-import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen } from '../sim/ai.js';
+import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -74,6 +74,16 @@ export const hoardSwell = (ship) => 1 + (HOARD_SWELL * ship.ai.hoard.length) / R
 
 /** How hot a scavenger's maw burns at time `t`: a low flicker, hotter for what it has chewed toward its next spit. */
 export const mawHeat = (ship, t) => 0.35 + CHEW_HEAT * Math.min(CHEW_TOP, ship.ai.chewed) + 0.06 * Math.sin(t * 7);
+
+/**
+ * How lit a saw ring's hub is at time `t` (the Ironmaw's, a buzzsaw's): dark while it is stopped (jammed or stunned),
+ * blazing while its host comes for you with it (a buzzsaw revving, dashing or grinding: see sawRevs), else glowing as
+ * it spins.
+ */
+export function sawGlow(ship, t) {
+  if (ship.stun > 0) return 0.05;
+  return sawRevs(ship.mount.host) ? 0.85 + 0.15 * Math.sin(t * 30) : 0.55 + 0.15 * Math.sin(t * 9);
+}
 
 /**
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
@@ -147,9 +157,9 @@ const LOOKS = {
     mesh.scale.setScalar(hoardSwell(ship));
     mesh.userData.setHeat(mawHeat(ship, t));
   },
-  saw(ship, mesh, t) { // its hub glows as it spins; stopped (jammed), it goes dark
-    mesh.userData.setGlow(ship.stun > 0 ? 0.05 : 0.55 + 0.15 * Math.sin(t * 9));
-  },
+  saw: (ship, mesh, t) => mesh.userData.setGlow(sawGlow(ship, t)),
+  buzzblade: (ship, mesh, t) => mesh.userData.setGlow(sawGlow(ship, t)),
+  buzzsaw: (ship, mesh, t) => mesh.userData.setGlow(sawRevs(ship) ? 0.8 + 0.2 * Math.sin(t * 20) : 0.35), // its eye burns as it comes for you
   gear(ship, mesh, t) { // its hub sparks while it is jammed
     mesh.userData.setGlow(ship.jam > 0 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.15);
   },

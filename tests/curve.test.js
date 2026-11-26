@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
-  AIM_TIME, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, ROLE_STATS, RUN_UP, SCAVENGER_SPEW, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
+  AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, ROLE_STATS, RUN_UP, SCAVENGER_SPEW, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
   SHOAL_TELL, SNIPER_REST, SPORE_LIFE,
 } from '../src/sim/ai.js';
 import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
@@ -52,13 +52,13 @@ function planDigest(s, kits) {
   return h.toString(16);
 }
 
-test('sectors 1–6 keep their plans: 1–4 as before the curve (digests from that build), 5 since pulse drones joined, 6 since scavengers did; their kits as drawn group by group', () => {
-  // Sector 5 re-pinned when pulse drones joined its waves, sector 6 when scavengers joined (the small machines design):
-  // new roles, not the curve's change. Sectors 1–4 are the curve's build's.
-  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, false)), ['a36079af', 'd6e49e78', 'cde9b9e', '699f4591', 'abd12e92', 'a8872990']);
+test('sectors 1–6 keep their plans: 1–4 as before the curve (digests from that build), 5 since pulse drones joined, 6 since scavengers and buzzsaws did; their kits as drawn group by group', () => {
+  // Sector 5 re-pinned when pulse drones joined its waves, sector 6 when scavengers and then buzzsaws joined (the small
+  // machines design): new roles, not the curve's change. Sectors 1–4 are the curve's build's.
+  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, false)), ['a36079af', 'd6e49e78', 'cde9b9e', '699f4591', 'abd12e92', 'dee9f5d9']);
   // Kits are drawn group by group from forks of the kits stream since the backlog fixes (a lone elite shifts no other
-  // group's kit), so these come from that build.
-  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, true)), ['c11d5c61', '7082fc10', '877dc167', '6a65bdf1', 'f9a2467', '27649f2b']);
+  // group's kit), so these come from that build (sector 6's re-pinned with its machines).
+  assert.deepEqual(sectors.slice(0, 6).map((s) => planDigest(s, true)), ['c11d5c61', '7082fc10', '877dc167', '6a65bdf1', 'f9a2467', '511072b7']);
 });
 
 test('the model counts each ship\'s threat once: a shoal by its fins\' nips, a dart pack by its darts', () => {
@@ -81,6 +81,7 @@ test("the threat table is the sim's own numbers: a cycle's damage over the cycle
     mimic: (BITE_DAMAGE / (MIMIC_GAP + LUNGE_TIME)) * LANDS.contact,
     pulsedrone: (ROLE_STATS.pulsedrone.wave.damage / ROLE_STATS.pulsedrone.pulse.every) * LANDS.ring,
     scavenger: ((ROLE_STATS.scavenger.spew.damage * ROLE_STATS.scavenger.spew.count) / SCAVENGER_SPEW) * LANDS.bolt,
+    buzzsaw: ((BUZZ_CONTACT.damage * (BUZZ_GRIND / BUZZ_CONTACT.rest)) / ((BUZZ_ORBIT - BUZZ_FLOOR) / BUZZ_CLOSE + BUZZ_TELL + BUZZ_DASH)) * LANDS.contact,
   };
   for (const [role, dps] of Object.entries(want)) assert.ok(Math.abs(THREAT[role] - dps) < 1e-9, `${role}: ${THREAT[role]} against the sim's ${dps}`);
 });

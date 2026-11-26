@@ -69,6 +69,7 @@ const TYPE_GROUP = {
   leech: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber', veilwing: 'amber', barbshell: 'red',
   pulsedrone: 'pink', // a pulse drone pulses a shockwave, as a jelly does
   scavenger: 'red', // a scavenger's spit is bolts
+  buzzsaw: 'amber', // a buzzsaw hurts on contact, as a rammer does
 };
 
 /** The roles of a faction of their own (a crystal's); every other role is a creature's or a raider's, as `creature` says. */

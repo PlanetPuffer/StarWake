@@ -281,9 +281,10 @@ test('the waves: pulse drones join the mix from sector 5 at 0.04 (from the ramme
   for (let s = 1; s <= 4; s++) assert.equal(share(roleMix(s), 'pulsedrone'), 0, `sector ${s}`);
   for (const s of [5, 9]) {
     assert.equal(share(roleMix(s), 'pulsedrone'), 0.04);
-    assert.deepEqual(['dart', 'strafer', 'rammer', 'sniper'].map((r) => share(roleMix(s), r)), [0.3, 0.2, 0.08, 0.08], "the darts' and strafers' room stays the creatures' (see mixShift)");
+    assert.deepEqual(['dart', 'strafer'].map((r) => share(roleMix(s), r)), [0.3, 0.2], "the darts' and strafers' room stays the creatures' (see mixShift)");
     assert.ok(Math.abs(roleMix(s).reduce((n, [, p]) => n + p, 0) - 1) < 1e-9);
   }
+  assert.deepEqual(['rammer', 'sniper'].map((r) => share(roleMix(5), r)), [0.08, 0.08], 'from the rammers and snipers (sector 6 on, the later machines take more)');
   assert.equal(WAVE_WEIGHT.pulsedrone ?? 1, 1);
   let seen = 0;
   for (let seed = 1; seed <= 400; seed++) {
