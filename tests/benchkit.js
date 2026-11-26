@@ -20,10 +20,10 @@ export const BUSIEST_BOSS = 'prism';
 /**
  * A belt sector `BENCH_SECTOR` of `seed` ending in `boss`, taken to its boss's fight: its waves skipped, its boss
  * arrived, the player invincible (so the fight runs its whole length). With `capital`, a Meridian carrier lies
- * broadside across the fight (see warpBroadside), arrived.
+ * broadside across the fight (see warpBroadside), arrived. `arena` is the sector's arena radius (see planSector).
  */
-export function bossFight(boss, { seed = 7, capital = false } = {}) {
-  const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss, hull: null, score: 0, slot: 0 } });
+export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
+  const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss, hull: null, score: 0, slot: 0, arena } });
   sim.invincible = true;
   for (let i = 0; i < 6000 && !(sim.boss && sim.boss.arrival === 0); i++) {
     if (sim.phase !== 'boss' || !sim.boss) sim.skipWave();

@@ -290,7 +290,7 @@ missile frigate / shield drone / gunboat, `Shift+,` / `Shift+.` / `Shift+/` a pu
 carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next
-environment type, `T` rebuild this sector with the next twist (then none), `Y` build the raiders spawned from then on in the sector as the next side (the Compact, the Hegemony, rogues, then their own look), `L` drop to this sector's planet surface and its ground targets, as a planet sector
+environment type, `T` rebuild this sector with the next twist (then none), `Y` build the raiders spawned from then on in the sector as the next side (the Compact, the Hegemony, rogues, then their own look), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Shift+C` +1,000 credits (also in the hangar), `Shift+R` fill the consumables
 carry (what is left banks with the run), `Shift+B` call a beacon wing without

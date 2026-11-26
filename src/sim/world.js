@@ -3,7 +3,7 @@
 // drains events.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
-import { planSector, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
+import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
@@ -85,7 +85,6 @@ export const EVENT_TYPES = [
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown',
   'distress', 'freighterSafe', 'freighterLost',
 ];
-export { BOUNDARY_RADIUS };
 export const MAX_ENEMIES = 8;
 /** Rock hit points per radius^1.5: the smallest rock breaks in one pulse shot, the largest in about fifty. */
 export const ROCK_TOUGHNESS = 1.6;
@@ -409,11 +408,10 @@ const PICKUP_DRAG = 0.8;     // …and slows by this rate (per second) unless pu
 const PICKUP_PULL = 120;     // inside the magnet it closes on the ship at this speed…
 const PICKUP_STEER = 6;      // …turning onto that course at this rate
 const PICKUP_REACH = 4;      // collected within the ship's radius plus this
-const GATE_EDGE = 200;       // the gate stays this far inside the boundary…
+const GATE_EDGE = 200;       // the gate stays this far inside the arena's edge…
 const GATE_BODY = 100;       // …and this far beyond a body's heat
 const GATE_DISTANCES = [GATE_AHEAD, 250, 550];
 const GATE_TRIES = 60;       // random spots tried near the ship when no turn of the nose finds a clear one, then anywhere
-const GATE_ZONE = BOUNDARY_RADIUS - GATE_EDGE; // the gate stands within this of the centre
 // Where the gate looks first: the nose, then the nose yawed and pitched (degrees).
 const GATE_TURNS = [
   ['yaw', 0], ['yaw', 30], ['yaw', -30], ['yaw', 60], ['yaw', -60], ['pitch', 30], ['pitch', -30],
@@ -504,7 +502,8 @@ export function spreadDirection(dir, degrees, rng, out) {
  * descent: diving into the planet's atmosphere ends the leg), `surface` (climbing past the ceiling ends it) and
  * `orbit` (beside the planet, the boss, then the gate). A leg's end is an `atmosphere` event; the next leg is the
  * caller's to build. `sector.carry` (`{ shield, boost, combo, comboTimer, flawless, … }`, see run.js foldLeg) is what
- * the last leg left.
+ * the last leg left. `sector.arena` is the arena's radius in space (see planSector; ARENA_RADIUS when left out), read
+ * from `sim.plan.arena` wherever the sim needs the arena's edge.
  *
  * `bare` (`{ rocks }`, for a sim with no sector: the encounters show) leaves out the surroundings: in space no field,
  * derelicts, hulks or bodies (so no star's heat or pull), only `rocks` (`[{ pos: [x, y, z], radius, satellite }]`, a
@@ -516,7 +515,9 @@ export function createSim({
 }) {
   if (sector && !sector.boss) throw new Error(`sector ${sector.number} has no boss`);
   if (sector && bare) throw new Error('a bare sim has no sector');
-  const plan = planSector(seed, environment, { descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage' });
+  const plan = planSector(seed, environment, {
+    descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
+  });
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
@@ -1049,7 +1050,7 @@ export function createSim({
       for (let k = 0; k < (tilt === 0 ? 1 : 8); k++) {
         const dir = out.clone().applyAxisAngle(side.clone().applyAxisAngle(out, (k / 8) * Math.PI * 2), tilt);
         const p = center.clone().addScaledVector(dir, reach);
-        if (p.length() > BOUNDARY_RADIUS - 100) continue;
+        if (p.length() > plan.arena - 100) continue;
         const room = roomAt(p);
         if (room > bestRoom) [best, bestRoom] = [{ p, dir }, room];
         if (room >= CLEAR_RADIUS) break search;
@@ -1884,7 +1885,7 @@ export function createSim({
           emit({ type: 'capitalArrived', id: cap.id, pos: cap.flight.position.clone() });
         }
       }
-      stepCapital(cap, dt, BOUNDARY_RADIUS);
+      stepCapital(cap, dt, plan.arena);
       if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
       cap.grind = CAPITAL_GRIND;
       grind(cap);
@@ -2157,7 +2158,7 @@ export function createSim({
     if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + size + 20)) return false;
     if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + size + 20)) return false; // nor under a dome
     if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT + size;
-    if (p.length() > BOUNDARY_RADIUS - 100 - size) return false;
+    if (p.length() > plan.arena - 100 - size) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
   }
 
@@ -2250,7 +2251,7 @@ export function createSim({
       const toward = center.clone().sub(on.pos).normalize();
       const normal = randomUnit(rng, new Vector3()).multiplyScalar(PERCH_LEAN).add(toward).normalize();
       const at = on.pos.clone().addScaledVector(normal, on.radius + PERCH_LIFT * r);
-      if (at.length() > BOUNDARY_RADIUS - 100 || bodies.some((b) => b.pos.distanceTo(at) < b.radius * STAR_HEAT_RANGE + 50)) continue;
+      if (at.length() > plan.arena - 100 || bodies.some((b) => b.pos.distanceTo(at) < b.radius * STAR_HEAT_RANGE + 50)) continue;
       _near.length = 0;
       obstacleGrid.query(at, r, _near);
       if (_near.some((o) => o !== on && o.alive && o.pos.distanceTo(at) < o.radius + r)) continue;
@@ -2332,7 +2333,7 @@ export function createSim({
   }
 
   /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY. */
-  const bossRoom = (p) => p.length() < BOUNDARY_RADIUS - BOSS_EDGE && !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + BOSS_BODY);
+  const bossRoom = (p) => p.length() < plan.arena - BOSS_EDGE && !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + BOSS_BODY);
 
   /** BOSS_AHEAD ahead of the player if there is room, else in a random direction that has it, else toward the centre. */
   function findBossSpot() {
@@ -4434,7 +4435,7 @@ export function createSim({
 
   /** Past the arena's edge (less `margin`): the boundary sphere in space, the square and (with `ceiling`) its ceiling on a surface. */
   function outsideArena(p, margin = 0, ceiling = true) {
-    if (!terrain) return p.length() > BOUNDARY_RADIUS - margin;
+    if (!terrain) return p.length() > plan.arena - margin;
     return Math.abs(p.x) > SURFACE.half - margin || Math.abs(p.z) > SURFACE.half - margin || (ceiling && p.y > terrain.ceiling - margin);
   }
 
@@ -5022,7 +5023,7 @@ export function createSim({
    * heat. It fits where this is 0 or more.
    */
   function gateRoom(p) {
-    let room = GATE_ZONE - p.length();
+    let room = plan.arena - GATE_EDGE - p.length();
     const reach = GATE_RADIUS + GATE_CLEAR;
     _near.length = 0;
     obstacleGrid.query(p, reach, _near);
@@ -5065,7 +5066,7 @@ export function createSim({
     }
     let nearest = null;
     for (let i = 0; i < GATE_TRIES; i++) {
-      randomUnit(rng, _c).multiplyScalar(GATE_ZONE * Math.cbrt(rng.next())); // even over the zone's volume
+      randomUnit(rng, _c).multiplyScalar((plan.arena - GATE_EDGE) * Math.cbrt(rng.next())); // even over the zone's volume
       if (fits(_c) && (nearest === null || _c.distanceToSquared(f.position) < nearest.distanceToSquared(f.position))) {
         nearest = _c.clone();
       }

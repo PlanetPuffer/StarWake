@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED, CAPITAL_TURN, hullAvoidance } from '../src/sim/capital.js';
-import { BOUNDARY_RADIUS, EVENT_TYPES, createSim } from '../src/sim/world.js';
+import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { FLIGHT_DEFAULTS, forwardOf } from '../src/sim/flight.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
@@ -77,7 +77,7 @@ test('it crawls at a tenth of cruise along a straight line, and turns back from 
 
   const edge = arena();
   const out = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2); // nose along +X
-  const far = edge.warpCapital(new Vector3(BOUNDARY_RADIUS - 300, 0, 0), out);
+  const far = edge.warpCapital(new Vector3(edge.plan.arena - 300, 0, 0), out);
   const before = forwardOf(far.flight.quaternion, new Vector3());
   run(edge, 10, () => controls(edge));
   const after = forwardOf(far.flight.quaternion, new Vector3());

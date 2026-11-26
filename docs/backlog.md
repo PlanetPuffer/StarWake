@@ -527,3 +527,13 @@ it), and add new deferred findings here in the PR that defers them.
   `shove` if a capital ever moves fast.
 - Its hull's detail is chosen by the quality setting as it first appears; changing the quality mid-sector keeps the
   detail it had until the next sector.
+
+## Fleet battles, PR 1 (the arena as a per-sector size)
+
+- A planet sector built at the battle size can descend to a different planet than at 1,600 (9 of 300 sector-4 seeds):
+  `descendable` reaches `arena − 200`, so more scenic planets qualify. Only debug key `O` reaches it today (battles
+  have no descent), but a route card that ever offers a large planet sector must plan its biome (`descentBiome` in
+  run.js) with the card's arena.
+- No test at the battle size for the corona star's heat edge (checked by hand: 1,182.5 at most against 1,218.75), the
+  gate and the boss's spot inside `arena − 200` / `arena − 300`, or a large planet sector's orbit-leg start. The gate,
+  legs and scene tests read `sim.plan.arena` but run at the default only.

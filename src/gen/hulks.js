@@ -32,10 +32,10 @@ function levelDirection(r, flat) {
   return normalize(d);
 }
 
-function planHulk(r) {
+function planHulk(r, field) {
   const radius = r.range(35, 65);
   const axis = levelDirection(r, 0.4);
-  const middle = scale(levelDirection(r, 0.5), r.range(200, 750));
+  const middle = scale(levelDirection(r, 0.5), r.range((200 * field) / FIELD_RADIUS, (750 * field) / FIELD_RADIUS));
   const step = HULK_SPACING * radius;
   const n1 = r.int(5, 10);
   const broken = r.chance(BROKEN_CHANCE);
@@ -51,19 +51,19 @@ function planHulk(r) {
   return { seed: r.int(0, 0x7fffffff), pieces };
 }
 
-/** Inside the field, clear of the spawn, and with room to fly between it and every hulk already placed. */
-const fits = (spheres, placed) => spheres.every((s) => len(s.pos) <= FIELD_RADIUS && len(s.pos) - s.radius >= HULK_CLEAR
+/** Inside the field (`field` in radius), clear of the spawn, and with room to fly between it and every hulk already placed. */
+const fits = (spheres, placed, field) => spheres.every((s) => len(s.pos) <= field && len(s.pos) - s.radius >= HULK_CLEAR
   && placed.every((o) => dist(o.pos, s.pos) >= (o.radius + s.radius) * ROCK_EXTENT + HULK_GAP));
 
-/** Up to `count` hulks; one that finds no room in TRIES layouts is left out. */
-export function planHulks(r, count) {
+/** Up to `count` hulks in a field `field` in radius; one that finds no room in TRIES layouts is left out. */
+export function planHulks(r, count, field = FIELD_RADIUS) {
   const wrecks = [];
   const placed = [];
   for (let i = 0; i < count; i++) {
     for (let t = 0; t < TRIES; t++) {
-      const hulk = planHulk(r);
+      const hulk = planHulk(r, field);
       const spheres = hulkSpheres([hulk]);
-      if (!fits(spheres, placed)) continue;
+      if (!fits(spheres, placed, field)) continue;
       wrecks.push(hulk);
       placed.push(...spheres);
       break;

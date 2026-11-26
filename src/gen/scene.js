@@ -37,11 +37,15 @@ export const STAR_HEAT_RANGE = 1.6;
 /** Planet rings span these multiples of the planet's radius. */
 export const RING_INNER = 1.35;
 export const RING_OUTER = 2.3;
-/** A sector's arena: ships are turned back past this distance from its centre. */
-export const BOUNDARY_RADIUS = 1600;
+/**
+ * A sector's arena: ships are turned back past its radius from its centre. A sector's own is its plan's `arena`;
+ * this is every sector's but a fleet battle's, which is BATTLE_ARENA_RADIUS.
+ */
+export const ARENA_RADIUS = 1600;
+export const BATTLE_ARENA_RADIUS = 2600;
 /** A planet's atmosphere reaches this many of its radii from its centre; diving into it descends to the surface. */
 export const ATMOSPHERE_SHELL = 1.15;
-const DESCENT_REACH = BOUNDARY_RADIUS - 200; // a descent planet's atmosphere starts within this of the centre
+const DESCENT_EDGE = 200; // a descent planet's atmosphere starts at least this far inside the arena
 const TRIES = 20;
 /** The sector a planet sector's descent planet may first be a city from. */
 export const CITY_FROM = 5;
@@ -125,11 +129,11 @@ function planet(r, type, rings, axis) {
   return { type, radius, pos: null, colors: palettes[ground].slice(), ground, rings, axis, moon: false };
 }
 
-/** A planet of any type just beyond the field, away from `avoid` if it can be. */
-function scenicPlanet(r, avoid = null) {
+/** A planet of any type just beyond the field (`field` in radius), away from `avoid` if it can be. */
+function scenicPlanet(r, field, avoid = null) {
   const type = r.pick(['rocky', 'ice', 'gas', ...WILDS.slice(2)]);
   const p = planet(r, type, r.chance(type === 'gas' ? 0.7 : 0.15), leaningUp(r, 0.2, 0.6));
-  p.pos = scale(bodyDirection(r, avoid), FIELD_RADIUS + p.radius + r.range(100, 500));
+  p.pos = scale(bodyDirection(r, avoid), field + p.radius + r.range(100, 500));
   return p;
 }
 
@@ -138,26 +142,26 @@ function scenicPlanet(r, avoid = null) {
  * over the field. It sits 8–16° above or below the disc's plane: from inside a ring plane the rings are edge-on and
  * vanish, so the slant is what lets the player see them.
  */
-function ringedGiant(r, n) {
+function ringedGiant(r, n, field) {
   const p = planet(r, 'gas', true, n);
   const [u, w] = basis(n);
   const a = r.range(0, Math.PI * 2);
   const dir = add(scale(u, Math.cos(a)), scale(w, Math.sin(a)));
-  const across = FIELD_RADIUS + p.radius * RING_OUTER + r.range(80, 300);
+  const across = field + p.radius * RING_OUTER + r.range(80, 300);
   const slant = (r.range(8, 16) * Math.PI) / 180;
   p.pos = add(scale(dir, across), scale(n, across * Math.tan(slant) * (r.chance(0.5) ? 1 : -1)));
   return p;
 }
 
-/** A small moon beside `host`, outside its rings and the field; null if none fits. */
-function moon(r, host) {
+/** A small moon beside `host`, outside its rings and the field (`field` in radius); null if none fits. */
+function moon(r, host, field) {
   const m = planet(r, r.pick(['rocky', 'ice']), false, leaningUp(r, 0.2, 0.6));
   m.radius = r.range(70, 150);
   m.moon = true;
   for (let i = 0; i < TRIES; i++) {
     const d = host.radius * (host.rings ? RING_OUTER + 0.3 : 1.5) + m.radius + r.range(60, 260);
     const pos = add(host.pos, scale(unitVector(r), d));
-    if (len(pos) > FIELD_RADIUS + m.radius + 40) {
+    if (len(pos) > field + m.radius + 40) {
       m.pos = pos;
       return m;
     }
@@ -165,13 +169,13 @@ function moon(r, host) {
   return null;
 }
 
-/** A scenery star beyond the planets: the clearest of up to TRIES placements. */
-function scenicStar(r, planets) {
+/** A scenery star beyond the planets and the field (`field` in radius): the clearest of up to TRIES placements. */
+function scenicStar(r, planets, field) {
   const radius = r.range(260, 420), color = r.pick(STAR_COLORS);
   const avoid = planets.length ? normalize(planets[0].pos) : null;
   let best = null, bestGap = -Infinity;
   for (let i = 0; i < TRIES; i++) {
-    const star = { radius, pos: scale(bodyDirection(r, avoid), FIELD_RADIUS + radius + r.range(400, 900)), color };
+    const star = { radius, pos: scale(bodyDirection(r, avoid), field + radius + r.range(400, 900)), color };
     const gap = clearance(star, planets);
     if (gap > bestGap) { best = star; bestGap = gap; }
     if (gap > 0) break;
@@ -179,35 +183,38 @@ function scenicStar(r, planets) {
   return best;
 }
 
-/** A big star whose heat edge reaches 550–750 from the spawn: inside the field, clear of the spawn point. */
-function coronaStar(r) {
+/**
+ * A big star whose heat edge reaches 550–750 from the spawn in a field FIELD_RADIUS in radius (as much further out in a
+ * larger `field`): inside the field, clear of the spawn point.
+ */
+function coronaStar(r, field) {
   const radius = r.range(500, 700);
-  const edge = r.range(Math.max(550, FIELD_RADIUS + radius + 20 - STAR_HEAT_RANGE * radius), 750);
+  const edge = r.range(Math.max((550 * field) / FIELD_RADIUS, field + radius + 20 - STAR_HEAT_RANGE * radius), (750 * field) / FIELD_RADIUS);
   return { radius, pos: scale(bodyDirection(r), edge + STAR_HEAT_RANGE * radius), color: r.pick(STAR_COLORS) };
 }
 
-function planBodies(r, environment) {
+function planBodies(r, environment, field) {
   const planets = [];
   let normal = null, star;
   if (environment === 'corona') {
-    star = coronaStar(r);
+    star = coronaStar(r, field);
     if (r.chance(0.5)) {
-      const p = scenicPlanet(r, normalize(star.pos));
+      const p = scenicPlanet(r, field, normalize(star.pos));
       if (clearance(p, [star]) > 0) planets.push(p);
     }
     return { planets, star, normal };
   }
   if (environment === 'ringed') {
     normal = leaningUp(r, 0.15, 0.7);
-    planets.push(ringedGiant(r, normal));
+    planets.push(ringedGiant(r, normal, field));
   } else if (environment !== 'nebula') {
-    planets.push(scenicPlanet(r));
+    planets.push(scenicPlanet(r, field));
   }
   if (planets.length && r.chance(MOON_CHANCE[environment] ?? 0)) {
-    const m = moon(r, planets[0]);
+    const m = moon(r, planets[0], field);
     if (m) planets.push(m);
   }
-  star = scenicStar(r, planets);
+  star = scenicStar(r, planets, field);
   return { planets, star, normal };
 }
 
@@ -217,10 +224,10 @@ function mixHex(a, b, t, k) {
   return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
 
-/** Soft cloud banks scattered through and just past the field. */
-function planClouds(r) {
+/** Soft cloud banks scattered through and just past the field (`field` in radius). */
+function planClouds(r, field) {
   return Array.from({ length: CLOUDS }, () => {
-    const pos = scale(unitVector(r), FIELD_RADIUS * 1.1 * Math.cbrt(r.next()));
+    const pos = scale(unitVector(r), field * 1.1 * Math.cbrt(r.next()));
     pos[1] *= 0.5;
     return { pos, radius: r.range(140, 320), tint: r.next(), opacity: r.range(0.1, 0.22), spin: r.range(-0.02, 0.02) };
   });
@@ -233,21 +240,24 @@ function bodyGap(p, planets, star) {
   return gap;
 }
 
-/** A planet (not a moon: its sky is too thin to hide the way down) with a surface whose atmosphere starts inside DESCENT_REACH, clear of the other bodies. */
-const descendable = (p, planets, star) => !p.moon && WILDS.includes(p.type) && len(p.pos) - p.radius * ATMOSPHERE_SHELL <= DESCENT_REACH
+/**
+ * A planet (not a moon: its sky is too thin to hide the way down) with a surface whose atmosphere starts DESCENT_EDGE
+ * inside the `arena` (its radius), clear of the other bodies.
+ */
+const descendable = (p, planets, star, arena) => !p.moon && WILDS.includes(p.type) && len(p.pos) - p.radius * ATMOSPHERE_SHELL <= arena - DESCENT_EDGE
   && bodyGap(p, planets, star) > 0;
 
 /**
  * The planet a planet sector descends to: the first of `planets` that is descendable, else a new one from `r`,
  * away from the star, the clearest of up to TRIES placements, added to `planets`. Its index.
  */
-function descentPlanet(r, planets, star) {
-  const found = planets.findIndex((p) => descendable(p, planets, star));
+function descentPlanet(r, planets, star, field, arena) {
+  const found = planets.findIndex((p) => descendable(p, planets, star, arena));
   if (found >= 0) return found;
   let best = null, bestGap = -Infinity;
   for (let i = 0; i < TRIES; i++) {
     const p = planet(r, r.pick(WILDS), r.chance(0.15), leaningUp(r, 0.2, 0.6));
-    p.pos = scale(bodyDirection(r, normalize(star.pos)), FIELD_RADIUS + p.radius + r.range(100, 400));
+    p.pos = scale(bodyDirection(r, normalize(star.pos)), field + p.radius + r.range(100, 400));
     const gap = bodyGap(p, planets, star);
     if (gap > bestGap) { best = p; bestGap = gap; }
     if (gap > 0) break;
@@ -262,13 +272,19 @@ function descentPlanet(r, planets, star) {
  * sector is otherwise the same; without, null. From sector CITY_FROM (`sector`, the run's sector number; 0 outside a
  * run) the descent planet is a city one time in BIOMES.length, drawn from a fork of its own so nothing else changes.
  * Its derelict satellites (see satellites.js) come from a fork of their own too, twice as many with `salvage`.
+ *
+ * `arena` is the sector's arena radius (ARENA_RADIUS, or BATTLE_ARENA_RADIUS for a fleet battle). The field's radius,
+ * `field`, grows with it, and the rocks, hulks, derelicts, clouds and bodies are placed over and beyond that field as
+ * they are over a default one; their counts do not grow, so a larger sector's field is thinner and costs what a
+ * default one does. The draws are the same, so a default sector is unchanged.
  */
-export function planSector(seed, environment = null, { descent = false, sector = 0, salvage = false } = {}) {
+export function planSector(seed, environment = null, { descent = false, sector = 0, salvage = false, arena = ARENA_RADIUS } = {}) {
   if (environment !== null) checkEnvironment(environment);
   const root = createRng(seed);
   const env = environment ?? environmentOf(seed);
-  const { planets, star, normal } = planBodies(root.fork('bodies'), env);
-  const descentIndex = descent ? descentPlanet(root.fork('descent'), planets, star) : null;
+  const field = (FIELD_RADIUS * arena) / ARENA_RADIUS;
+  const { planets, star, normal } = planBodies(root.fork('bodies'), env, field);
+  const descentIndex = descent ? descentPlanet(root.fork('descent'), planets, star, field, arena) : null;
   if (descent && sector >= CITY_FROM) {
     const cr = root.fork('city');
     if (cr.chance(1 / BIOMES.length)) {
@@ -277,14 +293,14 @@ export function planSector(seed, environment = null, { descent = false, sector =
     }
   }
   const wr = root.fork('wrecks');
-  const wrecks = env === 'wrecks' ? planHulks(wr, wr.int(3, 6)) : [];
+  const wrecks = env === 'wrecks' ? planHulks(wr, wr.int(3, 6), field) : [];
 
   const fr = root.fork('field');
   const recipe = RECIPES[env];
   const count = fr.int(recipe.count[0], recipe.count[1]);
   const shape = fr.pick(recipe.shapes);
   const material = fr.pick(recipe.materials);
-  const asteroids = planField(fr, { count, maxRadius: recipe.maxRadius, shape, normal, hulks: hulkSpheres(wrecks) });
+  const asteroids = planField(fr, { count, maxRadius: recipe.maxRadius, shape, normal, hulks: hulkSpheres(wrecks), field });
 
   const nr = root.fork('nebula');
   const nebula = { colors: nr.pick(NEBULA_COLORS).slice(), density: env === 'nebula' ? nr.range(0.75, 1) : nr.range(0.4, 0.9) };
@@ -292,11 +308,11 @@ export function planSector(seed, environment = null, { descent = false, sector =
   // A nebula's gas: fog in a darkened mix of its sky colours, and cloud banks in those colours.
   const gr = root.fork('fog');
   const fog = env === 'nebula' ? { color: mixHex(nebula.colors[0], nebula.colors[1], 0.35, 0.45), density: gr.range(0.0026, 0.0034) } : null;
-  const clouds = env === 'nebula' ? planClouds(gr) : [];
+  const clouds = env === 'nebula' ? planClouds(gr, field) : [];
 
   const satellites = planSatellites(root.fork('satellites'), env, {
-    rocks: asteroids, hulks: hulkSpheres(wrecks), normal, clouds, star, heat: star.radius * STAR_HEAT_RANGE, salvage,
+    rocks: asteroids, hulks: hulkSpheres(wrecks), normal, clouds, star, heat: star.radius * STAR_HEAT_RANGE, salvage, field,
   });
 
-  return { seed, environment: env, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds, satellites, descent: descentIndex };
+  return { seed, environment: env, arena, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds, satellites, descent: descentIndex };
 }

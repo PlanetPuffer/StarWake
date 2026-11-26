@@ -156,3 +156,32 @@ Semver: minor each.
   and the player's best play wins it clearly but not instantly), complements and caps, odds on the route, pay ratios.
 - Which roles fly as bombers, and their run.
 - The HUD's bars and bomber marks; the opening's and the break-up's staging.
+
+## Built: PR 1
+
+- **The arena is the sector's.** `ARENA_RADIUS` (1,600, every sector's) and `BATTLE_ARENA_RADIUS` (2,600) in
+  `src/gen/scene.js` replace the one `BOUNDARY_RADIUS`. The run carries `arena` (1,600 at its start and after every
+  warp), `sectorOptions` hands it to the sector, `createSim` to `planSector`, and the plan keeps it as `plan.arena`.
+  Everything that read the constant reads `plan.arena` now: the turn-back (`outsideArena`), clear spawns, a barbshell's
+  perch, the boss's spot, the orbit leg's start, the gate's zone and its random spots, a descent planet's reach,
+  and a capital ship's turn from the edge.
+  Nothing else assumed 1,600: wingmen's leashes, the radar's range and the edge arrows are measured from you, and the
+  spawn and arrival distances from you, clamped by the clear-spawn test above. The renamed constant makes a stale read
+  fail at import.
+- **The thinned field (ruling).** The field's radius grows with the arena (900 × arena ÷ 1,600: 1,462.5 in a battle),
+  and everything placed over or beyond it is placed as today over that radius: the rock shapes' spreads and cluster
+  centres, the hulks, the derelicts, the nebula's cloud banks, the planets, moons and stars beyond the field, and the
+  corona star's heat edge. The counts do not change: the same rocks, hulks, derelicts and clouds, spread over the
+  larger field, so a battle's field is about a quarter as dense by volume and costs what a sector costs today. Sizes
+  do not change. The camera's dust is drawn round the camera and is the same everywhere. At 1,600 every draw is the
+  same as before, so every existing sector, seed and test is unchanged (checked byte for byte over 720 plans).
+- **Debug key `O`** rebuilds this sector from its space leg at the battle size, and again back to normal, and marks
+  the run assisted.
+- **Performance.** On capital ships PR 1's benchmark (`tests/benchkit.js`): `tests/arenaperf.test.js` builds today's
+  busiest boss sector (the prism's fight) at the battle size and holds its step within 15% of the same sector at the
+  normal size, and `npm run bench` prints the pair. The step barely depends on the rock count, which the sim finds
+  through a spatial grid, so this holds the larger arena's searches and edges; the field's own cost, its instances, is
+  held by the thinned field's counts in `tests/arena.test.js` and by the browser's frame rate. Measured: 0.167 ms a
+  step at the normal size, 0.145 at the battle size (−13%; it varies with the machine's load, the ratio less). In the
+  browser (this build, headless Chrome on an RTX 5060, high quality, 1584×805) both sizes hold 60 fps with the same
+  frame parts: sim 0.4 ms, scene 0.6–0.8, draw 1.4–2.0, GPU 1.6.
