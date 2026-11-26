@@ -7,6 +7,8 @@ import { planSector, ATMOSPHERE_SHELL, BOUNDARY_RADIUS, CLEAR_RADIUS, STAR_HEAT_
 import { hulkSpheres } from '../gen/hulks.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { factionOf, pickPalette, wornPalette } from '../gen/palettes.js';
+import { SIDE_ROLES, planSideShip } from '../gen/sidekits.js';
+import { pickSidePalette } from '../gen/sidepaints.js';
 import { playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { isEncounter } from './encounters.js';
@@ -657,6 +659,7 @@ export function createSim({
   const flown = playerLook(ship, armed); // the same ship in every sector, carrying what it is armed with
   const sim = {
     seed, plan, tuning, playerParams, rng, time: 0, kills: 0, invincible: false, terrain,
+    raiderSide: null, // the side (sidekits.js SIDES) whose look the shared raider roles spawn in; null for their own
     ship, // the ship flown (see progress.js shipStats): what a warp mends of it is read from here (see run.js advanceRun)
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
     elites: {},   // { [role]: count } of those, the kitted ships (elites and aces)
@@ -2050,8 +2053,9 @@ export function createSim({
     const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
     const tough = sim.difficulty.hull;
     const looks = createRng(look);
-    const shipPlan = planShip(looks, role);
-    const palette = pickPalette(looks, factionOf(role, isCreature(role)), role);
+    const side = SIDE_ROLES.has(role) ? sim.raiderSide : null;
+    const shipPlan = side ? planSideShip(looks, role, side) : planShip(looks, role);
+    const palette = side ? pickSidePalette(looks, side, role) : pickPalette(looks, factionOf(role, isCreature(role)), role);
     if (stats.disguised) palette.rock = plan.material;
     const enemy = makeShip(role, shipPlan, palette, stats.flight, createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate }), pos, heading);
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
