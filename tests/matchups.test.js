@@ -17,7 +17,7 @@ test('every weapon names its kind, and nothing else does', () => {
   const want = {
     pulse: 'energy', lance: 'energy', drone: 'energy', nova: 'energy', beamcarbine: 'energy', refractor: 'energy',
     scatter: 'kinetic', rail: 'kinetic', penetrator: 'kinetic', massdriver: 'kinetic',
-    seeker: 'explosive', swarm: 'explosive', flak: 'explosive', mines: 'explosive', siegemortar: 'explosive',
+    seeker: 'explosive', swarm: 'explosive', flak: 'explosive', mines: 'explosive', siegemortar: 'explosive', mortarstrike: 'explosive',
   };
   for (const id of Object.keys(ITEMS)) assert.equal(kindOf(id), want[id] ?? null, id);
   for (const k of Object.values(want)) assert.ok(KINDS.includes(k));

@@ -209,6 +209,7 @@ test('armedLoadout never arms more than you own', () => {
   assert.deepEqual(armed, {
     primary: { id: 'pulse', level: 1 }, secondarySlots: 1, secondaries: [{ id: 'seeker', level: 1 }, null, null, null],
     shield: { id: 'standard', level: 1 }, moduleSlots: 1, modules: [{ id: 'cloak', level: 1 }, null, null], consumables: [null, null, null, null],
+    abilities: { compact: null, hegemony: null },
   }, 'an unowned item in the first slot falls back to the starting one: the seeker, and the cloak');
   const emptyFirst = armedLoadout(startingProgress(1), { ...sandbox, modules: [null, { id: 'cloak', level: 2 }] });
   assert.deepEqual(emptyFirst.modules, [null, { id: 'cloak', level: 1 }, null], 'a module slot left empty stays empty');
@@ -284,6 +285,7 @@ test('the flown ship arms exactly what the old build armed', () => {
     secondaries: [{ id: 'lance', level: 2 }, { id: 'seeker', level: 1 }, { id: 'emp', level: 1 }, null],
     shield: { id: 'standard', level: 1 }, moduleSlots: 2, modules: [{ id: 'drone', level: 2 }, { id: 'cloak', level: 1 }, null],
     consumables: ['repairkit', null, 'scanner', null], // the same picks, in the longer arrays
+    abilities: { compact: null, hegemony: null }, // none before abilities
   });
   const s = shipStats(p);
   assert.equal(s.id, 'gunship');

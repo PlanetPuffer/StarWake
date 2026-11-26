@@ -5,7 +5,7 @@
 // carries. The sim is armed from the flown ship's record and its loadout combined, so a stale or sandbox loadout can
 // never arm more than you own. A saved record may come from an older build or be garbage, so mergeProgress and
 // mergeLoadouts repair it field by field, as mergeLoadout does.
-import { CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
+import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites } from './encounters.js';
 import { SIDES, SIDE_IDS, standingRank } from './sides.js';
@@ -161,6 +161,10 @@ export const PRICES = {
     // rank-4 items above the nova and the Lance, as a career that has reached rank 4 earns more a run.
     beamcarbine: 800, massdriver: 800,
     refractor: 1000, siegemortar: 1000,
+    // Side abilities (arsenal.js kind 'ability'): a rank-1 rung at a module's price, a rank-2 one above the drone,
+    // the dearest module.
+    shieldlink: 500, phaseblink: 500, tractorclamp: 500, armoursurge: 500,
+    beamsurge: 700, mortarstrike: 700,
   },
   slot: { secondary: [600, 1400, 2200], module: [1000, 1800] }, // by the slots the ship has open: index 0 buys its second
   ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600 },
@@ -175,7 +179,7 @@ const WARP_REPAIR = 0.2;
 
 export const STARTING_ITEMS = Object.freeze({ pulse: 1, seeker: 1, standard: 1, cloak: 1 });
 
-const IDS_BY_KIND = { primary: PRIMARY_IDS, secondary: SECONDARY_IDS, shield: SHIELD_IDS, module: MODULE_IDS };
+const IDS_BY_KIND = { primary: PRIMARY_IDS, secondary: SECONDARY_IDS, shield: SHIELD_IDS, module: MODULE_IDS, ability: ABILITY_IDS };
 const SLOT_FIELD = { secondary: 'secondarySlots', module: 'moduleSlots' };
 
 /** Ship `id`'s record as it arrives: every track at level 1, and the slots it opens with. */
@@ -492,7 +496,7 @@ export function usable(progress, id) {
 }
 
 /**
- * The items of one kind ('primary', 'secondary', 'shield' or 'module') you can arm now (see usable), in catalogue
+ * The items of one kind ('primary', 'secondary', 'shield', 'module' or 'ability') you can arm now (see usable), in catalogue
  * order; none of any other kind.
  */
 export function ownedIds(progress, kind) {
@@ -503,7 +507,8 @@ export function ownedIds(progress, kind) {
  * A valid loadout for `ship` (the flown one unless named) using only what you can arm (see usable): owned levels and
  * that ship's open slot counts. An item you can't arm (not owned, or another side's gear) becomes what the starting loadout has in its place (the pulse blasters, the seeker in
  * secondary slot 1, the standard shield, the cloak in module slot 1; empty elsewhere), all of which are always owned.
- * A slot left empty stays empty. The consumable kinds stay as chosen: what you hold of them is counted at launch (see
+ * A slot left empty stays empty, and so does every side's ability but the flown side's (all of them unaligned): another
+ * side's is not usable, and the saved loadout keeps it for when you fly for that side again. The consumable kinds stay as chosen: what you hold of them is counted at launch (see
  * launchCarry).
  */
 export function armedLoadout(progress, loadout, ship = progress.ship) {
@@ -519,6 +524,7 @@ export function armedLoadout(progress, loadout, ship = progress.ship) {
     moduleSlots: slots.moduleSlots,
     modules: l.modules.map((m, i) => own(m, d.modules[i])),
     consumables: l.consumables,
+    abilities: Object.fromEntries(Object.entries(l.abilities).map(([side, a]) => [side, own(a, null)])),
   });
   const level = (entry) => (entry ? { id: entry.id, level: progress.items[entry.id] } : null);
   return {
@@ -527,6 +533,7 @@ export function armedLoadout(progress, loadout, ship = progress.ship) {
     secondaries: merged.secondaries.map(level),
     shield: level(merged.shield),
     modules: merged.modules.map(level),
+    abilities: Object.fromEntries(Object.entries(merged.abilities).map(([side, a]) => [side, level(a)])),
   };
 }
 
