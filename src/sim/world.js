@@ -55,7 +55,7 @@ import { DART_PACK, difficulty, extraGroup, pickRole, planWaves, roleMix, surfac
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
-import { createCapital, stepCapital } from './capital.js';
+import { CAPITAL_GRIND, createCapital, stepCapital } from './capital.js';
 import {
   FREIGHTER_FLIGHT, FREIGHTER_HULL, FREIGHTER_OFF, FREIGHTER_REGEN, FREIGHTER_REGEN_DELAY, FREIGHTER_SHIELD, JUMP_TIME, RAID_BEHIND,
   freighterControls, planCall, planDistress, rescueFor,
@@ -1873,7 +1873,7 @@ export function createSim({
 
   /**
    * The capital ships jump in (saying so as each arrives) and crawl on; once here each breaks the rocks it meets, as
-   * a boss does.
+   * a boss does, every CAPITAL_GRIND.
    */
   function stepCapitals(dt) {
     for (const cap of sim.capitals) {
@@ -1885,7 +1885,9 @@ export function createSim({
         }
       }
       stepCapital(cap, dt, BOUNDARY_RADIUS);
-      if (!arriving(cap)) grind(cap);
+      if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
+      cap.grind = CAPITAL_GRIND;
+      grind(cap);
     }
   }
 
@@ -4611,7 +4613,10 @@ export function createSim({
   function grind(ship) {
     _near.length = 0;
     obstacleGrid.query(ship.flight.position, ship.hull?.reach ?? ship.radius, _near);
-    for (const a of _near) if (a.alive && a.hp !== Infinity && !a.structure && shipGap(ship, a.pos, 1) < a.radius) crumble(a);
+    for (const a of _near) {
+      if (!a.alive || a.hp === Infinity || a.structure || (ship.hull && !nearHull(ship, a.pos, a.radius))) continue; // a long hull's box first
+      if (shipGap(ship, a.pos, 1) < a.radius) crumble(a);
+    }
   }
 
   /**

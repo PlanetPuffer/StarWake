@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { CAPITAL_ARRIVAL, CAPITAL_SPEED, CAPITAL_TURN, hullAvoidance } from '../src/sim/capital.js';
+import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED, CAPITAL_TURN, hullAvoidance } from '../src/sim/capital.js';
 import { BOUNDARY_RADIUS, createSim } from '../src/sim/world.js';
 import { FLIGHT_DEFAULTS, forwardOf } from '../src/sim/flight.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
@@ -197,4 +197,15 @@ test('it is deterministic and draws from no stream', () => {
   assert.ok(a.cap.flight.position.equals(b.cap.flight.position));
   assert.ok(a.sim.enemies[0].flight.position.equals(b.sim.enemies[0].flight.position));
   assert.equal(a.sim.rng.int(0, 1e9), plain.rng.int(0, 1e9), 'the sim stream is where it would be without it');
+});
+
+test('once it has arrived it breaks the rocks it meets, as a boss does, within CAPITAL_GRIND', () => {
+  const sim = createSim({ seed: 3, environment: 'belt' });
+  sim.invincible = true;
+  const rock = sim.asteroids.find((a) => a.alive && a.hp !== Infinity && !a.satellite && a.radius < 20);
+  sim.warpCapital(rock.pos.clone(), ALONG); // the rock in its spine
+  run(sim, CAPITAL_ARRIVAL - 0.2, () => controls(sim));
+  assert.ok(rock.alive, 'untouched while it jumps in');
+  run(sim, 0.2 + CAPITAL_GRIND + DT, () => controls(sim));
+  assert.equal(rock.alive, false);
 });

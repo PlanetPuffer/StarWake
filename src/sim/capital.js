@@ -13,6 +13,7 @@ export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the pl
 export const CAPITAL_TURN = (1.5 * Math.PI) / 180;        // rad/s: a half-turn takes two minutes
 export const CAPITAL_ARRIVAL = 2.5;                          // seconds it takes to jump in
 export const CAPITAL_TURN_BACK = 500;                        // past the arena's edge less this, it turns for the centre
+export const CAPITAL_GRIND = 0.25; // seconds between its breaking the rocks it meets: it crawls a step's 0.1, and a sweep of its bulk costs
 
 const AVOID_SAMPLES = Object.freeze([0, 0.25, 0.5, 0.75, 1]); // where along a ship's path ahead it feels the hull
 
@@ -31,6 +32,7 @@ export function createCapital(id, plan, position, quaternion) {
     id, design: plan.design, side: plan.side, plan, hull, radius: hull.reach, alive: true,
     flight: { position: position.clone(), quaternion: quaternion.clone(), velocity: new Vector3() },
     arrival: CAPITAL_ARRIVAL,
+    grind: 0, // seconds to its next sweep for rocks (see CAPITAL_GRIND)
   };
 }
 
