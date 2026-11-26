@@ -230,6 +230,14 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Weather on every surface.** The air round you on a planet's surface
+  carries motes of its own: dust on a rocky world, falling snow on ice, sand
+  blown along the wind over the desert, embers rising off the lava, sea spray
+  low over the ocean and a light drizzle over the city. They drift with the
+  surface's wind and draw out into streaks as you pick up speed, longer at
+  boost. Purely a look: the hazards, and everything you fight, are as they
+  were. Low quality draws half as many, with shorter streaks. Space keeps its
+  dust as it was.
 - **A new boss: the Maelstrom.** From sector 5 a colossal ship of broken
   arcs, held round a captive black hole, can guard the gate. It holds its
   ground and turns slowly, turrets riding its arcs. Three containment clamps
