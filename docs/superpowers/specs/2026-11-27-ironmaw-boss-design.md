@@ -95,55 +95,71 @@ isn't the Ironmaw.
 ### The shockwave (`wave`) *(PR 1)*
 
 - **Data:** a role's `ROLE_STATS[role].wave = { max, speed, damage, shove, band, discharge }`: how far the shell
-  grows and how fast, the hurt (times the damage scale), the shove, how thick its shell is past the ship's radius,
-  and whether it discharges missiles. An emitter that pulses on a clock also carries `pulse = { every, tell }`:
-  seconds between pulses and the glow before each.
-- **The rule:** the world's `emitWave(ship, wave)` pushes a shell `{ center, r: 0, ...wave, hit: false }` onto
-  `sim.rings`; `stepRings` grows each at its own speed to its own max, hits the player once as the shell passes them
-  (hurt and shove outward), and, with `discharge`, sets off every missile (any side's) its shell passes: it goes off
-  harmlessly there (an `ordnanceHit` with no target), hurting nothing.
-- **Its clock:** `pulseClock(ai, pulse, may, dt)` in `ai.js` runs a pulse timer while it `may` pulse and holds a
-  tell's length off while it may not, so the glow comes only before a pulse that will come (the ringfort's sowing
-  rule). Its glow: `pulseGlow(ai, pulse)`.
-- **Its users:** the jelly and the ringfort's core keep their numbers (`JELLY_WAVE`, `FORT_WAVE`: 110 at 70, 12, 35,
-  band 3, no discharge), so their fights don't move; the Ironmaw's machines carry their own.
+  grows and how fast (units, units a second), the hurt (times the damage scale), the shove (added to the player's
+  velocity, outward), how thick its shell is past the player's radius, and whether it discharges missiles. An
+  emitter that pulses on a clock also carries `pulse = { every, tell }`: seconds between pulses and the glow before
+  each.
+- **The rule (the world's `emitWave(ship, wave)`, also `sim.emitWave`):** it pushes `{ ...wave, center, r: 0, hit:
+  false }` onto `sim.rings` (`center` a copy of the ship's position) and emits `shockRing { pos, max, speed }`.
+  `stepRings` grows each shell at its own `speed` to its own `max`; the first step its shell (`r` ± `band` past the
+  player's radius) reaches the player it shoves them `shove` outward and hurts them `damage` × the damage scale,
+  once. With `discharge`, every live `missile` ordnance (any owner) whose distance from the centre the shell swept
+  this step (± `band`) is killed where it is, harmlessly: an `ordnanceHit` with `targetId: null`. Other ordnance
+  (mines, flak, globs, eggs) passes.
+- **An act:** a role with a `wave` fires it with `act: 'pulse'` (`ACTS.pulse` emits its role's wave).
+- **Its clock (`ai.js`):** `pulseClock(ai, pulse, may, dt)` runs `ai.pulse` down while the emitter `may` pulse and
+  returns true as it fires (resetting to `every`); while it may not, it holds at no less than `tell`, so the glow
+  comes only before a pulse that will come. Start `ai.pulse` at `every`. `pulseGlow(ai, pulse)` is 0 to 1 over the
+  tell.
+- **Its users:** the jelly and the ringfort's core carry `JELLY_WAVE` (110 at 70, 12, 35, band 3, no discharge),
+  their old numbers, so their fights don't move; the Ironmaw's machines carry `PULSER_WAVE` (140 at 200, 9, 45,
+  band 3, discharge) and `pulse { every: 4.5, tell: 1 }`.
 
 ### The detaching part (`detach`) *(PR 1)*
 
-- **Data:** a mount `{ kind, ..., detach: true }`; the host's phase gives `launch` (seconds between launches) and
-  `machines` (the most of its detached parts that fly at once); the part's role gives `rebuild` (seconds until an empty
-  socket has a new one).
-- **The rule:** the world's `launchPart(host)` frees the oldest riding part on a detaching mount: `mount.free` becomes
-  true, so it is no longer pinned or anchored and flies by its own AI, leaving along its mount's normal at
-  `LAUNCH_SPEED`. A part freed or destroyed leaves its socket empty; `rebuild` seconds after a socket's part died it
-  gets a new one (a new part on the same mount). Freed parts are still the host's: they go when it goes, and they
-  don't count toward `MAX_ENEMIES` (they have a mount).
-- **Its AI hook:** a part's behaviour reads `ship.mount.free` to fly or ride.
+- **Data:** a boss mount `{ kind, pos, normal, detach: true }` in the host plan's `mounts`; the part's role gives
+  `rebuild` (seconds after it dies until its socket has a new one).
+- **The rule (the world's `launchPart(host)`, also `sim.launchPart`):** it frees the first part in `host.parts` that
+  is alive and riding a detaching mount: `mount.free` becomes true, so it is no longer pinned or anchored and flies
+  by its own AI, with its host's velocity plus `LAUNCH_SPEED` (40) along its mount's normal; it emits `scramble`
+  and returns the part (null with none riding). Each detaching mount is a socket (`host.sockets`, `{ part, ship,
+  down }`): it stays its part's while that part lives, riding or free; `rebuild` seconds after the part dies a new
+  part of the same plan rides the same mount (added to `host.parts`), while the host stands. Free parts are still
+  the host's: they die with it, and they don't count toward `MAX_ENEMIES` (they have a mount).
+- **Its AI hook:** a part's behaviour reads `ship.mount.free` to ride (`HOLD`) or fly; the host's behaviour decides
+  when to launch (`act: 'detach'`, which calls `launchPart`). The Ironmaw launches by its phase's `launch` and
+  `machines`.
 
-### The capacitor-charged weapon (`capacitor` banks and a `charge`) *(PR 1)*
+### The capacitor-charged weapon (`charge.js`) *(PR 1)*
 
-- **Data:** banks are parts of role `capacitor` on mounts with `order` (their place in the lighting sequence); the
-  weapon is the host's `charge` numbers `{ first, time, lock }` (the Ironmaw's `RAIL`), its cooldown its phase's
-  `rail`.
-- **The rule (`stepCharge(host, banks, spec, cooldown, dt)` in `ai.js`):** idle, its cooldown runs; then it charges.
-  The charge fills at `standing / total / time` a second, so with every bank standing it takes `time`, with half of
-  them twice that, and with none it never fills (and never starts). `lit(host, bank)`: the standing banks light in
-  their order, the k-th of n once the charge passes k/n. With the last lit it locks for `lock`, then fires (`act`).
-  A bank destroyed mid-charge takes its light with it: the charge already filled stays, so the remaining banks light
-  as far as it reaches.
-- **Reusable:** any host with banks and a `charge` gets a weapon whose tell is its banks; the act it fires is the
-  host's own.
+- **Data:** a spec `{ first, time, lock }` (the Ironmaw's `RAIL`): seconds before the first charge, the charge's
+  length with every bank standing, and the lock before the shot; a cooldown between shots (the Ironmaw's phase's
+  `rail`). Banks are parts (the Ironmaw's role `capacitor`) on mounts with `order`, their place in the lighting.
+- **The rule:** `createCharge(first)` → `{ mode: 'idle', timer: first, charge: 0, lock: 0 }`.
+  `stepCharge(state, standing, total, spec, cooldown, dt)` returns `'charge'` as a charge starts, `'lock'` as it
+  locks, `'fire'` as it fires, else null. Idle, `timer` runs down, held while `standing` is 0 (a host passes 0 to
+  hold it, as the Ironmaw does while it can't see the player in reach); then it charges, `charge` filling at
+  `standing / total / spec.time` a second, so all standing take `time`, half twice that, none never (it holds where
+  it is); full, it locks for `spec.lock`, then fires, back to idle with `timer = cooldown`. `litCount(state,
+  standing)` is how many of the standing banks are lit: all while locking, none idle, else `floor(charge ×
+  standing)`. A bank lost mid-charge drops out of the lighting; the charge already filled stays.
+- **Its view:** `bankLit(bank)` in `render/ships.js` lights the standing banks first in their `order`, up to
+  `litCount`.
+- **Reusable:** any host with a `charge` state and banks gets a weapon whose tell is its banks; the act it fires on
+  `'fire'` is the host's own.
 
 ### The rail shot (`fireRail`) *(PR 1)*
 
 - **Data:** `{ reach, width, damage }`.
-- **The rule (the world's `fireRail(ship, from, dir, spec)`):** a hitscan line from `from` along `dir` out to
-  `reach`, or the first rock, hulk, prop or body on it (`hitsTerrain`); it hurts the player within `width` of it
-  (past their radius) once, for `damage` times the damage scale, and shoves them along it. It emits a `beam` with
-  `heavy: true`, drawn thicker than a sniper's.
-- **Its aim (`railLock`):** as the charge locks, the aim is set on where the player will be `lock` seconds on, along
-  the turn they are flying (`curveAhead`, sharing `leadCurve`'s circle), so a player who holds their turn is hit and
-  one who changes it after the lock is clear. Its mount (a pivot) turns to that aim and holds it.
+- **The rule (the world's `fireRail(ship, from, dir, spec)`, also `sim.fireRail`):** a hitscan line from `from`
+  along `dir` (a unit vector) out to `reach`, or to the first rock, hulk, prop or body on it (`hitsTerrain`); it
+  hits the player within `width` past their hit radius (`radius × HIT_SCALE`), once: shoved `RAIL_SHOVE` (40) along
+  `dir`, then hurt `damage` × the damage scale (its source the ship). It emits `beam { from, to, owner: 'enemy',
+  heavy: true }`, drawn three times as wide as a sniper's.
+- **Its aim (`ai.js`):** `curveAhead(pos, vel, accel, t, out)` is where a target at `pos` flying `vel` and turning
+  with `accel` (the turn `readTurn` reads into `ai.turn`) will be `t` seconds on, along its circle (straight on
+  with no turn). The Ironmaw sets its aim there as the charge locks, so a player who holds their turn is hit and one
+  who changes it after the lock is clear; its mount (a pivot) turns to that aim and holds it.
 
 ### The saw ring (`saw`) *(PR 2)*
 
