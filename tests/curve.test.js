@@ -208,9 +208,11 @@ test("neither side's refit is worth more than the other's, each on its own weapo
   }
 });
 
-// Side gear (the sides design, §6): each side's two items fitted, flying for that side, hold every band against the
-// curve's own reference, the primary in place of the pulse blasters and the second item in place of the stock one in
-// its slot (the refractor of the standard shield, the mortar of the seeker); see curvekit's pilot and armedCost.
+// Side gear (the sides design, §6): each side's two items fitted, flying for that side against its rival's raiders (as
+// the pairings above: rogues send no raids yet), hold every band against the curve's own reference, the primary in
+// place of the pulse blasters and the second item in place of the stock one in its slot (the refractor of the
+// standard shield, the mortar of the seeker); see curvekit's pilot and armedCost. Their worth to each side (below) is
+// measured against the reference's rogues, as the refits' is.
 const GEAR_FITS = Object.freeze({
   compact: [['beamcarbine', {}], ['pulse', { shield: 'refractor' }], ['beamcarbine', { shield: 'refractor' }]],
   hegemony: [['massdriver', {}], ['pulse', { secondary: 'siegemortar' }], ['massdriver', { secondary: 'siegemortar' }]],
@@ -221,9 +223,11 @@ for (const [side, fits] of Object.entries(GEAR_FITS)) {
   for (const [primary, fit] of fits) {
     test(`the bands hold for the ${SIDES[side].short} with its gear fitted: ${fitName(primary, fit)}`, (t) => {
       const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
-      const of = sectors.map((s) => ({ s, stock: armedCost(s, stock), maxed: armedCost(s, maxed) }));
-      t.diagnostic(`${side} ${fitName(primary, fit)}: maxed dps (a ramped gun full) ${maxed.dps.toFixed(1)}, sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×`);
-      holdsBands(of, armedCost(12, gunned));
+      const raiders = SIDE_IDS.find((r) => r !== side);
+      const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, raiders), maxed: armedCost(s, maxed, raiders) }));
+      const g = armedCost(12, gunned, raiders);
+      t.diagnostic(`${side} ${fitName(primary, fit)}: maxed dps (a ramped gun full) ${maxed.dps.toFixed(1)}, sector 12 attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+      holdsBands(of, g);
     });
   }
 }

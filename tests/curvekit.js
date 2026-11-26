@@ -139,8 +139,10 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
  * - its extra damage, and a refractor's return (the bolts of the field as full as cost has it), as damage per second
  *   of the primary's kind, each scaled by how much more work its own kind has in that sector's waves (so a second
  *   weapon of another kind is worth what it kills).
+ * Its raiders fly for `raiders` (the reference's rogues unless given).
  */
-export function armedCost(s, player, waves = wavesOf(s, player.kind)) {
+export function armedCost(s, player, raiders = REFERENCE_RAIDERS) {
+  const waves = wavesOf(s, player.kind, raiders);
   const { hull, damage } = difficulty(s);
   let soak = 0, slots = 0, field = 0;
   for (const w of waves.waves) {
@@ -148,7 +150,7 @@ export function armedCost(s, player, waves = wavesOf(s, player.kind)) {
     slots += w.slots;
     field += w.soak * Math.min(w.slots, MAX_ENEMIES);
   }
-  const work = (kind) => wavesOf(s, kind).waves.reduce((n, w) => n + w.soak, 0);
+  const work = (kind) => wavesOf(s, kind, raiders).waves.reduce((n, w) => n + w.soak, 0);
   const inKind = (kind, dps) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind)));
   let gun = player.dps;
   if (player.ramp) {
@@ -164,9 +166,9 @@ export function armedCost(s, player, waves = wavesOf(s, player.kind)) {
 }
 
 const memo = new Map();
-/** sectorWaves and bossSoak for sector `s` against `kind`, each worked out once. */
+/** sectorWaves (its raiders flying for `raiders`) and bossSoak for sector `s` against `kind`, each worked out once. */
 const remember = (key, make) => (memo.has(key) ? memo.get(key) : memo.set(key, make()).get(key));
-export const wavesOf = (s, kind) => remember(`waves ${s} ${kind}`, () => sectorWaves(s, { kind }));
+export const wavesOf = (s, kind, raiders = REFERENCE_RAIDERS) => remember(`waves ${s} ${kind} ${raiders}`, () => sectorWaves(s, { kind, raiders }));
 export const bossOf = (s, kind) => remember(`boss ${s} ${kind}`, () => bossSoak(s, { kind }));
 export const STOCK = pilot(1);
 export const MAXED = pilot(5);  // the curve's reach: every level the Wayfarer had before the gun tracks
@@ -225,15 +227,17 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
 
 /**
  * How many Bloom ships stand beside one ship of a wave of planned `groups` on the field it keeps, on average: the
- * field (its slots, at most MAX_ENEMIES) less that ship, times the Bloom's share of the wave's soak against `kind` (a
- * ship stays on the field as long as it takes to kill, so a shoal's fins or a jelly's spores, gone in a hit, count
- * for little).
+ * field (its slots, at most MAX_ENEMIES) less that ship, times the Bloom's share of the wave's toughness (a ship
+ * stays on the field as long as it takes to kill, so a shoal's fins or a jelly's spores, gone in a hit, count for
+ * little). Its toughness untyped, its hull and shield as its side builds them: you are not all that kills it, so the
+ * share is not your weapon's.
  */
-function rivalsIn(groups, kind) {
+function rivalsIn(groups, raiders) {
   let bloom = 0, all = 0, slots = 0;
   for (const g of groups) {
     for (const [role, n, elite] of shipsOf(g)) {
-      const work = n * soak(role, elite ? ELITE_HULL : 1, kind);
+      const side = sideOf(role, raiders), { hull, shield } = side ? leanRole(side, ROLE_STATS[role]) : ROLE_STATS[role];
+      const work = n * (elite ? ELITE_HULL : 1) * (hull + shield);
       all += work;
       if (ROLE_STATS[role].creature) bloom += work;
     }
@@ -256,7 +260,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, raiders = REFERENCE_R
     for (let seed = 0; seed < SEEDS; seed++) {
       const plan = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...(shift ? { shift } : {}) });
       for (const groups of plan) {
-        const rivals = rivalsIn(groups, kind);
+        const rivals = rivalsIn(groups, raiders);
         let work = 0, room = 0;
         for (const g of groups) {
           const c = groupCost(g, kind, { raiders, rivals });
