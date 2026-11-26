@@ -29,7 +29,15 @@ const TONE = {
   shrub: 'plant', scrub: 'plant', moss: 'growth', fern: 'growth',
   'ruin wall': 'stone', 'ruin column': 'stone', 'tower stump': 'stone', 'tower block': 'stone',
   'reef head': 'low', 'cinder cone': 'low',
+  stalk: 'high', frond: 'high', polyp: 'low', blister: 'low', // an alien world's growths: green stalks and fronds, violet flesh
 };
+/**
+ * Per biome, how far its ruins' worked stone is overgrown: over GROWN_SHARE of it, in patches GROWN_PATCH across, the
+ * stone gives way to the ground's high colour by this share (an alien world's living ground creeps over its ruins).
+ */
+export const OVERGROWN = { alien: 0.85 };
+const GROWN_PATCH = 2.5;
+const GROWN_SHARE = 0.55;
 /** Kinds drawn in layers of stone: bands between the steep colour and the high one. */
 const LAYERED = new Set(['hoodoo', 'great arch', 'sandstone slab']);
 
@@ -193,15 +201,16 @@ const shapeOf = (p) => (p.shape === 'cone' ? (p.big ? coneShape : spikeShape) : 
 /**
  * One chunk's `props` as a single flat-shaded geometry with position, normal and colour (null for none), in the
  * surface's `colors` ({ low, high, steep }): each corner's colour shaded a little by where it is, and layered stone
- * banded by its height.
+ * banded by its height. `overgrown` (see OVERGROWN) patches its worked stone with the ground's high colour.
  */
-export function propsGeometry(props, colors) {
+export function propsGeometry(props, colors, { overgrown = 0 } = {}) {
   if (props.length === 0) return null;
   const plant = colors.low.clone().lerp(PLANT, 0.5), growth = colors.low.clone().lerp(GROWTH, 0.75);
   const tones = { low: colors.low, high: colors.high, steep: colors.steep, plant, growth, stone: colors.steep.clone().lerp(STONE, 0.45) };
   const c = new THREE.Color();
   const parts = props.flatMap((p) => {
-    const seed = hash(p.x, p.y, p.z) * 100, layered = LAYERED.has(p.kind), tone = tones[TONE[p.kind] ?? 'steep'];
+    const seed = hash(p.x, p.y, p.z) * 100, layered = LAYERED.has(p.kind), toneOf = TONE[p.kind] ?? 'steep', tone = tones[toneOf];
+    const grown = toneOf === 'stone' ? overgrown : 0;
     return shapeOf(p)(p, seed).map((g) => {
       const geo = g.index ? g.toNonIndexed() : g;
       if (geo.attributes.uv) geo.deleteAttribute('uv');
@@ -211,6 +220,7 @@ export function propsGeometry(props, colors) {
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
         c.copy(tone);
         if (layered) c.lerp(colors.high, 0.6 * hash(Math.floor((y - p.y) / BAND), seed, 0.5));
+        if (grown && hash(Math.floor(x / GROWN_PATCH), Math.floor(y / GROWN_PATCH), Math.floor(z / GROWN_PATCH) + seed) < GROWN_SHARE) c.lerp(colors.high, grown);
         c.multiplyScalar(1 + SHADE * (hash(x, y, z) * 2 - 1));
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
       }

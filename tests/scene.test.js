@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   planSector, nextEnvironment, seedFor, ENVIRONMENTS, RECIPES, NEBULA_COLORS, STAR_HEAT_RANGE, RING_OUTER,
-  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, ARENA_RADIUS, CITY_FROM, nextBiome,
+  FIELD_RADIUS, CLEAR_RADIUS, ROCK_EXTENT, MIN_R, ATMOSPHERE_SHELL, ARENA_RADIUS, CITY_FROM, ALIEN_FROM, nextBiome,
 } from '../src/gen/scene.js';
 import { SLAB_HALF, planField } from '../src/gen/field.js';
 import { createRng } from '../src/core/rng.js';
@@ -235,11 +235,11 @@ test('the descent planet changes nothing else in the sector, and a sector withou
   }
 });
 
-test('planets in space come in six types, the five wild surfaces and gas giants: a city is only ever a descent planet', () => {
+test('planets in space come in six types, the five wild surfaces and gas giants: a city or alien world is only ever a descent planet', () => {
   const types = new Set();
   for (let seed = 1; seed <= 200; seed++) for (const p of planSector(seed, 'belt').planets) types.add(p.type);
   assert.deepEqual([...types].sort(), ['desert', 'gas', 'ice', 'lava', 'ocean', 'rocky']);
-  assert.deepEqual(WILDS, BIOMES.filter((b) => b !== 'city'));
+  assert.deepEqual(WILDS, BIOMES.filter((b) => b !== 'city' && b !== 'alien'));
 });
 
 test('debug L steps through the biomes in turn, past the city before CITY_FROM, as no sector plans one there', () => {
@@ -250,8 +250,9 @@ test('debug L steps through the biomes in turn, past the city before CITY_FROM, 
   };
   assert.deepEqual(tour(CITY_FROM), BIOMES, 'from CITY_FROM, every biome');
   assert.deepEqual(tour(CITY_FROM - 1), [...BIOMES.filter((b) => b !== 'city'), BIOMES[0]], 'before it, round again without the city');
-  assert.equal(nextBiome('ocean', 1), 'rocky');
-  assert.equal(nextBiome('city', CITY_FROM), BIOMES[0]);
+  assert.equal(nextBiome('ocean', 1), 'alien');
+  assert.equal(nextBiome('alien', 1), 'rocky');
+  assert.equal(nextBiome('city', CITY_FROM), 'alien');
 });
 
 test('a city is a descent planet from sector CITY_FROM only, about one in six, and the draw changes nothing else', () => {
@@ -260,7 +261,7 @@ test('a city is a descent planet from sector CITY_FROM only, about one in six, a
   for (let seed = 1; seed <= 200; seed++) {
     const before = planSector(seed, null, { descent: true, sector: CITY_FROM - 1 });
     const at = planSector(seed, null, { descent: true, sector: CITY_FROM });
-    assert.deepEqual(planSector(seed, null, { descent: true }), before, `seed ${seed}: no sector is not sector 4`);
+    assert.deepEqual(planSector(seed, null, { descent: true }), planSector(seed, null, { descent: true, sector: ALIEN_FROM - 1 }), `seed ${seed}: no sector is not sector ${ALIEN_FROM - 1}`);
     assert.ok(before.planets.every((p) => p.type !== 'city'), `seed ${seed}: a city before sector ${CITY_FROM}`);
     at.planets.forEach((p, i) => {
       if (i !== at.descent) return assert.deepEqual(p, before.planets[i], `seed ${seed}: planet ${i} changed`);

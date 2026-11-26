@@ -2,11 +2,11 @@
 // weaknesses, places and parts are read from the game's own tables. Only the UI reads these (the dock, and the HUD for a
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
 import { createRng } from '../core/rng.js';
-import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { ALIEN_FROM, ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
 import { planShip } from '../gen/shipplan.js';
-import { GUARD_FROM, LAYOUTS, STRUCTURES } from '../gen/sites.js';
+import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, STRUCTURES } from '../gen/sites.js';
 import { ROLE_STATS, SHOAL_SIZE } from './ai.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
@@ -153,6 +153,14 @@ const ENTRIES = {
     name: 'Hive', description: 'A creature nest on the ground that sends spores at you while you are within reach.',
     tip: 'Kinetic weapons tear it. Thin out its spores or keep moving.',
   },
+  spitter: {
+    name: 'Rooted spitter', description: 'A creature rooted in the ground of an alien world where a flak gun would stand. Its head turns to follow you and spits up at you as a flak gun fires.',
+    tip: 'Kinetic weapons tear it. Do not linger above it.',
+  },
+  eggsac: {
+    name: 'Hatching sac', description: 'A clutch of swollen egg sacs on an alien world, standing where a hive would. It sends spores at you while you are within reach.',
+    tip: 'Kinetic weapons tear it. Its crown swells before each spore: thin them out or keep moving.',
+  },
   tank: {
     name: 'Fuel tank', description: 'Stands in a row with others. It goes up when shot, and its blast sets off the next.',
     tip: 'Hit one end of a row and let the chain do the rest, from a distance: the blast hurts you too.',
@@ -258,9 +266,16 @@ const planetSectors = (test) => sectorsWhere((s) => s >= PLANET_FROM && test(s))
 
 /**
  * Where a ground role or structure stands: as a surface's target (targetKinds; where creatures live, if only there),
- * on guard at the sites (GUARD_FROM), and in the sites' layouts.
+ * on guard at the sites (GUARD_FROM), and in the sites' layouts; a biome's own creature (GROUND_CREATURES) where the role
+ * it stands for would, on that biome.
  */
 function groundPlaces(id) {
+  // A biome's own creature stands wherever the role it replaces would, on that biome's ground (an alien world's).
+  const replaces = Object.values(GROUND_CREATURES).flatMap((swaps) => Object.keys(swaps).filter((role) => swaps[role] === id));
+  if (replaces.length) {
+    const [role] = replaces;
+    return { from: Math.max(groundPlaces(role).from, ALIEN_FROM), places: [`Alien worlds, standing wherever a ${ENTRIES[role].name.toLowerCase()} would`] };
+  }
   const list = [];
   const target = planetSectors((s) => targetKinds(s, true).includes(id));
   if (target.length) {
@@ -289,10 +304,15 @@ function foundOf(id, section) {
   if (section === 'Ground') return groundPlaces(id);
   if (id === 'spore') {
     const parents = Object.keys(ROLE_STATS).filter((role) => ROLE_STATS[role].brood === id);
-    const senders = Object.keys(ROLE_STATS).filter((role) => ROLE_STATS[role].sends === id);
+    // The senders met from one sector share a place ("Sent by hives and hatching sacs"), so no sector is named twice.
+    const bySector = new Map();
+    for (const role of Object.keys(ROLE_STATS).filter((r) => ROLE_STATS[r].sends === id)) {
+      const from = foundOf(role, 'Ground').from;
+      bySector.set(from, [...(bySector.get(from) ?? []), `${ENTRIES[role].name.toLowerCase()}s`]);
+    }
     return placesFrom([
       ...parents.map((role) => ({ from: foundOf(role, 'Creatures').from, text: `Burst from a dying ${ENTRIES[role].name.toLowerCase()}` })),
-      ...senders.map((role) => ({ from: foundOf(role, 'Ground').from, text: `Sent by ${ENTRIES[role].name.toLowerCase()}s` })),
+      ...[...bySector].map(([from, names]) => ({ from, text: `Sent by ${names.join(' and ')}` })),
     ]);
   }
   const firstIn = (env) => sectorsWhere((s) => roleMix(s, env).some(([role]) => role === id))[0];

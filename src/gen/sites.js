@@ -35,6 +35,15 @@ const MAX_GUARDS = 3;          // a site stands at most this many guards
 
 /** The sector each ground defense first stands guard at sites from. */
 export const GUARD_FROM = Object.freeze({ battery: 3, flak: 4, radar: 4, mortar: 5, beamtower: 6, pointdef: 7 });
+/**
+ * The creatures that stand on a biome's ground in a role's place, as targets and as guards, with that role's numbers
+ * and behaviour: on an alien world a rooted spitter where a flak gun would stand, a hatching sac where a hive would.
+ */
+export const GROUND_CREATURES = Object.freeze({ alien: Object.freeze({ flak: 'spitter', hive: 'eggsac' }) });
+/** The role that stands on `biome`'s ground for `role`: its creature there (see GROUND_CREATURES), else itself. */
+export const groundRole = (biome, role) => GROUND_CREATURES[biome]?.[role] ?? role;
+/** Whether `biome`'s ground is alive: its defences are creatures, so its sites are nests and it has creatures whatever its field. */
+export const livingGround = (biome) => Object.hasOwn(GROUND_CREATURES, biome);
 const SPACING = 4;             // pieces keep at least this between their footprints
 const TRIES = 40;              // tries to stand each piece before going without it
 const COARSE = [2, 16];        // a candidate's ground is sampled on this many rings of this many points…
@@ -89,16 +98,19 @@ export function planSites(terrain, seed, { roles, sector, start }) {
     const across = approach + Math.PI / 2;
     dealt[i].forEach((role, k) => {
       const off = (k - (dealt[i].length - 1) / 2) * TARGET_GAP;
-      site.targets.push({ role, x: spot.x + Math.cos(across) * off, z: spot.z + Math.sin(across) * off });
+      site.targets.push({ role: groundRole(biome, role), x: spot.x + Math.cos(across) * off, z: spot.z + Math.sin(across) * off });
     });
-    layOut(site, r, sector, createRng(seed).fork(`guards ${i}`));
+    layOut(site, r, sector, createRng(seed).fork(`guards ${i}`), biome);
     return site;
   });
 }
 
-/** What kind a site is, by its targets: a nest round a hive, a mining camp round generators on rock, sand or lava. */
+/**
+ * What kind a site is, by its targets and its ground: a nest round a hive, and every site of an alien world (its ground
+ * grows nests, not outposts); a mining camp round generators on rock, sand or lava.
+ */
 function siteKind(roles, biome) {
-  if (roles.includes('hive')) return 'nest';
+  if (livingGround(biome) || roles.includes('hive')) return 'nest';
   if (['rocky', 'desert', 'lava'].includes(biome) && roles.every((role) => role === 'generator')) return 'camp';
   return 'outpost';
 }
@@ -181,7 +193,7 @@ function lowestWay(terrain, x, z) {
  * Stand `site`'s walls, pieces and optional guards, out of its approach and clear of each other: its flak by the
  * sector, then up to one other unlocked defense (two from sector 6), drawn from `g` so the rest stand as without them.
  */
-function layOut(site, r, sector, g) {
+function layOut(site, r, sector, g, biome) {
   const layout = LAYOUTS[site.kind], placed = [];
   const fits = (x, z, radius) => {
     const d = Math.hypot(x - site.x, z - site.z);
@@ -192,7 +204,7 @@ function layOut(site, r, sector, g) {
   };
   const stand = (kind, x, z, yaw, radius) => {
     placed.push({ x, z, radius });
-    if (Object.hasOwn(GUARD_FROM, kind)) site.guards.push({ role: kind, x, z });
+    if (Object.hasOwn(GUARD_FROM, kind)) site.guards.push({ role: groundRole(biome, kind), x, z });
     else site.pieces.push({ kind, x, z, yaw });
   };
   if (layout.walls) {

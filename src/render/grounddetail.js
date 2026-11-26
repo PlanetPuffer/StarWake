@@ -1,6 +1,7 @@
 // The ground's detail, drawn per pixel over its per-vertex biome colours: grain, colour patches, rock strata on
 // steep faces, sand ripples across the wind, snow on high level ground, a wet shore with shallows and foam at the sea,
-// glowing cracks near lava, a city's streets, and an overgrowth region's green (moss on the level, vines up the faces).
+// glowing cracks near lava (and an alien world's veins, glowing all over its ground), a city's streets, and an
+// overgrowth region's green (moss on the level, vines up the faces).
 // One shader for every biome: a biome's look is its uniforms, and a part with no strength draws nothing.
 import * as THREE from 'three';
 import { AVENUE, CITY_BLOCK } from '../gen/city.js';
@@ -12,7 +13,8 @@ import { GROWTH } from '../gen/overlays.js';
  * the ground's colour, how far), and the parts its ground has, each null where it has none: strata (band spacing,
  * contrast) on steep faces, ripples (spacing, strength) on level ground, snow (its line above the mean ground,
  * strength), shore (band over the liquid, darkening), sea (the seabed's colour just under the water and deep under
- * it, that depth, the foam's strength at the waterline), crust (crack scale, width, glow), streets (the block they
+ * it, that depth, the foam's strength at the waterline), crust (crack scale, width, glow, its light's colour, how far over
+ * the liquid it lasts (null: everywhere), how much it pulses), streets (the block they
  * run round and their width: asphalt centred on every multiple of the block, a dashed line down the middle), growth
  * (the green an overgrowth region turns the ground and the props on it, and how far).
  */
@@ -34,7 +36,7 @@ export const GROUND_DETAIL = Object.freeze({
   },
   lava: {
     grain: 0.3, patch: { scale: 120, shade: [0.8, 0.75, 0.75], strength: 0.8 },
-    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.06, glow: 1.1 }, streets: null,
+    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.06, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 }, streets: null,
     growth: null,
   },
   ocean: {
@@ -48,7 +50,16 @@ export const GROUND_DETAIL = Object.freeze({
     strata: null, ripples: null, snow: null, shore: null, sea: null, crust: null, streets: { block: CITY_BLOCK, width: AVENUE },
     growth: null,
   },
+  // Living ground: soft folds on its faces, and glowing aqua veins through all of it, the growths on it among them.
+  alien: {
+    grain: 0.2, patch: { scale: 130, shade: [1.12, 0.85, 1.1], strength: 0.8 },
+    strata: { spacing: 9, contrast: 0.18 }, ripples: null, snow: null, shore: null, sea: null,
+    crust: { scale: 34, width: 0.035, glow: 1.3, color: [0.22, 1, 0.82], reach: null, pulse: 0.35 }, streets: null,
+    growth: null,
+  },
 });
+
+const CRUST_EVERYWHERE = 1e6; // a crack light with no reach fades out this far over the liquid's level (or 0): never
 
 /** How many plots the streets shader reads: the most districts a city has, two pads each (dome and generator), and its landmark. */
 export const PLOTS = 2 * MAX_DISTRICTS + 1;
@@ -76,6 +87,9 @@ export function detailUniforms(terrain, landmark) {
     uSnow: { value: new THREE.Vector2(terrain.mean + (snow?.above ?? 0), snow?.strength ?? 0) },
     uShore: { value: new THREE.Vector3(plan.liquid?.level ?? 0, shore ? shore.band : 1, shore ? shore.darken : 0) },
     uCrust: { value: new THREE.Vector4(crust?.scale ?? 1, crust?.width ?? 0, crust?.glow ?? 0, plan.liquid?.level ?? 0) },
+    // The cracks' light: its colour, and how far over the liquid it fades out by (a reach of null lasts everywhere).
+    uCrustLight: { value: new THREE.Vector4(...(crust?.color ?? [0, 0, 0]), crust ? crust.reach ?? CRUST_EVERYWHERE : 0) },
+    uCrustPulse: { value: crust?.pulse ?? 0 },
     uSea: { value: new THREE.Vector4(plan.liquid?.level ?? 0, sea ? sea.depth : 1, sea ? sea.foam : 0, 0) },
     uStreet: { value: new THREE.Vector3(streets?.block ?? 1, streets?.width ?? 0, streets ? 1 : 0) },
     uPlots: { value: Array.from({ length: PLOTS }, (_, k) => new THREE.Vector3(...(plots[k] ?? [0, 0, 0]))) },
@@ -112,6 +126,8 @@ uniform vec4 uRipple;
 uniform vec2 uSnow;
 uniform vec3 uShore;
 uniform vec4 uCrust;
+uniform vec4 uCrustLight;
+uniform float uCrustPulse;
 uniform vec4 uSea;
 uniform vec3 uSeaShallow;
 uniform vec3 uSeaDeep;
@@ -193,7 +209,9 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     float width = max(uCrust.y, footprint / uCrust.x);
     float crack = (1.0 - smoothstep(0.0, width, abs(dnoise(p / uCrust.x) - 0.5))) * uCrust.y / width;
     col = mix(col, col * 0.4, crack);
-    crackGlow = vec3(1.0, 0.42, 0.12) * uCrust.z * crack * (1.0 - smoothstep(uCrust.w, uCrust.w + 40.0, p.y));
+    // Lit near the liquid out to its reach, and breathing in slow waves through the ground where it pulses.
+    float breath = 1.0 + uCrustPulse * sin(uTime * 1.7 + dnoise(p * 0.02) * 6.2832);
+    crackGlow = uCrustLight.rgb * uCrust.z * crack * breath * (1.0 - smoothstep(uCrust.w, uCrust.w + uCrustLight.w, p.y));
   }
   if (uStreet.z > 0.0) {
     // Asphalt within half an avenue of every block line, its edges softened to the pixel, and a dashed centre line.
@@ -236,7 +254,7 @@ function patch(source, anchor, text) {
 /**
  * `material` (a MeshLambertMaterial) with the ground's detail for `terrain` (and its `landmark`, see detailUniforms),
  * after any patch it already has (the radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples)
- * off at 'low' by uniform, with no recompile, and `setTime` moves the foam.
+ * off at 'low' by uniform, with no recompile, and `setTime` moves the foam and the veins' pulse.
  */
 export function groundDetail(material, terrain, landmark) {
   const uniforms = detailUniforms(terrain, landmark);

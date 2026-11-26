@@ -25,7 +25,7 @@ test('radius stays inside the role range', () => {
     carrier: [61, 70], turret: [2.4, 2.8], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [5.1, 5.8],
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
     leviathan: [13.5, 15], coil: [4, 9], node: [2.7, 3.3],
-    generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
+    generator: [11, 14], flak: [7, 8.5], hive: [13, 16], spitter: [7, 8.5], eggsac: [13, 16],
     battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
     relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], barbshell: [3.2, 4], ringfort: [55, 65], ring: [36, 65], pylon: [4, 5],
     ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], freighter: [9.5, 10.5],

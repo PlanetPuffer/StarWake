@@ -5,9 +5,12 @@ import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
 import { overlaid, planOverlay } from './overlays.js';
 
-export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city'];
-/** The wild biomes: every one but the city, whose ground is built on (see city.js) and which is only ever a descent planet. */
-export const WILDS = BIOMES.filter((b) => b !== 'city');
+export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien'];
+/**
+ * The wild biomes: every one but the city, whose ground is built on (see city.js), and the alien world, the Bloom's
+ * (see the creature expansion's §6). Those two are only ever a descent planet, each drawn from a fork of its own.
+ */
+export const WILDS = BIOMES.filter((b) => b !== 'city' && b !== 'alien');
 
 /** The arena: a square `half` from the centre each way, a ceiling this far above the mean ground, the fog's range. */
 export const SURFACE = Object.freeze({ half: 2000, ceiling: 900, fog: [450, 1600] });
@@ -50,6 +53,13 @@ const BIOME = {
     mean: 30,
     ground: [[0x8a8a86, 0xa8a49a, 0x5a5a58], [0x7e8288, 0x9ea4aa, 0x50545a]],
     skies: [[0x4a6a90, 0xc0c4c4], [0x5a6680, 0xd0c8b8]],
+    liquid: null,
+  },
+  // Living ground: violet flesh on the lows, deep green growth on the swells, the steep faces a darker bruise.
+  alien: {
+    mean: 64, low: 8, high: 177,
+    ground: [[0x4a2a5e, 0x2e5a3a, 0x281a34], [0x3a2450, 0x355e2c, 0x1e1428], [0x52305a, 0x24503e, 0x2a1830]],
+    skies: [[0x1e2a48, 0x7a6a8c], [0x24203e, 0x6a7a80], [0x1a2a3a, 0x8a7090]],
     liquid: null,
   },
 };
@@ -133,6 +143,11 @@ export function createTerrain(plan, pads = []) {
     },
     city(x, z) { // broad plains of gentle relief, built on
       return 30 + 18 * f(n1, x, z, 900, 3) + 6 * f(n2, x, z, 250, 2);
+    },
+    alien(x, z) { // living ground: broad swells, folded on the high ground into soft ridges like grown tissue
+      const swell = smooth(-0.4, 0.6, f(n1, x, z, 700, 4));
+      const fold = 1 - Math.abs(f(n2, x, z, 260, 4));
+      return 20 + 70 * swell + 75 * fold * fold * fold * swell + 12 * f(n2, x + 4000, z, 90, 2);
     },
   };
 

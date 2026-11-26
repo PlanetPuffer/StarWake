@@ -8,7 +8,7 @@ import { PAD_RADIUS, PAD_RIM } from './sites.js';
 import { SURFACE } from './terrain.js';
 
 /** Each biome's landmark. */
-export const LANDMARKS = Object.freeze({ rocky: 'wreck', ice: 'ribcage', desert: 'obelisks', lava: 'rig', ocean: 'platform', city: 'arcology' });
+export const LANDMARKS = Object.freeze({ rocky: 'wreck', ice: 'ribcage', desert: 'obelisks', lava: 'rig', ocean: 'platform', city: 'arcology', alien: 'swallowed' });
 const WET = new Set(['rig', 'platform']); // these stand over the liquid, the rest on dry ground
 const RING = [800, 1500];  // it stands this far from the start…
 const START_GAP = 500;     // …every sphere this clear of the start…
@@ -67,6 +67,8 @@ function assemble(kind, terrain, x, z, yaw, r) {
     P,
     floor: (u, v) => { const [px, , pz] = P(u, 0, v); return terrain.heightAt(px, pz); },
     ground: terrain.surfaceAt(x, z),
+    terrainAt: (px, pz) => terrain.heightAt(px, pz), // the floor under a world point
+    across: [-s, c], // the horizontal way across its yaw, [x, z]
     leg: (u, v) => { const [px, , pz] = P(u, 0, v); return { x: px, z: pz }; },
     // Whether a piece lying from a to b, `radius` round, rests on the ground all along: never more than its radius of
     // air under it (else it bridges a hollow, a canyon or a trough, as if it floated).
@@ -174,6 +176,34 @@ const BUILD = {
       }
     }
     return { wreck: { seed: r.int(0, 0x7fffffff), pieces }, legs };
+  },
+
+  /**
+   * A crashed capital ship the living ground is swallowing (an alien world's): the wreck as any crashed one, a mound
+   * of flesh closing over its buried bow, and tendrils of growth arching over its hull from the ground either side.
+   */
+  swallowed(r, frame) {
+    const { wreck, legs } = BUILD.wreck(r, frame);
+    const [bow] = wreck.pieces, { radius, centers } = bow;
+    const [bx, by, bz] = centers[0], mound = radius * r.range(1.25, 1.5);
+    const orbs = [{ c: [bx, frame.terrainAt(bx, bz) - mound * 0.55, bz], r: mound, trim: 0 }];
+    const side = frame.across, bars = [];
+    const count = r.int(4, 6);
+    for (let k = 0; k < count; k++) {
+      // Over a centre along the hull still clear of the ground, out to either side past its hull, and down into the ground.
+      const c = centers[Math.min(centers.length - 1, 1 + Math.floor(((k + r.next()) / count) * (centers.length - 1)))];
+      const out = radius * r.range(1.15, 1.35), thick = r.range(3, 5);
+      const arc = steps(0, Math.PI, 8).map((a) => {
+        const x = c[0] + side[0] * Math.cos(a) * out, z = c[2] + side[1] * Math.cos(a) * out;
+        return [x, Math.max(c[1] + Math.sin(a) * out, frame.terrainAt(x, z)), z];
+      });
+      for (const end of [arc[0], arc[arc.length - 1]]) {
+        end[1] = frame.terrainAt(end[0], end[2]) - SINK;
+        legs.push({ x: end[0], z: end[2] });
+      }
+      bars.push(...path(arc, thick, thick * 0.7, 1));
+    }
+    return { wreck, bars, orbs, legs };
   },
 
   /** A giant creature's ribcage: a spine arched along the ground, paired ribs curving down from it, its skull. */

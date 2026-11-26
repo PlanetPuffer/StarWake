@@ -1,5 +1,5 @@
 // A surface's weather on screen: motes in the air round the camera, one kind per biome (dust, snow, blown sand,
-// embers, sea spray, drizzle), drifting down the surface's wind and drawn as streaks along their motion as the camera
+// embers, sea spray, drizzle, spores), drifting down the surface's wind and drawn as streaks along their motion as the camera
 // sees it, so they sell speed. A look only: the sim never sees it, and it draws from a stream of its own seed.
 // It is the space dust's machinery (camera.js): one Points draw of motes scattered once in a box and wrapped round
 // the camera by the vertex shader, so a frame only moves uniforms.
@@ -37,6 +37,11 @@ export const WEATHER = Object.freeze({
   city: Object.freeze({
     mote: 'drizzle', count: 1400, box: 160, size: 0.05, color: [0.82, 0.86, 0.92], opacity: 0.7, blend: 'normal',
     wind: 3, fall: 45, sway: 0, ceiling: null,
+  }),
+  // An alien world's spores: soft glowing specks rising slowly off the living ground, wandering wide as they drift.
+  alien: Object.freeze({
+    mote: 'spores', count: 900, box: 170, size: 0.2, color: [0.55, 1, 0.8], opacity: 0.85, blend: 'add',
+    wind: 2.5, fall: -0.8, sway: 2.2, ceiling: 320,
   }),
 });
 

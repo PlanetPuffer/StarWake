@@ -80,11 +80,11 @@ test("a rig or platform stands over the liquid, every other kind on dry ground",
   }
 });
 
-test('a wreck is a hulk for the hulk renderer; no other kind has one', () => {
+test('a wreck (crashed or swallowed) is a hulk for the hulk renderer; no other kind has one', () => {
   for (const biome of BIOMES) {
     const { terrain, sites } = surface(biome, 2);
     const l = planLandmark(terrain, 2, { start: START, sites });
-    if (l.kind !== 'wreck') { assert.equal(l.wreck, null); continue; }
+    if (l.kind !== 'wreck' && l.kind !== 'swallowed') { assert.equal(l.wreck, null); continue; }
     assert.ok(Number.isInteger(l.wreck.seed) && l.wreck.pieces.length >= 1);
     for (const p of l.wreck.pieces) assert.ok(p.centers.length >= 2 && p.radius > 0 && Math.abs(Math.hypot(...p.axis) - 1) < 1e-9);
   }

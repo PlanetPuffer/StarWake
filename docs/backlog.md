@@ -549,3 +549,18 @@ it), and add new deferred findings here in the PR that defers them.
   toward the target, the shell leaves slower than the ship and looks to fall back.
 - The harness leaves out the refractor's regen delay (3.5 s): its share of the effective hull is taken as up in
   that proportion. Model the shield's downtime if the refractor's numbers move.
+
+## Creature expansion: the alien world
+
+- The ground detail's crack `breath` costs one extra `dnoise` a pixel on lava too, where `uCrustPulse` is 0. It is
+  small (8 hashes); gate it on `uCrustPulse > 0.0` if a lava surface ever measures slow.
+- The Encounters show stages every ground role, the spitter and the sac included, on ice ground (`GROUND = 'ice'` in
+  sim/show.js). Stage a creature on alien ground if the look matters there.
+- The "Alien worlds" wording in encounterfacts.js's places for a replacement creature names the alien world by hand.
+  A second biome with ground creatures (GROUND_CREATURES) needs a name per biome there.
+- Owner to look at the alien world on the bench build and check its frame rate. Steps:
+  1. Launch a run and press `L` to drop to the sector's planet surface.
+  2. Press `L` again until the banner reads "ALIEN SURFACE". The cycle goes rocky → ice → desert → lava → ocean → (city, from sector 5) → alien, so it takes at most six more presses (seven from sector 5).
+  3. Press `P` for the frame probe under the FPS. Compare it with a rocky surface (the next `L`) at the default quality (High).
+
+  The browser check in the PR could not be done because the Browser pane was hidden.

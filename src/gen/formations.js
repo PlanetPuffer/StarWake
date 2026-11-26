@@ -11,6 +11,7 @@ export const FORMATIONS = Object.freeze({
   desert: ['hoodoo group', 'leaning slabs'],
   lava: ['basalt cluster', 'cinder cones'],
   ocean: ['sea-stack line', 'coastal rocks'],
+  alien: ['stalk grove', 'polyp bed'], // towering growths in place of rock spires
 });
 
 export const FORMATION_REACH = 120; // every piece's base is within this of its anchor's…
@@ -350,6 +351,18 @@ export function buildFormation(group, at, rng, ground) {
       if (!a) return [];
       return done(a, ring(rng, a, rng.int(2, 4), 2, sat, (s) =>
         column('rock stack', s.x, s.z, rng.range(7, 11), under(rng, a, 30, 40), { taper: 0.7, tilt: toward(s, a, rng.range(0.03, 0.1)) })));
+    }
+    case 'stalk grove': { // one towering stalk, swaying off true, and lower stalks leaning out from it as they grew
+      const a = anchorOf(column('stalk', at.x, at.z, rng.range(8, 12), rng.range(120, 180), { taper: 0.3, sides: 9, tilt: randomTilt(rng, 0.03, 0.1), minUp: 0.7 }));
+      if (!a) return [];
+      return done(a, ring(rng, a, rng.int(3, 5), 2, sat, (s) =>
+        column('stalk', s.x, s.z, rng.range(4, 7), under(rng, a, 45, 95), { taper: 0.3, sides: 9, tilt: toward(a, s, rng.range(0.1, 0.22)), minUp: 0.7 })));
+    }
+    case 'polyp bed': { // a tall open-mouthed polyp, and lower ones crowding round its foot
+      const polyp = (x, z, size, height) => ({ kind: 'polyp', shape: 'cone', x, z, size, height, yaw: rng.range(0, Math.PI * 2), wet: false, minUp: 0.75 });
+      const a = anchorOf(polyp(at.x, at.z, rng.range(16, 22), rng.range(60, 85)));
+      if (!a) return [];
+      return done(a, ring(rng, a, rng.int(2, 4), 2, sat, (s) => polyp(s.x, s.z, rng.range(9, 13), under(rng, a, 30, 50))));
     }
     default: throw new Error(`no formation ${group}`);
   }

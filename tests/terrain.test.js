@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { BIOMES, SURFACE, planSurface, createTerrain } from '../src/gen/terrain.js';
 
 // Each band holds its biome's noise with an overlay on it: a crater's floor some 60 under its lowest, a rim 20 over its highest.
-const BANDS = { rocky: [-170, 450], ice: [-150, 120], desert: [-60, 240], lava: [-110, 140], ocean: [-300, 200], city: [0, 80] };
+const BANDS = { rocky: [-170, 450], ice: [-150, 120], desert: [-60, 240], lava: [-110, 140], ocean: [-300, 200], city: [0, 80], alien: [-20, 200] };
 
 /** Points over the square and a little past its edge, on a coarse grid. */
 function* grid(step = 160, reach = SURFACE.half * 1.2) {

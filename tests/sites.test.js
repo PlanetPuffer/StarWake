@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { Vector3 } from 'three';
-import { GUARD_FROM, PAD_RADIUS, STRUCTURES, planSites, structureSpheres } from '../src/gen/sites.js';
+import { GUARD_FROM, PAD_RADIUS, STRUCTURES, groundRole, planSites, structureSpheres } from '../src/gen/sites.js';
 import { COMBO_WINDOW } from '../src/sim/world.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { DT, controls, flatDist, high, inRun, settle, shoot, topOf } from './simkit.js';
@@ -29,7 +29,7 @@ test('two sites hold up to four targets and three hold more, every role once, on
     const sites = planSites(raw(biome, seed), seed, { roles: ROLES[n], sector: 6, start: { x: 0, z: 0 } });
     const where = `${biome} seed ${seed}, ${n} targets`;
     assert.equal(sites.length, n <= 4 ? 2 : 3, where);
-    assert.deepEqual(sites.flatMap((s) => s.targets.map((t) => t.role)).sort(), [...ROLES[n]].sort(), where);
+    assert.deepEqual(sites.flatMap((s) => s.targets.map((t) => t.role)).sort(), ROLES[n].map((r) => groundRole(biome, r)).sort(), where); // a biome's creatures in their roles' places
     for (const s of sites) assert.ok(s.targets.length >= 1 && s.targets.length <= 3, where);
   }
 });
@@ -87,11 +87,11 @@ test('the targets are open: nothing within 40 of one, and nothing in the approac
   }
 });
 
-test('a site is a nest round hives, a camp round generators on rock, sand or lava, else an outpost', () => {
+test('a site is a nest round hives (every site of an alien world), a camp round generators on rock, sand or lava, else an outpost', () => {
   for (const biome of BIOMES) {
     for (const s of planSites(raw(biome, 2), 2, { roles: ROLES[5], sector: 6, start: { x: 0, z: 0 } })) {
       const roles = s.targets.map((t) => t.role);
-      const kind = roles.includes('hive') ? 'nest' : ['rocky', 'desert', 'lava'].includes(biome) && roles.every((r) => r === 'generator') ? 'camp' : 'outpost';
+      const kind = biome === 'alien' || roles.includes('hive') ? 'nest' : ['rocky', 'desert', 'lava'].includes(biome) && roles.every((r) => r === 'generator') ? 'camp' : 'outpost';
       assert.equal(s.kind, kind, `${biome}: ${roles}`);
       const kinds = new Set(s.pieces.map((p) => p.kind));
       if (s.kind === 'nest') assert.ok(kinds.has('spire') && kinds.has('pod') && !kinds.has('wall'));

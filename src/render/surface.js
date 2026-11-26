@@ -6,7 +6,7 @@ import { SURFACE, smooth } from '../gen/terrain.js';
 import { cloudTexture } from './textures.js';
 import { groundDetail } from './grounddetail.js';
 import { PROP_CHUNK, PROP_REACH, createProps } from '../gen/props.js';
-import { propsGeometry } from './props.js';
+import { OVERGROWN, propsGeometry } from './props.js';
 import { BUILDING_SHAPES, buildingsGeometry, withWindows } from './buildings.js';
 import { createWater } from './water.js';
 import { radialFog } from './fog.js';
@@ -23,7 +23,7 @@ const WIND_SPEED = 6;
 const SKY_LIGHT = 0.6; // the sky and fog are drawn at this share of their colours, so a bright haze stays under the bloom
 
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
-const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], city: [-20, 30] };
+const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], city: [-20, 30], alien: [-34, 66] };
 const LAVA = 0xff5a1a;
 
 /** A chunk's key: chunk (i, j) covers [i, i + 1) × [j, j + 1) chunk sides. */
@@ -166,8 +166,8 @@ export function createSurfaceWorld(sim, root, scene) {
   const ground = detail.material;
   const buildingMaterial = withWindows(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   const props = createProps(terrain, sim.seed, sim.clearings);
-  // A ruins overlay's cluster (see gen/ruins.js): one mesh of prop shapes, drawn as the sim meets it.
-  const ruins = sim.ruins ? new THREE.Mesh(propsGeometry(sim.ruins.pieces, colors), ground) : null;
+  // A ruins overlay's cluster (see gen/ruins.js): one mesh of prop shapes, drawn as the sim meets it, overgrown where the ground lives.
+  const ruins = sim.ruins ? new THREE.Mesh(propsGeometry(sim.ruins.pieces, colors, { overgrown: OVERGROWN[terrain.plan.biome] }), ground) : null;
   if (ruins) root.add(ruins);
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
