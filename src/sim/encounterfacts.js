@@ -177,8 +177,8 @@ const ENTRIES = {
     tip: 'It is armoured while a gland stands, and each gland lies under a plate on its back or flanks. Flank it: explosives crack the plates, kinetic tears the glands. When its maw glows, change course once the lob leaves, or shoot the lob down. Meet a shoal head-on as it bursts from the sac, and shoot eggs before they hatch. When the stream starts, turn square to its sweep and boost.',
   },
   prism: {
-    name: 'Prism', description: 'A towering crystal that hangs off you, turning its face to you. Mirror plates on its front facets send your bolts straight back along their line. It charges a lance and splits it through its facets into a fan of beams that sweeps round it. Hurt, it sweeps twice; nearly broken, its lance splinters into five beams.',
-    tip: "Don't spray its face: hit its points, the edges between its facets, or get round behind it. Missiles and explosives crack the mirrors. When the lance charges, turn square to its line and hold, or boost.",
+    name: 'Prism', description: 'A towering crystal that hangs off you, turning its face to you. Mirror plates on its front facets send your bolts straight back along their line. It charges a lance and splits it through its facets into a fan of beams that sweeps round it. Hurt, it sweeps twice; nearly broken, it shatters into three shards that fight on, each with a lance of its own, and fuse back together if you leave them long enough.',
+    tip: "Don't spray its face: hit its points, the edges between its facets, or get round behind it. Missiles and explosives crack the mirrors. When the lance charges, turn square to its line and hold, or boost. When it shatters, kill the shards before they fuse: each fuse heals it.",
   },
   ironmaw: {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It lumbers after you, turning its front onto you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt.',
@@ -192,6 +192,7 @@ const ENTRIES = {
   capacitor: { name: 'Capacitor bank', description: "Feeds the Ironmaw's railgun, lighting in its turn as the rail charges. Each one destroyed slows the charge; with all of them gone the rail cannot fire." },
   pulser: { name: 'Shock machine', description: "Rides the Ironmaw's hull until it is launched. Its dish glows before each pulse: a wave that hurts and shoves you, and sets off every missile it passes. A socket gets a new machine a while after its own dies." },
   plate: { name: 'Carapace plate', description: "Armour on the ovarch's back or flank, over a gland. Breaking it bares the gland; while it stands, whatever reaches the gland lands on it." },
+  shard: { name: 'Prism shard', description: "One of the three pieces a prism shatters into, nearly broken. Each circles you sweeping a lance of its own; together they are the prism's hull, and when the last falls the prism is down. Left long enough, they fly together and fuse back into it." },
   reflector: { name: 'Mirror plate', description: "A mirror on one of the prism's front facets. It sends your bolts, pellets and slugs back along their line as enemy shots, taking a quarter of each itself; missiles and blasts hurt it in full. Breaking it bares that facet." },
   gland: { name: 'Gland', description: "Lies under one of the ovarch's plates, hidden until the plate breaks. Destroying it tears into the body." },
   turret: { name: 'Turret', description: "A gun on the hull, or on a ringfort's ring. It fires at you while you are on its side of the ship, or before it on a ring." },
@@ -316,9 +317,13 @@ function eliteOf(id) {
   return { from: ELITE_FROM, carries, aces, tip: ELITE_TIP + (emp ? EMP_TIP : '') };
 }
 
-/** A boss's kinds of part, in the order the sim adds them (see bossparts.js); each with what it is and its weaknesses. */
+/**
+ * A boss's kinds of part, in the order the sim adds them (see bossparts.js), then the shards it shatters into, if it
+ * does (see shatter.js); each with what it is and its weaknesses.
+ */
 function partsOf(id) {
-  const roles = [...new Set(bossParts(planShip(createRng(0), id), 0).map((p) => p.role))];
+  const shards = ROLE_STATS[id].shatter?.into;
+  const roles = [...new Set(bossParts(planShip(createRng(0), id), 0).map((p) => p.role)), ...(shards ? [shards] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 

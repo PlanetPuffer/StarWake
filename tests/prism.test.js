@@ -176,6 +176,7 @@ test('the lance: its numbers, and its phases fanning 3, 3 and 5 beams over 200°
   for (const [phase, split, arc] of [[1, 3, 200], [3, 5, 300]]) {
     const { sim, boss, hold } = prismArena();
     boss.phase = phase;
+    boss.whole = Infinity; // the third phase's fan, fired whole between its shatters
     boss.ai.beam.timer = 0;
     const ev = fly(sim, hold, DT);
     assert.deepEqual(ofType(ev, 'beamCharge').map((e) => e.role), ['prism'], 'the charge is announced as its own');
@@ -236,14 +237,16 @@ test('the prism joins the boss pool from sector 7', () => {
   assert.ok(bossPool(7).includes('prism'));
 });
 
-test('the Encounters tab lists it after the ovarch, with its mirror plates as its part, in four variants', () => {
+test('the Encounters tab lists it after the ovarch, with its mirror plates and the shards it breaks into as its parts, in four variants', () => {
   const ids = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
   assert.equal(ids.indexOf('prism'), ids.indexOf('ovarch') + 1);
   const facts = encounterFacts('prism');
   assert.equal(facts.name, 'Prism');
-  assert.deepEqual(facts.parts.map((x) => x.role), ['reflector']);
-  assert.equal(facts.parts[0].name, 'Mirror plate');
+  assert.deepEqual(facts.parts.map((x) => x.role), ['reflector', 'shard']);
+  assert.deepEqual(facts.parts.map((x) => x.name), ['Mirror plate', 'Prism shard']);
   assert.match(facts.tip, /behind/);
+  assert.match(facts.description, /shatters into three shards/);
+  assert.match(facts.tip, /before they fuse/);
   const variants = encounterVariants('prism', {});
   assert.equal(variants.length, 4);
   for (const v of variants) assert.match(v.label, /^(Spurred|Crowned) crystal · (pane|framed) mirrors$/);

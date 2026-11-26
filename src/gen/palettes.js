@@ -70,7 +70,7 @@ const TYPE_GROUP = {
 };
 
 /** The roles of a faction of their own (a crystal's); every other role is a creature's or a raider's, as `creature` says. */
-const FACTIONS = Object.freeze({ prism: 'crystal' });
+const FACTIONS = Object.freeze({ prism: 'crystal', shard: 'crystal' });
 
 /** The faction whose palettes `role` wears: its own, else a creature's (`creature` true) or a raider's. */
 export const factionOf = (role, creature) => FACTIONS[role] ?? (creature ? 'creature' : 'raider');

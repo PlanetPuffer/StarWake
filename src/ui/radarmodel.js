@@ -7,7 +7,7 @@ import { Quaternion, Vector3 } from 'three';
 import { MISSILE_FLAME } from '../render/ordnance.js';
 import { PICKUP_COLORS } from '../render/pickups.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
-import { riding } from '../sim/boss.js';
+import { bodily, riding } from '../sim/boss.js';
 
 /** The rim's distance: the edge arrows' range, and the furthest any enemy acts from (a hive's reach). */
 export const RADAR_RANGE = 800;
@@ -65,7 +65,7 @@ export function radarBlips(sim, me, incoming, out) {
   };
 
   const scanning = sim.scan > 0;
-  const boss = sim.boss?.alive && (!sim.boss.hidden || scanning) ? sim.boss : null;
+  const boss = sim.boss?.alive && bodily(sim.boss) && (!sim.boss.hidden || scanning) ? sim.boss : null; // split into shards, its shards are its marks
   if (boss && !add(boss.flight.position, 'diamond', boss.palette.glow, true, boss.hidden)) return n;
   for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) return n;
   for (const e of sim.enemies) {

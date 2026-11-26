@@ -153,14 +153,18 @@ Each is data on whoever carries it; the Prism is the first to carry all three.
 - **The pure part** (`src/sim/shatter.js`): `shardSpots(count, spread)` (where the shards break off, in the boss's
   frame: round its upright axis, evenly), `pooledHull(shards)` (their summed hull), `fusedHull(pooled, rule, max, top)`
   (the hull it fuses to), `fuseReady(split, shards, meet)`.
-- **The state:** `boss.split`, null while whole; split, `{ timer, fusing }`. `boss.whole`, seconds until it may split
+- **The state:** `boss.split`, null while whole; split, `{ timer, fusing }` (as built, `{ timer, fusing, shards }`:
+  the shards it shattered into, so a part of its own that is not one of them is never pooled, averaged or fused). `boss.whole`, seconds until it may split
   again while whole.
-- **The world** (`stepSplit` each step, `shatter(boss)`, `fuse(boss)`):
+- **The world** (`stepSplit` each step, `shatterBoss(boss, rule)`, `fuseBoss(boss, rule, shards)`, `shardDown`; as
+  built, `stepSplit` runs after the step's enemy loops, beside `rebuildSockets`, since its shards join `sim.enemies`
+  and its ship leaves and rejoins it):
   - Whole in a phase that `shatters`, its `whole` timer runs down; at 0 it **shatters**: its standing parts break off
     (unscored, as an ovarch sheds its plates), its beam is cancelled, `count` shards of role `into` break away from
     its `shardSpots`, kicked out at `kick`, each with an equal share of its hull (and its hull floor, so a staged
-    show's shards are floored as it is). The shards are its `parts`, flying free, each `of` it. Its own ship leaves
-    `sim.enemies` (a `despawn`) and `split` is set, its timer `fuse`.
+    show's shards are floored as it is). The shards are its `parts`, flying free, each `of` it (as built, a launched
+    part's shape: `mount: { host, free: true }`), built from its look (`fork('shards')`, the same shards each time).
+    Its own ship leaves `sim.enemies` (a `despawn`) and `split` is set, its timer `fuse`.
   - **Split:** its position and velocity are its live shards' mean (the camera, the radar and the HUD read them), and
     its hull is `pooledHull` after every hit on a shard. Its `split.timer` runs down; at 0 the shards are `fusing`:
     they break off what they do and fly to their mean. Once `fuseReady` (every live shard within `meet` of their
@@ -173,6 +177,18 @@ Each is data on whoever carries it; the Prism is the first to carry all three.
   fly round the boss's ship (the world's collisions, a wingman's `bulk`, the radar's boss mark, the show's pilot)
   ask `bodily(boss)` (`!boss.split`), and the shards, being its parts with hulls, are bumped into and flown round as
   parts already are. A shard is never pushed out of its own boss's bodies (they fuse into one).
+  - As built, `targetable` asks it too, so a split boss is never locked, painted or chased: a missile locked on it as
+    it shatters loses its target. A split boss's death breaks up no wreck (it has no body); it goes down where its
+    last shard fell.
+- **Limits, as built.** The Prism is the one carrier, and it shatters in its last phase with nothing standing but its
+  plates. A boss unlike it would meet these first (in `docs/backlog.md`):
+  - its phase does not move on while it is split (a shard's hit pools its hull but asks no `updatePhase`), so it
+    should shatter in its last phase;
+  - its sockets still rebuild while it is split (`rebuildSockets`), onto a ship with no body;
+  - its guard parts, broken off at the shatter, tear its hull as they go (`tearHull`);
+  - its wells and zones are off while it is split (`stepWells` reads `sim.enemies`), and a breach or stun on its ship
+    waits for the fuse;
+  - a `count` past `MOST_FREE_PARTS` (3) outruns the HUD's arrows for free parts.
 
 ## The Prism
 
@@ -223,15 +239,19 @@ kick: 30 }`; phase 3 `shatters`. *(My call)*
   phase-3 lance for 12 s, then shatters again.
 - **A shard** (`shard`): a smaller hexagonal crystal, `ROLE_RADIUS.shard` [32, 38], class `structure`, points 300,
   no plates. It circles the player at 300, each round its own axis, and fires a lance of its own,
-  `BEAMS.shard = { charge: 1.6, sweep: 2.5, track: 50, range: 900, damage: 32, width: 3, fan: 4° }` with
-  `SHARD_LANCE = { cooldown: 6, passes: 1, arc: 110°, split: 2 }`, the three staggered 2 s apart from the break.
+  `BEAMS.shard = { charge: 1.6, sweep: 2.5, track: 60, range: 900, damage: 32, width: 3, fan: 4° }` with
+  `SHARD_LANCE = { cooldown: 6, passes: 1, arc: 110°, split: 2 }`, the three staggered 2 s apart from the break (as
+  built, `LANCE_STAGGER`: the first charges 2 s after it, then 4 and 6). Two designs: a spur jutting from its top, or a
+  twin crystal grown from its foot.
   Fusing, it boosts to the shards' mean (`maxSpeed` 45, `boostSpeed` 110) and fires nothing.
 - **Fused:** the pooled hull plus 5% of its maximum, never past 30%.
 
 ### Phases, messages and the bar *(PR 1, the shatter's in PR 2)*
 
 - `BOSS_NAMES.prism` 'PRISM'. Phase notes: 2 'LANCE DOUBLING', 3 'SHATTERING'. *(My call)*
-- Shattering: 'PRISM SHATTERED · DESTROY THE SHARDS'; fusing: 'SHARDS FUSING'; fused: 'PRISM FUSED'. *(My call)*
+- Shattering: 'PRISM SHATTERED · DESTROY THE SHARDS'; fusing: 'SHARDS FUSING'; fused: 'PRISM FUSED'. *(My call)* As
+  built, a shard's charge reads 'SHARD · LANCE CHARGING', and the shatter's message replaces the phase note, which comes
+  the same step.
 - The bar shows the pooled hull throughout, and while split a thin strip under it that empties as its fuse timer runs
   down (`bossBar(...).fuse`, 0–1, null while whole). *(My call)*
 
@@ -280,6 +300,23 @@ beat a stock shield at 1.3×). Sector 7, a minute a phase, seeds 1–6, before t
 | ace | 1–3 | 0 | 0 | 0 / 5–8 | 0 |
 
 The strafer's phase 3 sits with the dreadnought's (425) and the ovarch's (391).
+
+### Built, PR 2 *(the shatter)*
+
+Phase 3 fought split: it shatters on the first step, its shards fuse after 24 s and their flight, and it shatters again
+12 s later. Sector 7, a minute a phase, seeds 1–6:
+
+| Pilot | Phase | Taken | Hull lost | Passes landed / swept | Beams landed |
+|---|---|---|---|---|---|
+| strafer | 3 | 592 | 238 | 6.3 / 14.0 | 15.0 |
+| ace | 3 | 125 | 0 | 1.5 / 14.3 | 3.0 |
+
+Phases 1 and 2 are unchanged. Split, the strafer loses less than to the whole prism's five-beam fan (430), still
+more than in phase 2 (131): three narrow two-beam lances sweep more often (14 passes) and land less of them (45%).
+
+- As built, the shard's `track` is 60, not 50: at 50 its lances landed 30% of their passes over seeds 1–18, under the
+  35% band (the 40% first measured on seeds 1–6 was their luck). Width barely moved it (5 or 6: 34%); 60 lands 40%
+  over seeds 1–18, 45% over the harness's six.
 
 ## Tests
 

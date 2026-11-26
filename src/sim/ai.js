@@ -4,12 +4,13 @@
 // their allies, Gunboats sit beside you and fire their turrets. The bosses circle you while their parts fight
 // (turrets fire at you from their side of the hull): a carrier's hangar bays launch fighters, and a dreadnought
 // sweeps a beam across you; an ovarch hangs off you, its maw to you, birthing its brood; a prism hangs off you, its
-// mirrors to you, sweeping a fan of beams. The creatures: Leeches fly
+// mirrors to you, sweeping a fan of beams, and nearly broken it shatters into shards that circle you, each sweeping
+// a lance of its own, until they fuse. The creatures: Leeches fly
 // at you to latch on, Spore jellies drift near and pulse, Spores home in, and Mimic rocks sit still until they wake,
 // then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
 // sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `act` (a role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a
-// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's or a prism's `charge`, a leviathan's `strike` and `spit`, a
+// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's, a prism's or a shard's `charge`, a leviathan's `strike` and `spit`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
@@ -18,7 +19,7 @@ import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
-import { BEAMS, CARRIER_FIGHTERS, emitterOf, phaseOf } from './boss.js';
+import { BEAMS, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, phaseOf } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 
@@ -137,9 +138,16 @@ export const ROLE_STATS = {
   gland: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The prism: a crystal that hangs off the player, its face to them, mirror plates on its front facets, firing a
   // lance it splits into a fan of beams.
+  // A prism shatters, in a phase that `shatters`, into `count` shards of role `into` (see shatter.js for the rule).
   prism: {
     class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity,
+    shatter: Object.freeze({ into: 'shard', count: 3, fuse: 24, whole: 12, regain: 0.05, meet: 1.4, spread: 0.45, kick: 30 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 0, accel: 8, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
+  },
+  // A prism's shard: its hull is its boss's share as it breaks off (`hull` is its share of a prism at its third phase).
+  shard: {
+    class: 'structure', big: true, hull: 170, shield: 0, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 },
   },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
   reflector: { class: 'armoured', big: true, hull: 180, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.75, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
@@ -317,6 +325,7 @@ export const ACID_STREAM = Object.freeze({ time: 2.5, reach: 450, behind: (20 * 
 export const RAIL = Object.freeze({ first: 4, time: 6, lock: 0.8, reach: 1500, width: 5, damage: 110 });
 export const LAUNCH_FIRST = 6; // it launches its first shock machine this long after it arrives
 const PULSER_STAND = 90;       // a free shock machine stands this far off the player
+const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
 const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last
@@ -899,10 +908,10 @@ const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its
 const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
 
 /**
- * A boss keeps its phase's range from the player, aiming along a circle round them so it sweeps past broadside,
- * and `sway` off the circle's plane.
+ * A boss keeps `range` (its phase's) from the player, aiming along a circle round them (about its `ai.axis`) so it
+ * sweeps past broadside, and `sway` off the circle's plane.
  */
-function circle(ship, sim, sway = 0) {
+function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
   const ai = ship.ai, f = ship.flight, t = target(sim);
   _b.copy(f.position).sub(t.position);
   if (_b.lengthSq() < 1e-6) _b.copy(ai.axis);
@@ -910,7 +919,7 @@ function circle(ship, sim, sway = 0) {
   _a.crossVectors(_b, ai.axis);
   if (_a.lengthSq() < 1e-6) _a.crossVectors(_b, upOf(f.quaternion, _a));
   _a.normalize();
-  _way.copy(t.position).addScaledVector(_b, phaseOf(ship).range).addScaledVector(_a, BOSS_CIRCLE);
+  _way.copy(t.position).addScaledVector(_b, range).addScaledVector(_a, BOSS_CIRCLE);
   if (sway !== 0) _way.addScaledVector(_c.crossVectors(_b, _a), sway);
   return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
 }
@@ -1359,6 +1368,21 @@ function prism(ship, sim, dt) {
   return lance(ship, sim, dt, phase) ? { ...c, act: 'charge' } : c;
 }
 
+/**
+ * A prism's shard circles the player SHARD_CIRCLE off, round its own axis, and fires its own lance in SHARD_LANCE's
+ * pattern (see lance). Its boss's shards fusing (see the world's stepSplit), it flies for their mean (where the world
+ * holds its boss), boosting until it is near, and fires nothing.
+ */
+function shard(ship, sim, dt) {
+  const host = ship.mount.host;
+  if (host.split?.fusing) {
+    const far = ship.flight.position.distanceTo(host.flight.position) > 2 * ship.radius;
+    return { ...closeOn(ship, sim, host.flight.position, host.flight.velocity, ROLE_STATS.shard.flight, 0), boost: far };
+  }
+  const c = circle(ship, sim, 0, SHARD_CIRCLE);
+  return lance(ship, sim, dt, SHARD_LANCE) ? { ...c, act: 'charge' } : c;
+}
+
 /** A flak gun turns its mount after the player above it, and fires once its barrel is on them. */
 const flak = (ship, sim, dt) => (sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE) && track(ship, sim, dt) < ON_AIM ? FIRE : HOLD);
 
@@ -1659,8 +1683,8 @@ function endRake(ai) {
   ai.shown = Math.max(ai.shown, VEIL_AFTER);
 }
 
-/** A ship guns, locks, paint and missiles may take as their target: alive, not hiding and not still jumping in. */
-export const targetable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && !ROLE_STATS[ship.role]?.untargeted;
+/** A ship guns, locks, paint and missiles may take as their target: alive, not hiding, not still jumping in, and not a boss split into shards (its shards are its bodies). */
+export const targetable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted;
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';
@@ -1805,6 +1829,7 @@ function roleState(role, rng) {
     };
   }
   if (role === 'prism') return { beam: createBeam(rng.range(3, 5)) };
+  if (role === 'shard') return { beam: createBeam(Infinity), axis: randomUnit(rng, new Vector3()) }; // its lance's first rest is set as it breaks off
   if (role === 'turret' || role === 'flak') return {};
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive') return { timer: rng.range(0.5, 1.5) };
@@ -1832,7 +1857,7 @@ const BEHAVIOURS = {
   ovarch, plate: () => HOLD, gland: () => HOLD,
   ironmaw, capacitor: () => HOLD, pulser,
   maelstrom, clamp: () => HOLD,
-  prism, reflector: () => HOLD,
+  prism, reflector: () => HOLD, shard,
   leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell,
   generator: () => HOLD, flak, hive,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,

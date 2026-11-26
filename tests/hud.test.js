@@ -159,7 +159,7 @@ test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED
   assert.equal(bossBar({ boss: null }), null);
   const bay = { alive: true, role: 'hangar' }, turret = { alive: true, role: 'turret' };
   const boss = { alive: true, role: 'carrier', dmg: { hull: 600, hullMax: 1200, shield: 30, shieldMax: 150 }, parts: [turret, bay] };
-  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, marks: [0.6, 0.3] });
+  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, marks: [0.6, 0.3], fuse: null });
   bay.alive = false;
   assert.equal(bossBar({ boss }).armored, false, 'turrets alone do not armour it');
   boss.alive = false;

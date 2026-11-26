@@ -24,7 +24,7 @@ export const ROLE_RADIUS = {
   ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], // the biggest boss, twice the ringfort
   maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
   reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
-  prism: [74, 82],
+  prism: [74, 82], shard: [32, 38], // a prism's shard: broken off it, flying free (see shatter.js)
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
@@ -2079,8 +2079,29 @@ function pointBoxes(from, height, sign) {
 }
 
 /**
- * A prism: a tall hexagonal crystal standing upright, drawn faceted, a six-sided point above and below its column, a
- * glowing core band round its middle and a belt of crystal spurs: at the six edges below its middle (spurred), or a
+ * A hexagonal crystal standing upright, drawn faceted: a six-sided column `half` high either side of its middle, a
+ * six-sided point `top` high above it and one `foot` high below, and a glowing core band round its middle. Its hit
+ * shape: its column as three boxes turned 0° and 60° either way (their union is the hexagon), and its points as
+ * stacked boxes. A prism's body, and its shards'.
+ */
+function crystal(half, top, foot) {
+  return {
+    parts: [
+      part('hull', 'cylinder', [2, 2, 2 * half], [0, 0, 0], { sides: 6, rot: [-Math.PI / 2, 0, HEX] }),
+      part('hull', 'cone', [2, 2, top], [0, half + top / 2, 0], { sides: 6, rot: hexPoint(false) }),
+      part('hull', 'cone', [2, 2, foot], [0, -half - foot / 2, 0], { sides: 6, rot: hexPoint(true) }),
+      part('core', 'cylinder', [2.06, 2.06, 0.22], [0, 0, 0], { sides: 6, rot: [-Math.PI / 2, 0, HEX], material: 'glow' }),
+    ],
+    boxes: [
+      ...PRISM_FACETS.map((a) => [0, 0, 0, 0.5, half, PRISM_APOTHEM, a]),
+      ...pointBoxes(half, top, 1),
+      ...pointBoxes(half, foot, -1),
+    ],
+  };
+}
+
+/**
+ * A prism: a tall hexagonal crystal standing upright (see crystal), and a belt of crystal spurs: at the six edges below its middle (spurred), or a
  * crown of three round its top point over its back facets (crowned). Its emitter (its lance's) is on its front facet, on its upright axis.
  * Its mounts are three mirror plates, one at the middle of each front facet (-Z, and 60° to either side), facing out
  * and turned (`spin`) so each stands up the column, sized (`size`) to cover PRISM_MIRROR of the facet's width. Its hit shape:
@@ -2088,12 +2109,7 @@ function pointBoxes(from, height, sign) {
  */
 function prismDesign(r) {
   const crowned = r.chance(0.5);
-  const parts = [
-    part('hull', 'cylinder', [2, 2, 2 * PRISM_HALF], [0, 0, 0], { sides: 6, rot: [-Math.PI / 2, 0, HEX] }),
-    part('hull', 'cone', [2, 2, PRISM_TOP], [0, PRISM_HALF + PRISM_TOP / 2, 0], { sides: 6, rot: hexPoint(false) }),
-    part('hull', 'cone', [2, 2, PRISM_FOOT], [0, -PRISM_HALF - PRISM_FOOT / 2, 0], { sides: 6, rot: hexPoint(true) }),
-    part('core', 'cylinder', [2.06, 2.06, 0.22], [0, 0, 0], { sides: 6, rot: [-Math.PI / 2, 0, HEX], material: 'glow' }),
-  ];
+  const { parts, boxes } = crystal(PRISM_HALF, PRISM_TOP, PRISM_FOOT);
   if (crowned) {
     for (const a of [Math.PI, (2 * Math.PI) / 3]) { // round its top point's base, over its three back facets
       parts.push(part('spur', 'cone', [0.3, 0.3, 0.9], [Math.sin(a) * 0.6, PRISM_HALF + 0.35, -Math.cos(a) * 0.6], { sides: 6, rot: [0, -a, 0], mirror: a !== Math.PI, material: 'dark' }));
@@ -2108,12 +2124,21 @@ function prismDesign(r) {
     const normal = [-Math.sin(a), 0, -Math.cos(a)];
     return { kind: 'reflector', pos: normal.map((v) => v * PRISM_APOTHEM), normal, spin: a, size: plate };
   });
-  const boxes = [
-    ...PRISM_FACETS.map((a) => [0, 0, 0, 0.5, PRISM_HALF, PRISM_APOTHEM, a]),
-    ...pointBoxes(PRISM_HALF, PRISM_TOP, 1),
-    ...pointBoxes(PRISM_HALF, PRISM_FOOT, -1),
-  ];
   return { design: crowned ? 'crowned' : 'spurred', parts, engines: [], guns: [], boxes, mounts, emitter: [0, 0, -PRISM_APOTHEM], reach: PRISM_REACH };
+}
+
+const SHARD_HALF = 0.7, SHARD_TOP = 1.1, SHARD_FOOT = 0.8; // a shard's column's half height and its points' heights
+
+/**
+ * A prism's shard: a squat hexagonal crystal (see crystal) with no mirrors, a spur jutting from its broken top on one
+ * side or a second, smaller crystal grown from its foot. Its emitter is on its front facet, on its upright axis.
+ */
+function shardDesign(r) {
+  const spur = r.chance(0.5);
+  const { parts, boxes } = crystal(SHARD_HALF, SHARD_TOP, SHARD_FOOT);
+  if (spur) parts.push(part('spur', 'cone', [0.5, 0.5, 1.2], [0.55, SHARD_HALF + 0.3, 0.2], { sides: 6, rot: [0, 0, -0.5], material: 'dark' }));
+  else parts.push(part('spur', 'cone', [0.7, 0.7, 1.0], [-0.5, -SHARD_HALF - 0.2, 0.3], { sides: 6, rot: [Math.PI, 0, 0.6], material: 'dark' }));
+  return { design: spur ? 'spur' : 'twin', parts, engines: [], guns: [], boxes, emitter: [0, 0, -PRISM_APOTHEM], reach: SHARD_HALF + SHARD_TOP };
 }
 
 /** A needlefin: a slim silver body, a tall dorsal fin and two swept side fins. (A shoal's fins draw instanced from it; see render/needlefins.js.) */
@@ -2303,7 +2328,7 @@ const DESIGNS = {
   ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
   ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign],
   maelstrom: [maelstromDesign], clamp: [clampDesign],
-  reflector: [reflectorDesign], prism: [prismDesign],
+  reflector: [reflectorDesign], prism: [prismDesign], shard: [shardDesign],
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];

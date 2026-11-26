@@ -157,10 +157,14 @@ test('a boss stays in its staged phase for 30 s, alive, in every phase, at every
       const boss = show.sim.boss;
       const band = BOSS_PHASES[id][phase - 1].at;
       assert.ok(Math.abs(boss.dmg.hull / boss.dmg.hullMax - band) < 1e-9, `${id} ${phase}: staged at the top of its band`);
-      let left = null;
-      play(show, 30, () => { if (left === null && (boss.phase !== phase || !boss.alive)) left = show.sim.time; });
+      let left = null, shattered = false;
+      play(show, 30, () => {
+        if (left === null && (boss.phase !== phase || !boss.alive)) left = show.sim.time;
+        if (boss.split) shattered = true;
+      });
       assert.equal(left, null, `${id} ${variant.key} phase ${phase}: left it at ${left?.toFixed(1)} s`);
-      assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`);
+      assert.equal(shattered, phase === 3 && id === 'prism', `${id} ${variant.key} phase ${phase}: shattered only in a phase that shatters`);
+      if (!shattered) assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`); // a shatter breaks its parts off
     }
   }
 });

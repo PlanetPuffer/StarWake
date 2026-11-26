@@ -205,7 +205,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .sec-row.empty .sec-name { color: var(--danger); }
 
 /* Status, top left: the sector and its wave. Top right: the score, the combo and its draining bar, FPS. */
-/* The boss health bar, top centre: the hull in danger red under a thin shield line, the phase marks cut across it. */
+/* The boss health bar, top centre: the hull in danger red under a thin shield line, the phase marks cut across it;
+   split into shards, a thin violet strip under it empties as their fuse runs down. */
 .boss { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); width: min(480px, 44vw); display: grid; gap: 5px; }
 .boss[hidden] { display: none; }
 .boss-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 700; letter-spacing: 0.28em; color: var(--danger); }
@@ -214,6 +215,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .boss-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--danger); transform-origin: left; transition: transform 0.15s linear; }
 .boss-shield { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
 .boss-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--void); opacity: 0.85; }
+.boss-fuse { height: 3px; background: rgba(196, 162, 255, 0.14); }
+.boss-fuse[hidden] { display: none; }
+.boss-fuse-fill { height: 100%; background: var(--boost); transform-origin: left; }
 .status { position: absolute; left: 28px; top: 24px; display: grid; gap: 4px; }
 .status-sector { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--hud-dim); }
 .status-phase { min-height: 24px; font-size: 20px; font-weight: 600; letter-spacing: 0.14em; color: var(--hud); }
