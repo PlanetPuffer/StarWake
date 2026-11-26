@@ -69,6 +69,10 @@ const ENTRIES = {
     name: 'Gunboat', description: 'A heavy raider that holds station off your side, its turrets firing at you whichever way it faces.',
     tip: 'Strip the shield with energy, then use explosives on the armour.',
   },
+  buzzsaw: {
+    name: 'Buzzsaw', description: 'A small machine with a spinning saw on its nose. It circles in on you, then dashes: touch the saw and it grinds you for as long as you stay on it.',
+    tip: 'Kill it as it circles: kinetic tears its armour. Its saw blazes as it turns its nose onto you, so boost straight away when it dashes. An EMP stops its saw.',
+  },
   pulsedrone: {
     name: 'Pulse drone', description: 'A small machine that escorts the ships around it, keeping between them and you. Its emitter glows before each pulse: a shockwave that hurts and shoves you, and sets off every missile it passes, yours and theirs. It pulses when you come close, or when a missile does.',
     tip: 'Kill it first, with guns: while it flies, missiles at the ships it guards are wasted. It needs a few seconds after each pulse, so fire just after one. An EMP stuns it, and boosting away through the glow outruns the wave.',
@@ -197,7 +201,8 @@ const ENTRIES = {
     name: 'Maelstrom', description: 'A colossal ship of broken arcs held round a captive black hole. It holds its ground, turning slowly, turrets riding its arcs. It pulls everything toward its core, and every few seconds the pull surges: cruising cannot hold you off then. Unguided shots bend in the pull, and inside its event horizon your ship burns, faster the deeper you are. Rocks and wreckage orbit it, and it flings them at you, one glowing just before it goes. Hurt, it surges and flings more often, and at the last it collapses: it drags the field in, crushing it at the horizon, and the horizon swells.',
     tip: 'Its hull is armoured while a containment clamp stands: break the clamps on its arcs first. When its core brightens the pull is about to surge, so boost away. When a piece glows, keep moving across its line, or shoot it down. Aim at the lead pip, which leads round the bend, and stay outside the red rim, which grows in its collapse.',
   },
-  // A boss's parts, described in its entry.
+  // A boss's or a machine's parts, described in its entry.
+  buzzblade: { name: 'Saw', description: "The buzzsaw's saw ring, whirling across its nose. Touching it grinds you, again and again while you stay on it, and throws you off its face. Nothing breaks it; a hit on it passes half to the hull. An EMP stops it." },
   capacitor: { name: 'Capacitor bank', description: "Feeds the Ironmaw's railgun, lighting in its turn as the rail charges. Each one destroyed slows the charge; with all of them gone the rail cannot fire." },
   saw: { name: 'Saw ring', description: "One of the two saw rings spinning across the Ironmaw's prow. Touching one hurts and throws you off it, and each throws a blade that curves out and comes back. Nothing breaks it; a hit on it passes half to the hull. The gear that drives it jams it, stopped and harmless, for a while." },
   gear: { name: 'Gear', description: "An exposed gear on the Ironmaw's flank, driving a saw ring or its jaws. Nothing breaks it: shoot it through and it jams what it drives, stopped, for a few seconds, taking no more damage until it runs again." },
@@ -329,8 +334,8 @@ function eliteOf(id) {
 }
 
 /**
- * A boss's kinds of part, in the order the sim adds them (see bossparts.js), then the shards it shatters into, if it
- * does (see shatter.js); each with what it is and its weaknesses.
+ * A host's kinds of part (a boss's, a machine's), in the order the sim adds them (see bossparts.js), then the shards it
+ * shatters into, if it does (see shatter.js); each with what it is and its weaknesses. None for a ship with no mounts.
  */
 function partsOf(id) {
   const shards = ROLE_STATS[id].shatter?.into;
@@ -341,7 +346,7 @@ function partsOf(id) {
 /**
  * Everything the Encounters tab shows about `id`: its name, description and tip; its class, traits, type colour (null
  * for none) and base hull, shield and points (a boss's: its whole pay where it is first found); its weaknesses layer by
- * layer (the matchup table's); where it is found and from which sector; for a boss, its parts; and for a kit role, its
+ * layer (the matchup table's); where it is found and from which sector; for a boss or a machine, its parts; and for a kit role, its
  * elites (see eliteOf).
  */
 export function encounterFacts(id) {
@@ -352,7 +357,7 @@ export function encounterFacts(id) {
   return {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : stats.points, // a boss's pay grows with the sector (see bosspay.js)
-    weaknesses: weaknessesOf(stats), found, parts: section === 'Bosses' ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), found, parts: section === 'Bosses' || section === 'Machines' ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

@@ -126,6 +126,11 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   hunts the drops and small wreckage in the field, sucking them into its maw
   before you reach them, and spits what it has chewed back at you as a short
   fan of shrapnel. Destroy it and every drop it took spills out again, once.
+- From sector 6 a **buzzsaw** may join a wave: a small armoured machine with a
+  spinning saw across its nose. It circles in on you, its saw blazing as it
+  turns its nose onto you, then dashes; if its saw meets you it holds on and
+  grinds you. Boost away when it dashes, and shoot it as it circles; an EMP
+  stops its saw.
 - Kills score by type, times a **combo** that rises with each kill inside
   3 seconds, up to ×8; a boss and its parts pay about one hangar upgrade,
   with no combo, half of it as the sector clears. Clearing a sector pays a
@@ -281,7 +286,7 @@ required targets.
 
 Debug keys: `I` invincible, `Shift+1` / `Shift+2` / `Shift+3` spawn a dart
 pack / strafer / rammer ahead, `Shift+4` to `Shift+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Shift+,` / `Shift+.` a pulse drone / scavenger, `Shift+9` / `Shift+0` / `Shift+Minus` / `Shift+=` / `Shift+[` a
+missile frigate / shield drone / gunboat, `Shift+,` / `Shift+.` / `Shift+/` a pulse drone / scavenger / buzzsaw, `Shift+9` / `Shift+0` / `Shift+Minus` / `Shift+=` / `Shift+[` a
 carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card), `Shift+N` rebuild this sector as the next

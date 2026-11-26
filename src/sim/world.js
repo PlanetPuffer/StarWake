@@ -75,7 +75,7 @@ export const EVENT_TYPES = [
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
   'snipe', 'bossWarning', 'bossArrive', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
-  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact',
+  'leechLatch', 'leechShed', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown',
@@ -112,7 +112,7 @@ export const GATE_CLEAR = 60;
  * parts are paid apart (see bosspay.js): their POINTS only split their share of the boss's pay between them.
  */
 export const POINTS = Object.freeze({
-  dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, pulsedrone: 180, scavenger: 220,
+  dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, frigate: 200, shielder: 200, gunboat: 300, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150,
   leech: 90, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
@@ -617,7 +617,7 @@ export function createSim({
       spoutAgain: 0, // the sim time before which a waterspout can't throw the ship again
       wardedBy: null, // the id of the shield drone sheltering this enemy, if one is
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss)
-      mount: null, // a boss's part: where it is pinned (see boss.js)
+      mount: null, // a host's part (a boss's, a small machine's): where it is pinned (see boss.js)
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
       breach: createBreach(), // a penetration missile's mark (see breach.js); the player's stays unbreached
@@ -780,21 +780,13 @@ export function createSim({
       host.phase = 1;
       host.fighters = 0;
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
-      host.parts = [];
-      host.sockets = []; // its mounts that can detach, each with the part it last had (see rebuildSockets)
       host.split = null; // split into shards: `{ timer, fusing, shards }` (see stepSplit); null while whole
       host.whole = 0; // seconds whole before it may shatter again
-      const parts = bossParts(host.plan, host.look);
-      // its kill, its parts' and (as a fight goes through them) one shattering's shards' share its pay less the
-      // clear's, by their POINTS (a part that never dies has none)
+      // its kill, its parts' (mounted as it spawned, see mountParts) and (as a fight goes through them) one
+      // shattering's shards' share its pay less the clear's, by their POINTS (a part that never dies has none)
       const shatter = ROLE_STATS[role].shatter, shards = shatter ? shatter.count * POINTS[shatter.into] : 0;
       host.shardPlaces = Array.from({ length: shatter ? shatter.count : 0 }, () => ({ paid: false })); // see shatterBoss
-      host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + shards);
-      if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts)); // laid before its segments sit on it
-      for (const p of parts) {
-        const ship = addPart(host, p.plan, mountOn(p.mount, host.parts));
-        if (p.mount.detach) host.sockets.push({ part: p, ship, down: null });
-      }
+      host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / host.parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + shards);
       sim.boss = host;
       sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
@@ -868,8 +860,8 @@ export function createSim({
       return s;
     },
     /**
-     * A part of plan `partPlan` rides boss `host` on `mount` (see createMount; the parts it names given as ships), pinned
-     * on now, as its plan's own parts are as it arrives.
+     * A part of plan `partPlan` rides `host` (any ship: a boss, a small machine) on `mount` (see createMount; the parts
+     * it names given as ships), pinned on now, as its plan's own parts are as it spawns (see mountParts).
      */
     addPart(host, partPlan, mount) {
       return addPart(host, partPlan, mount);
@@ -2024,7 +2016,7 @@ export function createSim({
     part.mount = createMount(host, mount);
     part.hidden = covered(part); // a gland under its plate is never targeted or marked until the plate breaks
     pin(part);
-    host.parts.push(part);
+    (host.parts ??= []).push(part); // any ship may host one (see mountParts)
     sim.enemies.push(part);
     emit({ type: 'spawn', ship: part });
     return part;
@@ -2070,7 +2062,24 @@ export function createSim({
     if (stats.disguised) enemy.flight.throttle = 0;
     sim.enemies.push(enemy);
     emit({ type: 'spawn', ship: enemy });
+    if (shipPlan.mounts || shipPlan.body) mountParts(enemy);
     return enemy;
+  }
+
+  /**
+   * A host's parts (see bossParts: its plan's mounts, and a leviathan's body) pinned on as it spawns, whatever the
+   * host (a boss, a small machine): `host.parts`, and `host.sockets`, its mounts that can detach, each with the part
+   * it last had (see rebuildSockets). A body's trail is laid before its segments sit on it.
+   */
+  function mountParts(host) {
+    const parts = bossParts(host.plan, host.look);
+    host.parts = [];
+    host.sockets = [];
+    if (host.plan.body) host.trail = createTrail(host.flight, trailLength(parts));
+    for (const p of parts) {
+      const ship = addPart(host, p.plan, mountOn(p.mount, host.parts));
+      if (p.mount.detach) host.sockets.push({ part: p, ship, down: null });
+    }
   }
 
   /** Where a mimic lurks: a clear point LURK_NEAR to LURK_FAR ahead of the player, within LURK_CONE of their heading. */
@@ -2348,6 +2357,7 @@ export function createSim({
     if (host) for (const p of host.parts) if (p.mount.under === ship) p.hidden = false; // a plate's fall bares the gland under it
     if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, by, ship.flight.position);
     if (host?.split?.shards.includes(ship) && host.alive) shardDown(host, ship, by);
+    for (const part of ship.parts ?? []) destroy(part, null); // a host's parts go down with it, unscored
     if (ship === sim.boss) bossDown(ship);
   }
 
@@ -2472,11 +2482,10 @@ export function createSim({
   }
 
   /**
-   * The boss is down: its parts go with it (unscored), and so do the eggs an ovarch has in flight, unhatched, a
+   * The boss is down, its parts with it (see destroy): so are the eggs an ovarch has in flight, unhatched, a
    * leviathan's globs and its acid cloud, and its parts' blades; its hull breaks up. (The director clears the sector.)
    */
   function bossDown(boss) {
-    for (const part of boss.parts) destroy(part, null);
     sim.cloud.clear();
     const parts = new Set(boss.parts.map((p) => p.id));
     sim.ordnance.forEachActive((o) => {
@@ -3240,13 +3249,13 @@ export function createSim({
   }
 
   /**
-   * A boss's parts turn on their mounts, each the way its mount turns (see createMount; they are pinned after): a part
-   * whose role has a `spin` of its own (a saw) at that, but not while it is stunned (jammed), and the rest (a
-   * ringfort's rings) at their host's phase's `spin`.
+   * A host's parts (a boss's, a small machine's) turn on their mounts, each the way its mount turns (see createMount;
+   * they are pinned after): a part whose role has a `spin` of its own (a saw) at that, but not while it is stunned
+   * (jammed), and the rest (a ringfort's rings) at their host's phase's `spin` (none without one).
    */
-  function turnParts(boss, dt) {
-    const rate = phaseOf(boss).spin ?? 0;
-    for (const p of boss.parts) {
+  function turnParts(host, dt) {
+    const rate = phaseOf(host).spin ?? 0;
+    for (const p of host.parts) {
       if (!p.mount.turn) continue; // it holds still (a shard's mount has none)
       const own = ROLE_STATS[p.role].spin;
       if (own === undefined) p.mount.spin += p.mount.turn * rate * dt;
@@ -3840,6 +3849,8 @@ export function createSim({
       fireRail(ship, gunPoint(ship, 0, _from), barrel(ship, 0, _dir), RAIL);
     },
     detach: (ship) => launchPart(ship),
+    rev: (ship) => emit({ type: 'sawRev', id: ship.id, pos: ship.parts[0].flight.position.clone() }), // a buzzsaw's tell: its saw blazes, its dash next
+    bite: (ship) => ship.flight.velocity.copy(enemyAim(sim).velocity), // a buzzsaw's saw bites: its dash spent, it holds on at their speed
   };
 
   /** An enemy's shield refills, but one with a `shieldFrom` (a ringfort's) only while one of those parts stands. */
@@ -5603,7 +5614,7 @@ export function createSim({
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);
     stepZones(dt);
-    if (sim.boss) turnParts(sim.boss, dt);
+    for (const e of sim.enemies) if (e.parts) turnParts(e, dt);
     for (const e of sim.enemies) if (riding(e)) pin(e);
     pinLeeches();
 

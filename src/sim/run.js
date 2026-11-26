@@ -100,9 +100,9 @@ export const difficulty = (s) => ({
 
 /**
  * Each group's role odds. Sector 1 has darts and strafers; rammers and minelayers join in sector 2, snipers and
- * missile frigates in sector 3, shield drones and gunboats in sector 4, pulse drones in sector 5, scavengers from
- * sector 6. A machine's share comes from the heavier raiders, never the darts and strafers, whose room the creatures
- * grow into (see mixShift).
+ * missile frigates in sector 3, shield drones and gunboats in sector 4, pulse drones in sector 5, scavengers and
+ * buzzsaws from sector 6. A machine's share comes from the heavier raiders, never the darts and strafers, whose room
+ * the creatures grow into (see mixShift).
  */
 const MIXES = [
   [['dart', 0.6], ['strafer', 0.4]],
@@ -110,7 +110,7 @@ const MIXES = [
   [['dart', 0.35], ['strafer', 0.25], ['rammer', 0.12], ['minelayer', 0.1], ['sniper', 0.1], ['frigate', 0.08]],
   [['dart', 0.3], ['strafer', 0.2], ['rammer', 0.1], ['minelayer', 0.08], ['sniper', 0.1], ['frigate', 0.08], ['shielder', 0.07], ['gunboat', 0.07]],
   [['dart', 0.3], ['strafer', 0.2], ['rammer', 0.08], ['minelayer', 0.08], ['sniper', 0.08], ['frigate', 0.08], ['shielder', 0.07], ['gunboat', 0.07], ['pulsedrone', 0.04]],
-  [['dart', 0.3], ['strafer', 0.2], ['rammer', 0.08], ['minelayer', 0.06], ['sniper', 0.08], ['frigate', 0.06], ['shielder', 0.07], ['gunboat', 0.07], ['pulsedrone', 0.04], ['scavenger', 0.04]],
+  [['dart', 0.3], ['strafer', 0.2], ['rammer', 0.06], ['minelayer', 0.04], ['sniper', 0.08], ['frigate', 0.06], ['shielder', 0.07], ['gunboat', 0.07], ['pulsedrone', 0.04], ['scavenger', 0.04], ['buzzsaw', 0.04]],
 ];
 /**
  * The creatures each environment adds (the belt is the mimics' home; nebulas are mostly creatures), each entry
@@ -170,7 +170,7 @@ const CREATURE_ROLES = new Set(Object.values(CREATURES).flatMap((list) => list.m
 export const surfaceMix = (s, environment, biome) => roleMix(s, environment, 1).filter(([role]) => biome !== 'city' || !CREATURE_ROLES.has(role));
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
-const WAVE_CAP = { gunboat: 1, shielder: 1, pulsedrone: 1, scavenger: 1, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
+const WAVE_CAP = { gunboat: 1, shielder: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
 /** The escorts: one drawn as a wave's first group goes behind the next, so it spawns with a ship to screen. */
 const ESCORTS = new Set(['pulsedrone']);
 

@@ -189,7 +189,7 @@ test("the waves: scavengers join the mix from sector 6 at 0.04 (from the heavier
     assert.deepEqual(['dart', 'strafer'].map((r) => share(mix, r)), [0.3, 0.2], "the darts' and strafers' room stays the creatures' (see mixShift)");
     assert.ok(near(mix.reduce((n, [, p]) => n + p, 0), 1));
   }
-  assert.deepEqual(['minelayer', 'frigate'].map((r) => share(roleMix(6), r)), [0.06, 0.06], 'from the minelayers and frigates');
+  assert.deepEqual(['minelayer', 'frigate'].map((r) => share(roleMix(6), r)), [0.04, 0.06], 'from the minelayers and frigates (the minelayers give the buzzsaw some too)');
   assert.deepEqual(['minelayer', 'frigate'].map((r) => share(roleMix(5), r)), [0.08, 0.08], 'sector 5 as it was');
   assert.equal(WAVE_WEIGHT.scavenger ?? 1, 1);
   let seen = 0;

@@ -6,7 +6,7 @@ import { pickPalette, typeColor, TYPE_COLORS, ALLY_COLOR } from '../src/gen/pale
 
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
-const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'pulsedrone', 'scavenger', 'carrier', 'turret', 'hangar', 'dreadnought', 'vent', 'ringfort', 'ring', 'pylon', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'saw', 'gear', 'generator', 'flak', ...CREATURES];
+const ENEMIES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'pulsedrone', 'scavenger', 'buzzsaw', 'carrier', 'turret', 'hangar', 'dreadnought', 'vent', 'ringfort', 'ring', 'pylon', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'saw', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
 const ALLIES = ['freighter'];
 const ROLES = [...SHIPS, ...ENEMIES, ...ALLIES];
 
@@ -17,7 +17,7 @@ test('planShip is deterministic per seed', () => {
 test('radius stays inside the role range', () => {
   assert.deepEqual(ROLE_RADIUS, {
     wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
-    sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6], pulsedrone: [2.4, 3], scavenger: [3.6, 4.4],
+    sniper: [2.5, 3.2], minelayer: [3, 3.8], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6], pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9],
     carrier: [61, 70], turret: [2.4, 2.8], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [5.1, 5.8],
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
     leviathan: [13.5, 15], coil: [4, 9], node: [2.7, 3.3],
@@ -115,7 +115,7 @@ test('pickPalette returns four colours per faction', () => {
 
 // The spec's groups: what each enemy's lights say it does.
 const GROUPS = {
-  red: ['dart', 'strafer', 'gunboat', 'scavenger'], amber: ['rammer', 'mimic'], violet: ['sniper'], orange: ['frigate', 'minelayer'],
+  red: ['dart', 'strafer', 'gunboat', 'scavenger'], amber: ['rammer', 'mimic', 'buzzsaw'], violet: ['sniper'], orange: ['frigate', 'minelayer'],
   green: ['shielder'], gold: ['carrier', 'dreadnought', 'leviathan'], lime: ['leech'], pink: ['jelly', 'spore', 'pulsedrone'],
 };
 const rgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];

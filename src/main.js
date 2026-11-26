@@ -69,6 +69,7 @@ const DEBUG_KEYS = [
   ['Shift+2', 'Spawn a strafer ahead'],
   ['Shift+3', 'Spawn a rammer ahead'],
   ['Shift+4–8', 'Spawn a sniper, minelayer, missile frigate, shield drone or gunboat ahead'],
+  ['Shift+, / Shift+. / Shift+/', 'Spawn a pulse drone / a scavenger / a buzzsaw ahead'],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
   ['K', 'Destroy all enemies'],
   ['J', 'Skip this wave (or bring in, or destroy, the boss)'],
@@ -247,6 +248,7 @@ function route(ev) {
     case 'bladeHit': audio.hit(false); break;
     case 'gearJam': audio.hit(false, 0.6 * falloff(ev.pos)); break;
     case 'jawsOpen': audio.lockTone(); break; // its jaws' tell
+    case 'sawRev': audio.lockTone(); break; // a buzzsaw's tell: its dash comes next
     case 'jawsSlam': audio.explosion(1, falloff(ev.pos)); break;
     case 'scramble': case 'clutch': audio.droneLaunch(); break;
     case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
@@ -553,7 +555,7 @@ function spawnAhead(role) {
 // With Shift; plain 1–3 pick a secondary.
 const SPAWN_KEYS = {
   Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer', Digit4: 'sniper', Digit5: 'minelayer', Digit6: 'frigate', Digit7: 'shielder', Digit8: 'gunboat',
-  Comma: 'pulsedrone', Period: 'scavenger',
+  Comma: 'pulsedrone', Period: 'scavenger', Slash: 'buzzsaw',
 };
 
 /** Debug: a boss of `role` ahead, unless a boss already flies. */

@@ -34,6 +34,14 @@ export const JELLY_WAVE = Object.freeze({ max: 110, speed: 70, damage: 12, shove
 const PULSER_WAVE = Object.freeze({ max: 140, speed: 200, damage: 9, shove: 45, band: 3, discharge: true });
 /** A pulse drone's shell: an escort's screen, smaller and softer than a shock machine's, and it discharges missiles. */
 const PULSE_DRONE_WAVE = Object.freeze({ max: 130, speed: 180, damage: 6, shove: 40, band: 3, discharge: true });
+/**
+ * A saw ring, the part every saw shares (the Ironmaw spec's Reusable parts): it turns at its own `spin` (radians a
+ * second) on its mount, never breaks (a hit passes `relay` of it to its host), is never a target, and hurts a player
+ * who touches it by its role's `contact`; stunned (jammed), it stops.
+ */
+const SAW_RING = Object.freeze({ class: 'armoured', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, untargeted: true, flight: FLIGHT_DEFAULTS });
+/** A buzzsaw's saw's contact: a little at a touch, but a short rest, so a player who stays on it is ground down. */
+export const BUZZ_CONTACT = Object.freeze({ damage: 6, shove: 20, rest: 0.3 });
 
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
@@ -115,15 +123,21 @@ export const ROLE_STATS = {
     spew: Object.freeze({ reach: 260, cone: (45 * Math.PI) / 180, count: 4, chew: 2, most: 8, fan: (6 * Math.PI) / 180, speed: 300, damage: 6, life: 1.2 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 0, accel: 40, pitchRate: 1.5, yawRate: 1.4, rollRate: 2, alignRate: 2 }, // a cruising ship outflies it to a drop
   },
-  // A saw ring: a part that turns at its own `spin` (radians a second) on its mount, never breaks (a hit passes `relay` of
-  // it to its host), is never a target, and hurts a player who touches it by `contact`; stunned (jammed), it stops. In
-  // a host's phase with a `blade` clock it throws a returning `blade` (see the world's throwBlade) at a player within
-  // the blade's `range`.
+  // A saw ring (SAW_RING): the Ironmaw's, hurting 25 a touch at most once a second; in a host's phase with a `blade`
+  // clock it throws a returning `blade` (see the world's throwBlade) at a player within the blade's `range`.
   saw: {
-    class: 'armoured', hull: 1, shield: 0, fireInterval: Infinity, relay: 0.5, untargeted: true, spin: 2.5,
+    ...SAW_RING, spin: 2.5,
     contact: Object.freeze({ damage: 25, shove: 60, rest: 1 }),
     blade: Object.freeze({ speed: 150, reach: 450, bend: (35 * Math.PI) / 180, turn: 2.5, damage: 18, radius: 3, range: 500 }),
-    flight: FLIGHT_DEFAULTS,
+  },
+  // A buzzsaw's saw ring (SAW_RING) at a small machine's size: it whirls, and its short rest grinds a player who stays
+  // on it about 20 a second (BUZZ_CONTACT).
+  buzzblade: { ...SAW_RING, spin: 12, contact: BUZZ_CONTACT },
+  // A buzzsaw: a small armoured machine carrying a buzzblade across its nose. It circles in on the player and dashes
+  // at full boost, grinding them on contact (see the buzzsaw's behaviour).
+  buzzsaw: {
+    class: 'armoured', hull: 60, shield: 0, fireInterval: Infinity,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 85, minSpeed: 20, accel: 50, boostSpeed: 140, pitchRate: 1.9, yawRate: 1.8, rollRate: 2.6, alignRate: 2.8 }, // it outflies a cruising ship; a boosting one outruns its dash
   },
   // A jammable gear: it never breaks; a hit that would break it jams what its mount `drives` for `jam` seconds instead
   // (see the world's jamGear and boss.js jammed), and it takes no damage until the jam ends.
@@ -371,6 +385,21 @@ const DRONE_STAND = 90;        // …and alone stands this far off the player
 export const SCAVENGE_RANGE = 600; // a scavenger hunts a drop or a small hulk this close…
 export const SCAVENGER_STAND = 250; // …with none, stands this far off the player…
 export const SCAVENGER_SPEW = 4;  // …and spits every this many seconds of seeing them in its spit's reach and cone
+export const BUZZ_ORBIT = 140; // a buzzsaw circles the player this far out…
+export const BUZZ_CLOSE = 20;  // …its circle closing this many a second once it has come onto it…
+export const BUZZ_FLOOR = 60;  // …down to this, where it turns in on them;
+const BUZZ_ON = 25;            // (on it: within this outside it; it flies for a point BUZZ_LEAD round it ahead)
+const BUZZ_LEAD = 0.6;
+export const BUZZ_CONE = (15 * Math.PI) / 180; // its course within this of them, it revs…
+export const BUZZ_TELL = 0.5;  // …this long, easing off (its saw blazing, its edge arrow warning), then dashes at full boost:
+export const BUZZ_DASH = 2.5;  // a dash lasts at most this long, ending BUZZ_PAST past the player, unless its saw meets them
+                               // (from its rev on)…
+const BUZZ_PAST = 40;
+const BUZZ_COMMIT = 10;        // (within this of them it holds its line, so it dashes through, not round them)
+export const BUZZ_GRIND = 1.5; // …when it grinds, its nose held on them, for at most this long or until they get
+export const BUZZ_HOLD = 12;   // this far off it (a cruising ship can't, a boosting one can); then it swings out again
+const BUZZ_EASE = 20;          // (grinding, it flies up to this much faster or slower than them…
+const BUZZ_EASE_GAIN = 4;      // …this much a unit its saw is off them)
 const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
@@ -449,6 +478,7 @@ const _up = new Vector3();
 const _ago = new Vector3();
 const _barrel = new Vector3();
 const _way = new Vector3();
+const _course = new Vector3();
 const _maw = new Vector3();
 const _nose = new Vector3();
 const _off = new Vector3();
@@ -1526,6 +1556,91 @@ function pulsedrone(ship, sim, dt) {
   return pulseClock(ai, stats.pulse, may, dt) ? { ...c, act: 'pulse' } : c;
 }
 
+/** A buzzsaw swings out to circle again: from BUZZ_ORBIT, closing anew. */
+function swingOut(ai) {
+  ai.mode = 'circle';
+  ai.orbit = BUZZ_ORBIT;
+  ai.closing = false;
+}
+
+/**
+ * Where flight `f` points its nose to bring its course (its velocity) onto `dir`: as far past `dir` as its course is
+ * short of it, so a ship sliding round on its momentum swings onto its line instead of slipping past (into _course).
+ */
+function onCourse(f, dir) {
+  const speed = f.velocity.length();
+  if (speed < 1) return dir;
+  return _course.copy(dir).multiplyScalar(2 * speed).sub(f.velocity).normalize();
+}
+
+/** Whether a buzzsaw is coming for the player with its saw (revving, dashing or grinding), not stunned: its tell. */
+export const sawRevs = (ship) => ship.role === 'buzzsaw' && ship.ai.mode !== 'circle' && !(ship.stun > 0);
+
+/**
+ * A buzzsaw circles in (`circle`): round the player BUZZ_ORBIT out, its circle closing BUZZ_CLOSE a second from when it
+ * first comes onto it (or inside it), whether it keeps up with them or not, down to BUZZ_FLOOR, where it turns in on
+ * them. Seeing them with its course within BUZZ_CONE of where they will be, it revs for BUZZ_TELL (`rev`, `act: 'rev'`
+ * as it starts: its tell), easing off, its course held there, then dashes at its full boost (`dash`), holding its line
+ * within BUZZ_COMMIT of them so it goes through. It steers its course, not its nose (see onCourse), so it comes out of
+ * its circle onto them, not sliding past. Its saw meeting them as it revs or dashes, it bites (`act: 'bite'`: its dash
+ * spent, it takes their velocity) and grinds (`grind`): its nose held on them at their speed, for at most BUZZ_GRIND,
+ * while they are within BUZZ_HOLD (a boosting ship breaks away, a cruising one can't). A dash that misses ends
+ * BUZZ_PAST past them, or after BUZZ_DASH. Then it swings out to circle again.
+ */
+function buzzsaw(ship, sim, dt) {
+  const ai = ship.ai, f = ship.flight, t = target(sim), params = ROLE_STATS.buzzsaw.flight, seen = visible(sim, ship);
+  const d = f.position.distanceTo(t.position), nose = forwardOf(f.quaternion, _fwd);
+  const ahead = () => _aim.copy(leadTarget(f.position, t.position, t.velocity, params.boostSpeed, _aim) ?? t.position).sub(f.position).normalize();
+  // at its full boost, its throttle set for their speed so it is ready to hold on as it bites
+  const dash = (dir) => ({ ...steer(ship, sim, onCourse(f, dir), 0.5), throttle: throttleFor(f, params, t.velocity.length()), boost: true, fire: false });
+  const grind = () => { // its nose on them, at their speed, easing in or off to keep its saw on them
+    const gap = d - ship.parts[0].flight.position.distanceTo(f.position);
+    const speed = t.velocity.length() + Math.max(-BUZZ_EASE, Math.min(BUZZ_EASE, gap * BUZZ_EASE_GAIN));
+    return { ...steer(ship, sim, _aim.copy(t.position).sub(f.position).normalize(), 0.5), throttle: throttleFor(f, params, speed), boost: false, fire: false };
+  };
+  if (ai.mode === 'grind') {
+    ai.timer -= dt;
+    if (seen && ai.timer > 0 && d <= BUZZ_HOLD) return grind();
+    swingOut(ai);
+  } else if (ai.mode !== 'circle' && ship.parts.some((p) => p.alive && p.touched >= ai.since)) { // revving or dashing, its saw met them: it bites (see the world's ACTS)
+    ai.mode = 'grind';
+    ai.timer = BUZZ_GRIND;
+    return { ...grind(), act: 'bite' };
+  } else if (ai.mode === 'dash') {
+    ai.timer -= dt;
+    const before = _a.copy(t.position).sub(f.position).dot(nose) > 0;
+    if (ai.timer > 0 && (before || d < BUZZ_PAST)) return dash(before && seen && d > BUZZ_COMMIT ? ahead() : nose);
+    swingOut(ai);
+  } else if (ai.mode === 'rev') {
+    ai.timer -= dt;
+    if (!seen) swingOut(ai);
+    else if (ai.timer > 0) return { ...steer(ship, sim, onCourse(f, ahead()), 0.5), throttle: throttleFor(f, params, params.minSpeed), boost: false, fire: false };
+    else {
+      ai.mode = 'dash';
+      ai.timer = BUZZ_DASH;
+      return dash(ahead());
+    }
+  }
+  _a.copy(f.position).sub(t.position); // out from them
+  if (_a.lengthSq() < 1e-6) _a.set(0, 0, 1);
+  _a.normalize();
+  if (d < ai.orbit + BUZZ_ON) ai.closing = true; // on its circle (or in it): from now its circle closes, held on or not
+  if (ai.closing) ai.orbit = Math.max(BUZZ_FLOOR, ai.orbit - BUZZ_CLOSE * dt);
+  if (ai.orbit <= BUZZ_FLOOR && seen) {
+    const dir = ahead(), c = { ...steer(ship, sim, onCourse(f, dir), 1.5), throttle: throttleFor(f, params, params.maxSpeed), boost: false, fire: false };
+    if (f.velocity.angleTo(dir) >= BUZZ_CONE) return c;
+    ai.mode = 'rev';
+    ai.timer = BUZZ_TELL;
+    ai.since = sim.time; // its saw meeting them from here on is a bite
+    return { ...c, act: 'rev' }; // its tell (see the world's ACTS)
+  }
+  _b.copy(f.velocity).addScaledVector(_a, -f.velocity.dot(_a)); // round the way it is going
+  if (_b.lengthSq() < 1e-6) _b.crossVectors(_a, Math.abs(_a.y) < 0.9 ? _c.set(0, 1, 0) : _c.set(1, 0, 0));
+  _b.normalize();
+  _way.copy(t.position).addScaledVector(_a, ai.orbit * Math.cos(BUZZ_LEAD)).addScaledVector(_b, ai.orbit * Math.sin(BUZZ_LEAD));
+  return closeOn(ship, sim, _way, t.velocity, params, 1.5);
+}
+
 /**
  * What a scavenger hunts: the nearest live drop (while its hoard has room under its intake's `hold`) or wreck hulk no
  * bigger than its intake's `most`, within SCAVENGE_RANGE of it; null with none. Draws nothing.
@@ -2048,6 +2163,7 @@ function roleState(role, rng) {
   if (role === 'pulser') return { pulse: ROLE_STATS.pulser.pulse.every };
   if (role === 'pulsedrone') return { pulse: ROLE_STATS.pulsedrone.pulse.every, ward: null };
   if (role === 'scavenger') return { spew: SCAVENGER_SPEW, chewed: 0 }; // its spit's clock and what it has chewed (its hoard: see createAiState)
+  if (role === 'buzzsaw') return { mode: 'circle', orbit: BUZZ_ORBIT, closing: false, timer: 0, since: -Infinity }; // `since`: its rev began
   if (role === 'maelstrom') return { fling: FLING_FIRST, seen: null, turn: new Vector3() };
   if (role === 'ovarch') {
     return {
@@ -2078,7 +2194,7 @@ function roleState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, pulsedrone, scavenger, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,
@@ -2097,13 +2213,15 @@ const BEHAVIOURS = {
 
 /**
  * What a stun interrupts, per role: a sniper's charge is lost, and it aims afresh; a mimic's lunge and a veilwing's
- * tell or rake end; a barbshell opening loses its volley and stays open.
+ * tell or rake end; a barbshell opening loses its volley and stays open; a buzzsaw's rev, dash or grind ends, and it
+ * swings out to circle again.
  */
 const INTERRUPTS = {
   sniper(ai) { ai.mode = 'move'; ai.charge = 0; ai.locked = false; },
   mimic(ai) { if (ai.mode === 'lunge') { ai.mode = 'circle'; ai.timer = MIMIC_GAP; } },
   veilwing(ai) { if (ai.mode !== 'glide') endRake(ai); },
   barbshell(ai) { if (ai.mode === 'tell') { ai.mode = 'open'; ai.timer = SHELL_OPEN; } }, // its volley spoilt, it gapes
+  buzzsaw(ai) { if (ai.mode !== 'circle') swingOut(ai); }, // its rev, dash or grind broken off
   beamtower(ai) { if (ai.mode !== 'idle') { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; } },
   broadside(ai, ship) { if (ai.volley > 0) endVolley(ship); ai.sees = false; },
 };

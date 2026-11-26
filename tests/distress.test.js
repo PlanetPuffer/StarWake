@@ -56,13 +56,12 @@ function trace(seed, number, environment, twist) {
   return { phase: sim.phase, ships: live.length, sum: Math.round(sum * 100) / 100, shots: types.shot ?? 0, spawns: types.spawn, next: sim.rng.next() };
 }
 
-const PINNED = [ // re-pinned when the carrier came to stand 1.6 times its first size (the old bosses resize design)
-  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: -1234.65, shots: 137, spawns: 33, next: 0.7472554265987128 }],
-  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -4117.66, shots: 123, spawns: 37, next: 0.6095116042997688 }],
-  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 1261.45, shots: 99, spawns: 44, next: 0.4222267922013998 }],
-  // sector 5 re-pinned when pulse drones joined its waves (the small machines design)
-  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: 2470.84, shots: 83, spawns: 54, next: 0.40391737688332796 }],
-  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: -1153.02, shots: 126, spawns: 58, next: 0.3675914283376187 }],
+const PINNED = [ // re-pinned when part hosting went to any ship (the small machines design): a boss's parts now mount as it spawns, before it draws its fighters' look
+  [21, 3, 'wrecks', null, { phase: 'boss', ships: 13, sum: -1219.48, shots: 125, spawns: 33, next: 0.7006702865473926 }],
+  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: -4130.71, shots: 117, spawns: 37, next: 0.84791305125691 }],
+  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: 1519.06, shots: 94, spawns: 44, next: 0.07277529849670827 }],
+  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 13, sum: 3058.08, shots: 85, spawns: 53, next: 0.1723090943414718 }],
+  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 14, sum: -985.78, shots: 112, spawns: 57, next: 0.488342278636992 }],
 ];
 
 test('a sector with no distress call flies exactly as before', () => {
