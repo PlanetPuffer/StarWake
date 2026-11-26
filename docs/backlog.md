@@ -578,6 +578,9 @@ it), and add new deferred findings here in the PR that defers them.
 - Elite flares (an elite's kit decoys) only lure missiles fired at their own owner; a rival side's missile homing on
   the elite ignores them.
 - The Encounters catalogue's facts show a role's own class and toughness, not the leaned ones a side builds.
+- Against the rogue reference a Compact on plain pulse blasters sits at 0.893× on the gunned floor (the owner's 0.9×);
+  the bands are measured against each side's rival because rogues send no raids yet. Re-measure it when rogues raid
+  (PR 3).
 - A bounty twist's ace is not fenced, so a rival's fire can kill it and its bounty is lost (a kill by an NPC pays
   nothing), though the wing treats it as yours to take (wing.js `huntable`). The owner's call: fence the ace, or
   accept the loss as part of infighting.

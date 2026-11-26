@@ -354,7 +354,7 @@ sides.
     shield's capacity and regen and a longer wait (3.5 s). The return is in `world.js` `collideBolts`, through
     `reflect.js` `reflectBolt`, which now takes an owner and a kind.
   - **Mass driver** (Hegemony, kinetic primary, rank 2, 800 credits). The idea: heavy slugs from a spinning feed. It
-    opens at 30% of its rate and spins up over 1.5 s of held fire, to 6–8 shots a second of 17.5–27 damage. It winds
+    opens at 30% of its rate and spins up over 1.5 s of held fire, to 6–8 shots a second of 17.7–27.3 damage (17.5–27 here; PR 2 lifted it, see "Built: PR 2"). It winds
     down over 0.8 s once you let go. The slugs fly at 700 out to 900, do not pierce, and are drawn as kind `driver`.
   - **Siege mortar** (Hegemony, explosive secondary, `use: 'click'`, rank 4, 1,000 credits). The idea: it lobs a
     slow, heavy shell at the spot your target is headed for (`leadTarget`). The shell flies over every ship and bursts
@@ -459,3 +459,11 @@ Numbers as above unless named here. The Aegis, the Tether and the Reaver are the
   - Refit parity is measured against the rogue reference, as in PR 1: Compact on the pulse ×1.109, Hegemony on the
     scatter and the rail ×1.099. Against each side's rival the Compact's refit gains about 18% more (×1.166 against
     ×0.984): an edge that stands until the Bloom holds territory (see the backlog).
+- **The side gear under sides** (rebased onto §6's gear). The harness's infighting is weighted by each ship's
+  untyped toughness, not its soak against the pilot's weapon (you are not all that kills it, so the share is not
+  your gun's); with it the gear's parity reads as §6 built it. The gear bands are measured, as the pairings are,
+  against each side's rival (rogues send no raids yet): against the rogue reference a Compact on plain pulse blasters
+  already sits at 0.893× on the gunned floor. *(The parent session's call: the gear's numbers were left to the
+  builder, no band loosened)* **The mass driver's damage goes from 17.5–27 to 17.7–27.3** (about 1%): against
+  Compact raiders, whose shields take kinetic fire at 0.75×, it broke the attrition ceiling at sector 12 (1.507×
+  against 1.5×); now 1.492×. Parity holds: the primaries Compact ×0.987, Hegemony ×1.006; both items ×0.991 and ×1.027.

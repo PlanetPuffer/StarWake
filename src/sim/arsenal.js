@@ -49,8 +49,8 @@ export const ITEMS = {
     kind: 'primary', damageKind: 'kinetic', side: 'hegemony', rank: 2, name: 'Mass driver',
     blurb: 'Heavy slugs from a spinning feed: it opens slow, winds up to a hammering stream while you hold the trigger, and winds down when you let go.',
     base: { speed: 700, range: 900, spinFloor: 0.3, spinUp: 1.5, spinDown: 0.8 },
-    l1: { rate: 6, damage: 17.5 },
-    l5: { rate: 8, damage: 27 },
+    l1: { rate: 6, damage: 17.7 },
+    l5: { rate: 8, damage: 27.3 },
   },
   seeker: {
     kind: 'secondary', damageKind: 'explosive', use: 'lock', name: 'Seeker missile',
