@@ -37,6 +37,8 @@ import {
   CLEAR_BONUS, COMBO_MAX, COMBO_WINDOW, ELITE_POINTS, MAX_ENEMIES, POINTS, WING_SHARE, RAKE_DAMAGE, RAMMER_BLAST_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
 import { bossPay } from '../src/sim/bosspay.js';
+import { seatPilots } from '../src/sim/seating.js';
+import { PILOT_HULL } from '../src/sim/pilots.js';
 
 /** The sector a stock Wayfarer finds fair today: every band is a multiple of its numbers there. */
 export const REFERENCE_SECTOR = 3;
@@ -85,7 +87,19 @@ export const SEEDS = 120;
 export const NO_SHIFT = Object.freeze({ creatures: 1, secondElite: 0 });
 
 /** A lone elite deals up to this many times its role's damage: the elites design's kit budget. */
-const ELITE_THREAT = 1.75;
+export const ELITE_THREAT = 1.75;
+/**
+ * A named pilot (the war design, §2) deals up to this many times their role's damage, by tier: a rookie and a regular
+ * an elite's budget, a veteran (an ace's kit, which no budget held before) by role. Measured in pilotbudget.test.js, at
+ * the sharpest traits each tier can reach; a shield drone fires nothing.
+ */
+export const PILOT_THREAT = Object.freeze({
+  rookie: ELITE_THREAT, regular: ELITE_THREAT,
+  veteran: Object.freeze({ dart: 3, strafer: 6, gunboat: 2.25, sniper: 2.5, frigate: 1.75, minelayer: 1.75, rammer: 1.75, shielder: 1 }),
+});
+/** A ship's rank in a planned group (see shipsOf): plain (false), an elite (true), or a named pilot's tier. */
+const hullOf = (rank) => (rank === true ? ELITE_HULL : rank ? PILOT_HULL[rank] : 1);
+const threatOf = (role, rank) => (rank === true ? ELITE_THREAT : rank === 'veteran' ? PILOT_THREAT.veteran[role] : rank ? PILOT_THREAT[rank] : 1);
 /** Of what an attack deals, the share that lands on a player who keeps moving, by how it is dealt. */
 export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.15, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
 const BOLT = TUNING_DEFAULTS.enemyBoltDamage;
@@ -374,10 +388,13 @@ export const onYou = (role, rivals) => {
 /** The hunters whose attack is a pulse that hurts all it reaches, not a strike on their prey: the jelly's ring. */
 const AREA = new Set(['jelly']);
 
-/** The ships a planned group puts on the field: [role, count, elite] rows, a jelly's brood beside it, a Reaver's escorts. */
+/**
+ * The ships a planned group puts on the field: [role, count, rank] rows (see hullOf: a named pilot leading it at their
+ * tier), a jelly's brood beside it, a Reaver's escorts.
+ */
 function shipsOf(g) {
   const ships = g.role === 'needlefin' ? [['needlefin', SHOAL_SIZE, false]] : [[g.role, g.count, g.elite === true]];
-  if (g.lead) ships.splice(0, 1, [g.role, 1, true], [g.role, g.count - 1, false]);
+  if (g.lead) ships.splice(0, 1, [g.role, 1, g.pilot ? g.pilot.tier : true], [g.role, g.count - 1, false]);
   if (ROLE_STATS[g.role].brood) ships.push([ROLE_STATS[g.role].brood, BROOD * g.count, false]);
   if (g.role === 'reaver') ships.push(['dart', REAVER_ESCORTS * g.count, false]);
   return ships;
@@ -396,10 +413,10 @@ const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / 
 export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0, env = null } = {}) {
   let work = 0, threat = 0, bolts = 0, ordnance = 0;
   const byKind = {};
-  for (const [role, n, elite] of shipsOf(g)) {
+  for (const [role, n, rank] of shipsOf(g)) {
     const side = sideOf(role, g, raiders);
-    work += n * soak(role, elite ? ELITE_HULL : 1, kind, side, g.host, env);
-    const dps = n * THREAT[role] * (elite ? ELITE_THREAT : 1) * onYou(role, rivals);
+    work += n * soak(role, hullOf(rank), kind, side, g.host, env);
+    const dps = n * THREAT[role] * threatOf(role, rank) * onYou(role, rivals);
     for (const [k, share] of threatKinds(role, g.host ?? side)) byKind[k] = (byKind[k] ?? 0) + dps * share; // a fusion fires its host's kind (see world.js fireOf)
     threat += dps;
     if (BOLT_ROLES.has(role)) bolts += dps;
@@ -419,9 +436,9 @@ function rivalsOf(groups, raiders, wing, field) {
   const bySide = {};
   let all = 0, slots = 0;
   for (const g of groups) {
-    for (const [role, n, elite] of shipsOf(g)) {
+    for (const [role, n, rank] of shipsOf(g)) {
       const side = sideOf(role, g, raiders), { hull, shield, flesh } = buildOf(role, side, g.host);
-      const work = n * (elite ? ELITE_HULL : 1) * (hull + shield + flesh);
+      const work = n * hullOf(rank) * (hull + shield + flesh);
       all += work;
       bySide[side] = (bySide[side] ?? 0) + work;
     }
@@ -439,9 +456,10 @@ function rivalsOf(groups, raiders, wing, field) {
  * wing's damage per second before its growth (its wingmen at WING_FIRE, their energy bolts in the player's kind by the
  * work each kind has in these waves). A quarry role's threat, and a hunting creature's, is its share on you beside the
  * hostile ships of its wave and the wing (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT).
- * `lift` is your rank's lift to the wing's elite odds (see squadronWing).
+ * `lift` is your rank's lift to the wing's elite odds (see squadronWing). `cast` seats those named pilots (campaign.js
+ * castFor's, every rival among them due) as the world does (see seating.js), on each seed's `pilots` fork.
  */
-export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0 } = {}) {
+export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, cast = null } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
   const raiders = raiderSide(territory), squad = squadronWing(s, isSquadron(mix) ? mix.wing : 0, lift), wing = squad.wingmen * WING_PRESENCE;
   const field = MAX_ENEMIES + fieldRoom(territory, mix);
@@ -450,7 +468,8 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
       const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
-      const plan = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}) });
+      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}) });
+      const plan = cast ? seatPilots(createRng(seed).fork('pilots'), planned, s, { cast, due: cast.filter((p) => p.rival).map((p) => p.id) }) : planned;
       for (const groups of plan) {
         const rivalsFor = rivalsOf(groups, raiders, wing, field);
         let work = 0, room = 0;
@@ -610,8 +629,8 @@ export function sectorCredits(s, player, held = null) {
       for (const groups of planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks })) {
         let pay = 0, ships = 0, work = 0;
         for (const g of groups) {
-          for (const [role, n, elite] of shipsOf(g)) {
-            pay += n * (POINTS[role] ?? 0) * (elite ? ELITE_POINTS : 1);
+          for (const [role, n, rank] of shipsOf(g)) {
+            pay += n * (POINTS[role] ?? 0) * (rank ? ELITE_POINTS : 1);
             ships += n;
           }
           work += groupCost(g, player.kind, { raiders: raiderSide(territory), env }).soak;

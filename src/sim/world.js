@@ -65,6 +65,8 @@ import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_C
 import { DART_PACK, difficulty, extraGroup, packOf, pickRole, planComplement, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { kitLoadout, kitSecondaryStats, kitShot } from './kits.js';
+import { seatPilots } from './seating.js';
+import { PILOT_HULL, fullName, pilotFlying } from './pilots.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, broadside, createCapital, stepCapital } from './capital.js';
 import {
@@ -96,7 +98,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'mortarFire', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
-  'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive',
+  'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'pilotArrive', 'pilotDown',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayRefused', 'refit', 'bossPhase', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
@@ -195,6 +197,8 @@ const AMBUSH_GAP = 0.4;           // an ambush: its first wave's groups arrive t
 export const CLUMP_GAP = 0.25;
 export const ELITE_HULL = 2;      // an elite wave's enemies have this many times the hull, shield and flesh
 export const ACE_HULL = 4;        // a bounty's ace has this many times the hull and shield of its role
+/** A named pilot's ship downed by a hit of at least this share of its hull broke up at once; any other burned. */
+export const BREAKUP_SHARE = 0.35;
 export const ELITE_POINTS = 2;    // an elite scores this many times its role's POINTS…
 export const ACE_POINTS = 3;      // …and an ace this many (both before the combo); each always drops a credit chip
 export const WING_SHARE = 0.25; // a kill by the wing pays this share of its points, with no combo (all of them in a squadron sector)…
@@ -709,13 +713,16 @@ export function createSim({
   const fieldMax = MAX_ENEMIES + fieldRoom(territory, mix); // the enemies that fly at once: more in a squadron sector or a border
   // A capital raid's sector (see capitalraid.js): its capital ship's design, or null. Its fighters are its waves.
   const raidDesign = sector && !terrain && stage === null ? sector.capital ?? null : null;
-  const waves = sector && stage !== 'orbit' && !raidDesign
+  const pilotShips = new Map(); // a named pilot's ship's id: their `pilot` (see seatPilot), kept after they fall
+  const planned = sector && stage !== 'orbit' && !raidDesign
     ? planWaves(createRng(seed).fork('waves'), sector.number, plan.environment, {
       planet: sector.planet === true, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
       territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
       reaverRng: createRng(seed).fork('reaver'),
     })
     : [];
+  // The named pilots the run may meet here, seated in space on their own stream (see seating.js); none on a surface.
+  const waves = sector?.pilots && !terrain ? seatPilots(createRng(seed).fork('pilots'), planned, sector.number, sector.pilots) : planned;
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
   const supplyRng = createRng(seed).fork('supply drops'); // consumable drops, drawn after the drops they join, so they shift none
@@ -821,6 +828,7 @@ export function createSim({
     chips: 0,           // credits from chips collected in this sector
     bounty: 0,          // credits paid for bounties in this leg: an ace's (see twists.js) and every rogue's (see sides.js)
     acePaid: 0,         // of those, the ace's
+    pilotLog: {},       // { [id]: { downed: null | { how, by }, killedYou, kills } }: each named pilot met here (see seatPilot), `kills` of your wing
     rescue: 0,          // credits paid for a freighter saved in this leg (see distress.js)
     /** A bounty's ace is yet to come in this leg: its group still queued, or in a wave yet to start. */
     get aceDue() {
@@ -3030,16 +3038,20 @@ export function createSim({
    * `ship` is destroyed, `by` the side whose damage finished it (`'player'`, `'wing'`, or null for anything else: an
    * enemy, the ground, a debug key). The player's kills score, count and drop; the wing's score WING_SHARE (all in a
    * squadron sector, see scoreWingKill). A rogue you or the wing down pays its bounty (ROGUE_BOUNTY), unless fenced or a part.
+   * `killer`: the named pilot whose damage finished it, if one did (your downing names their callsign). A named pilot
+   * of its own is downed (see downPilot) by its last blow, `blow` of its hull: a whole hull for a death with none (a
+   * rammer going off, a debug key).
    */
-  function destroy(ship, by) {
+  function destroy(ship, by, killer = null, blow = 1) {
     if (!ship.alive) return;
     ship.alive = false;
+    if (ship.pilot) downPilot(ship, blow, by);
     if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck: bodily(ship) ? breakUp(ship) : null }); // a boss split into shards has no body to break up
     if (ship === player) {
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
       endModules();
-      emit({ type: 'playerDestroyed' });
+      emit({ type: 'playerDestroyed', by: killer?.callsign ?? null });
       return;
     }
     if (ship.freighter) {
@@ -3304,9 +3316,28 @@ export function createSim({
       ship.attacker = source;
       ship.attackedAt = sim.time;
     }
+    if (ship.pilot && source >= 0) ship.pilot.hurtBy = source; // a grudge-holder's quarry (see ai.js grudgeOf)
     REVEALS[ship.role]?.(ship, by);
     if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
-    else if (r.destroyed) destroy(ship, by);
+    else if (r.destroyed) {
+      const killer = ship === player || ship.wing ? pilotShips.get(source) ?? null : null; // a named pilot downing your side
+      if (killer) {
+        const log = sim.pilotLog[killer.id];
+        if (ship === player) log.killedYou = true;
+        else log.kills++;
+      }
+      destroy(ship, by, killer, r.hullDamage / ship.dmg.hullMax);
+    }
+  }
+
+  /**
+   * Named pilot `e` is downed by a last blow of `share` of their hull, by `by` (destroy's): broken up at once by a
+   * blow of BREAKUP_SHARE or more, else burned (campaign settles whether they lived, see pilots.js settlePilots).
+   */
+  function downPilot(e, share, by) {
+    const p = e.pilot, downed = { how: share >= BREAKUP_SHARE ? 'brokeUp' : 'burned', by: by === 'player' ? 'you' : 'other' };
+    sim.pilotLog[p.id].downed = downed;
+    emit({ type: 'pilotDown', id: e.id, name: fullName(p), callsign: p.callsign, ...downed });
   }
 
   /**
@@ -3653,7 +3684,7 @@ export function createSim({
    * elites take turns with their secondaries (`shared`, see kitFree); an ace and the wing wait only on their own.
    */
   function armKit(e, kit) {
-    const ace = Boolean(e.ace);
+    const ace = Boolean(e.ace) || e.pilot?.tier === 'veteran'; // a veteran flies their kit as an ace does
     const module = kit.module
       ? { id: kit.module, stats: statsFor(kit.module, kit.level), active: 0, cooldown: 0, throws: kit.module === 'flares' ? (ace ? ACE_THROWS : ELITE_THROWS) : 0, react: 0 }
       : null;
@@ -3661,12 +3692,19 @@ export function createSim({
     e.kit = {
       plan: kit,
       primary: kit.primary ? createPrimary(kit.primary, kit.level) : null,
-      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, kitSecondaryStats(id, kit.level, ace, kitDamage(e)))),
+      secondaries: kit.secondaries.map((id, slot) => createSecondary(id, kit.level, slot, slowLock(kitSecondaryStats(id, kit.level, ace, kitDamage(e)), e.pilot?.fly.lock ?? 1))),
       module, shield: kit.shield ?? null, shieldStats, novaArmed: kit.shield === 'nova',
       ace, shared: !ace && !e.wing, glint: 0, scatterTurn: 0, cool: 0, empNear: 0, empWind: 0,
     };
     if (!e.wing && kit.shield === 'bulwark') bulwarkShield(e.dmg, shieldStats, kit.level); // a wingman's is built from its kit's (see addWingman)
     kitGun(e); // its primary's shot filled now: the AI leads with its speed (see boltSpeed in ai.js)
+  }
+
+  /** Kit secondary stats `st` with their lock or paint `k` times slower (a named pilot's reflexes: see pilots.js pilotFlying). */
+  function slowLock(st, k) {
+    if (st.lockTime !== undefined) st.lockTime *= k;
+    if (st.paintInterval !== undefined) st.paintInterval *= k;
+    return st;
   }
 
   /** Put back what an elite's kit had spent when it left the last leg (`state`, see foldLeg). */
@@ -3732,7 +3770,7 @@ export function createSim({
     mod.cooldown = Math.max(0, mod.cooldown - dt);
     const threat = mod.throws > 0 && mod.cooldown <= 0 && !(e.stun > 0) && missileOn(e, (o) => FLARE_WARN * o.speed);
     mod.react = threat ? mod.react + dt : 0;
-    if (mod.react < FLARE_REACT) return;
+    if (mod.react < FLARE_REACT * (e.pilot?.fly.react ?? 1)) return; // a named pilot by their reflexes
     mod.react = 0;
     if (throwFlares(e, mod.stats, FLARE_COUNT) === 0) return;
     mod.throws--;
@@ -3762,12 +3800,16 @@ export function createSim({
     blast(e.flight.position, novaRadius, NOVA_SCALE * novaDamage * kitDamage(e), owner, kindOf('nova'), e.id, firesFor(e));
   }
 
-  /** May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the enemy elites' shared one if it shares it. */
-  const kitFree = (e) => e.kit.cool <= 0 && (!e.kit.shared || sim.kitGap <= 0);
+  /**
+   * May kitted `e` fire a kit secondary now: past its own KIT_GAP, and past the enemy elites' shared one if it shares
+   * it, but for an opener's first (a named pilot's habit), which waits on no one.
+   */
+  const kitFree = (e) => e.kit.cool <= 0 && (!e.kit.shared || sim.kitGap <= 0 || (e.pilot?.habit === 'opener' && !e.pilot.opened));
 
   /** `e` fired a kit secondary: it waits KIT_GAP, and so (if it shares their gap) do the other enemy elites. */
   function kitFired(e, wait = KIT_GAP) {
     e.kit.cool = wait;
+    if (e.pilot) e.pilot.opened = true;
     if (e.kit.shared) sim.kitGap = wait;
   }
 
@@ -3802,7 +3844,7 @@ export function createSim({
       const kit = e.kit;
       if (!e.alive || !kit || arriving(e)) continue;
       kit.cool = Math.max(0, kit.cool - dt);
-      const able = seen && !(e.stun > 0);
+      const able = seen && !(e.stun > 0) && !(e.pilot?.breakT > 0); // a named pilot breaking off hurt holds their kit
       stepKitModule(e, able ? player : null, dt);
       for (const s of kit.secondaries) {
         if (ACT_ITEMS[e.role]?.includes(s.id)) {
@@ -3884,6 +3926,20 @@ export function createSim({
         }
       }
     }
+  }
+
+  /**
+   * Enemy `e` is named pilot `pilot` (seating.js's seat, campaign.js castFor's record): an elite at their tier's
+   * toughness (pilots.js PILOT_HULL), flying by their traits (pilots.js pilotFlying) and habit, logged as met (`sim.pilotLog`).
+   * `broke`: they have broken off hurt, `breakT` how long they still fly away (see ai.js pilotControls); `opened`:
+   * their opening secondary is fired (an opener's, see kitFree); `hurtBy`: the id of the ship that hurt them last.
+   */
+  function seatPilot(e, pilot) {
+    e.elite = true;
+    toughen(e, PILOT_HULL[pilot.tier]);
+    e.pilot = { ...pilot, fly: pilotFlying(pilot.traits), broke: false, breakT: 0, opened: false, hurtBy: -1 };
+    sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0 };
+    pilotShips.set(e.id, e.pilot);
   }
 
   /** Enemy `e` is an elite: ELITE_HULL times its hull and shield. */
@@ -4237,7 +4293,7 @@ export function createSim({
     const f = ship.flight, g = ship.gunIndex++ % ship.plan.guns.length, k = pivotOf(ship.plan, g);
     muzzle(ship, g, _v);
     const stats = ROLE_STATS[ship.role];
-    const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1);
+    const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.pilot?.fly.spread ?? 1);
     spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, rng, _n);
     let fired;
     if (shot) fired = fireKit(ship, _v, _n, shot);
@@ -6133,7 +6189,8 @@ export function createSim({
       const lead = next.lead && group.length > 0 ? group[0] : null; // a lone elite, the first of its group to spawn
       for (const e of group) {
         e.wave = sim.waveIndex;
-        if (next.elite === true || e === lead) makeElite(e);
+        if (e === lead && next.pilot) seatPilot(e, next.pilot);
+        else if (next.elite === true || e === lead) makeElite(e);
         else e.elite = false;
         if (next.ace) {
           toughen(e, ACE_HULL);
@@ -6148,10 +6205,13 @@ export function createSim({
         emit({ type: 'rogueRaid' });
       }
       if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver });
-      if (lead) {
-        next.lead = false; // the rest of the group, if it waits for room, flies plain
-        emit({ type: 'eliteArrive', role: next.role });
-      }
+      if (lead?.pilot) {
+        const p = lead.pilot;
+        emit({ type: 'pilotArrive', id: lead.id, role: p.role, tier: p.tier, name: fullName(p), callsign: p.callsign, rival: p.rival });
+        next.pilot = null;
+        next.kit = null; // the rest of a pack they lead flies plain
+      } else if (lead) emit({ type: 'eliteArrive', role: next.role });
+      if (lead) next.lead = false; // the rest of the group, if it waits for room, flies plain
       next.count -= group.length; // a group with no clear spot to spawn in waits for the next try
       if (next.count <= 0) queue.shift();
       if (queue[0] !== next && queue[0]?.clump) sim.spawnTimer = Math.min(sim.spawnTimer, CLUMP_GAP); // a clump comes on its heels

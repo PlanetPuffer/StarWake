@@ -32,9 +32,9 @@ test('one row a rank, 1 to 10, with its title, threshold and a perk of one or mo
   });
 });
 
-test('the parts built now: ranks 1, 2, 5, 6 (its paint) and 7; the rest wait on their systems', () => {
+test('the parts built now: ranks 1, 2, 4 (the named pilots), 5, 6 (its paint) and 7; the rest wait on their systems', () => {
   const live = RANKS.flatMap((r) => r.parts.filter((p) => comingWith(p) === null).map((p) => `${r.rank}:${Object.keys(p.effect).join()}`));
-  assert.deepEqual(live, ['1:allyElites', '2:aboard', '5:aboard', '5:changeFee', '6:dress', '7:routeExtra']);
+  assert.deepEqual(live, ['1:allyElites', '2:aboard', '4:recovery,rookies', '5:aboard', '5:changeFee', '6:dress', '7:routeExtra']);
   for (const r of RANKS) for (const p of r.parts) if (comingWith(p)) assert.equal(SYSTEMS[p.needs].built, false);
   assert.equal(comingWith(RANKS[2].parts[0]), 'the squadron');
 });
@@ -52,6 +52,10 @@ test('a rank brings every live perk up to it; a later value replaces an earlier 
   assert.equal(rankPerks(6).dress, true);
   assert.equal(rankPerks(6).routeExtra, 0);
   assert.equal(rankPerks(7).routeExtra, 1);
+  assert.equal(rankPerks(3).recovery, 0);
+  assert.equal(rankPerks(3).rookies, 'rookie');
+  assert.equal(rankPerks(4).recovery, 1);
+  assert.equal(rankPerks(4).rookies, 'regular');
   assert.deepEqual(rankPerks(10), rankPerks(7), 'ranks 8 to 10 wait on their systems');
 });
 

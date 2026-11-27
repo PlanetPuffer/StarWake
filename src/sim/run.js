@@ -5,9 +5,9 @@
 // run into saved progress once, when it ends.
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
-import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf } from './progress.js';
+import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { SIDE_IDS, ownSide, standingRank } from './sides.js';
-import { NO_PERKS } from './ranks.js';
+import { NO_PERKS, rankPerks } from './ranks.js';
 import { addCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, planKit } from './kits.js';
@@ -16,6 +16,7 @@ import { BORDER_FROM, bloomHeld, bloomIn, drawTerritory } from './territory.js';
 import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, COMPLEMENT_SHARE, raidCard } from './capitalraid.js';
+import { foldMet } from './pilots.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -312,7 +313,7 @@ export const surfaceMix = (s, environment, biome, territory = null) => (bloomHel
   .filter(([role]) => biome !== 'city' || !CREATURE_ROLES.has(role));
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
-const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
+export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
 /** The escorts: one drawn as a wave's first group goes behind the next, so it spawns with a ship to screen. */
 const ESCORTS = new Set(['pulsedrone']);
 
@@ -500,9 +501,11 @@ export function planComplement(rng, s) {
  * its own copy: from launch the run's ship and loadouts are its own, changed aboard your capital (see landing.js) and
  * never written back. The war's front line is at `line` (from the side's view, see campaign.js lineFor; null when it
  * is not at war), fixed for the run too: its cards' mixes are drawn from it, and the line moves only when the run banks.
- * What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * `cast` is the rival pilots it may meet (campaign.js castFor; none when not at war), and what it meets of them is
+ * kept (`war.met`, see foldMet) for the bank to settle. What it took is recorded, so the stock is settled only when
+ * the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -536,12 +539,12 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    war: { line, ...NO_TALLY }, // the front line at launch, and what the sectors behind did to it (see campaign.js)
+    war: { line, ...NO_TALLY, pilots: cast, met: {} }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet and what it met of them
   });
 }
 
 /** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
-const BANKED = ['kills', 'defeated', 'elites', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick'];
+const BANKED = ['kills', 'defeated', 'elites', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war'];
 
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
@@ -593,7 +596,7 @@ export function advanceRun(run, sim, card) {
     elites: addCounts(run.elites, sim.elites),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     squadronsCleared: squadronsCleared(run, sim),
-    war: tallied(run, sim),
+    war: { ...tallied(run, sim), met: metWith(run, sim) },
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
     hull: Math.min(hullMax, hull + sim.ship.warpRepair * hullMax),
@@ -626,6 +629,7 @@ export function foldLeg(run, sim, leg) {
     stowed: addCounts(run.stowed, sim.stowed),
     twistCredits: run.twistCredits + sim.bounty, // a bounty is kept like chips…
     rescueCredits: run.rescueCredits + sim.rescue, // …and so is a saved freighter's pay
+    war: { ...run.war, met: metWith(run, sim) }, // …and what it met of the named pilots
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -654,7 +658,8 @@ export function foldLeg(run, sim, leg) {
 /**
  * What `createSim` needs to build the run's sector as it stands (its leg, in a planet sector): the sector's seed,
  * the sector with what the run carries into it, and on the surface leg the descent planet's biome and palette (or
- * `biome` in its place, debug).
+ * `biome` in its place, debug). Its `pilots` (see seating.js): the cast but those downed this run, and the rivals
+ * among them not met yet (`due`); null when the run meets none.
  */
 export function sectorOptions(run, { biome = null } = {}) {
   const seed = run.sectorSeed;
@@ -670,7 +675,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       number: run.sector, boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
       capital: run.capital,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
-      consumables: run.consumables, pick: run.pick,
+      consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),
     },
     surface,
   };
@@ -736,6 +741,18 @@ const squadronsCleared = (run, sim) => run.squadronsCleared + (sim.cleared && is
  */
 const standingGained = (run, sim) => (run.assisted ? 0 : masteryGained(run, sim) + squadronsCleared(run, sim));
 
+/** The named pilots a run with war state `war` may still meet in a sector (see sectorOptions), or null. */
+function pilotsFor({ pilots = NONE, met = {} }) {
+  if (pilots.length === 0) return null;
+  return { cast: pilots.filter((p) => !met[p.id]?.downed), due: pilots.filter((p) => p.rival && !met[p.id]).map((p) => p.id) };
+}
+
+/** What the run has met of the named pilots if it ends now in `sim`'s sector: the sectors and legs behind, and this one. */
+const metWith = (run, sim) => foldMet(run.war.met ?? {}, sim.pilotLog ?? {});
+
+/** The rank perks of side `side` in `progress` (see ranks.js): what the bank settles that side's pilots with. */
+const perksOf = (progress, side) => (side ? rankPerks(standingRank(standingOf(progress, side))) : NO_PERKS);
+
 /** The run's war tally if it ends now in `sim`'s sector: the sectors behind, and this one as it stands (see campaign.js). */
 const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared);
 
@@ -744,7 +761,7 @@ const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared);
  * bankWar), or null when it moves nothing. The warp screen's pending shift and endRun both count through it, so they
  * never disagree.
  */
-export const warReport = (run, sim, progress) => bankWar(progress.war, run, tallied(run, sim)).line;
+export const warReport = (run, sim, progress) => bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side)).line;
 
 /**
  * The run's credited mastery (`run.mastery`) as `sim`'s sector ends: what it has earned and the sectors behind have not
@@ -807,7 +824,7 @@ export function endRun(run, sim, progress) {
   if (run.over) return null;
   const score = sim.score;
   const e = earnings(run, sim);
-  const war = bankWar(progress.war, run, tallied(run, sim));
+  const war = bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side));
   const credits = net(e) + war.pay.credits;
   const newBest = !run.assisted && score > progress.best;
   const best = newBest ? score : progress.best;

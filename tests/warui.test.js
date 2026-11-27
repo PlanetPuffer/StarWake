@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { frontFlavour, lineText, routeWarText, warCard, warReadout, warRows } from '../src/ui/warmodel.js';
 import { summaryRows } from '../src/ui/screens.js';
 import { hangarSections } from '../src/ui/hangar.js';
-import { createRun } from '../src/sim/run.js';
+import { createRun, warReport } from '../src/sim/run.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { MOVES, NO_TALLY } from '../src/sim/campaign.js';
 
@@ -26,8 +26,10 @@ test("the warp screen: the front, the line from your side's view as it stood at 
   const progress = atWar(-20, 'hegemony');
   const run = { ...createRun(1, [], 'wayfarer', 'hegemony', {}, 20), sector: 5, territory: { kind: 'rival', sides: ['compact'] }, war: { line: 20, ...NO_TALLY, rivalCleared: 1 } };
   const r = warReadout(progress, run, sim(true));
-  assert.deepEqual(r, { name: 'Ostrel Narrows', line: 20, run: 4, pending: 2 * MOVES.rivalCleared });
-  assert.equal(routeWarText(r), `WAR · OSTREL NARROWS · LINE +20 OF 100 · RUN 4 · +${2 * MOVES.rivalCleared} PENDING`);
+  const banked = warReport(run, sim(true), progress); // the run's own movers and the pilots' push (see warpilots.test.js)
+  assert.ok(banked.reasons.some((x) => x.key === 'rivalCleared' && x.move === 2 * MOVES.rivalCleared));
+  assert.deepEqual(r, { name: 'Ostrel Narrows', line: 20, run: 4, pending: banked.to - banked.from });
+  assert.equal(routeWarText({ ...r, pending: 14 }), 'WAR · OSTREL NARROWS · LINE +20 OF 100 · RUN 4 · +14 PENDING');
   assert.equal(routeWarText({ ...r, pending: null }), 'WAR · OSTREL NARROWS · LINE +20 OF 100 · RUN 4 · ASSISTED: THE LINE HOLDS');
   assert.deepEqual(warReadout(progress, { ...run, assisted: true }, sim(true)).pending, null);
   assert.equal(warReadout(progress, { ...run, side: null, war: { ...run.war, line: null } }, sim(true)), null, 'not at war: no line');

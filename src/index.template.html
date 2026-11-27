@@ -76,6 +76,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .dock-mark polyline { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .dock-mark text { fill: var(--hull); font: 600 10px var(--font-mono); letter-spacing: 0.16em; text-anchor: middle; }
 .hud-svg .ace-mark text { fill: var(--danger); font: 600 11px var(--font-mono); letter-spacing: 0.16em; text-anchor: middle; }
+.hud-svg .pilot-mark polygon { fill: none; stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.hud-svg .pilot-mark text { fill: var(--danger); font: 600 11px var(--font-mono); letter-spacing: 0.16em; text-anchor: middle; }
 .hud-svg .kit-line { fill: var(--ink); font: 600 10px var(--font-mono); letter-spacing: 0.14em; text-anchor: middle; opacity: 0.85; }
 .hud-svg .lock-chevron, .hud-svg .arrow-lock { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .hud-svg .missile-mark { fill: none; stroke: var(--danger); stroke-width: 2; filter: drop-shadow(0 0 3px var(--danger)); vector-effect: non-scaling-stroke; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
@@ -534,6 +536,14 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .enc-tile.locked { justify-content: center; color: var(--hud-soft); background: none; border: 1px dashed rgba(159, 226, 255, 0.16); font: 600 13px var(--font-mono); letter-spacing: 0.3em; }
 .enc-tile-name { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .enc-tile-count { font: 11px var(--font-mono); opacity: 0.75; }
+.enc-tile.rival { border-color: var(--danger); }
+/* A named pilot's dossier (see dock.js drawDossier): a label and a line each. */
+.dossier { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 6px 12px; margin: 12px 0 0; }
+.dossier dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
+.dossier dd { margin: 0; font: 12px/1.5 var(--font-mono); color: var(--ink); }
+/* The War card's list of your side's pilots (see dock.js drawRoster). */
+.war-roster { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; }
+.roster-pilot { font: 400 10px/1.4 var(--font-mono); color: var(--ink); }
 .enc-entry { padding: 14px 16px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
 .enc-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
 .enc-title h3 { margin: 0; font-size: 17px; letter-spacing: 0.18em; }

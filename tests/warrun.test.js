@@ -18,6 +18,10 @@ const sectorSim = (over = {}) => ({
 });
 const RIVAL = { kind: 'rival', sides: ['hegemony'] };
 const FRONT = { kind: 'yours', sides: ['hegemony'] };
+/** What the pilots' push moved in war line `line` (see warpilots.test.js): the run's own movers are the rest. */
+const pilotsMoved = (line) => line.reasons.filter((x) => x.key.endsWith('Pilots')).reduce((n, x) => n + x.move, 0);
+/** `x` of push from the middle, where nothing resists, as the line rounds it. */
+const rounded = (x) => Math.sign(x) * Math.round(Math.abs(x));
 /** Progress flying for the Compact in a war whose line stands at `line` (the Compact's view: it is the first side). */
 const atWar = (line = 0, over = {}) => {
   const p = { ...startingProgress(1), side: 'compact' };
@@ -36,8 +40,8 @@ test('the save holds a war: a fresh save, a save from before it and a reset all 
 });
 
 test('a run fixes the line it launched with, and starts its tally at nothing; none when not given', () => {
-  assert.deepEqual(createRun(1, [], 'wayfarer', 'compact', {}, 30).war, { line: 30, ...NO_TALLY });
-  assert.deepEqual(createRun(1).war, { line: null, ...NO_TALLY });
+  assert.deepEqual(createRun(1, [], 'wayfarer', 'compact', {}, 30).war, { line: 30, ...NO_TALLY, pilots: [], met: {} });
+  assert.deepEqual(createRun(1).war, { line: null, ...NO_TALLY, pilots: [], met: {} });
 });
 
 test("each card's mix is drawn from the run's line, and its territory from the mix, on the same streams; sector 1 solo at any line", () => {
@@ -67,9 +71,9 @@ test('a warp tallies the sector left: a rival sector cleared, a front line not',
   const run = { ...createRun(2, [], 'wayfarer', 'compact', {}, 0), territory: RIVAL };
   const card = routeCards(run)[0];
   const next = advanceRun(run, sectorSim({ cleared: true }), card);
-  assert.deepEqual(next.war, { line: 0, ...NO_TALLY, rivalCleared: 1 });
+  assert.deepEqual(next.war, { line: 0, ...NO_TALLY, rivalCleared: 1, pilots: [], met: {} });
   const lost = advanceRun({ ...run, territory: FRONT }, sectorSim({ cleared: false }), card);
-  assert.deepEqual(lost.war, { line: 0, ...NO_TALLY, frontLost: 1 });
+  assert.deepEqual(lost.war, { line: 0, ...NO_TALLY, frontLost: 1, pilots: [], met: {} });
 });
 
 // The sector mix: the war counts ground, not company. A squadron's attack is a sector of rival space and its defence
@@ -79,34 +83,34 @@ test("a squadron's attack cleared counts as rival space cleared, its defence los
   const card = routeCards(run)[0];
   const attack = { ...run, territory: RIVAL, mix: { kind: 'squadron', role: 'attack', wing: 3 } };
   const defence = { ...run, territory: FRONT, mix: { kind: 'squadron', role: 'defence', wing: 3 } };
-  assert.deepEqual(advanceRun(attack, sectorSim({ cleared: true }), card).war, { line: 0, ...NO_TALLY, rivalCleared: 1 });
-  assert.deepEqual(advanceRun(attack, sectorSim({ cleared: false }), card).war, { line: 0, ...NO_TALLY });
-  assert.deepEqual(advanceRun(defence, sectorSim({ cleared: false }), card).war, { line: 0, ...NO_TALLY, frontLost: 1 });
-  assert.deepEqual(advanceRun(defence, sectorSim({ cleared: true }), card).war, { line: 0, ...NO_TALLY }, 'a defence held is the line held');
+  assert.deepEqual(advanceRun(attack, sectorSim({ cleared: true }), card).war, { line: 0, ...NO_TALLY, pilots: [], met: {}, rivalCleared: 1 });
+  assert.deepEqual(advanceRun(attack, sectorSim({ cleared: false }), card).war, { line: 0, ...NO_TALLY, pilots: [], met: {} });
+  assert.deepEqual(advanceRun(defence, sectorSim({ cleared: false }), card).war, { line: 0, ...NO_TALLY, pilots: [], met: {}, frontLost: 1 });
+  assert.deepEqual(advanceRun(defence, sectorSim({ cleared: true }), card).war, { line: 0, ...NO_TALLY, pilots: [], met: {} }, 'a defence held is the line held');
 });
 
 test('banking moves the line once, by the whole run, the last sector too; the summary says what moved and why', () => {
   const progress = atWar(0);
   const run = { ...createRun(3, [], 'wayfarer', 'compact', {}, 0), sector: 6, territory: FRONT, war: { line: 0, ...NO_TALLY, rivalCleared: 3 } };
   const r = endRun(run, sectorSim({ cleared: false }), progress);
-  const moved = 3 * MOVES.rivalCleared + MOVES.frontLost;
+  const moved = rounded(3 * MOVES.rivalCleared + MOVES.frontLost + pilotsMoved(r.summary.war));
   assert.equal(r.progress.war.campaign.line, moved);
   assert.equal(r.progress.war.campaign.runs, 1);
   assert.equal(r.summary.war.from, 0);
   assert.equal(r.summary.war.to, moved);
-  assert.deepEqual(r.summary.war.reasons.map((x) => x.key), ['rivalCleared', 'frontLost']);
+  assert.deepEqual(r.summary.war.reasons.map((x) => x.key), ['rivalCleared', 'frontLost', 'ourPilots', 'theirPilots']);
   assert.equal(r.summary.fromWar, 0);
   assert.equal(progress.war.campaign.line, 0, 'the progress passed in is unchanged');
   assert.deepEqual(mergeSummary(JSON.parse(JSON.stringify(r.summary))), r.summary, 'a saved summary comes back as it was');
   const heg = endRun({ ...run, side: 'hegemony' }, sectorSim({ cleared: false }), { ...progress, side: 'hegemony' });
-  assert.equal(heg.progress.war.campaign.line, -moved, 'switching sides leaves the line, read from the other end');
+  assert.equal(heg.progress.war.campaign.line, -rounded(3 * MOVES.rivalCleared + MOVES.frontLost + pilotsMoved(heg.summary.war)), 'switching sides leaves the line, read from the other end');
 });
 
 test('the warp screen\'s pending shift is what banking now would move, the sector being left counted cleared', () => {
   const progress = atWar(10);
   const run = { ...createRun(3, [], 'wayfarer', 'compact', {}, 10), sector: 5, territory: RIVAL, war: { line: 10, ...NO_TALLY, rivalCleared: 1 } };
   const pending = warReport(run, sectorSim({ cleared: true }), progress);
-  assert.equal(pending.to - pending.from, 2 * MOVES.rivalCleared);
+  assert.equal(pending.to - pending.from, rounded(2 * MOVES.rivalCleared + pilotsMoved(pending)));
   assert.deepEqual(pending, endRun(run, sectorSim({ cleared: true }), progress).summary.war);
   assert.equal(warReport({ ...run, assisted: true }, sectorSim(), progress), null);
 });
@@ -154,5 +158,5 @@ test('a saved summary\'s war line is repaired, or none', () => {
   assert.equal(mergeSummary(base).fromWar, 0);
   for (const war of [null, 'x', { name: '', side: 'compact' }, { name: 'A', side: 'bloom' }]) assert.equal(mergeSummary({ ...base, war }).war, null, JSON.stringify(war));
   const w = mergeSummary({ ...base, war: { name: 'A B', side: 'compact', from: 3.4, to: 900, runs: -1, weight: 2, reasons: [{ key: 'rivalCleared', count: 2, move: 12 }, { key: 'nope', count: 1, move: 3 }, 'x'], resolved: { won: 'yes', runs: 2.5, path: [1, 'x', 300], next: 7 } } }).war;
-  assert.deepEqual(w, { name: 'A B', side: 'compact', from: 3, to: LINE_END, runs: 0, weight: 1, reasons: [{ key: 'rivalCleared', count: 2, move: 12 }], resolved: { won: false, runs: 2, path: [1, LINE_END], next: '' } });
+  assert.deepEqual(w, { name: 'A B', side: 'compact', from: 3, to: LINE_END, runs: 0, weight: 1, reasons: [{ key: 'rivalCleared', count: 2, move: 12 }], pilots: [], resolved: { won: false, runs: 2, path: [1, LINE_END], next: '' } });
 });

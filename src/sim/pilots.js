@@ -1,0 +1,360 @@
+// Named pilots (the war design, §2). Each side at war holds a roster of ROSTER_SIZE: a name and a callsign from that
+// side's own pools, a role (one that can carry a kit) and the kit of their tier, four traits that change how they fly
+// and one signature habit, their experience (which gives their tier and grows their traits) and their record. A
+// pilot's kit and tier are never saved: both follow from the pilot's own seed, role and experience, so a pilot who
+// rises a tier is re-kitted from the same seed. Pure data; the campaign (campaign.js) holds the rosters and settles
+// them when a run is banked, the world (world.js) flies a seated pilot by `pilotFlying`.
+import { createRng, hashSeed } from '../core/rng.js';
+import { KITS, planKit } from './kits.js';
+
+export const ROSTER_SIZE = 8;
+
+/** A pilot's tier from experience: a rookie (below an elite), a regular (an elite), a veteran (a bounty's ace). */
+export const TIERS = Object.freeze(['rookie', 'regular', 'veteran']);
+/** The experience each tier is reached at. Nothing past the veteran: growth there shows in the traits alone. */
+export const TIER_XP = Object.freeze({ regular: 4, veteran: 12 });
+export const tierOf = (xp) => (xp >= TIER_XP.veteran ? 'veteran' : xp >= TIER_XP.regular ? 'regular' : 'rookie');
+/**
+ * A pilot's hull and shield by tier, times their role's: a rookie below an elite, a regular an elite's (world.js
+ * ELITE_HULL), a veteran a bounty ace's (ACE_HULL). What a seat weighs on its wave (see seating.js).
+ */
+export const PILOT_HULL = Object.freeze({ rookie: 1.5, regular: 2, veteran: 4 });
+
+/** The traits: aim, how close and how long they press, when they break off hurt, how fast they answer a threat. */
+export const TRAIT_IDS = Object.freeze(['accuracy', 'aggression', 'nerve', 'reflexes']);
+/** A fresh pilot's traits are drawn evenly in this range… */
+export const TRAIT_BASE = Object.freeze([0.15, 0.7]);
+/** …and each point of experience adds this to every one of them, up to 1. */
+export const TRAIT_GROWTH = 0.025;
+
+/** A pilot's traits now: their own, grown by their experience (see TRAIT_GROWTH). */
+export function traitsOf(p) {
+  const grow = TRAIT_GROWTH * p.xp;
+  return Object.fromEntries(TRAIT_IDS.map((t) => [t, Math.min(1, p.traits[t] + grow)]));
+}
+
+/**
+ * The signature habits, each in words and with the roles that can fly it (see the world and ai.js for what each
+ * does): the first secondary fired without waiting on the other elites; the quarry is whoever hurt them last; you are
+ * counted nearer than anyone else; they weave while you sit on their tail; they never break off hurt, whatever their
+ * nerve; they keep close to a ship of their side.
+ */
+export const HABITS = Object.freeze({
+  opener: Object.freeze({ words: 'Always opens with their secondary', roles: Object.freeze(['dart', 'strafer', 'gunboat', 'minelayer', 'rammer', 'shielder']) }),
+  grudge: Object.freeze({ words: 'Hunts whoever hurt them last', roles: Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']) }),
+  hunter: Object.freeze({ words: 'Comes for you above anyone else', roles: Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate']) }),
+  jinker: Object.freeze({ words: 'Jinks hard with you on their tail', roles: Object.freeze(Object.keys(KITS)) }),
+  stubborn: Object.freeze({ words: 'Never breaks off, however hurt', roles: Object.freeze(Object.keys(KITS)) }),
+  wingmate: Object.freeze({ words: 'Sticks close to a wingmate', roles: Object.freeze(Object.keys(KITS)) }),
+});
+export const HABIT_IDS = Object.freeze(Object.keys(HABITS));
+/** The habits a pilot of `role` may fly. */
+export const habitsFor = (role) => HABIT_IDS.filter((h) => HABITS[h].roles.includes(role));
+
+/**
+ * How often each kit role is drawn for a pilot: as the waves hold them (a named pilot is met only when a wave rolls an
+ * elite of their role), so the common raiders the most and the shield drone, which never fires a shot, the least.
+ */
+const ROLE_WEIGHTS = Object.freeze([['dart', 3], ['strafer', 3], ['gunboat', 1.5], ['sniper', 1.5], ['frigate', 1.5], ['minelayer', 1], ['rammer', 1], ['shielder', 0.5]]);
+
+/** A fresh cast: one veteran, five regulars and two rookies, at these experiences (drawn evenly between). */
+const CAST = Object.freeze([[12, 16], [4, 9], [4, 9], [4, 9], [4, 9], [4, 9], [0, 2], [0, 2]]);
+
+/**
+ * Each side's names, in its flavour, all made up: the Compact's light and courtly (the core worlds' council), its
+ * callsigns sky and instrument words; the Hegemony's hard and old-world (the shipyard empire), its callsigns forge and
+ * dockyard words. None is a bounty ace's or a wingman's.
+ */
+export const NAMES = Object.freeze({
+  compact: Object.freeze({
+    given: Object.freeze([
+      'Aleran', 'Bressa', 'Caelin', 'Davren', 'Emberly', 'Feris', 'Gaiane', 'Hollin', 'Iolen', 'Jessamy', 'Kaelan', 'Lisette',
+      'Maren', 'Nerissa', 'Orlan', 'Pell', 'Quessa', 'Rovan', 'Sarel', 'Tamsin', 'Ulrin', 'Vessa', 'Wynna', 'Ysolde',
+      'Zarel', 'Anselm', 'Brielle', 'Corin', 'Delphine', 'Evander', 'Faye', 'Idrel', 'Junia', 'Lorne', 'Mireille', 'Neve',
+      'Oriel', 'Rhosyn', 'Solene', 'Tavish', 'Verity', 'Adair', 'Bastien', 'Calla', 'Dorian', 'Elsin', 'Linnea', 'Sevrin',
+    ]),
+    family: Object.freeze([
+      'Aldermoor', 'Brightvale', 'Castavel', 'Dunmere', 'Evenhall', 'Fairmont', 'Glasswell', 'Halvery', 'Ivescombe', 'Jessaril',
+      'Kestwell', 'Lanterne', 'Merrow', 'Novaline', 'Orrisford', 'Pellamar', 'Quillfeather', 'Rosmere', 'Silverdale', 'Talmont',
+      'Valcourt', 'Westerly', 'Ystrel', 'Amberlin', 'Belcanto', 'Cirrane', 'Delacorte', 'Estrevan', 'Farlane', 'Gentrell',
+      'Hessaly', 'Lucerne', 'Meridel', 'Navarre', 'Ostrand', 'Pemmerly', 'Rainier', 'Solvane', 'Tessaril', 'Varenne',
+      'Whitlock', 'Arcadi', 'Bellamy', 'Daventry', 'Esterhal', 'Morrance', 'Seraline', 'Tallowin',
+    ]),
+    callsigns: Object.freeze([
+      'LUMEN', 'SPARROW', 'CIRRUS', 'VESPER', 'AZURE', 'GLINT', 'HERON', 'LARK', 'QUILL', 'SEXTANT', 'COMPASS', 'HALCYON',
+      'SOLACE', 'ZEPHYR', 'NIMBUS', 'LODESTAR', 'PLUMB', 'ARGENT', 'TIDEMARK', 'BEACON', 'CANDLE', 'FATHOM', 'GOSSAMER', 'HALO',
+      'IVORY', 'JUBILEE', 'KITE', 'LANTERN', 'MIRROR', 'NOCTURNE', 'OPAL', 'PILGRIM', 'QUASAR', 'RIDGE', 'STILT', 'TERCEL',
+      'UMBER', 'VALE', 'WILLOW', 'XENON', 'YARROW', 'ZENITH', 'ALBA', 'CHIME', 'DOVE', 'ASTRAL', 'CORONET', 'SEAGLASS',
+    ]),
+  }),
+  hegemony: Object.freeze({
+    given: Object.freeze([
+      'Aldrek', 'Brannoc', 'Corvek', 'Dagny', 'Edrik', 'Falka', 'Garrod', 'Halvor', 'Ilse', 'Jorund', 'Kasmir', 'Ludmila',
+      'Magnar', 'Nadezh', 'Oskel', 'Petra', 'Radomir', 'Sigrun', 'Tavik', 'Ulla', 'Vadim', 'Wenzel', 'Yarik', 'Zdenka',
+      'Anselk', 'Borek', 'Dagmar', 'Eskil', 'Frida', 'Grevan', 'Helka', 'Imre', 'Jarek', 'Katrin', 'Leszek', 'Mirek',
+      'Nils', 'Orsolya', 'Pavla', 'Roald', 'Stanek', 'Teodor', 'Ursel', 'Valka', 'Wilmar', 'Zoran', 'Branka', 'Kolya',
+    ]),
+    family: Object.freeze([
+      'Ashgrave', 'Brennhardt', 'Coldiron', 'Drakeholm', 'Eisvald', 'Feldmark', 'Grimholt', 'Hammerlund', 'Ironvale', 'Jagerstahl',
+      'Kolvane', 'Lindqvar', 'Morrowgast', 'Nordhalm', 'Oberlake', 'Pfennring', 'Quarrick', 'Rotholm', 'Stahlberg', 'Thornvald',
+      'Ulmgard', 'Vossberg', 'Ystrom', 'Zarnow', 'Amsel', 'Brodeck', 'Carvak', 'Dornhalt', 'Eskeland', 'Faltrum',
+      'Gravenor', 'Hollstein', 'Korvath', 'Malkov', 'Narvek', 'Prazek', 'Radek', 'Tarnak', 'Ulvik', 'Wolkan',
+      'Zelen', 'Brask', 'Gorrund', 'Hadrask', 'Kettleborn', 'Molvar', 'Strakhov', 'Vendel',
+    ]),
+    callsigns: Object.freeze([
+      'ANVIL', 'CINDER', 'FORGE', 'HAMMER', 'IRONSIDE', 'KILN', 'MAUL', 'PISTON', 'RIVET', 'SLAG', 'TONGS', 'VISE',
+      'BRASS', 'CAST', 'DRAYMAN', 'FLUX', 'GANTRY', 'HAWSER', 'INGOT', 'JACKSTAY', 'KEEL', 'LATHE', 'MANTLE', 'NAIL',
+      'OXIDE', 'PYRE', 'QUENCH', 'RAMPART', 'SMELT', 'TEMPER', 'UNDERTOW', 'BELLOWS', 'WRECKER', 'YOKE', 'ZINC', 'BASTION',
+      'CRUCIBLE', 'DREDGE', 'FOUNDRY', 'GRAPNEL', 'HALBERD', 'BOLT', 'CLINKER', 'SPANNER', 'TINDER', 'GIRDER', 'SLEDGE', 'CHAINS',
+    ]),
+  }),
+});
+
+/** A pilot's name, given and family: the name that is never reused while it is remembered. */
+export const fullName = (p) => `${p.given} ${p.family}`;
+
+/**
+ * A pilot's kit at `tier`, from their own seed: a rookie's is an elite's without its module (a base kit), a regular's
+ * an elite's (kits.js planKit), a veteran's an ace's. Drawn afresh at each tier, so it rises with them.
+ */
+export function kitFor(seed, role, tier) {
+  const kit = planKit(createRng(seed).fork(`kit ${tier}`), role, tier === 'veteran');
+  return tier === 'rookie' ? { ...kit, module: null } : kit;
+}
+/** A pilot's kit now: their tier's (see kitFor). */
+export const kitOf = (p) => kitFor(p.seed, p.role, tierOf(p.xp));
+
+const pickWeighted = (rng, weights) => {
+  let x = rng.next() * weights.reduce((n, [, w]) => n + w, 0);
+  for (const [id, w] of weights) if ((x -= w) < 0) return id;
+  return weights[weights.length - 1][0];
+};
+
+/** A record with nothing in it: runs flown, kills, times downed, and with you (kills of you, times you downed them). */
+const newRecord = () => ({ runs: 0, kills: 0, downed: 0, you: { kills: 0, downed: 0 } });
+
+/**
+ * A fresh pilot from `seed` for `side`, with `id` and `xp`: a name not in `taken` (names in use or remembered) and a
+ * callsign none of `roster` flies, a role (ROLE_WEIGHTS) and a habit no pilot of `roster` already pairs with it, and
+ * traits drawn in TRAIT_BASE. Nothing flown.
+ */
+export function makePilot(seed, side, { id, xp, taken, roster }) {
+  const rng = createRng(seed);
+  const pools = NAMES[side];
+  let given, family;
+  do {
+    given = rng.pick(pools.given);
+    family = rng.pick(pools.family);
+  } while (taken.includes(`${given} ${family}`));
+  const callsigns = pools.callsigns.filter((c) => !roster.some((p) => p.callsign === c));
+  const callsign = rng.pick(callsigns);
+  const free = (role) => habitsFor(role).filter((h) => !roster.some((p) => p.role === role && p.habit === h));
+  const roles = ROLE_WEIGHTS.filter(([role]) => free(role).length > 0);
+  const role = pickWeighted(rng, roles);
+  const habit = rng.pick(free(role));
+  const traits = Object.fromEntries(TRAIT_IDS.map((t) => [t, rng.range(...TRAIT_BASE)]));
+  return { id, seed, side, given, family, callsign, role, habit, traits, xp, out: 0, record: newRecord() };
+}
+
+/** A pilot's id from its seed: short, and the same wherever it is drawn. */
+const idOf = (seed) => `p${seed.toString(36)}`;
+
+/**
+ * A fresh cast of ROSTER_SIZE for `side` from campaign seed `seed` (see CAST): `{ pilots, made }`, `made` the count of
+ * pilots the campaign has drawn so far (each new pilot's seed comes from it) after these. No name in `taken`. The
+ * veterans `kept` from the last front come first, in place of the cast's first places (its veteran, then regulars).
+ */
+export function newRoster(seed, side, { made, taken, kept = [] }) {
+  const pilots = [...kept];
+  CAST.slice(kept.length).forEach(([lo, hi], i) => {
+    const s = hashSeed(seed, 'pilot', side, made + i);
+    const xp = createRng(s).fork('xp').int(lo, hi);
+    pilots.push(makePilot(s, side, { id: idOf(s), xp, taken: [...taken, ...pilots.map(fullName)], roster: pilots }));
+  });
+  return { pilots, made: made + CAST.length - kept.length };
+}
+
+/** A rookie for `side`, the campaign's `made`th pilot from seed `seed`, to fill a place on `roster` (see makePilot). */
+export function newRookie(seed, side, made, taken, roster) {
+  const s = hashSeed(seed, 'pilot', side, made);
+  return makePilot(s, side, { id: idOf(s), xp: 0, taken, roster });
+}
+
+/**
+ * How a pilot of `traits` flies (see ai.js and the world), each a multiplier on an elite's own number, 1 at a trait
+ * of 1: so a pilot flies at most as an elite of their tier does today, and their traits say how far short of it.
+ * - `spread`, their shots' spread (accuracy: up to 1.8×), and `lead`, how much of a target's motion they lead (0.6 to 1);
+ * - `press`, how far off they hold and how long they wait between passes (aggression: up to 1.6×);
+ * - `breakAt`, the share of their hull below which they break off for a while (nerve: up to half; 0 never);
+ * - `react`, how long they take to answer a missile with their flares (reflexes: up to 3×), `repick` how long
+ *   before they rethink their quarry (up to 2×), `lock` how long their seeker locks (up to 1.4×).
+ */
+export function pilotFlying({ accuracy, aggression, nerve, reflexes }) {
+  return {
+    spread: 1 + 0.8 * (1 - accuracy), lead: 0.6 + 0.4 * accuracy,
+    press: 1 + 0.6 * (1 - aggression),
+    breakAt: 0.5 * (1 - nerve),
+    react: 1 + 2 * (1 - reflexes), repick: 1 + (1 - reflexes), lock: 1 + 0.4 * (1 - reflexes),
+  };
+}
+
+const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isU32 = (n) => Number.isInteger(n) && n >= 0 && n < 2 ** 32;
+const whole = (n) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0);
+/** The longest a saved given name, family name or callsign may be. */
+export const NAME_MAX = 40;
+const named = (s) => typeof s === 'string' && s.length > 0 && s.length <= NAME_MAX;
+/** The most runs a downed pilot is out recovering (see campaign.js). */
+export const RECOVERY_MAX = 3;
+
+/**
+ * A saved pilot of `side`, repaired field by field, or null with no id, no name or callsign, or no kit role: its seed
+ * (else one from its id), each trait clamped to 0 to 1 (0.4 where it is not a number), its habit one its role flies
+ * (else the role's first), its experience whole, its runs out recovering whole and at most RECOVERY_MAX, its record
+ * whole numbers.
+ */
+export function mergePilot(saved, side) {
+  if (!isRecord(saved) || !named(saved.id) || !named(saved.given) || !named(saved.family) || !named(saved.callsign) || !Object.hasOwn(KITS, saved.role)) return null;
+  const t = isRecord(saved.traits) ? saved.traits : {};
+  const r = isRecord(saved.record) ? saved.record : {};
+  const you = isRecord(r.you) ? r.you : {};
+  return {
+    id: saved.id, seed: isU32(saved.seed) ? saved.seed : hashSeed(saved.id), side,
+    given: saved.given, family: saved.family, callsign: saved.callsign, role: saved.role,
+    habit: habitsFor(saved.role).includes(saved.habit) ? saved.habit : habitsFor(saved.role)[0],
+    traits: Object.fromEntries(TRAIT_IDS.map((k) => [k, typeof t[k] === 'number' && Number.isFinite(t[k]) ? Math.max(0, Math.min(1, t[k])) : 0.4])),
+    xp: whole(saved.xp), out: Math.min(RECOVERY_MAX, whole(saved.out)),
+    record: { runs: whole(r.runs), kills: whole(r.kills), downed: whole(r.downed), you: { kills: whole(you.kills), downed: whole(you.downed) } },
+  };
+}
+
+/**
+ * A saved roster of `side`, repaired: each pilot as mergePilot repairs them, one repeating an id, a name or a callsign
+ * before it, or an id in `ids` (the other side's), dropped, at most ROSTER_SIZE kept, and any place left filled by a
+ * rookie, the campaign's `made`th pilot on from campaign seed `seed` (as settlePilots draws them, so none repeats a pilot
+ * drawn before), none taking a name in `taken`: a roster is always eight. `{ pilots, made }`, `made` the count after
+ * these.
+ */
+export function mergeRoster(saved, side, { seed, made, taken, ids = [] }) {
+  const pilots = [];
+  for (const s of Array.isArray(saved) ? saved : []) {
+    const p = mergePilot(s, side);
+    if (!p || pilots.length >= ROSTER_SIZE || ids.includes(p.id)) continue;
+    if (pilots.some((q) => q.id === p.id || fullName(q) === fullName(p) || q.callsign === p.callsign)) continue;
+    pilots.push(p);
+  }
+  let n = made;
+  while (pilots.length < ROSTER_SIZE) pilots.push(newRookie(seed, side, n++, [...taken, ...pilots.map(fullName)], pilots));
+  return { pilots, made: n };
+}
+
+/** Experience: every active pilot each banked run (they fight somewhere on the front)… */
+export const RUN_XP = 1;
+/** …more for a rival who met you and lived… */
+export const MET_XP = 1;
+/** …and for each kill, more for a kill of you. */
+export const KILL_XP = 1;
+export const YOU_XP = 2;
+/**
+ * A downed pilot lives on these odds by how their ship was lost (one that burns, or one that breaks up at once), and
+ * SURVIVE_NERVE more at a nerve of 1. A survivor is out RECOVERY runs (drawn evenly), then returns in a new ship.
+ */
+export const SURVIVE = Object.freeze({ burned: 0.6, brokeUp: 0.25 });
+export const SURVIVE_NERVE = 0.35;
+export const RECOVERY = Object.freeze([1, RECOVERY_MAX]);
+/**
+ * Your side's pilots fight elsewhere on the front: each one flying is downed with these odds a banked run. The rival's
+ * are downed only by you, so a pilot who downs none loses the war (measured in tests/warpace.test.js, with PILOT_PUSH).
+ */
+export const RECKONING = 0.1;
+
+/**
+ * What a run has met (`{ [id]: { downed, killedYou, kills } }`, see settlePilots) with a sector's or leg's log `log`
+ * (world.js `pilotLog`) folded in: kills add up, and a kill of you or a downing, once logged, stands.
+ */
+export function foldMet(met, log) {
+  const out = { ...met };
+  for (const [id, m] of Object.entries(log)) {
+    const had = out[id];
+    out[id] = had ? { downed: m.downed ?? had.downed, killedYou: had.killedYou || m.killedYou, kills: had.kills + m.kills } : { ...m };
+  }
+  return out;
+}
+
+/** A pilot with traits now `traits` lives through losing a ship `how`, on `rng` (see SURVIVE). */
+const lives = (rng, how, traits) => rng.chance(Math.min(1, SURVIVE[how] + SURVIVE_NERVE * traits.nerve));
+
+/** `p` with a record and traits of its own, to change. */
+const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record, you: { ...p.record.you } } });
+
+/**
+ * Settle a banked run into `rosters` (`{ [side]: [pilot] }`) for a run flown for `side` against `rival`, with `met`
+ * (`{ [id]: { downed: null | { how, by }, killedYou, kills } }`, the rival pilots it met, see world.js), drawing from
+ * `rng`; new pilots are the campaign's `made`th on from `seed`, none taking a name in `taken`. `perks` are the flown
+ * side's rank perks (ranks.js): `recovery` comes off its pilots' recovery (never under a run) and `rookies` is the
+ * tier its rookies arrive at. In order, for each side:
+ * - a pilot recovering counts down a run, and flies none;
+ * - each rival met: their kills and kills of you, and if downed (by you or not) the survival roll (see lives), a
+ *   survivor out RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
+ * - your side's reckoning: each active pilot downed at RECKONING, burning or breaking up evenly;
+ * - every pilot who flew and still flies counts a run (RUN_XP); a tier reached is news.
+ * Returns `{ rosters, made, dead, news }`: `dead` the names lost (`{ name, callsign, side, notable }`, notable a
+ * veteran or one with a history with you); `news` what the summary tells (`{ id, side, name, callsign, what, tier?,
+ * out? }`, `what` one of downed, killed, joined, promoted).
+ */
+export function settlePilots(rosters, { side, rival, met, rng, seed, made, taken, perks }) {
+  const settled = {}, dead = [], news = [];
+  let n = made;
+  const say = (p, what, more = {}) => news.push({ id: p.id, side: p.side, name: fullName(p), callsign: p.callsign, what, ...more });
+  for (const s of [side, rival]) {
+    const roster = rosters[s].map(copyPilot);
+    const flew = new Set(), gone = new Set();
+    for (const p of roster) {
+      if (p.out > 0) p.out--;
+      else flew.add(p.id);
+    }
+    const lose = (p, how) => {
+      p.record.downed++;
+      if (lives(rng, how, traitsOf(p))) {
+        p.out = Math.max(1, rng.int(...RECOVERY) - (s === side ? perks.recovery : 0));
+        say(p, 'downed', { out: p.out });
+        return;
+      }
+      gone.add(p.id);
+      dead.push({ name: fullName(p), callsign: p.callsign, side: s, notable: tierOf(p.xp) === 'veteran' || p.record.you.kills + p.record.you.downed > 0 });
+      say(p, 'killed');
+    };
+    for (const p of roster) {
+      const m = s === rival ? met[p.id] : undefined;
+      if (m) {
+        flew.add(p.id);
+        p.record.kills += m.kills + (m.killedYou ? 1 : 0);
+        p.record.you.kills += m.killedYou ? 1 : 0;
+        p.xp += KILL_XP * m.kills + (m.killedYou ? YOU_XP : 0);
+        if (m.downed?.by === 'you') p.record.you.downed++;
+        if (m.downed) lose(p, m.downed.how);
+        else p.xp += MET_XP;
+      } else if (s === side && flew.has(p.id) && rng.chance(RECKONING)) lose(p, rng.chance(0.5) ? 'burned' : 'brokeUp');
+    }
+    for (const p of roster) {
+      if (!flew.has(p.id) || gone.has(p.id)) continue;
+      p.record.runs++;
+      const was = tierOf(p.xp);
+      p.xp += RUN_XP;
+      if (tierOf(p.xp) !== was) say(p, 'promoted', { tier: tierOf(p.xp) });
+    }
+    settled[s] = [];
+    for (const p of roster) {
+      if (!gone.has(p.id)) {
+        settled[s].push(p);
+        continue;
+      }
+      const names = [...taken, ...dead.map((d) => d.name), ...Object.values(settled).flat().map(fullName), ...roster.map(fullName)];
+      const rookie = newRookie(seed, s, n++, names, [...settled[s], ...roster.filter((q) => !gone.has(q.id))]);
+      if (s === side && perks.rookies !== 'rookie') rookie.xp = TIER_XP[perks.rookies];
+      say(rookie, 'joined', { tier: tierOf(rookie.xp) });
+      settled[s].push(rookie);
+    }
+  }
+  return { rosters: settled, made: n, dead, news };
+}

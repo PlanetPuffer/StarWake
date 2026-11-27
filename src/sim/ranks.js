@@ -11,6 +11,7 @@ import { RANK_TITLES, STANDING_RANKS } from './sides.js';
 
 /** The systems a waiting perk leans on: whether each is built, and its name as the Shop says it ("coming with …"). */
 export const SYSTEMS = Object.freeze({
+  pilots: { built: true, name: 'named pilots' },            // the war: named pilots, downed, recovering and replaced (war PR 2)
   squadron: { built: false, name: 'the squadron' },         // the war: your squadron and its named pilots
   fighters: { built: false, name: 'capital fighters' },     // your capital launching squads in squadron sectors and fleet battles
   bombers: { built: false, name: 'fleet battle bombers' },  // your side's bombers on a fleet battle's bombing runs
@@ -30,7 +31,7 @@ const PERKS = [
   [part('Your wingmen are more often elites.', { allyElites: ALLY_ELITE_LIFT })],
   [part('Repair and rearm aboard your capital cost 10% less.', { aboard: 0.1 })],
   [part('A third squadron slot.', { squadSlots: 3 }, 'squadron')],
-  [part("Your side's downed pilots recover one run sooner (never less than one), and rookies arrive as regulars.", { recovery: 1, rookies: 'regular' }, 'squadron')],
+  [part("Your side's downed pilots recover one run sooner (never less than one), and rookies arrive as regulars.", { recovery: 1, rookies: 'regular' }, 'pilots')],
   [
     part('Aboard costs 20% less in all.', { aboard: 0.2 }),
     part('A ship change aboard has no flat fee.', { changeFee: false }),

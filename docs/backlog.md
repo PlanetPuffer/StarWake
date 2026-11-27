@@ -1016,3 +1016,28 @@ it), and add new deferred findings here in the PR that defers them.
   playable side's), so turning it on changes solo's share only; re-run `tests/sectormix.test.js`'s and the war's pace
   models then. Whether the war should send squadrons against the Bloom is the creature expansion's call.
 - `tests/sectormix.test.js`'s model takes about 8 s.
+
+## The war, PR 2 (named pilots)
+
+- **For the owner, on the bench build (not checked in a browser by the builder):**
+  - the pilot nameplate, the dashed red diamond marker and its edge arrow, and the kit line's tier and callsign;
+  - the Encounters tab's Pilots section and the dossier card (`.dossier`);
+  - the War card's roster list (`.war-roster`, eight lines that may crowd the card).
+  - All of these are tested as text only.
+- **Owner's decision: ordinary play never loses a war in the model** (100 of 100 won). Weak play loses 28 of 30,
+  slowly (26.4 runs on average), and 2 of 30 are still undecided after 40 runs, near the anti-goal of a war that never
+  resolves: close to either end the resistance shrinks a run's net push below the half the rounding needs, so a line
+  can sit at −99 (PR 1's resistance and rounding; `RECKONING` was raised to 0.1 for it after the sector mix landed).
+  The campaign's tail runs long, with a 90th percentile of 13 runs and a longest of 19, against the mean and median
+  of 9.5 and 9 that the test holds. The spec's "the defender's pilots count for more near home" was dropped (see
+  the Built section).
+- A run meets 1.27 names on average (the test holds 1 to 2), and 31% of runs meet none: a seat that must pay for its
+  toughness fails where a wave has too few plain ships of its side. `PILOT_ODDS` was raised to 0.45 for it.
+- The hunter, opener and grudge habits may put more of a pilot's fire on you than the harness's `onYou` split
+  assumes; nothing measures them. The traits only soften a pilot below an elite.
+- **A veteran strafer is the strongest single threat the harness models** (5.69× measured; an ace's kit was never
+  budgeted on a strafer before). It holds the bands, but a future buff to aces' kits lands hardest here.
+- A wave that already led a pack with an elite (`next.kit && !next.lead` in world.js) predates this PR; seating never
+  puts a pilot there, but the pack kit path deserves its own look.
+- The pilots' marker and nameplate say nothing for your own side's pilots: they don't fly with you until PR 3, which
+  should give them the ally chevron's look rather than the red one.
