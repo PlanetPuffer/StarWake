@@ -1059,16 +1059,17 @@ const panel = createTuningPanel(document.getElementById('tuning'), {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && e.target.type !== 'range';
+  const action = pressAction(e); // none for a Shift chord: those are the debug keys below
+  const pausing = e.code === 'Escape' || (action === 'pause' && !typing); // Esc always pauses, so no binding can lock a player out
   if (dock.isOpen && (mode === 'paused' || mode === 'aboard')) {
-    if (e.code === 'Escape' && mode === 'aboard') pause(); // aboard, Esc pauses (the landing design's §1)
+    if (pausing && mode === 'aboard') pause(); // aboard, Esc or the pause key pauses (the landing design's §1)
     else if (e.code === 'Escape') {
       dock.close();
       screens.show();
     }
     return; // mid-run the dock is its own little screen: no flight, tuning or debug keys behind it
   }
-  const action = pressAction(e); // none for a Shift chord: those are the debug keys below
-  if (e.code === 'Escape' || (action === 'pause' && !typing)) { // Esc always pauses, so no binding can lock a player out
+  if (pausing) {
     if (mode === 'tuning') {
       panel.close();
       setMode('paused');
