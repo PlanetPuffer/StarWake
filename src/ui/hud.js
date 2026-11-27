@@ -603,6 +603,7 @@ export function phaseLabel(sim) {
       return `${elite}WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     }
     case 'boss': return 'BOSS';
+    case 'raid': return 'CAPITAL RAID · CRIPPLE IT';
     case 'gate': return 'GATE OPEN';
     case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
     case 'surface': {
@@ -620,6 +621,36 @@ export function phaseLabel(sim) {
 }
 
 export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
+/** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
+export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER' };
+
+/** The message as a sector clears (a sectorClear event): its boss down, or its capital crippled, and what it paid. */
+export function clearText(ev) {
+  const what = Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : `${BOSS_NAMES[ev.role]} DOWN`;
+  return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`;
+}
+
+/** The message as a capital raid opens (a capitalRaid event): its ship, and what cripples it. */
+export const raidText = (ev) => `CAPITAL RAID · ${CAPITAL_NAMES[ev.design]} · DOWN ITS GUNS AND EVERY BAY`;
+
+/** The message the first time one of its fighters docks (a fighterDocked event): what that means for you. */
+export const DOCK_TEXT = 'FIGHTER DOCKING · IT COMES BACK REPAIRED · CATCH IT OR TAKE ITS BAY';
+
+/** The message as a bay goes down with fighters aboard (a fightersLost event). */
+export const lostText = (ev) => `BAY DOWN · ${ev.count} FIGHTER${ev.count === 1 ? '' : 'S'} LOST ABOARD`;
+
+/**
+ * A capital raid's line (see the sim's raidStatus), or null with none: its ship and its complement, aboard, out and in
+ * repair, its bays and guns standing; once crippled, only that.
+ */
+export function raidLine(sim) {
+  const s = sim.raidStatus?.();
+  if (!s) return null;
+  const name = CAPITAL_NAMES[s.design];
+  if (s.crippled) return `${name} CRIPPLED`;
+  const repair = s.repair > 0 ? ` · ${s.repair} IN REPAIR` : '';
+  return `${name} · FIGHTERS ${s.aboard} ABOARD · ${s.out} OUT${repair} · BAYS ${s.bays[0]}/${s.bays[1]} · GUNS ${s.guns[0]}/${s.guns[1]}`;
+}
 
 /**
  * The boss health bar while a boss lives (else null): its name, its hull and shield as shares of their maximums,
@@ -641,11 +672,13 @@ export function bossBar(sim) {
 }
 
 /**
- * The capitals' hull bars in a line while any capital carries one (else null; see sim/capitalfight.js), each by its
- * side: its hull's share (never 0% while it stands), its exposed core's seconds left, or its break-up. A stand-in until
- * the fleet battle's own bars (its PR 3).
+ * The capitals' readout: a capital raid's line (see raidLine), or the capitals' hull bars in a line while any capital
+ * carries one (see sim/capitalfight.js), each by its side: its hull's share (never 0% while it stands), its exposed
+ * core's seconds left, or its break-up; null with neither. The bars are a stand-in until the fleet battle's own (its PR 3).
  */
 export function capitalReadout(sim) {
+  const raid = raidLine(sim);
+  if (raid !== null) return raid;
   const armed = sim.capitals.filter((c) => c.hullBar);
   if (!armed.length) return null;
   return armed.map((c) => {
@@ -654,6 +687,14 @@ export function capitalReadout(sim) {
     if (c.core) return `${name} CORE EXPOSED · ${Math.ceil(c.core.left)}s`;
     return `${name} HULL ${Math.max(1, Math.round((100 * c.hullBar.hp) / c.hullBar.max))}%`;
   }).join(' · ');
+}
+
+/** The most docking fighters marked at once. */
+const DOCK_MARKS = 4;
+/** The fighters making for a bay to dock (see the world's dockFighter), nearest first, at most DOCK_MARKS. */
+export function dockingFighters(sim) {
+  const me = sim.player.flight.position;
+  return sim.enemies.filter((e) => e.alive && e.dock).sort((a, b) => a.flight.position.distanceTo(me) - b.flight.position.distanceTo(me)).slice(0, DOCK_MARKS);
 }
 
 /** A score as the HUD and the screens print it, grouped in thousands. */
@@ -731,6 +772,13 @@ export function createHud(root) {
     const mark = svg('g', { class: 'target-mark' }, overlay);
     svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, mark);
     return { mark, label: svg('text', { y: 22 }, mark), arrow: svg('polygon', { class: 'arrow arrow-target', points: '0,-9 7,7 0,3 -7,7' }, overlay) };
+  });
+  // A fighter making for its bay: a chevron pointing up over it with DOCKING under it, in view only.
+  const dockMarks = Array.from({ length: DOCK_MARKS }, () => {
+    const mark = svg('g', { class: 'dock-mark' }, overlay);
+    svg('polyline', { points: '-7,3 0,-4 7,3' }, mark);
+    svg('text', { y: 16 }, mark).textContent = 'DOCKING';
+    return mark;
   });
   // A bounty's ace: a doubled red diamond with its name in view, a red edge arrow out of it.
   const aceMark = svg('g', { class: 'ace-mark' }, overlay);
@@ -1187,6 +1235,15 @@ export function createHud(root) {
         } else edgeArrow(arrow, s, cx, cy);
       }
       for (let i = marked; i < targetMarks.length; i++) targetMarks[i].mark.style.display = targetMarks[i].arrow.style.display = 'none';
+
+      // Each fighter making for its bay: its mark in view (a fighter repaired aboard comes back whole).
+      const docking = p.alive ? dockingFighters(sim) : [];
+      dockMarks.forEach((mark, i) => {
+        const e = docking[i], s = e ? projectToScreen(view.poseOf(e).position, camera, width, height) : null;
+        const seen = Boolean(e) && onScreen(s, width, height);
+        mark.style.display = seen ? '' : 'none';
+        if (seen) mark.setAttribute('transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(e).position.distanceTo(camera.position)) / 2})`);
+      });
 
       // A bounty's ace while it flies: a marker with its name in view, an edge arrow out of it, at any range.
       const ace = p.alive ? liveAce(sim) : undefined;

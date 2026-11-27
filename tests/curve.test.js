@@ -12,7 +12,8 @@ import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, armedCost, onYou, bossSoak, cost, groupCost, pilot, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
+import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, armedCost, onYou, bossSoak, cost, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
+import { CAPITALS, CAPITAL_RAID_FROM } from '../src/sim/capitalraid.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
@@ -230,6 +231,40 @@ for (const side of PILOTS) {
         holdsBands(of, g, firstOf(territory));
       });
     }
+  }
+}
+
+// A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2", and curvekit.js
+// raidCost) is a rival's space held by a side with a capital ship, so a pilot meets one only where that space is its
+// rival's: today only the Compact has one, so only a Hegemony or an unaligned pilot. For each, every band holds over
+// the raid sectors as over any (its parts as the boss's work, its turrets' fire beside its fighters'), and the step
+// into one from that rival's space the sector before is no wall.
+const raidersOf = (side) => territoriesOf(side).filter((t) => t.kind === 'rival' && CAPITALS[t.sides[0]]);
+
+test('a capital raid is met only by a pilot whose rival holds a capital ship: today a Hegemony or an unaligned pilot, in Compact space', () => {
+  const met = Object.fromEntries(PILOTS.map((side) => [side ?? 'unaligned', raidersOf(side).map((t) => t.sides[0])]));
+  assert.deepEqual(met, { unaligned: ['compact'], compact: [], hegemony: ['compact'] });
+});
+
+for (const side of PILOTS) {
+  for (const territory of raidersOf(side)) {
+    const holder = territory.sides[0];
+    test(`the bands hold over a capital raid flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(territory)}`, (t) => {
+      const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+      const raids = sectors.filter((s) => s >= CAPITAL_RAID_FROM).map((s) => ({ s, stock: raidCost(s, stock, holder), maxed: raidCost(s, maxed, holder) }));
+      const g = raidCost(12, gunned, holder);
+      t.diagnostic(`sector 12: attrition ${x(raids.find((r) => r.s === 12).maxed.attrition, ref.attrition).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+      for (const { s, stock: st, maxed: m } of raids) {
+        const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
+        assert.ok(x(m.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(m.attrition, ref.attrition).toFixed(2)}×`);
+        assert.ok(x(m.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(m.killTime, ref.killTime).toFixed(2)}×`);
+        const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { territory }), boss: 0 }).attrition;
+        assert.ok(m.attrition / before <= BANDS.step, `sector ${s}: a wall from ${named(territory)} (${((m.attrition / before - 1) * 100).toFixed(1)}%)`);
+        if (s > CAPITAL_RAID_FROM) assert.ok(m.attrition / raidCost(s - 1, maxed, holder).attrition <= BANDS.step, `sector ${s}: a wall from the raid before`);
+        if (s === 8) assert.ok(x(st.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(st.attrition, ref.attrition).toFixed(2)}×`);
+      }
+      assert.ok(x(g.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the raid standing: ${x(g.attrition, ref.attrition).toFixed(2)}×`);
+    });
   }
 }
 

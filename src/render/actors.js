@@ -5,6 +5,8 @@
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
 import { createFins } from './needlefins.js';
+import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
+import { capitalSlide } from './capital.js';
 import { bankLit, buildShipMesh, cloakOpacity, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
@@ -287,12 +289,14 @@ export function createActors(sim, root) {
 
   /**
    * Ship `entry` while it arrives from hyperspace: drawn back along its heading by slideOffset (a boss's part by its
-   * boss's, along the boss's heading, so the boss arrives whole), the streak laid along the way it came (a part lays
-   * none: its boss's covers it). Whether it is still drawn sliding in.
+   * boss's, along the boss's heading, so the boss arrives whole; a capital ship's part by its capital's slide, see
+   * capital.js), the streak laid along the way it came (a part lays none: its host's covers it). Whether it is still
+   * drawn sliding in.
    */
   function arrive(entry, alpha) {
     const { ship, mesh } = entry, lead = ship.mount?.host ?? ship;
-    const left = entry.prevArrival + (ship.arrival - entry.prevArrival) * alpha, back = slideOffset(left, lead.radius);
+    const left = entry.prevArrival + (ship.arrival - entry.prevArrival) * alpha;
+    const back = lead.capital ? capitalSlide(left, lead.plan.length) : slideOffset(left, lead.radius);
     if (back <= 0) {
       entry.streak = null;
       return false;
@@ -329,11 +333,19 @@ export function createActors(sim, root) {
   const ships = new Map();
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
   group.add(fins.object);
+  const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
+  group.add(turrets.object);
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
   function addShip(ship) {
     if (ship.role === 'needlefin') {
       const pose = new THREE.Object3D();
       Object.assign(pose.userData, FIN_LOOKS);
+      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
+      return;
+    }
+    if (ship.role === TURRET_ROLE) { // in the scene, so a muzzle flash or a shield's flash on it is drawn
+      const pose = turretPose();
+      group.add(pose);
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
       return;
     }
@@ -498,6 +510,7 @@ export function createActors(sim, root) {
       }
       thrusters.end();
       fins.update(ships.values());
+      turrets.update(ships.values());
 
       const player = sim.player;
       const p = ships.get(player.id);
@@ -556,6 +569,7 @@ export function createActors(sim, root) {
     dispose() {
       for (const id of [...ships.keys()]) removeShip(id);
       fins.dispose();
+      turrets.dispose();
       sites?.dispose();
       domes?.dispose();
       ordnance.dispose();

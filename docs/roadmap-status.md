@@ -139,5 +139,5 @@ fusion types (parked until the sides have been played); a full branching route m
 ## Debug keys worth knowing
 
 Shift+H warps in a Meridian carrier of your side (fly into a bay to land). Shift+X stages two capitals fighting in a
-battle-size sector. O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
+battle-size sector. Shift+Z rebuilds the sector as a capital raid (J cripples it). O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
 rest (`DEBUG_KEYS` in `src/main.js`).

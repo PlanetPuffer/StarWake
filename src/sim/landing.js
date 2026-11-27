@@ -267,6 +267,13 @@ function inOpening(bay, local, pad) {
  */
 export const takesIn = (cap, side) => cap.alive && !cap.finishedBy && !arriving(cap) && side !== null && cap.side === side;
 
+/**
+ * Whether bay `i` of capital `cap`'s plan is open: always, unless the capital carries its parts (see the world's
+ * armParts) and the bay's part is down, when its mouth is only an opening in the hull, for a fighter or for you. A bay
+ * is one thing: its plan's slot, its part at the back of it; fighters and you use the same mouth and deck.
+ */
+export const bayOpen = (cap, i) => !cap.parts || cap.parts.some((p) => p.alive && p.mount.bay === i);
+
 /** Whether `pad` round the world point `p` reaches into bay `bay` of capital `cap` (its box). */
 export function inBay(cap, bay, p, pad) {
   const local = toLocal(cap, p, _a);
@@ -333,6 +340,7 @@ export function approachOf(sim) {
     const rel = _c.copy(p.flight.velocity).sub(cap.flight.velocity), speed = rel.length();
     if (speed < 1e-6) continue;
     cap.plan.bays.forEach((bay, i) => {
+      if (!bayOpen(cap, i)) return;
       const out = outside(bay, toLocal(cap, p.flight.position, _a));
       if (out <= 0) return;
       const mouth = hullPoint(cap, _b.fromArray(bay.center).addScaledVector(_n.fromArray(bay.open), reachOut(bay)), new Vector3());

@@ -192,6 +192,15 @@ export const ROLE_STATS = {
   // (see the world's jamGear and boss.js jammed), and it takes no damage until the jam ends.
   gear: { class: 'armoured', big: true, hull: 80, shield: 0, fireInterval: Infinity, jam: 5, flight: FLIGHT_DEFAULTS },
   turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
+  // A capital ship's parts (see capitalraid.js): a point-defence turret, the aimed gun on each of its small mounts; a
+  // hangar bay, which launches and takes back its fighters; an engine, its drive; and a shield emitter on a ring, which
+  // keeps the turrets and bays of its ring's section from harm while it stands. None is a guard: its host has no hull to
+  // armour outside a fleet battle. A turret picks its shots, one every 4.7 s: there are 36 (the bands put the interval
+  // there, with the complement, see tests/curve.test.js).
+  pdturret: { class: 'armoured', big: true, hull: 50, shield: 0, fireInterval: 4.7, flight: FLIGHT_DEFAULTS },
+  bay: { class: 'armoured', big: true, hull: 140, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  engine: { class: 'armoured', big: true, hull: 260, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  emitter: { class: 'structure', big: true, hull: 100, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   hangar: { class: 'armoured', big: true, hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   vent: { class: 'armoured', big: true, hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // A dreadnought's broadside battery: armoured, and no guard. Its fire interval is the gap between a volley's bolts.
@@ -1166,6 +1175,7 @@ const GUNS = { gunboat: gunboatGuns, reaver: reaverGuns };
  * turning under it takes nothing off its aim. A stunned ship, or one still jumping in, turns nothing and holds fire.
  */
 export function aiGuns(ship, sim, dt) {
+  if (ship.dock) return false; // a fighter making for its bay holds its fire
   const guns = GUNS[ship.role];
   if (!guns) return null;
   return ship.stun <= 0 && !arriving(ship) && guns(ship, sim, dt);
@@ -2385,7 +2395,7 @@ function roleState(role, rng) {
   }
   if (role === 'prism') return { beam: createBeam(rng.range(3, 5)) };
   if (role === 'shard') return { beam: createBeam(Infinity), axis: randomUnit(rng, new Vector3()) }; // its lance's first rest is set as it breaks off
-  if (role === 'turret' || role === 'flak' || role === 'spitter') return {};
+  if (role === 'turret' || role === 'pdturret' || role === 'flak' || role === 'spitter') return {};
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
   if (role === 'hive' || role === 'eggsac') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
@@ -2407,6 +2417,7 @@ function roleState(role, rng) {
 
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier: (ship, sim) => circle(ship, sim), dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  pdturret: (ship, sim, dt) => (ship.mount.host.crippled ? HOLD : turret(ship, sim, dt)), bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, // a crippled capital's guns are silent
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,
@@ -2442,6 +2453,19 @@ const INTERRUPTS = {
   broadside(ai, ship) { if (ai.volley > 0) endVolley(ship); ai.sees = false; },
 };
 
+/** What a stun interrupts in `ship` (see INTERRUPTS), as a fighter breaking off for its bay does (see world.js). */
+export const interrupt = (ship) => INTERRUPTS[ship.role]?.(ship.ai, ship);
+
+/**
+ * A fighter making for its capital's bay (see capitalraid.js): for its `dock.point` (the world keeps it, out in front of
+ * the mouth and then in), closing on it at the capital's speed, holding its fire, feeling the hull on the way out
+ * front but not once it turns in, where the slot's walls would turn it off its line.
+ */
+function docking(ship, sim) {
+  const d = ship.dock;
+  return closeOn(ship, sim, d.point, d.cap.flight.velocity, flightOf(ship), d.phase === 'approach' ? 1.5 : 0);
+}
+
 /** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire. */
 const STUNNED = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 
@@ -2450,6 +2474,7 @@ export function aiControls(ship, sim, dt) {
     INTERRUPTS[ship.role]?.(ship.ai, ship);
     return STUNNED;
   }
+  if (ship.dock) return docking(ship, sim);
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
   const c = BEHAVIOURS[ship.role](ship, sim, dt);
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;

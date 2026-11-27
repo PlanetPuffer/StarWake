@@ -8,6 +8,8 @@
 // parts get fewer sides and it has no windows, plating, panel lines or ribs. It arrives from hyperspace as other ships
 // do, at its size: drawn sliding in along its heading from three lengths behind its spot, braking hard into it,
 // streaks of light laid along the way its stern and ring tips came, and flashes along its length as it arrives.
+// One carrying its parts (see sim/capitalraid.js) has its point-defence mounts bare, its live turrets drawn apart (see
+// turrets.js); crippled, its marker lamps go dark and its lights burn low.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAPITAL_ARRIVAL } from '../sim/capital.js';
@@ -20,6 +22,7 @@ const SIDES = { high: 64, low: 24 }; // a round part's sides
 const STREAK_RADIUS = 50;            // its streaks are laid as a ship of this radius lays one
 const FLASH_RADIUS = 80;             // and it arrives with flashes this size, at its nose, middle and stern
 const SECTION_SCORCH = 0.4;          // a broken capital's sections are its colours darkened by fire this much
+const CRIPPLED_LIGHTS = 0.2;         // a crippled capital's lights burn at this share, its lamps dark
 /** Seconds between its marker lamps' flashes. */
 export const CAPITAL_LAMP_PERIOD = 1.6;
 const LAMP_FLASH = 0.25;             // seconds a flash takes to fade
@@ -312,9 +315,10 @@ function lampPieces(plan, colors) {
 /**
  * A capital ship's mesh from its plan at `quality` ('high' or 'low'), painted in `colors` (its side's, see
  * gen/capitalplan.js capitalPaint): its hull, its lights and its marker lamps, three meshes; `userData` counts its
- * `windows`, `plates` and gun `mounts` drawn.
+ * `windows`, `plates` and gun `mounts` drawn. Without `pd`, its point-defence mounts are left bare: one carrying its
+ * parts (see sim/capitalraid.js) has live turrets there, drawn apart (see turrets.js).
  */
-export function buildCapitalMesh(plan, quality = 'high', colors = plan.colors) {
+export function buildCapitalMesh(plan, quality = 'high', colors = plan.colors, pd = true) {
   const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high';
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
   const skin = quadBatch(), panes = quadBatch();
@@ -322,7 +326,7 @@ export function buildCapitalMesh(plan, quality = 'high', colors = plan.colors) {
   const hullPieces = [
     ...plan.solids.flatMap((s) => solidPieces(s, sides, colors)),
     ...plan.solids.filter((s) => s.part === 'turret').flatMap((s) => turretFittings(s, sides, colors)),
-    ...plan.mounts.filter((m) => m.kind === 'pd').flatMap((m) => pdPieces(m, colors)),
+    ...(pd ? plan.mounts.filter((m) => m.kind === 'pd').flatMap((m) => pdPieces(m, colors)) : []),
     ...markings(plan, sides, skin, colors),
     ...structure(plan, quality, sides, colors),
     skin.geometry(),
@@ -339,7 +343,7 @@ export function buildCapitalMesh(plan, quality = 'high', colors = plan.colors) {
   const lamps = new THREE.Mesh(mergeGeometries(lampPieces(plan, colors)), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
   lamps.name = 'lamps';
   group.add(hull, lights, lamps);
-  group.userData = { windows: lit, plates, mounts: plan.mounts.length, lamps: lamps.material };
+  group.userData = { windows: lit, plates, mounts: plan.mounts.length, lamps: lamps.material, lights: glow };
   return group;
 }
 
@@ -364,7 +368,7 @@ export function buildSectionMesh(solids, colors, material, quality = 'high') {
 export function createCapitals(sim, root, effects) {
   const drawn = new Map();
   function add(cap, quality) {
-    const mesh = buildCapitalMesh(cap.plan, quality, cap.colors);
+    const mesh = buildCapitalMesh(cap.plan, quality, cap.colors, !cap.parts);
     root.add(mesh);
     drawn.set(cap.id, {
       cap, mesh, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
@@ -398,7 +402,8 @@ export function createCapitals(sim, root, effects) {
       const pulse = GLOW_BOOST * lampPulse(time);
       for (const d of drawn.values()) {
         const { cap, mesh } = d;
-        mesh.userData.lamps.color.setScalar(pulse);
+        mesh.userData.lamps.color.setScalar(cap.crippled ? 0 : pulse); // crippled: its lamps dark and its lights low
+        mesh.userData.lights.color.setScalar(GLOW_BOOST * (cap.crippled ? CRIPPLED_LIGHTS : 1));
         mesh.position.lerpVectors(d.prevPos, cap.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(d.prevQuat, cap.flight.quaternion, alpha);
         const left = d.prevArrival + (cap.arrival - d.prevArrival) * alpha, back = capitalSlide(left, cap.plan.length);

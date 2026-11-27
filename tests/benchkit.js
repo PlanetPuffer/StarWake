@@ -67,6 +67,24 @@ export function capitalSector({ seed = 7, capital = true } = {}) {
 }
 
 /**
+ * A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2"): belt sector
+ * BENCH_SECTOR of `seed` in the Compact's space, its Meridian carrier with every part, its turrets firing and its bays
+ * launching, taken `seconds` in so its fighters fill the field, the player fighting them round its hull.
+ */
+export function capitalRaid({ seed = 7, seconds = 25 } = {}) {
+  const sim = createSim({
+    seed, environment: 'belt',
+    sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, capital: 'meridian', territory: { kind: 'rival', sides: ['compact'], wing: 0 } },
+  });
+  sim.invincible = true;
+  for (let i = 0; i < seconds / DT; i++) {
+    sim.step(DT, pilot(sim));
+    sim.drainEvents();
+  }
+  return sim;
+}
+
+/**
  * Two capitals fighting in a fleet battle's sector, as PR 2 of the fleet battles design can stage them (no fleets
  * yet): belt sector BENCH_SECTOR of `seed` at the battle arena's size, its waves coming, a Compact carrier broadside
  * 250 ahead of the player (50 clear of its rings) and a Hegemony carrier flank to flank with it 1,100 beyond, both

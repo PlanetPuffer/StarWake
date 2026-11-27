@@ -36,3 +36,9 @@ export function bossPay(role, s) {
   const [lo, hi] = bandAt(s);
   return Math.round(lo + BOSS_WEIGHT[role] * (hi - lo));
 }
+
+/**
+ * What crippling a capital ship pays in sector `s` (a raid sector's, see capitalraid.js): the top of the sector's band,
+ * what a boss of weight 1 pays, its clear's share and its parts' as a boss's. The bosses' ladder is untouched.
+ */
+export const capitalPay = (s) => Math.round(bandAt(s)[1]);

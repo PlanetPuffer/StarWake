@@ -1,10 +1,11 @@
 // The sim's step time, headless (see tests/benchkit.js and docs/superpowers/specs/2026-11-26-capital-ships-design.md
 // §4): each boss's sector at its boss fight, the busiest of them as the baseline; then a sector with the Meridian
-// carrier in it against that baseline, and what the carrier adds on top of the busiest fight; and the busiest sector
-// at a fleet battle's arena size against it at the normal size; and two capitals trading broadsides in a battle-size
-// sector, and one of them breaking up, against the baseline and the same sector without them. `npm run bench`.
+// carrier in it against that baseline, a capital raid (its parts and fighters) against it, and what the carrier adds
+// on top of the busiest fight; and the busiest sector at a fleet battle's arena size against it at the normal size;
+// and two capitals trading broadsides in a battle-size sector, and one of them breaking up, against the baseline and
+// the same sector without them. `npm run bench`.
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
-import { BENCH_BOSSES, BUSIEST_BOSS, benchInTurn, bossFight, capitalExchange, capitalSector } from '../tests/benchkit.js';
+import { BENCH_BOSSES, BUSIEST_BOSS, benchInTurn, bossFight, capitalExchange, capitalRaid, capitalSector } from '../tests/benchkit.js';
 
 const fights = BENCH_BOSSES.map((boss) => bossFight(boss));
 const each = benchInTurn(fights, 10, 60);
@@ -14,6 +15,8 @@ console.log(`busiest: ${busiest}${busiest === BUSIEST_BOSS ? '' : ` (tests/bench
 const pct = (a, b) => `${((a / b - 1) * 100).toFixed(1)}%`;
 const [base, sector, without] = benchInTurn([bossFight(BUSIEST_BOSS), capitalSector(), capitalSector({ capital: false })], 20, 60);
 console.log(`baseline (${BUSIEST_BOSS}'s fight) ${base.toFixed(3)} ms/step; a sector with the Meridian carrier ${sector.toFixed(3)} ms/step (${pct(sector, base)}), ${without.toFixed(3)} without it (the carrier adds ${(sector - without).toFixed(3)}, ${((sector - without) / base * 100).toFixed(0)}% of the baseline)`);
+const [base3, raid] = benchInTurn([bossFight(BUSIEST_BOSS), capitalRaid()], 20, 60);
+console.log(`a capital raid (the Meridian with every part, its fighters out): ${raid.toFixed(3)} ms/step (${pct(raid, base3)} against the baseline's ${base3.toFixed(3)})`);
 const [alone, stacked] = benchInTurn([bossFight(BUSIEST_BOSS), bossFight(BUSIEST_BOSS, { capital: true })], 20, 60);
 console.log(`the carrier on top of the ${BUSIEST_BOSS}'s fight: ${alone.toFixed(3)} → ${stacked.toFixed(3)} ms/step (+${(stacked - alone).toFixed(3)} ms, ${pct(stacked, alone)})`);
 const [normal, battle] = benchInTurn([bossFight(BUSIEST_BOSS), bossFight(BUSIEST_BOSS, { arena: BATTLE_ARENA_RADIUS })], 20, 60);

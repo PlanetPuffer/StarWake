@@ -114,6 +114,26 @@ function meridianBays() {
   return bays;
 }
 
+/** The ring section (0 fore, 1 middle, 2 aft) a part at `z` along the ship is in: its ring's shield covers it. */
+const sectionOf = (z) => (z < -135 ? 0 : z > 135 ? 2 : 1);
+
+/**
+ * Its parts' mounts (see sim/bossparts.js and boss.js createMount), the breakable ships the world pins on: a
+ * point-defence turret on each pd mount (naming it), a bay at the back of each hangar slot (on the core wall, facing out
+ * of its mouth, naming the slot), an engine in each nozzle's mouth, facing aft, and two shield emitters on each ring's
+ * outer face, abeam (naming the ring whose section they shield). Every turret and bay is in a ring's `section`.
+ */
+function meridianParts(mounts, bays, engines) {
+  return [
+    ...mounts.filter((m) => m.kind === 'pd').map((m) => ({ kind: 'pdturret', mount: m.name, pos: m.pos, normal: m.up, section: sectionOf(m.pos[2]) })),
+    ...bays.map((b, bay) => ({
+      kind: 'bay', bay, pos: [b.center[0] - b.open[0] * b.half[0], b.center[1], b.center[2]], normal: b.open, section: sectionOf(b.center[2]),
+    })),
+    ...engines.map((e) => ({ kind: 'engine', pos: e.pos, normal: [0, 0, 1] })),
+    ...RINGS.flatMap((r, shields) => [1, -1].map((x) => ({ kind: 'emitter', shields, pos: [x * r.outer, 0, r.z], normal: [x, 0, 0] }))),
+  ];
+}
+
 const freeze = (o) => {
   if (o && typeof o === 'object' && !(o instanceof Quaternion)) {
     Object.values(o).forEach(freeze);
@@ -122,21 +142,27 @@ const freeze = (o) => {
   return o;
 };
 
+const BAYS = meridianBays();
+const ENGINES = [-60, 0, 60].map((x) => ({ pos: [x, 0, STERN], radius: 20 }));
+const MOUNTS = [...MAINS, ...pdMounts()];
+
 /**
  * The Meridian carrier: its `solids` (specs, see sim/solids.js, each with its `part`, a gun's with its `mount`), its
  * hangar `bays` (each an opening's centre, half-sizes and the way it opens), its `engines` (each nozzle's mouth and
  * radius), its main `guns` (where its broadsides leave from, see sim/capitalfight.js), its `core`, its `rings`, its gun
  * `mounts` (each named, `main` or `pd`, standing at `pos` on the hull with its `up` out
  * of it, its rest `aim` and its `size`: a main battery's housing radius, a point-defence mount's base radius; a main
- * battery's solids are those naming it) and its colours.
+ * battery's solids are those naming it), its `partMounts` (the mounts of its breakable parts, see meridianParts) and its
+ * colours.
  */
 export const MERIDIAN = freeze({
   design: 'meridian', side: 'compact', name: 'Meridian carrier', length: LENGTH,
   solids: meridianSolids(),
-  bays: meridianBays(),
+  bays: BAYS,
   rings: RINGS,
-  engines: [-60, 0, 60].map((x) => ({ pos: [x, 0, STERN], radius: 20 })),
-  mounts: [...MAINS, ...pdMounts()],
+  engines: ENGINES,
+  mounts: MOUNTS,
+  partMounts: meridianParts(MOUNTS, BAYS, ENGINES),
   // Its broadsides' spots (see sim/capitalfight.js), on its starboard flank (mirrored to port): two on the fore block,
   // two on the aft, clear of the rings and the bays; each shifted 30 along it stays inside the hull.
   guns: [[SPINE.x + 1, 0, -330], [SPINE.x + 1, 0, -295], [SPINE.x + 1, 0, 300], [SPINE.x + 1, 0, 345]],

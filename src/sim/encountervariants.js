@@ -1,11 +1,12 @@
 // The Encounters tab's variants of an entry, which its arrows step through: each of a role's designs (and a Ship's
 // again as elites, once you have met that role as one), each of a derelict's satellite designs, and every
-// combination of a host's (a boss's, a machine's with parts) hull and part designs. Read from the game's own plans;
-// nothing here draws from a sim.
+// combination of a host's (a boss's, a machine's with parts) hull and part designs; a capital ship is its one design.
+// Read from the game's own plans; nothing here draws from a sim.
 import { createRng } from '../core/rng.js';
 import { planRole } from '../gen/sidekits.js';
 import { SATELLITE_DESIGNS } from '../gen/satellites.js';
 import { STRUCTURES } from '../gen/sites.js';
+import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS } from './encounters.js';
 import { KITS } from './kits.js';
@@ -121,6 +122,7 @@ export function encounterVariants(id, elites) {
 function buildVariants(id, met) {
   if (id === 'derelict') return SATELLITE_DESIGNS.map((design) => ({ key: design, look: null, elite: false, design, label: capital(design) }));
   if (Object.hasOwn(STRUCTURES, id)) return [{ key: id, look: null, elite: false, design: id, label: capital(id) }];
+  if (Object.hasOwn(CAPITAL_PLANS, id)) return [{ key: id, look: null, elite: false, design: id, label: CAPITAL_PLANS[id].name }];
   if (hosts(id)) {
     const { kinds, combos } = hostCombos(id);
     return combos.map(({ look, designs }) => ({ key: designs.join('-'), look, elite: false, design: Object.freeze([...designs]), label: hostLabel(id, kinds, designs) }));

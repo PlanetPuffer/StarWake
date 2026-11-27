@@ -924,3 +924,22 @@ it), and add new deferred findings here in the PR that defers them.
   band sits at 2.199× of its 2.2× ceiling.
 - A hit's weak/strong readout does not count the Reaver's plates (each standing one cuts the hit by 10%); beside the
   turret's kind not shown, the plates' cover is not read out either.
+
+## Capital ships, PR 2 (parts, crippling and the capital raid)
+
+- **For the owner, on the bench build (not checked in a browser):** frame rate in a capital raid (Shift+Z, then fight
+  round the carrier with its fighters out and its turrets firing), and the look: the instanced turrets turning and
+  firing, the bays' launches and dockings, the shield spark on a shielded part, the crippled carrier going dark and
+  rolling. The sim's step is measured (0.135 ms against the prism's 0.17 to 0.19); the frame is not.
+- The Encounters show's framing of the Meridian (900 long) was not seen; `show.js` opens a raid for it, but its
+  camera distance was set for bosses.
+- The harness's two raid assumptions, `RETURN_WORK` (1.1: about one wounded fighter in six gets home) and
+  `TURRETS_ON_YOU` (a quarter of the standing turrets bear on you; a fifth measured from the mounts near the hull), are
+  the model's, not measured in play. Measure them from a played raid and retune.
+- The raid's bands sit in a narrow window at sector 8 (the Hegemony's step 7.0% against 8%, the unaligned gunned floor
+  0.905 against 0.9): a change to the Compact's fire, the pilots or the waves may need COMPLEMENT_SHARE or the
+  turret's fire interval retuned, or the raid moved later.
+- The war: a capital raid counts as a rival sector cleared (its `MOVES.capitalRaid` is still 0). Give it a value when
+  the campaign's length is next retuned (see the war, PR 1).
+- A Compact pilot meets no raid until the Bastion (PR 3) fills the Hegemony's slot in `CAPITALS`; the debug key's
+  stand-in (the Meridian in Hegemony paint) goes then.

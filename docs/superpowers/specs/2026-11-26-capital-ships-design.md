@@ -304,3 +304,87 @@ sizes are amended to about 900 long for all three capitals. What changed (number
 - **Frame rate was not measured** (the builder's browser pane was hidden and throttled; the owner was away). The
   carrier was seen to warp in and draw in a build on its own port, and stills of it from several distances were
   rendered from the same mesh. The owner re-checks frame rate with Shift+H (in the backlog).
+
+### PR 2: parts and crippling, and the capital raid
+
+Built working alone: every *(my call)* below is a ruling made without the owner. Names: the rogue raid already owns
+"raid" in the code, so the raid sector is the **capital raid** (`src/sim/capitalraid.js`, a card's `capital`, the
+run's `capitalRaids`).
+
+- **Its parts are bosses' parts** (`hostsParts`/`bossParts`), pinned on only for a raid (`warpCapital(..., { parts:
+  true })`): the Meridian's 36 point-defence mounts carry `pdturret`s, its 8 hangar slots `bay`s, its 3 nozzles
+  `engine`s, and each ring two shield `emitter`s on its outer face abeam (6), sections fore, mid and aft by z. 53
+  parts. They are enemies of the capital's side, fenced (no quarry draws them, and they draw none), so riders never
+  take one and nothing hunts it; the capital itself stays out of `sim.enemies` and has no health (PR 1's rule).
+  *(My call)* Every part pays as a boss's part does: their share of the pay (below) less the clear's, by their POINTS.
+- **Turrets** fire their side's damage kind (the Compact's energy), turning on their mounts and firing within 500 in
+  their mount's cone, a bolt every 4.7 s each (the bands put it there, below). About a fifth of the 36 bear on a
+  player near the hull (measured from the mounts, the reason the harness takes a quarter).
+- **Ring emitters** shield their section's turrets and bays: a hit on one says so (a `shield` hit, the weak spark) and
+  does nothing while either of its ring's emitters stands. No bubble is drawn.
+- **Engines** drive it: its speed and turn are the share of its engines standing; with all three down it neither
+  moves nor turns.
+- **Crippled** with 24 of its 36 turrets down and every bay (`CRIPPLE_TURRETS`): its guns go silent, it launches
+  nothing, it drifts (its way falls by a tenth a second) and rolls over at 0.6° a second about its length, its lamps
+  go dark and its lights burn at a fifth. It is never destroyed. *(My call)* It counts as defeated (a boss downed,
+  for mastery and so standing) only when the player breaks the part that cripples it; fighters already out fight on.
+- **Bays launch and recover fighters, in plain view.** Its complement is 0.47 of what its sector's waves would weigh
+  (`COMPLEMENT_SHARE`, planned on the `capital complement` fork: about 23 ships from sector 8, the waves' size being
+  capped by then), held behind all its bays. The first groups, up to 3 ships, warp in beside it as its escort; each
+  bay then launches its next group every 5 s, a ship every 0.45 s out of its mouth, while the field (the sector's
+  `fieldMax`, 8 in a rival's space; parts not counted) has room. A fighter hurt to 0.4 of its hull breaks off (its
+  guns held, marked DOCKING on the HUD), flies to a point 70 out in front of its nearest standing bay, then in; once
+  inside it is stowed, repaired and rearmed over 9 s, and comes out first, from that bay, whole. A destroyed bay
+  launches nothing more and takes no one in; the fighters stowed or launching in it are lost with it, and those
+  making for it turn for another.
+- *(My call)* **A bay is one slot, shared:** its fighters and the player use the same mouth and deck. The player
+  cannot land in a destroyed bay (`landing.js` `bayOpen`); your own capital carries no parts in this PR, so the rule
+  waits for PR 4 to matter there.
+- **The capital raid sector.** A route card in a rival's space from sector 8 (`CAPITAL_RAID_FROM`), never a planet's,
+  holds one with odds 0.3, drawn on its own stream; at most one card of a draw and two a run. *(My call)* **From 8,
+  not about 6:** the bands put it there (below). The card names it in the boss's place (CAPITAL SHIP · MERIDIAN
+  CARRIER) and has no twist. The capital warps in 750 ahead, broadside, as the sector opens; there are no waves, no
+  boss and no distress call; crippling it clears the sector. It pays the top of the sector's boss-pay band (what a
+  boss of weight 1 pays, `bosspay.js` `capitalPay`), half as the clear and half over its parts, so the bosses'
+  ladder does not move: 9,000 in sector 8, 14,330 in 12.
+- **Who meets one.** Only the Compact has a capital (`CAPITALS`), so only a pilot whose rival's space is the
+  Compact's meets a raid: a Hegemony pilot, or an unaligned one. A Compact pilot meets none until the Hegemony's
+  Bastion (PR 3) fills its slot in `CAPITALS`. The raid's capital and its fighters fly for whoever holds the space.
+- **The words.** The phase line reads CAPITAL RAID · CRIPPLE IT; the readout, MERIDIAN CARRIER · FIGHTERS n ABOARD ·
+  n OUT · [n IN REPAIR ·] BAYS n/8 · GUNS n/36, then MERIDIAN CARRIER CRIPPLED. Messages on its arrival, the first
+  fighter to dock (repaired, it comes back), a bay lost with the fighters aboard it, and the clear. An Encounters
+  section, Capital ships, holds the Meridian: its parts, their weaknesses, its hull as their sum, its pay from sector
+  8 and where it is met.
+- **The debug key, Shift+Z,** rebuilds the sector as a capital raid in the run's first rival's space, or back to a
+  plain sector, and marks the run assisted. *(My call)* A side with no capital of its own (the Hegemony, for a Compact
+  pilot) sends the Meridian in its paint, standing in for the Bastion. J in a raid cripples it, unscored.
+- **The harness** (`tests/curvekit.js` `raidCost`, `tests/curve.test.js`): the raid's fighters as one wave that
+  keeps the field full while it lasts, all of the holder's side (no infighting, no wing), their soak 1.1 times
+  (`RETURN_WORK`: the hull above 0.4 of those who get home is worked twice, about one in six); its parts (24 turrets,
+  every bay and every emitter) as the boss's work; and to its attrition the turrets' fire while you break them, a
+  quarter of those standing (`TURRETS_ON_YOU`). Both factors are the model's assumptions. For a Hegemony and an
+  unaligned pilot every band holds: attrition and kill time to 12 and to 15, the step into a raid from the Compact's
+  space the sector before and from the raid before (8%), upgrades (stock sector 8 at 4.1× and 4.6×) and the gun
+  tracks (gunned sector 12 at 0.905× and 1.02×). No band was loosened. To get there *(my call)* the numbers this PR
+  left were tuned: the complement from 0.8 to 0.47, the turret's fire interval from 1.2 to 4.7 s, a bay's hull and
+  shield from 220/60 to 140/30 and an emitter's from 160/60 to 100/30, and the raid from sector 6 to 8: from 7 a
+  Hegemony pilot's step into a raid from the Compact's space is at least 10% while an unaligned pilot's gunned floor
+  holds, whatever the mix (their ratio is fixed by the pilots, not the raid), so no tuning fits sector 7. The window
+  at 8 is narrow: the Hegemony's step is 7.0% (the band 8%) and the unaligned gunned floor 0.905 (the band 0.9), so a
+  change to either side's fire or the pilots moves it.
+- **Draw cost.** The turrets are instanced (`src/render/turrets.js`): every live turret of one design and paint shares
+  one InstancedMesh per material and mount group (its base, its yawing body, its pitching barrels), at most 8 for all
+  36, posed from the sim's aim each frame, a dead one dropped; up to 72 (two capitals). The capital's own mesh leaves
+  its point-defence mounts bare when it carries parts. The bays, engines and emitters are 17 ordinary part meshes.
+  Parts arrive with the capital, sliding in with it.
+- **The budget held.** `tests/capitalperf.test.js` adds a raid (sector 12, the Meridian with every part, its turrets
+  firing and its bays launching, 25 s in): 0.135 to 0.138 ms a step against the prism's 0.17 to 0.19, 22 to 29% under
+  the baseline (the budget: within 15% over). The fighters are capped by the field; `tests/fleetperf.test.js` holds.
+- *(My call)* **A rank's extra route card** (a Brigadier's, from the ranks PR that merged alongside) never holds a
+  capital raid (`capital: null`): it is drawn from its own stream, which draws no raid, so no other card shifts.
+- **The review** (a fresh reviewer on the whole diff) found the music staying calm through a raid (its phase was not a
+  fight; fixed, tested) and a launch the field refused losing that fighter from the count (it now stays aboard and goes
+  the next step; tested), and three tidies (a guard that could never fire, a count passed twice, two comments), all
+  made. Nothing was deferred.
+- **Frame rate and the look were not checked in a browser**, nor was the Encounters show's framing of a 900-long ship:
+  all three are in the backlog for the owner on the bench build.

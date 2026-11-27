@@ -23,7 +23,9 @@ import { classFor, fireKind, leanRole, ownSide } from '../src/sim/sides.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
 import { shipStats } from '../src/sim/progress.js';
-import { SECTOR_CREDITS, bossPool, difficulty, planWaves } from '../src/sim/run.js';
+import { SECTOR_CREDITS, bossPool, difficulty, planComplement, planWaves } from '../src/sim/run.js';
+import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
+import { BAY, CAPITALS, CRIPPLE_TURRETS, EMITTER, TURRET } from '../src/sim/capitalraid.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
 import { fieldRoom } from '../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -442,6 +444,77 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null, lif
   const soaked = waves.reduce((n, w) => n + w.soak, 0);
   const wingDps = front.fire > 0 ? front.fire * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) : 0;
   return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, wingDps, field, plans: ENVIRONMENTS.length * SEEDS };
+}
+
+// A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2"): a rival's space with
+// no waves but the capital's fighters and no boss but the capital's parts. Its two numbers here are the model's own
+// assumptions, not the sim's: RETURN_WORK and TURRETS_ON_YOU (see docs/backlog.md).
+
+/**
+ * The work a raid's fighters ask over their soak: one hurt to RETREAT_AT that gets back to a bay comes out again whole,
+ * so its hull above that is worked twice. With about one in six of them getting away (most are finished as they turn
+ * for home), a tenth more.
+ */
+export const RETURN_WORK = 1.1;
+/** Of a capital's turrets standing, the share that has you in its cone and range at once: one face of its four. */
+export const TURRETS_ON_YOU = 0.25;
+
+/**
+ * A capital raid's fighters in sector `s`, as sectorWaves has a sector's waves: its complement over SEEDS seeds (the
+ * `capital complement` fork, as the world plans it), each one wave that keeps the field full while it lasts, every
+ * fighter flying for `holder` (no other side on the field, so none drawn off you, and no wing in a rival's space), its
+ * soak RETURN_WORK times.
+ */
+export function raidWaves(s, holder, { kind = STOCK.kind } = {}) {
+  const field = MAX_ENEMIES + fieldRoom({ kind: 'rival', sides: [holder], wing: 0 });
+  const waves = [], by = {};
+  let threat = 0, bolts = 0, slots = 0;
+  for (let seed = 0; seed < SEEDS; seed++) {
+    let work = 0, room = 0;
+    for (const g of planComplement(createRng(seed).fork('capital complement'), s)) {
+      const c = groupCost(g, kind, { raiders: holder });
+      work += c.soak * RETURN_WORK;
+      threat += c.threat;
+      bolts += c.bolts;
+      for (const [k, v] of Object.entries(c.byKind)) by[k] = (by[k] ?? 0) + v;
+      room += c.slots;
+    }
+    waves.push({ soak: work, slots: room });
+    slots += room;
+  }
+  const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
+  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, wingDps: 0, field, plans: SEEDS };
+}
+
+/**
+ * A capital's parts as the work to cripple it, at hull multiplier 1, against `kind`: CRIPPLE_TURRETS of its turrets,
+ * every bay and every ring emitter (each bay sits in a section its ring shields), averaged over `looks` looks; and
+ * `turrets`, how many it carries.
+ */
+export function capitalParts(design, { kind = STOCK.kind, looks = 6 } = {}) {
+  const plan = CAPITAL_PLANS[design];
+  let work = 0, turrets = 0;
+  for (let look = 1; look <= looks; look++) {
+    const parts = bossParts(plan, look), each = (role) => parts.filter((p) => p.role === role).map((p) => soak(role, 1, kind));
+    const guns = each(TURRET).sort((a, b) => a - b);
+    work += guns.slice(0, CRIPPLE_TURRETS).reduce((a, b) => a + b, 0) + [...each(BAY), ...each(EMITTER)].reduce((a, b) => a + b, 0);
+    turrets += guns.length;
+  }
+  return { work: work / looks, turrets: turrets / looks };
+}
+
+/**
+ * What a capital raid in sector `s` costs `player`, in a rival's space held by `holder`: cost over its fighters
+ * (raidWaves) with its parts as the boss's work, and to its attrition the turrets' fire while you break the parts (the
+ * time that work takes, alongside the fighters' own), TURRETS_ON_YOU of those standing on average (from all of them to
+ * all but CRIPPLE_TURRETS) at a bolt each fire interval, typed by its side, at the sector's damage multiplier.
+ */
+export function raidCost(s, player, holder) {
+  const parts = capitalParts(CAPITALS[holder], { kind: player.kind });
+  const c = cost(s, player, { waves: raidWaves(s, holder, { kind: player.kind }), boss: parts.work });
+  const standing = parts.turrets - CRIPPLE_TURRETS / 2;
+  const fire = TURRETS_ON_YOU * standing * at(BOLT, ROLE_STATS[TURRET].fireInterval, 'bolt') * difficulty(s).damage;
+  return { ...c, attrition: c.attrition + c.bossTime * (fire / player.against(threatKind(TURRET, holder))), turretFire: fire };
 }
 
 /** The boss's soak in sector `s` at hull multiplier 1: host and parts, averaged over its pool and `looks` looks each. */

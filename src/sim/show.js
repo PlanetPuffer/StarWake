@@ -132,6 +132,7 @@ export function stageShow({ id, variant, phase = 1, ship, loadout, tuning }) {
       for (const x of along) sim.placeStructure(id, x, 0, 0);
     } else sim.spawnGround(id, 0, 0, variant.look, { objective: false });
   } else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
+  else if (section === 'Capital ships') sim.openCapitalRaid(id); // as its raid sector opens: ahead, its escort beside it
   else if (id !== 'derelict') stageGroup(sim, id, variant);
 
   const staged = { ships: sim.enemies.filter((e) => e.alive), structures: [...sim.structures], rocks: [...sim.asteroids] };

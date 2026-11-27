@@ -8,6 +8,23 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Added
 
+- **Capital raids: the Meridian carrier as a sector's boss.** From sector 8 a
+  route card in the Compact's space can hold a capital raid (CAPITAL SHIP ·
+  MERIDIAN CARRIER on the card; rare, at most two a run). The carrier warps in
+  as the sector opens with a thin escort, and its waves are the fighters its
+  eight bays launch in plain view, a limited complement the HUD counts down. A
+  fighter you only wound flies back into a bay, is repaired and comes out again:
+  finish your kills or take out the bays. Its 36 point-defence turrets fire the
+  Compact's energy bolts; the shield emitters on each ring protect that
+  section's turrets and bays until they fall; knocking out its engines stops it.
+  Down 24 turrets and every bay and it is crippled: its guns go silent, it
+  launches nothing more, and it drifts dark. That clears the sector, pays the
+  top of the sector's boss pay, and counts as a boss for mastery and standing.
+  A destroyed bay cannot be landed in. Only the Compact has a capital ship so
+  far, so Hegemony and unaligned pilots meet raids; Compact pilots will meet
+  the Hegemony's Bastion when it comes. The Encounters tab gains a Capital ships
+  section. Debug: Shift+Z rebuilds the sector as a capital raid.
+
 - **Key rebinding: a Controls section in the pause menu.** It lists every
   action with its key; click one (or press Enter on it) and press the key you
   want. A key another action had swaps with it; Reset to defaults puts every key

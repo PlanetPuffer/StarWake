@@ -4,12 +4,18 @@ import { createRng } from '../core/rng.js';
 import { planShip } from '../gen/shipplan.js';
 import { SPACING, TRAIL_STEP } from './boss.js';
 
-/** Whether a ship planned as `plan` hosts parts (see bossParts): it has mounts, or a body. */
-export const hostsParts = (plan) => Boolean(plan.mounts || plan.body);
+/** Whether a ship planned as `plan` hosts parts (see bossParts): it has part mounts, or a body. */
+export const hostsParts = (plan) => Boolean(partMounts(plan) || plan.body);
+
+/**
+ * A plan's part mounts: a capital ship's `partMounts` (its `mounts` are its guns, drawn on its hull; see
+ * gen/capitalplan.js), any other's `mounts`.
+ */
+const partMounts = (plan) => plan.partMounts ?? plan.mounts;
 
 /**
  * The parts of a host planned as `hostPlan` with look `look`, in the order the sim adds them: `[{ role, plan,
- * mount }]`. First its plan's mounts (its parts of a kind share a design: its turrets, its bays, its vents; a mount
+ * mount }]`. First its plan's part mounts (see partMounts) (its parts of a kind share a design: its turrets, its bays, its vents; a mount
  * with a `size` is planned at that share of the host's radius: a ringfort's rings), then the mounts of those parts'
  * own plans, each riding its part (`mount.on` is the index of that part: a ringfort's turrets on its rings), then a
  * leviathan's body: its segments one after another down its trail, each SPACING of its own share of the head's radius
@@ -22,7 +28,7 @@ export function bossParts(hostPlan, look) {
   const kindLook = {};
   const lookOf = (kind) => (kindLook[kind] ??= looks.int(0, 0xffffffff)); // drawn as each kind first comes
   const partOf = (m) => ({ role: m.kind, plan: planShip(createRng(lookOf(m.kind)), m.kind, m.size ? m.size * hostPlan.radius : null), mount: m });
-  const parts = (hostPlan.mounts ?? []).map(partOf);
+  const parts = (partMounts(hostPlan) ?? []).map(partOf);
   for (let i = 0, n = parts.length; i < n; i++) for (const m of parts[i].plan.mounts ?? []) parts.push(partOf({ ...m, on: i }));
   if (!hostPlan.body) return parts;
   const coilLook = looks.int(0, 0xffffffff), nodeLook = looks.int(0, 0xffffffff);

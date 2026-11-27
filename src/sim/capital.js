@@ -12,6 +12,7 @@ import { hullOf, nearHull, shipHit, toLocal } from './boss.js';
 import { solidOut } from './solids.js';
 import { arriving } from './hyperspace.js';
 import { capitalPaint } from '../gen/capitalplan.js';
+import { CRIPPLED_ROLL, DRIFT_DRAG } from './capitalraid.js';
 
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
 export const CAPITAL_TURN = (1.5 * Math.PI) / 180;        // rad/s: a half-turn takes two minutes
@@ -22,6 +23,7 @@ export const CAPITAL_GRIND = 0.25; // seconds between its breaking the rocks it 
 const AVOID_MOST = 12; // the most points along a ship's path ahead it feels the hull at
 
 const ORIGIN = new Vector3();
+const NOSE = new Vector3(0, 0, -1);
 const _mat = new Matrix4();
 const _n = new Vector3();
 const _at = new Vector3();
@@ -38,8 +40,10 @@ const _home = new Quaternion();
 export function createCapital(id, plan, position, quaternion, side = plan.side) {
   const hull = hullOf(plan);
   return {
-    id, design: plan.design, side, colors: capitalPaint(plan, side), plan, hull, radius: hull.reach, alive: true,
+    id, design: plan.design, side, colors: capitalPaint(plan, side), plan, hull, radius: hull.reach, alive: true, capital: true,
     hullBar: null,
+    drive: 1,        // the share of its engines standing, its speed and its turn (see capitalraid.js driveOf)
+    crippled: false, // with its parts (see the world's armParts): crippled, it drifts and rolls, its guns silent
     flight: { position: position.clone(), quaternion: quaternion.clone(), velocity: new Vector3() },
     arrival: CAPITAL_ARRIVAL,
     grind: 0, // seconds to its next sweep for rocks (see CAPITAL_GRIND)
@@ -59,18 +63,26 @@ export function broadside(flight, distance) {
 /**
  * One step of a capital ship's course: straight on at CAPITAL_SPEED, unless it is past `boundary` less
  * CAPITAL_TURN_BACK and heading out, when it turns for the centre, or else is given a way to turn to (`toward`, a unit
- * vector: its fight's, see capitalfight.js fightHeading); it turns at CAPITAL_TURN, its top kept up.
+ * vector: its fight's, see capitalfight.js fightHeading); it turns at CAPITAL_TURN, its top kept up. Its speed and
+ * its turn are times its `drive` (its engines standing); crippled, it only drifts and rolls (DRIFT_DRAG, CRIPPLED_ROLL).
  */
 export function stepCapital(cap, dt, boundary, toward = null) {
   const f = cap.flight;
+  if (cap.crippled) { // dead in space: its way slows away, and it rolls over about its length
+    f.velocity.multiplyScalar(Math.exp(-DRIFT_DRAG * dt));
+    f.quaternion.multiply(_home.setFromAxisAngle(NOSE, CRIPPLED_ROLL * dt));
+    f.position.addScaledVector(f.velocity, dt);
+    return;
+  }
+  const turn = CAPITAL_TURN * cap.drive * dt;
   if (f.position.length() > boundary - CAPITAL_TURN_BACK && forwardOf(f.quaternion, _dir).dot(f.position) > 0) {
     _home.setFromRotationMatrix(_mat.lookAt(f.position, ORIGIN, upOf(f.quaternion, _n))); // its nose (-Z) at the centre
-    f.quaternion.rotateTowards(_home, CAPITAL_TURN * dt);
+    f.quaternion.rotateTowards(_home, turn);
   } else if (toward) {
     _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, toward, upOf(f.quaternion, _n))); // its nose (-Z) along it
-    f.quaternion.rotateTowards(_home, CAPITAL_TURN * dt);
+    f.quaternion.rotateTowards(_home, turn);
   }
-  f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED);
+  f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED * cap.drive);
   f.position.addScaledVector(f.velocity, dt);
 }
 
