@@ -45,7 +45,7 @@ test("the Tether is the Hegemony's alone, as the Aegis is the Compact's", () => 
 });
 
 test("it joins only the Hegemony's waves, from sector 8, at a share an event, beside the Compact's Aegis", () => {
-  assert.deepEqual({ ...OWN_ROLES.tether }, { share: 0.015, from: 8 });
+  assert.deepEqual({ ...OWN_ROLES.tether }, { share: 0.018, from: 8 });
   assert.ok(Object.isFrozen(OWN_ROLES.tether));
   for (const env of [null, ...ENVIRONMENTS]) {
     for (let s = 1; s <= 15; s++) {
@@ -67,8 +67,8 @@ test("it joins only the Hegemony's waves, from sector 8, at a share an event, be
   }
 });
 
-test("a wave holds one Tether at most, weighing as two ships, always the Hegemony's; no one else's waves hold one", () => {
-  assert.equal(WAVE_WEIGHT.tether, 2);
+test("a wave holds one Tether at most, weighing as four ships, always the Hegemony's; no one else's waves hold one", () => {
+  assert.equal(WAVE_WEIGHT.tether, 4);
   const count = (territory) => {
     let waves = 0, holding = 0;
     for (let seed = 0; seed < 200; seed++) {
@@ -88,6 +88,26 @@ test("a wave holds one Tether at most, weighing as two ships, always the Hegemon
   assert.ok(count(held(['hegemony'], 'yours')) > 0.05, 'a Hegemony attack on your front');
   assert.ok(border > 0 && border < rival, `a border: ${border}`);
   for (const territory of [held(['compact']), held(['rogue'], 'open'), held(['compact', 'rogue'], 'border'), null]) assert.equal(count(territory), 0, JSON.stringify(territory));
+});
+
+// The owner: "Make it tougher, not rarer." Its weight makes the waves that bring it bring fewer others, and a Tether
+// drawn with less room left in its wave than its weight becomes a dart pack, so its share rose to keep it coming as
+// often as it did: as often as the Compact's Aegis in its space (the Tether's old share and weight, 0.015 and 2).
+test("tougher, not rarer: a Hegemony sector from 8 brings Tethers at least as often as a Compact one brings Aegises", () => {
+  const perSector = (role, side) => {
+    let n = 0, plans = 0;
+    for (let s = 8; s <= 15; s++) {
+      for (const env of ENVIRONMENTS) {
+        for (let seed = 0; seed < 100; seed++, plans++) {
+          const plan = planWaves(createRng(seed).fork('waves'), s, env, { territory: held([side]), sideRng: createRng(seed).fork('wave sides') });
+          n += plan.flat().filter((g) => g.role === role).length;
+        }
+      }
+    }
+    return n / plans;
+  };
+  const tethers = perSector('tether', 'hegemony'), aegises = perSector('aegis', 'compact');
+  assert.ok(tethers >= aegises && tethers <= 1.1 * aegises, `${tethers.toFixed(3)} Tethers a sector against ${aegises.toFixed(3)} Aegises`);
 });
 
 test("a sector's waves hold Tethers only where the Hegemony flies them", () => {
@@ -123,11 +143,14 @@ test("the hold reels a ship toward its point before the holder's nose, CLAMP_GAP
 
 test("the Tether's numbers: an armoured frigate that takes a quarry, kinetic guns, its tractor; its clamp arms breakable parts", () => {
   const t = ROLE_STATS.tether, arm = ROLE_STATS.tetherarm;
-  assert.deepEqual([t.class, t.hull, t.shield, t.fireInterval], ['armoured', 70, 20, 0.5]);
+  assert.deepEqual([t.class, t.hull, t.shield, t.fireInterval], ['armoured', 110, 30, 0.5]);
   assert.deepEqual({ ...t.tractor }, { aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
   assert.ok(Object.isFrozen(t.tractor));
   assert.ok(QUARRY_ROLES.includes('tether'), 'it goes for its quarry: you, a wingman, a rival');
-  assert.deepEqual([arm.class, arm.hull, arm.shield, arm.fireInterval], ['armoured', 40, 0, Infinity]);
+  assert.deepEqual([arm.class, arm.hull, arm.shield, arm.fireInterval], ['armoured', 50, 0, Infinity]);
+  const aegis = ROLE_STATS.aegis, gunboat = ROLE_STATS.gunboat;
+  const whole = (r) => r.hull + r.shield;
+  assert.ok(whole(t) > whole(aegis) && whole(t) < whole(gunboat), "an armoured frigate's standing: tougher than the Aegis, short of a gunboat");
   assert.deepEqual([POINTS.tether, POINTS.tetherarm], [375, 75]);
   assert.equal(typeColor('tether'), TYPE_COLORS.amber, 'its lights: it grabs you');
 });

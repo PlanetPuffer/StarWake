@@ -186,9 +186,11 @@ export function mixShift(s) {
 
 /**
  * The side-unique roles in the waves (see sides.js OWN_SIDE): each joins only the groups its own side flies, from
- * sector `from`, at `share` of the raiders' mix of a wave all its side's, kept an event.
+ * sector `from`, at `share` of the raiders' mix of a wave all its side's, kept an event. The Tether's share is above
+ * the Aegis's because it weighs more (WAVE_WEIGHT): drawn with less room left in its wave than its weight it becomes a
+ * dart pack, so at the Aegis's share it would come 15% less often. At its own it comes as often as the Aegis does.
  */
-export const OWN_ROLES = Object.freeze({ aegis: Object.freeze({ share: 0.015, from: 8 }), tether: Object.freeze({ share: 0.015, from: 8 }) });
+export const OWN_ROLES = Object.freeze({ aegis: Object.freeze({ share: 0.015, from: 8 }), tether: Object.freeze({ share: 0.018, from: 8 }) });
 
 /**
  * The raiders' mix `raiders` of sector `s` for waves whose raider groups fly for `sides` (`{ [side]: share }`, the
@@ -315,7 +317,9 @@ const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, 
 const ESCORTS = new Set(['pulsedrone']);
 
 /** What a role counts for toward a wave's size (1 unless listed). */
-export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 2, needlefin: 3 }); // a needlefin group is a whole shoal
+// A needlefin group is a whole shoal; a Tether's toughness takes the place of other ships in its wave, so the sector's
+// work stays what it was.
+export const WAVE_WEIGHT = Object.freeze({ gunboat: 2, aegis: 2, tether: 4, needlefin: 3 });
 
 export function pickRole(rng, mix) {
   let x = rng.next();

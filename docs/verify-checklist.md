@@ -21,7 +21,9 @@ Shift+' a Reaver.
       Compact: arc burst, phase blink, beam surge, aegis bubble, call Needles, barrier.
       Hegemony: tractor clamp, armour surge, mortar strike, ram prow, call Talons, siege lock.
 - [ ] The Aegis (Shift+Y): the ring's ward on nearby ships, the beam lance's warning, the "WARDED · AEGIS" line.
-- [ ] The Tether (Shift+U): the tractor's warning and pull, boosting free in about a second, shooting an arm off.
+- [ ] The Tether (Shift+U): the tractor's warning and pull, boosting free in about a second, shooting an arm off. It
+  is now tougher (110 hull, 30 shield; arms 50): it should take noticeably longer to kill than an Aegis (Shift+Y) and
+  less than a gunboat, and an arm should still come off quickly. Its waves bring fewer other ships.
 - [ ] The Reaver (Shift+'): stripping a wreck and a derelict hulk, plates appearing, its escorts coming for you within
       about 450 without being shot, the bounty.
 
@@ -72,5 +74,5 @@ Shift+' a Reaver.
 - Key labels stay as a US keyboard layout.
 - The pause screen's Loadout affects only the current run; saved loadouts change only in the hangar.
 - A boss's own fighters keep their side's radar marker.
-- The Tether is to be made tougher, not rarer.
+- The Tether is to be made tougher, not rarer (done: see the sides design, "The Tether, tougher").
 - The Compact's abilities are to be tuned up if they are still obviously weaker once Bloom space is in.

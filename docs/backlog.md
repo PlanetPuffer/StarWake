@@ -947,11 +947,10 @@ it), and add new deferred findings here in the PR that defers them.
 - Owner to look at the Tether on the bench build (debug key Shift+U, flying unaligned or for the Compact; or its
   Encounters show): its spine and arms in the Hegemony's paint, the faint aim line, the beams from its arms, the pull
   and the TRACTOR LOCK warning, and whether a second of boost feels right to break free. No browser was used to build it.
-- Kill time is the bound: unaligned in Hegemony space sector 12 sits at 1.999× against the 2× band, so the Tether is
-  lighter (70 hull, 20 shield) than an armoured frigate would read. If it should be tougher, its share is the other
-  knob (fewer of them).
-- The model takes a hold a cycle and the pilot boosting free at once; a pilot who never boosts is held 5 s under its
-  guns. The boost a break-free costs is not modelled.
+- The model takes a hold a cycle and the pilot boosting free at once. Measured in the sim ("The Tether, tougher"):
+  that is what a pilot who boosts as the hold lands gets (held 1 s a cycle). A 0.3 s reaction holds you 1.3 s (about
+  12% of the time against the model's 9.8%); a pilot who never boosts is held 5 s under its guns. A human's reaction
+  and the boost a break-free costs are not modelled.
 - Surface waves never bring a Tether, as with the Aegis.
 - A Tether holding a rival keeps it from flying where it wants, but rivals' infighting is not in the harness.
 - An allied Tether (you fly for the Hegemony) still shows as a danger arrow while it aims at or holds your foes, as an
@@ -967,33 +966,33 @@ it), and add new deferred findings here in the PR that defers them.
 - A raid's Reaver arrives beside a strippable thing 500–900 from you, out of its reach. In a wreck field that is usually a
   derelict, so it is often already on its first plate by the time you look for it.
 
-## Creature expansion, PR 1 (the skimmer, fusions, Bloom space and its borders)
-
-- **Owner's decision: how Bloom space's limits are measured.** Bloom space is built but off the route
-  (`territory.js BLOOM_SPACE = false`): no tuning inside the spec's shapes held its bands. At this PR's numbers the
-  Compact reads 2.00–2.10× at sector 12 (1.33–1.40 of its attrition ceiling), and the Hegemony mass driver's stock
-  and gunned ratios to the Compact beam carbine are 1.60 and 0.50 (the bands need 2.0 and 0.6). The best shape found
-  (all fusions, flesh 0.1, half the creatures, bodies 1.1, field room 1) clears the ratios but sits at 1.50 of the
-  ceiling. Options: give Bloom space bands of its own, or cut its sizes to a human sector's. See the spec's
-  "Built: PR 1".
-- **The harness counts a fusion's fire in full**; in the sim the erratic flight lands 82% of a dart's, 80% of a
-  buzzsaw's and 93–100% of the rest (`erratic.js`). Model it as a per-role share if Bloom space comes back on.
-- **The harness does not model the flesh healing** (`FLESH_HEAL`): a fusion counts its flesh once, as soak. It heals
-  only while unhit, so focused fire takes it as counted; spread fire leaves it more than counted.
-- **The skimmer fires one pass and leaves in the arena tests** (as a dart does there: three shots in 20 s); the
-  harness's `THREAT` takes a dart's and a skimmer's attack cycle as repeating. Worth a sim measurement of both.
-- **Wrecks waking and the rider** are the borders' other half (§1, §2). Until they land a border with the Bloom is its
-  waves alone; rerun the border bands when they do, since both put more on you.
-- **Flying unaligned there is no alien world:** the alien world is where the Bloom is (`bloomIn`), and an unaligned
-  pilot meets no Bloom territory. A Bloom presence for unaligned pilots (or Bloom space back on the route for them)
-  would bring it back.
-- **For the owner, on the bench build (not seen in a browser by the builder):** the skimmer's look and its shoal's
-  dive, a fusion's overgrowth on each of the three hosts' hulls, the flesh colour against each side's paint, and
-  Bloom space by the debug territory key (`Y`).
-- An acid hit has no fling or splash of its own; it reads as a generic hit.
-- `routemodel.js NPC_NAMES` repeats `sidemarks.js`'s side names for the Bloom and the rogues; share one table.
-- In Bloom space a relay's extra group (`world.js`, `extraGroup`) is drawn from the field's `roleMix`, not `bloomMix`,
-  so a relay there calls a rogue group. Decide when Bloom space comes back on the route.
+## Creature expansion, PR 1 (the skimmer, fusions, Bloom space and its borders)
+
+- **Owner's decision: how Bloom space's limits are measured.** Bloom space is built but off the route
+  (`territory.js BLOOM_SPACE = false`): no tuning inside the spec's shapes held its bands. At this PR's numbers the
+  Compact reads 2.00–2.10× at sector 12 (1.33–1.40 of its attrition ceiling), and the Hegemony mass driver's stock
+  and gunned ratios to the Compact beam carbine are 1.60 and 0.50 (the bands need 2.0 and 0.6). The best shape found
+  (all fusions, flesh 0.1, half the creatures, bodies 1.1, field room 1) clears the ratios but sits at 1.50 of the
+  ceiling. Options: give Bloom space bands of its own, or cut its sizes to a human sector's. See the spec's
+  "Built: PR 1".
+- **The harness counts a fusion's fire in full**; in the sim the erratic flight lands 82% of a dart's, 80% of a
+  buzzsaw's and 93–100% of the rest (`erratic.js`). Model it as a per-role share if Bloom space comes back on.
+- **The harness does not model the flesh healing** (`FLESH_HEAL`): a fusion counts its flesh once, as soak. It heals
+  only while unhit, so focused fire takes it as counted; spread fire leaves it more than counted.
+- **The skimmer fires one pass and leaves in the arena tests** (as a dart does there: three shots in 20 s); the
+  harness's `THREAT` takes a dart's and a skimmer's attack cycle as repeating. Worth a sim measurement of both.
+- **Wrecks waking and the rider** are the borders' other half (§1, §2). Until they land a border with the Bloom is its
+  waves alone; rerun the border bands when they do, since both put more on you.
+- **Flying unaligned there is no alien world:** the alien world is where the Bloom is (`bloomIn`), and an unaligned
+  pilot meets no Bloom territory. A Bloom presence for unaligned pilots (or Bloom space back on the route for them)
+  would bring it back.
+- **For the owner, on the bench build (not seen in a browser by the builder):** the skimmer's look and its shoal's
+  dive, a fusion's overgrowth on each of the three hosts' hulls, the flesh colour against each side's paint, and
+  Bloom space by the debug territory key (`Y`).
+- An acid hit has no fling or splash of its own; it reads as a generic hit.
+- `routemodel.js NPC_NAMES` repeats `sidemarks.js`'s side names for the Bloom and the rogues; share one table.
+- In Bloom space a relay's extra group (`world.js`, `extraGroup`) is drawn from the field's `roleMix`, not `bloomMix`,
+  so a relay there calls a rogue group. Decide when Bloom space comes back on the route.
 
 ## The sector mix (solo and squadron sectors)
 

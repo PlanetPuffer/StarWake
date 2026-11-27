@@ -466,7 +466,9 @@ All notable changes to Starwake are recorded here. The format follows
 - **The Tether, the Hegemony's own frigate.** From sector 8 the Hegemony's waves
   may bring one, now and then, in its space, on a border it shares or in its
   attack on your front line (never more than one a wave; no other side flies it).
-  It is an armoured spine with two long clamp arms reaching forward. It closes
+  It is an armoured spine with two long clamp arms reaching forward, tougher than
+  the Compact's Aegis though short of a gunboat, and the wave that brings it
+  brings fewer other ships. It closes
   on you, guns firing; a faint amber line and a warning tone show as it aims its
   tractor, and then the beam takes hold and reels you in before its guns for up
   to 5 seconds, a TRACTOR LOCK warning under your reticle. Boost for a second to
