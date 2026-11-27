@@ -104,7 +104,7 @@ const LOOKS = {
     mesh.userData.setGlow(Math.max(0, 1 - ship.ai.timer / JELLY_TELL) + 0.15 * (1 + beat));
   },
   leech(ship, mesh, t) {
-    mesh.userData.setGlow(ship.ai.mode === 'latched' ? 0.5 + 0.5 * Math.sin(t * 14) : 0.2 + 0.1 * Math.sin(t * 4));
+    mesh.userData.setGlow(ship.latch ? 0.5 + 0.5 * Math.sin(t * 14) : 0.2 + 0.1 * Math.sin(t * 4));
   },
   spore(ship, mesh, t) {
     mesh.userData.setGlow(0.3 + 0.3 * Math.sin(t * 9));

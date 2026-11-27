@@ -367,7 +367,7 @@ test('a flare and a missile closing head on at full speed, a little off line, st
 function riders(sim, n) {
   const leeches = Array.from({ length: n }, (_, i) => sim.spawnEnemy('leech', along(sim, 12, i * 2)));
   run(sim, 2, () => controls(sim));
-  for (const l of leeches) assert.equal(l.ai.mode, 'latched', 'a leech never latched');
+  for (const l of leeches) assert.ok(l.latch, 'a leech never latched');
   return leeches;
 }
 
@@ -376,7 +376,7 @@ test('a met leech is shaken off and burnt, and the next flare burns it out', () 
   const [leech] = riders(sim, 1);
   const ev = press(sim);
   assert.equal(ev.filter((e) => e.type === 'leechShed').length, 1, 'the first flare did not shake it off');
-  assert.notEqual(leech.ai.mode, 'latched');
+  assert.equal(leech.latch, null);
   assert.equal(leech.dmg.hull, leech.dmg.hullMax - DAMAGE, 'not burnt');
   run(sim, 2, () => controls(sim));
   assert.ok(!leech.alive, 'the next flare never burnt it out');

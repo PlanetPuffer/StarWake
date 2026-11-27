@@ -269,11 +269,10 @@ test('a leech on your hull is scraped off as you land', () => {
   const cap = withCarrier(sim);
   approach(sim, cap, 20);
   const leech = sim.spawnEnemy('leech', sim.player.flight.position.clone().add(new Vector3(0, 3, 3)));
-  leech.ai.mode = 'latched';
-  leech.ai.offset = new Vector3(0, 2, 3);
+  leech.latch = { host: sim.player, offset: new Vector3(0, 2, 3) }; // on your hull (see latch.js)
   const ev = run(sim, 1.5, () => controls(sim));
   assert.equal(sim.player.landing?.phase, 'glide');
-  assert.notEqual(leech.ai.mode, 'latched');
+  assert.equal(leech.latch, null);
   assert.equal(typed(ev, 'leechShed').length, 1);
 });
 

@@ -59,7 +59,7 @@ export function showControls(show) {
   const { sim } = show, player = sim.player, f = player.flight;
   const fwd = forwardOf(f.quaternion, new Vector3());
   const target = targetOf(show);
-  const latched = sim.enemies.some((e) => e.alive && e.role === 'leech' && e.ai.mode === 'latched');
+  const latched = sim.enemies.some((e) => e.alive && e.latch?.host === sim.player); // a leech on its own ship
   let aimDir = fwd.clone(), range = Infinity, toward = fwd;
   if (target) {
     const { at, size } = aimPoint(target);

@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
 import {
   AIM_TIME, BUZZ_CLOSE, BUZZ_CONTACT, BUZZ_DASH, BUZZ_FLOOR, BUZZ_GRIND, BUZZ_ORBIT, BUZZ_TELL, FRIGATE_RELOAD, JELLY_PULSE, JELLY_WAVE, LAY_TIME, LUNGE_TIME, MIMIC_GAP, MINE_GAP, ROLE_STATS, RUN_UP, SCAVENGER_SPEW, SHOAL_EVERY, SHOAL_RUN, SHOAL_SIZE,
-  SHOAL_TELL, SNIPER_REST, SPORE_LIFE, PREY_ROLES, QUARRY_YOU,
+  SHOAL_TELL, SNIPER_REST, SPORE_LIFE, PREY_ROLES, QUARRY_YOU, PREY_YOU,
 } from '../src/sim/ai.js';
 import { difficulty, planWaves, waveCount, waveSize } from '../src/sim/run.js';
 import {
@@ -89,10 +89,10 @@ test('the model counts each ship\'s threat once: a shoal by its fins\' nips, a d
 test("the share of a ship's threat on you: a quarry role's with the Bloom beside it, a hunting creature's with the raiders", () => {
   const beside = { bloom: 2, raiders: 5 };
   assert.equal(onYou('dart', beside), 1 / (1 + QUARRY_YOU * 2));
-  for (const role of PREY_ROLES.filter((r) => r !== 'jelly')) assert.equal(onYou(role, beside), 1 / (1 + QUARRY_YOU * 5), role);
-  for (const role of ['jelly', 'sniper', 'leech', 'needlefin', 'veilwing']) assert.equal(onYou(role, beside), 1, role);
+  for (const role of PREY_ROLES.filter((r) => r !== 'jelly')) assert.equal(onYou(role, beside), 1 / (1 + PREY_YOU * 5), role);
+  for (const role of ['jelly', 'sniper']) assert.equal(onYou(role, beside), 1, role);
   const spores = groupCost({ role: 'spore', count: 3 }), drawn = groupCost({ role: 'spore', count: 3 }, undefined, { rivals: beside });
-  assert.ok(Math.abs(drawn.threat - spores.threat / (1 + QUARRY_YOU * 5)) < 1e-9);
+  assert.ok(Math.abs(drawn.threat - spores.threat / (1 + PREY_YOU * 5)) < 1e-9);
 });
 
 test("the threat table is the sim's own numbers: a cycle's damage over the cycle's length, times the share that lands", () => {

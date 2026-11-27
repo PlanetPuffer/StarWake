@@ -8,6 +8,16 @@ All notable changes to Starwake are recorded here. The format follows
 
 ### Changed
 
+- **Leeches, needlefin shoals and veilwings hunt every ship of another side too,**
+  so all seven creatures now do. A leech latches onto a raider or one of your
+  wingmen and drains its shield as it drains yours, until the ship boosts it off
+  (ships now boost to shake one off, as you do), is hit by an EMP or flare, or
+  dies; the warning to boost shows only for a leech on you. A shoal runs through
+  the raider it hunts, and a veilwing stalks and rakes it, showing itself only
+  near its prey. Creatures want you far more than any raider: they turn on a
+  raider only when it is much nearer to them than you are, which also makes
+  spores, mimics, barbshells and jellies come for you more often than before.
+  Your flares no longer go after a creature that is on a raider.
 - **Spores, mimics, barbshells and jellies hunt every ship of another side,**
   not only you. Each still goes for you first when you are about as near, but a
   raider beside it may draw it off: a spore homes on a raider and pops on it, a
