@@ -65,9 +65,10 @@ export function broadside(flight, distance) {
  * One step of a capital ship's course: straight on at CAPITAL_SPEED, unless it is past `boundary` less
  * CAPITAL_TURN_BACK and heading out, when it turns for the centre, or else is given a way to turn to (`toward`, a unit
  * vector: its fight's, see capitalfight.js fightHeading); it turns at CAPITAL_TURN, its top kept up. Its speed and
- * its turn are times its `drive` (its engines standing); crippled, it only drifts and rolls (DRIFT_DRAG, CRIPPLED_ROLL).
+ * its turn are times its `drive` (its engines standing), and its speed times `pace` (its fight's, see capitalfight.js
+ * fightPace); crippled, it only drifts and rolls (DRIFT_DRAG, CRIPPLED_ROLL).
  */
-export function stepCapital(cap, dt, boundary, toward = null) {
+export function stepCapital(cap, dt, boundary, toward = null, pace = 1) {
   const f = cap.flight;
   if (cap.crippled) { // dead in space: its way slows away, and it rolls over about its length
     f.velocity.multiplyScalar(Math.exp(-DRIFT_DRAG * dt));
@@ -83,7 +84,7 @@ export function stepCapital(cap, dt, boundary, toward = null) {
     _home.setFromRotationMatrix(_mat.lookAt(ORIGIN, toward, upOf(f.quaternion, _n))); // its nose (-Z) along it
     f.quaternion.rotateTowards(_home, turn);
   }
-  f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED * cap.drive);
+  f.velocity.copy(forwardOf(f.quaternion, _dir)).multiplyScalar(CAPITAL_SPEED * cap.drive * pace);
   f.position.addScaledVector(f.velocity, dt);
 }
 

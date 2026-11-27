@@ -107,6 +107,8 @@ test('an update changes text and state in place, so the focus stays where it was
   assert.equal(document.activeElement, repair);
   assert.equal(repair.textContent, 'Repair · 40 cr · 8 of 30 hull');
   assert.match(root.querySelector('.bay-strip').textContent, /1 enemy left · no allies out/);
+  bay.update(model({ strip: { enemies: 7, allies: 9, battle: { ours: { side: 'compact', hull: 0.744 }, theirs: { side: 'hegemony', hull: 0.001 } } } }));
+  assert.equal(root.querySelector('.bay-strip').textContent, '7 enemies left · 9 allies out · Compact capital 74% · Hegemony capital 1%', 'a fleet battle: both hull bars, yours first');
   bay.close();
   assert.equal(root.hidden, true);
   assert.equal(bay.isOpen, false);

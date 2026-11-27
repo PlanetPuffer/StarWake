@@ -217,8 +217,9 @@ function repairLabel(q) {
  * repairLabel) and whether it is `disabled` (nothing to mend, no point affordable); Rearm with the `price` it takes
  * (see rearmCharge), whether it is `disabled` (nothing to refill or restock) and its label (see rearmLabel); a card
  * for each other ship you own (`ships`: its `id`, its `label` with its price, see swapQuote, and whether it is
- * `disabled`), in the fleet's order; and the fight's `strip`: the `enemies` left (a host's parts counted with it) and
- * your `allies` out (the wing and a distress call's freighter).
+ * `disabled`), in the fleet's order; and the fight's `strip`: the `enemies` left (a host's parts counted with it), your
+ * `allies` out (the wing, a distress call's freighter and your side's fleet ships), and in a fleet battle both hull
+ * bars (`battle`: `ours` and `theirs`, each its capital's `side` and its `hull` share; null with no battle).
  */
 export function bayModel(run, sim, progress) {
   const q = repairQuote(run, sim, progress), price = rearmCharge(run, sim, progress);
@@ -232,11 +233,15 @@ export function bayModel(run, sim, progress) {
       return { id, label: swapLabel(id, quote), disabled: quote.reason !== null };
     }),
     strip: {
-      enemies: sim.enemies.filter((e) => e.alive && !riding(e)).length,
-      allies: sim.wing.filter((w) => w.alive).length + (sim.freighter?.alive ? 1 : 0),
+      enemies: sim.enemies.filter((e) => e.alive && !riding(e) && !e.friendly).length,
+      allies: sim.wing.filter((w) => w.alive).length + (sim.freighter?.alive ? 1 : 0) + sim.enemies.filter((e) => e.alive && e.friendly).length,
+      battle: stripBars(sim.battleStatus?.() ?? null),
     },
   };
 }
+
+/** A fleet battle's state (the sim's battleStatus) as the strip shows it: each capital's side and hull share, or null. */
+const stripBars = (s) => (s ? { ours: { side: s.ours.side, hull: s.ours.hp / s.ours.max }, theirs: { side: s.theirs.side, hull: s.theirs.hp / s.theirs.max } } : null);
 
 const ORIGIN = new Vector3();
 const UP = new Vector3(0, 1, 0);

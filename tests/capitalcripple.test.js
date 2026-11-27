@@ -137,8 +137,8 @@ test('a bay whose part is down takes no one in: its mouth is only an opening, an
   sim.invincible = true;
   run(sim, CAPITAL_ARRIVAL + DT, () => controls(sim));
   const bay = partsOf(cap, 'bay').find((p) => p.mount.bay === 0);
-  for (const e of partsOf(cap, 'emitter').filter((p) => p.mount.shields === bay.mount.section)) breakPart(sim, e);
-  breakPart(sim, bay);
+  const parts = [...partsOf(cap, 'emitter').filter((p) => p.mount.shields === bay.mount.section), bay];
+  for (const p of parts) breakPart(sim, p);
   assert.equal(bay.alive, false);
   approach(sim, cap, 20, { bay: 0 });
   assert.equal(approachOf(sim), null, 'no cue');

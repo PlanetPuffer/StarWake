@@ -120,8 +120,11 @@ export const wingShip = (shipId) => {
 /** A wingman's mind at arrival: what it is doing, and when it next reconsiders. */
 export const createMind = () => ({ doing: 'escort', foe: null, think: 0, spot: null, range: 0, linger: 0, pass: 0 });
 
-/** Fair game for a wingman: alive, targetable (never hidden), flying (never a ground target or a boss's pinned part). */
-const fair = (e) => targetable(e) && !e.grounded;
+/**
+ * Fair game for a wingman: alive, targetable (never hidden), flying (never a ground target or a boss's pinned part), and
+ * not of your side (a fleet battle's fighters of your capital, see the world's makeShip `friendly`).
+ */
+const fair = (e) => targetable(e) && !e.grounded && !e.friendly;
 
 /**
  * May wingman `w` go for `e` (`sim`'s): fair game, and if it is a bounty's ace, your target or the one that shot `w`

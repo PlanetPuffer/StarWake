@@ -8,7 +8,7 @@ import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_TURN } from '../src/sim/capital.js';
 import {
   BREAKUP_BLASTS, BREAKUP_TIME, BROADSIDE_DAMAGE, BROADSIDE_EVERY, BROADSIDE_GUNS, BROADSIDE_RANGE, CAPITAL_HULL, CORE_HP, CORE_WINDOW,
-  GUN_FLOOR, HOLD_RANGE, MAX_CAPITALS,
+  GUN_FLOOR, HOLD_PACE, HOLD_RANGE, MAX_CAPITALS, fightPace,
 } from '../src/sim/capitalfight.js';
 import { HULK_FADE, HULK_LIFE, WRECK_CHUNKS } from '../src/sim/wreck.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
@@ -396,4 +396,19 @@ test("each capital's guns scale by its own multiplier, which the battle will dri
   run(sim, BROADSIDE_EVERY + 3, () => controls(sim));
   assert.ok(Math.abs(lost(caps[1]) - 2 * 1.6 * BROADSIDE_DAMAGE) < 1e-6, `the stronger guns took ${lost(caps[1])}`);
   assert.ok(Math.abs(lost(caps[0]) - 2 * GUN_FLOOR * BROADSIDE_DAMAGE) < 1e-6, `the weakened, at the floor, took ${lost(caps[0])}`);
+});
+
+test('holding the range they crawl: a fighting capital slows to HOLD_PACE of its speed at HOLD_RANGE, full speed at BROADSIDE_RANGE and past', () => {
+  const at = (gap) => {
+    const { sim, caps } = pair({ gap });
+    return [fightPace(caps[0], sim.capitals), caps[0].flight.velocity.length() / caps[1].flight.velocity.length()];
+  };
+  assert.ok(Math.abs(at(HOLD_RANGE)[0] - HOLD_PACE) < 0.05, `${at(HOLD_RANGE)[0]}`);
+  assert.equal(at(BROADSIDE_RANGE + 50)[0], 1);
+  const [mid] = at((HOLD_RANGE + BROADSIDE_RANGE) / 2);
+  assert.ok(mid > HOLD_PACE && mid < 1);
+  const { sim } = pair();
+  const alone = sim.capitals[0];
+  sim.capitals.splice(1, 1);
+  assert.equal(fightPace(alone, sim.capitals), 1, 'with no foe, its full speed');
 });

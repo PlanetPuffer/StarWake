@@ -84,7 +84,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | PR 1 the bigger arena | merged #151 |
 | PR 2 hull bars, broadsides, the exposed core, the break-up | merged #154 |
-| PR 3 both fleets, bombers, the tug of war, the hull bars on the HUD | next, after capital ships PR 2 |
+| PR 3 both fleets, bombers, the tug of war, the hull bars on the HUD | merged #PRNUM |
 | PR 4 the route card, the opening in the bay, pay, standing, Encounters | later |
 | PR 5 your capital falling: the warp hole, leaving or staying | later |
 
@@ -143,7 +143,7 @@ fusion types (parked until the sides have been played); a full branching route m
 
 ## Debug keys worth knowing
 
-Shift+H warps in your side's capital, the Meridian or the Bastion (fly into a bay to land). Shift+X stages the
-Meridian and the Bastion fighting in a battle-size sector. Shift+Z rebuilds the sector as a capital raid (J cripples
-it). O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
+Shift+H warps in your side's capital, the Meridian or the Bastion (fly into a bay to land). Shift+X rebuilds the
+sector as a full fleet battle against your first rival (flying for a side). Shift+Z rebuilds the sector as a capital
+raid (J cripples it). O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
 rest (`DEBUG_KEYS` in `src/main.js`).

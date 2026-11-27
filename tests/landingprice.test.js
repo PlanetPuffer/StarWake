@@ -202,7 +202,7 @@ test('the bay panel\'s model: Repair with its price to full, Rearm with its pric
   const over = { ...run, spent: run.spent + 6000 };
   assert.ok(walletOf(over, sim, progress).total < 0);
   assert.equal(bayModel(over, sim, progress).wallet, 0, 'what can be spent, never below nothing');
-  assert.deepEqual(m.strip, { enemies: 0, allies: 0 });
+  assert.deepEqual(m.strip, { enemies: 0, allies: 0, battle: null });
   sim.spawnEnemy('dart');
   assert.equal(bayModel(run, sim, progress).strip.enemies, 1);
   d.hull = d.hullMax;

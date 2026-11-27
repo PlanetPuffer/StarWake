@@ -634,6 +634,7 @@ export function phaseLabel(sim) {
     }
     case 'boss': return 'BOSS';
     case 'raid': return 'CAPITAL RAID · CRIPPLE IT';
+    case 'battle': return 'FLEET BATTLE · BREAK ITS DEFENCES · FINISH ITS CORE';
     case 'gate': return 'GATE OPEN';
     case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
     case 'surface': {
@@ -654,11 +655,19 @@ export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', levi
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' };
 
-/** The message as a sector clears (a sectorClear event): its boss down, or its capital crippled, and what it paid. */
+/**
+ * The message as a sector clears (a sectorClear event): its boss down, its capital crippled, or its fleet battle won
+ * or lost (your capital's bar down: plainly said), and what it paid.
+ */
 export function clearText(ev) {
-  const what = Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : `${BOSS_NAMES[ev.role]} DOWN`;
+  const what = ev.battle === 'won' ? 'BATTLE WON'
+    : ev.battle === 'lost' ? 'BATTLE LOST · YOUR CAPITAL IS DOWN'
+      : Object.hasOwn(CAPITAL_NAMES, ev.role) ? `${CAPITAL_NAMES[ev.role]} CRIPPLED` : `${BOSS_NAMES[ev.role]} DOWN`;
   return `${what} · SECTOR CLEAR · +${scoreText(ev.bonus + ev.boss)}${ev.flawless ? ' · FLAWLESS' : ''}`;
 }
+
+/** The message as a fleet battle opens (a battleOpen event), for a pilot flying for `side`: who fights whom, and how it is won. */
+export const battleOpenText = (ev, side) => `FLEET BATTLE · ${(SIDES[side]?.short ?? side).toUpperCase()} AGAINST ${(SIDES[ev.rival]?.short ?? ev.rival).toUpperCase()} · BREAK ITS DEFENCES`;
 
 /** The message as a capital raid opens (a capitalRaid event): its ship, and what cripples it. */
 export const raidText = (ev) => `CAPITAL RAID · ${CAPITAL_NAMES[ev.design]} · DOWN ITS GUNS AND EVERY BAY`;
@@ -702,21 +711,35 @@ export function bossBar(sim) {
 }
 
 /**
- * The capitals' readout: a capital raid's line (see raidLine), or the capitals' hull bars in a line while any capital
- * carries one (see sim/capitalfight.js), each by its side: its hull's share (never 0% while it stands), its exposed
- * core's seconds left, or its break-up; null with neither. The bars are a stand-in until the fleet battle's own (its PR 3).
+ * A fleet battle's two hull bars (see the sim's battleStatus), or null with none: `ours` and `theirs`, each its
+ * capital's name (its side's and its design's), its `hull` share, and its `state`: its hull's percent (never 0% while
+ * the bar stands), CRIPPLED, its exposed core's seconds left, or BREAKING UP.
  */
-export function capitalReadout(sim) {
-  const raid = raidLine(sim);
-  if (raid !== null) return raid;
-  const armed = sim.capitals.filter((c) => c.hullBar);
-  if (!armed.length) return null;
-  return armed.map((c) => {
-    const name = (SIDES[c.side]?.short ?? c.side).toUpperCase();
-    if (c.finishedBy) return `${name} BREAKING UP`;
-    if (c.core) return `${name} CORE EXPOSED · ${Math.ceil(c.core.left)}s`;
-    return `${name} HULL ${Math.max(1, Math.round((100 * c.hullBar.hp) / c.hullBar.max))}%`;
-  }).join(' · ');
+export function battleBars(sim) {
+  const s = sim.battleStatus?.();
+  if (!s) return null;
+  const bar = (c) => {
+    const state = c.breaking ? 'BREAKING UP'
+      : c.core !== null ? `CORE EXPOSED · ${Math.ceil(c.core)}s`
+        : `${c.crippled ? 'CRIPPLED · ' : ''}${Math.max(c.hp > 0 ? 1 : 0, Math.round((100 * c.hp) / c.max))}%`;
+    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state };
+  };
+  return { ours: bar(s.ours), theirs: bar(s.theirs) };
+}
+
+/** The most bombers marked at once. */
+export const BOMBER_MARKS = 6;
+/**
+ * The bombers on their runs at a capital's parts (see the world's bomb), nearest first, at most BOMBER_MARKS: each
+ * `{ ship, ours }`, `ours` when it flies for your side.
+ */
+export function bombersOnRun(sim) {
+  const me = sim.player.flight.position;
+  return sim.enemies
+    .filter((e) => e.alive && e.bomber && !e.dock && e.ai.quarry?.mount?.host === e.bomber)
+    .sort((a, b) => a.flight.position.distanceTo(me) - b.flight.position.distanceTo(me))
+    .slice(0, BOMBER_MARKS)
+    .map((e) => ({ ship: e, ours: e.friendly === true }));
 }
 
 /** The most docking fighters marked at once. */
@@ -810,6 +833,14 @@ export function createHud(root) {
     svg('text', { y: 16 }, mark).textContent = 'DOCKING';
     return mark;
   });
+  // A bomber on its run at a capital's parts: a small downward triangle with BOMBER under it, in view only, azure for
+  // your side's, red for the rival's.
+  const bomberMarks = Array.from({ length: BOMBER_MARKS }, () => {
+    const mark = svg('g', { class: 'bomber-mark' }, overlay);
+    svg('polygon', { points: '-6,-4 6,-4 0,5' }, mark);
+    svg('text', { y: 17 }, mark).textContent = 'BOMBER';
+    return mark;
+  });
   // A bounty's ace: a doubled red diamond with its name in view, a red edge arrow out of it.
   const aceMark = svg('g', { class: 'ace-mark' }, overlay);
   svg('polygon', { points: '0,-13 13,0 0,13 -13,0' }, aceMark);
@@ -877,13 +908,25 @@ export function createHud(root) {
   const bossFuseFill = el('div', 'boss-fuse-fill', bossFuse);
   let bossMarks = null;
   bossEl.hidden = true;
+  // Top centre through a fleet battle (see battleBars): your capital's hull bar on the left, the rival's on the right,
+  // each with its name and state over it.
+  const battleEl = el('div', 'battle', root);
+  const battleSide = (kind) => {
+    const box = el('div', `battle-side ${kind}`, battleEl);
+    const head = el('div', 'battle-head', box);
+    const name = el('span', 'battle-name', head), state = el('span', 'battle-state', head);
+    const fill = el('div', 'battle-hull', el('div', 'battle-track', box));
+    return { name, state, fill };
+  };
+  const battleOurs = battleSide('ours'), battleTheirs = battleSide('theirs');
+  battleEl.hidden = true;
 
   const status = el('div', 'status', root);
   const sector = el('div', 'status-sector', status);
   const phase = el('div', 'status-phase', status);
   const twist = el('div', 'status-twist', status);
   const callsEl = el('div', 'status-calls', status);
-  const capitalsEl = el('div', 'status-capitals', status); // the capitals' hull bars (see capitalReadout)
+  const capitalsEl = el('div', 'status-capitals', status); // a capital raid's line (see raidLine)
   capitalsEl.hidden = true;
   const bayEl = el('div', 'status-bay', status);
   // Top right: the score, the combo with the bar that drains over its window, and FPS.
@@ -1135,7 +1178,7 @@ export function createHud(root) {
       phase.textContent = phaseLabel(sim);
       twist.textContent = twistTag(sim);
       callsEl.textContent = callsText(sim);
-      const readout = capitalReadout(sim);
+      const readout = raidLine(sim);
       capitalsEl.hidden = readout === null;
       if (readout !== null) capitalsEl.textContent = readout;
       const bay = bayLine(sim);
@@ -1161,6 +1204,15 @@ export function createHud(root) {
         bossShield.style.transform = `scaleX(${bar.shield.toFixed(4)})`;
         bossFuse.hidden = bar.fuse === null;
         if (bar.fuse !== null) bossFuseFill.style.transform = `scaleX(${bar.fuse.toFixed(4)})`;
+      }
+      const bars = battleBars(sim);
+      battleEl.hidden = bars === null;
+      if (bars) {
+        for (const [box, b] of [[battleOurs, bars.ours], [battleTheirs, bars.theirs]]) {
+          box.name.textContent = b.name;
+          box.state.textContent = b.state;
+          box.fill.style.transform = `scaleX(${b.hull.toFixed(4)})`;
+        }
       }
 
       const cx = width / 2, cy = height / 2;
@@ -1281,6 +1333,17 @@ export function createHud(root) {
         const seen = Boolean(e) && onScreen(s, width, height);
         mark.style.display = seen ? '' : 'none';
         if (seen) mark.setAttribute('transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(e).position.distanceTo(camera.position)) / 2})`);
+      });
+
+      // Each bomber on its run: its mark in view.
+      const bombers = p.alive ? bombersOnRun(sim) : [];
+      bomberMarks.forEach((mark, i) => {
+        const b = bombers[i], s = b ? projectToScreen(view.poseOf(b.ship).position, camera, width, height) : null;
+        const seen = Boolean(b) && onScreen(s, width, height);
+        mark.style.display = seen ? '' : 'none';
+        if (!seen) return;
+        mark.classList.toggle('ours', b.ours);
+        mark.setAttribute('transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(b.ship).position.distanceTo(camera.position)) / 2})`);
       });
 
       // A bounty's ace while it flies: a marker with its name in view, an edge arrow out of it, at any range.

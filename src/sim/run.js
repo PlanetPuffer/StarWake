@@ -525,6 +525,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     capital: null, // this sector's capital raid: its capital ship's design (see capitalraid.js), or null
     capitalRaids: 0, // capital raid sectors flown
     mix: SOLO,     // this sector's mix (see sectormix.js): sector 1 is solo
+    battle: null,  // this sector's fleet battle (see battle.js): `{ rival }`, the side whose capital yours fights, or null
     territory: drawTerritory(createRng(hashSeed(seed, 'territory', 1)), side, 1, SOLO), // who holds this sector (see territory.js)
     arena: ARENA_RADIUS, // this sector's arena radius (see planSector): a fleet battle's is larger
     sectorScore: 0, // the score when this sector began, so its twist's reward counts the whole sector
@@ -579,6 +580,7 @@ export function advanceRun(run, sim, card) {
     territory: card.territory,
     capital: card.capital,
     capitalRaids: run.capitalRaids + (card.capital ? 1 : 0),
+    battle: null, // no route card holds a fleet battle yet (fleet battles PR 4): only the debug key stages one
     arena: ARENA_RADIUS,
     sectorScore: sim.score,
     twistCredits: run.twistCredits + twistPaid(run, sim),
@@ -673,7 +675,7 @@ export function sectorOptions(run, { biome = null } = {}) {
     seed,
     sector: {
       number: run.sector, boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
-      capital: run.capital,
+      capital: run.capital, battle: run.battle,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),
     },

@@ -23,6 +23,7 @@ export const BROADSIDE_GUNS = 4;        // shells a broadside, one from each mai
 export const BROADSIDE_RANGE = 1500;    // its main guns' reach, centre to centre
 export const HOLD_RANGE = 900;          // the range it turns to hold, broadside to broadside
 export const APPROACH = Math.PI / 4;    // the most it turns off the beam to close (or open) the range
+export const HOLD_PACE = 0.3;           // the share of its speed it slows to holding the range (see fightPace)
 export const GUN_ARC = (50 * Math.PI) / 180; // its guns bear on a foe no further than this off its beam
 export const GUN_FLOOR = 0.5;           // the least its guns' multiplier (guns.scale) brings them down to
 export const SHELL_SPEED = 600;         // a shell's flight (u/s)
@@ -98,6 +99,18 @@ export function fightHeading(cap, capitals, out) {
   const k = Math.max(-1, Math.min(1, (d - HOLD_RANGE) / (BROADSIDE_RANGE - HOLD_RANGE)));
   const a = k * APPROACH;
   return out.copy(_beam).multiplyScalar(Math.cos(a)).addScaledVector(_toward, Math.sin(a));
+}
+
+/**
+ * The share of its speed `cap` makes fighting its foe among `capitals` (1 with none): HOLD_PACE at HOLD_RANGE, rising
+ * to its full speed at BROADSIDE_RANGE and past (and as far inside), so two holding the range broadside to broadside
+ * crawl on together rather than steam across the arena over a seven-minute fight.
+ */
+export function fightPace(cap, capitals) {
+  const foe = foeOf(cap, capitals);
+  if (!foe) return 1;
+  const k = Math.min(1, Math.abs(foe.flight.position.distanceTo(cap.flight.position) - HOLD_RANGE) / (BROADSIDE_RANGE - HOLD_RANGE));
+  return HOLD_PACE + (1 - HOLD_PACE) * k;
 }
 
 /** `cap`'s guns a step on: loaded, they fire a broadside at their foe if their guns bear. */

@@ -1047,3 +1047,31 @@ it), and add new deferred findings here in the PR that defers them.
   puts a pilot there, but the pack kit path deserves its own look.
 - The pilots' marker and nameplate say nothing for your own side's pilots: they don't fly with you until PR 3, which
   should give them the ally chevron's look rather than the red one.
+
+## Fleet battles, PR 3 (the battle: both fleets, bombers, the tug of war, the hull bars)
+
+- **The battle's step budget is the owner's call** (see the spec's Built: PR 3, Performance): 1.2 to 1.7 times the
+  prism's fight at `SIDE_CAP` 6, the test loosened to twice. Thinning a battle capital's 36 turrets is the lever left.
+- `SIDE_CAP` 6 (with the escort two of it) is thin for "the game's biggest fight". If the budget is accepted as it
+  stands, try 8 and watch the frame rate.
+- Bombers break few parts unaided: the player's part-breaking is nearly all of the tug of war. Retune after the battle
+  is played (bomber count, `SIDE_CAP`, part hull in battles).
+- The best-play model (`tests/battlemodel.test.js`: a part every hull ÷ 40 + 6 s) is the model's, not measured from a
+  played battle. Measure it from play and retune `DEFENCE_GAIN` or `CAPITAL_HULL`.
+- The rank tilt is measured over six seeds; one seed's margin swings by up to a tenth of a bar, so the bound holds on
+  the mean only. `tests/battlemodel.test.js` flies thirteen whole battles, the suite's slowest file.
+- Your capital's guns finish an exposed enemy core after `CORE_WINDOW` whoever is near: PR 4 pays the finishing bonus,
+  and should say on the HUD when the window is closing.
+- Two capitals still drift about 1,200 over a battle (`HOLD_PACE`); the far one ends about 1,800 from the centre of a
+  2,600 arena. A longer battle can reach the edge's turn-back, which turns the capital off its beam and silences its
+  guns for a while. A battle-specific station-keeping rule would end it.
+- "Distant ships stepped at a lower rate" (the spec's §7) was tried as far ships thinking every other step and dropped
+  for no measurable gain; revisit with the browser's profile, where the frame's cost is.
+- Unaided, the battle leans slightly to the rival (mean margin about -0.03 of a bar over six seeds): small, but the
+  even-bombers rule says it should be zero. Look at which side's bombers reach their runs first.
+- A battle lost reads as any cleared sector to the run summary: a FLAWLESS badge can show on a lost battle. PR 4's
+  pay and summary should say a lost battle.
+- An escort keeping its escort role through a repair aboard (`stow` carries `escort`) is tested only through
+  `perkHull`; a sim test docking and relaunching an escort would pin it.
+- A battle capital's parts still pay a raid's share of the capital's pay ("kills pay as usual", §6); PR 4 should
+  check the battle's pay with them in it.

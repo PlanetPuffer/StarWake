@@ -1,0 +1,50 @@
+// Shared set-ups for the fleet battle's tests (see battlesim.test.js, battlemodel.test.js and fleetperf.test.js).
+import { createSim } from '../src/sim/world.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { RANKS } from '../src/sim/ranks.js';
+import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
+import { DT, controls } from './simkit.js';
+
+/** Your ship flying for `side` at rank `rank` (its standing at that rank's threshold, so its perks are the rank's). */
+export function flying(side, rank = 0) {
+  const progress = startingProgress(1);
+  const points = rank > 0 ? RANKS[rank - 1].at : 0;
+  return shipStats({ ...progress, side, standing: points > 0 ? { ...progress.standing, [side]: { points } } : progress.standing });
+}
+
+/**
+ * A fleet battle sector `number` of `seed`, in the battle arena, you flying for `side` (at `rank`) against `rival`:
+ * as a run would build it (see run.js sectorOptions), invincible unless `mortal`.
+ */
+export function battleSector({ seed = 3, number = 8, side = 'compact', rival = 'hegemony', rank = 0, mortal = false } = {}) {
+  const sim = createSim({
+    seed, environment: 'belt', loadout: mergeLoadout({}), ship: flying(side, rank),
+    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival }, territory: { kind: 'rival', sides: [rival], wing: 0 } },
+  });
+  sim.invincible = !mortal;
+  return sim;
+}
+
+/** Your capital and the rival's in `sim`'s battle. */
+export const capitalsOf = (sim) => {
+  const ours = sim.capitals.find((c) => c.side === sim.ship.side), theirs = sim.capitals.find((c) => c.side !== sim.ship.side);
+  return { ours, theirs };
+};
+
+/**
+ * Step `seconds` holding your heading (or by `make`), handing `each` every event; stops early after the step in which
+ * `each` returned true (every event of that step still handed on).
+ */
+export function fly(sim, seconds, each = () => false, make = () => controls(sim)) {
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    sim.step(DT, make());
+    let done = false;
+    for (const e of sim.drainEvents()) if (each(e) === true) done = true;
+    if (done) return true;
+  }
+  return false;
+}
+
+/** The fleet ships of capital `cap` flying now. */
+export const fleetOf = (sim, cap) => sim.enemies.filter((e) => e.alive && e.carrier === cap.id);

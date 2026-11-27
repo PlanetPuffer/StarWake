@@ -389,7 +389,7 @@ export function createActors(sim, root) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
       case 'refit': refitShip(ev.id); break;
-      case 'wingOut': case 'freighterSafe': effects.warpFlash(ev.pos); break; // an ally leaves
+      case 'wingOut': case 'freighterSafe': case 'fleetOut': effects.warpFlash(ev.pos); break; // an ally leaves, or a beaten fleet's ship
       case 'arrived': // a ship in from hyperspace
         effects.arrivalFlash(ev.pos, ev.radius);
         ordnance.ripple(ev.pos, ev.radius * RIPPLE_RADII);

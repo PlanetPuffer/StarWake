@@ -13,8 +13,8 @@ import { RANK_TITLES, STANDING_RANKS } from './sides.js';
 export const SYSTEMS = Object.freeze({
   pilots: { built: true, name: 'named pilots' },            // the war: named pilots, downed, recovering and replaced (war PR 2)
   squadron: { built: false, name: 'the squadron' },         // the war: your squadron and its named pilots
-  fighters: { built: false, name: 'capital fighters' },     // your capital launching squads in squadron sectors and fleet battles
-  bombers: { built: false, name: 'fleet battle bombers' },  // your side's bombers on a fleet battle's bombing runs
+  fighters: { built: true, name: 'capital fighters' },      // your capital launching squads in fleet battles (see battle.js; squadron sectors' capital is to come)
+  bombers: { built: true, name: 'fleet battle bombers' },   // your side's bombers on a fleet battle's bombing runs (see battle.js)
   rivals: { built: false, name: 'rival pilots' },           // the war: rivals who remember the pilots they fought
 });
 
