@@ -9,7 +9,7 @@ Spec: `docs/superpowers/specs/2026-11-26-sides-design.md`, §3. Test-first, each
    holder (the fenced ships' side).
 2. **Route** (`run.js`). `routeCards` draws each card's territory on its own stream (`'territory'`); `createRun` draws
    sector 1's; `advanceRun` carries the card's; `sectorOptions` passes it. Remove the patrol twist's draw.
-3. **Waves** (`run.js planWaves`). With a territory: a front line's waves are `1 + FRONT_STEP` a wingman times a solo one's,
+3. **Waves** (`run.js planWaves`). With a territory: a front line's waves are `1 + FRONT_BASE + FRONT_STEP` a wingman times a solo one's,
    with room on the field for them (`fieldRoom`); a border sector before `BORDER_FROM` is the first rival's; every
    group carries `side` (a creature the Bloom's; a border's groups drawn between its two sides on `sideRng`; the
    ace a rogue); a rogue raid (`raidRng`, `RAID_ODDS` from `RAID_FROM`, `OPEN_RAID_ODDS` in open space) joins the middle wave as rogue groups.

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { BORDER_SHARE, FRONT_STEP, OPEN_RAID_ODDS, RAID_FROM, RAID_ODDS, RAID_SIZE, WAVE_WEIGHT, planWaves, roleMix, waveSize } from '../src/sim/run.js';
+import { BORDER_SHARE, FRONT_BASE, FRONT_STEP, OPEN_RAID_ODDS, RAID_FROM, RAID_ODDS, RAID_SIZE, WAVE_WEIGHT, planWaves, roleMix, waveSize } from '../src/sim/run.js';
 
 const T = {
   rival: { kind: 'rival', sides: ['hegemony'], wing: 0 },
@@ -27,7 +27,7 @@ test('every group flies for a side: a creature the Bloom\'s, a raider the holder
   }
 });
 
-test("the sides change no one's role: the same roster with any territory as with none, but for a front line's size and the raid", () => {
+test("the sides change no one's role: a rival's space, a border's and open space plan the same roster as none, but for the raid", () => {
   for (let seed = 0; seed < 30; seed++) {
     const strip = (waves) => plain(waves).map((w) => w.map(({ side, ...g }) => g));
     const none = planWaves(createRng(seed).fork('waves'), 6, 'wrecks', { eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits') });
@@ -35,11 +35,11 @@ test("the sides change no one's role: the same roster with any territory as with
   }
 });
 
-test("a front line's waves are 1 + FRONT_STEP a wingman times a solo sector's", () => {
-  assert.ok(FRONT_STEP > 0);
+test("a front line's waves are 1 + FRONT_BASE + FRONT_STEP a wingman times a solo sector's", () => {
+  assert.ok(FRONT_BASE > 0 && FRONT_STEP > 0);
   for (let seed = 0; seed < 30; seed++) {
     for (const wing of [2, 3, 4]) {
-      plain(plan(seed, 4, 'belt', { ...T.front, wing })).forEach((w, i) => assert.equal(weight(w), Math.round((1 + FRONT_STEP * wing) * waveSize(4, i)), `seed ${seed} wave ${i}`));
+      plain(plan(seed, 4, 'belt', { ...T.front, wing })).forEach((w, i) => assert.equal(weight(w), Math.round((1 + FRONT_BASE + FRONT_STEP * wing) * waveSize(4, i)), `seed ${seed} wave ${i}`));
     }
     plain(plan(seed, 4, 'belt', T.rival)).forEach((w, i) => assert.equal(weight(w), waveSize(4, i)));
   }

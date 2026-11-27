@@ -93,6 +93,43 @@ test('a beacon in a front line adds its own wing, up to MAX_WING', () => {
   assert.equal(new Set(sim.wing.map((w) => w.callsign)).size, sim.wing.length);
 });
 
+test("a beacon's wing warps out when its time is up, and leaves the front line's in place", () => {
+  const { sim } = sector(FRONT, { wing: 2 });
+  sim.player.consumables = [{ id: 'beacon', count: 1 }];
+  sim.player.pick = 0;
+  const front = sim.wing.map((w) => w.id);
+  run(sim, DT, () => controls(sim, { useConsumable: true }));
+  const added = sim.wing.filter((w) => w.beacon).length;
+  assert.ok(added > 0);
+  const out = run(sim, 41, () => controls(sim));
+  assert.equal(typed(out, 'wingOut').length, added);
+  for (const w of sim.wing) assert.ok(front.includes(w.id) && !w.beacon, 'only the front line\'s wing is left');
+  assert.equal(sim.beacon, null);
+});
+
+test("a front line's wingman shot down is gone for the sector: none comes in his place", () => {
+  const { sim } = sector(FRONT, { wing: 2 });
+  landed(sim.wing);
+  const [lost, ...kept] = sim.wing;
+  lost.dmg.hull = 1;
+  lost.dmg.shield = 0;
+  sim.projectiles.spawn({ pos: lost.flight.position.clone().setY(lost.flight.position.y + lost.radius + 3), vel: new Vector3(0, -420, 0), damage: 50, owner: 'enemy', life: 1, radius: 0.6 });
+  const ev = run(sim, 0.2, () => controls(sim));
+  assert.equal(typed(ev, 'wingDown').length, 1);
+  assert.deepEqual(sim.wing, kept);
+  run(sim, 20, () => controls(sim));
+  assert.deepEqual(sim.wing.map((w) => w.id), kept.map((w) => w.id));
+});
+
+test("a front line's wingman lost in space stays lost on the surface", () => {
+  const { run0, sim: space } = sector(FRONT, { planet: true, wing: 2 });
+  while (space.wing.length < 2) space.wing.push(...space.callWing({ elite: false }));
+  const kept = space.wing.slice(1).map((w) => w.callsign);
+  space.wing[0].alive = false;
+  const surface = createSim({ ...sectorOptions(foldLeg(run0, space, 'surface')), ship: compact(7) });
+  assert.deepEqual(surface.wing.map((w) => w.callsign), kept);
+});
+
 test('in a planet sector the front line\'s wing comes down with you and climbs out with you, with the hull it had; none joins later', () => {
   const { run0, sim: space } = sector(FRONT, { planet: true, wing: 2 });
   while (space.wing.length < 2) space.wing.push(...space.callWing({ elite: false })); // an elite arrival brings one

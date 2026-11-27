@@ -41,10 +41,13 @@ export const REFERENCE_SECTOR = 3;
  */
 export const REFERENCE_RAIDERS = 'rogue';
 /**
- * A front line's wingmen, as the model takes them: each one's guns on an enemy this share of the sector (they fly to
- * their fights, miss, and some are shot down), and each drawing the quarry roles off you that share of the time.
+ * A front line's wingmen, as the model takes them, measured in the sim (a plain wing of three, both playable sides,
+ * sectors 4, 8 and 12, five seeds each, the wave phase only): each one lands this share of its guns' full damage on
+ * enemies (it flies to its fights, misses, and some are shot down: 0.14 to 0.17 of WING_GUN at its growth)…
  */
-export const WING_UPTIME = 0.5;
+export const WING_FIRE = 0.16;
+/** …and is alive, drawing the quarry roles off you, this share of the waves (0.95 to 1 measured). */
+export const WING_PRESENCE = 0.97;
 /** Seeds averaged per sector and environment. */
 export const SEEDS = 120;
 /** A sector planned with no mix shift (see run.js mixShift): the creatures' shares and the elites' odds as they were. */
@@ -277,7 +280,7 @@ const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / 
  * or `raiders`: `soak` (at hull multiplier 1), `threat` (damage per second before the damage multiplier, on you: a
  * quarry role's share of it, and a hunting creature's, with `rivals` hostile ships beside it, see onYou), `byKind`
  * (that threat by the kind it deals, `none` for untyped), `bolts` (the part of it fired as bolts, which a refractor
- * turns back) and `slots` (its room under MAX_ENEMIES, its brood's too).
+ * turns back) and `slots` (its room on the field, its brood's too).
  */
 export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0 } = {}) {
   let work = 0, threat = 0, bolts = 0;
@@ -296,9 +299,9 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
 
 /**
  * How many hostile ships stand beside one ship of side `side` in a wave of planned `groups` on the field it keeps, on
- * average: the field (its slots, at most MAX_ENEMIES) less that ship, times the share of the wave's toughness on
+ * average: the field (its slots, at most `field`: MAX_ENEMIES and its territory's room) less that ship, times the share of the wave's toughness on
  * other sides (a ship stays on the field as long as it takes to kill, so a shoal's fins or a jelly's spores, gone in a
- * hit, count for little), and `wing`, the wingmen beside you. Its toughness untyped, its hull and shield as its side
+ * hit, count for little), and `wing`, the wingmen beside you (at WING_PRESENCE). Its toughness untyped, its hull and shield as its side
  * builds them: you are not all that kills it, so the share is not your weapon's.
  */
 function rivalsOf(groups, raiders, wing, field) {
@@ -322,12 +325,12 @@ function rivalsOf(groups, raiders, wing, field) {
  * a rogue and no raids): `waves`, each `{ soak, slots }` against `kind` (soak at hull multiplier 1), `perSlot`, the
  * average threat of one field slot before the damage multiplier, `perSlotBy`, that by the kind it deals (`none` for
  * untyped), `boltPerSlot`, its bolts', and `wingDps`, a front line's wing's damage per second before its growth
- * (its wingmen at WING_UPTIME, their energy bolts in the player's kind by the work each kind has in these waves). A
+ * (its wingmen at WING_FIRE, their energy bolts in the player's kind by the work each kind has in these waves). A
  * quarry role's threat, and a hunting creature's, is its share on you beside the hostile ships of its wave and the
  * wing (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT).
  */
 export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null } = {}) {
-  const raiders = territory?.sides[0] ?? REFERENCE_RAIDERS, wing = (territory?.wing ?? 0) * WING_UPTIME;
+  const raiders = territory?.sides[0] ?? REFERENCE_RAIDERS, wingmen = territory?.wing ?? 0, wing = wingmen * WING_PRESENCE;
   const field = MAX_ENEMIES + fieldRoom(territory);
   const waves = [], by = {};
   let threat = 0, bolts = 0, slots = 0, energy = 0;
@@ -354,7 +357,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null } = 
   }
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
   const soaked = waves.reduce((n, w) => n + w.soak, 0);
-  const wingDps = wing > 0 ? wing * WING_GUN.damage * WING_GUN.rate * (soaked / energy) : 0;
+  const wingDps = wingmen > 0 ? wingmen * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) : 0;
   return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, wingDps, field, plans: ENVIRONMENTS.length * SEEDS };
 }
 

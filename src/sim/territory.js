@@ -24,16 +24,17 @@ export const BORDER_FROM = 7;
 export const FRONT_WING = Object.freeze([2, 4]);
 
 /**
- * A front line is a bigger battle: its field holds this many more enemies at once (over world.js MAX_ENEMIES) for
- * each of its wingmen, who keep them busy.
+ * A front line is a bigger battle: its field holds FRONT_FIELD_BASE more enemies at once (over world.js MAX_ENEMIES),
+ * and FRONT_FIELD more for each of its wingmen, who keep them busy.
  */
+export const FRONT_FIELD_BASE = 1;
 export const FRONT_FIELD = 1;
 /** A border is a bigger battle too, two forces at once: its field holds this many more. */
 export const BORDER_FIELD = 3;
 /** The most room any territory adds to the field: a front line's with its biggest wing, or a border's. */
-export const MAX_FIELD_ROOM = Math.max(FRONT_FIELD * FRONT_WING[1], BORDER_FIELD);
+export const MAX_FIELD_ROOM = Math.max(FRONT_FIELD_BASE + FRONT_FIELD * FRONT_WING[1], BORDER_FIELD);
 /** The room a sector held by `territory` (null: none) adds to the field: a front line's and a border's. */
-export const fieldRoom = (territory) => (territory?.kind === 'yours' ? FRONT_FIELD * territory.wing : territory?.kind === 'border' ? BORDER_FIELD : 0);
+export const fieldRoom = (territory) => (territory?.kind === 'yours' ? FRONT_FIELD_BASE + FRONT_FIELD * territory.wing : territory?.kind === 'border' ? BORDER_FIELD : 0);
 
 /** The slot `x` (0 to 1) falls in. */
 function slotAt(x) {

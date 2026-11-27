@@ -220,7 +220,7 @@ for (const side of PILOTS) {
   }
 }
 
-/** The sector a run first meets `territory`'s kind in, less one: a border's BORDER_FROM, any other's from the start. */
+/** The first sector whose step into the next the bands check for `territory`'s kind: a border's BORDER_FROM, any other's 6. */
 function firstOf(territory) {
   return territory.kind === 'border' ? BORDER_FROM : 6;
 }

@@ -207,10 +207,11 @@ function withLoneElite(rng, groups) {
 }
 
 /**
- * A front line's waves (your territory, see territory.js) grow with its wing: 1 + this much for each wingman times a
- * solo sector's, so the more of your side fights, the bigger the battle.
+ * A front line's waves (your territory, see territory.js) are a bigger battle: 1 + FRONT_BASE + FRONT_STEP for each
+ * wingman times a solo sector's, so the more of your side fights, the bigger the battle.
  */
-export const FRONT_STEP = 0.1;
+export const FRONT_BASE = 0.06;
+export const FRONT_STEP = 0.03;
 /** A border's raider groups fly for its second side this share of the time, its holder's the rest. */
 export const BORDER_SHARE = 1 / 3;
 /** From this sector a sector may hold a rogue raid… */
@@ -269,7 +270,7 @@ export function extraGroup(rng, mix, groups) {
  *
  * With a `territory` (who holds the sector, see territory.js) each group flies for a `side`: a creature the Bloom's,
  * the ace a rogue, any other the holder's (its first side), or on a border its second side's with BORDER_SHARE, drawn
- * group by group from `sideRng`. A front line's waves are 1 + FRONT_STEP a wingman times as large. With `raidRng`,
+ * group by group from `sideRng`. A front line's waves are 1 + FRONT_BASE + FRONT_STEP a wingman times as large. With `raidRng`,
  * from RAID_FROM a sector has a rogue raid with RAID_ODDS (OPEN_RAID_ODDS in open space): RAID_SIZE of plain rogue
  * raiders from the sector's raider mix (no creatures), each group marked `raid`, after the rest of its middle wave. Neither stream shifts the waves' rosters.
  */
@@ -280,7 +281,7 @@ export function planWaves(rng, s, environment = null, {
   const total = waveCount(s, { planet });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
-  const front = territory?.kind === 'yours' ? 1 + FRONT_STEP * territory.wing : 1;
+  const front = territory?.kind === 'yours' ? 1 + FRONT_BASE + FRONT_STEP * territory.wing : 1;
   for (let w = 0; w < total; w++) {
     const elite = w === eliteWave;
     const size = Math.round(front * waveSize(s, w));

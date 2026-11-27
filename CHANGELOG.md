@@ -32,7 +32,7 @@ All notable changes to Starwake are recorded here. The format follows
   own, so the rest of the card is as it was.
   - **Your space is a front line** ("FRONT LINE · YOUR SPACE", then "HEGEMONY ATTACKS · 3 WINGMEN"): two to
     four wingmen of your side fly the whole sector with you (or half as many elites), down to its surface and back,
-    against waves 10% larger for each wingman, with room on the field for them. The wing's kills pay their full
+    against waves 6% larger and 3% more for each wingman, with room on the field for them. The wing's kills pay their full
     points (no combo), not a quarter, and a cleared front line earns a point of standing more.
   - **A rival's space** is a solo sector against its waves. **A border** (from sector 7) brings both your rivals'
     waves, who fight each other as well as you; with one rival (the sides so far) its second side is the rogues'.

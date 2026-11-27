@@ -561,17 +561,18 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   `hashSeed(seed, 'territory', sector, route)`; sector 1's `hashSeed(seed, 'territory', 1)`.
 - **Front line.** The wing is drawn per card, 2–4 (`FRONT_WING`), and named on it; it arrives as the patrol did, on
   the first leg, through `wingArrival`, so it rolls for elites as a beacon's does (half as many, armed). Its wingmen
-  are your wing as it stands: your azure livery, unchanged stats. The attacker is drawn from your playable rivals
+  are your wing as it stands *(ruling)*: your side's worn paint with azure lights and rim, your class under the shield, but
+  not your refit's hull and shield edits (the wing system's stats, unchanged). The attacker is drawn from your playable rivals
   (one today) and is the holder: the sector's boss, objectives and fenced ships fly for it. *(Ruling)* Waves are
-  `1 + FRONT_STEP × wing` times a solo sector's, `FRONT_STEP` = 0.1, and the field holds `FRONT_FIELD` = 1 more enemy
-  per wingman over `MAX_ENEMIES` (8), so a wing of four meets up to 12 at once (`MAX_FIELD`, which the HUD's edge
-  arrows and the elites' wind-up rings are sized for). A flat 1.5× broke the kill-time ceiling for a wing of two;
-  0.08 left a stock pilot on the beam carbine under the upgrades floor (2.92× at sector 8) in a front line of four
-  once the creatures came to hunt (#153). Wing kills pay full points, no combo. +1 standing per front line cleared
+  `1 + FRONT_BASE + FRONT_STEP × wing` times a solo sector's (`FRONT_BASE` = 0.06, `FRONT_STEP` = 0.03), and the
+  field holds `FRONT_FIELD_BASE` = 1 more enemy over `MAX_ENEMIES` (8) and `FRONT_FIELD` = 1 more per wingman, so a
+  wing of four meets up to 13 at once (`MAX_FIELD`, which the HUD's edge arrows and the elites' wind-up rings are
+  sized for). Tuned against the wing as measured in the sim (see the harness below): a wing of two sits between the
+  kill-time ceiling and the gunned floor, so it needs the field more than the waves. Wing kills pay full points, no combo. +1 standing per front line cleared
   (`frontsCleared` on the run; none for an assisted run).
 - **Front-line credits against a solo sector's** (the harness's credit model, sectors 3–12, both playable sides, the
-  front line against the same pilot's rival space): with refits ×1.04–1.14, stock ×0.86–0.95, falling a little as
-  the wing grows. A stock pilot banks a little less there: the wing takes kills you would have chained into a combo. The test holds it within 0.8–1.2.
+  front line against the same pilot's rival space): with refits ×1.05–1.11, stock ×0.97–1.03. The wing takes some kills you would have
+  chained into a combo, and the bigger waves make up for it. The test holds it within 0.8–1.2.
 - **Border.** *(Ruling)* A border opens from `BORDER_FROM` = 7; before it a border slot is rival 1's space. Measured:
   a border's infighting draws darts and strafers off you, and the creatures the mix shift adds from sector 7 made the
   step into sector 7 a wall (the step band). A border group flies for its second side with `BORDER_SHARE` = 1/3, drawn
@@ -594,19 +595,23 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   tests), `rivalSide` and the `'raider side'` fork. A sim with no territory is the rogues'. The debug Y key's side
   choice was already gone in PR 2; Y now cycles the sector's territory.
 - **The harness** (`tests/curvekit.js`): `sectorWaves` takes a territory and gives each group its side; infighting
-  counts every other side's toughness share and a front line's wing; the wing's guns fire at `WING_UPTIME` = 0.5 of
-  a wingman's damage, grown by `wingGrowth`; the field is `MAX_ENEMIES + fieldRoom`; raids are in. Bands are
+  counts every other side's toughness share and a front line's wing, each wingman beside you `WING_PRESENCE` = 0.97 of
+  the time; the wing's guns land `WING_FIRE` = 0.16 of a wingman's full damage, grown by `wingGrowth`. Both are
+  measured in the sim (a plain wing of three, both playable sides, sectors 4, 8 and 12, five seeds, the wave phase:
+  landed 0.14–0.17, alive 0.95–1), not guessed; the first build's 0.5 was a guess three times too generous, found
+  by the second review. The player's own damage is modelled as all landing, so the wing reads a little weaker beside
+  you than it is; the field is `MAX_ENEMIES + fieldRoom`; raids are in. Bands are
   measured for the unaligned pilot, the Compact and the Hegemony in every territory each can draw (front lines with
   wings of 2 and 4, rival 1, rival 2, border, open), a border from `BORDER_FROM`; the side gear and the side
   abilities (rebased onto #155) are held in every territory too. No band was loosened.
 - **Measured at sector 12** (× the reference, rebased onto #153's hunting creatures): the worst kill time, unaligned
-  in Hegemony space, 1.99 (attrition 1.45); the worst front line, Compact against the Hegemony with a wing of four,
-  kill time 1.94, attrition 1.32, gunned 1.04. The lowest gunned floors: Compact in Hegemony space 0.912, in open
+  in Hegemony space, 1.99 (attrition 1.45); the worst front lines, Compact against the Hegemony, kill time 1.99 and
+  gunned 0.975 with a wing of two, kill time 1.99 and attrition 1.32 with four. The lowest gunned floors: Compact in Hegemony space 0.912, in open
   space and a border 0.916 (0.910 on pulse with the refractor). PR 2's note (0.893 for a Compact on plain pulse
   blasters against rogues) holds the 0.9 floor now that rogues raid.
 - **The mix earns its place** (the owner's 2.5%, #153): 2.96% as the band measures it (no territory). With
   territory's mix, each kind at its map odds (a front line's wing at three): unaligned 4.0%, Compact 5.7%, Hegemony
   4.3%. Some kinds alone sit under 2.5% (unaligned or Hegemony in rival space 2.3%, unaligned in open space 2.5%);
   the band was not loosened, and the map figures are a diagnostic in the test.
-- **Refit parity over the territory map**: Compact ×1.148, Hegemony ×1.021, about a 12% edge. Against the rogue
+- **Refit parity over the territory map**: Compact ×1.145, Hegemony ×1.025, about a 12% edge. Against the rogue
   reference parity holds (×1.120, ×1.096). It stands until the Bloom holds territory; see the backlog.

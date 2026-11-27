@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { BORDER_FROM, FRONT_WING, TERRITORY_MAP, drawTerritory, fieldRoom } from '../src/sim/territory.js';
+import { BORDER_FROM, FRONT_FIELD, FRONT_FIELD_BASE, FRONT_WING, TERRITORY_MAP, drawTerritory, fieldRoom } from '../src/sim/territory.js';
 
 const draws = (side, n = 4000, sector = BORDER_FROM) => Array.from({ length: n }, (_, seed) => drawTerritory(createRng(seed), side, sector));
 
@@ -71,8 +71,8 @@ test("before BORDER_FROM a border's slot is rival 1's space; the rest of the dra
   }
 });
 
-test("a front line's field holds a ship more a wingman, a border's BORDER_FIELD more, any other sector's none", () => {
-  assert.equal(fieldRoom({ kind: 'yours', sides: ['hegemony'], wing: 3 }), 3);
+test("a front line's field holds FRONT_FIELD_BASE more and FRONT_FIELD a wingman, a border's BORDER_FIELD more, any other sector's none", () => {
+  assert.equal(fieldRoom({ kind: 'yours', sides: ['hegemony'], wing: 3 }), FRONT_FIELD_BASE + 3 * FRONT_FIELD);
   assert.ok(fieldRoom({ kind: 'border', sides: ['hegemony', 'rogue'], wing: 0 }) > 0);
   assert.equal(fieldRoom({ kind: 'rival', sides: ['hegemony'], wing: 0 }), 0);
   assert.equal(fieldRoom({ kind: 'open', sides: ['rogue'], wing: 0 }), 0);

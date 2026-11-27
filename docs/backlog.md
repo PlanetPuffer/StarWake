@@ -725,23 +725,29 @@ it), and add new deferred findings here in the PR that defers them.
   in the PR. Steps: launch a run for the Compact, warp once and read the cards (a front line's two lines, a rival's
   space, open space); press `Y` in a sector to cycle front line, rival space, border and open space, and check the
   wing's arrival note, the rogue rings and the "ROGUE BOUNTY" message. Press `P` in a front line with a wing of four
-  (up to 12 enemies) and in a border (up to 11) and compare the frame rate with a solo sector.
+  (up to 13 enemies) and in a border (up to 11) and compare the frame rate with a solo sector.
 - The Compact's refit edge over the territory map: ×1.148 against the Hegemony's ×1.021 at sector 12. Re-measure when
   the Bloom holds territory.
 - The mix shift's gain (the owner's 2.5% band, #153) is 2.96% as the band measures it, 4.0–5.7% over the territory
   map, but under 2.5% in some kinds alone (unaligned or Hegemony in rival space 2.3%). If the band should hold per
   territory, the mix shift itself needs retuning (run.js `CREATURE_STEP`/`CREATURE_TOP`).
-- The harness models a front line's wing as `WING_UPTIME` = 0.5 of a wingman's guns and as quarry fire drawn off
-  you; it does not model wingmen dying or their elite roll. The front line's credits are the harness's model (a stock
-  pilot banks ×0.86–0.95 of a solo sector's), not measured in play.
+- The harness models a front line's wing as `WING_FIRE` = 0.16 of a wingman's guns landing and `WING_PRESENCE` =
+  0.97 drawing quarry fire, both measured once in the sim by a probe with the world's `hurt` instrumented (not kept:
+  the sim has no hook for it). No test pins them; re-measure if the wing's AI or guns change. It does not model the
+  wing's elite roll. The front line's credits are the harness's model (a stock
+  pilot banks ×0.97–1.03 of a solo sector's), not measured in play.
 - A border before sector 7 is rival 1's space (`BORDER_FROM`), so an early run never sees one. Revisit once the mix
   shift's creatures no longer make its sector-7 step a wall.
+- The step band (1.08×) is checked within each kind of territory and into the first border, not from one kind to
+  another: a route from one kind at sector s − 1 to another at s steps up to 1.23× (unaligned at sector 7) and 1.18×
+  (either side at sector 8) in maxed attrition. PR 2 did not check steps across pairings either. The owner's call
+  whether a route's change of territory should count as a wall.
+- Unaligned, rival 1 is the Compact (SIDE_IDS order), so Compact space is the more common rival's (0.25, 0.40
+  before sector 7) against the Hegemony's 0.15. The owner's call whether an unaligned pilot's rivals should be drawn.
+- The wingmen of a front line carry your class but not your refit's hull and shield edits (the wing system's stats).
 - A raid is plain rogues only; an elite raid (two rings) and raids on a surface leg are not built.
 - A front line's field room (a ship more a wingman) holds on its surface leg too, so up to 8 + wing fliers may fly
   there; the harness measures only space waves. Measure the surface, or keep the room to space.
-- A front line's credits fall as its wing grows (a stock Hegemony pilot in sector 6: ×0.91, ×0.90, ×0.86 of rival
-  space's for wings of 2, 3, 4), since the wing takes more of the kills you would chain. The owner's call whether a
-  bigger front should pay more.
 - The HUD has one message slot: in open space or a raid each rogue's "ROGUE BOUNTY · +8 CREDITS" (1.2 s) can cut short
   the raid's message, an ace's bounty message or a wave's text. Not checked in a browser. A kill-feed line, or no
   message for a plain rogue's bounty, would fix it.
