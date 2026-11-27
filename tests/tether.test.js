@@ -337,6 +337,23 @@ test('cloaking while held slips the hold; a held wingman that dies is let go', (
   assert.deepEqual(typed(run(wing, DT, () => controls(wing)), 'tractorBreak').map((e) => e.why), ['gone']);
 });
 
+test('a phase blink slips a hold, and a tractor that comes due while you are out of phase misses you', () => {
+  const blinker = () => field({ side: 'compact', loadout: { abilities: { compact: { id: 'phaseblink', level: 1 } } } });
+  const sim = blinker(), t = behind(sim, 150);
+  untilHeld(sim, t);
+  assert.equal(t.ai.held, sim.player);
+  run(sim, 2, () => controls(sim)); // reeled in close, so the blink's jump stays inside its reach
+  const slip = run(sim, 0.1, (i) => controls(sim, { ability: i === 0 }));
+  assert.deepEqual(typed(slip, 'tractorBreak').map((e) => e.why), ['lost']);
+  const due = blinker(), u = behind(due, 60);
+  run(due, DT, () => controls(due));
+  assert.equal(u.ai.mode, 'aim');
+  run(due, TRACTOR.aim - 0.05, () => controls(due));
+  const miss = run(due, 0.1, (i) => controls(due, { ability: i === 0 }));
+  assert.deepEqual(typed(miss, 'tractorMiss').map((e) => e.why), ['fast']);
+  assert.equal(u.ai.held, null);
+});
+
 test('two Tethers on one ship: the second misses', () => {
   const sim = field(), t = behind(sim, 150), u = ahead(sim, 'tether', -150, 40);
   u.ai.timer = 0;

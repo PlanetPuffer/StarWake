@@ -2194,7 +2194,7 @@ export function createSim({
   }
 
   /** Tether `e` lets go of what it holds (`why`, see stepTethers) and rests its tractor's `rest`. */
-  function letGo(e, why) {
+  function tractorLetGo(e, why) {
     const q = e.ai.held;
     Object.assign(e.ai, { mode: 'move', held: null, hold: 0, strain: 0, timer: ROLE_STATS[e.role].tractor.rest });
     emit({ type: 'tractorBreak', id: e.id, target: q.id, why, you: q === player, pos: q.flight.position.clone() });
@@ -2217,7 +2217,7 @@ export function createSim({
       ai.hold -= dt;
       const why = e.stun > 0 ? 'stun' : !armsStand(e) ? 'arm' : !q.alive ? 'gone' : ai.strain >= tractor.strain ? 'strain'
         : q.flight.position.distanceTo(e.flight.position) > tractor.reach ? 'far' : holdBar(q) ? 'lost' : ai.hold <= 0 ? 'time' : null;
-      if (why) letGo(e, why);
+      if (why) tractorLetGo(e, why);
       else reelIn(q, e, forwardOf(e.flight.quaternion, _fwd), dt, tractor.reel);
     }
   }
@@ -2980,7 +2980,7 @@ export function createSim({
   function destroy(ship, by) {
     if (!ship.alive) return;
     ship.alive = false;
-    if (ship.ai?.held) letGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
+    if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck: bodily(ship) ? breakUp(ship) : null }); // a boss split into shards has no body to break up
     if (ship === player) {
       cancelHolds(); // a lock or charge must not fire from the wreck when the trigger is let go
