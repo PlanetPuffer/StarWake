@@ -1,0 +1,143 @@
+# Roadmap status
+
+Where the build-out stands, so a fresh session can pick it up from the repository alone. Updated 2026-11-27. The
+designs are in `docs/superpowers/specs/` (each with a Built section per merged PR), deferred findings and the owner's
+open questions in `docs/backlog.md`, the owner's feature picks in `docs/feature-ideas.md`, and the rules every build
+follows in `docs/build-rules.md`.
+
+## How the work is run
+
+- One PR per build, each in its own git worktree and a fresh context, on Opus 5.5 at medium effort; the coordinating
+  session designs with the owner, dispatches builds, verifies and merges, and refreshes the owner's bench build.
+- A build reads `docs/build-rules.md` first. It plans, builds test-first, gets a fresh independent review, rebases and
+  merges its own PR, then stops any server it started.
+- About six to eight builds at once is the useful limit: past that they spend their time rebasing each other, because
+  most touch `src/sim/run.js`, `world.js`, `ai.js` and the difficulty harness (`tests/curvekit.js`).
+- The owner's bench build is served on port 5182 (and their own dev server on 5173); builds never touch those.
+- No build may loosen a difficulty band the owner set. When one cannot hold, the build stops and reports.
+
+## Projects and their PRs
+
+Legend: **merged** (with PR number), **building**, **next** (designed, ready when its dependency lands), **later**.
+
+### Sides (`2026-11-26-sides-design.md`)
+
+| Piece | State |
+|---|---|
+| PR 1 allegiance, standing, refits | merged #142 |
+| Looks per side; rogues as sound airframes | merged #145, #147 |
+| Side gear | merged #150 |
+| PR 2 sides in the sim | merged #152 |
+| PR 3 territory, front lines, rogue raids, bounties | merged #156 |
+| Side abilities, all six per side | merged #155, #164 |
+| The Aegis (Compact frigate) | merged #169 |
+| The Tether (Hegemony frigate) | building |
+| The Reaver (rogue frigate) | building |
+
+### Ranks (`2026-11-26-rank-perks-design.md`)
+
+| Piece | State |
+|---|---|
+| Ten titled ranks, the perks buildable now | merged #173 |
+| Corporal's elites no longer replace two wingmen (the owner's decision) | building, with the sector mix |
+| Perks waiting on the squadron, pilots, capital fighters, fleet bombers | switch on with those systems (`src/sim/ranks.js` `SYSTEMS`) |
+
+### Radar, HUD and controls
+
+| Piece | State |
+|---|---|
+| Radar and HUD by side (`2026-11-26-radar-sides-design.md`) | merged #167 |
+| Key rebinding (`2026-11-26-key-rebinding-design.md`) | merged #168 |
+
+### Creature expansion: the Bloom (`2026-11-26-creature-expansion-design.md`)
+
+| Piece | State |
+|---|---|
+| The alien world | merged #149 |
+| All seven creatures hunt any hostile ship | merged #153, #159 |
+| The skimmer, Bloom space and fusions (one PR) | building; see "Bloom space" below |
+| Wrecks waking as fusions | next, after Bloom space |
+| The rider | next, after Bloom space |
+| The Bloom playable, then Bloom gear | later, after fusions and the rider |
+| Hand-made fusion types | later; not designed |
+
+### Capital ships (`2026-11-26-capital-ships-design.md`)
+
+| Piece | State |
+|---|---|
+| PR 1 the Meridian carrier; resized to 900 long with detail and gun mounts | merged #148, #160 |
+| PR 2 turrets, bays and fighters, engines, ring emitters, crippling, the raid sector | building |
+| PR 3 the Bastion (Hegemony) | next, after PR 2 |
+| PR 4 your side's capital in squadron sectors | next, after PR 2 |
+| PR 5 the Hive-ark (Bloom) | later, after Bloom space |
+
+### Landing (`2026-11-26-landing-design.md`)
+
+| Piece | State |
+|---|---|
+| PR 1 land, repair, rearm, launch | merged #158 |
+| PR 2 refit and change ship aboard, mastery per sector | merged #166 |
+
+### Fleet battles (`2026-11-26-fleet-battles-design.md`)
+
+| Piece | State |
+|---|---|
+| PR 1 the bigger arena | merged #151 |
+| PR 2 hull bars, broadsides, the exposed core, the break-up | merged #154 |
+| PR 3 both fleets, bombers, the tug of war, the hull bars on the HUD | next, after capital ships PR 2 |
+| PR 4 the route card, the opening in the bay, pay, standing, Encounters | later |
+| PR 5 your capital falling: the warp hole, leaving or staying | later |
+
+### The war (`2026-11-26-war-campaign-design.md`)
+
+| Piece | State |
+|---|---|
+| PR 1 the campaign and the front line | merged #172 |
+| PR 2 named pilots | building |
+| PR 3 your squadron | next |
+| PR 4 the front map on the warp screen, the hangar's War tab | next |
+| PR 5 switching sides in a campaign | later |
+
+### Sector kinds (`2026-11-26-objective-sectors-design.md`)
+
+| Piece | State |
+|---|---|
+| The sector mix: about 40% solo, 30% squadron, 30% the rest | building |
+| Objective sectors PR 1: the frame, with escort | next, after the sector mix |
+| PR 2 defend, PR 3 intercept | next |
+
+### The Encounters tab under sides (`2026-11-26-encounters-sides-design.md`)
+
+Next, after the Tether, the Reaver and the skimmer have merged, so their entries are placed once. It also deletes the
+old one-look raider designs.
+
+## Open with the owner
+
+- **Bloom space.** With every Bloom ship firing acid, a Bloom-held sector is about twice as hard for a Compact pilot
+  as for a Hegemony one, and no tuning inside the design held both sides' bands. The owner chose: fusions keep their
+  host ship's guns (only true creatures and skimmers spit acid), and the Bloom borders land either way. If Bloom-held
+  sectors still cannot hold, they stay off the route behind a switch and the owner decides how Bloom space's limits
+  should be measured. The underlying tension: the counter loop makes some territory easy for one side and hard for
+  another, while the bands ask every territory to be fair to both pilots separately.
+- **The Compact's abilities are about a third as strong as the Hegemony's** (about 1.3% against 3.5% each), because a
+  Compact pilot sits at the gunned floor against the Hegemony. Waiting on Bloom space's numbers.
+- **A war is almost always won today** (war PR 1): rival pilots' push (PR 2) is what should make it losable.
+- **Front-line sectors sit close to the "too easy" floor** (0.903 against 0.9) after the ranks build shrank them.
+- **Should a boss's own fighters get their own radar marker,** or keep their side's?
+- **Key labels assume a US layout.** Follow the keyboard's layout where the browser can (Chromium only)?
+- **The pause screen's Loadout now affects only the current run** (landing PR 2's ruling); saved loadouts change only
+  in the hangar. Confirm or reverse.
+- **Never looked at in a browser by anyone:** the alien world, the route cards with territory, the radar markers and
+  legend, the abilities' effects, the ranks' dress paint and ladder, the war readouts, the bigger carrier's frame rate.
+- The older owner questions in `docs/backlog.md`.
+
+## Not designed
+
+A first-run introduction (parked by the owner); a difficulty setting (parked); side-only player ships and hand-made
+fusion types (parked until the sides have been played); a full branching route map (not asked for).
+
+## Debug keys worth knowing
+
+Shift+H warps in a Meridian carrier of your side (fly into a bay to land). Shift+X stages two capitals fighting in a
+battle-size sector. O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
+rest (`DEBUG_KEYS` in `src/main.js`).
