@@ -44,8 +44,9 @@ function icon(kind, parent) {
 }
 
 /**
- * The screen in `root`. `show(cards, sector, shop)` puts up the cards for sector `sector` and the warp shop's strip
- * (`shop`, see warpshop.js warpShop); `setShop(shop)` shows the strip as it stands after a purchase; `update(dt)` each
+ * The screen in `root`. `show(cards, sector, shop, war)` puts up the cards for sector `sector`, the warp shop's strip
+ * (`shop`, see warpshop.js warpShop) and the war's line under the title (`war`, see warmodel.js routeWarText; null for
+ * none); `setShop(shop)` shows the strip as it stands after a purchase; `update(dt)` each
  * frame while it shows; `choose(i)` picks card `i` (a number key), which calls `onChoose(card)` once the cards can be
  * chosen; a click on an offer calls `onBuy(id)` then too; `hide()` takes it down.
  */
@@ -99,13 +100,14 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
   }
 
   return {
-    show(cards, sector, shop) {
+    show(cards, sector, shop, war = null) {
       state = createRouteState(cards);
       root.replaceChildren();
       root.style.setProperty('--route-fade', `${FADE}s`);
       root.style.setProperty('--route-delay', `${ROUTE_DELAY - FADE}s`);
       const box = el('div', 'route-box', root);
       el('h2', 'route-title', box, `SECTOR ${sector} · CHOOSE YOUR ROUTE`);
+      if (war) el('p', 'route-war', box, war);
       const body = el('div', 'route-body', box);
       const row = el('div', 'route-cards', body);
       cards.forEach((card, i) => {

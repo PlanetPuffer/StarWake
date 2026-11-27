@@ -37,6 +37,8 @@ import { BOSS_NAMES, RAID_TEXT, chargeState, ENTRY_SWAP, ENTRY_TIME, abilityText
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { fillTerritory } from './sim/territory.js';
+import { lineFor } from './sim/campaign.js';
+import { routeWarText, warReadout } from './ui/warmodel.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -622,10 +624,13 @@ function takeSide(id) {
   showBackdrop(sim.seed);
 }
 
-/** Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks). */
+/**
+ * Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks), with the
+ * war's line as it stands from your side's view (null when your side is not at war), fixed for the run.
+ */
 function launch() {
   dock.close();
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts);
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(progress.war.campaign, progress.side));
   buildSector();
   play();
 }
@@ -660,7 +665,7 @@ function enterRoute() {
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
-  routeScreen.show(routeCards(run), run.sector + 1, warpShop(run, sim, progress));
+  routeScreen.show(routeCards(run), run.sector + 1, warpShop(run, sim, progress), routeWarText(warReadout(progress, run, sim)));
 }
 
 /**

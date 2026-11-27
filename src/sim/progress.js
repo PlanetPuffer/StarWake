@@ -10,6 +10,7 @@ import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites } from './encounters.js';
 import { SIDES, SIDE_IDS, standingRank } from './sides.js';
 import { KINDS } from './matchups.js';
+import { mergeWar, newWar } from './campaign.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 
@@ -201,19 +202,20 @@ export function startingProgress(shipSeed) {
   return {
     credits: 0, best: 0, shipSeed, ship: 'wayfarer', fleet: { wayfarer: newShip('wayfarer') }, mastery: {},
     side: null, standing: {}, // no side yet: the game asks (see sides.js)
+    war: newWar(shipSeed), // the war's campaign and its history (see campaign.js)
     items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {},
   };
 }
 
 /**
  * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated,
- * the mastery your ships earned, and the side you fly for with every side's standing, none of which was bought; the
- * consumables in stock go with the rest.
+ * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, none of
+ * which was bought; the consumables in stock go with the rest.
  */
 export function resetProgress(progress, shipSeed) {
   return {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
-    side: progress.side, standing: structuredClone(progress.standing),
+    side: progress.side, standing: structuredClone(progress.standing), war: structuredClone(progress.war),
     defeated: { ...progress.defeated }, elites: { ...progress.elites },
   };
 }
@@ -345,7 +347,8 @@ function applyEdit(record, [path, op, value]) {
  * items and the Wayfarer are always owned; the fleet is repaired as mergeFleet says, and the ship flown is the saved
  * one if owned, else the Wayfarer. `shipSeed` is used only when the saved one is not a u32. Of the defeats, only
  * known ids with a whole count above 0 stay. The side is the saved one if it is playable, else none, so the game
- * asks; standing is repaired as mergeStanding says.
+ * asks; standing is repaired as mergeStanding says, and the war as campaign.js mergeWar does (a save from before the
+ * war starts its first campaign, drawn from the ship seed).
  */
 export function mergeProgress(saved, shipSeed) {
   const src = isRecord(saved) ? saved : {};
@@ -354,15 +357,17 @@ export function mergeProgress(saved, shipSeed) {
     for (const id of LEVELLED_IDS) if (isLevel(src.items[id])) items[id] = cleanLevel(src.items[id]);
   }
   const fleet = mergeFleet(src);
+  const seed = isU32(src.shipSeed) ? src.shipSeed : shipSeed;
   return {
     credits: cleanAmount(src.credits),
     best: cleanAmount(src.best),
-    shipSeed: isU32(src.shipSeed) ? src.shipSeed : shipSeed,
+    shipSeed: seed,
     ship: Object.hasOwn(fleet, src.ship) ? src.ship : 'wayfarer',
     fleet,
     mastery: mergeMastery(src.mastery),
     side: SIDE_IDS.includes(src.side) ? src.side : null,
     standing: mergeStanding(src.standing),
+    war: mergeWar(src.war, seed),
     items,
     stock: mergeStock(src.stock),
     defeated: mergeDefeats(src.defeated),

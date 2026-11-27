@@ -9,6 +9,7 @@
 // and a border is the one rival and the rogues. Unaligned you hold no territory, so your slot is open space, and the
 // two rivals are the two playable sides.
 import { SIDE_IDS } from './sides.js';
+import { LINE_END } from './campaign.js';
 
 /** The map's slots and their odds, the same along the whole run. */
 export const TERRITORY_MAP = Object.freeze([['yours', 0.3], ['rival1', 0.25], ['rival2', 0.15], ['border', 0.15], ['open', 0.15]]);
@@ -36,13 +37,30 @@ export const MAX_FIELD_ROOM = Math.max(FRONT_FIELD_BASE + FRONT_FIELD * FRONT_WI
 /** The room a sector held by `territory` (null: none) adds to the field: a front line's and a border's. */
 export const fieldRoom = (territory) => (territory?.kind === 'yours' ? FRONT_FIELD_BASE + FRONT_FIELD * territory.wing : territory?.kind === 'border' ? BORDER_FIELD : 0);
 
-/** The slot `x` (0 to 1) falls in. */
-function slotAt(x) {
-  for (const [slot, p] of TERRITORY_MAP) {
+/**
+ * The war (the war design, §1): at either end of the front line this much of the map's odds has moved between your
+ * space and rival 1's, toward the rival's pushed forward and toward yours pushed back, evenly along the line. The
+ * flanks (rival 2, the border, open space) are the same at any line.
+ */
+export const LINE_SWING = 0.15;
+
+/**
+ * The map's slots and their odds with the front line at `line` (−LINE_END to LINE_END, your side's view; see
+ * campaign.js): TERRITORY_MAP in the middle, LINE_SWING moved from your space into rival 1's at the forward end and
+ * the other way at the back.
+ */
+export function territoryMap(line) {
+  const swing = LINE_SWING * (Math.max(-LINE_END, Math.min(LINE_END, line)) / LINE_END);
+  return TERRITORY_MAP.map(([slot, p]) => [slot, slot === 'yours' ? p - swing : slot === 'rival1' ? p + swing : p]);
+}
+
+/** The slot `x` (0 to 1) falls in on `map`. */
+function slotAt(x, map) {
+  for (const [slot, p] of map) {
     x -= p;
     if (x < 0) return slot;
   }
-  return TERRITORY_MAP[TERRITORY_MAP.length - 1][0];
+  return map[map.length - 1][0];
 }
 
 /**
@@ -61,12 +79,13 @@ export function fillTerritory(slot, side, { attacker, wing }) {
 }
 
 /**
- * Who holds sector `sector`, for a pilot flying for `side`, from `rng` (see fillTerritory): its slot (a border's
- * rival 1's before BORDER_FROM), a front line's attacker (one of your playable rivals) and its wing (FRONT_WING),
- * always the same three draws, so one card's never shift another's.
+ * Who holds sector `sector`, for a pilot flying for `side` with the front line at `line` (see territoryMap; 0, the
+ * middle, for a run not at war), from `rng` (see fillTerritory): its slot (a border's rival 1's before BORDER_FROM), a
+ * front line's attacker (one of your playable rivals) and its wing (FRONT_WING), always the same three draws, so one
+ * card's never shift another's.
  */
-export function drawTerritory(rng, side, sector) {
-  const drawn = slotAt(rng.next());
+export function drawTerritory(rng, side, sector, line = 0) {
+  const drawn = slotAt(rng.next(), territoryMap(line));
   const attacker = rng.pick(SIDE_IDS.filter((id) => id !== side));
   const wing = rng.int(...FRONT_WING);
   return fillTerritory(drawn === 'border' && sector < BORDER_FROM ? 'rival1' : drawn, side, { attacker, wing });

@@ -79,3 +79,13 @@ test('a held Enter on an offer buys once: its repeats are stopped', () => {
   assert.equal(offers[0].dispatch('keydown', { repeat: true }).prevented, true);
   assert.equal(offers[0].dispatch('keydown', { repeat: false }).prevented, undefined);
 });
+
+// The war (the war design, §1): a plain line under the title until the front map (PR 4); none when not at war.
+test("the war's line shows under the title when there is one, and not otherwise", () => {
+  const root = new FakeElement('div');
+  const screen = createRouteScreen(root, { onChoose() {}, onBuy() {} });
+  screen.show([card(0), card(1)], 3, shop({}), 'WAR · OSTREL NARROWS');
+  assert.deepEqual(root.all('route-war').map((e) => e.textContent), ['WAR · OSTREL NARROWS']);
+  screen.show([card(0), card(1)], 3, shop({}), null);
+  assert.deepEqual(root.all('route-war'), []);
+});
