@@ -861,4 +861,5 @@ it), and add new deferred findings here in the PR that defers them.
   a rebind; the pure rows are tested.
 - Not checked with a real screen reader: the Controls section's live region and `aria-pressed`. Owner to check on
   the bench build. Also check in Firefox that binding Space to the focused action does not re-enter waiting (the
-  keyup is swallowed for this; only Chromium was tried).
+  keyup is swallowed for this; only Chromium was tried), and that focus lands on the first action on opening and back
+  on the Controls button on closing.

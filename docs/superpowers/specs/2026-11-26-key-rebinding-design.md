@@ -79,4 +79,6 @@ One PR, as the rules and calls above say. What it is, and the rulings made while
   read, whatever those are bound to. The "not bindable" note is built from the debug key table.
 - **Not checked**: screen-reader speech (the live region and `aria-pressed` are in place; a real reader was not run).
   Checked in a browser on the bench build: open Controls, swap Module 1 onto W, a debug key refused with its reason,
-  Esc cancelling then closing, the HUD module key showing W in flight, and a pause key rebound to Z pausing.
+  Esc cancelling then closing, the HUD module key showing W in flight, and a pause key rebound to Z pausing. The
+  review fixes (focus on open and close, the swallowed keyup) are covered by tests but were not looked at in a
+  browser: backlog.
