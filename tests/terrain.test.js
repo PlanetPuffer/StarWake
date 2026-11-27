@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BIOMES, SURFACE, planSurface, createTerrain } from '../src/gen/terrain.js';
+import { BIOMES, SURFACE, planSurface, createTerrain, smooth } from '../src/gen/terrain.js';
+import { createRng } from '../src/core/rng.js';
 
 // Each band holds its biome's noise with an overlay on it: a crater's floor some 60 under its lowest, a rim 20 over its highest.
 const BANDS = { rocky: [-170, 450], ice: [-150, 120], desert: [-60, 240], lava: [-110, 140], ocean: [-300, 200], city: [0, 80], alien: [-20, 200] };
@@ -114,6 +115,29 @@ test('a pad is flat across its radius, blends over its rim, and leaves the groun
     assert.equal(createTerrain(plan, pads).heightAt(310, -190), t.heightAt(310, -190));
     assert.equal(createTerrain(plan, []).heightAt(50, 60), raw.heightAt(50, 60));
   }
+});
+
+test('pads that overlap level in their order, a sample testing only the pads that reach it, to the same heights', () => {
+  const plan = planSurface(4, 'rocky'), raw = createTerrain(plan), r = createRng(9);
+  // Big and small pads, crowded so most overlap another, some on a cell's edge or past the arena's.
+  const pads = Array.from({ length: 40 }, (_, k) => {
+    const x = k % 5 === 0 ? 256 * r.int(-8, 8) : r.range(-2300, 2300), z = r.range(-900, 900);
+    return { x, z, radius: r.range(8, 160), rim: r.range(4, 60), level: r.range(-50, 300) };
+  });
+  const loop = (x, z) => { // every pad in turn, as levelling was first written
+    let h = raw.heightAt(x, z);
+    for (const p of pads) {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < p.radius + p.rim) h = p.level + (h - p.level) * smooth(p.radius, p.radius + p.rim, d);
+    }
+    return h;
+  };
+  const t = createTerrain(plan, pads);
+  for (let k = 0; k < 20000; k++) {
+    const x = r.range(-2500, 2500), z = r.range(-1200, 1200);
+    assert.equal(t.heightAt(x, z), loop(x, z), `at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+  }
+  for (const p of pads) for (const at of [[p.x, p.z], [p.x + p.radius + p.rim, p.z], [p.x, p.z - p.radius - p.rim + 1e-9]]) assert.equal(t.heightAt(...at), loop(...at));
 });
 
 test('a city is broad paved plains: no liquid, gentle relief', () => {
