@@ -311,3 +311,118 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
     `mergeSummary` repairs the line (`mergeWarLine`).
   - **Hangar:** a War section after Side in the Shop tab, with one card: the front, its flavour and who is at war;
     "Campaign 1 · 3 runs · line +20 of 100" from your side; and the last campaigns. The War tab and the map are PR 4's.
+
+### PR 2: named pilots (§2)
+
+My rulings, as the builder, are marked as such.
+
+- **The rosters** (`src/sim/pilots.js`, `campaign.rosters`). There are eight a side (`ROSTER_SIZE`), drawn when a
+  campaign starts. A pilot is `{ id, seed, side, given, family, callsign, role, habit, traits, xp, out, record }`.
+  - *(Ruling)* A fresh cast is one veteran, five regulars and two rookies (`CAST`, xp drawn in each band).
+  - Roles are weighted as the waves hold them: dart and strafer 3; gunboat, sniper and frigate 1.5; minelayer and
+    rammer 1; shielder 0.5.
+  - No two pilots on a roster share a role and a habit, so no two are identical. Names and callsigns are unique too.
+  - Every draw is on a seed hashed from the campaign's seed, the side and the count of pilots the campaign has made
+    (`made`), so a roster is the same wherever it is drawn.
+  - `mergeRoster` repairs a saved roster field by field. A pilot with no id, name, callsign or kit role is dropped.
+    A trait that is not a number reads 0.4. A habit the role can't fly becomes the role's first. `out` is clamped
+    to 0–3. Duplicates are dropped, as is an id the other side holds. Empty places are filled with rookies drawn as
+    the campaign's next pilots (`made`), so a roster repaired again never repeats one. A save from before the pilots
+    draws the cast its seed would have drawn.
+- **Names** (*ruling* on the pools). Each side has 48 given names, 48 family names and 48 callsigns, all made up:
+  - the Compact's are light and courtly, with sky and instrument callsigns (LARK, SEXTANT);
+  - the Hegemony's are hard and old-world, with forge and dockyard callsigns (ANVIL, KILN).
+  - That makes 2,304 names a side. A name in a roster, in the campaign's dead (the last 60) or in the history's
+    notable dead is never drawn again.
+- **Traits and what they do** (`pilotFlying`). There are four traits, each 0 to 1. Each maps to a multiplier on an
+  elite's own number, and every multiplier is 1 at a trait of 1. A pilot therefore flies at most as an elite of
+  their tier does today, so the harness's elite figures bound them.
+  - **Accuracy:** shot spread ×(1 + 0.8(1 − a)), and lead ×(0.6 + 0.4a) in the dart's, the strafer's and the
+    tracking aim.
+  - **Aggression:** `press` ×(1 + 0.6(1 − g)) on how far off they hold and how long between passes:
+    - the dart's break distance and rearm time;
+    - the strafer's run break and orbit;
+    - the rammer's boost distance, which is divided by press;
+    - the lancer's rest;
+    - the sniper's and minelayer's lead-ahead distances;
+    - the frigate's near and far ranges and its reload;
+    - the gunboat's side distance.
+  - **Nerve:** below `0.5(1 − n)` of hull, they break off for `PILOT_BREAK` = 4 s, once a sector. While breaking off
+    they fly away and fire nothing.
+  - **Reflexes:** flare reaction ×(1 + 2(1 − r)), quarry re-pick ×(1 + (1 − r)), and seeker lock and paint time
+    ×(1 + 0.4(1 − r)).
+  - Traits are drawn in 0.15–0.7 and grow 0.025 per point of xp, up to 1.
+- **Habits** (one each, from the role's list):
+  - **opener:** their first secondary skips the shared elite gap;
+  - **grudge:** their quarry is whoever hurt them last;
+  - **hunter:** they always take you as quarry when they see you;
+  - **jinker:** they weave (yaw ±0.6 at 3 rad/s) while you sit within 350 and 40° of their tail;
+  - **stubborn:** they never break off;
+  - **wingmate:** they pull (weight 0.6) toward the nearest ship of their side beyond 60.
+- **Tiers** (`TIER_XP`: regular at 4, veteran at 12).
+  - Toughness is `PILOT_HULL`: a rookie 1.5, a regular 2 (an elite), a veteran 4 (an ace).
+  - Kit: a rookie carries an elite's kit without its module, a regular an elite's, and a veteran an ace's (with an
+    ace's flare throws). Each tier's kit is drawn from the pilot's own seed, so it rises with the tier.
+  - The harness gains rookie rows. No band was loosened.
+- **Meeting rivals** (`src/sim/seating.js`, the `'pilots'` fork). From sector 4 (`ELITE_FROM`), in their side's
+  sectors and not on a surface:
+  - a lone elite of a pilot's role may become that pilot, at `PILOT_ODDS` = 0.45;
+  - a pilot with a history with you, and not met yet this run, takes the place of plain ships of their side as tough
+    as they are (one of their own role first), in the first of their side's sectors that holds room;
+  - at most two pilots a sector (`MAX_NAMED`), and each pilot once.
+  - *(Ruling)* **A seat pays for its toughness.** Toughness is a role's hull and shield (`ROLE_STATS`) times the
+    tier's `PILOT_HULL`. A pilot tougher than what they replace (a veteran over an elite, any rival over the plain
+    ships they displace) pays the difference in plain ships of their side: their own role first, then darts (the last
+    may pay over by one), then other roles. A wave is never tougher than it was. Paying by `WAVE_WEIGHT` instead let
+    the harness's front-line (now squadron defence) kill time reach 2.04 against its 2.0 band.
+- **In the sim.** A seated lead spawns as their tier with their kit, emits `pilotArrive` (no `eliteArrive`) and is
+  logged in `sim.pilotLog[id]` = `{ downed: null | { how, by }, killedYou, kills }`.
+  - `kills` counts your wing only.
+  - *(Ruling)* **How they died:** a killing blow of 35% or more of their full hull is `brokeUp` (`BREAKUP_SHARE`),
+    and a lesser one is `burned`. `by` is you or other.
+  - Every death logs the downing, a rammer going off on you included (`destroy`, a whole hull's blow when there is
+    none). `pilotDown` names them. `playerDestroyed` carries the callsign of a pilot who killed you.
+  - The run gathers the logs into `run.war.met` (`foldMet`) across sectors and legs.
+- **Settling** (`settlePilots`, in `bankWar`), for both sides:
+  - recovery counts down;
+  - each rival met adds their kills;
+  - a downed pilot rolls to live at `SURVIVE` (burned 0.6, broke up 0.25) + 0.35 × nerve. A survivor is out 1–3
+    runs, and the dead are replaced at once by a fresh rookie.
+  - Your side's pilots fight elsewhere on the front: each one flying is downed at `RECKONING` = 0.1 a run, by
+    burning or breaking up evenly. A pilot recovering through the run is spared.
+  - The rival's pilots are downed only by you.
+  - XP: 1 a run flown, 1 for meeting you and living, 1 a kill, 2 for a kill of you.
+  - The news (`killed`, `downed`, `promoted`, `joined`) goes to the summary's Pilots row.
+  - A new front carries up to three veterans a side (`CARRY_VETERANS`), and a finished campaign's notable dead (a
+    veteran, or one with a history with you; at most 6) join its history.
+- **The ranks' seam.** `SYSTEMS.pilots` is built. Rank 4's perk (the Captain's) is live: your side's downed pilots are out one run less (never under one), and its
+  rookies arrive as regulars. The squadron perks wait for PR 3.
+- **The pilots push the line** (`pilotReasons`, two reasons in `shiftOf`: `ourPilots` and `theirPilots`). Each
+  side's active pilots push for it at `TIER_PUSH` (rookie 0.5, regular 1, veteran 1.5) × `PILOT_PUSH` = 3 a banked
+  run, whatever the run's length.
+  - *(Ruling)* **The spec's "the defender's pilots count for more near home" is dropped.** It held weak play near
+    the middle forever, and the line's own resistance near either end already slows a push.
+- **The pace model, re-run** (`tests/warpace.test.js`). It now seats the real cast through `planWaves` and
+  `seatPilots`. Ordinary play reaches sectors 4–10 evenly, downs a met pilot at 0.6 and is killed by one at 0.3.
+  Weak play reaches sectors 1–4, downs at 0.25 and is killed at 0.5. Over 100 ordinary campaigns:
+  - runs to resolve: mean 9.38, median 9, 10th percentile 6, 90th 13, quickest 4, longest 16;
+  - won 100 of 100;
+  - names met a run: mean 1.26, none in 296 of 938 runs, at most 6.
+  - Weak play loses 28 of 30, wins none and leaves 2 undecided after 40 runs, with a mean of 26.4 runs to resolve.
+- **The harness** (`tests/curvekit.js`, `tests/curve.test.js`). The model seats every rival due, at each tier, for
+  each side wherever the side at war against it fights (its space, the border it shares, the squadron sectors against
+  it), with a fresh roster and with one 10 xp older. Every band holds; the closest is a kill time of 1.974 against 2.0.
+  - The threat counts a rookie and a regular as an elite. A veteran counts as an ace by role, the veteran strafer
+    the most (5.69× measured, 6 modelled).
+- **On the page:**
+  - the nameplate on warp-in (`RIVAL · ANVIL · ALDREK ASHGRAVE · VETERAN STRAFER`);
+  - a dashed red diamond with the callsign that follows each pilot flying, with an edge arrow out of view at any
+    range, a rival starred;
+  - the target's kit line led by their tier and callsign;
+  - `ANVIL DOWN · ALDREK ASHGRAVE · BROKE UP`, and `SHIP DESTROYED · BY ANVIL`;
+  - the summary's Why row (pilots of yours, rival pilots) and its Pilots row;
+  - the Encounters tab's Pilots page, a tile per rival pilot (★ for a rival of yours), whose dossier (what they fly,
+    kit, traits in words, habit, record, history with you) takes the card's place. Choosing a pilot also shows
+    their role's ship once you have destroyed one;
+  - the Shop's War card, which lists your own side's roster.
+  - Your side's pilots do not fly with you yet (PR 3).

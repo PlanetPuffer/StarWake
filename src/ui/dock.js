@@ -27,6 +27,7 @@ import {
   masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, titleLine, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
+import { dossier, pilotTiles } from './pilotsmodel.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
 const UNAVAILABLE = {  // why the preview draws nothing, for each status that draws nothing
@@ -164,6 +165,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let variant = 0;       // which of its variants (encounterVariants) the preview shows
   let phase = 1;         // which of a boss's phases its show is staged in
   let cardEntry = null;  // the entry whose card the pane last drew, so a new one's card starts at its top
+  let pilotPick = null;  // the Pilots page's chosen pilot (`pilot:<id>`), whose dossier the pane draws in the entry's place, or null
 
   // The frame is built once; the tabs, body and foot are redrawn on each change, keeping scroll and focus.
   const box = el('div', 'dock-box', root);
@@ -353,6 +355,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         if (c.effect) el('span', 'card-effect', cardEl, c.effect);
         if (c.matchup) el('span', 'card-matchup', cardEl, c.matchup);
         if (c.ranks) drawLadder(cardEl, c.ranks);
+        if (c.roster) drawRoster(cardEl, c.roster);
       }
     }
   }
@@ -370,6 +373,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       for (const p of r.perks) el('span', p.coming ? 'rank-perk coming' : 'rank-perk', row, p.coming ? `${p.text} Coming with ${p.coming}.` : p.text);
       if (r.unlocks.length) el('span', 'rank-unlocks', row, `Unlocks ${r.unlocks.join(', ')}`);
     }
+  }
+
+  /** The War card's list of your side's named pilots (see pilotsmodel.js rosterList): a line each. */
+  function drawRoster(cardEl, roster) {
+    el('span', 'card-level', cardEl, 'Your pilots');
+    const list = el('ul', 'war-roster', cardEl);
+    for (const line of roster) el('li', 'roster-pilot', list, line);
   }
 
   /** The chosen slot: a card per owned item (one already in another open slot of the group is disabled), and the numbers of the one picked. */
@@ -488,13 +498,44 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         el('span', 'enc-tile-count', b, times(t.count));
       }
     }
+    drawPilotTiles();
     drawBar();
     drawPhases();
     const cardScroll = cardBox.scrollTop;
     cardBox.replaceChildren();
-    if (entry) drawEntry(encounterFacts(entry));
-    cardBox.scrollTop = entry === cardEntry ? cardScroll : 0;
-    cardEntry = entry;
+    const file = pilotPick ? dossier(progress, pilotPick) : null;
+    const shown = file ? pilotPick : entry;
+    if (file) drawDossier(file);
+    else if (entry) drawEntry(encounterFacts(entry));
+    cardBox.scrollTop = shown === cardEntry ? cardScroll : 0;
+    cardEntry = shown;
+  }
+
+  /** The Encounters tab's Pilots page: a tile for each pilot of the side yours is at war with, a rival of yours marked. */
+  function drawPilotTiles() {
+    const page = pilotTiles(progress);
+    const sectionEl = el('section', 'dock-section', body);
+    el('h3', null, sectionEl, page.title);
+    if (page.note) el('p', 'dock-note', sectionEl, page.note);
+    const grid = el('div', 'enc-tiles', sectionEl);
+    for (const t of page.tiles) {
+      const b = button(grid, `enc-tile${t.rival ? ' rival' : ''}`, '', { act: 'pilot', id: t.id }, { pressed: t.id === pilotPick });
+      b.setAttribute('aria-label', t.spoken);
+      b.setAttribute('aria-controls', cardBox.id);
+      el('span', 'enc-tile-name', b, t.label);
+      if (t.rival) el('span', 'enc-tile-count', b, '★');
+    }
+  }
+
+  /** A named pilot's dossier (see pilotsmodel.js dossier): their callsign and name, then a line each of the rest. */
+  function drawDossier(file) {
+    const card = el('section', 'enc-entry', cardBox);
+    el('h3', null, el('div', 'enc-title', card), file.name);
+    const list = el('dl', 'dossier', card);
+    for (const [label, value] of file.lines) {
+      el('dt', null, list, label);
+      el('dd', null, list, value);
+    }
   }
 
   /** Whether the consumable kinds can be chosen: between runs, and aboard; from the pause screen they are fixed. */
@@ -675,7 +716,19 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         selected = { group: d.group, index: Number(d.index) };
         render();
         break;
+      case 'pilot': {
+        pilotPick = d.id;
+        const role = Object.values(progress.war.campaign.rosters).flat().find((p) => `pilot:${p.id}` === d.id)?.role;
+        if (role && defeatedCount(role) > 0 && role !== entry) { // the preview shows the ship they fly, once you know it
+          entry = role;
+          variant = 0;
+          phase = 1;
+        }
+        render();
+        break;
+      }
       case 'entry':
+        pilotPick = null;
         entry = d.id;
         variant = 0;
         phase = 1;

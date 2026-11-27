@@ -96,19 +96,25 @@ test('banking a run for a side at war moves the line from that side\'s view and 
   const war = newWar(3);
   const run = fakeRun({ war: { line: 0, ...tally({ rivalCleared: 2 }) } });
   const r = bankWar(war, run, run.war);
-  assert.equal(r.war.campaign.line, 2 * MOVES.rivalCleared);
+  // The run's own movers and the pilots' push (see warpilots.test.js), near the middle with no resistance.
+  const pilots = (line) => line.reasons.filter((x) => x.key.endsWith('Pilots')).reduce((n, x) => n + x.move, 0);
+  const moved = (line) => {
+    const x = 2 * MOVES.rivalCleared + pilots(line);
+    return Math.sign(x) * Math.round(Math.abs(x));
+  };
+  assert.equal(r.war.campaign.line, moved(r.line));
   assert.equal(r.war.campaign.runs, 1);
-  assert.deepEqual(r.war.campaign.path, [2 * MOVES.rivalCleared]);
+  assert.deepEqual(r.war.campaign.path, [moved(r.line)]);
   assert.equal(r.line.from, 0);
-  assert.equal(r.line.to, 2 * MOVES.rivalCleared);
+  assert.equal(r.line.to, moved(r.line));
   assert.equal(r.line.runs, 1);
   assert.equal(r.line.side, 'compact');
   assert.equal(r.line.name, war.campaign.front.name);
   assert.equal(r.line.resolved, null);
   assert.deepEqual(r.pay, { credits: 0, standing: 0 });
   const heg = bankWar(war, { ...run, side: 'hegemony' }, run.war);
-  assert.equal(heg.war.campaign.line, -2 * MOVES.rivalCleared, 'the Hegemony pushes the other way');
-  assert.equal(heg.line.to, 2 * MOVES.rivalCleared, 'forward from its own view');
+  assert.equal(heg.war.campaign.line, -moved(heg.line), 'the Hegemony pushes the other way');
+  assert.equal(heg.line.to, moved(heg.line), 'forward from its own view');
   assert.equal(war.campaign.line, 0, 'the war passed in is unchanged');
 });
 
@@ -133,7 +139,7 @@ test('at either end the campaign resolves for the side flown: a win pays big, a 
   assert.deepEqual(win.line.resolved.path, [10, 30, 50, 70, 85, 92, 96, 100]);
   assert.deepEqual(win.pay, WIN_PAY);
   assert.equal(win.line.resolved.next, win.war.campaign.front.name);
-  assert.deepEqual(win.war.history, [{ name: war.campaign.front.name, side: 'compact', won: true, runs: 8 }]);
+  assert.deepEqual(win.war.history, [{ name: war.campaign.front.name, side: 'compact', won: true, runs: 8, dead: [] }]);
   const next = win.war.campaign;
   assert.equal(next.number, 2);
   assert.equal(next.line, 0);
@@ -141,13 +147,14 @@ test('at either end the campaign resolves for the side flown: a win pays big, a 
   assert.deepEqual(next.path, []);
   assert.deepEqual(next.sides, war.campaign.sides, 'the rival is the same other human side for now');
   assert.notEqual(next.front.name, war.campaign.front.name, 'a different front');
-  assert.deepEqual(next, nextCampaign(near.campaign, []), 'drawn from the finished one\'s seed');
+  assert.deepEqual(next.front, nextCampaign(near.campaign, []).front, 'drawn from the finished one\'s seed');
+  assert.deepEqual(bankWar(near, fakeRun({ war: { line: 96, ...tally({ rivalCleared: 5 }) } }), tally({ rivalCleared: 5 })).war.campaign, next, 'the whole of it, the same each time');
   // The Hegemony flying at +96 (−96 from its view) and losing a front line: lost for the Hegemony.
   const lost = bankWar(near, fakeRun({ side: 'hegemony', war: { line: -96, ...tally({ frontLost: 3 }) } }), tally({ frontLost: 3 }));
   assert.equal(lost.line.to, -LINE_END);
   assert.equal(lost.line.resolved.won, false);
   assert.deepEqual(lost.pay, LOSS_PAY);
-  assert.deepEqual(lost.war.history[0], { name: war.campaign.front.name, side: 'hegemony', won: false, runs: 8 });
+  assert.deepEqual(lost.war.history[0], { name: war.campaign.front.name, side: 'hegemony', won: false, runs: 8, dead: [] });
   assert.deepEqual(lost.line.resolved.path, [-10, -30, -50, -70, -85, -92, -96, -100], 'the path from the side flown\'s view');
   assert.ok(WIN_PAY.credits > LOSS_PAY.credits && LOSS_PAY.credits > 0);
   assert.ok(WIN_PAY.standing > LOSS_PAY.standing && LOSS_PAY.standing > 0);
@@ -189,7 +196,10 @@ test('rounding is even-handed: the same push forward and back moves the line as 
 
 test('the path keeps the last PATH_MAX runs', () => {
   let war = newWar(2);
-  for (let i = 0; i < PATH_MAX + 5; i++) war = bankWar(war, fakeRun({ war: { line: 0, ...tally({ rivalCleared: 2, frontLost: 1 }) } }), tally({ rivalCleared: 2, frontLost: 1 })).war;
+  for (let i = 0; i < PATH_MAX + 5; i++) {
+    const held = { ...war, campaign: { ...war.campaign, line: 0 } }; // held at the middle, so the pilots' push never resolves it
+    war = bankWar(held, fakeRun({ war: { line: 0, ...tally({ rivalCleared: 1, frontLost: 1 }) } }), tally({ rivalCleared: 1, frontLost: 1 })).war;
+  }
   assert.equal(war.campaign.path.length, PATH_MAX);
   assert.equal(war.campaign.runs, PATH_MAX + 5);
 });
@@ -212,7 +222,7 @@ test('a saved war is repaired field by field; a save from before the war starts 
   assert.equal(bad.campaign.runs, 0);
   assert.deepEqual(bad.campaign.path, [5, LINE_END - 1, -8]);
   assert.deepEqual(bad.campaign.front, nextFront(c.seed), 'a broken front is drawn again from the seed');
-  assert.deepEqual(bad.history, [{ name: 'Test Reach', side: 'hegemony', won: true, runs: 6 }], 'an entry with no name or no playable side is dropped');
+  assert.deepEqual(bad.history, [{ name: 'Test Reach', side: 'hegemony', won: true, runs: 6, dead: [] }], 'an entry with no name or no playable side is dropped');
 });
 
 /** The front campaign seed `seed` draws (see campaign.js): a campaign started from it with nothing in the history. */

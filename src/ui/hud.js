@@ -531,8 +531,9 @@ export function enemyLock(sim) {
 }
 
 /**
- * The line under a kitted target's bracket: its rank (ELITE, or ACE) and its kit by name, the primary first, then its
- * secondary and its module (flares with a pip for each throw left) and an ace's shield. '' for a ship without a kit.
+ * The line under a kitted target's bracket: its rank (ELITE, or ACE; a named pilot's tier and callsign) and its kit by
+ * name, the primary first, then its secondary and its module (flares with a pip for each throw left) and an ace's
+ * shield. '' for a ship without a kit.
  */
 export function kitLine(ship) {
   const kit = ship?.kit;
@@ -540,7 +541,8 @@ export function kitLine(ship) {
   const name = (id) => ITEMS[id].name.toUpperCase();
   const module = kit.module && (kit.module.throws > 0 ? `${name(kit.module.id)} ${'●'.repeat(kit.module.throws)}` : name(kit.module.id));
   const items = [kit.primary && name(kit.primary.id), ...kit.secondaries.map((s) => name(s.id)), module, kit.shield && name(kit.shield)];
-  return [ship.ace ? 'ACE' : 'ELITE', ...items.filter(Boolean)].join(' · ');
+  const rank = ship.pilot ? `${ship.pilot.tier.toUpperCase()} ${ship.pilot.callsign}` : ship.ace ? 'ACE' : 'ELITE';
+  return [rank, ...items.filter(Boolean)].join(' · ');
 }
 
 /**
@@ -570,6 +572,23 @@ export function twistNote(twist) {
 export function waveText(ev) {
   const n = `WAVE ${ev.index + 1}/${ev.total}`;
   return ev.ambush ? `AMBUSH · ${n}` : ev.elite ? `ELITE ${n}` : n;
+}
+
+/** A named pilot's nameplate as they warp in (a pilotArrive event): a rival of yours said so, their callsign, name, tier and role. */
+export const pilotArriveText = (ev) => `${ev.rival ? 'RIVAL · ' : ''}${ev.callsign} · ${ev.name.toUpperCase()} · ${ev.tier.toUpperCase()} ${encounterFacts(ev.role).name.toUpperCase()}`;
+
+/** The kill line as a named pilot falls (a pilotDown event): their callsign and name, and how they went. */
+export const pilotDownText = (ev) => `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${ev.how === 'brokeUp' ? 'BROKE UP' : 'BURNING'}`;
+
+/** The message as your ship is destroyed (a playerDestroyed event), naming the pilot who did it, if one did. */
+export const destroyedText = (ev) => (ev.by ? `SHIP DESTROYED · BY ${ev.by}` : 'SHIP DESTROYED');
+
+/** The most named pilots marked at once: a sector seats no more (seating.js MAX_NAMED). */
+export const PILOT_MARKS = 2;
+
+/** The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred), at most PILOT_MARKS. */
+export function pilotMarks(sim) {
+  return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => ({ ship: e, label: e.pilot.rival ? `${e.pilot.callsign} ★` : e.pilot.callsign }));
 }
 
 /** The message as a lone elite arrives (an eliteArrive event): ELITE and its role's name. */
@@ -797,6 +816,12 @@ export function createHud(root) {
   svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, aceMark);
   const aceLabel = svg('text', { y: ACE_LABEL_Y }, aceMark);
   const aceArrow = svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay);
+  // Each named pilot flying: an open red diamond with their callsign in view, a red edge arrow out of it, at any range.
+  const pilotEls = Array.from({ length: PILOT_MARKS }, () => {
+    const mark = svg('g', { class: 'pilot-mark' }, overlay);
+    svg('polygon', { points: '0,-12 12,0 0,12 -12,0' }, mark);
+    return { mark, label: svg('text', { y: ACE_LABEL_Y }, mark), arrow: svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay) };
+  });
   // An enemy seeker or swarm locking you: a red chevron over it in view, a red edge arrow out of it.
   const lockChevron = svg('polygon', { class: 'lock-chevron', points: '-10,-6 0,4 10,-6 10,0 0,10 -10,0' }, overlay);
   const lockArrow = svg('polygon', { class: 'arrow arrow-lock', points: '0,-11 8,8 0,4 -8,8' }, overlay);
@@ -1268,6 +1293,20 @@ export function createHud(root) {
         aceMark.setAttribute('transform', `translate(${as.x},${as.y})`);
         aceLabel.textContent = ace.ace;
       } else if (ace) edgeArrow(aceArrow, as, cx, cy);
+
+      // Each named pilot flying: their marker and callsign in view, an edge arrow out of it, at any range.
+      const pilots = p.alive ? pilotMarks(sim) : [];
+      pilotEls.forEach(({ mark, label, arrow }, i) => {
+        const m = pilots[i];
+        const ps = m ? projectToScreen(view.poseOf(m.ship).position, camera, width, height) : null;
+        const seen = m && onScreen(ps, width, height);
+        mark.style.display = seen ? '' : 'none';
+        arrow.style.display = m && !seen ? '' : 'none';
+        if (seen) {
+          mark.setAttribute('transform', `translate(${ps.x},${ps.y})`);
+          label.textContent = m.label;
+        } else if (m) edgeArrow(arrow, ps, cx, cy);
+      });
 
       // Each wingman: its chevron and callsign in view, its edge arrow out of view within ALLY_ARROW_RANGE.
       let winged = 0;

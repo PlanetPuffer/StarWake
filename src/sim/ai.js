@@ -26,6 +26,7 @@ import { hullAvoidance } from './capital.js';
 import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
+import { pilotFlying } from './pilots.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -724,7 +725,7 @@ export function target(sim) {
   return p.unseen ? { position: sim.lastSeen, velocity: sim.zero } : p.flight;
 }
 
-const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often…
+const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often (a named pilot by their reflexes)…
 export const QUARRY_YOU = 0.6; // …counting your distance as this much of it, so it prefers you…
 export const PREY_YOU = 0.06;   // …and a creature that hunts (see PREY_ROLES) as this much: the Bloom wants you most
 /**
@@ -779,13 +780,19 @@ export const preyShip = (ship, sim) => sideQuarry(ship, sim) ?? (sim.player.aliv
 function pickQuarry(ship, sim) {
   const pos = ship.flight.position, p = sim.player, guard = ship.ai?.guard?.alive ? ship.ai.guard.flight.position : null;
   const watched = (w) => !guard || w.flight.position.distanceTo(guard) <= ESCORT_REACH;
+  const habit = ship.pilot?.habit, seen = p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
+  if (habit === 'grudge') {
+    const g = grudgeOf(ship, sim);
+    if (g) return g;
+  }
+  if (habit === 'hunter' && seen) return p;
   let best = null, bestD = Infinity;
   const nearer = (w) => {
     if (!w?.alive || arriving(w) || !hostile(ship.side, w.side) || !watched(w)) return;
     const d = w.flight.position.distanceTo(pos);
     if (d < bestD) [best, bestD] = [w, d];
   };
-  if (p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p)) [best, bestD] = [p, p.flight.position.distanceTo(pos) * (hunts(ship) ? PREY_YOU : QUARRY_YOU)];
+  if (seen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * (hunts(ship) ? PREY_YOU : QUARRY_YOU)];
   for (const w of sim.wing) nearer(w);
   nearer(sim.freighter);
   if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
@@ -793,7 +800,20 @@ function pickQuarry(ship, sim) {
 }
 
 /**
- * An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when the ship other than you it is on is
+ * Who named pilot `ship` (a grudge-holder) last took a hit from (`pilot.hurtBy`, a ship's id: see the world's hurt),
+ * while they live, show and fly for a side hostile to theirs: you, a wingman, the freighter or a rival. Else null.
+ */
+function grudgeOf(ship, sim) {
+  const id = ship.pilot.hurtBy;
+  if (id < 0) return null;
+  const p = sim.player;
+  if (p.id === id) return p.alive && !p.unseen && hostile(ship.side, p.side) ? p : null;
+  const w = sim.wing.find((x) => x.id === id) ?? (sim.freighter?.id === id ? sim.freighter : null) ?? sim.enemies.find((x) => x.id === id);
+  return w?.alive && !w.hidden && !arriving(w) && hostile(ship.side, w.side) ? w : null;
+}
+
+/**
+ * An enemy that takes a quarry re-picks it every QUARRY_EVERY (a named pilot, times their `repick`), and at once when the ship other than you it is on is
  * gone. A distress call's raid is held on its freighter (`quarryT` Infinity) until then. A latched ship's quarry is its
  * host (see latch.js), re-picked as it comes off. A shoal's is stepped once a step, by whichever fin flies first.
  */
@@ -808,7 +828,7 @@ function stepQuarry(ship, sim, dt) {
   ai.quarryAt = sim.time;
   ai.quarryT -= dt;
   if (ai.quarryT > 0 && (!ai.quarry || ai.quarry === sim.player || ai.quarry.alive)) return;
-  ai.quarryT = QUARRY_EVERY;
+  ai.quarryT = QUARRY_EVERY * flyOf(ship).repick;
   ai.quarry = pickQuarry(ship, sim);
 }
 
@@ -843,6 +863,7 @@ export const visible = (sim, ship) => {
 
 function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
   _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid, also), avoidWeight);
+  if (ship.pilot?.habit === 'wingmate') matePull(ship, sim, _steer);
   if (_steer.lengthSq() < 1e-12) _steer.copy(seekDir); // avoidance cancelled the seek exactly: just seek
   return steerToward(ship.flight, _steer.normalize());
 }
@@ -891,13 +912,13 @@ function onWatch(ship, sim) {
 function dart(ship, sim, dt) {
   if (ship.ai.guard && !ship.ai.guard.alive) ship.ai.guard = null;
   if (ship.ai.guard && !onWatch(ship, sim)) return escort(ship, sim);
-  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim), fly = flyOf(ship);
   const dist = t.position.distanceTo(f.position);
   // Darts hold a set margin over their quarry's speed (yours, or a wingman's), so they can always get back in front
   // of a ship at full throttle for another pass; a boosting one still leaves them behind.
   const throttle = throttleFor(f, ROLE_STATS[ship.role].flight, Math.max(DART_CRUISE, t.velocity.length() + DART_SPEED_MARGIN));
   if (ai.mode === 'attack') ai.rearm -= dt;
-  if (ai.mode === 'attack' && dist < DART_BREAK_DIST && ai.rearm <= 0) {
+  if (ai.mode === 'attack' && dist < DART_BREAK_DIST * fly.press && ai.rearm <= 0) {
     ai.mode = 'breakoff';
     ai.timer = BREAK_TIME;
     ai.side = sim.rng.next() < 0.5 ? -1 : 1;
@@ -908,10 +929,10 @@ function dart(ship, sim, dt) {
     const to = breakWaypoint(t, ai.side, _way).sub(f.position);
     ai.timer -= dt;
     const ahead = t.velocity.lengthSq() < 1 || _b.copy(f.position).sub(t.position).dot(t.velocity) > 0;
-    if (ai.timer <= 0 || (dist > BREAK_EXTEND && ahead)) { ai.mode = 'attack'; ai.rearm = REARM_TIME; }
+    if (ai.timer <= 0 || (dist > BREAK_EXTEND && ahead)) { ai.mode = 'attack'; ai.rearm = REARM_TIME * fly.press; }
     return { ...steer(ship, sim, to.normalize(), 1.5), throttle, boost: false, fire: false };
   }
-  _rel.copy(t.velocity).sub(f.velocity);
+  _rel.copy(t.velocity).sub(f.velocity).multiplyScalar(fly.lead);
   if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
   const dir = _aim.sub(f.position).normalize();
   const angle = forwardOf(f.quaternion, _fwd).angleTo(dir);
@@ -922,7 +943,7 @@ function dart(ship, sim, dt) {
 }
 
 function strafer(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim), fly = flyOf(ship);
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
   const params = ROLE_STATS.strafer.flight;
@@ -947,14 +968,14 @@ function strafer(ship, sim, dt) {
     return { ...steer(ship, sim, _desired.normalize(), 2), throttle: throttleFor(f, params, Math.max(STRAFER_CRUISE, speed)), boost: false, fire: false };
   }
   ai.timer -= dt;
-  _rel.copy(t.velocity).sub(f.velocity);
+  _rel.copy(t.velocity).sub(f.velocity).multiplyScalar(fly.lead);
   if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
   const dir = _aim.sub(f.position).normalize();
   const aligned = forwardOf(f.quaternion, _fwd).angleTo(dir) < STRAFER_FIRE_CONE && dist < 300;
   if (aligned || ai.burst > 0) ai.burst += dt;
-  if (ai.burst >= STRAFER_BURST_TIME || ai.timer <= 0 || dist < RUN_BREAK) {
+  if (ai.burst >= STRAFER_BURST_TIME || ai.timer <= 0 || dist < RUN_BREAK * fly.press) {
     ai.mode = 'orbit';
-    ai.timer = sim.rng.range(...STRAFER_ORBIT);
+    ai.timer = sim.rng.range(...STRAFER_ORBIT) * fly.press;
   }
   const firing = visible(sim, ship) && ai.burst > 0 && ai.burst < STRAFER_BURST_TIME;
   const throttle = throttleFor(f, params, Math.max(STRAFER_CRUISE, playerSpeed + STRAFER_MARGIN));
@@ -969,7 +990,7 @@ function rammer(ship, sim) {
   const dir = _aim.sub(f.position).normalize();
   const angle = forwardOf(f.quaternion, _fwd).angleTo(dir);
   ship.ai.charge = visible(sim, ship) ? Math.max(0, Math.min(1, 1 - dist / 250)) : 0;
-  return { ...steer(ship, sim, dir, 0.8), throttle: 1, boost: visible(sim, ship) && angle < RAMMER_BOOST_CONE && dist < 300, fire: false };
+  return { ...steer(ship, sim, dir, 0.8), throttle: 1, boost: visible(sim, ship) && angle < RAMMER_BOOST_CONE && dist < 300 / flyOf(ship).press, fire: false };
 }
 
 /** The player's forward and right, from their velocity (or `fallback` when they sit still), into _fwd and _right. */
@@ -1022,7 +1043,7 @@ function lancer(ship, sim, dt, station) {
       ai.mode = 'move';
       ai.charge = 0;
       ai.locked = false;
-      ai.timer = sim.rng.range(...lance.rest);
+      ai.timer = sim.rng.range(...lance.rest) * flyOf(ship).press;
       return { ...c, act: 'snipe' };
     }
   }
@@ -1040,7 +1061,7 @@ function lancer(ship, sim, dt, station) {
 function sniperStation(ship, sim) {
   const t = target(sim);
   playerFrame(t, ship.ai.axis);
-  _way.copy(t.position).addScaledVector(_fwd, SNIPER_AHEAD).addScaledVector(_right, SNIPER_SIDE * ship.ai.side);
+  _way.copy(t.position).addScaledVector(_fwd, SNIPER_AHEAD * flyOf(ship).press).addScaledVector(_right, SNIPER_SIDE * ship.ai.side);
   return flyTo(ship, sim, _way, ROLE_STATS.sniper.flight);
 }
 
@@ -1133,7 +1154,7 @@ function minelayer(ship, sim, dt) {
   playerFrame(t, ai.axis);
   ai.timer -= dt;
   const side = ai.mode === 'lay' ? -ai.side : ai.side; // laying, it heads for the far side
-  _way.copy(t.position).addScaledVector(_fwd, LAY_AHEAD).addScaledVector(_right, LAY_SIDE * side);
+  _way.copy(t.position).addScaledVector(_fwd, LAY_AHEAD * flyOf(ship).press).addScaledVector(_right, LAY_SIDE * side);
   const c = flyTo(ship, sim, _way, params);
   if (ai.mode === 'run') {
     if (ai.timer <= 0 || f.position.distanceTo(_way) < 40) { ai.mode = 'lay'; ai.timer = LAY_TIME; ai.gap = 0; }
@@ -1153,12 +1174,12 @@ function minelayer(ship, sim, dt) {
 
 /** A frigate keeps between FRIGATE_NEAR and FRIGATE_FAR of its quarry, circling, and launches missiles on a reload (`act`: `launch`). */
 function frigate(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim), { press } = flyOf(ship);
   const params = ROLE_STATS.frigate.flight;
   _b.copy(f.position).sub(t.position);
   const dist = Math.max(_b.length(), 1e-6);
   _b.divideScalar(dist); // from its quarry toward the frigate
-  const inOut = dist > FRIGATE_FAR ? -1 : dist < FRIGATE_NEAR ? 1 : 0;
+  const inOut = dist > FRIGATE_FAR * press ? -1 : dist < FRIGATE_NEAR * press ? 1 : 0;
   _desired.crossVectors(ai.axis, _b);
   if (_desired.lengthSq() < 1e-6) _desired.crossVectors(_a.set(0, 1, 0), _b);
   _desired.normalize().addScaledVector(_b, inOut * 1.5);
@@ -1166,7 +1187,7 @@ function frigate(ship, sim, dt) {
   const c = flyTo(ship, sim, _way, params, 2);
   ai.timer -= dt;
   if (ai.timer > 0 || !visible(sim, ship) || dist > FRIGATE_REACH) return c;
-  ai.timer = sim.rng.range(...FRIGATE_RELOAD);
+  ai.timer = sim.rng.range(...FRIGATE_RELOAD) * press;
   return { ...c, act: 'launch' };
 }
 
@@ -1206,7 +1227,7 @@ const shielder = (ship, sim) => shelter(ship, sim, WARD_GAP, DRONE_ALONE);
 function gunboat(ship, sim) {
   const ai = ship.ai, t = quarry(ship, sim);
   playerFrame(t, ai.axis);
-  _way.copy(t.position).addScaledVector(_right, GUNBOAT_SIDE * ai.side);
+  _way.copy(t.position).addScaledVector(_right, GUNBOAT_SIDE * flyOf(ship).press * ai.side);
   return flyTo(ship, sim, _way, ROLE_STATS.gunboat.flight, 2);
 }
 
@@ -1304,7 +1325,7 @@ export function aiGuns(ship, sim, dt) {
   if (ship.dock) return false; // a fighter making for its bay holds its fire
   const guns = GUNS[ship.role];
   if (!guns) return null;
-  return ship.stun <= 0 && !arriving(ship) && guns(ship, sim, dt);
+  return ship.stun <= 0 && !arriving(ship) && !breaking(ship) && guns(ship, sim, dt);
 }
 
 /** A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. */
@@ -2073,7 +2094,7 @@ const _left = []; // track's angle left on each mount, this step
  * mount's aim (Infinity if that gun is on none).
  */
 function track(ship, sim, dt, t = target(sim)) {
-  _rel.copy(t.velocity).sub(ship.flight.velocity);
+  _rel.copy(t.velocity).sub(ship.flight.velocity).multiplyScalar(flyOf(ship).lead);
   for (let k = 0; k < ship.pivots.length; k++) {
     const from = pivotPoint(ship, k, _c);
     if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
@@ -2594,6 +2615,68 @@ function docking(ship, sim) {
   return closeOn(ship, sim, d.point, d.cap.flight.velocity, flightOf(ship), d.phase === 'approach' ? 1.5 : 0);
 }
 
+// ---- Named pilots (the war design, §2): see pilots.js pilotFlying for the traits, and HABITS for the habits ----
+
+/** A ship with no pilot flies as a pilot of every trait at 1: an elite as it always has. */
+const PLAIN_FLY = Object.freeze(pilotFlying({ accuracy: 1, aggression: 1, nerve: 1, reflexes: 1 }));
+/** How `ship` flies (pilots.js pilotFlying): its named pilot's, else PLAIN_FLY. */
+const flyOf = (ship) => ship.pilot?.fly ?? PLAIN_FLY;
+/** A named pilot hurt past their nerve breaks off for this long, once a sector… */
+export const PILOT_BREAK = 4;
+/** …a jinker weaves this hard (of a full turn input) at this rate while you sit on their tail, within JINK_RANGE… */
+const JINK = 0.6, JINK_RATE = 3, JINK_RANGE = 350, JINK_CONE = Math.cos((40 * Math.PI) / 180);
+/** …and a wingmate pulls toward the nearest ship of their side beyond MATE_GAP (within ALLY_RANGE) at this weight. */
+const MATE_PULL = 0.6, MATE_GAP = 60;
+const _mate = new Vector3();
+
+/** Named pilot `ship` is breaking off hurt (see pilotControls). */
+const breaking = (ship) => ship.pilot?.breakT > 0;
+
+/**
+ * A named pilot's controls: their role's (flown by their traits, see flyOf), unless they are breaking off. Hurt below
+ * their nerve's `breakAt` of their hull, once a sector (never a stubborn one), they break off for PILOT_BREAK: what
+ * their role was doing is broken off as a stun breaks it, and they fly straight away from their quarry holding fire.
+ * A jinker weaves with you on their tail.
+ */
+function pilotControls(ship, sim, dt) {
+  const p = ship.pilot, d = ship.dmg;
+  if (!p.broke && p.habit !== 'stubborn' && d.hull < p.fly.breakAt * d.hullMax) {
+    p.broke = true;
+    p.breakT = PILOT_BREAK;
+    interrupt(ship);
+  }
+  if (p.breakT > 0) {
+    p.breakT = Math.max(0, p.breakT - dt);
+    const f = ship.flight;
+    _desired.copy(f.position).sub(quarry(ship, sim).position);
+    if (_desired.lengthSq() < 1e-6) forwardOf(f.quaternion, _desired);
+    return { ...steer(ship, sim, _desired.normalize(), 1.5), throttle: 1, boost: false, fire: false };
+  }
+  const c = BEHAVIOURS[ship.role](ship, sim, dt);
+  return p.habit === 'jinker' && onTail(ship, sim) ? { ...c, yaw: clamp1(c.yaw + JINK * Math.sin(JINK_RATE * sim.time + ship.id)) } : c;
+}
+
+/** You sit on `ship`'s tail: alive, within JINK_RANGE and inside JINK_CONE of straight behind it. */
+function onTail(ship, sim) {
+  const p = sim.player;
+  if (!p.alive) return false;
+  _b.copy(p.flight.position).sub(ship.flight.position);
+  const d = _b.length();
+  return d > 1e-6 && d < JINK_RANGE && -forwardOf(ship.flight.quaternion, _fwd).dot(_b) >= d * JINK_CONE;
+}
+
+/** A wingmate's pull (see steer) into `out`: toward the nearest live, showing ship of their side within ALLY_RANGE, beyond MATE_GAP. */
+function matePull(ship, sim, out) {
+  const pos = ship.flight.position;
+  let mate = null, near = ALLY_RANGE;
+  for (const e of sim.enemies) {
+    if (e === ship || !e.alive || e.hidden || e.side !== ship.side) continue;
+    const d = e.flight.position.distanceTo(pos);
+    if (d < near) [mate, near] = [e, d];
+  }
+  if (mate && near > MATE_GAP) out.addScaledVector(_mate.copy(mate.flight.position).sub(pos).divideScalar(near), MATE_PULL);
+}
+
 /** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire. */
 const STUNNED = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 
@@ -2606,7 +2689,7 @@ export function aiControls(ship, sim, dt) {
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
   // A fusion flies its role's way erratically (see fusion.js): its behaviour's clock at its pace, its headings jittered.
   const e = ship.erratic;
-  const c = e ? erraticControls(e, BEHAVIOURS[ship.role](ship, sim, dt * e.pace), dt) : BEHAVIOURS[ship.role](ship, sim, dt);
+  const c = ship.pilot ? pilotControls(ship, sim, dt) : e ? erraticControls(e, BEHAVIOURS[ship.role](ship, sim, dt * e.pace), dt) : BEHAVIOURS[ship.role](ship, sim, dt);
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;
   const stats = ROLE_STATS[ship.role];
   return pullUp(ship, sim, c, { params: stats.flight, goal: goalOf(ship, sim), floats: stats.creature === true });

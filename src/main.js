@@ -33,12 +33,12 @@ import { createLoop } from './platform/loop.js';
 import { createStorage } from './platform/storage.js';
 import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
 import { intensityFor } from './audio/music.js';
-import { BOSS_NAMES, DOCK_TEXT, RAID_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, distressText, eliteText, createHud, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
+import { BOSS_NAMES, DOCK_TEXT, RAID_TEXT, reaverText, chargeState, clearText, lostText, raidText, ENTRY_SWAP, ENTRY_TIME, abilityText, arrivalText, bountyText, consumableText, destroyedText, distressText, eliteText, createHud, pilotArriveText, pilotDownText, supplyText, DOME_DOWN_TEXT, enemyLock, HOSTILE_DOWN, incomingMissiles, entryLevel, objectiveText, pickupText, scoreText, slotHint, targetDownText, waveText, wingText } from './ui/hud.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
-import { lineFor } from './sim/campaign.js';
+import { castFor, lineFor } from './sim/campaign.js';
 import { routeWarText, warReadout } from './ui/warmodel.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
@@ -231,7 +231,7 @@ function route(ev) {
     case 'playerDestroyed':
       timers = []; // nothing still waiting (the gate's message, a leg's swap) talks over the death
       passage = null;
-      hud.message('SHIP DESTROYED', SUMMARY_DELAY);
+      hud.message(destroyedText(ev), SUMMARY_DELAY);
       after(SUMMARY_DELAY, finishRun);
       break;
     case 'boundary': hud.message(ev.inside ? 'BACK IN THE SECTOR' : 'LEAVING THE SECTOR — TURNING BACK', 2.5); break;
@@ -244,6 +244,8 @@ function route(ev) {
     case 'reaverArrive': hud.message(reaverText(ev), 3); break;
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break; // a wreck torn apart
     case 'eliteArrive': hud.message(eliteText(ev), 2.5); break;
+    case 'pilotArrive': hud.message(pilotArriveText(ev), 3); break;
+    case 'pilotDown': hud.message(pilotDownText(ev), 2.5); break;
     case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
     case 'landing': hud.message('LANDING', GLIDE_TIME); break;
     case 'landed': enterBay(); break;
@@ -644,7 +646,7 @@ function takeSide(id) {
  */
 function launch() {
   dock.close();
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(progress.war.campaign, progress.side));
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(progress.war.campaign, progress.side), castFor(progress.war.campaign, progress.side));
   buildSector();
   play();
 }

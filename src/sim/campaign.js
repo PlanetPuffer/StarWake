@@ -11,6 +11,8 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS } from '../gen/scene.js';
 import { SIDE_IDS } from './sides.js';
+import { NO_PERKS } from './ranks.js';
+import { NAME_MAX, ROSTER_SIZE, TIERS, fullName, kitOf, mergeRoster, newRoster, settlePilots, tierOf, traitsOf } from './pilots.js';
 
 /** The line's ends: at LINE_END the first side has won, at −LINE_END the second. */
 export const LINE_END = 100;
@@ -93,20 +95,93 @@ function drawFront(seed, taken, after = null) {
   return { name, environments };
 }
 
-/** A campaign from seed `seed`, the `number`th, between the playable sides, the line in the middle (see drawFront). */
-function startCampaign(seed, number, taken, after = null) {
-  return { seed, number, sides: [...SIDE_IDS], front: drawFront(seed, taken, after), line: 0, runs: 0, path: [] };
+/**
+ * Each side's fresh cast for a campaign of seed `seed` (see pilots.js newRoster): `{ rosters, made }`, the veterans
+ * `carried` (`{ [side]: [pilot] }`) first, no name in `names` (those in use or remembered) nor on the other side.
+ */
+function drawRosters(seed, names, carried = {}) {
+  const rosters = {};
+  let made = 0;
+  for (const side of SIDE_IDS) {
+    const kept = carried[side] ?? [];
+    const cast = newRoster(seed, side, { made, kept, taken: [...names, ...Object.values(rosters).flat().map(fullName)] });
+    rosters[side] = cast.pilots;
+    made = cast.made;
+  }
+  return { rosters, made };
+}
+
+/**
+ * A campaign from seed `seed`, the `number`th, between the playable sides, the line in the middle (see drawFront),
+ * with a fresh cast on each side (see drawRosters) and no dead yet.
+ */
+function startCampaign(seed, number, taken, after = null, names = [], carried = {}) {
+  return { seed, number, sides: [...SIDE_IDS], front: drawFront(seed, taken, after), line: 0, runs: 0, path: [], ...drawRosters(seed, names, carried), dead: [] };
 }
 
 /** The war a save starts with: its first campaign, from `seed`, and no history. */
 export const newWar = (seed) => ({ campaign: startCampaign(hashSeed(seed, 'war'), 1, []), history: [] });
 
+/** A new front carries this many of each side's veterans over (the most experienced, who still fly), the rest fresh. */
+export const CARRY_VETERANS = 3;
+
+/** The pilots' names a campaign with `history` may not give anyone: those in its rosters, its dead and the history's. */
+const namesTaken = (c, history) => [...Object.values(c.rosters).flat().map(fullName), ...c.dead.map((d) => d.name), ...history.flatMap((h) => h.dead)];
+
 /**
  * The campaign that opens when `campaign` ends: its seed from the finished one's, on a different front (another name,
- * none in `history`, and another environment mix).
+ * none in `history`, and another environment mix), with a fresh cast on each side but for up to CARRY_VETERANS of its
+ * veterans, back in a ship (none recovering). No name in use or remembered is given anyone new.
  */
 export function nextCampaign(campaign, history) {
-  return startCampaign(hashSeed(campaign.seed, 'next front'), campaign.number + 1, [campaign.front.name, ...history.map((h) => h.name)], campaign.front);
+  const carried = Object.fromEntries(SIDE_IDS.map((side) => [side, campaign.rosters[side]
+    .filter((p) => tierOf(p.xp) === 'veteran')
+    .sort((a, b) => b.xp - a.xp)
+    .slice(0, CARRY_VETERANS)
+    .map((p) => ({ ...p, out: 0 }))]));
+  return startCampaign(
+    hashSeed(campaign.seed, 'next front'), campaign.number + 1, [campaign.front.name, ...history.map((h) => h.name)], campaign.front,
+    namesTaken(campaign, history), carried,
+  );
+}
+
+/**
+ * The rival pilots a run for `side` may meet, as they stand at launch (fixed into the run, see run.js createRun): the
+ * other side's pilots not recovering, each `{ id, side, given, family, callsign, role, habit, tier, traits, kit,
+ * rival }` with their traits and kit now, `rival` when they have a history with you (they downed you, or you them).
+ * None for a side not at war.
+ */
+export function castFor(campaign, side) {
+  const i = campaign.sides.indexOf(side);
+  if (i < 0) return [];
+  return campaign.rosters[campaign.sides[1 - i]].filter((p) => p.out === 0).map((p) => ({
+    id: p.id, side: p.side, given: p.given, family: p.family, callsign: p.callsign, role: p.role, habit: p.habit,
+    tier: tierOf(p.xp), traits: traitsOf(p), kit: kitOf(p), rival: p.record.you.kills + p.record.you.downed > 0,
+  }));
+}
+
+/** How hard a pilot of each tier pushes the line for their side, in PILOT_PUSH… */
+export const TIER_PUSH = Object.freeze({ rookie: 0.5, regular: 1, veteran: 1.5 });
+/**
+ * …steps of the line a banked run, wherever it stands (the resistance near either end is the line's own, see
+ * moveLine). Measured in the pace model (tests/warpace.test.js): with RECKONING and PILOT_ODDS it holds a campaign at
+ * six to ten runs at ordinary play and loses it at weak play.
+ */
+export const PILOT_PUSH = 3;
+
+/**
+ * The pilots' push in `campaign` for a run flown for `side`: two reasons, `ourPilots` (`side`'s active pilots pushing
+ * forward) and `theirPilots` (the rival's pushing back), each `{ key, count, move }`, `count` the active pilots and
+ * `move` their push: TIER_PUSH by tier times PILOT_PUSH.
+ */
+export function pilotReasons(campaign, side) {
+  const i = campaign.sides.indexOf(side);
+  const push = (roster) => {
+    const active = roster.filter((p) => p.out === 0);
+    return { count: active.length, move: PILOT_PUSH * active.reduce((n, p) => n + TIER_PUSH[tierOf(p.xp)], 0) };
+  };
+  const ours = push(campaign.rosters[side]), theirs = push(campaign.rosters[campaign.sides[1 - i]]);
+  return [{ key: 'ourPilots', count: ours.count, move: ours.move }, { key: 'theirPilots', count: theirs.count, move: -theirs.move || 0 }];
 }
 
 /** The line from side `side`'s view (forward is toward the rival's home), or null for a side not at war. */
@@ -150,40 +225,55 @@ function moveLine(from, push) {
 /**
  * Where a run that entered `sectors` sectors with `tally` (see tallySector) leaves a line that stood at `from` (all
  * from the side flown's view): `{ reasons, weight, push, to }`. `reasons` lists each mover it did, `{ key, count, move }`
- * (`move` its push, before the weight); `weight` is runWeight's; `push` the total after it; `to` the line after the
- * resistance near the end it moves toward. PR 2's pilots' push joins the reasons.
+ * (`move` its push, before the weight), then the pilots' (see pilotReasons: `pilots`, pushing whatever the run's
+ * length, for they fought the whole front); `weight` is runWeight's, on the run's own movers; `push` the total; `to` the
+ * line after the resistance near the end it moves toward.
  */
-export function shiftOf(from, tally, sectors) {
-  const reasons = Object.keys(MOVES)
+export function shiftOf(from, tally, sectors, pilots = []) {
+  const flown = Object.keys(MOVES)
     .filter((key) => MOVES[key] !== 0 && (tally[key] ?? 0) > 0)
     .map((key) => ({ key, count: tally[key], move: MOVES[key] * tally[key] }));
   const weight = runWeight(sectors);
-  const push = weight * reasons.reduce((n, r) => n + r.move, 0);
-  return { reasons, weight, push, to: moveLine(from, push) };
+  const push = weight * flown.reduce((n, r) => n + r.move, 0) + pilots.reduce((n, r) => n + r.move, 0);
+  return { reasons: [...flown, ...pilots], weight, push, to: moveLine(from, push) };
 }
 
+/** The notable dead a finished campaign's history keeps by name, at most. */
+export const NOTABLE_MAX = 6;
+/** The dead a campaign remembers while it runs (their names are not reused), at most: the latest. */
+export const DEAD_MAX = 60;
+
 /**
- * Bank `run` (its `side`, `assisted`, `sector` and its `war.line`, the line as it stood at launch, null when it was not
- * flown for a side at war) into `war`, with the run's whole `tally`: `{ war, line, pay }`. A run for a side at war that
- * was not assisted moves the line (see shiftOf) and counts; `line` is the summary's report of it, from the side
- * flown's view (`{ name, side, from, to, runs, reasons, weight, resolved }`). At either end the campaign `resolved`
- * (`{ won, runs, path, next }`, the path from the side's view and `next` the new front's name), it joins the history,
+ * Bank `run` (its `side`, `assisted`, `sector`, `seed` and its `war.line`, the line as it stood at launch, null when it
+ * was not flown for a side at war) into `war`, with the run's whole `tally` and `met`, the rival pilots it met (see
+ * pilots.js settlePilots), the flown side's rank `perks` (ranks.js): `{ war, line, pay }`. A run for a side at war that
+ * was not assisted settles both rosters (settlePilots, on a stream of the campaign's seed, its run and the run's seed),
+ * then moves the line by what it did and the pilots' push as they now stand (see shiftOf, pilotReasons) and counts.
+ * `line` is the summary's report of it, from the side flown's view (`{ name, side, from, to, runs, reasons, weight,
+ * pilots, resolved }`, `pilots` settlePilots's news). At either end the campaign `resolved` (`{ won, runs, path,
+ * next }`, the path from the side's view and `next` the new front's name), it joins the history with its notable dead,
  * the next campaign opens, and `pay` is WIN_PAY or LOSS_PAY. Any other run leaves the war as it is, with no line.
  */
-export function bankWar(war, run, tally) {
-  const c = war.campaign;
-  const from = lineFor(c, run.side);
+export function bankWar(war, run, tally, met = {}, perks = NO_PERKS) {
+  const was = war.campaign;
+  const from = lineFor(was, run.side);
   if (run.assisted || from === null || run.war?.line === null || run.war?.line === undefined) return { war, line: null, pay: NO_PAY };
-  const shift = shiftOf(from, tally, run.sector);
+  const runs = was.runs + 1;
+  const settled = settlePilots(was.rosters, {
+    side: run.side, rival: was.sides.find((s) => s !== run.side), met, perks,
+    rng: createRng(hashSeed(was.seed, 'reckoning', runs, run.seed ?? 0)), seed: was.seed, made: was.made, taken: namesTaken(was, war.history),
+  });
+  const c = { ...was, rosters: settled.rosters, made: settled.made, dead: [...was.dead, ...settled.dead].slice(-DEAD_MAX) };
+  const shift = shiftOf(from, tally, run.sector, pilotReasons(c, run.side));
   const ours = run.side === c.sides[0];
   const view = (n) => (ours ? n : -n || 0);
-  const runs = c.runs + 1;
   const path = [...c.path, view(shift.to)].slice(-PATH_MAX);
-  const report = { name: c.front.name, side: run.side, from, to: shift.to, runs, reasons: shift.reasons, weight: shift.weight, resolved: null };
+  const report = { name: c.front.name, side: run.side, from, to: shift.to, runs, reasons: shift.reasons, weight: shift.weight, pilots: settled.news, resolved: null };
   if (Math.abs(shift.to) < LINE_END) return { war: { ...war, campaign: { ...c, line: view(shift.to), runs, path } }, line: report, pay: NO_PAY };
   const won = shift.to > 0;
   const next = nextCampaign(c, war.history);
-  const history = [{ name: c.front.name, side: run.side, won, runs }, ...war.history].slice(0, HISTORY_MAX);
+  const dead = c.dead.filter((d) => d.notable).map((d) => d.name).slice(-NOTABLE_MAX);
+  const history = [{ name: c.front.name, side: run.side, won, runs, dead }, ...war.history].slice(0, HISTORY_MAX);
   return {
     war: { campaign: next, history },
     line: { ...report, resolved: { won, runs, path: path.map(view), next: next.front.name } },
@@ -201,18 +291,43 @@ const savedPoint = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.ma
  */
 export function mergeWarLine(saved) {
   if (!isRecord(saved) || typeof saved.name !== 'string' || saved.name.length === 0 || !SIDE_IDS.includes(saved.side)) return null;
-  const reasons = Array.isArray(saved.reasons) ? saved.reasons.filter((r) => isRecord(r) && Object.hasOwn(MOVES, r.key) && typeof r.move === 'number' && Number.isFinite(r.move)) : [];
+  const known = (key) => Object.hasOwn(MOVES, key) || key === 'ourPilots' || key === 'theirPilots';
+  const reasons = Array.isArray(saved.reasons) ? saved.reasons.filter((r) => isRecord(r) && known(r.key) && typeof r.move === 'number' && Number.isFinite(r.move)) : [];
   const weight = typeof saved.weight === 'number' && Number.isFinite(saved.weight) ? Math.max(0, Math.min(1, saved.weight)) : 1;
   const r = saved.resolved;
   return {
     name: saved.name, side: saved.side, from: savedPoint(saved.from), to: savedPoint(saved.to), runs: whole(saved.runs), weight,
     reasons: reasons.map(({ key, count, move }) => ({ key, count: whole(count), move })),
+    pilots: mergeNews(saved.pilots),
     resolved: isRecord(r) ? {
       won: r.won === true, runs: whole(r.runs),
       path: Array.isArray(r.path) ? r.path.filter((n) => typeof n === 'number' && Number.isFinite(n)).map(savedPoint) : [],
       next: typeof r.next === 'string' ? r.next : '',
     } : null,
   };
+}
+
+/** A saved pilot's name (a full name: given, a space and family, see pilots.js NAME_MAX) or callsign. */
+const named = (s) => typeof s === 'string' && s.length > 0 && s.length <= 2 * NAME_MAX + 1;
+const NEWS = ['downed', 'killed', 'joined', 'promoted'];
+
+/**
+ * A saved war line's pilot news (see pilots.js settlePilots), repaired: each with a name, a callsign, a playable side
+ * and a known kind; a tier only where it is one, the runs out only for one downed.
+ */
+function mergeNews(saved) {
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((n) => isRecord(n) && named(n.name) && named(n.callsign) && SIDE_IDS.includes(n.side) && NEWS.includes(n.what)).map((n) => ({
+    id: typeof n.id === 'string' ? n.id : '', side: n.side, name: n.name, callsign: n.callsign, what: n.what,
+    ...(TIERS.includes(n.tier) ? { tier: n.tier } : {}), ...(n.what === 'downed' ? { out: Math.max(1, whole(n.out)) } : {}),
+  }));
+}
+
+/** A campaign's saved dead: each with a name, a callsign and a playable side, notable only when true; the last DEAD_MAX. */
+function mergeDead(saved) {
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((d) => isRecord(d) && named(d.name) && named(d.callsign) && SIDE_IDS.includes(d.side))
+    .map((d) => ({ name: d.name, callsign: d.callsign, side: d.side, notable: d.notable === true })).slice(-DEAD_MAX);
 }
 
 /** A saved front, or null when it is not one: a name, and FRONT_ENVIRONMENTS different known environments. */
@@ -228,7 +343,7 @@ function mergeHistory(saved) {
   if (!Array.isArray(saved)) return [];
   return saved
     .filter((h) => isRecord(h) && typeof h.name === 'string' && h.name.length > 0 && SIDE_IDS.includes(h.side))
-    .map((h) => ({ name: h.name, side: h.side, won: h.won === true, runs: whole(h.runs) }))
+    .map((h) => ({ name: h.name, side: h.side, won: h.won === true, runs: whole(h.runs), dead: Array.isArray(h.dead) ? h.dead.filter(named).slice(0, NOTABLE_MAX) : [] }))
     .slice(0, HISTORY_MAX);
 }
 
@@ -246,15 +361,32 @@ export function mergeWar(saved, seed) {
   const c = saved.campaign;
   const history = mergeHistory(saved.history);
   const finite = (n) => typeof n === 'number' && Number.isFinite(n);
+  const dead = mergeDead(c.dead);
+  const remembered = [...dead.map((d) => d.name), ...history.flatMap((h) => h.dead)];
+  const sides = mergeSides(c.sides);
+  let cast;
+  if (isRecord(c.rosters) && sides.every((s) => Array.isArray(c.rosters[s]))) {
+    const rosters = {};
+    let made = Math.max(whole(c.made), 2 * ROSTER_SIZE); // never below the first cast's, so no new seed repeats one
+    for (const s of sides) {
+      const kept = Object.values(rosters).flat();
+      const r = mergeRoster(c.rosters[s], s, { seed: c.seed, made, taken: [...remembered, ...kept.map(fullName)], ids: kept.map((p) => p.id) });
+      rosters[s] = r.pilots;
+      made = r.made;
+    }
+    cast = { rosters, made };
+  } else cast = drawRosters(c.seed, remembered);
   return {
     campaign: {
       seed: c.seed,
       number: Number.isInteger(c.number) && c.number >= 1 ? c.number : 1,
-      sides: mergeSides(c.sides),
+      sides,
       front: mergeFront(c.front) ?? drawFront(c.seed, history.map((h) => h.name)),
       line: finite(c.line) ? cleanLine(c.line) : 0,
       runs: whole(c.runs),
       path: Array.isArray(c.path) ? c.path.filter(finite).map(cleanLine).slice(-PATH_MAX) : [],
+      ...cast,
+      dead,
     },
     history,
   };

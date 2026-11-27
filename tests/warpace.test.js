@@ -1,64 +1,111 @@
-// The war's length (the war design, §1): a model of plausible runs over the real route cards and the real banking, to
-// hold a campaign at about six to ten runs at ordinary play, early pushes easy and the last stretch to either end
-// resisting, so it resolves slowly rather than flipping.
+// The war's length (the war design, §1 and §2): a model of plausible runs over the real route cards, the real seating
+// of named pilots and the real banking, to hold a campaign at about six to ten runs at ordinary play, won more often
+// than not but not always, lost by weak play, early pushes easy and the last stretch to either end resisting, so it
+// resolves slowly rather than flipping.
 //
-// The model: a pilot flying for the Compact launches each run with the line as it stands, picks a card at random at
-// each warp, clears every sector to the last it reaches and dies in that one. Ordinary play reaches sector 4 to 10
-// (evenly); a struggling pilot sector 1 to 4. Nothing else moves the line yet (the pilots' push is PR 2's).
+// The model: a pilot flying for the Compact launches each run with the line and the rival cast as they stand, picks a
+// card at random at each warp, clears every sector to the last it reaches and dies in that one. In each sector the
+// named pilots seated there (seating.js, on the sector's own planned waves) are met: each is shot down by you with the
+// play's odds (broken up a third of the time, else burned), and in the sector you die in, one you did not down may be
+// the one who killed you. Ordinary play reaches sector 4 to 10 (evenly) and downs ORDINARY.downs of the names it
+// meets; weak play sector 1 to 4, downing WEAK.downs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { advanceRun, createRun, endRun, routeCards } from '../src/sim/run.js';
+import { environmentOf } from '../src/gen/scene.js';
+import { advanceRun, createRun, endRun, planWaves, routeCards, sectorOptions } from '../src/sim/run.js';
+import { seatPilots } from '../src/sim/seating.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
-import { LINE_END, LOSS_PAY, WIN_PAY, lineFor } from '../src/sim/campaign.js';
+import { LINE_END, LOSS_PAY, WIN_PAY, castFor, lineFor } from '../src/sim/campaign.js';
 import { runCredits } from './economykit.js';
 
-const sim = (cleared) => ({
+const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3 });
+const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5 });
+
+const sim = (cleared, pilotLog) => ({
   score: 0, kills: 0, cleared, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, stowed: {}, plan: { environment: 'belt' },
-  scan: 0, wing: [], beacon: null, ship: BASE_SHIP,
+  scan: 0, wing: [], beacon: null, ship: BASE_SHIP, pilotLog,
   player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 },
 });
 
-/** One run banked into `progress`, reaching sector `reach` (picks from `rng`): the progress after it. */
-function fly(progress, rng, reach) {
-  let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', progress.side, {}, lineFor(progress.war.campaign, progress.side));
-  while (run.sector < reach) {
-    const cards = routeCards(run);
-    run = advanceRun(run, sim(true), rng.pick(cards));
+/** The named pilots seated in the run's sector as it stands, as the world seats them (see world.js createSim). */
+function seatedIn(run) {
+  const { seed, sector: s } = sectorOptions(run);
+  if (!s.pilots) return [];
+  const waves = planWaves(createRng(seed).fork('waves'), s.number, environmentOf(seed), {
+    planet: s.planet === true, twist: s.twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
+    territory: s.territory, mix: s.mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'),
+  });
+  return seatPilots(createRng(seed).fork('pilots'), waves, s.number, s.pilots).flat().filter((g) => g.pilot).map((g) => g.pilot);
+}
+
+/** What a sector logs of the pilots met in it (world.js `pilotLog`), flown by `play` from `rng`; `died` there or not. */
+function logOf(met, play, rng, died) {
+  const log = {};
+  let killer = died;
+  for (const p of met) {
+    const downed = rng.chance(play.downs) ? { how: rng.chance(1 / 3) ? 'brokeUp' : 'burned', by: 'you' } : null;
+    const killedYou = !downed && killer && rng.chance(play.killedBy);
+    if (killedYou) killer = false;
+    log[p.id] = { downed, killedYou, kills: 0 };
   }
-  return endRun(run, sim(false), progress);
+  return log;
+}
+
+/** One run banked into `progress`, reaching sector `reach` (picks and outcomes from `rng`): the progress after it, and the names met. */
+function fly(progress, rng, reach, play) {
+  const c = progress.war.campaign;
+  let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', progress.side, {}, lineFor(c, progress.side), castFor(c, progress.side));
+  const names = new Set();
+  const sector = (died) => {
+    const met = seatedIn(run);
+    for (const p of met) names.add(p.id);
+    return sim(!died, logOf(met, play, rng, died));
+  };
+  while (run.sector < reach) run = advanceRun(run, sector(false), rng.pick(routeCards(run)));
+  return { ...endRun(run, sector(true), progress), names: names.size };
 }
 
 /**
- * Campaign `seed` flown to its end (at most `cap` runs) by a pilot reaching sectors `[lo, hi]`: `{ runs, won, moves }`,
- * `moves` each run's `[line before, line after]` from the Compact's view.
+ * Campaign `seed` flown to its end (at most `cap` runs) by `play`: `{ runs, won, moves, names }`, `moves` each run's
+ * `[line before, line after]` from the Compact's view, `names` the named pilots each run met.
  */
-function campaign(seed, [lo, hi], cap = 40) {
+function campaign(seed, play, cap = 40) {
   const rng = createRng(seed).fork('war pace');
   let progress = { ...startingProgress(seed), side: 'compact' };
-  const moves = [];
+  const moves = [], names = [];
   for (let n = 1; n <= cap; n++) {
-    const r = fly(progress, rng, rng.int(lo, hi));
+    const r = fly(progress, rng, rng.int(...play.reach), play);
     const w = r.summary.war;
     moves.push([w.from, w.to]);
-    if (w.resolved) return { runs: n, won: w.resolved.won, moves };
+    names.push(r.names);
+    if (w.resolved) return { runs: n, won: w.resolved.won, moves, names };
     progress = r.progress;
   }
-  return { runs: Infinity, won: null, moves };
+  return { runs: Infinity, won: null, moves, names };
 }
 
 const CAMPAIGNS = 100;
-const ordinary = Array.from({ length: CAMPAIGNS }, (_, seed) => campaign(seed, [4, 10]));
+const ordinary = Array.from({ length: CAMPAIGNS }, (_, seed) => campaign(seed, ORDINARY));
 
-test('at ordinary play a campaign takes about six to ten runs, and never resolves in a run or two', (t) => {
+test('at ordinary play a campaign takes about six to ten runs, never resolves in a run or two, and is won more often than not', (t) => {
   const runs = ordinary.map((c) => c.runs).sort((a, b) => a - b);
   const mean = runs.reduce((a, b) => a + b, 0) / runs.length;
   const at = (q) => runs[Math.floor(q * (runs.length - 1))];
-  t.diagnostic(`runs to resolve: mean ${mean.toFixed(2)}, 10th ${at(0.1)}, median ${at(0.5)}, 90th ${at(0.9)}, least ${runs[0]}, most ${runs[runs.length - 1]}; won ${ordinary.filter((c) => c.won).length} of ${CAMPAIGNS}`);
+  const won = ordinary.filter((c) => c.won).length;
+  t.diagnostic(`runs to resolve: mean ${mean.toFixed(2)}, 10th ${at(0.1)}, median ${at(0.5)}, 90th ${at(0.9)}, least ${runs[0]}, most ${runs[runs.length - 1]}; won ${won} of ${CAMPAIGNS}`);
   assert.ok(mean >= 6 && mean <= 10, `mean ${mean}`);
   assert.ok(at(0.5) >= 6 && at(0.5) <= 10, `median ${at(0.5)}`);
   assert.ok(runs[0] >= 4, `the quickest took ${runs[0]}`);
   assert.ok(runs.every(Number.isFinite), 'every campaign resolves');
+  assert.ok(won > CAMPAIGNS / 2, `won ${won}`);
+});
+
+test('a run meets one or two named pilots', (t) => {
+  const names = ordinary.flatMap((c) => c.names);
+  const mean = names.reduce((a, b) => a + b, 0) / names.length;
+  t.diagnostic(`names met a run at ordinary play: mean ${mean.toFixed(2)}, none in ${names.filter((n) => n === 0).length} of ${names.length} runs, most ${Math.max(...names)}`);
+  assert.ok(mean >= 1 && mean <= 2, `mean ${mean}`);
 });
 
 test('early pushes are easy and the last stretch resists: a run moves the line less near the end than from the middle', (t) => {
@@ -73,13 +120,14 @@ test('early pushes are easy and the last stretch resists: a run moves the line l
   for (const c of ordinary) for (const [from, to] of c.moves) assert.ok(!(Math.abs(from) < 34 && Math.abs(to) >= LINE_END), `${from} → ${to}`);
 });
 
-test('a front that pushes back: the line moves back at ordinary play and for a struggling pilot', (t) => {
-  const weak = Array.from({ length: 20 }, (_, seed) => campaign(1000 + seed, [1, 4]));
+test('weak play loses the war: the line moves back, and most such campaigns are lost', (t) => {
+  const weak = Array.from({ length: 30 }, (_, seed) => campaign(1000 + seed, WEAK));
   const lost = weak.filter((c) => c.won === false).length;
-  const backs = weak.flatMap((c) => c.moves).filter(([from, to]) => to < from).length;
-  t.diagnostic(`a pilot reaching sectors 1–4: ${lost} of 20 lost, ${weak.filter((c) => c.won).length} won, ${weak.filter((c) => c.won === null).length} undecided in 40 runs`);
-  assert.ok(backs > 0, 'the line moves back');
-  assert.ok(ordinary.flatMap((c) => c.moves).some(([from, to]) => to < from), 'at ordinary play too');
+  const runs = weak.filter((c) => Number.isFinite(c.runs)).map((c) => c.runs);
+  const held = weak.filter((c) => c.won === null).map((c) => c.moves.at(-1)[1]);
+  t.diagnostic(`weak play: ${lost} of 30 lost, ${weak.filter((c) => c.won).length} won, ${held.length} undecided in 40 runs (the line left at ${held.join(', ') || 'none'}); mean ${(runs.reduce((a, b) => a + b, 0) / (runs.length || 1)).toFixed(1)} runs to resolve`);
+  assert.ok(lost > 15, `lost ${lost}`);
+  assert.ok(ordinary.flatMap((c) => c.moves).some(([from, to]) => to < from), 'the line moves back at ordinary play too');
 });
 
 // The bonuses sized against the economy, as boss pay was (tests/economykit.js): a won war about half of what an

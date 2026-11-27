@@ -1,0 +1,85 @@
+// The named pilots in words (the war design, §2): the Encounters tab's Pilots page (a tile for each pilot of the side
+// you fight, and their dossier) and the Shop's War card's list of your own side's roster. Pure: the dock draws them.
+import { ITEMS } from '../sim/arsenal.js';
+import { encounterName } from '../sim/encounterfacts.js';
+import { HABITS, TRAIT_IDS, fullName, kitOf, tierOf, traitsOf } from '../sim/pilots.js';
+
+/** A trait's words at each of four steps, from the weakest (below 0.35, 0.6, 0.85, then up to 1). */
+const TRAIT_WORDS = Object.freeze({
+  accuracy: ['Wild aim', 'Fair aim', 'Sharp aim', 'Deadly aim'],
+  aggression: ['Cautious', 'Steady', 'Pushy', 'Relentless'],
+  nerve: ['Skittish', 'Wary', 'Cool', 'Iron nerve'],
+  reflexes: ['Slow to react', 'Alert', 'Quick', 'Lightning reflexes'],
+});
+const STEPS = [0.35, 0.6, 0.85];
+
+/** Trait `id` at `value` (0 to 1) in words. */
+export const traitWords = (id, value) => TRAIT_WORDS[id][STEPS.filter((at) => value >= at).length];
+
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const times = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+/** A pilot's tier and role: `Veteran strafer`. */
+const flies = (p) => `${cap(tierOf(p.xp))} ${encounterName(p.role).toLowerCase()}`;
+
+/** The side your side is at war with in `progress`'s campaign, or null when you fly for neither. */
+function rivalOf(progress) {
+  const { sides } = progress.war.campaign;
+  return sides.includes(progress.side) ? sides.find((s) => s !== progress.side) : null;
+}
+
+/**
+ * The Encounters tab's Pilots page: a tile for each pilot of the side yours is at war with (`pilot:<id>`, their
+ * callsign; their name said with it), a rival of yours marked; no tiles when you fly for neither side, with a note.
+ */
+export function pilotTiles(progress) {
+  const rival = rivalOf(progress);
+  const roster = rival ? progress.war.campaign.rosters[rival] : [];
+  return {
+    title: 'Pilots',
+    note: rival ? null : 'Fly for a side at war to meet its rival\'s pilots.',
+    tiles: roster.map((p) => {
+      const known = p.record.you.kills + p.record.you.downed > 0;
+      return { id: `pilot:${p.id}`, label: p.callsign, rival: known, spoken: `${p.callsign}, ${fullName(p)}, ${flies(p)}${known ? ', a rival of yours' : ''}` };
+    }),
+  };
+}
+
+/** A pilot's history with you in words. */
+function withYou({ kills, downed }) {
+  if (kills + downed === 0) return 'No history with you yet';
+  return [kills > 0 && `Downed you ${times(kills, 'time')}`, downed > 0 && `you shot them down ${times(downed, 'time')}`].filter(Boolean).join(' · ');
+}
+
+/**
+ * The dossier of the Pilots page's entry `id` (`pilot:<id>`) in `progress`'s rosters: their callsign and name, and
+ * lines of what they fly and carry, their traits in words, their habit, their record and their history with you.
+ * Null for a pilot no roster holds.
+ */
+export function dossier(progress, id) {
+  const pid = id.startsWith('pilot:') ? id.slice('pilot:'.length) : null;
+  const p = Object.values(progress.war.campaign.rosters).flat().find((x) => x.id === pid);
+  if (!p) return null;
+  const kit = kitOf(p), t = traitsOf(p), r = p.record;
+  const items = [kit.primary, ...kit.secondaries, kit.module, kit.shield].filter(Boolean).map((i) => ITEMS[i].name);
+  return {
+    name: `${p.callsign} · ${fullName(p)}`,
+    lines: [
+      ['Flies', `${flies(p)}${p.out > 0 ? ` · recovering, ${times(p.out, 'run')}` : ''}`],
+      ['Kit', items.join(', ')],
+      ['Traits', TRAIT_IDS.map((k) => traitWords(k, t[k])).join(' · ')],
+      ['Habit', HABITS[p.habit].words],
+      ['Record', `${times(r.runs, 'run')} · ${times(r.kills, 'kill')} · shot down ${times(r.downed, 'time')}`],
+      ['With you', withYou(r.you)],
+    ],
+  };
+}
+
+/**
+ * The Shop's War card's list of your own side's roster in `progress`: a line a pilot (callsign, name, tier and role,
+ * one recovering said so). Null when you fly for neither side at war.
+ */
+export function rosterList(progress) {
+  const c = progress.war.campaign;
+  if (!c.sides.includes(progress.side)) return null;
+  return c.rosters[progress.side].map((p) => `${p.callsign} · ${fullName(p)} · ${flies(p)}${p.out > 0 ? ` · recovering, ${times(p.out, 'run')}` : ''}`);
+}

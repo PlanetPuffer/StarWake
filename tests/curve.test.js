@@ -19,7 +19,7 @@ import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
 import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory } from '../src/sim/territory.js';
 import { SOLO, mixOdds } from '../src/sim/sectormix.js';
-import { LINE_END } from '../src/sim/campaign.js';
+import { LINE_END, castFor, newWar } from '../src/sim/campaign.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
 const LAST = 15;
@@ -186,7 +186,7 @@ function holdsBands(of, gunned, from = 6) {
     assert.ok(x(maxed.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(maxed.attrition, ref.attrition).toFixed(2)}×`);
     assert.ok(x(maxed.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(maxed.killTime, ref.killTime).toFixed(2)}×`);
   }
-  for (let s = Math.max(7, from + 1); s <= LAST; s++) assert.ok(of[s - 1].maxed.attrition / of[s - 2].maxed.attrition <= BANDS.step, `sector ${s}: a wall`);
+  for (let s = Math.max(7, from + 1); s <= LAST; s++) assert.ok(of[s - 1].maxed.attrition / of[s - 2].maxed.attrition <= BANDS.step, `sector ${s}: a wall (${((of[s - 1].maxed.attrition / of[s - 2].maxed.attrition - 1) * 100).toFixed(1)}%)`);
   assert.ok(of[11].maxed.attrition > of[5].maxed.attrition, 'sector 12 is harder than sector 6');
   assert.ok(x(of[7].stock.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(of[7].stock.attrition, ref.attrition).toFixed(2)}×`);
   assert.ok(x(gunned.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the curve standing: ${x(gunned.attrition, ref.attrition).toFixed(2)}×`);
@@ -296,6 +296,29 @@ for (const side of PILOTS) {
   }
 }
 
+// The named pilots (the war design, §2) fly wherever the side at war against yours fights (its space, the borders it
+// shares, the squadron sectors against it): the bands hold in each with the rival's roster seated there as the world
+// seats it, every one of them a rival of yours (so each is due once a run, the most a sector meets), fresh as a campaign
+// opens and seasoned (every pilot grown SEASONED experience on, most of them veterans).
+const SEASONED = 10;
+for (const side of SIDE_IDS) {
+  const fresh = newWar(7).campaign;
+  const grown = { ...fresh, rosters: Object.fromEntries(Object.entries(fresh.rosters).map(([s, r]) => [s, r.map((p) => ({ ...p, xp: p.xp + SEASONED }))])) };
+  for (const [label, campaign] of [['fresh', fresh], ['seasoned', grown]]) {
+    const cast = castFor(campaign, side).map((p) => ({ ...p, rival: true }));
+    const enemy = SIDE_IDS.find((r) => r !== side);
+    for (const held of territoriesOf(side).filter((h) => h.territory.sides.includes(enemy))) test(`the bands hold flying for the ${SIDES[side].short} in ${named(held)} with its ${label} roster seated`, (t) => {
+      const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+      const of = sectors.map((s) => {
+        const waves = sectorWaves(s, { held, cast }), boss = at(s).boss;
+        return { s, waves, stock: cost(s, stock, { waves, boss }), maxed: cost(s, maxed, { waves, boss }) };
+      });
+      const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss });
+      t.diagnostic(`sector 12: attrition ${x(of[11].maxed.attrition, ref.attrition).toFixed(3)}×, kill time ${x(of[11].maxed.killTime, ref.killTime).toFixed(3)}×; veterans ${cast.filter((p) => p.tier === 'veteran').length} of ${cast.length}`);
+      holdsBands(of, g, firstOf(held));
+    });
+  }
+}
 /** The first sector whose step into the next the bands check for a sector `held`: a border's BORDER_FROM, any other's 6. */
 function firstOf({ territory }) {
   return territory.kind === 'border' ? BORDER_FROM : 6;

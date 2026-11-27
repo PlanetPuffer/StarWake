@@ -40,6 +40,28 @@ All notable changes to Starwake are recorded here. The format follows
   built but kept off the route for now; the debug territory key (`Y`) flies
   it, and `Shift+F` calls a skimmer shoal.
 
+- **Named pilots in the war.** Each side at war now has a roster of eight named
+  pilots, each with a name and a callsign, a ship role and its kit, four traits
+  (aim, aggression, nerve, reflexes), one signature habit (opens with their
+  secondary weapon, hunts whoever hurt them, comes for you first, jinks with you
+  on their tail, never breaks off, or sticks to a wingmate), a tier (rookie,
+  regular or veteran) and a record. From sector 4 the rival's pilots fly in
+  their side's waves, one or two a run, each taking an elite's place or that of
+  plain ships as tough as they are, so a wave takes no longer to fight through
+  for them (a veteran's ace kit still hits harder). Each warps in with a
+  nameplate, wears a red marker with their callsign that follows them anywhere
+  in the sector, shows their tier and callsign on your target bracket, and is
+  named when they go down or when they shoot you down. A pilot who downed you,
+  or whom you downed, becomes your rival and seeks you out once a run. A downed
+  pilot may live and sit out one to three runs, or die and be replaced by a
+  rookie; pilots grow with every run and kill, and their tier and kit rise. Both
+  sides' pilots push the front line every run, so a war can now be lost: the run
+  summary says how far they pushed and what became of them. The Encounters tab
+  has a Pilots page with a dossier for each of the rival's pilots, and the
+  Shop's War card lists your own side's roster. The Captain's rank perk is
+  switched on: your side's downed pilots recover a run sooner, and its new
+  pilots arrive as regulars.
+
 - **Key rebinding: a Controls section in the pause menu.** It lists every
   action with its key; click one (or press Enter on it) and press the key you
   want. A key another action had swaps with it; Reset to defaults puts every key
