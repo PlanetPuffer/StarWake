@@ -15,8 +15,8 @@ const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ $
 
 test('every weapon names its kind, and nothing else does', () => {
   const want = {
-    pulse: 'energy', lance: 'energy', drone: 'energy', nova: 'energy', beamcarbine: 'energy', refractor: 'energy', arcburst: 'energy',
-    scatter: 'kinetic', rail: 'kinetic', penetrator: 'kinetic', massdriver: 'kinetic',
+    pulse: 'energy', lance: 'energy', drone: 'energy', nova: 'energy', beamcarbine: 'energy', refractor: 'energy', arcburst: 'energy', needles: 'energy',
+    scatter: 'kinetic', rail: 'kinetic', penetrator: 'kinetic', massdriver: 'kinetic', ramprow: 'kinetic', talons: 'kinetic',
     seeker: 'explosive', swarm: 'explosive', flak: 'explosive', mines: 'explosive', siegemortar: 'explosive', mortarstrike: 'explosive',
   };
   for (const id of Object.keys(ITEMS)) assert.equal(kindOf(id), want[id] ?? null, id);

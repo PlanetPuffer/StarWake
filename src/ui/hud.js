@@ -209,7 +209,9 @@ export function moduleTime(left) {
 // a small diamond wingman beside a ship's chevron (drone), three flares fanning out below a chevron (flares); and one
 // per side ability: a ring of sparks (arc burst), a chevron leaving a dashed trail (phase blink), a line through
 // three bars (beam surge), an open claw (tractor clamp), a shield cut with an up arrow (armour surge), crosshairs
-// (mortar strike). Drawn even-odd, so the inner shapes are cut out.
+// (mortar strike), a ring round a chevron (aegis bubble), two slim darts (call Needles), a chevron nosed into a wall
+// (barrier), a wedge striking bars (ram prow), two curved claws (call Talons), a padlock (siege lock). Drawn even-odd,
+// so the inner shapes are cut out.
 export const MODULE_ICONS = {
   cloak: 'M1 8 Q8 1 15 8 Q8 15 1 8 Z M8 5.5 A2.5 2.5 0 1 0 8 10.5 A2.5 2.5 0 1 0 8 5.5 Z',
   repair: 'M6.5 2h3v4.5H14v3H9.5V14h-3V9.5H2v-3h4.5Z',
@@ -222,6 +224,12 @@ export const MODULE_ICONS = {
   tractorclamp: 'M2 2h3v6a3 3 0 0 0 6 0V2h3v6a6 6 0 0 1-12 0Z M6.5 6.5h3v3h-3Z',
   armoursurge: 'M8 1 L14 3.5 V8 Q14 13 8 15 Q2 13 2 8 V3.5 Z M8 4.5 L11.5 8.5 H9.5 V11.5 H6.5 V8.5 H4.5 Z',
   mortarstrike: 'M8 2 A6 6 0 1 0 8 14 A6 6 0 1 0 8 2 Z M8 3.8 A4.2 4.2 0 1 0 8 12.2 A4.2 4.2 0 1 0 8 3.8 Z M7.2 0h1.6v6H7.2Z M7.2 10h1.6v6H7.2Z M0 7.2h6v1.6H0Z M10 7.2h6v1.6h-6Z',
+  aegisbubble: 'M8 1 A7 7 0 1 0 8 15 A7 7 0 1 0 8 1 Z M8 2.8 A5.2 5.2 0 1 0 8 13.2 A5.2 5.2 0 1 0 8 2.8 Z M5 10.5 L8 5 L11 10.5 L8 9 Z',
+  needles: 'M3 14 L5 2 L7 14 L5 12 Z M9 14 L11 2 L13 14 L11 12 Z',
+  barrier: 'M1 1h3v14H1Z M6 8 L15 3 L12.5 8 L15 13 Z',
+  ramprow: 'M1 4 L10 8 L1 12 Z M11.5 3h1.5v10h-1.5Z M14.5 5H16v6h-1.5Z',
+  talons: 'M2 2 Q6.5 8 3 14 H4.8 Q8.5 8 4.2 2 Z M8 2 Q12.5 8 9 14 H10.8 Q14.5 8 10.2 2 Z',
+  siegelock: 'M3 7h10v8H3Z M5 7V4.5a3 3 0 0 1 6 0V7H9.4V4.5a1.4 1.4 0 0 0-2.8 0V7Z M7.2 9.5h1.6v3H7.2Z',
 };
 
 /** One row per consumable kind carried, in carry order: its id, name, count, whether it is out and whether F uses it. */
@@ -255,7 +263,7 @@ export const SUPPLY_FLASH = 'supply-flash';
 
 /** What a refused use (`consumableRefused`'s reason) says. */
 const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'SHIELD FULL', overcharge: 'OVERCHARGE RUNNING', scan: 'SCAN RUNNING',
-  wing: 'WING ALREADY OUT', phase: 'NO WING NOW', decoy: 'DECOY OUT',
+  wing: 'WING ALREADY OUT', full: 'WING FULL · NO ROOM', phase: 'NO WING NOW', decoy: 'DECOY OUT',
 };
 
 /** The message a consumable's use or refusal shows: what it gave (hull, shield, or the seconds it runs), or why not. */
@@ -268,8 +276,11 @@ export function consumableText(ev) {
   return `${name} · ${Math.round(ev.amount)} S`;
 }
 
-/** What a refused side ability (`abilityRefused`'s reason: see abilities.js clampRefusal) says. */
-const ABILITY_REFUSALS = { none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH', fast: 'HELD FAST · NO CLAMP' };
+/** What a refused side ability (`abilityRefused`'s reason: see abilities.js clampRefusal and world.js abilityRefusal) says. */
+const ABILITY_REFUSALS = {
+  none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH', fast: 'HELD FAST · NO CLAMP',
+  wing: 'WING FULL · NO ROOM', phase: 'NO FIGHTERS NOW',
+};
 
 /** The message a side ability's start (its name) or refusal (why not) shows. */
 export const abilityText = (ev) => (ev.type === 'abilityRefused' ? ABILITY_REFUSALS[ev.reason] : ITEMS[ev.id].name.toUpperCase());

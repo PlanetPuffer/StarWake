@@ -59,7 +59,7 @@ test('the Shop lists each side\'s abilities after its gear, each with its rank, 
   assert.deepEqual(titles.slice(0, 5), ['Side', 'Meridian Compact gear', 'Meridian Compact abilities', 'Corvane Hegemony gear', 'Corvane Hegemony abilities']);
   const cards = (p, side) => hangarSections(p).find((s) => s.title === `${side} abilities`).cards;
   const p = pilot('compact', 1);
-  assert.deepEqual(cards(p, 'Meridian Compact').map((c) => c.name), ['Arc burst', 'Phase blink', 'Beam surge']);
+  assert.deepEqual(cards(p, 'Meridian Compact').map((c) => c.name), ['Arc burst', 'Phase blink', 'Beam surge', 'Aegis bubble', 'Call Needles', 'Barrier']);
   const [burst, , surge] = cards(p, 'Meridian Compact');
   assert.equal(burst.effect, 'Side ability · from rank 1 with the Compact');
   assert.equal(burst.label, `Unlock ${PRICES.unlock.arcburst}`);
@@ -95,6 +95,8 @@ test('a refused clamp says why, and a started ability names itself', () => {
   assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'far' }), 'OUT OF CLAMP REACH');
   assert.equal(abilityText({ type: 'abilityRefused', id: 'tractorclamp', reason: 'fast' }), 'HELD FAST · NO CLAMP');
   assert.equal(abilityText({ type: 'ability', id: 'armoursurge', on: true }), 'ARMOUR SURGE');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'needles', reason: 'wing' }), 'WING FULL · NO ROOM');
+  assert.equal(abilityText({ type: 'abilityRefused', id: 'talons', reason: 'phase' }), 'NO FIGHTERS NOW');
 });
 
 test('every ability names its rule in its blurb', () => {

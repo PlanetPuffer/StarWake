@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Vector3, Color } from 'three';
-import { abilityLines, createLines, raiderLines } from '../src/render/lines.js';
+import { ABILITY_RING, abilityLines, createLines, raiderLines } from '../src/render/lines.js';
 import { createAbility } from '../src/sim/abilities.js';
+import { forwardOf } from '../src/sim/flight.js';
 import { createSim } from '../src/sim/world.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { BEAMS } from '../src/sim/boss.js';
@@ -154,4 +155,33 @@ test('a tractor clamp draws its beam from the ship to the ship it holds, and not
   dart.alive = false;
   abilityLines(sink, sim, poseOf);
   assert.equal(drawn.length, 1, 'a dead ship is let go');
+});
+
+test('a running barrier draws its wall as a ring before the nose, facing ahead; an aegis bubble a ring round each ship it covers', () => {
+  const sim = createSim({ seed: 5 });
+  const drawn = [];
+  const sink = { add: (from, to) => drawn.push({ from: from.clone(), to: to.clone() }) };
+  const poseOf = (ship) => ship.flight, p = sim.player.flight;
+  const a = sim.player.ability = createAbility('barrier', 1);
+  abilityLines(sink, sim, poseOf);
+  assert.equal(drawn.length, 0, 'not running');
+  a.active = 1;
+  abilityLines(sink, sim, poseOf);
+  assert.equal(drawn.length, ABILITY_RING);
+  const fwd = forwardOf(p.quaternion, new Vector3()), centre = p.position.clone().addScaledVector(fwd, a.stats.ahead);
+  for (const { from } of drawn) {
+    const rel = from.clone().sub(centre);
+    assert.ok(Math.abs(rel.dot(fwd)) < 1e-6 && Math.abs(rel.length() - a.stats.width) < 1e-6, 'on the wall\'s rim');
+  }
+  drawn.length = 0;
+  const b = sim.player.ability = createAbility('aegisbubble', 1);
+  b.active = 1;
+  b.warded = [sim.player];
+  sim.player.aegis = 5;
+  abilityLines(sink, sim, poseOf);
+  assert.equal(drawn.length, ABILITY_RING);
+  sim.player.aegis = 0;
+  drawn.length = 0;
+  abilityLines(sink, sim, poseOf);
+  assert.equal(drawn.length, 0, 'a spent bubble is not drawn');
 });

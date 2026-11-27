@@ -383,6 +383,16 @@ test("neither side's abilities are worth more than the other's: rung against run
   });
 });
 
+test("the model's missiles and mines (what Needles shoot down and a barrier stops) are the frigates' and minelayers'", () => {
+  for (const role of ['frigate', 'minelayer']) {
+    const c = groupCost({ role, count: 2 });
+    assert.ok(c.ordnance > 0 && Math.abs(c.ordnance - c.threat) < 1e-9, role);
+  }
+  assert.equal(groupCost({ role: 'dart', count: 3 }).ordnance, 0);
+  const w = sectorWaves(12);
+  assert.ok(w.ordnancePerSlot > 0 && w.ordnancePerSlot + w.boltPerSlot < w.perSlot, 'a share of the field, beside its bolts');
+});
+
 test('the model takes no ability as none, and beam surge as nothing on a kinetic gun', () => {
   assert.equal(pilot(5).ability, null);
   const rail = pilot(5, 1, 'compact', 'rail');

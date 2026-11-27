@@ -341,7 +341,9 @@ function route(ev) {
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
     case 'overcharged': audio.overcharged(); break;
-    case 'flakFire': case 'mortarFire': case 'intercept': audio.flak(); break;
+    case 'flakFire': case 'mortarFire': case 'intercept': case 'screenShot': audio.flak(); break;
+    case 'ram': audio.explosion(0.5); break; // your ram prow strikes
+    case 'barrierStop': audio.hit(true, 0.6); break;
     case 'refract': audio.hit(true, 1, 'strong'); break;
     case 'burst':
       audio.explosion(ev.radius / 15, falloff(ev.pos));
@@ -379,6 +381,10 @@ function route(ev) {
       else if (ev.id === 'beamsurge') audio.overcharged();
       else if (ev.id === 'tractorclamp') audio.lockTone();
       else if (ev.id === 'mortarstrike') audio.flak();
+      else if (ev.id === 'aegisbubble' || ev.id === 'barrier') audio.repair();
+      else if (ev.id === 'needles' || ev.id === 'talons') audio.lockTone(); // the call goes out; their warp-in is heard as any ally's
+      else if (ev.id === 'ramprow') audio.boost(true);
+      else if (ev.id === 'siegelock') audio.mineArm();
       break;
     case 'wingLeaving': case 'wingDown': hud.message(wingText(ev), 2); break;
     case 'module':

@@ -420,8 +420,8 @@ export function advanceRun(run, sim, card) {
  * was armed and left (each secondary's charges and recharge, each module and the ability running or cooling down, the
  * nova), the
  * seconds left of a running overcharge and scan, the once-a-sector perks used (Second wind, Spare parts), and the wing out (each wingman's ship, look, callsign, temperament,
- * hull and shield, an elite's kit as planned and as spent, as yours is, and whether the beacon brought it) with the
- * beacon's timer.
+ * hull and shield, an elite's kit as planned and as spent, as yours is, whether the beacon brought it, and a called
+ * side fighter's job, call, build and guns) with the beacon's timer.
  */
 export function foldLeg(run, sim, leg) {
   const { dmg, flight, secondaries, modules, ability, novaArmed, overcharge } = sim.player;
@@ -454,6 +454,7 @@ export function foldLeg(run, sim, leg) {
           module: w.kit.module && { active: w.kit.module.active, cooldown: w.kit.module.cooldown, throws: w.kit.module.throws },
           novaArmed: w.kit.novaArmed,
         } : null,
+        job: w.job, called: w.called, built: w.built, gun: w.gun, // a called side fighter's (see abilities.js CALLS)
       })),
       beacon: sim.beacon ? { ...sim.beacon } : null,
     },

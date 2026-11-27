@@ -575,9 +575,8 @@ it), and add new deferred findings here in the PR that defers them.
 - The sounds reuse the module and weapon sounds (EMP for the arc burst, the cloak's for a blink, overdrive for
   armour surge, overcharge for beam surge, the lock tone for the clamp, flak for a strike). Give each its own if they
   read as the same.
-- The remaining six abilities (aegis bubble, call Needles, barrier; ram prow, call Talons, siege lock) are not built.
-  Aegis bubble and barrier are shields: they meet the same problem shield link did in the harness (any shield worth
-  is large against a field that deals about 14 a second), so model the shield's regen before building them.
+- The remaining six abilities are built in "the rest of each ladder" (below). The shield's regen is still not
+  modelled; see there.
 - The phase blink's jump is not modelled in the harness, only its window out of phase.
 - A phase blink checks only where it lands (rock, hulk, prop, debris, the ground on the way, the arena), not the
   path: it can pass through a rock to clear space beyond. It ignores domes and big hulls (a boss's, a capital's),
@@ -787,3 +786,37 @@ it), and add new deferred findings here in the PR that defers them.
 - The view test that nothing drawn stands more than 6 off the solids checks vertices only: a long triangle between
   two near vertices could still span a gap. Every fitting today is small and laid on one solid's face, so none does;
   sample each triangle's centre and edge midpoints too if a fitting ever bridges two solids.
+
+## Side abilities (§5), the rest of each ladder
+
+- **Owner's decision, still open: the gap.** #155's decision above now covers six rungs. Each Compact ability
+  (aegis bubble, call Needles, barrier) is tuned to about 1.3% (×1.013–1.014 against the rogue reference) to keep a
+  Compact against the Hegemony above the 0.9× gunned floor (0.902–0.904× with each fitted, in Hegemony space); each Hegemony one (ram
+  prow, call Talons, siege lock) is worth 3.3–4.1%. Rung parity passes as ratios; in gains the Hegemony's are about
+  three times the Compact's. Same three options as above.
+- **Not checked in a browser.** Owner to try on the bench build: reach rank 3–5 with a side (30, 40 or 50 standing),
+  buy the ability in the Shop, fit it on the Loadout tab's Side ability row and press X. Look at the barrier's ring
+  and the bubbles' rings, the called fighters' formation (Needles 35 off each wing) and the Talons' chase, a ram
+  while boosting, and a siege lock ended by a thrust.
+- **Wingmen aim from their middle.** `fireWing` fires each of a wingman's guns along the ship's aim from where the
+  gun sits, so a frame with wide-set guns (the strafer's, ±3.5) misses a small target at range. The called fighters
+  use the dart frame to dodge it; the beacon's wingmen still have it. Converge the guns on the aim point.
+- **The shield's regen is not modelled** in the harness, so the aegis bubble on you and the barrier are each valued
+  by what they take, not by the shield wait they spare. Model it before raising either.
+- The sounds reuse the game's (repair for the bubble and the wall, the lock tone for a call, the boost for the prow,
+  the mine's arming for the lock, flak for a Needle's kill). Give each its own if they read as the same.
+- An aegis bubble is not carried into a planet sector's next leg, and it never covers the freighter.
+- Overlaps kept: the Talons' job (your target) is the drone module's, and siege lock's guns are overdrive's in kind.
+  If they read as the same in play, give the Talons a target of their own or siege lock a gun of its own.
+- Review minors, deferred:
+  - The called fighters always take the `'left'` and `'right'` spots, whatever the live wing holds (`planArrival`
+    picks around taken spots); `keepApart` softens a shared spot. Not reproduced.
+  - A Needle's `screenT` is made in `stepScreens` where the other job fields start in `addWingman`; the Needles' bolt
+    kind comes from `kindOf('pulse')` where the Talons' comes from their item. Same values; tidy together.
+  - The harness's aegis ignores the shield matchup `soakBubble` applies, and `FRONT_SHARE` (0.5) is generous against
+    the wall's geometry (about a 53° half-angle). Both overstate the Compact's value (a stricter floor test, not a
+    looser one); refine them with the shield regen.
+  - The Compact abilities sit 0.2–0.4% above the gunned floor: little room for any later tweak.
+  - Untested in the sim: the calls' `'phase'` refusal, the Talons' fallback to the enemy nearest you, the Needles on
+    mines, the barrier letting a blade through, one fighter coming with room for one, and the aegis draining by the
+    shield matchup.

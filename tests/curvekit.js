@@ -18,6 +18,7 @@ import { bossParts } from '../src/sim/bossparts.js';
 import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier } from '../src/sim/matchups.js';
 import { statsFor } from '../src/sim/arsenal.js';
+import { FIGHTERS } from '../src/sim/abilities.js';
 import { classFor, fireKind, leanRole } from '../src/sim/sides.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
@@ -107,6 +108,8 @@ export const threatKind = (role, side) => (CONTACT.has(role) ? null : fireKind(s
 export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6 });
 /** The roles whose attacks are projectiles, which a refractor turns back: bolts, a scavenger's spew and barbs. */
 const BOLT_ROLES = new Set(['dart', 'strafer', 'gunboat', 'scavenger', 'barbshell']);
+/** The roles whose attacks are missiles and mines, which Needles shoot down and a barrier stops. */
+const ORDNANCE_ROLES = new Set(['frigate', 'minelayer']);
 
 /**
  * The side abilities' model (the sides design, §5): each is taken at its average over its cycle (its `duration`, then
@@ -119,10 +122,29 @@ const BOLT_ROLES = new Set(['dart', 'strafer', 'gunboat', 'scavenger', 'barbshel
  *   spread over the mark and fall off to their edges), a strike a cycle.
  * - Arc burst: its ring as damage of its kind on ARC_CATCHES ships at full damage (it reaches what is close, falling
  *   off to its edge), a burst a cycle.
+ * - Aegis bubble: its `own` bubble takes what the field deals you while it is up (all it can hold, at most what lands
+ *   in its `duration`), a bubble a cycle. Its bubbles on the wing are not counted: the curve has no wing.
+ * - Call Needles: while they are out (their `duration`), the field's missiles and mines on you fall by NEEDLE_STOPS
+ *   (their screen shoots them down), and their guns add FIGHTERS wingmen's bolts (WING_GUN, grown with the sector as
+ *   the wing's are, no side's lean: it is not your ship's fire) at ESCORT_FINDS (an escort fires only at what crosses
+ *   its nose).
+ * - Barrier: while it stands, the field's bolts, missiles and mines on you fall by FRONT_SHARE (those from ahead).
+ * - Ram prow: RAM_FINDS ships struck a run, each for its `damage` of its kind and silenced for its `hold` (as the
+ *   clamp's, one of the field's average size).
+ * - Call Talons: while they are out, FIGHTERS fighters' guns (their `rate` and `damage`, grown as the wing's, no lean)
+ *   landing TALON_LANDS of the time, as damage of their kind.
+ * - Siege lock: while it runs, the primary's damage per second times its `rateMul` and `damageMul`, and the field's
+ *   on you times SIEGE_EXPOSED: a ship stopped dead is easier to hit than LANDS has it.
  */
 export const PIERCE_FINDS = 0.3;
 export const STRIKE_CATCHES = 0.5;
 export const ARC_CATCHES = 0.75;
+export const NEEDLE_STOPS = 0.8;
+export const ESCORT_FINDS = 0.15;
+export const FRONT_SHARE = 0.5;
+export const RAM_FINDS = 1;
+export const TALON_LANDS = 0.35;
+export const SIEGE_EXPOSED = 1.6;
 
 /** A ramp filling linearly over `fill` seconds, then held: its average over `over` seconds of fire from cold. */
 export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (fill / 2 + (over - fill)) / over);
@@ -173,20 +195,34 @@ function abilityOf(id, level) {
 }
 
 /**
- * What ability `a` (see pilot) changes in a sector, on a pilot with primary damage `kind` and damage kinds `kinds`,
- * its field `size` ships on average: `gun` (its damage per second times this), `taken` (what the field deals it times
- * this) and `strike` (damage per second of the ability's own kind).
+ * What ability `a` (see pilot) changes in a sector, on a pilot with primary damage `kind` and damage kinds `kinds`, in
+ * a field of `size` ships on average dealing it `dealt` a second, the share `shots` of that as bolts and `ordnance` as
+ * missiles and mines, at the sector's damage multiplier `damage`: `gun` (its damage per second times this), `taken`
+ * (what the field deals it times this) and `strike` (damage per second of the ability's own kind).
  */
-function abilityEffect(a, kind, kinds, size) {
+function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, damage }) {
   const out = { gun: 1, taken: 1, strike: 0 };
   if (!a) return out;
-  const { st, duty, cycle } = a;
+  const { st, duty, cycle } = a, wing = wingGrowth(damage);
   if (a.id === 'armoursurge') out.taken = 1 - st.cut * duty;
   else if (a.id === 'phaseblink') out.taken = 1 - duty;
   else if (a.id === 'tractorclamp') out.taken = 1 - duty / size;
   else if (a.id === 'beamsurge') out.gun = kind === 'energy' ? 1 + duty * st.pierce * PIERCE_FINDS : 1;
   else if (a.id === 'mortarstrike') out.strike = (st.shells * st.damage * STRIKE_CATCHES * kinds[kindOf(a.id)]) / cycle;
   else if (a.id === 'arcburst') out.strike = (st.damage * ARC_CATCHES * kinds[kindOf(a.id)]) / cycle;
+  else if (a.id === 'aegisbubble') out.taken = 1 - Math.min(st.own, dealt * st.duration) / (dealt * cycle);
+  else if (a.id === 'needles') {
+    out.taken = 1 - duty * NEEDLE_STOPS * ordnance;
+    out.strike = duty * FIGHTERS * WING_GUN.rate * WING_GUN.damage * wing * ESCORT_FINDS;
+  } else if (a.id === 'barrier') out.taken = 1 - duty * FRONT_SHARE * (shots + ordnance);
+  else if (a.id === 'ramprow') {
+    out.strike = (RAM_FINDS * st.damage * kinds[kindOf(a.id)]) / cycle;
+    out.taken = 1 - (RAM_FINDS * st.hold) / (cycle * size);
+  } else if (a.id === 'talons') out.strike = duty * FIGHTERS * st.rate * st.damage * wing * TALON_LANDS;
+  else if (a.id === 'siegelock') {
+    out.gun = 1 + duty * (st.rateMul * st.damageMul - 1);
+    out.taken = 1 + duty * (SIEGE_EXPOSED - 1);
+  }
   return out;
 }
 
@@ -220,7 +256,10 @@ export function armedCost(s, player, territory = null) {
   const returned = player.refract > 0
     ? player.refract * waves.boltPerSlot * damage * (field / soak) * player.shieldShare * LANDS.bolt
     : 0;
-  const ab = abilityEffect(player.ability, player.kind, player.kinds, field / soak);
+  const size = field / soak, perSlot = waves.perSlot * damage;
+  const ab = abilityEffect(player.ability, player.kind, player.kinds, {
+    size, dealt: perSlot * size, shots: waves.boltPerSlot / waves.perSlot, ordnance: waves.ordnancePerSlot / waves.perSlot, damage,
+  });
   const dps = gun * ab.gun + inKind(player.extra.kind, player.extra.dps) + inKind('energy', returned) + inKind(kindOf(player.ability?.id ?? ''), ab.strike);
   const c = cost(s, { ...player, dps }, { waves, boss: bossOf(s, player.kind) });
   return ab.taken === 1 ? c : { ...c, attrition: c.attrition * ab.taken };
@@ -280,10 +319,11 @@ const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / 
  * or `raiders`: `soak` (at hull multiplier 1), `threat` (damage per second before the damage multiplier, on you: a
  * quarry role's share of it, and a hunting creature's, with `rivals` hostile ships beside it, see onYou), `byKind`
  * (that threat by the kind it deals, `none` for untyped), `bolts` (the part of it fired as bolts, which a refractor
- * turns back) and `slots` (its room on the field, its brood's too).
+ * turns back), `ordnance` (the part of it fired as missiles and mines) and `slots` (its room on the field, its brood's
+ * too).
  */
 export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0 } = {}) {
-  let work = 0, threat = 0, bolts = 0;
+  let work = 0, threat = 0, bolts = 0, ordnance = 0;
   const byKind = {};
   for (const [role, n, elite] of shipsOf(g)) {
     const side = sideOf(role, g, raiders);
@@ -293,8 +333,9 @@ export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, r
     byKind[k] = (byKind[k] ?? 0) + dps;
     threat += dps;
     if (BOLT_ROLES.has(role)) bolts += dps;
+    if (ORDNANCE_ROLES.has(role)) ordnance += dps;
   }
-  return { soak: work, threat, byKind, bolts, slots: slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
+  return { soak: work, threat, byKind, bolts, ordnance, slots: slotsOf(g.role, g.count) + (ROLE_STATS[g.role].brood ? BROOD * g.count : 0) };
 }
 
 /**
@@ -324,16 +365,16 @@ function rivalsOf(groups, raiders, wing, field) {
  * `waves`, `elites`, `wave sides` and `rogue raid` forks), held by `territory` (null: the curve's own, every raider
  * a rogue and no raids): `waves`, each `{ soak, slots }` against `kind` (soak at hull multiplier 1), `perSlot`, the
  * average threat of one field slot before the damage multiplier, `perSlotBy`, that by the kind it deals (`none` for
- * untyped), `boltPerSlot`, its bolts', and `wingDps`, a front line's wing's damage per second before its growth
- * (its wingmen at WING_FIRE, their energy bolts in the player's kind by the work each kind has in these waves). A
- * quarry role's threat, and a hunting creature's, is its share on you beside the hostile ships of its wave and the
- * wing (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT).
+ * untyped), `boltPerSlot`, its bolts', `ordnancePerSlot`, its missiles' and mines', and `wingDps`, a front line's
+ * wing's damage per second before its growth (its wingmen at WING_FIRE, their energy bolts in the player's kind by the
+ * work each kind has in these waves). A quarry role's threat, and a hunting creature's, is its share on you beside the
+ * hostile ships of its wave and the wing (see onYou). `shift` plans it without the sector's own mix shift (NO_SHIFT).
  */
 export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null } = {}) {
   const raiders = territory?.sides[0] ?? REFERENCE_RAIDERS, wingmen = territory?.wing ?? 0, wing = wingmen * WING_PRESENCE;
   const field = MAX_ENEMIES + fieldRoom(territory);
   const waves = [], by = {};
-  let threat = 0, bolts = 0, slots = 0, energy = 0;
+  let threat = 0, bolts = 0, ordnance = 0, slots = 0, energy = 0;
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
       const forks = territory ? { territory, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid') } : {};
@@ -347,6 +388,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null } = 
           work += c.soak;
           threat += c.threat;
           bolts += c.bolts;
+          ordnance += c.ordnance;
           for (const [k, v] of Object.entries(c.byKind)) by[k] = (by[k] ?? 0) + v;
           room += c.slots;
         }
@@ -358,7 +400,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null } = 
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
   const soaked = waves.reduce((n, w) => n + w.soak, 0);
   const wingDps = wingmen > 0 ? wingmen * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) : 0;
-  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, wingDps, field, plans: ENVIRONMENTS.length * SEEDS };
+  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, wingDps, field, plans: ENVIRONMENTS.length * SEEDS };
 }
 
 /** The boss's soak in sector `s` at hull multiplier 1: host and parts, averaged over its pool and `looks` looks each. */

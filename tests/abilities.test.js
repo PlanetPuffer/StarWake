@@ -19,11 +19,12 @@ function pilot(side, rank, items = []) {
   return p;
 }
 
-test('each playable side\'s ladder so far: three abilities, two at rank 1 and one at rank 2', () => {
-  assert.deepEqual(abilitiesOf('compact'), ['arcburst', 'phaseblink', 'beamsurge']);
-  assert.deepEqual(abilitiesOf('hegemony'), ['tractorclamp', 'armoursurge', 'mortarstrike']);
-  assert.deepEqual(ABILITY_IDS, [...abilitiesOf('compact'), ...abilitiesOf('hegemony')]);
-  for (const side of SIDE_IDS) assert.deepEqual(abilitiesOf(side).map((id) => ITEMS[id].rank), [1, 1, 2]);
+test('each playable side\'s ladder: six abilities, two at rank 1 and one more at each rank after', () => {
+  assert.deepEqual(abilitiesOf('compact'), ['arcburst', 'phaseblink', 'beamsurge', 'aegisbubble', 'needles', 'barrier']);
+  assert.deepEqual(abilitiesOf('hegemony'), ['tractorclamp', 'armoursurge', 'mortarstrike', 'ramprow', 'talons', 'siegelock']);
+  assert.deepEqual([...ABILITY_IDS].sort(), [...abilitiesOf('compact'), ...abilitiesOf('hegemony')].sort());
+  for (const side of SIDE_IDS) assert.deepEqual(abilitiesOf(side).map((id) => ITEMS[id].rank), [1, 1, 2, 3, 4, 5]);
+  for (const side of SIDE_IDS) assert.deepEqual(abilitiesOf(side).map((id) => PRICES.unlock[id]), [500, 500, 700, 900, 1100, 1300], 'the ladder dearer a rung');
   for (const id of ABILITY_IDS) {
     assert.equal(ITEMS[id].kind, 'ability');
     assert.ok(PRICES.unlock[id] > 0, id);
@@ -77,8 +78,8 @@ test('only the flown side\'s ability is armed, if owned; switching away and back
 
 test('the picker lists the flown side\'s owned abilities only', () => {
   const p = pilot('compact', 5, ABILITY_IDS);
-  assert.deepEqual(ownedIds(p, 'ability'), ['arcburst', 'phaseblink', 'beamsurge']);
-  assert.deepEqual(ownedIds(chooseSide(p, 'hegemony'), 'ability'), ['tractorclamp', 'armoursurge', 'mortarstrike']);
+  assert.deepEqual(ownedIds(p, 'ability'), abilitiesOf('compact'));
+  assert.deepEqual(ownedIds(chooseSide(p, 'hegemony'), 'ability'), abilitiesOf('hegemony'));
   assert.deepEqual(ownedIds({ ...p, side: null }, 'ability'), []);
 });
 
