@@ -20,7 +20,7 @@ const SHIPS = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids);
  * hangs), and each kind of part.
  */
 const HOST_NOUNS = { leviathan: 'head', ringfort: 'hub', ovarch: 'sac', prism: 'crystal' };
-const PART_NOUNS = { turret: 'turrets', hangar: 'bays', vent: 'vents', broadside: 'batteries', coil: 'body', node: 'nodes', ring: 'rings', pylon: 'pylons', capacitor: 'banks', pulser: 'machines', saw: 'saws', buzzblade: 'saw', gear: 'gears', reflector: 'mirrors', aegisring: 'ring' };
+const PART_NOUNS = { turret: 'turrets', hangar: 'bays', vent: 'vents', broadside: 'batteries', coil: 'body', node: 'nodes', ring: 'rings', pylon: 'pylons', capacitor: 'banks', pulser: 'machines', saw: 'saws', buzzblade: 'saw', gear: 'gears', reflector: 'mirrors', aegisring: 'ring', tetherarm: 'arms' };
 /** Whether ship `id` carries parts of its own (a boss, a buzzsaw), so its variants are its combinations. */
 const hosts = (id) => hostsParts(planRole(createRng(0), id));
 

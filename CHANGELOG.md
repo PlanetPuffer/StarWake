@@ -414,6 +414,18 @@ All notable changes to Starwake are recorded here. The format follows
   bounty. It has its Encounters entry under Ships, staged with two wrecks to
   strip; debug key Shift+' spawns one ahead with its escorts and
   two wrecks.
+- **The Tether, the Hegemony's own frigate.** From sector 8 the Hegemony's waves
+  may bring one, now and then, in its space, on a border it shares or in its
+  attack on your front line (never more than one a wave; no other side flies it).
+  It is an armoured spine with two long clamp arms reaching forward. It closes
+  on you, guns firing; a faint amber line and a warning tone show as it aims its
+  tractor, and then the beam takes hold and reels you in before its guns for up
+  to 5 seconds, a TRACTOR LOCK warning under your reticle. Boost for a second to
+  break free, or shoot an arm off (75 points): it lets go at once and never takes
+  hold again. A stun, a phase blink, a cloak or a siege lock also breaks its hold.
+  It reels in your wingmen and its other foes too, and they boost against it.
+  Killing it is worth 375. It has its Encounters entry and show, and debug key
+  Shift+U spawns one. A given seed's Hegemony waves from sector 8 change.
 - **Side abilities: a slot of their own on every ship, on key X.** While you fly
   for a side you can buy its abilities in the Shop (each side's section after its
   gear), one opening at each standing rank (two at rank 1, 500 credits each; then

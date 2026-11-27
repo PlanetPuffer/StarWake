@@ -19,6 +19,7 @@ import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
 import { BORDER_FROM, TERRITORY_MAP, fillTerritory, territoryMap } from '../src/sim/territory.js';
 import { LINE_END } from '../src/sim/campaign.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
 const LAST = 15;
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
@@ -114,6 +115,10 @@ test("the threat table is the sim's own numbers: a cycle's damage over the cycle
     pulsedrone: (ROLE_STATS.pulsedrone.wave.damage / ROLE_STATS.pulsedrone.pulse.every) * LANDS.ring,
     scavenger: ((ROLE_STATS.scavenger.spew.damage * ROLE_STATS.scavenger.spew.count) / SCAVENGER_SPEW) * LANDS.bolt,
     aegis: (ROLE_STATS.aegis.lance.damage / (ROLE_STATS.aegis.lance.aim + mid(ROLE_STATS.aegis.lance.rest))) * LANDS.beam,
+    tether: (() => { // its guns as a gunboat's; held (boosted free in its strain, a hold a cycle) they land as on a ship held still
+      const { fireInterval, tractor: t } = ROLE_STATS.tether, held = t.strain / (t.aim + t.strain + t.rest);
+      return (TUNING_DEFAULTS.enemyBoltDamage / fireInterval) * (LANDS.bolt * (1 - held) + LANDS.contact * held);
+    })(),
     buzzsaw: ((BUZZ_CONTACT.damage * (BUZZ_GRIND / BUZZ_CONTACT.rest)) / ((BUZZ_ORBIT - BUZZ_FLOOR) / BUZZ_CLOSE + BUZZ_TELL + BUZZ_DASH)) * LANDS.contact,
   };
   for (const [role, dps] of Object.entries(want)) assert.ok(Math.abs(THREAT[role] - dps) < 1e-9, `${role}: ${THREAT[role]} against the sim's ${dps}`);

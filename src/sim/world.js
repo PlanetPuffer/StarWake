@@ -2182,7 +2182,7 @@ export function createSim({
       return;
     }
     Object.assign(ship.ai, { mode: 'hold', held: q, hold: ROLE_STATS[ship.role].tractor.hold, strain: 0 });
-    emit({ type: 'tractor', id: ship.id, target: q.id, pos: q.flight.position.clone() });
+    emit({ type: 'tractor', id: ship.id, target: q.id, you: q === player, pos: q.flight.position.clone() });
   }
 
   /**
@@ -2204,7 +2204,7 @@ export function createSim({
         : q.flight.position.distanceTo(e.flight.position) > tractor.reach ? 'far' : slipped ? 'lost' : ai.hold <= 0 ? 'time' : null;
       if (why) {
         Object.assign(ai, { mode: 'move', held: null, hold: 0, strain: 0, timer: tractor.rest });
-        emit({ type: 'tractorBreak', id: e.id, target: q.id, why, pos: q.flight.position.clone() });
+        emit({ type: 'tractorBreak', id: e.id, target: q.id, why, you: q === player, pos: q.flight.position.clone() });
         continue;
       }
       reelIn(q, e, forwardOf(e.flight.quaternion, _fwd), dt, tractor.reel);
@@ -4708,7 +4708,7 @@ export function createSim({
   /** The one-off actions an enemy's controls can ask for (`act`), each given the ship and the step's `dt`. */
   const ACTS = {
     cue: (ship) => emit({ type: 'snipe', id: ship.id, pos: ship.flight.position.clone() }),
-    tractorCue: (ship) => emit({ type: 'tractorCue', id: ship.id, target: ship.ai.mark.id, pos: ship.flight.position.clone() }),
+    tractorCue: (ship) => emit({ type: 'tractorCue', id: ship.id, target: ship.ai.mark.id, you: ship.ai.mark === player, pos: ship.flight.position.clone() }),
     tractor: grabTractor,
     shoalRun: (ship) => emit({ type: 'shoalRun', id: ship.id, pos: ship.flight.position.clone() }),
     snipe: fireSnipe,

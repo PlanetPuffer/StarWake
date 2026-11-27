@@ -445,7 +445,8 @@ export function createActors(sim, root) {
       case 'arcBurst': ordnance.shockwave(ev.pos, ev.radius); effects.sparks(ev.pos, true, 'strong'); break; // your side ability's ring
       case 'blink': effects.warpFlash(ev.from); effects.warpFlash(ev.to); break; // a phase blink leaves and lands
       case 'strikeMark': ordnance.ripple(ev.pos, ev.radius); break; // where a mortar strike will fall
-      case 'clamp': effects.sparks(ev.pos, true); break;
+      case 'clamp': case 'tractor': effects.sparks(ev.pos, true); break; // your clamp, or a Tether's tractor, takes hold
+      case 'tractorBreak': effects.sparks(ev.pos, false); break;
       case 'aegis': ordnance.ripple(ev.pos, ev.radius); break; // an aegis bubble goes up over what it reaches
       case 'barrierStop': effects.sparks(ev.pos, true); break; // a shot stops on your barrier
       case 'ram': effects.sparks(ev.pos, false, 'strong'); effects.debris(ev.pos, 6); break; // your ram prow strikes

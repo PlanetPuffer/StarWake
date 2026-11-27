@@ -838,3 +838,58 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   between energy and kinetic (its starting draw; in the sim each wreck turns it to the wreck's side, see the backlog); its soak with `REAVER_PLATES` = 2 standing (a guess: wrecks are few and short-lived);
   its escorts as darts; three field slots; the `'reaver'` fork passed. Every band holds for both playable sides and
   unaligned in every territory; none was loosened.
+
+### PR 5b: the Tether (§2, side-unique roles)
+
+The Hegemony's own frigate, the second side-unique role. Plan: `docs/superpowers/plans/2026-11-29-sides-tether.md`.
+
+- **Who flies it, and where.** `OWN_SIDE.tether` is the Hegemony; it rides the Aegis's spawn rule unchanged
+  (`OWN_ROLES`, `waveSides`, `roleMix`, `planWaves`): from **sector 8**, a share of **0.015** of a Hegemony wave's mix,
+  `WAVE_CAP` 1, `WAVE_WEIGHT` 2 (my ruling, as the Aegis's, so the two sides' own roles come alike). A Hegemony-held
+  sector, a Hegemony attack on your front line and a border with the Hegemony bring it; nothing else does.
+- **One hold, shared with your tractor clamp.** `abilities.js` `reelIn(held, holder, fwd, dt, reel)` reels a ship
+  toward its hold point before a holder's nose (`CLAMP_GAP` beyond both hulls), about all the way in over `reel`.
+  `holdClamped` now calls it, then carries the clamped ship at your velocity as before; a Tether calls it for what it
+  holds, which keeps its own flight and fights the pull (my ruling: a held ship is not stunned, and flies on). The
+  world's `stepTethers` runs right after `holdClamped`.
+- **Its numbers (my ruling, tuned to the bands).** An armoured frigate of hull **75** and shield **20**, its two guns
+  at its nose firing a bolt every 0.5 s (kinetic: the Hegemony's), max speed 65; 375 points. It was to be 110 and 30;
+  unaligned in Hegemony space that took sector 12's kill time to 2.01× against the 2× band (1.993× without it), so it
+  came down until it held. Its arms (`tetherarm`) are armoured breakable parts of hull 40, no shield, 75 points each.
+  Type colour amber, as the buzzsaw's: a ship that grabs you.
+- **The tractor** (`tractor: { aim 1.2, reach 350, hold 5, reel 1.5, strain 1, rest 8, from 'tetherarm' }`). It is a
+  quarry role: it closes on its quarry with its nose on their lead, slowing inside 120, firing within 400 once on aim.
+  With both arms standing and a ship to take (`tractorMark`: its side quarry, else you; only a ship hostile to its side,
+  and only you, a wingman or another enemy, never a decoy or the freighter) inside its reach, it cues (`tractorCue`)
+  and aims for 1.2 s; it loses the aim if that ship leaves its reach or its sight, its quarry changes or it loses an
+  arm. Then the world takes the hold (`tractor`) or the tractor misses (`tractorMiss`, with why). It rests 8 s after
+  each hold or miss, and waits 2 s before its first.
+- **Breaking free.** A held ship strains while it boosts: **1 s** of boost breaks it free (`'strain'`), as a leech's
+  shake. A held wingman or rival boosts against it, as a ridden ship does. The hold also ends when the Tether dies or is
+  stunned, an arm falls (it then never aims again: it needs both), the held ship dies, is beyond its reach, or (you)
+  cloaks, blinks out of phase, siege-locks or lands, or after 5 s (`tractorBreak`, with why). A stun while it aims
+  loses the aim.
+- **One ship, one hold (my ruling).** A Tether misses a ship your clamp holds or another Tether holds (`'held'`), and
+  your clamp can't take a ship a Tether holds (`'fast'`, as a ship the world holds in place). It takes no enemy a clamp
+  could not (`holdRefusal`: big, fenced, a part, anchored), and not you while a siege lock, a phase blink or a landing
+  holds you.
+- **No draws (my ruling).** Its first wait and its rest are fixed, so it draws nothing of its own; its guns' spread
+  draws from the sim's stream as every enemy's does.
+- **Its look.** `sidekits.js` `tetherFrame`: a broad armoured Hegemony spine (5.6–6.2 long, 1.5 wide) with its flank
+  armour, twin cannons under a squared nose, a bronze shoulder at each front corner with a clamp arm mount reaching
+  forward, stub wings, a terraced tower and twin engines. The arm's design (`claw`, `shipplan.js`): a boom from a
+  bronze collar, a knuckle, and two jaws round a glowing tractor pad.
+- **Encounters.** An entry in Ships after the Aegis (45 encounters), its arms a part ("Clamp arm"), found "Only in
+  Hegemony raids, rarely" from sector 8 in every environment; no kit, so no elite variants. Its show stages it against
+  the stand-in, which flies unaligned there if it flies for the Hegemony; it aims and holds in the show.
+- **The HUD, the lines, the sound.** While it aims or holds it is a danger arrow. While it holds you, `TRACTOR LOCK ·
+  BOOST TO BREAK FREE` shows under the reticle. Its aim draws a faint amber line to what it aims at, brightening as it
+  charges; its hold, a beam (your clamp's amber) from each standing arm to what it holds. Its cue at you sounds the
+  lock tone; its hold on you a hit, its letting go a lighter one.
+- **Debug key Shift+U** spawns a Tether ahead: the Hegemony's whoever the raiders are, so an ally while you fly for
+  the Hegemony (it never aims at you then, but reels in your foes).
+- **The harness.** `THREAT.tether`: its guns as a gunboat's turret (a bolt a `fireInterval`), landing as bolts, but
+  for the share of its tractor's cycle it holds you (the model's pilot boosts free in its 1 s strain: 1 of 10.2 s)
+  landing as on a ship held still (`LANDS.contact`). Its bolts count among the bolts a refractor turns back and a
+  barrier stops. Every band holds for both playable sides over the territory map, unchanged; at sector 12, maxed,
+  the highest kill time is 1.998× (unaligned in Hegemony space; the band 2×) and the thinnest gunned floor 0.916×.

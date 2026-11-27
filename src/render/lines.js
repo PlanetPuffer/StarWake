@@ -1,8 +1,8 @@
 // Glowing lines drawn fresh each frame: a lance's aim line (a sniper's, an Aegis's: red, brightening as it charges,
 // blinking once it locks), a warder's tether (a shield drone's, an Aegis's) to each ship it wards (blue), and a swept
 // beam (a dreadnought's, each of a prism's fan: its red charge line, then a wide red-orange glow round a hot core
-// while it sweeps), your tractor clamp's beam to the ship it holds (amber), and your barrier's wall and aegis bubbles
-// as rings (azure). One instanced open tube, scaled per line.
+// while it sweeps), your tractor clamp's beam to the ship it holds and a Tether's tractor (amber), and your barrier's
+// wall and aegis bubbles as rings (azure). One instanced open tube, scaled per line.
 import * as THREE from 'three';
 import { gunLocal } from '../sim/pivots.js';
 import { RAIL, ROLE_STATS } from '../sim/ai.js';
@@ -117,7 +117,8 @@ export function abilityLines(lines, sim, poseOf) {
  * along its aim to where its beam would stop, a tether from each warder (a shield drone, an Aegis) to every ship it wards, each beam of a
  * swept beam's fan (see beam.js: a dreadnought's, a prism's) from its emitter along its aim to where it stops, a beam
  * tower's aiming line (blinking once it locks) and its beam, an Ironmaw's rail line from its muzzle along its locked
- * aim (blinking) through its lock, and a beam from each standing pylon of a ringfort to its core, flickering.
+ * aim (blinking) through its lock, a Tether's tractor (see tractorLines), and a beam from each standing pylon of a
+ * ringfort to its core, flickering.
  * `poseOf(ship)` is where a ship is drawn.
  */
 export function raiderLines(lines, sim, poseOf, time) {
@@ -161,10 +162,22 @@ export function raiderLines(lines, sim, poseOf, time) {
       _to.copy(e.ai.aim).multiplyScalar(RAIL.reach).add(_from);
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.55 + 0.45 * Math.sin(time * 40)), CHARGE_WIDTH);
     }
+    if (ROLE_STATS[e.role].tractor) tractorLines(lines, e, poseOf);
     if (e.role === 'pylon') lines.add(poseOf(e).position, poseOf(e.mount.host).position, _color.copy(PYLON_BEAM).multiplyScalar(0.75 + 0.25 * Math.sin(time * 7 + e.id)), PYLON_WIDTH);
     const warder = e.wardedBy === null ? null : liveShip(sim, e.wardedBy);
     if (warder) lines.add(poseOf(warder).position, poseOf(e).position, TETHER, TETHER_WIDTH);
   }
+}
+
+/**
+ * A Tether's tractor (see sim/ai.js tether): while it aims, a faint amber line from it to what it aims at, brightening
+ * as it charges; while it holds, a beam (your clamp's amber) from each standing arm to what it holds.
+ */
+function tractorLines(lines, e, poseOf) {
+  const { mode, mark, held, charge } = e.ai;
+  if (mode === 'aim' && mark?.alive) lines.add(poseOf(e).position, poseOf(mark).position, _color.copy(CLAMP).multiplyScalar(0.15 + 0.55 * charge), AIM_WIDTH);
+  if (mode !== 'hold' || !held?.alive) return;
+  for (const arm of e.parts) if (arm.alive) lines.add(poseOf(arm).position, poseOf(held).position, CLAMP, CLAMP_WIDTH);
 }
 
 function liveShip(sim, id) {

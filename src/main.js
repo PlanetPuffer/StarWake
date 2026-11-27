@@ -85,6 +85,7 @@ const DEBUG_KEYS = [
   ['Shift+, / Shift+. / Shift+/', 'Spawn a pulse drone / a scavenger / a buzzsaw ahead'],
   ['Shift+Y', "Spawn an Aegis ahead: the Compact's, whoever the raiders are (an ally while you fly for the Compact)"],
   ["Shift+'", 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip'],
+  ['Shift+U', "Spawn a Tether ahead: the Hegemony's, whoever the raiders are (an ally while you fly for the Hegemony)"],
   ['Shift+9 / Shift+0 / Shift+− / Shift+= / Shift+[ / Shift+] / Shift+\\ / Shift+;', 'Bring in a carrier / a dreadnought / a leviathan / a ringfort / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)'],
   ['Shift+H', "Warp in a Meridian carrier (a capital ship) of your side's ahead, broadside, crawling across your view: fly into one of its bays at anything short of boost to land"],
   ['Shift+Z', "Rebuild this sector as a capital raid in your rival's space: its capital and its fighters, no waves and no boss (the Hegemony has no capital yet, so a Compact pilot meets a Meridian in Hegemony paint, standing in for the Bastion); again for a plain sector"],
@@ -294,6 +295,9 @@ function route(ev) {
       audio.hit(true);
       break;
     case 'leechShed': if (ev.you) audio.hit(false, 0.6); break;
+    case 'tractorCue': if (ev.you) audio.lockTone(); break; // a Tether aims its tractor at you
+    case 'tractor': if (ev.you) audio.hit(true); break; // and takes hold (the HUD's warning says how to break it)
+    case 'tractorBreak': if (ev.you) audio.hit(false, 0.6); break;
     case 'shockRing': audio.explosion(0.25, falloff(ev.pos) * 0.6); break;
     case 'mimicWake': audio.explosion(0.4, falloff(ev.pos)); break;
     case 'leviathanCharge':
@@ -728,7 +732,7 @@ function spawnAhead(role) {
 // With Shift; plain 1–3 pick a secondary.
 const SPAWN_KEYS = {
   Digit1: 'dart', Digit2: 'strafer', Digit3: 'rammer', Digit4: 'sniper', Digit5: 'minelayer', Digit6: 'frigate', Digit7: 'shielder', Digit8: 'gunboat',
-  Comma: 'pulsedrone', Period: 'scavenger', Slash: 'buzzsaw', KeyY: 'aegis',
+  Comma: 'pulsedrone', Period: 'scavenger', Slash: 'buzzsaw', KeyY: 'aegis', KeyU: 'tether',
 };
 
 /** Debug (Shift+'): a Reaver and its escorts ahead, a Compact and a Hegemony wreck either side of it to strip. */

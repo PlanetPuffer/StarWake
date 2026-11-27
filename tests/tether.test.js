@@ -10,7 +10,7 @@ import { ENVIRONMENTS } from '../src/gen/scene.js';
 import { OWN_ROLES, WAVE_WEIGHT, planWaves, roleMix } from '../src/sim/run.js';
 import { OWN_SIDE, ownSide } from '../src/sim/sides.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
-import { POINTS, createSim } from '../src/sim/world.js';
+import { EVENT_TYPES, POINTS, createSim } from '../src/sim/world.js';
 import { QUARRY_ROLES, ROLE_STATS } from '../src/sim/ai.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { ROLE_RADIUS } from '../src/gen/shipplan.js';
@@ -20,6 +20,15 @@ import { pickSidePalette } from '../src/gen/sidepaints.js';
 import { leanRole } from '../src/sim/sides.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { DT, arena, controls, dartAhead, landed, placeAhead, run } from './simkit.js';
+import { BASE_SHIP } from '../src/sim/progress.js';
+import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
+import { encounterFacts } from '../src/sim/encounterfacts.js';
+import { encounterVariants } from '../src/sim/encountervariants.js';
+import { stageShow } from '../src/sim/show.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { hostile } from '../src/sim/sides.js';
+import { dangerous, tractorWarning } from '../src/ui/hud.js';
+import { raiderLines } from '../src/render/lines.js';
 
 const share = (mix, role) => mix.find(([r]) => r === role)?.[1] ?? 0;
 const total = (mix) => mix.reduce((n, [, p]) => n + p, 0);
@@ -114,7 +123,7 @@ test("the hold reels a ship toward its point before the holder's nose, CLAMP_GAP
 
 test("the Tether's numbers: an armoured frigate that takes a quarry, kinetic guns, its tractor; its clamp arms breakable parts", () => {
   const t = ROLE_STATS.tether, arm = ROLE_STATS.tetherarm;
-  assert.deepEqual([t.class, t.hull, t.shield, t.fireInterval], ['armoured', 110, 30, 0.5]);
+  assert.deepEqual([t.class, t.hull, t.shield, t.fireInterval], ['armoured', 75, 20, 0.5]);
   assert.deepEqual({ ...t.tractor }, { aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
   assert.ok(Object.isFrozen(t.tractor));
   assert.ok(QUARRY_ROLES.includes('tether'), 'it goes for its quarry: you, a wingman, a rival');
@@ -211,6 +220,8 @@ test('it cues its tractor at you within its reach, aims it, then holds you, reel
   assert.equal(cue.length, 1, 'cued once');
   assert.equal(grab.length, 1, 'then took you');
   assert.deepEqual([cue[0].id, grab[0].id, grab[0].target], [t.id, t.id, sim.player.id]);
+  assert.ok(cue[0].you && grab[0].you, 'each says it is you');
+  for (const type of ['tractorCue', 'tractor', 'tractorMiss', 'tractorBreak']) assert.ok(EVENT_TYPES.includes(type), type);
   assert.deepEqual([t.ai.mode, t.ai.held], ['hold', sim.player]);
   const gap = () => sim.player.flight.position.distanceTo(t.flight.position);
   const grabbed = gap();
@@ -339,4 +350,76 @@ test('it reels in a wingman it takes as quarry; the wingman boosts against it an
   }
   assert.ok(boosted, 'it boosted against the pull');
   assert.equal(why, 'strain');
+});
+
+// ---- The Encounters tab, its show, the HUD and the lines ----
+
+test("its Encounters entry: a Ship met in the Hegemony's raids from sector 8, its arms its parts", () => {
+  const f = encounterFacts('tether');
+  assert.equal(f.section, 'Ships');
+  assert.equal(f.name, 'Tether');
+  assert.match(f.description, /reels/);
+  assert.match(f.tip, /boost/i);
+  assert.equal(f.found.from, OWN_ROLES.tether.from);
+  assert.deepEqual(f.found.places, ['Only in Hegemony raids, rarely', 'Every environment']);
+  assert.deepEqual(f.parts.map((p) => [p.role, p.name]), [['tetherarm', 'Clamp arm']]);
+  assert.equal(f.points, 375);
+  assert.equal(f.elite, null, 'no kit: never an elite');
+  const variants = encounterVariants('tether', { tether: 3 });
+  assert.ok(variants.length >= 1 && variants.every((v) => !v.elite && / arms$/.test(v.label)), variants.map((v) => v.label).join(', '));
+});
+
+test('its show stages it hostile to the stand-in whatever side it flies, and it reels the stand-in in', () => {
+  for (const side of [null, 'compact', 'hegemony']) {
+    const ship = { ...BASE_SHIP, side };
+    const show = stageShow({ id: 'tether', variant: encounterVariants('tether', {})[0], ship, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+    const t = show.staged.ships.find((e) => e.role === 'tether');
+    assert.ok(hostile(t.side, show.sim.player.side), `${side}: it fights the stand-in`);
+    let cued = false;
+    for (let i = 0; i < Math.round(12 / DT) && !cued; i++) {
+      show.step(DT);
+      cued = show.sim.drainEvents().some((e) => e.type === 'tractorCue');
+    }
+    assert.ok(cued, `${side}: it aims its tractor in the show`);
+  }
+});
+
+test('the HUD warns while it aims, and tells you how to break its hold while it holds you', () => {
+  const sim = field(), t = behind(sim, 150);
+  assert.equal(dangerous(t), false);
+  assert.equal(tractorWarning(sim), '');
+  untilHeld(sim, t, TRACTOR.aim / 2);
+  assert.equal(t.ai.mode, 'aim');
+  assert.equal(dangerous(t), true, 'aiming');
+  untilHeld(sim, t);
+  assert.equal(dangerous(t), true, 'holding');
+  assert.equal(tractorWarning(sim), 'TRACTOR LOCK · BOOST TO BREAK FREE');
+  t.ai.held = null;
+  assert.equal(tractorWarning(sim), '');
+});
+
+test('its tractor draws: a faint line to what it aims at, brightening; while it holds, a beam from each standing arm', () => {
+  const sim = field(), t = behind(sim, 150);
+  const lines = () => {
+    const drawn = [];
+    raiderLines({ add: (from, to, color, width) => drawn.push({ from: from.clone(), to: to.clone(), color: color.clone(), width }) }, sim, (s) => s.flight, 0);
+    return drawn;
+  };
+  assert.equal(lines().length, 0);
+  untilHeld(sim, t, TRACTOR.aim / 4);
+  const early = lines();
+  assert.equal(early.length, 1, 'its aim');
+  assert.ok(early[0].to.distanceTo(sim.player.flight.position) < 1e-6, 'to you');
+  untilHeld(sim, t, TRACTOR.aim / 2);
+  assert.ok(lines()[0].color.r > early[0].color.r, 'brighter as it charges');
+  untilHeld(sim, t);
+  const beams = lines();
+  assert.equal(beams.length, 2, 'one from each arm');
+  for (const [k, b] of beams.entries()) {
+    assert.ok(b.from.distanceTo(t.parts[k].flight.position) < 1e-6, 'from its arm');
+    assert.ok(b.to.distanceTo(sim.player.flight.position) < 1e-6, 'to you');
+  }
+  t.parts[0].alive = false;
+  t.ai.held = sim.player; // as the world would have let go, but drawn here alone
+  assert.equal(lines().length, 1, 'none from a fallen arm');
 });
