@@ -221,7 +221,7 @@ const LOOKS = {
   },
 };
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
-const MAX_LINES = 16;  // aim lines and tethers: more than eight enemies can draw
+const MAX_LINES = 80;  // aim lines and tethers (more than eight enemies can draw), and your ability's rings: a barrier's, or a bubble on you and four wingmen
 
 const _local = new THREE.Vector3();
 const _ahead = new THREE.Vector3();
@@ -417,6 +417,11 @@ export function createActors(sim, root) {
       case 'blink': effects.warpFlash(ev.from); effects.warpFlash(ev.to); break; // a phase blink leaves and lands
       case 'strikeMark': ordnance.ripple(ev.pos, ev.radius); break; // where a mortar strike will fall
       case 'clamp': effects.sparks(ev.pos, true); break;
+      case 'aegis': ordnance.ripple(ev.pos, ev.radius); break; // an aegis bubble goes up over what it reaches
+      case 'barrierStop': effects.sparks(ev.pos, true); break; // a shot stops on your barrier
+      case 'ram': effects.sparks(ev.pos, false, 'strong'); effects.debris(ev.pos, 6); break; // your ram prow strikes
+      case 'screenShot': ordnance.beam(ev.from, ev.to, 'wing'); break; // a Needle shoots one down, in the ally colour
+      case 'siegeLock': ordnance.shockwave(ev.pos, 20); break; // locked down
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': { // an elite's EMP: its ring is drawn from the elite's wind (see eliteLook)
         const entry = ships.get(ev.id);

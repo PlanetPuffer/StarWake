@@ -1,7 +1,8 @@
 // Glowing lines drawn fresh each frame: a sniper's aim line (red, brightening as it charges, blinking once it
 // locks), a shield drone's tether to each ship it wards (blue), and a swept beam (a dreadnought's, each of a prism's fan:
-// its red charge line, then a wide red-orange glow round a hot core while it sweeps), and your tractor clamp's beam to
-// the ship it holds (amber). One instanced open tube, scaled per line.
+// its red charge line, then a wide red-orange glow round a hot core while it sweeps), your tractor clamp's beam to
+// the ship it holds (amber), and your barrier's wall and aegis bubbles as rings (azure). One instanced open tube,
+// scaled per line.
 import * as THREE from 'three';
 import { gunLocal } from '../sim/pivots.js';
 import { RAIL } from '../sim/ai.js';
@@ -15,6 +16,12 @@ const AIM_WIDTH = 0.12;
 const TETHER_WIDTH = 0.07;
 const CLAMP = new THREE.Color(1.6, 0.9, 0.25);
 const CLAMP_WIDTH = 0.18;
+const BARRIER = new THREE.Color(0.35, 0.85, 1.7);
+const BARRIER_WIDTH = 0.3;
+const AEGIS = new THREE.Color(0.3, 0.7, 1.5);
+const AEGIS_WIDTH = 0.12;
+const AEGIS_RADII = 2.2; // an aegis bubble's ring is drawn this many of its ship's radii out
+const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); // a ring in x–y turned into x–z: flat in the wings
 const PYLON_BEAM = new THREE.Color(0.3, 1.4, 0.7);
 const PYLON_WIDTH = 0.5;
 const CHARGE_WIDTH = 0.25;
@@ -67,11 +74,42 @@ const _from = new THREE.Vector3();
 const _to = new THREE.Vector3();
 const _color = new THREE.Color();
 
-/** Your side ability's lines for this frame into `lines` (see raiderLines): a tractor clamp's beam to the ship it holds. */
+/** The sides of the ring a barrier's wall and an aegis bubble are each drawn as. */
+export const ABILITY_RING = 10;
+const _u = new THREE.Vector3();
+const _w = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+
+/** A ring of ABILITY_RING lines about `centre`, `radius` out, in the plane of `quaternion`'s local `x` and `y` axes. */
+function ring(lines, centre, quaternion, radius, color, width) {
+  for (let k = 0; k < ABILITY_RING; k++) {
+    const a = (k / ABILITY_RING) * 2 * Math.PI, b = ((k + 1) / ABILITY_RING) * 2 * Math.PI;
+    _from.set(Math.cos(a) * radius, Math.sin(a) * radius, 0).applyQuaternion(quaternion).add(centre);
+    _to.set(Math.cos(b) * radius, Math.sin(b) * radius, 0).applyQuaternion(quaternion).add(centre);
+    lines.add(_from, _to, color, width);
+  }
+}
+
+/**
+ * Your side ability's lines for this frame into `lines` (see raiderLines): a tractor clamp's beam to the ship it holds
+ * (amber), a running barrier's wall as a ring its `ahead` before the nose, facing ahead, and an aegis bubble as a ring
+ * round each ship it still covers, flat in that ship's wings (azure).
+ */
 export function abilityLines(lines, sim, poseOf) {
-  const a = sim.player.ability, held = a?.active > 0 ? a.held : null;
-  if (!held?.alive || !sim.player.alive) return;
-  lines.add(poseOf(sim.player).position, poseOf(held).position, CLAMP, CLAMP_WIDTH);
+  const p = sim.player, a = p.ability;
+  if (!p.alive || !(a?.active > 0)) return;
+  if (a.held?.alive) lines.add(poseOf(p).position, poseOf(a.held).position, CLAMP, CLAMP_WIDTH);
+  if (a.id === 'barrier') {
+    const pose = poseOf(p);
+    _u.set(0, 0, -1).applyQuaternion(pose.quaternion); // the nose (see sim/flight.js forwardOf)
+    _w.copy(pose.position).addScaledVector(_u, a.stats.ahead);
+    ring(lines, _w, pose.quaternion, a.stats.width, BARRIER, BARRIER_WIDTH);
+  }
+  for (const s of a.warded ?? []) {
+    if (!s.alive || !(s.aegis > 0)) continue;
+    const pose = poseOf(s);
+    ring(lines, pose.position, _q.copy(pose.quaternion).multiply(FLAT), s.radius * AEGIS_RADII, AEGIS, AEGIS_WIDTH);
+  }
 }
 
 /**

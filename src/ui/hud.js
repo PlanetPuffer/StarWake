@@ -276,8 +276,11 @@ export function consumableText(ev) {
   return `${name} · ${Math.round(ev.amount)} S`;
 }
 
-/** What a refused side ability (`abilityRefused`'s reason: see abilities.js clampRefusal) says. */
-const ABILITY_REFUSALS = { none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH', fast: 'HELD FAST · NO CLAMP' };
+/** What a refused side ability (`abilityRefused`'s reason: see abilities.js clampRefusal and world.js abilityRefusal) says. */
+const ABILITY_REFUSALS = {
+  none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH', fast: 'HELD FAST · NO CLAMP',
+  wing: 'WING FULL · NO ROOM', phase: 'NO FIGHTERS NOW',
+};
 
 /** The message a side ability's start (its name) or refusal (why not) shows. */
 export const abilityText = (ev) => (ev.type === 'abilityRefused' ? ABILITY_REFUSALS[ev.reason] : ITEMS[ev.id].name.toUpperCase());
