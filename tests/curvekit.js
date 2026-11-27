@@ -118,11 +118,16 @@ export const THREAT = Object.freeze({
 });
 
 /**
- * The plates the model takes a Reaver to have standing (see its `plating`): it bolts one on a wreck stripped, and a
- * fight's wrecks are few and short-lived (a big ship's, about 20 s), so about two, its hull taking `cover` less each.
- * A plate's own hull is not counted: it goes down with the Reaver, and nothing makes you shoot it first.
+ * The plates the model takes a Reaver to have standing (see its `plating`), by the sector's environment: it bolts one
+ * on a wreck or derelict stripped. A fight's wrecks are few and short-lived (a big ship's, about 20 s), so about two;
+ * a wreck field holds 3–6 derelict hulks (see scene.js) and it arrives beside one, out of its reach of you (see the
+ * world's arriveBeside), 3 s a hulk and flying between them at 65, so about three by the time you close (a guess
+ * under its cap of four). Its hull takes `cover` less each. A plate's own hull is not counted: it goes down with the
+ * Reaver, and nothing makes you shoot it first.
  */
-export const REAVER_PLATES = 2;
+export const REAVER_PLATES = Object.freeze({ fight: 2, derelicts: 3 });
+/** The plates a Reaver has standing in environment `env` (null: the fight's alone), see REAVER_PLATES. */
+export const platesIn = (env) => (env === 'wrecks' ? REAVER_PLATES.derelicts : REAVER_PLATES.fight);
 /**
  * The roles whose fire's kind is not their side's, as shares of their threat by kind: a Reaver's stolen turret
  * starts on energy or kinetic evenly (see the world's addEnemy), and turns to the kind of each wreck it strips.
@@ -319,11 +324,11 @@ export const GUNNED = pilot(5, 5); // and its gun tracks maxed too
 
 /**
  * How much of the player's damage (of `kind`) a `role` at hull multiplier `tough` soaks: its shield, then its class,
- * as `side` builds it (see sides.js leanRole; null: as its stats say, a boss's).
+ * as `side` builds it (see sides.js leanRole; null: as its stats say, a boss's), in environment `env` (see platesIn).
  */
-const soak = (role, tough, kind, side = null) => {
+const soak = (role, tough, kind, side = null, env = null) => {
   const { hull, shield, class: cls } = side ? leanRole(side, ROLE_STATS[role]) : ROLE_STATS[role];
-  const plated = 1 - (ROLE_STATS[role].plating?.cover ?? 0) * REAVER_PLATES; // a Reaver's plates (see REAVER_PLATES)
+  const plated = 1 - (ROLE_STATS[role].plating?.cover ?? 0) * platesIn(env); // a Reaver's plates (see REAVER_PLATES)
   return (tough * (shield / multiplier(kind, 'shield') + hull / multiplier(kind, cls))) / plated;
 };
 
@@ -368,14 +373,14 @@ const slotsOf = (role, count) => (role === 'needlefin' ? Math.ceil(SHOAL_SIZE / 
  * quarry role's share of it, and a hunting creature's, with `rivals` hostile ships beside it, see onYou), `byKind`
  * (that threat by the kind it deals, `none` for untyped), `bolts` (the part of it fired as bolts, which a refractor
  * turns back), `ordnance` (the part of it fired as missiles and mines) and `slots` (its room on the field, its brood's
- * too).
+ * too), in environment `env` (a Reaver's plates, see platesIn).
  */
-export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0 } = {}) {
+export function groupCost(g, kind = STOCK.kind, { raiders = REFERENCE_RAIDERS, rivals = 0, env = null } = {}) {
   let work = 0, threat = 0, bolts = 0, ordnance = 0;
   const byKind = {};
   for (const [role, n, elite] of shipsOf(g)) {
     const side = sideOf(role, g, raiders);
-    work += n * soak(role, elite ? ELITE_HULL : 1, kind, side);
+    work += n * soak(role, elite ? ELITE_HULL : 1, kind, side, env);
     const dps = n * THREAT[role] * (elite ? ELITE_THREAT : 1) * onYou(role, rivals);
     for (const [k, share] of threatKinds(role, side)) byKind[k] = (byKind[k] ?? 0) + dps * share;
     threat += dps;
@@ -431,8 +436,8 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, territory = null, lif
         const rivalsFor = rivalsOf(groups, raiders, wing, field);
         let work = 0, room = 0;
         for (const g of groups) {
-          const c = groupCost(g, kind, { raiders, rivals: rivalsFor(sideOf(g.role, g, raiders)) });
-          if (wing > 0) energy += groupCost(g, 'energy', { raiders }).soak;
+          const c = groupCost(g, kind, { raiders, rivals: rivalsFor(sideOf(g.role, g, raiders)), env });
+          if (wing > 0) energy += groupCost(g, 'energy', { raiders, env }).soak;
           work += c.soak;
           threat += c.threat;
           bolts += c.bolts;
@@ -589,7 +594,7 @@ export function sectorCredits(s, player, territory = null) {
             pay += n * (POINTS[role] ?? 0) * (elite ? ELITE_POINTS : 1);
             ships += n;
           }
-          work += groupCost(g, player.kind, { raiders: territory?.sides[0] ?? REFERENCE_RAIDERS }).soak;
+          work += groupCost(g, player.kind, { raiders: territory?.sides[0] ?? REFERENCE_RAIDERS, env }).soak;
         }
         const kills = Math.max(1, Math.round(mine * ships)), gap = (work * hull) / ships / player.dps;
         const combo = gap < COMBO_WINDOW ? Array.from({ length: kills }, (_, k) => Math.min(COMBO_MAX, k + 1)).reduce((a, b) => a + b, 0) / kills : 1;

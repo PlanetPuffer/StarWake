@@ -38,7 +38,7 @@ import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
-import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, VEIL_EXPOSE, sideQuarry, visible, interrupt } from './ai.js';
+import { ACID_LOB, ACID_STREAM, CORE_FLAK, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -106,6 +106,8 @@ export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a territory adds (see territory.js). */
 export const MAX_FIELD = MAX_ENEMIES + MAX_FIELD_ROOM;
 const ESCORT_SPAWN = 30; // a Reaver's escorts spawn this far off its flanks (see spawnEscorts)
+const ARRIVE_GAP = 40;   // a raid's Reaver arrives this far off what it has come to strip (see arriveBeside)…
+export const ARRIVE_NEAR = ESCORT_REACH + 50; // …at least this far from you: out of its group's reach, so it sets to work first
 /** Rock hit points per radius^1.5: the smallest rock breaks in one pulse shot, the largest in about fifty. */
 export const ROCK_TOUGHNESS = 1.6;
 /** A sector: seconds of quiet on arrival, and between waves. */
@@ -603,8 +605,16 @@ export function createSim({
   const capitalLookRng = createRng(seed).fork('capital looks'); // a capital's parts' designs, so they shift no other draw
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
-  // A hulk's spheres are unbreakable rocks: they never lose hp, so everything that meets a rock meets them the same way.
-  const hulks = terrain || bare ? [] : hulkSpheres(plan.wrecks).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
+  // The field's derelict hulks (see gen/hulks.js), one record each: its plan's `seed`, its `spheres`, and what a Reaver
+  // strips (see stepStrips): `stripped`, `left` and `side`, the side whose capital it was, drawn evenly between the
+  // playable two from its own seed (its stolen turret's kind once stripped). A hulk's spheres are unbreakable rocks:
+  // they never lose hp, so everything that meets a rock meets them the same way, stripped or not (scenery).
+  const derelictHulks = terrain || bare ? [] : plan.wrecks.map((w) => ({
+    seed: w.seed,
+    spheres: hulkSpheres([w]).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true })),
+    side: createRng(w.seed).fork('side').chance(0.5) ? 'compact' : 'hegemony', alive: true, stripped: false, left: 1,
+  }));
+  const hulks = derelictHulks.flatMap((d) => d.spheres);
   // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps), and so are the landmark's and the ruins'.
   const propSpheres = [...(landmark?.spheres ?? []), ...(ruins?.pieces.flatMap((p) => p.spheres) ?? [])]
     .map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
@@ -736,6 +746,7 @@ export function createSim({
     waves,        // the sector's waves as planned (see planWaves); read only
     asteroids, hulks, obstacleGrid, bodies, startPoint, zero: new Vector3(),
     wreckHulks, // a big wreck's hulks while they last (see breakUp); read only
+    derelictHulks, // the field's derelict hulks, one record each, their spheres `hulks` (see above); read only
     lastSeen: startPoint.clone(), // where the enemies last saw the player (they fly here while the player is unseen)
     kitGap: 0,                // seconds until an elite may fire its next kit secondary (KIT_GAP)
     lockingPlayer: [],        // the enemies whose kit seeker or swarm is locking or painting the player now
@@ -953,7 +964,8 @@ export function createSim({
      * lead's heading, which the wingmen share; `look` the group's design and livery, else one drawn from the sim's
      * stream; `fenced` fences it off from the other sides (see makeShip); `side` the side it flies for (see addEnemy),
      * `rings` its lead's bounty rings and `mates` its mates' (a rogue's, see addEnemy). A Reaver comes with its
-     * escorts, whatever the limit (see spawnEscorts). Returns what spawned.
+     * escorts, whatever the limit (see spawnEscorts), and with no `position` arrives beside something to strip (see
+     * arriveBeside). Returns what spawned.
      */
     spawnGroup(role, position, limit = Infinity, quaternion, look, { fenced = false, side, rings, mates = rings } = {}) {
       if (limit < 1) return [];
@@ -964,7 +976,10 @@ export function createSim({
       const lead = sim.spawnEnemy(role, at, quaternion, look, { fenced, side, rings });
       if (!lead) return [];
       const group = [lead];
-      if (role === 'reaver') return [...group, ...spawnEscorts(lead, fenced)];
+      if (role === 'reaver') {
+        if (!position) arriveBeside(lead);
+        return [...group, ...spawnEscorts(lead, fenced)];
+      }
       if (role !== 'dart') return group;
       for (let i = 0; i < DART_PACK - 1 && group.length < limit; i++) {
         const wing = lead.flight.position.clone().add(_v.set(i === 0 ? 12 : -12, rng.range(-4, 4), 10).applyQuaternion(lead.flight.quaternion));
@@ -2847,6 +2862,28 @@ export function createSim({
 
   /** The room under fieldMax a group of `count` `role` takes: a needlefin group is a whole shoal, a Reaver its escorts too. */
   const roomFor = (role, count) => (role === 'needlefin' ? SHOAL_SIZE / FINS_PER_SLOT : role === 'reaver' ? count * (1 + REAVER_ESCORTS) : count);
+
+  /**
+   * A Reaver spawned where any raider would (see spawnEnemy) moves beside the nearest thing it can strip (see ai.js
+   * strippable: a wreck hulk, or one of a derelict hulk's spheres): to ARRIVE_GAP off that sphere's surface on
+   * your side of it, facing it, a point from ARRIVE_NEAR (out of its group's reach of you) to its strip's range of you
+   * (of the start, with you down) and clear (see isClearSpawn); on it, as the wreck it strips. With none, it stays
+   * where it spawned. Draws nothing.
+   */
+  function arriveBeside(reaver) {
+    const from = player.alive ? player.flight.position : startPoint, { range } = ROLE_STATS[reaver.role].strip;
+    const spots = [...wreckHulks, ...derelictHulks].filter(strippable).flatMap((w) => (w.spheres ?? [w]).map((at) => {
+      const p = at.pos.clone().addScaledVector(_v.copy(from).sub(at.pos).normalize(), at.radius + ARRIVE_GAP);
+      return { w, at, p, d: p.distanceTo(from) };
+    })).filter((s) => s.d >= ARRIVE_NEAR && s.d <= range).sort((a, b) => a.d - b.d);
+    for (const { w, at, p } of spots) {
+      if (!isClearSpawn(p)) continue;
+      reaver.flight.position.copy(p);
+      lookRotation(p, at.pos, reaver.flight.quaternion);
+      reaver.ai.wreck = w;
+      return;
+    }
+  }
 
   /**
    * A Reaver's escorts (REAVER_ESCORTS plain rogue darts of one look, drawn from its own): one on each of its flanks,
@@ -5298,25 +5335,31 @@ export function createSim({
 
   /**
    * Each ship that strips wrecks (a Reaver, see its role's `strip`) takes apart the wreck its AI is on (see ai.js
-   * wreckOf) while within its `reach` of it, past both their hulls, and neither stunned nor still jumping in: what is
-   * `left` of the wreck falls from whole to the strip's `left` over its `time`, its sphere with it (see hulkRadius).
-   * Then the wreck is `stripped`, used up (no Reaver takes it again; the creature expansion's waking reads it), its husk
-   * drifting on to its end, and the ship bolts a plate (a part of its plating's role) into its first slot clear (see
-   * the plan's `slots`); a wreck of a playable side's turns its stolen turret to that side's kind (a rogue's leaves it
-   * as it was). Emits `stripped { id, pos, radius, kind, plates }`.
+   * wreckOf) while within its `reach` of it (of its spot, see stripSpot), past both their hulls, and neither stunned
+   * nor still jumping in: what is `left` of the wreck falls from whole to the strip's `left` over its `time`, a wreck
+   * hulk's sphere with it (see hulkRadius; a derelict's spheres stand whole, scenery, and the view draws it bare once
+   * stripped). Then the wreck is `stripped`, used up (no Reaver takes it again; the creature expansion's waking reads
+   * it), a wreck hulk's husk drifting on to its end, and the ship bolts a plate (a part of its plating's role) into its
+   * first slot clear (see the plan's `slots`); a wreck of a playable side's (a derelict's drawn side among them) turns
+   * its stolen turret to that side's kind (a rogue's leaves it as it was). Emits `stripped { id, pos, radius, kind, plates }`
+   * (a wreck hulk's centre and sphere; a derelict's skin facing the ship, at the ship's size).
    */
   function stepStrips(dt) {
     for (const e of sim.enemies) {
       const strip = ROLE_STATS[e.role].strip, w = e.ai?.wreck;
       if (!strip || !e.alive || !w?.alive || w.stripped || e.stun > 0 || arriving(e)) continue;
-      if (e.flight.position.distanceTo(w.pos) > w.radius + e.radius + strip.reach) continue;
+      const at = stripSpot(w, e.flight.position);
+      if (e.flight.position.distanceTo(at.pos) > at.radius + e.radius + strip.reach) continue;
       w.left = Math.max(strip.left, w.left - ((1 - strip.left) * dt) / strip.time);
       if (w.left > strip.left) continue;
       w.stripped = true;
       e.ai.wreck = null;
       if (SIDE_IDS.includes(w.side)) e.stolen = fireKind(w.side, e.role);
       plate(e);
-      emit({ type: 'stripped', id: e.id, pos: w.pos.clone(), radius: w.radius, kind: e.stolen, plates: standingPlates(e) });
+      const torn = w.spheres // a derelict's burst where it tore a plate off its skin, the Reaver's size; a wreck's its own
+        ? { pos: at.pos.clone().addScaledVector(_v.copy(e.flight.position).sub(at.pos).normalize(), at.radius), radius: e.radius }
+        : { pos: at.pos.clone(), radius: at.radius };
+      emit({ type: 'stripped', id: e.id, ...torn, kind: e.stolen, plates: standingPlates(e) });
     }
   }
 

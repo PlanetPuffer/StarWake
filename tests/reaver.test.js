@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createHulk, wreckClass } from '../src/sim/wreck.js';
-import { QUARRY_ROLES, REAVER_RANGE, REAVER_SIDE, ROLE_STATS } from '../src/sim/ai.js';
-import { OWN_SIDE, ROGUE_BOUNTY, ROGUE_RINGS, ownSide } from '../src/sim/sides.js';
+import { ESCORT_REACH, QUARRY_ROLES, QUARRY_YOU, REAVER_RANGE, REAVER_SIDE, ROLE_STATS } from '../src/sim/ai.js';
+import { OWN_SIDE, ROGUE_BOUNTY, ROGUE_RINGS, fireKind, ownSide } from '../src/sim/sides.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { SIDE_ROLES, planRole, planSideShip } from '../src/gen/sidekits.js';
 import { createRng } from '../src/core/rng.js';
@@ -15,7 +15,7 @@ import { TYPE_COLORS, typeColor } from '../src/gen/palettes.js';
 import { bountyFor } from '../src/sim/twists.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { OPEN_RAID_ODDS, RAID_ODDS, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, createRun, planWaves, sectorOptions } from '../src/sim/run.js';
-import { EVENT_TYPES, POINTS, createSim } from '../src/sim/world.js';
+import { ARRIVE_NEAR, EVENT_TYPES, POINTS, createSim } from '../src/sim/world.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 const STATS = ROLE_STATS.reaver;
@@ -227,6 +227,115 @@ test("it leaves alone the Bloom's wrecks (flesh), stripped ones and ones out of 
   assert.equal(r.ai.wreck, null, 'no wreck to strip');
 });
 
+/** A quiet wreck field (seed `seed`): its rocks moved far off, its derelict hulks left standing; the player at the origin. */
+function hulkField(seed = 3) {
+  const sim = createSim({ seed, environment: 'wrecks', raiders: 'rogue' });
+  sim.invincible = true;
+  for (const a of sim.asteroids) a.pos.multiplyScalar(50);
+  sim.obstacleGrid.clear();
+  for (const h of sim.hulks) sim.obstacleGrid.insert(h, h.pos, h.radius);
+  sim.player.flight.position.set(0, 0, 0);
+  return sim;
+}
+/** The nearest of derelict `d`'s spheres to `p`, and how far `p` is off its surface. */
+function offHulk(d, p) {
+  const s = d.spheres.reduce((a, b) => (a.pos.distanceTo(p) <= b.pos.distanceTo(p) ? a : b));
+  return { sphere: s, gap: s.pos.distanceTo(p) - s.radius };
+}
+/** A spot `out` off derelict `d`'s first sphere, away from the field's middle. */
+const besideHulk = (d, out = 80) => {
+  const s = d.spheres[0];
+  return s.pos.clone().add(s.pos.clone().normalize().multiplyScalar(s.radius + out));
+};
+
+test("the field's derelict hulks are records: each its seed, its spheres (the sim's scenery), a side from its seed, whole", () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const sim = hulkField(seed), plan = sim.plan.wrecks;
+    assert.ok(plan.length > 0);
+    assert.equal(sim.derelictHulks.length, plan.length, 'one record a hulk');
+    const spheres = sim.derelictHulks.flatMap((d) => d.spheres);
+    assert.equal(spheres.length, sim.hulks.length);
+    spheres.forEach((s, i) => assert.ok(s === sim.hulks[i], 'its spheres are the very scenery the sim collides with'));
+    sim.derelictHulks.forEach((d, i) => {
+      assert.equal(d.seed, plan[i].seed);
+      assert.equal(d.side, createRng(d.seed).fork('side').chance(0.5) ? 'compact' : 'hegemony', 'its side drawn from its own seed');
+      assert.deepEqual([d.alive, d.stripped, d.left], [true, false, 1]);
+    });
+  }
+  const sides = new Set();
+  for (let seed = 0; seed < 12; seed++) for (const d of hulkField(seed).derelictHulks) sides.add(d.side);
+  assert.deepEqual([...sides].sort(), ['compact', 'hegemony']);
+  assert.deepEqual(quiet().derelictHulks, [], 'a belt has none');
+});
+
+test('it strips a derelict hulk into a plate, its turret the hulk\'s side\'s; the hulk shows it and still stands as scenery', () => {
+  const sim = hulkField(3);
+  const d = sim.derelictHulks[0], radii = d.spheres.map((s) => s.radius);
+  const r = reaverAt(sim, besideHulk(d, 120));
+  const events = steps(sim, 12);
+  assert.equal(d.stripped, true, 'stripped');
+  assert.equal(d.left, STATS.strip.left, 'used up to its strip\'s share');
+  assert.equal(platesOf(r).length, 1, 'one plate');
+  assert.equal(r.stolen, fireKind(d.side, 'reaver'), "its turret the derelict's side's kind");
+  const ev = events.find((e) => e.type === 'stripped');
+  assert.ok(ev && ev.id === r.id && ev.plates === 1, 'a stripped event');
+  assert.ok(Math.abs(offHulk(d, ev.pos).gap) < 1e-6, 'its burst on the hulk\'s skin, where it tore the plating off');
+  assert.equal(ev.radius, r.radius, "as big as a plate's worth: the Reaver's own size, not the hulk's");
+  assert.deepEqual(d.spheres.map((s) => s.radius), radii, 'its spheres whole');
+  for (const s of d.spheres) {
+    const found = [];
+    sim.obstacleGrid.query(s.pos, 1, found);
+    assert.ok(s.alive && found.includes(s), 'it still collides as scenery');
+  }
+  steps(sim, 8);
+  assert.equal(platesOf(r).length, 1 + sim.derelictHulks.filter((h) => h !== d && h.stripped).length, 'never the same hulk twice');
+});
+
+test('derelicts share the cap of four plates; a stripped one is never taken again', () => {
+  const sim = hulkField(3);
+  for (const d of sim.derelictHulks) d.stripped = true;
+  const d = sim.derelictHulks[0];
+  const r = reaverAt(sim, besideHulk(d));
+  steps(sim, 8);
+  assert.deepEqual([platesOf(r).length, r.ai.wreck], [0, null], 'used up: nothing to take');
+  const full = hulkField(3);
+  const at = besideHulk(full.derelictHulks[0], 100);
+  const wrecks = [0, 1].map((i) => full.addWreck(at.clone().add(new Vector3(i * 40 - 20, 30, 0)), 6, 'compact'));
+  const f = reaverAt(full, at);
+  steps(full, 40);
+  const stripped = full.derelictHulks.filter((h) => h.stripped).length + wrecks.filter((w) => w.stripped).length;
+  assert.ok(full.derelictHulks.filter((h) => h.stripped).length > 0, 'derelicts among them');
+  assert.deepEqual([platesOf(f).length, stripped], [STATS.plating.most, STATS.plating.most], 'four plates from four, wrecks and derelicts alike, then no more');
+});
+
+test('a raid\'s Reaver arrives beside something to strip, a derelict or a wreck, and gets on with it; with none, as any raider', () => {
+  let arrived = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const sim = hulkField(seed);
+    const [r, ...escorts] = sim.spawnGroup('reaver');
+    const d = r.ai.wreck;
+    if (!d) continue; // no hulk at a clear spot in its band of you: as any raider
+    arrived++;
+    assert.ok(sim.derelictHulks.includes(d), 'on a derelict');
+    assert.ok(offHulk(d, r.flight.position).gap < 80, `beside it (${offHulk(d, r.flight.position).gap.toFixed(0)} off it)`);
+    const far = r.flight.position.length();
+    assert.ok(far >= ARRIVE_NEAR - 1e-6 && far <= STATS.strip.range + 1e-6, `out of its reach of you, within its range (${far.toFixed(0)})`);
+    let fired = 0;
+    steps(sim, 4, undefined, () => { for (const e of escorts) fired += boltsOf(sim, e); });
+    assert.ok(d.left < 1 || d.stripped, 'it gets on with it');
+    assert.equal(fired, 0, 'its escorts on station: you are not in its reach');
+  }
+  assert.ok(arrived >= 8, `most wreck fields bring it in by a hulk (${arrived} of 12)`);
+  const belt = quiet();
+  const w = belt.addWreck(new Vector3(0, 0, -600), 8, 'hegemony');
+  const [b] = belt.spawnGroup('reaver');
+  assert.ok(b.flight.position.distanceTo(w.pos) - w.radius < 80 && b.ai.wreck === w, 'beside the wreck');
+  const bare = quiet();
+  const [c] = bare.spawnGroup('reaver');
+  const d = c.flight.position.length();
+  assert.ok(d >= 399 && d <= 601, `with nothing to strip, where any raider spawns (${d.toFixed(0)})`);
+});
+
 test('a standing plate cuts every hit on it by its cover; a plate shot off scores but pays no bounty, and it strips again', () => {
   const plated = (plates) => {
     const sim = quiet();
@@ -287,9 +396,85 @@ test('it never flees: hurt to its last hull it still holds its station on you an
   assert.ok(far < REAVER_SIDE + 200, `it stays by you (${far.toFixed(0)})`);
 });
 
+/** The live bolts ship `ship` has in flight. */
+const boltsOf = (sim, ship) => {
+  let n = 0;
+  sim.projectiles.forEachActive((b) => { if (b.source === ship.id) n++; });
+  return n;
+};
+
+test('its escorts fight on their own: they hold station until a hostile ship comes within reach, then go for it, and come back', () => {
+  assert.equal(ESCORT_REACH, REAVER_RANGE, "the group's one reach: its turret's");
+  const sim = quiet();
+  sim.addWreck(new Vector3(0, 0, -1200), 8, 'compact'); // something to strip, far off you
+  const [r, ...escorts] = reaverAt(sim, new Vector3(0, 0, -1300), 3, true);
+  let fired = 0;
+  steps(sim, 6, undefined, () => { for (const e of escorts) fired += boltsOf(sim, e); });
+  assert.ok(r.flight.position.length() > ESCORT_REACH + 100, 'you are out of its reach');
+  assert.equal(fired, 0, 'nothing in reach: they hold fire');
+  for (const e of escorts) assert.ok(e.ai.guard === r && e.flight.position.distanceTo(r.flight.position) < 80, 'on station');
+  const near = r.flight.position.clone().add(new Vector3(0, 0, 250)); // you come within its reach, unhurt it
+  const before = r.dmg.hull + r.dmg.shield;
+  let closest = Infinity;
+  steps(sim, 6, near, () => {
+    for (const e of escorts) fired += boltsOf(sim, e);
+    closest = Math.min(closest, ...escorts.map((e) => e.flight.position.distanceTo(near)));
+  });
+  assert.equal(r.dmg.hull + r.dmg.shield, before, 'nobody hurt it');
+  assert.ok(fired > 0, 'they open fire on you');
+  assert.ok(closest < 120, `they break off for you (${closest.toFixed(0)})`);
+  assert.ok(escorts.every((e) => e.ai.guard === r), 'still its escorts');
+  steps(sim, 6, r.flight.position.clone().add(new Vector3(0, 0, 1400))); // you pull back out of its reach
+  for (const e of escorts) assert.ok(e.flight.position.distanceTo(r.flight.position) < 80, `back on station (${e.flight.position.distanceTo(r.flight.position).toFixed(0)})`);
+});
+
+test("a rival in reach draws them and its turret too, unprovoked; one of the rogues' own does not", () => {
+  const sim = quiet();
+  sim.addWreck(new Vector3(0, 0, -1200), 8, 'compact');
+  const [r, ...escorts] = reaverAt(sim, new Vector3(0, 0, -1300), 3, true);
+  steps(sim, 4);
+  const friend = sim.spawnEnemy('dart', r.flight.position.clone().add(new Vector3(0, 80, 0)), undefined, 8, { side: 'rogue' });
+  friend.stun = 100;
+  steps(sim, 3);
+  assert.ok(escorts.every((e) => e.ai.guard === r && e.flight.position.distanceTo(r.flight.position) < 80), 'a rogue is no foe');
+  const rival = sim.spawnEnemy('dart', r.flight.position.clone().add(new Vector3(0, 0, -(ESCORT_REACH - 30))), undefined, 9, { side: 'hegemony' });
+  rival.stun = 100; // it sits there, never firing back: nobody hurts the Reaver
+  rival.dmg.hull = rival.dmg.hullMax = 1e6;
+  let turret = 0, theirs = 0;
+  steps(sim, 6, undefined, () => {
+    turret += boltsOf(sim, r);
+    for (const e of escorts) theirs += boltsOf(sim, e);
+  });
+  assert.ok(escorts.every((e) => e.ai.quarry === rival && e.ai.guard === r), 'after the rival, unhurt');
+  assert.ok(theirs > 0 && turret > 0, `the escorts (${theirs}) and the turret (${turret}) fire on it`);
+  assert.ok(rival.dmg.hull + rival.dmg.shield < rival.dmg.hullMax + rival.dmg.shieldMax, 'and hit it');
+});
+
+test('an escort picks its quarry among the ships in its reach: you, out of it, never keep it off a rival inside', () => {
+  const sim = quiet();
+  sim.addWreck(new Vector3(0, 0, -560), 8, 'compact');
+  const [r, ...escorts] = reaverAt(sim, new Vector3(0, 0, -620), 3, true);
+  steps(sim, 3);
+  const spot = r.flight.position.clone().add(new Vector3(ESCORT_REACH - 10, 0, 0)); // square off its side, away from you
+  const rival = sim.spawnEnemy('dart', spot, undefined, 9, { side: 'hegemony' });
+  rival.stun = 100;
+  rival.dmg.hull = rival.dmg.hullMax = 1e6;
+  const you = r.flight.position.length();
+  assert.ok(you > ESCORT_REACH + 50 && you * QUARRY_YOU < spot.distanceTo(r.flight.position), 'you, out of its reach, the nearer as a dart counts you');
+  let theirs = 0;
+  steps(sim, 6, undefined, () => {
+    rival.flight.position.copy(spot);
+    rival.flight.velocity.set(0, 0, 0);
+    for (const e of escorts) theirs += boltsOf(sim, e);
+  });
+  assert.ok(escorts.every((e) => e.ai.quarry === rival && e.ai.guard === r), 'after the rival in reach');
+  assert.ok(theirs > 0, `firing on it (${theirs})`);
+});
+
 test('two rogue fighters escort it, flying on its flanks, and break off after whoever hurts it', () => {
   const sim = quiet();
-  const group = reaverAt(sim, new Vector3(0, 0, -600), 3, true);
+  sim.addWreck(new Vector3(0, 0, -1200), 8, 'compact'); // you stay out of its reach while it strips
+  const group = reaverAt(sim, new Vector3(0, 0, -1300), 3, true);
   assert.equal(group.length, 3, 'a Reaver and two escorts');
   const [r, ...escorts] = group;
   assert.equal(r.role, 'reaver');

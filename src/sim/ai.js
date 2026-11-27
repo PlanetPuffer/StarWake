@@ -349,7 +349,8 @@ export const REAVER_SIDE = 260; // a Reaver with no wreck to strip holds this fa
 export const REAVER_RANGE = 450; // …and its turret fires at its quarry this close
 export const REAVER_ESCORTS = 2; // the rogue darts that fly with one (see escort)…
 const ESCORT_GAP = 30;           // …this far off its flank…
-const ESCORT_BACK = 12;          // …and this far behind it
+const ESCORT_BACK = 12;          // …and this far behind it…
+export const ESCORT_REACH = REAVER_RANGE; // …breaking off for their quarry within this of it: its turret's reach
 const GUNBOAT_SIDE = 220;      // a gunboat holds this far off the player's side…
 const GUNBOAT_RANGE = 450;     // …and its turrets fire inside this range
 export const SALVO_FIRST = 3;  // a dreadnought launches its first salvo this long into the phase that brings them…
@@ -764,18 +765,20 @@ export const preyShip = (ship, sim) => sideQuarry(ship, sim) ?? (sim.player.aliv
  * player counts (seen and alive) at QUARRY_YOU of their distance (a hunting creature at PREY_YOU), so it prefers
  * them; then the live wing, a distress call's freighter, and every other enemy of a hostile side that shows (not
  * hidden), flies free (not a part pinned to its host) and is not fenced off (see the world's makeShip: no boss, add, ground site or hostile satellite). A
- * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. With
- * no one else out, the player or null. Draws nothing.
+ * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. An
+ * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. With no one else out,
+ * the player or null. Draws nothing.
  */
 function pickQuarry(ship, sim) {
-  const pos = ship.flight.position, p = sim.player;
+  const pos = ship.flight.position, p = sim.player, guard = ship.ai?.guard?.alive ? ship.ai.guard.flight.position : null;
+  const watched = (w) => !guard || w.flight.position.distanceTo(guard) <= ESCORT_REACH;
   let best = null, bestD = Infinity;
   const nearer = (w) => {
-    if (!w?.alive || arriving(w) || !hostile(ship.side, w.side)) return;
+    if (!w?.alive || arriving(w) || !hostile(ship.side, w.side) || !watched(w)) return;
     const d = w.flight.position.distanceTo(pos);
     if (d < bestD) [best, bestD] = [w, d];
   };
-  if (p.alive && !p.unseen && hostile(ship.side, p.side)) [best, bestD] = [p, p.flight.position.distanceTo(pos) * (hunts(ship) ? PREY_YOU : QUARRY_YOU)];
+  if (p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p)) [best, bestD] = [p, p.flight.position.distanceTo(pos) * (hunts(ship) ? PREY_YOU : QUARRY_YOU)];
   for (const w of sim.wing) nearer(w);
   nearer(sim.freighter);
   if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
@@ -853,9 +856,11 @@ export function throttleFor(f, params, speed) {
 }
 
 /**
- * A dart escorting a ship (its `guard`: a Reaver's, see the world's spawnGroup) flies ESCORT_GAP off its flank (its
- * `flank`, 1 right or -1 left) and ESCORT_BACK behind, at its speed, holding fire, until it breaks off (see the
- * world's breakOff) or its guard is down; then it flies as any dart.
+ * A dart escorting a ship (its `guard`: a Reaver's, see the world's spawnGroup) goes for its quarry (picked as any
+ * dart's, the nearest hostile ship, you preferred, but among those within ESCORT_REACH of its guard: see pickQuarry)
+ * while it has one there (see onWatch), and otherwise flies ESCORT_GAP off its guard's flank (its `flank`, 1 right or -1 left) and ESCORT_BACK behind, at its
+ * speed. A hit on its guard breaks it off for good after whoever made it (see the world's breakOff); with its guard
+ * down it flies as any dart.
  */
 function escort(ship, sim) {
   const g = ship.ai.guard.flight;
@@ -865,9 +870,19 @@ function escort(ship, sim) {
   return closeOn(ship, sim, _way, g.velocity, ROLE_STATS.dart.flight, 1.5);
 }
 
+/**
+ * An escort has a quarry it may see (alive and showing; you not while unseen) still within ESCORT_REACH of its guard:
+ * it was in reach when picked (see pickQuarry), and may have left it since.
+ */
+function onWatch(ship, sim) {
+  const t = ship.ai.quarry;
+  if (!t?.alive || t.hidden || (t === sim.player && t.unseen)) return false;
+  return t.flight.position.distanceTo(ship.ai.guard.flight.position) <= ESCORT_REACH;
+}
+
 function dart(ship, sim, dt) {
   if (ship.ai.guard && !ship.ai.guard.alive) ship.ai.guard = null;
-  if (ship.ai.guard) return escort(ship, sim);
+  if (ship.ai.guard && !onWatch(ship, sim)) return escort(ship, sim);
   const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   const dist = t.position.distanceTo(f.position);
   // Darts hold a set margin over their quarry's speed (yours, or a wingman's), so they can always get back in front
@@ -1204,37 +1219,57 @@ export function standingPlates(ship) {
 }
 
 /**
- * The wreck a Reaver strips (see its `strip`): with room for a plate, the one it is on while that stands unstripped,
- * else the nearest within its range that is whole and not the Bloom's (flesh: nothing to bolt on); null with none.
- * Only a big ship's wreck hulks count (`wreckHulks`), not the field's derelicts. Draws nothing.
+ * Where a wreck `w` is stripped from `pos`: a wreck hulk is its own sphere; a field's derelict hulk (a record of
+ * `spheres`, see the world's derelictHulks) its sphere nearest `pos`, standing still. Draws nothing.
  */
-function wreckOf(ship, sim) {
-  const { strip, plating } = ROLE_STATS[ship.role], held = ship.ai.wreck;
-  if (standingPlates(ship) >= plating.most) return null;
-  const strippable = (h) => h.alive && !h.stripped && h.side !== 'bloom';
-  if (held && strippable(held)) return held;
-  const pos = ship.flight.position;
-  let best = null, bestD = strip.range;
-  for (const h of sim.wreckHulks) {
-    const d = h.pos.distanceTo(pos);
-    if (strippable(h) && d <= bestD) [best, bestD] = [h, d];
+export function stripSpot(w, pos) {
+  if (!w.spheres) return w;
+  let best = w.spheres[0], bestD = Infinity;
+  for (const s of w.spheres) {
+    const d = s.pos.distanceToSquared(pos);
+    if (d < bestD) [best, bestD] = [s, d];
   }
   return best;
 }
 
+/** A wreck a Reaver may strip: there, not yet stripped, and not the Bloom's (flesh: nothing to bolt on). */
+export const strippable = (h) => h.alive && !h.stripped && h.side !== 'bloom';
+
 /**
- * A Reaver flies for the wreck it strips (wreckOf) and hangs off it, half its reach past both their hulls, while the
- * world takes it apart (see stepStrips); with none, it holds REAVER_SIDE off its quarry's side, as a gunboat does. Its
- * turret is its guns pass's (see reaverGuns). Whatever its hull, it never breaks off: it fights to the end.
+ * The wreck a Reaver strips (see its `strip`): with room for a plate, the one it is on while that stands unstripped,
+ * else the nearest strippable within its range, a big ship's wreck hulk (`wreckHulks`) or a field's derelict hulk
+ * (`derelictHulks`, by its nearest sphere); null with none. Draws nothing.
+ */
+function wreckOf(ship, sim) {
+  const { strip, plating } = ROLE_STATS[ship.role], held = ship.ai.wreck, pos = ship.flight.position;
+  if (standingPlates(ship) >= plating.most) return null;
+  if (held && strippable(held)) return held;
+  let best = null, bestD = strip.range;
+  const nearer = (h) => {
+    if (!strippable(h)) return;
+    const d = stripSpot(h, pos).pos.distanceTo(pos);
+    if (d <= bestD) [best, bestD] = [h, d];
+  };
+  for (const h of sim.wreckHulks) nearer(h);
+  for (const h of sim.derelictHulks) nearer(h);
+  return best;
+}
+
+/**
+ * A Reaver flies for the wreck it strips (wreckOf) and hangs off it (its spot, see stripSpot), half its reach past
+ * both their hulls, while the world takes it apart (see stepStrips); with none, it holds REAVER_SIDE off its quarry's
+ * side, as a gunboat does. Its turret is its guns pass's (see reaverGuns). Whatever its hull, it never breaks off: it
+ * fights to the end.
  */
 function reaver(ship, sim) {
   const ai = ship.ai, stats = ROLE_STATS.reaver, f = ship.flight;
   const w = (ai.wreck = wreckOf(ship, sim));
   if (w) {
-    _b.copy(f.position).sub(w.pos);
+    const at = stripSpot(w, f.position);
+    _b.copy(f.position).sub(at.pos);
     if (_b.lengthSq() < 1e-9) _b.set(0, 0, 1);
-    _way.copy(w.pos).addScaledVector(_b.normalize(), w.radius + ship.radius + stats.strip.reach / 2);
-    return closeOn(ship, sim, _way, w.vel, stats.flight, 0.5);
+    _way.copy(at.pos).addScaledVector(_b.normalize(), at.radius + ship.radius + stats.strip.reach / 2);
+    return closeOn(ship, sim, _way, at.vel ?? sim.zero, stats.flight, 0.5);
   }
   const t = quarry(ship, sim);
   playerFrame(t, ai.axis);

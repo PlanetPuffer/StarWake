@@ -49,7 +49,7 @@ function createSpaceWorld(sim, root, scene) {
   root.add(asteroids.object);
   const satellites = createSatellites(sim);
   root.add(satellites.object);
-  const wrecks = createWrecks(sim.plan.wrecks);
+  const wrecks = createWrecks(sim.plan.wrecks, sim.derelictHulks);
   root.add(wrecks.object);
   const dust = createSpaceDust();
   root.add(dust.object);
@@ -59,6 +59,7 @@ function createSpaceWorld(sim, root, scene) {
       star.update(time);
       asteroids.update(time);
       satellites.update(time);
+      wrecks.update();
       clouds.update(time);
       dust.update(camera);
     },

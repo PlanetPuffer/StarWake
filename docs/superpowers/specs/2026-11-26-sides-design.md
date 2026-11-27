@@ -803,8 +803,8 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   any ship with hit boxes ground through rocks; the Aegis (PR 5a, hit by boxes too) did, and now meets the field as
   any frigate as well.
 - **Stripping** (`wreckOf` in ai.js, `stepStrips` in world.js). *(Ruling)* A wreck is a big ship's wreck hulk
-  (`wreckHulks`, 20 s each), never a field's derelict (static terrain, no side) nor the Bloom's (flesh): each hulk now
-  carries the dead ship's `side`, `stripped` and `left`. With room for a plate the Reaver goes for the nearest whole
+  (`wreckHulks`, 20 s each) or, since the Reaver's follow-up below, a field's derelict hulk, never the Bloom's (flesh): each
+  hulk now carries the dead ship's `side`, `stripped` and `left`. With room for a plate the Reaver goes for the nearest whole
   one within 900, hangs off it half its 10 reach past both hulls, and takes it apart over 3 s while within reach, its
   sphere shrinking with what is `left`, to half. Then it is `stripped` (used up: the hook the creature expansion's
   waking reads), its husk drifting to its end, and the event `stripped` fires (debris and sparks; a crunch).
@@ -816,10 +816,11 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   turns it to energy, a Hegemony one to kinetic, a rogue's leaves it (`ship.stolen`, read by `fireOf`). It turns and
   fires at its quarry within 450 wherever it flies (`reaverGuns`, as a gunboat's domes).
 - **Escorts.** `REAVER_ESCORTS` = 2 plain rogue darts of one look drawn from its own spawn with it (`spawnGroup`; the
-  field's room counts all three). They fly 30 off its flanks and 12 behind, holding fire; the first hit on the Reaver
+  field's room counts all three). They fly 30 off its flanks and 12 behind until a hostile ship comes within reach
+  (the Reaver's follow-up below); the first hit on the Reaver
   by a hostile ship (you, a wingman, the freighter, another side's) breaks them off after it, held on it as their
   quarry while it lives. A hit on one of its plates counts as a hit on it. With the Reaver down they fly as darts.
-  *(Ruling)* They do not fight before that. The harness counts them firing throughout (conservative).
+  The harness counts them as darts firing throughout.
 - **It never flees** or warps out: no state of its own turns it away, however hurt.
 - **Bounty.** *(Ruling)* `ROGUE_BOUNTY.reaver` = 160 credits (about a warp-shop consumable, a sector of open space's
   plain bounties in one: more than an elite's 24, under sector 1's ace's 200) and `ROGUE_RINGS.reaver` = 3, the ace's
@@ -835,7 +836,8 @@ Numbers as above unless named here. My rulings, as the builder, are marked as su
   never flies kitted, so its catalogue entry holds only its plain looks, met or not. Debug Shift+' spawns one ahead
   with its escorts and both wrecks.
 - **The harness** (`tests/curvekit.js`): its threat a gunboat's (its turret, held on you, bolts), split evenly
-  between energy and kinetic (its starting draw; in the sim each wreck turns it to the wreck's side, see the backlog); its soak with `REAVER_PLATES` = 2 standing (a guess: wrecks are few and short-lived);
+  between energy and kinetic (its starting draw; in the sim each wreck turns it to the wreck's side, see the backlog); its soak with `REAVER_PLATES` = 2 standing (a guess: wrecks are few and short-lived;
+  three in a wreck field since the Reaver's follow-up below);
   its escorts as darts; three field slots; the `'reaver'` fork passed. Every band holds for both playable sides and
   unaligned in every territory; none was loosened.
 
@@ -897,3 +899,44 @@ The Hegemony's own frigate, the second side-unique role. Plan: `docs/superpowers
   barrier stops. Every band holds for both playable sides over the territory map, unchanged; at sector 12, maxed,
   the highest kill time is 1.999× (unaligned in Hegemony space; the band 2×) and the thinnest plain gunned floor
   0.909× (a Compact front line against the Hegemony; the band 0.9×).
+
+### The Reaver's follow-up: its escorts fight on their own, and it strips derelicts
+
+The owner answered two of the Reaver's open questions: "Yes to fight on their own. So it comes in next to the freight
+and when we come it turns for us or our allied ships", and of derelicts, "Yes it should strip." My rulings, as the
+builder, are marked as such.
+
+- **Escorts fight on their own** (`escort`, `onWatch`, `pickQuarry` in ai.js). An escort is a rogue dart with a job:
+  it picks its quarry as any dart does (the nearest hostile ship of any side, you preferred at 0.6 of your distance,
+  re-picked every 1.5 s), but only among the ships within `ESCORT_REACH` of the Reaver, and goes for it, firing,
+  while it has one there; otherwise it flies its station on the Reaver's flank. So a far-off you never keeps it off
+  a rival inside the reach. *(Ruling)* `ESCORT_REACH` = 450, measured from the Reaver: the stolen turret's reach
+  (`REAVER_RANGE`), so the group turns on a ship as one. The turret already fired on its quarry within 450 wherever
+  it flew, unprovoked, and still does. When the quarry leaves the reach (or you go unseen) they go back to station.
+  A hit on the Reaver or a plate still breaks them off for good after whoever made it (`breakOff`, as before). The
+  old rule that they held fire until hurt is gone, with nothing else needing it. An escort that engages flies the
+  dart's own attack, whose break-off draws its side from the sim's stream as any dart's does: no new stream, but a
+  run where escorts engage replays differently from before.
+- **It arrives beside what it has come to strip** (`arriveBeside` in world.js). *(Ruling)* A Reaver spawned with no
+  position (a raid's) moves, after spawning where any raider would, to 40 (`ARRIVE_GAP`) off the surface of the
+  nearest strippable wreck, or sphere of a derelict, whose arrival point is 500 (`ARRIVE_NEAR`, its reach and 50) to
+  900 (its strip range) from you: on your side of it, facing it, if that point is clear. It sets to work on it out
+  of your reach, its escorts on its flanks, and turns on you when you come. With none, it stays where it spawned.
+  It draws nothing, so no stream shifts.
+- **Derelicts** (`derelictHulks` in world.js, `stripSpot` and `strippable` in ai.js). *(Ruling)* The sim keeps one
+  record per field derelict (a wreck field holds 3–6), its plan's `seed`, its `spheres` (the very spheres in `hulks`,
+  the scenery it collides with), `stripped`, `left` and a `side`. A Reaver goes for the nearest of wreck hulks and
+  derelicts within 900, a derelict by its sphere nearest it, and strips it from that sphere as a wreck: 3 s within
+  reach, `left` falling to half, then `stripped` (used up: no Reaver takes it again, nor can the creature expansion's
+  waking), one plate, within the same cap of four. *(Ruling)* A derelict stays whole scenery: its spheres keep their
+  size and stay in the obstacle grid, stripped or not; it shows it in the view instead (`render/wrecks.js`): once
+  stripped it is redrawn bare, its greebles torn off and its panels at 0.55 of their shade.
+- **The stolen turret after a derelict.** *(Ruling)* A derelict was a Compact or a Hegemony capital, drawn evenly from
+  its own seed (`createRng(seed).fork('side').chance(0.5)`: Compact, else Hegemony); stripping it turns the turret
+  to that side's kind, as a wreck of that side's would (energy for the Compact, kinetic for the Hegemony).
+- **The harness, no retune.** *(Ruling)* The harness now gives a Reaver three plates in a wreck field (`platesIn`:
+  it arrives beside a derelict there, out of your reach, with 3–6 to strip at 3 s each and 65 top speed between
+  them: a guess under the cap of four) and two elsewhere. That took the deep band's tightest kill time (the
+  unaligned pilot in Hegemony space, sector 15) from 2.1993× to 2.1995× of its 2.2× ceiling, so the Reaver's own
+  numbers stand (110 hull, 10% plates); no band was touched. The escorts' modelling (darts firing throughout) was an
+  overstatement while they held fire; now they fight whatever comes near, it is about right, and it is unchanged.

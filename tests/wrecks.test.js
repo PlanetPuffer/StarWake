@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { planSector } from '../src/gen/scene.js';
-import { hulkGeometry } from '../src/render/wrecks.js';
+import { createWrecks, hulkGeometry } from '../src/render/wrecks.js';
 
 const hulksOf = (seed) => planSector(seed, 'wrecks').wrecks;
 
@@ -47,6 +47,40 @@ test('the hull fills its spheres all round (no invisible walls)', () => {
       }
     }
   }
+});
+
+test('a hulk a Reaver stripped is drawn bare: its greebles torn off, its hull darker, still inside its spheres', () => {
+  const brightness = (g) => {
+    const c = g.attributes.color.array;
+    let n = 0;
+    for (const v of c) n += v;
+    return n / c.length;
+  };
+  for (const wreck of hulksOf(1)) {
+    const whole = hulkGeometry(wreck), bare = hulkGeometry(wreck, { stripped: true });
+    assert.ok(bare.attributes.position.count < whole.attributes.position.count, 'fewer parts');
+    assert.ok(brightness(bare) < brightness(whole) * 0.8, 'darker');
+    const spheres = wreck.pieces.flatMap((q) => q.centers.map((cc) => ({ pos: new Vector3(...cc), radius: q.radius })));
+    const p = new Vector3();
+    for (let i = 0; i < bare.attributes.position.count; i++) {
+      p.fromBufferAttribute(bare.attributes.position, i);
+      assert.ok(spheres.some((s) => p.distanceTo(s.pos) <= s.radius + 1e-6), 'inside its spheres');
+    }
+  }
+});
+
+test('the view redraws a derelict bare once its record is stripped', () => {
+  const wrecks = hulksOf(1), records = wrecks.map(() => ({ stripped: false }));
+  const view = createWrecks(wrecks, records);
+  const before = view.object.children.map((m) => m.geometry);
+  view.update();
+  assert.deepEqual(view.object.children.map((m) => m.geometry), before, 'whole: as it was');
+  records[0].stripped = true;
+  view.update();
+  assert.notEqual(view.object.children[0].geometry, before[0], 'stripped: redrawn');
+  assert.equal(view.object.children[0].geometry.attributes.position.count, hulkGeometry(wrecks[0], { stripped: true }).attributes.position.count);
+  assert.equal(view.object.children[1].geometry, before[1], 'the rest as they were');
+  view.dispose();
 });
 
 test('hulk geometry is deterministic', () => {

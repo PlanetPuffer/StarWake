@@ -905,23 +905,23 @@ it), and add new deferred findings here in the PR that defers them.
   Compact airframe in rogue black and hazard yellow, the shield ring's stubs at the nose, two graphite collars, one
   turret dome, three red rings), that it flies to a wreck and strips it (the wreck shrinks to half, a scrap plate
   appears on its flank, debris and sparks), that its bolts change kind after each wreck, that its escorts come at you
-  once you hit it, and the Encounters tab's Reaver entry (under Ships) and its show.
-- Only a big ship's wreck hulks (`wreckHulks`) are stripped, not the field's derelict hulks (static terrain with no
-  side). Whether a Reaver should strip derelicts too is the owner's call.
+  once you come within 450 of it (or hit it), and the Encounters tab's Reaver entry (under Ships) and its show.
 - A wreck lasts 20 s (`HULK_LIFE.big`), so a Reaver strips few in a fight; the harness models two plates standing
-  (`REAVER_PLATES`), a guess. Measure it in the sim (plates standing over a Reaver's life in raided sectors 8–12).
+  (`REAVER_PLATES.fight`), a guess, and three in a wreck field (`REAVER_PLATES.derelicts`: it arrives beside a
+  derelict there with 3–6 to strip). Measure both in the sim (plates standing when you first come within its reach,
+  in raided sectors 8–12, a wreck field and not).
 - The turret's current kind is not shown on the Reaver (its bolts' colour aside). A light or a tag for it may help.
 - The plates' slots sit on the hull's flanks fore and aft; a hit from above or below lands on the hull (the plates
   armour it all the same). Check on the bench that they read as bolted on.
 - The Reaver warning shares the HUD's one message slot with the raid's message (both at the raid's arrival): the
   raid's "ROGUE RAID" can be cut short by the Reaver's when it spawns at once. Not checked in a browser.
-- Escorts fly station holding fire until the Reaver is hurt; a player who never shoots the Reaver meets them only
-  once it is down. The owner's call whether they should also fight on their own. The harness counts them as darts
-  firing throughout (`shipsOf`), which overstates them: conservative, left so until the owner rules.
+- The harness counts the escorts as darts firing throughout (`shipsOf`). Since they fight whatever hostile ship comes
+  within 450 of the Reaver, that is about right; a pilot who keeps out of their reach and snipes the Reaver meets
+  them only once it is hurt, which the model does not credit.
 - The harness splits the turret's kinds evenly (`STOLEN`, its starting draw), but in the sim each wreck stripped turns
   it to that wreck's side, and a held sector's wrecks are mostly its holder's: in Hegemony space it trends kinetic, in
-  Compact space energy. Model it by the sector's holder once the plates are measured (with `REAVER_PLATES`); the deep
-  band sits at 2.199× of its 2.2× ceiling.
+  Compact space energy (a derelict's side is drawn evenly from its seed, so a wreck field stays even). Model it by the
+  sector's holder once the plates are measured (with `REAVER_PLATES`); the deep band sits at 2.1995× of its 2.2× ceiling.
 - A hit's weak/strong readout does not count the Reaver's plates (each standing one cuts the hit by 10%); beside the
   turret's kind not shown, the plates' cover is not read out either.
 
@@ -958,3 +958,13 @@ it), and add new deferred findings here in the PR that defers them.
 - A Tether holding a rival keeps it from flying where it wants, but rivals' infighting is not in the harness.
 - An allied Tether (you fly for the Hegemony) still shows as a danger arrow while it aims at or holds your foes, as an
   allied Aegis's lance does; the arrow could read the aim's target and show only when it is you.
+
+## Sides: the Reaver follow-up (escorts fight on their own, derelicts stripped)
+
+- Owner to look on the bench build; not checked in a browser in the PR. In a wreck field, press Shift+' near a
+  derelict hulk (or meet a raid's Reaver from sector 8): after the key's two wrecks it should fly to the nearest hulk
+  within 900, strip it in 3 s (debris and
+  sparks), and the hulk turn bare (no greebles, darker) while still solid to fly into. Then fly within about 450 of
+  it without shooting: its escorts should break off for you and its turret fire. Pull back: they return to station.
+- A raid's Reaver arrives beside a strippable thing 500–900 from you, out of its reach. In a wreck field that is usually a
+  derelict, so it is often already on its first plate by the time you look for it.
