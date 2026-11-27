@@ -13,7 +13,7 @@ import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
 import { GUNNED, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, STOCK, THREAT, armedCost, onYou, bossSoak, cost, groupCost, pilot, raidCost, rampAverage, sectorCredits, sectorWaves } from './curvekit.js';
-import { CAPITALS, CAPITAL_RAID_FROM } from '../src/sim/capitalraid.js';
+import { CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
@@ -262,16 +262,17 @@ for (const side of PILOTS) {
   }
 }
 
-// A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2", and curvekit.js
-// raidCost) is a solo sector in a rival's space held by a side with a capital ship, so a pilot meets one only where
-// that space is its rival's: today only the Compact has one, so only a Hegemony or an unaligned pilot. For each, every
-// band holds over the raid sectors as over any (its parts as the boss's work, its turrets' fire beside its
-// fighters'), and the step into one from that rival's space the sector before is no wall.
-const raidersOf = (side) => territoriesOf(side).filter((h) => !isSquad(h) && h.territory.kind === 'rival' && CAPITALS[h.territory.sides[0]]);
+// A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2" and "Built: PR 3", and
+// curvekit.js raidCost) is a solo sector in a rival's space held by a side with a capital ship, the one its pilot meets
+// there (see capitalraid.js raidCapital): a Compact pilot the Hegemony's Bastion, a Hegemony pilot the Compact's
+// Meridian, an unaligned pilot only the Meridian (the coordinating session's ruling, "Built: PR 3"). For each, every
+// band holds over the raid sectors as over any (its parts as the boss's work, its turrets' fire beside its fighters'),
+// and the step into one from that rival's space the sector before is no wall.
+const raidersOf = (side) => territoriesOf(side).filter((h) => !isSquad(h) && h.territory.kind === 'rival' && raidCapital(side, h.territory.sides[0]));
 
-test('a capital raid is met only by a pilot whose rival holds a capital ship: today a Hegemony or an unaligned pilot, in Compact space', () => {
+test("a capital raid is met by a pilot whose rival holds a capital it meets: each playable side the other's, an unaligned pilot only the Meridian", () => {
   const met = Object.fromEntries(PILOTS.map((side) => [side ?? 'unaligned', raidersOf(side).map((h) => h.territory.sides[0])]));
-  assert.deepEqual(met, { unaligned: ['compact'], compact: [], hegemony: ['compact'] });
+  assert.deepEqual(met, { unaligned: ['compact'], compact: ['hegemony'], hegemony: ['compact'] });
 });
 
 for (const side of PILOTS) {

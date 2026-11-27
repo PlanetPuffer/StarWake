@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { broadside } from '../src/sim/capital.js';
 import { BROADSIDE_DAMAGE, CAPITAL_HULL, CORE_HP } from '../src/sim/capitalfight.js';
+import { CAPITALS } from '../src/sim/capitalraid.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
@@ -24,8 +25,9 @@ export const BUSIEST_BOSS = 'prism';
 
 /**
  * A belt sector `BENCH_SECTOR` of `seed` ending in `boss`, taken to its boss's fight: its waves skipped, its boss
- * arrived, the player invincible (so the fight runs its whole length). With `capital`, a Meridian carrier lies
- * broadside across the fight (see warpBroadside), arrived. `arena` is the sector's arena radius (see planSector).
+ * arrived, the player invincible (so the fight runs its whole length). With `capital`, a capital of that design
+ * (`true`: a Meridian carrier) lies broadside across the fight (see warpBroadside), arrived. `arena` is the sector's
+ * arena radius (see planSector).
  */
 export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
   const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss, hull: null, score: 0, slot: 0, arena } });
@@ -36,7 +38,7 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
     sim.drainEvents();
   }
   if (!sim.boss) throw new Error(`no ${boss} came`);
-  if (capital) warpBroadside(sim);
+  if (capital) warpBroadside(sim, capital === true ? 'meridian' : capital);
   for (let i = 0; i < 3 / DT; i++) { // settle in: the capital arrives, the boss opens its fight
     sim.step(DT, pilot(sim));
     sim.drainEvents();
@@ -44,21 +46,21 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
   return sim;
 }
 
-/** A Meridian carrier warped in broadside 250 ahead of the player (50 clear of its rings), so the fight goes on round and along its hull. */
-const warpBroadside = (sim) => {
+/** A capital of `design` warped in broadside 250 ahead of the player (about 50 clear of its widest flank), so the fight goes on round and along its hull. */
+const warpBroadside = (sim, design = 'meridian') => {
   const { position, quaternion } = broadside(sim.player.flight, 250);
-  sim.warpCapital(position, quaternion);
+  sim.warpCapital(position, quaternion, design);
 };
 
 /**
  * A sector with a capital ship in it, as PR 1 can stage one (no raid sector yet): belt sector BENCH_SECTOR of `seed`,
- * its waves coming as the director sends them, a Meridian carrier broadside 250 ahead of the player (unless `capital`
- * is false: the same sector without it), the player fighting the waves round and along its hull.
+ * its waves coming as the director sends them, a capital of `design` broadside 250 ahead of the player (unless
+ * `capital` is false: the same sector without it), the player fighting the waves round and along its hull.
  */
-export function capitalSector({ seed = 7, capital = true } = {}) {
+export function capitalSector({ seed = 7, capital = true, design = 'meridian' } = {}) {
   const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0 } });
   sim.invincible = true;
-  if (capital) warpBroadside(sim);
+  if (capital) warpBroadside(sim, design);
   for (let i = 0; i < 12 / DT; i++) { // the first waves come in
     sim.step(DT, pilot(sim));
     sim.drainEvents();
@@ -66,19 +68,35 @@ export function capitalSector({ seed = 7, capital = true } = {}) {
   return sim;
 }
 
+/** How far off its hull (past its reach) a raid's pilot keeps to its capital (see raidPilot). */
+export const RAID_BENCH_OFF = 100;
+
 /**
- * A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2"): belt sector
- * BENCH_SECTOR of `seed` in the Compact's space, its Meridian carrier with every part, its turrets firing and its bays
- * launching, taken `seconds` in so its fighters fill the field, the player fighting them round its hull.
+ * The bench pilot in a raid: as the boss pilot (see bosskit.js pilot), fighting the nearest of the raid's ships, but
+ * never drawn more than RAID_BENCH_OFF past the capital's reach from it: there it turns back for the hull, so the fight
+ * the raid is timed through stays round the capital, its turrets bearing and its hull in reach.
  */
-export function capitalRaid({ seed = 7, seconds = 25 } = {}) {
+export function raidPilot(sim) {
+  const cap = sim.capitals[0], p = sim.player.flight;
+  if (!cap || p.position.distanceTo(cap.flight.position) <= cap.hull.reach + RAID_BENCH_OFF) return pilot(sim);
+  return { ...pilot(sim), aimDir: cap.flight.position.clone().sub(p.position).normalize(), throttle: 1, fire: false, secondary: false };
+}
+
+/**
+ * A capital raid (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: PR 2" and "Built: PR 3"): belt
+ * sector BENCH_SECTOR of `seed` in `holder`'s space, its capital (the Compact's Meridian, the Hegemony's Bastion) with
+ * every part, its turrets firing and its bays launching, taken `seconds` in so its fighters fill the field, the player
+ * fighting them round its hull (see raidPilot, which it is timed with).
+ */
+export function capitalRaid({ seed = 7, seconds = 25, holder = 'compact' } = {}) {
   const sim = createSim({
     seed, environment: 'belt',
-    sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, capital: 'meridian', territory: { kind: 'rival', sides: ['compact'] } },
+    sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, capital: CAPITALS[holder], territory: { kind: 'rival', sides: [holder] } },
   });
   sim.invincible = true;
+  sim.benchPilot = raidPilot;
   for (let i = 0; i < seconds / DT; i++) {
-    sim.step(DT, pilot(sim));
+    sim.step(DT, raidPilot(sim));
     sim.drainEvents();
   }
   return sim;
@@ -86,21 +104,22 @@ export function capitalRaid({ seed = 7, seconds = 25 } = {}) {
 
 /**
  * Two capitals fighting in a fleet battle's sector, as PR 2 of the fleet battles design can stage them (no fleets
- * yet): belt sector BENCH_SECTOR of `seed` at the battle arena's size, its waves coming, a Compact carrier broadside
- * 250 ahead of the player (50 clear of its rings) and a Hegemony carrier flank to flank with it 1,100 beyond, both
- * with hull bars, trading broadsides, the player fighting the waves round and along the nearer's hull. With `breakUp`, the nearer's bar is
- * down to one broadside, and once its core is exposed the player's shot finishes it: the sector is then timed through
- * its blasts and its sections drifting. With `capitals` false: the same sector without them.
+ * yet): belt sector BENCH_SECTOR of `seed` at the battle arena's size, its waves coming, the `near` side's capital (the
+ * Compact's Meridian or the Hegemony's Bastion) broadside 250 ahead of the player (about 50 clear of its widest flank)
+ * and the other side's flank to flank with it 1,100 beyond, both with hull bars, trading broadsides, the player
+ * fighting the waves round and along the nearer's hull. With `breakUp`, the nearer's bar is down to one broadside, and
+ * once its core is exposed the player's shot from above finishes it: the sector is then timed through its blasts and
+ * its sections drifting. With `capitals` false: the same sector without them.
  */
-export function capitalExchange({ seed = 7, breakUp = false, capitals = true } = {}) {
+export function capitalExchange({ seed = 7, breakUp = false, capitals = true, near: side = 'compact' } = {}) {
   const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS } });
   sim.invincible = true;
   let near = null;
   if (capitals) {
-    const { position, quaternion } = broadside(sim.player.flight, 250);
+    const { position, quaternion } = broadside(sim.player.flight, 250), far = side === 'compact' ? 'hegemony' : 'compact';
     const beyond = forwardOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(1100).add(position);
-    near = sim.warpCapital(position, quaternion, 'meridian', { side: 'compact', hull: breakUp ? BROADSIDE_DAMAGE / CAPITAL_HULL : 1 });
-    sim.warpCapital(beyond, quaternion, 'meridian', { side: 'hegemony', hull: 1 });
+    near = sim.warpCapital(position, quaternion, CAPITALS[side], { side, hull: breakUp ? BROADSIDE_DAMAGE / CAPITAL_HULL : 1 });
+    sim.warpCapital(beyond, quaternion, CAPITALS[far], { side: far, hull: 1 });
   }
   for (let i = 0; i < 12 / DT; i++) { // the first waves come in, the capitals arrive and open fire
     sim.step(DT, pilot(sim));
@@ -108,8 +127,8 @@ export function capitalExchange({ seed = 7, breakUp = false, capitals = true } =
   }
   if (breakUp) {
     if (!near.core) throw new Error('its core was not exposed');
-    const vel = new Vector3(-900, 0, 0).applyQuaternion(near.flight.quaternion);
-    sim.projectiles.spawn({ pos: hullPoint(near, new Vector3(110, 0, 0), new Vector3()), vel, damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
+    const vel = new Vector3(0, -900, 0).applyQuaternion(near.flight.quaternion), from = new Vector3(...near.plan.core).add(new Vector3(0, 130, 0)); // down onto its core
+    sim.projectiles.spawn({ pos: hullPoint(near, from, new Vector3()), vel, damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
     for (let i = 0; i < 0.2 / DT; i++) {
       sim.step(DT, pilot(sim));
       sim.drainEvents();
@@ -119,11 +138,11 @@ export function capitalExchange({ seed = 7, breakUp = false, capitals = true } =
   return sim;
 }
 
-/** Milliseconds `steps` steps of `sim` take, fought by the pilot. */
+/** Milliseconds `steps` steps of `sim` take, fought by its bench pilot (the boss pilot unless it was given one). */
 export function timeSteps(sim, steps) {
-  const t0 = performance.now();
+  const fly = sim.benchPilot ?? pilot, t0 = performance.now();
   for (let i = 0; i < steps; i++) {
-    sim.step(DT, pilot(sim));
+    sim.step(DT, fly(sim));
     sim.drainEvents();
   }
   return performance.now() - t0;

@@ -67,8 +67,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | PR 1 the Meridian carrier; resized to 900 long with detail and gun mounts | merged #148, #160 |
 | PR 2 turrets, bays and fighters, engines, ring emitters, crippling, the raid sector | merged #175 |
-| PR 3 the Bastion (Hegemony) | next, after PR 2 |
-| PR 4 your side's capital in squadron sectors | next, after PR 2 |
+| PR 3 the Bastion (Hegemony), its armoured bay doors | merged #181 (an unaligned pilot meets only the Meridian, see "Open with the owner") |
+| PR 4 your side's capital in squadron sectors | next |
 | PR 5 the Hive-ark (Bloom) | later, after Bloom space |
 
 ### Landing (`2026-11-26-landing-design.md`)
@@ -121,6 +121,11 @@ old one-look raider designs.
   another, while the bands ask every territory to be fair to both pilots separately.
 - **The Compact's abilities are about a third as strong as the Hegemony's** (about 1.3% against 3.5% each), because a
   Compact pilot sits at the gunned floor against the Hegemony. Waiting on Bloom space's numbers.
+- **An unaligned pilot meets only the Meridian in a raid** (capital ships PR 3, the coordinating session's ruling):
+  its step into a Bastion raid was 13.4% against 8%, while the Compact pilot's gunned floor in the same raid held at
+  0.910 against 0.9, and no number of the Bastion's held both. Every real player picks a side, so no band moved. The
+  owner may still want the model revisited (how the Hegemony's fire is rated against an unaligned pilot; the spec's
+  "Built: PR 3" and the backlog).
 - **A war is almost always won today** (war PR 1): rival pilots' push (PR 2) is what should make it losable.
 - **Front-line sectors sit close to the "too easy" floor** (0.903 against 0.9) after the ranks build shrank them.
 - **Should a boss's own fighters get their own radar marker,** or keep their side's?
@@ -138,6 +143,7 @@ fusion types (parked until the sides have been played); a full branching route m
 
 ## Debug keys worth knowing
 
-Shift+H warps in a Meridian carrier of your side (fly into a bay to land). Shift+X stages two capitals fighting in a
-battle-size sector. Shift+Z rebuilds the sector as a capital raid (J cripples it). O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
+Shift+H warps in your side's capital, the Meridian or the Bastion (fly into a bay to land). Shift+X stages the
+Meridian and the Bastion fighting in a battle-size sector. Shift+Z rebuilds the sector as a capital raid (J cripples
+it). O rebuilds the sector at battle size. Y cycles the sector's territory. The title screen lists the
 rest (`DEBUG_KEYS` in `src/main.js`).

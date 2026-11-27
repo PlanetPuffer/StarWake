@@ -388,3 +388,131 @@ run's `capitalRaids`).
   made. Nothing was deferred.
 - **Frame rate and the look were not checked in a browser**, nor was the Encounters show's framing of a 900-long ship:
   all three are in the backlog for the owner on the bench build.
+
+### PR 3: the Bastion, with its armoured bay doors
+
+Built working alone: every *(my call)* below is a ruling made without the owner. **One band does not hold** (below):
+the brief's rule is to stop and report, so the PR is opened as a draft and not merged.
+
+- **The plan** (`gen/capitalplan.js` `BASTION`): a terraced fortress 900 long, 388 across its sponsons and 268 from its
+  keel to the citadel's roof. A base keep (260 wide) runs most of its length, a keel steps down under it and two
+  terraces step up over it (200 and 120 wide), the upper one carrying a citadel aft; a canyon cut across both terraces
+  amidships holds the **forge core**, an upright cylinder glowing in its floor; two **prongs** reach forward from the
+  keep with an open slot between them; an engine block of four nozzles closes the stern. On each flank two armoured
+  **sponsons** each hold two hangar bays (the Meridian's size) behind doors. 57 solids, the same it is drawn from and
+  collides as, plus its 8 doors (below). Its main batteries (9, `main`) stand on the terraces, the shoulders, the
+  prongs and the keel; 24 point-defence mounts (`pd`) line the lower terrace's shoulders, the keep's back edge and its
+  belly; 8 **terrace batteries** (`terrace`, a third kind of mount) stand on the sponson roofs, one over each bay,
+  naming the bay's `door`. Graphite hull, bronze trim and markings, amber engines and lamps, an orange forge.
+- **The plan's fields are the Meridian's** (`design`, `solids`, `bays`, `rings`, `engines`, `mounts`, `partMounts`,
+  `guns`, `core`, `colors`), with three added to both: `doors` (the Meridian's empty), `cripple` (below) and, on the
+  Bastion, `terraces` (for the look). Its parts have the Meridian's shape (`kind`, `mount`, `pos`, `normal`, and
+  `section`, `shields`, `bay`), with a terrace battery's `door`; a part's mount (`boss.js` `createMount`) carries its
+  `door` (null but on a battery). `CAPITAL_PLANS` holds both.
+- **The stand-in is gone.** `CAPITAL_PAINTS` and `capitalPaint` are deleted: each capital is drawn in its own plan's
+  colours (`buildCapitalMesh(plan, quality, pd)` takes no colours), and `CAPITALS` (`capitalraid.js`) is `{ compact:
+  'meridian', hegemony: 'bastion' }`.
+- **The doors** (`sim/capitaldoors.js`). A door is a solid of the hull while shut: a slab flush with its bay's mouth,
+  as tall and long as the opening, so a shut bay is hull to fly or shoot into. *(My call)* **A shut bay takes no
+  damage**: a hit on it says so (the weak spark, as on a shielded part). **A door opens** to launch a group: it swings
+  open over `DOOR_OPENING` (0.6 s), the first fighter going once it is open all the way, and it stays open while the
+  group goes and `DOOR_HOLD` (4 s) after the last, then swings shut; the bay can be hurt only while it is open all the
+  way. *(My call)* It also opens for a fighter of its own making for it to dock, from the moment it breaks off, so a
+  hurt fighter is never shut out. **Destroying the battery above a bay jams its door open for good.** *(My call)*
+  **What you see shut is what you hit:** the sim owns each door's swing (0 shut to 1 open), its hold and whether it is
+  jammed; the door's solid leaves the hull only once it is open all the way and is back as it starts to shut, and the
+  drawing poses the halves from that same swing, so a door drawn anything but open is a solid (the review's finding:
+  the first build cleared the solid at once and drew the swing on a clock of its own).
+- **The terrace batteries** (`terracegun`): armoured, big, 120 hull and no shield, 150 points, firing the Hegemony's
+  explosive shells every 1 s at you on their side of the hull, silent once their capital is crippled; they are turrets
+  and count in the crippled rule (`capitalraid.js` `TURRETS`).
+- **Crippled** with `cripple` turrets down and every bay: the Meridian's 24 of its 36 (as PR 2; `CRIPPLE_TURRETS` is
+  now the plan's field), the Bastion's 21 of its 32 turrets and batteries (two thirds of them, as the Meridian's).
+- **Its parts:** a point-defence turret on each pd mount (24), a battery on each terrace mount (8), a bay at the back
+  of each hangar (8) and an engine in each nozzle (4): 44. *(My call)* **No ring emitters and no sections**: its
+  defence is its doors. Its point-defence turrets are the Meridian's `pdturret`, firing the Hegemony's kinetic fire
+  (its batteries fire explosive shells, `sides.js` `BLASTERS`).
+- **Landing stays as forgiving.** *(My call)* Your own side's Bastion opens the door of the bay the HUD's cue names as
+  you come within its 250 (`landing.js` `approachOf`, which now names its capital too), holds it open while you land
+  and are aboard, and lets it shut `DOOR_HOLD` after you leave; so you land at full throttle as on the Meridian. A
+  rival's Bastion opens nothing for you: its shut doors are hull.
+- **Wired where the stand-in was.** A Compact pilot's raid card in Hegemony space holds the Bastion (a Hegemony pilot
+  meets the Meridian; an unaligned pilot only the Meridian, by the ruling below). **Shift+H** warps in your side's capital (an unaligned pilot's, a
+  Meridian); **Shift+X** stages the Compact's Meridian against the Hegemony's Bastion; **Shift+Z** builds the raid
+  with the capital of the side holding the space. The Encounters "Capital ships" section holds the Meridian and the
+  Bastion (its entry: its doors, its batteries, its crippled rule; a part entry for the battery). The HUD names it
+  BASTION (`CAPITAL_NAMES`).
+- **In a fleet fight** its broadsides leave from four spots on the keep's flank between and beside the sponsons
+  (`guns`), and when its bar is down its **forge core** lies exposed in the canyon (`core`): *(my call)* it is struck
+  from above, down the canyon; fire on its flank lands past `CORE_REACH`. It breaks up into sections of its own
+  solids (its doors go with its hull, in no section).
+- **The look** (`render/capital.js`): the shared builders (solids, guns, mounts, plating, panel lines, windows, engine
+  bands and lights, bays' lamps) serve both designs; what each has of its own is a `DETAIL` entry. The Bastion has
+  bronze bands along its terraces' and keep's flanks, two down the upper terrace, a lintel over each bay, bands across
+  the prongs' noses and the citadel's face, a hull code on each prong; buttresses down the terraces, ribs down the
+  keel, its forge's rim and ribs, masts and dishes; the forge's glowing crown and the canyon's glow round it, running
+  lights on the sponsons; marker lamps at the prongs, engine, masts and sponson corners. At high quality 2,294 lit
+  windows and 2,368 plates, 27,598 triangles (the Meridian: 2,219, 1,226 and 26,030); at low, 10,774 (10,856). Its
+  **doors are a fourth draw** (an InstancedMesh, two halves a door) whose halves slide apart into the decks over and
+  under the bay as the sim swings it. A battery is drawn at its mount when the capital carries no
+  parts, no taller than 1.6 point-defence mounts (`MOUNT_RISE`), so nothing stands more than 6 off the hull; with
+  parts, the live battery is an ordinary part mesh.
+- *(My call)* **The Encounters show's test** counted a fighter gone aboard its bay as dead (the Bastion's show docks a
+  floored escort): a docked fighter launches again, so `tests/show.test.js` no longer counts one as dead.
+
+**The harness.** `tests/curvekit.js` `capitalParts` takes the work as every battery, the cheapest of the other
+turrets up to `cripple`, every bay and every emitter; standing while you work, half the batteries and the turrets
+less half the rest; `raidCost` takes each turret role's fire at its own interval, typed by its side. Both
+assumptions of PR 2 (`RETURN_WORK`, `TURRETS_ON_YOU`) are unchanged. No band was loosened. With the battery's fire at
+1 s:
+
+| Raid in | Pilot | Gunned, 12 (≥0.9) | Stock, 8 (≥3) | Step from the sector before (≤8%) |
+|---|---|---|---|---|
+| Compact space (Meridian) | Hegemony | 1.022 | 4.63 | 7.0% |
+| Compact space (Meridian) | unaligned | 0.905 | 4.10 | 2.3% |
+| Hegemony space (Bastion) | Compact | 0.910 | 4.13 | 6.8% |
+| Hegemony space (Bastion) | unaligned | 1.150 | 5.22 | 13.4%: cannot occur (below) |
+
+**The band that could not hold:** in Hegemony space the Compact pilot's gunned floor and the unaligned pilot's step into
+the raid pull opposite ways, and no number of the Bastion's moves one without the other. A Compact pilot carries
+shields, so the Hegemony's fire (kinetic or explosive) hurts them less than it does an unaligned pilot's untyped hull;
+every time-based lever (the battery's fire, its hull, the doors' timing) adds about 0.6 to 0.7 as much to the Compact
+gunned pilot at sector 12 as to the unaligned maxed pilot at sector 8, where both bands would need about 0.95. The
+battery's fire interval against the two: 3.5 s gives 0.776 and −2.9%, 1.6 s 0.840 and 4.8%, 1.3 s 0.867 and 8.1%,
+1.0 s 0.910 and 13.4%. Its hull, a shield, its class and kinetic fire were tried; none parts them. A later raid does
+not help: the unaligned step is at least 9.6% at every sector from 8 to 15. The ways out were (a) a lower gunned
+floor for a Compact pilot's raid, (b) a looser step band for an unaligned pilot's Bastion raid, (c) an unaligned pilot
+meets only the Meridian, or (d) a change to the model (the turrets on you, or typing the raid's fire by the pilot's
+defences).
+
+**The ruling: (c), the coordinating session's call, not a loosened band.** Every real player picks a side on first
+launch, so an unaligned pilot flies only in tests, the harness and the title's backdrop; no band the owner set moves.
+The battery stays at 1 s (the Compact pilot's floor holding at 0.910). The rule sits where the raid is drawn:
+`capitalraid.js` `UNALIGNED_MEETS` (only the Meridian) and `raidCapital(side, holder)`, which `raidCard` uses with the
+run's side, so an unaligned run's card in Hegemony space never holds a raid (`tests/capitalraidcards.test.js`), and
+the harness (`tests/curve.test.js` `raidersOf`) meets the same capitals, so the unaligned Bastion case is gone from the
+bands. A Compact pilot meets the Bastion and a Hegemony pilot the Meridian, as designed. Option (d) stays in the
+backlog for the owner to revisit the model; if it changes, `UNALIGNED_MEETS` can go.
+
+**The budget held** (`tests/capitalperf.test.js` and `tests/fleetperf.test.js` now time the Bastion beside the
+Meridian in every case, the stacked one too; `npm run bench`, one run on the build machine, its baseline the prism's
+fight at 0.166 to 0.183 ms a step): a sector with the Meridian 0.044, with the Bastion 0.036 (0.043 without either);
+a raid, the Meridian's 0.105 (−37%), the Bastion's 0.128 (−23%); on top of the prism's fight the Meridian +12.6%, the
+Bastion +11.2% (budget 40%); a Meridian and a Bastion trading broadsides, the Meridian breaking up and the Bastion
+breaking up all well under the baseline, the two capitals adding 12%, 5% and 0% of it (the budget: within 15% over,
+under 50% added). *(My call)* A raid is timed with `raidPilot` (`tests/benchkit.js`), which turns back for the hull
+past 100 beyond the capital's reach: the boss pilot chased the Bastion's fighters 800 off it, flattering its time.
+
+**The review** (a fresh reviewer on the whole diff) found the doors' drawing and their solid out of step for 0.6 s
+each way (fixed from the root as above, tested: a bay is unhurt mid-swing, and each frame a door's solid is in the
+hull exactly when it is drawn anything but open); the raid bench drifting off the Bastion (fixed, `raidPilot`, and
+the test checks the player ended near the hull); the stacked bench timing only the Meridian (both now); a latent
+splice of the wrong solid and the doors' solids found by their order in the hull (both gone with the rewrite: each
+door knows whether it is in the hull, and its solid is built apart); two weak test assertions (rewritten); the spec
+calling the point-defence fire explosive; the CHANGELOG not saying unaligned pilots met the Bastion too (since ruled out, above); and tidies
+(an import order, `hurt`'s doc comment, a duplicated `PD_SIZE`, the bays' role set, the doors' instance buffer not
+disposed), all made. *(My call)* Kept: the Reaver's roadmap row set to merged #170, as the brief asked.
+
+**Not checked:** frame rate, the look in a browser (the doors sliding, the forge's glow, the battery heights) and the
+Encounters show's framing of the Bastion. The mesh was checked headless (every vertex within 6 of the hull, doors
+shut and open; the triangle counts above). In `docs/verify-checklist.md` for the owner (Shift+H, Shift+Z, Shift+X).

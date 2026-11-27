@@ -327,9 +327,9 @@ function aimsInto(cap, bay, local, rel, out) {
 /**
  * The approach the HUD cues (see APPROACH_RANGE): the mouth of a capital of your side's you are heading for (your
  * velocity against it carrying you into its opening, or within HEADING_CONE of the way to its middle; of several, the
- * most nearly), out in front of it and
- * within range: the `bay`'s index in its plan, its `mouth` in the world (a new vector), the `distance` to it, your
- * closing `speed` against the capital, the `limit` and whether you are over it (`fast`); null with none.
+ * most nearly), out in front of it and within range: the capital (`cap`), the `bay`'s index in its plan, its `mouth`
+ * in the world (a new vector), the `distance` to it, your closing `speed` against the capital, the `limit` and whether
+ * you are over it (`fast`); null with none.
  */
 export function approachOf(sim) {
   const p = sim.player;
@@ -349,7 +349,7 @@ export function approachOf(sim) {
       const angle = aimsInto(cap, bay, _a, rel, out) ? 0 : rel.angleTo(_d.copy(mouth).sub(p.flight.position));
       if (angle > bestAngle) return;
       bestAngle = angle;
-      best = { bay: i, mouth, distance, speed, limit: LAND_SPEED, fast: speed > LAND_SPEED };
+      best = { cap, bay: i, mouth, distance, speed, limit: LAND_SPEED, fast: speed > LAND_SPEED };
     });
   }
   return best;

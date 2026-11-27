@@ -652,7 +652,7 @@ export function phaseLabel(sim) {
 
 export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
-export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER' };
+export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' };
 
 /** The message as a sector clears (a sectorClear event): its boss down, or its capital crippled, and what it paid. */
 export function clearText(ev) {

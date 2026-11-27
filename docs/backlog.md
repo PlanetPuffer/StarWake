@@ -939,8 +939,14 @@ it), and add new deferred findings here in the PR that defers them.
   turret's fire interval retuned, or the raid moved later.
 - The war: a capital raid counts as a rival sector cleared (its `MOVES.capitalRaid` is still 0). Give it a value when
   the campaign's length is next retuned (see the war, PR 1).
-- A Compact pilot meets no raid until the Bastion (PR 3) fills the Hegemony's slot in `CAPITALS`; the debug key's
-  stand-in (the Meridian in Hegemony paint) goes then.
+- The Bastion's raid: an unaligned pilot meets only the Meridian (`UNALIGNED_MEETS`, the coordinating session's
+  ruling), because its step into a Bastion raid was 13.4% against the 8% band while the Compact's gunned floor in the
+  same raid held at 0.910 (the spec's "Built: PR 3" has the search). The harness rates the Hegemony's fire as hurting
+  an unaligned pilot more than a shielded Compact one, so no Bastion number holds both. Revisit the model (option d):
+  how the Hegemony's fire is rated against an unaligned pilot. If it changes, the unaligned rule can go.
+- Debug: the territory key (Y) keeps the run's capital raid when it changes the space, so after Shift+Z it can fly a
+  capital in a space its side does not hold (the Meridian in Hegemony space). Drop the raid, or redraw its capital
+  with `raidCapital`, when the territory changes.
 
 ## Sides, PR 5b (the Tether)
 

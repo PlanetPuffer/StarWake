@@ -1,6 +1,8 @@
 // The capital ships' plans (see docs/superpowers/specs/2026-11-26-capital-ships-design.md): each a fixed layout of
 // simple solids (see sim/solids.js) in the ship's own frame (its nose along -Z, its top +Y), the same solids it is
-// drawn from and collides as, so what you see is what you hit, and every gap you see you can fly through.
+// drawn from and collides as, so what you see is what you hit, and every gap you see you can fly through. Each side
+// that flies one has its own (see sim/capitalraid.js CAPITALS): the Compact the Meridian, the Hegemony the Bastion (its
+// plan below the Meridian's).
 //
 // The Meridian carrier (the Compact's): a long, bulky box spine through three rings, a round prow, hangar slots cut
 // into both flanks of the spine between the rings, an engine block of three nozzles at the stern, a bridge on its
@@ -26,7 +28,8 @@ const SECTION = [55, BAY.long, 48, BAY.long, 55];
 const SECTIONS = Object.freeze([[-254, -HUB], [HUB, 254]]);
 /** A main battery: its housing's radius and half-height, its barrels' half-sizes (width, height, length). */
 const MAIN = { radius: 18, half: 7, barrels: [10, 4, 35] };
-const PD_SIZE = 3; // a point-defence mount's base radius
+/** A point-defence mount's base radius. */
+export const PD_SIZE = 3;
 
 const box = (part, center, half, turn = null) => ({ type: 'box', part, center, half, turn });
 
@@ -148,21 +151,24 @@ const MOUNTS = [...MAINS, ...pdMounts()];
 
 /**
  * The Meridian carrier: its `solids` (specs, see sim/solids.js, each with its `part`, a gun's with its `mount`), its
- * hangar `bays` (each an opening's centre, half-sizes and the way it opens), its `engines` (each nozzle's mouth and
- * radius), its main `guns` (where its broadsides leave from, see sim/capitalfight.js), its `core`, its `rings`, its gun
- * `mounts` (each named, `main` or `pd`, standing at `pos` on the hull with its `up` out
- * of it, its rest `aim` and its `size`: a main battery's housing radius, a point-defence mount's base radius; a main
- * battery's solids are those naming it), its `partMounts` (the mounts of its breakable parts, see meridianParts) and its
- * colours.
+ * hangar `bays` (each an opening's centre, half-sizes and the way it opens), its bays' `doors` (none: its defence is its
+ * rings' shield), its `engines` (each nozzle's mouth and radius), its main `guns` (where its broadsides leave from, see
+ * sim/capitalfight.js), its `core`, its `rings`, its gun `mounts` (each named, `main` or `pd`, standing at `pos` on the
+ * hull with its `up` out of it, its rest `aim` and its `size`: a main battery's housing radius, a point-defence mount's
+ * base radius; a main battery's solids are those naming it), its `partMounts` (the mounts of its breakable parts, see
+ * meridianParts), `cripple` (its turrets down, with every bay, that cripple it: two thirds of its 36, see
+ * sim/capitalraid.js crippled) and its colours.
  */
 export const MERIDIAN = freeze({
   design: 'meridian', side: 'compact', name: 'Meridian carrier', length: LENGTH,
   solids: meridianSolids(),
   bays: BAYS,
+  doors: [],
   rings: RINGS,
   engines: ENGINES,
   mounts: MOUNTS,
   partMounts: meridianParts(MOUNTS, BAYS, ENGINES),
+  cripple: 24,
   // Its broadsides' spots (see sim/capitalfight.js), on its starboard flank (mirrored to port): two on the fore block,
   // two on the aft, clear of the rings and the bays; each shifted 30 along it stays inside the hull.
   guns: [[SPINE.x + 1, 0, -330], [SPINE.x + 1, 0, -295], [SPINE.x + 1, 0, 300], [SPINE.x + 1, 0, 345]],
@@ -173,20 +179,152 @@ export const MERIDIAN = freeze({
   },
 });
 
-/** Every capital ship's plan by its design. */
-export const CAPITAL_PLANS = Object.freeze({ meridian: MERIDIAN });
+// The Bastion (the Hegemony's): a terraced fortress, as bulky as the Meridian is long. A base keep runs most of its
+// length with a keel stepping down under it and two terraces stepping up over it, the top one carrying a citadel; a
+// canyon cut across both terraces amidships holds its forge core, glowing; two prongs reach forward from the keep with
+// a slot between them; an engine block of four nozzles closes its stern. On each flank two armoured sponsons each hold
+// two hangar bays (the Meridian's size), each behind a door (a solid of its own, see sim/capitaldoors.js) and under a
+// terrace battery on the sponson's roof. Its main batteries stand on its terraces, prongs and keel; its point-defence
+// mounts line the terraces' edges and the keep's belly.
+const B_BASE = { half: [130, 40, 315], center: [0, -20, 15] };  // the keep: x ±130, y −60…20, z −300…330
+const B_TERRACES = [ // from the top down: each its top, its half-width; the keep is the lowest
+  { top: 108, half: 60 },
+  { top: 64, half: 100 },
+  { top: B_BASE.center[1] + B_BASE.half[1], half: B_BASE.half[0] },
+];
+const B_CANYON = [55, 70];                 // the forge canyon's half-length through the lower terrace and the upper
+const B_SPONSON = { inner: 130, outer: 194, bottom: -60, top: 12 };
+const B_BAY_Y = -24;                       // a bay's middle, height
+const B_SPONSONS = Object.freeze([-170, 170]); // each sponson's middle along the ship, both flanks
+const B_SECTION = [30, BAY.long, 30, BAY.long, 30]; // along a sponson from its fore end: bulkhead, bay, bulkhead, bay, bulkhead
+const B_DOOR = 4;                          // a door's thickness, flush with its mouth
+const B_NOZZLES = [-78, -26, 26, 78];
+const B_BATTERY = 10;                      // a terrace battery's base radius
+const B_CORE = [0, 30, 0];                 // the forge core, in the canyon's floor
+
+/** Its main batteries: on the upper terrace, the lower terrace's shoulders, the prongs and the keel, all aimed along the nose. */
+const B_MAINS = [
+  ['main-fore-1', [0, 108, -220], [0, 1, 0]],
+  ['main-fore-2', [0, 108, -120], [0, 1, 0]],
+  ['main-aft', [0, 108, 140], [0, 1, 0]],
+  ['main-shoulder-port', [-80, 64, -250], [0, 1, 0]],
+  ['main-shoulder-starboard', [80, 64, -250], [0, 1, 0]],
+  ['main-prong-port', [-85, 10, -370], [0, 1, 0]],
+  ['main-prong-starboard', [85, 10, -370], [0, 1, 0]],
+  ['main-keel-fore', [0, -110, -150], [0, -1, 0]],
+  ['main-keel-aft', [0, -110, 150], [0, -1, 0]],
+].map(([name, pos, up]) => ({ name, kind: 'main', pos, up, aim: [0, 0, -1], size: MAIN.radius }));
+
+/** The bays' sponsons along each flank: each bay's middle along the ship. */
+function bastionBayZ() {
+  const out = [];
+  for (const mid of B_SPONSONS) {
+    let z = mid - B_SECTION.reduce((a, b) => a + b, 0) / 2;
+    B_SECTION.forEach((len, i) => {
+      if (i % 2 === 1) out.push(z + len / 2);
+      z += len;
+    });
+  }
+  return out;
+}
+
+/** Its point-defence mounts: along the lower terrace's shoulders, the keep's back edge and its belly. */
+function bastionPd() {
+  const at = [];
+  for (const z of [-180, -100, 100, 200, 290]) for (const x of [-80, 80]) at.push([[x, 64, z], [0, 1, 0]]);
+  for (const z of [-280, -70, 70, 300]) for (const x of [-115, 115]) at.push([[x, B_TERRACES[2].top, z], [0, 1, 0]]);
+  for (const z of [-200, 0, 200]) for (const x of [-105, 105]) at.push([[x, B_BASE.center[1] - B_BASE.half[1], z], [0, -1, 0]]);
+  return at.map(([pos, up], i) => ({ name: `pd-${i + 1}`, kind: 'pd', pos, up, aim: [0, 0, -1], size: PD_SIZE }));
+}
+
+const B_BAYS = bastionBayZ().flatMap((z) => [1, -1].map((s) => ({
+  center: [s * (B_SPONSON.outer - BAY.deep / 2), B_BAY_Y, z], half: [BAY.deep / 2, BAY.tall / 2, BAY.long / 2], open: [s, 0, 0],
+})));
+
+/** Its terrace batteries: on the sponson roof above each bay, naming the bay whose door it guards. */
+const B_TERRACE_GUNS = B_BAYS.map((b, door) => ({
+  name: `terrace-${door + 1}`, kind: 'terrace', pos: [Math.sign(b.open[0]) * 170, B_SPONSON.top, b.center[2]], up: [0, 1, 0], aim: [0, 0, -1], size: B_BATTERY, door,
+}));
+
+function bastionSolids() {
+  const terrace = (i, from, to) => box('terrace', [0, (B_TERRACES[i].top + B_TERRACES[i + 1].top) / 2, (from + to) / 2], [B_TERRACES[i].half, (B_TERRACES[i].top - B_TERRACES[i + 1].top) / 2, (to - from) / 2]);
+  const solids = [
+    box('keep', B_BASE.center, B_BASE.half),
+    box('keel', [0, -85, 0], [80, 25, 250]),
+    terrace(1, -295, -B_CANYON[0]), terrace(1, B_CANYON[0], 315),
+    terrace(0, -260, -B_CANYON[1]), terrace(0, B_CANYON[1], 280),
+    box('bridge', [0, 133, 230], [30, 25, 40]), // the citadel, on the upper terrace aft
+    { type: 'cylinder', part: 'forge', center: [0, 32, 0], radius: 34, half: 12, turn: basis([0, 0, 1], [0, 1, 0]) }, // standing up out of the canyon's floor
+    ...[-85, 85].map((x) => box('prong', [x, -25, -375], [45, 35, 75])),
+    box('engine', [0, -20, 378], [115, 45, 48]),
+    ...B_NOZZLES.map((x) => ({ type: 'cylinder', part: 'nozzle', center: [x, -20, 438], radius: 22, half: 12 })),
+  ];
+  const { inner, outer, bottom, top } = B_SPONSON, deck = top - (B_BAY_Y + BAY.tall / 2);
+  const len = B_SECTION.reduce((a, b) => a + b, 0);
+  for (const mid of B_SPONSONS) for (const s of [1, -1]) {
+    const back = outer - BAY.deep;
+    solids.push(box('sponson', [s * (inner + back) / 2, (top + bottom) / 2, mid], [(back - inner) / 2, (top - bottom) / 2, len / 2])); // its back wall, at the keep's flank
+    solids.push(box('deck', [s * (back + outer) / 2, top - deck / 2, mid], [BAY.deep / 2, deck / 2, len / 2]));
+    solids.push(box('deck', [s * (back + outer) / 2, bottom + deck / 2, mid], [BAY.deep / 2, deck / 2, len / 2]));
+    let z = mid - len / 2;
+    B_SECTION.forEach((l, i) => {
+      if (i % 2 === 0) solids.push(box('bulkhead', [s * (back + outer) / 2, B_BAY_Y, z + l / 2], [BAY.deep / 2, BAY.tall / 2, l / 2]));
+      z += l;
+    });
+  }
+  for (const m of B_MAINS) solids.push(...gunSolids(m));
+  return solids;
+}
+
+/** Its bays' doors: a slab flush with each mouth, as tall and long as the opening, naming its bay (see sim/capitaldoors.js). */
+const B_DOORS = B_BAYS.map((b, door) => ({
+  ...box('door', [b.center[0] + b.open[0] * (b.half[0] - B_DOOR / 2), b.center[1], b.center[2]], [B_DOOR / 2, b.half[1], b.half[2]]), door,
+}));
 
 /**
- * A capital's colours when another side flies it (there is one design so far, so a fleet battle's second capital is
- * a Meridian carrier in its side's paint): the Hegemony's graphite hull and trim, polished bronze stripes and amber
- * engines and lamps (as its raiders', see sidepaints.js).
+ * Its parts' mounts: a point-defence turret on each pd mount, a terrace battery on each terrace mount (naming the door
+ * it guards: down, it jams that door open), a bay at the back of each hangar bay (naming it) and an engine in each
+ * nozzle's mouth. It has no ring shield, so no part is in a `section`.
  */
-export const CAPITAL_PAINTS = freeze({
-  hegemony: {
+function bastionParts(mounts, bays, engines) {
+  return [
+    ...mounts.filter((m) => m.kind === 'pd').map((m) => ({ kind: 'pdturret', mount: m.name, pos: m.pos, normal: m.up })),
+    ...mounts.filter((m) => m.kind === 'terrace').map((m) => ({ kind: 'terracegun', mount: m.name, pos: m.pos, normal: m.up, door: m.door })),
+    ...bays.map((b, bay) => ({ kind: 'bay', bay, pos: [b.center[0] - b.open[0] * b.half[0], b.center[1], b.center[2]], normal: b.open })),
+    ...engines.map((e) => ({ kind: 'engine', pos: e.pos, normal: [0, 0, 1] })),
+  ];
+}
+
+const B_ENGINES = B_NOZZLES.map((x) => ({ pos: [x, -20, STERN], radius: 18 }));
+const B_MOUNTS = [...B_MAINS, ...bastionPd(), ...B_TERRACE_GUNS];
+
+/**
+ * The Bastion: the Meridian's fields (see MERIDIAN), with its bays' `doors` (each a solid naming its bay, see
+ * sim/capitaldoors.js) and no `rings`; its `terraces` (each its top and half-width, from the top down, for the look);
+ * gun `mounts` of a third kind, `terrace` (a terrace battery, naming the `door` it guards); `cripple` (two thirds of its
+ * 32 turrets, see sim/capitalraid.js crippled); the Hegemony's colours, and its forge's.
+ */
+export const BASTION = freeze({
+  design: 'bastion', side: 'hegemony', name: 'Bastion', length: LENGTH,
+  solids: bastionSolids(),
+  bays: B_BAYS,
+  doors: B_DOORS,
+  rings: [],
+  terraces: B_TERRACES,
+  engines: B_ENGINES,
+  mounts: B_MOUNTS,
+  partMounts: bastionParts(B_MOUNTS, B_BAYS, B_ENGINES),
+  cripple: 21,
+  // Its broadsides' spots (see sim/capitalfight.js), on the keep's starboard flank (mirrored to port): before the fore
+  // sponson, either side of the canyon between the sponsons, and aft of the aft one; each shifted 30 along it stays inside.
+  guns: [[B_BASE.half[0] + 1, 0, -265], [B_BASE.half[0] + 1, 0, -40], [B_BASE.half[0] + 1, 0, 40], [B_BASE.half[0] + 1, 0, 295]],
+  core: B_CORE, // its forge core, exposed when its hull bar is down (see sim/capitalfight.js): struck from above, down the canyon
+  colors: {
     hull: 0x4a5058, stripe: 0xc8964a, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x2c3036,
     gun: 0x5a5148, panel: 0x1e2125, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
+    forge: 0xff7a26, door: 0x3a3f46,
   },
 });
 
-/** The colours `plan` is painted in for `side`: its own for its own side (or a side with no paint here), else that side's. */
-export const capitalPaint = (plan, side) => (side === plan.side ? plan.colors : CAPITAL_PAINTS[side] ?? plan.colors);
+/** Every capital ship's plan by its design. */
+export const CAPITAL_PLANS = Object.freeze({ meridian: MERIDIAN, bastion: BASTION });

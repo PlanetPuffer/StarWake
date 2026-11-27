@@ -10,7 +10,7 @@ import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { ESCORT_SIZE, LAUNCH_EVERY, REPAIR_TIME, RETREAT_AT } from '../src/sim/capitalraid.js';
 import { capitalPay } from '../src/sim/bosspay.js';
 import { inBay } from '../src/sim/landing.js';
-import { CAPITAL_PAINTS } from '../src/gen/capitalplan.js';
+import { BASTION } from '../src/gen/capitalplan.js';
 import { DT, controls } from './simkit.js';
 import { breakPart, fightersOf, partsOf, raidSector, typed, watch } from './capitalkit.js';
 
@@ -51,12 +51,13 @@ test('the raid opens as the sector does: the capital with its parts, its escort 
   assert.deepEqual(s.guns, [partsOf(cap, 'pdturret').length, partsOf(cap, 'pdturret').length]);
 });
 
-test("its capital and its fighters fly for the side holding the space: the Hegemony's sends the Meridian in its paint (the debug stand-in)", () => {
+test("its capital and its fighters fly for the side holding the space: the Hegemony's sends its own capital, the Bastion", () => {
   const sim = raidSector(3, 8, 'hegemony');
   watch(sim, CAPITAL_ARRIVAL + 1);
   const [cap] = sim.capitals;
   assert.equal(cap.side, 'hegemony');
-  assert.deepEqual(cap.colors, CAPITAL_PAINTS.hegemony);
+  assert.equal(cap.plan, BASTION);
+  assert.equal(cap.colors, BASTION.colors);
   assert.ok(cap.parts.every((p) => p.side === 'hegemony'));
   assert.ok(fightersOf(sim, cap).every((e) => e.side === 'hegemony'));
 });

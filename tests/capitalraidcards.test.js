@@ -1,11 +1,12 @@
 // Capital raids on the route (see docs/superpowers/specs/2026-11-26-capital-ships-design.md §2 and "Built: PR 2"):
-// rare, solo, in a rival's space held by a side with a capital ship (today only the Compact), from CAPITAL_RAID_FROM,
+// rare, solo, in a rival's space held by a side with a capital ship (the Compact's Meridian, the Hegemony's Bastion;
+// an unaligned pilot meets only the Meridian, see "Built: PR 3"), from CAPITAL_RAID_FROM,
 // at most CAPITAL_RAIDS_MOST a run and one card of a draw; drawn on a stream of their own; a raid card has no twist;
 // the run carries it into the sector; and crippling one counts as a boss downed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceRun, createRun, masteryGained, routeCards, sectorOptions } from '../src/sim/run.js';
-import { CAPITALS, CAPITAL_RAIDS_MOST, CAPITAL_RAID_FROM, raidCard } from '../src/sim/capitalraid.js';
+import { CAPITALS, CAPITAL_RAIDS_MOST, CAPITAL_RAID_FROM, UNALIGNED_MEETS, raidCapital, raidCard } from '../src/sim/capitalraid.js';
 import { createRng } from '../src/core/rng.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
@@ -23,31 +24,52 @@ function cardsAt(side, k, { seeds = 300, raids = 0 } = {}) {
   return out;
 }
 
-test('only the Compact flies a capital ship today, so only its rivals meet a raid', () => {
-  assert.deepEqual(CAPITALS, { compact: 'meridian' });
-  assert.equal(raidCard(createRng(1), { k: 9, territory: { kind: 'rival', sides: ['hegemony'] }, planet: false, raids: 0 }), null, 'a side without one has none');
+test('each playable side flies a capital ship of its own; a side without one (the rogues, the Bloom) holds no raid', () => {
+  assert.deepEqual(CAPITALS, { compact: 'meridian', hegemony: 'bastion' });
+  for (const side of ['rogue', 'bloom']) assert.equal(raidCard(createRng(1), { k: 9, territory: { kind: 'rival', sides: [side] }, planet: false, raids: 0 }), null, side);
 });
 
-test(`a raid card is a rival's solo space held by the Compact, from sector ${CAPITAL_RAID_FROM}, never a planet's, and rare`, () => {
+test(`a raid card is a rival's solo space held by a side with a capital, from sector ${CAPITAL_RAID_FROM}, never a planet's, and rare`, () => {
+  const met = { compact: new Set(), hegemony: new Set(), null: new Set() };
   for (const side of ['compact', 'hegemony', null]) {
     for (let k = 2; k <= 12; k++) {
       const draws = cardsAt(side, k, { seeds: 120 });
       const cards = draws.flat(), raids = cards.filter((c) => c.capital);
       for (const c of raids) {
-        assert.equal(c.capital, 'meridian');
+        const [holder] = c.territory.sides;
+        assert.equal(c.capital, raidCapital(side, holder), 'the capital the pilot meets in the space');
         assert.equal(c.mix.kind, 'solo', 'a raid is a solo sector, never a squadron attack');
-        assert.deepEqual([c.territory.kind, c.territory.sides], ['rival', ['compact']]);
+        assert.equal(c.territory.kind, 'rival');
+        assert.notEqual(holder, side, "never your own side's");
+        met[side].add(c.capital);
         assert.equal(c.planet, false);
         assert.equal(c.twist, null, 'a raid card has no twist');
       }
       for (const draw of draws) assert.ok(draw.filter((c) => c.capital).length <= 1, 'one card of a draw at most');
-      if (k < CAPITAL_RAID_FROM || side === 'compact') assert.equal(raids.length, 0, `${side} sector ${k}`);
+      if (k < CAPITAL_RAID_FROM) assert.equal(raids.length, 0, `${side} sector ${k}`);
       else {
         const share = raids.length / cards.length;
         assert.ok(share > 0.01 && share < 0.12, `${side} sector ${k}: ${share.toFixed(3)} of cards`);
       }
     }
   }
+  assert.deepEqual([...met.compact], ['bastion'], 'a Compact pilot meets the Bastion');
+  assert.deepEqual([...met.hegemony], ['meridian'], 'a Hegemony pilot the Meridian');
+  assert.deepEqual([...met.null], ['meridian'], 'an unaligned pilot only the Meridian');
+});
+
+test("an unaligned pilot never meets the Bastion: no card in the Hegemony's space holds a raid for one, whatever the roll", () => {
+  const hegemony = { kind: 'rival', sides: ['hegemony'] };
+  assert.deepEqual([...UNALIGNED_MEETS], ['meridian']);
+  assert.equal(raidCapital(null, 'hegemony'), null);
+  assert.equal(raidCapital(undefined, 'hegemony'), null, 'no side given is unaligned');
+  assert.equal(raidCapital('rogue', 'hegemony'), null, 'nor a side no player flies');
+  assert.equal(raidCapital(null, 'compact'), 'meridian');
+  assert.equal(raidCapital('compact', 'hegemony'), 'bastion');
+  for (let seed = 1; seed <= 200; seed++) {
+    assert.equal(raidCard(createRng(seed), { k: 9, mix: SOLO, side: null, territory: hegemony, planet: false, raids: 0 }), null);
+  }
+  assert.ok(Array.from({ length: 200 }, (_, i) => raidCard(createRng(i + 1), { k: 9, mix: SOLO, side: 'compact', territory: hegemony, planet: false, raids: 0 })).some(Boolean));
 });
 
 test("a squadron's attack into the Compact's space never holds a raid, whatever the roll", () => {
@@ -112,4 +134,11 @@ test("its Encounters entry: its parts, where it is found and what crippling it p
   assert.equal(f.points, 10 * capitalPay(CAPITAL_RAID_FROM));
   assert.deepEqual(f.parts.map((p) => p.role), ['pdturret', 'bay', 'engine', 'emitter']);
   for (const p of f.parts) assert.ok(p.name && p.description, p.role);
+  const b = encounterFacts('bastion');
+  assert.equal(b.section, 'Capital ships');
+  assert.equal(b.found.from, CAPITAL_RAID_FROM);
+  assert.ok(b.found.places[0].includes('Hegemony'), b.found.places[0]);
+  assert.deepEqual(b.parts.map((p) => p.role), ['pdturret', 'terracegun', 'bay', 'engine']);
+  for (const p of b.parts) assert.ok(p.name && p.description, p.role);
+  assert.ok(b.description.includes('door'), 'it says what its doors do');
 });

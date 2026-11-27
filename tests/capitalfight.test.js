@@ -12,7 +12,8 @@ import {
 } from '../src/sim/capitalfight.js';
 import { HULK_FADE, HULK_LIFE, WRECK_CHUNKS } from '../src/sim/wreck.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
-import { CAPITAL_PAINTS, MERIDIAN, capitalPaint } from '../src/gen/capitalplan.js';
+import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
+import { CAPITALS } from '../src/sim/capitalraid.js';
 import { EVENT_TYPES } from '../src/sim/world.js';
 import { DT, arena, controls, run } from './simkit.js';
 
@@ -20,12 +21,13 @@ const typed = (events, type) => events.filter((e) => e.type === type);
 const ALONG = new Quaternion(); // nose along -Z
 
 /**
- * An arena with a capital of each of `sides`, `gap` apart across X (noses along -Z, so flank to flank), with hull bars
- * of `hull`, just arrived: their first step of the fight is the next.
+ * An arena with a capital of each of `sides` (each its own side's: the Compact's Meridian, the Hegemony's Bastion),
+ * `gap` apart across X (noses along -Z, so flank to flank), with hull bars of `hull`, just arrived: their first step of
+ * the fight is the next.
  */
 function pair({ sides = ['compact', 'hegemony'], hull = 1, gap = 1100, z = -900, seed = 5 } = {}) {
   const sim = arena({}, {}, seed);
-  const caps = sides.map((side, i) => sim.warpCapital(new Vector3((i - 0.5) * gap, 0, z), ALONG, 'meridian', { side, hull }));
+  const caps = sides.map((side, i) => sim.warpCapital(new Vector3((i - 0.5) * gap, 0, z), ALONG, CAPITALS[side], { side, hull }));
   run(sim, CAPITAL_ARRIVAL, () => controls(sim));
   assert.ok(caps.every((c) => c.arrival === 0));
   return { sim, caps };
@@ -53,16 +55,14 @@ test('its hull bar is off by default: no bar, nothing hurts it, as before', () =
   assert.equal(armed.dmg, undefined, 'a hull bar is not a ship\'s damage: no foe list, hurt or score code sees it');
 });
 
-test('the second capital is another Meridian carrier, painted for its side', () => {
-  assert.equal(capitalPaint(MERIDIAN, 'compact'), MERIDIAN.colors);
-  const heg = capitalPaint(MERIDIAN, 'hegemony');
-  assert.equal(heg, CAPITAL_PAINTS.hegemony);
-  assert.notEqual(heg.hull, MERIDIAN.colors.hull);
-  for (const key of Object.keys(MERIDIAN.colors)) assert.equal(typeof heg[key], 'number', key);
-  assert.equal(capitalPaint(MERIDIAN, 'bloom'), MERIDIAN.colors, 'a side with no capital paint of its own: the plan\'s');
+test('each side flies its own capital in its own colours: the Compact the Meridian carrier, the Hegemony the Bastion', () => {
   const { caps } = pair();
-  assert.equal(caps[1].colors, CAPITAL_PAINTS.hegemony);
+  assert.equal(caps[0].plan, MERIDIAN);
   assert.equal(caps[0].colors, MERIDIAN.colors);
+  assert.equal(caps[1].plan, BASTION);
+  assert.equal(caps[1].colors, BASTION.colors);
+  for (const key of Object.keys(MERIDIAN.colors)) assert.equal(typeof BASTION.colors[key], 'number', key);
+  assert.notEqual(BASTION.colors.hull, MERIDIAN.colors.hull);
 });
 
 test('the fight\'s events are registered', () => {

@@ -63,6 +63,13 @@ Shift+' a Reaver.
       and returning to repair, the fighter count on the HUD, the crippled look; frame rate with everything out.
 - [ ] Two capitals fighting (Shift+X): broadsides, the exposed core's glow, finishing it, the break-up; frame rate.
 - [ ] A battle-size sector (O): does the bigger space feel right and run smoothly.
+- [ ] The Bastion (Shift+H as a Hegemony pilot): the terraced fortress's look and detail at high and low quality, the
+      forge glowing in its canyon, the terrace batteries' size on their roofs; frame rate around it. Land through a
+      door it opens for you as you line up on a bay.
+- [ ] A Bastion raid (Shift+Z as a Compact pilot): the doors sliding open to launch and shut a few seconds after, a
+      shut bay sparking off your fire, a battery destroyed jamming its door open; frame rate with everything out.
+- [ ] The Meridian against the Bastion (Shift+X): broadsides from the Bastion's flank, its forge core struck from
+      above once exposed, its break-up; frame rate. Also the Encounters show's framing of the Bastion.
 
 ## Controls
 
