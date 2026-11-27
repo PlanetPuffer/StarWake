@@ -48,8 +48,11 @@ const ROUNDING = 1e-9;    // a price is rounded up, past this float error
  */
 export const landingFactor = (sector, visit) => (1 + SECTOR_STEP * (sector - 1)) * (1 + VISIT_STEP * (visit - 1));
 
-/** `sim`'s landing factor now: its sector (a free flight's as sector 1), on its latest landing. */
-const factorOf = (sim) => landingFactor(sim.sector ?? 1, Math.max(1, sim.landings));
+/**
+ * `sim`'s landing factor now: its sector (a free flight's as sector 1), on its latest landing, less your rank's share
+ * off costs aboard (see ranks.js: Sergeant's, then Major's).
+ */
+const factorOf = (sim) => landingFactor(sim.sector ?? 1, Math.max(1, sim.landings)) * (1 - sim.ship.perks.aboard);
 
 /**
  * What a hull point mended aboard costs in `sim` now: a warp-shop repair kit's price over the hull it restores on the

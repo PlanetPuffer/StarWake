@@ -7,6 +7,9 @@ import { eliteOdds, planWing } from '../src/sim/wing.js';
 import { createRng } from '../src/core/rng.js';
 import { createSim } from '../src/sim/world.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
+import { wornPalette } from '../src/gen/palettes.js';
+import { playerLook } from '../src/gen/playerlook.js';
+import { REARM_PRICE, hullPointPrice, landingFactor, rearmPrice } from '../src/sim/landing.js';
 
 const NONE_TAKEN = { callsigns: [], spots: [] };
 import { RANK_TITLES, SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
@@ -127,4 +130,59 @@ test("a front line's wing and a beacon's roll at your rank's odds flying for you
     return n;
   };
   assert.ok(beacon(10) > beacon(0));
+});
+
+// ---- Ranks 2 and 5: costs aboard ----
+
+test('Sergeant takes 10% off repair and rearm aboard, Major 20% in all', () => {
+  const sim = (points) => ({ sector: 5, landings: 2, ship: shipStats(flying('compact', points)), player: { dmg: { hullMax: 120 } } });
+  const factor = landingFactor(5, 2);
+  for (const [points, off] of [[0, 0], [10, 0], [30, 0.1], [149, 0.1], [150, 0.2], [400, 0.2]]) {
+    assert.equal(rearmPrice(sim(points)), Math.round(REARM_PRICE * factor * (1 - off)), `${points}`);
+    assert.ok(Math.abs(hullPointPrice(sim(points)) - hullPointPrice(sim(0)) * (1 - off)) < 1e-9, `${points}`);
+  }
+});
+
+// ---- Rank 6: dress paint and a personal marking (a look only) ----
+
+test("a Colonel's ships wear the side's dress paint: polished, with its marking colour, drawn as the worn paint is", () => {
+  for (const side of SIDE_IDS) {
+    const a = createRng(11), b = createRng(11);
+    const worn = wornPalette(a, side), dress = wornPalette(b, side, false, true);
+    assert.equal(a.next(), b.next(), 'the dress draws what the worn paint draws');
+    assert.equal(dress.finish, 'clean');
+    assert.equal(worn.finish, 'worn');
+    assert.ok(Number.isInteger(dress.mark) && dress.mark !== dress.accent && dress.mark !== dress.body, side);
+    assert.notEqual(dress.body, worn.body);
+    assert.equal(dress.glow, worn.glow, 'the engines burn as the side\'s do');
+  }
+  assert.notDeepEqual(wornPalette(createRng(1), 'compact', false, true), wornPalette(createRng(1), 'hegemony', false, true));
+});
+
+test("a Colonel's ship carries a personal marking in its marking paint; below Colonel, none, and the ship is otherwise the same", () => {
+  for (const side of SIDE_IDS) {
+    const below = playerLook(shipStats(flying(side, 199)), null), colonel = playerLook(shipStats(flying(side, 200)), null);
+    const marks = colonel.plan.parts.filter((p) => p.material === 'mark');
+    assert.ok(marks.length >= 1 && marks.length <= 2, `${side}: ${marks.length}`);
+    assert.equal(below.plan.parts.filter((p) => p.material === 'mark').length, 0);
+    assert.deepEqual(colonel.plan.parts.filter((p) => p.material !== 'mark'), below.plan.parts);
+    assert.equal(colonel.plan.radius, below.plan.radius);
+    assert.equal(colonel.palette.finish, 'clean');
+    assert.equal(below.palette.finish, 'worn');
+  }
+});
+
+test("the marking is the pilot's own: the same on every launch of a ship, and varied between pilots", () => {
+  const look = (seed) => playerLook(shipStats({ ...flying('compact', 300), shipSeed: seed }), null).plan.parts.filter((p) => p.material === 'mark');
+  assert.deepEqual(look(5), look(5));
+  const seen = new Set(Array.from({ length: 12 }, (_, i) => JSON.stringify(look(i).map((p) => [p.pos[2].toFixed(3), p.size[2].toFixed(3)]))));
+  assert.ok(seen.size > 1);
+});
+
+test('the dress is yours alone: a Colonel\'s wingmen wear the worn ally paint', () => {
+  const sim = createSim({ seed: 3, environment: 'belt', ship: shipStats(flying('compact', 300)) });
+  const [w] = sim.callWing({ elite: false });
+  assert.equal(w.palette.finish, 'worn');
+  assert.equal(sim.player.palette.finish, 'clean');
+  assert.ok(sim.player.plan.parts.some((p) => p.material === 'mark'));
 });

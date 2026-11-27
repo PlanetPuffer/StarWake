@@ -33,15 +33,28 @@ const WORN = {
 };
 const WORN_FINISH = { finish: 'worn', glare: 0.3 };
 
+/**
+ * Each side's dress paint (the rank perks design, Colonel's): its worn paint's colours polished, worn over the same
+ * draw, with a `mark` colour for your personal marking (see playerlook.js): the Compact's bright ivory and deep azure
+ * marked in gold, the Hegemony's black graphite and polished bronze marked in crimson. The engines keep the side's glow.
+ */
+const DRESS = {
+  compact: { body: 0xeeeae0, accent: 0x1f5fb0, mark: 0xd8b450, dark: 0x24272c },
+  hegemony: { body: 0x2c2f34, accent: 0xd9a85a, mark: 0xa8282e, dark: 0x141517 },
+};
+const DRESS_FINISH = { finish: 'clean', glare: 0.3 };
+
 /** Side `side`'s worn paints (null: the independents'), copies, for showing them (the side-choice screen). */
 export const wornPaints = (side) => WORN[side ?? 'none'].map((p) => ({ ...p }));
 
 /**
  * A worn paint of side `side`'s (null: none chosen yet), picked by `rng`: yours, or with `ally` a wingman's (or a
- * freighter's), the same paint for the same draw with the ally colour's lights and rim.
+ * freighter's), the same paint for the same draw with the ally colour's lights and rim. With `dress` (yours, a
+ * side's Colonel and above) it is the side's dress paint instead, drawn the same way.
  */
-export function wornPalette(rng, side, ally = false) {
-  const palette = { ...rng.pick(WORN[side ?? 'none']), ...WORN_FINISH };
+export function wornPalette(rng, side, ally = false, dress = false) {
+  const worn = rng.pick(WORN[side ?? 'none']);
+  const palette = dress ? { ...worn, ...DRESS[side], ...DRESS_FINISH } : { ...worn, ...WORN_FINISH };
   return ally ? { ...palette, glow: ALLY_COLOR, rim: ALLY_COLOR } : palette;
 }
 
