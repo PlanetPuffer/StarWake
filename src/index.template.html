@@ -36,10 +36,11 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .aim { fill: none; stroke: var(--hud); stroke-width: 1.5; opacity: 0.75; }
 .hud-svg .sight { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: square; filter: drop-shadow(0 0 3px rgba(159, 226, 255, 0.8)); }
 .hud-svg .sight.hot { stroke: var(--hull); filter: drop-shadow(0 0 4px var(--hull)); }
-.hud-svg .bracket { fill: none; stroke: var(--danger); stroke-width: 1.5; opacity: 0.85; }
+.hud-svg .bracket { fill: none; color: var(--danger); stroke: currentColor; stroke-width: 1.5; opacity: 0.85; } /* in the target's side mark (see sidemarks.js) */
 .hud-svg .lead { fill: none; stroke: var(--hud); stroke-width: 1.5; }
-.hud-svg .arrow { fill: var(--hull); opacity: 0.85; }
-.hud-svg .arrow-danger { fill: var(--danger); }
+/* An enemy's edge arrow in its side mark (see sidemarks.js; amber where it has none), outlined red while it is about to hurt you. */
+.hud-svg .arrow { color: var(--hull); fill: currentColor; opacity: 0.85; }
+.hud-svg .arrow-danger { stroke: var(--danger); stroke-width: 2.5; stroke-linejoin: round; opacity: 1; }
 .hud-svg .arrow-boss { fill: var(--danger); stroke: var(--ink); stroke-width: 1.5; opacity: 1; }
 /* The open warp gate: a cyan diamond with its distance in view, a cyan edge arrow out of it. */
 .hud-svg .arrow-gate { fill: var(--gate); opacity: 1; }
@@ -50,9 +51,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* A planet surface's ground targets: an amber diamond with its distance in view, an amber edge arrow out of it. */
 .hud-svg .arrow-target { fill: var(--hull); opacity: 1; }
 /* A running scan: a ring on every enemy in view, and an arrow to every one out of it; a hidden one's dashed. */
-.hud-svg .scan-mark { fill: none; stroke: var(--hud); stroke-width: 1.5; opacity: 0.9; }
+.hud-svg .scan-mark { fill: none; color: var(--hud); stroke: currentColor; stroke-width: 1.5; opacity: 0.9; } /* in its side mark */
 .hud-svg .scan-mark.hidden { stroke-dasharray: 4 3; }
-.hud-svg .arrow-hidden { fill: none; stroke: var(--hull); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.hud-svg .arrow-hidden { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 3 2; }
 .hud-svg .target-mark polygon { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .target-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
 /* The planet to descend to: an amber ring with the distance to its atmosphere in view, an amber edge arrow out of it;
@@ -92,7 +93,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* While dead the aim and sight go, but the steer marker stays: the system cursor is hidden in unlocked flight. */
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and messages only mean something in flight (body[data-mode] is set by main.js); messages show aboard too. */
-body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar, body:not([data-mode="playing"]):not([data-mode="aboard"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
+body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]):not([data-mode="aboard"]) .message, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="sides"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud { visibility: hidden; }
 body[data-mode="route"] .warp-flash { visibility: visible; } /* the flash into the warp tunnel */
@@ -145,8 +146,10 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .g-hull .gauge-fill { background: var(--hull); box-shadow: 0 0 10px var(--hull); }
 .g-boost .gauge-fill { background: var(--boost); box-shadow: 0 0 10px var(--boost); }
 .gauge.low .gauge-label, .gauge.low .gauge-value { color: var(--danger); }
-/* The radar, at the top of the gauges' column: your ship's plane, forward up; each blip in its flame's colour. */
-.radar { width: clamp(80px, min(20vh, 36vw), 140px); height: auto; aspect-ratio: 1; overflow: visible; }
+/* The radar, at the top of the gauges' column: your ship's plane, forward up; each ship in its side's mark (see
+   sidemarks.js), its legend beside the disc, bottom-aligned with it. */
+.radar-box { display: flex; align-items: flex-end; gap: 8px; }
+.radar { flex: none; width: clamp(80px, min(20vh, 36vw), 140px); height: auto; aspect-ratio: 1; overflow: visible; }
 .radar-disc { fill: rgba(4, 12, 24, 0.55); stroke: var(--hud-dim); stroke-width: 1.5; }
 .radar-ring { fill: none; stroke: rgba(159, 226, 255, 0.14); stroke-width: 1; }
 .radar-ship { fill: var(--hud); }
@@ -154,6 +157,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .radar .blip.homing { color: var(--danger); filter: drop-shadow(0 0 3px var(--danger)); animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .radar .blip.pinned { opacity: 0.45; }
 .radar .blip.hollow { fill: none; stroke: currentColor; stroke-width: 1.2; }
+.radar-legend { flex: none; overflow: visible; }
+.radar-legend .legend-glyph { fill: currentColor; }
+.radar-legend text { fill: currentColor; font: 600 9px var(--font-mono); letter-spacing: 0.14em; }
 
 /* Bottom right: the module row above the secondaries, so it rises with however many secondary slots there are. */
 .bay { position: absolute; right: 28px; bottom: 28px; display: grid; gap: 14px; width: min(250px, 40vw); }

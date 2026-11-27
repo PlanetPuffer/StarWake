@@ -2,45 +2,66 @@
 // the model (ui/radarmodel.js). Each frame writes a shown blip's place; its shape, colour and look are written only
 // when they change, and unused paths are hidden. Each blip of the list keeps its own path, the first blips the
 // last paths, so the boss and the missiles homing on you sit on top of what they overlap and keep their element
-// (and the red blip its blink) as the blips after them come and go.
+// (and the red blip its blink) as the blips after them come and go. Beside the disc, its legend: a row per side in the
+// sector (see sidemarks.js), its shape and short name in its mark's colour, rewritten only when the sides change.
 import { RADAR_BLIPS } from './radarmodel.js';
+import { MARK_ORDER, legendRows } from './sidemarks.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const HTML_NS = 'http://www.w3.org/1999/xhtml';
 const RIM = 90; // the disc's radius in its 200-unit view box; nothing is drawn past it
+const RINGED = 0.7; // a shape inside an elite's ring is drawn this much smaller, clear of the ring
+const LEGEND_ROW = 14; // px: a legend row's height
 
 const circle = (r) => `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
-/** Each shape's path round its centre (drawn even-odd, so a ring's inside is cut out) and how far it reaches up and down. */
+const poly = (points, k) => `M${points.map(([x, y]) => `${+(x * k).toFixed(2)} ${+(y * k).toFixed(2)}`).join('L')}Z`;
+const W = 1.6, R = 6; // the ×'s arm half-width and reach along its diagonals: the + of these, turned 45°
+const CROSS = [[-W, -R], [W, -R], [W, -W], [R, -W], [R, W], [W, W], [W, R], [-W, R], [-W, W], [-R, W], [-R, -W], [-W, -W]]
+  .map(([x, y]) => [(x - y) / Math.SQRT2, (x + y) / Math.SQRT2]);
+/**
+ * Each shape's path round its centre at scale `k` (drawn even-odd, so a ring's inside is cut out) and how far it
+ * reaches up and down: the sides' (see SIDE_MARKS), then the rest.
+ */
 const SHAPES = {
-  dot: [circle(4.5), 4.5],
-  ring: [`${circle(3.6)}${circle(9)}${circle(7)}`, 9],
-  square: ['M-5 -5h10v10h-10Z', 5],
-  diamond: ['M0 -11L11 0L0 11L-11 0Z', 11],
-  homing: [circle(4.8), 4.8],
-  missile: [circle(2.6), 2.6],
-  plus: ['M-1.4 -5.5h2.8v4.1h4.1v2.8h-4.1v4.1h-2.8v-4.1h-4.1v-2.8h4.1Z', 5.5],
+  dot: [(k) => circle(4.5 * k), 4.5],
+  delta: [(k) => poly([[0, -6.5], [6.5, 5], [-6.5, 5]], k), 6.5],
+  nabla: [(k) => poly([[0, 6.5], [6.5, -5], [-6.5, -5]], k), 6.5],
+  lozenge: [(k) => poly([[0, -7], [4.6, 0], [0, 7], [-4.6, 0]], k), 7],
+  cross: [(k) => poly(CROSS, k), (R + W) / Math.SQRT2],
+  square: [(k) => poly([[-5, -5], [5, -5], [5, 5], [-5, 5]], k), 5],
+  diamond: [(k) => poly([[0, -11], [11, 0], [0, 11], [-11, 0]], k), 11],
+  homing: [(k) => circle(4.8 * k), 4.8],
+  missile: [(k) => circle(2.6 * k), 2.6],
+  plus: [() => 'M-1.4 -5.5h2.8v4.1h4.1v2.8h-4.1v4.1h-2.8v-4.1h-4.1v-2.8h4.1Z', 5.5],
 };
+const RING = [`${circle(9)}${circle(7)}`, 9];
 const SHAPE_INDEX = Object.fromEntries(Object.keys(SHAPES).map((shape, i) => [shape, i]));
-/** Each shape's path with its height tick (1 a bar above it, −1 below, 0 none), at pathKey(shape, tick). */
-const pathKey = (shape, tick) => SHAPE_INDEX[shape] * 3 + tick + 1;
-const PATHS = Object.values(SHAPES).flatMap(([d, reach]) => [-1, 0, 1].map((tick) =>
-  d + (tick === 0 ? '' : `M-1.2 ${tick > 0 ? -(reach + 8) : reach + 2.5}h2.4v5.5h-2.4Z`)));
+/** Each shape's path, ringed or not, with its height tick (1 a bar above it, −1 below, 0 none), at pathKey(shape, ring, tick). */
+const pathKey = (shape, ring, tick) => (SHAPE_INDEX[shape] * 2 + (ring ? 1 : 0)) * 3 + tick + 1;
+const PATHS = Object.values(SHAPES).flatMap(([d, reach]) => [false, true].flatMap((ring) => {
+  const [body, r] = ring ? [d(RINGED) + RING[0], RING[1]] : [d(1), reach];
+  return [-1, 0, 1].map((tick) => body + (tick === 0 ? '' : `M-1.2 ${tick > 0 ? -(r + 8) : r + 2.5}h2.4v5.5h-2.4Z`));
+}));
 /** A blip's classes by its look's bits: 1 homing (blinking red), 2 pinned (faded), 4 hollow (a hidden thing a scan shows). */
 const LOOKS = Array.from({ length: 8 }, (_, bits) => ['blip', bits & 1 && 'homing', bits & 2 && 'pinned', bits & 4 && 'hollow'].filter(Boolean).join(' '));
 
 const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
-const node = (tag, attrs, parent) => {
-  const e = document.createElementNS(SVG_NS, tag);
+const node = (tag, attrs, parent, ns = SVG_NS) => {
+  const e = document.createElementNS(ns, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   parent.appendChild(e);
   return e;
 };
 
-/** The radar, built at the start of `parent`: `update(blips, count)` draws the model's first `count` blips. */
+/**
+ * The radar, built at the start of `parent`: `update(blips, count, sides, yours)` draws the model's first `count`
+ * blips, and the legend of `sides` (sidesPresent's mask) for a pilot of side `yours`.
+ */
 export function createRadar(parent) {
-  const root = document.createElementNS(SVG_NS, 'svg');
-  root.setAttribute('class', 'radar');
-  root.setAttribute('viewBox', '-100 -100 200 200');
-  parent.prepend(root);
+  const box = document.createElementNS(HTML_NS, 'div');
+  box.setAttribute('class', 'radar-box');
+  parent.prepend(box);
+  const root = node('svg', { class: 'radar', viewBox: '-100 -100 200 200' }, box);
   node('circle', { class: 'radar-disc', r: RIM }, root);
   node('circle', { class: 'radar-ring', r: RIM / 2 }, root);
   node('path', { class: 'radar-ring', d: `M0 ${-RIM}V${RIM}M${-RIM} 0H${RIM}` }, root);
@@ -48,9 +69,30 @@ export function createRadar(parent) {
   const slots = Array.from({ length: RADAR_BLIPS }, () => ({
     path: node('path', { class: 'blip', style: 'display:none' }, root), key: -1, color: null, look: -1, shown: false,
   }));
+  const legend = node('svg', { class: 'radar-legend', width: 84, height: 0 }, box);
+  const rows = MARK_ORDER.map((_, i) => {
+    const g = node('g', { transform: `translate(7 ${i * LEGEND_ROW + LEGEND_ROW / 2})`, style: 'display:none' }, legend);
+    return { g, glyph: node('path', { class: 'legend-glyph', transform: 'scale(0.9)' }, g), label: node('text', { x: 10, y: 3.5 }, g) };
+  });
+  let shownSides = -1, shownYours;
+
+  function drawLegend(sides, yours) {
+    shownSides = sides; shownYours = yours;
+    const said = legendRows(sides, yours);
+    rows.forEach(({ g, glyph, label }, i) => {
+      const r = said[i];
+      g.style.display = r ? '' : 'none';
+      if (!r) return;
+      glyph.setAttribute('d', PATHS[pathKey(r.shape, false, 0)]);
+      g.style.color = css(r.color);
+      label.textContent = r.label;
+    });
+    legend.setAttribute('height', said.length * LEGEND_ROW);
+  }
 
   return {
-    update(blips, count) {
+    update(blips, count, sides, yours) {
+      if (sides !== shownSides || yours !== shownYours) drawLegend(sides, yours);
       for (let i = 0; i < slots.length; i++) {
         const s = slots[i];
         const j = slots.length - 1 - i; // blip j always in the same slot, the first last, drawn on top
@@ -60,7 +102,7 @@ export function createRadar(parent) {
         }
         const b = blips[j];
         if (!s.shown) { s.path.style.display = ''; s.shown = true; }
-        const key = pathKey(b.shape, b.tick);
+        const key = pathKey(b.shape, b.ring, b.tick);
         if (key !== s.key) { s.key = key; s.path.setAttribute('d', PATHS[key]); }
         if (b.color !== s.color) { s.color = b.color; s.path.style.color = b.color === null ? '' : css(b.color); }
         const look = (b.shape === 'homing' ? 1 : 0) | (b.pinned ? 2 : 0) | (b.hollow ? 4 : 0);
